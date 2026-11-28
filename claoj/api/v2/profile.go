@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"time"
 	_ "time/tzdata" // validate timezones without relying on the image's zoneinfo
+	"unicode/utf8"
 
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
@@ -37,6 +38,10 @@ func profilePrefErrors(req ProfileUpdateRequest) string {
 		if _, err := time.LoadLocation(*req.Timezone); err != nil || *req.Timezone == "" || len(*req.Timezone) > 50 {
 			return "invalid timezone"
 		}
+	}
+	// username_display_override is varchar(100).
+	if req.UsernameDisplay != nil && utf8.RuneCountInString(*req.UsernameDisplay) > 100 {
+		return "display name must be at most 100 characters"
 	}
 	if req.AceTheme != nil && !aceThemes[*req.AceTheme] {
 		return "invalid editor theme"

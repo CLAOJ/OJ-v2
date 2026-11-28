@@ -211,6 +211,12 @@ func ContestPublicStats(c *gin.Context) {
 		c.JSON(http.StatusNotFound, apiError("contest not found"))
 		return
 	}
+	// The aggregates are derived from the scoreboard; withhold them while it is
+	// hidden, with the same scoreboard_hidden signal ContestRanking uses.
+	if !auth.CanSeeContestScoreboard(c, &ct) {
+		c.JSON(http.StatusOK, gin.H{"contest_key": ct.Key, "contest_name": ct.Name, "scoreboard_hidden": true})
+		return
+	}
 
 	// Submissions per problem
 	type ProblemSubmissionStats struct {

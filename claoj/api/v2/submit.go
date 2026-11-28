@@ -26,6 +26,9 @@ const maxSourceBytes = 65536
 // before the language (and therefore its limit) is known.
 const maxSubmissionUploadBytes = 32 << 20
 
+// maxPendingSubmissions is v1's DMOJ_SUBMISSION_LIMIT default.
+const maxPendingSubmissions = 3
+
 type SubmitRequest struct {
 	Language   string `json:"language" binding:"required"`
 	Source     string `json:"source" binding:"required"`
@@ -113,6 +116,32 @@ func Submit(c *gin.Context) {
 	if !auth.CanViewProblem(c, &problem) {
 		c.JSON(http.StatusForbidden, gin.H{"error": "you do not have access to this problem"})
 		return
+	}
+	// v1 parity: users on the problem's ban list may not submit (superusers exempt).
+	if access := auth.GetAccess(c); access == nil || !access.IsActive || !access.IsSuperuser {
+		if profileID, ok := auth.CurrentProfileID(c); ok {
+			var banned int64
+			db.DB.Table("judge_problem_banned_users").Where("problem_id = ? AND profile_id = ?", problem.ID, profileID).Count(&banned)
+			if banned > 0 {
+				c.JSON(http.StatusForbidden, gin.H{"error": "you are banned from submitting to this problem"})
+				return
+			}
+		}
+	}
+
+	// v1 parity (DMOJ_SUBMISSION_LIMIT): cap the submissions a user has waiting
+	// for the judge, so one account can't monopolise the shared queue.
+	if !auth.HasPerm(c, "judge.spam_submission") {
+		if profileID, ok := auth.CurrentProfileID(c); ok {
+			var pending int64
+			db.DB.Model(&models.Submission{}).
+				Where("user_id = ? AND rejudged_date IS NULL AND status NOT IN ?", profileID, []string{"D", "IE", "CE", "AB"}).
+				Count(&pending)
+			if pending >= maxPendingSubmissions {
+				c.JSON(http.StatusTooManyRequests, gin.H{"error": "you have too many submissions waiting to be judged"})
+				return
+			}
+		}
 	}
 
 	// 2. Fetch Language

@@ -35,6 +35,15 @@ type ProblemDataArchive struct {
 	OtherFiles   map[string][]byte
 }
 
+// Expansion budget for one problem-data archive, enforced from both the
+// declared sizes and a capped read (headers can lie). The whole archive is held
+// in memory by the shared API process.
+// ponytail: fixed constants; make them config if real test sets outgrow them.
+var (
+	maxZipUncompressed int64 = 512 << 20
+	maxZipEntries            = 5000
+)
+
 // ExtractZIP extracts test cases and problem data from a ZIP file.
 // It supports standard DMOJ format and common variants.
 func ExtractZIP(zipData []byte) (*ProblemDataArchive, error) {
@@ -54,9 +63,16 @@ func ExtractZIP(zipData []byte) (*ProblemDataArchive, error) {
 	}
 	var files []fileEntry
 
+	if len(reader.File) > maxZipEntries {
+		return nil, fmt.Errorf("zip has %d entries, limit is %d", len(reader.File), maxZipEntries)
+	}
+	remaining := maxZipUncompressed
 	for _, f := range reader.File {
 		if f.FileInfo().IsDir() {
 			continue
+		}
+		if f.UncompressedSize64 > uint64(remaining) {
+			return nil, fmt.Errorf("zip expands beyond the %d byte limit", maxZipUncompressed)
 		}
 
 		rc, err := f.Open()
@@ -64,10 +80,14 @@ func ExtractZIP(zipData []byte) (*ProblemDataArchive, error) {
 			continue
 		}
 
-		data, err := io.ReadAll(rc)
+		// Read at most remaining+1 bytes so an understated header is caught too.
+		data, err := io.ReadAll(io.LimitReader(rc, remaining+1))
 		rc.Close()
 		if err != nil {
 			continue
+		}
+		if remaining -= int64(len(data)); remaining < 0 {
+			return nil, fmt.Errorf("zip expands beyond the %d byte limit", maxZipUncompressed)
 		}
 
 		// Normalize path separators

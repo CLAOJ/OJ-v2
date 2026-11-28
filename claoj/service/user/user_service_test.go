@@ -102,6 +102,23 @@ func (s *UserServiceTestSuite) TestBanUser() {
 	s.Equal("Spam behavior", *banned.BanReason)
 }
 
+// A ban must actually stop the account: deactivate it (the login gate) and
+// drop the non-expiring API token (audit finding admin/user-ban/does-not-deactivate-account).
+func (s *UserServiceTestSuite) TestBanUser_DeactivatesAndDropsAPIToken() {
+	user, profile := s.createTestUser("tokenuser", true)
+	tok := "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+	s.Require().NoError(s.database.Model(&profile).Update("api_token", tok).Error)
+
+	s.Require().NoError(s.service.BanUser(BanUserRequest{UserID: profile.ID, Reason: "abuse"}))
+
+	var u models.AuthUser
+	s.Require().NoError(s.database.First(&u, user.ID).Error)
+	s.False(u.IsActive)
+	var p models.Profile
+	s.Require().NoError(s.database.First(&p, profile.ID).Error)
+	s.Nil(p.ApiToken)
+}
+
 func (s *UserServiceTestSuite) TestBanUser_InvalidUserID() {
 	req := BanUserRequest{
 		UserID: 0,

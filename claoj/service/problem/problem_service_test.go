@@ -727,6 +727,31 @@ func (s *ProblemServiceTestSuite) TestCreateProblem_EmptyVisibilityModesUseDefau
 	s.Equal(models.ProblemTestcaseAccessOutContest, got.TestcaseVisibilityMode)
 }
 
+// pdf_url steers a file delete and a bucket key, so only the two supported
+// shapes may be written; an unchanged legacy value still saves.
+func (s *ProblemServiceTestSuite) TestPdfURL_TraversalRejectedOnWrite() {
+	group := s.createTestGroup("gpdf")
+	base := CreateProblemRequest{
+		Code: "PDFW", Name: "P", Description: "body",
+		Points: 100, TimeLimit: 1, MemoryLimit: 262144, GroupID: group.ID,
+	}
+	bad := base
+	bad.PdfURL = "../P2/testcase/1.in"
+	_, err := s.service.CreateProblem(bad)
+	s.ErrorIs(err, ErrInvalidPdfURL)
+
+	_, err = s.service.CreateProblem(base)
+	s.Require().NoError(err)
+	traversal := "../../victim.txt"
+	_, err = s.service.UpdateProblem(UpdateProblemRequest{ProblemCode: "PDFW", PdfURL: &traversal})
+	s.ErrorIs(err, ErrInvalidPdfURL)
+
+	legacy := "https://example.com/old.pdf"
+	s.Require().NoError(s.database.Model(&models.Problem{}).Where("code = ?", "PDFW").Update("pdf_url", legacy).Error)
+	_, err = s.service.UpdateProblem(UpdateProblemRequest{ProblemCode: "PDFW", PdfURL: &legacy})
+	s.NoError(err, "an unchanged stored value must not block other edits")
+}
+
 func (s *ProblemServiceTestSuite) TestVisibilityModes_UnknownRejected() {
 	group := s.createTestGroup("gbad")
 	base := CreateProblemRequest{

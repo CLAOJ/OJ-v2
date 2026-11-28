@@ -120,14 +120,19 @@ func AdminProblemPdfDelete(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "no PDF configured"})
 		return
 	}
-
-	// Construct file path
-	pdfPath := filepath.Join("data", "problems", problemCode, problem.PdfURL)
-
-	// Delete the file
-	if err := os.Remove(pdfPath); err != nil && !os.IsNotExist(err) {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete PDF file"})
+	if !storage.ValidPDFURL(problem.PdfURL) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid stored pdf_url"})
 		return
+	}
+
+	// v2-native files live in the problem's data directory; v1 media paths are
+	// on the read-only v1 mount and only exist in object storage here.
+	if !strings.HasPrefix(problem.PdfURL, "/") {
+		pdfPath := filepath.Join("data", "problems", problemCode, problem.PdfURL)
+		if err := os.Remove(pdfPath); err != nil && !os.IsNotExist(err) {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete PDF file"})
+			return
+		}
 	}
 
 	if err := storage.DeletePDF(c.Request.Context(), storage.PDFKey(problem.PdfURL, problemCode)); err != nil {

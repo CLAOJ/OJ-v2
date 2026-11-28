@@ -219,7 +219,7 @@ func BlogDetail(c *gin.Context) {
 // visible, content. The organization is chosen on the form when the author
 // will post as one of their organizations.
 type PublicBlogPostCreateRequest struct {
-	Title          string     `json:"title" binding:"required"`
+	Title          string     `json:"title" binding:"required,max=100"`
 	Content        string     `json:"content" binding:"required"`
 	PublishOn      *time.Time `json:"publish_on"`
 	Visible        *bool      `json:"visible"`
@@ -293,7 +293,7 @@ func PublicBlogPostCreate(c *gin.Context) {
 
 // PublicBlogPostUpdateRequest is the editable part of a post.
 type PublicBlogPostUpdateRequest struct {
-	Title     *string    `json:"title"`
+	Title     *string    `json:"title" binding:"omitempty,max=100"`
 	Content   *string    `json:"content"`
 	PublishOn *time.Time `json:"publish_on"`
 	Visible   *bool      `json:"visible"`

@@ -193,9 +193,10 @@ func CommentFeedRSS(c *gin.Context) {
 	}
 
 	var comments []models.Comment
+	visSQL, visArgs := commentPageVisible(c)
 	if err := db.DB.
 		Preload("Author.User").
-		Where("hidden = ?", false).
+		Where("hidden = ?", false).Where(visSQL, visArgs...).
 		Order("time DESC").
 		Limit(limit).
 		Find(&comments).Error; err != nil {
@@ -248,9 +249,10 @@ func CommentFeedAtom(c *gin.Context) {
 	}
 
 	var comments []models.Comment
+	visSQL, visArgs := commentPageVisible(c)
 	if err := db.DB.
 		Preload("Author.User").
-		Where("hidden = ?", false).
+		Where("hidden = ?", false).Where(visSQL, visArgs...).
 		Order("time DESC").
 		Limit(limit).
 		Find(&comments).Error; err != nil {

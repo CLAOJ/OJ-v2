@@ -1,6 +1,7 @@
 package v2
 
 import (
+	"crypto/subtle"
 	"errors"
 	"net/http"
 	"time"
@@ -14,7 +15,39 @@ import (
 
 // ContestJoinRequest handles the request body for joining a contest
 type ContestJoinRequest struct {
-	Virtual bool `json:"virtual"` // If true, start a virtual participation
+	Virtual    bool   `json:"virtual"` // If true, start a virtual participation
+	AccessCode string `json:"access_code"`
+}
+
+// contestJoinDenied mirrors v1 ContestJoin's gates: contest bans apply to every
+// join (superusers excepted), and a new participation needs the access code
+// unless the caller can edit the contest. limitOrgs adds v1's
+// is_live_joinable_by organization check for a new live participation.
+// Returns "" when the join may proceed.
+func contestJoinDenied(c *gin.Context, ct *models.Contest, profileID uint, code string, isNew, limitOrgs bool) string {
+	if !auth.GetAccess(c).IsSuperuser {
+		var banned int64
+		db.DB.Table("judge_contest_banned_users").Where("contest_id = ? AND profile_id = ?", ct.ID, profileID).Count(&banned)
+		if banned > 0 {
+			return "you are banned from joining this contest"
+		}
+	}
+	if !isNew || auth.CanEditContest(c, ct) {
+		return ""
+	}
+	if ct.AccessCode != "" && subtle.ConstantTimeCompare([]byte(code), []byte(ct.AccessCode)) != 1 {
+		return "access code required"
+	}
+	if limitOrgs && ct.LimitJoinOrganizations {
+		var member int64
+		db.DB.Table("judge_contest_join_organizations jo").
+			Joins("JOIN judge_profile_organizations po ON po.organization_id = jo.organization_id").
+			Where("jo.contest_id = ? AND po.profile_id = ?", ct.ID, profileID).Count(&member)
+		if member == 0 {
+			return "this contest is limited to members of specific organizations"
+		}
+	}
+	return ""
 }
 
 // ContestJoin handles a user joining a contest or starting a virtual participation.
@@ -29,7 +62,7 @@ func ContestJoin(c *gin.Context) {
 	}
 
 	var ct models.Contest
-	if err := db.DB.Where("`key` = ?", key).First(&ct).Error; err != nil {
+	if err := db.DB.Preload("Authors").Preload("Curators").Where("`key` = ?", key).First(&ct).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			c.JSON(http.StatusNotFound, gin.H{"error": "contest not found"})
 			return
@@ -76,6 +109,10 @@ func ContestJoin(c *gin.Context) {
 			return
 		} else if !errors.Is(err, gorm.ErrRecordNotFound) {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "database error"})
+			return
+		}
+		if msg := contestJoinDenied(c, &ct, profile.ID, req.AccessCode, true, false); msg != "" {
+			c.JSON(http.StatusForbidden, gin.H{"error": msg})
 			return
 		}
 
@@ -132,6 +169,14 @@ func ContestJoin(c *gin.Context) {
 	// Check for existing participation (live or spectate)
 	var part models.ContestParticipation
 	err := db.DB.Where("contest_id = ? AND user_id = ?", ct.ID, profile.ID).First(&part).Error
+	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "database error"})
+		return
+	}
+	if msg := contestJoinDenied(c, &ct, profile.ID, req.AccessCode, err != nil, true); msg != "" {
+		c.JSON(http.StatusForbidden, gin.H{"error": msg})
+		return
+	}
 	if err == nil {
 		// v1 re-join resumes the existing participation: it re-points
 		// current_contest at it instead of failing.
@@ -141,9 +186,6 @@ func ContestJoin(c *gin.Context) {
 			return
 		}
 		c.JSON(http.StatusOK, gin.H{"message": "successfully joined contest"})
-		return
-	} else if !errors.Is(err, gorm.ErrRecordNotFound) {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "database error"})
 		return
 	}
 

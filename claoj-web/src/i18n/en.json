@@ -345,6 +345,7 @@
     "ended": "Ended",
     "joinContest": "Join Contest",
     "joinFailed": "Failed to join the contest",
+    "accessCodePrompt": "This contest requires an access code:",
     "tags": "Tags",
     "organizers": "Organizers",
     "testing": "Testing",

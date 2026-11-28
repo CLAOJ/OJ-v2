@@ -1,6 +1,9 @@
 package jobs
 
 import (
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"testing"
@@ -23,9 +26,13 @@ func setupJudgeDB(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, database.AutoMigrate(
 		&models.Language{}, &models.Problem{}, &models.Submission{},
-		&models.SubmissionSource{}, &models.LanguageLimit{},
+		&models.SubmissionSource{}, &models.LanguageLimit{}, &models.Judge{},
 	))
 	db.DB = database
+	oldName := config.C.Judge.Name
+	config.C.Judge.Name = "shared"
+	t.Cleanup(func() { config.C.Judge.Name = oldName })
+	require.NoError(t, db.DB.Create(&models.Judge{Name: "shared", AuthKey: "judge-key", Created: time.Now()}).Error)
 	require.NoError(t, db.DB.Create(&models.Language{ID: 1, Key: "CPP17", Name: "C++17", CommonName: "C++", Ace: "c_cpp", Pygments: "cpp", Extension: "cpp"}).Error)
 	require.NoError(t, db.DB.Create(&models.Problem{ID: 1, Code: "aplusb", Name: "A+B", GroupID: 1, TimeLimit: 1, MemoryLimit: 65536, Points: 100}).Error)
 	require.NoError(t, db.DB.Create(&models.Submission{ID: 7, UserID: 1, ProblemID: 1, LanguageID: 1, Date: time.Now(), Status: "QU"}).Error)
@@ -143,8 +150,18 @@ func TestEnqueueJudgeSubmission_QueueTaskIDAndPayload(t *testing.T) {
 	assert.Equal(t, 2, optValue(s.enqueues[0], asynq.MaxRetryOpt))
 	assert.Equal(t, 30*time.Minute, optValue(s.enqueues[0], asynq.TimeoutOpt))
 
+	// The payload is a signed envelope: judges grade only what the backend
+	// signed with the shared judge key (audit finding grade.go:task-payload-selects-submission-id).
+	var env struct {
+		Packet json.RawMessage `json:"packet"`
+		Sig    string          `json:"sig"`
+	}
+	require.NoError(t, json.Unmarshal(s.payloads[0], &env))
+	m := hmac.New(sha256.New, []byte("judge-key"))
+	m.Write(env.Packet)
+	assert.Equal(t, hex.EncodeToString(m.Sum(nil)), env.Sig)
 	var payload map[string]interface{}
-	require.NoError(t, json.Unmarshal(s.payloads[0], &payload))
+	require.NoError(t, json.Unmarshal(env.Packet, &payload))
 	assert.Equal(t, "aplusb", payload["problem-id"])
 }
 

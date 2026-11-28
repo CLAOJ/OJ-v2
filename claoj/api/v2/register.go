@@ -18,7 +18,7 @@ var usernameRegex = regexp.MustCompile(`^\w+$`)
 
 type RegisterRequest struct {
 	Username string `json:"username" binding:"required"`
-	Email    string `json:"email" binding:"required"`
+	Email    string `json:"email" binding:"required,email"`
 	Password string `json:"password" binding:"required"`
 	FullName string `json:"full_name"`
 	Language string `json:"language"` // key, e.g. "python3"
@@ -50,7 +50,18 @@ func createAccount(tx *gorm.DB, a newAccount) (models.Profile, error) {
 	if count > 0 {
 		return models.Profile{}, errUsernameTaken
 	}
-	tx.Model(&models.AuthUser{}).Where("email = ?", a.Email).Count(&count)
+	// An address is held by a verified account, or by a registration whose
+	// 24h verification link may still be redeemed. A lapsed, never-verified
+	// claim that isn't a ban (ban_reason/is_unlisted) gives the address up.
+	// ponytail: an admin-created inactive account looks the same as a lapsed
+	// claim; give pending registrations their own marker if that ever matters.
+	if err := tx.Model(&models.AuthUser{}).
+		Where("LOWER(email) = LOWER(?) AND is_active = ? AND date_joined < ?", a.Email, false, time.Now().Add(-24*time.Hour)).
+		Where("id NOT IN (SELECT user_id FROM judge_profile WHERE (ban_reason IS NOT NULL AND ban_reason <> '') OR is_unlisted = ?)", true).
+		Update("email", "").Error; err != nil {
+		return models.Profile{}, err
+	}
+	tx.Model(&models.AuthUser{}).Where("LOWER(email) = LOWER(?)", a.Email).Count(&count)
 	if count > 0 {
 		return models.Profile{}, errEmailTaken
 	}

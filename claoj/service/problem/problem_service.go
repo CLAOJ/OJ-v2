@@ -11,6 +11,7 @@ import (
 	"github.com/CLAOJ/claoj/models"
 	"github.com/CLAOJ/claoj/sanitization"
 	"github.com/CLAOJ/claoj/service/relations"
+	"github.com/CLAOJ/claoj/storage"
 	"gorm.io/gorm"
 )
 
@@ -316,6 +317,9 @@ func (s *ProblemService) CreateProblem(req CreateProblemRequest) (*ProblemProfil
 	if err := checkFieldLength(req.OgImage, 150, "og_image"); err != nil {
 		return nil, err
 	}
+	if req.PdfURL != "" && !storage.ValidPDFURL(req.PdfURL) {
+		return nil, ErrInvalidPdfURL
+	}
 
 	problem := models.Problem{
 		Code:                           req.Code,
@@ -422,6 +426,10 @@ func (s *ProblemService) UpdateProblem(req UpdateProblemRequest) (*ProblemProfil
 		updates["is_manually_managed"] = *req.IsManuallyManaged
 	}
 	if req.PdfURL != nil {
+		// The admin form resends the stored value, so only a change is checked.
+		if *req.PdfURL != "" && *req.PdfURL != problem.PdfURL && !storage.ValidPDFURL(*req.PdfURL) {
+			return nil, ErrInvalidPdfURL
+		}
 		updates["pdf_url"] = *req.PdfURL
 	}
 	if req.GroupID != nil {

@@ -122,7 +122,7 @@ func AdminBlogPostDetail(c *gin.Context) {
 
 // AdminBlogPostCreateRequest - POST /api/v2/admin/blog-posts
 type AdminBlogPostCreateRequest struct {
-	Title          string    `json:"title" binding:"required"`
+	Title          string    `json:"title" binding:"required,max=100"`
 	Slug           string    `json:"slug"` // empty: generated from the title
 	Content        string    `json:"content" binding:"required"`
 	Summary        string    `json:"summary"` // optional, as in v1
@@ -209,7 +209,7 @@ func createBlogPostFromInput(c *gin.Context, req AdminBlogPostCreateRequest, cal
 
 // AdminBlogPostUpdateRequest - PATCH /api/v2/admin/blog-post/:id
 type AdminBlogPostUpdateRequest struct {
-	Title      *string    `json:"title"`
+	Title      *string    `json:"title" binding:"omitempty,max=100"`
 	Slug       *string    `json:"slug"`
 	Content    *string    `json:"content"`
 	Summary    *string    `json:"summary"`

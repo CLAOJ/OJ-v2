@@ -124,6 +124,17 @@ func PDFLink(ctx context.Context, key, filename string) (link string, ok bool, e
 // "/pdf/<uuid>.pdf" -> "pdf/<uuid>.pdf" (same layout as the v1 media dir, so a
 // plain rclone copy of it lines up); v2-native "statement.pdf" ->
 // "problems/<code>/statement.pdf".
+// ValidPDFURL reports whether a stored pdf_url has one of the two supported
+// shapes: a bare v2 filename, or a v1 media path "/pdf/<file>". Anything else
+// (separators, "..") could steer a local delete or a bucket key elsewhere.
+func ValidPDFURL(pdfURL string) bool {
+	name, v1 := strings.CutPrefix(pdfURL, "/pdf/")
+	if !v1 && strings.HasPrefix(pdfURL, "/") {
+		return false
+	}
+	return name != "" && name != "." && name != ".." && !strings.ContainsAny(name, `/\`)
+}
+
 func PDFKey(pdfURL, code string) string {
 	if strings.HasPrefix(pdfURL, "/") {
 		return strings.TrimPrefix(pdfURL, "/")
@@ -178,36 +189,49 @@ func PresignPut(ctx context.Context, b Bucket, key, contentType string) (string,
 	return req.URL, nil
 }
 
+// Inspected is one version of an uploaded object: its size, first bytes and
+// ETag. Promote copies exactly that version.
+type Inspected struct {
+	Key  string
+	Size int64
+	Head []byte
+	ETag string
+}
+
 // Inspect returns an object's size and its first n bytes (for type sniffing).
-func Inspect(ctx context.Context, b Bucket, key string, n int64) (int64, []byte, error) {
+// The ranged read is pinned to the HEAD's ETag, so both describe one version.
+func Inspect(ctx context.Context, b Bucket, key string, n int64) (Inspected, error) {
 	head, err := s3c().HeadObject(ctx, &s3.HeadObjectInput{Bucket: aws.String(b.name()), Key: aws.String(key)})
 	if err != nil {
-		return 0, nil, err
+		return Inspected{}, err
 	}
-	size := aws.ToInt64(head.ContentLength)
-	if size == 0 {
-		return 0, nil, nil
+	obj := Inspected{Key: key, Size: aws.ToInt64(head.ContentLength), ETag: aws.ToString(head.ETag)}
+	if obj.Size == 0 {
+		return obj, nil
 	}
-	obj, err := s3c().GetObject(ctx, &s3.GetObjectInput{
-		Bucket: aws.String(b.name()),
-		Key:    aws.String(key),
-		Range:  aws.String("bytes=0-" + strconv.FormatInt(n-1, 10)),
+	get, err := s3c().GetObject(ctx, &s3.GetObjectInput{
+		Bucket:  aws.String(b.name()),
+		Key:     aws.String(key),
+		Range:   aws.String("bytes=0-" + strconv.FormatInt(n-1, 10)),
+		IfMatch: head.ETag,
 	})
 	if err != nil {
-		return 0, nil, err
+		return Inspected{}, err
 	}
-	defer obj.Body.Close()
-	data, err := io.ReadAll(io.LimitReader(obj.Body, n))
-	return size, data, err
+	defer get.Body.Close()
+	obj.Head, err = io.ReadAll(io.LimitReader(get.Body, n))
+	return obj, err
 }
 
 // Promote moves a verified upload from tmp/ to its final key, setting the
 // stored Content-Type and caching to what the API decided (not what the
-// browser claimed).
-func Promote(ctx context.Context, b Bucket, from, to, contentType string) error {
+// browser claimed). The copy only succeeds if the object is still the version
+// that was inspected.
+func Promote(ctx context.Context, b Bucket, from Inspected, to, contentType string) error {
 	in := &s3.CopyObjectInput{
 		Bucket:            aws.String(b.name()),
-		CopySource:        aws.String(b.name() + "/" + from),
+		CopySource:        aws.String(b.name() + "/" + from.Key),
+		CopySourceIfMatch: aws.String(from.ETag),
 		Key:               aws.String(to),
 		ContentType:       aws.String(contentType),
 		MetadataDirective: types.MetadataDirectiveReplace,
@@ -218,7 +242,7 @@ func Promote(ctx context.Context, b Bucket, from, to, contentType string) error 
 	if _, err := s3c().CopyObject(ctx, in); err != nil {
 		return err
 	}
-	return Delete(ctx, b, from)
+	return Delete(ctx, b, from.Key)
 }
 
 // Delete removes an object; a missing one is not an error (S3 semantics).

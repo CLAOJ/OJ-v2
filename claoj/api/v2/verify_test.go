@@ -39,6 +39,7 @@ func setupVerifyTestDB(t *testing.T) *gorm.DB {
 	// Migrate the schema
 	database.AutoMigrate(
 		&models.AuthUser{},
+		&models.Profile{},
 	)
 
 	// Email-verification tokens now live in a session store, not the DB —

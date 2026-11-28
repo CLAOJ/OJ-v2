@@ -7,6 +7,7 @@ import (
 
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
+	"github.com/CLAOJ/claoj/sanitization"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
@@ -174,7 +175,8 @@ func AdminFlatPageCreate(c *gin.Context) {
 	page := models.FlatPage{
 		URL:                  req.URL,
 		Title:                req.Title,
-		Content:              req.Content,
+		// The public page renders this with raw HTML, so sanitize like blog posts.
+		Content:              sanitization.SanitizeBlogContent(req.Content),
 		RegistrationRequired: req.RegistrationRequired,
 	}
 	err = db.DB.Transaction(func(tx *gorm.DB) error {
@@ -244,7 +246,7 @@ func AdminFlatPageUpdate(c *gin.Context) {
 		page.Title = *req.Title
 	}
 	if req.Content != nil {
-		page.Content = *req.Content
+		page.Content = sanitization.SanitizeBlogContent(*req.Content)
 	}
 	if req.RegistrationRequired != nil {
 		page.RegistrationRequired = *req.RegistrationRequired

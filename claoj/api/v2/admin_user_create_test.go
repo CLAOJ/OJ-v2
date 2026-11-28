@@ -219,6 +219,20 @@ func TestAdminUserUpdate_EmailOfStaffNeedsSuperuser(t *testing.T) {
 	require.Equal(t, http.StatusForbidden, w.Code, w.Body.String())
 	require.Equal(t, "staffer@example.com", email(staffTarget))
 
+	// The email is the password-reset channel, so moving it is a takeover and
+	// needs auth.change_user, the same codename the password route requires.
+	w = doRequest(staffRouter, http.MethodPatch, url(plainTarget), `{"email":"new@example.com"}`)
+	require.Equal(t, http.StatusForbidden, w.Code, w.Body.String())
+	require.Equal(t, "plain@example.com", email(plainTarget))
+	w = doRequest(staffRouter, http.MethodPatch, url(plainTarget), `{"email":"plain@example.com","about":"hi"}`)
+	require.Equal(t, http.StatusOK, w.Code, "echoing the unchanged email must still save: %s", w.Body.String())
+
+	ct := models.DjangoContentType{AppLabel: "auth", Model: "user"}
+	require.NoError(t, db.DB.Create(&ct).Error)
+	perm := models.AuthPermission{Name: "change user", Codename: "change_user", ContentTypeID: ct.ID}
+	require.NoError(t, db.DB.Create(&perm).Error)
+	require.NoError(t, db.DB.Create(&models.AuthUserPermission{UserID: staffCaller.ID, PermissionID: perm.ID}).Error)
+	auth.BumpPermVersion()
 	w = doRequest(staffRouter, http.MethodPatch, url(plainTarget), `{"email":"new@example.com"}`)
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	require.Equal(t, "new@example.com", email(plainTarget))

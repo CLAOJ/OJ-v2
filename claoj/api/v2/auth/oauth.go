@@ -6,6 +6,8 @@ import (
 	"github.com/CLAOJ/claoj/auth"
 	"github.com/CLAOJ/claoj/config"
 	"github.com/CLAOJ/claoj/cookie"
+	"github.com/CLAOJ/claoj/db"
+	"github.com/CLAOJ/claoj/models"
 	"github.com/CLAOJ/claoj/oauth"
 	"github.com/gin-gonic/gin"
 )
@@ -109,6 +111,16 @@ func OAuthCallback(c *gin.Context) {
 			return
 		}
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	// OAuth is a first factor only: apply the same gates as password login.
+	var user models.AuthUser
+	if err := db.DB.First(&user, userID).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "user lookup failed"})
+		return
+	}
+	if RejectInactive(c, user) || SecondFactorGate(c, user) {
 		return
 	}
 

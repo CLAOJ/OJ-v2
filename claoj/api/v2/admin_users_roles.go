@@ -384,8 +384,15 @@ func AdminUserUpdate(c *gin.Context) {
 		}
 	}
 
-	// Changing the email of a staff/superuser account is covered by the
-	// takeover gate above; self-service email changes need no elevation.
+	// The email is the password-reset channel, so moving someone else's is a
+	// takeover: it needs auth.change_user, like the admin password route.
+	// Changing a staff/superuser account's email is additionally covered by the
+	// takeover gate above.
+	if target.UserID != callerID && input.Email != nil && *input.Email != target.User.Email &&
+		!auth.HasPerm(c, "auth.change_user") {
+		c.JSON(http.StatusForbidden, apiUserError("permission auth.change_user required to change another user's email"))
+		return
+	}
 
 	// is_staff / is_superuser changes are superuser-only; the write itself
 	// lands in auth_user (a different primary key than judge_profile.id,
@@ -569,6 +576,8 @@ func AdminUserBan(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, apiClientError(err))
 		return
 	}
+	// The ban deactivated the account; end its live sessions too.
+	revokeUserSessions(target.UserID)
 
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,

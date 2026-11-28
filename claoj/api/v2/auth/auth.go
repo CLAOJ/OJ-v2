@@ -8,7 +8,6 @@ import (
 	"github.com/CLAOJ/claoj/auth"
 	"github.com/CLAOJ/claoj/auth/tokenstore"
 	"github.com/CLAOJ/claoj/cache"
-	"github.com/CLAOJ/claoj/config"
 	"github.com/CLAOJ/claoj/cookie"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/lockout"
@@ -81,12 +80,20 @@ func Login(c *gin.Context) {
 
 	ctx := context.Background()
 	lockoutRepo := getLockoutRepo()
+	// Failures are charged to the source: the username+IP pair (so a third
+	// party can't lock a victim out of their own password) and the IP alone
+	// (so one source can't spray many usernames).
+	ipKey := "ip:" + c.ClientIP()
+	pairKey := "user:" + req.Username + "|" + ipKey
 
 	// Check if account is locked due to failed attempts
 	if lockoutRepo != nil {
-		locked, ttl, err := lockoutRepo.IsLocked(ctx, "user:"+req.Username)
+		locked, ttl, err := lockoutRepo.IsLocked(ctx, pairKey)
 		if err != nil {
 			// Log error but don't block login
+		}
+		if !locked {
+			locked, ttl, _ = lockoutRepo.IsLocked(ctx, ipKey)
 		}
 		if locked {
 			c.JSON(http.StatusTooManyRequests, gin.H{
@@ -103,42 +110,14 @@ func Login(c *gin.Context) {
 	if err := db.DB.Where("username = ?", req.Username).First(&user).Error; err != nil {
 		// Record failed attempt even for non-existent usernames (prevents enumeration)
 		if lockoutRepo != nil {
-			lockoutRepo.RecordFailedAttempt(ctx, "ip:"+c.ClientIP())
+			lockoutRepo.RecordFailedAttempt(ctx, ipKey)
 		}
 		// Generic error to prevent username enumeration
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid username or password"})
 		return
 	}
 
-	if !user.IsActive {
-		// Check if user has pending email verification
-		hasPendingVerification, _ := OneTimeTokens.HasOutstanding(tokenstore.KindEmailVerify, user.ID)
-		if hasPendingVerification {
-			// Token exists, user needs to verify email
-			c.JSON(http.StatusForbidden, gin.H{
-				"error":                       "email not verified",
-				"message":                     "Please verify your email address before logging in. Check your inbox for the verification link.",
-				"requires_email_verification": true,
-			})
-			return
-		}
-		// Check if user is banned (profile has ban_reason)
-		var profile models.Profile
-		err := db.DB.Where("user_id = ?", user.ID).First(&profile).Error
-		if err == nil && profile.BanReason != nil && *profile.BanReason != "" {
-			c.JSON(http.StatusForbidden, gin.H{
-				"error":      "account_banned",
-				"message":    "Your account has been banned.",
-				"ban_reason": *profile.BanReason,
-			})
-			return
-		}
-		// Default for inactive accounts: email not verified
-		c.JSON(http.StatusForbidden, gin.H{
-			"error":                       "email not verified",
-			"message":                     "Please verify your email address before logging in. Check your inbox for the verification link.",
-			"requires_email_verification": true,
-		})
+	if RejectInactive(c, user) {
 		return
 	}
 
@@ -147,8 +126,9 @@ func Login(c *gin.Context) {
 	if err != nil || !match {
 		// Record failed attempt
 		if lockoutRepo != nil {
-			count, _ := lockoutRepo.RecordFailedAttempt(ctx, "user:"+req.Username)
-			remaining, _ := lockoutRepo.GetRemainingAttempts(ctx, "user:"+req.Username)
+			lockoutRepo.RecordFailedAttempt(ctx, ipKey)
+			count, _ := lockoutRepo.RecordFailedAttempt(ctx, pairKey)
+			remaining, _ := lockoutRepo.GetRemainingAttempts(ctx, pairKey)
 
 			// Return warning if attempts are running low
 			if count >= 5 && remaining > 0 {
@@ -166,27 +146,10 @@ func Login(c *gin.Context) {
 
 	// Successful login - reset lockout counter
 	if lockoutRepo != nil {
-		lockoutRepo.Reset(ctx, "user:"+req.Username)
+		lockoutRepo.Reset(ctx, pairKey)
 	}
 
-	// Check if TOTP is required for admins
-	if config.C.App.RequireTotpForAdmins && user.IsStaff && !auth.TOTPRequired(user.ID) {
-		c.JSON(http.StatusForbidden, gin.H{
-			"error":   "TOTP required for admin accounts",
-			"message": "Administrator accounts must enable two-factor authentication. Please contact the system administrator.",
-		})
-		return
-	}
-
-	// Check if TOTP is required (for all users who have it enabled)
-	if auth.TOTPRequired(user.ID) {
-		// Return TOTP challenge; the code step must present totp_token.
-		c.JSON(http.StatusOK, gin.H{
-			"requires_totp": true,
-			"totp_token":    auth.TOTPChallenge(user.ID),
-			"username":      user.Username,
-			"message":       "Please enter your TOTP code",
-		})
+	if SecondFactorGate(c, user) {
 		return
 	}
 
@@ -371,17 +334,10 @@ func Logout(c *gin.Context) {
 		return
 	}
 
-	// Get user ID from context (set by auth middleware from access token)
-	userID := c.GetUint("user_id")
-	if userID == 0 {
-		// No valid access token, but still clear cookies
-		cookieHelper.ClearAuthTokens(c)
-		c.JSON(http.StatusOK, gin.H{"message": "logged out successfully"})
-		return
-	}
-
-	// Revoke the refresh token (best-effort: logout still succeeds and
-	// clears cookies even if the token was already gone/unknown).
+	// Revoke by the refresh token itself: the store is keyed by it, and this
+	// route is public (no middleware sets user_id), so an expired access token
+	// must not stop logout from ending the session. Best-effort: logout still
+	// succeeds and clears cookies even if the token was already gone/unknown.
 	RefreshStore.Revoke(refreshToken)
 
 	// Clear cookies

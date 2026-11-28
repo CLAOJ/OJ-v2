@@ -64,7 +64,8 @@ func authenticateJudge(r *http.Request) (*models.Judge, bool) {
 	if err := db.DB.Where("name = ?", name).First(&judge).Error; err != nil {
 		return nil, false
 	}
-	if subtle.ConstantTimeCompare([]byte(judge.AuthKey), []byte(key)) != 1 || judge.IsBlocked {
+	// Disabled is an operator revocation: refuse writes and the online beat too.
+	if subtle.ConstantTimeCompare([]byte(judge.AuthKey), []byte(key)) != 1 || judge.IsBlocked || judge.IsDisabled {
 		return nil, false
 	}
 	return &judge, true

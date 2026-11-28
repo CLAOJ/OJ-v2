@@ -32,6 +32,7 @@ interface ContestPublicStats {
   problems: ProblemStats[];
   languages: LanguageStats[];
   score_distribution: ScoreDistribution[];
+  scoreboard_hidden?: boolean;
 }
 
 export default function ContestStatsPage() {
@@ -74,6 +75,15 @@ export default function ContestStatsPage() {
           <h1 className="text-2xl font-bold mb-2">{t('Contest.notFound')}</h1>
           <p>{t('Contest.notFoundDesc')}</p>
         </div>
+      </div>
+    );
+  }
+
+  if (stats.scoreboard_hidden) {
+    return (
+      <div className="container mx-auto px-4 py-8">
+        <h1 className="text-3xl font-bold mb-2">{stats.contest_name}</h1>
+        <p className="p-12 text-center text-sm text-muted-foreground">{t('Contest.scoreboardHidden')}</p>
       </div>
     );
   }

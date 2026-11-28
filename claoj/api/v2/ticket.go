@@ -170,6 +170,13 @@ func TicketCreate(c *gin.Context) {
 		contentTypeID, objectID = ctID, problem.ID
 	}
 
+	// A raw generic reference must name an object the creator can view.
+	if req.ProblemCode == "" && (contentTypeID != 0 || objectID != 0) &&
+		resolveTicketLinkedItem(c, contentTypeID, objectID).Type == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "linked item not found"})
+		return
+	}
+
 	var ticketID uint
 	err := db.DB.Transaction(func(tx *gorm.DB) error {
 		now := time.Now()
@@ -264,7 +271,7 @@ func TicketDetail(c *gin.Context) {
 	}
 
 	// Build linked item info (problem or contest)
-	linked := resolveTicketLinkedItem(ticket.ContentTypeID, ticket.ObjectID)
+	linked := resolveTicketLinkedItem(c, ticket.ContentTypeID, ticket.ObjectID)
 	var linkedItem map[string]interface{}
 	if linked.Type != "" {
 		linkedItem = map[string]interface{}{
@@ -337,7 +344,9 @@ func (l ticketLinkedItem) LinkedPath() string {
 // content_type/object_id pair. The type comes from django_content_type's
 // app_label/model: ids depend on migration order, so they must never be
 // hardcoded.
-func resolveTicketLinkedItem(contentTypeID, objectID uint) ticketLinkedItem {
+// It returns the empty item when the request user cannot view the object, so
+// the same rule governs attaching a link and revealing one.
+func resolveTicketLinkedItem(c *gin.Context, contentTypeID, objectID uint) ticketLinkedItem {
 	if contentTypeID == 0 || objectID == 0 {
 		return ticketLinkedItem{}
 	}
@@ -348,13 +357,14 @@ func resolveTicketLinkedItem(contentTypeID, objectID uint) ticketLinkedItem {
 	switch ct.Model {
 	case "problem":
 		var problem models.Problem
-		if err := db.DB.First(&problem, objectID).Error; err != nil {
+		if err := db.DB.Preload("Authors").Preload("Curators").Preload("Testers").
+			First(&problem, objectID).Error; err != nil || !auth.CanViewProblem(c, &problem) {
 			return ticketLinkedItem{}
 		}
 		return ticketLinkedItem{Type: "problem", ID: problem.ID, Code: problem.Code, Name: problem.Name}
 	case "contest":
 		var contest models.Contest
-		if err := db.DB.First(&contest, objectID).Error; err != nil {
+		if err := db.DB.First(&contest, objectID).Error; err != nil || !auth.CanViewContest(c, &contest) {
 			return ticketLinkedItem{}
 		}
 		return ticketLinkedItem{Type: "contest", ID: contest.ID, Code: contest.Key, Name: contest.Name}
@@ -494,7 +504,7 @@ func AdminTicketDetail(c *gin.Context) {
 		assigneeUsernames[i] = a.User.Username
 	}
 
-	linked := resolveTicketLinkedItem(ticket.ContentTypeID, ticket.ObjectID)
+	linked := resolveTicketLinkedItem(c, ticket.ContentTypeID, ticket.ObjectID)
 
 	c.JSON(http.StatusOK, gin.H{
 		"id":              ticket.ID,
@@ -722,7 +732,7 @@ func AdminTicketUpdate(c *gin.Context) {
 				c.JSON(http.StatusBadRequest, apiUserError("unknown linked_type"))
 				return
 			}
-			if resolveTicketLinkedItem(contentTypeID, linkedID).Type == "" {
+			if resolveTicketLinkedItem(c, contentTypeID, linkedID).Type == "" {
 				c.JSON(http.StatusBadRequest, apiUserError("linked item not found"))
 				return
 			}

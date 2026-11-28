@@ -110,6 +110,11 @@ func PasswordResetConfirm(c *gin.Context) {
 	if err := OneTimeTokens.Invalidate(tokenstore.KindPasswordReset, uid); err != nil {
 		// Best-effort: password already changed successfully.
 	}
+	// A reset is the recovery path after a compromise: end every existing
+	// session, as PasswordChange does.
+	if err := RefreshStore.RevokeAllForUser(uid); err != nil {
+		// Best-effort: password already changed successfully.
+	}
 
 	c.JSON(http.StatusOK, gin.H{"message": "Password reset successfully"})
 }

@@ -11,9 +11,10 @@ concurrency:
   group: ci-cd-${{ github.ref }}
   cancel-in-progress: true
 
+# Only the jobs that push or promote images get packages:write (see below);
+# test jobs run branch code and must not be able to move :latest.
 permissions:
   contents: read
-  packages: write
   actions: read # changes: find the last successful run
 
 env:
@@ -135,6 +136,9 @@ jobs:
   build-push-backend:
     needs: changes
     if: ${{ needs.changes.outputs.backend == 'true' && github.ref == 'refs/heads/main' }}
+    permissions:
+      contents: read
+      packages: write
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -185,6 +189,9 @@ jobs:
   build-push-web:
     needs: changes
     if: ${{ needs.changes.outputs.web == 'true' && github.ref == 'refs/heads/main' }}
+    permissions:
+      contents: read
+      packages: write
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -231,6 +238,9 @@ jobs:
   promote-backend:
     needs: [test-backend, build-push-backend]
     if: ${{ success() && needs.build-push-backend.result == 'success' }}
+    permissions:
+      contents: read
+      packages: write
     runs-on: ubuntu-latest
     steps:
       - uses: docker/setup-buildx-action@v3
@@ -245,6 +255,9 @@ jobs:
   promote-web:
     needs: [test-web, build-push-web]
     if: ${{ success() && needs.build-push-web.result == 'success' }}
+    permissions:
+      contents: read
+      packages: write
     runs-on: ubuntu-latest
     steps:
       - uses: docker/setup-buildx-action@v3

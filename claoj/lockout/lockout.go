@@ -4,6 +4,7 @@ package lockout
 import (
 	"context"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/redis/go-redis/v9"
@@ -12,6 +13,10 @@ import (
 const (
 	// MaxFailedAttempts before lockout
 	MaxFailedAttempts = 10
+
+	// MaxFailedAttemptsPerIP bounds one source across all usernames ("ip:"
+	// identifiers). It is high because a school network shares one address.
+	MaxFailedAttemptsPerIP = 100
 
 	// LockoutDuration is how long the account stays locked
 	LockoutDuration = 15 * time.Minute
@@ -69,7 +74,7 @@ func (r *Repository) IsLocked(ctx context.Context, identifier string) (bool, tim
 		return false, 0, err
 	}
 
-	if count >= MaxFailedAttempts {
+	if count >= limitFor(identifier) {
 		// Get TTL to determine remaining lockout time
 		ttl, err := r.client.TTL(ctx, key).Result()
 		if err != nil {
@@ -79,6 +84,13 @@ func (r *Repository) IsLocked(ctx context.Context, identifier string) (bool, tim
 	}
 
 	return false, 0, nil
+}
+
+func limitFor(identifier string) int64 {
+	if strings.HasPrefix(identifier, "ip:") {
+		return MaxFailedAttemptsPerIP
+	}
+	return MaxFailedAttempts
 }
 
 // GetRemainingAttempts returns the number of attempts remaining before lockout

@@ -43,15 +43,13 @@ func VerifyEmail(c *gin.Context) {
 		return
 	}
 
-	// Mark user as having verified email
-	err = db.DB.Transaction(func(tx *gorm.DB) error {
-		// Update user's email verification status
-		// Note: Django uses is_active for this purpose in some configurations
-		// We'll update a profile field or set is_active to true
-		return tx.Model(&models.AuthUser{}).Where("id = ?", uid).Update("is_active", true).Error
-	})
+	if isBannedAccount(uid) {
+		c.JSON(http.StatusBadRequest, apiUserError("invalid or expired verification token"))
+		return
+	}
 
-	if err != nil {
+	// Verification is what turns a new account's is_active on.
+	if err := db.DB.Model(&models.AuthUser{}).Where("id = ?", uid).Update("is_active", true).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, apiUserError("failed to verify email"))
 		return
 	}
@@ -108,6 +106,13 @@ func ResendVerification(c *gin.Context) {
 		return
 	}
 
+	// A banned account is inactive but not awaiting verification; answer like
+	// the unknown-email case so the ban isn't revealed.
+	if isBannedAccount(user.ID) {
+		c.JSON(http.StatusOK, gin.H{"message": "If the email exists and is not verified, a verification link has been sent"})
+		return
+	}
+
 	// Invalidate any existing tokens for this user
 	if err := authHandlers.OneTimeTokens.Invalidate(tokenstore.KindEmailVerify, user.ID); err != nil {
 		// Best-effort cleanup; proceed to issue a new token regardless.
@@ -139,6 +144,19 @@ func ResendVerification(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{"message": "Verification email sent. Please check your inbox."})
+}
+
+// isBannedAccount reports whether the user's inactive state comes from a ban
+// (service/user BanUser sets ban_reason and is_unlisted) rather than from a
+// pending email verification. A lookup error counts as banned (fail closed).
+// ponytail: an admin deactivation without a ban reason leaves no marker, so it
+// can still be undone by verification; give deactivation its own flag if that matters.
+func isBannedAccount(userID uint) bool {
+	var n int64
+	err := db.DB.Model(&models.Profile{}).
+		Where("user_id = ? AND ((ban_reason IS NOT NULL AND ban_reason <> '') OR is_unlisted = ?)", userID, true).
+		Count(&n).Error
+	return err != nil || n > 0
 }
 
 // sendVerificationEmail is a test seam around the real SMTP helper.

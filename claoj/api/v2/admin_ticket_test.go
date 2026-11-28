@@ -145,6 +145,8 @@ func TestAdminTicketDetailLinkedItem(t *testing.T) {
 func TestTicketDetailUserSideStillResolvesLinkedItem(t *testing.T) {
 	f := setupAdminTickets(t)
 	p := f.problem(t, "p1", "Two Sum")
+	// Linked items are shown only when the viewer may see them.
+	require.NoError(t, db.DB.Model(&p).Update("is_public", true).Error)
 	tk := f.ticket(t, "user ticket", f.problemCT.ID, p.ID)
 	tk.UserID = f.plainProfile.ID
 	require.NoError(t, db.DB.Save(&tk).Error)

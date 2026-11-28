@@ -10,15 +10,18 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
 	authHandlers "github.com/CLAOJ/claoj/api/v2/auth"
 	"github.com/CLAOJ/claoj/auth"
 	"github.com/CLAOJ/claoj/auth/tokenstore"
+	"github.com/CLAOJ/claoj/cache"
 	"github.com/CLAOJ/claoj/config"
 	"github.com/CLAOJ/claoj/cookie"
 	"github.com/CLAOJ/claoj/db"
+	"github.com/CLAOJ/claoj/lockout"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/gin-gonic/gin"
 	"github.com/pquerna/otp/totp"
@@ -341,6 +344,43 @@ func TotpDisable(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "TOTP disabled successfully"})
 }
 
+// secondFactorKey is the lockout bucket shared by TOTP and backup-code checks.
+// The password step already gates who can reach it, so a per-account budget
+// cannot be spent by an anonymous third party.
+func secondFactorKey(userID uint) string { return "2fa:" + strconv.FormatUint(uint64(userID), 10) }
+
+func secondFactorRepo() *lockout.Repository {
+	if cache.Client == nil {
+		return nil
+	}
+	return lockout.NewRepository(cache.Client)
+}
+
+// secondFactorLocked answers 429 once the account's wrong-code budget is spent.
+func secondFactorLocked(c *gin.Context, userID uint) bool {
+	repo := secondFactorRepo()
+	if repo == nil {
+		return false
+	}
+	if locked, ttl, _ := repo.IsLocked(c.Request.Context(), secondFactorKey(userID)); locked {
+		c.JSON(http.StatusTooManyRequests, gin.H{"error": "too many wrong codes, try again later", "retry_after": int(ttl.Seconds())})
+		return true
+	}
+	return false
+}
+
+func recordSecondFactorFailure(c *gin.Context, userID uint) {
+	if repo := secondFactorRepo(); repo != nil {
+		repo.RecordFailedAttempt(c.Request.Context(), secondFactorKey(userID))
+	}
+}
+
+func resetSecondFactor(c *gin.Context, userID uint) {
+	if repo := secondFactorRepo(); repo != nil {
+		repo.Reset(c.Request.Context(), secondFactorKey(userID))
+	}
+}
+
 // TotpVerifyRequest - POST /api/v2/auth/totp/verify
 // Verifies TOTP code during login
 type TotpVerifyRequest struct {
@@ -367,6 +407,9 @@ func TotpVerify(c *gin.Context) {
 		c.JSON(http.StatusUnauthorized, apiUserError("login expired, enter your password again"))
 		return
 	}
+	if secondFactorLocked(c, user.ID) {
+		return
+	}
 
 	// The v2 device, else the key v1 stored (2FA set up on the old site).
 	var secret string
@@ -388,9 +431,11 @@ func TotpVerify(c *gin.Context) {
 	// Verify TOTP code
 	valid := totp.Validate(req.Code, secret)
 	if !valid {
+		recordSecondFactorFailure(c, user.ID)
 		c.JSON(http.StatusUnauthorized, apiUserError("invalid TOTP code"))
 		return
 	}
+	resetSecondFactor(c, user.ID)
 
 	// Finalise the session: generate tokens, persist the refresh token, and
 	// plant the httpOnly auth cookies the frontend authenticates with.
@@ -501,6 +546,9 @@ func TotpBackupVerify(c *gin.Context) {
 		c.JSON(http.StatusUnauthorized, apiUserError("login expired, enter your password again"))
 		return
 	}
+	if secondFactorLocked(c, user.ID) {
+		return
+	}
 
 	// Hash the provided code
 	hash := sha256.Sum256([]byte(req.Code))
@@ -509,9 +557,11 @@ func TotpBackupVerify(c *gin.Context) {
 	// Find unused backup code
 	var backupCode models.BackupCode
 	if err := db.DB.Where("user_id = ? AND code = ? AND used = ?", user.ID, codeHash, false).First(&backupCode).Error; err != nil {
+		recordSecondFactorFailure(c, user.ID)
 		c.JSON(http.StatusUnauthorized, apiUserError("invalid backup code"))
 		return
 	}
+	resetSecondFactor(c, user.ID)
 
 	// Mark code as used
 	backupCode.Used = true

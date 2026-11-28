@@ -1,6 +1,8 @@
 package auth
 
 import (
+	"time"
+
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/gin-gonic/gin"
@@ -76,8 +78,29 @@ func CanViewTestcases(c *gin.Context, p *models.Problem) bool {
 		return true
 	}
 	if p.TestcaseVisibilityMode == "C" {
-		var profile models.Profile
-		return db.DB.Select("current_contest_id").First(&profile, profileID).Error == nil && profile.CurrentContestID == nil
+		return !InContest(profileID)
 	}
 	return false
+}
+
+// InContest reports whether the profile is taking part in a contest: its
+// current-contest pointer is set, or it holds a live participation in a
+// contest running now. The pointer alone is not enough because ContestLeave
+// clears it while the participation keeps counting. Errors count as in-contest.
+// ponytail: running virtual participations without the pointer are not
+// counted; add real_start+duration windows if virtual leakage matters.
+func InContest(profileID uint) bool {
+	var profile models.Profile
+	if db.DB.Select("current_contest_id").First(&profile, profileID).Error != nil || profile.CurrentContestID != nil {
+		return true
+	}
+	var n int64
+	now := time.Now()
+	if db.DB.Table("judge_contestparticipation cp").
+		Joins("JOIN judge_contest ct ON ct.id = cp.contest_id").
+		Where("cp.user_id = ? AND cp.virtual = 0 AND ct.start_time <= ? AND ct.end_time > ?", profileID, now, now).
+		Count(&n).Error != nil {
+		return true
+	}
+	return n > 0
 }

@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/CLAOJ/claoj/auth"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/gin-gonic/gin"
@@ -64,6 +65,14 @@ func DailySubmissionStats(c *gin.Context) {
 // ProblemStats – GET /api/v2/stats/problem/:code
 func ProblemStats(c *gin.Context) {
 	code := c.Param("code")
+
+	// Same visibility gate as ProblemDetail: hidden problems are a 404.
+	var problem models.Problem
+	if err := db.DB.Preload("Authors").Preload("Curators").Preload("Testers").
+		Where("code = ?", code).First(&problem).Error; err != nil || !auth.CanViewProblem(c, &problem) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "problem not found"})
+		return
+	}
 
 	type StatusCount struct {
 		Result string `json:"result"`

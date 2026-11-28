@@ -62,17 +62,9 @@ func RequiredMiddleware() gin.HandlerFunc {
 
 		// Otherwise, treat as API token (64 hex character token)
 		if len(tokenString) == 64 && isHexString(tokenString) {
-			// Look up user by API token
-			var profile models.Profile
-			if err := db.DB.Where("api_token = ?", tokenString).First(&profile).Error; err != nil {
+			authUser, ok := apiTokenUser(tokenString)
+			if !ok {
 				c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "invalid API token"})
-				return
-			}
-
-			// Get auth user info
-			var authUser models.AuthUser
-			if err := db.DB.First(&authUser, profile.UserID).Error; err != nil {
-				c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "user not found"})
 				return
 			}
 
@@ -86,6 +78,21 @@ func RequiredMiddleware() gin.HandlerFunc {
 
 		c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "invalid token format"})
 	}
+}
+
+// apiTokenUser resolves a 64-hex API token to its account. API tokens never
+// expire, so a deactivated (banned, deleted, unverified) account must not
+// authenticate with one.
+func apiTokenUser(token string) (models.AuthUser, bool) {
+	var profile models.Profile
+	if err := db.DB.Where("api_token = ?", token).First(&profile).Error; err != nil {
+		return models.AuthUser{}, false
+	}
+	var authUser models.AuthUser
+	if err := db.DB.First(&authUser, profile.UserID).Error; err != nil || !authUser.IsActive {
+		return models.AuthUser{}, false
+	}
+	return authUser, true
 }
 
 // isHexString checks if a string contains only hexadecimal characters
@@ -117,14 +124,10 @@ func OptionalMiddleware() gin.HandlerFunc {
 				}
 			} else if len(tokenString) == 64 && isHexString(tokenString) {
 				// Try API token
-				var profile models.Profile
-				if err := db.DB.Where("api_token = ?", tokenString).First(&profile).Error; err == nil {
-					var authUser models.AuthUser
-					if err := db.DB.First(&authUser, profile.UserID).Error; err == nil {
-						c.Set("user_id", authUser.ID)
-						c.Set("username", authUser.Username)
-						c.Set("is_admin", authUser.IsSuperuser)
-					}
+				if authUser, ok := apiTokenUser(tokenString); ok {
+					c.Set("user_id", authUser.ID)
+					c.Set("username", authUser.Username)
+					c.Set("is_admin", authUser.IsSuperuser)
 				}
 			}
 		}
@@ -144,7 +147,9 @@ func AdminRequiredMiddleware() gin.HandlerFunc {
 		userID := uid.(uint)
 
 		var user models.AuthUser
-		if err := db.DB.Select("id", "is_staff", "is_superuser").First(&user, userID).Error; err != nil {
+		if err := db.DB.Select("id", "is_active", "is_staff", "is_superuser").First(&user, userID).Error; err != nil || !user.IsActive {
+			// A deactivated staff account keeps a valid JWT for up to its TTL;
+			// the admin surface must re-check is_active on every request.
 			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "user not found"})
 			return
 		}

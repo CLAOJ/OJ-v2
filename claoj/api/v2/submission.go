@@ -363,8 +363,7 @@ func viewerOutputPrefix(c *gin.Context, sub *models.Submission) *int {
 	if !ok {
 		return nil
 	}
-	var profile models.Profile
-	if db.DB.Select("current_contest_id").First(&profile, profileID).Error != nil || profile.CurrentContestID == nil {
+	if !auth.InContest(profileID) {
 		return nil
 	}
 	var cp models.ContestProblem

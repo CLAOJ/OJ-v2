@@ -345,6 +345,7 @@
     "ended": "Đã kết thúc",
     "joinContest": "Tham gia kỳ thi",
     "joinFailed": "Tham gia kỳ thi thất bại",
+    "accessCodePrompt": "Kỳ thi này yêu cầu mã truy cập:",
     "tags": "Thẻ",
     "organizers": "Ban tổ chức",
     "testing": "Chạy thử",

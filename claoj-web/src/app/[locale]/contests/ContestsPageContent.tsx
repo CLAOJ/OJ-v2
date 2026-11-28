@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { useRequireAuth } from '@/hooks/useRequireAuth';
 import api from '@/lib/api';
+import { joinContest } from '@/lib/contestJoin';
 import { Contest } from '@/types';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Badge } from '@/components/ui/Badge';
@@ -85,7 +86,7 @@ export default function ContestsPageContent({ initialTag = '' }: { initialTag?: 
     });
 
     const joinMutation = useMutation({
-        mutationFn: (key: string) => api.post(`/contest/${key}/join`),
+        mutationFn: (key: string) => joinContest(key, t('accessCodePrompt')),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['contests'] });
         },

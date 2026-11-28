@@ -93,6 +93,17 @@ func TestEvent_Auth(t *testing.T) {
 	assert.Equal(t, "P", loadSub(t).Status)
 }
 
+// Disabling a judge must revoke its write authority, not just hide it
+// (audit finding bridge/http.go:is-disabled-not-enforced-at-ingest).
+func TestEvent_DisabledJudgeRejected(t *testing.T) {
+	setupEventDB(t)
+	require.NoError(t, db.DB.Create(&models.Judge{Name: "disabled", AuthKey: "secret", Created: time.Now(), IsDisabled: true}).Error)
+	r := newEventRouter()
+	assert.Equal(t, http.StatusUnauthorized, post(t, r, "disabled", "secret", Packet{"name": "submission-acknowledged", "submission-id": 7}))
+	assert.Equal(t, http.StatusUnauthorized, post(t, r, "disabled", "secret", Packet{"name": "judge-status"}))
+	assert.Equal(t, "QU", loadSub(t).Status)
+}
+
 func TestEvent_MissingSubmissionIDIsBadRequest(t *testing.T) {
 	setupEventDB(t)
 	r := newEventRouter()

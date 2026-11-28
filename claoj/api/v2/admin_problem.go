@@ -198,6 +198,7 @@ func createProblemFromInput(c *gin.Context, input adminProblemCreateInput, org *
 	})
 	if err != nil {
 		if errors.Is(err, problem.ErrInvalidVisibilityMode) || errors.Is(err, problem.ErrInvalidLicense) ||
+			errors.Is(err, problem.ErrInvalidPdfURL) ||
 			errors.Is(err, problem.ErrInvalidSuggester) || errors.Is(err, problem.ErrFieldTooLong) ||
 			errors.Is(err, relations.ErrUnknownID) {
 			c.JSON(http.StatusBadRequest, apiClientError(err))

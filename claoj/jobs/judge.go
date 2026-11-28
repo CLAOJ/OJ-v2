@@ -1,6 +1,9 @@
 package jobs
 
 import (
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -41,6 +44,33 @@ func SetMockEnqueue(fn func(*asynq.Task, ...asynq.Option) (*asynq.TaskInfo, erro
 }
 
 func judgeTaskID(subID uint) string { return fmt.Sprintf("sub-%d", subID) }
+
+// signJudgeTask wraps a submission-request packet in the envelope judge agents
+// accept: {"packet": <raw>, "sig": hex(HMAC-SHA256(auth_key, raw))}, keyed by
+// the judge_judge row all agents share (config judge.name). Anyone else who can
+// write the queue can't forge a grading job. Without that row the task goes
+// out unsigned and agents refuse it, so a misconfiguration fails closed.
+func signJudgeTask(raw []byte) ([]byte, error) {
+	var key string
+	if config.C.Judge.Name != "" {
+		var j models.Judge
+		if err := db.DB.Select("auth_key").Where("name = ?", config.C.Judge.Name).First(&j).Error; err == nil {
+			key = j.AuthKey
+		}
+	}
+	sig := ""
+	if key != "" {
+		m := hmac.New(sha256.New, []byte(key))
+		m.Write(raw)
+		sig = hex.EncodeToString(m.Sum(nil))
+	} else {
+		log.Printf("jobs: judge %q has no auth key; judge task left unsigned and will be refused", config.C.Judge.Name)
+	}
+	return json.Marshal(struct {
+		Packet json.RawMessage `json:"packet"`
+		Sig    string          `json:"sig"`
+	}{raw, sig})
+}
 
 // BuildSubmissionRequest builds the DMOJ "submission-request" packet a judge
 // grades from. Ported from the old bridge.Server.Submit.
@@ -103,7 +133,11 @@ func EnqueueJudgeSubmission(subID uint) error {
 	if err != nil {
 		return err
 	}
-	payload, err := json.Marshal(pkt)
+	raw, err := json.Marshal(pkt)
+	if err != nil {
+		return err
+	}
+	payload, err := signJudgeTask(raw)
 	if err != nil {
 		return err
 	}

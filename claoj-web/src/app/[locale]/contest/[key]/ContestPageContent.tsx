@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { useConfirm } from '@/components/providers/ConfirmProvider';
 import api from '@/lib/api';
+import { joinContest as joinContestRequest } from '@/lib/contestJoin';
 import { ContestDetail, RankingResponse, ContestParticipation } from '@/types';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Badge } from '@/components/ui/Badge';
@@ -151,7 +152,7 @@ export default function ContestPageContent({ params, initial }: { params: Promis
 
     const { mutate: joinContest, isPending: isJoining } = useMutation({
         mutationFn: async () => {
-            await api.post(`/contest/${key}/join`);
+            await joinContestRequest(key, t('accessCodePrompt'));
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['contest', key] });

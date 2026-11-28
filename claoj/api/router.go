@@ -2,6 +2,9 @@
 package api
 
 import (
+	"net/http"
+	"strings"
+
 	"github.com/CLAOJ/claoj/api/v2"
 	adminHandlers "github.com/CLAOJ/claoj/api/v2/admin"
 	authHandlers "github.com/CLAOJ/claoj/api/v2/auth"
@@ -17,9 +20,29 @@ import (
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 )
 
+// maxJSONBody bounds any non-multipart request body.
+const maxJSONBody = 8 << 20
+
 // NewRouter creates and returns the fully configured Gin engine.
 func NewRouter() *gin.Engine {
 	r := gin.New()
+
+	// ClientIP drives lockout, rate limits and audit logs. Only the in-network
+	// nginx may name the client, through the single X-Real-IP value it sets;
+	// a forwarding header from any other peer is ignored.
+	_ = r.SetTrustedProxies([]string{"127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "::1/128", "fc00::/7"})
+	r.RemoteIPHeaders = []string{"X-Real-IP"}
+
+	// JSON bodies are buffered whole (and amplified) by binding, which reads
+	// the body whatever the Content-Type says, so cap every non-multipart body
+	// before any handler or the audit middleware reads it. Uploads are
+	// multipart and keep their own per-route limits.
+	r.Use(func(c *gin.Context) {
+		if !strings.HasPrefix(c.ContentType(), "multipart/") {
+			c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxJSONBody)
+		}
+		c.Next()
+	})
 
 	// Recovery middleware - recovers from panics
 	r.Use(middleware.RecoveryMiddleware())

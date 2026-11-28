@@ -36,11 +36,20 @@ func (s *UserService) BanUser(req BanUserRequest) error {
 		return err
 	}
 
-	return db.DB.Model(&profile).Updates(map[string]interface{}{
-		"is_unlisted": true,
-		"mute":        true,
-		"ban_reason":  req.Reason,
-	}).Error
+	// A ban must be enforced, not just recorded: deactivate the account (the
+	// login gate) and drop the non-expiring API token. UnbanUser reverses both.
+	return db.DB.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Model(&profile).Updates(map[string]interface{}{
+			"is_unlisted": true,
+			"mute":        true,
+			"ban_reason":  req.Reason,
+			"api_token":   gorm.Expr("NULL"),
+		}).Error; err != nil {
+			return err
+		}
+		return tx.Model(&models.AuthUser{}).Where("id = ?", profile.UserID).
+			Update("is_active", false).Error
+	})
 }
 
 // UnbanUser unbans a previously banned user. It also reactivates the account

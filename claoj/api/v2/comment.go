@@ -47,6 +47,29 @@ func commentPageLink(page string) (link, title string) {
 	return "/", page
 }
 
+// commentPageVisible returns a SQL predicate on judge_comment.page that keeps
+// only comments whose owning page the caller may view, using the same rules as
+// the page endpoints: the problem visibility filter, a published editorial
+// (or judge.see_private_solution), the contest visibility filter, and a
+// visible, already published blog post. Unknown page kinds are dropped.
+func commentPageVisible(c *gin.Context) (string, []any) {
+	probSQL, probArgs := auth.VisibleProblemFilterFor(c, "vp")
+	contSQL, contArgs := auth.VisibleContestFilterFor(c, "vc")
+	now := time.Now()
+	key := "SUBSTR(judge_comment.page, 3)"
+	solution := "vs.is_public = ? AND vs.publish_on <= ?"
+	solArgs := []any{true, now}
+	if auth.HasPerm(c, "judge.see_private_solution") {
+		solution, solArgs = "1 = 1", nil
+	}
+	sql := "((judge_comment.page LIKE 'p:%' AND EXISTS (SELECT 1 FROM judge_problem vp WHERE vp.code = " + key + " AND " + probSQL + "))" +
+		" OR (judge_comment.page LIKE 's:%' AND EXISTS (SELECT 1 FROM judge_problem vp JOIN judge_solution vs ON vs.problem_id = vp.id WHERE vp.code = " + key + " AND " + probSQL + " AND " + solution + "))" +
+		" OR (judge_comment.page LIKE 'c:%' AND EXISTS (SELECT 1 FROM judge_contest vc WHERE vc.`key` = " + key + " AND " + contSQL + "))" +
+		" OR (judge_comment.page LIKE 'b:%' AND EXISTS (SELECT 1 FROM judge_blogpost vb WHERE CAST(vb.id AS CHAR) = " + key + " AND vb.visible = ? AND vb.publish_on <= ?)))"
+	args := append(append(append(append(append([]any{}, probArgs...), probArgs...), solArgs...), contArgs...), true, now)
+	return sql, args
+}
+
 // CommentList - GET /api/v2/comments
 // Fetches comments for a specific page (e.g. ?page=p/aplusb)
 // Supports optional page_type filter: ?page_type=editorial,problem,blog
@@ -81,8 +104,9 @@ func CommentList(c *gin.Context) {
 		query = query.Where("page = ?", pageFilter)
 	}
 
-	// Filter out hidden comments
-	query = query.Where("hidden = ?", false)
+	// Filter out hidden comments and comments on pages the caller can't view.
+	visSQL, visArgs := commentPageVisible(c)
+	query = query.Where("hidden = ?", false).Where(visSQL, visArgs...)
 
 	if err := query.
 		Order("time DESC").
@@ -410,6 +434,11 @@ func CommentRevisionList(c *gin.Context) {
 			return
 		}
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "database error"})
+		return
+	}
+	// Same rule as the comment list: hidden comments are moderator-only.
+	if comment.Hidden && !auth.HasPerm(c, "judge.change_comment") {
+		c.JSON(http.StatusNotFound, gin.H{"error": "comment not found"})
 		return
 	}
 

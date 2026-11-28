@@ -1,6 +1,7 @@
 package events
 
 import (
+	"encoding/hex"
 	"encoding/json"
 	"log"
 	"net/http"
@@ -8,6 +9,7 @@ import (
 	"time"
 
 	"github.com/CLAOJ/claoj/auth"
+	"github.com/CLAOJ/claoj/config"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/gin-gonic/gin"
@@ -19,13 +21,22 @@ const (
 	pongWait       = 60 * time.Second
 	pingPeriod     = (pongWait * 9) / 10
 	maxMessageSize = 512
+
+	// maxSubscriptions caps the channels one connection may hold, so a client
+	// can't grow the hub's channel map without bound.
+	maxSubscriptions = 64
 )
 
 var upgrader = websocket.Upgrader{
 	ReadBufferSize:  1024,
 	WriteBufferSize: 1024,
-	// In production, tighten this to allow only the frontend origin
-	CheckOrigin: func(r *http.Request) bool { return true },
+	// Session cookies are cross-site capable, so a browser handshake must come
+	// from the site itself. No Origin means a non-browser client, which has no
+	// ambient cookies to ride.
+	CheckOrigin: func(r *http.Request) bool {
+		origin := r.Header.Get("Origin")
+		return origin == "" || origin == strings.TrimRight(config.C.App.SiteFullURL, "/")
+	},
 }
 
 // Client is a middleman between the websocket connection and the hub.
@@ -39,6 +50,20 @@ type Client struct {
 	seeAll    bool // judge.view_all_submission
 	// allowed reports whether this viewer may subscribe to a channel.
 	allowed func(channel string) bool
+	// subs is the set of channels this connection asked for (readPump only).
+	subs map[string]bool
+}
+
+// takeSlot records channel as subscribed unless the connection is at its cap.
+func (c *Client) takeSlot(channel string) bool {
+	if c.subs == nil {
+		c.subs = make(map[string]bool)
+	}
+	if !c.subs[channel] && len(c.subs) >= maxSubscriptions {
+		return false
+	}
+	c.subs[channel] = true
+	return true
 }
 
 // readPump pumps messages from the websocket connection to the hub.
@@ -68,8 +93,9 @@ func (c *Client) readPump() {
 		}
 		switch {
 		case req.Type == "unsubscribe":
+			delete(c.subs, req.Channel)
 			c.hub.subscribe <- subRequest{client: c, channel: req.Channel, on: false}
-		case req.Type == "subscribe" && c.allowed(req.Channel):
+		case req.Type == "subscribe" && c.allowed(req.Channel) && c.takeSlot(req.Channel):
 			c.hub.subscribe <- subRequest{client: c, channel: req.Channel, on: true}
 		}
 	}
@@ -146,8 +172,13 @@ func ServeWS(c *gin.Context) {
 //   - contest_<key>: viewers who may see that contest and its scoreboard
 func canSubscribe(c *gin.Context, channel string) bool {
 	switch {
-	case channel == "submissions", strings.HasPrefix(channel, "sub_"):
+	case channel == "submissions":
 		return true
+	case strings.HasPrefix(channel, "sub_"):
+		// Only the shape the submission page hands out: sub_ + 32 hex.
+		secret := strings.TrimPrefix(channel, "sub_")
+		_, err := hex.DecodeString(secret)
+		return len(secret) == 32 && err == nil
 	case strings.HasPrefix(channel, "contest_"):
 		var ct models.Contest
 		if db.DB.Where("`key` = ?", strings.TrimPrefix(channel, "contest_")).First(&ct).Error != nil {

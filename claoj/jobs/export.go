@@ -61,6 +61,15 @@ func HandleUserExportTask(ctx context.Context, t *asynq.Task) error {
 		return fmt.Errorf("failed to create exports directory: %w", err)
 	}
 
+	// Download refuses archives older than 24h, so drop them instead of letting them pile up.
+	if stale, _ := filepath.Glob(filepath.Join(exportsDir, "export_*.zip")); stale != nil {
+		for _, p := range stale {
+			if fi, err := os.Stat(p); err == nil && time.Since(fi.ModTime()) > 24*time.Hour {
+				os.Remove(p)
+			}
+		}
+	}
+
 	// Generate unique export filename
 	exportID := fmt.Sprintf("%d_%d", payload.UserID, time.Now().Unix())
 	zipPath := filepath.Join(exportsDir, fmt.Sprintf("export_%s.zip", exportID))
@@ -70,14 +79,10 @@ func HandleUserExportTask(ctx context.Context, t *asynq.Task) error {
 		return fmt.Errorf("failed to create export ZIP: %w", err)
 	}
 
-	// Update the profile with the export path and timestamp
-	exportURL := fmt.Sprintf("/api/v2/user/export/download/%s", exportID)
+	// Record the export time. notes is the admin-only staff note; never write it here.
 	if err := db.DB.Model(&models.Profile{}).
 		Where("user_id = ?", payload.UserID).
-		Updates(map[string]interface{}{
-			"data_last_downloaded": time.Now(),
-			"notes":                exportURL, // Store export URL in notes temporarily
-		}).Error; err != nil {
+		Update("data_last_downloaded", time.Now()).Error; err != nil {
 		return fmt.Errorf("failed to update export metadata: %w", err)
 	}
 

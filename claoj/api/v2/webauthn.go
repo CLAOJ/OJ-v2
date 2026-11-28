@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 
+	authHandlers "github.com/CLAOJ/claoj/api/v2/auth"
 	"github.com/CLAOJ/claoj/auth"
 	"github.com/CLAOJ/claoj/config"
 	"github.com/CLAOJ/claoj/cookie"
@@ -420,6 +421,9 @@ func WebAuthnFinishLogin(c *gin.Context) {
 	var user models.AuthUser
 	if err := db.DB.First(&user, uid).Error; err != nil {
 		c.JSON(http.StatusUnauthorized, apiUserError("user not found"))
+		return
+	}
+	if authHandlers.RejectInactive(c, user) {
 		return
 	}
 

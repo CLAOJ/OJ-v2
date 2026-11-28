@@ -108,20 +108,20 @@ func commitUpload(c *gin.Context, p uploadPurpose, finalName string) (string, bo
 		return "", false
 	}
 	ctx := c.Request.Context()
-	size, head, err := storage.Inspect(ctx, p.bucket, req.Key, 512)
+	obj, err := storage.Inspect(ctx, p.bucket, req.Key, 512)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, apiUserError("upload not found; please try again"))
 		return "", false
 	}
-	mime := http.DetectContentType(head)
+	mime := http.DetectContentType(obj.Head)
 	ext, allowed := p.types[mime]
-	if !allowed || size > p.maxBytes || size == 0 {
+	if !allowed || obj.Size > p.maxBytes || obj.Size == 0 {
 		_ = storage.Delete(ctx, p.bucket, req.Key)
 		c.JSON(http.StatusBadRequest, apiUserError("file is not an allowed type or is too large"))
 		return "", false
 	}
 	final := p.prefix + finalName + ext
-	if err := storage.Promote(ctx, p.bucket, req.Key, final, mime); err != nil {
+	if err := storage.Promote(ctx, p.bucket, obj, final, mime); err != nil {
 		c.JSON(http.StatusBadGateway, apiUserError("could not store upload"))
 		return "", false
 	}

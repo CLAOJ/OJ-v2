@@ -24,7 +24,22 @@ TIERVNOJ_IMAGE="${TIERVNOJ_IMAGE:-judge-judge1}"
 REDIS_CONTAINER="${REDIS_CONTAINER:-claoj_redis}"
 REDIS_DB="${REDIS_DB:-2}"
 
+GITHUB_RUNS_URL="${GITHUB_RUNS_URL:-https://api.github.com/repos/CLAOJ/OJ-v2/actions/workflows/ci-cd.yml/runs}"
+
 log() { printf '%s judge-updater: %s\n' "$(date -Is)" "$*"; }
+
+# ci_passed SHA: true only if a ci-cd run on main for exactly this commit
+# succeeded (test-judge runs whenever claoj-judge/ changes). Anything else,
+# including an unreachable API, means "not verified": we build and run this
+# source as root, so never guess.
+ci_passed() {
+    local body
+    body=$(curl -fsS --max-time 20 "$GITHUB_RUNS_URL?head_sha=$1&branch=main&status=success&per_page=1") || return 1
+    printf '%s' "$body" | grep -Eq '"total_count": *[1-9]'
+}
+
+# Sourced (by judge-updater.test.sh): only define the functions.
+[ "${BASH_SOURCE[0]}" = "$0" ] || return 0
 
 # 1. Latest judge source (sparse: only what the build needs).
 if [ ! -d "$SRC/.git" ]; then
@@ -39,6 +54,13 @@ fi
 sha=$(git -C "$SRC" rev-parse HEAD:claoj-judge)
 if [ -f "$STATE" ] && [ "$(cat "$STATE")" = "$sha" ]; then
     exit 0  # already running this source
+fi
+
+# Deploy only a main commit whose CI passed, not whatever main HEAD is.
+commit=$(git -C "$SRC" rev-parse HEAD)
+if ! ci_passed "$commit"; then
+    log "commit $commit has no successful ci-cd run on main (yet); not deploying"
+    exit 0
 fi
 
 # 2. Build the new agent image. This never touches the running container.
