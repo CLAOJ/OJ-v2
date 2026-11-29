@@ -618,7 +618,14 @@
     "usernameMinLength": "Username must be at least 3 characters",
     "passwordMinLength": "Password must be at least 6 characters",
     "confirmPasswordRequired": "Please confirm your password",
-    "passwordsDontMatch": "Passwords don't match"
+    "passwordsDontMatch": "Passwords don't match",
+    "setNewPasswordTitle": "Set a New Password",
+    "setNewPasswordDesc": "Choose a new password for your account.",
+    "newPassword": "New Password",
+    "passwordResetDoneTitle": "Password Updated",
+    "passwordResetDoneDesc": "Your password has been changed. You can now log in with it.",
+    "resetLinkInvalid": "This reset link is invalid or has expired. Request a new one.",
+    "requestNewLink": "Request a new link"
   },
   "Comments": {
     "title": "Comments",

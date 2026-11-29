@@ -13,9 +13,10 @@ import type { ApiError } from '@/lib/api';
 
 interface WebAuthnRegistrationFormProps {
     onSuccess?: () => void;
+    showNotice?: boolean;
 }
 
-export function WebAuthnRegistrationForm({ onSuccess }: WebAuthnRegistrationFormProps) {
+export function WebAuthnRegistrationForm({ onSuccess, showNotice = true }: WebAuthnRegistrationFormProps) {
     const t = useTranslations('Settings');
     const tc = useTranslations('Common');
     const [credentialName, setCredentialName] = useState('');
@@ -56,11 +57,13 @@ export function WebAuthnRegistrationForm({ onSuccess }: WebAuthnRegistrationForm
     if (!isRegistering) {
         return (
             <div className="space-y-4">
-                <Alert>
-                    <AlertDescription>
-                        {t('webauthnNotEnabled')}
-                    </AlertDescription>
-                </Alert>
+                {showNotice && (
+                    <Alert>
+                        <AlertDescription>
+                            {t('webauthnNotEnabled')}
+                        </AlertDescription>
+                    </Alert>
+                )}
                 <Button onClick={() => setIsRegistering(true)}>
                     <Key className="h-4 w-4 mr-2" />
                     {t('registerWebauthnCredential')}

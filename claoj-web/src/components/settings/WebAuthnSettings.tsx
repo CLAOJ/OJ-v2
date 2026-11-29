@@ -65,6 +65,8 @@ export default function WebAuthnSettings() {
                         {credentials && credentials.length > 0 && (
                             <CredentialList credentials={credentials} />
                         )}
+
+                        <WebAuthnRegistrationForm showNotice={false} />
                     </div>
                 )}
             </CardContent>

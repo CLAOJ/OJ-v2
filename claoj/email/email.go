@@ -15,6 +15,7 @@ import (
 	"net/smtp"
 	"net/textproto"
 	"strings"
+	texttemplate "text/template"
 	"time"
 
 	"github.com/CLAOJ/claoj/config"
@@ -33,6 +34,9 @@ type EmailData struct {
 	ValidFor  string
 	IPAddress string
 	Year      int
+	Intro     string
+	Notice    string
+	LogoURL   string
 }
 
 // SendEmail sends an email using SMTP configuration
@@ -137,178 +141,121 @@ func buildMessage(from, to, subject, bodyHTML, bodyText string) []byte {
 
 // SendVerificationEmail sends email verification email
 func SendVerificationEmail(to, username, verifyLink string) error {
-	data := EmailData{
-		SiteName: config.C.Email.FromName,
-		SiteURL:  config.C.App.SiteFullURL,
+	site := config.C.Email.FromName
+	return sendAction(to, "Verify your email - "+site, EmailData{
 		Username: username,
+		Intro:    "Thanks for registering on " + site + "! Confirm your email address to activate your account.",
 		Link:     verifyLink,
 		LinkText: "Verify Email",
 		ValidFor: "24 hours",
-		Year:     time.Now().Year(),
-	}
-
-	subject := "Verify your email - " + config.C.Email.FromName
-
-	htmlBody, err := renderTemplate(verificationTemplate, data)
-	if err != nil {
-		return err
-	}
-
-	textBody := fmt.Sprintf("Hello %s,\n\nPlease verify your email by clicking: %s\n\nThis link expires in 24 hours.\n\nThanks,\n%s",
-		username, verifyLink, config.C.Email.FromName)
-
-	return SendEmail(to, subject, htmlBody, textBody)
+		Notice:   "Didn't create an account? You can safely ignore this email.",
+	})
 }
 
 // SendEmailChangeEmail notifies one side of a pending email change. The new
 // address receives the confirmation link; the old address only gets a notice
 // (v1's email_change_notify template carries no link).
 func SendEmailChangeEmail(to, username, newEmail, link string, toNewAddress bool) error {
-	var subject, action, htmlAction, textAction string
-	if toNewAddress {
-		subject = "Confirm your new email - " + config.C.Email.FromName
-		action = "confirm"
-		htmlAction = fmt.Sprintf("<p><a href=\"%s\">Confirm this email change</a></p>", link)
-		textAction = "Open this link to confirm it: " + link
-	} else {
-		subject = "Email change requested - " + config.C.Email.FromName
-		// v1 notice: no link, no action required from the old address.
-		action = "requested"
-		htmlAction = "<p>If this was you, no further action is required.</p>"
-		textAction = "If this was you, no further action is required."
+	site := config.C.Email.FromName
+	d := EmailData{
+		Username: username,
+		Intro:    "A change of the email on your " + site + " account to " + newEmail + " was requested.",
+		Notice:   "Didn't request it? Ignore this email; your current address stays in place.",
 	}
-
-	htmlBody := fmt.Sprintf(`<!DOCTYPE html>
-<html>
-<body style="font-family: sans-serif; line-height: 1.6; color: #333;">
-  <h2>Hello %s,</h2>
-  <p>A change of the email on your %s account to <strong>%s</strong> was requested.</p>
-  %s
-  <p>If you did not request it, ignore this email; the current address stays in place.</p>
-</body>
-</html>`, username, config.C.Email.FromName, newEmail, htmlAction)
-
-	textBody := fmt.Sprintf("Hello %s,\n\nA change of your %s account email to %s was %s.\n%s\n\nIf you did not request it, ignore this email.\n\nThanks,\n%s",
-		username, config.C.Email.FromName, newEmail, action, textAction, config.C.Email.FromName)
-
-	return SendEmail(to, subject, htmlBody, textBody)
+	subject := "Email change requested - " + site
+	if toNewAddress {
+		subject = "Confirm your new email - " + site
+		d.Link, d.LinkText, d.ValidFor = link, "Confirm Email Change", "24 hours"
+	} else {
+		// v1 notice: no link, no action required from the old address.
+		d.Intro += " If this was you, no further action is required."
+	}
+	return sendAction(to, subject, d)
 }
 
 // SendPasswordResetEmail sends password reset email
 func SendPasswordResetEmail(to, username, resetLink string) error {
-	data := EmailData{
-		SiteName: config.C.Email.FromName,
-		SiteURL:  config.C.App.SiteFullURL,
+	return sendAction(to, "Password reset request - "+config.C.Email.FromName, EmailData{
 		Username: username,
+		Intro:    "We received a request to reset the password for your account. Click the button below to choose a new one.",
 		Link:     resetLink,
 		LinkText: "Reset Password",
 		ValidFor: "1 hour",
-		Year:     time.Now().Year(),
-	}
+		Notice:   "Didn't request a password reset? You can safely ignore this email. Your password will remain unchanged.",
+	})
+}
 
-	subject := "Password reset request - " + config.C.Email.FromName
+// sendAction fills the site fields, renders both parts and sends.
+func sendAction(to, subject string, d EmailData) error {
+	d.SiteName = config.C.Email.FromName
+	d.SiteURL = strings.TrimRight(config.C.App.SiteFullURL, "/")
+	d.LogoURL = d.SiteURL + "/static/claoj-logo-light.png"
+	d.Year = time.Now().Year()
 
-	htmlBody, err := renderTemplate(passwordResetTemplate, data)
-	if err != nil {
+	var html, text bytes.Buffer
+	if err := actionHTML.Execute(&html, d); err != nil {
 		return err
 	}
-
-	textBody := fmt.Sprintf("Hello %s,\n\nYou requested a password reset. Click here to reset: %s\n\nThis link expires in 1 hour.\n\nIf you didn't request this, please ignore this email.\n\nThanks,\n%s",
-		username, resetLink, config.C.Email.FromName)
-
-	return SendEmail(to, subject, htmlBody, textBody)
+	if err := actionText.Execute(&text, d); err != nil {
+		return err
+	}
+	return SendEmail(to, subject, html.String(), text.String())
 }
 
-// renderTemplate renders an HTML template with data
-func renderTemplate(tmpl string, data EmailData) (string, error) {
-	t, err := template.New("email").Parse(tmpl)
-	if err != nil {
-		return "", err
-	}
+var actionText = texttemplate.Must(texttemplate.New("text").Parse(`Hello {{.Username}},
 
-	var buf bytes.Buffer
-	if err := t.Execute(&buf, data); err != nil {
-		return "", err
-	}
+{{.Intro}}
+{{if .Link}}
+{{.LinkText}}: {{.Link}}
 
-	return buf.String(), nil
-}
+This link expires in {{.ValidFor}}.
+{{end}}
+{{.Notice}}
 
-// Email templates
-const verificationTemplate = `
-<!DOCTYPE html>
-<html>
+— {{.SiteName}}
+{{.SiteURL}}
+`))
+
+// Table layout + inline styles: Gmail/Outlook ignore <style> blocks, which
+// is why the old template's button text rendered blue on teal.
+var actionHTML = template.Must(template.New("html").Parse(`<!DOCTYPE html>
+<html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.6; color: #333; }
-    .container { max-width: 600px; margin: 0 auto; padding: 20px; }
-    .header { background: #009688; color: white; padding: 20px; text-align: center; }
-    .content { padding: 30px 20px; background: #f9f9f9; }
-    .button { display: inline-block; padding: 12px 30px; background: #009688; color: white; text-decoration: none; border-radius: 5px; margin: 20px 0; }
-    .footer { text-align: center; padding: 20px; color: #666; font-size: 12px; }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>{{.SiteName}}</title>
 </head>
-<body>
-  <div class="container">
-    <div class="header">
-      <h1>{{.SiteName}}</h1>
-    </div>
-    <div class="content">
-      <h2>Hello {{.Username}},</h2>
-      <p>Thank you for registering! Please verify your email address by clicking the button below:</p>
-      <p style="text-align: center;">
-        <a href="{{.Link}}" class="button">{{.LinkText}}</a>
-      </p>
-      <p>This link will expire in {{.ValidFor}}.</p>
-      <p>If you didn't create an account, you can safely ignore this email.</p>
-    </div>
-    <div class="footer">
-      <p>&copy; {{.Year}} {{.SiteName}}. All rights reserved.</p>
-      <p><a href="{{.SiteURL}}">{{.SiteURL}}</a></p>
-    </div>
-  </div>
+<body style="margin:0;padding:0;background:#eceff1;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;">{{.Intro}}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#eceff1;">
+<tr><td align="center" style="padding:32px 12px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;background:#ffffff;border-radius:10px;overflow:hidden;border:1px solid #c8ccd0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#212121;">
+    <tr><td align="center" style="background:#263238;padding:26px 24px;">
+      <a href="{{.SiteURL}}" style="text-decoration:none;"><img src="{{.LogoURL}}" width="150" alt="{{.SiteName}}" style="display:block;border:0;width:150px;height:auto;color:#ffffff;font-size:26px;font-weight:700;"></a>
+    </td></tr>
+    <tr><td style="padding:36px 36px 8px;">
+      <h1 style="margin:0 0 16px;font-size:20px;line-height:1.3;font-weight:600;color:#212121;">Hello {{.Username}},</h1>
+      <p style="margin:0 0 24px;font-size:15px;line-height:1.6;color:#37474f;">{{.Intro}}</p>
+      {{if .Link}}
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:0 auto 24px;">
+        <tr><td align="center" bgcolor="#009688" style="border-radius:6px;">
+          <a href="{{.Link}}" target="_blank" style="display:inline-block;padding:13px 32px;font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:6px;">{{.LinkText}}</a>
+        </td></tr>
+      </table>
+      <p style="margin:0 0 8px;font-size:13px;line-height:1.5;color:#546e7a;">Button not working? Copy and paste this link into your browser:</p>
+      <p style="margin:0 0 20px;padding:10px 12px;background:#f5f5f5;border:1px solid #c8ccd0;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:12px;line-height:1.5;word-break:break-all;"><a href="{{.Link}}" style="color:#0288d1;text-decoration:none;">{{.Link}}</a></p>
+      <p style="margin:0 0 24px;font-size:13px;color:#546e7a;">This link expires in <strong>{{.ValidFor}}</strong>.</p>
+      {{end}}
+      <p style="margin:0 0 28px;padding:12px 14px;background:#fff8e1;border-left:3px solid #ffa000;border-radius:4px;font-size:13px;line-height:1.5;color:#5d4037;">{{.Notice}}</p>
+    </td></tr>
+    <tr><td align="center" style="padding:20px 24px;background:#f5f5f5;border-top:1px solid #c8ccd0;font-size:12px;line-height:1.6;color:#78909c;">
+      &copy; {{.Year}} {{.SiteName}} &middot; <a href="{{.SiteURL}}" style="color:#0288d1;text-decoration:none;">{{.SiteURL}}</a><br>
+      This is an automated message, please do not reply.
+    </td></tr>
+  </table>
+</td></tr>
+</table>
 </body>
 </html>
-`
-
-const passwordResetTemplate = `
-<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="UTF-8">
-  <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.6; color: #333; }
-    .container { max-width: 600px; margin: 0 auto; padding: 20px; }
-    .header { background: #009688; color: white; padding: 20px; text-align: center; }
-    .content { padding: 30px 20px; background: #f9f9f9; }
-    .button { display: inline-block; padding: 12px 30px; background: #009688; color: white; text-decoration: none; border-radius: 5px; margin: 20px 0; }
-    .warning { background: #fff3cd; border: 1px solid #ffc107; padding: 15px; border-radius: 5px; margin: 20px 0; }
-    .footer { text-align: center; padding: 20px; color: #666; font-size: 12px; }
-  </style>
-</head>
-<body>
-  <div class="container">
-    <div class="header">
-      <h1>{{.SiteName}}</h1>
-    </div>
-    <div class="content">
-      <h2>Hello {{.Username}},</h2>
-      <p>You requested a password reset. Click the button below to reset your password:</p>
-      <p style="text-align: center;">
-        <a href="{{.Link}}" class="button">{{.LinkText}}</a>
-      </p>
-      <p>This link will expire in {{.ValidFor}}.</p>
-      <div class="warning">
-        <strong>Didn't request a password reset?</strong><br>
-        You can safely ignore this email. Your password will remain unchanged.
-      </div>
-    </div>
-    <div class="footer">
-      <p>&copy; {{.Year}} {{.SiteName}}. All rights reserved.</p>
-      <p><a href="{{.SiteURL}}">{{.SiteURL}}</a></p>
-    </div>
-  </div>
-</body>
-</html>
-`
+`))

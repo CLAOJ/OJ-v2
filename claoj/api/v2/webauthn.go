@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"strings"
 
 	authHandlers "github.com/CLAOJ/claoj/api/v2/auth"
 	"github.com/CLAOJ/claoj/auth"
@@ -55,9 +56,9 @@ func InitWebAuthn() error {
 
 // webauthnUser implements the webauthn.User interface
 type webauthnUser struct {
-	userID    uint
-	username  string
-	creds     []webauthn.Credential
+	userID   uint
+	username string
+	creds    []webauthn.Credential
 }
 
 func (u *webauthnUser) WebAuthnID() []byte {
@@ -104,14 +105,13 @@ func loadWebAuthnCredentials(authUserID uint) ([]webauthn.Credential, error) {
 
 	result := make([]webauthn.Credential, 0, len(creds))
 	for _, cred := range creds {
-		// Decode credential ID from base64
-		credID, err := base64.URLEncoding.DecodeString(cred.CredID)
+		// v2 stores padded base64url, v1 (py_webauthn) stored it unpadded.
+		credID, err := decodeB64URL(cred.CredID)
 		if err != nil {
 			continue // Skip invalid credentials
 		}
 
-		// Decode public key from base64
-		publicKey, err := base64.URLEncoding.DecodeString(cred.PublicKey)
+		publicKey, err := decodeB64URL(cred.PublicKey)
 		if err != nil {
 			continue // Skip invalid credentials
 		}
@@ -128,6 +128,11 @@ func loadWebAuthnCredentials(authUserID uint) ([]webauthn.Credential, error) {
 	}
 
 	return result, nil
+}
+
+// decodeB64URL accepts base64url with or without '=' padding.
+func decodeB64URL(s string) ([]byte, error) {
+	return base64.RawURLEncoding.DecodeString(strings.TrimRight(s, "="))
 }
 
 // WebAuthnBeginRegistrationRequest - POST /api/v2/auth/webauthn/register/begin
@@ -160,18 +165,8 @@ func WebAuthnBeginRegistration(c *gin.Context) {
 		return
 	}
 
-	// Check if WebAuthn is already enabled
-	var profile models.Profile
-	if err := db.DB.Where("user_id = ?", userID).First(&profile).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, apiUserError("database error"))
-		return
-	}
-
-	if profile.IsWebauthnEnabled {
-		c.JSON(http.StatusBadRequest, apiUserError("WebAuthn is already enabled. Disable it first to reconfigure."))
-		return
-	}
-
+	// Multiple passkeys per account are allowed (v1 parity); existing ones
+	// are excluded below so the same authenticator isn't registered twice.
 	// Load existing credentials
 	creds, err := loadWebAuthnCredentials(userID)
 	if err != nil {
@@ -186,7 +181,8 @@ func WebAuthnBeginRegistration(c *gin.Context) {
 	}
 
 	// Generate registration options
-	options, session, err := WebAuthnConfig.BeginRegistration(u)
+	options, session, err := WebAuthnConfig.BeginRegistration(u,
+		webauthn.WithExclusions(webauthn.Credentials(creds).CredentialDescriptors()))
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, apiError(fmt.Sprintf("failed to begin registration: %v", err)))
 		return
@@ -302,7 +298,7 @@ func WebAuthnFinishRegistration(c *gin.Context) {
 	cookieHelper.ClearWebAuthnRegistrationSession(c)
 
 	c.JSON(http.StatusOK, gin.H{
-		"message":   "WebAuthn credential registered successfully",
+		"message": "WebAuthn credential registered successfully",
 		"credential": gin.H{
 			"id":   newCred.ID,
 			"name": newCred.Name,
@@ -448,6 +444,15 @@ func WebAuthnFinishLogin(c *gin.Context) {
 		return
 	}
 
+	// The shared Django table has no column for the credential flags, so they
+	// load as false and go-webauthn rejects every synced passkey (BE=1) with
+	// "Backup Eligible flag inconsistency". Take BE from the response instead.
+	// ponytail: drops the BE-change check; persist flags if a column is ever added.
+	be := parsedResponse.Response.AuthenticatorData.Flags.HasBackupEligible()
+	for i := range u.creds {
+		u.creds[i].Flags.BackupEligible = be
+	}
+
 	// Validate the response
 	cred, err := WebAuthnConfig.ValidateLogin(u, session, parsedResponse)
 	if err != nil {
@@ -457,7 +462,7 @@ func WebAuthnFinishLogin(c *gin.Context) {
 
 	// Update counter
 	if err := db.DB.Model(&models.WebAuthnCredential{}).
-		Where("cred_id = ?", base64.URLEncoding.EncodeToString(cred.ID)).
+		Where("cred_id IN ?", []string{base64.URLEncoding.EncodeToString(cred.ID), base64.RawURLEncoding.EncodeToString(cred.ID)}).
 		Update("counter", int64(cred.Authenticator.SignCount)).Error; err != nil {
 		// Log error but don't fail login
 	}
@@ -506,10 +511,10 @@ func WebAuthnCredentialsList(c *gin.Context) {
 	result := make([]gin.H, len(creds))
 	for i, cred := range creds {
 		result[i] = gin.H{
-			"id":         cred.ID,
-			"name":       cred.Name,
-			"cred_id":    cred.CredID,
-			"counter":    cred.Counter,
+			"id":      cred.ID,
+			"name":    cred.Name,
+			"cred_id": cred.CredID,
+			"counter": cred.Counter,
 		}
 	}
 

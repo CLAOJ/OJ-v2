@@ -1,6 +1,7 @@
 package email
 
 import (
+	"bytes"
 	"io"
 	"mime"
 	"mime/multipart"
@@ -53,5 +54,20 @@ func TestBuildMessage_ParsesBack(t *testing.T) {
 	}
 	if len(want) != 0 {
 		t.Errorf("missing parts: %v", want)
+	}
+}
+
+func TestActionHTML_LinkLogoAndInlineButton(t *testing.T) {
+	var buf bytes.Buffer
+	d := EmailData{SiteName: "CLAOJ", SiteURL: "https://claoj.edu.vn", LogoURL: "https://claoj.edu.vn/static/claoj-logo-light.png",
+		Username: "u", Intro: "i", Link: "https://claoj.edu.vn/reset-password?token=ab", LinkText: "Reset Password", ValidFor: "1 hour", Notice: "n"}
+	if err := actionHTML.Execute(&buf, d); err != nil {
+		t.Fatal(err)
+	}
+	h := buf.String()
+	for _, want := range []string{`src="https://claoj.edu.vn/static/claoj-logo-light.png"`, `>https://claoj.edu.vn/reset-password?token=ab</a>`, `color:#ffffff;text-decoration:none`} {
+		if !strings.Contains(h, want) {
+			t.Errorf("missing %q", want)
+		}
 	}
 }

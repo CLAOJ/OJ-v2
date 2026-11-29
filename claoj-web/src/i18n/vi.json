@@ -618,7 +618,14 @@
     "usernameMinLength": "Tên đăng nhập phải có ít nhất 3 ký tự",
     "passwordMinLength": "Mật khẩu phải có ít nhất 6 ký tự",
     "confirmPasswordRequired": "Vui lòng xác nhận mật khẩu",
-    "passwordsDontMatch": "Mật khẩu xác nhận không khớp"
+    "passwordsDontMatch": "Mật khẩu xác nhận không khớp",
+    "setNewPasswordTitle": "Đặt mật khẩu mới",
+    "setNewPasswordDesc": "Chọn mật khẩu mới cho tài khoản của bạn.",
+    "newPassword": "Mật khẩu mới",
+    "passwordResetDoneTitle": "Đã cập nhật mật khẩu",
+    "passwordResetDoneDesc": "Mật khẩu của bạn đã được thay đổi. Bạn có thể đăng nhập bằng mật khẩu mới.",
+    "resetLinkInvalid": "Liên kết đặt lại không hợp lệ hoặc đã hết hạn. Hãy yêu cầu liên kết mới.",
+    "requestNewLink": "Yêu cầu liên kết mới"
   },
   "Comments": {
     "title": "Bình luận",
