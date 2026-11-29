@@ -47,7 +47,7 @@ export default function OrganizationBlogCreatePage() {
         },
         onSuccess: (data) => {
             toast.success(t('created'));
-            router.push(`/post/${data.blog_post.slug}`);
+            router.push(`/post/${data.blog_post.id}-${data.blog_post.slug}`);
         },
         onError: (error) => {
             toast.error(isAxiosError(error) ? error.response?.data?.error : tCommon('error'));
