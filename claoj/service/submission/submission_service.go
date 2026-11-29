@@ -104,6 +104,8 @@ type ListSubmissionsRequest struct {
 	Result      string
 	Status      string
 	Language    string // judge_language.key or judge_language.name
+	// Scope narrows the rows (admin: only submissions the caller may see).
+	Scope func(*gorm.DB) *gorm.DB
 }
 
 // ListSubmissionsResponse holds the response for listing submissions.
@@ -166,6 +168,9 @@ func (s *SubmissionService) ListSubmissions(req ListSubmissionsRequest) (*ListSu
 			Joins("JOIN judge_language ON judge_language.id = judge_submission.language_id")
 	}
 	filter := func(q *gorm.DB) *gorm.DB {
+		if req.Scope != nil {
+			q = req.Scope(q)
+		}
 		if req.Username != "" {
 			q = q.Where("auth_user.username = ?", req.Username)
 		}
@@ -190,6 +195,8 @@ func (s *SubmissionService) ListSubmissions(req ListSubmissionsRequest) (*ListSu
 	countQ := db.DB.Model(&models.Submission{})
 	if filtered {
 		countQ = filter(joined())
+	} else if req.Scope != nil {
+		countQ = req.Scope(countQ)
 	}
 	if err := countQ.Count(&total).Error; err != nil {
 		return nil, err

@@ -34,7 +34,7 @@ func TestAdminClassList_ShapeAndSearch(t *testing.T) {
 	require.NoError(t, db.DB.Create(&alpha).Error)
 	require.NoError(t, db.DB.Create(&beta).Error)
 
-	w := doRequest(authedRouter(1, http.MethodGet, "/admin/classes", AdminClassList),
+	w := doRequest(superRouter(1, http.MethodGet, "/admin/classes", AdminClassList),
 		http.MethodGet, "/admin/classes?search=alp", "")
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 
@@ -54,7 +54,7 @@ func TestAdminClassList_ShapeAndSearch(t *testing.T) {
 	require.EqualValues(t, org.ID, body.Data[0]["organization_id"])
 	require.Equal(t, "org-a", body.Data[0]["organization_name"])
 
-	w = doRequest(authedRouter(1, http.MethodGet, "/admin/classes", AdminClassList),
+	w = doRequest(superRouter(1, http.MethodGet, "/admin/classes", AdminClassList),
 		http.MethodGet, "/admin/classes", "")
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))

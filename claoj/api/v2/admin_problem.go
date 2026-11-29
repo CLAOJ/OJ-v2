@@ -2,6 +2,7 @@ package v2
 
 import (
 	"errors"
+	"gorm.io/gorm"
 	"net/http"
 	"strconv"
 	"strings"
@@ -40,6 +41,8 @@ func AdminProblemList(c *gin.Context) {
 		Order:    c.Query("order"),
 		Creator:  strings.TrimSpace(c.Query("creator")),
 		Year:     year,
+		// v1 ProblemAdmin.get_queryset: only problems the caller may edit.
+		Scope: func(q *gorm.DB) *gorm.DB { return auth.ScopeEditableProblems(c, q, "judge_problem.id") },
 	})
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))

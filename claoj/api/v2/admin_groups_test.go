@@ -2,6 +2,7 @@ package v2
 
 import (
 	"bytes"
+	"github.com/CLAOJ/claoj/auth"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -81,6 +82,15 @@ func authedRouter(userID uint, method, path string, handler gin.HandlerFunc) *gi
 		handler(c)
 	})
 	return router
+}
+
+// superRouter is authedRouter with a superuser access cached on the context,
+// for tests about response shape rather than permission scoping.
+func superRouter(userID uint, method, path string, handler gin.HandlerFunc) *gin.Engine {
+	return authedRouter(userID, method, path, func(c *gin.Context) {
+		c.Set("django_access", &auth.UserAccess{UserID: userID, IsActive: true, IsStaff: true, IsSuperuser: true})
+		handler(c)
+	})
 }
 
 func doRequest(router *gin.Engine, method, target, body string) *httptest.ResponseRecorder {
@@ -201,4 +211,3 @@ func TestAdminGroupMutations_Superuser_NotBlockedByGate(t *testing.T) {
 		require.Equal(t, http.StatusNoContent, w.Code, "body: %s", w.Body.String())
 	})
 }
-

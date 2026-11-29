@@ -2,6 +2,7 @@
 package contest
 
 import (
+	"gorm.io/gorm"
 	"time"
 
 	"github.com/CLAOJ/claoj/models"
@@ -212,6 +213,8 @@ type ListContestsRequest struct {
 	Sort     string    // whitelisted column name; empty = start_time
 	Order    string    // "asc" | "desc"; empty = desc
 	Now      time.Time // zero = time.Now(); tests pin it
+	// Scope narrows the rows (admin: only contests the caller may edit).
+	Scope func(*gorm.DB) *gorm.DB
 }
 
 // ListContestsResponse holds the response for listing contests.

@@ -81,7 +81,7 @@ func TestAdminPointsVoteList_MappingSearchFilter(t *testing.T) {
 		Total int64            `json:"total"`
 	}
 	call := func(query string) {
-		w := doRequest(authedRouter(1, http.MethodGet, "/admin/points-votes", AdminPointsVoteList),
+		w := doRequest(superRouter(1, http.MethodGet, "/admin/points-votes", AdminPointsVoteList),
 			http.MethodGet, "/admin/points-votes"+query, "")
 		require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
@@ -182,7 +182,7 @@ func TestAdminClassCRUD_MapsRemainingColumns(t *testing.T) {
 	createBody := `{"name":"Class A","organization_id":` + itoa(uint(org.ID)) +
 		`,"description":"desc","access_code":"` + code + `","is_active":true,"admin_ids":[` +
 		itoa(uint(teacher.ID)) + `],"member_ids":[` + itoa(uint(student.ID)) + `]}`
-	w := doRequest(authedRouter(1, http.MethodPost, "/admin/classes", AdminClassCreate),
+	w := doRequest(superRouter(1, http.MethodPost, "/admin/classes", AdminClassCreate),
 		http.MethodPost, "/admin/classes", createBody)
 	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
 
@@ -198,12 +198,12 @@ func TestAdminClassCRUD_MapsRemainingColumns(t *testing.T) {
 	require.Equal(t, "teacher", created.Class["admins"].([]any)[0].(map[string]any)["username"])
 	require.Len(t, created.Class["members"], 1)
 
-	w = doRequest(authedRouter(1, http.MethodGet, "/admin/class/:id", AdminClassDetail),
+	w = doRequest(superRouter(1, http.MethodGet, "/admin/class/:id", AdminClassDetail),
 		http.MethodGet, "/admin/class/"+itoa(classID), "")
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 
 	updateBody := `{"name":"Class B","description":"desc2","access_code":"ZZZ","member_ids":[]}`
-	w = doRequest(authedRouter(1, http.MethodPatch, "/admin/class/:id", AdminClassUpdate),
+	w = doRequest(superRouter(1, http.MethodPatch, "/admin/class/:id", AdminClassUpdate),
 		http.MethodPatch, "/admin/class/"+itoa(classID), updateBody)
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	var updated struct {
@@ -216,7 +216,7 @@ func TestAdminClassCRUD_MapsRemainingColumns(t *testing.T) {
 	require.Empty(t, updated.Class["members"])
 	require.Len(t, updated.Class["admins"], 1)
 
-	w = doRequest(authedRouter(1, http.MethodDelete, "/admin/class/:id", AdminClassDelete),
+	w = doRequest(superRouter(1, http.MethodDelete, "/admin/class/:id", AdminClassDelete),
 		http.MethodDelete, "/admin/class/"+itoa(classID), "")
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	var count int64
@@ -236,6 +236,14 @@ func TestAdminClassCRUD_Gates(t *testing.T) {
 	require.Equal(t, http.StatusForbidden, w.Code, w.Body.String())
 
 	grantLeftoverPerm(t, staff.ID, "add_class")
+	r = leftoversRouter(staff.ID, http.MethodPost, "/admin/classes", []gin.HandlerFunc{auth.RequirePerm("judge.add_class")}, AdminClassCreate)
+	w = doRequest(r, http.MethodPost, "/admin/classes", body)
+	require.Equal(t, http.StatusForbidden, w.Code, "add_class alone: not an admin of the organization: %s", w.Body.String())
+
+	// v1 also requires administering the class's organization.
+	profile := models.Profile{UserID: staff.ID, Timezone: "UTC"}
+	require.NoError(t, db.DB.Omit(clause.Associations).Create(&profile).Error)
+	require.NoError(t, db.DB.Exec("INSERT INTO judge_organization_admins (organization_id, profile_id) VALUES (?, ?)", org.ID, profile.ID).Error)
 	r = leftoversRouter(staff.ID, http.MethodPost, "/admin/classes", []gin.HandlerFunc{auth.RequirePerm("judge.add_class")}, AdminClassCreate)
 	w = doRequest(r, http.MethodPost, "/admin/classes", body)
 	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())

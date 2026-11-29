@@ -45,7 +45,7 @@ func TestAdminLanguageLimitList_ReturnsSlimSnakeCaseRows(t *testing.T) {
 		ProblemID: problem.ID, LanguageID: lang.ID, TimeLimit: 1.5, MemoryLimit: 262144,
 	}).Error)
 
-	router := authedRouter(1, http.MethodGet, "/admin/language-limits", AdminLanguageLimitList)
+	router := superRouter(1, http.MethodGet, "/admin/language-limits", AdminLanguageLimitList)
 	w := doRequest(router, http.MethodGet, "/admin/language-limits?page=1&page_size=20", "")
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 

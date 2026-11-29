@@ -2,6 +2,7 @@ package v2
 
 import (
 	"errors"
+	"gorm.io/gorm"
 	"net/http"
 	"strings"
 	"time"
@@ -69,6 +70,8 @@ func AdminContestList(c *gin.Context) {
 		Status:   c.Query("status"),
 		Sort:     c.Query("sort"),
 		Order:    c.Query("order"),
+		// v1 ContestAdmin.get_queryset: only contests the caller may edit.
+		Scope: func(q *gorm.DB) *gorm.DB { return auth.ScopeEditableContests(c, q, "judge_contest.id") },
 	})
 	if err != nil {
 		if errors.Is(err, contest.ErrInvalidStatus) {

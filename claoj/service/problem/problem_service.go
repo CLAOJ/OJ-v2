@@ -161,6 +161,8 @@ type ListProblemsRequest struct {
 	Order    string // "asc" | "desc"; empty = desc
 	Creator  string // author username (exact match)
 	Year     int    // problem.date calendar year; 0 = any
+	// Scope narrows the rows (admin: only problems the caller may edit).
+	Scope func(*gorm.DB) *gorm.DB
 }
 
 // ListProblemsResponse holds the response for listing problems.
@@ -214,6 +216,9 @@ func (s *ProblemService) ListProblems(req ListProblemsRequest) (*ListProblemsRes
 	}
 
 	filter := func(q *gorm.DB) *gorm.DB {
+		if req.Scope != nil {
+			q = req.Scope(q)
+		}
 		if req.Search != "" {
 			p := db.ContainsPattern(req.Search)
 			q = q.Where("(judge_problem.code LIKE ? ESCAPE '!' OR judge_problem.name LIKE ? ESCAPE '!')", p, p)

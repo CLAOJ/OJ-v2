@@ -24,7 +24,8 @@ func AdminPointsVoteList(c *gin.Context) {
 	search := strings.TrimSpace(c.Query("search"))
 
 	build := func() *gorm.DB {
-		query := db.DB.Model(&models.ProblemPointsVote{})
+		// v1 ProblemPointsVoteAdmin: votes on problems the caller may edit.
+		query := scopeEditableProblems(c, "problem_id")(db.DB.Model(&models.ProblemPointsVote{}))
 		if code != "" {
 			query = query.Where("problem_id IN (SELECT id FROM judge_problem WHERE code = ?)", code)
 		}

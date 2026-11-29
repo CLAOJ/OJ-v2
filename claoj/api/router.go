@@ -229,8 +229,8 @@ func NewRouter() *gin.Engine {
 			admin.GET("/admin/problem/:code/diff", auth.RequireProblemEdit(), v2.AdminProblemSubmissionDiff)
 
 			// Solutions
-			admin.GET("/admin/solutions", auth.RequireAnyPerm("judge.view_solution", "judge.change_solution"), v2.AdminSolutionList)
-			admin.GET("/admin/solution/:id", auth.RequireAnyPerm("judge.view_solution", "judge.change_solution"), v2.AdminSolutionDetail)
+			admin.GET("/admin/solutions", auth.RequireAnyPerm("judge.edit_own_problem", "judge.edit_all_problem", "judge.edit_public_problem"), v2.AdminSolutionList)
+			admin.GET("/admin/solution/:id", auth.RequireAnyPerm("judge.edit_own_problem", "judge.edit_all_problem", "judge.edit_public_problem"), v2.AdminSolutionDetail)
 			admin.POST("/admin/solutions", v2.AdminSolutionCreate)
 			admin.PATCH("/admin/solution/:id", v2.AdminSolutionUpdate)
 			admin.DELETE("/admin/solution/:id", v2.AdminSolutionDelete)
@@ -254,7 +254,7 @@ func NewRouter() *gin.Engine {
 			admin.PATCH("/admin/class/:id", auth.RequirePerm("judge.change_class"), v2.AdminClassUpdate)
 			admin.DELETE("/admin/class/:id", auth.RequirePerm("judge.delete_class"), v2.AdminClassDelete)
 			// Read-only v1 screens (ProblemPointsVoteAdmin / OrganizationRequestAdmin)
-			admin.GET("/admin/points-votes", auth.RequireAnyPerm("judge.view_problempointsvote", "judge.change_problempointsvote"), v2.AdminPointsVoteList)
+			admin.GET("/admin/points-votes", auth.RequireAnyPerm("judge.view_problempointsvote", "judge.edit_own_problem", "judge.edit_all_problem"), v2.AdminPointsVoteList)
 			admin.GET("/admin/organization-requests", auth.RequireAnyPerm("judge.view_organizationrequest", "judge.change_organizationrequest"), v2.AdminOrganizationRequestList)
 			// Comment locks (v1 judge_commentlock)
 			admin.GET("/admin/comment-locks", auth.RequireAnyPerm("judge.view_commentlock", "judge.change_commentlock"), v2.AdminCommentLockList)
@@ -297,11 +297,11 @@ func NewRouter() *gin.Engine {
 			admin.DELETE("/admin/language/:id", v2.AdminLanguageDelete)
 
 			// Language Limits Admin
-			admin.GET("/admin/language-limits", auth.RequireAnyPerm("judge.view_languagelimit", "judge.change_languagelimit"), v2.AdminLanguageLimitList)
-			admin.GET("/admin/language-limit/:id", auth.RequireAnyPerm("judge.view_languagelimit", "judge.change_languagelimit"), v2.AdminLanguageLimitDetail)
-			admin.POST("/admin/language-limits", auth.RequirePerm("judge.add_languagelimit"), v2.AdminLanguageLimitCreate)
-			admin.PATCH("/admin/language-limit/:id", auth.RequirePerm("judge.change_languagelimit"), v2.AdminLanguageLimitUpdate)
-			admin.DELETE("/admin/language-limit/:id", auth.RequirePerm("judge.delete_languagelimit"), v2.AdminLanguageLimitDelete)
+			admin.GET("/admin/language-limits", auth.RequireAnyPerm("judge.edit_own_problem", "judge.edit_all_problem", "judge.edit_public_problem"), v2.AdminLanguageLimitList)
+			admin.GET("/admin/language-limit/:id", auth.RequireAnyPerm("judge.edit_own_problem", "judge.edit_all_problem", "judge.edit_public_problem"), v2.AdminLanguageLimitDetail)
+			admin.POST("/admin/language-limits", auth.RequireAnyPerm("judge.edit_own_problem", "judge.edit_all_problem", "judge.edit_public_problem"), v2.AdminLanguageLimitCreate)
+			admin.PATCH("/admin/language-limit/:id", auth.RequireAnyPerm("judge.edit_own_problem", "judge.edit_all_problem", "judge.edit_public_problem"), v2.AdminLanguageLimitUpdate)
+			admin.DELETE("/admin/language-limit/:id", auth.RequireAnyPerm("judge.edit_own_problem", "judge.edit_all_problem", "judge.edit_public_problem"), v2.AdminLanguageLimitDelete)
 
 			// Blog Posts Admin
 			admin.GET("/admin/blog-posts", auth.RequireAnyPerm("judge.view_blogpost", "judge.change_blogpost", "judge.edit_all_post"), v2.AdminBlogPostList)

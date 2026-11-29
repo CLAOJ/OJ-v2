@@ -1,6 +1,7 @@
 package v2
 
 import (
+	"github.com/CLAOJ/claoj/auth"
 	"net/http"
 	"strconv"
 	"strings"
@@ -43,6 +44,18 @@ func classDetail(class *models.Class) gin.H {
 		"admins":            classProfilesRefs(class.Admins),
 		"members":           classProfilesRefs(class.Members),
 	}
+}
+
+// loadScopedClass is loadClass limited to classes the caller administers
+// (directly or through the organization) unless edit_all_organization:
+// v1 ClassAdmin.get_queryset / has_change_permission.
+func loadScopedClass(c *gin.Context, id string) (*models.Class, bool) {
+	if !auth.InScope(db.DB.Table("judge_class"), func(q *gorm.DB) *gorm.DB {
+		return auth.ScopeAdminClasses(c, q, "judge_class.id", "judge_class.organization_id")
+	}, "judge_class.id", id) {
+		return nil, false
+	}
+	return loadClass(id)
 }
 
 func loadClass(id string) (*models.Class, bool) {
@@ -104,7 +117,7 @@ func AdminClassList(c *gin.Context) {
 	search := strings.TrimSpace(c.Query("search"))
 	orgID := strings.TrimSpace(c.Query("organization_id"))
 	build := func() *gorm.DB {
-		q := db.DB.Model(&models.Class{})
+		q := auth.ScopeAdminClasses(c, db.DB.Model(&models.Class{}), "judge_class.id", "judge_class.organization_id")
 		if search != "" {
 			pattern := db.ContainsPattern(search)
 			q = q.Where("name LIKE ? ESCAPE '!' OR slug LIKE ? ESCAPE '!'", pattern, pattern)
@@ -198,7 +211,7 @@ func AdminClassDetail(c *gin.Context) {
 	if !ok {
 		return
 	}
-	class, found := loadClass(id)
+	class, found := loadScopedClass(c, id)
 	if !found {
 		c.JSON(http.StatusNotFound, apiUserError("class not found"))
 		return
@@ -237,6 +250,13 @@ func AdminClassCreate(c *gin.Context) {
 	var org models.Organization
 	if err := db.DB.First(&org, req.OrganizationID).Error; err != nil {
 		c.JSON(http.StatusBadRequest, apiUserError("organization not found"))
+		return
+	}
+	// v1 ClassAdmin.has_add_permission: only into organizations you administer.
+	if !auth.InScope(db.DB.Table("judge_organization"), func(q *gorm.DB) *gorm.DB {
+		return auth.ScopeAdminOrganizations(c, q, "judge_organization.id")
+	}, "judge_organization.id", org.ID) {
+		c.JSON(http.StatusForbidden, apiUserError("you do not administer this organization"))
 		return
 	}
 	var existing int64
@@ -306,7 +326,7 @@ func AdminClassUpdate(c *gin.Context) {
 	if !ok {
 		return
 	}
-	class, found := loadClass(id)
+	class, found := loadScopedClass(c, id)
 	if !found {
 		c.JSON(http.StatusNotFound, apiUserError("class not found"))
 		return
@@ -396,7 +416,7 @@ func AdminClassDelete(c *gin.Context) {
 	if !ok {
 		return
 	}
-	class, found := loadClass(id)
+	class, found := loadScopedClass(c, id)
 	if !found {
 		c.JSON(http.StatusNotFound, apiUserError("class not found"))
 		return

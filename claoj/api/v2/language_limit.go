@@ -1,6 +1,7 @@
 package v2
 
 import (
+	"gorm.io/gorm"
 	"net/http"
 	"strconv"
 
@@ -44,7 +45,7 @@ func AdminLanguageLimitList(c *gin.Context) {
 	page, pageSize := parsePagination(c)
 	problemID := c.Query("problem_id")
 
-	query := db.DB.Model(&models.LanguageLimit{}).Preload("Language").Preload("Problem")
+	query := scopeEditableProblems(c, "problem_id")(db.DB.Model(&models.LanguageLimit{}).Preload("Language").Preload("Problem"))
 
 	if problemID != "" {
 		query = query.Where("problem_id = ?", problemID)
@@ -79,7 +80,7 @@ func AdminLanguageLimitDetail(c *gin.Context) {
 	}
 
 	var limit models.LanguageLimit
-	if err := db.DB.Preload("Language").Preload("Problem").First(&limit, id).Error; err != nil {
+	if err := db.DB.Preload("Language").Preload("Problem").First(&limit, id).Error; err != nil || !canEditProblemID(c, limit.ProblemID) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "language limit not found"})
 		return
 	}
@@ -99,6 +100,11 @@ func AdminLanguageLimitCreate(c *gin.Context) {
 
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, apiBindError(err))
+		return
+	}
+
+	if !canEditProblemID(c, input.ProblemID) {
+		c.JSON(http.StatusForbidden, apiUserError("you do not have permission to edit this problem"))
 		return
 	}
 
@@ -148,7 +154,7 @@ func AdminLanguageLimitUpdate(c *gin.Context) {
 	}
 
 	var limit models.LanguageLimit
-	if err := db.DB.First(&limit, id).Error; err != nil {
+	if err := db.DB.First(&limit, id).Error; err != nil || !canEditProblemID(c, limit.ProblemID) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "language limit not found"})
 		return
 	}
@@ -183,7 +189,7 @@ func AdminLanguageLimitDelete(c *gin.Context) {
 	}
 
 	var limit models.LanguageLimit
-	if err := db.DB.First(&limit, id).Error; err != nil {
+	if err := db.DB.First(&limit, id).Error; err != nil || !canEditProblemID(c, limit.ProblemID) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "language limit not found"})
 		return
 	}
@@ -220,4 +226,19 @@ func ProblemLanguageLimits(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{"data": limits})
+}
+
+// canEditProblemID: v1 keeps solutions, language limits and points votes
+// inside ProblemAdmin, so problem-edit rights (Problem.is_editable_by) decide.
+func canEditProblemID(c *gin.Context, problemID uint) bool {
+	var p models.Problem
+	if err := db.DB.Preload("Authors").Preload("Curators").First(&p, problemID).Error; err != nil {
+		return false
+	}
+	return auth.CanEditProblem(c, &p)
+}
+
+// scopeEditableProblems narrows a query to rows of problems the caller may edit.
+func scopeEditableProblems(c *gin.Context, col string) func(*gorm.DB) *gorm.DB {
+	return func(q *gorm.DB) *gorm.DB { return auth.ScopeEditableProblems(c, q, col) }
 }

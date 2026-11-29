@@ -58,6 +58,9 @@ func (s *ContestService) ListContests(req ListContestsRequest) (*ListContestsRes
 		now = time.Now()
 	}
 	filter := func(q *gorm.DB) (*gorm.DB, error) {
+		if req.Scope != nil {
+			q = req.Scope(q)
+		}
 		if req.Search != "" {
 			p := db.ContainsPattern(req.Search)
 			q = q.Where("(`key` LIKE ? ESCAPE '!' OR name LIKE ? ESCAPE '!')", p, p)

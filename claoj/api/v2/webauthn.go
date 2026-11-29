@@ -120,7 +120,10 @@ func loadWebAuthnCredentials(authUserID uint) ([]webauthn.Credential, error) {
 			ID:              credID,
 			PublicKey:       publicKey,
 			AttestationType: "none",
-			Transport:       []protocol.AuthenticatorTransport{protocol.USB, protocol.NFC, protocol.BLE, protocol.Internal},
+			// No Transport hint: the table can't store the real transports,
+			// and the old hardcoded usb/nfc/ble/internal list left out
+			// "hybrid", so browsers never offered a phone passkey (QR /
+			// nearby device) and login failed with NotAllowedError.
 			Authenticator: webauthn.Authenticator{
 				SignCount: uint32(cred.Counter),
 			},

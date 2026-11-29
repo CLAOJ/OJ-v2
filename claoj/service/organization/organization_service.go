@@ -75,6 +75,8 @@ type ListOrganizationsRequest struct {
 	Page     int
 	PageSize int
 	Search   string // name, short name or slug contains (literal)
+	// Scope narrows the rows (admin: only organizations the caller administers).
+	Scope func(*gorm.DB) *gorm.DB
 }
 
 // ListOrganizationsResponse holds the response for listing organizations.
@@ -124,6 +126,9 @@ func (s *OrganizationService) ListOrganizations(req ListOrganizationsRequest) (*
 	}
 
 	filter := func(q *gorm.DB) *gorm.DB {
+		if req.Scope != nil {
+			q = req.Scope(q)
+		}
 		if req.Search != "" {
 			p := db.ContainsPattern(req.Search)
 			q = q.Where("(name LIKE ? ESCAPE '!' OR short_name LIKE ? ESCAPE '!' OR slug LIKE ? ESCAPE '!')", p, p, p)

@@ -33,6 +33,8 @@ func AdminSubmissionList(c *gin.Context) {
 		Result:      c.Query("result"),
 		Status:      c.Query("status"),
 		Language:    strings.TrimSpace(c.Query("language")),
+		// v1 SubmissionAdmin.get_queryset.
+		Scope: func(q *gorm.DB) *gorm.DB { return auth.ScopeAdminSubmissions(c, q, "judge_submission.problem_id") },
 	})
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
@@ -413,6 +415,12 @@ func AdminSubmissionDetail(c *gin.Context) {
 		Preload("Source").
 		Preload("TestCases", "1=1 ORDER BY `case` ASC").
 		First(&sub, submissionID).Error; err != nil {
+		c.JSON(http.StatusNotFound, apiUserError("submission not found"))
+		return
+	}
+	if !auth.InScope(db.DB.Table("judge_submission"), func(q *gorm.DB) *gorm.DB {
+		return auth.ScopeAdminSubmissions(c, q, "judge_submission.problem_id")
+	}, "judge_submission.id", sub.ID) {
 		c.JSON(http.StatusNotFound, apiUserError("submission not found"))
 		return
 	}

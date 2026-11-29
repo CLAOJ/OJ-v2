@@ -81,7 +81,7 @@ func TestAdminSubmissionList_DateIsRFC3339(t *testing.T) {
 	sub := models.Submission{UserID: profile.ID, ProblemID: p.ID, LanguageID: lang.ID, Date: want, Status: "D"}
 	require.NoError(t, db.DB.Omit(clause.Associations).Create(&sub).Error)
 
-	router := authedRouter(u.ID, http.MethodGet, "/admin/submissions", AdminSubmissionList)
+	router := superRouter(u.ID, http.MethodGet, "/admin/submissions", AdminSubmissionList)
 	w := doRequest(router, http.MethodGet, "/admin/submissions?page=1&page_size=10", "")
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 
@@ -98,4 +98,36 @@ func TestAdminSubmissionList_DateIsRFC3339(t *testing.T) {
 	parsed, err := time.Parse(time.RFC3339, body.Data[0].Date)
 	require.NoError(t, err, "date must be RFC3339, got %q", body.Data[0].Date)
 	require.WithinDuration(t, want, parsed.UTC(), time.Second)
+}
+
+// v1 SubmissionAdmin.get_queryset: without edit_all_problem a staff user sees
+// only submissions to problems they author or curate.
+func TestAdminSubmissionList_ScopedToEditableProblems(t *testing.T) {
+	setupDashboardDB(t)
+	setter := models.AuthUser{Username: "setter", IsActive: true, IsStaff: true}
+	require.NoError(t, db.DB.Create(&setter).Error)
+	sp := models.Profile{UserID: setter.ID, Timezone: "UTC"}
+	require.NoError(t, db.DB.Omit(clause.Associations).Create(&sp).Error)
+	lang := models.Language{Key: "PY3", Name: "Python 3"}
+	require.NoError(t, db.DB.Create(&lang).Error)
+	own := models.Problem{Code: "own", Name: "Own"}
+	other := models.Problem{Code: "other", Name: "Other"}
+	require.NoError(t, db.DB.Omit(clause.Associations).Create(&own).Error)
+	require.NoError(t, db.DB.Omit(clause.Associations).Create(&other).Error)
+	require.NoError(t, db.DB.Exec("INSERT INTO judge_problem_authors (problem_id, profile_id) VALUES (?, ?)", own.ID, sp.ID).Error)
+	for _, p := range []models.Problem{own, other} {
+		require.NoError(t, db.DB.Omit(clause.Associations).Create(&models.Submission{UserID: sp.ID, ProblemID: p.ID, LanguageID: lang.ID, Date: time.Now(), Status: "D"}).Error)
+	}
+
+	w := doRequest(authedRouter(setter.ID, http.MethodGet, "/admin/submissions", AdminSubmissionList),
+		http.MethodGet, "/admin/submissions?page=1&page_size=10", "")
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	var body struct {
+		Data  []map[string]any `json:"data"`
+		Total int64            `json:"total"`
+	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+	require.Len(t, body.Data, 1, w.Body.String())
+	require.Equal(t, "own", body.Data[0]["problem"])
+	require.EqualValues(t, 1, body.Total)
 }

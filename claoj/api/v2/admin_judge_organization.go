@@ -3,6 +3,7 @@ package v2
 import (
 	"errors"
 	"fmt"
+	"gorm.io/gorm"
 	"math"
 	"net/http"
 	"strconv"
@@ -376,6 +377,8 @@ func AdminOrganizationList(c *gin.Context) {
 		Page:     page,
 		PageSize: pageSize,
 		Search:   strings.TrimSpace(c.Query("search")),
+		// v1 OrganizationAdmin.get_queryset: organizations you administer.
+		Scope: func(q *gorm.DB) *gorm.DB { return auth.ScopeAdminOrganizations(c, q, "judge_organization.id") },
 	})
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
@@ -424,6 +427,12 @@ func AdminOrganizationDetail(c *gin.Context) {
 		return
 	}
 
+	if !auth.InScope(db.DB.Table("judge_organization"), func(q *gorm.DB) *gorm.DB {
+		return auth.ScopeAdminOrganizations(c, q, "judge_organization.id")
+	}, "judge_organization.id", organizationID) {
+		c.JSON(http.StatusNotFound, apiUserError("organization not found"))
+		return
+	}
 	profile, err := getOrgService().GetOrganization(organization.GetOrganizationRequest{
 		OrganizationID: uint(organizationID),
 	})

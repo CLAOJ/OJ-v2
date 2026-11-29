@@ -28,8 +28,8 @@ func AdminSolutionList(c *gin.Context) {
 		ProblemName string `gorm:"column:problem_name"`
 	}
 
-	q := db.DB.Table("judge_solution").
-		Joins("JOIN judge_problem ON judge_problem.id = judge_solution.problem_id")
+	q := scopeEditableProblems(c, "judge_solution.problem_id")(db.DB.Table("judge_solution").
+		Joins("JOIN judge_problem ON judge_problem.id = judge_solution.problem_id"))
 	// ?problem=<code> lets the per-problem editorial editor find its row.
 	if code := c.Query("problem"); code != "" {
 		q = q.Where("judge_problem.code = ?", code)
@@ -51,15 +51,15 @@ func AdminSolutionList(c *gin.Context) {
 	}
 
 	type Item struct {
-		ID          uint      `json:"id"`
-		ProblemID   uint      `json:"problem_id"`
-		ProblemCode string    `json:"problem_code"`
-		ProblemName string    `json:"problem_name"`
-		Summary     string    `json:"summary"`
-		IsPublic    bool      `json:"is_public"`
-		IsOfficial  bool      `json:"is_official"`
+		ID          uint       `json:"id"`
+		ProblemID   uint       `json:"problem_id"`
+		ProblemCode string     `json:"problem_code"`
+		ProblemName string     `json:"problem_name"`
+		Summary     string     `json:"summary"`
+		IsPublic    bool       `json:"is_public"`
+		IsOfficial  bool       `json:"is_official"`
 		PublishOn   *time.Time `json:"publish_on"`
-		Language    string    `json:"language"`
+		Language    string     `json:"language"`
 	}
 
 	items := make([]Item, len(solutions))
@@ -78,9 +78,9 @@ func AdminSolutionList(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{
-		"data":  items,
-		"total": total,
-		"page":  page,
+		"data":      items,
+		"total":     total,
+		"page":      page,
 		"page_size": pageSize,
 	})
 }
@@ -95,7 +95,8 @@ func AdminSolutionDetail(c *gin.Context) {
 	}
 
 	var solution models.Solution
-	if err := db.DB.Preload("Problem").Preload("Authors").First(&solution, id).Error; err != nil {
+	if err := db.DB.Preload("Problem").Preload("Authors").First(&solution, id).Error; err != nil ||
+		!canEditProblemID(c, solution.ProblemID) {
 		c.JSON(http.StatusNotFound, apiUserError("solution not found"))
 		return
 	}
@@ -132,15 +133,15 @@ func AdminSolutionDetail(c *gin.Context) {
 // AdminSolutionCreate - POST /api/v2/admin/solutions
 func AdminSolutionCreate(c *gin.Context) {
 	var input struct {
-		ProblemID   uint     `json:"problem_id" binding:"required"`
-		Content     string   `json:"content" binding:"required"`
-		Summary     string   `json:"summary"`
-		AuthorIDs   []uint   `json:"author_ids"`
-		IsPublic    bool     `json:"is_public"`
-		IsOfficial  bool     `json:"is_official"`
-		PublishOn   *string  `json:"publish_on"`
-		ValidUntil  *string  `json:"valid_until"`
-		Language    string   `json:"language"`
+		ProblemID  uint    `json:"problem_id" binding:"required"`
+		Content    string  `json:"content" binding:"required"`
+		Summary    string  `json:"summary"`
+		AuthorIDs  []uint  `json:"author_ids"`
+		IsPublic   bool    `json:"is_public"`
+		IsOfficial bool    `json:"is_official"`
+		PublishOn  *string `json:"publish_on"`
+		ValidUntil *string `json:"valid_until"`
+		Language   string  `json:"language"`
 	}
 
 	if err := c.ShouldBindJSON(&input); err != nil {
@@ -246,14 +247,14 @@ func AdminSolutionUpdate(c *gin.Context) {
 	}
 
 	var input struct {
-		Content     *string  `json:"content"`
-		Summary     *string  `json:"summary"`
-		AuthorIDs   []uint   `json:"author_ids"`
-		IsPublic    *bool    `json:"is_public"`
-		IsOfficial  *bool    `json:"is_official"`
-		PublishOn   *string  `json:"publish_on"`
-		ValidUntil  *string  `json:"valid_until"`
-		Language    *string  `json:"language"`
+		Content    *string `json:"content"`
+		Summary    *string `json:"summary"`
+		AuthorIDs  []uint  `json:"author_ids"`
+		IsPublic   *bool   `json:"is_public"`
+		IsOfficial *bool   `json:"is_official"`
+		PublishOn  *string `json:"publish_on"`
+		ValidUntil *string `json:"valid_until"`
+		Language   *string `json:"language"`
 	}
 
 	if err := c.ShouldBindJSON(&input); err != nil {
