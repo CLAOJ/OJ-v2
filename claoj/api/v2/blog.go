@@ -46,6 +46,12 @@ func BlogList(c *gin.Context) {
 	}
 
 	if orgID != "" {
+		// v1 BlogPost.can_see: organization posts are for members.
+		oid, err := strconv.ParseUint(orgID, 10, 64)
+		if err != nil || !canSeeOrgPosts(c, uint(oid)) {
+			c.JSON(http.StatusOK, apiListWithTotal([]any{}, 0))
+			return
+		}
 		query = query.Where("organization_id = ?", orgID)
 	} else if author == "" {
 		query = query.Where("organization_id IS NULL AND global_post = ?", true)
@@ -165,6 +171,16 @@ func BlogDetail(c *gin.Context) {
 		// Only authors or superadmins should see
 		_, profile, ok := resolveUserProfile(c)
 		if !ok || !canEditBlog(db.DB, &post, profile.ID) {
+			c.JSON(http.StatusNotFound, apiUserError("blog post not found"))
+			return
+		}
+	}
+
+	// v1 BlogPost.can_see: a published organization post is for members and
+	// the post's editors only.
+	if post.OrganizationID != nil && !canSeeOrgPosts(c, *post.OrganizationID) {
+		pid, ok := auth.CurrentProfileID(c)
+		if !ok || !canEditBlog(db.DB, &post, pid) {
 			c.JSON(http.StatusNotFound, apiUserError("blog post not found"))
 			return
 		}
@@ -501,6 +517,22 @@ func BlogVoteHandler(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{"message": "vote recorded"})
+}
+
+// canSeeOrgPosts: the viewer belongs to the organization, or has
+// judge.edit_all_post (v1 BlogPost.can_see / is_editable_by).
+func canSeeOrgPosts(c *gin.Context, orgID uint) bool {
+	if auth.HasPerm(c, "judge.edit_all_post") {
+		return true
+	}
+	profileID, ok := auth.CurrentProfileID(c)
+	if !ok {
+		return false
+	}
+	var n int64
+	db.DB.Table("judge_profile_organizations").
+		Where("profile_id = ? AND organization_id = ?", profileID, orgID).Count(&n)
+	return n > 0
 }
 
 func canEditBlog(tx *gorm.DB, post *models.BlogPost, profileID uint) bool {

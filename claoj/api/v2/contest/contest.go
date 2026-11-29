@@ -229,10 +229,11 @@ func ContestDetail(c *gin.Context) {
 			isJoined = true
 			// v1's "in contest" is profile.current_contest (the session), not
 			// merely having a scoreboard row: leaving clears only the pointer.
-			var currentContestID *uint
-			db.DB.Model(&models.Profile{}).Where("id = ?", profileID).
-				Pluck("current_contest_id", &currentContestID)
-			isInContest = currentContestID != nil && *currentContestID == partID
+			// Pluck needs a slice; into a bare *uint it silently failed and
+			// isInContest was always false.
+			var prof models.Profile
+			db.DB.Select("current_contest_id").Where("id = ?", profileID).Take(&prof)
+			isInContest = prof.CurrentContestID != nil && *prof.CurrentContestID == partID
 			// Check if this is a virtual participation
 			var part models.ContestParticipation
 			if err := db.DB.Where("id = ?", partID).First(&part).Error; err == nil {
@@ -258,23 +259,28 @@ func ContestDetail(c *gin.Context) {
 		AcRate   float64 `json:"ac_rate"`
 		IsSolved bool    `json:"is_solved"`
 	}
-	problems := make([]ProblemItem, len(ct.ContestProblems))
-	for i, cp := range ct.ContestProblems {
-		problems[i] = ProblemItem{
+	// v1 contest.html renders the problem list, clarifications and
+	// announcements only to viewers in the contest, everyone once it has
+	// ended, and superusers/editors/testers. Guests and non-participants of a
+	// running or upcoming contest get the count only.
+	canSeeProblems := isInContest || canSeeContestContent(c, &ct)
+	problems := []ProblemItem{}
+	for _, cp := range ct.ContestProblems {
+		if !canSeeProblems {
+			break
+		}
+		problems = append(problems, ProblemItem{
 			Code:     cp.Problem.Code,
 			Name:     cp.Problem.Name,
 			Points:   cp.Points,
 			Order:    cp.Order,
 			AcRate:   cp.Problem.AcRate,
 			IsSolved: solvedCodes[cp.Problem.Code],
-		}
+		})
 	}
 
-	// v1 renders announcements only to participants, everyone once the contest
-	// has ended, and superusers/editors/testers (templates/contest/contest.html).
-	// A running contest's announcements are not public.
-	showAnnouncements := isJoined || hasEnded ||
-		auth.CanEditContest(c, &ct) || isContestTester(c, ct.ID)
+	// Same block in v1 as the problem list.
+	showAnnouncements := canSeeProblems
 	type AnnouncementItem struct {
 		ID          uint      `json:"id"`
 		Title       string    `json:"title"`
@@ -294,24 +300,35 @@ func ContestDetail(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{
-		"key":           ct.Key,
-		"name":          ct.Name,
-		"description":   ct.Description,
-		"summary":       ct.Summary,
-		"start_time":    ct.StartTime,
-		"end_time":      ct.EndTime,
-		"time_limit":    ct.TimeLimit,
-		"is_rated":      ct.IsRated,
-		"format":        ct.FormatName,
-		"problems":      problems,
-		"announcements": announcementItems,
-		"is_joined":     isJoined,
-		"is_in_contest": isInContest,
-		"is_virtual":    isVirtual,
-		"is_active":     isActive,
-		"has_ended":     hasEnded,
-		"can_virtual":   canVirtual,
+		"key":              ct.Key,
+		"name":             ct.Name,
+		"description":      ct.Description,
+		"summary":          ct.Summary,
+		"start_time":       ct.StartTime,
+		"end_time":         ct.EndTime,
+		"time_limit":       ct.TimeLimit,
+		"is_rated":         ct.IsRated,
+		"format":           ct.FormatName,
+		"problems":         problems,
+		"problem_count":    len(ct.ContestProblems),
+		"can_see_problems": canSeeProblems,
+		"announcements":    announcementItems,
+		"is_joined":        isJoined,
+		"is_in_contest":    isInContest,
+		"is_virtual":       isVirtual,
+		"is_active":        isActive,
+		"has_ended":        hasEnded,
+		"can_virtual":      canVirtual,
 	})
+}
+
+// canSeeContestContent is v1 contest.html's gate for the problem list,
+// clarifications and announcements (contest staff, or everyone once the
+// contest has ended), minus the in-contest case callers check themselves
+// or via auth.InThisContest.
+func canSeeContestContent(c *gin.Context, ct *models.Contest) bool {
+	return time.Now().After(ct.EndTime) || auth.CanEditContest(c, ct) ||
+		isContestTester(c, ct.ID) || auth.InThisContest(c, ct.ID)
 }
 
 // isContestTester reports whether the request user is one of the contest's

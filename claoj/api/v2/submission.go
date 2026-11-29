@@ -471,34 +471,23 @@ func SubmissionDiff(c *gin.Context) {
 
 	// Get both submissions
 	var sub1, sub2 models.Submission
-	if err := db.DB.Preload("Source").Where("id = ?", id1).First(&sub1).Error; err != nil {
+	if err := db.DB.Preload("Source").Preload("Problem.Authors").Preload("Problem.Curators").Preload("Problem.Testers").Where("id = ?", id1).First(&sub1).Error; err != nil {
 		c.JSON(http.StatusNotFound, apiUserError("submission 1 not found"))
 		return
 	}
-	if err := db.DB.Preload("Source").Where("id = ?", id2).First(&sub2).Error; err != nil {
+	if err := db.DB.Preload("Source").Preload("Problem.Authors").Preload("Problem.Curators").Preload("Problem.Testers").Where("id = ?", id2).First(&sub2).Error; err != nil {
 		c.JSON(http.StatusNotFound, apiUserError("submission 2 not found"))
 		return
 	}
 
-	// Check permissions: both submissions must be accessible
-	// Public submissions or user's own submissions.
-	// judge_submission.user_id is a judge_profile.id FK — compare against
-	// the viewer's profile id, not their auth_user id.
-	profileID := uint(0)
-	if pid, ok := auth.CurrentProfileID(c); ok {
-		profileID = pid
-	}
-
-	// Django parity: seeing any submission's detail requires judge.view_all_submission.
-	isAdmin := auth.HasPerm(c, "judge.view_all_submission")
-
-	// Check access to submission 1
-	if !sub1.Problem.IsPublic && sub1.UserID != profileID && !isAdmin {
+	// Same rule as the submission page (v1 Submission.can_see_detail): the
+	// diff returns both sources. The old IsPublic check read an unloaded
+	// Problem, and IsPublic alone would have leaked every public-problem source.
+	if !auth.CanSeeSubmissionDetail(c, &sub1) {
 		c.JSON(http.StatusForbidden, apiUserError("access denied to submission 1"))
 		return
 	}
-	// Check access to submission 2
-	if !sub2.Problem.IsPublic && sub2.UserID != profileID && !isAdmin {
+	if !auth.CanSeeSubmissionDetail(c, &sub2) {
 		c.JSON(http.StatusForbidden, apiUserError("access denied to submission 2"))
 		return
 	}

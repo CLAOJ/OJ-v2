@@ -522,7 +522,11 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                                 <Lock size={64} className="text-primary opacity-10 animate-pulse" />
                                 <div className="space-y-1">
                                     <p className="text-lg font-semibold tracking-tight">{t('accessRestricted')}</p>
-                                    <p className="text-sm font-medium text-muted-foreground">{t('problemsVisibleAfterStart')}</p>
+                                    <p className="text-sm font-medium text-muted-foreground">
+                                        {contest.is_active
+                                            ? t('problemsJoinToSee', { count: contest.problem_count ?? 0 })
+                                            : t('problemsVisibleAfterStart')}
+                                    </p>
                                 </div>
                             </div>
                         )}

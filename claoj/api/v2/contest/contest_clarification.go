@@ -17,7 +17,8 @@ func ContestClarificationList(c *gin.Context) {
 	contestKey := c.Param("key")
 
 	var contest models.Contest
-	if err := db.DB.Where("`key` = ?", contestKey).First(&contest).Error; err != nil {
+	if err := db.DB.Preload("Authors").Preload("Curators").
+		Where("`key` = ?", contestKey).First(&contest).Error; err != nil {
 		c.JSON(http.StatusNotFound, apiError("contest not found"))
 		return
 	}
@@ -25,6 +26,12 @@ func ContestClarificationList(c *gin.Context) {
 	// (organization-private / hidden contests).
 	if !auth.CanViewContest(c, &contest) {
 		c.JSON(http.StatusNotFound, apiError("contest not found"))
+		return
+	}
+	// v1 shows clarifications in the same block as the problem list: to
+	// viewers in the contest, everyone after it ends, and contest staff.
+	if !canSeeContestContent(c, &contest) {
+		c.JSON(http.StatusOK, apiList([]any{}))
 		return
 	}
 

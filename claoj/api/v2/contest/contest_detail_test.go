@@ -124,9 +124,11 @@ func TestContestDetail_AnnouncementsGatedDuringContest(t *testing.T) {
 	require.NoError(t, db.DB.Create(&user).Error)
 	profile := models.Profile{UserID: user.ID, Timezone: "UTC"}
 	require.NoError(t, db.DB.Omit(clause.Associations).Create(&profile).Error)
-	require.NoError(t, db.DB.Omit("Contest", "User").Create(&models.ContestParticipation{
-		ContestID: contest.ID, UserID: profile.ID, RealStart: time.Now(),
-	}).Error)
+	part := models.ContestParticipation{ContestID: contest.ID, UserID: profile.ID, RealStart: time.Now()}
+	require.NoError(t, db.DB.Omit("Contest", "User").Create(&part).Error)
+	// v1 "in contest" is profile.current_contest, not just a participation row.
+	require.NoError(t, db.DB.Model(&models.Profile{}).Where("id = ?", profile.ID).
+		Update("current_contest_id", part.ID).Error)
 
 	announcementsFor := func(userID *uint) []map[string]any {
 		gin.SetMode(gin.TestMode)
@@ -157,4 +159,42 @@ func TestContestDetail_AnnouncementsGatedDuringContest(t *testing.T) {
 	require.NoError(t, db.DB.Create(&other).Error)
 	require.NoError(t, db.DB.Omit(clause.Associations).Create(&models.Profile{UserID: other.ID, Timezone: "UTC"}).Error)
 	require.Empty(t, announcementsFor(&other.ID))
+}
+// v1 contest.html hides a running contest's problem list from anyone not in
+// it (guests, signed-in non-participants); only the count is public.
+func TestContestDetail_ProblemsGatedDuringContest(t *testing.T) {
+	contest := setupContestDetailDB(t)
+	prob := models.Problem{Code: "p1", Name: "Secret Problem"}
+	require.NoError(t, db.DB.Omit(clause.Associations).Create(&prob).Error)
+	require.NoError(t, db.DB.Omit(clause.Associations).Create(&models.ContestProblem{
+		ContestID: contest.ID, ProblemID: prob.ID, Points: 100, Order: 1,
+	}).Error)
+
+	get := func() map[string]any {
+		gin.SetMode(gin.TestMode)
+		router := gin.New()
+		router.Handle(http.MethodGet, "/contest/:key", ContestDetail)
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/contest/c1", nil))
+		require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+		var body map[string]any
+		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+		return body
+	}
+
+	body := get()
+	require.Empty(t, body["problems"], "guest must not see a running contest's problems")
+	require.NotContains(t, fmtJSON(t, body), "Secret Problem")
+	require.EqualValues(t, 1, body["problem_count"])
+	require.Equal(t, false, body["can_see_problems"])
+
+	require.NoError(t, db.DB.Model(&models.Contest{}).Where("id = ?", contest.ID).
+		Updates(map[string]any{"start_time": time.Now().Add(-3 * time.Hour), "end_time": time.Now().Add(-time.Hour)}).Error)
+	require.Len(t, get()["problems"], 1, "everyone sees them once the contest has ended")
+}
+
+func fmtJSON(t *testing.T, v any) string {
+	b, err := json.Marshal(v)
+	require.NoError(t, err)
+	return string(b)
 }

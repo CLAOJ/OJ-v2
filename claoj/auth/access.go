@@ -97,7 +97,41 @@ func CanViewProblem(c *gin.Context, problem *models.Problem) bool {
 		return true
 	}
 	profileID, ok := CurrentProfileID(c)
-	return ok && profileInList(problem.Testers, profileID)
+	if !ok {
+		return false
+	}
+	// v1 is_accessible_by: a private problem is open to the viewer while it is
+	// part of the contest they are currently in.
+	return profileInList(problem.Testers, profileID) || problemInCurrentContest(problem.ID, profileID)
+}
+
+// problemInCurrentContest: the profile's current participation is in a
+// running contest that contains the problem.
+// ponytail: checks contest end_time only, not per-user time-limit windows.
+func problemInCurrentContest(problemID, profileID uint) bool {
+	var count int64
+	db.DB.Table("judge_profile AS p").
+		Joins("JOIN judge_contestparticipation AS cp ON cp.id = p.current_contest_id").
+		Joins("JOIN judge_contest AS ct ON ct.id = cp.contest_id").
+		Joins("JOIN judge_contestproblem AS q ON q.contest_id = cp.contest_id").
+		Where("p.id = ? AND q.problem_id = ? AND ct.end_time > ?", profileID, problemID, time.Now()).
+		Count(&count)
+	return count > 0
+}
+
+// InThisContest mirrors v1 contest.is_in_contest(user): the viewer's current
+// participation (profile.current_contest) belongs to this contest.
+func InThisContest(c *gin.Context, contestID uint) bool {
+	profileID, ok := CurrentProfileID(c)
+	if !ok {
+		return false
+	}
+	var count int64
+	db.DB.Table("judge_profile AS p").
+		Joins("JOIN judge_contestparticipation AS cp ON cp.id = p.current_contest_id").
+		Where("p.id = ? AND cp.contest_id = ?", profileID, contestID).
+		Count(&count)
+	return count > 0
 }
 
 // contestEditorIDs mirrors Contest.editor_ids: authors ∪ curators.

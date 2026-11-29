@@ -224,6 +224,8 @@ export interface ContestDetail extends Contest {
     is_joined: boolean;
     /** v1 profile.current_contest points at this contest (join/leave session). */
     is_in_contest?: boolean;
+    problem_count?: number;
+    is_active?: boolean;
     problems: {
         code: string;
         name: string;
@@ -1813,6 +1815,7 @@ export interface AdminProblemGroup {
     name: string;
     full_name: string;
     problem_count?: number;
+    is_active?: boolean;
 }
 
 export interface AdminProblemType {
@@ -1820,6 +1823,7 @@ export interface AdminProblemType {
     name: string;
     full_name: string;
     problem_count?: number;
+    is_active?: boolean;
     problem_ids?: number[];
     problems?: { id: number; code: string; name: string }[];
 }

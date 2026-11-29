@@ -391,6 +391,7 @@
     "acRate": "AC Rate",
     "accessRestricted": "Access Restricted",
     "problemsVisibleAfterStart": "Problems will be visible once the contest begins.",
+    "problemsJoinToSee": "This contest has {count} problems. Join the contest to see them, or come back after it ends.",
     "live": "Live",
     "updatedAgo": "Updated {time}",
     "competitor": "Competitor",

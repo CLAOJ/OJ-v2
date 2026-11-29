@@ -391,6 +391,7 @@
     "acRate": "Tỷ lệ AC",
     "accessRestricted": "Truy cập bị hạn chế",
     "problemsVisibleAfterStart": "Các bài tập sẽ hiển thị khi kỳ thi bắt đầu.",
+    "problemsJoinToSee": "Kỳ thi này có {count} bài. Hãy tham gia kỳ thi để xem, hoặc quay lại sau khi kỳ thi kết thúc.",
     "live": "Trực tiếp",
     "updatedAgo": "Cập nhật {time}",
     "competitor": "Thí sinh",
