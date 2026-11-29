@@ -28,16 +28,17 @@ export async function generateMetadata({
   const { data: contest, missing } = await fetchContest(key);
   await notFoundForGuest(missing);
 
+  const t = await getTranslations({ locale, namespace: 'SEO.contest' });
+
   if (contest) {
     // start_time/end_time arrive as ISO strings; comparing a Date with a string is always false.
     const now = Date.now();
     const isRunning = now > Date.parse(contest.start_time) && now < Date.parse(contest.end_time);
     const isPast = now > Date.parse(contest.end_time);
-    const t = await getTranslations({ locale, namespace: 'SEO.contest' });
     const status = t(isPast ? 'ended' : isRunning ? 'ongoing' : 'upcoming');
     const format = contestFormatLabel(contest.format);
 
-    const title = `${contest.name} - ${format}`;
+    const title = contest.name;
     const description = contest.summary || t('description', { name: contest.name, format, status });
 
     return {
@@ -55,9 +56,11 @@ export async function generateMetadata({
     };
   }
 
+  // Signed-in visitor on a contest the anonymous fetch cannot see.
+  const title = `${t('title')} ${key}`;
   return {
-    title: `Contest ${key}`,
-    description: 'Competitive programming contest on CLAOJ',
+    title,
+    openGraph: { title, type: 'website', locale: locale === 'vi' ? 'vi_VN' : 'en_US', siteName: 'CLAOJ' },
   };
 }
 

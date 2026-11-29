@@ -6,6 +6,7 @@ import type { Metadata } from 'next';
 import type { BlogPostDetail } from '@/types';
 import BlogPageContent from './BlogPageContent';
 import { ArticleJsonLd } from '@/components/seo';
+import { pageMetadata } from '@/lib/seo';
 import { parseLeadingId } from '@/utils/route';
 import { fetchPublic, notFoundForGuest } from '@/lib/serverFetch';
 
@@ -15,7 +16,13 @@ const SITE_URL = process.env.SITE_URL || 'https://claoj.edu.vn';
 // cache(): generateMetadata and the page share one backend call per request.
 // Anonymous on purpose (public data only); the client refetches the
 // visitor's own view on mount.
-const fetchBlogPost = cache((id: string) => fetchPublic<BlogPostDetail>(`/blog/${id}`));
+// A url without a leading numeric id (<id>-<slug>) can never be a post, so it
+// counts as missing and the guest gets a real 404 instead of an English page.
+const fetchBlogPost = cache((id: string) =>
+  /^\d+$/.test(id)
+    ? fetchPublic<BlogPostDetail>(`/blog/${id}`)
+    : Promise.resolve({ data: null, missing: true }),
+);
 
 export async function generateMetadata({
   params,
@@ -52,10 +59,8 @@ export async function generateMetadata({
     };
   }
 
-  return {
-    title: `Blog Post`,
-    description: 'Competitive programming blog post on CLAOJ',
-  };
+  // Signed-in visitor or a backend hiccup: no English placeholder title.
+  return pageMetadata(locale, 'notFound');
 }
 
 export default async function BlogPage({

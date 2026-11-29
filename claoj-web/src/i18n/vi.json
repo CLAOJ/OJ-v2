@@ -96,6 +96,7 @@
     "contestRank": { "title": "Xếp hạng {problem} – {name}" },
     "contestUserSubmissions": { "title": "Bài nộp của {user} – {name}" },
     "notFound": { "title": "Không tìm thấy trang" },
+    "license": { "title": "Giấy phép {key}" },
     "settings": { "title": "Cài đặt" },
     "notifications": { "title": "Thông báo" },
     "tickets": { "title": "Báo lỗi" },

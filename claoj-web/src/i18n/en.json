@@ -96,6 +96,7 @@
     "contestRank": { "title": "Ranking {problem} – {name}" },
     "contestUserSubmissions": { "title": "Submissions by {user} – {name}" },
     "notFound": { "title": "Page not found" },
+    "license": { "title": "License {key}" },
     "settings": { "title": "Settings" },
     "notifications": { "title": "Notifications" },
     "tickets": { "title": "Tickets" },
