@@ -17,7 +17,7 @@ export const DEFAULT_SEO = {
   openGraph: {
     type: 'website' as const,
     locale: 'en_US' as const,
-    url: 'https://beta.claoj.edu.vn',
+    url: 'https://claoj.edu.vn',
     siteName: 'CLAOJ',
     images: [
       {
@@ -37,7 +37,7 @@ export const DEFAULT_SEO = {
 };
 
 // Site configuration
-export const SITE_URL = process.env.SITE_URL || 'https://beta.claoj.edu.vn';
+export const SITE_URL = process.env.SITE_URL || 'https://claoj.edu.vn';
 export const SITE_NAME = 'CLAOJ';
 
 // Locale configurations

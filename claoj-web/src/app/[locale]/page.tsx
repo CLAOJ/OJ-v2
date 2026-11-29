@@ -4,7 +4,7 @@ import { messagesFor } from '@/i18n/scope';
 import type { Metadata } from 'next';
 import HomePageContent from './HomePageContent';
 
-const SITE_URL = process.env.SITE_URL || 'https://beta.claoj.edu.vn';
+const SITE_URL = process.env.SITE_URL || 'https://claoj.edu.vn';
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const { locale } = await params;

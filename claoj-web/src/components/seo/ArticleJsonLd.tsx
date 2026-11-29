@@ -27,7 +27,7 @@ export default function ArticleJsonLd({ article }: ArticleJsonLdProps) {
       name: 'CLAOJ',
       logo: {
         '@type': 'ImageObject',
-        url: 'https://beta.claoj.edu.vn/static/icons/og_img.png',
+        url: 'https://claoj.edu.vn/static/icons/og_img.png',
       },
     },
     url: `${typeof window !== 'undefined' ? window.location.origin : ''}/post/${article.id}-${article.slug}`,

@@ -8,7 +8,7 @@ import { ArticleJsonLd } from '@/components/seo';
 import api from '@/lib/api';
 import { parseLeadingId } from '@/utils/route';
 
-const SITE_URL = process.env.SITE_URL || 'https://beta.claoj.edu.vn';
+const SITE_URL = process.env.SITE_URL || 'https://claoj.edu.vn';
 
 // Fetch blog post data for metadata (server-side)
 // cache(): generateMetadata and the page share one backend call per request.

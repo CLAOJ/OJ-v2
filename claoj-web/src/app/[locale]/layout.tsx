@@ -42,7 +42,7 @@ const beVietnamPro = Be_Vietnam_Pro({
   variable: "--font-be-vietnam-pro",
 });
 
-const siteUrl = process.env.SITE_URL || "https://beta.claoj.edu.vn";
+const siteUrl = process.env.SITE_URL || "https://claoj.edu.vn";
 
 export const metadata: Metadata = {
   title: {

@@ -7,7 +7,7 @@ import { defaultProblemListParams, TRENDING_LIMIT } from '@/lib/problemFilters';
 import type { PaginatedList, Problem, ProblemTaxonomy } from '@/types';
 import ProblemsPageContent, { type ProblemsInitialData } from './ProblemsPageContent';
 
-const SITE_URL = process.env.SITE_URL || 'https://beta.claoj.edu.vn';
+const SITE_URL = process.env.SITE_URL || 'https://claoj.edu.vn';
 
 export async function generateMetadata({
   params,

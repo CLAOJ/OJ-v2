@@ -10,10 +10,10 @@ export default function OrganizationJsonLd() {
     '@context': 'https://schema.org',
     '@type': 'Organization',
     name: 'CLAOJ',
-    url: 'https://beta.claoj.edu.vn',
+    url: 'https://claoj.edu.vn',
     logo: {
       '@type': 'ImageObject',
-      url: 'https://beta.claoj.edu.vn/static/icons/og_img.png',
+      url: 'https://claoj.edu.vn/static/icons/og_img.png',
       width: 1200,
       height: 630,
     },

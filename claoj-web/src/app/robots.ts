@@ -1,6 +1,6 @@
 import { MetadataRoute } from 'next';
 
-const SITE_URL = process.env.SITE_URL || 'https://beta.claoj.edu.vn';
+const SITE_URL = process.env.SITE_URL || 'https://claoj.edu.vn';
 
 export default function robots(): MetadataRoute.Robots {
   return {

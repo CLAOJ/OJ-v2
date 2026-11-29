@@ -4,7 +4,7 @@ import { messagesFor } from '@/i18n/scope';
 import type { Metadata } from 'next';
 import ContestsPageContent from '../../ContestsPageContent';
 
-const SITE_URL = process.env.SITE_URL || 'https://beta.claoj.edu.vn';
+const SITE_URL = process.env.SITE_URL || 'https://claoj.edu.vn';
 
 // v1 /contests/tag/<name> (ContestTagDetail): the contest list narrowed to one
 // tag. Same segment name as the other dynamic routes under /contests? There are

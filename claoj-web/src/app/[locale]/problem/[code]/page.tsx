@@ -7,7 +7,7 @@ import ProblemPageContent from './ProblemPageContent';
 import { ProblemJsonLd } from '@/components/seo';
 import api from '@/lib/api';
 
-const SITE_URL = process.env.SITE_URL || 'https://beta.claoj.edu.vn';
+const SITE_URL = process.env.SITE_URL || 'https://claoj.edu.vn';
 
 // Fetch problem data for metadata (server-side)
 // cache(): generateMetadata and the page share one backend call per request.

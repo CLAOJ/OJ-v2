@@ -4,8 +4,10 @@ import (
 	"encoding/xml"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
+	"github.com/CLAOJ/claoj/config"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/gin-gonic/gin"
@@ -13,18 +15,18 @@ import (
 
 // RSS Feed structures
 type RSSFeed struct {
-	XMLName        xml.Name    `xml:"rss"`
-	Version        string      `xml:"version,attr"`
-	Channel        RSSChannel  `xml:"channel"`
+	XMLName xml.Name   `xml:"rss"`
+	Version string     `xml:"version,attr"`
+	Channel RSSChannel `xml:"channel"`
 }
 
 type RSSChannel struct {
-	Title       string      `xml:"title"`
-	Link        string      `xml:"link"`
-	Description string      `xml:"description"`
-	Language    string      `xml:"language,omitempty"`
-	LastBuild   string      `xml:"lastBuildDate,omitempty"`
-	Items       []RSSItem   `xml:"item"`
+	Title       string    `xml:"title"`
+	Link        string    `xml:"link"`
+	Description string    `xml:"description"`
+	Language    string    `xml:"language,omitempty"`
+	LastBuild   string    `xml:"lastBuildDate,omitempty"`
+	Items       []RSSItem `xml:"item"`
 }
 
 type RSSItem struct {
@@ -38,14 +40,14 @@ type RSSItem struct {
 
 // Atom Feed structures
 type AtomFeed struct {
-	XMLName     xml.Name     `xml:"feed"`
-	Xmlns       string       `xml:"xmlns,attr"`
-	Title       string       `xml:"title"`
-	Link        AtomLink     `xml:"link"`
-	Updated     string       `xml:"updated"`
-	ID          string       `xml:"id"`
-	Description string       `xml:"subtitle,omitempty"`
-	Entries     []AtomEntry  `xml:"entry"`
+	XMLName     xml.Name    `xml:"feed"`
+	Xmlns       string      `xml:"xmlns,attr"`
+	Title       string      `xml:"title"`
+	Link        AtomLink    `xml:"link"`
+	Updated     string      `xml:"updated"`
+	ID          string      `xml:"id"`
+	Description string      `xml:"subtitle,omitempty"`
+	Entries     []AtomEntry `xml:"entry"`
 }
 
 type AtomLink struct {
@@ -54,24 +56,25 @@ type AtomLink struct {
 }
 
 type AtomEntry struct {
-	Title       string   `xml:"title"`
-	Link        AtomLink `xml:"link"`
-	ID          string   `xml:"id"`
-	Updated     string   `xml:"updated"`
-	Published   string   `xml:"published,omitempty"`
-	Author      AtomAuthor `xml:"author,omitempty"`
-	Summary     string   `xml:"summary,omitempty"`
-	Content     string   `xml:"content,omitempty"`
+	Title     string     `xml:"title"`
+	Link      AtomLink   `xml:"link"`
+	ID        string     `xml:"id"`
+	Updated   string     `xml:"updated"`
+	Published string     `xml:"published,omitempty"`
+	Author    AtomAuthor `xml:"author,omitempty"`
+	Summary   string     `xml:"summary,omitempty"`
+	Content   string     `xml:"content,omitempty"`
 }
 
 type AtomAuthor struct {
 	Name string `xml:"name"`
 }
 
-const (
-	baseURL = "https://beta.claoj.edu.vn"
-	feedTitle = "CLAOJ - Competitive Programming Online Judge"
-)
+const feedTitle = "CLAOJ - Competitive Programming Online Judge"
+
+// siteBase is the public origin (config SITE_URL) without a trailing slash;
+// feed and sitemap links are built from it.
+func siteBase() string { return strings.TrimRight(config.C.App.SiteFullURL, "/") }
 
 // ProblemFeedRSS - GET /api/v2/problems/feed/rss
 // Returns RSS feed for recent problems
@@ -100,10 +103,10 @@ func ProblemFeedRSS(c *gin.Context) {
 	for _, p := range problems {
 		groupName := getProblemGroupName(p.Group)
 		item := RSSItem{
-			Title:   p.Name,
-			Link:    baseURL + "/problems/" + p.Code,
-			PubDate: p.Date.Format(time.RFC1123Z),
-			GUID:    baseURL + "/problems/" + p.Code,
+			Title:       p.Name,
+			Link:        siteBase() + "/problems/" + p.Code,
+			PubDate:     p.Date.Format(time.RFC1123Z),
+			GUID:        siteBase() + "/problems/" + p.Code,
 			Description: "[" + groupName + "] " + p.Name,
 		}
 		items = append(items, item)
@@ -113,7 +116,7 @@ func ProblemFeedRSS(c *gin.Context) {
 		Version: "2.0",
 		Channel: RSSChannel{
 			Title:       feedTitle,
-			Link:        baseURL + "/problems",
+			Link:        siteBase() + "/problems",
 			Description: "Recent problems on CLAOJ Online Judge",
 			Language:    "en-us",
 			LastBuild:   time.Now().Format(time.RFC1123Z),
@@ -154,10 +157,10 @@ func ProblemFeedAtom(c *gin.Context) {
 		entry := AtomEntry{
 			Title: p.Name,
 			Link: AtomLink{
-				Href: baseURL + "/problems/" + p.Code,
+				Href: siteBase() + "/problems/" + p.Code,
 				Rel:  "alternate",
 			},
-			ID:        baseURL + "/problems/" + p.Code,
+			ID:        siteBase() + "/problems/" + p.Code,
 			Updated:   p.Date.Format(time.RFC3339),
 			Published: p.Date.Format(time.RFC3339),
 			Summary:   "[" + groupName + "] " + p.Name,
@@ -169,11 +172,11 @@ func ProblemFeedAtom(c *gin.Context) {
 		Xmlns: "http://www.w3.org/2005/Atom",
 		Title: feedTitle,
 		Link: AtomLink{
-			Href: baseURL + "/problems",
+			Href: siteBase() + "/problems",
 			Rel:  "alternate",
 		},
 		Updated:     time.Now().Format(time.RFC3339),
-		ID:          baseURL + "/problems",
+		ID:          siteBase() + "/problems",
 		Description: "Recent problems on CLAOJ Online Judge",
 		Entries:     entries,
 	}
@@ -212,11 +215,11 @@ func CommentFeedRSS(c *gin.Context) {
 		}
 
 		item := RSSItem{
-			Title:   "Comment by " + username + " on " + cmt.Page,
-			Link:    baseURL + commentLink(cmt.Page) + "#comment-" + strconv.Itoa(int(cmt.ID)),
-			PubDate: cmt.Time.Format(time.RFC1123Z),
-			GUID:    baseURL + "/comments/" + strconv.Itoa(int(cmt.ID)),
-			Author:  username,
+			Title:       "Comment by " + username + " on " + cmt.Page,
+			Link:        siteBase() + commentLink(cmt.Page) + "#comment-" + strconv.Itoa(int(cmt.ID)),
+			PubDate:     cmt.Time.Format(time.RFC1123Z),
+			GUID:        siteBase() + "/comments/" + strconv.Itoa(int(cmt.ID)),
+			Author:      username,
 			Description: truncateString(stripHTML(cmt.Body), 500),
 		}
 		items = append(items, item)
@@ -226,7 +229,7 @@ func CommentFeedRSS(c *gin.Context) {
 		Version: "2.0",
 		Channel: RSSChannel{
 			Title:       "CLAOJ - Recent Comments",
-			Link:        baseURL + "/comments",
+			Link:        siteBase() + "/comments",
 			Description: "Recent comments on CLAOJ",
 			Language:    "en-us",
 			LastBuild:   time.Now().Format(time.RFC1123Z),
@@ -270,9 +273,9 @@ func CommentFeedAtom(c *gin.Context) {
 		entry := AtomEntry{
 			Title: "Comment by " + username + " on " + cmt.Page,
 			Link: AtomLink{
-				Href: baseURL + commentLink(cmt.Page) + "#comment-" + strconv.Itoa(int(cmt.ID)),
+				Href: siteBase() + commentLink(cmt.Page) + "#comment-" + strconv.Itoa(int(cmt.ID)),
 			},
-			ID:        baseURL + "/comments/" + strconv.Itoa(int(cmt.ID)),
+			ID:        siteBase() + "/comments/" + strconv.Itoa(int(cmt.ID)),
 			Updated:   cmt.Time.Format(time.RFC3339),
 			Published: cmt.Time.Format(time.RFC3339),
 			Author: AtomAuthor{
@@ -287,11 +290,11 @@ func CommentFeedAtom(c *gin.Context) {
 		Xmlns: "http://www.w3.org/2005/Atom",
 		Title: "CLAOJ - Recent Comments",
 		Link: AtomLink{
-			Href: baseURL + "/comments",
+			Href: siteBase() + "/comments",
 			Rel:  "alternate",
 		},
 		Updated:     time.Now().Format(time.RFC3339),
-		ID:          baseURL + "/comments",
+		ID:          siteBase() + "/comments",
 		Description: "Recent comments on CLAOJ",
 		Entries:     entries,
 	}
@@ -329,11 +332,11 @@ func BlogFeedRSS(c *gin.Context) {
 		}
 
 		item := RSSItem{
-			Title:   post.Title,
-			Link:    baseURL + "/blog/" + strconv.Itoa(int(post.ID)),
-			PubDate: post.PublishOn.Format(time.RFC1123Z),
-			GUID:    baseURL + "/blog/" + strconv.Itoa(int(post.ID)),
-			Author:  username,
+			Title:       post.Title,
+			Link:        siteBase() + "/blog/" + strconv.Itoa(int(post.ID)),
+			PubDate:     post.PublishOn.Format(time.RFC1123Z),
+			GUID:        siteBase() + "/blog/" + strconv.Itoa(int(post.ID)),
+			Author:      username,
 			Description: truncateString(stripHTML(post.Content), 500),
 		}
 		items = append(items, item)
@@ -343,7 +346,7 @@ func BlogFeedRSS(c *gin.Context) {
 		Version: "2.0",
 		Channel: RSSChannel{
 			Title:       "CLAOJ - Blog Posts",
-			Link:        baseURL + "/blog",
+			Link:        siteBase() + "/blog",
 			Description: "Recent blog posts on CLAOJ",
 			Language:    "en-us",
 			LastBuild:   time.Now().Format(time.RFC1123Z),
@@ -386,10 +389,10 @@ func BlogFeedAtom(c *gin.Context) {
 		entry := AtomEntry{
 			Title: post.Title,
 			Link: AtomLink{
-				Href: baseURL + "/blog/" + strconv.Itoa(int(post.ID)),
+				Href: siteBase() + "/blog/" + strconv.Itoa(int(post.ID)),
 				Rel:  "alternate",
 			},
-			ID:        baseURL + "/blog/" + strconv.Itoa(int(post.ID)),
+			ID:        siteBase() + "/blog/" + strconv.Itoa(int(post.ID)),
 			Updated:   post.PublishOn.Format(time.RFC3339),
 			Published: post.PublishOn.Format(time.RFC3339),
 			Author: AtomAuthor{
@@ -404,11 +407,11 @@ func BlogFeedAtom(c *gin.Context) {
 		Xmlns: "http://www.w3.org/2005/Atom",
 		Title: "CLAOJ - Blog Posts",
 		Link: AtomLink{
-			Href: baseURL + "/blog",
+			Href: siteBase() + "/blog",
 			Rel:  "alternate",
 		},
 		Updated:     time.Now().Format(time.RFC3339),
-		ID:          baseURL + "/blog",
+		ID:          siteBase() + "/blog",
 		Description: "Recent blog posts on CLAOJ",
 		Entries:     entries,
 	}

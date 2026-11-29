@@ -356,15 +356,6 @@ func SitemapOrganizations(c *gin.Context) {
 	c.String(http.StatusOK, xml)
 }
 
-// getBaseURL returns the base URL for the site
-func getBaseURL(c *gin.Context) string {
-	// Try to get from config, fallback to default
-	baseURL := "https://beta.claoj.edu.vn"
-
-	// Check if we have a site URL in context or config
-	if siteURL := c.GetHeader("X-Site-URL"); siteURL != "" {
-		baseURL = siteURL
-	}
-
-	return baseURL
-}
+// getBaseURL returns the configured public origin. It never reads a request
+// header: a client must not choose the links in the sitemap.
+func getBaseURL(c *gin.Context) string { return siteBase() }

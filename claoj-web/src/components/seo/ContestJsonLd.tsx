@@ -24,7 +24,7 @@ export default function ContestJsonLd({ contest }: ContestJsonLdProps) {
     organizer: {
       '@type': 'Organization',
       name: 'CLAOJ',
-      url: 'https://beta.claoj.edu.vn',
+      url: 'https://claoj.edu.vn',
     },
     performer: {
       '@type': 'Organization',

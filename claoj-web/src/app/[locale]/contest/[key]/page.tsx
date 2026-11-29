@@ -8,7 +8,7 @@ import { ContestJsonLd } from '@/components/seo';
 import api from '@/lib/api';
 import { contestFormatLabel } from '@/lib/utils';
 
-const SITE_URL = process.env.SITE_URL || 'https://beta.claoj.edu.vn';
+const SITE_URL = process.env.SITE_URL || 'https://claoj.edu.vn';
 
 // Fetch contest data for metadata (server-side)
 // cache(): generateMetadata and the page share one backend call per request.

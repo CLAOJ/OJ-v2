@@ -2,11 +2,19 @@ package email
 
 import (
 	"bytes"
+	"crypto/rand"
 	"crypto/tls"
+	"encoding/hex"
 	"fmt"
 	"html/template"
 	"log"
+	"mime"
+	"mime/multipart"
+	"mime/quotedprintable"
+	"net/mail"
 	"net/smtp"
+	"net/textproto"
+	"strings"
 	"time"
 
 	"github.com/CLAOJ/claoj/config"
@@ -40,35 +48,8 @@ func SendEmail(to, subject, bodyHTML, bodyText string) error {
 		return fmt.Errorf("email: SMTP host not configured")
 	}
 
-	from := fmt.Sprintf("%s <%s>", cfg.FromName, cfg.FromEmail)
-
-	// Build email message
-	var buf bytes.Buffer
-	buf.WriteString("From: " + from + "\r\n")
-	buf.WriteString("To: " + to + "\r\n")
-	buf.WriteString("Subject: " + subject + "\r\n")
-	buf.WriteString("MIME-Version: 1.0\r\n")
-	buf.WriteString("Content-Type: multipart/alternative; boundary=\"CLAOJ_BOUNDARY\"\r\n")
-	buf.WriteString("\r\n")
-
-	// Plain text part
-	buf.WriteString("--CLAOJ_BOUNDARY\r\n")
-	buf.WriteString("Content-Type: text/plain; charset=UTF-8\r\n")
-	buf.WriteString("Content-Transfer-Encoding: quoted-printable\r\n")
-	buf.WriteString("\r\n")
-	buf.WriteString(bodyText)
-	buf.WriteString("\r\n\r\n")
-
-	// HTML part
-	buf.WriteString("--CLAOJ_BOUNDARY\r\n")
-	buf.WriteString("Content-Type: text/html; charset=UTF-8\r\n")
-	buf.WriteString("Content-Transfer-Encoding: quoted-printable\r\n")
-	buf.WriteString("Content-Transfer-Encoding: base64\r\n")
-	buf.WriteString("\r\n")
-	// Note: for production, should properly base64 encode HTML
-	buf.WriteString(bodyHTML)
-	buf.WriteString("\r\n\r\n")
-	buf.WriteString("--CLAOJ_BOUNDARY--\r\n")
+	from := (&mail.Address{Name: cfg.FromName, Address: cfg.FromEmail}).String()
+	msg := buildMessage(from, to, subject, bodyHTML, bodyText)
 
 	addr := fmt.Sprintf("%s:%d", cfg.SMTPHost, cfg.SMTPPort)
 
@@ -103,15 +84,55 @@ func SendEmail(to, subject, bodyHTML, bodyText string) error {
 		return err
 	}
 
-	// Send email body
+	// Send email body. The server accepts the message only when the data
+	// writer closes, so that error is the delivery result.
 	writer, err := client.Data()
 	if err != nil {
 		return err
 	}
-	defer writer.Close()
+	if _, err := writer.Write(msg); err != nil {
+		return err
+	}
+	if err := writer.Close(); err != nil {
+		return fmt.Errorf("email: server rejected message: %w", err)
+	}
+	return client.Quit()
+}
 
-	_, err = buf.WriteTo(writer)
-	return err
+// buildMessage renders a multipart/alternative UTF-8 mail: both parts
+// quoted-printable, an RFC 2047 subject, and the Date/Message-ID headers mail
+// providers expect.
+func buildMessage(from, to, subject, bodyHTML, bodyText string) []byte {
+	var buf bytes.Buffer
+	mw := multipart.NewWriter(&buf)
+	domain := "localhost"
+	if a, err := mail.ParseAddress(from); err == nil {
+		if i := strings.LastIndex(a.Address, "@"); i >= 0 {
+			domain = a.Address[i+1:]
+		}
+	}
+	id := make([]byte, 12)
+	rand.Read(id)
+	hdr := "From: " + from + "\r\n" +
+		"To: " + to + "\r\n" +
+		"Subject: " + mime.QEncoding.Encode("utf-8", subject) + "\r\n" +
+		"Date: " + time.Now().Format(time.RFC1123Z) + "\r\n" +
+		"Message-ID: <" + hex.EncodeToString(id) + "@" + domain + ">\r\n" +
+		"MIME-Version: 1.0\r\n" +
+		"Content-Type: multipart/alternative; boundary=\"" + mw.Boundary() + "\"\r\n\r\n"
+	out := bytes.NewBufferString(hdr)
+	for _, p := range []struct{ ct, body string }{{"text/plain", bodyText}, {"text/html", bodyHTML}} {
+		w, _ := mw.CreatePart(textproto.MIMEHeader{
+			"Content-Type":              {p.ct + "; charset=UTF-8"},
+			"Content-Transfer-Encoding": {"quoted-printable"},
+		})
+		qp := quotedprintable.NewWriter(w)
+		qp.Write([]byte(p.body))
+		qp.Close()
+	}
+	mw.Close()
+	out.Write(buf.Bytes())
+	return out.Bytes()
 }
 
 // SendVerificationEmail sends email verification email

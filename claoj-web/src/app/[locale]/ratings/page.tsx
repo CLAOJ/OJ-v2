@@ -4,7 +4,7 @@ import { messagesFor } from '@/i18n/scope';
 import type { Metadata } from 'next';
 import RatingsPageContent from './RatingsPageContent';
 
-const SITE_URL = process.env.SITE_URL || 'https://beta.claoj.edu.vn';
+const SITE_URL = process.env.SITE_URL || 'https://claoj.edu.vn';
 
 export async function generateMetadata({
   params,
