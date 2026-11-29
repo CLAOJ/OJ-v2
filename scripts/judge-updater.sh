@@ -23,6 +23,9 @@ IMAGE="${IMAGE:-claoj/claoj-judge-agent}"
 TIERVNOJ_IMAGE="${TIERVNOJ_IMAGE:-judge-judge1}"
 REDIS_CONTAINER="${REDIS_CONTAINER:-claoj_redis}"
 REDIS_DB="${REDIS_DB:-2}"
+# Every agent built from this image; recreate them together so no replica keeps
+# running old code against a backend on the new task format.
+JUDGE_SERVICES="${JUDGE_SERVICES:-v2_judge v2_judge2}"
 
 GITHUB_RUNS_URL="${GITHUB_RUNS_URL:-https://api.github.com/repos/CLAOJ/OJ-v2/actions/workflows/ci-cd.yml/runs}"
 
@@ -83,7 +86,8 @@ if [ "$busy" -gt 0 ]; then
 fi
 
 # 4. Recreate and remember what we deployed.
-log "judge queue empty; recreating v2_judge"
-docker compose -f "$COMPOSE" up -d v2_judge
+log "judge queue empty; recreating $JUDGE_SERVICES"
+# shellcheck disable=SC2086 # word-split into service names
+docker compose -f "$COMPOSE" up -d $JUDGE_SERVICES
 printf '%s\n' "$sha" > "$STATE"
-log "v2_judge updated to judge source $sha"
+log "$JUDGE_SERVICES updated to judge source $sha"
