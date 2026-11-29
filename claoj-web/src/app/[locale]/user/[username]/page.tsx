@@ -3,9 +3,10 @@ import { NextIntlClientProvider } from 'next-intl';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { messagesFor } from '@/i18n/scope';
 import type { Metadata } from 'next';
+import type { UserDetail } from '@/types';
 import UserProfilePageContent from './UserProfilePageContent';
 import { PersonJsonLd } from '@/components/seo';
-import api from '@/lib/api';
+import { fetchPublic, notFoundForGuest } from '@/lib/serverFetch';
 
 const SITE_URL = process.env.SITE_URL || 'https://claoj.edu.vn';
 
@@ -13,14 +14,7 @@ const SITE_URL = process.env.SITE_URL || 'https://claoj.edu.vn';
 // cache(): generateMetadata and the page share one backend call per request.
 // Anonymous on purpose (public data only); the client refetches the
 // visitor's own view on mount.
-const fetchUser = cache(async (username: string) => {
-  try {
-    const res = await api.get(`/user/${username}`);
-    return res.data;
-  } catch (error) {
-    return null;
-  }
-});
+const fetchUser = cache((username: string) => fetchPublic<UserDetail>(`/user/${username}`));
 
 export async function generateMetadata({
   params,
@@ -30,7 +24,8 @@ export async function generateMetadata({
   const { locale, username } = await params;
 
   // Try to fetch user data
-  const user = await fetchUser(username);
+  const { data: user, missing } = await fetchUser(username);
+  await notFoundForGuest(missing);
 
   if (user) {
     const t = await getTranslations({ locale, namespace: 'SEO.user' });
@@ -69,7 +64,8 @@ export default async function UserProfilePage({
   const { username } = await params;
 
   // Fetch user data for JSON-LD
-  const user = await fetchUser(username);
+  const { data: user, missing } = await fetchUser(username);
+  await notFoundForGuest(missing);
 
   return (
     <NextIntlClientProvider locale={locale} messages={messages}>
