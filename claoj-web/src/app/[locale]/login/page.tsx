@@ -33,7 +33,7 @@ export default function LoginPage() {
         password: z.string().min(1, t('passwordRequired')),
         rememberMe: z.boolean().optional(),
     });
-    const { login, loginTotp, loginWebAuthn } = useAuth();
+    const { user, loading, login, loginTotp, loginWebAuthn } = useAuth();
     const router = useRouter();
     const [error, setError] = useState<string | null>(null);
     const [isLoading, setIsLoading] = useState(false);
@@ -71,6 +71,13 @@ export default function LoginPage() {
         if (isStaff) return '/admin';
         return consumeLoginRedirect();
     };
+
+    // Already logged in: leave the login page. Keyed on the initial auth check
+    // only (loading flips once), so a fresh login's own redirect isn't raced.
+    useEffect(() => {
+        if (!loading && user) router.replace(getRedirectUrl(user.is_staff || !!user.is_admin));
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [loading]);
 
     const {
         register,
@@ -212,7 +219,8 @@ export default function LoginPage() {
                             </div>
                         </div>
 
-                        <div className="flex gap-3">
+                        {/* Stacked on phones: the nowrap passkey label overflows half a row. */}
+                        <div className="flex flex-col-reverse sm:flex-row gap-3">
                             <Button
                                 variant="outline"
                                 onClick={() => setShowWebAuthnForm(false)}

@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import api, { webauthnApi } from '@/lib/api';
 import { credentialJSON, requestOptions } from '@/lib/webauthn';
+import { requiresLogin, splitLocale } from '@/lib/loginRequired';
 import axios, { AxiosRequestConfig } from 'axios';
 import { User } from '@/types';
 
@@ -94,6 +95,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // Broadcast auth state change for other tabs/components
         if (typeof window !== 'undefined') {
             window.dispatchEvent(new Event('auth-state-change'));
+            // A login-only page can't stay open logged out: send it to login
+            // (full load also drops cached private query data).
+            const { pathname } = window.location;
+            if (requiresLogin(pathname)) {
+                window.location.assign(`${splitLocale(pathname).prefix}/login`);
+            }
         }
     };
 
