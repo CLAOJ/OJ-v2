@@ -41,3 +41,15 @@ COUNTS=()
 docker() { return 1; }
 queue_busy || { echo "FAIL: unreadable queue treated as empty"; exit 1; }
 echo "ok judge-updater queue gate"
+
+# judge_services: every v2_judge* service in the compose file, so adding a
+# replica needs no updater change.
+docker() { printf 'v2_backend
+v2_judge
+v2_judge2
+v2_judge3
+v2_web
+v2_watchtower
+'; }
+[ "$(judge_services)" = "v2_judge v2_judge2 v2_judge3" ] || { echo "FAIL: judge_services = '$(judge_services)'"; exit 1; }
+echo "ok judge-updater services"

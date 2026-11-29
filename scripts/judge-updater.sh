@@ -23,9 +23,6 @@ IMAGE="${IMAGE:-claoj/claoj-judge-agent}"
 TIERVNOJ_IMAGE="${TIERVNOJ_IMAGE:-judge-judge1}"
 REDIS_CONTAINER="${REDIS_CONTAINER:-claoj_redis}"
 REDIS_DB="${REDIS_DB:-2}"
-# Every agent built from this image; recreate them together so no replica keeps
-# running old code against a backend on the new task format.
-JUDGE_SERVICES="${JUDGE_SERVICES:-v2_judge v2_judge2}"
 
 GITHUB_RUNS_URL="${GITHUB_RUNS_URL:-https://api.github.com/repos/CLAOJ/OJ-v2/actions/workflows/ci-cd.yml/runs}"
 
@@ -56,6 +53,13 @@ queue_busy() {
     done
     [ "$busy" -gt 0 ] && log "judge queue not empty ($busy tasks)"
     [ "$busy" -gt 0 ]
+}
+
+# judge_services: every agent built from this image (the v2_judge* services in
+# the compose file). They are recreated together so no replica keeps running
+# old code against a backend on a new task format.
+judge_services() {
+    docker compose -f "$COMPOSE" config --services | grep -E '^v2_judge[0-9]*$' | tr '\n' ' ' | sed 's/ $//'
 }
 
 # Sourced (by judge-updater.test.sh): only define the functions.
@@ -94,6 +98,7 @@ if queue_busy; then
 fi
 
 # 4. Recreate and remember what we deployed.
+JUDGE_SERVICES="${JUDGE_SERVICES:-$(judge_services)}"
 log "judge queue empty; recreating $JUDGE_SERVICES"
 # shellcheck disable=SC2086 # word-split into service names
 docker compose -f "$COMPOSE" up -d $JUDGE_SERVICES
