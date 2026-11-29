@@ -49,7 +49,7 @@ const siteUrl = process.env.SITE_URL || "https://claoj.edu.vn";
 
 export const metadata: Metadata = {
   title: {
-    default: "Hệ thống chấm bài tự động CLAOJ",
+    default: "CLAOJ - Nền tảng Lập trình Thi đấu",
     template: "%s | CLAOJ",
   },
   description: "Hệ thống chấm bài tự động CLAOJ, nơi học sinh rèn luyện Tin học cho các kỳ thi HSG, Tin học trẻ, Olympic 30/4.",
@@ -60,7 +60,7 @@ export const metadata: Metadata = {
 
   // Open Graph
   openGraph: {
-    title: "Hệ thống chấm bài tự động CLAOJ",
+    title: "CLAOJ - Nền tảng Lập trình Thi đấu",
     description: "Hệ thống chấm bài tự động CLAOJ, nơi học sinh rèn luyện Tin học cho các kỳ thi HSG, Tin học trẻ, Olympic 30/4.",
     siteName: "CLAOJ",
     images: [
@@ -78,7 +78,7 @@ export const metadata: Metadata = {
   // Twitter Card
   twitter: {
     card: "summary_large_image",
-    title: "Hệ thống chấm bài tự động CLAOJ",
+    title: "CLAOJ - Nền tảng Lập trình Thi đấu",
     description: "Hệ thống chấm bài tự động CLAOJ, nơi học sinh rèn luyện Tin học cho các kỳ thi HSG, Tin học trẻ, Olympic 30/4.",
     images: ["/static/icons/og_img.png"],
   },

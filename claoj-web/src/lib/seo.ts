@@ -15,7 +15,7 @@ export interface JsonLdObj {
 
 // Default SEO metadata template
 export const DEFAULT_SEO = {
-  title: 'Hệ thống chấm bài tự động CLAOJ',
+  title: 'CLAOJ - Nền tảng Lập trình Thi đấu',
   description: 'Hệ thống chấm bài tự động CLAOJ, nơi học sinh rèn luyện Tin học cho các kỳ thi HSG, Tin học trẻ, Olympic 30/4.',
   openGraph: {
     type: 'website' as const,
@@ -33,7 +33,7 @@ export const DEFAULT_SEO = {
   },
   twitter: {
     card: 'summary_large_image' as const,
-    title: 'Hệ thống chấm bài tự động CLAOJ',
+    title: 'CLAOJ - Nền tảng Lập trình Thi đấu',
     description: 'Hệ thống chấm bài tự động CLAOJ, nơi học sinh rèn luyện Tin học cho các kỳ thi HSG, Tin học trẻ, Olympic 30/4.',
     images: ['/static/icons/og_img.png'],
   },
