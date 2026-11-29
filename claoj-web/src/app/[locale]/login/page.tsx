@@ -48,6 +48,13 @@ export default function LoginPage() {
     // out the credential pages, so arriving from /register can't make /register
     // the post-login destination.
     useEffect(() => {
+        // proxy.ts sends guests here as /login?next=<page>; rememberLoginRedirect
+        // only accepts same-origin paths, so this can't become an open redirect.
+        const next = new URLSearchParams(window.location.search).get('next');
+        if (next) {
+            rememberLoginRedirect(next);
+            return;
+        }
         if (!document.referrer) return;
         try {
             const referrerPath = new URL(document.referrer).pathname;
@@ -122,7 +129,11 @@ export default function LoginPage() {
             router.push(getRedirectUrl(user.is_staff || !!user.is_admin));
         } catch (caught) {
             const err = caught as ApiError;
-            setError(err.response?.data?.error || t('webAuthnLoginFailed'));
+            // navigator.credentials.get rejects with a DOMException (NotAllowedError
+            // = cancelled / no matching passkey on this device, SecurityError = RP
+            // ID mismatch); surface its name instead of a bare "failed".
+            const browserErr = caught instanceof DOMException ? ` (${caught.name})` : '';
+            setError(err.response?.data?.error || t('webAuthnLoginFailed') + browserErr);
         } finally {
             setIsLoading(false);
         }

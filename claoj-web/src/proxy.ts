@@ -61,6 +61,37 @@ async function loadRedirects(request: NextRequest): Promise<Map<string, string>>
     return fallback;
 }
 
+// Pages a guest can never use (account, admin, authoring, tickets, submission
+// source). Matched after the locale prefix is stripped.
+const LOGIN_REQUIRED = new RegExp('^/(' + [
+    'admin', 'settings', 'notifications', 'tickets', 'ticket',
+    'problems/suggest', 'organizations/create', 'post/new',
+    'submissions/diff', 'submission/[^/]+',
+    'organization/[^/]+/(manage|blog/new|contest/new|problem/new)',
+    'post/[^/]+/edit', 'problem/[^/]+/tickets',
+].join('|') + ')(/|$)');
+
+/** Guest = neither auth cookie. An expired access token with a live refresh
+ *  cookie passes through so the client can refresh the session. */
+function loginRedirect(request: NextRequest): NextResponse | null {
+    const { cookies, nextUrl } = request;
+    if (cookies.has('access_token') || cookies.has('refresh_token')) return null;
+    let path = nextUrl.pathname;
+    let prefix = '';
+    for (const l of routing.locales) {
+        if (path === `/${l}` || path.startsWith(`/${l}/`)) {
+            prefix = `/${l}`;
+            path = path.slice(prefix.length) || '/';
+            break;
+        }
+    }
+    if (!LOGIN_REQUIRED.test(path)) return null;
+    const url = nextUrl.clone();
+    url.pathname = `${prefix}/login`;
+    url.search = `?next=${encodeURIComponent(path + nextUrl.search)}`;
+    return NextResponse.redirect(url);
+}
+
 // Path redirects come first: v1's RedirectFallbackMiddleware matched them
 // before the app's own URLs, and next-intl must not rewrite "/old/" to a
 // locale-prefixed internal path before the redirect is applied.
@@ -78,6 +109,8 @@ export default async function proxy(request: NextRequest) {
             url.pathname = target;
             return NextResponse.redirect(url, 301);
         }
+        const guest = loginRedirect(request);
+        if (guest) return guest;
     }
     return intlMiddleware(request);
 }
