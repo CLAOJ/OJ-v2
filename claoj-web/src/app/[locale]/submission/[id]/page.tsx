@@ -1,7 +1,18 @@
 import axios from 'axios';
+import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import api from '@/lib/api';
+import { pageMetadata } from '@/lib/seo';
 import SubmissionPageContent, { type SubmissionDetail } from './SubmissionPageContent';
+
+export async function generateMetadata({
+    params,
+}: {
+    params: Promise<{ locale: string; id: string }>;
+}): Promise<Metadata> {
+    const { locale, id } = await params;
+    return pageMetadata(locale, 'submission', undefined, { id });
+}
 
 // Submissions are permission-gated, so this render is per visitor: fetched with
 // the visitor's cookies, and never put in the shared nginx page cache (v2.conf
