@@ -46,30 +46,36 @@ func SetMockEnqueue(fn func(*asynq.Task, ...asynq.Option) (*asynq.TaskInfo, erro
 func judgeTaskID(subID uint) string { return fmt.Sprintf("sub-%d", subID) }
 
 // signJudgeTask wraps a submission-request packet in the envelope judge agents
-// accept: {"packet": <raw>, "sig": hex(HMAC-SHA256(auth_key, raw))}, keyed by
-// the judge_judge row all agents share (config judge.name). Anyone else who can
-// write the queue can't forge a grading job. Without that row the task goes
-// out unsigned and agents refuse it, so a misconfiguration fails closed.
+// accept: {"packet": <raw>, "sigs": [hex(HMAC-SHA256(auth_key, raw)), ...]},
+// one signature per judge_judge row named in config judge.name (comma-separated,
+// one row per agent). An agent grades only if one signature matches its own
+// key, so anyone else who can write the queue can't forge a grading job.
+// Without a matching row the task carries no signature and agents refuse it,
+// so a misconfiguration fails closed.
 func signJudgeTask(raw []byte) ([]byte, error) {
-	var key string
-	if config.C.Judge.Name != "" {
-		var j models.Judge
-		if err := db.DB.Select("auth_key").Where("name = ?", config.C.Judge.Name).First(&j).Error; err == nil {
-			key = j.AuthKey
+	var names []string
+	for _, n := range strings.Split(config.C.Judge.Name, ",") {
+		if n = strings.TrimSpace(n); n != "" {
+			names = append(names, n)
 		}
 	}
-	sig := ""
-	if key != "" {
-		m := hmac.New(sha256.New, []byte(key))
+	var keys []string
+	if len(names) > 0 {
+		db.DB.Model(&models.Judge{}).Where("name IN ? AND auth_key <> ''", names).Pluck("auth_key", &keys)
+	}
+	sigs := []string{}
+	for _, k := range keys {
+		m := hmac.New(sha256.New, []byte(k))
 		m.Write(raw)
-		sig = hex.EncodeToString(m.Sum(nil))
-	} else {
-		log.Printf("jobs: judge %q has no auth key; judge task left unsigned and will be refused", config.C.Judge.Name)
+		sigs = append(sigs, hex.EncodeToString(m.Sum(nil)))
+	}
+	if len(sigs) == 0 {
+		log.Printf("jobs: no auth key for judges %q; judge task left unsigned and will be refused", config.C.Judge.Name)
 	}
 	return json.Marshal(struct {
 		Packet json.RawMessage `json:"packet"`
-		Sig    string          `json:"sig"`
-	}{raw, sig})
+		Sigs   []string        `json:"sigs"`
+	}{raw, sigs})
 }
 
 // BuildSubmissionRequest builds the DMOJ "submission-request" packet a judge

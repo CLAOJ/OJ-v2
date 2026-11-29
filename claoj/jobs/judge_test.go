@@ -154,12 +154,12 @@ func TestEnqueueJudgeSubmission_QueueTaskIDAndPayload(t *testing.T) {
 	// signed with the shared judge key (audit finding grade.go:task-payload-selects-submission-id).
 	var env struct {
 		Packet json.RawMessage `json:"packet"`
-		Sig    string          `json:"sig"`
+		Sigs   []string        `json:"sigs"`
 	}
 	require.NoError(t, json.Unmarshal(s.payloads[0], &env))
 	m := hmac.New(sha256.New, []byte("judge-key"))
 	m.Write(env.Packet)
-	assert.Equal(t, hex.EncodeToString(m.Sum(nil)), env.Sig)
+	assert.Equal(t, []string{hex.EncodeToString(m.Sum(nil))}, env.Sigs)
 	var payload map[string]interface{}
 	require.NoError(t, json.Unmarshal(env.Packet, &payload))
 	assert.Equal(t, "aplusb", payload["problem-id"])
@@ -259,4 +259,28 @@ func TestAbortJudgeSubmission(t *testing.T) {
 		assert.Equal(t, []string{"judge/sub-7"}, s.deleted)
 		assert.Equal(t, []string{"sub-7"}, s.cancelled)
 	})
+}
+
+// JUDGE_NAME lists several judge_judge rows (one per agent, each its own key):
+// the task carries one signature per row so whichever agent dequeues it can
+// verify it.
+func TestSignJudgeTask_OneSigPerJudgeRow(t *testing.T) {
+	setupJudgeDB(t)
+	require.NoError(t, db.DB.Create(&models.Judge{Name: "second", AuthKey: "key-2", Created: time.Now()}).Error)
+	config.C.Judge.Name = "shared, second"
+
+	out, err := signJudgeTask([]byte(`{"name":"submission-request"}`))
+	require.NoError(t, err)
+	var env struct {
+		Packet json.RawMessage `json:"packet"`
+		Sigs   []string        `json:"sigs"`
+	}
+	require.NoError(t, json.Unmarshal(out, &env))
+	var want []string
+	for _, k := range []string{"judge-key", "key-2"} {
+		m := hmac.New(sha256.New, []byte(k))
+		m.Write(env.Packet)
+		want = append(want, hex.EncodeToString(m.Sum(nil)))
+	}
+	assert.ElementsMatch(t, want, env.Sigs)
 }
