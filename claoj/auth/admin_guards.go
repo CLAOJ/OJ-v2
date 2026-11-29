@@ -22,6 +22,21 @@ func RequirePerm(codename string) gin.HandlerFunc {
 	}
 }
 
+// RequireAnyPerm aborts with 403 unless the user holds at least one of the
+// permissions. Admin reads take view_X or change_X: Django admin treats change
+// as implying view, and pre-2.1 staff groups only carry change perms.
+func RequireAnyPerm(codenames ...string) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		for _, p := range codenames {
+			if HasPerm(c, p) {
+				c.Next()
+				return
+			}
+		}
+		c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "permission denied"})
+	}
+}
+
 // RequireProblemEdit loads the problem named by the :code path param with its
 // author/curator associations and aborts unless the request user may edit it
 // (auth.CanEditProblem). 404 if the problem does not exist.

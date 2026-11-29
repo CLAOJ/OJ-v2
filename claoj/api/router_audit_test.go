@@ -34,7 +34,9 @@ func TestAdminAuditLog_RecordsMutation(t *testing.T) {
 	sqlDB, err := database.DB()
 	require.NoError(t, err)
 	sqlDB.SetMaxOpenConns(1)
-	require.NoError(t, database.AutoMigrate(&models.AuthUser{}, &models.Profile{}, &models.ContestTag{}))
+	require.NoError(t, database.AutoMigrate(&models.AuthUser{}, &models.Profile{}, &models.ContestTag{},
+		&models.AuthGroup{}, &models.DjangoContentType{}, &models.AuthPermission{}, &models.AuthUserGroup{},
+		&models.AuthGroupPermission{}, &models.AuthUserPermission{}))
 	db.DB = database
 	config.C.App.JwtSecretKey = "router-audit-secret"
 	config.C.App.SiteFullURL = "http://localhost:3000"
@@ -42,15 +44,15 @@ func TestAdminAuditLog_RecordsMutation(t *testing.T) {
 	store := auditlog.NewMemoryStore()
 	auditlog.Default = store
 
-	staff := models.AuthUser{Username: "staff", IsActive: true, IsStaff: true}
+	staff := models.AuthUser{Username: "staff", IsActive: true, IsStaff: true, IsSuperuser: true}
 	require.NoError(t, db.DB.Create(&staff).Error)
-	token, _, _, err := auth.GenerateTokens(staff.ID, staff.Username, false, "", false)
+	token, _, _, err := auth.GenerateTokens(staff.ID, staff.Username, true, "", false)
 	require.NoError(t, err)
 
 	router := NewRouter()
 
-	// Admin mutation: creating a contest tag is gated only by is_staff, so no
-	// Django permission fixture is needed.
+	// Admin mutation (contest tags need judge.add_contesttag; the superuser
+	// bypass avoids a permission fixture).
 	req := httptest.NewRequest(http.MethodPost, "/api/admin/contest-tags", strings.NewReader(`{"name":"audit_tag","color":"#123456"}`))
 	req.Header.Set("Content-Type", "application/json")
 	req.AddCookie(&http.Cookie{Name: "access_token", Value: token})
