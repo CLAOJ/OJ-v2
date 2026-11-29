@@ -68,7 +68,48 @@
     "contestsTagged": {
       "title": "Contests tagged {tag}",
       "description": "Competitive programming contests tagged {tag} on CLAOJ."
-    }
+    },
+    "organization": {
+      "title": "{name}",
+      "fallback": "Organization"
+    },
+    "organizationBlog": {
+      "title": "Posts – {name}",
+      "fallback": "Organization posts"
+    },
+    "contestsCalendar": { "title": "Contest calendar" },
+    "contributors": { "title": "Contributors" },
+    "login": { "title": "Log in" },
+    "register": { "title": "Sign up" },
+    "forgotPassword": { "title": "Forgot password" },
+    "resetPassword": { "title": "Reset password" },
+    "verifyEmail": { "title": "Verify email" },
+    "resendVerification": { "title": "Resend verification email" },
+    "editorial": { "title": "Editorial for {code}" },
+    "problemTickets": { "title": "Report {code}" },
+    "problemSuggest": { "title": "Suggest a problem" },
+    "problemsRandom": { "title": "Random problem" },
+    "runtimes": { "title": "Runtimes" },
+    "status": { "title": "Judge status" },
+    "userBlog": { "title": "Posts by {username}" },
+    "contestStats": { "title": "Statistics – {name}" },
+    "contestRank": { "title": "Ranking {problem} – {name}" },
+    "contestUserSubmissions": { "title": "Submissions by {user} – {name}" },
+    "notFound": { "title": "Page not found" },
+    "settings": { "title": "Settings" },
+    "notifications": { "title": "Notifications" },
+    "tickets": { "title": "Tickets" },
+    "ticket": { "title": "Ticket #{id}" },
+    "submission": { "title": "Submission #{id}" },
+    "submissionDiff": { "title": "Compare submissions" },
+    "postNew": { "title": "Write a post" },
+    "postEdit": { "title": "Edit post" },
+    "orgManage": { "title": "Manage organization" },
+    "orgNewProblem": { "title": "Create problem" },
+    "orgNewContest": { "title": "Create contest" },
+    "orgNewPost": { "title": "Write a post" },
+    "orgCreate": { "title": "Create organization" },
+    "ticketCreate": { "title": "Send a report" }
   },
   "Navbar": {
     "home": "Home",
