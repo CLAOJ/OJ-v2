@@ -3,6 +3,9 @@
  * Centralized metadata templates, JSON-LD generators, and i18n helpers
  */
 
+import type { Metadata } from 'next';
+import { getTranslations } from 'next-intl/server';
+
 // JSON-LD type definition
 export interface JsonLdObj {
   '@context': string;
@@ -51,6 +54,37 @@ export const LOCALES = {
  */
 export function generateCanonicalUrl(path: string, locale: string): string {
   return `${SITE_URL}${path}`;   // no locale prefix (single URL per page, like v1)
+}
+
+/**
+ * Per-page metadata from the `SEO` i18n namespace.
+ * Pass `path` for public pages (canonical + og); omit it for private pages.
+ */
+export async function pageMetadata(
+  locale: string,
+  key: string,
+  path?: string,
+  values?: Record<string, string | number>,
+): Promise<Metadata> {
+  const t = await getTranslations({ locale, namespace: 'SEO' });
+  const title = t(`${key}.title`, values);
+  if (!path) return { title };
+
+  const description = t.has(`${key}.description`) ? t(`${key}.description`, values) : undefined;
+  const url = `${SITE_URL}${path}`;
+  return {
+    title,
+    description,
+    alternates: { canonical: url },
+    openGraph: {
+      title,
+      description,
+      type: 'website',
+      locale: locale === 'vi' ? 'vi_VN' : 'en_US',
+      url,
+      siteName: 'CLAOJ',
+    },
+  };
 }
 
 /**
