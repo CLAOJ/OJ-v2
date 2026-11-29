@@ -25,27 +25,27 @@ beforeEach(() => {
     );
 });
 
-test('title comes from the key and og.title equals it', async () => {
+test('title comes from the key, carries the site suffix, and og.title is the bare title', async () => {
     const meta = await pageMetadata('vi', 'users', '/users');
 
-    expect(meta.title).toBe('Người dùng');
+    expect(meta.title).toEqual({ absolute: 'Người dùng | CLAOJ', template: '%s | CLAOJ' });
     expect(meta.description).toBe('Duyệt hồ sơ các lập trình viên trên CLAOJ.');
     expect(meta.alternates?.canonical).toBe('https://claoj.edu.vn/users');
-    expect(meta.openGraph?.title).toBe(meta.title);
+    expect(meta.openGraph?.title).toBe('Người dùng');
     expect(meta.openGraph?.url).toBe('https://claoj.edu.vn/users');
 });
 
 test('without a path only the title is returned', async () => {
     const meta = await pageMetadata('vi', 'settings');
 
-    expect(meta).toEqual({ title: 'Cài đặt' });
+    expect(meta).toEqual({ title: { absolute: 'Cài đặt | CLAOJ', template: '%s | CLAOJ' } });
 });
 
-test('path values are interpolated into the title', async () => {
+test('values are interpolated into the title', async () => {
     messages['editorial.title'] = 'Lời giải {code}';
     const meta = await pageMetadata('vi', 'editorial', '/problem/ABC/editorial', { code: 'ABC' });
 
-    expect(meta.title).toBe('Lời giải ABC');
+    expect(meta.title).toEqual({ absolute: 'Lời giải ABC | CLAOJ', template: '%s | CLAOJ' });
     expect(meta.openGraph?.title).toBe('Lời giải ABC');
     delete messages['editorial.title'];
 });

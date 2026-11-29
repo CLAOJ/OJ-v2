@@ -42,6 +42,10 @@ export const DEFAULT_SEO = {
 // Site configuration
 export const SITE_URL = process.env.SITE_URL || 'https://claoj.edu.vn';
 export const SITE_NAME = 'CLAOJ';
+// Restated by the root layout and by pageMetadata: Next only inherits a layout's
+// title template for segments above the last two, so a nested layout that sets a
+// plain string title would otherwise strip the suffix from every page below it.
+export const TITLE_TEMPLATE = '%s | CLAOJ';
 
 // Locale configurations
 export const LOCALES = {
@@ -68,12 +72,16 @@ export async function pageMetadata(
 ): Promise<Metadata> {
   const t = await getTranslations({ locale, namespace: 'SEO' });
   const title = t(`${key}.title`, values);
-  if (!path) return { title };
+  // Absolute + an explicit template: the suffix is applied here (the root
+  // layout's template is not inherited by nested layouts), and pages below this
+  // segment still get `%s | CLAOJ` once.
+  const titled = { absolute: `${title} | CLAOJ`, template: TITLE_TEMPLATE };
+  if (!path) return { title: titled };
 
   const description = t.has(`${key}.description`) ? t(`${key}.description`, values) : undefined;
   const url = `${SITE_URL}${path}`;
   return {
-    title,
+    title: titled,
     description,
     alternates: { canonical: url },
     openGraph: {
