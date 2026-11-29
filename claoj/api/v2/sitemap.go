@@ -3,7 +3,6 @@ package v2
 import (
 	"net/http"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/CLAOJ/claoj/db"
@@ -11,109 +10,97 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+const sitemapUserPageSize = 1000
+
 // SitemapIndex - GET /sitemap.xml
 // Returns the main sitemap index referencing individual sitemaps
 func SitemapIndex(c *gin.Context) {
 	baseURL := getBaseURL(c)
 
+	var userCount int64
+	if err := db.DB.Table("judge_profile").
+		Joins("JOIN auth_user ON auth_user.id = judge_profile.user_id").
+		Where("auth_user.is_active = ? AND judge_profile.is_unlisted = ?", true, false).
+		Count(&userCount).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return
+	}
+	userPages := int((userCount + sitemapUserPageSize - 1) / sitemapUserPageSize)
+	if userPages < 1 {
+		userPages = 1
+	}
+
 	xml := `<?xml version="1.0" encoding="UTF-8"?>
-<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <sitemap>
-    <loc>` + baseURL + `/sitemap-static.xml</loc>
-    <lastmod>` + time.Now().Format("2006-01-02") + `</lastmod>
-  </sitemap>
-  <sitemap>
-    <loc>` + baseURL + `/sitemap-problems.xml</loc>
-    <lastmod>` + time.Now().Format("2006-01-02") + `</lastmod>
-  </sitemap>
-  <sitemap>
-    <loc>` + baseURL + `/sitemap-problem-groups.xml</loc>
-    <lastmod>` + time.Now().Format("2006-01-02") + `</lastmod>
-  </sitemap>
-  <sitemap>
-    <loc>` + baseURL + `/sitemap-contests.xml</loc>
-    <lastmod>` + time.Now().Format("2006-01-02") + `</lastmod>
-  </sitemap>
-  <sitemap>
-    <loc>` + baseURL + `/sitemap-users.xml</loc>
-    <lastmod>` + time.Now().Format("2006-01-02") + `</lastmod>
-  </sitemap>
-  <sitemap>
-    <loc>` + baseURL + `/sitemap-blog-posts.xml</loc>
-    <lastmod>` + time.Now().Format("2006-01-02") + `</lastmod>
-  </sitemap>
-  <sitemap>
-    <loc>` + baseURL + `/sitemap-organizations.xml</loc>
-    <lastmod>` + time.Now().Format("2006-01-02") + `</lastmod>
-  </sitemap>
+<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`
+	for _, name := range []string{"static", "problems", "contests"} {
+		xml += sitemapIndexEntry(baseURL+"/sitemap-"+name+".xml", "")
+	}
+	for page := 1; page <= userPages; page++ {
+		xml += sitemapIndexEntry(baseURL+"/sitemap-users.xml?page="+strconv.Itoa(page), "")
+	}
+	for _, name := range []string{"blog-posts", "organizations"} {
+		xml += sitemapIndexEntry(baseURL+"/sitemap-"+name+".xml", "")
+	}
+	xml += `
 </sitemapindex>`
 
 	c.Header("Content-Type", "application/xml; charset=utf-8")
 	c.String(http.StatusOK, xml)
 }
 
+func sitemapIndexEntry(loc, lastmod string) string {
+	entry := `
+  <sitemap>
+    <loc>` + escapeXML(loc) + `</loc>`
+	if lastmod != "" {
+		entry += `
+    <lastmod>` + lastmod + `</lastmod>`
+	}
+	return entry + `
+  </sitemap>`
+}
+
+func sitemapURLEntry(loc, lastmod, changefreq, priority string) string {
+	entry := `
+  <url>
+    <loc>` + escapeXML(loc) + `</loc>`
+	if lastmod != "" {
+		entry += `
+    <lastmod>` + lastmod + `</lastmod>`
+	}
+	return entry + `
+    <changefreq>` + changefreq + `</changefreq>
+    <priority>` + priority + `</priority>
+  </url>`
+}
+
 // SitemapStatic - GET /sitemap-static.xml
 // Returns static pages sitemap
 func SitemapStatic(c *gin.Context) {
 	baseURL := getBaseURL(c)
-	now := time.Now().Format("2006-01-02")
+
+	type staticPage struct {
+		path       string
+		changefreq string
+		priority   string
+	}
+	pages := []staticPage{
+		{"/", "daily", "1.0"},
+		{"/problems", "daily", "0.9"},
+		{"/contests", "hourly", "0.9"},
+		{"/users", "daily", "0.8"},
+		{"/ratings", "daily", "0.8"},
+		{"/organizations", "weekly", "0.7"},
+		{"/post", "hourly", "0.8"},
+		{"/about", "monthly", "0.5"},
+	}
 
 	xml := `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url>
-    <loc>` + baseURL + `/</loc>
-    <lastmod>` + now + `</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>1.0</priority>
-  </url>
-  <url>
-    <loc>` + baseURL + `/problems</loc>
-    <lastmod>` + now + `</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.9</priority>
-  </url>
-  <url>
-    <loc>` + baseURL + `/contests</loc>
-    <lastmod>` + now + `</lastmod>
-    <changefreq>hourly</changefreq>
-    <priority>0.9</priority>
-  </url>
-  <url>
-    <loc>` + baseURL + `/users</loc>
-    <lastmod>` + now + `</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>` + baseURL + `/blog</loc>
-    <lastmod>` + now + `</lastmod>
-    <changefreq>hourly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>` + baseURL + `/organizations</loc>
-    <lastmod>` + now + `</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>` + baseURL + `/rankings</loc>
-    <lastmod>` + now + `</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>` + baseURL + `/submissions</loc>
-    <lastmod>` + now + `</lastmod>
-    <changefreq>hourly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>` + baseURL + `/about</loc>
-    <lastmod>` + now + `</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.5</priority>
-  </url>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`
+	for _, p := range pages {
+		xml += sitemapURLEntry(baseURL+p.path, "", p.changefreq, p.priority)
+	}
+	xml += `
 </urlset>`
 
 	c.Header("Content-Type", "application/xml; charset=utf-8")
@@ -128,7 +115,7 @@ func SitemapProblems(c *gin.Context) {
 	var problems []models.Problem
 	// Sitemaps are served to anonymous crawlers: fully public problems only.
 	if err := db.DB.Where("is_public = ? AND is_organization_private = ?", true, false).
-		Select("code, is_manually_managed").
+		Select("code").
 		Find(&problems).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
 		return
@@ -136,48 +123,9 @@ func SitemapProblems(c *gin.Context) {
 
 	xml := `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`
-
 	for _, p := range problems {
-		xml += `
-  <url>
-    <loc>` + baseURL + `/problems/` + p.Code + `</loc>
-    <lastmod>` + time.Now().Format("2006-01-02") + `</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>`
+		xml += sitemapURLEntry(baseURL+"/problem/"+p.Code, "", "weekly", "0.8")
 	}
-
-	xml += `
-</urlset>`
-
-	c.Header("Content-Type", "application/xml; charset=utf-8")
-	c.String(http.StatusOK, xml)
-}
-
-// SitemapProblemGroups - GET /sitemap-problem-groups.xml
-// Returns problem groups sitemap
-func SitemapProblemGroups(c *gin.Context) {
-	baseURL := getBaseURL(c)
-
-	var groups []models.ProblemGroup
-	if err := db.DB.Find(&groups).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
-		return
-	}
-
-	xml := `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`
-
-	for _, g := range groups {
-		xml += `
-  <url>
-    <loc>` + baseURL + `/problems/?group=` + g.Name + `</loc>
-    <lastmod>` + time.Now().Format("2006-01-02") + `</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.6</priority>
-  </url>`
-	}
-
 	xml += `
 </urlset>`
 
@@ -202,17 +150,9 @@ func SitemapContests(c *gin.Context) {
 
 	xml := `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`
-
 	for _, ct := range contests {
-		xml += `
-  <url>
-    <loc>` + baseURL + `/contests/` + ct.Key + `</loc>
-    <lastmod>` + time.Now().Format("2006-01-02") + `</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.8</priority>
-  </url>`
+		xml += sitemapURLEntry(baseURL+"/contest/"+ct.Key, "", "daily", "0.8")
 	}
-
 	xml += `
 </urlset>`
 
@@ -232,7 +172,7 @@ func SitemapUsers(c *gin.Context) {
 		}
 	}
 
-	pageSize := 1000
+	pageSize := sitemapUserPageSize
 	offset := (page - 1) * pageSize
 
 	var users []struct {
@@ -250,40 +190,13 @@ func SitemapUsers(c *gin.Context) {
 		return
 	}
 
-	if len(users) == 0 {
-		xml := `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-</urlset>`
-		c.Header("Content-Type", "application/xml; charset=utf-8")
-		c.String(http.StatusOK, xml)
-		return
-	}
-
 	xml := `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`
-
 	for _, u := range users {
-		xml += `
-  <url>
-    <loc>` + baseURL + `/user/` + escapeXML(u.Username) + `</loc>
-    <lastmod>` + time.Now().Format("2006-01-02") + `</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.7</priority>
-  </url>`
+		xml += sitemapURLEntry(baseURL+"/user/"+u.Username, "", "weekly", "0.7")
 	}
-
 	xml += `
 </urlset>`
-
-	if len(users) == pageSize {
-		// More pages available
-		nextPage := page + 1
-		xml = strings.Replace(xml, "</urlset>", `
-  <url>
-    <loc>`+baseURL+`/sitemap-users.xml?page=`+strconv.Itoa(nextPage)+`</loc>
-  </url>
-</urlset>`, 1)
-	}
 
 	c.Header("Content-Type", "application/xml; charset=utf-8")
 	c.String(http.StatusOK, xml)
@@ -295,8 +208,8 @@ func SitemapBlogPosts(c *gin.Context) {
 	baseURL := getBaseURL(c)
 
 	var posts []models.BlogPost
-	if err := db.DB.Where("visible = ? AND publish_on <= ?", true, time.Now()).
-		Select("id").
+	if err := db.DB.Where("visible = ? AND publish_on <= ? AND organization_id IS NULL", true, time.Now()).
+		Select("id, slug, publish_on").
 		Order("publish_on DESC").
 		Find(&posts).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
@@ -305,17 +218,9 @@ func SitemapBlogPosts(c *gin.Context) {
 
 	xml := `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`
-
 	for _, p := range posts {
-		xml += `
-  <url>
-    <loc>` + baseURL + `/blog/` + strconv.Itoa(int(p.ID)) + `</loc>
-    <lastmod>` + time.Now().Format("2006-01-02") + `</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.6</priority>
-  </url>`
+		xml += sitemapURLEntry(baseURL+"/post/"+strconv.Itoa(int(p.ID))+"-"+p.Slug, p.PublishOn.Format("2006-01-02"), "monthly", "0.6")
 	}
-
 	xml += `
 </urlset>`
 
@@ -330,7 +235,7 @@ func SitemapOrganizations(c *gin.Context) {
 
 	var orgs []models.Organization
 	if err := db.DB.Where("is_unlisted = ?", false).
-		Select("id, name").
+		Select("id, slug").
 		Find(&orgs).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
 		return
@@ -338,17 +243,9 @@ func SitemapOrganizations(c *gin.Context) {
 
 	xml := `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`
-
 	for _, o := range orgs {
-		xml += `
-  <url>
-    <loc>` + baseURL + `/organization/` + strconv.Itoa(int(o.ID)) + `</loc>
-    <lastmod>` + time.Now().Format("2006-01-02") + `</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.6</priority>
-  </url>`
+		xml += sitemapURLEntry(baseURL+"/organization/"+strconv.Itoa(int(o.ID))+"-"+o.Slug, "", "weekly", "0.6")
 	}
-
 	xml += `
 </urlset>`
 

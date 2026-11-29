@@ -3,10 +3,11 @@ import { NextIntlClientProvider } from 'next-intl';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { messagesFor } from '@/i18n/scope';
 import type { Metadata } from 'next';
+import type { ContestDetail } from '@/types';
 import ContestPageContent from './ContestPageContent';
 import { ContestJsonLd } from '@/components/seo';
-import api from '@/lib/api';
 import { contestFormatLabel } from '@/lib/utils';
+import { fetchPublic, notFoundForGuest } from '@/lib/serverFetch';
 
 const SITE_URL = process.env.SITE_URL || 'https://claoj.edu.vn';
 
@@ -14,14 +15,7 @@ const SITE_URL = process.env.SITE_URL || 'https://claoj.edu.vn';
 // cache(): generateMetadata and the page share one backend call per request.
 // Anonymous on purpose (public data only); the client refetches the
 // visitor's own view on mount.
-const fetchContest = cache(async (key: string) => {
-  try {
-    const res = await api.get(`/contest/${key}`);
-    return res.data;
-  } catch (error) {
-    return null;
-  }
-});
+const fetchContest = cache((key: string) => fetchPublic<ContestDetail>(`/contest/${key}`));
 
 export async function generateMetadata({
   params,
@@ -31,7 +25,8 @@ export async function generateMetadata({
   const { locale, key } = await params;
 
   // Try to fetch contest data
-  const contest = await fetchContest(key);
+  const { data: contest, missing } = await fetchContest(key);
+  await notFoundForGuest(missing);
 
   if (contest) {
     // start_time/end_time arrive as ISO strings; comparing a Date with a string is always false.
@@ -76,7 +71,8 @@ export default async function ContestPage({
   const { key } = await params;
 
   // Fetch contest data for JSON-LD
-  const contest = await fetchContest(key);
+  const { data: contest, missing } = await fetchContest(key);
+  await notFoundForGuest(missing);
 
   return (
     <NextIntlClientProvider locale={locale} messages={messages}>

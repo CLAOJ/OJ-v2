@@ -487,11 +487,11 @@ func NewRouter() *gin.Engine {
 		apiv2.GET("/sitemap.xml", v2.SitemapIndex)
 		apiv2.GET("/sitemap-static.xml", v2.SitemapStatic)
 		apiv2.GET("/sitemap-problems.xml", v2.SitemapProblems)
-		apiv2.GET("/sitemap-problem-groups.xml", v2.SitemapProblemGroups)
 		apiv2.GET("/sitemap-contests.xml", v2.SitemapContests)
 		apiv2.GET("/sitemap-users.xml", v2.SitemapUsers)
 		apiv2.GET("/sitemap-blog-posts.xml", v2.SitemapBlogPosts)
 		apiv2.GET("/sitemap-organizations.xml", v2.SitemapOrganizations)
+		apiv2.GET("/legacy-pdf/:file", v2.LegacyPDFRedirect)
 
 		// Protected endpoints with CSRF protection
 		protected := apiv2.Group("")

@@ -3,9 +3,10 @@ import { NextIntlClientProvider } from 'next-intl';
 import { getLocale } from 'next-intl/server';
 import { messagesFor } from '@/i18n/scope';
 import type { Metadata } from 'next';
+import type { ProblemDetail } from '@/types';
 import ProblemPageContent from './ProblemPageContent';
 import { ProblemJsonLd } from '@/components/seo';
-import api from '@/lib/api';
+import { fetchPublic, notFoundForGuest } from '@/lib/serverFetch';
 
 const SITE_URL = process.env.SITE_URL || 'https://claoj.edu.vn';
 
@@ -13,14 +14,7 @@ const SITE_URL = process.env.SITE_URL || 'https://claoj.edu.vn';
 // cache(): generateMetadata and the page share one backend call per request.
 // Anonymous on purpose (public data only); the client refetches the
 // visitor's own view on mount.
-const fetchProblem = cache(async (code: string) => {
-  try {
-    const res = await api.get(`/problem/${code}`);
-    return res.data;
-  } catch (error) {
-    return null;
-  }
-});
+const fetchProblem = cache((code: string) => fetchPublic<ProblemDetail>(`/problem/${code}`));
 
 export async function generateMetadata({
   params,
@@ -30,7 +24,8 @@ export async function generateMetadata({
   const { locale, code } = await params;
 
   // Try to fetch problem data
-  const problem = await fetchProblem(code);
+  const { data: problem, missing } = await fetchProblem(code);
+  await notFoundForGuest(missing);
 
   if (problem) {
     const title = `${problem.code}: ${problem.name}`;
@@ -67,7 +62,8 @@ export default async function ProblemPage({
   const { code } = await params;
 
   // Fetch problem data for JSON-LD
-  const problem = await fetchProblem(code);
+  const { data: problem, missing } = await fetchProblem(code);
+  await notFoundForGuest(missing);
 
   return (
     <NextIntlClientProvider locale={locale} messages={messages}>

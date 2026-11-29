@@ -1,5 +1,8 @@
 import { NextIntlClientProvider } from 'next-intl';
+import { hasLocale } from 'next-intl';
 import { getLocale, getTranslations } from 'next-intl/server';
+import { notFound } from 'next/navigation';
+import { routing } from '@/navigation';
 import { messagesFor } from '@/i18n/scope';
 import type { Metadata, Viewport } from "next";
 import { Be_Vietnam_Pro } from "next/font/google";
@@ -127,6 +130,9 @@ export default async function RootLayout({
   params: Promise<{ locale: string }>;
 }) {
   const { locale } = await params;
+  // /llms.txt, /foo.bar and friends land here with the filename as the locale;
+  // without this they render a 200 page with <html lang="llms.txt">.
+  if (!hasLocale(routing.locales, locale)) notFound();
   const messages = await messagesFor(locale);
   const tCommon = await getTranslations({ locale, namespace: 'Common' });
   const navigation = await getNavigation();

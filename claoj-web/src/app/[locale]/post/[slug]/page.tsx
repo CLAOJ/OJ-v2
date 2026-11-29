@@ -3,10 +3,11 @@ import { NextIntlClientProvider } from 'next-intl';
 import { getLocale } from 'next-intl/server';
 import { messagesFor } from '@/i18n/scope';
 import type { Metadata } from 'next';
+import type { BlogPostDetail } from '@/types';
 import BlogPageContent from './BlogPageContent';
 import { ArticleJsonLd } from '@/components/seo';
-import api from '@/lib/api';
 import { parseLeadingId } from '@/utils/route';
+import { fetchPublic, notFoundForGuest } from '@/lib/serverFetch';
 
 const SITE_URL = process.env.SITE_URL || 'https://claoj.edu.vn';
 
@@ -14,14 +15,7 @@ const SITE_URL = process.env.SITE_URL || 'https://claoj.edu.vn';
 // cache(): generateMetadata and the page share one backend call per request.
 // Anonymous on purpose (public data only); the client refetches the
 // visitor's own view on mount.
-const fetchBlogPost = cache(async (id: string) => {
-  try {
-    const res = await api.get(`/blog/${id}`);
-    return res.data;
-  } catch (error) {
-    return null;
-  }
-});
+const fetchBlogPost = cache((id: string) => fetchPublic<BlogPostDetail>(`/blog/${id}`));
 
 export async function generateMetadata({
   params,
@@ -32,17 +26,19 @@ export async function generateMetadata({
   const id = parseLeadingId(slug);
 
   // Try to fetch blog post data
-  const post = await fetchBlogPost(id);
+  const { data: post, missing } = await fetchBlogPost(id);
+  await notFoundForGuest(missing);
 
   if (post) {
     const title = post.title;
     const description = post.summary || post.content.slice(0, 200) + '...';
     const authorNames = post.authors?.map((a: { username: string }) => a.username).join(', ') || 'CLAOJ';
+    const canonical = `${SITE_URL}/post/${post.id}-${post.slug}`;
 
     return {
       title,
       description,
-      alternates: { canonical: `${SITE_URL}/post/${slug}` },
+      alternates: { canonical },
       openGraph: {
         title,
         description,
@@ -73,7 +69,8 @@ export default async function BlogPage({
   const id = parseLeadingId(slug);
 
   // Fetch blog post data for JSON-LD
-  const post = await fetchBlogPost(id);
+  const { data: post, missing } = await fetchBlogPost(id);
+  await notFoundForGuest(missing);
 
   return (
     <NextIntlClientProvider locale={locale} messages={messages}>
