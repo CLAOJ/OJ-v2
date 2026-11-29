@@ -157,7 +157,9 @@ export default function SubmissionPageContent({ params, initial }: { params: Pro
         // Poll for updates when submission is being graded
         refetchInterval: (query) => {
             const submission = query.state.data;
-            if (!submission) return 1000;
+            // A failed load (403 when logged out / not allowed, 404) is final:
+            // polling it every second looped forever.
+            if (!submission) return query.state.status === 'error' ? false : 1000;
             // While grading: live events drive refetches; polling is the fallback.
             if (['QU', 'P', 'G'].includes(submission.status)) {
                 return wsStatus === 'connected' ? 15000 : 2000;
