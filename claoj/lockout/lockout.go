@@ -95,21 +95,22 @@ func limitFor(identifier string) int64 {
 
 // GetRemainingAttempts returns the number of attempts remaining before lockout
 func (r *Repository) GetRemainingAttempts(ctx context.Context, identifier string) (int64, error) {
+	limit := limitFor(identifier)
 	if r.client == nil {
-		return MaxFailedAttempts, nil
+		return limit, nil
 	}
 
 	key := BaseLockoutPrefix + identifier
 
 	count, err := r.client.Get(ctx, key).Int64()
 	if err == redis.Nil {
-		return MaxFailedAttempts, nil
+		return limit, nil
 	}
 	if err != nil {
 		return 0, err
 	}
 
-	remaining := MaxFailedAttempts - count
+	remaining := limit - count
 	if remaining < 0 {
 		remaining = 0
 	}
@@ -124,31 +125,6 @@ func (r *Repository) Reset(ctx context.Context, identifier string) error {
 
 	key := BaseLockoutPrefix + identifier
 	return r.client.Del(ctx, key).Err()
-}
-
-// GetLockoutInfo returns detailed lockout information for an account
-func (r *Repository) GetLockoutInfo(ctx context.Context, identifier string) (attempts int64, locked bool, ttl time.Duration, err error) {
-	if r.client == nil {
-		return 0, false, 0, nil
-	}
-
-	key := BaseLockoutPrefix + identifier
-
-	// Get attempt count
-	count, err := r.client.Get(ctx, key).Int64()
-	if err == redis.Nil {
-		return 0, false, 0, nil
-	}
-	if err != nil {
-		return 0, false, 0, err
-	}
-
-	locked = count >= MaxFailedAttempts
-	if locked {
-		ttl, _ = r.client.TTL(ctx, key).Result()
-	}
-
-	return count, locked, ttl, nil
 }
 
 // FormatLockoutMessage creates a user-friendly lockout message

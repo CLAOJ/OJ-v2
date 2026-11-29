@@ -41,6 +41,23 @@ ci_passed() {
     printf '%s' "$body" | grep -Eq '"total_count": *[1-9]'
 }
 
+# queue_busy: true if any judge task is pending, active, scheduled or retrying.
+# In asynq pending/active are lists and scheduled/retry are sorted sets. An
+# unreadable queue counts as busy — never guess.
+queue_busy() {
+    local q cmd n busy=0
+    for q in pending:LLEN active:LLEN scheduled:ZCARD retry:ZCARD; do
+        cmd=${q#*:} q=${q%%:*}
+        n=$(docker exec "$REDIS_CONTAINER" redis-cli -n "$REDIS_DB" "$cmd" "asynq:{judge}:$q") && [[ $n =~ ^[0-9]+$ ]] || {
+            log "cannot read asynq:{judge}:$q ($n)"
+            return 0
+        }
+        busy=$((busy + n))
+    done
+    [ "$busy" -gt 0 ] && log "judge queue not empty ($busy tasks)"
+    [ "$busy" -gt 0 ]
+}
+
 # Sourced (by judge-updater.test.sh): only define the functions.
 [ "${BASH_SOURCE[0]}" = "$0" ] || return 0
 
@@ -71,17 +88,8 @@ log "building $IMAGE from judge source $sha"
 docker build --build-arg "TIERVNOJ_IMAGE=$TIERVNOJ_IMAGE" -t "$IMAGE" "$SRC/claoj-judge"
 
 # 3. Gate: recreate only when nothing is pending, active, scheduled or retrying.
-# An unreadable queue is treated as busy — never guess.
-busy=0
-for q in pending active scheduled retry; do
-    n=$(docker exec "$REDIS_CONTAINER" redis-cli -n "$REDIS_DB" LLEN "asynq:{judge}:$q") || {
-        log "cannot read asynq:{judge}:$q (redis unavailable); deferring recreate"
-        exit 0
-    }
-    busy=$((busy + n))
-done
-if [ "$busy" -gt 0 ]; then
-    log "judge queue not empty ($busy tasks); image built, deferring recreate"
+if queue_busy; then
+    log "image built, deferring recreate"
     exit 0
 fi
 

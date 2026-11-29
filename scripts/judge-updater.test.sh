@@ -18,3 +18,26 @@ FAKE="$dir/ok.json" ci_passed abc123 || { echo "FAIL: passing commit refused"; e
 if FAKE="$dir/none.json" ci_passed abc123; then echo "FAIL: commit without a green run accepted"; exit 1; fi
 if FAKE="$dir/missing.json" ci_passed abc123; then echo "FAIL: unreachable API treated as green"; exit 1; fi
 echo "ok judge-updater CI gate"
+
+# queue_busy: pending/active are lists, scheduled/retry are sorted sets in
+# asynq; any task in any of them means busy, and an unreadable queue counts
+# as busy too.
+docker() {  # fake: docker exec <c> redis-cli -n <db> <CMD> <key>
+    local cmd=$6 key=$7
+    case "$cmd:$key" in
+        "LLEN:asynq:{judge}:pending"|"LLEN:asynq:{judge}:active"|"ZCARD:asynq:{judge}:scheduled"|"ZCARD:asynq:{judge}:retry")
+            printf '%s
+' "${COUNTS[$key]:-0}" ;;
+        *) echo "WRONGTYPE Operation against a key holding the wrong kind of value"; return 1 ;;
+    esac
+}
+declare -A COUNTS=()
+queue_busy && { echo "FAIL: empty queue reported busy"; exit 1; }
+COUNTS=(["asynq:{judge}:retry"]=2)
+queue_busy || { echo "FAIL: task in retry set not seen"; exit 1; }
+COUNTS=(["asynq:{judge}:scheduled"]=1)
+queue_busy || { echo "FAIL: task in scheduled set not seen"; exit 1; }
+COUNTS=()
+docker() { return 1; }
+queue_busy || { echo "FAIL: unreadable queue treated as empty"; exit 1; }
+echo "ok judge-updater queue gate"
