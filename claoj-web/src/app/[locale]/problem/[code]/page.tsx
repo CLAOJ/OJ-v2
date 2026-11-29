@@ -1,6 +1,6 @@
 import { cache } from 'react';
 import { NextIntlClientProvider } from 'next-intl';
-import { getLocale } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
 import { messagesFor } from '@/i18n/scope';
 import type { Metadata } from 'next';
 import type { ProblemDetail } from '@/types';
@@ -46,9 +46,12 @@ export async function generateMetadata({
     };
   }
 
+  // Signed-in visitor on a problem the anonymous fetch cannot see.
+  const t = await getTranslations({ locale, namespace: 'SEO.problem' });
+  const title = `${t('titlePrefix')} ${code}`;
   return {
-    title: `Problem ${code}`,
-    description: 'Solve competitive programming problems on CLAOJ',
+    title,
+    openGraph: { title, type: 'website', locale: locale === 'vi' ? 'vi_VN' : 'en_US', siteName: 'CLAOJ' },
   };
 }
 

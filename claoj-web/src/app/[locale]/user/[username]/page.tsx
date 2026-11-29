@@ -48,9 +48,12 @@ export async function generateMetadata({
     };
   }
 
+  // Signed-in visitor or a backend hiccup: no English placeholder title.
+  const t = await getTranslations({ locale, namespace: 'SEO.user' });
+  const title = `${t('title')} ${username}`;
   return {
-    title: `User ${username}`,
-    description: 'Competitive programmer profile on CLAOJ',
+    title,
+    openGraph: { title, type: 'website', locale: locale === 'vi' ? 'vi_VN' : 'en_US', siteName: 'CLAOJ' },
   };
 }
 

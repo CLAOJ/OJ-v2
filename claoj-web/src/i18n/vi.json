@@ -75,7 +75,7 @@
     },
     "organizationBlog": {
       "title": "Bài viết – {name}",
-      "fallback": "Bài viết tổ chức"
+      "fallback": "Tổ chức"
     },
     "contestsCalendar": { "title": "Lịch kỳ thi" },
     "contributors": { "title": "Người đóng góp" },

@@ -76,7 +76,9 @@ export async function pageMetadata(
   // layout's template is not inherited by nested layouts), and pages below this
   // segment still get `%s | CLAOJ` once.
   const titled = { absolute: `${title} | CLAOJ`, template: TITLE_TEMPLATE };
-  if (!path) return { title: titled };
+  // openGraph replaces the parent's as a whole, so a private page or a 404
+  // never shows a layout's og:title (e.g. "Blog" on an unknown post).
+  if (!path) return { title: titled, openGraph: { title } };
 
   const description = t.has(`${key}.description`) ? t(`${key}.description`, values) : undefined;
   const url = `${SITE_URL}${path}`;

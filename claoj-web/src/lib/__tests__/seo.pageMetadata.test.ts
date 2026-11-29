@@ -35,10 +35,13 @@ test('title comes from the key, carries the site suffix, and og.title is the bar
     expect(meta.openGraph?.url).toBe('https://claoj.edu.vn/users');
 });
 
-test('without a path only the title is returned', async () => {
+test('without a path only the title and a matching og:title are returned', async () => {
     const meta = await pageMetadata('vi', 'settings');
 
-    expect(meta).toEqual({ title: { absolute: 'Cài đặt | CLAOJ', template: '%s | CLAOJ' } });
+    expect(meta).toEqual({
+        title: { absolute: 'Cài đặt | CLAOJ', template: '%s | CLAOJ' },
+        openGraph: { title: 'Cài đặt' },
+    });
 });
 
 test('values are interpolated into the title', async () => {

@@ -75,7 +75,7 @@
     },
     "organizationBlog": {
       "title": "Posts – {name}",
-      "fallback": "Organization posts"
+      "fallback": "Organization"
     },
     "contestsCalendar": { "title": "Contest calendar" },
     "contributors": { "title": "Contributors" },
