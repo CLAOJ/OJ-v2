@@ -141,11 +141,24 @@ func TestSubmissionList_ContestFilter_AccessMatrix(t *testing.T) {
 	// stay out of the filtered list.
 	plainSubmission(t, f.carolP.ID, f.problem.ID, f.lang.ID, "AC")
 
-	t.Run("scoreboard visible shows every contest submission", func(t *testing.T) {
-		code, rows, total := submissionListAs(t, 0, "?contest=c1")
+	// Alice is currently in the contest; Bob joined but left; Carol never joined.
+	require.NoError(t, db.DB.Model(&models.Profile{}).Where("id = ?", f.aliceP.ID).
+		Update("current_contest_id", alicePart.ID).Error)
+
+	t.Run("scoreboard visible shows every contest submission to participants", func(t *testing.T) {
+		code, rows, total := submissionListAs(t, f.alice.ID, "?contest=c1")
 		require.Equal(t, http.StatusOK, code)
 		require.Equal(t, 3.0, total)
 		require.Len(t, rows, 3)
+	})
+
+	t.Run("running contest hides peer rows from viewers outside it", func(t *testing.T) {
+		_, _, total := submissionListAs(t, 0, "?contest=c1")
+		require.Equal(t, 0.0, total, "guests must not learn the hidden problem list")
+		_, _, total = submissionListAs(t, f.carol.ID, "?contest=c1")
+		require.Equal(t, 0.0, total, "non-participants must not learn the hidden problem list")
+		_, _, total = submissionListAs(t, f.bob.ID, "?contest=c1")
+		require.Equal(t, 1.0, total, "a participant outside the contest keeps their own rows")
 	})
 
 	t.Run("plain list keeps non-contest rows", func(t *testing.T) {
@@ -154,15 +167,24 @@ func TestSubmissionList_ContestFilter_AccessMatrix(t *testing.T) {
 	})
 
 	t.Run("other filters still apply", func(t *testing.T) {
-		_, rows, total := submissionListAs(t, 0, "?contest=c1&result=AC")
+		_, rows, total := submissionListAs(t, f.alice.ID, "?contest=c1&result=AC")
 		require.Equal(t, 2.0, total)
 		for _, r := range rows {
 			require.Equal(t, "AC", r["result"])
 		}
-		_, _, total = submissionListAs(t, 0, "?contest=c1&user=alice")
+		_, _, total = submissionListAs(t, f.alice.ID, "?contest=c1&user=alice")
 		require.Equal(t, 2.0, total)
-		_, _, total = submissionListAs(t, 0, "?contest=c1&problem=p1&best=1")
+		_, _, total = submissionListAs(t, f.alice.ID, "?contest=c1&problem=p1&best=1")
 		require.Equal(t, 2.0, total, "best mode dedupes per user inside the contest")
+	})
+
+	t.Run("ended contest shows every row to guests", func(t *testing.T) {
+		require.NoError(t, db.DB.Model(&models.Contest{}).Where("id = ?", f.contest.ID).
+			Update("end_time", time.Now().Add(-time.Minute)).Error)
+		_, _, total := submissionListAs(t, 0, "?contest=c1")
+		require.Equal(t, 3.0, total)
+		require.NoError(t, db.DB.Model(&models.Contest{}).Where("id = ?", f.contest.ID).
+			Update("end_time", time.Now().Add(time.Hour)).Error)
 	})
 
 	t.Run("hidden scoreboard restricts everyone to their own rows", func(t *testing.T) {
@@ -261,7 +283,15 @@ func TestContestProblemRank_OrderAndExclusions(t *testing.T) {
 	otherPart := participate(t, other.ID, f.aliceP.ID)
 	contestSubmission(t, f.aliceP.ID, f.problem.ID, f.lang.ID, otherPart.ID, c2p.ID, 100, 0.1, "AC", false)
 
-	code, body := getProblemRank(t, 0, "/contest/c1/rank/p1")
+	// Guests and users who never joined may not probe the running contest's
+	// problem codes.
+	code, _ := getProblemRank(t, 0, "/contest/c1/rank/p1")
+	require.Equal(t, http.StatusNotFound, code)
+	outsider, _ := seedAccount(t, "outsider", false, false)
+	code, _ = getProblemRank(t, outsider.ID, "/contest/c1/rank/p1")
+	require.Equal(t, http.StatusNotFound, code)
+
+	code, body := getProblemRank(t, f.alice.ID, "/contest/c1/rank/p1")
 	require.Equal(t, http.StatusOK, code)
 	require.False(t, body.ScoreboardHidden)
 	require.Equal(t, "p1", body.Problem["code"])
@@ -291,18 +321,17 @@ func TestContestProblemRank_OrderAndExclusions(t *testing.T) {
 		require.NoError(t, db.DB.Model(&models.Contest{}).Where("id = ?", f.contest.ID).
 			Update("scoreboard_visibility", "C").Error)
 
-		_, body := getProblemRank(t, 0, "/contest/c1/rank/p1")
-		require.True(t, body.ScoreboardHidden)
-		require.Empty(t, body.Data)
+		code, _ := getProblemRank(t, 0, "/contest/c1/rank/p1")
+		require.Equal(t, http.StatusNotFound, code)
 
-		_, body = getProblemRank(t, f.bob.ID, "/contest/c1/rank/p1")
+		_, body := getProblemRank(t, f.bob.ID, "/contest/c1/rank/p1")
 		require.False(t, body.ScoreboardHidden)
 		require.Len(t, body.Data, 1)
 		require.Equal(t, "bob", body.Data[0]["user"])
 
 		nobody, _ := seedAccount(t, "nobody", false, false)
-		_, hiddenForNonParticipant := getProblemRank(t, nobody.ID, "/contest/c1/rank/p1")
-		require.True(t, hiddenForNonParticipant.ScoreboardHidden, "non-participants get nothing")
+		code, _ = getProblemRank(t, nobody.ID, "/contest/c1/rank/p1")
+		require.Equal(t, http.StatusNotFound, code, "non-participants get nothing")
 	})
 
 	t.Run("not started is 404 for anonymous", func(t *testing.T) {
@@ -455,4 +484,51 @@ func TestContestLeaveResponseShape(t *testing.T) {
 	var body map[string]any
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
 	require.Equal(t, "successfully left contest", body["message"])
+}
+
+// A running contest's problem list is hidden from guests and users who are not
+// in it, so neither the unscoped submission list nor the scoreboard headers may
+// reveal it. Both open up once the contest ends.
+func TestRunningContest_ProblemListDoesNotLeak(t *testing.T) {
+	setupContestSurfacesDB(t)
+	f := seedContestSurfaces(t)
+	alicePart := participate(t, f.contest.ID, f.aliceP.ID)
+	require.NoError(t, db.DB.Model(&models.Profile{}).Where("id = ?", f.aliceP.ID).
+		Update("current_contest_id", alicePart.ID).Error)
+	contestSubmission(t, f.aliceP.ID, f.problem.ID, f.lang.ID, alicePart.ID, f.cp.ID, 100, 1, "AC", false)
+	require.NoError(t, db.DB.Model(&models.Submission{}).Where("user_id = ?", f.aliceP.ID).
+		Update("contest_object_id", f.contest.ID).Error)
+	plainSubmission(t, f.carolP.ID, f.problem.ID, f.lang.ID, "AC")
+
+	rankingCodes := func(userID uint) []any {
+		router := authedRouter(userID, http.MethodGet, "/contest/:key/ranking", ContestRanking)
+		w := doRequest(router, http.MethodGet, "/contest/c1/ranking", "")
+		require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+		var body struct {
+			Problems []map[string]any `json:"problems"`
+		}
+		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+		codes := []any{}
+		for _, p := range body.Problems {
+			codes = append(codes, p["code"])
+		}
+		return codes
+	}
+
+	_, _, total := submissionListAs(t, 0, "?problem=p1")
+	require.Equal(t, 1.0, total, "guests only see the non-contest row")
+	_, _, total = submissionListAs(t, f.carol.ID, "?problem=p1")
+	require.Equal(t, 1.0, total, "non-participants only see the non-contest row")
+	_, _, total = submissionListAs(t, f.alice.ID, "?problem=p1")
+	require.Equal(t, 2.0, total, "the participant sees both")
+
+	require.Equal(t, []any{""}, rankingCodes(0))
+	require.Equal(t, []any{""}, rankingCodes(f.carol.ID))
+	require.Equal(t, []any{"p1"}, rankingCodes(f.alice.ID))
+
+	require.NoError(t, db.DB.Model(&models.Contest{}).Where("id = ?", f.contest.ID).
+		Update("end_time", time.Now().Add(-time.Minute)).Error)
+	_, _, total = submissionListAs(t, 0, "?problem=p1")
+	require.Equal(t, 2.0, total)
+	require.Equal(t, []any{"p1"}, rankingCodes(0))
 }

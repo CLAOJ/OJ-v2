@@ -913,21 +913,6 @@ func OrganizationContestList(c *gin.Context) {
 	c.JSON(http.StatusOK, apiListWithTotal(items, total))
 }
 
-// orgSubmissionVisibilitySQL is v1 SubmissionsListBase._get_queryset's rule for
-// viewers without judge.see_private_contest: their own submissions, submissions
-// outside any contest, and submissions of contests whose scoreboard/submissions
-// they may see. judge_contest_view_contest_submissions is the per-contest
-// "can see contest submissions" list.
-const orgSubmissionVisibilitySQL = "(judge_submission.user_id = ?" +
-	" OR judge_submission.contest_object_id IS NULL" +
-	" OR judge_submission.contest_object_id IN (SELECT c.id FROM judge_contest c WHERE" +
-	" EXISTS (SELECT 1 FROM judge_contest_authors a WHERE a.contest_id = c.id AND a.profile_id = ?)" +
-	" OR EXISTS (SELECT 1 FROM judge_contest_curators cu WHERE cu.contest_id = c.id AND cu.profile_id = ?)" +
-	" OR (c.tester_see_submissions = ? AND EXISTS (SELECT 1 FROM judge_contest_testers te WHERE te.contest_id = c.id AND te.profile_id = ?))" +
-	" OR EXISTS (SELECT 1 FROM judge_contest_view_contest_submissions vcs WHERE vcs.contest_id = c.id AND vcs.profile_id = ?)" +
-	" OR c.scoreboard_visibility = ?" +
-	" OR (c.end_time < ? AND c.scoreboard_visibility IN (?, ?))))"
-
 // OrganizationSubmissionList – GET /api/v2/organization/:id/submissions
 // v1 SubmissionListOrganization: submissions to this organization's problems,
 // with the base contest visibility rules applied.
@@ -936,8 +921,7 @@ func OrganizationSubmissionList(c *gin.Context) {
 	if !ok {
 		return
 	}
-	profileID, allowed := orgTabAccess(c, org.ID, "judge.view_all_submission")
-	if !allowed {
+	if _, allowed := orgTabAccess(c, org.ID, "judge.view_all_submission"); !allowed {
 		orgForbidden(c)
 		return
 	}
@@ -955,12 +939,8 @@ func OrganizationSubmissionList(c *gin.Context) {
 	visExpr, visArgs := auth.VisibleProblemFilterFor(c, "pr")
 	q = q.Where(visExpr, visArgs...)
 
-	access := auth.GetAccess(c)
-	if !access.HasPerm("judge.see_private_contest") {
-		q = q.Where(orgSubmissionVisibilitySQL,
-			profileID, profileID, profileID, true, profileID, profileID,
-			"V", time.Now(), "C", "P")
-	}
+	ctExpr, ctArgs := auth.ContestSubmissionFilter(c)
+	q = q.Where(ctExpr, ctArgs...)
 
 	writeSubmissionList(c, q, page, pageSize, false, true)
 }

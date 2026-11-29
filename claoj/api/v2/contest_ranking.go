@@ -21,7 +21,7 @@ func ContestRanking(c *gin.Context) {
 	key := c.Param("key")
 
 	var ct models.Contest
-	if err := db.DB.Where("`key` = ?", key).First(&ct).Error; err != nil {
+	if err := db.DB.Preload("Authors").Preload("Curators").Where("`key` = ?", key).First(&ct).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			c.JSON(http.StatusNotFound, gin.H{"error": "contest not found"})
 			return
@@ -221,10 +221,17 @@ func ContestRanking(c *gin.Context) {
 		Label  string `json:"label"`
 		Points int    `json:"points"`
 	}
+	// Viewers who may not see the contest's problem list yet (guests and
+	// users outside the running contest) get labels only, never the codes.
+	showCodes := auth.CanSeeContestProblems(c, &ct) || auth.HasPerm(c, "judge.see_private_contest")
 	headers := make([]ProblemHeader, len(contestProblems))
 	for i := range contestProblems {
+		code := ""
+		if showCodes {
+			code = contestProblems[i].Problem.Code
+		}
 		headers[i] = ProblemHeader{
-			Code:   contestProblems[i].Problem.Code,
+			Code:   code,
 			Label:  cf.GetLabelForProblem(i),
 			Points: contestProblems[i].Points,
 		}
@@ -266,7 +273,7 @@ func ContestProblemRank(c *gin.Context) {
 	page, pageSize := parsePagination(c)
 
 	var ct models.Contest
-	if err := db.DB.Where("`key` = ?", key).First(&ct).Error; err != nil {
+	if err := db.DB.Preload("Authors").Preload("Curators").Where("`key` = ?", key).First(&ct).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			c.JSON(http.StatusNotFound, apiUserError("contest not found"))
 			return
@@ -282,6 +289,15 @@ func ContestProblemRank(c *gin.Context) {
 	// readable without judge.see_private_contest (superusers hold every perm).
 	if time.Now().Before(ct.StartTime) && !auth.HasPerm(c, "judge.see_private_contest") {
 		c.JSON(http.StatusNotFound, apiUserError("contest not found"))
+		return
+	}
+
+	// Guests and users who never joined the running contest may not learn its
+	// problem list, so they must not be able to probe codes against it either.
+	// Past participants already saw the problems and keep v1's own-row view.
+	if !auth.CanSeeContestProblems(c, &ct) && !auth.HasPerm(c, "judge.see_private_contest") &&
+		!hasParticipated(c, ct.ID) {
+		c.JSON(http.StatusNotFound, apiUserError("problem not found"))
 		return
 	}
 
@@ -453,7 +469,7 @@ func ContestRankingPDF(c *gin.Context) {
 	key := c.Param("key")
 
 	var ct models.Contest
-	if err := db.DB.Where("`key` = ?", key).First(&ct).Error; err != nil {
+	if err := db.DB.Preload("Authors").Preload("Curators").Where("`key` = ?", key).First(&ct).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			c.JSON(http.StatusNotFound, gin.H{"error": "contest not found"})
 			return
@@ -641,4 +657,17 @@ func contestRankingUsernames(profileIDs []uint) map[uint]string {
 		names[r.ProfileID] = r.Username
 	}
 	return names
+}
+
+// hasParticipated reports whether the request user has any participation
+// (live, virtual or spectating) in the contest.
+func hasParticipated(c *gin.Context, contestID uint) bool {
+	pid, ok := auth.CurrentProfileID(c)
+	if !ok {
+		return false
+	}
+	var n int64
+	db.DB.Model(&models.ContestParticipation{}).
+		Where("contest_id = ? AND user_id = ?", contestID, pid).Count(&n)
+	return n > 0
 }

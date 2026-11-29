@@ -263,7 +263,7 @@ func ContestDetail(c *gin.Context) {
 	// announcements only to viewers in the contest, everyone once it has
 	// ended, and superusers/editors/testers. Guests and non-participants of a
 	// running or upcoming contest get the count only.
-	canSeeProblems := isInContest || canSeeContestContent(c, &ct)
+	canSeeProblems := isInContest || auth.CanSeeContestProblems(c, &ct)
 	problems := []ProblemItem{}
 	for _, cp := range ct.ContestProblems {
 		if !canSeeProblems {
@@ -322,26 +322,3 @@ func ContestDetail(c *gin.Context) {
 	})
 }
 
-// canSeeContestContent is v1 contest.html's gate for the problem list,
-// clarifications and announcements (contest staff, or everyone once the
-// contest has ended), minus the in-contest case callers check themselves
-// or via auth.InThisContest.
-func canSeeContestContent(c *gin.Context, ct *models.Contest) bool {
-	return time.Now().After(ct.EndTime) || auth.CanEditContest(c, ct) ||
-		isContestTester(c, ct.ID) || auth.InThisContest(c, ct.ID)
-}
-
-// isContestTester reports whether the request user is one of the contest's
-// testers: they keep seeing a running contest's announcements, as in v1's
-// contest page.
-func isContestTester(c *gin.Context, contestID uint) bool {
-	profileID, ok := auth.CurrentProfileID(c)
-	if !ok {
-		return false
-	}
-	var count int64
-	db.DB.Table("judge_contest_testers").
-		Where("contest_id = ? AND profile_id = ?", contestID, profileID).
-		Count(&count)
-	return count > 0
-}

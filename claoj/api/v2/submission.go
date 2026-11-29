@@ -76,7 +76,8 @@ func SubmissionList(c *gin.Context) {
 
 	if contestFilter != "" {
 		var ct models.Contest
-		if err := db.DB.Where("`key` = ?", contestFilter).First(&ct).Error; err != nil {
+		if err := db.DB.Preload("Authors").Preload("Curators").
+			Where("`key` = ?", contestFilter).First(&ct).Error; err != nil {
 			c.JSON(http.StatusNotFound, apiUserError("contest not found"))
 			return
 		}
@@ -93,14 +94,22 @@ func SubmissionList(c *gin.Context) {
 			Where("jcp.contest_id = ?", ct.ID)
 		// v1 SubmissionsListBase: while the scoreboard is withheld, everyone
 		// (participant or not) only sees their own submissions. A non-public
-		// contest scoreboard must never leak other competitors' rows.
-		if !auth.CanSeeContestScoreboard(c, &ct) {
+		// contest scoreboard must never leak other competitors' rows. Viewers
+		// who may not see the contest's problem list yet (guests and users not
+		// in the running contest) get their own rows only, or the rows would
+		// leak the hidden problem codes and names.
+		canSeeOthers := auth.CanSeeContestScoreboard(c, &ct) &&
+			(auth.CanSeeContestProblems(c, &ct) || auth.HasPerm(c, "judge.see_private_contest"))
+		if !canSeeOthers {
 			if profileID, ok := auth.CurrentProfileID(c); ok {
 				q = q.Where("jcp.user_id = ?", profileID)
 			} else {
 				q = q.Where("1 = 0")
 			}
 		}
+	} else {
+		ctExpr, ctArgs := auth.ContestSubmissionFilter(c)
+		q = q.Where(ctExpr, ctArgs...)
 	}
 
 	best := c.Query("best") == "1"

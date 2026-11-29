@@ -30,7 +30,7 @@ func ContestClarificationList(c *gin.Context) {
 	}
 	// v1 shows clarifications in the same block as the problem list: to
 	// viewers in the contest, everyone after it ends, and contest staff.
-	if !canSeeContestContent(c, &contest) {
+	if !auth.CanSeeContestProblems(c, &contest) {
 		c.JSON(http.StatusOK, apiList([]any{}))
 		return
 	}

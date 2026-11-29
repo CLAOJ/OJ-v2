@@ -126,7 +126,7 @@ export default function ContestStatsPage() {
           <div className="space-y-3">
             {stats.problems.map((problem) => (
               <div
-                key={problem.problem_code}
+                key={problem.problem_label}
                 className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-700 rounded"
               >
                 <div className="flex items-center gap-3">

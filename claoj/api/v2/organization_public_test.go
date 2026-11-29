@@ -39,7 +39,7 @@ func setupOrgTabsDB(t *testing.T) orgTabsFixture {
 	setupAdminUserCreateDB(t)
 	require.NoError(t, db.DB.AutoMigrate(
 		&models.ProblemGroup{}, &models.Problem{}, &models.Contest{}, &models.ContestTag{},
-		&models.Submission{},
+		&models.Submission{}, &models.ContestParticipation{},
 	))
 	// Not modelled in Go: the per-contest "can see contest submissions" list and
 	// the testers-see-submissions flag (both exist in the Django schema).

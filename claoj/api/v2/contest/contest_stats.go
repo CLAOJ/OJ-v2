@@ -203,7 +203,7 @@ func ContestPublicStats(c *gin.Context) {
 	key := c.Param("key")
 
 	var ct models.Contest
-	if err := db.DB.Where("`key` = ?", key).First(&ct).Error; err != nil {
+	if err := db.DB.Preload("Authors").Preload("Curators").Where("`key` = ?", key).First(&ct).Error; err != nil {
 		c.JSON(http.StatusNotFound, apiError("contest not found"))
 		return
 	}
@@ -244,9 +244,15 @@ func ContestPublicStats(c *gin.Context) {
 
 	// Derive labels from problem order via the contest format, mirroring ContestStats:
 	// rows are sorted by cp.`order`, so the row index is the problem index.
+	// Viewers who may not see the contest's problem list yet (guests and
+	// users outside the running contest) get labels only.
+	showProblems := auth.CanSeeContestProblems(c, &ct) || auth.HasPerm(c, "judge.see_private_contest")
 	cf := contest_format.GetFormat(ct.FormatName, &ct, ct.FormatConfig)
 	for i := range problemStats {
 		problemStats[i].ProblemLabel = cf.GetLabelForProblem(i)
+		if !showProblems {
+			problemStats[i].ProblemCode, problemStats[i].ProblemName = "", ""
+		}
 	}
 
 	for i := range problemStats {

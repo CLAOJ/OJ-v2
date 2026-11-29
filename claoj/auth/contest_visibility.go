@@ -173,3 +173,45 @@ func hasEndedLiveParticipation(contest *models.Contest, profileID uint, now time
 	}
 	return false
 }
+
+// CanSeeContestProblems is v1 contest.html's gate for a contest's problem
+// list, clarifications and announcements: everyone once the contest has
+// ended, otherwise only contest editors, testers and viewers currently in
+// the contest. Load the contest with Preload("Authors").Preload("Curators").
+func CanSeeContestProblems(c *gin.Context, ct *models.Contest) bool {
+	if time.Now().After(ct.EndTime) || CanEditContest(c, ct) || InThisContest(c, ct.ID) {
+		return true
+	}
+	profileID, ok := CurrentProfileID(c)
+	return ok && contestHasMember(ct.ID, "judge_contest_testers", profileID)
+}
+
+// ContestSubmissionFilter is v1 SubmissionsListBase._get_queryset's contest
+// rule for submission lists not scoped to one contest, as a parenthesized SQL
+// expression over judge_submission. It keeps the viewer's own submissions,
+// submissions outside any contest, and submissions of contests whose
+// submissions they may see: contest editors, testers with
+// tester_see_submissions, the per-contest submission viewers, and everyone once
+// the contest has ended. Unlike v1, a running contest with an always-visible
+// scoreboard only shows peer rows to viewers currently in it, so guests and
+// non-participants cannot read its hidden problem list off the rows.
+// see_private_contest holders (and superusers) see everything.
+func ContestSubmissionFilter(c *gin.Context) (string, []any) {
+	if HasPerm(c, "judge.see_private_contest") {
+		return "(1 = 1)", nil
+	}
+	profileID, _ := CurrentProfileID(c) // 0 for guests matches no profile
+	now := time.Now()
+	return "(judge_submission.user_id = ?" +
+			" OR judge_submission.contest_object_id IS NULL" +
+			" OR judge_submission.contest_object_id IN (SELECT c.id FROM judge_contest c WHERE" +
+			" EXISTS (SELECT 1 FROM judge_contest_authors a WHERE a.contest_id = c.id AND a.profile_id = ?)" +
+			" OR EXISTS (SELECT 1 FROM judge_contest_curators cu WHERE cu.contest_id = c.id AND cu.profile_id = ?)" +
+			" OR (c.tester_see_submissions = ? AND EXISTS (SELECT 1 FROM judge_contest_testers te WHERE te.contest_id = c.id AND te.profile_id = ?))" +
+			" OR EXISTS (SELECT 1 FROM judge_contest_view_contest_submissions vcs WHERE vcs.contest_id = c.id AND vcs.profile_id = ?)" +
+			" OR (c.end_time < ? AND c.scoreboard_visibility IN (?, ?, ?))" +
+			" OR (c.scoreboard_visibility = ? AND EXISTS (SELECT 1 FROM judge_profile p" +
+			" JOIN judge_contestparticipation cp ON cp.id = p.current_contest_id" +
+			" WHERE p.id = ? AND cp.contest_id = c.id))))",
+		[]any{profileID, profileID, profileID, true, profileID, profileID, now, "V", "C", "P", "V", profileID}
+}
