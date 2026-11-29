@@ -3,6 +3,9 @@
  * Centralized metadata templates, JSON-LD generators, and i18n helpers
  */
 
+import type { Metadata } from 'next';
+import { getTranslations } from 'next-intl/server';
+
 // JSON-LD type definition
 export interface JsonLdObj {
   '@context': string;
@@ -12,7 +15,7 @@ export interface JsonLdObj {
 
 // Default SEO metadata template
 export const DEFAULT_SEO = {
-  title: 'Hệ thống chấm bài tự động CLAOJ',
+  title: 'CLAOJ - Nền tảng Lập trình Thi đấu',
   description: 'Hệ thống chấm bài tự động CLAOJ, nơi học sinh rèn luyện Tin học cho các kỳ thi HSG, Tin học trẻ, Olympic 30/4.',
   openGraph: {
     type: 'website' as const,
@@ -30,7 +33,7 @@ export const DEFAULT_SEO = {
   },
   twitter: {
     card: 'summary_large_image' as const,
-    title: 'Hệ thống chấm bài tự động CLAOJ',
+    title: 'CLAOJ - Nền tảng Lập trình Thi đấu',
     description: 'Hệ thống chấm bài tự động CLAOJ, nơi học sinh rèn luyện Tin học cho các kỳ thi HSG, Tin học trẻ, Olympic 30/4.',
     images: ['/static/icons/og_img.png'],
   },
@@ -39,6 +42,10 @@ export const DEFAULT_SEO = {
 // Site configuration
 export const SITE_URL = process.env.SITE_URL || 'https://claoj.edu.vn';
 export const SITE_NAME = 'CLAOJ';
+// Restated by the root layout and by pageMetadata: Next only inherits a layout's
+// title template for segments above the last two, so a nested layout that sets a
+// plain string title would otherwise strip the suffix from every page below it.
+export const TITLE_TEMPLATE = '%s | CLAOJ';
 
 // Locale configurations
 export const LOCALES = {
@@ -51,6 +58,41 @@ export const LOCALES = {
  */
 export function generateCanonicalUrl(path: string, locale: string): string {
   return `${SITE_URL}${path}`;   // no locale prefix (single URL per page, like v1)
+}
+
+/**
+ * Per-page metadata from the `SEO` i18n namespace.
+ * Pass `path` for public pages (canonical + og); omit it for private pages.
+ */
+export async function pageMetadata(
+  locale: string,
+  key: string,
+  path?: string,
+  values?: Record<string, string | number>,
+): Promise<Metadata> {
+  const t = await getTranslations({ locale, namespace: 'SEO' });
+  const title = t(`${key}.title`, values);
+  // Absolute + an explicit template: the suffix is applied here (the root
+  // layout's template is not inherited by nested layouts), and pages below this
+  // segment still get `%s | CLAOJ` once.
+  const titled = { absolute: `${title} | CLAOJ`, template: TITLE_TEMPLATE };
+  if (!path) return { title: titled };
+
+  const description = t.has(`${key}.description`) ? t(`${key}.description`, values) : undefined;
+  const url = `${SITE_URL}${path}`;
+  return {
+    title: titled,
+    description,
+    alternates: { canonical: url },
+    openGraph: {
+      title,
+      description,
+      type: 'website',
+      locale: locale === 'vi' ? 'vi_VN' : 'en_US',
+      url,
+      siteName: 'CLAOJ',
+    },
+  };
 }
 
 /**

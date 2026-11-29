@@ -17,7 +17,7 @@ import Navbar from "@/components/layout/Navbar";
 import { NameStyles } from "@/components/providers/NameStyles";
 import { ImpersonationBanner } from "@/components/admin/ImpersonationBanner";
 import Footer from "@/components/layout/Footer";
-import { DEFAULT_SEO, SITE_URL, generateWebSiteJsonLd, generateOrganizationJsonLd } from '@/lib/seo';
+import { DEFAULT_SEO, SITE_URL, TITLE_TEMPLATE, generateWebSiteJsonLd, generateOrganizationJsonLd } from '@/lib/seo';
 import JsonLd from '@/components/seo/JsonLd';
 import { Toaster } from 'sonner';
 import { cookies } from 'next/headers';
@@ -49,8 +49,8 @@ const siteUrl = process.env.SITE_URL || "https://claoj.edu.vn";
 
 export const metadata: Metadata = {
   title: {
-    default: "Hệ thống chấm bài tự động CLAOJ",
-    template: "%s | CLAOJ",
+    default: "CLAOJ - Nền tảng Lập trình Thi đấu",
+    template: TITLE_TEMPLATE,
   },
   description: "Hệ thống chấm bài tự động CLAOJ, nơi học sinh rèn luyện Tin học cho các kỳ thi HSG, Tin học trẻ, Olympic 30/4.",
   metadataBase: new URL(siteUrl),
@@ -60,7 +60,7 @@ export const metadata: Metadata = {
 
   // Open Graph
   openGraph: {
-    title: "Hệ thống chấm bài tự động CLAOJ",
+    title: "CLAOJ - Nền tảng Lập trình Thi đấu",
     description: "Hệ thống chấm bài tự động CLAOJ, nơi học sinh rèn luyện Tin học cho các kỳ thi HSG, Tin học trẻ, Olympic 30/4.",
     siteName: "CLAOJ",
     images: [
@@ -78,7 +78,7 @@ export const metadata: Metadata = {
   // Twitter Card
   twitter: {
     card: "summary_large_image",
-    title: "Hệ thống chấm bài tự động CLAOJ",
+    title: "CLAOJ - Nền tảng Lập trình Thi đấu",
     description: "Hệ thống chấm bài tự động CLAOJ, nơi học sinh rèn luyện Tin học cho các kỳ thi HSG, Tin học trẻ, Olympic 30/4.",
     images: ["/static/icons/og_img.png"],
   },

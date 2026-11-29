@@ -1,5 +1,6 @@
 import { cookies } from 'next/headers';
 import { notFound } from 'next/navigation';
+import { cache } from 'react';
 import api from '@/lib/api';
 
 /** data is the API body; missing is true only when the API answered 404. */
@@ -25,3 +26,12 @@ export async function notFoundForGuest(missing: boolean): Promise<void> {
   if (jar.has('access_token') || jar.has('refresh_token')) return;
   notFound();
 }
+
+// Names for page titles. cache(): nested layouts (an organization and its blog)
+// share one call per request.
+export const fetchOrganizationName = cache((id: string) =>
+  fetchPublic<{ name: string }>(`/organization/${id}`),
+);
+export const fetchContestName = cache((key: string) =>
+  fetchPublic<{ name: string }>(`/contest/${key}`),
+);

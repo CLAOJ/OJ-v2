@@ -68,7 +68,49 @@
     "contestsTagged": {
       "title": "Kỳ thi gắn thẻ {tag}",
       "description": "Các kỳ thi lập trình gắn thẻ {tag} trên CLAOJ."
-    }
+    },
+    "organization": {
+      "title": "{name}",
+      "fallback": "Tổ chức"
+    },
+    "organizationBlog": {
+      "title": "Bài viết – {name}",
+      "fallback": "Bài viết tổ chức"
+    },
+    "contestsCalendar": { "title": "Lịch kỳ thi" },
+    "contributors": { "title": "Người đóng góp" },
+    "login": { "title": "Đăng nhập" },
+    "register": { "title": "Đăng ký" },
+    "forgotPassword": { "title": "Quên mật khẩu" },
+    "resetPassword": { "title": "Đặt lại mật khẩu" },
+    "verifyEmail": { "title": "Xác minh email" },
+    "resendVerification": { "title": "Gửi lại email xác minh" },
+    "editorial": { "title": "Lời giải {code}" },
+    "problemTickets": { "title": "Báo lỗi {code}" },
+    "problemSuggest": { "title": "Đề xuất bài tập" },
+    "problemsRandom": { "title": "Bài tập ngẫu nhiên" },
+    "runtimes": { "title": "Trình biên dịch" },
+    "status": { "title": "Trạng thái máy chấm" },
+    "userBlog": { "title": "Bài viết của {username}" },
+    "contestStats": { "title": "Thống kê – {name}" },
+    "contestRank": { "title": "Xếp hạng {problem} – {name}" },
+    "contestUserSubmissions": { "title": "Bài nộp của {user} – {name}" },
+    "notFound": { "title": "Không tìm thấy trang" },
+    "license": { "title": "Giấy phép {key}" },
+    "settings": { "title": "Cài đặt" },
+    "notifications": { "title": "Thông báo" },
+    "tickets": { "title": "Báo lỗi" },
+    "ticket": { "title": "Báo lỗi #{id}" },
+    "submission": { "title": "Bài nộp #{id}" },
+    "submissionDiff": { "title": "So sánh bài nộp" },
+    "postNew": { "title": "Viết bài" },
+    "postEdit": { "title": "Sửa bài viết" },
+    "orgManage": { "title": "Quản lý tổ chức" },
+    "orgNewProblem": { "title": "Tạo bài tập" },
+    "orgNewContest": { "title": "Tạo kỳ thi" },
+    "orgNewPost": { "title": "Viết bài" },
+    "orgCreate": { "title": "Tạo tổ chức" },
+    "ticketCreate": { "title": "Gửi báo lỗi" }
   },
   "Navbar": {
     "home": "Trang chủ",
