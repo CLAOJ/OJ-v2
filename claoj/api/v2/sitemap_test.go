@@ -83,6 +83,11 @@ func TestSitemapBlogPostsUseIdSlug(t *testing.T) {
 		ID: 8, Title: "Future", Slug: "future", Visible: true,
 		PublishOn: time.Now().AddDate(0, 1, 0),
 	}).Error)
+	orgID := uint(3)
+	require.NoError(t, db.DB.Create(&models.BlogPost{
+		ID: 9, Title: "Org", Slug: "org-post", Visible: true, OrganizationID: &orgID,
+		PublishOn: time.Date(2026, 1, 3, 0, 0, 0, 0, time.UTC),
+	}).Error)
 
 	w := doRequest(cmsRouter(0, http.MethodGet, "/sitemap-blog-posts.xml", SitemapBlogPosts), http.MethodGet, "/sitemap-blog-posts.xml", "")
 	require.Equal(t, http.StatusOK, w.Code)
@@ -91,6 +96,9 @@ func TestSitemapBlogPostsUseIdSlug(t *testing.T) {
 	require.Contains(t, body, "<loc>"+sitemapTestBase+"/post/7-mot-so-nguon</loc>")
 	require.Contains(t, body, "<lastmod>2026-01-02</lastmod>")
 	require.NotContains(t, body, "future")
+	// Organization posts are invisible to an anonymous crawler (BlogDetail
+	// hides them), so listing one would submit a URL that now 404s.
+	require.NotContains(t, body, "org-post")
 }
 
 func TestSitemapOrganizationsUseIdSlug(t *testing.T) {

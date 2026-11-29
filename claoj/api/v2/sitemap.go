@@ -208,7 +208,7 @@ func SitemapBlogPosts(c *gin.Context) {
 	baseURL := getBaseURL(c)
 
 	var posts []models.BlogPost
-	if err := db.DB.Where("visible = ? AND publish_on <= ?", true, time.Now()).
+	if err := db.DB.Where("visible = ? AND publish_on <= ? AND organization_id IS NULL", true, time.Now()).
 		Select("id, slug, publish_on").
 		Order("publish_on DESC").
 		Find(&posts).Error; err != nil {
