@@ -37,7 +37,10 @@ func InitWebAuthn() error {
 		AttestationPreference: protocol.PreferDirectAttestation,
 		// No attachment restriction: CrossPlatform excluded built-in passkeys
 		// (Windows Hello, Touch ID, phones).
+		// ResidentKey preferred: without it Android stores a device-bound
+		// Play Services key that never syncs and fails over QR (hybrid).
 		AuthenticatorSelection: protocol.AuthenticatorSelection{
+			ResidentKey:      protocol.ResidentKeyRequirementPreferred,
 			UserVerification: protocol.VerificationPreferred,
 		},
 	}
