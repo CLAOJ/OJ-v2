@@ -1,14 +1,24 @@
 import { MetadataRoute } from 'next';
-
-const SITE_URL = process.env.SITE_URL || 'https://claoj.edu.vn';
+import { SITE_URL } from '@/lib/seo';
 
 export default function robots(): MetadataRoute.Robots {
   return {
     rules: [
       {
         userAgent: '*',
-        allow: ['/', '/problems', '/contests', '/users', '/ratings', '/post', '/stats', '/organizations', '/submissions'],
-        disallow: ['/settings', '/register', '/admin', '/api', '/ticket', '/tickets', '/notifications'],
+        allow: ['/'],
+        disallow: [
+          '/settings',
+          '/register',
+          '/login',
+          '/admin',
+          '/api',
+          '/ticket',
+          '/tickets',
+          '/notifications',
+          '/submissions',
+          '/submission/',
+        ],
       },
     ],
     sitemap: `${SITE_URL}/sitemap.xml`,
