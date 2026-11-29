@@ -2,6 +2,7 @@ import { cookies } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import api from '@/lib/api';
+import { parseLeadingId } from '@/utils/route';
 
 /** data is the API body; missing is true only when the API answered 404. */
 export type Fetched<T> = { data: T | null; missing: boolean };
@@ -28,9 +29,9 @@ export async function notFoundForGuest(missing: boolean): Promise<void> {
 }
 
 // Names for page titles. cache(): nested layouts (an organization and its blog)
-// share one call per request.
+// share one call per request. The route segment is "<id>-<slug>"; the API takes the id.
 export const fetchOrganizationName = cache((id: string) =>
-  fetchPublic<{ name: string }>(`/organization/${id}`),
+  fetchPublic<{ name: string }>(`/organization/${parseLeadingId(id)}`),
 );
 export const fetchContestName = cache((key: string) =>
   fetchPublic<{ name: string }>(`/contest/${key}`),
