@@ -368,8 +368,8 @@ export default function SubmissionListPage() {
                                 <th className="px-3 py-2">{t('user')}</th>
                                 <th className="hidden sm:table-cell px-3 py-2 text-right">{t('time')}</th>
                                 <th className="hidden md:table-cell px-3 py-2 text-right">{t('memory')}</th>
-                                <th className="px-3 py-2 text-right">{t('date')}</th>
-                                {isAdmin && <th className="px-3 py-2 text-right"><span className="sr-only">{t('adminActions')}</span></th>}
+                                <th className="hidden sm:table-cell px-3 py-2 text-right">{t('date')}</th>
+                                {isAdmin && <th className="hidden sm:table-cell px-3 py-2 text-right"><span className="sr-only">{t('adminActions')}</span></th>}
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-border">
@@ -391,7 +391,7 @@ export default function SubmissionListPage() {
                                                     <Badge variant={getStatusVariant(verdict)} className="min-w-10 justify-center px-1.5 py-0.5 rounded text-xs font-semibold">
                                                         {verdict}
                                                     </Badge>
-                                                    <span className="text-xs text-muted-foreground">
+                                                    <span className="hidden sm:inline text-xs text-muted-foreground">
                                                         {s.case_total ? `${formatScore(s.case_points)}/${formatScore(s.case_total)} · ` : ''}
                                                         <span title={lang?.name}>{lang?.short_name || s.language}</span>
                                                     </span>
@@ -403,15 +403,15 @@ export default function SubmissionListPage() {
                                                 </Link>
                                             </td>
                                             <td className="px-3 whitespace-nowrap">
-                                                <Link href={`/user/${s.user}`} className="font-medium hover:text-primary hover:underline underline-offset-4">{s.user}</Link>
+                                                <Link href={`/user/${s.user}`} title={s.user} className="block max-w-[7rem] sm:max-w-none truncate font-medium hover:text-primary hover:underline underline-offset-4">{s.user}</Link>
                                             </td>
                                             <td className="hidden sm:table-cell px-3 text-right text-xs text-muted-foreground whitespace-nowrap">{submissionTime(s)}</td>
                                             <td className="hidden md:table-cell px-3 text-right text-xs text-muted-foreground whitespace-nowrap">{submissionMemory(s)}</td>
-                                            <td className="px-3 text-right text-xs text-muted-foreground whitespace-nowrap" title={dayjs(s.date).format('L HH:mm:ss')}>
+                                            <td className="hidden sm:table-cell px-3 text-right text-xs text-muted-foreground whitespace-nowrap" title={dayjs(s.date).format('L HH:mm:ss')}>
                                                 {dayjs(s.date).fromNow()}
                                             </td>
                                             {isAdmin && (
-                                                <td className="px-3 text-right whitespace-nowrap">
+                                                <td className="hidden sm:table-cell px-3 text-right whitespace-nowrap">
                                                     <span className="inline-flex items-center gap-1">
                                                         <button
                                                             type="button"
