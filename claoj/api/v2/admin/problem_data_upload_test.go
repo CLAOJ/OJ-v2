@@ -110,7 +110,7 @@ func TestAdminProblemDataUpload_BatchZipThenSingleAppends(t *testing.T) {
 	w := postForm(t, r, map[string]string{"type": "batch"}, map[string][]byte{"tests.zip": zbuf.Bytes()})
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 
-	w = postForm(t, r, map[string]string{"type": "single", "input": "d", "output": "D"}, nil)
+	w = postForm(t, r, map[string]string{"type": "single", "input": "d\r\ne\r\n", "output": "D"}, nil)
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 
 	var tcs []models.ProblemTestCase
@@ -120,7 +120,7 @@ func TestAdminProblemDataUpload_BatchZipThenSingleAppends(t *testing.T) {
 	require.Equal(t, tcs[2].Order+1, last.Order)
 	got, err := os.ReadFile(filepath.Join("data", "problems", "P1", "testcase", last.InputFile))
 	require.NoError(t, err)
-	require.Equal(t, "d", string(got))
+	require.Equal(t, "d\ne\n", string(got), "CRLF from the browser form is stored as LF")
 	got, _ = os.ReadFile(filepath.Join("data", "problems", "P1", "testcase", tcs[1].OutputFile))
 	require.Equal(t, "B", string(got))
 	_, err = os.Stat(filepath.Join("data", "problems", "P1", "init.yml"))

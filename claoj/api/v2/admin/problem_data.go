@@ -385,7 +385,9 @@ func adminProblemDataUploadForm(c *gin.Context, problem models.Problem) {
 
 	switch c.PostForm("type") {
 	case "single":
-		input, output := c.PostForm("input"), c.PostForm("output")
+		// Browsers submit form text with CRLF line breaks; judges expect LF.
+		crlf := strings.NewReplacer("\r\n", "\n")
+		input, output := crlf.Replace(c.PostForm("input")), crlf.Replace(c.PostForm("output"))
 		if strings.TrimSpace(input) == "" || strings.TrimSpace(output) == "" {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "input and output are required"})
 			return
