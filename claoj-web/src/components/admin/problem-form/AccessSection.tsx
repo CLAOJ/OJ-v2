@@ -3,7 +3,7 @@
 import { UseFormRegister } from 'react-hook-form';
 import { useTranslations } from 'next-intl';
 import { EntityPicker, EntityOption } from '../EntityPicker';
-import { searchOrganizations, searchUsers } from '@/lib/adminSearch';
+import { searchPublicOrganizations as searchOrganizations, searchPublicUsers as searchUsers } from '@/lib/publicSearch';
 import type { ProblemFormData } from '../ProblemForm';
 
 interface AccessSectionProps {

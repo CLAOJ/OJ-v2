@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { EntityPicker, EntityOption } from '../EntityPicker';
-import { searchUsers } from '@/lib/adminSearch';
+import { searchPublicUsers as searchUsers } from '@/lib/publicSearch';
 
 interface Language {
     id: number;
