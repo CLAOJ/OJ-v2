@@ -203,7 +203,9 @@ func Submit(c *gin.Context) {
 		}()
 	}
 
-	// 4. Create the Submission record within a transaction
+	// 4. Create the Submission record within a transaction. Every check that
+	// can reject the submit runs before the insert: a rolled-back insert still
+	// burns an auto-increment id, leaving gaps that look like deleted rows.
 	var sub models.Submission
 	err := db.DB.Transaction(func(tx *gorm.DB) error {
 		now := time.Now()
@@ -218,6 +220,48 @@ func Submit(c *gin.Context) {
 			return errors.New("user profile not found")
 		}
 
+		// 4a. Contest checks
+		var ct models.Contest
+		var part models.ContestParticipation
+		var cprob models.ContestProblem
+		if req.ContestKey != "" {
+			if err := tx.Where("`key` = ?", req.ContestKey).First(&ct).Error; err != nil {
+				return submitRejection("invalid contest")
+			}
+			if !ct.IsVisible {
+				return submitRejection("contest is not visible")
+			}
+			if now.Before(ct.StartTime) {
+				return submitRejection("contest has not started")
+			}
+			if now.After(ct.EndTime) {
+				return submitRejection("contest has ended")
+			}
+			if ct.LockedAfter != nil && now.After(*ct.LockedAfter) {
+				return submitRejection("contest submissions are locked")
+			}
+			if err := tx.Where("contest_id = ? AND user_id = ?", ct.ID, submitter.ID).First(&part).Error; err != nil {
+				return submitRejection("user has not joined the contest")
+			}
+			// ContestSubmission links to ContestProblem, not Problem directly
+			if err := tx.Where("contest_id = ? AND problem_id = ?", ct.ID, problem.ID).First(&cprob).Error; err != nil {
+				return submitRejection("problem is not in this contest")
+			}
+			if cprob.MaxSubmissions != nil {
+				var problemSubmissionCount int64
+				if err := tx.Table("judge_contestsubmission").
+					Joins("JOIN judge_contestparticipation ON judge_contestsubmission.participation_id = judge_contestparticipation.id").
+					Where("judge_contestparticipation.contest_id = ? AND judge_contestparticipation.user_id = ? AND judge_contestsubmission.problem_id = ?", ct.ID, submitter.ID, cprob.ID).
+					Count(&problemSubmissionCount).Error; err != nil {
+					return err
+				}
+				if problemSubmissionCount >= int64(*cprob.MaxSubmissions) {
+					return submitRejection("problem submission limit reached")
+				}
+			}
+		}
+
+		// 4b. Insert
 		sub = models.Submission{
 			UserID:      submitter.ID,
 			ProblemID:   problem.ID,
@@ -231,70 +275,13 @@ func Submit(c *gin.Context) {
 			Memory:      &zeroFloat,
 			Points:      &zeroFloat,
 		}
-
 		if err := tx.Create(&sub).Error; err != nil {
 			return err
 		}
-
-		source := models.SubmissionSource{
-			SubmissionID: sub.ID,
-			Source:       sourceValue,
-		}
-		if err := tx.Create(&source).Error; err != nil {
+		if err := tx.Create(&models.SubmissionSource{SubmissionID: sub.ID, Source: sourceValue}).Error; err != nil {
 			return err
 		}
-
-		// 4b. If this is a contest submission, link it
 		if req.ContestKey != "" {
-			var ct models.Contest
-			if err := tx.Where("`key` = ?", req.ContestKey).First(&ct).Error; err != nil {
-				return errors.New("invalid contest")
-			}
-
-			if !ct.IsVisible {
-				return errors.New("contest is not visible")
-			}
-
-			if now.Before(ct.StartTime) || now.After(ct.EndTime) {
-				return errors.New("contest is not active")
-			}
-
-			// Check if contest is locked
-			if ct.LockedAfter != nil && now.After(*ct.LockedAfter) {
-				return errors.New("contest submissions are locked")
-			}
-
-			// We need the user's Profile ID to link to ContestParticipation
-			var profile models.Profile
-			if err := tx.Where("user_id = ?", userID).First(&profile).Error; err != nil {
-				return errors.New("user profile not found")
-			}
-
-			var part models.ContestParticipation
-			if err := tx.Where("contest_id = ? AND user_id = ?", ct.ID, profile.ID).First(&part).Error; err != nil {
-				return errors.New("user has not joined the contest")
-			}
-
-			// Notice that ContestSubmission links to ContestProblem, not Problem directly
-			var cprob models.ContestProblem
-			if err := tx.Where("contest_id = ? AND problem_id = ?", ct.ID, problem.ID).First(&cprob).Error; err != nil {
-				return errors.New("problem is not in this contest")
-			}
-
-			// Check per-problem submission limit
-			if cprob.MaxSubmissions != nil {
-				var problemSubmissionCount int64
-				if err := tx.Table("judge_contestsubmission").
-					Joins("JOIN judge_contestparticipation ON judge_contestsubmission.participation_id = judge_contestparticipation.id").
-					Where("judge_contestparticipation.contest_id = ? AND judge_contestparticipation.user_id = ? AND judge_contestsubmission.problem_id = ?", ct.ID, profile.ID, cprob.ID).
-					Count(&problemSubmissionCount).Error; err != nil {
-					return err
-				}
-				if problemSubmissionCount >= int64(*cprob.MaxSubmissions) {
-					return errors.New("problem submission limit reached")
-				}
-			}
-
 			csub := models.ContestSubmission{
 				SubmissionID:    sub.ID,
 				ParticipationID: part.ID,
@@ -305,18 +292,20 @@ func Submit(c *gin.Context) {
 			if err := tx.Create(&csub).Error; err != nil {
 				return err
 			}
-
-			// Optionally link the Submission's ContestObjectID
 			if err := tx.Model(&sub).UpdateColumn("contest_object_id", ct.ID).Error; err != nil {
 				return err
 			}
 		}
-
 		return nil
 	})
 
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		var rej submitRejection
+		if errors.As(err, &rej) {
+			c.JSON(http.StatusBadRequest, gin.H{"error": string(rej)})
+		} else {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		}
 		return
 	}
 	fileKept = true
@@ -345,3 +334,8 @@ func firstFormValue(form *multipart.Form, key string) string {
 	}
 	return ""
 }
+
+// submitRejection is a submit refused for a reason the user can act on (400).
+type submitRejection string
+
+func (e submitRejection) Error() string { return string(e) }

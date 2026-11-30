@@ -404,3 +404,35 @@ func TestSubmissionFileNameShape(t *testing.T) {
 		require.False(t, submissionFileName.MatchString(name), name)
 	}
 }
+
+// A submit to an ended contest is the user's mistake (400, readable message)
+// and must not insert a row first: the rolled-back insert burned an id on
+// MariaDB, leaving gaps like 190594-190596 that looked like deleted rows.
+func TestSubmit_EndedContestRejectedBeforeInsert(t *testing.T) {
+	useTempSubmissionFileDir(t)
+	fx := setupSubmitDB(t)
+
+	now := time.Now()
+	contest := models.Contest{Key: "old", Name: "Old", StartTime: now.Add(-48 * time.Hour), EndTime: now.Add(-24 * time.Hour), IsVisible: true}
+	require.NoError(t, db.DB.Omit(clause.Associations).Create(&contest).Error)
+	var profile models.Profile
+	require.NoError(t, db.DB.Where("user_id = ?", fx.userID).First(&profile).Error)
+	require.NoError(t, db.DB.Omit("Contest", "User").Create(&models.ContestParticipation{ContestID: contest.ID, UserID: profile.ID, RealStart: contest.StartTime}).Error)
+	require.NoError(t, db.DB.Omit(clause.Associations).Create(&models.ContestProblem{ContestID: contest.ID, ProblemID: fx.problem.ID, Points: 100, Order: 1}).Error)
+
+	var inserts int
+	require.NoError(t, db.DB.Callback().Create().Before("gorm:create").Register("count_sub_inserts", func(tx *gorm.DB) {
+		if tx.Statement.Table == "judge_submission" {
+			inserts++
+		}
+	}))
+
+	w := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/problem/FILE1/submit?contest=old", strings.NewReader(`{"language":"C","source":"int main(){}"}`))
+	req.Header.Set("Content-Type", "application/json")
+	authedRouter(fx.userID, http.MethodPost, "/problem/:code/submit", Submit).ServeHTTP(w, req)
+
+	require.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
+	require.Contains(t, w.Body.String(), "contest has ended")
+	require.Zero(t, inserts, "no submission insert may be attempted")
+}

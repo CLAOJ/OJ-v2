@@ -104,3 +104,42 @@ func TestSubmissionDetail_FileOnlySourceOnlyForOwnerAndSuperuser(t *testing.T) {
 	// A text source is visible to the solver.
 	require.Equal(t, "int main(){}", detail(&other, textSub.ID)["source"])
 }
+
+// A private problem hid its submissions from everyone, admins included
+// (claoj.edu.vn/submission/188106 on private dominos2). It must hide them
+// only from viewers who fail can_see_detail.
+func TestSubmissionDetail_PrivateProblemVisibleToSuperuser(t *testing.T) {
+	setupAdminSubmissionDB(t)
+	owner := newSubmissionUser(t, "owner", false)
+	other := newSubmissionUser(t, "other", false)
+	root := newSubmissionUser(t, "root", true)
+	var ownerProfile models.Profile
+	require.NoError(t, db.DB.Where("user_id = ?", owner.ID).First(&ownerProfile).Error)
+
+	group := models.ProblemGroup{Name: "g", FullName: "Group"}
+	require.NoError(t, db.DB.Create(&group).Error)
+	problem := models.Problem{Code: "priv", Name: "Private", GroupID: group.ID, IsPublic: false, TimeLimit: 1, MemoryLimit: 256}
+	require.NoError(t, db.DB.Omit(clause.Associations).Create(&problem).Error)
+	lang := models.Language{Key: "CPP17", Name: "C++17", Extension: "cpp"}
+	require.NoError(t, db.DB.Create(&lang).Error)
+	sub := models.Submission{UserID: ownerProfile.ID, ProblemID: problem.ID, LanguageID: lang.ID, Date: time.Now(), Status: "D"}
+	require.NoError(t, db.DB.Omit(clause.Associations).Create(&sub).Error)
+
+	status := func(user *models.AuthUser) int {
+		var router *gin.Engine
+		if user == nil {
+			gin.SetMode(gin.TestMode)
+			router = gin.New()
+			router.GET("/submission/:id", SubmissionDetail)
+		} else {
+			router = authedRouter(user.ID, http.MethodGet, "/submission/:id", SubmissionDetail)
+		}
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/submission/"+itoa(sub.ID), nil))
+		return w.Code
+	}
+	require.Equal(t, http.StatusOK, status(&root))
+	require.Equal(t, http.StatusOK, status(&owner))
+	require.Equal(t, http.StatusNotFound, status(&other))
+	require.Equal(t, http.StatusNotFound, status(nil))
+}

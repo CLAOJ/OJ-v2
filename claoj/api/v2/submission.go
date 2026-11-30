@@ -246,15 +246,15 @@ func SubmissionDetail(c *gin.Context) {
 		return
 	}
 
-	// Check problem is public
-	if !sub.Problem.IsPublic {
-		c.JSON(http.StatusNotFound, apiUserError("submission not found"))
-		return
-	}
-
 	// v1 (SubmissionDetailBase) shows nothing of a submission (source, test
-	// cases) to someone who fails Submission.can_see_detail.
+	// cases) to someone who fails Submission.can_see_detail. That check already
+	// lets admins, editors and testers into private problems; others get 404
+	// there so a private problem's submissions stay unlisted.
 	if !auth.CanSeeSubmissionDetail(c, &sub) {
+		if !sub.Problem.IsPublic {
+			c.JSON(http.StatusNotFound, apiUserError("submission not found"))
+			return
+		}
 		c.JSON(http.StatusForbidden, apiUserError("you do not have permission to view this submission"))
 		return
 	}
