@@ -32,10 +32,8 @@ func setupAdminSubmissionDB(t *testing.T) {
 		&models.DjangoContentType{}, &models.AuthPermission{}, &models.AuthUserPermission{},
 		&models.AuthGroup{}, &models.AuthUserGroup{}, &models.AuthGroupPermission{},
 	))
-	// Not modelled in Go but read by auth.ContestSubmissionFilter (both exist
-	// in the Django schema).
-	require.NoError(t, database.Exec(
-		"ALTER TABLE judge_contest ADD COLUMN tester_see_submissions numeric NOT NULL DEFAULT 0").Error)
+	// Not modelled in Go but read by auth.ContestSubmissionFilter (exists in
+	// the Django schema).
 	require.NoError(t, database.Exec(
 		"CREATE TABLE judge_contest_view_contest_submissions (contest_id integer NOT NULL, profile_id integer NOT NULL)").Error)
 	db.DB = database

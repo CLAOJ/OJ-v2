@@ -65,6 +65,8 @@ func setupOrgSelfServiceDB(t *testing.T) orgSelfServiceFixture {
 		&models.BlogPost{}, &models.Contest{}, &models.ContestTag{},
 		&models.OrganizationRequest{},
 	))
+	// separate call: inside the batch above gorm skips the join-table model
+	require.NoError(t, db.DB.AutoMigrate(&models.ProfileOrganization{}))
 
 	org := models.Organization{Name: "acme", Slug: "acme", ShortName: "ACME", CreationDate: time.Now()}
 	require.NoError(t, db.DB.Omit(clause.Associations).Create(&org).Error)

@@ -20,6 +20,8 @@ type Organization struct {
 	LogoOverrideImage string    `gorm:"column:logo_override_image;size:150;not null;default:''"`
 	MemberCount       int       `gorm:"column:member_count;not null;default:0"`
 	PerformancePoints float64   `gorm:"column:performance_points;not null;default:0"`
+	// NOT NULL with no DB default (v1 schema): without it creating an org failed.
+	ClassRequired bool `gorm:"column:class_required;not null;default:0"`
 
 	// relations
 	Admins  []Profile `gorm:"many2many:judge_organization_admins;joinForeignKey:organization_id;joinReferences:profile_id"`
@@ -63,6 +65,8 @@ type Profile struct {
 	DisplayRank             string     `gorm:"column:display_rank;size:10;not null;default:'user'"`
 	Mute                    bool       `gorm:"column:mute;not null;default:0"`
 	IsUnlisted              bool       `gorm:"column:is_unlisted;not null;default:0"`
+	// NOT NULL with no DB default (v1 schema): without it registration failed.
+	IsBannedFromProblemVoting bool    `gorm:"column:is_banned_from_problem_voting;not null;default:0"`
 	BanReason               *string    `gorm:"column:ban_reason;type:longtext"`
 	Rating                  *int       `gorm:"column:rating"`
 	UserScript              string     `gorm:"column:user_script;type:longtext;not null"`

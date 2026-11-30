@@ -214,8 +214,10 @@ func (s *UserService) UpdateUser(req UpdateUserRequest) error {
 		if err := db.DB.Where("id IN ?", req.AddOrganizationIDs).Find(&orgs).Error; err != nil {
 			return err
 		}
-		if err := db.DB.Model(&profile).Association("Organizations").Append(&orgs); err != nil {
-			return err
+		for _, o := range orgs {
+			if err := models.AddOrganizationMember(db.DB, profile.ID, o.ID); err != nil {
+				return err
+			}
 		}
 	}
 
@@ -245,8 +247,10 @@ func (s *UserService) UpdateUser(req UpdateUserRequest) error {
 
 		// Add admin status
 		if len(addOrgs) > 0 {
-			if err := db.DB.Model(&profile).Association("Organizations").Append(&addOrgs); err != nil {
-				return err
+			for _, o := range addOrgs {
+				if err := models.AddOrganizationMember(db.DB, profile.ID, o.ID); err != nil {
+					return err
+				}
 			}
 		}
 	}

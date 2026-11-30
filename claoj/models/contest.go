@@ -58,6 +58,9 @@ type Contest struct {
 	RatingCeiling          *int       `gorm:"column:rating_ceiling"`
 	PerformanceCeilingOverride *int   `gorm:"column:performance_ceiling_override"`
 	RateAll                bool       `gorm:"column:rate_all;not null;default:0"`
+	// NOT NULL with no DB default (v1 schema): without them creating a contest failed.
+	TesterSeeScoreboard    bool       `gorm:"column:tester_see_scoreboard;not null;default:0"`
+	TesterSeeSubmissions   bool       `gorm:"column:tester_see_submissions;not null;default:0"`
 	IsPrivate              bool       `gorm:"column:is_private;not null;default:0"`
 	HideProblemTags        bool       `gorm:"column:hide_problem_tags;not null;default:0"`
 	HideProblemAuthors     bool       `gorm:"column:hide_problem_authors;not null;default:0"`

@@ -29,6 +29,7 @@ func (s *UserServiceTestSuite) SetupTest() {
 		&models.AuthUser{},
 		&models.Profile{},
 		&models.Organization{},
+		&models.ProfileOrganization{},
 		&models.AuthGroup{},
 		&models.AuthUserGroup{},
 	)

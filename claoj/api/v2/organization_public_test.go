@@ -41,10 +41,8 @@ func setupOrgTabsDB(t *testing.T) orgTabsFixture {
 		&models.ProblemGroup{}, &models.Problem{}, &models.Contest{}, &models.ContestTag{},
 		&models.Submission{}, &models.ContestParticipation{},
 	))
-	// Not modelled in Go: the per-contest "can see contest submissions" list and
-	// the testers-see-submissions flag (both exist in the Django schema).
-	require.NoError(t, db.DB.Exec(
-		"ALTER TABLE judge_contest ADD COLUMN tester_see_submissions numeric NOT NULL DEFAULT 0").Error)
+	// Not modelled in Go: the per-contest "can see contest submissions" list
+	// (exists in the Django schema).
 	require.NoError(t, db.DB.Exec(
 		"CREATE TABLE judge_contest_view_contest_submissions (contest_id integer NOT NULL, profile_id integer NOT NULL)").Error)
 

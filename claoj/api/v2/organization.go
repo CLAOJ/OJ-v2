@@ -434,7 +434,7 @@ func JoinOrganization(c *gin.Context) {
 		}
 
 		// Add member
-		if err := tx.Exec("INSERT INTO judge_profile_organizations (profile_id, organization_id) VALUES (?, ?)", profile.ID, org.ID).Error; err != nil {
+		if err := models.AddOrganizationMember(tx, profile.ID, org.ID); err != nil {
 			return err
 		}
 
@@ -656,7 +656,7 @@ func HandleOrganizationRequest(c *gin.Context) {
 			}
 
 			// Add member
-			if err := tx.Exec("INSERT INTO judge_profile_organizations (profile_id, organization_id) VALUES (?, ?)", req.UserID, req.OrganizationID).Error; err != nil {
+			if err := models.AddOrganizationMember(tx, req.UserID, req.OrganizationID); err != nil {
 				return err
 			}
 			if err := onOrganizationMemberChange(tx, req.OrganizationID); err != nil {
