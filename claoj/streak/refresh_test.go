@@ -22,6 +22,7 @@ func setupStreakDB(t *testing.T) *gorm.DB {
 	require.NoError(t, database.AutoMigrate(
 		&models.AuthUser{}, &models.Profile{}, &models.Problem{},
 		&models.Submission{}, &models.UserStreak{}, &models.NotificationPreference{},
+		&models.Notification{},
 	))
 	return database
 }
