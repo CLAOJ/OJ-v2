@@ -2,6 +2,7 @@ package v2
 
 import (
 	"net/http"
+	"net/url"
 	"strconv"
 	"time"
 
@@ -32,7 +33,7 @@ func SitemapIndex(c *gin.Context) {
 
 	xml := `<?xml version="1.0" encoding="UTF-8"?>
 <sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`
-	for _, name := range []string{"static", "problems", "contests"} {
+	for _, name := range []string{"static", "problems", "editorials", "contests"} {
 		xml += sitemapIndexEntry(baseURL+"/sitemap-"+name+".xml", "")
 	}
 	for page := 1; page <= userPages; page++ {
@@ -58,6 +59,13 @@ func sitemapIndexEntry(loc, lastmod string) string {
 	}
 	return entry + `
   </sitemap>`
+}
+
+// sitemapPath percent-encodes one path segment (a code, key, username or
+// "id-slug"). sitemapURLEntry XML-escapes the whole <loc> afterwards, so a "&"
+// that PathEscape leaves alone is escaped exactly once.
+func sitemapPath(segment string) string {
+	return url.PathEscape(segment)
 }
 
 func sitemapURLEntry(loc, lastmod, changefreq, priority string) string {
@@ -124,7 +132,56 @@ func SitemapProblems(c *gin.Context) {
 	xml := `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`
 	for _, p := range problems {
-		xml += sitemapURLEntry(baseURL+"/problem/"+p.Code, "", "weekly", "0.8")
+		xml += sitemapURLEntry(baseURL+"/problem/"+sitemapPath(p.Code), "", "weekly", "0.8")
+	}
+	xml += `
+</urlset>`
+
+	c.Header("Content-Type", "application/xml; charset=utf-8")
+	c.String(http.StatusOK, xml)
+}
+
+// SitemapEditorials - GET /sitemap-editorials.xml
+// Returns the sitemap of published problem editorials
+func SitemapEditorials(c *gin.Context) {
+	baseURL := getBaseURL(c)
+
+	// Read the solution table alone: judge_problem also has is_public, so the
+	// joined form of publicEditorialCondition would name an ambiguous column.
+	var solutions []models.Solution
+	if err := db.DB.Where(publicEditorialCondition, time.Now()).
+		Select("problem_id, publish_on").
+		Find(&solutions).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return
+	}
+
+	ids := make([]uint, 0, len(solutions))
+	for _, s := range solutions {
+		ids = append(ids, s.ProblemID)
+	}
+	codes := make(map[uint]string, len(ids))
+	if len(ids) > 0 {
+		var problems []models.Problem
+		if err := db.DB.Where("id IN ? AND is_public = ? AND is_organization_private = ?", ids, true, false).
+			Select("id, code").
+			Find(&problems).Error; err != nil {
+			c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+			return
+		}
+		for _, p := range problems {
+			codes[p.ID] = p.Code
+		}
+	}
+
+	xml := `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`
+	for _, s := range solutions {
+		code, ok := codes[s.ProblemID]
+		if !ok || s.PublishOn == nil {
+			continue
+		}
+		xml += sitemapURLEntry(baseURL+"/problem/"+sitemapPath(code)+"/editorial", s.PublishOn.Format("2006-01-02"), "monthly", "0.6")
 	}
 	xml += `
 </urlset>`
@@ -151,7 +208,7 @@ func SitemapContests(c *gin.Context) {
 	xml := `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`
 	for _, ct := range contests {
-		xml += sitemapURLEntry(baseURL+"/contest/"+ct.Key, "", "daily", "0.8")
+		xml += sitemapURLEntry(baseURL+"/contest/"+sitemapPath(ct.Key), "", "daily", "0.8")
 	}
 	xml += `
 </urlset>`
@@ -193,7 +250,7 @@ func SitemapUsers(c *gin.Context) {
 	xml := `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`
 	for _, u := range users {
-		xml += sitemapURLEntry(baseURL+"/user/"+u.Username, "", "weekly", "0.7")
+		xml += sitemapURLEntry(baseURL+"/user/"+sitemapPath(u.Username), "", "weekly", "0.7")
 	}
 	xml += `
 </urlset>`
@@ -219,7 +276,7 @@ func SitemapBlogPosts(c *gin.Context) {
 	xml := `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`
 	for _, p := range posts {
-		xml += sitemapURLEntry(baseURL+"/post/"+strconv.Itoa(int(p.ID))+"-"+p.Slug, p.PublishOn.Format("2006-01-02"), "monthly", "0.6")
+		xml += sitemapURLEntry(baseURL+"/post/"+sitemapPath(strconv.Itoa(int(p.ID))+"-"+p.Slug), p.PublishOn.Format("2006-01-02"), "monthly", "0.6")
 	}
 	xml += `
 </urlset>`
@@ -244,7 +301,7 @@ func SitemapOrganizations(c *gin.Context) {
 	xml := `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`
 	for _, o := range orgs {
-		xml += sitemapURLEntry(baseURL+"/organization/"+strconv.Itoa(int(o.ID))+"-"+o.Slug, "", "weekly", "0.6")
+		xml += sitemapURLEntry(baseURL+"/organization/"+sitemapPath(strconv.Itoa(int(o.ID))+"-"+o.Slug), "", "weekly", "0.6")
 	}
 	xml += `
 </urlset>`

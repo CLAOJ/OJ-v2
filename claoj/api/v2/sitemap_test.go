@@ -34,7 +34,7 @@ func setupSitemapDB(t *testing.T) {
 	require.NoError(t, database.AutoMigrate(
 		&models.AuthUser{}, &models.Profile{}, &models.Organization{}, &models.Language{},
 		&models.ProblemGroup{}, &models.ProblemType{}, &models.Problem{}, &models.Contest{},
-		&models.BlogPost{},
+		&models.BlogPost{}, &models.Solution{},
 	))
 	db.DB = database
 }
@@ -120,6 +120,61 @@ func TestSitemapUsersEscapesXML(t *testing.T) {
 	require.Equal(t, http.StatusOK, w.Code)
 
 	require.Contains(t, w.Body.String(), "<loc>"+sitemapTestBase+"/user/a&amp;b</loc>")
+}
+
+func TestSitemapEditorialsListsPublicOnly(t *testing.T) {
+	setupSitemapDB(t)
+
+	yesterday := time.Now().AddDate(0, 0, -1)
+	farm := models.Problem{Code: "farm", Name: "Farm", IsPublic: true}
+	draft := models.Problem{Code: "draft", Name: "Draft", IsPublic: true}
+	secret := models.Problem{Code: "secret", Name: "Secret", IsPublic: true, IsOrganizationPrivate: true}
+	for _, p := range []*models.Problem{&farm, &draft, &secret} {
+		require.NoError(t, db.DB.Create(p).Error)
+	}
+	tomorrow := time.Now().AddDate(0, 0, 1)
+	for _, s := range []models.Solution{
+		{ProblemID: farm.ID, Content: "x", IsPublic: true, PublishOn: &yesterday},
+		{ProblemID: draft.ID, Content: "x", IsPublic: true, PublishOn: &tomorrow},
+		{ProblemID: secret.ID, Content: "x", IsPublic: true, PublishOn: &yesterday},
+	} {
+		require.NoError(t, db.DB.Omit(clause.Associations).Create(&s).Error)
+	}
+
+	w := doRequest(cmsRouter(0, http.MethodGet, "/sitemap-editorials.xml", SitemapEditorials), http.MethodGet, "/sitemap-editorials.xml", "")
+	require.Equal(t, http.StatusOK, w.Code)
+	body := w.Body.String()
+
+	require.Contains(t, body, "<loc>"+sitemapTestBase+"/problem/farm/editorial</loc>")
+	require.Contains(t, body, "<lastmod>"+yesterday.Format("2006-01-02")+"</lastmod>")
+	require.NotContains(t, body, "draft")
+	require.NotContains(t, body, "secret")
+}
+
+func TestSitemapIndexListsEditorials(t *testing.T) {
+	setupSitemapDB(t)
+
+	w := doRequest(cmsRouter(0, http.MethodGet, "/sitemap.xml", SitemapIndex), http.MethodGet, "/sitemap.xml", "")
+	require.Equal(t, http.StatusOK, w.Code)
+
+	require.Contains(t, w.Body.String(), "<loc>"+sitemapTestBase+"/sitemap-editorials.xml</loc>")
+}
+
+func TestSitemapEncodesNonASCII(t *testing.T) {
+	setupSitemapDB(t)
+	require.NoError(t, db.DB.Create(&models.BlogPost{
+		ID: 96, Title: "Khởi nghiệp", Slug: "khởinghiệp", Visible: true,
+		PublishOn: time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC),
+	}).Error)
+	createListedUser(t, "a b&c")
+
+	w := doRequest(cmsRouter(0, http.MethodGet, "/sitemap-blog-posts.xml", SitemapBlogPosts), http.MethodGet, "/sitemap-blog-posts.xml", "")
+	require.Equal(t, http.StatusOK, w.Code)
+	require.Contains(t, w.Body.String(), "<loc>"+sitemapTestBase+"/post/96-kh%E1%BB%9Finghi%E1%BB%87p</loc>")
+
+	w = doRequest(cmsRouter(0, http.MethodGet, "/sitemap-users.xml", SitemapUsers), http.MethodGet, "/sitemap-users.xml", "")
+	require.Equal(t, http.StatusOK, w.Code)
+	require.Contains(t, w.Body.String(), "<loc>"+sitemapTestBase+"/user/a%20b&amp;c</loc>")
 }
 
 func TestSitemapIndexAndStatic(t *testing.T) {
