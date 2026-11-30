@@ -11,6 +11,7 @@ import (
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/CLAOJ/claoj/scoring"
+	"github.com/CLAOJ/claoj/streak"
 	"gorm.io/gorm"
 )
 
@@ -252,6 +253,14 @@ func onGradingEnd(subID uint) error {
 	// v1 refreshes the submitter's stored points on every grading end
 	// (judge_handler.on_grading_end -> Profile.calculate_points).
 	recalcProfilePoints(&sub)
+
+	// A fresh AC on a public problem can move the daily streak. It is a cache:
+	// a failure here must never fail grading.
+	if worstStatus == "AC" && sub.Problem.IsPublic && !sub.Problem.IsOrganizationPrivate {
+		if _, err := streak.Refresh(db.DB, sub.UserID, time.Now()); err != nil {
+			log.Printf("bridge: streak refresh for profile %d: %v", sub.UserID, err)
+		}
+	}
 
 	// notification.user_id is keyed by auth_user.id; sub.UserID is a
 	// judge_profile.id — pass the profile's owning auth user id.
