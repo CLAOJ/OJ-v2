@@ -24,7 +24,10 @@ func setupUploadTest(t *testing.T) *gin.Engine {
 	t.Chdir(t.TempDir())
 	database, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{DisableForeignKeyConstraintWhenMigrating: true})
 	require.NoError(t, err)
-	require.NoError(t, database.AutoMigrate(&models.Problem{}, &models.ProblemData{}, &models.ProblemTestCase{}))
+	require.NoError(t, database.AutoMigrate(&models.Problem{}, &models.ProblemData{}))
+	// v1's real judge_problemtestcase (prod SHOW COLUMNS): NOT NULL columns with
+	// no default, so a column the model forgets fails here as it does on MariaDB.
+	require.NoError(t, database.Exec("CREATE TABLE judge_problemtestcase (id integer PRIMARY KEY AUTOINCREMENT, `order` int NOT NULL, type varchar(1) NOT NULL, input_file varchar(100) NOT NULL, output_file varchar(100) NOT NULL, generator_args longtext NOT NULL, points int NULL, is_pretest bool NOT NULL, output_prefix int NULL, output_limit int NULL, checker varchar(10) NOT NULL, checker_args longtext NOT NULL, dataset_id int NOT NULL, batch_dependencies longtext NOT NULL)").Error)
 	db.DB = database
 	require.NoError(t, db.DB.Omit(clause.Associations).Create(&models.Problem{Code: "P1", Name: "P1"}).Error)
 	gin.SetMode(gin.TestMode)

@@ -37,6 +37,9 @@ type ProblemTestCase struct {
 	OutputLimit   *int   `gorm:"column:output_limit"`
 	Checker       string `gorm:"column:checker;size:10;not null;default:''"`
 	CheckerArgs   string `gorm:"column:checker_args;type:longtext;not null;default:''"`
+	// NOT NULL with no DB default in v1's schema; without it every insert
+	// fails on MariaDB ("Field 'batch_dependencies' doesn't have a default value").
+	BatchDependencies string `gorm:"column:batch_dependencies;type:longtext;not null;default:''"`
 
 	Dataset Problem `gorm:"foreignKey:DatasetID"` // v1 ProblemTestCase.dataset -> judge_problem
 }
