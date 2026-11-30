@@ -37,7 +37,8 @@ import {
     Users,
     Download,
     FileText,
-    LogOut
+    LogOut,
+    Pencil
 } from 'lucide-react';
 import { cn, getRankColor, getRankBadgeColor, getRatingChangeColor, formatRatingChange, contestFormatLabel } from '@/lib/utils';
 import dayjs from 'dayjs';
@@ -291,6 +292,16 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                             <BarChart3 size={18} className="text-muted-foreground" />
                             {contest.is_rated ? t('rated') : t('unrated')}
                         </div>
+                        {/* v1 contest-tabs.html "Edit" tab, for Contest.is_editable_by. */}
+                        {contest.can_edit && (
+                            <Link
+                                href={`/admin/contests/${key}/edit`}
+                                className="flex items-center gap-2 px-4 h-10 rounded-md bg-card border font-medium text-sm shadow-sm hover:bg-muted transition-colors"
+                            >
+                                <Pencil size={16} className="text-muted-foreground" />
+                                {t('editContest')}
+                            </Link>
+                        )}
                     </div>
                 </div>
 
@@ -683,9 +694,15 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                                             </td>
                                             {row.breakdown.map((b, i) => {
                                             const problemCode = ranking?.problems[i]?.code;
+                                            const maxPoints = ranking?.problems[i]?.points ?? 0;
+                                            // v1 full-score vs partial-score cells: full AC green, partial amber.
+                                            const isFull = !!b && maxPoints > 0 && b.points >= maxPoints;
+                                            const isPartial = !!b && b.points > 0 && !isFull;
                                             const scoreClass = cn(
                                                 "text-sm font-medium text-white px-2 py-1 rounded-lg inline-block min-w-[50px] shadow-sm",
-                                                b && b.points > 0 ? "bg-emerald-500" : "bg-zinc-200 text-zinc-500 dark:bg-zinc-800"
+                                                isFull ? "bg-emerald-500 hover:bg-emerald-600"
+                                                    : isPartial ? "bg-amber-500 hover:bg-amber-600"
+                                                        : "bg-zinc-200 text-zinc-500 dark:bg-zinc-800"
                                             );
                                             return (
                                                 <td key={i} className="px-4 py-8 text-center">
@@ -694,7 +711,7 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                                                             {problemCode ? (
                                                                 <Link
                                                                     href={`/contest/${key}/rank/${problemCode}`}
-                                                                    className={cn(scoreClass, b.points > 0 && "hover:bg-emerald-600")}
+                                                                    className={scoreClass}
                                                                 >
                                                                     {b.points}
                                                                 </Link>

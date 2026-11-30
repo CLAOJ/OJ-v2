@@ -66,6 +66,8 @@ export interface ProblemDetail extends Problem {
     can_edit?: boolean;
     /** The viewer has at least one ticket on this problem (see /tickets?problem=). */
     has_tickets?: boolean;
+    /** Sent only to editors; hides the "Edit test data" link. */
+    is_manually_managed?: boolean;
 }
 
 /** A judge_license row as the problem page needs it. */
@@ -224,6 +226,8 @@ export interface ContestDetail extends Contest {
     is_joined: boolean;
     /** v1 profile.current_contest points at this contest (join/leave session). */
     is_in_contest?: boolean;
+    /** v1 Contest.is_editable_by: shows the Edit button. */
+    can_edit?: boolean;
     problem_count?: number;
     is_active?: boolean;
     problems: {

@@ -36,17 +36,9 @@ func ContestRanking(c *gin.Context) {
 		return
 	}
 	// scoreboard_visibility may keep the standings hidden for the duration of
-	// the contest (v1 can_see_full_scoreboard). Return no rows at all rather
-	// than a partial list that still leaks who is competing.
-	if !auth.CanSeeContestScoreboard(c, &ct) {
-		c.JSON(http.StatusOK, gin.H{
-			"contest":           ct.Key,
-			"problems":          []any{},
-			"rankings":          []any{},
-			"scoreboard_hidden": true,
-		})
-		return
-	}
+	// the contest (v1 can_see_full_scoreboard). v1 ContestRanking then lists
+	// only the viewer's own live row, ranked "???" (rank 0 here).
+	hidden := !auth.CanSeeContestScoreboard(c, &ct)
 
 	// Fetch all participations for this contest.
 	// Usernames are resolved with an explicit JOIN below rather than
@@ -60,10 +52,16 @@ func ContestRanking(c *gin.Context) {
 	if includeVirtual {
 		virtualCond = "virtual >= 0"
 	}
+	q := db.DB.Where("contest_id = ? AND "+virtualCond, ct.ID)
+	if hidden {
+		viewerID, _ := auth.CurrentProfileID(c) // 0 for guests matches nobody
+		q = db.DB.Where("contest_id = ? AND virtual = 0 AND user_id = ?", ct.ID, viewerID)
+	}
+	// v1 base_contest_ranking_queryset lists disqualified participants last
+	// rather than dropping them.
 	var participations []models.ContestParticipation
-	if err := db.DB.
-		Where("contest_id = ? AND "+virtualCond+" AND is_disqualified = 0", ct.ID).
-		Order("score DESC, cumtime ASC, tiebreaker DESC").
+	if err := q.
+		Order("is_disqualified ASC, score DESC, cumtime ASC, tiebreaker DESC").
 		Find(&participations).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to load rankings"})
 		return
@@ -172,10 +170,14 @@ func ContestRanking(c *gin.Context) {
 	var rankings []RankingRow
 	rankNum := 1
 	for i, p := range participations {
-		if i > 0 && p.Score == participations[i-1].Score && p.Cumtime == participations[i-1].Cumtime && p.Tiebreaker == participations[i-1].Tiebreaker {
+		if i > 0 && p.Score == participations[i-1].Score && p.Cumtime == participations[i-1].Cumtime && p.Tiebreaker == participations[i-1].Tiebreaker &&
+			p.IsDisqualified == participations[i-1].IsDisqualified {
 			// keep rank same
 		} else {
 			rankNum = i + 1
+		}
+		if hidden {
+			rankNum = 0
 		}
 
 		row := RankingRow{
@@ -237,11 +239,18 @@ func ContestRanking(c *gin.Context) {
 		}
 	}
 
-	c.JSON(http.StatusOK, gin.H{
+	if rankings == nil {
+		rankings = []RankingRow{}
+	}
+	resp := gin.H{
 		"contest":  ct.Key,
 		"problems": headers,
 		"rankings": rankings,
-	})
+	}
+	if hidden {
+		resp["scoreboard_hidden"] = true
+	}
+	c.JSON(http.StatusOK, resp)
 }
 
 // contestRankRow is one row of the per-problem contest ranking (v1

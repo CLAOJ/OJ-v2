@@ -79,139 +79,102 @@ func ContestJoin(c *gin.Context) {
 
 	now := time.Now()
 
-	// Parse request body
+	// The body is optional; "virtual" is accepted for compatibility but, as in
+	// v1, an ended contest always starts a virtual participation and a running
+	// one never does.
 	var req ContestJoinRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		// For backward compatibility, treat missing body as regular join
-		req.Virtual = false
-	}
+	_ = c.ShouldBindJSON(&req)
 
-	// Virtual participation can only be started after the contest has ended
-	if req.Virtual {
-		// Check if contest has ended
-		if now.Before(ct.EndTime) {
-			c.JSON(http.StatusForbidden, gin.H{"error": "virtual participation can only be started after the contest ends"})
-			return
-		}
-
-		// Fetch user profile
-		var profile models.Profile
-		if err := db.DB.Where("user_id = ?", userID).First(&profile).Error; err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "profile not found"})
-			return
-		}
-
-		// Check if user already has a virtual participation for this contest
-		var existingPart models.ContestParticipation
-		err := db.DB.Where("contest_id = ? AND user_id = ? AND virtual > 0", ct.ID, profile.ID).First(&existingPart).Error
-		if err == nil {
-			c.JSON(http.StatusConflict, gin.H{"error": "already have a virtual participation for this contest"})
-			return
-		} else if !errors.Is(err, gorm.ErrRecordNotFound) {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "database error"})
-			return
-		}
-		if msg := contestJoinDenied(c, &ct, profile.ID, req.AccessCode, true, false); msg != "" {
-			c.JSON(http.StatusForbidden, gin.H{"error": msg})
-			return
-		}
-
-		// Create virtual participation
-		// Virtual participation starts at the current time, but simulates the contest duration
-		part := models.ContestParticipation{
-			ContestID:      ct.ID,
-			UserID:         profile.ID,
-			RealStart:      now, // Actual time when virtual participation started
-			Score:          0,
-			Cumtime:        0,
-			Virtual:        1, // 1 = virtual participation (positive number indicates virtual)
-			FormatData:     nil,
-			IsDisqualified: false,
-			Tiebreaker:     0,
-		}
-
-		if err := db.DB.Create(&part).Error; err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to start virtual participation"})
-			return
-		}
-		// v1 ContestJoin sets profile.current_contest to the participation so
-		// "leave contest" can detach the session without deleting the scoreboard
-		// row (ContestLeave only clears the pointer).
-		if err := db.DB.Model(&models.Profile{}).Where("id = ?", profile.ID).
-			Update("current_contest_id", part.ID).Error; err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to start virtual participation"})
-			return
-		}
-
-		c.JSON(http.StatusOK, gin.H{
-			"message":      "successfully started virtual participation",
-			"virtual":      true,
-			"start_time":   now,
-			"end_time":     now.Add(ct.EndTime.Sub(ct.StartTime)), // Virtual end time based on original duration
-			"contest_name": ct.Name,
-		})
-		return
-	}
-
-	// Regular participation - contest must be active
-	if now.Before(ct.StartTime) || now.After(ct.EndTime) {
-		c.JSON(http.StatusForbidden, gin.H{"error": "contest is not active"})
-		return
-	}
-
-	// Fetch user profile
 	var profile models.Profile
 	if err := db.DB.Where("user_id = ?", userID).First(&profile).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "profile not found"})
 		return
 	}
 
-	// Check for existing participation (live or spectate)
+	// v1 ContestJoin.join_contest: editors and testers may enter before the
+	// start, as spectators.
+	spectator := auth.CanEditContest(c, &ct) || auth.IsContestTester(c, &ct)
+	if now.Before(ct.StartTime) && !spectator {
+		c.JSON(http.StatusForbidden, gin.H{"error": "contest is not active"})
+		return
+	}
+
 	var part models.ContestParticipation
-	err := db.DB.Where("contest_id = ? AND user_id = ?", ct.ID, profile.ID).First(&part).Error
+	if !now.Before(ct.EndTime) {
+		// Ended: always a new virtual participation numbered after the last.
+		if msg := contestJoinDenied(c, &ct, profile.ID, req.AccessCode, true, false); msg != "" {
+			c.JSON(http.StatusForbidden, gin.H{"error": msg})
+			return
+		}
+		err := db.DB.Transaction(func(tx *gorm.DB) error {
+			var maxVirtual int
+			tx.Model(&models.ContestParticipation{}).Where("contest_id = ? AND user_id = ?", ct.ID, profile.ID).
+				Select("COALESCE(MAX(virtual), 0)").Scan(&maxVirtual)
+			part = models.ContestParticipation{ContestID: ct.ID, UserID: profile.ID, RealStart: now, Virtual: max(maxVirtual+1, 1)}
+			return tx.Create(&part).Error
+		})
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to start virtual participation"})
+			return
+		}
+		if !setCurrentContest(c, profile.ID, part.ID) {
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{
+			"message":      "successfully started virtual participation",
+			"virtual":      true,
+			"start_time":   now,
+			"end_time":     auth.ParticipationEnd(&ct, &part),
+			"contest_name": ct.Name,
+		})
+		return
+	}
+
+	virtual := models.ParticipationLive
+	if spectator {
+		virtual = models.ParticipationSpectate
+	}
+	err := db.DB.Where("contest_id = ? AND user_id = ? AND virtual = ?", ct.ID, profile.ID, virtual).First(&part).Error
 	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "database error"})
 		return
 	}
-	if msg := contestJoinDenied(c, &ct, profile.ID, req.AccessCode, err != nil, true); msg != "" {
+	isNew := err != nil
+	if msg := contestJoinDenied(c, &ct, profile.ID, req.AccessCode, isNew, !spectator); msg != "" {
 		c.JSON(http.StatusForbidden, gin.H{"error": msg})
 		return
 	}
-	if err == nil {
-		// v1 re-join resumes the existing participation: it re-points
-		// current_contest at it instead of failing.
-		if err := db.DB.Model(&models.Profile{}).Where("id = ?", profile.ID).
-			Update("current_contest_id", part.ID).Error; err != nil {
+	if isNew {
+		part = models.ContestParticipation{ContestID: ct.ID, UserID: profile.ID, RealStart: now, Virtual: virtual}
+		if err := db.DB.Create(&part).Error; err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to join contest"})
 			return
 		}
-		c.JSON(http.StatusOK, gin.H{"message": "successfully joined contest"})
+	} else if !now.Before(auth.ParticipationEnd(&ct, &part)) {
+		// The live window ran out (time-limited contest): v1 re-joins as a
+		// spectator instead of resuming the finished participation.
+		spec := models.ContestParticipation{ContestID: ct.ID, UserID: profile.ID, Virtual: models.ParticipationSpectate}
+		if err := db.DB.Where(&spec, "ContestID", "UserID", "Virtual").
+			Attrs(models.ContestParticipation{RealStart: now}).FirstOrCreate(&part).Error; err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to join contest"})
+			return
+		}
+	}
+	if !setCurrentContest(c, profile.ID, part.ID) {
 		return
 	}
+	c.JSON(http.StatusOK, gin.H{"message": "successfully joined contest", "spectate": part.Virtual == models.ParticipationSpectate})
+}
 
-	// Create participation
-	part = models.ContestParticipation{
-		ContestID:      ct.ID,
-		UserID:         profile.ID,
-		Score:          0,
-		Cumtime:        0,
-		Virtual:        0,
-		FormatData:     nil,
-		IsDisqualified: false,
-		Tiebreaker:     0,
-	}
-
-	if err := db.DB.Create(&part).Error; err != nil {
+// setCurrentContest points profile.current_contest at the participation, as
+// v1 ContestJoin does; it writes the error response and returns false on failure.
+func setCurrentContest(c *gin.Context, profileID, participationID uint) bool {
+	if err := db.DB.Model(&models.Profile{}).Where("id = ?", profileID).
+		Update("current_contest_id", participationID).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to join contest"})
-		return
+		return false
 	}
-	if err := db.DB.Model(&models.Profile{}).Where("id = ?", profile.ID).
-		Update("current_contest_id", part.ID).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to join contest"})
-		return
-	}
-
-	c.JSON(http.StatusOK, gin.H{"message": "successfully joined contest"})
+	return true
 }
 
 // ContestLeave - POST /api/v2/contest/:key/leave

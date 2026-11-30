@@ -32,3 +32,11 @@ export async function fetchPublicLicenses(): Promise<{ data: AdminLicense[] }> {
     const res = await api.get('/licenses');
     return res.data;
 }
+/** Public organization list search, for non-staff contest editors' access pickers. */
+export async function searchPublicOrganizations(term: string): Promise<EntityOption[]> {
+    const res = await api.get('/organizations', {
+        params: { search: term, page_size: LIMIT },
+    });
+    const rows = res.data.data as { id: number; name: string; short_name: string }[];
+    return rows.map(o => ({ id: o.id, label: o.short_name || o.name, detail: o.name }));
+}

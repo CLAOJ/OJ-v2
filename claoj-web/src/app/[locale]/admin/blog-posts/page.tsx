@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useTranslations } from 'next-intl';
+import { useSearchParams } from 'next/navigation';
 import { adminBlogPostApi, adminOrganizationApi } from '@/lib/adminApi';
 import { AdminBlogPost, AdminBlogPostCreateRequest, AdminBlogPostUpdateRequest, AdminOrganization } from '@/types';
 import { Badge } from '@/components/ui/Badge';
@@ -60,7 +61,9 @@ export default function BlogPostAdminPage() {
     const [page, setPage] = useState(1);
     const [pageSize] = useState(20);
     const [loading, setLoading] = useState(false);
-    const [search, setSearch] = useState('');
+    // ?search= seeds the box: the post editor's "edit in admin panel" link.
+    const searchParams = useSearchParams();
+    const [search, setSearch] = useState(() => searchParams.get('search') ?? '');
     const [visibleFilter, setVisibleFilter] = useState<'' | 'true' | 'false'>('');
     const debouncedSearch = useDebounce(search.trim(), 300);
 

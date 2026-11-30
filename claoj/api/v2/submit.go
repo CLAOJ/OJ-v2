@@ -27,7 +27,7 @@ const maxSourceBytes = 65536
 const maxSubmissionUploadBytes = 32 << 20
 
 // maxPendingSubmissions is v1's DMOJ_SUBMISSION_LIMIT default.
-const maxPendingSubmissions = 3
+const maxPendingSubmissions = 2 // v1 DMOJ_SUBMISSION_LIMIT
 
 type SubmitRequest struct {
 	Language   string `json:"language" binding:"required"`
@@ -102,8 +102,10 @@ func Submit(c *gin.Context) {
 	var problem models.Problem
 	if err := db.DB.Preload("Authors").Preload("Curators").Preload("Testers").
 		Where("code = ?", code).First(&problem).Error; err != nil {
+		// v1 ProblemSubmit answers a missing problem with the same 403 as a
+		// hidden one, so private problem codes cannot be probed by submitting.
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			c.JSON(http.StatusNotFound, gin.H{"error": "problem not found"})
+			c.JSON(http.StatusForbidden, gin.H{"error": "you do not have access to this problem"})
 			return
 		}
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "database error"})
@@ -148,6 +150,23 @@ func Submit(c *gin.Context) {
 	var lang models.Language
 	if err := db.DB.Where("`key` = ?", req.Language).First(&lang).Error; err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid language"})
+		return
+	}
+	// v1 ProblemSubmit.form_valid: only the problem's allowed languages.
+	var allowed int64
+	db.DB.Table("judge_problem_allowed_languages").
+		Where("problem_id = ? AND language_id = ?", problem.ID, lang.ID).Count(&allowed)
+	if allowed == 0 {
+		c.JSON(http.StatusForbidden, gin.H{"error": "this language is not allowed for this problem"})
+		return
+	}
+
+	// v1 links a submission to a contest through profile.current_contest:
+	// the viewer's live participation, when the problem is in that contest.
+	// A client-sent contest key must name that same contest.
+	liveContest, livePart, inLive := auth.CurrentLiveParticipation(c)
+	if req.ContestKey != "" && (!inLive || liveContest.Key != req.ContestKey) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "you are not taking part in this contest"})
 		return
 	}
 
@@ -221,37 +240,27 @@ func Submit(c *gin.Context) {
 		}
 
 		// 4a. Contest checks
-		var ct models.Contest
-		var part models.ContestParticipation
 		var cprob models.ContestProblem
-		if req.ContestKey != "" {
-			if err := tx.Where("`key` = ?", req.ContestKey).First(&ct).Error; err != nil {
-				return submitRejection("invalid contest")
+		inContestProblem := false
+		if inLive {
+			if err := tx.Where("contest_id = ? AND problem_id = ?", liveContest.ID, problem.ID).First(&cprob).Error; err == nil {
+				inContestProblem = true
+			} else if !errors.Is(err, gorm.ErrRecordNotFound) {
+				return err
 			}
-			if !ct.IsVisible {
-				return submitRejection("contest is not visible")
-			}
-			if now.Before(ct.StartTime) {
-				return submitRejection("contest has not started")
-			}
-			if now.After(ct.EndTime) {
-				return submitRejection("contest has ended")
-			}
-			if ct.LockedAfter != nil && now.After(*ct.LockedAfter) {
+		}
+		if req.ContestKey != "" && !inContestProblem {
+			return submitRejection("problem is not in this contest")
+		}
+		if inContestProblem {
+			if livePart.Virtual == 0 && liveContest.LockedAfter != nil && now.After(*liveContest.LockedAfter) {
 				return submitRejection("contest submissions are locked")
 			}
-			if err := tx.Where("contest_id = ? AND user_id = ?", ct.ID, submitter.ID).First(&part).Error; err != nil {
-				return submitRejection("user has not joined the contest")
-			}
-			// ContestSubmission links to ContestProblem, not Problem directly
-			if err := tx.Where("contest_id = ? AND problem_id = ?", ct.ID, problem.ID).First(&cprob).Error; err != nil {
-				return submitRejection("problem is not in this contest")
-			}
+			// v1 remaining_submission_count: submissions of this participation.
 			if cprob.MaxSubmissions != nil {
 				var problemSubmissionCount int64
 				if err := tx.Table("judge_contestsubmission").
-					Joins("JOIN judge_contestparticipation ON judge_contestsubmission.participation_id = judge_contestparticipation.id").
-					Where("judge_contestparticipation.contest_id = ? AND judge_contestparticipation.user_id = ? AND judge_contestsubmission.problem_id = ?", ct.ID, submitter.ID, cprob.ID).
+					Where("participation_id = ? AND problem_id = ?", livePart.ID, cprob.ID).
 					Count(&problemSubmissionCount).Error; err != nil {
 					return err
 				}
@@ -281,10 +290,10 @@ func Submit(c *gin.Context) {
 		if err := tx.Create(&models.SubmissionSource{SubmissionID: sub.ID, Source: sourceValue}).Error; err != nil {
 			return err
 		}
-		if req.ContestKey != "" {
+		if inContestProblem {
 			csub := models.ContestSubmission{
 				SubmissionID:    sub.ID,
-				ParticipationID: part.ID,
+				ParticipationID: livePart.ID,
 				ProblemID:       cprob.ID,
 				Points:          0, // will be updated by Go bridge on_grading_end
 				IsPretest:       false,
@@ -292,7 +301,7 @@ func Submit(c *gin.Context) {
 			if err := tx.Create(&csub).Error; err != nil {
 				return err
 			}
-			if err := tx.Model(&sub).UpdateColumn("contest_object_id", ct.ID).Error; err != nil {
+			if err := tx.Model(&sub).UpdateColumn("contest_object_id", liveContest.ID).Error; err != nil {
 				return err
 			}
 		}

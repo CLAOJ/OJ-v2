@@ -287,17 +287,20 @@ func TestAdminCommentLockCRUD(t *testing.T) {
 
 func TestCommentCreate_RespectsCommentLockAndOverride(t *testing.T) {
 	setupAdminLeftoversDB(t)
+	seedCommentPage(t, "aplusb")
+	seedCommentPage(t, "ccc")
 	author := createContestTestUser(t, "poster")
-	require.NoError(t, db.DB.Omit(clause.Associations).Create(&models.CommentLock{Page: "p/aplusb"}).Error)
+	seedSolve(t, author.ID)
+	require.NoError(t, db.DB.Omit(clause.Associations).Create(&models.CommentLock{Page: "p:aplusb"}).Error)
 
-	body := `{"page":"p/aplusb","body":"hello"}`
+	body := `{"page":"p:aplusb","body":"hello"}`
 	w := doRequest(authedRouter(author.UserID, http.MethodPost, "/comments", CommentCreate),
 		http.MethodPost, "/comments", body)
 	require.Equal(t, http.StatusForbidden, w.Code, w.Body.String())
 
 	// A different page is still writable.
 	w = doRequest(authedRouter(author.UserID, http.MethodPost, "/comments", CommentCreate),
-		http.MethodPost, "/comments", `{"page":"p/ccc","body":"hello"}`)
+		http.MethodPost, "/comments", `{"page":"p:ccc","body":"hello"}`)
 	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
 
 	// judge.override_comment_lock bypasses the lock (v1 comments.py:62).

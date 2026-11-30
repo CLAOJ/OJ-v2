@@ -335,6 +335,8 @@
       }
     },
     "manageTickets": "Quản lý báo cáo",
+    "editTestData": "Chỉnh sửa test",
+    "editProblem": "Chỉnh sửa bài",
     "myTickets": "Báo cáo của tôi",
     "resubmitLoaded": "Đã nạp mã nguồn của bài nộp #{id}.",
     "resubmitFailed": "Không thể dùng lại bài nộp này."
@@ -743,6 +745,7 @@
     "orgNoPostsDesc": "Tổ chức này chưa đăng bài nào.",
     "newPost": "Bài viết mới",
     "editPost": "Sửa bài viết",
+    "editInAdmin": "Chỉnh sửa bài đăng trong trang quản trị để có thêm tùy chọn",
     "postTitle": "Tiêu đề",
     "postTitlePlaceholder": "Tiêu đề bài viết",
     "publishOn": "Xuất bản lúc",
@@ -1151,6 +1154,7 @@
     "noManagePermission": "Bạn không có quyền quản lý tổ chức này.",
     "backToOrganization": "Quay lại tổ chức",
     "manage": "Quản lý tổ chức",
+    "adminOrganization": "Quản trị tổ chức",
     "joinRequests": "Yêu cầu tham gia",
     "pendingJoinRequests": "Yêu cầu tham gia đang chờ ({count})",
     "requestedAt": "Đã yêu cầu {time}",

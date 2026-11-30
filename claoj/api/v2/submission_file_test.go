@@ -301,6 +301,8 @@ func TestSubmit_LinksContestFromQueryParam(t *testing.T) {
 	require.NoError(t, db.DB.Where("user_id = ?", fx.userID).First(&profile).Error)
 	participation := models.ContestParticipation{ContestID: contest.ID, UserID: profile.ID, RealStart: now}
 	require.NoError(t, db.DB.Omit("Contest", "User").Create(&participation).Error)
+	// ContestJoin points the profile at its participation.
+	require.NoError(t, db.DB.Model(&profile).Update("current_contest_id", participation.ID).Error)
 	contestProblem := models.ContestProblem{ContestID: contest.ID, ProblemID: fx.problem.ID, Points: 100, Order: 1}
 	require.NoError(t, db.DB.Omit(clause.Associations).Create(&contestProblem).Error)
 
@@ -417,7 +419,9 @@ func TestSubmit_EndedContestRejectedBeforeInsert(t *testing.T) {
 	require.NoError(t, db.DB.Omit(clause.Associations).Create(&contest).Error)
 	var profile models.Profile
 	require.NoError(t, db.DB.Where("user_id = ?", fx.userID).First(&profile).Error)
-	require.NoError(t, db.DB.Omit("Contest", "User").Create(&models.ContestParticipation{ContestID: contest.ID, UserID: profile.ID, RealStart: contest.StartTime}).Error)
+	oldPart := models.ContestParticipation{ContestID: contest.ID, UserID: profile.ID, RealStart: contest.StartTime}
+	require.NoError(t, db.DB.Omit("Contest", "User").Create(&oldPart).Error)
+	require.NoError(t, db.DB.Model(&profile).Update("current_contest_id", oldPart.ID).Error)
 	require.NoError(t, db.DB.Omit(clause.Associations).Create(&models.ContestProblem{ContestID: contest.ID, ProblemID: fx.problem.ID, Points: 100, Order: 1}).Error)
 
 	var inserts int
@@ -433,6 +437,48 @@ func TestSubmit_EndedContestRejectedBeforeInsert(t *testing.T) {
 	authedRouter(fx.userID, http.MethodPost, "/problem/:code/submit", Submit).ServeHTTP(w, req)
 
 	require.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
-	require.Contains(t, w.Body.String(), "contest has ended")
+	require.Contains(t, w.Body.String(), "not taking part in this contest", "the participation has ended")
 	require.Zero(t, inserts, "no submission insert may be attempted")
+}
+
+// v1 links contest submissions through profile.current_contest, not a client
+// flag: a live participant who omits the contest key is still linked (so the
+// per-problem submission cap applies), and the problem must be allowed the
+// language.
+func TestSubmit_LiveParticipantLinkedWithoutKey(t *testing.T) {
+	useTempSubmissionFileDir(t)
+	fx := setupSubmitDB(t)
+	now := time.Now()
+	contest := models.Contest{Key: "live", Name: "Live", StartTime: now.Add(-time.Hour), EndTime: now.Add(time.Hour), IsVisible: true}
+	require.NoError(t, db.DB.Omit(clause.Associations).Create(&contest).Error)
+	var profile models.Profile
+	require.NoError(t, db.DB.Where("user_id = ?", fx.userID).First(&profile).Error)
+	part := models.ContestParticipation{ContestID: contest.ID, UserID: profile.ID, RealStart: now}
+	require.NoError(t, db.DB.Omit("Contest", "User").Create(&part).Error)
+	require.NoError(t, db.DB.Model(&profile).Update("current_contest_id", part.ID).Error)
+	one := 1
+	cp := models.ContestProblem{ContestID: contest.ID, ProblemID: fx.problem.ID, Points: 100, Order: 1, MaxSubmissions: &one}
+	require.NoError(t, db.DB.Omit(clause.Associations).Create(&cp).Error)
+
+	submit := func(lang string) *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodPost, "/problem/FILE1/submit",
+			strings.NewReader(`{"language":"`+lang+`","source":"int main(){}"}`))
+		req.Header.Set("Content-Type", "application/json")
+		authedRouter(fx.userID, http.MethodPost, "/problem/:code/submit", Submit).ServeHTTP(w, req)
+		return w
+	}
+
+	id := submissionID(t, submit("C"))
+	var linked models.ContestSubmission
+	require.NoError(t, db.DB.Where("submission_id = ?", id).First(&linked).Error)
+	require.Equal(t, part.ID, linked.ParticipationID)
+
+	w := submit("C")
+	require.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
+	require.Contains(t, w.Body.String(), "submission limit", "the cap applies without a contest key")
+
+	// A language that exists but is not allowed for the problem.
+	require.NoError(t, db.DB.Create(&models.Language{Key: "PY3", Name: "Python 3", Extension: "py"}).Error)
+	require.Equal(t, http.StatusForbidden, submit("PY3").Code)
 }

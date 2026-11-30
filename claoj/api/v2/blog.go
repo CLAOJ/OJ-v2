@@ -167,10 +167,11 @@ func BlogDetail(c *gin.Context) {
 	}
 
 	// Check visibility manually for detail if not published or if unauthenticated
+	// Guests get the same 404 as a missing id (resolveUserProfile would have
+	// answered them 500), so unpublished post ids cannot be probed.
 	if !post.Visible || post.PublishOn.After(time.Now()) {
-		// Only authors or superadmins should see
-		_, profile, ok := resolveUserProfile(c)
-		if !ok || !canEditBlog(db.DB, &post, profile.ID) {
+		pid, _ := auth.CurrentProfileID(c)
+		if !canEditBlog(c, &post, pid) {
 			c.JSON(http.StatusNotFound, apiUserError("blog post not found"))
 			return
 		}
@@ -180,7 +181,7 @@ func BlogDetail(c *gin.Context) {
 	// the post's editors only.
 	if post.OrganizationID != nil && !canSeeOrgPosts(c, *post.OrganizationID) {
 		pid, ok := auth.CurrentProfileID(c)
-		if !ok || !canEditBlog(db.DB, &post, pid) {
+		if !ok || !canEditBlog(c, &post, pid) {
 			c.JSON(http.StatusNotFound, apiUserError("blog post not found"))
 			return
 		}
@@ -201,7 +202,7 @@ func BlogDetail(c *gin.Context) {
 	// gate PublicBlogPostUpdate applies (author, org admin, or staff).
 	canEdit := false
 	if profileID, ok := auth.CurrentProfileID(c); ok && profileID > 0 {
-		canEdit = canEditBlog(db.DB, &post, profileID) || auth.HasPerm(c, "judge.edit_all_post")
+		canEdit = canEditBlog(c, &post, profileID)
 	}
 
 	organizationID := post.OrganizationID
@@ -265,7 +266,8 @@ func PublicBlogPostCreate(c *gin.Context) {
 			c.JSON(http.StatusBadRequest, apiUserError("organization not found"))
 			return
 		}
-		if !isOrgAdmin(db.DB, *req.OrganizationID, profile.ID) {
+		// v1 BlogPostCreateOrganization: org admins holding edit_organization_post.
+		if !isOrgAdmin(db.DB, *req.OrganizationID, profile.ID) || !auth.HasPerm(c, "judge.edit_organization_post") {
 			c.JSON(http.StatusForbidden, apiUserError("only the organization's administrators can post as it"))
 			return
 		}
@@ -337,7 +339,7 @@ func PublicBlogPostUpdate(c *gin.Context) {
 		return
 	}
 	staffEdit := auth.HasPerm(c, "judge.edit_all_post")
-	if !staffEdit && !canEditBlog(db.DB, &post, profile.ID) {
+	if !canEditBlog(c, &post, profile.ID) {
 		c.JSON(http.StatusForbidden, apiUserError("you cannot edit this blog post"))
 		return
 	}
@@ -535,20 +537,26 @@ func canSeeOrgPosts(c *gin.Context, orgID uint) bool {
 	return n > 0
 }
 
-func canEditBlog(tx *gorm.DB, post *models.BlogPost, profileID uint) bool {
-	// Check if author
-	var exists bool
-	tx.Table("judge_blogpost_authors").
-		Where("blogpost_id = ? AND profile_id = ?", post.ID, profileID).
-		Limit(1).Select("1").Scan(&exists)
-	if exists {
+// canEditBlog mirrors v1 BlogPost.is_editable_by: edit_all_post holders, and
+// otherwise the post's authors. On an organization post an author must also
+// still administer the organization and hold edit_organization_post.
+func canEditBlog(c *gin.Context, post *models.BlogPost, profileID uint) bool {
+	if auth.HasPerm(c, "judge.edit_all_post") {
 		return true
 	}
-	// Check if org admin
-	if post.OrganizationID != nil {
-		return isOrgAdmin(tx, *post.OrganizationID, profileID)
+	if profileID == 0 {
+		return false
 	}
-	return false
+	var n int64
+	db.DB.Table("judge_blogpost_authors").
+		Where("blogpost_id = ? AND profile_id = ?", post.ID, profileID).Count(&n)
+	if n == 0 {
+		return false
+	}
+	if post.OrganizationID != nil {
+		return isOrgAdmin(db.DB, *post.OrganizationID, profileID) && auth.HasPerm(c, "judge.edit_organization_post")
+	}
+	return true
 }
 
 // escapeXML escapes special XML characters using Go's built-in function

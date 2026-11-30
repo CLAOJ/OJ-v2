@@ -15,6 +15,8 @@ import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import dayjs from 'dayjs';
 import { apiErrorMessage } from '@/lib/api';
+import { useAuth } from '@/components/providers/AuthProvider';
+import { searchPublicOrganizations, searchPublicUsers } from '@/lib/publicSearch';
 
 export default function EditContestPage() {
     const t = useTranslations('Admin');
@@ -22,6 +24,8 @@ export default function EditContestPage() {
     const key = params.key as string;
     const queryClient = useQueryClient();
     const [lockTime, setLockTime] = useState('');
+    const { user } = useAuth();
+    const isStaff = !!(user?.is_staff || user?.is_admin);
 
     const { data: contestData, isLoading: isLoadingContest } = useQuery({
         queryKey: ['admin-contest-detail', key],
@@ -188,6 +192,8 @@ export default function EditContestPage() {
             <ContestForm
                 initialData={initialData}
                 initialOptions={initialOptions}
+                // /admin/users is staff-only; non-staff contest editors search the public list.
+                search={isStaff ? undefined : { users: searchPublicUsers, organizations: searchPublicOrganizations, key: 'public-' }}
                 onSubmit={handleSubmit}
                 isLoading={updateMutation.isPending}
             />

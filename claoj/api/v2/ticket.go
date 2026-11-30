@@ -154,6 +154,21 @@ func TicketCreate(c *gin.Context) {
 		return
 	}
 
+	// v1 TicketForm.clean: muted users may not open tickets, nor may users
+	// outside a contest who have not solved anything yet.
+	liveContest, inLive := auth.CurrentLiveContest(c)
+	if profile.Mute {
+		c.JSON(http.StatusForbidden, gin.H{"error": "your account is muted"})
+		return
+	}
+	if !inLive && !hasAnySolves(profile.ID) {
+		c.JSON(http.StatusForbidden, gin.H{"error": "you must solve at least one problem before you can create a ticket"})
+		return
+	}
+
+	// v1 NewProblemTicketView.get_assignees: the problem's authors, or the
+	// contest's authors when the problem belongs to the viewer's live contest.
+	var assigneeIDs []uint
 	contentTypeID, objectID := req.ContentTypeID, req.ObjectID
 	if req.ProblemCode != "" {
 		var problem models.Problem
@@ -168,6 +183,19 @@ func TicketCreate(c *gin.Context) {
 			return
 		}
 		contentTypeID, objectID = ctID, problem.ID
+		var inThisContest int64
+		if inLive {
+			db.DB.Table("judge_contestproblem").Where("contest_id = ? AND problem_id = ?", liveContest.ID, problem.ID).Count(&inThisContest)
+		}
+		if inThisContest > 0 {
+			for _, a := range liveContest.Authors {
+				assigneeIDs = append(assigneeIDs, a.ID)
+			}
+		} else {
+			for _, a := range problem.Authors {
+				assigneeIDs = append(assigneeIDs, a.ID)
+			}
+		}
 	}
 
 	// A raw generic reference must name an object the creator can view.
@@ -206,6 +234,11 @@ func TicketCreate(c *gin.Context) {
 		if err := tx.Create(&message).Error; err != nil {
 			return err
 		}
+		for _, id := range assigneeIDs {
+			if err := tx.Exec("INSERT INTO judge_ticket_assignees (ticket_id, profile_id) VALUES (?, ?)", ticket.ID, id).Error; err != nil {
+				return err
+			}
+		}
 
 		return nil
 	})
@@ -234,17 +267,17 @@ func TicketDetail(c *gin.Context) {
 	var ticket models.Ticket
 	query := db.DB.Preload("Messages.User.User").Preload("User.User")
 
-	// Access control
-	if !auth.HasPerm(c, "judge.change_ticket") {
-		query = query.Where("user_id = ?", profile.ID)
-	}
-
 	if err := query.First(&ticket, ticketID).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			c.JSON(http.StatusNotFound, gin.H{"error": "ticket not found"})
 			return
 		}
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "database error"})
+		return
+	}
+
+	if !canAccessTicket(c, &ticket, profile.ID) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "ticket not found"})
 		return
 	}
 
@@ -608,8 +641,30 @@ func AdminTicketSetContributive(c *gin.Context) {
 		return
 	}
 
+	// v1 TicketStatusChange: the creator cannot vote on their own ticket.
+	if profileID, _ := auth.CurrentProfileID(c); ticket.UserID == profileID && !auth.HasPerm(c, "judge.change_ticket") {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "you cannot vote your own ticket"})
+		return
+	}
+	// v1 TicketStatusChange: a contributive ticket is worth CLAOJ_CP_TICKET
+	// contribution points to its creator, taken back when unmarked.
+	delta := 0
+	if req.IsContributive != ticket.IsContributive {
+		delta = ticketContributionPoints
+		if !req.IsContributive {
+			delta = -delta
+		}
+	}
 	ticket.IsContributive = req.IsContributive
-	if err := db.DB.Save(&ticket).Error; err != nil {
+	if err := db.DB.Transaction(func(tx *gorm.DB) error {
+		if delta != 0 {
+			if err := tx.Model(&models.Profile{}).Where("id = ?", ticket.UserID).
+				Update("contribution_points", gorm.Expr("contribution_points + ?", delta)).Error; err != nil {
+				return err
+			}
+		}
+		return tx.Save(&ticket).Error
+	}); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update ticket"})
 		return
 	}
@@ -901,4 +956,44 @@ func AdminTicketDelete(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{"message": "ticket deleted"})
+}
+
+// canAccessTicket mirrors v1 TicketMixin.get_object: change_ticket holders,
+// the ticket's creator and assignees, and editors of the linked problem.
+// RequireTicketAccess is v1 TicketMixin as a route guard: the :id ticket must
+// be accessible (change_ticket, creator, assignee or linked-problem editor);
+// 404 otherwise, so the ticket's existence does not leak.
+func RequireTicketAccess() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		var ticket models.Ticket
+		profileID, _ := auth.CurrentProfileID(c)
+		// Parse first: GORM runs a non-numeric string argument as raw SQL.
+		id, err := strconv.ParseUint(c.Param("id"), 10, 32)
+		if err != nil || db.DB.First(&ticket, uint(id)).Error != nil || !canAccessTicket(c, &ticket, profileID) {
+			c.AbortWithStatusJSON(http.StatusNotFound, gin.H{"error": "ticket not found"})
+			return
+		}
+		c.Next()
+	}
+}
+
+// ticketContributionPoints is v1 CLAOJ_CP_TICKET.
+const ticketContributionPoints = 10
+
+func canAccessTicket(c *gin.Context, ticket *models.Ticket, profileID uint) bool {
+	if auth.HasPerm(c, "judge.change_ticket") || ticket.UserID == profileID {
+		return true
+	}
+	var assigned int64
+	db.DB.Table("judge_ticket_assignees").Where("ticket_id = ? AND profile_id = ?", ticket.ID, profileID).Count(&assigned)
+	if assigned > 0 {
+		return true
+	}
+	if problemCT, ok := ticketContentTypeID("problem"); ok && ticket.ContentTypeID == problemCT {
+		var problem models.Problem
+		if db.DB.Preload("Authors").Preload("Curators").First(&problem, ticket.ObjectID).Error == nil {
+			return auth.CanEditProblem(c, &problem)
+		}
+	}
+	return false
 }

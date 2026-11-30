@@ -61,7 +61,22 @@ func CanEditProblem(c *gin.Context, problem *models.Problem) bool {
 		return true
 	}
 	profileID, ok := CurrentProfileID(c)
-	return ok && isProblemEditor(problem, profileID)
+	if !ok {
+		return false
+	}
+	if isProblemEditor(problem, profileID) {
+		return true
+	}
+	// Admins of an organization a private problem belongs to.
+	if !problem.IsOrganizationPrivate {
+		return false
+	}
+	var n int64
+	db.DB.Table("judge_problem_organizations AS po").
+		Joins("JOIN judge_organization_admins AS oa ON oa.organization_id = po.organization_id").
+		Where("po.problem_id = ? AND oa.profile_id = ?", problem.ID, profileID).
+		Count(&n)
+	return n > 0
 }
 
 // CanViewProblem mirrors Problem.is_accessible_by (OJ problem.py:240-284). A
@@ -189,6 +204,10 @@ func CanViewContest(c *gin.Context, contest *models.Contest) bool {
 
 	// A visible contest with no privacy restrictions is open to all.
 	if !contest.IsOrganizationPrivate && !contest.IsPrivate {
+		return true
+	}
+	// v1 access_check: the per-contest scoreboard viewers may open it.
+	if authed && contestHasMember(contest.ID, "judge_contest_view_contest_scoreboard", profileID) {
 		return true
 	}
 

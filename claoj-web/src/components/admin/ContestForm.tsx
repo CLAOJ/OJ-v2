@@ -89,6 +89,8 @@ export interface ContestFormProps {
     search?: {
         problems?: (term: string) => Promise<EntityOption[]>;
         users?: (term: string) => Promise<EntityOption[]>;
+        /** Organization picker source; see AccessSection. */
+        organizations?: (term: string) => Promise<EntityOption[]>;
         /** Cache namespace for the pickers, e.g. `org-7-` (separate sources). */
         key?: string;
     };
@@ -239,6 +241,7 @@ export default function ContestForm({ initialData, initialOptions, search, onSub
                 initialOptions={initialOptions}
                 register={register}
                 onChange={(field, ids) => setValue(field, ids)}
+                search={search && { users: search.users, organizations: search.organizations, key: pickerScope }}
             />
 
             <DetailsSection register={register} />

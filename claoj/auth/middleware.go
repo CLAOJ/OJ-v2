@@ -136,7 +136,14 @@ func OptionalMiddleware() gin.HandlerFunc {
 }
 
 // AdminRequiredMiddleware ensures the user is authenticated AND may use the admin surface (is_staff OR is_superuser).
-func AdminRequiredMiddleware() gin.HandlerFunc {
+func AdminRequiredMiddleware() gin.HandlerFunc { return activeUserMiddleware(true) }
+
+// ActiveUserRequiredMiddleware is AdminRequiredMiddleware without the staff
+// gate, for v1's site-facing editor views (ProblemCreate, ProblemEdit,
+// problem data) that need only a permission, not is_staff.
+func ActiveUserRequiredMiddleware() gin.HandlerFunc { return activeUserMiddleware(false) }
+
+func activeUserMiddleware(requireStaff bool) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		// First check if user is authenticated
 		uid, exists := c.Get("user_id")
@@ -156,7 +163,7 @@ func AdminRequiredMiddleware() gin.HandlerFunc {
 
 		// v1 parity: is_staff opens the admin surface; a superuser bypasses the
 		// staff requirement entirely (Django ModelBackend semantics).
-		if !user.IsStaff && !user.IsSuperuser {
+		if requireStaff && !user.IsStaff && !user.IsSuperuser {
 			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "admin access required"})
 			return
 		}

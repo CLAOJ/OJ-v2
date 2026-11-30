@@ -335,6 +335,8 @@
       }
     },
     "manageTickets": "Manage tickets",
+    "editTestData": "Edit test data",
+    "editProblem": "Edit problem",
     "myTickets": "My tickets",
     "resubmitLoaded": "Loaded the source of submission #{id}.",
     "resubmitFailed": "That submission cannot be reused."
@@ -743,6 +745,7 @@
     "orgNoPostsDesc": "This organization hasn't published any blog posts yet.",
     "newPost": "New post",
     "editPost": "Edit post",
+    "editInAdmin": "Edit blog post in admin panel for more options",
     "postTitle": "Title",
     "postTitlePlaceholder": "Post title",
     "publishOn": "Publish on",
@@ -1151,6 +1154,7 @@
     "noManagePermission": "You don't have permission to manage this organization.",
     "backToOrganization": "Back to Organization",
     "manage": "Manage Organization",
+    "adminOrganization": "Admin organization",
     "joinRequests": "Join Requests",
     "pendingJoinRequests": "Pending Join Requests ({count})",
     "requestedAt": "Requested {time}",

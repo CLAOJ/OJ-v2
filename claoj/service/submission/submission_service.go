@@ -44,6 +44,8 @@ type BatchRejudgeRequest struct {
 	SubmissionIDs []uint
 	Filters       *RejudgeFilters
 	DryRun        bool
+	// Scope narrows the rows to those the caller may rejudge (nil = no limit).
+	Scope func(*gorm.DB) *gorm.DB
 }
 
 // RejudgeFilters holds filters for batch rejudge operations.
@@ -81,6 +83,8 @@ type BatchRescoreRequest struct {
 	ProblemID     *uint
 	UserID        *uint
 	DryRun        bool
+	// Scope narrows the rows to those the caller may rescore (nil = no limit).
+	Scope func(*gorm.DB) *gorm.DB
 }
 
 // BatchRescoreResponse holds the response for batch rescore operations.
@@ -314,6 +318,9 @@ func (s *SubmissionService) BatchRejudge(req BatchRejudgeRequest) (*BatchRejudge
 	if len(req.SubmissionIDs) > 0 {
 		query = query.Where("id IN ?", req.SubmissionIDs)
 	}
+	if req.Scope != nil {
+		query = req.Scope(query)
+	}
 
 	// Count matching submissions
 	var count int64
@@ -433,6 +440,10 @@ func (s *SubmissionService) BatchRescore(req BatchRescoreRequest) (*BatchRescore
 		if req.UserID != nil {
 			query = query.Where("user_id = ?", *req.UserID)
 		}
+	}
+
+	if req.Scope != nil {
+		query = req.Scope(query)
 	}
 
 	// Get all submissions to rescore

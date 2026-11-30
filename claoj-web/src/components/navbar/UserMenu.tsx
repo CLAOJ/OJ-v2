@@ -12,6 +12,8 @@ import { useReducedMotion } from 'framer-motion';
 interface UserMenuProps {
     username: string;
     isStaff: boolean;
+    /** v1 /problems/create needs only judge.add_problem, not is_staff. */
+    canAddProblem?: boolean;
     isOpen: boolean;
     onToggle: () => void;
     onClose: () => void;
@@ -22,6 +24,7 @@ interface UserMenuProps {
 export default function UserMenu({
     username,
     isStaff,
+    canAddProblem,
     isOpen,
     onToggle,
     onClose,
@@ -115,6 +118,16 @@ export default function UserMenu({
                                     </div>
                                 </div>
                             </>
+                        )}
+                        {!isStaff && canAddProblem && (
+                            <Link
+                                href="/admin/problems/create"
+                                className="flex items-center gap-2 px-4 py-2 text-sm hover:bg-muted transition-colors"
+                                onClick={onClose}
+                                role="menuitem"
+                            >
+                                <span>{t('quickAddProblem')}</span>
+                            </Link>
                         )}
                         <Link
                             href="/settings"

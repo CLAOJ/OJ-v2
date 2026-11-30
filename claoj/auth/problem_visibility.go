@@ -23,10 +23,12 @@ func VisibleProblemFilter(c *gin.Context) (string, []any) {
 // query does JOIN judge_problem pr ...).
 func VisibleProblemFilterFor(c *gin.Context, t string) (string, []any) {
 	access := GetAccess(c)
+	// v1 only honours the edit_* problem perms on top of edit_own_problem.
+	editOwn := access.HasPerm("judge.edit_own_problem")
 	// Users who may see every problem, including non-public ones.
 	if (access.IsSuperuser && access.IsActive) ||
 		access.HasPerm("judge.see_private_problem") ||
-		access.HasPerm("judge.edit_all_problem") {
+		(editOwn && access.HasPerm("judge.edit_all_problem")) {
 		return "(1 = 1)", nil
 	}
 
@@ -46,7 +48,7 @@ func VisibleProblemFilterFor(c *gin.Context, t string) (string, []any) {
 	// member of one of an organization-private problem's organizations.
 	var publicPart string
 	args := []any{}
-	if access.HasPerm("judge.see_organization_problem") || access.HasPerm("judge.edit_public_problem") {
+	if access.HasPerm("judge.see_organization_problem") || (editOwn && access.HasPerm("judge.edit_public_problem")) {
 		publicPart = t + ".is_public = ?"
 		args = append(args, true)
 	} else {
@@ -56,6 +58,15 @@ func VisibleProblemFilterFor(c *gin.Context, t string) (string, []any) {
 		publicPart = t + ".is_public = ? AND (" +
 			t + ".is_organization_private = ? OR (" + t + ".is_organization_private = ? AND " + orgMember + "))"
 		args = append(args, true, false, true, profileID)
+	}
+
+	// Problem editors see every organization-private problem (public or not)
+	// of the organizations they administer.
+	if editOwn {
+		publicPart = "(" + publicPart + ") OR (" + t + ".is_organization_private = ? AND EXISTS (" +
+			"SELECT 1 FROM judge_problem_organizations po JOIN judge_organization_admins oa " +
+			"ON oa.organization_id = po.organization_id WHERE po.problem_id = " + t + ".id AND oa.profile_id = ?))"
+		args = append(args, true, profileID)
 	}
 
 	// Authors, curators, and testers always see their own problems (even hidden).

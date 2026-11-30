@@ -100,3 +100,36 @@ func RequireOrgEdit() gin.HandlerFunc {
 		c.Next()
 	}
 }
+
+// RequireFullMarkupForTranslations mirrors v1 ProblemTranslationInline: once a
+// problem is full-markup, translations are add/change/delete-able only with
+// judge.problem_full_markup. Unknown problems fall through to the handler.
+func RequireFullMarkupForTranslations() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		var n int64
+		db.DB.Model(&models.Problem{}).Where("code = ? AND is_full_markup = ?", c.Param("code"), true).Count(&n)
+		if n > 0 && !HasPerm(c, "judge.problem_full_markup") {
+			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "permission denied"})
+			return
+		}
+		c.Next()
+	}
+}
+
+// CanUploadImage is v1's martor image upload gate (judge/views/widgets.py):
+// staff, or holders of judge.upload_image_server.
+func CanUploadImage(c *gin.Context) bool {
+	a := GetAccess(c)
+	return a.IsActive && (a.IsStaff || a.HasPerm("judge.upload_image_server"))
+}
+
+// RequireImageUpload aborts unless CanUploadImage.
+func RequireImageUpload() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if !CanUploadImage(c) {
+			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "permission denied"})
+			return
+		}
+		c.Next()
+	}
+}

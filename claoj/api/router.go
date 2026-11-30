@@ -110,6 +110,83 @@ func NewRouter() *gin.Engine {
 		apiv2.Use(csrf.Plant(csrf.DefaultConfig()))
 
 		// =======================================================
+		// PROBLEM EDITOR ROUTES (v1 site views: ProblemCreate, ProblemEdit,
+		// problem data/statement, ProblemClone, submission diff). v1 gates
+		// these on a permission or is_editable_by, not is_staff, so problem
+		// setters who are not staff can use them. Same CSRF + audit as admin.
+		// =======================================================
+		editor := apiv2.Group("")
+		editor.Use(auth.ActiveUserRequiredMiddleware())
+		editor.Use(csrf.Middleware(csrf.DefaultConfig()))
+		editor.Use(middleware.Audit())
+		{
+			editor.GET("/admin/problems", auth.RequireAnyPerm("judge.edit_own_problem", "judge.edit_all_problem", "judge.edit_public_problem"), v2.AdminProblemList)
+			editor.GET("/admin/problem/:code", auth.RequireProblemEdit(), v2.AdminProblemDetail)
+			editor.POST("/admin/problems", auth.RequirePerm("judge.add_problem"), v2.AdminProblemCreate)
+			editor.PATCH("/admin/problem/:code", auth.RequireProblemEdit(), v2.AdminProblemUpdate)
+			editor.POST("/admin/problem/:code/clone", auth.RequirePerm("judge.clone_problem"), v2.AdminProblemClone)
+			editor.GET("/admin/problem/:code/data", auth.RequireProblemEdit(), adminHandlers.AdminProblemData)
+			editor.POST("/admin/problem/:code/data", auth.RequireProblemEdit(), adminHandlers.AdminProblemDataUpload)
+			editor.DELETE("/admin/problem/:code/data/testcase/:id", auth.RequireProblemEdit(), adminHandlers.AdminProblemDataDeleteTestCase)
+			editor.POST("/admin/problem/:code/pdf", auth.RequireProblemEdit(), adminHandlers.AdminProblemPdfUpload)
+			editor.POST("/admin/problem/:code/pdf/commit", auth.RequireProblemEdit(), v2.AdminProblemPdfCommit)
+			editor.DELETE("/admin/problem/:code/pdf", auth.RequireProblemEdit(), adminHandlers.AdminProblemPdfDelete)
+			editor.PATCH("/admin/problem/:code/data/reorder", auth.RequireProblemEdit(), adminHandlers.AdminProblemDataReorder)
+			editor.GET("/admin/problem/:code/data/files", auth.RequireProblemEdit(), adminHandlers.AdminProblemDataFiles)
+			editor.GET("/admin/problem/:code/data/file/*path", auth.RequireProblemEdit(), adminHandlers.AdminProblemDataFileContent)
+			editor.DELETE("/admin/problem/:code/data/file/*path", auth.RequireProblemEdit(), adminHandlers.AdminProblemDataFileDelete)
+			editor.GET("/admin/problem/:code/data/testcase/:id/content", auth.RequireProblemEdit(), adminHandlers.AdminProblemDataTestCaseContent)
+			editor.PATCH("/admin/problem/:code/data/testcase/:id", auth.RequireProblemEdit(), adminHandlers.AdminProblemDataTestCaseUpdate)
+			editor.GET("/admin/problem/:code/diff", auth.RequireProblemEdit(), v2.AdminProblemSubmissionDiff)
+			// v1 site views: contest create/edit/clone/MOSS/announce/disqualify,
+			// the ProblemEdit formsets, problem_manage rejudge/rescore, comment_hide,
+			// martor image upload and TicketMixin status/notes.
+			editor.POST("/admin/contests", auth.RequirePerm("judge.add_contest"), v2.AdminContestCreate)
+			editor.POST("/admin/contest/:key/clone", auth.RequireContestEdit(), auth.RequirePerm("judge.clone_contest"), v2.AdminContestClone)
+			editor.GET("/admin/contest/:key/plagiarism", auth.RequireContestEdit(), auth.RequirePerm("judge.moss_contest"), v2.AdminContestMossList)
+			editor.POST("/admin/contest/:key/plagiarism", auth.RequireContestEdit(), auth.RequirePerm("judge.moss_contest"), v2.AdminContestMossRun)
+			editor.DELETE("/admin/contest/:key/plagiarism", auth.RequireContestEdit(), auth.RequirePerm("judge.moss_contest"), v2.AdminContestMossDelete)
+			editor.GET("/admin/contest/:key/plagiarism/report/*path", auth.RequireContestEdit(), auth.RequirePerm("judge.moss_contest"), v2.AdminContestMossReport)
+			editor.GET("/admin/contest/:key/plagiarism/references", auth.RequireContestEdit(), auth.RequirePerm("judge.moss_contest"), v2.AdminContestRefList)
+			editor.POST("/admin/contest/:key/plagiarism/references", auth.RequireContestEdit(), auth.RequirePerm("judge.moss_contest"), v2.AdminContestRefAdd)
+			editor.DELETE("/admin/contest/:key/plagiarism/references/:id", auth.RequireContestEdit(), auth.RequirePerm("judge.moss_contest"), v2.AdminContestRefDelete)
+			editor.DELETE("/admin/contest/:key/plagiarism/references", auth.RequireContestEdit(), auth.RequirePerm("judge.moss_contest"), v2.AdminContestRefRegenerate)
+			editor.POST("/admin/contest/:key/tags/:tagId", auth.RequireContestEdit(), v2.AdminContestAddTag)
+			editor.DELETE("/admin/contest/:key/tags/:tagId", auth.RequireContestEdit(), v2.AdminContestRemoveTag)
+			editor.GET("/admin/solutions", auth.RequireAnyPerm("judge.edit_own_problem", "judge.edit_all_problem", "judge.edit_public_problem"), v2.AdminSolutionList)
+			editor.GET("/admin/solution/:id", auth.RequireAnyPerm("judge.edit_own_problem", "judge.edit_all_problem", "judge.edit_public_problem"), v2.AdminSolutionDetail)
+			editor.POST("/admin/solutions", auth.RequireAnyPerm("judge.edit_own_problem", "judge.edit_all_problem", "judge.edit_public_problem"), v2.AdminSolutionCreate)
+			editor.PATCH("/admin/solution/:id", auth.RequireAnyPerm("judge.edit_own_problem", "judge.edit_all_problem", "judge.edit_public_problem"), v2.AdminSolutionUpdate)
+			editor.DELETE("/admin/solution/:id", auth.RequireAnyPerm("judge.edit_own_problem", "judge.edit_all_problem", "judge.edit_public_problem"), v2.AdminSolutionDelete)
+			editor.POST("/admin/submissions/batch-rejudge", auth.RequirePerm("judge.rejudge_submission_lot"), auth.RequirePerm("judge.rejudge_submission"), v2.AdminSubmissionBatchRejudge)
+			editor.POST("/admin/submissions/batch-rescore", auth.RequirePerm("judge.rejudge_submission_lot"), auth.RequirePerm("judge.rejudge_submission"), v2.AdminSubmissionBatchRescore)
+			editor.POST("/admin/problem/:code/rescore-all", auth.RequireProblemEdit(), auth.RequirePerm("judge.rejudge_submission_lot"), v2.AdminProblemRescoreAll)
+			editor.POST("/admin/comment/:id/hide", auth.RequirePerm("judge.change_comment"), v2.CommentHide)
+			editor.GET("/admin/language-limits", auth.RequireAnyPerm("judge.edit_own_problem", "judge.edit_all_problem", "judge.edit_public_problem"), v2.AdminLanguageLimitList)
+			editor.GET("/admin/language-limit/:id", auth.RequireAnyPerm("judge.edit_own_problem", "judge.edit_all_problem", "judge.edit_public_problem"), v2.AdminLanguageLimitDetail)
+			editor.POST("/admin/language-limits", auth.RequireAnyPerm("judge.edit_own_problem", "judge.edit_all_problem", "judge.edit_public_problem"), v2.AdminLanguageLimitCreate)
+			editor.PATCH("/admin/language-limit/:id", auth.RequireAnyPerm("judge.edit_own_problem", "judge.edit_all_problem", "judge.edit_public_problem"), v2.AdminLanguageLimitUpdate)
+			editor.DELETE("/admin/language-limit/:id", auth.RequireAnyPerm("judge.edit_own_problem", "judge.edit_all_problem", "judge.edit_public_problem"), v2.AdminLanguageLimitDelete)
+			editor.POST("/admin/markdown/image", auth.RequireImageUpload(), v2.AdminMarkdownImageUpload)
+			editor.POST("/admin/uploads/sign", v2.AdminUploadSign)
+			editor.POST("/admin/markdown/image/commit", auth.RequireImageUpload(), v2.AdminMarkdownImageCommit)
+			editor.POST("/admin/ticket/:id/toggle", v2.RequireTicketAccess(), v2.AdminTicketToggleOpen)
+			editor.POST("/admin/ticket/:id/set-contributive", v2.RequireTicketAccess(), v2.AdminTicketSetContributive)
+			editor.PATCH("/admin/ticket/:id/notes", v2.RequireTicketAccess(), v2.AdminTicketUpdateNotes)
+			// v1 EditContest is a site view gated on Contest.is_editable_by, not
+			// is_staff; field-level perms are enforced in the handlers.
+			editor.GET("/admin/contests", auth.RequireAnyPerm("judge.edit_own_contest", "judge.edit_all_contest"), v2.AdminContestList)
+			editor.GET("/admin/contest/:key", auth.RequireContestEdit(), v2.AdminContestDetail)
+			editor.PATCH("/admin/contest/:key", auth.RequireContestEdit(), v2.AdminContestUpdate)
+			editor.POST("/admin/contest/:key/participation/:id/disqualify", auth.RequireContestEdit(), v2.AdminContestParticipationDisqualify)
+			editor.POST("/admin/contest/:key/participation/:id/undisqualify", auth.RequireContestEdit(), v2.AdminContestParticipationUndisqualify)
+			editor.GET("/admin/contest/:key/announcements", auth.RequireContestEdit(), v2.AdminContestAnnouncementList)
+			editor.POST("/admin/contest/:key/announcements", auth.RequireContestEdit(), v2.AdminContestAnnouncementCreate)
+			editor.PATCH("/admin/contest/:key/announcements/:id", auth.RequireContestEdit(), v2.AdminContestAnnouncementUpdate)
+			editor.DELETE("/admin/contest/:key/announcements/:id", auth.RequireContestEdit(), v2.AdminContestAnnouncementDelete)
+		}
+
+		// =======================================================
 		// ADMIN ROUTES (Admin Required)
 		// =======================================================
 		admin := apiv2.Group("")
@@ -121,12 +198,12 @@ func NewRouter() *gin.Engine {
 		admin.Use(middleware.Audit()) // Audit logging for all admin actions
 		{
 			// Users
-			admin.GET("/admin/users", v2.AdminUserList)
-			admin.GET("/admin/user/:id", v2.AdminUserDetail)
-			admin.PATCH("/admin/user/:id", v2.AdminUserUpdate)
-			admin.DELETE("/admin/user/:id", v2.AdminUserDelete)
-			admin.POST("/admin/user/:id/ban", v2.AdminUserBan)
-			admin.POST("/admin/user/:id/unban", v2.AdminUserUnban)
+			admin.GET("/admin/users", auth.RequireAnyPerm("judge.view_profile", "judge.change_profile", "auth.view_user", "auth.change_user"), v2.AdminUserList)
+			admin.GET("/admin/user/:id", auth.RequireAnyPerm("judge.view_profile", "judge.change_profile", "auth.view_user", "auth.change_user"), v2.AdminUserDetail)
+			admin.PATCH("/admin/user/:id", auth.RequireAnyPerm("judge.change_profile", "auth.change_user"), v2.AdminUserUpdate)
+			admin.DELETE("/admin/user/:id", auth.RequireAnyPerm("judge.deactivate_users", "auth.change_user"), v2.AdminUserDelete)
+			admin.POST("/admin/user/:id/ban", auth.RequireAnyPerm("judge.deactivate_users", "auth.change_user"), v2.AdminUserBan)
+			admin.POST("/admin/user/:id/unban", auth.RequireAnyPerm("judge.deactivate_users", "auth.change_user"), v2.AdminUserUnban)
 			// Impersonation start lives in the CSRF-protected group below:
 			// it mutates the session, so it must carry the double-submit
 			// token. The admin gate + audit are re-applied per route there.
@@ -157,32 +234,10 @@ func NewRouter() *gin.Engine {
 			admin.POST("/admin/user/:id/security", v2.AdminUserSecurity)
 
 			// Contests
-			admin.GET("/admin/contests", auth.RequireAnyPerm("judge.edit_own_contest", "judge.edit_all_contest"), v2.AdminContestList)
-			admin.GET("/admin/contest/:key", auth.RequireContestEdit(), v2.AdminContestDetail)
-			admin.POST("/admin/contests", auth.RequirePerm("judge.add_contest"), v2.AdminContestCreate)
-			admin.PATCH("/admin/contest/:key", auth.RequireContestEdit(), v2.AdminContestUpdate)
-			admin.DELETE("/admin/contest/:key", auth.RequireContestEdit(), v2.AdminContestDelete)
-			admin.POST("/admin/contest/:key/lock", auth.RequireContestEdit(), v2.AdminContestLock)
-			admin.POST("/admin/contest/:key/clone", auth.RequirePerm("judge.clone_contest"), v2.AdminContestClone)
-			// Contest Participation Disqualify
-			admin.POST("/admin/contest/:key/participation/:id/disqualify", auth.RequireContestEdit(), v2.AdminContestParticipationDisqualify)
-			admin.POST("/admin/contest/:key/participation/:id/undisqualify", auth.RequireContestEdit(), v2.AdminContestParticipationUndisqualify)
-
-			// Contest Announcements
-			admin.GET("/admin/contest/:key/announcements", auth.RequireContestEdit(), v2.AdminContestAnnouncementList)
-			admin.POST("/admin/contest/:key/announcements", auth.RequireContestEdit(), v2.AdminContestAnnouncementCreate)
-			admin.PATCH("/admin/contest/:key/announcements/:id", auth.RequireContestEdit(), v2.AdminContestAnnouncementUpdate)
-			admin.DELETE("/admin/contest/:key/announcements/:id", auth.RequireContestEdit(), v2.AdminContestAnnouncementDelete)
+			admin.DELETE("/admin/contest/:key", auth.RequireContestEdit(), auth.RequirePerm("judge.delete_contest"), v2.AdminContestDelete)
+			admin.POST("/admin/contest/:key/lock", auth.RequireContestEdit(), auth.RequirePerm("judge.lock_contest"), v2.AdminContestLock)
 
 			// Contest plagiarism check (compare50; was /moss)
-			admin.GET("/admin/contest/:key/plagiarism", auth.RequireContestEdit(), v2.AdminContestMossList)
-			admin.POST("/admin/contest/:key/plagiarism", auth.RequireContestEdit(), v2.AdminContestMossRun)
-			admin.DELETE("/admin/contest/:key/plagiarism", auth.RequireContestEdit(), v2.AdminContestMossDelete)
-			admin.GET("/admin/contest/:key/plagiarism/report/*path", auth.RequireContestEdit(), v2.AdminContestMossReport)
-			admin.GET("/admin/contest/:key/plagiarism/references", auth.RequireContestEdit(), v2.AdminContestRefList)
-			admin.POST("/admin/contest/:key/plagiarism/references", auth.RequireContestEdit(), v2.AdminContestRefAdd)
-			admin.DELETE("/admin/contest/:key/plagiarism/references/:id", auth.RequireContestEdit(), v2.AdminContestRefDelete)
-			admin.DELETE("/admin/contest/:key/plagiarism/references", auth.RequireContestEdit(), v2.AdminContestRefRegenerate)
 
 			// Contest Tags
 			admin.GET("/admin/contest-tags", auth.RequireAnyPerm("judge.view_contesttag", "judge.change_contesttag"), v2.AdminContestTagList)
@@ -190,59 +245,34 @@ func NewRouter() *gin.Engine {
 			admin.POST("/admin/contest-tags", auth.RequirePerm("judge.add_contesttag"), v2.AdminContestTagCreate)
 			admin.PATCH("/admin/contest-tag/:id", auth.RequirePerm("judge.change_contesttag"), v2.AdminContestTagUpdate)
 			admin.DELETE("/admin/contest-tag/:id", auth.RequirePerm("judge.delete_contesttag"), v2.AdminContestTagDelete)
-			admin.POST("/admin/contest/:key/tags/:tagId", auth.RequireContestEdit(), v2.AdminContestAddTag)
-			admin.DELETE("/admin/contest/:key/tags/:tagId", auth.RequireContestEdit(), v2.AdminContestRemoveTag)
 
 			// Problems
-			admin.GET("/admin/problems", auth.RequireAnyPerm("judge.edit_own_problem", "judge.edit_all_problem", "judge.edit_public_problem"), v2.AdminProblemList)
-			admin.GET("/admin/problem/:code", auth.RequireProblemEdit(), v2.AdminProblemDetail)
-			admin.POST("/admin/problems", auth.RequirePerm("judge.add_problem"), v2.AdminProblemCreate)
-			admin.PATCH("/admin/problem/:code", auth.RequireProblemEdit(), v2.AdminProblemUpdate)
-			admin.DELETE("/admin/problem/:code", auth.RequireProblemEdit(), v2.AdminProblemDelete)
+			admin.DELETE("/admin/problem/:code", auth.RequireProblemEdit(), auth.RequirePerm("judge.delete_problem"), v2.AdminProblemDelete)
 			// Problem Clone
-			admin.POST("/admin/problem/:code/clone", auth.RequirePerm("judge.clone_problem"), v2.AdminProblemClone)
 			// Problem Clarifications
 			admin.POST("/admin/problem/:code/clarification", auth.RequireProblemEdit(), v2.ProblemClarificationCreate)
 			admin.DELETE("/admin/problem/clarification/:id", v2.ProblemClarificationDelete)
 			admin.PATCH("/admin/problem/clarification/:id", v2.ProblemClarificationUpdate)
 			// Problem Translations
 			admin.GET("/admin/problem/:code/translations", auth.RequireProblemEdit(), v2.ProblemTranslationList)
-			admin.POST("/admin/problem/:code/translations", auth.RequireProblemEdit(), v2.ProblemTranslationCreate)
-			admin.PATCH("/admin/problem/:code/translations/:id", auth.RequireProblemEdit(), v2.ProblemTranslationUpdate)
-			admin.DELETE("/admin/problem/:code/translations/:id", auth.RequireProblemEdit(), v2.ProblemTranslationDelete)
+			admin.POST("/admin/problem/:code/translations", auth.RequireProblemEdit(), auth.RequireFullMarkupForTranslations(), v2.ProblemTranslationCreate)
+			admin.PATCH("/admin/problem/:code/translations/:id", auth.RequireProblemEdit(), auth.RequireFullMarkupForTranslations(), v2.ProblemTranslationUpdate)
+			admin.DELETE("/admin/problem/:code/translations/:id", auth.RequireProblemEdit(), auth.RequireFullMarkupForTranslations(), v2.ProblemTranslationDelete)
 			// Problem Data
-			admin.GET("/admin/problem/:code/data", auth.RequireProblemEdit(), adminHandlers.AdminProblemData)
-			admin.POST("/admin/problem/:code/data", auth.RequireProblemEdit(), adminHandlers.AdminProblemDataUpload)
-			admin.DELETE("/admin/problem/:code/data/testcase/:id", auth.RequireProblemEdit(), adminHandlers.AdminProblemDataDeleteTestCase)
-		// Problem PDF
-		admin.POST("/admin/problem/:code/pdf", auth.RequireProblemEdit(), adminHandlers.AdminProblemPdfUpload)
-		admin.POST("/admin/problem/:code/pdf/commit", auth.RequireProblemEdit(), v2.AdminProblemPdfCommit)
-			admin.DELETE("/admin/problem/:code/pdf", auth.RequireProblemEdit(), adminHandlers.AdminProblemPdfDelete)
+			// Problem PDF
 			// Problem Data - Reorder & File Operations
-			admin.PATCH("/admin/problem/:code/data/reorder", auth.RequireProblemEdit(), adminHandlers.AdminProblemDataReorder)
-			admin.GET("/admin/problem/:code/data/files", auth.RequireProblemEdit(), adminHandlers.AdminProblemDataFiles)
-			admin.GET("/admin/problem/:code/data/file/*path", auth.RequireProblemEdit(), adminHandlers.AdminProblemDataFileContent)
-			admin.DELETE("/admin/problem/:code/data/file/*path", auth.RequireProblemEdit(), adminHandlers.AdminProblemDataFileDelete)
-			admin.GET("/admin/problem/:code/data/testcase/:id/content", auth.RequireProblemEdit(), adminHandlers.AdminProblemDataTestCaseContent)
-			admin.PATCH("/admin/problem/:code/data/testcase/:id", auth.RequireProblemEdit(), adminHandlers.AdminProblemDataTestCaseUpdate)
 			// Problem Submission Diff Matrix
-			admin.GET("/admin/problem/:code/diff", auth.RequireProblemEdit(), v2.AdminProblemSubmissionDiff)
 
 			// Solutions
-			admin.GET("/admin/solutions", auth.RequireAnyPerm("judge.edit_own_problem", "judge.edit_all_problem", "judge.edit_public_problem"), v2.AdminSolutionList)
-			admin.GET("/admin/solution/:id", auth.RequireAnyPerm("judge.edit_own_problem", "judge.edit_all_problem", "judge.edit_public_problem"), v2.AdminSolutionDetail)
-			admin.POST("/admin/solutions", v2.AdminSolutionCreate)
-			admin.PATCH("/admin/solution/:id", v2.AdminSolutionUpdate)
-			admin.DELETE("/admin/solution/:id", v2.AdminSolutionDelete)
 
 			// Judges
 			admin.GET("/admin/judges", auth.RequireAnyPerm("judge.view_judge", "judge.change_judge"), v2.AdminJudgeList)
-			admin.GET("/admin/judge/:id", v2.AdminJudgeDetail)
+			admin.GET("/admin/judge/:id", auth.RequireAnyPerm("judge.view_judge", "judge.change_judge"), v2.AdminJudgeDetail)
 			admin.POST("/admin/judge/:id/block", auth.RequirePerm("judge.change_judge"), v2.AdminJudgeBlock)
 			admin.POST("/admin/judge/:id/unblock", auth.RequirePerm("judge.change_judge"), v2.AdminJudgeUnblock)
 			admin.POST("/admin/judge/:id/enable", auth.RequirePerm("judge.change_judge"), v2.AdminJudgeEnable)
 			admin.POST("/admin/judge/:id/disable", auth.RequirePerm("judge.change_judge"), v2.AdminJudgeDisable)
-			admin.PATCH("/admin/judge/:id", v2.AdminJudgeUpdate)
+			admin.PATCH("/admin/judge/:id", auth.RequirePerm("judge.change_judge"), v2.AdminJudgeUpdate)
 			admin.POST("/admin/judges", auth.RequirePerm("judge.add_judge"), v2.AdminJudgeCreate)
 			admin.DELETE("/admin/judge/:id", auth.RequirePerm("judge.delete_judge"), v2.AdminJudgeDelete)
 
@@ -268,20 +298,15 @@ func NewRouter() *gin.Engine {
 			admin.DELETE("/admin/organization/:id", auth.RequirePerm("judge.edit_all_organization"), v2.AdminOrganizationDelete)
 
 			// Submissions
-			admin.GET("/admin/submissions", auth.RequirePerm("judge.view_all_submission"), v2.AdminSubmissionList)
-			admin.GET("/admin/submission/:id", auth.RequirePerm("judge.view_all_submission"), v2.AdminSubmissionDetail)
+			admin.GET("/admin/submissions", auth.RequireAnyPerm("judge.view_all_submission", "judge.edit_own_problem"), v2.AdminSubmissionList)
+			admin.GET("/admin/submission/:id", auth.RequireAnyPerm("judge.view_all_submission", "judge.edit_own_problem"), v2.AdminSubmissionDetail)
 			admin.PATCH("/admin/submission/:id", auth.RequirePerm("judge.change_submission"), v2.AdminSubmissionUpdate)
 			admin.POST("/admin/submission/:id/rejudge", v2.AdminSubmissionRejudge)
 			admin.POST("/admin/submission/:id/abort", v2.AdminSubmissionAbort)
 			admin.DELETE("/admin/submission/:id", auth.RequirePerm("judge.delete_submission"), v2.AdminSubmissionDelete)
 			admin.POST("/admin/submissions/bulk-delete", auth.RequirePerm("judge.delete_submission"), v2.AdminSubmissionBulkDelete)
-			admin.POST("/admin/submissions/batch-rejudge", v2.AdminSubmissionBatchRejudge)
 			admin.POST("/admin/submission/:id/rescore", v2.AdminSubmissionRescore)
-			admin.POST("/admin/submissions/batch-rescore", v2.AdminSubmissionBatchRescore)
-			admin.POST("/admin/problem/:code/rescore-all", v2.AdminProblemRescoreAll)
 			admin.POST("/admin/recalculate-points", v2.AdminRecalculatePoints)
-
-			admin.POST("/admin/comment/:id/hide", v2.CommentHide)
 
 			// Comments Admin
 			admin.GET("/admin/comments", auth.RequireAnyPerm("judge.view_comment", "judge.change_comment"), v2.AdminCommentList)
@@ -297,11 +322,6 @@ func NewRouter() *gin.Engine {
 			admin.DELETE("/admin/language/:id", v2.AdminLanguageDelete)
 
 			// Language Limits Admin
-			admin.GET("/admin/language-limits", auth.RequireAnyPerm("judge.edit_own_problem", "judge.edit_all_problem", "judge.edit_public_problem"), v2.AdminLanguageLimitList)
-			admin.GET("/admin/language-limit/:id", auth.RequireAnyPerm("judge.edit_own_problem", "judge.edit_all_problem", "judge.edit_public_problem"), v2.AdminLanguageLimitDetail)
-			admin.POST("/admin/language-limits", auth.RequireAnyPerm("judge.edit_own_problem", "judge.edit_all_problem", "judge.edit_public_problem"), v2.AdminLanguageLimitCreate)
-			admin.PATCH("/admin/language-limit/:id", auth.RequireAnyPerm("judge.edit_own_problem", "judge.edit_all_problem", "judge.edit_public_problem"), v2.AdminLanguageLimitUpdate)
-			admin.DELETE("/admin/language-limit/:id", auth.RequireAnyPerm("judge.edit_own_problem", "judge.edit_all_problem", "judge.edit_public_problem"), v2.AdminLanguageLimitDelete)
 
 			// Blog Posts Admin
 			admin.GET("/admin/blog-posts", auth.RequireAnyPerm("judge.view_blogpost", "judge.change_blogpost", "judge.edit_all_post"), v2.AdminBlogPostList)
@@ -311,10 +331,7 @@ func NewRouter() *gin.Engine {
 			admin.DELETE("/admin/blog-post/:id", v2.AdminBlogPostDelete)
 
 			// Shared markdown image upload (blog posts, license text)
-			admin.POST("/admin/markdown/image", v2.AdminMarkdownImageUpload)
 			// Direct-to-R2 uploads: sign, browser PUTs to R2, then commit.
-			admin.POST("/admin/uploads/sign", v2.AdminUploadSign)
-			admin.POST("/admin/markdown/image/commit", v2.AdminMarkdownImageCommit)
 
 			// Licenses Admin
 			admin.GET("/admin/licenses", auth.RequireAnyPerm("judge.view_license", "judge.change_license"), v2.AdminLicenseList)
@@ -339,46 +356,43 @@ func NewRouter() *gin.Engine {
 			admin.GET("/admin/tickets", auth.RequireAnyPerm("judge.view_ticket", "judge.change_ticket"), v2.AdminTicketList)
 			admin.GET("/admin/ticket/:id", auth.RequireAnyPerm("judge.view_ticket", "judge.change_ticket"), v2.AdminTicketDetail)
 			admin.POST("/admin/ticket/:id/assign", auth.RequirePerm("judge.change_ticket"), v2.AdminTicketAssign)
-			admin.POST("/admin/ticket/:id/toggle", auth.RequirePerm("judge.change_ticket"), v2.AdminTicketToggleOpen)
-			admin.POST("/admin/ticket/:id/set-contributive", auth.RequirePerm("judge.change_ticket"), v2.AdminTicketSetContributive)
-			admin.PATCH("/admin/ticket/:id/notes", auth.RequirePerm("judge.change_ticket"), v2.AdminTicketUpdateNotes)
 			admin.PATCH("/admin/ticket/:id", auth.RequirePerm("judge.change_ticket"), v2.AdminTicketUpdate)
 			admin.PATCH("/admin/ticket/:id/message/:messageId", auth.RequirePerm("judge.change_ticket"), v2.AdminTicketMessageUpdate)
 			admin.DELETE("/admin/ticket/:id/message/:messageId", auth.RequirePerm("judge.change_ticket"), v2.AdminTicketMessageDelete)
 			admin.DELETE("/admin/ticket/:id", auth.RequirePerm("judge.delete_ticket"), v2.AdminTicketDelete)
 
-		// Navigation Bars (v1 admin gates the whole model with
-		// judge.change_navigationbar; HasPerm lets superusers pass)
-		admin.GET("/admin/navigation-bars", auth.RequireAnyPerm("judge.view_navigationbar", "judge.change_navigationbar"), v2.AdminNavigationBarList)
-		admin.GET("/admin/navigation-bar/:id", auth.RequireAnyPerm("judge.view_navigationbar", "judge.change_navigationbar"), v2.AdminNavigationBarDetail)
-		admin.POST("/admin/navigation-bars", auth.RequirePerm("judge.change_navigationbar"), v2.AdminNavigationBarCreate)
-		admin.PATCH("/admin/navigation-bar/:id", auth.RequirePerm("judge.change_navigationbar"), v2.AdminNavigationBarUpdate)
-		admin.DELETE("/admin/navigation-bar/:id", auth.RequirePerm("judge.change_navigationbar"), v2.AdminNavigationBarDelete)
+			// Navigation Bars (v1 admin gates the whole model with
+			// judge.change_navigationbar; HasPerm lets superusers pass)
+			admin.GET("/admin/navigation-bars", auth.RequireAnyPerm("judge.view_navigationbar", "judge.change_navigationbar"), v2.AdminNavigationBarList)
+			admin.GET("/admin/navigation-bar/:id", auth.RequireAnyPerm("judge.view_navigationbar", "judge.change_navigationbar"), v2.AdminNavigationBarDetail)
+			admin.POST("/admin/navigation-bars", auth.RequirePerm("judge.change_navigationbar"), v2.AdminNavigationBarCreate)
+			admin.PATCH("/admin/navigation-bar/:id", auth.RequirePerm("judge.change_navigationbar"), v2.AdminNavigationBarUpdate)
+			admin.DELETE("/admin/navigation-bar/:id", auth.RequirePerm("judge.change_navigationbar"), v2.AdminNavigationBarDelete)
 
-		// Flat pages + redirects (Django contrib tables, single site). Reads are
-		// staff-level; writes use the same codenames v1's Django admin checks.
-		admin.GET("/admin/flat-pages", v2.AdminFlatPageList)
-		admin.GET("/admin/flat-page/:id", v2.AdminFlatPageDetail)
-		admin.POST("/admin/flat-pages", auth.RequirePerm("flatpages.change_flatpage"), v2.AdminFlatPageCreate)
-		admin.PATCH("/admin/flat-page/:id", auth.RequirePerm("flatpages.change_flatpage"), v2.AdminFlatPageUpdate)
-		admin.DELETE("/admin/flat-page/:id", auth.RequirePerm("flatpages.change_flatpage"), v2.AdminFlatPageDelete)
-		admin.GET("/admin/redirects", auth.RequireAnyPerm("redirects.view_redirect", "redirects.change_redirect"), v2.AdminRedirectList)
-		admin.GET("/admin/redirect/:id", auth.RequireAnyPerm("redirects.view_redirect", "redirects.change_redirect"), v2.AdminRedirectDetail)
-		admin.POST("/admin/redirects", auth.RequirePerm("redirects.change_redirect"), v2.AdminRedirectCreate)
-		admin.PATCH("/admin/redirect/:id", auth.RequirePerm("redirects.change_redirect"), v2.AdminRedirectUpdate)
-		admin.DELETE("/admin/redirect/:id", auth.RequirePerm("redirects.change_redirect"), v2.AdminRedirectDelete)
+			// Flat pages + redirects (Django contrib tables, single site). Reads are
+			// staff-level; writes use the same codenames v1's Django admin checks.
+			admin.GET("/admin/flat-pages", v2.AdminFlatPageList)
+			admin.GET("/admin/flat-page/:id", v2.AdminFlatPageDetail)
+			admin.POST("/admin/flat-pages", auth.RequirePerm("flatpages.change_flatpage"), v2.AdminFlatPageCreate)
+			admin.PATCH("/admin/flat-page/:id", auth.RequirePerm("flatpages.change_flatpage"), v2.AdminFlatPageUpdate)
+			admin.DELETE("/admin/flat-page/:id", auth.RequirePerm("flatpages.change_flatpage"), v2.AdminFlatPageDelete)
+			admin.GET("/admin/redirects", auth.RequireAnyPerm("redirects.view_redirect", "redirects.change_redirect"), v2.AdminRedirectList)
+			admin.GET("/admin/redirect/:id", auth.RequireAnyPerm("redirects.view_redirect", "redirects.change_redirect"), v2.AdminRedirectDetail)
+			admin.POST("/admin/redirects", auth.RequirePerm("redirects.change_redirect"), v2.AdminRedirectCreate)
+			admin.PATCH("/admin/redirect/:id", auth.RequirePerm("redirects.change_redirect"), v2.AdminRedirectUpdate)
+			admin.DELETE("/admin/redirect/:id", auth.RequirePerm("redirects.change_redirect"), v2.AdminRedirectDelete)
 
-		// Misc Configs
-		admin.GET("/admin/misc-configs", auth.RequireAnyPerm("judge.view_miscconfig", "judge.change_miscconfig"), v2.AdminMiscConfigList)
-		admin.GET("/admin/misc-config/:id", auth.RequireAnyPerm("judge.view_miscconfig", "judge.change_miscconfig"), v2.AdminMiscConfigDetail)
-		admin.POST("/admin/misc-configs", auth.RequirePerm("judge.add_miscconfig"), v2.AdminMiscConfigCreate)
-		admin.PATCH("/admin/misc-config/:id", auth.RequirePerm("judge.change_miscconfig"), v2.AdminMiscConfigUpdate)
-		admin.DELETE("/admin/misc-config/:id", auth.RequirePerm("judge.delete_miscconfig"), v2.AdminMiscConfigDelete)
-		admin.PUT("/admin/name-styles", auth.RequirePerm("judge.change_miscconfig"), v2.AdminNameStylesUpdate)
+			// Misc Configs
+			admin.GET("/admin/misc-configs", auth.RequireAnyPerm("judge.view_miscconfig", "judge.change_miscconfig"), v2.AdminMiscConfigList)
+			admin.GET("/admin/misc-config/:id", auth.RequireAnyPerm("judge.view_miscconfig", "judge.change_miscconfig"), v2.AdminMiscConfigDetail)
+			admin.POST("/admin/misc-configs", auth.RequirePerm("judge.add_miscconfig"), v2.AdminMiscConfigCreate)
+			admin.PATCH("/admin/misc-config/:id", auth.RequirePerm("judge.change_miscconfig"), v2.AdminMiscConfigUpdate)
+			admin.DELETE("/admin/misc-config/:id", auth.RequirePerm("judge.delete_miscconfig"), v2.AdminMiscConfigDelete)
+			admin.PUT("/admin/name-styles", auth.RequirePerm("judge.change_miscconfig"), v2.AdminNameStylesUpdate)
 
-		// Audit Logs
-		admin.GET("/audit-logs", auth.RequireAnyPerm("admin.view_logentry"), v2.AdminAuditLogList)
-		admin.GET("/audit-log/:id", auth.RequireAnyPerm("admin.view_logentry"), v2.AdminAuditLogDetail)
+			// Audit Logs
+			admin.GET("/audit-logs", auth.RequireAnyPerm("admin.view_logentry"), v2.AdminAuditLogList)
+			admin.GET("/audit-log/:id", auth.RequireAnyPerm("admin.view_logentry"), v2.AdminAuditLogDetail)
 		}
 
 		apiv2.GET("/problems", v2.ProblemList)
@@ -522,10 +536,10 @@ func NewRouter() *gin.Engine {
 			protected.POST("/auth/totp/backup-codes", v2.TotpBackupCodesGenerate)
 			// WebAuthn Credential Management
 			// Status and registration act on the signed-in user (they read user_id).
-		protected.GET("/auth/webauthn/status", v2.WebAuthnStatus)
-		protected.POST("/auth/webauthn/register/begin", v2.WebAuthnBeginRegistration)
-		protected.POST("/auth/webauthn/register/finish", v2.WebAuthnFinishRegistration)
-		protected.GET("/auth/webauthn/credentials", v2.WebAuthnCredentialsList)
+			protected.GET("/auth/webauthn/status", v2.WebAuthnStatus)
+			protected.POST("/auth/webauthn/register/begin", v2.WebAuthnBeginRegistration)
+			protected.POST("/auth/webauthn/register/finish", v2.WebAuthnFinishRegistration)
+			protected.GET("/auth/webauthn/credentials", v2.WebAuthnCredentialsList)
 			protected.PATCH("/auth/webauthn/credentials/:id", v2.WebAuthnCredentialUpdate)
 			protected.DELETE("/auth/webauthn/credentials/:id", v2.WebAuthnCredentialDelete)
 			protected.POST("/problem/:code/submit", v2.Submit)
@@ -548,10 +562,10 @@ func NewRouter() *gin.Engine {
 			protected.POST("/user/api-token", v2.GenerateAPIToken)
 			protected.DELETE("/user/api-token", v2.RevokeAPIToken)
 
-		// User Data Export
-		protected.POST("/user/export/request", v2.UserExportRequest)
-		protected.GET("/user/export/status", v2.UserExportStatus)
-		protected.GET("/user/export/download/:export_id", v2.UserExportDownload)
+			// User Data Export
+			protected.POST("/user/export/request", v2.UserExportRequest)
+			protected.GET("/user/export/status", v2.UserExportStatus)
+			protected.GET("/user/export/download/:export_id", v2.UserExportDownload)
 
 			protected.POST("/contest/:key/join", v2.ContestJoin)
 			protected.POST("/contest/:key/leave", v2.ContestLeave)

@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/CLAOJ/claoj/auth"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/CLAOJ/claoj/sanitization"
@@ -189,12 +190,18 @@ func AdminProblemClone(c *gin.Context) {
 	
 	// Get source problem
 	var sourceProblem models.Problem
-	if err := db.DB.Where("code = ?", code).First(&sourceProblem).Error; err != nil {
+	if err := db.DB.Preload("Authors").Preload("Curators").Preload("Testers").Preload("Organizations").
+		Where("code = ?", code).First(&sourceProblem).Error; err != nil {
 		if err == gorm.ErrRecordNotFound {
 			c.JSON(http.StatusNotFound, apiUserError("problem not found"))
 			return
 		}
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return
+	}
+	// v1 ProblemClone (ProblemMixin): the source must be accessible to the caller.
+	if !auth.CanViewProblem(c, &sourceProblem) {
+		c.JSON(http.StatusNotFound, apiUserError("problem not found"))
 		return
 	}
 
@@ -259,6 +266,11 @@ func AdminProblemClone(c *gin.Context) {
 	if err := db.DB.Create(&newProblem).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
 		return
+	}
+
+	// v1 ProblemClone: the caller always becomes an author of the clone.
+	if callerID, ok := auth.CurrentProfileID(c); ok {
+		db.DB.Exec("INSERT INTO judge_problem_authors (problem_id, profile_id) VALUES (?, ?)", newProblem.ID, callerID)
 	}
 
 	// Copy authors, curators, testers

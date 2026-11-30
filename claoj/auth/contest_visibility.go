@@ -59,7 +59,8 @@ func VisibleContestFilterFor(c *gin.Context, t string) (string, []any) {
 	// (even while hidden).
 	expr := "(" +
 		"(" + t + ".is_visible = ? AND (" +
-		"(" + t + ".is_organization_private = ? AND " + t + ".is_private = ?) " +
+		"EXISTS (SELECT 1 FROM judge_contest_view_contest_scoreboard vs WHERE vs.contest_id = " + t + ".id AND vs.profile_id = ?) " +
+		"OR (" + t + ".is_organization_private = ? AND " + t + ".is_private = ?) " +
 		"OR (" + t + ".is_organization_private = ? AND " + t + ".is_private = ? AND " + privateContestant + ") " +
 		"OR (" + t + ".is_organization_private = ? AND " + t + ".is_private = ? AND " + orgMember + ") " +
 		"OR (" + t + ".is_organization_private = ? AND " + t + ".is_private = ? AND " + orgMember + " AND " + privateContestant + ")" +
@@ -69,6 +70,7 @@ func VisibleContestFilterFor(c *gin.Context, t string) (string, []any) {
 
 	args := []any{
 		true,                             // is_visible
+		profileID,                        // per-contest scoreboard viewer
 		false, false,                     // fully public
 		false, true, profileID,           // private only (+ private contestant)
 		true, false, profileID,           // organization private only (+ org member)
@@ -118,8 +120,8 @@ const (
 //
 // Superusers, holders of see_private_contest / edit_all_contest, contest
 // authors/curators and the per-contest scoreboard viewers always see it.
-// Callers must return no standings at all when this reports false: a partial
-// list would still leak who is competing.
+// When this reports false, callers show at most the viewer's own row (v1
+// ContestRanking.get_ranking_list); never anyone else's.
 func CanSeeContestScoreboard(c *gin.Context, contest *models.Contest) bool {
 	now := time.Now()
 	if !now.Before(contest.StartTime) {
@@ -160,18 +162,75 @@ func hasEndedLiveParticipation(contest *models.Contest, profileID uint, now time
 		Find(&participations).Error; err != nil {
 		return false
 	}
-	for _, p := range participations {
-		end := contest.EndTime
-		if contest.TimeLimit != nil && *contest.TimeLimit > 0 {
-			if windowEnd := p.RealStart.Add(time.Duration(*contest.TimeLimit) * time.Microsecond); windowEnd.Before(end) {
-				end = windowEnd
-			}
-		}
-		if end.Before(now) {
+	for i := range participations {
+		if ParticipationEnd(contest, &participations[i]).Before(now) {
 			return true
 		}
 	}
 	return false
+}
+
+// participationEnd mirrors v1 ContestParticipation.end_time: spectators end
+// with the contest, virtual participants get the contest's length (or time
+// limit) from their own start, and live participants end at the earlier of the
+// contest end and their time-limit window.
+func ParticipationEnd(contest *models.Contest, p *models.ContestParticipation) time.Time {
+	var limit time.Duration
+	if contest.TimeLimit != nil && *contest.TimeLimit > 0 {
+		limit = time.Duration(*contest.TimeLimit) * time.Microsecond
+	}
+	switch {
+	case p.Virtual < 0:
+		return contest.EndTime
+	case p.Virtual > 0:
+		if limit == 0 {
+			limit = contest.EndTime.Sub(contest.StartTime)
+		}
+		return p.RealStart.Add(limit)
+	}
+	if limit > 0 {
+		if windowEnd := p.RealStart.Add(limit); windowEnd.Before(contest.EndTime) {
+			return windowEnd
+		}
+	}
+	return contest.EndTime
+}
+
+// CurrentLiveContest is v1's request.profile.current_contest after
+// Profile.update_contest: the contest of the viewer's current participation,
+// only while that participation is still running and the contest is still
+// accessible to them. v2 never clears current_contest when a contest ends, so
+// the pointer alone is not enough. The contest comes back with Authors and
+// Curators preloaded.
+func CurrentLiveContest(c *gin.Context) (*models.Contest, bool) {
+	contest, _, ok := CurrentLiveParticipation(c)
+	return contest, ok
+}
+
+// CurrentLiveParticipation is CurrentLiveContest plus the participation row.
+func CurrentLiveParticipation(c *gin.Context) (*models.Contest, *models.ContestParticipation, bool) {
+	profileID, ok := CurrentProfileID(c)
+	if !ok {
+		return nil, nil, false
+	}
+	var profile models.Profile
+	if db.DB.Select("current_contest_id").First(&profile, profileID).Error != nil || profile.CurrentContestID == nil {
+		return nil, nil, false
+	}
+	var part models.ContestParticipation
+	if db.DB.First(&part, *profile.CurrentContestID).Error != nil || part.UserID != profileID {
+		return nil, nil, false
+	}
+	var contest models.Contest
+	if db.DB.Preload("Authors").Preload("Curators").First(&contest, part.ContestID).Error != nil {
+		return nil, nil, false
+	}
+	now := time.Now()
+	if now.Before(part.RealStart) || !now.Before(ParticipationEnd(&contest, &part)) ||
+		!CanViewContest(c, &contest) {
+		return nil, nil, false
+	}
+	return &contest, &part, true
 }
 
 // CanSeeContestProblems is v1 contest.html's gate for a contest's problem
@@ -182,6 +241,11 @@ func CanSeeContestProblems(c *gin.Context, ct *models.Contest) bool {
 	if time.Now().After(ct.EndTime) || CanEditContest(c, ct) || InThisContest(c, ct.ID) {
 		return true
 	}
+	return IsContestTester(c, ct)
+}
+
+// IsContestTester reports whether the viewer is one of the contest's testers.
+func IsContestTester(c *gin.Context, ct *models.Contest) bool {
 	profileID, ok := CurrentProfileID(c)
 	return ok && contestHasMember(ct.ID, "judge_contest_testers", profileID)
 }
@@ -202,6 +266,13 @@ func ContestSubmissionFilter(c *gin.Context) (string, []any) {
 	}
 	profileID, _ := CurrentProfileID(c) // 0 for guests matches no profile
 	now := time.Now()
+	// Ended and running contests open their submissions only to viewers who
+	// may see the contest itself: hidden, private and organization-private
+	// contests stay closed to everyone but their editors, testers and viewers.
+	visExpr, visArgs := VisibleContestFilterFor(c, "c")
+	args := []any{profileID, profileID, profileID, true, profileID, profileID}
+	args = append(args, visArgs...)
+	args = append(args, now, "V", "C", "P", "V", profileID)
 	return "(judge_submission.user_id = ?" +
 			" OR judge_submission.contest_object_id IS NULL" +
 			" OR judge_submission.contest_object_id IN (SELECT c.id FROM judge_contest c WHERE" +
@@ -209,9 +280,9 @@ func ContestSubmissionFilter(c *gin.Context) (string, []any) {
 			" OR EXISTS (SELECT 1 FROM judge_contest_curators cu WHERE cu.contest_id = c.id AND cu.profile_id = ?)" +
 			" OR (c.tester_see_submissions = ? AND EXISTS (SELECT 1 FROM judge_contest_testers te WHERE te.contest_id = c.id AND te.profile_id = ?))" +
 			" OR EXISTS (SELECT 1 FROM judge_contest_view_contest_submissions vcs WHERE vcs.contest_id = c.id AND vcs.profile_id = ?)" +
-			" OR (c.end_time < ? AND c.scoreboard_visibility IN (?, ?, ?))" +
+			" OR (" + visExpr + " AND ((c.end_time < ? AND c.scoreboard_visibility IN (?, ?, ?))" +
 			" OR (c.scoreboard_visibility = ? AND EXISTS (SELECT 1 FROM judge_profile p" +
 			" JOIN judge_contestparticipation cp ON cp.id = p.current_contest_id" +
-			" WHERE p.id = ? AND cp.contest_id = c.id))))",
-		[]any{profileID, profileID, profileID, true, profileID, profileID, now, "V", "C", "P", "V", profileID}
+			" WHERE p.id = ? AND cp.contest_id = c.id))))))",
+		args
 }

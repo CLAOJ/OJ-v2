@@ -417,6 +417,16 @@ export default function OrganizationDetailPage({ params }: { params: Promise<{ i
                                     {t('manage')}
                                 </Link>
                             )}
+                            {/* v1 organization/home.html "Admin organization" (change_organization; admin panel is staff-only). */}
+                            {!!(user?.is_staff || user?.is_admin) && hasPerm(user, 'judge.change_organization') && (
+                                <Link
+                                    href={`/admin/organizations?search=${encodeURIComponent(org.name)}`}
+                                    className="px-4 py-3 rounded-xl border font-medium hover:bg-muted transition-colors flex items-center gap-2"
+                                >
+                                    <Settings size={18} />
+                                    {t('adminOrganization')}
+                                </Link>
+                            )}
                             {canCreateProblem && (
                                 <Link
                                     href={`/organization/${org.id}-${org.slug}/problem/new`}

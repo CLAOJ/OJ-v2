@@ -18,12 +18,18 @@ func ContestStats(c *gin.Context) {
 	key := c.Param("key")
 
 	var ct models.Contest
-	if err := db.DB.Where("`key` = ?", key).First(&ct).Error; err != nil {
+	if err := db.DB.Preload("Authors").Preload("Curators").Where("`key` = ?", key).First(&ct).Error; err != nil {
 		c.JSON(http.StatusNotFound, apiError("contest not found"))
 		return
 	}
 	if !auth.CanViewContest(c, &ct) {
 		c.JSON(http.StatusNotFound, apiError("contest not found"))
+		return
+	}
+	// Personal stats include the viewer's rank and the field's averages, so
+	// they follow the scoreboard's visibility.
+	if !auth.CanSeeContestScoreboard(c, &ct) {
+		c.JSON(http.StatusOK, gin.H{"contest_key": ct.Key, "scoreboard_hidden": true})
 		return
 	}
 
@@ -211,9 +217,10 @@ func ContestPublicStats(c *gin.Context) {
 		c.JSON(http.StatusNotFound, apiError("contest not found"))
 		return
 	}
-	// The aggregates are derived from the scoreboard; withhold them while it is
-	// hidden, with the same scoreboard_hidden signal ContestRanking uses.
-	if !auth.CanSeeContestScoreboard(c, &ct) {
+	// v1 ContestStats: only once the contest has ended, or for its editors.
+	// Withheld with the same scoreboard_hidden signal ContestRanking uses.
+	if !(time.Now().After(ct.EndTime) || auth.CanEditContest(c, &ct) || auth.HasPerm(c, "judge.see_private_contest")) ||
+		!auth.CanSeeContestScoreboard(c, &ct) {
 		c.JSON(http.StatusOK, gin.H{"contest_key": ct.Key, "contest_name": ct.Name, "scoreboard_hidden": true})
 		return
 	}
