@@ -26,6 +26,7 @@ type NotificationPreference struct {
 	WebOnSubmissionResult    bool `gorm:"column:web_on_submission_result;not null;default:1"`
 	WebOnContestStart        bool `gorm:"column:web_on_contest_start;not null;default:1"`
 	WebOnTicketReply         bool `gorm:"column:web_on_ticket_reply;not null;default:1"`
+	WebOnStreakReminder      bool `gorm:"column:web_on_streak_reminder;not null;default:1"`
 }
 
 func (NotificationPreference) TableName() string { return "notification_preference" }
