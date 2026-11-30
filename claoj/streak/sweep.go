@@ -26,7 +26,7 @@ func Sweep(db *gorm.DB, now time.Time) error {
 		}
 	} else {
 		if err := db.Model(&models.UserStreak{}).
-			Where("current > 0 OR state IN ?", []string{string(Paused), string(Grace)}).
+			Where("`current` > 0 OR state IN ?", []string{string(Paused), string(Grace)}).
 			Pluck("user_id", &ids).Error; err != nil {
 			return err
 		}
