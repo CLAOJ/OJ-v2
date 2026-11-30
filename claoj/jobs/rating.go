@@ -80,6 +80,21 @@ func RateFrom(database *gorm.DB, contestID uint) error {
 	}
 
 	return database.Transaction(func(tx *gorm.DB) error {
+		// Everyone holding a row we are about to delete needs their displayed
+		// rating recomputed, even if this run gives them nothing back: a profile
+		// must never keep a rating that no row backs any more.
+		var affected []uint
+		if err := tx.Model(&models.Rating{}).Where("contest_id IN ?", ids).
+			Distinct().Pluck("user_id", &affected).Error; err != nil {
+			return err
+		}
+		var previouslyDecayed []uint
+		if err := tx.Model(&models.RatingDecay{}).Where("contest_id IN ?", ids).
+			Distinct().Pluck("user_id", &previouslyDecayed).Error; err != nil {
+			return err
+		}
+		affected = append(affected, previouslyDecayed...)
+
 		if err := tx.Where("contest_id IN ?", ids).Delete(&models.Rating{}).Error; err != nil {
 			return err
 		}
@@ -89,16 +104,22 @@ func RateFrom(database *gorm.DB, contestID uint) error {
 
 		var touched []uint
 		seen := map[uint]bool{}
+		add := func(id uint) {
+			if !seen[id] {
+				seen[id] = true
+				touched = append(touched, id)
+			}
+		}
+		for _, id := range affected {
+			add(id)
+		}
 		for _, c := range seq {
 			changed, err := rateContest(tx, c)
 			if err != nil {
 				return err
 			}
 			for _, id := range changed {
-				if !seen[id] {
-					seen[id] = true
-					touched = append(touched, id)
-				}
+				add(id)
 			}
 		}
 

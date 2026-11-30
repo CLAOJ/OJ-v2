@@ -32,7 +32,11 @@ func seedTop(t *testing.T, database *gorm.DB, rating int, end time.Time) models.
 func decayRows(t *testing.T, database *gorm.DB, profileID uint) []models.RatingDecay {
 	t.Helper()
 	var rows []models.RatingDecay
-	require.NoError(t, database.Where("user_id = ?", profileID).Order("id ASC").Find(&rows).Error)
+	// Chronological: a re-rate recreates rows with new ids.
+	require.NoError(t, database.Model(&models.RatingDecay{}).
+		Joins("JOIN judge_contest jc ON jc.id = rating_decay.contest_id").
+		Where("rating_decay.user_id = ?", profileID).
+		Order("jc.end_time ASC").Find(&rows).Error)
 	return rows
 }
 
@@ -150,6 +154,36 @@ func TestDecay_Exemptions(t *testing.T) {
 			require.Empty(t, decayRows(t, database, top.ID))
 		})
 	}
+}
+
+// Re-rating an older contest must reproduce the same decay amounts as the
+// original run (Review Focus 1, with decay rows in play).
+func TestDecay_RerateKeepsAmounts(t *testing.T) {
+	database := setupRatingDB(t)
+	top := seedTop(t, database, 2400, ratingDay)
+
+	var first models.Contest
+	for i := 1; i <= 3; i++ {
+		c := mkContest(t, database, fmt.Sprintf("skip%d", i), ratingDay.Add(time.Duration(i)*24*time.Hour))
+		if i == 1 {
+			first = c
+		}
+		require.NoError(t, RateFrom(database, c.ID))
+	}
+
+	amounts := func() []int {
+		var out []int
+		for _, row := range decayRows(t, database, top.ID) {
+			out = append(out, row.Amount)
+		}
+		return out
+	}
+	require.Equal(t, []int{30, 60, 120}, amounts())
+	require.Equal(t, 2190, profileRating(t, database, top.ID))
+
+	require.NoError(t, RateFrom(database, first.ID))
+	require.Equal(t, []int{30, 60, 120}, amounts(), "a re-rate equals a fresh run")
+	require.Equal(t, 2190, profileRating(t, database, top.ID))
 }
 
 func TestDecay_EmptyContest(t *testing.T) {

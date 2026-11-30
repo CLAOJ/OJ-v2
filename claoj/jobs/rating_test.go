@@ -143,6 +143,43 @@ func TestRateFrom_RespectsRateExclude(t *testing.T) {
 	require.Equal(t, u1.ID, rows[0].UserID)
 }
 
+// A re-rate deletes the old rows first. Anyone whose row went away without a
+// replacement must still get their displayed rating refreshed, or they keep a
+// rating no row backs any more.
+func TestRateFrom_RerateClearsDroppedRating(t *testing.T) {
+	database := setupRatingDB(t)
+	u1 := mkUser(t, database, "u1")
+	c := mkContest(t, database, "e", time.Date(2026, 1, 2, 12, 0, 0, 0, time.UTC))
+	joinContest(t, database, c, u1, 100)
+
+	require.NoError(t, RateFrom(database, c.ID))
+	require.Equal(t, 1, len(ratingRows(t, database)))
+
+	require.NoError(t, database.Exec(
+		"INSERT INTO judge_contest_rate_exclude (contest_id, profile_id) VALUES (?, ?)", c.ID, u1.ID,
+	).Error)
+	require.NoError(t, RateFrom(database, c.ID))
+	require.Empty(t, ratingRows(t, database))
+
+	var p models.Profile
+	require.NoError(t, database.First(&p, u1.ID).Error)
+	require.Nil(t, p.Rating, "an unrated profile must not keep a rating from a deleted row")
+}
+
+func TestRateFrom_RerateClearsDroppedDecay(t *testing.T) {
+	database := setupRatingDB(t)
+	top := seedTop(t, database, 2400, ratingDay)
+	c := mkContest(t, database, "skip", ratingDay.Add(24*time.Hour))
+	require.NoError(t, RateFrom(database, c.ID))
+	require.Equal(t, 2370, profileRating(t, database, top.ID))
+
+	// Now the contest never decays anyone; the row is dropped on re-rate.
+	require.NoError(t, database.Model(&c).Update("is_private", true).Error)
+	require.NoError(t, RateFrom(database, c.ID))
+	require.Empty(t, decayRows(t, database, top.ID))
+	require.Equal(t, 2400, profileRating(t, database, top.ID), "the displayed rating follows the rows")
+}
+
 func TestRateFrom_RejectsUnrated(t *testing.T) {
 	database := setupRatingDB(t)
 	u1 := mkUser(t, database, "u1")
