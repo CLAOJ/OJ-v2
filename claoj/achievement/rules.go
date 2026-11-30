@@ -1,0 +1,152 @@
+package achievement
+
+import (
+	"strconv"
+	"strings"
+
+	"github.com/CLAOJ/claoj/models"
+	"gorm.io/gorm"
+)
+
+// rule is one built-in rule matched by key prefix. An empty prefix matches the
+// exact key in key.
+type rule struct {
+	key    string
+	prefix string
+	events []string
+	value  func(db *gorm.DB, profileID uint, a models.Achievement) (int, error)
+}
+
+func (r *rule) Match(key string) bool {
+	if r.prefix != "" {
+		return strings.HasPrefix(key, r.prefix)
+	}
+	return key == r.key
+}
+
+func (r *rule) Triggers(ev Event) bool {
+	kind := eventKind(ev)
+	for _, e := range r.events {
+		if e == kind {
+			return true
+		}
+	}
+	return false
+}
+
+func (r *rule) Value(db *gorm.DB, profileID uint, a models.Achievement) (int, error) {
+	return r.value(db, profileID, a)
+}
+
+var builtinRules = []*rule{
+	{key: "solver", events: []string{"ac", "backfill"}, value: solverValue},
+	{key: "streak", events: []string{"streak", "backfill"}, value: streakValue},
+	{key: "contestant", events: []string{"rated", "backfill"}, value: contestantValue},
+	{key: "polyglot", events: []string{"ac", "backfill"}, value: polyglotValue},
+	{key: "first_blood", events: []string{"ac", "backfill"}, value: firstBloodValue},
+	{key: "comeback", events: []string{"ac", "backfill"}, value: comebackValue},
+	{key: "podium", events: []string{"rated", "backfill"}, value: podiumValue},
+	{prefix: "tier:", events: []string{"rated", "backfill"}, value: tierValue},
+	{key: "untouched", events: []string{"ac", "backfill"}, value: untouchedValue},
+}
+
+func scanInt(db *gorm.DB, query *gorm.DB) (int, error) {
+	var n int
+	err := query.Row().Scan(&n)
+	return n, err
+}
+
+func solverValue(db *gorm.DB, profileID uint, a models.Achievement) (int, error) {
+	return scanInt(db, db.Table("judge_submission AS js").
+		Select("COUNT(DISTINCT js.problem_id)").
+		Joins("JOIN judge_problem AS jp ON jp.id = js.problem_id").
+		Where("js.user_id = ? AND js.result = ?", profileID, "AC").
+		Where("jp.is_public = 1 AND jp.is_organization_private = 0"))
+}
+
+func streakValue(db *gorm.DB, profileID uint, a models.Achievement) (int, error) {
+	var rows []int
+	if err := db.Model(&models.UserStreak{}).
+		Where("user_id = ?", profileID).Limit(1).Pluck("longest", &rows).Error; err != nil {
+		return 0, err
+	}
+	if len(rows) == 0 {
+		return 0, nil
+	}
+	return rows[0], nil
+}
+
+func contestantValue(db *gorm.DB, profileID uint, a models.Achievement) (int, error) {
+	var n int64
+	err := db.Model(&models.Rating{}).Where("user_id = ?", profileID).
+		Distinct("contest_id").Count(&n).Error
+	return int(n), err
+}
+
+func polyglotValue(db *gorm.DB, profileID uint, a models.Achievement) (int, error) {
+	return scanInt(db, db.Table("judge_submission").
+		Select("COUNT(DISTINCT language_id)").
+		Where("user_id = ? AND result = ?", profileID, "AC"))
+}
+
+func firstBloodValue(db *gorm.DB, profileID uint, a models.Achievement) (int, error) {
+	n, err := scanInt(db, db.Table("judge_submission").
+		Select("COUNT(*)").
+		Where("user_id = ? AND result = ?", profileID, "AC"))
+	if err != nil || n == 0 {
+		return 0, err
+	}
+	return 1, nil
+}
+
+const comebackSQL = `
+SELECT COUNT(DISTINCT ac.problem_id) FROM judge_submission ac
+WHERE ac.user_id = ? AND ac.result = 'AC'
+  AND (SELECT COUNT(*) FROM judge_submission bad
+       WHERE bad.user_id = ac.user_id AND bad.problem_id = ac.problem_id
+         AND bad.result <> 'AC' AND bad.date < ac.date) >= 10`
+
+func comebackValue(db *gorm.DB, profileID uint, a models.Achievement) (int, error) {
+	return scanInt(db, db.Raw(comebackSQL, profileID))
+}
+
+func podiumValue(db *gorm.DB, profileID uint, a models.Achievement) (int, error) {
+	var best int
+	if err := db.Table("judge_rating").Select("COALESCE(MIN(`rank`), 0)").
+		Where("user_id = ?", profileID).Row().Scan(&best); err != nil {
+		return 0, err
+	}
+	if best >= 1 && best <= 3 {
+		return 1, nil
+	}
+	return 0, nil
+}
+
+func tierValue(db *gorm.DB, profileID uint, a models.Achievement) (int, error) {
+	threshold, err := strconv.Atoi(strings.TrimPrefix(a.Key, "tier:"))
+	if err != nil {
+		return 0, nil
+	}
+	var best int
+	if err := db.Table("judge_rating").Select("COALESCE(MAX(rating), 0)").
+		Where("user_id = ?", profileID).Row().Scan(&best); err != nil {
+		return 0, err
+	}
+	if best >= threshold {
+		return 1, nil
+	}
+	return 0, nil
+}
+
+func untouchedValue(db *gorm.DB, profileID uint, a models.Achievement) (int, error) {
+	n, err := scanInt(db, db.Table("judge_submission AS js").
+		Select("COUNT(*)").
+		Joins("JOIN judge_problem AS jp ON jp.id = js.problem_id").
+		Where("js.user_id = ? AND js.result = ?", profileID, "AC").
+		Where("jp.is_public = 1 AND jp.is_organization_private = 0").
+		Where("jp.ac_rate < 5 AND jp.user_count >= 20"))
+	if err != nil || n == 0 {
+		return 0, err
+	}
+	return 1, nil
+}
