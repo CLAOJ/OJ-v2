@@ -74,14 +74,11 @@ func TestAdminCommentList_PageTypeFilter(t *testing.T) {
 	setupAdminCommentDB(t)
 	_, root := seedAccount(t, "root", true, true)
 
-	// v2 slash prefixes and the legacy v1 colon codes must land in the same type.
-	seedComment(t, root.ID, "p/aplusb", "on a problem", false)
+	// Page keys use colon codes; a slash key is not a known type.
+	seedComment(t, root.ID, "p/aplusb", "not a page key", false)
 	seedComment(t, root.ID, "p:legacy", "on a legacy problem", false)
-	seedComment(t, root.ID, "e/aplusb", "on an editorial", false)
 	seedComment(t, root.ID, "s:legacy", "on a legacy solution", false)
-	seedComment(t, root.ID, "c/round1", "on a contest", false)
 	seedComment(t, root.ID, "c:round1", "on a legacy contest", false)
-	seedComment(t, root.ID, "blog/12", "on a blog post", false)
 	seedComment(t, root.ID, "b:34", "on a legacy blog post", false)
 
 	pages := func(query string) []string {
@@ -94,24 +91,24 @@ func TestAdminCommentList_PageTypeFilter(t *testing.T) {
 	}
 
 	t.Run("problem", func(t *testing.T) {
-		require.ElementsMatch(t, []string{"p/aplusb", "p:legacy"}, pages("?page_type=problem"))
+		require.ElementsMatch(t, []string{"p:legacy"}, pages("?page_type=problem"))
 	})
 	t.Run("editorial", func(t *testing.T) {
-		require.ElementsMatch(t, []string{"e/aplusb", "s:legacy"}, pages("?page_type=editorial"))
+		require.ElementsMatch(t, []string{"s:legacy"}, pages("?page_type=editorial"))
 	})
 	t.Run("contest", func(t *testing.T) {
-		require.ElementsMatch(t, []string{"c/round1", "c:round1"}, pages("?page_type=contest"))
+		require.ElementsMatch(t, []string{"c:round1"}, pages("?page_type=contest"))
 	})
 	t.Run("blog", func(t *testing.T) {
-		require.ElementsMatch(t, []string{"blog/12", "b:34"}, pages("?page_type=blog"))
+		require.ElementsMatch(t, []string{"b:34"}, pages("?page_type=blog"))
 	})
 	t.Run("unknown value is ignored", func(t *testing.T) {
-		require.Equal(t, int64(8), listAdminComments(t, "?page_type=maybe").Total)
+		require.Equal(t, int64(5), listAdminComments(t, "?page_type=maybe").Total)
 	})
 	t.Run("combines with hidden filter", func(t *testing.T) {
-		seedComment(t, root.ID, "p/hidden", "hidden problem comment", true)
+		seedComment(t, root.ID, "p:hidden", "hidden problem comment", true)
 		body := listAdminComments(t, "?page_type=problem&hidden=false")
-		require.Equal(t, int64(2), body.Total)
+		require.Equal(t, int64(1), body.Total)
 		body = listAdminComments(t, "?page_type=problem&hidden=true")
 		require.Equal(t, int64(1), body.Total)
 	})

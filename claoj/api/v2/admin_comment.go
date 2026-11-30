@@ -50,17 +50,9 @@ func AdminCommentList(c *gin.Context) {
 		}
 	}
 
-	// Two page-code formats coexist: v2 writes slash prefixes (p/, e/, blog/,
-	// c/), v1 wrote colon codes (p:, s:, c:, b:). Each type matches both.
-	switch pageType {
-	case "problem":
-		query = query.Where("judge_comment.page LIKE ? OR judge_comment.page LIKE ?", "p/%", "p:%")
-	case "editorial":
-		query = query.Where("judge_comment.page LIKE ? OR judge_comment.page LIKE ?", "e/%", "s:%")
-	case "contest":
-		query = query.Where("judge_comment.page LIKE ? OR judge_comment.page LIKE ?", "c/%", "c:%")
-	case "blog":
-		query = query.Where("judge_comment.page LIKE ? OR judge_comment.page LIKE ?", "blog/%", "b:%")
+	// Page codes: p:<problem>, s:<editorial>, c:<contest>, b:<blog post>.
+	if prefix, ok := map[string]string{"problem": "p:%", "editorial": "s:%", "contest": "c:%", "blog": "b:%"}[pageType]; ok {
+		query = query.Where("judge_comment.page LIKE ?", prefix)
 	}
 
 	// Get total count
