@@ -174,6 +174,7 @@ func NotificationPreferencesGet(c *gin.Context) {
 				WebOnSubmissionResult:   true,
 				WebOnContestStart:       true,
 				WebOnTicketReply:        true,
+				WebOnStreakReminder:     true,
 			}
 		} else {
 			c.JSON(http.StatusInternalServerError, apiUserError("failed to get preferences"))
@@ -188,6 +189,7 @@ func NotificationPreferencesGet(c *gin.Context) {
 		"web_on_submission_result":   prefs.WebOnSubmissionResult,
 		"web_on_contest_start":       prefs.WebOnContestStart,
 		"web_on_ticket_reply":        prefs.WebOnTicketReply,
+		"web_on_streak_reminder":     prefs.WebOnStreakReminder,
 	})
 }
 
@@ -200,6 +202,7 @@ type NotificationPreferencesRequest struct {
 	WebOnSubmissionResult   *bool `json:"web_on_submission_result,omitempty"`
 	WebOnContestStart       *bool `json:"web_on_contest_start,omitempty"`
 	WebOnTicketReply        *bool `json:"web_on_ticket_reply,omitempty"`
+	WebOnStreakReminder     *bool `json:"web_on_streak_reminder,omitempty"`
 }
 
 func NotificationPreferencesUpdate(c *gin.Context) {
@@ -216,15 +219,16 @@ func NotificationPreferencesUpdate(c *gin.Context) {
 
 	if err != nil {
 		if err == gorm.ErrRecordNotFound {
-			// Create new preferences
-			prefs = models.NotificationPreference{
-				UserID:                  userID,
-				EmailOnSubmissionResult: true,
-				EmailOnContestStart:     true,
-				EmailOnTicketReply:      true,
-				WebOnSubmissionResult:   true,
-				WebOnContestStart:       true,
-				WebOnTicketReply:        true,
+			// GORM omits zero-value bools that have a DB default, so creating the
+			// row with the requested values would silently keep a first-save false
+			// on. Insert the defaults, then apply the request over the stored row.
+			if err := db.DB.Create(&models.NotificationPreference{UserID: userID}).Error; err != nil {
+				c.JSON(http.StatusInternalServerError, apiUserError("failed to update preferences"))
+				return
+			}
+			if err := db.DB.Where("user_id = ?", userID).First(&prefs).Error; err != nil {
+				c.JSON(http.StatusInternalServerError, apiUserError("failed to get preferences"))
+				return
 			}
 		} else {
 			c.JSON(http.StatusInternalServerError, apiUserError("failed to get preferences"))
@@ -250,6 +254,9 @@ func NotificationPreferencesUpdate(c *gin.Context) {
 	}
 	if req.WebOnTicketReply != nil {
 		prefs.WebOnTicketReply = *req.WebOnTicketReply
+	}
+	if req.WebOnStreakReminder != nil {
+		prefs.WebOnStreakReminder = *req.WebOnStreakReminder
 	}
 
 	if err := db.DB.Save(&prefs).Error; err != nil {

@@ -445,9 +445,11 @@ func NewRouter() *gin.Engine {
 		apiv2.GET("/user/:user/rating-detail", v2.UserRatingDetail)
 		apiv2.GET("/user/:user/analytics", v2.UserAnalytics)
 		apiv2.GET("/user/:user/pp-breakdown", v2.UserPPBreakdown)
+		apiv2.GET("/user/:user/streak", v2.UserStreak)
 
 		// Ratings leaderboard
 		apiv2.GET("/ratings/leaderboard", v2.RatingLeaderboard)
+		apiv2.GET("/streaks/leaderboard", v2.StreakLeaderboard)
 
 		apiv2.GET("/organizations", v2.OrganizationList)
 		apiv2.GET("/organization/:id", v2.OrganizationDetail)

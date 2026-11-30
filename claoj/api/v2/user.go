@@ -479,14 +479,14 @@ func UserAnalytics(c *gin.Context) {
 		Order("jc.start_time DESC").
 		Scan(&contestHistory)
 
-	// Calculate streak (distinct days with submissions in the past year)
-	var streakDays int64
+	// Calculate active days (distinct days with submissions in the past year)
+	var activeDays int64
 	db.DB.Raw(`
 		SELECT COUNT(DISTINCT DATE(date))
 		FROM judge_submission
 		WHERE user_id = ?
 		AND date >= ?
-	`, profile.ID, time.Now().AddDate(0, 0, -365)).Scan(&streakDays)
+	`, profile.ID, time.Now().AddDate(0, 0, -365)).Scan(&activeDays)
 
 	c.JSON(http.StatusOK, gin.H{
 		"username":            profile.User.Username,
@@ -496,7 +496,7 @@ func UserAnalytics(c *gin.Context) {
 		"activity_year":       activityYear,
 		"group_stats":         groupDist,
 		"contest_history":     contestHistory,
-		"streak_days":         streakDays,
+		"active_days":         activeDays,
 		"performance_points":  profile.PerformancePoints,
 		"contribution_points": profile.ContributionPoints,
 	})
