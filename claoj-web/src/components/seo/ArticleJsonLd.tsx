@@ -5,13 +5,16 @@
 
 import JsonLd from './JsonLd';
 import type { BlogPostDetail } from '@/types';
+import { SITE_URL } from '@/lib/seo';
 
 interface ArticleJsonLdProps {
   article: BlogPostDetail;
 }
 
-export default function ArticleJsonLd({ article }: ArticleJsonLdProps) {
-  const articleData = {
+export function articleJsonLd(article: BlogPostDetail) {
+  const url = `${SITE_URL}/post/${article.id}-${article.slug}`;
+
+  return {
     '@context': 'https://schema.org',
     '@type': 'BlogPosting',
     headline: article.title,
@@ -20,24 +23,26 @@ export default function ArticleJsonLd({ article }: ArticleJsonLdProps) {
     author: article.authors.map((a) => ({
       '@type': 'Person',
       name: a.username,
-      url: `${typeof window !== 'undefined' ? window.location.origin : ''}/user/${a.username}`,
+      url: `${SITE_URL}/user/${encodeURIComponent(a.username)}`,
     })),
     publisher: {
       '@type': 'Organization',
       name: 'CLAOJ',
       logo: {
         '@type': 'ImageObject',
-        url: 'https://claoj.edu.vn/static/icons/og_img.png',
+        url: `${SITE_URL}/static/icons/og_img.png`,
       },
     },
-    url: `${typeof window !== 'undefined' ? window.location.origin : ''}/post/${article.id}-${article.slug}`,
+    url,
     mainEntityOfPage: {
       '@type': 'WebPage',
-      '@id': `${typeof window !== 'undefined' ? window.location.origin : ''}/post/${article.id}-${article.slug}`,
+      '@id': url,
     },
     keywords: 'competitive programming, algorithms, blog, tutorial',
     wordCount: article.content.length,
   };
+}
 
-  return <JsonLd data={articleData} />;
+export default function ArticleJsonLd({ article }: ArticleJsonLdProps) {
+  return <JsonLd data={articleJsonLd(article)} />;
 }

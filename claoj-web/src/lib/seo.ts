@@ -98,6 +98,32 @@ export async function pageMetadata(
 }
 
 /**
+ * Values for the `SEO.editorial` title and description. An editorial whose
+ * problem fetch returned no name falls back to the code.
+ */
+export function editorialMetaValues(code: string, problemName: string | null | undefined): { code: string; name: string } {
+  return { code, name: problemName || code };
+}
+
+/**
+ * Values for the `SEO.problem` description: points without trailing zeros, and
+ * a whole-number AC rate (0 when the API sent none).
+ */
+export function problemMetaValues(p: { code: string; name: string; points: number; ac_rate: number }): {
+  code: string;
+  name: string;
+  points: string;
+  acRate: number;
+} {
+  return {
+    code: p.code,
+    name: p.name,
+    points: String(p.points),
+    acRate: Number.isFinite(p.ac_rate) ? Math.round(p.ac_rate) : 0,
+  };
+}
+
+/**
  * Generate JSON-LD for a Problem (SoftwareApplication schema)
  */
 export function generateProblemJsonLd(problem: {
@@ -274,7 +300,7 @@ export function generateWebSiteJsonLd(): JsonLdObj {
     name: SITE_NAME,
     url: SITE_URL,
     description: 'Hệ thống chấm bài tự động CLAOJ, nơi học sinh rèn luyện Tin học cho các kỳ thi HSG, Tin học trẻ, Olympic 30/4.',
-    inLanguage: 'en-US',
+    inLanguage: 'vi',
     potentialAction: {
       '@type': 'SearchAction',
       target: {

@@ -4,16 +4,17 @@
  */
 
 import JsonLd from './JsonLd';
+import { SITE_URL } from '@/lib/seo';
 
 export default function OrganizationJsonLd() {
   const organizationData = {
     '@context': 'https://schema.org',
     '@type': 'Organization',
     name: 'CLAOJ',
-    url: 'https://claoj.edu.vn',
+    url: SITE_URL,
     logo: {
       '@type': 'ImageObject',
-      url: 'https://claoj.edu.vn/static/icons/og_img.png',
+      url: `${SITE_URL}/static/icons/og_img.png`,
       width: 1200,
       height: 630,
     },

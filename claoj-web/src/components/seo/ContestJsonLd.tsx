@@ -5,13 +5,14 @@
 
 import JsonLd from './JsonLd';
 import type { ContestDetail } from '@/types';
+import { SITE_URL } from '@/lib/seo';
 
 interface ContestJsonLdProps {
   contest: ContestDetail;
 }
 
-export default function ContestJsonLd({ contest }: ContestJsonLdProps) {
-  const contestData = {
+export function contestJsonLd(contest: ContestDetail) {
+  return {
     '@context': 'https://schema.org',
     '@type': 'Event',
     name: contest.name,
@@ -20,11 +21,11 @@ export default function ContestJsonLd({ contest }: ContestJsonLdProps) {
     endDate: contest.end_time,
     eventStatus: 'https://schema.org/EventScheduled',
     eventAttendanceMode: 'https://schema.org/OnlineEventAttendanceMode',
-    url: `${typeof window !== 'undefined' ? window.location.origin : ''}/contest/${contest.key}`,
+    url: `${SITE_URL}/contest/${contest.key}`,
     organizer: {
       '@type': 'Organization',
       name: 'CLAOJ',
-      url: 'https://claoj.edu.vn',
+      url: SITE_URL,
     },
     performer: {
       '@type': 'Organization',
@@ -37,6 +38,8 @@ export default function ContestJsonLd({ contest }: ContestJsonLdProps) {
       contest.is_rated ? 'rated' : 'unrated',
     ].join(', '),
   };
+}
 
-  return <JsonLd data={contestData} />;
+export default function ContestJsonLd({ contest }: ContestJsonLdProps) {
+  return <JsonLd data={contestJsonLd(contest)} />;
 }
