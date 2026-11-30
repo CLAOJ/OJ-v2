@@ -106,6 +106,24 @@ export function editorialMetaValues(code: string, problemName: string | null | u
 }
 
 /**
+ * Values for the `SEO.problem` description: points without trailing zeros, and
+ * a whole-number AC rate (0 when the API sent none).
+ */
+export function problemMetaValues(p: { code: string; name: string; points: number; ac_rate: number }): {
+  code: string;
+  name: string;
+  points: string;
+  acRate: number;
+} {
+  return {
+    code: p.code,
+    name: p.name,
+    points: String(p.points),
+    acRate: Number.isFinite(p.ac_rate) ? Math.round(p.ac_rate) : 0,
+  };
+}
+
+/**
  * Generate JSON-LD for a Problem (SoftwareApplication schema)
  */
 export function generateProblemJsonLd(problem: {

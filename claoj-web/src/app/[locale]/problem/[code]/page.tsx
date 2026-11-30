@@ -7,6 +7,7 @@ import type { ProblemDetail } from '@/types';
 import ProblemPageContent from './ProblemPageContent';
 import { ProblemJsonLd } from '@/components/seo';
 import { fetchPublic, notFoundForGuest } from '@/lib/serverFetch';
+import { problemMetaValues } from '@/lib/seo';
 
 const SITE_URL = process.env.SITE_URL || 'https://claoj.edu.vn';
 
@@ -29,7 +30,8 @@ export async function generateMetadata({
 
   if (problem) {
     const title = `${problem.code}: ${problem.name}`;
-    const description = `${problem.points} points | ${Math.round(problem.ac_rate)}% AC rate`;
+    const t = await getTranslations({ locale, namespace: 'SEO.problem' });
+    const description = t('description', problemMetaValues(problem));
 
     return {
       title,
