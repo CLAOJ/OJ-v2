@@ -79,6 +79,9 @@ export interface SubmissionDetail {
     error?: string;
 }
 
+// Compiler logs carry ANSI colour/erase codes (ESC[01;31m, ESC[K).
+const stripAnsi = (s: string) => s.replace(/\x1b\[[0-9;]*[A-Za-z]/g, '');
+
 const STATUS_INFO: Record<string, { color: string; icon: React.ReactNode }> = {
     'AC': {
         color: 'text-emerald-500',
@@ -274,7 +277,7 @@ export default function SubmissionPageContent({ params, initial }: { params: Pro
             >
                 <div className="flex flex-col lg:flex-row justify-between gap-6">
                     {/* Left: Title & Info */}
-                    <div className="space-y-4">
+                    <div className="space-y-4 min-w-0">
                         <div className="flex items-center gap-3 flex-wrap">
                             <h1 className="text-3xl md:text-4xl font-semibold tracking-tight">
                                 {t('submissionNumber')}{id}
@@ -332,11 +335,20 @@ export default function SubmissionPageContent({ params, initial }: { params: Pro
                         </div>
 
                         {sub.error && (
-                            <div className="p-4 rounded-xl bg-destructive/10 border border-destructive/20 text-destructive text-sm">
-                                <div className="flex items-start gap-2">
-                                    <AlertCircle size={16} className="mt-0.5 shrink-0" />
-                                    <pre className="whitespace-pre-wrap font-mono text-xs">{sub.error}</pre>
+                            <div className={cn(
+                                'rounded-xl border text-sm',
+                                sub.status === 'CE'
+                                    ? 'bg-destructive/10 border-destructive/20 text-destructive'
+                                    : 'bg-amber-500/10 border-amber-500/20 text-amber-600 dark:text-amber-400'
+                            )}>
+                                <div className="flex items-center gap-2 px-4 pt-3 font-semibold">
+                                    <AlertCircle size={16} className="shrink-0" />
+                                    {sub.status === 'CE' ? t('compilationError') : t('compilationWarnings')}
                                 </div>
+                                {/* No wrapping: gcc's ^~~~ markers must stay under the code line. */}
+                                <pre className="overflow-x-auto max-h-96 px-4 pb-3 pt-2 font-mono text-xs leading-relaxed whitespace-pre">
+                                    {stripAnsi(sub.error)}
+                                </pre>
                             </div>
                         )}
 
@@ -504,17 +516,6 @@ export default function SubmissionPageContent({ params, initial }: { params: Pro
                             </span>
                         )}
                     </div>
-
-                    {sub.error && (
-                        <div className="rounded-md border bg-card p-4">
-                            <h3 className={cn('font-semibold mb-2', sub.status === 'CE' ? 'text-destructive' : 'text-amber-600')}>
-                                {sub.status === 'CE' ? t('compilationError') : t('compilationWarnings')}
-                            </h3>
-                            <pre className="text-xs font-mono whitespace-pre-wrap break-words max-h-96 overflow-auto bg-muted p-3 rounded">
-                                {sub.error.replace(/\x1b\[[0-9;]*m/g, '')}
-                            </pre>
-                        </div>
-                    )}
 
                     {sub.test_cases.length > 0 ? (
                         <TestCaseResults testCases={sub.test_cases} />
