@@ -394,6 +394,13 @@ func NewRouter() *gin.Engine {
 			// Audit Logs
 			admin.GET("/audit-logs", auth.RequireAnyPerm("admin.view_logentry"), v2.AdminAuditLogList)
 			admin.GET("/audit-log/:id", auth.RequireAnyPerm("admin.view_logentry"), v2.AdminAuditLogDetail)
+
+			// Achievements: built-ins are seeded; admins create custom badges.
+			admin.GET("/admin/achievements", auth.RequirePerm("judge.manage_achievements"), v2.AdminAchievementList)
+			admin.POST("/admin/achievements", auth.RequirePerm("judge.manage_achievements"), v2.AdminAchievementCreate)
+			admin.PATCH("/admin/achievements/:id", auth.RequirePerm("judge.manage_achievements"), v2.AdminAchievementUpdate)
+			admin.POST("/admin/achievements/:id/award", auth.RequirePerm("judge.manage_achievements"), v2.AdminAchievementAward)
+			admin.DELETE("/admin/achievements/:id/award", auth.RequirePerm("judge.manage_achievements"), v2.AdminAchievementRevoke)
 		}
 
 		apiv2.GET("/problems", v2.ProblemList)
@@ -446,6 +453,7 @@ func NewRouter() *gin.Engine {
 		apiv2.GET("/user/:user/analytics", v2.UserAnalytics)
 		apiv2.GET("/user/:user/pp-breakdown", v2.UserPPBreakdown)
 		apiv2.GET("/user/:user/streak", v2.UserStreak)
+		apiv2.GET("/user/:user/achievements", v2.UserAchievements)
 
 		// Ratings leaderboard
 		apiv2.GET("/ratings/leaderboard", v2.RatingLeaderboard)
@@ -625,6 +633,9 @@ func NewRouter() *gin.Engine {
 			protected.DELETE("/notifications/:id", v2.NotificationDelete)
 			protected.GET("/notifications/preferences", v2.NotificationPreferencesGet)
 			protected.PATCH("/notifications/preferences", v2.NotificationPreferencesUpdate)
+
+			// Featured achievement badges (profile header).
+			protected.PUT("/me/featured-achievements", v2.FeaturedAchievementsUpdate)
 		}
 	}
 
