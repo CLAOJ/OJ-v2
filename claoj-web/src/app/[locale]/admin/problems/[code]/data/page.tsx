@@ -20,6 +20,8 @@ interface TestCaseWithContent {
     order: number;
     input_file: string;
     output_file: string;
+    type?: 'C' | 'S' | 'E'; // S/E open and close a subtask (batch)
+    points?: number | null;
     input_data?: string;
     output_data?: string;
 }
@@ -145,12 +147,14 @@ export default function ProblemDataPage() {
         uploadMutation.mutate(formData);
     }, [newTestCase, uploadMutation, t]);
 
-    const handleBatchUpload = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    const handleBatchUpload = useCallback((e: React.ChangeEvent<HTMLInputElement>, subtaskPoints: string) => {
         const files = e.target.files;
         if (!files || files.length === 0) return;
 
         const formData = new FormData();
         formData.append('type', 'batch');
+        // Set: append the files as one subtask; empty: replace all test cases.
+        if (subtaskPoints) formData.append('subtask_points', subtaskPoints);
 
         for (let i = 0; i < files.length; i++) {
             formData.append(`file_${i}`, files[i]);
@@ -365,7 +369,7 @@ interface TestCasesTabProps {
     setNewTestCase: (value: { input: string; output: string }) => void;
     testCases: TestCaseWithContent[];
     onSingleUpload: () => void;
-    onBatchUpload: (e: React.ChangeEvent<HTMLInputElement>) => void;
+    onBatchUpload: (e: React.ChangeEvent<HTMLInputElement>, subtaskPoints: string) => void;
     onDelete: (id: number) => void;
     onView: (testCase: TestCaseWithContent, type: 'input' | 'output') => void;
     isUploading: boolean;
@@ -386,6 +390,14 @@ function TestCasesTab({
     isDeleting
 }: TestCasesTabProps) {
     const t = useTranslations('Admin');
+    const [subtaskPoints, setSubtaskPoints] = useState('');
+    // ids of cases between an S and its E row
+    const batched = new Set<number>();
+    testCases.reduce((open, tc) => {
+        if (tc.type === 'S' || tc.type === 'E') return tc.type === 'S';
+        if (open) batched.add(tc.id);
+        return open;
+    }, false);
     return (
         <div className="space-y-4">
             {/* Upload Section */}
@@ -439,12 +451,24 @@ function TestCasesTab({
                     </div>
                 ) : (
                     <div className="space-y-4">
+                        <div>
+                            <label htmlFor="subtask-points" className="block text-sm font-medium mb-2">{t('problemData.subtaskPointsLabel')}</label>
+                            <input
+                                id="subtask-points"
+                                type="number"
+                                min={1}
+                                value={subtaskPoints}
+                                onChange={(e) => setSubtaskPoints(e.target.value)}
+                                className="w-32 p-2 border rounded-lg text-sm bg-background"
+                            />
+                            <p className="text-xs text-muted-foreground mt-1">{t('problemData.subtaskPointsHint')}</p>
+                        </div>
                         <div className="border-2 border-dashed rounded-lg p-8 text-center">
                             <input
                                 type="file"
                                 multiple
                                 accept=".zip,.in,.out,.ans"
-                                onChange={onBatchUpload}
+                                onChange={(e) => onBatchUpload(e, subtaskPoints)}
                                 className="hidden"
                                 id="batch-upload"
                             />
@@ -475,8 +499,31 @@ function TestCasesTab({
                 </div>
                 <div className="divide-y">
                     {/* One compact line per test: real problems carry ~100 tests. */}
-                    {testCases.map((testCase) => (
-                        <div key={testCase.id} className="flex items-center gap-3 h-10 px-4 text-sm hover:bg-muted/30 transition-colors">
+                    {testCases.map((testCase) => {
+                        if (testCase.type === 'S' || testCase.type === 'E') {
+                            return (
+                                <div key={testCase.id} className="flex items-center gap-3 h-9 px-4 text-xs font-medium bg-muted/40">
+                                    <span className="w-8 shrink-0 text-right tabular-nums text-muted-foreground">{testCase.order}</span>
+                                    <span className="flex-1">
+                                        {testCase.type === 'S'
+                                            ? t('problemData.subtaskStart', { points: testCase.points ?? 0 })
+                                            : t('problemData.subtaskEnd')}
+                                    </span>
+                                    <button
+                                        type="button"
+                                        onClick={() => onDelete(testCase.id)}
+                                        disabled={isDeleting}
+                                        className="p-1.5 hover:bg-destructive/10 rounded transition-colors text-destructive disabled:opacity-50"
+                                        title={t('common.delete')}
+                                        aria-label={`${t('common.delete')} ${testCase.order}`}
+                                    >
+                                        <Trash2 size={16} />
+                                    </button>
+                                </div>
+                            );
+                        }
+                        return (
+                        <div key={testCase.id} className={`flex items-center gap-3 h-10 px-4 text-sm hover:bg-muted/30 transition-colors${batched.has(testCase.id) ? ' pl-10' : ''}`}>
                             <span className="w-8 shrink-0 text-right font-medium tabular-nums text-muted-foreground">{testCase.order}</span>
                             <span className="min-w-0 flex-1 truncate font-mono text-xs" title={`${testCase.input_file} → ${testCase.output_file}`}>
                                 {testCase.input_file || '—'} <span className="text-muted-foreground">→</span> {testCase.output_file || '—'}
@@ -513,7 +560,8 @@ function TestCasesTab({
                                 </button>
                             </div>
                         </div>
-                    ))}
+                        );
+                    })}
                     {testCases.length === 0 && (
                         <div className="p-8 text-center text-muted-foreground">
                             <Database size={48} className="mx-auto mb-4 opacity-50" />

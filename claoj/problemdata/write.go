@@ -12,11 +12,14 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// Case is one test case as the judge's init.yml lists it.
+// Case is one test case as the judge's init.yml lists it. A batch (subtask)
+// carries its cases in Batched; they score only Points together.
 type Case struct {
-	In, Out string
-	Points  int
-	Pretest bool
+	In, Out      string
+	Points       int
+	Pretest      bool
+	Batched      []Case
+	Dependencies []int // earlier batches (1-based) this one needs
 }
 
 // Bytes returns the whole named file.
@@ -56,26 +59,31 @@ func Write(code string, cases []Case, read func(name string) ([]byte, error)) (s
 	defer os.Remove(tmp.Name()) // no-op once renamed
 	zw := zip.NewWriter(tmp)
 	added := map[string]bool{}
+	var files []string
 	for _, c := range cases {
-		for _, name := range []string{c.In, c.Out} {
-			if added[name] {
-				continue
-			}
-			data, err := read(name)
-			if err != nil {
-				tmp.Close()
-				return "", fmt.Errorf("test file %s: %w", name, err)
-			}
-			w, err := zw.Create(name)
-			if err == nil {
-				_, err = w.Write(data)
-			}
-			if err != nil {
-				tmp.Close()
-				return "", err
-			}
-			added[name] = true
+		files = append(files, c.In, c.Out)
+		for _, b := range c.Batched {
+			files = append(files, b.In, b.Out)
 		}
+	}
+	for _, name := range files {
+		if name == "" || added[name] {
+			continue
+		}
+		data, err := read(name)
+		if err != nil {
+			tmp.Close()
+			return "", fmt.Errorf("test file %s: %w", name, err)
+		}
+		w, err := zw.Create(name)
+		if err == nil {
+			_, err = w.Write(data)
+		}
+		if err != nil {
+			tmp.Close()
+			return "", err
+		}
+		added[name] = true
 	}
 	if err := zw.Close(); err != nil {
 		tmp.Close()
@@ -97,9 +105,22 @@ func Write(code string, cases []Case, read func(name string) ([]byte, error)) (s
 	list := func(pretest bool) []map[string]any {
 		var out []map[string]any
 		for _, c := range cases {
-			if c.Pretest == pretest {
-				out = append(out, map[string]any{"in": c.In, "out": c.Out, "points": c.Points})
+			if c.Pretest != pretest {
+				continue
 			}
+			if c.Batched == nil {
+				out = append(out, map[string]any{"in": c.In, "out": c.Out, "points": c.Points})
+				continue
+			}
+			var sub []map[string]any
+			for _, b := range c.Batched {
+				sub = append(sub, map[string]any{"in": b.In, "out": b.Out})
+			}
+			m := map[string]any{"points": c.Points, "batched": sub}
+			if len(c.Dependencies) > 0 {
+				m["dependencies"] = c.Dependencies
+			}
+			out = append(out, m)
 		}
 		return out
 	}

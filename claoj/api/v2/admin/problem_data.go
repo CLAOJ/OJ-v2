@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/CLAOJ/claoj/db"
@@ -96,7 +97,7 @@ type AdminProblemDataUploadRequest struct {
 	// Or individual test cases
 	TestCases []struct {
 		Order      int    `json:"order" binding:"required"`
-		Type       string `json:"type"`        // C=Case, S=Sample
+		Type       string `json:"type"`        // C=case, S=batch start, E=batch end
 		InputData  string `json:"input_data"`  // base64
 		OutputData string `json:"output_data"` // base64
 		Points     *int   `json:"points"`
@@ -421,6 +422,19 @@ func adminProblemDataUploadForm(c *gin.Context, problem models.Problem) {
 			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 			return
 		}
+		// subtask_points > 0 appends the files as one new batch (subtask)
+		// instead of replacing every test case.
+		if sp := c.PostForm("subtask_points"); sp != "" {
+			points, perr := strconv.Atoi(sp)
+			if perr != nil || points < 1 {
+				c.JSON(http.StatusBadRequest, gin.H{"error": "subtask_points must be a positive integer"})
+				return
+			}
+			err = db.DB.Transaction(func(tx *gorm.DB) error {
+				return appendSubtask(tx, archive, testCaseDir, problem.ID, points, c.PostForm("pretest") == "true")
+			})
+			break
+		}
 		err = db.DB.Transaction(func(tx *gorm.DB) error {
 			return saveArchive(tx, archive, testCaseDir, problem.ID, pd.Checker, pd.CheckerArgs, dataDir, pd.Grader, pd.GraderArgs)
 		})
@@ -435,6 +449,64 @@ func adminProblemDataUploadForm(c *gin.Context, problem models.Problem) {
 	resp := judgeSync(problem)
 	resp["message"], resp["problem"] = "problem data updated successfully", problem.Code
 	c.JSON(http.StatusOK, resp)
+}
+
+// appendSubtask adds the archive's cases after the existing rows, wrapped in
+// S/E rows so the judge scores them as one batch worth points.
+func appendSubtask(tx *gorm.DB, archive *utils.ProblemDataArchive, testCaseDir string, problemID uint, points int, pretest bool) error {
+	var order int
+	if err := tx.Model(&models.ProblemTestCase{}).Where("dataset_id = ?", problemID).
+		Select("COALESCE(MAX(`order`), 0)").Scan(&order).Error; err != nil {
+		return err
+	}
+	// Names old rows use may live only in a v1 archive, not on disk.
+	var names []string
+	if err := tx.Model(&models.ProblemTestCase{}).Where("dataset_id = ?", problemID).
+		Pluck("input_file", &names).Error; err != nil {
+		return err
+	}
+	var outs []string
+	if err := tx.Model(&models.ProblemTestCase{}).Where("dataset_id = ?", problemID).
+		Pluck("output_file", &outs).Error; err != nil {
+		return err
+	}
+	used := map[string]bool{}
+	for _, n := range append(names, outs...) {
+		used[n] = true
+	}
+	free := func(name string) bool {
+		_, err := os.Stat(filepath.Join(testCaseDir, name))
+		return !used[name] && os.IsNotExist(err)
+	}
+	row := func(r models.ProblemTestCase) error {
+		order++
+		r.DatasetID, r.Order, r.IsPretest = problemID, order, pretest
+		return tx.Create(&r).Error
+	}
+	if err := row(models.ProblemTestCase{Type: "S", Points: &points}); err != nil {
+		return err
+	}
+	n := 0
+	for _, tc := range archive.TestCases {
+		var in, out string
+		for { // names no other row or file uses
+			n++
+			in, out = fmt.Sprintf("%d.in", n), fmt.Sprintf("%d.out", n)
+			if free(in) && free(out) {
+				break
+			}
+		}
+		if err := os.WriteFile(filepath.Join(testCaseDir, in), tc.InputData, 0600); err != nil {
+			return err
+		}
+		if err := os.WriteFile(filepath.Join(testCaseDir, out), tc.OutputData, 0600); err != nil {
+			return err
+		}
+		if err := row(models.ProblemTestCase{Type: "C", InputFile: in, OutputFile: out}); err != nil {
+			return err
+		}
+	}
+	return row(models.ProblemTestCase{Type: "E"})
 }
 
 // archiveFromForm reads a batch upload: one .zip, or loose test files paired
@@ -486,16 +558,9 @@ func syncJudgeData(problem models.Problem) error {
 	if err := db.DB.Where("dataset_id = ?", problem.ID).Order("`order` ASC").Find(&rows).Error; err != nil {
 		return err
 	}
-	cases := make([]problemdata.Case, 0, len(rows))
-	for _, r := range rows {
-		if r.Type != "C" {
-			return errors.New("batched test data must be edited on the v1 site")
-		}
-		points := 1
-		if r.Points != nil && *r.Points > 0 {
-			points = *r.Points
-		}
-		cases = append(cases, problemdata.Case{In: r.InputFile, Out: r.OutputFile, Points: points, Pretest: r.IsPretest})
+	cases, err := judgeCases(rows)
+	if err != nil {
+		return err
 	}
 	if len(cases) == 0 {
 		return nil // nothing a judge could run; leave the old data in place
@@ -523,6 +588,74 @@ func syncJudgeData(problem models.Problem) error {
 	}
 	return db.DB.Model(&models.ProblemData{}).Where("problem_id = ?", problem.ID).
 		Update("zipfile", problem.Code+"/"+archive).Error
+}
+
+// judgeCases groups rows the way v1's ProblemDataCompiler does: S opens a
+// batch worth its points, C rows inside it share them, E (or the next S, or
+// the end) closes it. A batch's pretest flag applies to all its cases.
+func judgeCases(rows []models.ProblemTestCase) ([]problemdata.Case, error) {
+	cases := make([]problemdata.Case, 0, len(rows))
+	var batch *problemdata.Case
+	batches := 0
+	end := func() error {
+		if len(batch.Batched) == 0 {
+			return fmt.Errorf("batch %d is empty", batches)
+		}
+		cases = append(cases, *batch)
+		batch = nil
+		return nil
+	}
+	points := func(r models.ProblemTestCase) int {
+		if r.Points != nil && *r.Points > 0 {
+			return *r.Points
+		}
+		return 1
+	}
+	for i, r := range rows {
+		switch r.Type {
+		case "C":
+			c := problemdata.Case{In: r.InputFile, Out: r.OutputFile}
+			if batch != nil {
+				batch.Batched = append(batch.Batched, c)
+				continue
+			}
+			c.Points, c.Pretest = points(r), r.IsPretest
+			cases = append(cases, c)
+		case "S":
+			if batch != nil {
+				if err := end(); err != nil {
+					return nil, err
+				}
+			}
+			batches++
+			batch = &problemdata.Case{Points: points(r), Pretest: r.IsPretest, Batched: []problemdata.Case{}}
+			for _, d := range strings.Split(r.BatchDependencies, ",") {
+				if d = strings.TrimSpace(d); d == "" {
+					continue
+				}
+				n, err := strconv.Atoi(d)
+				if err != nil || n < 1 || n >= batches {
+					return nil, fmt.Errorf("batch %d: dependencies must be earlier batch numbers", batches)
+				}
+				batch.Dependencies = append(batch.Dependencies, n)
+			}
+		case "E":
+			if batch == nil {
+				return nil, fmt.Errorf("test case #%d ends a batch that was never started", i+1)
+			}
+			if err := end(); err != nil {
+				return nil, err
+			}
+		default:
+			return nil, fmt.Errorf("test case #%d has unknown type %q", i+1, r.Type)
+		}
+	}
+	if batch != nil {
+		if err := end(); err != nil {
+			return nil, err
+		}
+	}
+	return cases, nil
 }
 
 // judgeSync runs syncJudgeData and reports the outcome in the response

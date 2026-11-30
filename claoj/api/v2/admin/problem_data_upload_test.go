@@ -203,3 +203,101 @@ func TestAdminProblemDataUpload_SyncsJudgeData(t *testing.T) {
 	require.NoError(t, db.DB.Where("problem_id = ?", p.ID).First(&pd).Error)
 	require.Equal(t, "P1/P1_v2.zip", pd.Zipfile)
 }
+
+// A v1 problem with a batch whose files live only in the old archive; a
+// subtask upload appends a second batch without reusing those names.
+func TestAdminProblemDataUpload_SubtaskBatches(t *testing.T) {
+	r := setupUploadTest(t)
+	root, _ := filepath.Abs("problems")
+	oldRoot := config.C.App.ProblemDataRoot
+	config.C.App.ProblemDataRoot = root
+	t.Cleanup(func() { config.C.App.ProblemDataRoot = oldRoot })
+
+	dir := filepath.Join(root, "P1")
+	require.NoError(t, os.MkdirAll(dir, 0o755))
+	var zbuf bytes.Buffer
+	zw := zip.NewWriter(&zbuf)
+	for name, data := range map[string]string{"1.in": "old in", "1.out": "old out"} {
+		f, _ := zw.Create(name)
+		f.Write([]byte(data))
+	}
+	zw.Close()
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "old.zip"), zbuf.Bytes(), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "init.yml"), []byte("archive: old.zip\n"), 0o644))
+	var p models.Problem
+	require.NoError(t, db.DB.Where("code = ?", "P1").First(&p).Error)
+	three := 3
+	for i, tc := range []models.ProblemTestCase{
+		{Type: "S", Points: &three},
+		{Type: "C", InputFile: "1.in", OutputFile: "1.out"},
+		{Type: "E"},
+	} {
+		tc.DatasetID, tc.Order = p.ID, i+1
+		require.NoError(t, db.DB.Create(&tc).Error)
+	}
+
+	w := postForm(t, r, map[string]string{"type": "batch", "subtask_points": "7"},
+		map[string][]byte{"a.in": []byte("x"), "a.out": []byte("X"), "b.in": []byte("y"), "b.out": []byte("Y")})
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	require.Contains(t, w.Body.String(), `"judge_synced":true`)
+
+	var init struct {
+		TestCases []struct {
+			Points  int
+			Batched []struct{ In, Out string }
+		} `yaml:"test_cases"`
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, "init.yml"))
+	require.NoError(t, err)
+	require.NoError(t, yaml.Unmarshal(raw, &init), string(raw))
+	require.Len(t, init.TestCases, 2, string(raw))
+	require.Equal(t, 3, init.TestCases[0].Points)
+	require.Equal(t, "1.in", init.TestCases[0].Batched[0].In)
+	require.Equal(t, 7, init.TestCases[1].Points)
+	require.Len(t, init.TestCases[1].Batched, 2)
+	require.NotEqual(t, "1.in", init.TestCases[1].Batched[0].In, "must not shadow the v1 archive's 1.in")
+
+	zr, err := zip.OpenReader(filepath.Join(dir, "P1_v2.zip"))
+	require.NoError(t, err)
+	defer zr.Close()
+	got := map[string]string{}
+	for _, f := range zr.File {
+		rc, _ := f.Open()
+		b, _ := io.ReadAll(rc)
+		rc.Close()
+		got[f.Name] = string(b)
+	}
+	require.Equal(t, "old in", got["1.in"])
+	require.Equal(t, "x", got[init.TestCases[1].Batched[0].In])
+}
+
+func TestJudgeCases_BatchRules(t *testing.T) {
+	two := 2
+	rows := func(types ...string) []models.ProblemTestCase {
+		var out []models.ProblemTestCase
+		for _, ty := range types {
+			out = append(out, models.ProblemTestCase{Type: ty, Points: &two, InputFile: "i", OutputFile: "o"})
+		}
+		return out
+	}
+	cases, err := judgeCases(rows("C", "S", "C", "C", "S", "C"))
+	require.NoError(t, err, "next S and the end close a batch, as in v1")
+	require.Len(t, cases, 3)
+	require.Nil(t, cases[0].Batched)
+	require.Len(t, cases[1].Batched, 2)
+	require.Len(t, cases[2].Batched, 1)
+
+	_, err = judgeCases(rows("E"))
+	require.Error(t, err)
+	_, err = judgeCases(rows("S", "E"))
+	require.ErrorContains(t, err, "empty")
+
+	deps := rows("S", "C", "E", "S", "C", "E")
+	deps[3].BatchDependencies = "1"
+	cases, err = judgeCases(deps)
+	require.NoError(t, err)
+	require.Equal(t, []int{1}, cases[1].Dependencies)
+	deps[3].BatchDependencies = "2"
+	_, err = judgeCases(deps)
+	require.Error(t, err, "a batch can only depend on earlier ones")
+}

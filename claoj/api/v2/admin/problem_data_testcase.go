@@ -33,10 +33,11 @@ func AdminProblemDataDeleteTestCase(c *gin.Context) {
 
 	// Delete files
 	dataDir := filepath.Join("data", "problems", problemCode, "testcase")
-	inputPath := filepath.Join(dataDir, testCase.InputFile)
-	outputPath := filepath.Join(dataDir, testCase.OutputFile)
-	os.Remove(inputPath)
-	os.Remove(outputPath)
+	for _, name := range []string{testCase.InputFile, testCase.OutputFile} {
+		if name != "" { // S/E rows have no files; Join would name the directory
+			os.Remove(filepath.Join(dataDir, name))
+		}
+	}
 
 	// Delete database record
 	if err := db.DB.Delete(&testCase).Error; err != nil {
@@ -204,6 +205,10 @@ func AdminProblemDataTestCaseUpdate(c *gin.Context) {
 	var req TestCaseUpdateRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	if req.Type != "" && !strings.Contains(",C,S,E,", ","+req.Type+",") {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "type must be C, S or E"})
 		return
 	}
 
