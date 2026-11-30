@@ -40,6 +40,7 @@ import {
     ThumbsUp,
     type LucideIcon,
     Palette,
+    Award,
 } from 'lucide-react';
 
 type NavItem = { href: string; key: string; icon: LucideIcon };
@@ -70,6 +71,7 @@ const NAV_GROUPS: { key: string; items: NavItem[] }[] = [
             { href: '/admin/tickets', key: 'tickets', icon: Ticket },
             { href: '/admin/comments', key: 'comments', icon: MessageSquare },
             { href: '/admin/comment-locks', key: 'commentLocks', icon: Lock },
+            { href: '/admin/achievements', key: 'achievements', icon: Award },
         ],
     },
     {

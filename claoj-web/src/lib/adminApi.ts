@@ -101,6 +101,10 @@ import type {
     AdminLanguageLimitCreateRequest,
     AdminLanguageLimitUpdateRequest,
     AdminLanguageLimitListResponse,
+    AdminAchievement,
+    AdminAchievementListResponse,
+    AdminAchievementCreateRequest,
+    AdminAchievementUpdateRequest,
     AdminProblemDetail,
     AdminProblemUpdateRequest,
     AdminContestDetail,
@@ -1126,3 +1130,23 @@ export function adminErrorMessage(err: unknown, fallback: string): string {
     const msg = res?.data?.error;
     return [400, 403, 409].includes(res?.status ?? 0) && typeof msg === 'string' && msg ? msg : fallback;
 }
+
+// ============================================================
+// ADMIN ACHIEVEMENTS API
+// ============================================================
+
+export const adminAchievementApi = {
+    list: () => api.get<AdminAchievementListResponse>('/admin/achievements'),
+
+    create: (data: AdminAchievementCreateRequest) =>
+        api.post<{ data: AdminAchievement }>('/admin/achievements', data),
+
+    update: (id: number, data: AdminAchievementUpdateRequest) =>
+        api.patch<{ data: AdminAchievement }>(`/admin/achievements/${id}`, data),
+
+    award: (id: number, username: string) =>
+        api.post<{ success: boolean }>(`/admin/achievements/${id}/award`, { username }),
+
+    revoke: (id: number, username: string) =>
+        api.delete<{ success: boolean }>(`/admin/achievements/${id}/award`, { data: { username } }),
+};

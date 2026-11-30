@@ -9,6 +9,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
 import { formatRelativeTime } from '@/lib/date';
+import { toast } from 'sonner';
 
 interface Notification {
     id: number;
@@ -25,6 +26,9 @@ export default function NotificationBell() {
     const [isOpen, setIsOpen] = useState(false);
     const dropdownRef = useRef<HTMLDivElement>(null);
     const queryClient = useQueryClient();
+    // Id of the newest achievement unlock already shown; seeded from the first
+    // fetch so a page load never replays old unlocks as toasts.
+    const lastAchievementId = useRef<number | null>(null);
 
     // Fetch unread count
     const { data: unreadData } = useQuery({
@@ -43,7 +47,7 @@ export default function NotificationBell() {
             const res = await api.get('/notifications?page_size=10');
             return res.data.results as Notification[];
         },
-        enabled: isOpen,
+        refetchInterval: 30000,
     });
 
     // Mark as read mutation
@@ -90,6 +94,25 @@ export default function NotificationBell() {
         document.addEventListener('mousedown', handleClickOutside);
         return () => document.removeEventListener('mousedown', handleClickOutside);
     }, []);
+
+    // Toast a newly delivered achievement unlock (the web renders the stored
+    // Vietnamese title verbatim).
+    useEffect(() => {
+        if (!notificationsData) return;
+        const unlocks = notificationsData.filter((n) => n.type === 'achievement');
+        const maxId = unlocks.reduce((max, n) => Math.max(max, n.id), 0);
+        if (lastAchievementId.current === null) {
+            lastAchievementId.current = maxId;
+            return;
+        }
+        const newest = unlocks
+            .filter((n) => n.id > lastAchievementId.current!)
+            .sort((a, b) => a.id - b.id);
+        if (newest.length > 0) {
+            toast.success('🏆 ' + newest[newest.length - 1].title);
+            lastAchievementId.current = maxId;
+        }
+    }, [notificationsData]);
 
     const unreadCount = unreadData || 0;
     const notifications = notificationsData || [];
