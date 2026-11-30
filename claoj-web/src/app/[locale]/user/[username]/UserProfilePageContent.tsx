@@ -3,7 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useLocale, useTranslations } from 'next-intl';
 import api, { ppBreakdownApi } from '@/lib/api';
-import { UserDetail, SolvedProblem, RatingHistoryEntry, APIResponse, PPBreakdown, BlogPost, PaginatedList, UserAnalytics } from '@/types';
+import { UserDetail, SolvedProblem, RatingHistoryEntry, APIResponse, PPBreakdown, BlogPost, PaginatedList, UserAnalytics, UserStreak } from '@/types';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Badge } from '@/components/ui/Badge';
 import { PaginationBar } from '@/components/ui/PaginationBar';
@@ -131,9 +131,17 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
         enabled: ppBreakdownOpen,
     });
 
+    const { data: streak } = useQuery({
+        queryKey: ['user', username, 'streak'],
+        queryFn: async () => {
+            const res = await api.get<UserStreak>(`/user/${username}/streak`);
+            return res.data;
+        }
+    });
+
     const heatmapWeeks = useMemo(
-        () => buildHeatmapWeeks(analytics?.activity_year ?? []),
-        [analytics]
+        () => buildHeatmapWeeks(analytics?.activity_year ?? [], 5, streak?.frozen_days ?? []),
+        [analytics, streak]
     );
     const activityTotal = useMemo(
         () => (analytics?.activity_year ?? []).reduce((sum, d) => sum + d.count, 0),
@@ -203,6 +211,25 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
                                 <RatingCircle rating={user.rating} />
                                 {user.rating} · {getRankTitle(user.rating)}
                             </p>
+                        )}
+                        {streak && (
+                            <div className="mt-2 space-y-1" title={t('streakRule')}>
+                                <p className="text-sm font-semibold tabular-nums">
+                                    🔥 <span>{t('streak', { n: streak.current })}</span>
+                                    {' · '}
+                                    {t('streakBest', { n: streak.longest })}
+                                    {' · ❄ '}
+                                    {t('streakFreezes', { n: streak.freezes })}
+                                </p>
+                                {streak.state === 'paused' && (
+                                    <p className="text-xs font-medium text-muted-foreground">{t('streakPaused')}</p>
+                                )}
+                                {streak.state === 'grace' && streak.grace_until && (
+                                    <p className="text-xs font-medium text-muted-foreground">
+                                        {t('streakGrace', { date: streak.grace_until })}
+                                    </p>
+                                )}
+                            </div>
                         )}
                     </div>
                 </div>
@@ -773,11 +800,12 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
                                                                     title={dayLabel.format(new Date(`${cell.date}T00:00:00Z`))}
                                                                     className={cn(
                                                                         'w-3 h-3 rounded-sm',
-                                                                        cell.level === 0 && 'bg-muted',
-                                                                        cell.level === 1 && 'bg-primary/20',
-                                                                        cell.level === 2 && 'bg-primary/40',
-                                                                        cell.level === 3 && 'bg-primary/60',
-                                                                        cell.level === 4 && 'bg-primary'
+                                                                        cell.frozen ? 'bg-sky-300 dark:bg-sky-700' :
+                                                                            cell.level === 0 ? 'bg-muted' :
+                                                                                cell.level === 1 ? 'bg-primary/20' :
+                                                                                    cell.level === 2 ? 'bg-primary/40' :
+                                                                                        cell.level === 3 ? 'bg-primary/60' :
+                                                                                            'bg-primary'
                                                                     )}
                                                                 />
                                                             ))}
@@ -801,6 +829,8 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
                                                     />
                                                 ))}
                                                 <span>{t('more')}</span>
+                                                <span className="w-3 h-3 rounded-sm bg-sky-300 dark:bg-sky-700 ml-2" />
+                                                <span>{t('heatmapFrozen')}</span>
                                             </div>
                                         </div>
                                     )}
