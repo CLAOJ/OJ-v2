@@ -25,6 +25,7 @@ func setupContestDB(t *testing.T) *gorm.DB {
 		&models.AuthUser{}, &models.Profile{}, &models.Organization{}, &models.Language{},
 		&models.ProblemGroup{}, &models.ProblemType{}, &models.Problem{}, &models.ContestTag{},
 		&models.Contest{}, &models.ContestParticipation{}, &models.Submission{}, &models.ContestSubmission{},
+		&models.Rating{},
 	))
 	require.NoError(t, database.Migrator().DropTable("judge_contestproblem"))
 	require.NoError(t, database.Migrator().CreateTable(&models.ContestProblem{}))

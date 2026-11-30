@@ -34,6 +34,7 @@ func setupAdminDetailDB(t *testing.T) {
 		// Django auth tables, so auth.GetAccess resolves real permission rows.
 		&models.DjangoContentType{}, &models.AuthPermission{}, &models.AuthUserPermission{},
 		&models.AuthGroup{}, &models.AuthUserGroup{}, &models.AuthGroupPermission{},
+		&models.Rating{},
 	))
 	require.NoError(t, database.Migrator().DropTable("judge_contestproblem"))
 	require.NoError(t, database.Migrator().CreateTable(&models.ContestProblem{}))

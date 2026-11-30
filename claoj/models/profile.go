@@ -1,6 +1,7 @@
 // Package models mirrors the Django judge app's database schema using GORM.
 // Table names match Django's convention: judge_<modelname> (lowercase).
-// We intentionally do NOT use AutoMigrate — Django manages the schema.
+// Django-era tables are never AutoMigrated; only V2OwnedModels are (see
+// MigrateV2Owned).
 package models
 
 import "time"

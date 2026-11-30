@@ -1,5 +1,15 @@
 # Schema Audit — OJ-v2 GORM models vs. Django (`OJ/judge/models/*.py`)
 
+## 2026-12-01 — v2 now owns its own tables
+
+v1 is shutting down, so the "no DDL from v2" invariant is retired:
+`db/ddl_guard.go` and `db.RegisterDDLGuard` are deleted, and the API runs
+`models.MigrateV2Owned(db)` on start. AutoMigrate is scoped to
+`models.V2OwnedModels` (currently `rating_decay` only); Django-era tables are
+still changed only by explicit, reviewed SQL in `scripts/`. First v2-owned
+table: `rating_decay` (profile id, contest id, amount, created_at; unique
+`(user_id, contest_id)`).
+
 **Date:** 2026-07-19
 **Scope:** every GORM model in `claoj/models/*.go`, plus GORM models declared
 outside that package (`api/v2/auth/oauth_helpers.go`, `api/v2/moss.go`,

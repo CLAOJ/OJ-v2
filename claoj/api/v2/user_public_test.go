@@ -174,6 +174,82 @@ func TestProfileRating_ReturnsContestKey(t *testing.T) {
 	require.Equal(t, "Rating Contest", row["contest"])
 }
 
+// The history interleaves contest ratings and inactivity-decay rows: rating
+// rows carry the real contest rank, decay rows carry the points removed and the
+// displayed rating after the hit.
+func TestUserRatingHistory_IncludesRankAndDecay(t *testing.T) {
+	fx := setupProfileDB(t)
+	require.NoError(t, db.DB.AutoMigrate(&models.Rating{}, &models.RatingDecay{}))
+
+	rated := models.Contest{Key: "r1", Name: "Rating One", IsVisible: true,
+		EndTime: time.Date(2026, 5, 1, 12, 0, 0, 0, time.UTC)}
+	require.NoError(t, db.DB.Omit(clause.Associations).Create(&rated).Error)
+	require.NoError(t, db.DB.Create(&models.Rating{
+		UserID: fx.profile.ID, ContestID: rated.ID, ParticipationID: 1,
+		Rank: 4, RatingVal: 2400, Mean: 2400, LastRated: rated.EndTime,
+	}).Error)
+
+	skip := func(key, name string, days int, amount int) {
+		c := models.Contest{Key: key, Name: name, IsVisible: true, EndTime: rated.EndTime.AddDate(0, 0, days)}
+		require.NoError(t, db.DB.Omit(clause.Associations).Create(&c).Error)
+		require.NoError(t, db.DB.Create(&models.RatingDecay{
+			UserID: fx.profile.ID, ContestID: c.ID, Amount: amount,
+		}).Error)
+	}
+	skip("r2", "Skipped One", 1, 30)
+	skip("r3", "Skipped Two", 2, 60)
+
+	w, body := profileGet(t, 0, "/user/solver/rating", "/user/:user/rating", UserRatingHistory)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	rows := body["data"].([]any)
+	require.Len(t, rows, 3)
+
+	first := rows[0].(map[string]any)
+	require.Equal(t, "rating", first["kind"])
+	require.EqualValues(t, 4, first["rank"])
+	require.EqualValues(t, 2400, first["rating"])
+	require.EqualValues(t, 0, first["amount"])
+
+	second := rows[1].(map[string]any)
+	require.Equal(t, "decay", second["kind"])
+	require.Equal(t, "Skipped One", second["contest"])
+	require.EqualValues(t, 30, second["amount"])
+	require.EqualValues(t, 2370, second["rating"])
+	require.EqualValues(t, 0, second["rank"])
+
+	third := rows[2].(map[string]any)
+	require.Equal(t, "decay", third["kind"])
+	require.EqualValues(t, 60, third["amount"])
+	require.EqualValues(t, 2310, third["rating"])
+}
+
+// A decay row on an organization-private contest must not leak its name to a
+// viewer who cannot see the contest.
+func TestUserRatingHistory_HidesPrivateDecay(t *testing.T) {
+	fx := setupProfileDB(t)
+	require.NoError(t, db.DB.AutoMigrate(&models.Rating{}, &models.RatingDecay{}))
+
+	rated := models.Contest{Key: "r1", Name: "Rating One", IsVisible: true,
+		EndTime: time.Date(2026, 5, 1, 12, 0, 0, 0, time.UTC)}
+	require.NoError(t, db.DB.Omit(clause.Associations).Create(&rated).Error)
+	require.NoError(t, db.DB.Create(&models.Rating{
+		UserID: fx.profile.ID, ContestID: rated.ID, ParticipationID: 1,
+		Rank: 1, RatingVal: 2400, Mean: 2400, LastRated: rated.EndTime,
+	}).Error)
+	orgPrivate := models.Contest{Key: "secret", Name: "Secret Contest", IsVisible: true,
+		IsOrganizationPrivate: true, EndTime: rated.EndTime.AddDate(0, 0, 1)}
+	require.NoError(t, db.DB.Omit(clause.Associations).Create(&orgPrivate).Error)
+	require.NoError(t, db.DB.Create(&models.RatingDecay{
+		UserID: fx.profile.ID, ContestID: orgPrivate.ID, Amount: 30,
+	}).Error)
+
+	w, body := profileGet(t, 0, "/user/solver/rating", "/user/:user/rating", UserRatingHistory)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	rows := body["data"].([]any)
+	require.Len(t, rows, 1)
+	require.Equal(t, "rating", rows[0].(map[string]any)["kind"])
+}
+
 func TestProfileAnalytics_YearHeatmap(t *testing.T) {
 	fx := setupProfileDB(t)
 	// The endpoint keys days in UTC, so the fixture does too. Noon keeps the

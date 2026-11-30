@@ -12,8 +12,9 @@ import (
 var DB *gorm.DB
 
 // Connect opens the GORM connection to MySQL using the configured DSN.
-// The schema is 100% owned by Django migrations (OJ repo). OJ-v2 must NEVER
-// execute DDL — no AutoMigrate, no CREATE/ALTER/DROP. Rows only.
+// Django-era tables are still owned by Django migrations; v2 creates only the
+// tables in models.V2OwnedModels (see models.MigrateV2Owned). Never AutoMigrate
+// a Django model.
 func Connect() {
 	cfg := config.C.Database
 	if cfg.DSN == "" {
@@ -40,8 +41,6 @@ func Connect() {
 	sqlDB, _ := DB.DB()
 	sqlDB.SetMaxIdleConns(10)
 	sqlDB.SetMaxOpenConns(100)
-
-	RegisterDDLGuard(DB)
 
 	log.Println("db: connected successfully")
 }

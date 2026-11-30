@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"sort"
 	"strings"
 	"time"
 
@@ -257,6 +258,8 @@ func UserSolvedProblems(c *gin.Context) {
 }
 
 // UserRatingHistory – GET /api/v2/user/:user/rating
+// Rating entries carry the contest rank; decay entries (missed rated contests)
+// carry the points removed and the displayed rating after that hit.
 func UserRatingHistory(c *gin.Context) {
 	username := c.Param("user")
 	var profile models.Profile
@@ -267,25 +270,59 @@ func UserRatingHistory(c *gin.Context) {
 		return
 	}
 
-	var history []struct {
+	type historyEntry struct {
+		Kind       string    `json:"kind"`
 		Date       time.Time `json:"date"`
 		Rating     int       `json:"rating"`
 		Contest    string    `json:"contest"`
 		ContestKey string    `json:"contest_key"`
+		Rank       int       `json:"rank"`
+		Amount     int       `json:"amount"`
 	}
-	// Scope the rating history to contests the viewer may see, so an
+
+	// Scope both kinds to contests the viewer may see, so an
 	// organization-private contest's name is not revealed on a participant's
 	// public profile.
-	ratingVisExpr, ratingVisArgs := auth.VisibleContestFilterFor(c, "jc")
+	visExpr, visArgs := auth.VisibleContestFilterFor(c, "jc")
+
+	var entries []historyEntry
 	db.DB.Table("judge_rating").
-		Select("judge_rating.last_rated as date, judge_rating.rating, jc.name as contest, jc.key as contest_key").
+		Select("'rating' as kind, judge_rating.last_rated as date, judge_rating.rating, jc.name as contest, jc.key as contest_key, judge_rating.rank").
 		Joins("JOIN judge_contest jc ON jc.id = judge_rating.contest_id").
 		Where("judge_rating.user_id = ?", profile.ID).
-		Where(ratingVisExpr, ratingVisArgs...).
-		Order("judge_rating.last_rated ASC").
-		Scan(&history)
+		Where(visExpr, visArgs...).
+		Scan(&entries)
 
-	c.JSON(http.StatusOK, apiList(history))
+	var decays []historyEntry
+	db.DB.Table("rating_decay").
+		Select("'decay' as kind, jc.end_time as date, jc.name as contest, jc.key as contest_key, rating_decay.amount").
+		Joins("JOIN judge_contest jc ON jc.id = rating_decay.contest_id").
+		Where("rating_decay.user_id = ?", profile.ID).
+		Where(visExpr, visArgs...).
+		Scan(&decays)
+	entries = append(entries, decays...)
+
+	sort.SliceStable(entries, func(i, j int) bool { return entries[i].Date.Before(entries[j].Date) })
+
+	// A decay entry's rating is the last real rating minus every decay applied
+	// since it; competing in a rated contest resets both. Rows before the first
+	// visible rating have nothing to subtract from, so they are dropped.
+	lastReal, decayed := 0, 0
+	kept := entries[:0]
+	for _, e := range entries {
+		if e.Kind == "rating" {
+			lastReal, decayed = e.Rating, 0
+		} else {
+			if lastReal == 0 {
+				continue
+			}
+			decayed += e.Amount
+			e.Rating = lastReal - decayed
+		}
+		kept = append(kept, e)
+	}
+
+	c.JSON(http.StatusOK, apiList(kept))
 }
 
 // UserPPBreakdown – GET /api/v2/user/:user/pp-breakdown

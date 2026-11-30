@@ -144,7 +144,16 @@ func (s *ContestService) GetContest(req GetContestRequest) (*ContestDetailRespon
 		return nil, err
 	}
 
-	return &ContestDetailResponse{ContestProfile: contestToProfile(contest), Problems: problems}, nil
+	var ratedCount int64
+	if err := db.DB.Model(&models.Rating{}).Where("contest_id = ?", contest.ID).Count(&ratedCount).Error; err != nil {
+		return nil, err
+	}
+
+	return &ContestDetailResponse{
+		ContestProfile: contestToProfile(contest),
+		Problems:       problems,
+		Rated:          ratedCount > 0,
+	}, nil
 }
 
 // CreateContest creates a new contest.

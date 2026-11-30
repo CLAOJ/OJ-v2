@@ -229,6 +229,9 @@ type ListContestsResponse struct {
 type ContestDetailResponse struct {
 	ContestProfile
 	Problems []ContestProblemInfo `json:"problems"`
+	// Rated reports whether the contest already has judge_rating rows (the
+	// admin button says Rate vs Re-rate).
+	Rated bool `json:"rated"`
 }
 
 // DisqualifyParticipationRequest holds the parameters for disqualifying a participation.
