@@ -431,7 +431,9 @@ export default function HomePageContent({ initial }: { initial?: HomeInitial }) 
                                     <div className="text-xs text-muted-foreground">
                                         {t.rich('endsInCountdown', {
                                             countdown: getTimeRemaining(contest.end_time),
-                                            highlight: (chunks) => <span className="text-yellow-400 font-mono">{chunks}</span>
+                                            // The countdown is now in the SSR HTML too; its
+                                            // server value is already a second stale.
+                                            highlight: (chunks) => <span className="text-yellow-400 font-mono" suppressHydrationWarning>{chunks}</span>
                                         })}
                                     </div>
                                 </div>
