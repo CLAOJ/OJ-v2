@@ -31,6 +31,7 @@ import { cn, getRankColor } from '@/lib/utils';
 import { RatingCircle } from '@/components/ui/RatingCircle';
 import { formatCountdown } from '@/lib/countdown';
 import { formatDuration } from '@/lib/date';
+import { splitContests } from '@/lib/homeContests';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
 import { UserLinks } from '@/components/ui/UserLinks';
@@ -43,7 +44,9 @@ dayjs.extend(relativeTime);
 
 const BLOG_PAGE_SIZE = 5;
 
-export default function HomePageContent() {
+export type HomeInitial = { posts: BlogPost[] | null; contests: Contest[] | null };
+
+export default function HomePageContent({ initial }: { initial?: HomeInitial }) {
     const t = useTranslations('Home');
     const tUsers = useTranslations('Users');
     const tBlog = useTranslations('Blog');
@@ -80,35 +83,25 @@ export default function HomePageContent() {
             if (lastPage.data.length < BLOG_PAGE_SIZE) return undefined;
             return lastPage.page + 1;
         },
-        initialPageParam: 1
+        initialPageParam: 1,
+        // Anonymous SSR data: stale on arrival, so mount still refetches with the
+        // viewer's own vote state.
+        initialData: initial?.posts
+            ? { pages: [{ data: initial.posts, page: 1 }], pageParams: [1] }
+            : undefined,
     });
 
     // Flatten infinite query data
     const posts = postsData?.pages.flatMap(page => page.data) || [];
 
-    // Fetch ongoing contests (the API has no status filter; it returns
-    // { results } sorted by recency — filter by time window client-side)
-    const { data: ongoingContests } = useQuery({
-        queryKey: ['ongoing-contests'],
+    // One request, split by time window client-side (the API has no status filter).
+    const { data: contests } = useQuery({
+        queryKey: ['home-contests'],
         queryFn: async () => {
             const res = await api.get<{ results: Contest[] }>('/contests?page_size=100');
-            const now = Date.now();
-            return (res.data.results || []).filter(ct =>
-                new Date(ct.start_time).getTime() <= now && now <= new Date(ct.end_time).getTime()
-            ).slice(0, 5);
-        }
-    });
-
-    // Fetch upcoming contests
-    const { data: upcomingContests } = useQuery({
-        queryKey: ['upcoming-contests'],
-        queryFn: async () => {
-            const res = await api.get<{ results: Contest[] }>('/contests?page_size=100');
-            const now = Date.now();
-            return (res.data.results || []).filter(ct =>
-                new Date(ct.start_time).getTime() > now
-            ).slice(0, 5);
-        }
+            return res.data.results || [];
+        },
+        initialData: initial?.contests ?? undefined,
     });
 
     // Fetch top users by rating (limit 10). The API sorts server-side
@@ -192,6 +185,10 @@ export default function HomePageContent() {
         const timer = setInterval(() => setNow(dayjs()), 1000);
         return () => clearInterval(timer);
     }, []);
+
+    // Split against the ticking clock (not Date.now()) so a contest that starts
+    // or ends while the page is open moves lists, and render stays pure.
+    const { ongoing: ongoingContests, upcoming: upcomingContests } = splitContests(contests ?? [], now.valueOf());
 
     const formatContestTime = (startTime: string, endTime: string) =>
         formatDuration(dayjs(endTime).diff(dayjs(startTime)), 3);
@@ -434,7 +431,9 @@ export default function HomePageContent() {
                                     <div className="text-xs text-muted-foreground">
                                         {t.rich('endsInCountdown', {
                                             countdown: getTimeRemaining(contest.end_time),
-                                            highlight: (chunks) => <span className="text-yellow-400 font-mono">{chunks}</span>
+                                            // The countdown is now in the SSR HTML too; its
+                                            // server value is already a second stale.
+                                            highlight: (chunks) => <span className="text-yellow-400 font-mono" suppressHydrationWarning>{chunks}</span>
                                         })}
                                     </div>
                                 </div>

@@ -8,6 +8,7 @@ import rehypeRaw from 'rehype-raw';
 import 'katex/dist/katex.min.css';
 import { normalizeDmojMarkdown } from '@/lib/markdown';
 import Spoiler from '@/components/common/Spoiler';
+import { MarkdownImage } from '@/components/common/markdownImage';
 import { cn } from '@/lib/utils';
 
 interface MarkdownProps {
@@ -31,6 +32,7 @@ const components: Components = {
         if (hasSpoilerClass(className)) return <Spoiler>{children}</Spoiler>;
         return <blockquote {...props}>{children}</blockquote>;
     },
+    img: MarkdownImage,
 };
 
 export default function Markdown({ content, safe, className }: MarkdownProps) {

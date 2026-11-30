@@ -2,6 +2,8 @@ import { NextIntlClientProvider } from 'next-intl';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { messagesFor } from '@/i18n/scope';
 import type { Metadata } from 'next';
+import { fetchPublic } from '@/lib/serverFetch';
+import type { BlogPost, Contest } from '@/types';
 import HomePageContent from './HomePageContent';
 
 const SITE_URL = process.env.SITE_URL || 'https://claoj.edu.vn';
@@ -28,10 +30,16 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 export default async function HomePage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   const messages = await messagesFor(locale, ["Admin.banner", "Admin.dashboard.newProblem", "Admin.dashboard.newContest", "Admin.nav.tickets"]);
+  // Server-render the feed's first screen so it paints before hydration. A slow
+  // or dead API leaves both null and the client fetches as it always did.
+  const [blogs, contests] = await Promise.all([
+    fetchPublic<{ data: BlogPost[] }>('/blogs?page_size=5&page=1'),
+    fetchPublic<{ results: Contest[] }>('/contests?page_size=100'),
+  ]);
 
   return (
     <NextIntlClientProvider locale={locale} messages={messages}>
-      <HomePageContent />
+      <HomePageContent initial={{ posts: blogs.data?.data ?? null, contests: contests.data?.results ?? null }} />
     </NextIntlClientProvider>
   );
 }
