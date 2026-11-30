@@ -136,88 +136,97 @@ func rateContest(tx *gorm.DB, c models.Contest) ([]uint, error) {
 	if err := query.Find(&participations).Error; err != nil {
 		return nil, err
 	}
+
+	userIDs := make([]uint, len(participations))
 	if len(participations) == 0 {
 		log.Printf("jobs: no eligible participants for contest %d", c.ID)
-		return nil, nil
-	}
+	} else {
+		n := len(participations)
+		ranking := make([]float64, n)
+		oldMeans := make([]float64, n)
+		timesRanked := make([]int, n)
 
-	n := len(participations)
-	userIDs := make([]uint, n)
-	ranking := make([]float64, n)
-	oldMeans := make([]float64, n)
-	timesRanked := make([]int, n)
-
-	// Calculate ranking (averaging ties)
-	rank := 0.0
-	delta := 0
-	for i := 0; i < n; i++ {
-		if i > 0 && (participations[i].Score != participations[i-1].Score ||
-			participations[i].Cumtime != participations[i-1].Cumtime ||
-			participations[i].Tiebreaker != participations[i-1].Tiebreaker) {
-			for j := i - delta; j < i; j++ {
-				ranking[j] = rank + float64(delta-1)/2.0
+		// Calculate ranking (averaging ties)
+		rank := 0.0
+		delta := 0
+		for i := 0; i < n; i++ {
+			if i > 0 && (participations[i].Score != participations[i-1].Score ||
+				participations[i].Cumtime != participations[i-1].Cumtime ||
+				participations[i].Tiebreaker != participations[i-1].Tiebreaker) {
+				for j := i - delta; j < i; j++ {
+					ranking[j] = rank + float64(delta-1)/2.0
+				}
+				rank += float64(delta)
+				delta = 0
 			}
-			rank += float64(delta)
-			delta = 0
+			delta++
+			userIDs[i] = participations[i].UserID
 		}
-		delta++
-		userIDs[i] = participations[i].UserID
-	}
-	for j := n - delta; j < n; j++ {
-		ranking[j] = rank + float64(delta-1)/2.0
-	}
+		for j := n - delta; j < n; j++ {
+			ranking[j] = rank + float64(delta-1)/2.0
+		}
 
-	// Fetch historical data: only contests that ended before this one, so a
-	// re-rate of an old contest never sees the future.
-	historicalPs := make([][]float64, n)
-	for i, uid := range userIDs {
-		var lastRating models.Rating
-		err := tx.Joins("JOIN judge_contest jc ON jc.id = judge_rating.contest_id").
-			Where("judge_rating.user_id = ? AND jc.end_time < ?", uid, c.EndTime).
-			Order("jc.end_time DESC, judge_rating.id DESC").First(&lastRating).Error
-		if err != nil {
-			if err == gorm.ErrRecordNotFound {
-				oldMeans[i] = scoring.MeanInit
-				timesRanked[i] = 0
+		// Fetch historical data: only contests that ended before this one, so a
+		// re-rate of an old contest never sees the future.
+		historicalPs := make([][]float64, n)
+		for i, uid := range userIDs {
+			var lastRating models.Rating
+			err := tx.Joins("JOIN judge_contest jc ON jc.id = judge_rating.contest_id").
+				Where("judge_rating.user_id = ? AND jc.end_time < ?", uid, c.EndTime).
+				Order("jc.end_time DESC, judge_rating.id DESC").First(&lastRating).Error
+			if err != nil {
+				if err == gorm.ErrRecordNotFound {
+					oldMeans[i] = scoring.MeanInit
+					timesRanked[i] = 0
+				} else {
+					return nil, err
+				}
 			} else {
-				return nil, err
+				oldMeans[i] = lastRating.Mean
+				var count int64
+				tx.Model(&models.Rating{}).
+					Joins("JOIN judge_contest jc ON jc.id = judge_rating.contest_id").
+					Where("judge_rating.user_id = ? AND jc.end_time < ?", uid, c.EndTime).
+					Count(&count)
+				timesRanked[i] = int(count)
 			}
-		} else {
-			oldMeans[i] = lastRating.Mean
-			var count int64
+
+			var history []float64
 			tx.Model(&models.Rating{}).
 				Joins("JOIN judge_contest jc ON jc.id = judge_rating.contest_id").
 				Where("judge_rating.user_id = ? AND jc.end_time < ?", uid, c.EndTime).
-				Count(&count)
-			timesRanked[i] = int(count)
+				Order("jc.end_time DESC").Pluck("judge_rating.performance", &history)
+			historicalPs[i] = history
 		}
 
-		var history []float64
-		tx.Model(&models.Rating{}).
-			Joins("JOIN judge_contest jc ON jc.id = judge_rating.contest_id").
-			Where("judge_rating.user_id = ? AND jc.end_time < ?", uid, c.EndTime).
-			Order("jc.end_time DESC").Pluck("judge_rating.performance", &history)
-		historicalPs[i] = history
-	}
+		newRatings, newMeans, newPerformances := scoring.RecalculateRatings(ranking, oldMeans, timesRanked, historicalPs)
 
-	newRatings, newMeans, newPerformances := scoring.RecalculateRatings(ranking, oldMeans, timesRanked, historicalPs)
-
-	for i := 0; i < n; i++ {
-		r := models.Rating{
-			UserID:          userIDs[i],
-			ContestID:       c.ID,
-			ParticipationID: participations[i].ID,
-			Rank:            int(math.Round(ranking[i])) + 1,
-			RatingVal:       newRatings[i],
-			Mean:            newMeans[i],
-			Performance:     newPerformances[i],
-			LastRated:       c.EndTime,
-		}
-		if err := tx.Create(&r).Error; err != nil {
-			return nil, err
+		for i := 0; i < n; i++ {
+			r := models.Rating{
+				UserID:          userIDs[i],
+				ContestID:       c.ID,
+				ParticipationID: participations[i].ID,
+				Rank:            int(math.Round(ranking[i])) + 1,
+				RatingVal:       newRatings[i],
+				Mean:            newMeans[i],
+				Performance:     newPerformances[i],
+				LastRated:       c.EndTime,
+			}
+			if err := tx.Create(&r).Error; err != nil {
+				return nil, err
+			}
 		}
 	}
-	return userIDs, nil
+
+	rated := make(map[uint]bool, len(userIDs))
+	for _, id := range userIDs {
+		rated[id] = true
+	}
+	decayed, err := applyDecay(tx, c, rated)
+	if err != nil {
+		return nil, err
+	}
+	return append(userIDs, decayed...), nil
 }
 
 // refreshDisplayedRating writes judge_profile.rating = the real rating of the
