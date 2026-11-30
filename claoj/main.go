@@ -55,6 +55,9 @@ func main() {
 	} else {
 		log.Printf("warning: JUDGE_NAME unset; judge online status is not synced")
 	}
+	// Daily streaks: hourly replay of the rows that can change without a solve,
+	// the first-run backfill, and the 20:00 local reminder.
+	go jobs.RunStreakSweepLoop(context.Background(), time.Hour)
 
 	events.InitHub()
 	go bridge.WatchSubmissions(2 * time.Second) // v1-graded submissions, while v1 shares the DB

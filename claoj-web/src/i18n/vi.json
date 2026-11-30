@@ -845,7 +845,14 @@
     "language": "Ngôn ngữ",
     "tests": "Test",
     "viewAllBlogs": "Xem tất cả",
-    "leaderboard": "Bảng xếp hạng"
+    "leaderboard": "Bảng xếp hạng",
+    "streak": "Chuỗi {n} ngày",
+    "streakBest": "dài nhất {n}",
+    "streakFreezes": "{n} lượt đóng băng",
+    "streakPaused": "Tạm dừng — bạn đã giải hết bài",
+    "streakGrace": "Có bài mới! Được miễn đến {date}",
+    "streakRule": "Mỗi ngày giải một bài công khai chưa từng giải. Mỗi 7 ngày liên tiếp được 1 lượt đóng băng (tối đa 2) để bù một ngày bỏ lỡ.",
+    "heatmapFrozen": "Đóng băng"
   },
   "Common": {
     "loading": "Đang tải...",
@@ -942,7 +949,11 @@
     "next": "Tiếp",
     "performance": "Phong độ",
     "volatility": "Độ biến động",
-    "progress": "Tiến bộ"
+    "progress": "Tiến bộ",
+    "tabRating": "Rating",
+    "tabStreak": "Chuỗi ngày",
+    "currentStreak": "Hiện tại",
+    "bestStreak": "Dài nhất"
   },
   "problem": {
     "editorial": "Lời giải",
@@ -1420,6 +1431,8 @@
     "webSubmissionResultsDesc": "Hiện thông báo trên web khi bài nộp của bạn được chấm xong",
     "webContestStartDesc": "Hiện thông báo trên web khi kỳ thi bạn đã đăng ký sắp bắt đầu",
     "webTicketRepliesDesc": "Hiện thông báo trên web khi báo cáo của bạn có phản hồi mới",
+    "streakReminder": "Nhắc tôi lúc 20:00 nếu chuỗi ngày sắp mất",
+    "streakReminderDesc": "Một thông báo trên web lúc 20:00 nếu hôm nay bạn chưa giải bài mới.",
     "downloadYourData": "Tải dữ liệu của bạn",
     "dataExportDesc": "Xuất toàn bộ dữ liệu cá nhân của bạn, bao gồm bài nộp, bình luận, bài đăng blog và các kỳ thi đã tham gia.",
     "exportIncludesTitle": "Bản xuất dữ liệu của bạn bao gồm:",

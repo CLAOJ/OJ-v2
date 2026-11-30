@@ -407,9 +407,34 @@ export interface UserAnalytics {
     username: string;
     activity: UserActivityDay[];
     activity_year: UserActivityDay[];
-    streak_days: number;
+    active_days: number;
     performance_points: number;
     contribution_points: number;
+}
+
+/** GET /user/:username/streak */
+export interface UserStreak {
+    current: number;
+    longest: number;
+    freezes: number;
+    state: 'normal' | 'paused' | 'grace';
+    grace_until: string | null;
+    solved_today: boolean;
+    frozen_days: string[];
+}
+
+export interface StreakLeaderboardEntry {
+    rank: number;
+    username: string;
+    current: number;
+    longest: number;
+}
+
+export interface StreakLeaderboardResponse {
+    total: number;
+    page: number;
+    limit: number;
+    data: StreakLeaderboardEntry[];
 }
 
 export interface RatingHistoryEntry {

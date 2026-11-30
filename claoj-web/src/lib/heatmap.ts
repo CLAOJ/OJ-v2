@@ -13,6 +13,8 @@ export interface HeatmapDay {
 export interface HeatmapCell extends HeatmapDay {
     /** 0 (no activity) to `levels - 1` (busiest day). */
     level: number;
+    /** Set only on a day a streak freeze covered. */
+    frozen?: boolean;
 }
 
 /** Seven cells, Sunday first; null pads the first and last week. */
@@ -32,15 +34,16 @@ export function weekdayOf(date: string): number {
  * missing day would shift every later cell. Upgrade to date-keyed padding if
  * the API ever returns sparse days.
  */
-export function buildHeatmapWeeks(days: HeatmapDay[], levels = 5): HeatmapWeek[] {
+export function buildHeatmapWeeks(days: HeatmapDay[], levels = 5, frozen: string[] = []): HeatmapWeek[] {
     if (days.length === 0) return [];
     const max = Math.max(1, ...days.map(d => d.count));
+    const frozenDays = new Set(frozen);
     const weeks: HeatmapWeek[] = [];
     let week: HeatmapWeek = new Array(weekdayOf(days[0].date)).fill(null);
 
     for (const day of days) {
         const level = day.count === 0 ? 0 : Math.max(1, Math.ceil((day.count / max) * (levels - 1)));
-        week.push({ ...day, level });
+        week.push({ ...day, level, ...(frozenDays.has(day.date) ? { frozen: true } : {}) });
         if (week.length === 7) {
             weeks.push(week);
             week = [];

@@ -13,6 +13,7 @@ interface NotificationPreferences {
     web_on_submission_result?: boolean;
     web_on_contest_start?: boolean;
     web_on_ticket_reply?: boolean;
+    web_on_streak_reminder?: boolean;
 }
 
 const ToggleSwitch = ({ label, description, checked, onChange }: {
@@ -58,6 +59,7 @@ export default function NotificationSettingsTab() {
         web_on_submission_result?: boolean;
         web_on_contest_start?: boolean;
         web_on_ticket_reply?: boolean;
+        web_on_streak_reminder?: boolean;
     }>({
         queryKey: ['notifications', 'preferences'],
         queryFn: async () => {
@@ -137,6 +139,12 @@ export default function NotificationSettingsTab() {
                         description={t('webTicketRepliesDesc')}
                         checked={preferences?.web_on_ticket_reply ?? true}
                         onChange={(val) => updatePreferences({ web_on_ticket_reply: val })}
+                    />
+                    <ToggleSwitch
+                        label={t('streakReminder')}
+                        description={t('streakReminderDesc')}
+                        checked={preferences?.web_on_streak_reminder ?? true}
+                        onChange={(val) => updatePreferences({ web_on_streak_reminder: val })}
                     />
                 </div>
             </section>

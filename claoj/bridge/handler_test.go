@@ -39,7 +39,7 @@ func setupEventDB(t *testing.T) *models.Judge {
 	require.NoError(t, database.AutoMigrate(
 		&models.Judge{}, &models.Problem{}, &models.Profile{},
 		&models.Submission{}, &models.SubmissionTestCase{},
-		&models.Language{}, &models.RuntimeVersion{},
+		&models.Language{}, &models.RuntimeVersion{}, &models.UserStreak{},
 	))
 	db.DB = database
 
@@ -219,6 +219,22 @@ func TestEvent_GradingEndRecalculatesHiddenSubmissions(t *testing.T) {
 			require.Equal(t, 0, p.ProblemCount)
 		})
 	}
+}
+
+// An AC on a public problem refreshes the submitter's streak row; the same
+// graded submission on a hidden problem does not.
+func TestEvent_GradingEndRefreshesStreak(t *testing.T) {
+	setupEventDB(t)
+	require.NoError(t, db.DB.Model(&models.Problem{}).Where("id = 1").Update("is_public", true).Error)
+
+	r := newEventRouter()
+	require.Equal(t, http.StatusNoContent, post(t, r, judgeName, "secret", Packet{"name": "grading-begin", "submission-id": 7}))
+	require.Equal(t, http.StatusNoContent, post(t, r, judgeName, "secret", acceptedCases()))
+	require.Equal(t, http.StatusNoContent, post(t, r, judgeName, "secret", Packet{"name": "grading-end", "submission-id": 7}))
+
+	var row models.UserStreak
+	require.NoError(t, db.DB.Where("user_id = ?", 1).First(&row).Error)
+	require.Equal(t, 1, row.Current)
 }
 
 func TestEvent_CompileMessageKeepsGrading(t *testing.T) {

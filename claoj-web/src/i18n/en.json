@@ -845,7 +845,14 @@
     "language": "Language",
     "tests": "Tests",
     "viewAllBlogs": "View all",
-    "leaderboard": "Leaderboard"
+    "leaderboard": "Leaderboard",
+    "streak": "{n}-day streak",
+    "streakBest": "best {n}",
+    "streakFreezes": "{n} freezes",
+    "streakPaused": "Paused — you've solved every problem",
+    "streakGrace": "New problems! Grace until {date}",
+    "streakRule": "Solve one public problem you haven't solved before each day. A 7-day run earns a freeze (max 2) that covers a missed day.",
+    "heatmapFrozen": "Frozen"
   },
   "Common": {
     "loading": "Loading...",
@@ -942,7 +949,11 @@
     "next": "Next",
     "performance": "Performance",
     "volatility": "Volatility",
-    "progress": "Progress"
+    "progress": "Progress",
+    "tabRating": "Rating",
+    "tabStreak": "Streaks",
+    "currentStreak": "Current",
+    "bestStreak": "Best"
   },
   "problem": {
     "editorial": "Editorial",
@@ -1420,6 +1431,8 @@
     "webSubmissionResultsDesc": "Show web notification when your submission is graded",
     "webContestStartDesc": "Show web notification when a contest you joined is about to start",
     "webTicketRepliesDesc": "Show web notification when a ticket receives a reply",
+    "streakReminder": "Remind me at 20:00 if my streak is at risk",
+    "streakReminderDesc": "One web notification at 20:00 when you have not solved a new problem that day.",
     "downloadYourData": "Download Your Data",
     "dataExportDesc": "Export all your personal data including submissions, comments, blog posts, and contest participations.",
     "exportIncludesTitle": "What's included in your export:",
