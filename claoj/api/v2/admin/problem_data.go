@@ -359,7 +359,7 @@ func handleCustomFileUploads(customCheckerData, customGraderData, customHeaderDa
 
 // adminProblemDataUploadForm handles the admin data page's multipart uploads:
 // type=single appends one test case from the input/output fields; type=batch
-// replaces all test cases with those in a .zip or in loose .in/.out/.ans files.
+// replaces all test cases with those in a .zip or in loose .in/.inp/.out/.ans files.
 func adminProblemDataUploadForm(c *gin.Context, problem models.Problem) {
 	form, err := c.MultipartForm()
 	if err != nil {
@@ -532,12 +532,12 @@ func archiveFromForm(form *multipart.Form) (*utils.ProblemDataArchive, error) {
 					return nil, errors.New("upload one .zip on its own, not with other files")
 				}
 				return utils.ExtractZIP(data)
-			case strings.HasSuffix(name, ".in"):
+			case utils.IsTestInput(name):
 				inputs++
-			case strings.HasSuffix(name, ".out"), strings.HasSuffix(name, ".ans"), strings.HasSuffix(name, ".expect"):
+			case utils.IsTestOutput(name):
 				outputs++
 			default:
-				return nil, fmt.Errorf("unsupported file %q: use .zip, .in, .out or .ans", fh.Filename)
+				return nil, fmt.Errorf("unsupported file %q: use .zip, .in/.inp, .out or .ans", fh.Filename)
 			}
 			loose[name] = data
 		}

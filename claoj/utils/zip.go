@@ -118,8 +118,7 @@ func ExtractZIP(zipData []byte) (*ProblemDataArchive, error) {
 		}
 
 		// Test case files - look for .in and .out pairs
-		if strings.HasSuffix(base, ".in") || strings.HasSuffix(base, ".out") ||
-			strings.HasSuffix(base, ".ans") || strings.HasSuffix(base, ".expect") {
+		if IsTestInput(base) || IsTestOutput(base) {
 			// Store in OtherFiles for later pairing
 			result.OtherFiles[f.path] = f.data
 		}
@@ -129,6 +128,18 @@ func ExtractZIP(zipData []byte) (*ProblemDataArchive, error) {
 	result.TestCases = PairTestCases(result.OtherFiles)
 
 	return result, nil
+}
+
+// IsTestInput reports whether name is a test input file (.in, or Themis-style .inp).
+func IsTestInput(name string) bool {
+	name = strings.ToLower(name)
+	return strings.HasSuffix(name, ".in") || strings.HasSuffix(name, ".inp")
+}
+
+// IsTestOutput reports whether name is a test answer file.
+func IsTestOutput(name string) bool {
+	name = strings.ToLower(name)
+	return strings.HasSuffix(name, ".out") || strings.HasSuffix(name, ".ans") || strings.HasSuffix(name, ".expect")
 }
 
 // PairTestCases matches input and output files into test case pairs.
@@ -149,8 +160,8 @@ func PairTestCases(files map[string][]byte) []TestCaseFile {
 
 	for path, data := range files {
 		base := strings.ToLower(filepath.Base(path))
-		isInput := strings.HasSuffix(base, ".in")
-		isOutput := strings.HasSuffix(base, ".out") || strings.HasSuffix(base, ".ans") || strings.HasSuffix(base, ".expect")
+		isInput := IsTestInput(base)
+		isOutput := IsTestOutput(base)
 
 		if !isInput && !isOutput {
 			continue

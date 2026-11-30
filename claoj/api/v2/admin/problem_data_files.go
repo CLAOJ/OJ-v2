@@ -111,7 +111,7 @@ func AdminProblemDataFileContent(c *gin.Context) {
 		".cpp": true, ".cc": true, ".h": true, ".hpp": true,
 		".py": true, ".java": true, ".js": true, ".ts": true,
 		".json": true, ".xml": true, ".md": true,
-		".in": true, ".out": true, ".ans": true, ".expect": true,
+		".in": true, ".inp": true, ".out": true, ".ans": true, ".expect": true,
 	}
 
 	if textExts[ext] || ext == "" {

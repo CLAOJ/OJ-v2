@@ -39,3 +39,17 @@ func TestExtractZIP_EnforcesLimits(t *testing.T) {
 		t.Fatal("archive over the entry limit was accepted")
 	}
 }
+
+// Themis-style archives (TEST01/TEST01.INP + .OUT) must pair like .in/.out.
+func TestExtractZIP_ThemisInp(t *testing.T) {
+	a, err := ExtractZIP(makeZip(t, map[string]int{
+		"TEST01/TEST01.INP": 1, "TEST01/TEST01.OUT": 2,
+		"TEST02/TEST02.INP": 3, "TEST02/TEST02.OUT": 4,
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(a.TestCases) != 2 || a.TestCases[1].InputName != "TEST02.INP" || a.TestCases[1].OutputName != "TEST02.OUT" {
+		t.Fatalf("got %+v", a.TestCases)
+	}
+}

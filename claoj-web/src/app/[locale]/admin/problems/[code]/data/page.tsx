@@ -467,7 +467,7 @@ function TestCasesTab({
                             <input
                                 type="file"
                                 multiple
-                                accept=".zip,.in,.out,.ans"
+                                accept=".zip,.in,.inp,.out,.ans"
                                 onChange={(e) => onBatchUpload(e, subtaskPoints)}
                                 className="hidden"
                                 id="batch-upload"
