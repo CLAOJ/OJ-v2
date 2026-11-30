@@ -177,14 +177,15 @@ func AdminProblemCreate(c *gin.Context) {
 // the organization onto the object (v1 ProblemCreateOrganization: organization
 // private, organizations = [org], caller is an author, date = now).
 func createProblemFromInput(c *gin.Context, input adminProblemCreateInput, org *models.Organization, callerProfileID uint) {
+	// v1 ProblemCreate / ProblemCreateOrganization: the creator is always an
+	// author, so an edit_own_problem holder can edit what they just created.
 	authorIDs := input.AuthorIDs
-	if len(authorIDs) == 0 && callerProfileID != 0 {
-		authorIDs = []uint{callerProfileID} // the creator, unless others were picked
+	if callerProfileID != 0 {
+		authorIDs = withProfileID(authorIDs, callerProfileID)
 	}
 	if org != nil {
 		input.IsOrganizationPrivate = true
 		input.OrganizationIDs = []uint{org.ID}
-		authorIDs = withProfileID(authorIDs, callerProfileID)
 		if input.Date == nil {
 			now := time.Now()
 			input.Date = &now

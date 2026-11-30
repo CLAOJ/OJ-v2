@@ -105,7 +105,8 @@ func TestAdminProblemCreate_V1Fields(t *testing.T) {
 	require.Equal(t, []any{float64(org.ID)}, got["organization_ids"])
 	require.Equal(t, []any{float64(banned.ID)}, got["banned_user_ids"])
 	require.EqualValues(t, suggester.ID, got["suggester_id"])
-	require.Equal(t, []any{float64(author.ID)}, got["author_ids"])
+	// v1 ProblemCreate: the creator (profile 1, the caller) is always added.
+	require.ElementsMatch(t, []any{float64(1), float64(author.ID)}, got["author_ids"])
 	require.Equal(t, []any{float64(curator.ID)}, got["curator_ids"])
 	require.Equal(t, []any{float64(tester.ID)}, got["tester_ids"])
 

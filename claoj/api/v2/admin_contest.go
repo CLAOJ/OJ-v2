@@ -212,7 +212,8 @@ func AdminContestCreate(c *gin.Context) {
 		c.JSON(http.StatusForbidden, apiUserError("you do not have permission to make this contest visible"))
 		return
 	}
-	createContestFromInput(c, input, nil, 0)
+	callerProfileID, _ := auth.CurrentProfileID(c)
+	createContestFromInput(c, input, nil, callerProfileID)
 }
 
 // createContestFromInput validates and inserts a contest. A non-nil org forces
@@ -223,11 +224,15 @@ func createContestFromInput(c *gin.Context, input adminContestCreateInput, org *
 		return
 	}
 
+	// v1 CreateContest / ContestCreateOrganization: the creator is always an
+	// author, so an edit_own_contest holder can edit what they just created.
 	authorIDs := input.AuthorIDs
+	if callerProfileID != 0 {
+		authorIDs = withProfileID(authorIDs, callerProfileID)
+	}
 	if org != nil {
 		input.IsOrganizationPrivate = true
 		input.OrganizationIDs = []uint{org.ID}
-		authorIDs = withProfileID(authorIDs, callerProfileID)
 	}
 
 	// Parse timestamps
