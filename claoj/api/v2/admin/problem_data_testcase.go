@@ -44,7 +44,9 @@ func AdminProblemDataDeleteTestCase(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{"message": "test case deleted"})
+	resp := judgeSync(problem)
+	resp["message"] = "test case deleted"
+	c.JSON(http.StatusOK, resp)
 }
 
 // TestCaseReorderRequest - PATCH /api/v2/admin/problem/:code/data/reorder
@@ -95,7 +97,9 @@ func AdminProblemDataReorder(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{"message": "test cases reordered"})
+	resp := judgeSync(problem)
+	resp["message"] = "test cases reordered"
+	c.JSON(http.StatusOK, resp)
 }
 
 // TestCaseContentResponse - GET /api/v2/admin/problem/:code/data/testcase/:id/content
@@ -254,5 +258,7 @@ func AdminProblemDataTestCaseUpdate(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{"message": "test case updated"})
+	resp := judgeSync(problem)
+	resp["message"] = "test case updated"
+	c.JSON(http.StatusOK, resp)
 }

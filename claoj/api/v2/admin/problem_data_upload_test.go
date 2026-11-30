@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"fmt"
+	"io"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -11,10 +12,12 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/CLAOJ/claoj/config"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
+	"gopkg.in/yaml.v3"
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -133,4 +136,70 @@ func TestAdminProblemDataUpload_BatchRejectsUnpaired(t *testing.T) {
 	require.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
 	w = postForm(t, r, map[string]string{"type": "batch"}, map[string][]byte{"evil.sh": []byte("x")})
 	require.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
+}
+
+// Uploads must reach the judges: v1-format archive + init.yml under the
+// problem data root, keeping v1 files and non-case keys like the checker.
+func TestAdminProblemDataUpload_SyncsJudgeData(t *testing.T) {
+	r := setupUploadTest(t)
+	root, _ := filepath.Abs("problems")
+	oldRoot := config.C.App.ProblemDataRoot
+	config.C.App.ProblemDataRoot = root
+	t.Cleanup(func() { config.C.App.ProblemDataRoot = oldRoot })
+
+	// A v1 problem: archive with a nested case, checker in init.yml, DB row.
+	dir := filepath.Join(root, "P1")
+	require.NoError(t, os.MkdirAll(dir, 0o755))
+	var zbuf bytes.Buffer
+	zw := zip.NewWriter(&zbuf)
+	for name, data := range map[string]string{"t/1.inp": "old in", "t/1.out": "old out"} {
+		f, _ := zw.Create(name)
+		f.Write([]byte(data))
+	}
+	zw.Close()
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "old.zip"), zbuf.Bytes(), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "init.yml"), []byte("archive: old.zip\nchecker: checker_x.py\ntest_cases:\n- {in: t/1.inp, out: t/1.out, points: 5}\n"), 0o644))
+	var p models.Problem
+	require.NoError(t, db.DB.Where("code = ?", "P1").First(&p).Error)
+	five := 5
+	require.NoError(t, db.DB.Create(&models.ProblemTestCase{DatasetID: p.ID, Order: 1, Type: "C", Points: &five, InputFile: "t/1.inp", OutputFile: "t/1.out"}).Error)
+
+	w := postForm(t, r, map[string]string{"type": "single", "input": "new in", "output": "new out"}, nil)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	require.Contains(t, w.Body.String(), `"judge_synced":true`)
+
+	var init struct {
+		Archive   string `yaml:"archive"`
+		Checker   string `yaml:"checker"`
+		TestCases []struct {
+			In, Out string
+			Points  int
+		} `yaml:"test_cases"`
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, "init.yml"))
+	require.NoError(t, err)
+	require.NoError(t, yaml.Unmarshal(raw, &init))
+	require.Equal(t, "P1_v2.zip", init.Archive)
+	require.Equal(t, "checker_x.py", init.Checker, "non-case keys are kept")
+	require.Len(t, init.TestCases, 2)
+	require.Equal(t, 5, init.TestCases[0].Points)
+	require.Equal(t, 1, init.TestCases[1].Points)
+
+	zr, err := zip.OpenReader(filepath.Join(dir, "P1_v2.zip"))
+	require.NoError(t, err)
+	defer zr.Close()
+	got := map[string]string{}
+	for _, f := range zr.File {
+		rc, _ := f.Open()
+		b, _ := io.ReadAll(rc)
+		rc.Close()
+		got[f.Name] = string(b)
+	}
+	require.Equal(t, "old in", got["t/1.inp"], "v1 files carried over from the old archive")
+	require.Equal(t, "new in", got[init.TestCases[1].In])
+	require.Equal(t, "new out", got[init.TestCases[1].Out])
+
+	var pd models.ProblemData
+	require.NoError(t, db.DB.Where("problem_id = ?", p.ID).First(&pd).Error)
+	require.Equal(t, "P1/P1_v2.zip", pd.Zipfile)
 }

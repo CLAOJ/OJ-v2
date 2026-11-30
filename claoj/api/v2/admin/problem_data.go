@@ -4,15 +4,16 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
-	"net/http"
 	"io"
 	"mime/multipart"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
 
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
+	"github.com/CLAOJ/claoj/problemdata"
 	"github.com/CLAOJ/claoj/utils"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -203,10 +204,9 @@ func AdminProblemDataUpload(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{
-		"message": "problem data updated successfully",
-		"problem": problemCode,
-	})
+	resp := judgeSync(problem)
+	resp["message"], resp["problem"] = "problem data updated successfully", problemCode
+	c.JSON(http.StatusOK, resp)
 }
 
 func handleZipUpload(tx *gorm.DB, zipData, testCaseDir string, problemID uint, checker, checkerArgs, dataDir, grader, graderArgs string) error {
@@ -241,7 +241,7 @@ func saveArchive(tx *gorm.DB, archive *utils.ProblemDataArchive, testCaseDir str
 			return err
 		}
 
-		points := 0
+		points := 1 // v1 refuses a case without points; 0 would score nothing
 		testCase := models.ProblemTestCase{
 			DatasetID:   problemID,
 			Order:       i,
@@ -408,7 +408,7 @@ func adminProblemDataUploadForm(c *gin.Context, problem models.Problem) {
 			if err := os.WriteFile(filepath.Join(testCaseDir, out), []byte(output), 0600); err != nil {
 				return err
 			}
-			points := 0
+			points := 1 // v1 refuses a case without points; 0 would score nothing
 			return tx.Create(&models.ProblemTestCase{
 				DatasetID: problem.ID, Order: maxOrder + 1, Type: "C", Points: &points,
 				InputFile: in, OutputFile: out, Checker: pd.Checker, CheckerArgs: pd.CheckerArgs,
@@ -432,7 +432,9 @@ func adminProblemDataUploadForm(c *gin.Context, problem models.Problem) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"message": "problem data updated successfully", "problem": problem.Code})
+	resp := judgeSync(problem)
+	resp["message"], resp["problem"] = "problem data updated successfully", problem.Code
+	c.JSON(http.StatusOK, resp)
 }
 
 // archiveFromForm reads a batch upload: one .zip, or loose test files paired
@@ -473,4 +475,61 @@ func archiveFromForm(form *multipart.Form) (*utils.ProblemDataArchive, error) {
 		return nil, fmt.Errorf("need matching input and output files, got %d inputs and %d outputs", inputs, outputs)
 	}
 	return &utils.ProblemDataArchive{TestCases: utils.PairTestCases(loose)}, nil
+}
+
+// syncJudgeData publishes the problem's test cases to the judges' data root
+// (archive + init.yml, as v1 does) and records the archive in
+// judge_problemdata.zipfile. Files come from v2's data dir, falling back to
+// the problem's current archive for cases that came from v1.
+func syncJudgeData(problem models.Problem) error {
+	var rows []models.ProblemTestCase
+	if err := db.DB.Where("dataset_id = ?", problem.ID).Order("`order` ASC").Find(&rows).Error; err != nil {
+		return err
+	}
+	cases := make([]problemdata.Case, 0, len(rows))
+	for _, r := range rows {
+		if r.Type != "C" {
+			return errors.New("batched test data must be edited on the v1 site")
+		}
+		points := 1
+		if r.Points != nil && *r.Points > 0 {
+			points = *r.Points
+		}
+		cases = append(cases, problemdata.Case{In: r.InputFile, Out: r.OutputFile, Points: points, Pretest: r.IsPretest})
+	}
+	if len(cases) == 0 {
+		return nil // nothing a judge could run; leave the old data in place
+	}
+
+	old, _ := problemdata.Open(problem.Code)
+	if old != nil {
+		defer old.Close()
+	}
+	localDir := filepath.Clean(filepath.Join("data", "problems", problem.Code, "testcase"))
+	read := func(name string) ([]byte, error) {
+		if p := filepath.Join(localDir, name); strings.HasPrefix(p, localDir+string(os.PathSeparator)) {
+			if data, err := os.ReadFile(p); err == nil {
+				return data, nil
+			}
+		}
+		if old != nil {
+			return old.Bytes(name)
+		}
+		return nil, os.ErrNotExist
+	}
+	archive, err := problemdata.Write(problem.Code, cases, read)
+	if err != nil {
+		return err
+	}
+	return db.DB.Model(&models.ProblemData{}).Where("problem_id = ?", problem.ID).
+		Update("zipfile", problem.Code+"/"+archive).Error
+}
+
+// judgeSync runs syncJudgeData and reports the outcome in the response
+// fields: test data changes are saved either way, the sync is best effort.
+func judgeSync(problem models.Problem) gin.H {
+	if err := syncJudgeData(problem); err != nil {
+		return gin.H{"judge_synced": false, "judge_sync_error": err.Error()}
+	}
+	return gin.H{"judge_synced": true}
 }
