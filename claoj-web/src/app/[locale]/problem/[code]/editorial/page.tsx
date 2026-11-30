@@ -20,11 +20,14 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { locale, code } = await params;
 
-  const { missing } = await fetchSolution(code);
+  const { data: solution, missing } = await fetchSolution(code);
   await notFoundForGuest(missing);
 
   const { data: problem } = await fetchProblem(code);
-  return pageMetadata(locale, 'editorial', `/problem/${code}/editorial`, editorialMetaValues(code, problem?.name));
+  const meta = await pageMetadata(locale, 'editorial', `/problem/${code}/editorial`, editorialMetaValues(code, problem?.name));
+  // Not public yet (API 403) or the API failed: the server HTML has no editorial
+  // text, so keep the empty shell out of the index.
+  return solution ? meta : { ...meta, robots: { index: false, follow: true } };
 }
 
 export default async function ProblemEditorialPage({

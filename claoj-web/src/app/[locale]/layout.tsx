@@ -17,7 +17,7 @@ import Navbar from "@/components/layout/Navbar";
 import { NameStyles } from "@/components/providers/NameStyles";
 import { ImpersonationBanner } from "@/components/admin/ImpersonationBanner";
 import Footer from "@/components/layout/Footer";
-import { DEFAULT_SEO, SITE_URL, TITLE_TEMPLATE, generateWebSiteJsonLd, generateOrganizationJsonLd } from '@/lib/seo';
+import { SITE_URL, TITLE_TEMPLATE, generateWebSiteJsonLd, generateOrganizationJsonLd } from '@/lib/seo';
 import JsonLd from '@/components/seo/JsonLd';
 import { Toaster } from 'sonner';
 import { cookies } from 'next/headers';

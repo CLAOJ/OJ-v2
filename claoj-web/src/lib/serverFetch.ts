@@ -8,10 +8,11 @@ import { parseLeadingId } from '@/utils/route';
 export type Fetched<T> = { data: T | null; missing: boolean };
 
 // Anonymous SSR fetch for a public page. Any failure other than a 404 (outage,
-// 5xx) must leave missing false: a 404 here would deindex a real page.
+// 5xx, timeout) must leave missing false: a 404 here would deindex a real page.
+// The timeout bounds TTFB when the API hangs; the client then fetches as before.
 export async function fetchPublic<T>(path: string): Promise<Fetched<T>> {
   try {
-    const res = await api.get(path);
+    const res = await api.get(path, { timeout: 5000 });
     return { data: res.data, missing: false };
   } catch (error) {
     const status = (error as { response?: { status?: number } })?.response?.status;
