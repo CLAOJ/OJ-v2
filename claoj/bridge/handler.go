@@ -6,6 +6,7 @@ import (
 	"log"
 	"time"
 
+	"github.com/CLAOJ/claoj/achievement"
 	v2 "github.com/CLAOJ/claoj/api/v2"
 	"github.com/CLAOJ/claoj/contest_format"
 	"github.com/CLAOJ/claoj/db"
@@ -259,6 +260,15 @@ func onGradingEnd(subID uint) error {
 	if worstStatus == "AC" && sub.Problem.IsPublic && !sub.Problem.IsOrganizationPrivate {
 		if _, err := streak.Refresh(db.DB, sub.UserID, time.Now()); err != nil {
 			log.Printf("bridge: streak refresh for profile %d: %v", sub.UserID, err)
+		}
+	}
+	// Achievement hooks are best-effort too: a broken rule must not fail
+	// grading or leave the submission ungraded.
+	if worstStatus == "AC" {
+		if err := achievement.Check(db.DB, sub.UserID, achievement.EventAC{
+			ProfileID: sub.UserID, ProblemID: sub.ProblemID,
+		}, true); err != nil {
+			log.Printf("bridge: achievement check for profile %d: %v", sub.UserID, err)
 		}
 	}
 

@@ -5,6 +5,7 @@ import (
 	"log"
 	"time"
 
+	"github.com/CLAOJ/claoj/achievement"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/streak"
 )
@@ -14,10 +15,17 @@ import (
 func RunStreakSweepLoop(ctx context.Context, every time.Duration) {
 	ticker := time.NewTicker(every)
 	defer ticker.Stop()
+	// A restart still covers the contests that ended in the last interval.
+	lastRun := time.Now().Add(-every)
 	for {
-		if err := streak.Sweep(db.DB, time.Now()); err != nil {
+		now := time.Now()
+		if err := streak.Sweep(db.DB, now); err != nil {
 			log.Printf("jobs: streak sweep: %v", err)
 		}
+		if err := achievement.Sweep(db.DB, now, lastRun); err != nil {
+			log.Printf("jobs: achievement sweep: %v", err)
+		}
+		lastRun = now
 		select {
 		case <-ctx.Done():
 			return

@@ -8,6 +8,7 @@ import (
 	"math"
 	"time"
 
+	"github.com/CLAOJ/claoj/achievement"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/CLAOJ/claoj/scoring"
@@ -79,7 +80,7 @@ func RateFrom(database *gorm.DB, contestID uint) error {
 		ids[i] = seq[i].ID
 	}
 
-	return database.Transaction(func(tx *gorm.DB) error {
+	err := database.Transaction(func(tx *gorm.DB) error {
 		// Everyone holding a row we are about to delete needs their displayed
 		// rating recomputed, even if this run gives them nothing back: a profile
 		// must never keep a rating that no row backs any more.
@@ -130,6 +131,25 @@ func RateFrom(database *gorm.DB, contestID uint) error {
 		}
 		return nil
 	})
+	if err != nil {
+		return err
+	}
+
+	// Achievement checks are best-effort: a broken rule never fails rating.
+	for _, c := range seq {
+		var ids []uint
+		if err := database.Model(&models.Rating{}).Where("contest_id = ?", c.ID).
+			Distinct().Pluck("user_id", &ids).Error; err != nil {
+			log.Printf("jobs: achievement check contest %d: %v", c.ID, err)
+			continue
+		}
+		for _, id := range ids {
+			if err := achievement.Check(database, id, achievement.EventRated{ContestID: c.ID}, true); err != nil {
+				log.Printf("jobs: achievement check profile %d contest %d: %v", id, c.ID, err)
+			}
+		}
+	}
+	return nil
 }
 
 // rateContest runs Elo-MMR for one contest and writes its judge_rating rows,

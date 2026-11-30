@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/CLAOJ/claoj/achievement"
 	"github.com/CLAOJ/claoj/api"
 	v2 "github.com/CLAOJ/claoj/api/v2"
 	authHandlers "github.com/CLAOJ/claoj/api/v2/auth"
@@ -29,6 +30,9 @@ func main() {
 	if db.DB != nil {
 		if err := models.MigrateV2Owned(db.DB); err != nil {
 			log.Fatalf("db: migrate v2 tables: %v", err)
+		}
+		if err := achievement.Seed(db.DB); err != nil {
+			log.Fatalf("db: seed achievements: %v", err)
 		}
 	}
 	cache.Connect() // exits if Redis is unreachable

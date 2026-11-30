@@ -2209,3 +2209,70 @@ export interface RuntimeMatrix {
     languages: { id: number; name: string }[];
     cells: RuntimeMatrixCell[];
 }
+
+// ============================================================
+// ACHIEVEMENTS
+// ============================================================
+
+/** GET /user/:username/achievements — one tile per visible achievement. */
+export interface AchievementItem {
+    key: string;
+    name: string;
+    description: string;
+    icon: string;
+    colour: string;
+    levels: number[];
+    level: number;
+    unlocked_at: string | null;
+    value: number;
+    next_threshold: number | null;
+    rarity: number;
+    rarity_by_level: number[];
+    hidden: boolean;
+}
+
+export interface UserAchievementsResponse {
+    items: AchievementItem[];
+    hidden_remaining: number;
+    featured: string[];
+}
+
+export interface AdminAchievement {
+    id: number;
+    key: string;
+    builtin: boolean;
+    kind: 'builtin' | 'manual' | 'template';
+    template: string;
+    params: Record<string, number> | null;
+    name_vi: string;
+    name_en: string;
+    desc_vi: string;
+    desc_en: string;
+    icon: string;
+    colour: string;
+    hidden: boolean;
+    active: boolean;
+    levels: number[];
+    holders: number[];
+    created_at: string;
+}
+
+export interface AdminAchievementListResponse {
+    data: AdminAchievement[];
+}
+
+export interface AdminAchievementCreateRequest {
+    name_vi: string;
+    name_en: string;
+    desc_vi?: string;
+    desc_en?: string;
+    icon?: string;
+    colour?: string;
+    hidden?: boolean;
+    active?: boolean;
+    kind: 'manual' | 'template';
+    template?: string;
+    params?: Record<string, number>;
+}
+
+export type AdminAchievementUpdateRequest = Partial<AdminAchievementCreateRequest>;

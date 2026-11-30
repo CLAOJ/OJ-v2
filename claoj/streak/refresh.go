@@ -3,8 +3,10 @@ package streak
 import (
 	"encoding/json"
 	"fmt"
+	"log"
 	"time"
 
+	"github.com/CLAOJ/claoj/achievement"
 	"github.com/CLAOJ/claoj/models"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -47,6 +49,11 @@ func Refresh(db *gorm.DB, profileID uint, now time.Time) (Result, error) {
 		LastSolveDay: dayTime(res.LastSolveDay),
 		FrozenDays:   string(raw),
 	}
+	var prevLongest int
+	if e := db.Model(&models.UserStreak{}).Select("COALESCE(longest, 0)").
+		Where("user_id = ?", profileID).Limit(1).Row().Scan(&prevLongest); e != nil {
+		prevLongest = 0
+	}
 	err = db.Clauses(clause.OnConflict{
 		Columns: []clause.Column{{Name: "user_id"}},
 		DoUpdates: clause.AssignmentColumns([]string{
@@ -54,6 +61,13 @@ func Refresh(db *gorm.DB, profileID uint, now time.Time) (Result, error) {
 			"grace_until", "last_solve_day", "frozen_days", "updated_at",
 		}),
 	}).Create(&row).Error
+	// Only a new record can unlock streak achievements; a best-effort hook, so
+	// a broken rule never fails the streak cache.
+	if err == nil && res.Longest > prevLongest {
+		if aerr := achievement.Check(db, profileID, achievement.EventStreak{ProfileID: profileID}, true); aerr != nil {
+			log.Printf("streak: achievement check for profile %d: %v", profileID, aerr)
+		}
+	}
 	return res, err
 }
 

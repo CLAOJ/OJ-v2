@@ -1,0 +1,87 @@
+'use client';
+
+import { useTranslations } from 'next-intl';
+import type { AchievementItem } from '@/types';
+import { achievementIcon } from './icons';
+import { formatRarity, isRare, toRoman } from '@/lib/achievements';
+import { cn } from '@/lib/utils';
+
+function levelLabel(item: AchievementItem): string {
+    if (item.levels.length === 0) return '';
+    return toRoman(item.level || 1);
+}
+
+/** Badge grid: unlocked in colour, locked greyed with a progress bar. */
+export function AchievementGrid({ items, hiddenRemaining }: { items: AchievementItem[]; hiddenRemaining: number }) {
+    const t = useTranslations('achievements');
+
+    return (
+        <div className="space-y-4">
+            {items.length === 0 ? (
+                <p className="text-center text-muted-foreground italic py-12 border border-dashed rounded-md bg-muted/20">
+                    {t('noneUnlocked')}
+                </p>
+            ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+                    {items.map((item) => {
+                        const Icon = achievementIcon(item.icon);
+                        const unlocked = item.level > 0;
+                        const next = item.next_threshold;
+                        const progress = next && next > 0 ? Math.min(100, Math.round((item.value / next) * 100)) : 100;
+                        const rare = isRare(item.rarity);
+                        const byLevel = item.rarity_by_level.length
+                            ? item.rarity_by_level.map((pct, i) => `${toRoman(i + 1)} ${formatRarity(pct)}`).join(' · ')
+                            : undefined;
+                        return (
+                            <div
+                                key={item.key}
+                                title={byLevel}
+                                className={cn(
+                                    'flex gap-3 rounded-md border p-3 transition-colors',
+                                    unlocked ? 'bg-card' : 'bg-muted/20 opacity-70'
+                                )}
+                                style={unlocked ? { borderColor: item.colour } : undefined}
+                            >
+                                <div
+                                    className={cn('shrink-0 w-12 h-12 rounded-md flex items-center justify-center border', !unlocked && 'grayscale')}
+                                    style={{ color: unlocked ? item.colour : undefined, borderColor: unlocked ? item.colour : undefined }}
+                                >
+                                    <Icon size={26} />
+                                </div>
+                                <div className="min-w-0 flex-1 space-y-1">
+                                    <div className="flex items-center gap-2">
+                                        <p className="text-sm font-semibold truncate">{item.name}</p>
+                                        {item.levels.length > 0 && unlocked && (
+                                            <span className="text-xs font-bold tabular-nums" style={{ color: item.colour }}>
+                                                {levelLabel(item)}
+                                            </span>
+                                        )}
+                                    </div>
+                                    <p className="text-xs text-muted-foreground line-clamp-2">{item.description}</p>
+                                    {!unlocked && next != null && (
+                                        <div className="space-y-1">
+                                            <div className="h-1.5 rounded-full bg-muted overflow-hidden">
+                                                <div className="h-full rounded-full bg-primary" style={{ width: `${progress}%` }} />
+                                            </div>
+                                            <p className="text-[11px] text-muted-foreground tabular-nums">
+                                                {t('progress', { value: item.value, next })}
+                                            </p>
+                                        </div>
+                                    )}
+                                    <p className={cn('text-[11px] font-medium', rare ? 'text-amber-500' : 'text-muted-foreground')}>
+                                        {t('rarity', { pct: formatRarity(item.rarity) })}
+                                    </p>
+                                </div>
+                            </div>
+                        );
+                    })}
+                </div>
+            )}
+            {hiddenRemaining > 0 && (
+                <p className="text-sm text-muted-foreground border border-dashed rounded-md bg-muted/20 px-3 py-2">
+                    🔒 {t('hiddenRemaining', { n: hiddenRemaining })}
+                </p>
+            )}
+        </div>
+    );
+}

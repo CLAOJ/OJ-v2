@@ -5,7 +5,10 @@ import "gorm.io/gorm"
 // V2OwnedModels lists the tables v2 creates and alters itself. Django-era
 // tables are never in this list — except notification_preference, which v2
 // owns (the spec's call) so its new columns live here rather than in scripts/.
-var V2OwnedModels = []any{&RatingDecay{}, &UserStreak{}, &NotificationPreference{}}
+var V2OwnedModels = []any{
+	&RatingDecay{}, &UserStreak{}, &NotificationPreference{},
+	&Achievement{}, &UserAchievement{}, &FeaturedAchievement{},
+}
 
 // MigrateV2Owned creates or updates the v2-owned tables.
 func MigrateV2Owned(db *gorm.DB) error {

@@ -3,12 +3,16 @@
 import { useQuery } from '@tanstack/react-query';
 import { useLocale, useTranslations } from 'next-intl';
 import api, { ppBreakdownApi } from '@/lib/api';
-import { UserDetail, SolvedProblem, RatingHistoryEntry, APIResponse, PPBreakdown, BlogPost, PaginatedList, UserAnalytics, UserStreak } from '@/types';
+import { UserDetail, SolvedProblem, RatingHistoryEntry, APIResponse, PPBreakdown, BlogPost, PaginatedList, UserAnalytics, UserStreak, UserAchievementsResponse } from '@/types';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { AchievementGrid } from '@/components/achievements/AchievementGrid';
+import { FeaturedBadges } from '@/components/achievements/FeaturedBadges';
+import { useAuth } from '@/components/providers/AuthProvider';
 import { Badge } from '@/components/ui/Badge';
 import { PaginationBar } from '@/components/ui/PaginationBar';
 import { buildHeatmapWeeks } from '@/lib/heatmap';
 import { use, useMemo, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import {
     User as UserIcon,
     MapPin,
@@ -70,7 +74,12 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
     const t = useTranslations('Users');
     const pt = useTranslations('Problems');
     const locale = useLocale();
-    const [activeTab, setActiveTab] = useState<'solved' | 'rating' | 'about' | 'organizations' | 'blogs'>('solved');
+    const { user: viewer } = useAuth();
+    const searchParams = useSearchParams();
+    const [activeTab, setActiveTab] = useState<'solved' | 'rating' | 'about' | 'organizations' | 'blogs' | 'achievements'>(
+        // Deep link from an unlock notification: /user/NAME?tab=achievements.
+        searchParams.get('tab') === 'achievements' ? 'achievements' : 'solved'
+    );
     const [ratingView, setRatingView] = useState<'chart' | 'table'>('chart');
     const [ppBreakdownOpen, setPpBreakdownOpen] = useState(false);
     const [blogPage, setBlogPage] = useState(1);
@@ -135,6 +144,14 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
         queryKey: ['user', username, 'streak'],
         queryFn: async () => {
             const res = await api.get<UserStreak>(`/user/${username}/streak`);
+            return res.data;
+        }
+    });
+
+    const { data: achievements, isLoading: achievementsLoading } = useQuery({
+        queryKey: ['user', username, 'achievements'],
+        queryFn: async () => {
+            const res = await api.get<UserAchievementsResponse>(`/user/${username}/achievements`);
             return res.data;
         }
     });
@@ -288,11 +305,20 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
 
             {/* Right Content Area */}
             <div className="flex-1 space-y-6">
+                {achievements && (
+                    <FeaturedBadges
+                        username={user.username}
+                        items={achievements.items}
+                        featured={achievements.featured}
+                        isOwner={viewer?.username === user.username}
+                    />
+                )}
                 {/* Tabs Navigation */}
                 <div className="flex bg-card border p-1 rounded-md shadow-sm sticky top-4 z-10 overflow-x-auto no-scrollbar whitespace-nowrap">
                     {[
                         { id: 'solved', label: t('solvedProblems'), icon: CheckCircle2 },
                         { id: 'rating', label: t('ratingHistory'), icon: TrendingUp },
+                        { id: 'achievements', label: t('achievements'), icon: Award },
                         { id: 'blogs', label: t('blogs'), icon: Newspaper },
                         { id: 'organizations', label: t('organizations'), icon: Shield },
                         { id: 'about', label: t('about'), icon: Info },
@@ -480,6 +506,36 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
                                         </div>
                                     ) : (
                                         <p className="text-center text-muted-foreground italic py-12 border border-dashed rounded-md bg-muted/20">{t('noProblemsSolved')}</p>
+                                    )}
+                                </div>
+                            </motion.div>
+                        )}
+
+                        {activeTab === 'achievements' && (
+                            <motion.div
+                                key="achievements"
+                                initial={{ opacity: 0, y: 10 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                exit={{ opacity: 0, y: -10 }}
+                                className="space-y-6"
+                            >
+                                <div className="bg-card border rounded-md p-4 shadow-sm">
+                                    <h3 className="text-xl font-semibold tracking-tight mb-6 flex items-center gap-2">
+                                        {t('achievements')}
+                                        {achievements && (
+                                            <Badge variant="secondary" className="font-medium">
+                                                {achievements.items.filter((item) => item.level > 0).length}
+                                            </Badge>
+                                        )}
+                                    </h3>
+                                    {achievementsLoading ? (
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+                                            {Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-24 w-full rounded-md" />)}
+                                        </div>
+                                    ) : achievements ? (
+                                        <AchievementGrid items={achievements.items} hiddenRemaining={achievements.hidden_remaining} />
+                                    ) : (
+                                        <p className="text-center text-muted-foreground italic py-12">{t('noProblemsSolved')}</p>
                                     )}
                                 </div>
                             </motion.div>
