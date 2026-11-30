@@ -7,6 +7,8 @@ import { adminProblemDataApi, adminProblemApi } from '@/lib/adminApi';
 import { ArrowLeft, Database, Upload, Trash2, Edit2, FileText, Check, X, Loader2, Eye, GitCompare } from 'lucide-react';
 import { Link } from '@/navigation';
 import { useState, useCallback } from 'react';
+import { toast } from 'sonner';
+import { apiErrorMessage } from '@/lib/apiError';
 import { cn } from '@/lib/utils';
 import { motion, AnimatePresence } from 'framer-motion';
 import { FilesTab, ConfigTab, PdfTab } from '@/components/admin/problem-data';
@@ -89,7 +91,9 @@ export default function ProblemDataPage() {
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['problem-data', code] });
             setNewTestCase({ input: '', output: '' });
-        }
+            toast.success(t('problemData.uploadSucceeded'));
+        },
+        onError: (err: unknown) => toast.error(apiErrorMessage(err, t('problemData.uploadFailed')))
     });
 
     const updateTestCaseMutation = useMutation({
@@ -153,6 +157,7 @@ export default function ProblemDataPage() {
         }
 
         uploadMutation.mutate(formData);
+        e.target.value = ''; // let the same files be picked again
     }, [uploadMutation]);
 
     const handleSaveTestCaseContent = useCallback((data: string) => {
@@ -438,7 +443,7 @@ function TestCasesTab({
                             <input
                                 type="file"
                                 multiple
-                                accept=".zip,.in,.out"
+                                accept=".zip,.in,.out,.ans"
                                 onChange={onBatchUpload}
                                 className="hidden"
                                 id="batch-upload"

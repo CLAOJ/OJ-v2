@@ -2031,6 +2031,8 @@
       "uploadTestCaseButton": "Tải lên test",
       "dragDropHint": "Nhấp để chọn tệp hoặc kéo thả vào đây",
       "uploadingFilesMsg": "Đang tải tệp lên...",
+      "uploadSucceeded": "Đã tải dữ liệu test lên",
+      "uploadFailed": "Tải lên thất bại",
       "testCaseNumber": "Test #{order}",
       "idLabel": "ID: {id}",
       "inputOutputFiles": "Dữ liệu vào: {input} | Dữ liệu ra: {output}",

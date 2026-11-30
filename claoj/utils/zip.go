@@ -126,13 +126,13 @@ func ExtractZIP(zipData []byte) (*ProblemDataArchive, error) {
 	}
 
 	// Third pass: pair test cases
-	result.TestCases = pairTestCases(result.OtherFiles)
+	result.TestCases = PairTestCases(result.OtherFiles)
 
 	return result, nil
 }
 
-// pairTestCases matches input and output files into test case pairs.
-func pairTestCases(files map[string][]byte) []TestCaseFile {
+// PairTestCases matches input and output files into test case pairs.
+func PairTestCases(files map[string][]byte) []TestCaseFile {
 	type candidate struct {
 		path    string
 		data    []byte

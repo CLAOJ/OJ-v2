@@ -2031,6 +2031,8 @@
       "uploadTestCaseButton": "Upload Test Case",
       "dragDropHint": "Click to select files or drag and drop",
       "uploadingFilesMsg": "Uploading files...",
+      "uploadSucceeded": "Test data uploaded",
+      "uploadFailed": "Upload failed",
       "testCaseNumber": "Test Case #{order}",
       "idLabel": "ID: {id}",
       "inputOutputFiles": "Input: {input} | Output: {output}",

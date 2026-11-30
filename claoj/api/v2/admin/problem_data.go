@@ -5,8 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"io"
+	"mime/multipart"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
@@ -125,6 +128,11 @@ func AdminProblemDataUpload(c *gin.Context) {
 		return
 	}
 
+	if strings.HasPrefix(c.ContentType(), "multipart/") {
+		adminProblemDataUploadForm(c, problem)
+		return
+	}
+
 	var req AdminProblemDataUploadRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -211,7 +219,11 @@ func handleZipUpload(tx *gorm.DB, zipData, testCaseDir string, problemID uint, c
 	if err != nil {
 		return fmt.Errorf("failed to extract zip: %w", err)
 	}
+	return saveArchive(tx, archive, testCaseDir, problemID, checker, checkerArgs, dataDir, grader, graderArgs)
+}
 
+// saveArchive replaces the problem's test cases with the archive's.
+func saveArchive(tx *gorm.DB, archive *utils.ProblemDataArchive, testCaseDir string, problemID uint, checker, checkerArgs, dataDir, grader, graderArgs string) error {
 	// Delete existing test cases
 	if err := tx.Where("dataset_id = ?", problemID).Delete(&models.ProblemTestCase{}).Error; err != nil {
 		return err
@@ -342,4 +354,121 @@ func handleCustomFileUploads(customCheckerData, customGraderData, customHeaderDa
 			os.WriteFile(filepath.Join(dataDir, "custom_header.h"), data, 0600)
 		}
 	}
+}
+
+// adminProblemDataUploadForm handles the admin data page's multipart uploads:
+// type=single appends one test case from the input/output fields; type=batch
+// replaces all test cases with those in a .zip or in loose .in/.out/.ans files.
+func adminProblemDataUploadForm(c *gin.Context, problem models.Problem) {
+	form, err := c.MultipartForm()
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid form: " + err.Error()})
+		return
+	}
+	var pd models.ProblemData
+	if err := db.DB.Where("problem_id = ?", problem.ID).First(&pd).Error; errors.Is(err, gorm.ErrRecordNotFound) {
+		pd = models.ProblemData{ProblemID: problem.ID, Checker: "standard", Grader: "standard"}
+		if err := db.DB.Create(&pd).Error; err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "database error"})
+			return
+		}
+	} else if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "database error"})
+		return
+	}
+	dataDir := filepath.Join("data", "problems", problem.Code)
+	testCaseDir := filepath.Join(dataDir, "testcase")
+	if err := os.MkdirAll(testCaseDir, 0755); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	switch c.PostForm("type") {
+	case "single":
+		input, output := c.PostForm("input"), c.PostForm("output")
+		if strings.TrimSpace(input) == "" || strings.TrimSpace(output) == "" {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "input and output are required"})
+			return
+		}
+		err = db.DB.Transaction(func(tx *gorm.DB) error {
+			var maxOrder int
+			tx.Model(&models.ProblemTestCase{}).Where("dataset_id = ?", problem.ID).Select("COALESCE(MAX(`order`), 0)").Scan(&maxOrder)
+			n := maxOrder + 1
+			for ; ; n++ { // skip names already on disk
+				if _, err := os.Stat(filepath.Join(testCaseDir, fmt.Sprintf("%d.in", n))); os.IsNotExist(err) {
+					break
+				}
+			}
+			in, out := fmt.Sprintf("%d.in", n), fmt.Sprintf("%d.out", n)
+			if err := os.WriteFile(filepath.Join(testCaseDir, in), []byte(input), 0600); err != nil {
+				return err
+			}
+			if err := os.WriteFile(filepath.Join(testCaseDir, out), []byte(output), 0600); err != nil {
+				return err
+			}
+			points := 0
+			return tx.Create(&models.ProblemTestCase{
+				DatasetID: problem.ID, Order: maxOrder + 1, Type: "C", Points: &points,
+				InputFile: in, OutputFile: out, Checker: pd.Checker, CheckerArgs: pd.CheckerArgs,
+			}).Error
+		})
+	case "batch":
+		var archive *utils.ProblemDataArchive
+		archive, err = archiveFromForm(form)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+		err = db.DB.Transaction(func(tx *gorm.DB) error {
+			return saveArchive(tx, archive, testCaseDir, problem.ID, pd.Checker, pd.CheckerArgs, dataDir, pd.Grader, pd.GraderArgs)
+		})
+	default:
+		c.JSON(http.StatusBadRequest, gin.H{"error": "type must be single or batch"})
+		return
+	}
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "problem data updated successfully", "problem": problem.Code})
+}
+
+// archiveFromForm reads a batch upload: one .zip, or loose test files paired
+// by the number in their names.
+func archiveFromForm(form *multipart.Form) (*utils.ProblemDataArchive, error) {
+	loose := map[string][]byte{}
+	var inputs, outputs int
+	for _, headers := range form.File {
+		for _, fh := range headers {
+			f, err := fh.Open()
+			if err != nil {
+				return nil, err
+			}
+			data, err := io.ReadAll(f)
+			f.Close()
+			if err != nil {
+				return nil, err
+			}
+			name := strings.ToLower(filepath.Base(fh.Filename))
+			switch {
+			case strings.HasSuffix(name, ".zip"):
+				if len(form.File) > 1 {
+					return nil, errors.New("upload one .zip on its own, not with other files")
+				}
+				return utils.ExtractZIP(data)
+			case strings.HasSuffix(name, ".in"):
+				inputs++
+			case strings.HasSuffix(name, ".out"), strings.HasSuffix(name, ".ans"), strings.HasSuffix(name, ".expect"):
+				outputs++
+			default:
+				return nil, fmt.Errorf("unsupported file %q: use .zip, .in, .out or .ans", fh.Filename)
+			}
+			loose[name] = data
+		}
+	}
+	// PairTestCases pairs by sorted position, so unequal counts would silently shift pairs.
+	if inputs == 0 || inputs != outputs {
+		return nil, fmt.Errorf("need matching input and output files, got %d inputs and %d outputs", inputs, outputs)
+	}
+	return &utils.ProblemDataArchive{TestCases: utils.PairTestCases(loose)}, nil
 }
