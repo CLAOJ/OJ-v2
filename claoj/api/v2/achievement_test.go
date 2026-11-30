@@ -19,6 +19,8 @@ import (
 
 func setupAchievementAPI(t *testing.T) {
 	t.Helper()
+	achievementBackfillAsync = false
+	t.Cleanup(func() { achievementBackfillAsync = true })
 	setupAdminUserCreateDB(t)
 	require.NoError(t, db.DB.AutoMigrate(
 		&models.ProblemGroup{}, &models.Problem{}, &models.Submission{}, &models.ProblemType{},
@@ -254,6 +256,30 @@ func TestAdminAchievement_BuiltinOnlyHiddenActive(t *testing.T) {
 	require.NoError(t, db.DB.First(&reloaded, solver.ID).Error)
 	require.True(t, reloaded.Hidden)
 	require.Equal(t, "Solver", reloaded.NameEn)
+}
+
+func TestEnqueueAchievementBackfill_UsesCapturedDB(t *testing.T) {
+	setupAchievementAPI(t)
+	root, _ := seedAccount(t, "root", true, true)
+	_, solver := seedAccount(t, "solver", false, false)
+	problem := newAchProblem(t, true)
+	addAchAC(t, solver.ID, problem.ID, time.Now())
+
+	router := adminAchievementRouter(root.ID, http.MethodPost, "/admin/achievements", AdminAchievementCreate)
+	w := doRequest(router, http.MethodPost, "/admin/achievements",
+		`{"name_vi":"x","name_en":"x","kind":"template","template":"problem_group_complete","params":{"group_id":1}}`)
+	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
+
+	resp := map[string]any{}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
+	key := resp["data"].(map[string]any)["key"].(string)
+	var row models.Achievement
+	require.NoError(t, db.DB.Where("`key` = ?", key).First(&row).Error)
+
+	var n int64
+	require.NoError(t, db.DB.Model(&models.UserAchievement{}).
+		Where("user_id = ? AND achievement_id = ?", solver.ID, row.ID).Count(&n).Error)
+	require.Equal(t, int64(1), n, "the backfill stored a holder row in the test DB")
 }
 
 func TestAdminAchievement_AwardManualOnly(t *testing.T) {

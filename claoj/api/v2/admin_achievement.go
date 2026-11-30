@@ -9,6 +9,7 @@ import (
 
 	"github.com/CLAOJ/claoj/achievement"
 	"github.com/CLAOJ/claoj/db"
+	"github.com/CLAOJ/claoj/jobs"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/gin-gonic/gin"
 )
@@ -193,16 +194,27 @@ func AdminAchievementCreate(c *gin.Context) {
 	c.JSON(http.StatusCreated, gin.H{"data": adminAchievementFrom(row)})
 }
 
+// achievementBackfillAsync is false in tests so the backfill finishes before
+// the test's DB cleanup.
+var achievementBackfillAsync = true
+
 func enqueueAchievementBackfill(row models.Achievement) {
 	if row.Kind != "template" {
 		return
 	}
+	// Capture the handle now: a later db.DB reset must not reach this work.
+	database := db.DB
 	id := row.ID
-	go func() {
-		if err := achievement.BackfillAchievement(db.DB, id); err != nil {
+	run := func() {
+		if err := achievement.BackfillAchievement(database, id); err != nil {
 			log.Printf("api: achievement backfill %d: %v", id, err)
 		}
-	}()
+	}
+	if !achievementBackfillAsync {
+		run()
+		return
+	}
+	go jobs.Safely("api: achievement backfill", run)
 }
 
 // AdminAchievementUpdate - PATCH /api/admin/achievements/:id

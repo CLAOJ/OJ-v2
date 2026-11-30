@@ -19,12 +19,16 @@ func RunStreakSweepLoop(ctx context.Context, every time.Duration) {
 	lastRun := time.Now().Add(-every)
 	for {
 		now := time.Now()
-		if err := streak.Sweep(db.DB, now); err != nil {
-			log.Printf("jobs: streak sweep: %v", err)
-		}
-		if err := achievement.Sweep(db.DB, now, lastRun); err != nil {
-			log.Printf("jobs: achievement sweep: %v", err)
-		}
+		Safely("jobs: streak sweep", func() {
+			if err := streak.Sweep(db.DB, now); err != nil {
+				log.Printf("jobs: streak sweep: %v", err)
+			}
+		})
+		Safely("jobs: achievement sweep", func() {
+			if err := achievement.Sweep(db.DB, now, lastRun); err != nil {
+				log.Printf("jobs: achievement sweep: %v", err)
+			}
+		})
 		lastRun = now
 		select {
 		case <-ctx.Done():
