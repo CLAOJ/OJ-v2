@@ -15,7 +15,8 @@ import (
 func RunStreakSweepLoop(ctx context.Context, every time.Duration) {
 	ticker := time.NewTicker(every)
 	defer ticker.Stop()
-	lastRun := time.Now()
+	// A restart still covers the contests that ended in the last interval.
+	lastRun := time.Now().Add(-every)
 	for {
 		now := time.Now()
 		if err := streak.Sweep(db.DB, now); err != nil {

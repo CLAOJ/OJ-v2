@@ -10,15 +10,17 @@ import (
 
 // pioneerSQL counts public problems where this profile holds the earliest AC
 // among users who are neither staff/superuser nor one of the problem's own
-// authors/curators/testers.
+// authors/curators/testers. The outer scan is the profile's own ACs (indexed),
+// so one AC event costs one user's history, not everyone's.
 const pioneerSQL = `
 SELECT COUNT(*) FROM (
-  SELECT js.problem_id, js.user_id
+  SELECT js.problem_id
   FROM judge_submission js
   JOIN judge_problem jp ON jp.id = js.problem_id
   JOIN judge_profile pr ON pr.id = js.user_id
   JOIN auth_user au ON au.id = pr.user_id
-  WHERE js.result = 'AC' AND jp.is_public = 1 AND jp.is_organization_private = 0
+  WHERE js.user_id = ? AND js.result = 'AC'
+    AND jp.is_public = 1 AND jp.is_organization_private = 0
     AND au.is_staff = 0 AND au.is_superuser = 0
     AND js.user_id NOT IN (SELECT profile_id FROM judge_problem_authors WHERE problem_id = js.problem_id)
     AND js.user_id NOT IN (SELECT profile_id FROM judge_problem_curators WHERE problem_id = js.problem_id)
@@ -34,7 +36,7 @@ SELECT COUNT(*) FROM (
         AND x.user_id NOT IN (SELECT profile_id FROM judge_problem_testers WHERE problem_id = x.problem_id)
     )
   GROUP BY js.problem_id
-) t WHERE t.user_id = ?`
+) t`
 
 func pioneerValue(db *gorm.DB, profileID uint, a models.Achievement) (int, error) {
 	return scanInt(db, db.Raw(pioneerSQL, profileID))
