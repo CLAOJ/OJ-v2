@@ -236,6 +236,7 @@ func NewRouter() *gin.Engine {
 			// Contests
 			admin.DELETE("/admin/contest/:key", auth.RequireContestEdit(), auth.RequirePerm("judge.delete_contest"), v2.AdminContestDelete)
 			admin.POST("/admin/contest/:key/lock", auth.RequireContestEdit(), auth.RequirePerm("judge.lock_contest"), v2.AdminContestLock)
+			admin.POST("/admin/contest/:key/rate", auth.RequireContestEdit(), auth.RequirePerm("judge.contest_rating"), v2.AdminContestRate)
 
 			// Contest plagiarism check (compare50; was /moss)
 

@@ -773,6 +773,8 @@ export interface AdminContestDetail {
     organizations: NamedRef[];
     classes: NamedRef[];
     problems: AdminContestProblemRow[];
+    /** True once the contest has judge_rating rows (button says Re-rate). */
+    rated?: boolean;
 }
 
 /** One row of the ordered full problem list sent on contest update. */

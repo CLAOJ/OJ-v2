@@ -1920,7 +1920,11 @@
       "disqualifyError": "Loại người tham gia thất bại",
       "undisqualifyError": "Hủy loại người tham gia thất bại",
       "saved": "Đã lưu kỳ thi",
-      "saveFailed": "Không lưu được: {error}"
+      "saveFailed": "Không lưu được: {error}",
+      "rateButton": "Tính rating",
+      "rerateButton": "Tính lại rating",
+      "rateConfirm": "Rating của kỳ thi này và mọi kỳ thi có rating sau nó sẽ được tính lại, kể cả phần trừ điểm vắng mặt. Tiếp tục?",
+      "rateQueued": "Đã xếp hàng tính rating"
     },
     "contestTags": {
       "title": "Thẻ kỳ thi",

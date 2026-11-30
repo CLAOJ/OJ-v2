@@ -8,7 +8,7 @@ import { contestToFormData, contestFormToUpdate } from '@/lib/adminForms';
 import { type ContestFormData } from '@/components/admin/ContestForm';
 import ContestForm from '@/components/admin/ContestForm';
 import { CloneContestButton } from '@/components/admin/CloneContestModal';
-import { Trophy, ArrowLeft, Lock, Unlock, Users, Megaphone } from 'lucide-react';
+import { Trophy, ArrowLeft, Lock, Unlock, Users, Megaphone, TrendingUp } from 'lucide-react';
 import { Link } from '@/navigation';
 import { Button } from '@/components/ui/Button';
 import { useState } from 'react';
@@ -57,6 +57,26 @@ export default function EditContestPage() {
             queryClient.invalidateQueries({ queryKey: ['admin-contest-detail', key] });
         }
     });
+
+    const rateMutation = useMutation({
+        mutationFn: async () => {
+            const res = await adminContestApi.rate(key);
+            return res.data;
+        },
+        onSuccess: () => {
+            toast.success(t('contests.rateQueued'));
+            queryClient.invalidateQueries({ queryKey: ['admin-contest-detail', key] });
+        },
+        onError: (err: unknown) => {
+            toast.error(apiErrorMessage(err, t('contests.saveFailed', { error: String(err) })));
+        }
+    });
+
+    const handleRate = () => {
+        if (window.confirm(t('contests.rateConfirm'))) {
+            rateMutation.mutate();
+        }
+    };
 
     const handleSubmit = async (data: ContestFormData) => {
         await updateMutation.mutateAsync(data);
@@ -133,6 +153,17 @@ export default function EditContestPage() {
                         {t('contests.announcementsLink')}
                     </Link>
                     <CloneContestButton contestKey={key} contestName={contestData.name} />
+                    {contestData.is_rated && (
+                        <Button
+                            onClick={handleRate}
+                            disabled={rateMutation.isPending}
+                            loading={rateMutation.isPending}
+                            variant="outline"
+                        >
+                            <TrendingUp size={16} />
+                            {contestData.rated ? t('contests.rerateButton') : t('contests.rateButton')}
+                        </Button>
+                    )}
                 </div>
             </div>
 

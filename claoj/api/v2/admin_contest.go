@@ -9,6 +9,7 @@ import (
 
 	"github.com/CLAOJ/claoj/auth"
 	"github.com/CLAOJ/claoj/db"
+	"github.com/CLAOJ/claoj/jobs"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/CLAOJ/claoj/service/contest"
 	"github.com/CLAOJ/claoj/service/relations"
@@ -570,6 +571,36 @@ func AdminContestLock(c *gin.Context) {
 			"locked_after": input.LockedAfter,
 		})
 	}
+}
+
+// enqueueRating is swapped in tests.
+var enqueueRating = jobs.EnqueueRating
+
+// AdminContestRate - POST /api/v2/admin/contest/:key/rate
+// Queues a rating run for the contest and every later rated contest.
+func AdminContestRate(c *gin.Context) {
+	var contest models.Contest
+	if err := db.DB.Where("`key` = ?", c.Param("key")).First(&contest).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			c.JSON(http.StatusNotFound, apiUserError("contest not found"))
+			return
+		}
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return
+	}
+	if !contest.IsRated {
+		c.JSON(http.StatusBadRequest, apiError("contest is not rated"))
+		return
+	}
+	if contest.EndTime.After(time.Now()) {
+		c.JSON(http.StatusBadRequest, apiError("contest has not ended"))
+		return
+	}
+	if err := enqueueRating(contest.ID); err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return
+	}
+	c.JSON(http.StatusAccepted, gin.H{"queued": true})
 }
 
 // AdminContestClone - POST /api/v2/admin/contest/:key/clone

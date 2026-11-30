@@ -284,6 +284,9 @@ export const adminContestApi = {
     lock: (key: string, lockedAfter: string | null) =>
         api.post<{ success: boolean; message: string; locked: boolean }>(`/admin/contest/${key}/lock`, { locked_after: lockedAfter }),
 
+    rate: (key: string) =>
+        api.post<{ queued: boolean }>(`/admin/contest/${key}/rate`),
+
     clone: (key: string, data: {
         new_key: string;
         new_name: string;

@@ -8,8 +8,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/CLAOJ/claoj/auth"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
+	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm/clause"
 )
@@ -31,6 +33,105 @@ func createContestTestOrg(t *testing.T, name string) models.Organization {
 }
 
 func intp(v int) *int { return &v }
+
+// stubEnqueueRating swaps the rating-job seam for the duration of a test.
+func stubEnqueueRating(t *testing.T, fn func(uint) error) {
+	t.Helper()
+	old := enqueueRating
+	enqueueRating = fn
+	t.Cleanup(func() { enqueueRating = old })
+}
+
+// contestRateRouter mounts the same middleware chain as api/router.go.
+func contestRateRouter(userID uint) *gin.Engine {
+	gin.SetMode(gin.TestMode)
+	router := gin.New()
+	router.POST("/admin/contest/:key/rate",
+		func(c *gin.Context) { c.Set("user_id", userID) },
+		auth.RequireContestEdit(), auth.RequirePerm("judge.contest_rating"), AdminContestRate)
+	return router
+}
+
+func createRateTestContest(t *testing.T, key string, rated bool, end time.Time) models.Contest {
+	t.Helper()
+	c := models.Contest{
+		Key: key, Name: key, StartTime: end.Add(-2 * time.Hour), EndTime: end, IsRated: rated,
+	}
+	require.NoError(t, db.DB.Omit(clause.Associations).Create(&c).Error)
+	return c
+}
+
+func TestAdminContestRate_Queues(t *testing.T) {
+	setupAdminDetailDB(t)
+	root := models.AuthUser{Username: "root", IsActive: true, IsStaff: true, IsSuperuser: true}
+	require.NoError(t, db.DB.Create(&root).Error)
+	c := createRateTestContest(t, "past", true, time.Now().Add(-24*time.Hour))
+
+	var queued []uint
+	stubEnqueueRating(t, func(id uint) error {
+		queued = append(queued, id)
+		return nil
+	})
+
+	w := doRequest(contestRateRouter(root.ID), http.MethodPost, "/admin/contest/past/rate", "")
+	require.Equal(t, http.StatusAccepted, w.Code, w.Body.String())
+	require.Equal(t, []uint{c.ID}, queued)
+}
+
+func TestAdminContestRate_RejectsUnratedAndRunning(t *testing.T) {
+	setupAdminDetailDB(t)
+	root := models.AuthUser{Username: "root", IsActive: true, IsStaff: true, IsSuperuser: true}
+	require.NoError(t, db.DB.Create(&root).Error)
+	createRateTestContest(t, "unrated", false, time.Now().Add(-24*time.Hour))
+	createRateTestContest(t, "running", true, time.Now().Add(time.Hour))
+
+	var queued []uint
+	stubEnqueueRating(t, func(id uint) error {
+		queued = append(queued, id)
+		return nil
+	})
+
+	router := contestRateRouter(root.ID)
+	require.Equal(t, http.StatusBadRequest, doRequest(router, http.MethodPost, "/admin/contest/unrated/rate", "").Code)
+	require.Equal(t, http.StatusBadRequest, doRequest(router, http.MethodPost, "/admin/contest/running/rate", "").Code)
+	require.Empty(t, queued)
+}
+
+func TestAdminContestRate_RequiresPerm(t *testing.T) {
+	setupAdminDetailDB(t)
+	staff := models.AuthUser{Username: "staff", IsActive: true, IsStaff: true}
+	require.NoError(t, db.DB.Create(&staff).Error)
+	createRateTestContest(t, "past", true, time.Now().Add(-24*time.Hour))
+	// Can edit the contest, but holds no judge.contest_rating.
+	grantContestPerm(t, staff.ID, "edit_all_contest")
+
+	stubEnqueueRating(t, func(uint) error {
+		t.Fatal("must not enqueue without the permission")
+		return nil
+	})
+	w := doRequest(contestRateRouter(staff.ID), http.MethodPost, "/admin/contest/past/rate", "")
+	require.Equal(t, http.StatusForbidden, w.Code, w.Body.String())
+}
+
+func TestAdminContestDetail_ReportsRated(t *testing.T) {
+	setupAdminDetailDB(t)
+	root := models.AuthUser{Username: "root", IsActive: true, IsStaff: true, IsSuperuser: true}
+	require.NoError(t, db.DB.Create(&root).Error)
+	c := createRateTestContest(t, "rated", true, time.Now().Add(-24*time.Hour))
+	part := models.ContestParticipation{ContestID: c.ID, UserID: 7, RealStart: c.StartTime}
+	require.NoError(t, db.DB.Omit(clause.Associations).Create(&part).Error)
+	require.NoError(t, db.DB.Create(&models.Rating{
+		UserID: 7, ContestID: c.ID, ParticipationID: part.ID, Rank: 1,
+		RatingVal: 1500, Mean: 1500, Performance: 1500, LastRated: c.EndTime,
+	}).Error)
+
+	router := authedRouter(root.ID, http.MethodGet, "/admin/contest/:key", AdminContestDetail)
+	w := doRequest(router, http.MethodGet, "/admin/contest/rated", "")
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	var body map[string]any
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+	require.Equal(t, true, body["rated"])
+}
 
 // grantContestPerm seeds judge.<codename> and attaches it to the auth user,
 // the same rows v1's Django admin reads.

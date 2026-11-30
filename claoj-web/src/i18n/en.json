@@ -1920,7 +1920,11 @@
       "disqualifyError": "Failed to disqualify participation",
       "undisqualifyError": "Failed to undisqualify participation",
       "saved": "Contest saved",
-      "saveFailed": "Could not save: {error}"
+      "saveFailed": "Could not save: {error}",
+      "rateButton": "Rate contest",
+      "rerateButton": "Re-rate",
+      "rateConfirm": "Ratings for this contest and every later rated contest will be recalculated, including inactivity decay. Continue?",
+      "rateQueued": "Rating queued"
     },
     "contestTags": {
       "title": "Contest Tags",
