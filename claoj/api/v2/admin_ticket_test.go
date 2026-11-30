@@ -1,6 +1,7 @@
 package v2
 
 import (
+	"strconv"
 	"encoding/json"
 	"net/http"
 	"testing"
@@ -54,6 +55,11 @@ func setupAdminTickets(t *testing.T) ticketFixture {
 	f.creator = models.Profile{UserID: creatorUser.ID, Timezone: "UTC"}
 	require.NoError(t, db.DB.Omit(clause.Associations).Create(&f.creator).Error)
 	require.NotEqual(t, f.creator.ID, f.creator.UserID)
+
+	// v1 TicketForm.clean: ticket authors need a solved problem.
+	require.NoError(t, db.DB.AutoMigrate(&models.Submission{}, &models.ContestParticipation{}))
+	seedSolve(t, f.plainProfile.ID)
+	seedSolve(t, f.creator.ID)
 	return f
 }
 
@@ -435,4 +441,35 @@ func TestAdminTicketListFilteredTotal(t *testing.T) {
 
 	total, _ = get("status=closed")
 	require.Equal(t, 1, total)
+}
+
+// v1 TicketStatusChange: marking a ticket contributive gives its creator
+// CLAOJ_CP_TICKET points (taken back when unmarked); the creator cannot vote
+// on their own ticket.
+func TestTicketSetContributive_V1Points(t *testing.T) {
+	f := setupAdminTickets(t)
+	p := f.problem(t, "cp1", "CP")
+	tk := f.ticket(t, "t", f.problemCT.ID, p.ID)
+	set := func(userID uint, on bool) int {
+		r := authedRouter(userID, http.MethodPost, "/ticket/:id/set-contributive", AdminTicketSetContributive)
+		body := `{"is_contributive":false}`
+		if on {
+			body = `{"is_contributive":true}`
+		}
+		return doRequest(r, http.MethodPost, "/ticket/"+strconv.Itoa(int(tk.ID))+"/set-contributive", body).Code
+	}
+	points := func() int {
+		var pr models.Profile
+		require.NoError(t, db.DB.First(&pr, f.creator.ID).Error)
+		return pr.ContributionPoints
+	}
+
+	require.Equal(t, http.StatusBadRequest, set(f.creator.UserID, true), "no self-vote")
+	require.Equal(t, 0, points())
+	require.Equal(t, http.StatusOK, set(f.root.ID, true))
+	require.Equal(t, ticketContributionPoints, points())
+	require.Equal(t, http.StatusOK, set(f.root.ID, true), "repeat is a no-op")
+	require.Equal(t, ticketContributionPoints, points())
+	require.Equal(t, http.StatusOK, set(f.root.ID, false))
+	require.Equal(t, 0, points())
 }

@@ -90,7 +90,12 @@ func UpdateProfile(c *gin.Context) {
 	if req.SiteTheme != nil {
 		updates["site_theme"] = *req.SiteTheme
 	}
-	if req.About != nil {
+	if req.About != nil && (profile.About == nil || *req.About != *profile.About) {
+		// v1 ProfileForm.clean_about: changing the about text needs a solve.
+		if !hasAnySolves(profile.ID) {
+			c.JSON(http.StatusForbidden, apiUserError("you must solve at least one problem before you can update your profile"))
+			return
+		}
 		updates["about"] = *req.About
 	}
 	if req.UsernameDisplay != nil {

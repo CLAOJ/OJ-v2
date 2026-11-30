@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { Link, usePathname, useRouter } from '@/navigation';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { cn } from '@/lib/utils';
+import { hasPerm } from '@/lib/permissions';
 import {
     LayoutDashboard,
     Users,
@@ -106,7 +107,19 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
     // Superuser-inclusive: admins (is_admin === is_superuser) pass without
     // is_staff, matching the backend admin route gate (is_staff OR is_superuser).
-    const allowed = !!(user?.is_staff || user?.is_admin);
+    const isStaff = !!(user?.is_staff || user?.is_admin);
+    // v1 ProblemCreate / ProblemEdit are site views gated on a permission,
+    // not is_staff: problem setters may use the problem pages only.
+    const onProblemPages = pathname === '/admin/problems' || pathname.startsWith('/admin/problems/');
+    const problemSetter = hasPerm(user, 'judge.add_problem') || hasPerm(user, 'judge.edit_own_problem');
+    // Same for v1 CreateContest (add_contest) / EditContest (is_editable_by);
+    // contest tags stay admin-only.
+    const onContestPages = (pathname === '/admin/contests' || pathname.startsWith('/admin/contests/'))
+        && !pathname.startsWith('/admin/contests/tags');
+    const contestEditor = pathname === '/admin/contests/create'
+        ? hasPerm(user, 'judge.add_contest')
+        : hasPerm(user, 'judge.edit_own_contest') || hasPerm(user, 'judge.edit_all_contest');
+    const allowed = isStaff || (problemSetter && onProblemPages) || (contestEditor && onContestPages);
 
     useEffect(() => {
         if (!loading && !allowed) router.push('/');
@@ -154,8 +167,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
     const sidebar = (
         <nav aria-label={t('layout.panelTitle')} className="flex flex-col gap-5 p-4">
-            {navLink('/admin', t('nav.dashboard'), LayoutDashboard)}
-            {NAV_GROUPS.map(group => (
+            {isStaff && navLink('/admin', t('nav.dashboard'), LayoutDashboard)}
+            {!isStaff && problemSetter && navLink('/admin/problems', t('nav.problems'), Code2)}
+            {!isStaff && (hasPerm(user, 'judge.edit_own_contest') || hasPerm(user, 'judge.edit_all_contest')) &&
+                navLink('/admin/contests', t('nav.contests'), Globe)}
+            {isStaff && NAV_GROUPS.map(group => (
                 <div key={group.key}>
                     <h2 className="px-2.5 mb-1 text-xs font-semibold text-muted-foreground">
                         {t(`navGroups.${group.key}`)}
@@ -170,7 +186,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 <div className="px-2.5 font-medium truncate">
                     {user!.username}
                     <span className="ml-1.5 text-xs font-normal text-muted-foreground">
-                        · {user!.is_admin ? t('layout.superAdmin') : t('layout.staff')}
+                        {isStaff && <>· {user!.is_admin ? t('layout.superAdmin') : t('layout.staff')}</>}
                     </span>
                 </div>
                 <Link

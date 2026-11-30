@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/CLAOJ/claoj/auth"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/CLAOJ/claoj/sanitization"
@@ -32,11 +31,6 @@ func TicketReply(c *gin.Context) {
 	var ticket models.Ticket
 	query := db.DB.Model(&models.Ticket{})
 
-	// Access control (Django parity: judge.change_ticket sees all tickets)
-	if !auth.HasPerm(c, "judge.change_ticket") {
-		query = query.Where("user_id = ?", profile.ID)
-	}
-
 	var req TicketMessageRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -52,8 +46,10 @@ func TicketReply(c *gin.Context) {
 		return
 	}
 
-	if !ticket.IsOpen {
-		c.JSON(http.StatusForbidden, gin.H{"error": "ticket is closed"})
+	// v1 TicketMixin: creator, assignees, linked-problem editors and
+	// change_ticket holders; v1 also accepts replies on closed tickets.
+	if !canAccessTicket(c, &ticket, profile.ID) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "ticket not found"})
 		return
 	}
 

@@ -34,9 +34,9 @@ func TestContestPublicStats_HiddenScoreboardWithholdsAggregates(t *testing.T) {
 	require.NotContains(t, body, "problems")
 }
 
-// A running contest's problem list is hidden from guests on the contest page,
-// so its public stats must not reveal problem codes or names either.
-func TestContestPublicStats_RunningContestHidesProblemIdentity(t *testing.T) {
+// v1 ContestStats: a running contest's stats are withheld from everyone but
+// its editors (scoreboard_hidden), and open to all once it has ended.
+func TestContestPublicStats_RunningContestWithheldUntilEnd(t *testing.T) {
 	setupParticipationDB(t)
 	require.NoError(t, db.DB.AutoMigrate(&models.ProblemGroup{}, &models.Problem{}, &models.ContestSubmission{}))
 	require.NoError(t, db.DB.Migrator().DropTable(&models.ContestProblem{}))
@@ -46,26 +46,24 @@ func TestContestPublicStats_RunningContestHidesProblemIdentity(t *testing.T) {
 	require.NoError(t, db.DB.Omit(clause.Associations).Create(&pr).Error)
 	require.NoError(t, db.DB.Create(&models.ContestProblem{ContestID: ct.ID, ProblemID: pr.ID, Points: 100}).Error)
 
-	stats := func() []map[string]any {
+	stats := func() map[string]any {
 		gin.SetMode(gin.TestMode)
 		r := gin.New()
 		r.GET("/contest/:key/stats/public", ContestPublicStats)
 		w := httptest.NewRecorder()
 		r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/contest/live/stats/public", nil))
-		var body struct {
-			Problems []map[string]any `json:"problems"`
-		}
+		var body map[string]any
 		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body), w.Body.String())
-		require.Len(t, body.Problems, 1, w.Body.String())
-		return body.Problems
+		return body
 	}
 
-	p := stats()[0]
-	require.Empty(t, p["problem_code"])
-	require.Empty(t, p["problem_name"])
-	require.NotEmpty(t, p["problem_label"])
+	body := stats()
+	require.Equal(t, true, body["scoreboard_hidden"])
+	require.NotContains(t, body, "problems")
 
 	require.NoError(t, db.DB.Model(&models.Contest{}).Where("id = ?", ct.ID).
 		Update("end_time", time.Now().Add(-time.Minute)).Error)
-	require.Equal(t, "secret", stats()[0]["problem_code"], "ended contests show everything")
+	body = stats()
+	problems := body["problems"].([]any)
+	require.Equal(t, "secret", problems[0].(map[string]any)["problem_code"], "ended contests show everything")
 }

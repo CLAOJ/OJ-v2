@@ -62,6 +62,11 @@ func commentPageVisible(c *gin.Context) (string, []any) {
 	if auth.HasPerm(c, "judge.see_private_solution") {
 		solution, solArgs = "1 = 1", nil
 	}
+	// Editorials (and so their comments) are hidden while the viewer is in a
+	// contest (v1 ProblemSolution).
+	if _, inContest := auth.CurrentLiveContest(c); inContest {
+		solution, solArgs = "1 = 0", nil
+	}
 	sql := "((judge_comment.page LIKE 'p:%' AND EXISTS (SELECT 1 FROM judge_problem vp WHERE vp.code = " + key + " AND " + probSQL + "))" +
 		" OR (judge_comment.page LIKE 's:%' AND EXISTS (SELECT 1 FROM judge_problem vp JOIN judge_solution vs ON vs.problem_id = vp.id WHERE vp.code = " + key + " AND " + probSQL + " AND " + solution + "))" +
 		" OR (judge_comment.page LIKE 'c:%' AND EXISTS (SELECT 1 FROM judge_contest vc WHERE vc.`key` = " + key + " AND " + contSQL + "))" +
@@ -69,6 +74,65 @@ func commentPageVisible(c *gin.Context) (string, []any) {
 	args := append(append(append(append(append([]any{}, probArgs...), probArgs...), solArgs...), contArgs...), true, now)
 	return sql, args
 }
+
+// commentPageAccessible reports whether the caller may view the comment page
+// key (p:/s:/c:/b:), using commentPageVisible over a one-row derived table so
+// posting follows exactly the rule the comment list reads with.
+func commentPageAccessible(c *gin.Context, page string) bool {
+	visSQL, visArgs := commentPageVisible(c)
+	var n int64
+	db.DB.Raw("SELECT COUNT(*) FROM (SELECT ? AS page) judge_comment WHERE "+visSQL,
+		append([]any{page}, visArgs...)...).Scan(&n)
+	return n > 0
+}
+
+// loadVisibleComment loads a comment the caller may see: its page must be
+// viewable, and hidden comments are for comment moderators only. It writes a
+// 404 (or 500) and returns false otherwise, so hidden ids cannot be probed.
+func loadVisibleComment(c *gin.Context, id uint) (models.Comment, bool) {
+	var comment models.Comment
+	if err := db.DB.First(&comment, id).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			c.JSON(http.StatusNotFound, gin.H{"error": "comment not found"})
+		} else {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "database error"})
+		}
+		return comment, false
+	}
+	if (comment.Hidden && !auth.HasPerm(c, "judge.change_comment")) || !commentPageAccessible(c, comment.Page) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "comment not found"})
+		return comment, false
+	}
+	return comment, true
+}
+
+// commentVoiceDenied is v1 CommentForm.clean / vote_comment: muted users may
+// not post or vote, nor may non-staff users without a fully solved problem
+// (Profile.has_any_solves). It returns the refusal message, or "".
+func commentVoiceDenied(c *gin.Context, profile *models.Profile) string {
+	if profile.Mute {
+		return "your account is muted"
+	}
+	if access := auth.GetAccess(c); access != nil && access.IsStaff {
+		return ""
+	}
+	if !hasAnySolves(profile.ID) {
+		return "you must solve at least one problem first"
+	}
+	return ""
+}
+
+// hasAnySolves is v1 Profile.has_any_solves: a fully solved, unarchived AC.
+func hasAnySolves(profileID uint) bool {
+	var n int64
+	db.DB.Model(&models.Submission{}).
+		Where("user_id = ? AND is_archived = ? AND result = ? AND case_points >= case_total", profileID, false, "AC").
+		Limit(1).Count(&n)
+	return n > 0
+}
+
+// commentReplyTimeframe is v1 DMOJ_COMMENT_REPLY_TIMEFRAME.
+const commentReplyTimeframe = 365 * 24 * time.Hour
 
 // CommentList - GET /api/v2/comments
 // Fetches comments for a specific page (e.g. ?page=p/aplusb)
@@ -171,6 +235,16 @@ func CommentCreate(c *gin.Context) {
 		return
 	}
 
+	// v1 CommentedDetailView.post: the page object must be accessible.
+	if !commentPageAccessible(c, req.Page) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "page not found"})
+		return
+	}
+	if msg := commentVoiceDenied(c, profile); msg != "" {
+		c.JSON(http.StatusForbidden, gin.H{"error": msg})
+		return
+	}
+
 	// v1 judge/comments.py:71 - a locked page refuses new comments unless the
 	// caller holds judge.override_comment_lock.
 	if commentPageLocked(c, req.Page) {
@@ -188,12 +262,18 @@ func CommentCreate(c *gin.Context) {
 	rght := 2
 
 	if req.ParentID != nil {
-		if err := db.DB.First(&parent, *req.ParentID).Error; err != nil {
+		// v1: the parent must be a visible comment on the same page, and
+		// younger than the reply timeframe unless the caller moderates comments.
+		if err := db.DB.Where("hidden = ? AND page = ?", false, req.Page).First(&parent, *req.ParentID).Error; err != nil {
 			if errors.Is(err, gorm.ErrRecordNotFound) {
-				c.JSON(http.StatusBadRequest, gin.H{"error": "parent comment not found"})
+				c.JSON(http.StatusNotFound, gin.H{"error": "parent comment not found"})
 				return
 			}
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "database error"})
+			return
+		}
+		if !auth.HasPerm(c, "judge.change_comment") && parent.Time.Before(time.Now().Add(-commentReplyTimeframe)) {
+			c.JSON(http.StatusForbidden, gin.H{"error": "this comment is too old to reply to"})
 			return
 		}
 		level = parent.Level + 1
@@ -282,14 +362,22 @@ func CommentVote(c *gin.Context) {
 		return
 	}
 
-	// Check comment exists
-	var comment models.Comment
-	if err := db.DB.First(&comment, commentID).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			c.JSON(http.StatusNotFound, gin.H{"error": "comment not found"})
-			return
-		}
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "database error"})
+	// v1 vote_comment: muted / no-solve voters are refused, only visible
+	// comments can be voted on, and never your own.
+	if msg := commentVoiceDenied(c, profile); msg != "" {
+		c.JSON(http.StatusForbidden, gin.H{"error": msg})
+		return
+	}
+	comment, ok := loadVisibleComment(c, commentID)
+	if !ok {
+		return
+	}
+	if comment.Hidden {
+		c.JSON(http.StatusNotFound, gin.H{"error": "comment not found"})
+		return
+	}
+	if comment.AuthorID == profile.ID {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "you cannot vote on your own comments"})
 		return
 	}
 
@@ -364,13 +452,10 @@ func CommentUpdate(c *gin.Context) {
 		return
 	}
 
-	var comment models.Comment
-	if err := db.DB.First(&comment, commentID).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			c.JSON(http.StatusNotFound, gin.H{"error": "comment not found"})
-			return
-		}
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "database error"})
+	// v1 CommentEditAjax: hidden comments and comments on pages the caller
+	// cannot view are 404.
+	comment, ok := loadVisibleComment(c, commentID)
+	if !ok {
 		return
 	}
 
@@ -426,19 +511,9 @@ func CommentRevisionList(c *gin.Context) {
 		return
 	}
 
-	// Check comment exists
-	var comment models.Comment
-	if err := db.DB.First(&comment, commentID).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			c.JSON(http.StatusNotFound, gin.H{"error": "comment not found"})
-			return
-		}
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "database error"})
-		return
-	}
-	// Same rule as the comment list: hidden comments are moderator-only.
-	if comment.Hidden && !auth.HasPerm(c, "judge.change_comment") {
-		c.JSON(http.StatusNotFound, gin.H{"error": "comment not found"})
+	// v1 CommentMixin.get_object: the comment's page must be viewable, and
+	// hidden comments are moderator-only.
+	if _, ok := loadVisibleComment(c, commentID); !ok {
 		return
 	}
 

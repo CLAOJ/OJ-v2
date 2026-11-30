@@ -40,15 +40,11 @@ func SubmissionList(c *gin.Context) {
 	orgFilter := strings.TrimSpace(c.Query("organization"))
 	contestFilter := strings.TrimSpace(c.Query("contest"))
 
-	// Only expose submissions to problems the requesting user may see, so
-	// organization-private problems do not leak via the submission list.
-	visExpr, visArgs := auth.VisibleProblemFilterFor(c, "pr")
 	q := db.DB.Model(&models.Submission{}).
 		Joins("JOIN judge_profile jp ON jp.id = judge_submission.user_id").
 		Joins("JOIN auth_user au ON au.id = jp.user_id").
 		Joins("JOIN judge_problem pr ON pr.id = judge_submission.problem_id").
-		Joins("JOIN judge_language l ON l.id = judge_submission.language_id").
-		Where(visExpr, visArgs...)
+		Joins("JOIN judge_language l ON l.id = judge_submission.language_id")
 
 	if userFilter != "" {
 		q = q.Where("au.username = ?", userFilter)
@@ -68,26 +64,35 @@ func SubmissionList(c *gin.Context) {
 			c.JSON(http.StatusBadRequest, apiUserError("invalid organization id"))
 			return
 		}
-		// Organization membership only; the problem visibility filter above
+		// Organization membership only; the problem visibility filter below
 		// still decides which submissions (and org-private problems) are listed.
 		q = q.Where("EXISTS (SELECT 1 FROM judge_profile_organizations po "+
 			"WHERE po.profile_id = jp.id AND po.organization_id = ?)", orgID)
 	}
 
+	// v1 SubmissionsListBase.in_contest: while the viewer is taking part in a
+	// contest, every submission list shows only that contest's submissions.
+	liveContest, inLiveContest := auth.CurrentLiveContest(c)
+	var ct *models.Contest
 	if contestFilter != "" {
-		var ct models.Contest
+		ct = &models.Contest{}
 		if err := db.DB.Preload("Authors").Preload("Curators").
-			Where("`key` = ?", contestFilter).First(&ct).Error; err != nil {
+			Where("`key` = ?", contestFilter).First(ct).Error; err != nil {
 			c.JSON(http.StatusNotFound, apiUserError("contest not found"))
 			return
 		}
 		// v1 ForceContestMixin.access_check: hidden contests 404, and a contest
 		// that has not started is not readable without see_private_contest.
-		if !auth.CanViewContest(c, &ct) ||
+		if !auth.CanViewContest(c, ct) ||
 			(time.Now().Before(ct.StartTime) && !auth.HasPerm(c, "judge.see_private_contest")) {
 			c.JSON(http.StatusNotFound, apiUserError("contest not found"))
 			return
 		}
+	} else if inLiveContest {
+		ct = liveContest
+	}
+
+	if ct != nil {
 		q = q.
 			Joins("JOIN judge_contestsubmission jcs ON jcs.submission_id = judge_submission.id").
 			Joins("JOIN judge_contestparticipation jcp ON jcp.id = jcs.participation_id").
@@ -98,8 +103,8 @@ func SubmissionList(c *gin.Context) {
 		// who may not see the contest's problem list yet (guests and users not
 		// in the running contest) get their own rows only, or the rows would
 		// leak the hidden problem codes and names.
-		canSeeOthers := auth.CanSeeContestScoreboard(c, &ct) &&
-			(auth.CanSeeContestProblems(c, &ct) || auth.HasPerm(c, "judge.see_private_contest"))
+		canSeeOthers := auth.CanSeeContestScoreboard(c, ct) &&
+			(auth.CanSeeContestProblems(c, ct) || auth.HasPerm(c, "judge.see_private_contest"))
 		if !canSeeOthers {
 			if profileID, ok := auth.CurrentProfileID(c); ok {
 				q = q.Where("jcp.user_id = ?", profileID)
@@ -107,9 +112,19 @@ func SubmissionList(c *gin.Context) {
 				q = q.Where("1 = 0")
 			}
 		}
+		// v1 lists a contest's private problems to its live participants and
+		// its editors; everyone else (also after the contest ends) only sees
+		// rows for problems they may open.
+		if !(inLiveContest && liveContest.ID == ct.ID) && !auth.CanEditContest(c, ct) {
+			visExpr, visArgs := auth.VisibleProblemFilterFor(c, "pr")
+			q = q.Where(visExpr, visArgs...)
+		}
 	} else {
+		// Only expose submissions to problems the requesting user may see, so
+		// private and organization-private problems do not leak.
+		visExpr, visArgs := auth.VisibleProblemFilterFor(c, "pr")
 		ctExpr, ctArgs := auth.ContestSubmissionFilter(c)
-		q = q.Where(ctExpr, ctArgs...)
+		q = q.Where(visExpr, visArgs...).Where(ctExpr, ctArgs...)
 	}
 
 	best := c.Query("best") == "1"
@@ -132,7 +147,7 @@ func SubmissionList(c *gin.Context) {
 	// counts, because COUNT(*) over every submission with these joins costs
 	// seconds. Lists scoped to a user/problem/contest/organization stay small
 	// and keep the exact total, as v1's DiggPaginator lists did.
-	countTotal := userFilter != "" || problemFilter != "" || contestFilter != "" || orgFilter != "" || best
+	countTotal := userFilter != "" || problemFilter != "" || ct != nil || orgFilter != "" || best
 	writeSubmissionList(c, q, page, pageSize, best, countTotal)
 }
 
@@ -268,21 +283,7 @@ func SubmissionDetail(c *gin.Context) {
 		Where("judge_profile.id = ?", sub.UserID).
 		Scan(&username)
 
-	source := ""
-	if sub.Source != nil {
-		// File-only submissions store the uploaded file's public URL in
-		// source. v1 (judge/views/submission.py) gives that URL only to the
-		// submitter, so anonymous viewers get no source at all.
-		if !sub.Language.FileOnly {
-			source = sub.Source.Source
-		} else {
-			access := auth.GetAccess(c)
-			profileID, _ := auth.CurrentProfileID(c)
-			if (access.IsSuperuser && access.IsActive) || (profileID != 0 && profileID == sub.UserID) {
-				source = sub.Source.Source
-			}
-		}
-	}
+	source := viewerSource(c, &sub)
 
 	type TestCaseItem struct {
 		Case     int      `json:"case"`
@@ -488,11 +489,11 @@ func SubmissionDiff(c *gin.Context) {
 
 	// Get both submissions
 	var sub1, sub2 models.Submission
-	if err := db.DB.Preload("Source").Preload("Problem.Authors").Preload("Problem.Curators").Preload("Problem.Testers").Where("id = ?", id1).First(&sub1).Error; err != nil {
+	if err := db.DB.Preload("Source").Preload("Language").Preload("Problem.Authors").Preload("Problem.Curators").Preload("Problem.Testers").Where("id = ?", id1).First(&sub1).Error; err != nil {
 		c.JSON(http.StatusNotFound, apiUserError("submission 1 not found"))
 		return
 	}
-	if err := db.DB.Preload("Source").Preload("Problem.Authors").Preload("Problem.Curators").Preload("Problem.Testers").Where("id = ?", id2).First(&sub2).Error; err != nil {
+	if err := db.DB.Preload("Source").Preload("Language").Preload("Problem.Authors").Preload("Problem.Curators").Preload("Problem.Testers").Where("id = ?", id2).First(&sub2).Error; err != nil {
 		c.JSON(http.StatusNotFound, apiUserError("submission 2 not found"))
 		return
 	}
@@ -509,14 +510,8 @@ func SubmissionDiff(c *gin.Context) {
 		return
 	}
 
-	source1 := ""
-	source2 := ""
-	if sub1.Source != nil {
-		source1 = sub1.Source.Source
-	}
-	if sub2.Source != nil {
-		source2 = sub2.Source.Source
-	}
+	source1 := viewerSource(c, &sub1)
+	source2 := viewerSource(c, &sub2)
 
 	// Generate unified diff
 	lines1 := strings.Split(source1, "\n")
@@ -622,4 +617,24 @@ func countDeletions(diffLines []gin.H) int {
 		}
 	}
 	return count
+}
+
+// viewerSource is the source text a viewer who passed CanSeeSubmissionDetail
+// may read. File-only submissions store the uploaded file's public URL as
+// their source; v1 (judge/views/submission.py) gives that URL only to the
+// submitter and superusers, so everyone else gets no source at all. sub must
+// be loaded with Source and Language.
+func viewerSource(c *gin.Context, sub *models.Submission) string {
+	if sub.Source == nil {
+		return ""
+	}
+	if !sub.Language.FileOnly {
+		return sub.Source.Source
+	}
+	access := auth.GetAccess(c)
+	profileID, _ := auth.CurrentProfileID(c)
+	if (access.IsSuperuser && access.IsActive) || (profileID != 0 && profileID == sub.UserID) {
+		return sub.Source.Source
+	}
+	return ""
 }

@@ -211,6 +211,8 @@ func CreateTestProblem(db *gorm.DB, code, name string, isPublic bool, points flo
 		LicenseID:    func() *uint { i := uint(1); return &i }(),
 	}
 	db.Create(&problem)
+	// v1's problem form allows every language by default; submit checks this.
+	db.Exec("INSERT INTO judge_problem_allowed_languages (problem_id, language_id) SELECT ?, id FROM judge_language", problem.ID)
 	return problem
 }
 

@@ -142,6 +142,12 @@ type ContestParticipation struct {
 
 func (ContestParticipation) TableName() string { return "judge_contestparticipation" }
 
+// ContestParticipation.Virtual values; positive numbers are virtual runs.
+const (
+	ParticipationLive     = 0
+	ParticipationSpectate = -1
+)
+
 // ContestProblem mirrors judge_contestproblem.
 type ContestProblem struct {
 	ID                   uint    `gorm:"primaryKey;column:id"`

@@ -368,6 +368,28 @@ func UpdateOrganization(c *gin.Context) {
 		return
 	}
 
+	// v1 OrganizationForm lets organization admins edit only the about text
+	// (plus logo and admins); name, short name, open/unlisted and member
+	// slots are site settings (judge.change_organization). Values sent back
+	// unchanged by the edit form are accepted.
+	if !auth.HasPerm(c, "judge.change_organization") {
+		slotsChanged := false
+		if req.Slots != nil {
+			cur := 0
+			if org.Slots != nil {
+				cur = *org.Slots
+			}
+			slotsChanged = *req.Slots != cur && !(*req.Slots <= 0 && cur <= 0)
+		}
+		if (req.Name != nil && *req.Name != org.Name) ||
+			(req.ShortName != nil && *req.ShortName != org.ShortName) ||
+			(req.IsOpen != nil && *req.IsOpen != org.IsOpen) ||
+			(req.IsUnlisted != nil && *req.IsUnlisted != org.IsUnlisted) || slotsChanged {
+			c.JSON(http.StatusForbidden, apiUserError("only site staff can change the organization's name, access or slots"))
+			return
+		}
+	}
+
 	updates := map[string]any{}
 	if req.Name != nil {
 		updates["name"] = sanitization.SanitizeTitle(*req.Name)
@@ -403,6 +425,9 @@ func UpdateOrganization(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "organization updated"})
 }
 
+// maxOpenOrganizations is v1 DMOJ_USER_MAX_ORGANIZATION_COUNT.
+const maxOpenOrganizations = 3
+
 // JoinOrganization – POST /api/v2/organization/:id/join
 func JoinOrganization(c *gin.Context) {
 	id, ok := numericParam(c, "id")
@@ -431,6 +456,17 @@ func JoinOrganization(c *gin.Context) {
 			Count(&count)
 		if count > 0 {
 			return errors.New("you are already a member of this organization")
+		}
+
+		// v1 JoinOrganization: at most DMOJ_USER_MAX_ORGANIZATION_COUNT open
+		// organizations per user.
+		var openCount int64
+		tx.Table("judge_profile_organizations po").
+			Joins("JOIN judge_organization o ON o.id = po.organization_id").
+			Where("po.profile_id = ? AND o.is_open = ?", profile.ID, true).
+			Count(&openCount)
+		if openCount >= maxOpenOrganizations {
+			return fmt.Errorf("you may not be part of more than %d public organizations", maxOpenOrganizations)
 		}
 
 		// Add member
@@ -939,8 +975,18 @@ func OrganizationSubmissionList(c *gin.Context) {
 	visExpr, visArgs := auth.VisibleProblemFilterFor(c, "pr")
 	q = q.Where(visExpr, visArgs...)
 
-	ctExpr, ctArgs := auth.ContestSubmissionFilter(c)
-	q = q.Where(ctExpr, ctArgs...)
+	// v1 SubmissionsListBase.in_contest: a viewer taking part in a contest only
+	// sees that contest's submissions (their own while its scoreboard is hidden).
+	if ct, ok := auth.CurrentLiveContest(c); ok {
+		q = q.Where("judge_submission.contest_object_id = ?", ct.ID)
+		if !auth.CanSeeContestScoreboard(c, ct) {
+			profileID, _ := auth.CurrentProfileID(c)
+			q = q.Where("judge_submission.user_id = ?", profileID)
+		}
+	} else {
+		ctExpr, ctArgs := auth.ContestSubmissionFilter(c)
+		q = q.Where(ctExpr, ctArgs...)
+	}
 
 	writeSubmissionList(c, q, page, pageSize, false, true)
 }

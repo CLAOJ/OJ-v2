@@ -43,3 +43,44 @@ func TestTicketDetail_HidesInvisibleLinkedContest(t *testing.T) {
 	require.Nil(t, body.LinkedItem, w.Body.String())
 	require.NotContains(t, w.Body.String(), "secret-round")
 }
+
+// v1 ticket rules: the problem's authors are assigned and may read and reply
+// (also once it is closed); unrelated users get 404; muted users may not open
+// tickets.
+func TestTicket_V1AccessRules(t *testing.T) {
+	f := setupAdminTickets(t)
+	p := f.problem(t, "p1", "Two Sum")
+	require.NoError(t, db.DB.Model(&p).Update("is_public", true).Error)
+	authorUser, authorProf := seedAccount(t, "author", false, false)
+	require.NoError(t, db.DB.Exec("INSERT INTO judge_problem_authors (problem_id, profile_id) VALUES (?, ?)", p.ID, authorProf.ID).Error)
+	outsider, _ := seedAccount(t, "outsider", false, false)
+
+	w := doRequest(authedRouter(f.plain.ID, http.MethodPost, "/tickets", TicketCreate), http.MethodPost, "/tickets",
+		`{"title":"Bug","body":"Sample is wrong.","problem_code":"p1"}`)
+	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
+	var created struct{ ID uint }
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &created))
+
+	var assigned int64
+	db.DB.Table("judge_ticket_assignees").Where("ticket_id = ? AND profile_id = ?", created.ID, authorProf.ID).Count(&assigned)
+	require.EqualValues(t, 1, assigned, "problem authors are assigned")
+
+	detail := func(uid uint) int {
+		return doRequest(authedRouter(uid, http.MethodGet, "/ticket/:id", TicketDetail),
+			http.MethodGet, fmt.Sprintf("/ticket/%d", created.ID), "").Code
+	}
+	reply := func(uid uint) int {
+		return doRequest(authedRouter(uid, http.MethodPost, "/ticket/:id/message", TicketReply),
+			http.MethodPost, fmt.Sprintf("/ticket/%d/message", created.ID), `{"body":"Fixed."}`).Code
+	}
+	require.Equal(t, http.StatusOK, detail(authorUser.ID))
+	require.Equal(t, http.StatusNotFound, detail(outsider.ID))
+	require.Equal(t, http.StatusNotFound, reply(outsider.ID))
+
+	require.NoError(t, db.DB.Model(&models.Ticket{}).Where("id = ?", created.ID).Update("is_open", false).Error)
+	require.Less(t, reply(authorUser.ID), 300, "v1 accepts replies on closed tickets")
+
+	require.NoError(t, db.DB.Model(&models.Profile{}).Where("id = ?", f.plainProfile.ID).Update("mute", true).Error)
+	require.Equal(t, http.StatusForbidden, doRequest(authedRouter(f.plain.ID, http.MethodPost, "/tickets", TicketCreate),
+		http.MethodPost, "/tickets", `{"title":"Again","body":"More.","problem_code":"p1"}`).Code)
+}

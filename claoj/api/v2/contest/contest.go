@@ -319,6 +319,7 @@ func ContestDetail(c *gin.Context) {
 		"is_active":        isActive,
 		"has_ended":        hasEnded,
 		"can_virtual":      canVirtual,
+		// v1 contest-tabs.html: "Edit" tab for Contest.is_editable_by.
+		"can_edit": auth.CanEditContest(c, &ct),
 	})
 }
-

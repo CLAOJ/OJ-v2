@@ -32,8 +32,15 @@ func setupAdminProblemDB(t *testing.T) models.ProblemGroup {
 	require.NoError(t, database.AutoMigrate(
 		&models.AuthUser{}, &models.Profile{}, &models.Organization{}, &models.Language{},
 		&models.License{}, &models.ProblemGroup{}, &models.ProblemType{}, &models.Problem{},
+		&models.DjangoContentType{}, &models.AuthPermission{}, &models.AuthUserPermission{},
+		&models.AuthGroup{}, &models.AuthUserGroup{}, &models.AuthGroupPermission{},
 	))
 	db.DB = database
+
+	// User 1 is the superuser caller of these tests; the privileged-field gates
+	// (v1 get_readonly_fields) would otherwise drop what they set.
+	require.NoError(t, db.DB.Create(&models.AuthUser{Username: "root", IsActive: true, IsStaff: true, IsSuperuser: true}).Error)
+	require.NoError(t, db.DB.Omit(clause.Associations).Create(&models.Profile{UserID: 1, Timezone: "UTC"}).Error)
 
 	group := models.ProblemGroup{Name: "g1"}
 	require.NoError(t, db.DB.Create(&group).Error)

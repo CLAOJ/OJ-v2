@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/CLAOJ/claoj/auth"
+	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/CLAOJ/claoj/service/problem"
 	"github.com/CLAOJ/claoj/service/relations"
@@ -147,6 +148,27 @@ func AdminProblemCreate(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, apiBindError(err))
 		return
 	}
+	// v1 ProblemAdmin.get_readonly_fields / save_model: privileged fields are
+	// ignored without their perm; a public problem needs change_public_visibility
+	// or (org-private and create_private_problem).
+	canVis := auth.HasPerm(c, "judge.change_public_visibility")
+	canPriv := auth.HasPerm(c, "judge.create_private_problem")
+	if !canPriv {
+		input.IsOrganizationPrivate, input.OrganizationIDs = false, nil
+	}
+	if !canPriv && !canVis {
+		input.IsPublic = false
+	}
+	if input.IsPublic && !canVis && !(input.IsOrganizationPrivate && canPriv) {
+		c.JSON(http.StatusForbidden, apiUserError("you do not have permission to make this problem public"))
+		return
+	}
+	if !auth.HasPerm(c, "judge.change_manually_managed") {
+		input.IsManuallyManaged = false
+	}
+	if !auth.HasPerm(c, "judge.problem_full_markup") {
+		input.IsFullMarkup = false
+	}
 	callerProfileID, _ := auth.CurrentProfileID(c)
 	createProblemFromInput(c, input, nil, callerProfileID)
 }
@@ -267,6 +289,43 @@ func AdminProblemUpdate(c *gin.Context) {
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, apiBindError(err))
 		return
+	}
+
+	// v1 ProblemAdmin.get_readonly_fields / save_model: privileged fields are
+	// ignored without their perm; a public problem needs change_public_visibility
+	// or (org-private and create_private_problem).
+	var cur models.Problem
+	if err := db.DB.Select("id", "is_public", "is_organization_private", "is_full_markup").
+		Where("code = ?", code).First(&cur).Error; err != nil {
+		c.JSON(http.StatusNotFound, apiUserError("problem not found"))
+		return
+	}
+	canVis := auth.HasPerm(c, "judge.change_public_visibility")
+	canPriv := auth.HasPerm(c, "judge.create_private_problem")
+	if !canPriv {
+		input.IsOrganizationPrivate, input.OrganizationIDs = nil, nil
+	}
+	if !canPriv && !canVis {
+		input.IsPublic = nil
+	}
+	if input.IsPublic != nil && *input.IsPublic && !cur.IsPublic && !canVis {
+		orgPrivate := cur.IsOrganizationPrivate
+		if input.IsOrganizationPrivate != nil {
+			orgPrivate = *input.IsOrganizationPrivate
+		}
+		if !orgPrivate || !canPriv {
+			c.JSON(http.StatusForbidden, apiUserError("you do not have permission to make this problem public"))
+			return
+		}
+	}
+	if !auth.HasPerm(c, "judge.change_manually_managed") {
+		input.IsManuallyManaged = nil
+	}
+	if !auth.HasPerm(c, "judge.problem_full_markup") {
+		input.IsFullMarkup = nil
+		if cur.IsFullMarkup {
+			input.Description = nil
+		}
 	}
 
 	profile, err := getProblemService().UpdateProblem(problem.UpdateProblemRequest{

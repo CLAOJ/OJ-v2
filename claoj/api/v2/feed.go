@@ -316,7 +316,7 @@ func BlogFeedRSS(c *gin.Context) {
 	var posts []models.BlogPost
 	if err := db.DB.
 		Preload("Authors.User").
-		Where("visible = ? AND publish_on <= ?", true, time.Now()).
+		Where("visible = ? AND publish_on <= ? AND organization_id IS NULL", true, time.Now()). // org posts are members-only
 		Order("publish_on DESC").
 		Limit(limit).
 		Find(&posts).Error; err != nil {
@@ -371,7 +371,7 @@ func BlogFeedAtom(c *gin.Context) {
 	var posts []models.BlogPost
 	if err := db.DB.
 		Preload("Authors.User").
-		Where("visible = ? AND publish_on <= ?", true, time.Now()).
+		Where("visible = ? AND publish_on <= ? AND organization_id IS NULL", true, time.Now()). // org posts are members-only
 		Order("publish_on DESC").
 		Limit(limit).
 		Find(&posts).Error; err != nil {

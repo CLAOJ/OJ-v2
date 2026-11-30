@@ -240,8 +240,9 @@ func TestAdminCommentUpdate_OddStoredPage(t *testing.T) {
 // (judge/views/comment.py:159) and the admin list surfaces that counter.
 func TestCommentUpdate_BumpsRevisions(t *testing.T) {
 	setupAdminCommentDB(t)
+	seedCommentPage(t, "aplusb")
 	_, root := seedAccount(t, "root", false, false)
-	cm := seedComment(t, root.ID, "p/aplusb", "old body", false)
+	cm := seedComment(t, root.ID, "p:aplusb", "old body", false)
 
 	router := authedRouter(root.UserID, http.MethodPatch, "/comment/:id", CommentUpdate)
 	w := doRequest(router, http.MethodPatch, fmt.Sprintf("/comment/%d", cm.ID), `{"body":"new body"}`)
@@ -330,4 +331,75 @@ func TestAdminCommentBulkHide_RowsAndAudit(t *testing.T) {
 	w = post(`{"ids":[99999],"hidden":true}`)
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	require.JSONEq(t, `{"updated":0,"hidden":true}`, w.Body.String())
+}
+
+// seedCommentPage creates the tables commentPageVisible reads and a public
+// problem, so "p:<code>" is a page anyone may comment on.
+func seedCommentPage(t *testing.T, code string) {
+	t.Helper()
+	require.NoError(t, db.DB.AutoMigrate(&models.ProblemGroup{}, &models.Problem{}, &models.Solution{},
+		&models.Contest{}, &models.BlogPost{}, &models.Organization{}, &models.Submission{},
+		&models.CommentLock{}, &models.CommentVote{}))
+	group := models.ProblemGroup{Name: "g" + code, FullName: "Group"}
+	require.NoError(t, db.DB.Create(&group).Error)
+	require.NoError(t, db.DB.Omit(clause.Associations).Create(&models.Problem{
+		Code: code, Name: code, GroupID: group.ID, IsPublic: true, TimeLimit: 1, MemoryLimit: 256}).Error)
+}
+
+// seedSolve gives a profile one fully solved submission (v1 has_any_solves),
+// which commenting and voting require for non-staff users.
+func seedSolve(t *testing.T, profileID uint) {
+	t.Helper()
+	r := "AC"
+	require.NoError(t, db.DB.Omit(clause.Associations).Create(&models.Submission{
+		UserID: profileID, ProblemID: 1, LanguageID: 1, Date: time.Now(), Status: "D", Result: &r,
+		CasePoints: 1, CaseTotal: 1}).Error)
+}
+
+// v1 comment guards: page access for create/vote/edit/revisions, mute and
+// has_any_solves for create/vote, same-page visible parents, no self-votes.
+func TestComment_V1AccessGuards(t *testing.T) {
+	setupAdminCommentDB(t)
+	seedCommentPage(t, "pub")
+	require.NoError(t, db.DB.Omit(clause.Associations).Create(&models.Problem{
+		Code: "secret", Name: "secret", GroupID: 1, IsPublic: false, TimeLimit: 1, MemoryLimit: 256}).Error)
+	user, prof := seedAccount(t, "user", false, false)
+	seedSolve(t, prof.ID)
+	_, other := seedAccount(t, "other", false, false)
+	newbie, _ := seedAccount(t, "newbie", false, false)
+
+	hiddenPage := seedComment(t, other.ID, "p:secret", "private", false)
+	onPub := seedComment(t, other.ID, "p:pub", "hi", false)
+	own := seedComment(t, prof.ID, "p:pub", "mine", false)
+
+	post := func(uid uint, body string) int {
+		return doRequest(authedRouter(uid, http.MethodPost, "/comments", CommentCreate),
+			http.MethodPost, "/comments", body).Code
+	}
+	vote := func(uid, id uint) int {
+		return doRequest(authedRouter(uid, http.MethodPost, "/comment/:id/vote", CommentVote),
+			http.MethodPost, fmt.Sprintf("/comment/%d/vote", id), `{"score":1}`).Code
+	}
+	revs := func(uid, id uint) int {
+		return doRequest(authedRouter(uid, http.MethodGet, "/comment/:id/revisions", CommentRevisionList),
+			http.MethodGet, fmt.Sprintf("/comment/%d/revisions", id), "").Code
+	}
+
+	require.Equal(t, http.StatusNotFound, revs(user.ID, hiddenPage.ID), "revisions of a comment on a hidden problem")
+	require.Equal(t, http.StatusOK, revs(user.ID, onPub.ID))
+
+	require.Equal(t, http.StatusNotFound, post(user.ID, `{"page":"p:secret","body":"x"}`), "hidden page")
+	require.Equal(t, http.StatusNotFound, post(user.ID, `{"page":"p:nope","body":"x"}`), "missing page")
+	require.Equal(t, http.StatusForbidden, post(newbie.ID, `{"page":"p:pub","body":"x"}`), "no solves yet")
+	require.Equal(t, http.StatusNotFound,
+		post(user.ID, fmt.Sprintf(`{"page":"p:pub","body":"x","parent_id":%d}`, hiddenPage.ID)), "parent on another page")
+	require.Equal(t, http.StatusCreated, post(user.ID, `{"page":"p:pub","body":"x"}`))
+
+	require.Equal(t, http.StatusBadRequest, vote(user.ID, own.ID), "self-vote")
+	require.Equal(t, http.StatusNotFound, vote(user.ID, hiddenPage.ID))
+	require.Equal(t, http.StatusOK, vote(user.ID, onPub.ID))
+
+	require.NoError(t, db.DB.Model(&models.Profile{}).Where("id = ?", prof.ID).Update("mute", true).Error)
+	require.Equal(t, http.StatusForbidden, post(user.ID, `{"page":"p:pub","body":"x"}`), "muted")
+	require.Equal(t, http.StatusForbidden, vote(user.ID, onPub.ID), "muted")
 }

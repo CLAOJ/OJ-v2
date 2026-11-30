@@ -186,8 +186,10 @@ func AdminSubmissionBatchRejudge(c *gin.Context) {
 		return
 	}
 
-	// Django parity: bulk rejudge requires judge.rejudge_submission_lot.
-	if !auth.HasPerm(c, "judge.rejudge_submission_lot") {
+	// Django parity: bulk rejudge requires judge.rejudge_submission_lot, plus
+	// rejudge_submission + edit_own_problem (SubmissionAdmin.judge).
+	if !auth.HasPerm(c, "judge.rejudge_submission_lot") || !auth.HasPerm(c, "judge.rejudge_submission") ||
+		!auth.HasPerm(c, "judge.edit_own_problem") {
 		c.JSON(http.StatusForbidden, apiUserError("you do not have permission to batch-rejudge submissions"))
 		return
 	}
@@ -210,6 +212,8 @@ func AdminSubmissionBatchRejudge(c *gin.Context) {
 		SubmissionIDs: req.SubmissionIDs,
 		Filters:       filters,
 		DryRun:        req.DryRun,
+		// Without edit_all_problem only problems the caller authors/curates.
+		Scope: func(q *gorm.DB) *gorm.DB { return auth.ScopeEditableProblems(c, q, "problem_id") },
 	})
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
@@ -281,7 +285,8 @@ type AdminSubmissionBatchRescoreRequest struct {
 // Rescores multiple submissions based on filters or specific IDs
 func AdminSubmissionBatchRescore(c *gin.Context) {
 	// Django parity: a bulk rescore is a "lot" operation.
-	if !auth.HasPerm(c, "judge.rejudge_submission_lot") {
+	if !auth.HasPerm(c, "judge.rejudge_submission_lot") || !auth.HasPerm(c, "judge.rejudge_submission") ||
+		!auth.HasPerm(c, "judge.edit_own_problem") {
 		c.JSON(http.StatusForbidden, apiUserError("admin access required"))
 		return
 	}
@@ -297,6 +302,7 @@ func AdminSubmissionBatchRescore(c *gin.Context) {
 		ProblemID:     req.ProblemID,
 		UserID:        req.UserID,
 		DryRun:        req.DryRun,
+		Scope:         func(q *gorm.DB) *gorm.DB { return auth.ScopeEditableProblems(c, q, "problem_id") },
 	})
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
@@ -666,8 +672,13 @@ func AdminSubmissionUpdate(c *gin.Context) {
 	}
 
 	var sub models.Submission
-	if err := db.DB.First(&sub, submissionID).Error; err != nil {
+	if err := db.DB.Preload("Problem.Authors").Preload("Problem.Curators").First(&sub, submissionID).Error; err != nil {
 		c.JSON(http.StatusNotFound, apiUserError("submission not found"))
+		return
+	}
+	// v1 SubmissionAdmin.has_change_permission: edit_own_problem and an editable problem.
+	if !auth.CanEditProblem(c, &sub.Problem) {
+		c.JSON(http.StatusForbidden, apiUserError("you do not have permission to edit this submission"))
 		return
 	}
 

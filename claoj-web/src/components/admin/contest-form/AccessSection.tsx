@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { EntityPicker } from '../EntityPicker';
 import { searchClasses, searchOrganizations, searchUsers } from '@/lib/adminSearch';
 import type { ContestFormOptions, ContestFormData } from '../ContestForm';
+import type { EntityOption } from '../EntityPicker';
 
 type PickerField =
     | 'organization_ids'
@@ -19,21 +20,34 @@ interface AccessSectionProps {
     initialOptions?: ContestFormOptions;
     register: UseFormRegister<ContestFormData>;
     onChange: (field: PickerField, ids: number[]) => void;
+    /**
+     * Public search sources for non-staff editors (the admin search endpoints
+     * are staff-only). With a public organizations source the class picker
+     * is hidden too: classes have no public search.
+     */
+    search?: {
+        users?: (term: string) => Promise<EntityOption[]>;
+        organizations?: (term: string) => Promise<EntityOption[]>;
+        key?: string;
+    };
 }
 
-export function AccessSection({ selected, initialOptions = {}, register, onChange }: AccessSectionProps) {
+export function AccessSection({ selected, initialOptions = {}, register, onChange, search: sources }: AccessSectionProps) {
     const t = useTranslations('Admin');
+    const users = sources?.users ?? searchUsers;
+    const orgs = sources?.organizations ?? searchOrganizations;
+    const ns = sources?.key ?? '';
     const pickers: {
         field: PickerField;
         label: string;
         search: (term: string) => Promise<{ id: number; label: string; detail?: string }[]>;
         queryKey: string;
     }[] = [
-        { field: 'private_contestant_ids', label: t('contestForm.privateContestantsLabel'), search: searchUsers, queryKey: 'users' },
-        { field: 'banned_user_ids', label: t('contestForm.bannedUsersLabel'), search: searchUsers, queryKey: 'users' },
-        { field: 'view_scoreboard_user_ids', label: t('contestForm.viewScoreboardUsersLabel'), search: searchUsers, queryKey: 'users' },
-        { field: 'join_organization_ids', label: t('contestForm.joinOrganizationsLabel'), search: searchOrganizations, queryKey: 'organizations' },
-        { field: 'class_ids', label: t('contestForm.classesLabel'), search: searchClasses, queryKey: 'classes' },
+        { field: 'private_contestant_ids', label: t('contestForm.privateContestantsLabel'), search: users, queryKey: `${ns}users` },
+        { field: 'banned_user_ids', label: t('contestForm.bannedUsersLabel'), search: users, queryKey: `${ns}users` },
+        { field: 'view_scoreboard_user_ids', label: t('contestForm.viewScoreboardUsersLabel'), search: users, queryKey: `${ns}users` },
+        { field: 'join_organization_ids', label: t('contestForm.joinOrganizationsLabel'), search: orgs, queryKey: `${ns}organizations` },
+        ...(sources?.organizations ? [] : [{ field: 'class_ids' as const, label: t('contestForm.classesLabel'), search: searchClasses, queryKey: 'classes' }]),
     ];
 
     return (
@@ -65,8 +79,8 @@ export function AccessSection({ selected, initialOptions = {}, register, onChang
                 label={t('contestForm.organizationsLabel')}
                 value={selected.organization_ids}
                 onChange={ids => onChange('organization_ids', ids)}
-                search={searchOrganizations}
-                queryKey="organizations"
+                search={orgs}
+                queryKey={`${ns}organizations`}
                 initialOptions={initialOptions.organization_ids}
             />
 

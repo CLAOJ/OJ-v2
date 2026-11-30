@@ -190,6 +190,28 @@ func AdminContestCreate(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, apiBindError(err))
 		return
 	}
+	// v1 ContestAdmin.get_readonly_fields / save_model: privileged fields are
+	// ignored without their perm; a visible contest needs change_contest_visibility
+	// or (private and create_private_contest).
+	canVis := auth.HasPerm(c, "judge.change_contest_visibility")
+	canPriv := auth.HasPerm(c, "judge.create_private_contest")
+	if !auth.HasPerm(c, "judge.contest_rating") {
+		input.IsRated, input.RateAll = false, false
+	}
+	if !auth.HasPerm(c, "judge.contest_access_code") {
+		input.AccessCode = ""
+	}
+	if !canPriv {
+		input.IsPrivate, input.IsOrganizationPrivate = false, false
+		input.OrganizationIDs, input.PrivateContestantIDs = nil, nil
+		if !canVis {
+			input.IsVisible = false
+		}
+	}
+	if input.IsVisible && !canVis && !((input.IsPrivate || input.IsOrganizationPrivate) && canPriv) {
+		c.JSON(http.StatusForbidden, apiUserError("you do not have permission to make this contest visible"))
+		return
+	}
 	createContestFromInput(c, input, nil, 0)
 }
 
@@ -348,6 +370,44 @@ func AdminContestUpdate(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, apiBindError(err))
 		return
 	}
+	// v1 ContestAdmin.get_readonly_fields / save_model: privileged fields are
+	// ignored without their perm; a newly visible contest needs
+	// change_contest_visibility or (private and create_private_contest).
+	var cur models.Contest
+	if err := db.DB.Select("id", "is_visible", "is_private", "is_organization_private").
+		Where(&models.Contest{Key: key}).First(&cur).Error; err != nil {
+		c.JSON(http.StatusNotFound, apiUserError("contest not found"))
+		return
+	}
+	canVis := auth.HasPerm(c, "judge.change_contest_visibility")
+	canPriv := auth.HasPerm(c, "judge.create_private_contest")
+	if !auth.HasPerm(c, "judge.contest_rating") {
+		input.IsRated, input.RateAll = nil, nil
+	}
+	if !auth.HasPerm(c, "judge.contest_access_code") {
+		input.AccessCode = nil
+	}
+	if !canPriv {
+		input.IsPrivate, input.IsOrganizationPrivate = nil, nil
+		input.OrganizationIDs, input.PrivateContestantIDs = nil, nil
+		if !canVis {
+			input.IsVisible = nil
+		}
+	}
+	if input.IsVisible != nil && *input.IsVisible && !cur.IsVisible && !canVis {
+		isPrivate, isOrgPrivate := cur.IsPrivate, cur.IsOrganizationPrivate
+		if input.IsPrivate != nil {
+			isPrivate = *input.IsPrivate
+		}
+		if input.IsOrganizationPrivate != nil {
+			isOrgPrivate = *input.IsOrganizationPrivate
+		}
+		if !(isPrivate || isOrgPrivate) || !canPriv {
+			c.JSON(http.StatusForbidden, apiUserError("you do not have permission to make this contest visible"))
+			return
+		}
+	}
+
 	// A nil pointer means "unchanged", and a value equal to the stored one is
 	// not a write either: the form PATCHes every field, so a plain author must
 	// still be able to save. Only a real change needs the permission.
@@ -553,6 +613,11 @@ func AdminContestClone(c *gin.Context) {
 		}
 		c.JSON(http.StatusBadRequest, apiClientError(err))
 		return
+	}
+
+	// v1 ContestClone: the caller becomes an author of the clone.
+	if callerID, ok := auth.CurrentProfileID(c); ok {
+		db.DB.Exec("INSERT INTO judge_contest_authors (contest_id, profile_id) VALUES (?, ?)", profile.ID, callerID)
 	}
 
 	c.JSON(http.StatusOK, gin.H{

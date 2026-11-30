@@ -92,6 +92,10 @@ func TestPublicBlogPostCreate_OrganizationGate(t *testing.T) {
 	code, _ := createBlogPost(t, authorUser.ID, orgBody)
 	require.Equal(t, http.StatusForbidden, code, "a non-admin cannot post as the organization")
 
+	code, _ = createBlogPost(t, otherUser.ID, orgBody)
+	require.Equal(t, http.StatusForbidden, code, "v1: an org admin also needs edit_organization_post")
+
+	grantPerms(t, otherUser.ID, "edit_organization_post")
 	code, body := createBlogPost(t, otherUser.ID, orgBody)
 	require.Equal(t, http.StatusCreated, code, string(mustJSON(t, body)))
 
@@ -137,13 +141,22 @@ func TestPublicBlogPostUpdate_Ownership(t *testing.T) {
 	require.Equal(t, http.StatusForbidden, patchBlogPost(t, orgAdminUser.ID, mine.ID, body),
 		"an org admin cannot edit a personal post")
 
-	require.Equal(t, http.StatusOK, patchBlogPost(t, orgAdminUser.ID, orgPost.ID, body),
-		"the organization's admin may edit its posts")
+	// v1 BlogPost.is_editable_by: an organization post is editable only by
+	// an author who is also an org admin holding edit_organization_post.
+	require.Equal(t, http.StatusForbidden, patchBlogPost(t, orgAdminUser.ID, orgPost.ID, body),
+		"an org admin who is not an author cannot edit the post")
+	require.Equal(t, http.StatusForbidden, patchBlogPost(t, authorUser.ID, orgPost.ID, body),
+		"an author who is not an org admin cannot edit the post")
 	require.Equal(t, http.StatusForbidden, patchBlogPost(t, editorUser.ID, orgPost.ID, body))
+	require.NoError(t, db.DB.Model(&orgPost).Association("Authors").Append(&orgAdmin))
+	require.Equal(t, http.StatusForbidden, patchBlogPost(t, orgAdminUser.ID, orgPost.ID, body),
+		"an admin author still needs edit_organization_post")
+	grantPerms(t, orgAdminUser.ID, "edit_organization_post")
+	require.Equal(t, http.StatusOK, patchBlogPost(t, orgAdminUser.ID, orgPost.ID, body))
 
 	require.Equal(t, http.StatusOK, patchBlogPost(t, root.ID, personal.ID, `{"title":"staff edit"}`))
 	// PATCH clears the organization only on an explicit null.
-	require.Equal(t, http.StatusOK, patchBlogPost(t, authorUser.ID, orgPost.ID, `{"organization_id":null}`))
+	require.Equal(t, http.StatusOK, patchBlogPost(t, orgAdminUser.ID, orgPost.ID, `{"organization_id":null}`))
 	var cleared models.BlogPost
 	require.NoError(t, db.DB.First(&cleared, orgPost.ID).Error)
 	require.Nil(t, cleared.OrganizationID)

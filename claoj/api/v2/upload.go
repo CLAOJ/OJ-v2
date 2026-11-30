@@ -132,6 +132,10 @@ func commitUpload(c *gin.Context, p uploadPurpose, finalName string) (string, bo
 func AdminUploadSign(c *gin.Context) {
 	switch c.Query("purpose") {
 	case "image":
+		if !auth.CanUploadImage(c) {
+			c.JSON(http.StatusForbidden, apiUserError("you do not have permission to upload images"))
+			return
+		}
 		signUpload(c, purposeImage)
 	case "pdf":
 		var problem models.Problem

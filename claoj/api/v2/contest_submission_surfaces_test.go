@@ -520,7 +520,7 @@ func TestRunningContest_ProblemListDoesNotLeak(t *testing.T) {
 	_, _, total = submissionListAs(t, f.carol.ID, "?problem=p1")
 	require.Equal(t, 1.0, total, "non-participants only see the non-contest row")
 	_, _, total = submissionListAs(t, f.alice.ID, "?problem=p1")
-	require.Equal(t, 2.0, total, "the participant sees both")
+	require.Equal(t, 1.0, total, "a live participant only sees that contest's rows (v1 in_contest)")
 
 	require.Equal(t, []any{""}, rankingCodes(0))
 	require.Equal(t, []any{""}, rankingCodes(f.carol.ID))
@@ -531,4 +531,112 @@ func TestRunningContest_ProblemListDoesNotLeak(t *testing.T) {
 	_, _, total = submissionListAs(t, 0, "?problem=p1")
 	require.Equal(t, 2.0, total)
 	require.Equal(t, []any{"p1"}, rankingCodes(0))
+}
+
+// TestSubmissionList_V1VisibilityMatrix walks v1's submission-list rules
+// (SubmissionsListBase + Problem.get_visible_problems) case by case.
+func TestSubmissionList_V1VisibilityMatrix(t *testing.T) {
+	setupContestSurfacesDB(t)
+	f := seedContestSurfaces(t) // p1 public, contest c1 running (V)
+	exec := func(sql string, args ...any) { require.NoError(t, db.DB.Exec(sql, args...).Error) }
+	newProblem := func(code string, public, orgPrivate bool) models.Problem {
+		pr := models.Problem{Code: code, Name: code, GroupID: f.problem.GroupID, IsPublic: public,
+			IsOrganizationPrivate: orgPrivate, TimeLimit: 1, MemoryLimit: 256}
+		require.NoError(t, db.DB.Omit(clause.Associations).Create(&pr).Error)
+		return pr
+	}
+	codes := func(userID uint, query string) []string {
+		code, rows, _ := submissionListAs(t, userID, query)
+		require.Equal(t, http.StatusOK, code)
+		out := []string{}
+		for _, r := range rows {
+			out = append(out, r["problem"].(string)+"/"+r["user"].(string))
+		}
+		return out
+	}
+
+	private := newProblem("priv", false, false)
+	orgProb := newProblem("orgp", true, true)
+	orgHidden := newProblem("orgh", false, true)
+	org := models.Organization{Name: "acme", Slug: "acme", ShortName: "A", CreationDate: time.Now()}
+	require.NoError(t, db.DB.Omit(clause.Associations).Create(&org).Error)
+	exec("INSERT INTO judge_problem_organizations (problem_id, organization_id) VALUES (?, ?), (?, ?)", orgProb.ID, org.ID, orgHidden.ID, org.ID)
+
+	author, authorP := seedAccount(t, "author", false, false)
+	exec("INSERT INTO judge_problem_authors (problem_id, profile_id) VALUES (?, ?)", private.ID, authorP.ID)
+	member, memberP := seedAccount(t, "member", false, false)
+	exec("INSERT INTO judge_profile_organizations (profile_id, organization_id) VALUES (?, ?)", memberP.ID, org.ID)
+	orgAdmin, orgAdminP := seedAccount(t, "orgadmin", false, false)
+	exec("INSERT INTO judge_organization_admins (organization_id, profile_id) VALUES (?, ?)", org.ID, orgAdminP.ID)
+	grantContestPerm(t, orgAdmin.ID, "edit_own_problem")
+	root, _ := seedAccount(t, "root", true, true)
+
+	plainSubmission(t, f.aliceP.ID, private.ID, f.lang.ID, "AC")
+	plainSubmission(t, f.aliceP.ID, orgProb.ID, f.lang.ID, "AC")
+	plainSubmission(t, f.aliceP.ID, orgHidden.ID, f.lang.ID, "AC")
+	// Unlisted users still appear in the plain list; v1 only drops them from
+	// the best-solutions ranking.
+	require.NoError(t, db.DB.Model(&models.Profile{}).Where("id = ?", f.bobP.ID).Update("is_unlisted", true).Error)
+	plainSubmission(t, f.bobP.ID, f.problem.ID, f.lang.ID, "AC")
+
+	t.Run("private and organization problems", func(t *testing.T) {
+		require.ElementsMatch(t, []string{"p1/bob"}, codes(0, ""), "guest: fully public problems only")
+		require.ElementsMatch(t, []string{"p1/bob"}, codes(f.carol.ID, ""))
+		require.ElementsMatch(t, []string{"p1/bob", "priv/alice"}, codes(author.ID, ""), "authors see their hidden problem")
+		require.ElementsMatch(t, []string{"p1/bob", "orgp/alice"}, codes(member.ID, ""), "members see public org problems only")
+		require.ElementsMatch(t, []string{"p1/bob", "orgp/alice", "orgh/alice"}, codes(orgAdmin.ID, ""),
+			"org admins with edit_own_problem see every problem of their org")
+		require.ElementsMatch(t, []string{"p1/bob", "priv/alice", "orgp/alice", "orgh/alice"}, codes(root.ID, ""))
+	})
+
+	t.Run("unlisted users drop out of best only", func(t *testing.T) {
+		require.ElementsMatch(t, []string{"p1/bob"}, codes(0, "?problem=p1"))
+		require.Empty(t, codes(0, "?problem=p1&best=1"))
+	})
+
+	// An ended contest that is hidden: its rows stay out of everyone's list
+	// except its editors (and the submitter's own).
+	hidden := models.Contest{Key: "hid", Name: "Hidden", Description: "d", StartTime: time.Now().Add(-3 * time.Hour),
+		EndTime: time.Now().Add(-2 * time.Hour), IsVisible: false, ScoreboardVisibility: "V"}
+	require.NoError(t, db.DB.Omit(clause.Associations).Create(&hidden).Error)
+	hcp := models.ContestProblem{ContestID: hidden.ID, ProblemID: f.problem.ID, Points: 100}
+	require.NoError(t, db.DB.Create(&hcp).Error)
+	carolPart := participate(t, hidden.ID, f.carolP.ID)
+	sub := contestSubmission(t, f.carolP.ID, f.problem.ID, f.lang.ID, carolPart.ID, hcp.ID, 100, 1, "AC", false)
+	require.NoError(t, db.DB.Model(&sub).Update("contest_object_id", hidden.ID).Error)
+	editor, editorP := seedAccount(t, "editor", false, false)
+	exec("INSERT INTO judge_contest_authors (contest_id, profile_id) VALUES (?, ?)", hidden.ID, editorP.ID)
+
+	t.Run("hidden contest rows", func(t *testing.T) {
+		require.NotContains(t, codes(0, "?problem=p1"), "p1/carol")
+		require.NotContains(t, codes(f.alice.ID, "?problem=p1"), "p1/carol")
+		require.Contains(t, codes(f.carol.ID, "?problem=p1"), "p1/carol", "own rows stay visible")
+		require.Contains(t, codes(editor.ID, "?problem=p1"), "p1/carol")
+	})
+
+	// A live participant of a contest with a private problem sees that
+	// contest's rows, the private problem included, and nothing else.
+	require.NoError(t, db.DB.Create(&models.ContestProblem{ContestID: f.contest.ID, ProblemID: private.ID, Points: 100, Order: 1}).Error)
+	var privCP models.ContestProblem
+	require.NoError(t, db.DB.Where("contest_id = ? AND problem_id = ?", f.contest.ID, private.ID).First(&privCP).Error)
+	davePart := participate(t, f.contest.ID, f.bobP.ID)
+	daveSub := contestSubmission(t, f.bobP.ID, private.ID, f.lang.ID, davePart.ID, privCP.ID, 100, 1, "AC", false)
+	require.NoError(t, db.DB.Model(&daveSub).Update("contest_object_id", f.contest.ID).Error)
+	_, daveP := seedAccount(t, "dave", false, false)
+	dave := daveP.UserID
+	davePart2 := participate(t, f.contest.ID, daveP.ID)
+	require.NoError(t, db.DB.Model(&models.Profile{}).Where("id = ?", daveP.ID).Update("current_contest_id", davePart2.ID).Error)
+
+	t.Run("live participant", func(t *testing.T) {
+		require.ElementsMatch(t, []string{"priv/bob"}, codes(dave, ""), "contest rows only, private problem included")
+		require.NotContains(t, codes(0, ""), "priv/bob")
+	})
+
+	t.Run("after the contest ends the private problem hides again", func(t *testing.T) {
+		require.NoError(t, db.DB.Model(&models.Contest{}).Where("id = ?", f.contest.ID).
+			Update("end_time", time.Now().Add(-time.Minute)).Error)
+		got := codes(dave, "")
+		require.NotContains(t, got, "priv/bob")
+		require.Contains(t, got, "p1/bob", "back on the global list")
+	})
 }

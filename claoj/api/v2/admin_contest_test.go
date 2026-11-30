@@ -55,6 +55,8 @@ func TestAdminContestCreate_AndUpdateV1Fields(t *testing.T) {
 	// The two v1-gated fields below need their Django permission.
 	grantContestPerm(t, viewer.UserID, "contest_problem_label")
 	grantContestPerm(t, viewer.UserID, "override_performance_ceiling")
+	grantContestPerm(t, viewer.UserID, "contest_rating")
+	grantContestPerm(t, viewer.UserID, "create_private_contest")
 
 	body := `{
 		"key":"full1","name":"Full","description":"d",

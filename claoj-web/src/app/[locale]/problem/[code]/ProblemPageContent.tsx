@@ -34,7 +34,9 @@ import {
     Printer,
     Upload,
     Scale,
-    X
+    X,
+    Pencil,
+    Database
 } from 'lucide-react';
 import { cn, formatMemoryLimit } from '@/lib/utils';
 import { useSearchParams } from 'next/navigation';
@@ -372,6 +374,27 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                             </span>
                             <ArrowUpRight size={16} className="text-muted-foreground opacity-0 group-hover:opacity-100 transition-all ml-auto" />
                         </Link>
+                        {/* v1 problem.html: "Edit problem" / "Edit test data" for editors. */}
+                        {problem.can_edit && (
+                            <>
+                                <Link
+                                    href={`/admin/problems/${problem.code}/edit`}
+                                    className="flex items-center gap-3 p-3 rounded-md hover:bg-primary/5 transition-all outline-none"
+                                >
+                                    <Pencil size={18} className="text-muted-foreground" />
+                                    <span className="text-sm font-medium">{t('editProblem')}</span>
+                                </Link>
+                                {!problem.is_manually_managed && (
+                                    <Link
+                                        href={`/admin/problems/${problem.code}/data`}
+                                        className="flex items-center gap-3 p-3 rounded-md hover:bg-primary/5 transition-all outline-none"
+                                    >
+                                        <Database size={18} className="text-muted-foreground" />
+                                        <span className="text-sm font-medium">{t('editTestData')}</span>
+                                    </Link>
+                                )}
+                            </>
+                        )}
                     </div>
                 )}
 

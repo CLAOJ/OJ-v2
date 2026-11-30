@@ -35,10 +35,17 @@ func ContestClarificationList(c *gin.Context) {
 		return
 	}
 
+	// Contest staff see every question. Everyone else sees publicly answered
+	// questions and their own: an unanswered question, or one answered
+	// privately (is_inlined), stays between its author and the staff.
+	staff := auth.CanEditContest(c, &contest) || auth.HasPerm(c, "judge.see_private_contest")
+	viewerID, _ := auth.CurrentProfileID(c)
+	q := db.DB.Preload("Author.User").Where("contest_id = ?", contest.ID)
+	if !staff {
+		q = q.Where("(is_answered = ? AND is_inlined = ?) OR author_id = ?", true, false, viewerID)
+	}
 	var clarifications []models.ContestClarification
-	if err := db.DB.
-		Preload("Author.User").
-		Where("contest_id = ?", contest.ID).
+	if err := q.
 		Order("is_answered ASC, `time` DESC").
 		Find(&clarifications).Error; err != nil {
 		log.Printf("contest: list clarifications for %s: %v", contestKey, err)
@@ -63,7 +70,7 @@ func ContestClarificationList(c *gin.Context) {
 			Answer:     cl.Answer,
 			CreateTime: cl.CreateTime,
 			IsAnswered: cl.IsAnswered,
-			Author:     cl.Author.User.Username,
+			Author:     clarificationAuthor(staff, viewerID, &cl),
 		}
 	}
 	c.JSON(http.StatusOK, apiList(items))
@@ -93,12 +100,12 @@ func ContestClarificationCreate(c *gin.Context) {
 		return
 	}
 
-	// Check if contest is active
-	now := time.Now()
-	if now.Before(contest.StartTime) || now.After(contest.EndTime) {
-		c.JSON(http.StatusBadRequest, apiError("contest is not active"))
+	// Only a viewer taking part in this contest right now may ask.
+	if live, ok := auth.CurrentLiveContest(c); !ok || live.ID != contest.ID {
+		c.JSON(http.StatusForbidden, apiError("you are not taking part in this contest"))
 		return
 	}
+	now := time.Now()
 
 	var req ContestClarificationCreateRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -246,4 +253,13 @@ func resolveUserProfile(c *gin.Context) (uint, *models.Profile, bool) {
 	}
 
 	return userID, &profile, true
+}
+
+// clarificationAuthor names a question's author to contest staff and to the
+// author themselves only, so other participants cannot see who asked what.
+func clarificationAuthor(staff bool, viewerID uint, cl *models.ContestClarification) string {
+	if staff || (viewerID != 0 && cl.AuthorID == viewerID) {
+		return cl.Author.User.Username
+	}
+	return ""
 }

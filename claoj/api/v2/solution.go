@@ -385,22 +385,22 @@ func ProblemSolution(c *gin.Context) {
 		return
 	}
 
-	// Check if the current user may view this solution (Django parity:
-	// Solution.is_accessible_by).
+	// v1 ProblemSolution: 404 unless Solution.is_accessible_by (public and
+	// published, see_private_solution, or a problem editor), and 404 for
+	// everyone while they are taking part in a contest.
 	if !auth.CanViewSolution(c, &solution, &problem) {
-		c.JSON(http.StatusForbidden, apiUserError("solution is not public"))
+		c.JSON(http.StatusNotFound, apiUserError("solution not found"))
 		return
 	}
-
-	// Check publish_on date
-	if solution.PublishOn != nil && solution.PublishOn.After(time.Now()) {
-		c.JSON(http.StatusNotFound, apiUserError("solution not yet published"))
+	if _, inContest := auth.CurrentLiveContest(c); inContest {
+		c.JSON(http.StatusNotFound, apiUserError("solution not found"))
 		return
 	}
-
-	// Check valid_until date
-	if solution.ValidUntil != nil && solution.ValidUntil.Before(time.Now()) {
-		c.JSON(http.StatusNotFound, apiUserError("solution has expired"))
+	// valid_until is a v2 addition: an expired editorial stays readable for
+	// editors and see_private_solution holders, like an unpublished one.
+	if solution.ValidUntil != nil && solution.ValidUntil.Before(time.Now()) &&
+		!auth.HasPerm(c, "judge.see_private_solution") && !auth.CanEditProblem(c, &problem) {
+		c.JSON(http.StatusNotFound, apiUserError("solution not found"))
 		return
 	}
 
@@ -435,12 +435,12 @@ func ProblemSolutionExists(c *gin.Context) {
 
 	// Get problem
 	var problem models.Problem
-	if err := db.DB.Preload("Authors").Preload("Curators").Preload("Testers").Where("code = ?", code).First(&problem).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"exists": false})
-		return
-	}
-	// Do not reveal editorial existence for a problem the user cannot see.
-	if !auth.CanViewProblem(c, &problem) {
+	// Missing and hidden problems answer the same, so the endpoint cannot be
+	// used to probe which problem codes exist. Editorials are also hidden
+	// while the viewer is in a contest (v1 ProblemSolution).
+	_, inContest := auth.CurrentLiveContest(c)
+	if err := db.DB.Preload("Authors").Preload("Curators").Preload("Testers").Where("code = ?", code).First(&problem).Error; err != nil ||
+		!auth.CanViewProblem(c, &problem) || inContest {
 		c.JSON(http.StatusOK, gin.H{"exists": false})
 		return
 	}

@@ -10,6 +10,8 @@ import { Link } from '@/navigation';
 import { ArrowLeft, FileEdit, Lock } from 'lucide-react';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { parseLeadingId } from '@/utils/route';
+import { useAuth } from '@/components/providers/AuthProvider';
+import { hasPerm } from '@/lib/permissions';
 
 /** v1 `/post/<id>/edit` (BlogPostEdit). The segment is the same `<id>-<slug>`
  *  as the post page: Next.js forbids two different dynamic names under /post. */
@@ -17,6 +19,9 @@ export default function EditBlogPostPage() {
     const { slug } = useParams<{ slug: string }>();
     const id = parseLeadingId(slug);
     const t = useTranslations('Blog');
+    const { user } = useAuth();
+    // The admin panel is staff-only (v1 Django admin likewise).
+    const canAdmin = !!(user?.is_staff || user?.is_admin) && hasPerm(user, 'judge.change_blogpost');
 
     const { data: post, isLoading } = useQuery({
         queryKey: ['blog', Number(id)],
@@ -60,6 +65,15 @@ export default function EditBlogPostPage() {
                             organization_name: post.organization_name,
                         }}
                     />
+                    {/* v1 blog/edit.html: admin-panel link for change_blogpost holders. */}
+                    {canAdmin && (
+                        <Link
+                            href={`/admin/blog-posts?search=${encodeURIComponent(post.title)}`}
+                            className="mt-4 inline-block text-sm text-primary hover:underline"
+                        >
+                            {t('editInAdmin')}
+                        </Link>
+                    )}
                 </div>
             ) : (
                 <div className="bg-card border rounded-md p-8 text-center space-y-2">

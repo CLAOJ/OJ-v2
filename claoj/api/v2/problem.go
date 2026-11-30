@@ -36,6 +36,10 @@ import (
 // @Param order query string false "Sort order: asc, desc" default(asc)
 // @Success 200 {object} map[string]interface{} "Paginated list of problems"
 // @Router /problems [get]
+// solvedSubmissionSQL is v1's "completed" rule (user_completed_ids): a fully
+// solved, unarchived AC by the bound profile id.
+const solvedSubmissionSQL = "user_id = ? AND result = 'AC' AND is_archived = 0 AND case_points >= case_total"
+
 func ProblemList(c *gin.Context) {
 	page, pageSize := parsePagination(c)
 	search := c.Query("search")
@@ -56,14 +60,21 @@ func ProblemList(c *gin.Context) {
 	// Restrict to problems the requesting user may see. Without this,
 	// organization-private problems (is_public + is_organization_private) leak
 	// to every user (Django parity: Problem.get_visible_problems).
-	visExpr, visArgs := auth.VisibleProblemFilter(c)
 	// Filters are applied to a bare Model query so the same statement can be
 	// branched (via Session) into both a COUNT and the page fetch. Counting a
 	// query that carries an explicit multi-column Select produces invalid SQL.
-	q := db.DB.Model(&models.Problem{}).Where(visExpr, visArgs...)
+	q := db.DB.Model(&models.Problem{})
+	if live, ok := auth.CurrentLiveContest(c); ok {
+		// v1 ProblemList.get_contest_queryset: while taking part in a contest,
+		// the list is that contest's problems (private ones included).
+		q = q.Where("judge_problem.id IN (SELECT problem_id FROM judge_contestproblem WHERE contest_id = ?)", live.ID)
+	} else {
+		visExpr, visArgs := auth.VisibleProblemFilter(c)
+		q = q.Where(visExpr, visArgs...)
+	}
 
 	if search != "" {
-		q = q.Where("code LIKE ? OR name LIKE ?", "%"+search+"%", "%"+search+"%")
+		q = q.Where("(judge_problem.code LIKE ? OR judge_problem.name LIKE ?)", "%"+search+"%", "%"+search+"%")
 	}
 	if group != "" {
 		// The list sends a group id; a name substring is still accepted for
@@ -93,16 +104,17 @@ func ProblemList(c *gin.Context) {
 		q = q.Where("NOT "+hasPublicEditorialSQL, time.Now())
 	}
 	if pointsMin != "" {
-		q = q.Where("points >= ?", pointsMin)
+		q = q.Where("judge_problem.points >= ?", pointsMin)
 	}
 	if pointsMax != "" {
-		q = q.Where("points <= ?", pointsMax)
+		q = q.Where("judge_problem.points <= ?", pointsMax)
 	}
 
+	// v1 user_completed_ids: a fully solved, unarchived AC.
 	if status == "solved" && profileID > 0 {
-		q = q.Where("judge_problem.id IN (SELECT problem_id FROM judge_submission WHERE user_id = ? AND result = 'AC')", profileID)
+		q = q.Where("judge_problem.id IN (SELECT problem_id FROM judge_submission WHERE "+solvedSubmissionSQL+")", profileID)
 	} else if status == "unsolved" && profileID > 0 {
-		q = q.Where("judge_problem.id NOT IN (SELECT problem_id FROM judge_submission WHERE user_id = ? AND result = 'AC')", profileID)
+		q = q.Where("judge_problem.id NOT IN (SELECT problem_id FROM judge_submission WHERE "+solvedSubmissionSQL+")", profileID)
 	}
 
 	// Validate sort field
@@ -166,7 +178,7 @@ func problemListItems(problems []models.Problem, profileID uint) []problemListIt
 	if profileID > 0 {
 		var solved []uint
 		db.DB.Table("judge_submission").
-			Where("user_id = ? AND result = 'AC'", profileID).
+			Where(solvedSubmissionSQL, profileID).
 			Distinct("problem_id").
 			Pluck("problem_id", &solved)
 		for _, id := range solved {
@@ -279,9 +291,18 @@ func SuggestProblemList(c *gin.Context) {
 
 // RandomProblem – GET /api/v2/problems/random
 func RandomProblem(c *gin.Context) {
+	// v1 RandomProblem: not available while taking part in a contest.
+	if _, inContest := auth.CurrentLiveContest(c); inContest {
+		c.JSON(http.StatusNotFound, apiUserError("no random problem while in a contest"))
+		return
+	}
 	var p models.Problem
 	visExpr, visArgs := auth.VisibleProblemFilter(c)
 	if err := db.DB.Where(visExpr, visArgs...).Order("RAND()").First(&p).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			c.JSON(http.StatusNotFound, apiUserError("no problem found"))
+			return
+		}
 		c.JSON(http.StatusInternalServerError, apiUserError("failed to find a random problem"))
 		return
 	}
@@ -415,7 +436,9 @@ func ProblemDetail(c *gin.Context) {
 		"pdf_url":        p.PdfURL,
 		"license":        licensePayload,
 		"can_edit":       canEdit,
-		"has_tickets":    hasTickets,
+		// v1 problem.html hides "Edit test data" for these; editors only.
+		"is_manually_managed": canEdit && p.IsManuallyManaged,
+		"has_tickets":         hasTickets,
 	})
 }
 
@@ -492,16 +515,16 @@ func ProblemStatementPDF(c *gin.Context) {
 		return
 	}
 
-	// Check if problem has a PDF URL configured
-	if problem.PdfURL == "" {
-		c.JSON(http.StatusNotFound, gin.H{"error": "no PDF statement available"})
+	// Access first, and the same 404 as a missing problem (v1 ProblemMixin),
+	// so the endpoint cannot be used to probe hidden problem codes.
+	if !auth.CanViewProblem(c, &problem) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "problem not found"})
 		return
 	}
 
-	// Check if problem is public or the current user may view the hidden problem
-	// (Django parity: Problem.is_accessible_by).
-	if !auth.CanViewProblem(c, &problem) {
-		c.JSON(http.StatusForbidden, gin.H{"error": "access denied"})
+	// Check if problem has a PDF URL configured
+	if problem.PdfURL == "" {
+		c.JSON(http.StatusNotFound, gin.H{"error": "no PDF statement available"})
 		return
 	}
 

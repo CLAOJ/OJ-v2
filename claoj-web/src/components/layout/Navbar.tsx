@@ -15,6 +15,7 @@ import MobileMenu from '@/components/navbar/MobileMenu';
 import { rememberLoginRedirect } from '@/lib/loginRedirect';
 import { buildNavLinks, type NavigationItem } from '@/lib/navbar';
 import api from '@/lib/api';
+import { hasPerm } from '@/lib/permissions';
 
 // The nav row mirrors v1's DB rows only: v2-only pages (Ratings) and the
 // ticket shortcut live outside it, as they did before the navbar port.
@@ -109,6 +110,7 @@ export default function Navbar({
                                     <UserMenu
                                         username={user.username}
                                         isStaff={user.is_staff || user.is_admin}
+                                        canAddProblem={hasPerm(user, 'judge.add_problem')}
                                         isOpen={userMenuOpen}
                                         onToggle={() => setUserMenuOpen(!userMenuOpen)}
                                         onClose={() => setUserMenuOpen(false)}

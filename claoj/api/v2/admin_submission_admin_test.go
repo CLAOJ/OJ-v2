@@ -215,6 +215,8 @@ func TestAdminSubmissionUpdate_GatesAndValidation(t *testing.T) {
 	// Can change ordinary fields but not lock or archive.
 	editor := newSubmissionUser(t, "editor", false)
 	grantSubmissionPerm(t, editor.ID, "change_submission")
+	grantSubmissionPerm(t, editor.ID, "edit_own_problem")
+	grantSubmissionPerm(t, editor.ID, "edit_all_problem")
 	router := authedRouter(editor.ID, http.MethodPatch, "/admin/submission/:id", AdminSubmissionUpdate)
 
 	require.Equal(t, http.StatusOK, doRequest(router, http.MethodPatch, "/admin/submission/1", `{"points": 42}`).Code)
