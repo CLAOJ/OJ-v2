@@ -300,7 +300,7 @@ export function generateWebSiteJsonLd(): JsonLdObj {
     name: SITE_NAME,
     url: SITE_URL,
     description: 'Hệ thống chấm bài tự động CLAOJ, nơi học sinh rèn luyện Tin học cho các kỳ thi HSG, Tin học trẻ, Olympic 30/4.',
-    inLanguage: 'en-US',
+    inLanguage: 'vi',
     potentialAction: {
       '@type': 'SearchAction',
       target: {
