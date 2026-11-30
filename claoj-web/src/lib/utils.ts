@@ -80,18 +80,36 @@ export function getStatusVariant(status: string): 'success' | 'destructive' | 'w
 // needed for 4.5:1 text contrast (light on #fff, dark on #263238 cards).
 const RATING_VALUES = [1200, 1400, 1600, 1900, 2200, 2300, 2400, 2600, 2900];
 const RATING_TIERS = [
-    { title: 'Newbie', text: 'text-[#737373] dark:text-[#a89f92]', bg: 'bg-[#737373]' },
-    { title: 'Pupil', text: 'text-[#008000] dark:text-[#72ff72]', bg: 'bg-[#008000]' },
-    { title: 'Specialist', text: 'text-[#037d75] dark:text-[#57fcf2]', bg: 'bg-[#037d75]' },
-    { title: 'Expert', text: 'text-[#0000ff] dark:text-[#7aa7ff]', bg: 'bg-[#0000ff]' },
-    { title: 'Candidate Master', text: 'text-[#aa00aa] dark:text-[#ff55ff]', bg: 'bg-[#aa00aa]' },
-    { title: 'Master', text: 'text-[#b85600] dark:text-[#ff981a]', bg: 'bg-[#b85600]' },
-    { title: 'International Master', text: 'text-[#b85600] dark:text-[#ff981a]', bg: 'bg-[#b85600]' },
-    { title: 'Grandmaster', text: 'text-[#d10000] dark:text-[#ff6b6b]', bg: 'bg-[#d10000]' },
-    { title: 'International Grandmaster', text: 'text-[#d10000] dark:text-[#ff6b6b]', bg: 'bg-[#d10000]' },
-    { title: 'Legendary Grandmaster', text: 'text-[#d10000] dark:text-[#ff6b6b]', bg: 'bg-[#d10000]' },
+    { title: 'Newbie', hex: '#737373', text: 'text-[#737373] dark:text-[#a89f92]', bg: 'bg-[#737373]' },
+    { title: 'Pupil', hex: '#008000', text: 'text-[#008000] dark:text-[#72ff72]', bg: 'bg-[#008000]' },
+    { title: 'Specialist', hex: '#037d75', text: 'text-[#037d75] dark:text-[#57fcf2]', bg: 'bg-[#037d75]' },
+    { title: 'Expert', hex: '#0000ff', text: 'text-[#0000ff] dark:text-[#7aa7ff]', bg: 'bg-[#0000ff]' },
+    { title: 'Candidate Master', hex: '#aa00aa', text: 'text-[#aa00aa] dark:text-[#ff55ff]', bg: 'bg-[#aa00aa]' },
+    { title: 'Master', hex: '#b85600', text: 'text-[#b85600] dark:text-[#ff981a]', bg: 'bg-[#b85600]' },
+    { title: 'International Master', hex: '#b85600', text: 'text-[#b85600] dark:text-[#ff981a]', bg: 'bg-[#b85600]' },
+    { title: 'Grandmaster', hex: '#d10000', text: 'text-[#d10000] dark:text-[#ff6b6b]', bg: 'bg-[#d10000]' },
+    { title: 'International Grandmaster', hex: '#d10000', text: 'text-[#d10000] dark:text-[#ff6b6b]', bg: 'bg-[#d10000]' },
+    { title: 'Legendary Grandmaster', hex: '#d10000', text: 'text-[#d10000] dark:text-[#ff6b6b]', bg: 'bg-[#d10000]' },
 ];
 const UNRATED = { title: 'Unrated', text: 'text-zinc-500 dark:text-zinc-400', bg: 'bg-zinc-500' };
+
+export interface RatingBand {
+    from: number;
+    /** Exclusive upper edge; null on the top band. */
+    to: number | null;
+    fill: string;
+    title: string;
+}
+
+/** One chart band per rating tier, for the profile's rating chart. */
+export function ratingBands(): RatingBand[] {
+    return RATING_TIERS.map((tier, i) => ({
+        from: i === 0 ? 0 : RATING_VALUES[i - 1],
+        to: i === RATING_TIERS.length - 1 ? null : RATING_VALUES[i],
+        fill: tier.hex,
+        title: tier.title,
+    }));
+}
 
 /** v1 rating_level: bisect_right over RATING_VALUES. */
 export function ratingLevel(rating: number): number {

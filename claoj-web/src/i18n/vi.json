@@ -821,6 +821,7 @@
     "contest": "Kỳ thi",
     "rankTitle": "Danh hiệu",
     "noRatingHistory": "Chưa có lịch sử rating",
+    "missedContest": "Vắng: {contest}",
     "activeMember": "Thành viên hoạt động",
     "noOrganizations": "Chưa tham gia tổ chức nào.",
     "aboutUser": "Giới thiệu về {username}",
@@ -928,6 +929,7 @@
   "Ratings": {
     "title": "Bảng xếp hạng Rating",
     "description": "Những lập trình viên thi đấu hàng đầu được xếp hạng theo Elo-MMR",
+    "decayExplainer": "Rating từ 1900 trở lên? Mỗi kỳ thi có rating bạn được tham gia mà bỏ lỡ sẽ bị trừ 30 điểm, rồi 60, 120… cho mỗi kỳ liên tiếp (không thấp hơn 1900). Tham gia thi để lấy lại.",
     "ratedUsers": "người dùng có rating",
     "searchPlaceholder": "Tìm kiếm theo tên đăng nhập...",
     "rank": "Hạng",

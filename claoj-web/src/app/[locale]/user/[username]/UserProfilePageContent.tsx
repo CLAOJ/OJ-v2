@@ -30,7 +30,7 @@ import {
     BarChart3,
     Newspaper
 } from 'lucide-react';
-import { cn, getRankColor, getRankBadgeColor, getRankTitle } from '@/lib/utils';
+import { cn, getRankColor, getRankBadgeColor, getRankTitle, ratingBands } from '@/lib/utils';
 import { RatingCircle } from '@/components/ui/RatingCircle';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
@@ -44,7 +44,9 @@ import {
     Tooltip,
     ResponsiveContainer,
     Area,
-    AreaChart
+    AreaChart,
+    ReferenceArea,
+    ReferenceLine
 } from 'recharts';
 import { Link } from '@/navigation';
 
@@ -579,6 +581,21 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
                                                             domain={['auto', 'auto']}
                                                         />
                                                         <Tooltip content={<RatingTooltip />} />
+                                                        {ratingBands().map((band) => (
+                                                            <ReferenceArea
+                                                                key={band.title}
+                                                                y1={band.from}
+                                                                y2={band.to ?? 4000}
+                                                                fill={band.fill}
+                                                                fillOpacity={0.12}
+                                                                ifOverflow="hidden"
+                                                            />
+                                                        ))}
+                                                        <ReferenceLine
+                                                            y={1900}
+                                                            strokeDasharray="4 4"
+                                                            stroke="hsl(var(--muted-foreground))"
+                                                        />
                                                         <Area
                                                             type="monotone"
                                                             dataKey="rating"
@@ -627,12 +644,20 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
                                                                     {dayjs(entry.date).format('ll')}
                                                                 </td>
                                                                 <td className="px-6 py-4">
-                                                                    <Link href={`/contest/${entry.contest_key}`} className="text-sm font-medium hover:text-primary transition-colors">
-                                                                        {entry.contest}
-                                                                    </Link>
+                                                                    {entry.kind === 'decay' ? (
+                                                                        <span className="text-sm font-medium text-rose-500">
+                                                                            {t('missedContest', { contest: entry.contest })} −{entry.amount}
+                                                                        </span>
+                                                                    ) : (
+                                                                        <Link href={`/contest/${entry.contest_key}`} className="text-sm font-medium hover:text-primary transition-colors">
+                                                                            {entry.contest}
+                                                                        </Link>
+                                                                    )}
                                                                 </td>
                                                                 <td className="px-6 py-4 text-center">
-                                                                    <span className="text-sm font-medium">{entry.rating >= ratingData[idx]?.rating ? '#' : ''}{idx + 1}</span>
+                                                                    <span className="text-sm font-medium">
+                                                                        {entry.kind === 'decay' ? '—' : entry.rank}
+                                                                    </span>
                                                                 </td>
                                                                 <td className="px-6 py-4 text-center">
                                                                     <span className={cn(
@@ -644,7 +669,7 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
                                                                     </span>
                                                                 </td>
                                                                 <td className="px-6 py-4 text-center">
-                                                                    <span className="text-xs font-medium text-muted-foreground">
+                                                                    <span className={cn("text-xs font-medium", getRankColor(entry.rating))}>
                                                                         {getRankTitle(entry.rating)}
                                                                     </span>
                                                                 </td>

@@ -821,6 +821,7 @@
     "contest": "Contest",
     "rankTitle": "Title",
     "noRatingHistory": "No rating history available",
+    "missedContest": "Missed: {contest}",
     "activeMember": "Active Member",
     "noOrganizations": "No organizations joined yet.",
     "aboutUser": "About {username}",
@@ -928,6 +929,7 @@
   "Ratings": {
     "title": "Rating Leaderboard",
     "description": "Top competitive programmers ranked by Elo-MMR rating",
+    "decayExplainer": "Rated 1900+? Skipping a rated contest you could enter costs 30 points, then 60, 120… for each one in a row (never below 1900). Compete to get them back.",
     "ratedUsers": "rated users",
     "searchPlaceholder": "Search by username...",
     "rank": "Rank",
