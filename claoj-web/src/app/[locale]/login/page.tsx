@@ -67,9 +67,11 @@ export default function LoginPage() {
     }, []);
 
     // Helper function to get redirect URL after login
+    // Staff follow ?next= too (a link to a private submission must land on
+    // it); only with nowhere to return to do they default to /admin.
     const getRedirectUrl = (isStaff: boolean): string => {
-        if (isStaff) return '/admin';
-        return consumeLoginRedirect();
+        const path = consumeLoginRedirect();
+        return isStaff && path === '/' ? '/admin' : path;
     };
 
     // Already logged in: leave the login page. Keyed on the initial auth check
