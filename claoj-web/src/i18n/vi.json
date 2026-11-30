@@ -85,7 +85,10 @@
     "resetPassword": { "title": "Đặt lại mật khẩu" },
     "verifyEmail": { "title": "Xác minh email" },
     "resendVerification": { "title": "Gửi lại email xác minh" },
-    "editorial": { "title": "Lời giải {code}" },
+    "editorial": {
+      "title": "Hướng dẫn giải {name}",
+      "description": "Hướng dẫn giải bài {code}: {name} trên CLAOJ, hệ thống chấm bài tự động."
+    },
     "problemTickets": { "title": "Báo lỗi {code}" },
     "problemSuggest": { "title": "Đề xuất bài tập" },
     "problemsRandom": { "title": "Bài tập ngẫu nhiên" },

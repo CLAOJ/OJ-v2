@@ -98,6 +98,14 @@ export async function pageMetadata(
 }
 
 /**
+ * Values for the `SEO.editorial` title and description. An editorial whose
+ * problem fetch returned no name falls back to the code.
+ */
+export function editorialMetaValues(code: string, problemName: string | null | undefined): { code: string; name: string } {
+  return { code, name: problemName || code };
+}
+
+/**
  * Generate JSON-LD for a Problem (SoftwareApplication schema)
  */
 export function generateProblemJsonLd(problem: {

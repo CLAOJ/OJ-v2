@@ -85,7 +85,10 @@
     "resetPassword": { "title": "Reset password" },
     "verifyEmail": { "title": "Verify email" },
     "resendVerification": { "title": "Resend verification email" },
-    "editorial": { "title": "Editorial for {code}" },
+    "editorial": {
+      "title": "Editorial: {name}",
+      "description": "Editorial for {code}: {name} on CLAOJ."
+    },
     "problemTickets": { "title": "Report {code}" },
     "problemSuggest": { "title": "Suggest a problem" },
     "problemsRandom": { "title": "Random problem" },
