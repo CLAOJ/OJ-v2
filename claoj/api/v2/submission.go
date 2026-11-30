@@ -326,8 +326,16 @@ func SubmissionDetail(c *gin.Context) {
 		judgedOn = sub.JudgedOn.Name
 	}
 
+	// Compiler output (CE log or warnings), as v1 status-testcases.html shows it.
+	// IE stores the judge's internal message here; v1 never shows that.
+	compileLog := ""
+	if sub.Error != nil && sub.Status != "IE" {
+		compileLog = *sub.Error
+	}
+
 	c.JSON(http.StatusOK, gin.H{
 		"id":           sub.ID,
+		"error":        compileLog,
 		"problem":      sub.Problem.Code,
 		"problem_name": sub.Problem.Name,
 		// The problem's full score, so the page can show 1.5/1.5 like v1

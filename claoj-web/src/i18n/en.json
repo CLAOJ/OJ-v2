@@ -535,6 +535,8 @@
     "testCaseResults": "Test Case Results",
     "noTestCaseResults": "No test case results available",
     "compilationFailedMsg": "Compilation failed before test cases could run",
+    "compilationError": "Compilation Error",
+    "compilationWarnings": "Compilation Warnings",
     "judgingPendingMsg": "Test cases will appear once judging is complete",
     "adminActions": "Admin Actions",
     "compare": "Compare",

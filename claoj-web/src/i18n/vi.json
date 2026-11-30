@@ -535,6 +535,8 @@
     "testCaseResults": "Kết quả test",
     "noTestCaseResults": "Chưa có kết quả test",
     "compilationFailedMsg": "Biên dịch thất bại trước khi có thể chạy test",
+    "compilationError": "Lỗi biên dịch",
+    "compilationWarnings": "Cảnh báo biên dịch",
     "judgingPendingMsg": "Test sẽ xuất hiện khi chấm bài hoàn tất",
     "adminActions": "Hành động quản trị",
     "compare": "So sánh",

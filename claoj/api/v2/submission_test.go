@@ -143,3 +143,35 @@ func TestSubmissionDetail_PrivateProblemVisibleToSuperuser(t *testing.T) {
 	require.Equal(t, http.StatusNotFound, status(&other))
 	require.Equal(t, http.StatusNotFound, status(nil))
 }
+
+// The submitter sees the compiler log of a CE so they can fix it (v1
+// status-testcases.html); an IE's internal judge message stays hidden.
+func TestSubmissionDetail_CompileErrorLogShownInternalErrorHidden(t *testing.T) {
+	setupAdminSubmissionDB(t)
+	owner := newSubmissionUser(t, "owner", false)
+	var ownerProfile models.Profile
+	require.NoError(t, db.DB.Where("user_id = ?", owner.ID).First(&ownerProfile).Error)
+
+	group := models.ProblemGroup{Name: "g", FullName: "Group"}
+	require.NoError(t, db.DB.Create(&group).Error)
+	problem := models.Problem{Code: "p1", Name: "Problem", GroupID: group.ID, IsPublic: true, TimeLimit: 1, MemoryLimit: 256}
+	require.NoError(t, db.DB.Omit(clause.Associations).Create(&problem).Error)
+	lang := models.Language{Key: "CPP17", Name: "C++17", Extension: "cpp"}
+	require.NoError(t, db.DB.Create(&lang).Error)
+
+	errorOf := func(status, log string) any {
+		sub := models.Submission{UserID: ownerProfile.ID, ProblemID: problem.ID, LanguageID: lang.ID, Date: time.Now(), Status: status, Error: &log}
+		require.NoError(t, db.DB.Omit(clause.Associations).Create(&sub).Error)
+		router := authedRouter(owner.ID, http.MethodGet, "/submission/:id", SubmissionDetail)
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/submission/"+itoa(sub.ID), nil))
+		require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+		var body map[string]any
+		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+		return body["error"]
+	}
+
+	require.Equal(t, "main.cpp:1: error: expected ';'", errorOf("CE", "main.cpp:1: error: expected ';'"))
+	require.Equal(t, "warning: unused", errorOf("D", "warning: unused"))
+	require.Equal(t, "", errorOf("IE", "judge crashed at /srv/secret"))
+}

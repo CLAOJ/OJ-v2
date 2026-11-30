@@ -505,6 +505,17 @@ export default function SubmissionPageContent({ params, initial }: { params: Pro
                         )}
                     </div>
 
+                    {sub.error && (
+                        <div className="rounded-md border bg-card p-4">
+                            <h3 className={cn('font-semibold mb-2', sub.status === 'CE' ? 'text-destructive' : 'text-amber-600')}>
+                                {sub.status === 'CE' ? t('compilationError') : t('compilationWarnings')}
+                            </h3>
+                            <pre className="text-xs font-mono whitespace-pre-wrap break-words max-h-96 overflow-auto bg-muted p-3 rounded">
+                                {sub.error.replace(/\x1b\[[0-9;]*m/g, '')}
+                            </pre>
+                        </div>
+                    )}
+
                     {sub.test_cases.length > 0 ? (
                         <TestCaseResults testCases={sub.test_cases} />
                     ) : (
