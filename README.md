@@ -27,9 +27,9 @@ Browser ──▶ v1 nginx :8080 ──▶ Django site ──▶ same MariaDB / 
 
 Invariants worth knowing before changing anything:
 
-- **No DDL from v2.** `db.Connect()` panics on `CREATE/ALTER/DROP`. Additive
-  v2-only tables/columns are provisioned once from
-  `scripts/v2_runtime_tables.sql`; the decision record is
+- **v2 owns the schema.** New v2 tables are created by
+  `models.MigrateV2Owned` (AutoMigrate on v2 models only). Django-era tables
+  change only through reviewed SQL in `scripts/`. The decision record is
   [`docs/schema-audit.md`](docs/schema-audit.md).
 - **Two user id spaces.** `auth_user.id` (Django auth) and `judge_profile.id`
   (DMOJ profile) differ for most users. `judge_*` tables key by profile id —

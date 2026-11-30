@@ -17,6 +17,7 @@ import (
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/events"
 	"github.com/CLAOJ/claoj/jobs"
+	"github.com/CLAOJ/claoj/models"
 	"github.com/gin-gonic/gin"
 )
 
@@ -25,6 +26,11 @@ func main() {
 	gin.SetMode(config.C.Server.Mode)
 
 	db.Connect()
+	if db.DB != nil {
+		if err := models.MigrateV2Owned(db.DB); err != nil {
+			log.Fatalf("db: migrate v2 tables: %v", err)
+		}
+	}
 	cache.Connect() // exits if Redis is unreachable
 
 	// Session, one-time-token and audit-log state live in Redis so every
