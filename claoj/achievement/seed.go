@@ -85,14 +85,14 @@ func catalogue(db *gorm.DB) ([]builtin, error) {
 		suffix := ":" + strconv.Itoa(int(pt.ID))
 		rows = append(rows,
 			builtin{
-				key: "specialist" + suffix,
+				key:    "specialist" + suffix,
 				nameVi: "Chuyên gia " + pt.FullName, nameEn: "Specialist: " + pt.FullName,
 				descVi: "Số bài công khai thuộc thể loại " + pt.FullName + " bạn đã giải",
 				descEn: "Public problems solved of type " + pt.FullName,
 				icon:   "Puzzle", colour: "#037d75", levels: levels(25, 50, 100, 150, 200),
 			},
 			builtin{
-				key: "tag_master" + suffix,
+				key:    "tag_master" + suffix,
 				nameVi: "Bậc thầy " + pt.FullName, nameEn: "Master of " + pt.FullName,
 				descVi: "Giải hết mọi bài công khai thuộc thể loại " + pt.FullName,
 				descEn: "Solved every public problem of type " + pt.FullName,
@@ -145,14 +145,15 @@ func Seed(db *gorm.DB) error {
 
 func seedPermission(db *gorm.DB) error {
 	var ct models.DjangoContentType
-	err := db.Where("app_label = ? AND model = ?", "judge", "achievement").First(&ct).Error
-	if err == gorm.ErrRecordNotFound {
+	if err := db.Where("app_label = ? AND model = ?", "judge", "achievement").
+		Limit(1).Find(&ct).Error; err != nil {
+		return err
+	}
+	if ct.ID == 0 {
 		ct = models.DjangoContentType{AppLabel: "judge", Model: "achievement"}
 		if err := db.Create(&ct).Error; err != nil {
 			return err
 		}
-	} else if err != nil {
-		return err
 	}
 
 	var n int64

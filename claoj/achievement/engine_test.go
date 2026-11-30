@@ -101,6 +101,8 @@ func TestCheck_NotifiesOnRaiseOnly(t *testing.T) {
 	database := setupAchDB(t)
 	profile := mkUser(t, database, false, false)
 	problem := mkProblem(t, database, true, false, 50, 100)
+	early := mkUser(t, database, false, false)
+	addResult(t, database, early.ID, problem.ID, "AC", time.Now().Add(-time.Hour))
 	ac := addResult(t, database, profile.ID, problem.ID, "AC", time.Now())
 
 	require.NoError(t, Check(database, profile.ID, EventAC{ProfileID: profile.ID, ProblemID: ac.ProblemID}, true))

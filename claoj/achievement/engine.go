@@ -69,7 +69,10 @@ func eventKind(ev Event) string {
 }
 
 func ruleFor(a models.Achievement) Rule {
-	if a.Kind != "builtin" {
+	switch a.Kind {
+	case "template":
+		return templateRule{name: a.Template, params: a.Params}
+	case "manual":
 		return nil
 	}
 	for _, r := range builtinRules {
@@ -101,8 +104,22 @@ func Check(db *gorm.DB, profileID uint, ev Event, notify bool) error {
 		return err
 	}
 
+	// One AC can only move the rules of the problem's own types.
+	var typeIDs []uint
+	if ac, ok := ev.(EventAC); ok {
+		if err := db.Table("judge_problem_types").
+			Where("problem_id = ?", ac.ProblemID).Pluck("problemtype_id", &typeIDs).Error; err != nil {
+			return err
+		}
+	}
+
 	for i := range list {
 		a := list[i]
+		if _, isAC := ev.(EventAC); isAC {
+			if id, typed := typedKeyID(a.Key); typed && !containsID(typeIDs, id) {
+				continue
+			}
+		}
 		r := ruleFor(a)
 		if r == nil || !r.Triggers(ev) {
 			continue
