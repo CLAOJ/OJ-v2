@@ -268,7 +268,8 @@ func TestAdminProblemDataUpload_SubtaskBatches(t *testing.T) {
 		got[f.Name] = string(b)
 	}
 	require.Equal(t, "old in", got["1.in"])
-	require.Equal(t, "x", got[init.TestCases[1].Batched[0].In])
+	// postForm sends files in map order, so either case may come first.
+	require.ElementsMatch(t, []string{"x", "y"}, []string{got[init.TestCases[1].Batched[0].In], got[init.TestCases[1].Batched[1].In]})
 }
 
 func TestJudgeCases_BatchRules(t *testing.T) {
