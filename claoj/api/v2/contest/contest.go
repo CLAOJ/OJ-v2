@@ -274,7 +274,9 @@ func ContestDetail(c *gin.Context) {
 			var codes []string
 			db.DB.Table("judge_contestsubmission").
 				Joins("JOIN judge_submission ON judge_submission.id = judge_contestsubmission.submission_id").
-				Joins("JOIN judge_problem ON judge_problem.id = judge_contestsubmission.problem_id").
+				// judge_contestsubmission.problem_id is a judge_contestproblem id.
+				Joins("JOIN judge_contestproblem ON judge_contestproblem.id = judge_contestsubmission.problem_id").
+				Joins("JOIN judge_problem ON judge_problem.id = judge_contestproblem.problem_id").
 				Where("judge_contestsubmission.participation_id = ? AND judge_submission.result = 'AC'", partID).
 				Pluck("judge_problem.code", &codes)
 			for _, code := range codes {
@@ -297,6 +299,28 @@ func ContestDetail(c *gin.Context) {
 	// running or upcoming contest get the count only.
 	canSeeProblems := isInContest || auth.CanSeeContestProblems(c, &ct)
 	problems := []ProblemItem{}
+	// AC rate from this contest's submissions only, not the problem's global rate.
+	type acRow struct {
+		ProblemID uint
+		Total     int64
+		Accepted  int64
+	}
+	acRates := map[uint]float64{}
+	if canSeeProblems {
+		var rows []acRow
+		db.DB.Table("judge_contestsubmission cs").
+			Select("cs.problem_id, COUNT(*) AS total, SUM(CASE WHEN s.result = 'AC' THEN 1 ELSE 0 END) AS accepted").
+			Joins("JOIN judge_submission s ON s.id = cs.submission_id").
+			Joins("JOIN judge_contestproblem cp ON cp.id = cs.problem_id").
+			Where("cp.contest_id = ?", ct.ID).
+			Group("cs.problem_id").
+			Scan(&rows)
+		for _, r := range rows {
+			if r.Total > 0 {
+				acRates[r.ProblemID] = float64(r.Accepted) / float64(r.Total) * 100
+			}
+		}
+	}
 	for _, cp := range ct.ContestProblems {
 		if !canSeeProblems {
 			break
@@ -306,7 +330,7 @@ func ContestDetail(c *gin.Context) {
 			Name:     cp.Problem.Name,
 			Points:   cp.Points,
 			Order:    cp.Order,
-			AcRate:   cp.Problem.AcRate,
+			AcRate:   acRates[cp.ID],
 			IsSolved: solvedCodes[cp.Problem.Code],
 		})
 	}

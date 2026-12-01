@@ -25,8 +25,7 @@ import {
     Search,
     Play,
     Timer,
-    History,
-    Star
+    History
 } from 'lucide-react';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
@@ -129,7 +128,6 @@ export default function ContestsPageContent({ initialTag = '' }: { initialTag?: 
                                 <tr>
                                     <th className="px-6 py-3">{t('title')}</th>
                                     <th className="px-6 py-3">{t('duration')}</th>
-                                    <th className="px-6 py-3 text-center">{t('score')}</th>
                                     <th className="px-6 py-3 text-center">{t('users')}</th>
                                     <th className="px-6 py-3 text-right"></th>
                                 </tr>
@@ -156,6 +154,7 @@ export default function ContestsPageContent({ initialTag = '' }: { initialTag?: 
                                                         {c.name}
                                                     </Link>
                                                     <div className="flex items-center gap-2 flex-wrap">
+                                                        <span className="text-xs text-muted-foreground font-mono">{c.key}</span>
                                                         {c.is_rated && <Badge variant="warning" className="text-xs h-4 ">{t('rated')}</Badge>}
                                                         {c.format && c.format !== 'default' && <Badge variant="outline" className="text-xs h-4 ">{contestFormatLabel(c.format)}</Badge>}
                                                         {c.tags && c.tags.map(tag => (
@@ -169,7 +168,6 @@ export default function ContestsPageContent({ initialTag = '' }: { initialTag?: 
                                                                 </Badge>
                                                             </Link>
                                                         ))}
-                                                        <span className="text-xs text-muted-foreground font-mono">{c.key}</span>
                                                     </div>
                                                 </div>
                                             </td>
@@ -188,9 +186,6 @@ export default function ContestsPageContent({ initialTag = '' }: { initialTag?: 
                                                         </span>
                                                     )}
                                                 </div>
-                                            </td>
-                                            <td className="px-6 py-4 text-center">
-                                                {c.is_rated ? <Star size={14} className="mx-auto text-amber-500" fill="currentColor" /> : <span className="text-muted-foreground">-</span>}
                                             </td>
                                             <td className="px-6 py-4 text-center text-muted-foreground font-medium">
                                                 <div className="flex items-center justify-center gap-1">
