@@ -15,27 +15,20 @@ func isJWTFormat(token string) bool {
 	return len(parts) == 3 && len(parts[0]) > 0 && len(parts[1]) > 0 && len(parts[2]) > 0
 }
 
+// requestToken reads the access token from the httpOnly cookie, falling back to
+// the Authorization header ("Bearer <token>" or a bare API token).
+func requestToken(c *gin.Context) string {
+	if tok, err := c.Cookie("access_token"); err == nil && tok != "" {
+		return tok
+	}
+	h := c.GetHeader("Authorization")
+	return strings.TrimPrefix(h, "Bearer ")
+}
+
 // RequiredMiddleware ensures a valid access token is present in httpOnly cookie or Authorization header
 func RequiredMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
-		var tokenString string
-		var err error
-
-		// Try to read access token from httpOnly cookie first
-		tokenString, err = c.Cookie("access_token")
-		if err != nil {
-			// Cookie not found, try Authorization header (for API token auth)
-			authHeader := c.GetHeader("Authorization")
-			if authHeader != "" {
-				// Support "Bearer <token>" format
-				if len(authHeader) > 7 && authHeader[:7] == "Bearer " {
-					tokenString = authHeader[7:]
-				} else {
-					// Assume it's an API token (64 hex chars)
-					tokenString = authHeader
-				}
-			}
-		}
+		tokenString := requestToken(c)
 
 		if tokenString == "" {
 			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "access token required"})
@@ -105,13 +98,12 @@ func isHexString(s string) bool {
 	return true
 }
 
-// OptionalMiddleware parses the token from httpOnly cookie if present, but doesn't abort if missing or invalid.
+// OptionalMiddleware parses the token from the httpOnly cookie or Authorization header if present,
+// but doesn't abort if missing or invalid.
 // Useful for endpoints that return different data depending on auth state (like problem list).
 func OptionalMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
-		// Read access token from httpOnly cookie
-		tokenString, err := c.Cookie("access_token")
-		if err == nil && tokenString != "" {
+		if tokenString := requestToken(c); tokenString != "" {
 			// Try JWT first
 			if isJWTFormat(tokenString) {
 				claims, err := VerifyToken(tokenString, "access")
