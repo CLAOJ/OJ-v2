@@ -38,6 +38,10 @@ func countActiveProfiles(db *gorm.DB) (int, error) {
 // backfill short; both used to leave it never run.
 const backfillDoneKey = "achievement_backfill_done"
 
+// polyglotRegradeKey marks the one-off Polyglot regrade done. judge_miscconfig.key
+// is varchar(30): a longer key fails the insert and the sweep with it.
+const polyglotRegradeKey = "ach_polyglot_families_done"
+
 func backfillDone(db *gorm.DB) bool {
 	var cfg models.MiscConfig
 	return db.Where("`key` = ?", backfillDoneKey).First(&cfg).Error == nil && cfg.Value == "1"
@@ -56,7 +60,7 @@ func Sweep(db *gorm.DB, now, lastRun time.Time) error {
 		}
 	}
 	// Polyglot came to count language families instead of versions.
-	if err := regradeOnce(db, "polyglot", "achievement_polyglot_families_done"); err != nil {
+	if err := regradeOnce(db, "polyglot", polyglotRegradeKey); err != nil {
 		return err
 	}
 

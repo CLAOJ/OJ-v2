@@ -7,9 +7,6 @@ import { useTranslations } from 'next-intl';
 import { cn } from '@/lib/utils';
 
 interface NotificationPreferences {
-    email_on_submission_result?: boolean;
-    email_on_contest_start?: boolean;
-    email_on_ticket_reply?: boolean;
     web_on_submission_result?: boolean;
     web_on_contest_start?: boolean;
     web_on_ticket_reply?: boolean;
@@ -52,15 +49,7 @@ export default function NotificationSettingsTab() {
     const t = useTranslations('Settings');
     const queryClient = useQueryClient();
 
-    const { data: preferences, isLoading } = useQuery<{
-        email_on_submission_result?: boolean;
-        email_on_contest_start?: boolean;
-        email_on_ticket_reply?: boolean;
-        web_on_submission_result?: boolean;
-        web_on_contest_start?: boolean;
-        web_on_ticket_reply?: boolean;
-        web_on_streak_reminder?: boolean;
-    }>({
+    const { data: preferences, isLoading } = useQuery<NotificationPreferences>({
         queryKey: ['notifications', 'preferences'],
         queryFn: async () => {
             const res = await api.get<NotificationPreferences>('/notifications/preferences');
@@ -101,21 +90,7 @@ export default function NotificationSettingsTab() {
                 </p>
 
                 <div className="space-y-4">
-                    <h3 className="text-sm font-bold text-muted-foreground uppercase tracking-wider">{t('emailNotifications')}</h3>
-                    <ToggleSwitch
-                        label={t('notifyContestStart')}
-                        description={t('emailContestStartDesc')}
-                        checked={preferences?.email_on_contest_start ?? true}
-                        onChange={(val) => updatePreferences({ email_on_contest_start: val })}
-                    />
-                    <ToggleSwitch
-                        label={t('notifyTicketReplies')}
-                        description={t('emailTicketRepliesDesc')}
-                        checked={preferences?.email_on_ticket_reply ?? true}
-                        onChange={(val) => updatePreferences({ email_on_ticket_reply: val })}
-                    />
-
-                    <h3 className="text-sm font-bold text-muted-foreground uppercase tracking-wider mt-6">{t('webNotifications')}</h3>
+                    <h3 className="text-sm font-bold text-muted-foreground uppercase tracking-wider">{t('webNotifications')}</h3>
                     <ToggleSwitch
                         label={t('notifyContestStart')}
                         description={t('webContestStartDesc')}
