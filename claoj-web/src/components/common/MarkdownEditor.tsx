@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import api, { apiErrorMessage } from '@/lib/api';
 import { uploadDirect } from '@/lib/directUpload';
-import { insertText, prefixLines, wrapSelection, type Edit } from '@/lib/markdownEdit';
+import { insertText, prefixLines, wrapCodeBlock, wrapSelection, type Edit } from '@/lib/markdownEdit';
 import { cn } from '@/lib/utils';
 import Markdown from '@/components/common/Markdown';
 
@@ -82,7 +82,7 @@ export function MarkdownEditor({ value, onChange, placeholder, rows = 6, autoFoc
         [Heading, 'heading', (v, s, e) => prefixLines(v, s, e, '### ')],
         [Link2, 'link', (v, s, e) => wrapSelection(v, s, e, '[', '](https://)', t('sampleText'))],
         [Code, 'code', (v, s, e) => wrapSelection(v, s, e, '`', '`', 'code')],
-        [SquareCode, 'codeBlock', (v, s, e) => wrapSelection(v, s, e, '```cpp\n', '\n```', 'code')],
+        [SquareCode, 'codeBlock', (v, s, e) => wrapCodeBlock(v, s, e, 'cpp', 'code')],
         [Quote, 'quote', (v, s, e) => prefixLines(v, s, e, '> ')],
         [List, 'bulletList', (v, s, e) => prefixLines(v, s, e, '- ')],
         [ListOrdered, 'numberedList', (v, s, e) => prefixLines(v, s, e, i => `${i + 1}. `)],
