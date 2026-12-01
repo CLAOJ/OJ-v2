@@ -132,3 +132,21 @@ func TestContestRanking_V1HiddenAndDisqualified(t *testing.T) {
 	require.EqualValues(t, 0, body["rankings"].([]any)[0].(map[string]any)["rank"])
 	require.Empty(t, names(ranking(f.carol.ID)), "a non-participant sees no rows")
 }
+
+// v1 join_contest ends with contest.update_user_count(): live entries in
+// user_count, live + virtual runs (not spectators) in virtual_count.
+func TestContestJoin_UpdatesUserCount(t *testing.T) {
+	setupContestSurfacesDB(t)
+	f := seedContestSurfaces(t)
+	for _, u := range []uint{f.alice.ID, f.bob.ID} {
+		r := authedRouter(u, http.MethodPost, "/contest/:key/join", ContestJoin)
+		require.Equal(t, http.StatusOK, doRequest(r, http.MethodPost, "/contest/c1/join", "").Code)
+	}
+	var live int64
+	require.NoError(t, db.DB.Model(&models.ContestParticipation{}).
+		Where("contest_id = ? AND virtual = 0", f.contest.ID).Count(&live).Error)
+	var ct models.Contest
+	require.NoError(t, db.DB.First(&ct, f.contest.ID).Error)
+	require.GreaterOrEqual(t, live, int64(2))
+	require.EqualValues(t, live, ct.UserCount)
+}

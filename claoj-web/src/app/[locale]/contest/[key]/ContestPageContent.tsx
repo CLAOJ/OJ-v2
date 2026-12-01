@@ -296,7 +296,7 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                                 className="px-4 h-10 rounded-md font-medium transition-all flex items-center gap-3 bg-primary text-primary-foreground"
                             >
                                 <Play size={20} fill="currentColor" />
-                                {contest.is_joined ? t('rejoinContest') : t('joinContest')}
+                                {t('joinContest')}
                             </button>
                         )}
                         <div className="flex items-center gap-2 px-6 h-10 rounded-md bg-card border font-medium text-sm shadow-sm group">
