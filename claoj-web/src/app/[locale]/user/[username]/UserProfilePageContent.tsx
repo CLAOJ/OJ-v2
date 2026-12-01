@@ -269,6 +269,16 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
                                 )}
                             </div>
                         )}
+                        {achievements && (
+                            <div className="pt-2">
+                                <FeaturedBadges
+                                    username={user.username}
+                                    items={achievements.items}
+                                    featured={achievements.featured}
+                                    isOwner={viewer?.username === user.username}
+                                />
+                            </div>
+                        )}
                     </div>
                 </div>
 
@@ -326,14 +336,6 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
 
             {/* Right Content Area */}
             <div className="flex-1 space-y-6">
-                {achievements && (
-                    <FeaturedBadges
-                        username={user.username}
-                        items={achievements.items}
-                        featured={achievements.featured}
-                        isOwner={viewer?.username === user.username}
-                    />
-                )}
                 {/* Tabs Navigation */}
                 <div className="flex bg-card border p-1 rounded-md shadow-sm sticky top-4 z-10 overflow-x-auto no-scrollbar whitespace-nowrap">
                     {[
