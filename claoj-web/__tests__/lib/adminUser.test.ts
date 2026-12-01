@@ -165,6 +165,27 @@ describe('formToPatch', () => {
     it('sends a set language id', () => {
         expect(formToPatch(form, userFlagGuard(false, true), form).language_id).toBe(3);
     });
+
+    it('omits unchanged moderation fields', () => {
+        const patch = formToPatch({ ...form, first_name: 'New' }, userFlagGuard(false, true), form);
+        expect(patch).not.toHaveProperty('mute');
+        expect(patch).not.toHaveProperty('is_unlisted');
+        expect(patch).not.toHaveProperty('display_rank');
+        expect(patch).not.toHaveProperty('ban_reason');
+        expect(patch.first_name).toBe('New');
+    });
+
+    it('sends moderation fields that changed', () => {
+        const patch = formToPatch(
+            { ...form, mute: true, is_unlisted: true, display_rank: 'teacher', ban_reason: 'spam' },
+            userFlagGuard(false, true),
+            form
+        );
+        expect(patch.mute).toBe(true);
+        expect(patch.is_unlisted).toBe(true);
+        expect(patch.display_rank).toBe('teacher');
+        expect(patch.ban_reason).toBe('spam');
+    });
 });
 
 describe('filterPermissions', () => {

@@ -179,6 +179,54 @@ func TestAdminUserUnban_LiftsFull(t *testing.T) {
 	require.False(t, p.Mute)
 }
 
+func adminUpdateUser(t *testing.T, admin, target models.Profile, body string) *httptest.ResponseRecorder {
+	t.Helper()
+	return callAdmin(t, adminRouter(userIDOf(t, admin.ID), http.MethodPatch, "/admin/user/:id", AdminUserUpdate),
+		http.MethodPatch, "/admin/user/"+strconv.Itoa(int(target.ID)), body)
+}
+
+func TestAdminUserUpdate_UnchangedMuteIssuesNothing(t *testing.T) {
+	admin, target := setupAdminRestrictionDB(t)
+	ends := time.Now().Add(24 * time.Hour)
+	_, err := restriction.Issue(db.DB, restriction.IssueInput{
+		ProfileID: target.ID, Kind: restriction.KindFull, Reason: "cool down", EndsAt: &ends,
+	}, time.Now())
+	require.NoError(t, err)
+
+	var before int64
+	require.NoError(t, db.DB.Model(&models.UserRestriction{}).Count(&before).Error)
+
+	w := adminUpdateUser(t, admin, target, `{"mute":true}`)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+
+	var after int64
+	require.NoError(t, db.DB.Model(&models.UserRestriction{}).Count(&after).Error)
+	require.Equal(t, before, after, "echoing the derived mute must not issue a comment restriction")
+}
+
+func TestAdminUserUpdate_ManagedFieldConflict(t *testing.T) {
+	admin, target := setupAdminRestrictionDB(t)
+	ends := time.Now().Add(24 * time.Hour)
+	_, err := restriction.Issue(db.DB, restriction.IssueInput{
+		ProfileID: target.ID, Kind: restriction.KindFull, Reason: "cool down", EndsAt: &ends,
+	}, time.Now())
+	require.NoError(t, err)
+
+	w := adminUpdateUser(t, admin, target, `{"display_rank":"teacher"}`)
+	require.Equal(t, http.StatusConflict, w.Code, w.Body.String())
+	var body struct {
+		Error string `json:"error"`
+		Field string `json:"field"`
+	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+	require.Equal(t, "field_managed_by_restriction", body.Error)
+	require.Equal(t, "display_rank", body.Field)
+
+	// Echoing the derived value is not a change: the rest of the save lands.
+	require.Equal(t, http.StatusOK,
+		adminUpdateUser(t, admin, target, `{"display_rank":"banned","first_name":"New"}`).Code)
+}
+
 func TestAdminUserUpdate_MuteToggleUsesComment(t *testing.T) {
 	admin, target := setupAdminRestrictionDB(t)
 	path := "/admin/user/" + strconv.Itoa(int(target.ID))

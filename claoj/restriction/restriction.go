@@ -145,6 +145,28 @@ func ExpireDue(db *gorm.DB, now time.Time) (int, error) {
 	return len(due), nil
 }
 
+// ManagedFields lists the profile columns an active restriction currently owns
+// (an entry in the profile's baseline). The admin editor must not overwrite one
+// as if it were a plain field: the restriction derives it.
+func ManagedFields(db *gorm.DB, profileID uint) (map[string]bool, error) {
+	fields := map[string]bool{}
+	var saved models.UserRestrictionBaseline
+	if err := db.Where("user_id = ?", profileID).Limit(1).Find(&saved).Error; err != nil {
+		return nil, err
+	}
+	if saved.UserID == 0 || saved.Fields == "" {
+		return fields, nil
+	}
+	var raw map[string]any
+	if err := json.Unmarshal([]byte(saved.Fields), &raw); err != nil {
+		return nil, err
+	}
+	for field := range raw {
+		fields[field] = true
+	}
+	return fields, nil
+}
+
 // Sync derives the legacy flags other code still reads from the active rows,
 // remembering the pre-restriction value so the last lift restores it.
 func Sync(db *gorm.DB, profileID uint, now time.Time) error {
