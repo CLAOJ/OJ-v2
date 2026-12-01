@@ -46,3 +46,29 @@ func TestUserAchievements_HidesUnstartedTypes(t *testing.T) {
 		Count(&hidden).Error)
 	require.Equal(t, float64(hidden), body["hidden_remaining"])
 }
+
+// Holding Bậc thầy for a category hides that category's Chuyên gia card.
+func TestUserAchievements_MasterReplacesSpecialist(t *testing.T) {
+	setupAchievementAPI(t)
+	pt := models.ProblemType{Name: "dp", FullName: "DP"}
+	require.NoError(t, db.DB.Create(&pt).Error)
+	require.NoError(t, achievement.Seed(db.DB))
+	_, profile := seedAccount(t, "master", false, false)
+	now := time.Now()
+	for _, prefix := range []string{"specialist:", "tag_master:"} {
+		var a models.Achievement
+		require.NoError(t, db.DB.Where("`key` = ?", prefix+strconv.Itoa(int(pt.ID))).First(&a).Error)
+		require.NoError(t, db.DB.Create(&models.UserAchievement{
+			UserID: profile.ID, AchievementID: a.ID, Level: 1, UnlockedAt: now, LevelAt: now,
+		}).Error)
+	}
+
+	w, body := profileGet(t, 0, "/user/master/achievements", "/user/:user/achievements", UserAchievements)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	keys := map[string]bool{}
+	for _, raw := range body["items"].([]any) {
+		keys[raw.(map[string]any)["key"].(string)] = true
+	}
+	require.True(t, keys["tag_master:"+strconv.Itoa(int(pt.ID))])
+	require.False(t, keys["specialist:"+strconv.Itoa(int(pt.ID))])
+}

@@ -200,9 +200,22 @@ func UserAchievements(c *gin.Context) {
 	locale := requestLocale(c)
 	items := make([]achievementItem, 0, len(achievements))
 	hiddenRemaining := 0
+	// Bậc thầy is Chuyên gia's last step: once held, the category's
+	// Chuyên gia card goes away.
+	mastered := map[uint]bool{}
+	for _, a := range achievements {
+		if _, ok := owned[a.ID]; ok && strings.HasPrefix(a.Key, "tag_master:") {
+			if typeID, typed := achievement.TypedKeyID(a.Key); typed {
+				mastered[typeID] = true
+			}
+		}
+	}
 	for i := range achievements {
 		a := &achievements[i]
 		row, ownedRow := owned[a.ID]
+		if typeID, typed := achievement.TypedKeyID(a.Key); typed && mastered[typeID] && strings.HasPrefix(a.Key, "specialist:") {
+			continue
+		}
 		if a.Key == achievement.LegacyKey && !ownedRow {
 			continue // can't be earned any more: not even a hidden slot
 		}
