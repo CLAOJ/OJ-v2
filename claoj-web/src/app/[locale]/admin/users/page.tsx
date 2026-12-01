@@ -1,5 +1,6 @@
 'use client';
 
+import { formatPoints } from '@/lib/organizationView';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
@@ -283,7 +284,7 @@ export default function AdminUserPage() {
                                                 </div>
                                             </td>
                                             <td className="px-4 py-2 whitespace-nowrap">
-                                                <div className="text-sm">{Math.round(user.points)}</div>
+                                                <div className="text-sm">{formatPoints(user.points)}</div>
                                                 <div className="text-xs text-muted-foreground">
                                                     {t('users.problemsLabel', { count: user.problem_count })}
                                                 </div>

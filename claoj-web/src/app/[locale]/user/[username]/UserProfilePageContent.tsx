@@ -36,6 +36,7 @@ import {
     Newspaper
 } from 'lucide-react';
 import { cn, getRankColor, getRankBadgeColor, getRankTitle, ratingBands } from '@/lib/utils';
+import { formatPoints } from '@/lib/organizationView';
 import { RatingCircle } from '@/components/ui/RatingCircle';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
@@ -214,7 +215,7 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
 
     const stats = [
         { label: t('rank'), value: user.rank ? `#${user.rank}` : '-', icon: Hash, color: 'text-muted-foreground' },
-        { label: t('points'), value: Math.round(user.points), icon: Award, color: 'text-muted-foreground' },
+        { label: t('points'), value: formatPoints(user.points), icon: Award, color: 'text-muted-foreground' },
         { label: t('pp'), value: user.performance_points.toFixed(2), icon: Zap, color: 'text-muted-foreground' },
         { label: t('contributionShort'), value: user.contribution_points, icon: Activity, color: 'text-muted-foreground' },
     ];

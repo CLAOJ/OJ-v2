@@ -408,7 +408,7 @@ export default function AdminSubmissionPage() {
                                             </Badge>
                                         </td>
                                         <td className="px-3 py-2 text-center">
-                                            {s.score !== null ? Math.round(s.score) : '-'}
+                                            {s.score !== null ? +s.score.toFixed(2) : '-'}
                                         </td>
                                         <td className="px-3 py-2 text-center">
                                             {s.time !== null ? (

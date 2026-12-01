@@ -370,7 +370,7 @@ export default function SubmissionPageContent({ params, initial }: { params: Pro
                         <div className="px-6 py-4 rounded-md bg-primary/5 border border-primary/10 text-center min-w-[140px]">
                             <span className="text-xs text-muted-foreground block mb-1">{t('score')}</span>
                             <div className="text-2xl font-semibold text-primary">
-                                {testScore ? `${testScore.passed}/${testScore.total}` : (sub.points !== null ? sub.points.toFixed(0) : '-')}
+                                {testScore ? `${testScore.passed}/${testScore.total}` : (sub.points !== null ? +sub.points.toFixed(2) : '-')}
                                 {testScore ? (
                                     <span className="text-sm text-muted-foreground font-medium block tabular-nums">
                                         {/* Problem points (1.5/1.5) as in v1; test-case point sums only when the API predates problem_points. */}

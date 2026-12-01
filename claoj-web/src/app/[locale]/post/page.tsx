@@ -21,6 +21,7 @@ import {
     Rss
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { formatPoints } from '@/lib/organizationView';
 import dayjs from 'dayjs';
 import { motion } from 'framer-motion';
 import { blogFeedApi } from '@/lib/api';
@@ -240,7 +241,7 @@ export default function BlogListPage() {
                                             </span>
                                         </div>
                                         <span className="text-xs font-medium font-mono text-muted-foreground shrink-0">
-                                            {Math.round(user.performance_points)} PP
+                                            {formatPoints(user.performance_points)} PP
                                         </span>
                                     </Link>
                                 ))

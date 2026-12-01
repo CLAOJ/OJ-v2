@@ -142,7 +142,7 @@ export default function ContestParticipationsPage() {
                                             "font-medium text-primary",
                                             row.is_disqualified && "text-muted-foreground line-through"
                                         )}>
-                                            {Math.round(row.score)}
+                                            {row.score}
                                         </span>
                                     </td>
                                     <td className="px-6 py-4 text-sm text-muted-foreground">

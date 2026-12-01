@@ -18,6 +18,7 @@ import {
     Building2
 } from 'lucide-react';
 import { cn, getRankColor } from '@/lib/utils';
+import { formatPoints } from '@/lib/organizationView';
 import { RatingCircle } from '@/components/ui/RatingCircle';
 import { PaginationBar, PAGE_SIZE_OPTIONS } from '@/components/ui/PaginationBar';
 import { useDebounce } from '@/hooks/useDebounce';
@@ -222,7 +223,7 @@ export default function UsersListPage({ initialRank = 'points' }: { initialRank?
                                             {rankBy === 'points' && (
                                                 <div className="inline-flex items-center justify-center px-4 py-2 rounded-xl bg-amber-500/10 text-amber-500 border border-amber-500/20 shadow-sm">
                                                     <Trophy size={14} className="mr-2" />
-                                                    <span className="font-medium">{Math.round(user.performance_points)}</span>
+                                                    <span className="font-medium">{formatPoints(user.performance_points)}</span>
                                                 </div>
                                             )}
                                             {rankBy === 'rating' && (
