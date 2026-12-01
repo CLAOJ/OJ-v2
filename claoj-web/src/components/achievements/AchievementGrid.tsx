@@ -11,7 +11,8 @@ function levelLabel(item: AchievementItem): string {
     return toRoman(item.level || 1);
 }
 
-/** Badge grid: unlocked in colour, locked greyed with a progress bar. */
+/** Badge grid: unlocked in colour, locked greyed. Levelled badges always show
+ *  their count: toward the next level, or the count alone at the top level. */
 export function AchievementGrid({ items, hiddenRemaining, newKeys = [] }: { items: AchievementItem[]; hiddenRemaining: number; newKeys?: string[] }) {
     const t = useTranslations('achievements');
 
@@ -29,6 +30,8 @@ export function AchievementGrid({ items, hiddenRemaining, newKeys = [] }: { item
                         const isNew = unlocked && newKeys.includes(item.key);
                         const next = item.next_threshold;
                         const progress = next && next > 0 ? Math.min(100, Math.round((item.value / next) * 100)) : 100;
+                        const levelled = item.levels.length > 0;
+                        const maxed = levelled && unlocked && next == null;
                         const rare = isRare(item.rarity);
                         const byLevel = item.rarity_by_level.length
                             ? item.rarity_by_level.map((pct, i) => `${toRoman(i + 1)} ${formatRarity(pct)}`).join(' · ')
@@ -50,7 +53,7 @@ export function AchievementGrid({ items, hiddenRemaining, newKeys = [] }: { item
                                 >
                                     <Icon size={26} />
                                 </div>
-                                <div className="min-w-0 flex-1 space-y-1">
+                                <div className="min-w-0 flex-1 flex flex-col gap-1">
                                     <div className="flex items-center gap-2">
                                         <p className="text-sm font-semibold truncate">{item.name}</p>
                                         {item.levels.length > 0 && unlocked && (
@@ -65,17 +68,22 @@ export function AchievementGrid({ items, hiddenRemaining, newKeys = [] }: { item
                                         )}
                                     </div>
                                     <p className="text-xs text-muted-foreground line-clamp-2">{item.description}</p>
-                                    {!unlocked && next != null && (
+                                    {(levelled || !unlocked) && (next != null || maxed) && (
                                         <div className="space-y-1">
                                             <div className="h-1.5 rounded-full bg-muted overflow-hidden">
-                                                <div className="h-full rounded-full bg-primary" style={{ width: `${progress}%` }} />
+                                                <div
+                                                    className={cn('h-full rounded-full', !unlocked && 'bg-primary')}
+                                                    style={{ width: `${progress}%`, backgroundColor: unlocked ? item.colour : undefined }}
+                                                />
                                             </div>
                                             <p className="text-[11px] text-muted-foreground tabular-nums">
-                                                {t('progress', { value: item.value, next })}
+                                                {maxed ? t('maxed', { value: item.value }) : t('progress', { value: item.value, next: next ?? 0 })}
                                             </p>
                                         </div>
                                     )}
-                                    <p className={cn('text-[11px] font-medium', rare ? 'text-amber-500' : 'text-muted-foreground')}>
+                                    {/* mt-auto: rarity sits on the card's bottom edge, so a row of
+                                        cards with different text lengths still lines up. */}
+                                    <p className={cn('mt-auto text-[11px] font-medium', rare ? 'text-amber-500' : 'text-muted-foreground')}>
                                         {t('rarity', { pct: formatRarity(item.rarity) })}
                                     </p>
                                 </div>
