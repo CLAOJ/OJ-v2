@@ -1511,6 +1511,20 @@
   },
   "Notification": {
     "title": "Notifications",
+    "templates": {
+      "contestStarted": {
+        "title": "Contest started: {name}",
+        "message": "\"{name}\", which you registered for, is now running. Join now!"
+      },
+      "streakReminder": {
+        "title": "Keep your {days}-day streak!",
+        "message": "You haven't solved a new problem today. Solve one before midnight to keep your streak."
+      },
+      "achievementUnlocked": {
+        "title": "{name}",
+        "message": "You unlocked the achievement {name}{level, plural, =0 {} other { (level #)}}."
+      }
+    },
     "markAllRead": "Mark all as read",
     "markAsRead": "Mark as read",
     "markAsUnread": "Mark as unread",

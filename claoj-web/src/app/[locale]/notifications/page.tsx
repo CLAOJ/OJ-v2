@@ -2,6 +2,7 @@
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
+import { useNotificationText } from '@/components/notifications/useNotificationText';
 import api from '@/lib/api';
 import { Bell, Check, Trash2, Loader2, Inbox } from 'lucide-react';
 import { motion } from 'framer-motion';
@@ -23,6 +24,7 @@ interface Notification {
 
 export default function NotificationsPage() {
     const t = useTranslations('Notification');
+    const text = useNotificationText();
     const [filter, setFilter] = useState('all');
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(PAGE_SIZE_OPTIONS[1]);
@@ -210,10 +212,10 @@ export default function NotificationsPage() {
                                                 "font-semibold text-lg",
                                                 !notification.read && "text-primary"
                                             )}>
-                                                {notification.title}
+                                                {text(notification).title}
                                             </h3>
                                             <p className="text-muted-foreground mt-1">
-                                                {notification.message}
+                                                {text(notification).message}
                                             </p>
                                             <p className="text-sm text-muted-foreground/60 mt-2">
                                                 {formatTime(notification.created_at)}

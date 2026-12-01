@@ -1,7 +1,6 @@
 package achievement
 
 import (
-	"fmt"
 	"strconv"
 	"strings"
 	"time"
@@ -183,18 +182,13 @@ func notifyUnlock(db *gorm.DB, profileID uint, a models.Achievement, level int, 
 		return err
 	}
 
-	message := fmt.Sprintf("Bạn đã mở khóa thành tựu %s.", a.NameVi)
-	if len(a.Thresholds()) > 0 {
-		message = fmt.Sprintf("Bạn đã mở khóa thành tựu %s (cấp %d).", a.NameVi, level)
+	if len(a.Thresholds()) == 0 {
+		level = 0 // no levels: the web leaves "(level N)" out
 	}
-	return db.Create(&models.Notification{
-		UserID:    owner.UserID,
-		Type:      "achievement",
-		Title:     a.NameVi,
-		Message:   message,
-		Link:      "/user/" + owner.Username + "?tab=achievements",
-		CreatedAt: now,
-	}).Error
+	n := models.TemplatedNotification(owner.UserID, "achievement", "achievementUnlocked",
+		map[string]any{"nameVi": a.NameVi, "nameEn": a.NameEn, "level": level},
+		"/user/"+owner.Username+"?tab=achievements", now)
+	return db.Create(&n).Error
 }
 
 func typedKeyID(key string) (uint, bool) {

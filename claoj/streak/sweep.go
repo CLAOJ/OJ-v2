@@ -1,7 +1,6 @@
 package streak
 
 import (
-	"fmt"
 	"time"
 
 	"github.com/CLAOJ/claoj/models"
@@ -97,15 +96,9 @@ func remind(db *gorm.DB, now time.Time) error {
 			if res.RowsAffected == 0 {
 				return nil // another replica already sent it
 			}
-			return tx.Create(&models.Notification{
-				UserID: c.AuthUserID,
-				Type:   "streak",
-				Title:  fmt.Sprintf("Giữ chuỗi %d ngày của bạn!", c.Current),
-				Message: "Bạn chưa giải bài mới nào hôm nay. " +
-					"Giải một bài trước nửa đêm để giữ chuỗi.",
-				Link:      "/problems",
-				CreatedAt: now,
-			}).Error
+			n := models.TemplatedNotification(c.AuthUserID, "streak", "streakReminder",
+				map[string]any{"days": c.Current}, "/problems", now)
+			return tx.Create(&n).Error
 		})
 		if err != nil {
 			return err
