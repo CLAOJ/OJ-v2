@@ -1,9 +1,10 @@
 # CLAOJ v2
 
 The Go + Next.js rewrite of the CLAOJ online judge (<https://claoj.edu.vn>).
-It runs alongside the legacy Django site (v1) against the **same MariaDB
-database and Redis**, and owns no schema of its own: Django's models are the
-source of truth and v2 only reads and writes rows.
+**v2 is the only CLAOJ.** The legacy Django site (v1) was shut down on
+2026-12-01 ([`docs/v1-shutdown-cleanup.md`](docs/v1-shutdown-cleanup.md)); v2
+inherited its MariaDB database, so tables keep their Django names (`auth_*`,
+`judge_*`). Don't look in the v1 code for answers about current behaviour.
 
 ## Services
 
@@ -12,17 +13,14 @@ source of truth and v2 only reads and writes rows.
 | `claoj/` | HTTP API (`:8081`) | Go 1.25, Gin, GORM, asynq |
 | `claoj-web/` | Web app (`:3000`) | Next.js 16 App Router, React 19, Tailwind 4, next-intl |
 | `claoj-judge/` | Judge agent | Go agent driving a private **tiervnoj** (DMOJ/VNOJ) child process |
-| `CLAOJ/claoj-docker/` (separate repo) | v1 site + compose stack | Django, MariaDB, Redis, nginx |
 
 ## Architecture
 
 ```
 Browser ──▶ v2_nginx :8090 ─┬─ /     ──▶ claoj-web :3000
-                            └─ /api  ──▶ claoj :8081 ──┬─▶ MariaDB :3306   ◀─ shared with v1
-                                                       ├─▶ Redis :6379     ◀─ shared with v1
+                            └─ /api  ──▶ claoj :8081 ──┬─▶ MariaDB :3306
+                                                       ├─▶ Redis :6379
                                                        └─▶ /internal/judge/event ◀── claoj-judge
-Browser ──▶ v1 nginx :8080 ──▶ Django site ──▶ same MariaDB / Redis
-                                  └─ v1 bridge :9999 ──▶ v1 judges
 ```
 
 Invariants worth knowing before changing anything:
@@ -42,7 +40,7 @@ Invariants worth knowing before changing anything:
 - **Auth is cookie + CSRF.** httpOnly `access_token`/`refresh_token` cookies,
   plus a non-httpOnly `csrf_token` echoed as `X-CSRF-Token` on mutations.
 - **Redis is split by DB index.** In the compose stack v2 uses DB 2 (tokens,
-  permission cache, audit log, asynq); v1 keeps DB 0 (cache) and DB 1 (Celery).
+  permission cache, audit log, asynq); DB 0/1 were v1's and are unused.
 - **Permissions are Django's.** `auth_group` / `auth_permission` codenames are
   enforced by v2, cached in Redis for 60 s.
 
@@ -52,7 +50,7 @@ Invariants worth knowing before changing anything:
 claoj/                Go API (module github.com/CLAOJ/claoj)
   api/                HTTP router and handlers (api/v2/*)
   auth/               JWT, password, profile-id helpers
-  bridge/             v1 graded-submission watcher (shared DB)
+  bridge/             judge event handling (/internal/judge/event)
   jobs/               asynq client/worker, judge status, MOSS/plagiarism
   models/             GORM models over the Django schema
   service/            domain services (user, contest, problem, submission, ...)
