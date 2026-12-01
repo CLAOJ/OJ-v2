@@ -45,14 +45,7 @@ func AdminRestrictionList(c *gin.Context) {
 		return
 	}
 	var rows []adminRestrictionItem
-	if err := db.DB.Table("user_restriction r").
-		Select("r.*, issuer.username AS issuer, lifter.username AS lifter").
-		Joins("LEFT JOIN judge_profile ip ON ip.id = r.issued_by").
-		Joins("LEFT JOIN auth_user issuer ON issuer.id = ip.user_id").
-		Joins("LEFT JOIN judge_profile lp ON lp.id = r.lifted_by").
-		Joins("LEFT JOIN auth_user lifter ON lifter.id = lp.user_id").
-		Where("r.user_id = ?", profileID).
-		Order("r.id DESC").Scan(&rows).Error; err != nil {
+	if err := restrictionHistory(profileID, &rows); err != nil {
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
 		return
 	}
@@ -62,6 +55,17 @@ func AdminRestrictionList(c *gin.Context) {
 			!rows[i].StartsAt.After(now) && (rows[i].EndsAt == nil || rows[i].EndsAt.After(now))
 	}
 	c.JSON(http.StatusOK, apiList(rows))
+}
+
+func restrictionHistory(profileID uint, rows *[]adminRestrictionItem) error {
+	return db.DB.Table("user_restriction r").
+		Select("r.*, issuer.username AS issuer, lifter.username AS lifter").
+		Joins("LEFT JOIN judge_profile ip ON ip.id = r.issued_by").
+		Joins("LEFT JOIN auth_user issuer ON issuer.id = ip.user_id").
+		Joins("LEFT JOIN judge_profile lp ON lp.id = r.lifted_by").
+		Joins("LEFT JOIN auth_user lifter ON lifter.id = lp.user_id").
+		Where("r.user_id = ?", profileID).
+		Order("r.id DESC").Scan(rows).Error
 }
 
 // AdminRestrictionCreate - POST /admin/user/:id/restrictions
