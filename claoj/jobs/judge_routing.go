@@ -65,7 +65,9 @@ func JudgeQueues(judgeID uint) ([]string, error) {
 	if err := db.DB.Table("contest_judge cj").
 		Joins("JOIN judge_contest c ON c.id = cj.contest_id").
 		Where("cj.judge_id = ? AND c.end_time > ?", judgeID, time.Now().Add(-contestQueueGrace)).
-		Order("c.end_time").Pluck("cj.contest_id", &ids).Error; err != nil {
+		// id breaks end_time ties: an unstable order looks like a change to
+		// the agent, which then restarts its queue reader every poll.
+		Order("c.end_time, c.id").Pluck("cj.contest_id", &ids).Error; err != nil {
 		return nil, err
 	}
 	queues := make([]string, 0, len(ids)+1)
