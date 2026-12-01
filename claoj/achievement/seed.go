@@ -55,6 +55,10 @@ func catalogue(db *gorm.DB) ([]builtin, error) {
 		{"untouched", "Dũng sĩ vượt ải", "Untouched",
 			"AC một bài công khai có tỉ lệ giải được dưới 5%", "Accepted a public problem fewer than 5% of attempted users solved",
 			"Sparkles", "#037d75", false, ""},
+		// Hidden: an account made later can never earn it (see LegacyKey).
+		{LegacyKey, "Di sản", "Legacy",
+			"Đồng hành cùng CLAOJ từ thời v1 (tạo tài khoản trước 02/12/2026)", "With CLAOJ since the v1 days (joined before 2 Dec 2026)",
+			"Gem", "#aa00aa", true, ""},
 	}
 	for _, tier := range []struct {
 		rating int
@@ -112,7 +116,6 @@ func Seed(db *gorm.DB) error {
 		return err
 	}
 	now := time.Now()
-	var renumbered []uint
 	for _, b := range rows {
 		var existing models.Achievement
 		if err := db.Where("`key` = ?", b.key).Limit(1).Find(&existing).Error; err != nil {
@@ -137,16 +140,6 @@ func Seed(db *gorm.DB) error {
 				"desc_vi": b.descVi, "desc_en": b.descEn,
 				"icon": b.icon, "colour": b.colour, "levels": b.levels,
 			}).Error; err != nil {
-			return err
-		}
-		if existing.Levels != b.levels {
-			renumbered = append(renumbered, existing.ID)
-		}
-	}
-	// New thresholds renumber the levels, and the one-time backfill has
-	// already run: re-evaluate everyone (silently; levels only go up).
-	for _, id := range renumbered {
-		if err := BackfillAchievement(db, id); err != nil {
 			return err
 		}
 	}
@@ -183,14 +176,10 @@ func seedPermission(db *gorm.DB) error {
 	}).Error
 }
 
-// regradeOnce sets every holder of a builtin to the level its rule gives now,
+// regrade sets every holder of a builtin to the level its rule gives now,
 // lowering or removing (with its featured slot) as well as raising. It is for
-// a rule that came to count less; doneKey makes it run once.
-func regradeOnce(db *gorm.DB, key, doneKey string) error {
-	var done models.MiscConfig
-	if db.Where("`key` = ?", doneKey).Limit(1).Find(&done); done.Value == "1" {
-		return nil
-	}
+// a rule that came to count less; run it through once.
+func regrade(db *gorm.DB, key string) error {
 	var a models.Achievement
 	if err := db.Where("`key` = ?", key).First(&a).Error; err != nil {
 		return err
@@ -222,6 +211,5 @@ func regradeOnce(db *gorm.DB, key, doneKey string) error {
 			return err
 		}
 	}
-	return db.Where(models.MiscConfig{Key: doneKey}).Assign(models.MiscConfig{Value: "1"}).
-		FirstOrCreate(&models.MiscConfig{}).Error
+	return nil
 }

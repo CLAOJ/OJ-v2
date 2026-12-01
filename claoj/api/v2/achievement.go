@@ -197,6 +197,9 @@ func UserAchievements(c *gin.Context) {
 	for i := range achievements {
 		a := &achievements[i]
 		row, ownedRow := owned[a.ID]
+		if a.Key == achievement.LegacyKey && !ownedRow {
+			continue // can't be earned any more: not even a hidden slot
+		}
 		if a.Hidden && !ownedRow {
 			hiddenRemaining++
 			continue

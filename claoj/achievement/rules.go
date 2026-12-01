@@ -3,6 +3,7 @@ package achievement
 import (
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/CLAOJ/claoj/models"
 	"gorm.io/gorm"
@@ -51,6 +52,22 @@ var builtinRules = []*rule{
 	{key: "podium", events: []string{"rated", "backfill"}, value: podiumValue},
 	{prefix: "tier:", events: []string{"rated", "backfill"}, value: tierValue},
 	{key: "untouched", events: []string{"ac", "backfill"}, value: untouchedValue},
+	{key: LegacyKey, events: []string{"backfill"}, value: legacyValue},
+}
+
+// LegacyKey is the badge for accounts from the CLAOJ v1 days: made before v2
+// took over at LegacyCutoff. The sweep grants it to every such account (see
+// grantLegacy); nobody can earn it later, so non-holders never see it.
+const LegacyKey = "legacy"
+
+// LegacyCutoff is 2026-12-02 00:00 Vietnam time.
+var LegacyCutoff = time.Date(2026, 12, 2, 0, 0, 0, 0, time.FixedZone("ICT", 7*3600))
+
+func legacyValue(db *gorm.DB, profileID uint, a models.Achievement) (int, error) {
+	return scanInt(db, db.Table("judge_profile AS jp").
+		Select("COUNT(*)").
+		Joins("JOIN auth_user AS au ON au.id = jp.user_id").
+		Where("jp.id = ? AND au.date_joined < ?", profileID, LegacyCutoff.UTC()))
 }
 
 func scanInt(db *gorm.DB, query *gorm.DB) (int, error) {
