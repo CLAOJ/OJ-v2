@@ -11,6 +11,7 @@ import (
 	authHandlers "github.com/CLAOJ/claoj/api/v2/auth"
 	"github.com/CLAOJ/claoj/auditlog"
 	"github.com/CLAOJ/claoj/auth/tokenstore"
+	"github.com/CLAOJ/claoj/burst"
 	"github.com/CLAOJ/claoj/cache"
 	"github.com/CLAOJ/claoj/config"
 	"github.com/CLAOJ/claoj/db"
@@ -72,6 +73,8 @@ func main() {
 	// Background jobs. Submissions go to asynq queue "judge", consumed only
 	// by claoj-judge agents, which POST results to /internal/judge/event.
 	jobs.InitClient()
+	// The burst package cannot import jobs, so main hands it the enqueue hook.
+	burst.Enqueue = jobs.EnqueueBurstScore
 	go jobs.StartWorker()
 	go jobs.RunJudgeStatusLoop(context.Background(), 30*time.Second)
 	// Daily streaks: hourly replay of the rows that can change without a solve,

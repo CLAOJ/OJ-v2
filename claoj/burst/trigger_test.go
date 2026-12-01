@@ -20,8 +20,9 @@ func setupBurstDB(t *testing.T) *gorm.DB {
 	require.NoError(t, err)
 	sqlDB.SetMaxOpenConns(1)
 	require.NoError(t, database.AutoMigrate(
-		&models.Submission{}, &models.Problem{}, &models.Language{}, &models.Contest{},
-		&models.ContestParticipation{}, &models.ContestSubmission{},
+		&models.Submission{}, &models.SubmissionSource{}, &models.Problem{}, &models.Language{},
+		&models.Contest{}, &models.ContestParticipation{}, &models.ContestSubmission{},
+		&models.BurstFlag{},
 	))
 	return database
 }
