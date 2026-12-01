@@ -32,6 +32,7 @@ func setupAdminSubmissionDB(t *testing.T) {
 		&models.DjangoContentType{}, &models.AuthPermission{}, &models.AuthUserPermission{},
 		&models.AuthGroup{}, &models.AuthUserGroup{}, &models.AuthGroupPermission{},
 		&models.Rating{},
+		&models.UserRestriction{}, &models.UserRestrictionBaseline{},
 	))
 	// Not modelled in Go but read by auth.ContestSubmissionFilter (exists in
 	// the Django schema).

@@ -56,6 +56,7 @@ func setupSubmitDB(t *testing.T) submitFixture {
 		&models.LanguageLimit{}, &models.Problem{}, &models.Submission{},
 		&models.SubmissionSource{}, &models.Contest{}, &models.JudgeRole{}, &models.ContestJudge{}, &models.ContestProblem{},
 		&models.ContestParticipation{}, &models.ContestSubmission{},
+		&models.UserRestriction{}, &models.UserRestrictionBaseline{}, &models.Notification{},
 	))
 	db.DB = database
 
@@ -74,7 +75,7 @@ func setupSubmitDB(t *testing.T) submitFixture {
 	require.NoError(t, db.DB.Omit(clause.Associations).Create(&noLimitLang).Error)
 	// Languages whose configured extension is outside the old serving
 	// whitelist: a Scratch project (.sb3) and an HTML-only language. The
-	// upload must still be accepted — the language's extension is the gate.
+	// upload must still be accepted - the language's extension is the gate.
 	sb3Lang := models.Language{Key: "SB3", Name: "Scratch", Extension: "sb3", FileOnly: true, FileSizeLimit: 1}
 	require.NoError(t, db.DB.Omit(clause.Associations).Create(&sb3Lang).Error)
 	htmlLang := models.Language{Key: "HTML", Name: "HTML", Extension: "html", FileOnly: true, FileSizeLimit: 1}
