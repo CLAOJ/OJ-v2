@@ -124,9 +124,6 @@ func AdminRestrictionCreate(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, apiUserError(err.Error()))
 		return
 	}
-	if input.Kind == restriction.KindFull && endsAt == nil {
-		revokeUserSessions(target.UserID)
-	}
 	c.JSON(http.StatusOK, gin.H{
 		"id": row.ID, "kind": row.Kind, "reason": row.Reason,
 		"starts_at": row.StartsAt, "ends_at": row.EndsAt, "source": row.Source,
@@ -149,7 +146,12 @@ func AdminRestrictionLift(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
 		return
 	}
-	if _, ok := authorizeAccountAction(c, row.UserID); !ok {
+	target, ok := authorizeAccountAction(c, row.UserID)
+	if !ok {
+		return
+	}
+	if target.UserID == c.GetUint("user_id") {
+		c.JSON(http.StatusBadRequest, apiUserError("you cannot lift your own restriction"))
 		return
 	}
 	liftedBy, _ := auth.CurrentProfileID(c)

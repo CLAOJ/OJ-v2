@@ -119,6 +119,8 @@ func NewRouter() *gin.Engine {
 		// =======================================================
 		editor := apiv2.Group("")
 		editor.Use(auth.ActiveUserRequiredMiddleware())
+		// A timed full blocks the editor writes too, not only the protected group.
+		editor.Use(auth.BlockTimedFull())
 		editor.Use(csrf.Middleware(csrf.DefaultConfig()))
 		editor.Use(middleware.Audit())
 		{
@@ -194,6 +196,7 @@ func NewRouter() *gin.Engine {
 		// =======================================================
 		admin := apiv2.Group("")
 		admin.Use(auth.AdminRequiredMiddleware())
+		admin.Use(auth.BlockTimedFull())
 		// Session cookies are SameSite=None, so without this an admin write
 		// is forgeable cross-site. The web client echoes the csrf_token
 		// cookie in X-CSRF-Token on every non-GET request.

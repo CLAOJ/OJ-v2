@@ -10,6 +10,7 @@ import (
 	"github.com/CLAOJ/claoj/auth"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
+	"github.com/CLAOJ/claoj/restriction"
 	"github.com/CLAOJ/claoj/sanitization"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -155,9 +156,10 @@ func TicketCreate(c *gin.Context) {
 	}
 
 	// v1 TicketForm.clean: muted users may not open tickets, nor may users
-	// outside a contest who have not solved anything yet.
+	// outside a contest who have not solved anything yet. A timed full is the
+	// exception: /tickets is on its allowlist, so the user can appeal it.
 	liveContest, inLive := auth.CurrentLiveContest(c)
-	if profile.Mute {
+	if profile.Mute && !mutedOnlyByTimedFull(profile.ID) {
 		c.JSON(http.StatusForbidden, gin.H{"error": "your account is muted"})
 		return
 	}
@@ -250,6 +252,19 @@ func TicketCreate(c *gin.Context) {
 
 	// The web form redirects straight to the created ticket, so return its id.
 	c.JSON(http.StatusCreated, gin.H{"message": "ticket created successfully", "id": ticketID})
+}
+
+// mutedOnlyByTimedFull reports a profile muted by an active timed full and no
+// active comment restriction: the ticket route stays open to them because it is
+// on the timed-full allowlist (they need it to appeal).
+func mutedOnlyByTimedFull(profileID uint) bool {
+	now := time.Now()
+	full, err := restriction.Active(db.DB, profileID, restriction.KindFull, now)
+	if err != nil || full == nil || full.EndsAt == nil {
+		return false
+	}
+	comment, err := restriction.Active(db.DB, profileID, restriction.KindComment, now)
+	return err == nil && comment == nil
 }
 
 // TicketDetail - GET /api/v2/ticket/:id

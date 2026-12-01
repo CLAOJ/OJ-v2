@@ -399,17 +399,39 @@ func isPracticeSubmission(submissionID uint) bool {
 	return true
 }
 
+// coveredByNoRewards reports whether any active no_rewards row covers the
+// submission's date. Rows may overlap, so the newest one must not hide an
+// older one that still applies.
+func coveredByNoRewards(rows []models.UserRestriction, at time.Time) bool {
+	for i := range rows {
+		row := rows[i]
+		if row.Kind != restriction.KindNoRewards {
+			continue
+		}
+		if at.Before(row.StartsAt) {
+			continue
+		}
+		if row.EndsAt == nil || at.Before(*row.EndsAt) {
+			return true
+		}
+	}
+	return false
+}
+
 // afterAccepted runs the AC hooks: the daily streak (public problems only)
 // and achievements. Both are best-effort caches, so a failure is logged and
 // never fails grading. Re-running them is harmless (idempotent, no repeat
 // notifications), so the watcher calls this for v1-graded ACs too.
 func afterAccepted(sub *models.Submission) {
 	// no_rewards: a practice AC (no contest participation, or a virtual one)
-	// earns nothing, so it is archived before the hooks below look at it.
+	// earns nothing, so it is archived before the hooks below look at it. Only
+	// an AC made while a no_rewards row runs loses its rewards, and a rejudge
+	// is not a new solve.
 	if isPracticeSubmission(sub.ID) {
-		if row, err := restriction.Active(db.DB, sub.UserID, restriction.KindNoRewards, time.Now()); err != nil {
+		rows, err := restriction.ActiveAll(db.DB, sub.UserID, time.Now())
+		if err != nil {
 			log.Printf("bridge: no_rewards check for profile %d: %v", sub.UserID, err)
-		} else if row != nil {
+		} else if sub.RejudgedDate == nil && coveredByNoRewards(rows, sub.Date) {
 			if err := db.DB.Model(&models.Submission{}).Where("id = ?", sub.ID).
 				Update("is_archived", true).Error; err != nil {
 				log.Printf("bridge: archive restricted submission %d: %v", sub.ID, err)

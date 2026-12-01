@@ -12,6 +12,16 @@ import (
 
 func setupNoRewards(t *testing.T) {
 	t.Helper()
+	setupNoRewardsDB(t)
+	_, err := restriction.Issue(db.DB, restriction.IssueInput{
+		ProfileID: 1, Kind: restriction.KindNoRewards, Reason: "AI pastes",
+	}, time.Now().Add(-time.Hour))
+	require.NoError(t, err)
+}
+
+// setupNoRewardsDB is the shared fixture without any restriction row.
+func setupNoRewardsDB(t *testing.T) {
+	t.Helper()
 	setupEventDB(t)
 	require.NoError(t, db.DB.AutoMigrate(
 		&models.AuthUser{}, &models.UserRestriction{}, &models.UserRestrictionBaseline{},
@@ -22,10 +32,6 @@ func setupNoRewards(t *testing.T) {
 	require.NoError(t, db.DB.Create(&models.AuthUser{
 		ID: 1, Username: "solver", Password: "x", IsActive: true, DateJoined: time.Now(),
 	}).Error)
-	_, err := restriction.Issue(db.DB, restriction.IssueInput{
-		ProfileID: 1, Kind: restriction.KindNoRewards, Reason: "AI pastes",
-	}, time.Now())
-	require.NoError(t, err)
 }
 
 func acceptedSubmission(t *testing.T) models.Submission {
@@ -38,12 +44,54 @@ func acceptedSubmission(t *testing.T) models.Submission {
 
 func strPtr(s string) *string { return &s }
 
-func TestAfterAccepted_NoRewardsArchivesPracticeAC(t *testing.T) {
+func TestAfterAccepted_NoRewardsArchivesNewAC(t *testing.T) {
 	setupNoRewards(t)
 	sub := acceptedSubmission(t)
 	afterAccepted(&sub)
 
-	require.True(t, loadSub(t).IsArchived, "a practice AC under no_rewards earns nothing")
+	require.True(t, loadSub(t).IsArchived, "a practice AC made during no_rewards earns nothing")
+}
+
+func TestAfterAccepted_NoRewardsKeepsOldACOnRejudge(t *testing.T) {
+	t.Run("before the restriction started", func(t *testing.T) {
+		setupNoRewards(t)
+		sub := acceptedSubmission(t)
+		sub.Date = time.Now().Add(-2 * time.Hour) // older than the row's StartsAt
+		afterAccepted(&sub)
+
+		require.False(t, loadSub(t).IsArchived, "an AC from before no_rewards keeps its rewards")
+	})
+
+	t.Run("rejudged while it is active", func(t *testing.T) {
+		setupNoRewards(t)
+		sub := acceptedSubmission(t)
+		rejudged := time.Now()
+		sub.RejudgedDate = &rejudged
+		afterAccepted(&sub)
+
+		require.False(t, loadSub(t).IsArchived, "a rejudge is not a new solve")
+	})
+}
+
+func TestAfterAccepted_NoRewardsOlderActiveRowStillCounts(t *testing.T) {
+	setupNoRewardsDB(t)
+	// A permanent no_rewards, then a newer timed one: the newest active row
+	// must not hide the older one from an AC made under it.
+	_, err := restriction.Issue(db.DB, restriction.IssueInput{
+		ProfileID: 1, Kind: restriction.KindNoRewards, Reason: "permanent",
+	}, time.Now().Add(-10*24*time.Hour))
+	require.NoError(t, err)
+	ends := time.Now().Add(24 * time.Hour)
+	_, err = restriction.Issue(db.DB, restriction.IssueInput{
+		ProfileID: 1, Kind: restriction.KindNoRewards, Reason: "newer", EndsAt: &ends,
+	}, time.Now().Add(-24*time.Hour))
+	require.NoError(t, err)
+
+	sub := acceptedSubmission(t)
+	sub.Date = time.Now().Add(-5 * 24 * time.Hour) // covered by the permanent row only
+	afterAccepted(&sub)
+
+	require.True(t, loadSub(t).IsArchived)
 }
 
 func TestAfterAccepted_NoRewardsLeavesLiveContestAC(t *testing.T) {

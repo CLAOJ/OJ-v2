@@ -104,11 +104,14 @@ export function formToPatch(
         timezone: form.timezone,
         ace_theme: form.ace_theme,
         site_theme: form.site_theme,
-        mute: form.mute,
-        is_unlisted: form.is_unlisted,
-        display_rank: form.display_rank,
-        ban_reason: form.ban_reason,
     };
+    // Moderation columns are sent only when they changed: the backend derives
+    // mute/is_unlisted/display_rank/ban_reason from restrictions and refuses a
+    // different value it owns, while echoing the current one is a no-op.
+    if (form.mute !== initial.mute) patch.mute = form.mute;
+    if (form.is_unlisted !== initial.is_unlisted) patch.is_unlisted = form.is_unlisted;
+    if (form.display_rank !== initial.display_rank) patch.display_rank = form.display_rank;
+    if (form.ban_reason !== initial.ban_reason) patch.ban_reason = form.ban_reason;
     if (form.username.trim() !== initial.username) patch.username = form.username.trim();
     if (form.email.trim() !== initial.email) patch.email = form.email.trim();
     if (form.language_id > 0) patch.language_id = form.language_id;

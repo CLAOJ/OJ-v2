@@ -55,6 +55,16 @@ func main() {
 	// replica shares them and the MySQL schema stays Django-owned.
 	authHandlers.RefreshStore = tokenstore.NewRedisStore(cache.Client)
 	authHandlers.OneTimeTokens = tokenstore.NewRedisOneTime(cache.Client)
+	// A permanent full (the ban) must end every live session; the restriction
+	// package cannot import the session store, so main hands it the hook.
+	restriction.OnPermanentFull = func(authUserID uint) {
+		if authHandlers.RefreshStore == nil {
+			return
+		}
+		if err := authHandlers.RefreshStore.RevokeAllForUser(authUserID); err != nil {
+			log.Printf("restriction: revoke sessions of user %d: %v", authUserID, err)
+		}
+	}
 	// NewRedisStore falls back to the in-memory store (with a warning) when
 	// cache.Client is nil, so a missing Redis client cannot panic on write.
 	auditlog.Default = auditlog.NewRedisStore(cache.Client)

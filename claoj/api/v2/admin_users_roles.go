@@ -415,9 +415,47 @@ func AdminUserUpdate(c *gin.Context) {
 		}
 	}
 
+	// Moderation columns may be derived by an active restriction; a different
+	// value is a conflict rather than a silent overwrite (echoing the current
+	// value is not a change and must not block the rest of the save).
+	managed, err := restriction.ManagedFields(db.DB, uint(userID))
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return
+	}
+	banReasonChanged := input.BanReason != nil &&
+		((target.BanReason == nil && *input.BanReason != "") ||
+			(target.BanReason != nil && *input.BanReason != *target.BanReason))
+	for _, changed := range []struct {
+		field   string
+		changed bool
+	}{
+		{"is_unlisted", input.IsUnlisted != nil && *input.IsUnlisted != target.IsUnlisted},
+		{"display_rank", input.DisplayRank != nil && *input.DisplayRank != target.DisplayRank},
+		{"ban_reason", banReasonChanged},
+	} {
+		if changed.changed && managed[changed.field] {
+			c.JSON(http.StatusConflict, gin.H{
+				"error": "field_managed_by_restriction", "field": changed.field,
+			})
+			return
+		}
+	}
+	// An unchanged moderation column is dropped from the patch entirely.
+	if input.IsUnlisted != nil && *input.IsUnlisted == target.IsUnlisted {
+		input.IsUnlisted = nil
+	}
+	if input.DisplayRank != nil && *input.DisplayRank == target.DisplayRank {
+		input.DisplayRank = nil
+	}
+	if input.BanReason != nil && !banReasonChanged {
+		input.BanReason = nil
+	}
+
 	// Mute is a `comment` restriction now, so the profile flag only mirrors the
-	// active rows; the service must not write it directly.
-	if input.Mute != nil {
+	// active rows; the service must not write it directly. Only an actual change
+	// may issue or lift a row: the editor sends the current value on every save.
+	if input.Mute != nil && *input.Mute != target.Mute {
 		if *input.Mute {
 			row, err := restriction.Active(db.DB, uint(userID), restriction.KindComment, time.Now())
 			if err != nil {
@@ -425,8 +463,10 @@ func AdminUserUpdate(c *gin.Context) {
 				return
 			}
 			if row == nil {
+				issuedBy, _ := auth.CurrentProfileID(c)
 				if _, err := restriction.Issue(db.DB, restriction.IssueInput{
 					ProfileID: uint(userID), Kind: restriction.KindComment, Reason: "Muted by admin",
+					IssuedBy: &issuedBy,
 				}, time.Now()); err != nil {
 					c.JSON(http.StatusBadRequest, apiUserError(err.Error()))
 					return
@@ -448,8 +488,8 @@ func AdminUserUpdate(c *gin.Context) {
 				}
 			}
 		}
-		input.Mute = nil
 	}
+	input.Mute = nil
 
 	if err := getUserService().UpdateUser(user.UpdateUserRequest{
 		UserID:                  uint(userID),
@@ -602,10 +642,12 @@ func AdminUserBan(c *gin.Context) {
 		return
 	}
 
+	issuedBy, _ := auth.CurrentProfileID(c)
 	if err := getUserService().BanUser(user.BanUserRequest{
-		UserID: uint(userID),
-		Reason: input.Reason,
-		Day:    input.Day,
+		UserID:   uint(userID),
+		Reason:   input.Reason,
+		Day:      input.Day,
+		IssuedBy: &issuedBy,
 	}); err != nil {
 		if errors.Is(err, user.ErrUserNotFound) {
 			c.JSON(http.StatusNotFound, apiUserError("user not found"))
@@ -614,8 +656,7 @@ func AdminUserBan(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, apiClientError(err))
 		return
 	}
-	// The ban deactivated the account; end its live sessions too.
-	revokeUserSessions(target.UserID)
+	// restriction.Issue already ended the sessions of a permanent full.
 
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,

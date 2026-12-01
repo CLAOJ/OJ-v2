@@ -32,7 +32,10 @@ func ValidKind(k string) bool {
 	return false
 }
 
-// SeedPermission creates judge.restrict_user if it is missing. Idempotent.
+// SeedPermission creates judge.restrict_user if it is missing, then grants it to
+// everyone who can already ban (AdminUserBan accepts judge.deactivate_users or
+// auth.change_user): every group holding either codename, and every user
+// holding one directly. Idempotent.
 func SeedPermission(db *gorm.DB) error {
 	var ct models.DjangoContentType
 	if err := db.Where("app_label = ? AND model = ?", "judge", "profile").
@@ -46,18 +49,69 @@ func SeedPermission(db *gorm.DB) error {
 		}
 	}
 
-	var n int64
-	if err := db.Model(&models.AuthPermission{}).
-		Where("content_type_id = ? AND codename = ?", ct.ID, permissionCodename).
-		Count(&n).Error; err != nil {
+	var perm models.AuthPermission
+	if err := db.Where("content_type_id = ? AND codename = ?", ct.ID, permissionCodename).
+		Limit(1).Find(&perm).Error; err != nil {
 		return err
 	}
-	if n > 0 {
-		return nil
+	if perm.ID == 0 {
+		perm = models.AuthPermission{
+			Name:          "Can restrict users",
+			ContentTypeID: ct.ID,
+			Codename:      permissionCodename,
+		}
+		if err := db.Create(&perm).Error; err != nil {
+			return err
+		}
 	}
-	return db.Create(&models.AuthPermission{
-		Name:          "Can restrict users",
-		ContentTypeID: ct.ID,
-		Codename:      permissionCodename,
-	}).Error
+
+	banCodens := []string{"deactivate_users", "change_user"}
+	return db.Transaction(func(tx *gorm.DB) error {
+		var groupIDs []uint
+		if err := tx.Table("auth_group_permissions AS gp").
+			Joins("JOIN auth_permission AS p ON p.id = gp.permission_id").
+			Where("p.codename IN ?", banCodens).
+			Distinct().Pluck("gp.group_id", &groupIDs).Error; err != nil {
+			return err
+		}
+		for _, groupID := range groupIDs {
+			var n int64
+			if err := tx.Model(&models.AuthGroupPermission{}).
+				Where("group_id = ? AND permission_id = ?", groupID, perm.ID).
+				Count(&n).Error; err != nil {
+				return err
+			}
+			if n == 0 {
+				if err := tx.Create(&models.AuthGroupPermission{
+					GroupID: groupID, PermissionID: perm.ID,
+				}).Error; err != nil {
+					return err
+				}
+			}
+		}
+
+		var userIDs []uint
+		if err := tx.Table("auth_user_user_permissions AS up").
+			Joins("JOIN auth_permission AS p ON p.id = up.permission_id").
+			Where("p.codename IN ?", banCodens).
+			Distinct().Pluck("up.user_id", &userIDs).Error; err != nil {
+			return err
+		}
+		for _, userID := range userIDs {
+			var n int64
+			if err := tx.Model(&models.AuthUserPermission{}).
+				Where("user_id = ? AND permission_id = ?", userID, perm.ID).
+				Count(&n).Error; err != nil {
+				return err
+			}
+			if n == 0 {
+				if err := tx.Create(&models.AuthUserPermission{
+					UserID: userID, PermissionID: perm.ID,
+				}).Error; err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	})
 }

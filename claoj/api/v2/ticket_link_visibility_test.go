@@ -5,9 +5,11 @@ import (
 	"fmt"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
+	"github.com/CLAOJ/claoj/restriction"
 	"github.com/stretchr/testify/require"
 )
 
@@ -24,6 +26,26 @@ func TestTicketCreate_RawLinkToHiddenProblemRejected(t *testing.T) {
 	var n int64
 	db.DB.Model(&models.Ticket{}).Count(&n)
 	require.Zero(t, n)
+}
+
+// A timed full mutes the account, but the ticket route is on its allowlist so
+// the user can still open the ticket that appeals it.
+func TestTicketCreate_TimedFullCanStillOpenTicket(t *testing.T) {
+	f := setupAdminTickets(t)
+	require.NoError(t, db.DB.AutoMigrate(
+		&models.UserRestriction{}, &models.UserRestrictionBaseline{}, &models.Notification{}))
+	p := f.problem(t, "p1", "Two Sum")
+	require.NoError(t, db.DB.Model(&p).Update("is_public", true).Error)
+
+	ends := time.Now().Add(24 * time.Hour)
+	_, err := restriction.Issue(db.DB, restriction.IssueInput{
+		ProfileID: f.plainProfile.ID, Kind: restriction.KindFull, Reason: "cool down", EndsAt: &ends,
+	}, time.Now())
+	require.NoError(t, err)
+
+	w := doRequest(authedRouter(f.plain.ID, http.MethodPost, "/tickets", TicketCreate), http.MethodPost, "/tickets",
+		`{"title":"Appeal","body":"Please review.","problem_code":"p1"}`)
+	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
 }
 
 func TestTicketDetail_HidesInvisibleLinkedContest(t *testing.T) {

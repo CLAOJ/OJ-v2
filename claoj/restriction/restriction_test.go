@@ -1,6 +1,7 @@
 package restriction
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
@@ -127,6 +128,30 @@ func TestSync_OverlapKeepsMuteUntilLastEnds(t *testing.T) {
 	require.Equal(t, "user", p.DisplayRank)
 }
 
+func TestSync_SubmitOnlyDoesNotMute(t *testing.T) {
+	database := setupTestDB(t)
+	profileID, _ := newProfile(t, database, "submitter")
+
+	mustIssue(t, database, IssueInput{ProfileID: profileID, Kind: KindSubmit, Reason: "AI pastes"}, base)
+
+	p, u := loadProfile(t, database, profileID)
+	require.False(t, p.Mute, "a submit restriction blocks submissions, not comments")
+	require.True(t, u.IsActive)
+	require.Equal(t, "restricted", p.DisplayRank)
+}
+
+func TestSync_PostOnlyDoesNotMute(t *testing.T) {
+	database := setupTestDB(t)
+	profileID, _ := newProfile(t, database, "poster")
+
+	mustIssue(t, database, IssueInput{ProfileID: profileID, Kind: KindPost, Reason: "spam posts"}, base)
+
+	p, u := loadProfile(t, database, profileID)
+	require.False(t, p.Mute, "a post restriction blocks post creation, not comments")
+	require.True(t, u.IsActive)
+	require.Equal(t, "restricted", p.DisplayRank)
+}
+
 func TestSync_LeavesUnownedFlagsAlone(t *testing.T) {
 	database := setupTestDB(t)
 	profileID, userID := newProfile(t, database, "deleted")
@@ -186,6 +211,61 @@ func TestActive_Window(t *testing.T) {
 	got, err = Active(database, profileID, KindSubmit, base.Add(2*time.Hour))
 	require.NoError(t, err)
 	require.Nil(t, got, "not active once lifted")
+}
+
+func TestIssue_PermanentFullRevokesSessions(t *testing.T) {
+	database := setupTestDB(t)
+	profileID, userID := newProfile(t, database, "sessioned")
+	var revoked []uint
+	OnPermanentFull = func(authUserID uint) { revoked = append(revoked, authUserID) }
+	t.Cleanup(func() { OnPermanentFull = nil })
+
+	mustIssue(t, database, IssueInput{ProfileID: profileID, Kind: KindFull, Reason: "permanent"}, base)
+	require.Equal(t, []uint{userID}, revoked, "a permanent full ends every session")
+
+	ends := base.Add(24 * time.Hour)
+	mustIssue(t, database, IssueInput{ProfileID: profileID, Kind: KindFull, Reason: "cool down", EndsAt: &ends}, base)
+	require.Len(t, revoked, 1, "a timed full keeps the session")
+}
+
+func TestExpireDue_ContinuesPastFailingRow(t *testing.T) {
+	database := setupTestDB(t)
+	unliftableID, _ := newProfile(t, database, "unliftable")
+	unnotifiedID, unnotifiedUser := newProfile(t, database, "unnotified")
+	okID, okUser := newProfile(t, database, "healthy")
+
+	ends := base.Add(time.Hour)
+	mustIssue(t, database, IssueInput{ProfileID: unliftableID, Kind: KindComment, Reason: "spam", EndsAt: &ends}, base)
+	mustIssue(t, database, IssueInput{ProfileID: unnotifiedID, Kind: KindComment, Reason: "spam", EndsAt: &ends}, base)
+	mustIssue(t, database, IssueInput{ProfileID: okID, Kind: KindComment, Reason: "spam", EndsAt: &ends}, base)
+
+	// Row 1 cannot be lifted, so its transaction fails; row 2 lifts but its
+	// ending notification cannot be written; row 3 is healthy.
+	require.NoError(t, database.Exec(
+		"CREATE TRIGGER fail_lift BEFORE UPDATE ON user_restriction WHEN OLD.id = 1 BEGIN SELECT RAISE(ABORT, 'boom'); END").Error)
+	require.NoError(t, database.Exec(fmt.Sprintf(
+		"CREATE TRIGGER fail_notify BEFORE INSERT ON notification WHEN NEW.user_id = %d BEGIN SELECT RAISE(ABORT, 'boom'); END",
+		unnotifiedUser)).Error)
+
+	n, err := ExpireDue(database, ends)
+	require.NoError(t, err, "a failing row must not stop the sweep")
+	require.Equal(t, 2, n, "two rows ended")
+
+	var rows []models.UserRestriction
+	require.NoError(t, database.Order("id ASC").Find(&rows).Error)
+	require.Len(t, rows, 3)
+	require.Nil(t, rows[0].LiftedAt, "the failing transaction rolled back")
+	require.NotNil(t, rows[1].LiftedAt)
+	require.NotNil(t, rows[2].LiftedAt)
+
+	p, _ := loadProfile(t, database, unliftableID)
+	require.True(t, p.Mute, "the row that could not end keeps its flags")
+	for _, id := range []uint{unnotifiedID, okID} {
+		p, _ := loadProfile(t, database, id)
+		require.False(t, p.Mute, "flags are restored before the notification")
+	}
+	require.Equal(t, int64(1), countNotifications(t, database, okUser, "restrictionEnded"))
+	require.Zero(t, countNotifications(t, database, unnotifiedUser, "restrictionEnded"))
 }
 
 func TestExpireDue_NotifiesAndCounts(t *testing.T) {

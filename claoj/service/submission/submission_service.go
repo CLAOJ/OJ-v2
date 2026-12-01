@@ -243,7 +243,8 @@ func (s *SubmissionService) Rejudge(req RejudgeRequest) error {
 		return ErrSubmissionLocked
 	}
 
-	// Reset submission state for rejudge
+	// Reset submission state for rejudge. rejudged_date is the marker
+// afterAccepted reads to know this is not a first grading.
 	if err := db.DB.Model(&sub).Updates(map[string]interface{}{
 		"status":           "QU",
 		"result":           nil,
@@ -253,6 +254,7 @@ func (s *SubmissionService) Rejudge(req RejudgeRequest) error {
 		"current_testcase": 0,
 		"case_points":      0,
 		"case_total":       0,
+		"rejudged_date":    time.Now(),
 	}).Error; err != nil {
 		return err
 	}
@@ -362,6 +364,7 @@ func (s *SubmissionService) BatchRejudge(req BatchRejudgeRequest) (*BatchRejudge
 			"current_testcase": 0,
 			"case_points":      0,
 			"case_total":       0,
+			"rejudged_date":    time.Now(),
 		})
 
 		// Clear test cases
@@ -421,7 +424,12 @@ func (s *SubmissionService) Rescore(req RescoreRequest) error {
 		return err
 	}
 
-	// Requeue the submission for rejudging
+	// Requeue the submission for rejudging. rejudged_date marks it as not a
+	// first grading, so the AC hooks do not re-archive old submissions.
+	if err := db.DB.Model(&models.Submission{}).Where("id = ?", req.SubmissionID).
+		Update("rejudged_date", time.Now()).Error; err != nil {
+		return err
+	}
 	return jobs.EnqueueJudgeSubmission(req.SubmissionID)
 }
 
@@ -463,6 +471,8 @@ func (s *SubmissionService) BatchRescore(req BatchRescoreRequest) (*BatchRescore
 	// Enqueue each submission for rejudging
 	rescored := 0
 	for _, sub := range submissions {
+		db.DB.Model(&models.Submission{}).Where("id = ?", sub.ID).
+			Update("rejudged_date", time.Now())
 		if err := jobs.EnqueueJudgeSubmission(sub.ID); err == nil {
 			rescored++
 		}
@@ -493,6 +503,8 @@ func (s *SubmissionService) RescoreAll(req RescoreAllRequest) (*BatchRescoreResp
 	// Enqueue each submission for rejudging
 	rescored := 0
 	for _, sub := range submissions {
+		db.DB.Model(&models.Submission{}).Where("id = ?", sub.ID).
+			Update("rejudged_date", time.Now())
 		if err := jobs.EnqueueJudgeSubmission(sub.ID); err == nil {
 			rescored++
 		}
