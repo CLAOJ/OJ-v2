@@ -59,7 +59,7 @@ func AdminBurstFlagList(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, apiUserError("status must be open, dismissed or actioned"))
 		return
 	}
-	var rows []adminBurstItem
+	rows := []adminBurstItem{} // JSON [] not null: the web reads .length
 	if err := db.DB.Table("burst_flag f").
 		Select("f.id, f.user_id, au.username AS username, f.window_start, f.window_end, f.score, f.status, f.signals").
 		Joins("JOIN judge_profile p ON p.id = f.user_id").
@@ -111,7 +111,7 @@ func AdminBurstFlagDetail(c *gin.Context) {
 		return
 	}
 
-	var subs []adminBurstSubmission
+	subs := []adminBurstSubmission{}
 	if len(ids) > 0 {
 		if err := db.DB.Raw(`
 SELECT s.id, s.problem_id, p.code AS problem, p.name AS problem_name, s.date AS time,

@@ -58,6 +58,7 @@ func AdminRestrictionList(c *gin.Context) {
 }
 
 func restrictionHistory(profileID uint, rows *[]adminRestrictionItem) error {
+	*rows = []adminRestrictionItem{} // JSON [] not null: the web reads .length
 	return db.DB.Table("user_restriction r").
 		Select("r.*, issuer.username AS issuer, lifter.username AS lifter").
 		Joins("LEFT JOIN judge_profile ip ON ip.id = r.issued_by").

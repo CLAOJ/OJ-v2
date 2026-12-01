@@ -90,6 +90,15 @@ func TestAdminBurst_ListSortedByScore(t *testing.T) {
 	require.Equal(t, int64(2), resp.OpenCount)
 }
 
+// The web reads data.length: an empty list must serialize as [], never null.
+func TestAdminBurst_EmptyListIsArray(t *testing.T) {
+	admin, _ := setupAdminBurstDB(t)
+	w := callAdmin(t, adminRouter(userIDOf(t, admin.ID), http.MethodGet, "/admin/burst-flags", AdminBurstFlagList),
+		http.MethodGet, "/admin/burst-flags", "")
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	require.Contains(t, w.Body.String(), `"data":[]`)
+}
+
 func TestAdminBurst_RequiresPerm(t *testing.T) {
 	setupAdminBurstDB(t)
 	plain := seedRestrictionUser(t, "burst-nobody", false)
