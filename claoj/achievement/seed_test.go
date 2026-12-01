@@ -41,7 +41,8 @@ func TestSeed_CreatesCatalogue(t *testing.T) {
 	require.NoError(t, Seed(database))
 
 	solver := achievementByKey(t, database, "solver")
-	require.Equal(t, []int{10, 50, 200, 500, 1000}, solver.Thresholds())
+	require.Equal(t, []int{10, 20, 50, 100, 200, 500, 1000, 2000}, solver.Thresholds())
+	require.Equal(t, []int{1, 5, 10, 20, 50, 100}, achievementByKey(t, database, "contestant").Thresholds())
 	require.True(t, solver.Builtin)
 	require.Equal(t, "builtin", solver.Kind)
 	require.False(t, solver.Hidden)
