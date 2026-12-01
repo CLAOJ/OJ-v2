@@ -17,8 +17,10 @@ import {
 } from '@/components/ui/Dialog';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { Pencil } from 'lucide-react';
 
-/** Up to three pinned badges above the profile tabs; the owner can pick them. */
+/** Up to three pinned badges in the profile card, under the streak; the owner
+ *  picks them with the pencil. */
 export function FeaturedBadges({
     username,
     items,
@@ -64,8 +66,7 @@ export function FeaturedBadges({
     };
 
     return (
-        <div className="flex items-center gap-3 flex-wrap bg-card border rounded-md px-3 py-2 shadow-sm">
-            <span className="text-xs font-semibold text-muted-foreground">{t('featured')}</span>
+        <div className="flex items-center justify-center gap-2" aria-label={t('featured')}>
             <div className="flex items-center gap-2">
                 {shown.map((item) => {
                     const Icon = achievementIcon(item.icon);
@@ -80,22 +81,25 @@ export function FeaturedBadges({
                         </span>
                     );
                 })}
-                {shown.length === 0 && <span className="text-xs text-muted-foreground italic">{t('noneUnlocked')}</span>}
             </div>
             {isOwner && (
                 <>
-                    <Button
+                    <button
                         type="button"
-                        variant="outline"
-                        size="sm"
-                        className="ml-auto"
                         onClick={() => {
                             setSelected(featured);
                             setOpen(true);
                         }}
+                        title={t('chooseFeatured')}
+                        aria-label={t('chooseFeatured')}
+                        className={cn(
+                            'flex items-center gap-1 rounded-md text-xs text-muted-foreground hover:text-primary transition-colors',
+                            shown.length > 0 && 'w-8 h-8 justify-center border border-dashed'
+                        )}
                     >
-                        {t('chooseFeatured')}
-                    </Button>
+                        <Pencil size={14} />
+                        {shown.length === 0 && t('chooseFeatured')}
+                    </button>
                     <Dialog open={open} onOpenChange={setOpen}>
                         <DialogContent>
                             <DialogHeader>
