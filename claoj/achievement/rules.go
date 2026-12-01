@@ -15,7 +15,7 @@ type rule struct {
 	key    string
 	prefix string
 	events []string
-	value  func(db *gorm.DB, profileID uint, a models.Achievement) (int, error)
+	value  func(db *gorm.DB, profileID uint, a models.Achievement, includeArchived bool) (int, error)
 }
 
 func (r *rule) Match(key string) bool {
@@ -36,7 +36,14 @@ func (r *rule) Triggers(ev Event) bool {
 }
 
 func (r *rule) Value(db *gorm.DB, profileID uint, a models.Achievement) (int, error) {
-	return r.value(db, profileID, a)
+	return r.value(db, profileID, a, false)
+}
+
+// ValueWithArchived is the value the rule would compute if archived ACs still
+// counted: the one-time backfill uses the gap to prove an archived AC inflated
+// a badge.
+func (r *rule) ValueWithArchived(db *gorm.DB, profileID uint, a models.Achievement) (int, error) {
+	return r.value(db, profileID, a, true)
 }
 
 var builtinRules = []*rule{
@@ -63,7 +70,7 @@ const LegacyKey = "legacy"
 // LegacyCutoff is 2026-12-02 00:00 Vietnam time.
 var LegacyCutoff = time.Date(2026, 12, 2, 0, 0, 0, 0, time.FixedZone("ICT", 7*3600))
 
-func legacyValue(db *gorm.DB, profileID uint, a models.Achievement) (int, error) {
+func legacyValue(db *gorm.DB, profileID uint, a models.Achievement, _ bool) (int, error) {
 	return scanInt(db, db.Table("judge_profile AS jp").
 		Select("COUNT(*)").
 		Joins("JOIN auth_user AS au ON au.id = jp.user_id").
@@ -76,16 +83,19 @@ func scanInt(db *gorm.DB, query *gorm.DB) (int, error) {
 	return n, err
 }
 
-func solverValue(db *gorm.DB, profileID uint, a models.Achievement) (int, error) {
-	return scanInt(db, db.Table("judge_submission AS js").
+func solverValue(db *gorm.DB, profileID uint, a models.Achievement, includeArchived bool) (int, error) {
+	q := db.Table("judge_submission AS js").
 		Select("COUNT(DISTINCT js.problem_id)").
 		Joins("JOIN judge_problem AS jp ON jp.id = js.problem_id").
-		Where("js.is_archived = 0").
 		Where("js.user_id = ? AND js.result = ?", profileID, "AC").
-		Where("jp.is_public = 1 AND jp.is_organization_private = 0"))
+		Where("jp.is_public = 1 AND jp.is_organization_private = 0")
+	if !includeArchived {
+		q = q.Where("js.is_archived = 0")
+	}
+	return scanInt(db, q)
 }
 
-func streakValue(db *gorm.DB, profileID uint, a models.Achievement) (int, error) {
+func streakValue(db *gorm.DB, profileID uint, a models.Achievement, _ bool) (int, error) {
 	var rows []int
 	if err := db.Model(&models.UserStreak{}).
 		Where("user_id = ?", profileID).Limit(1).Pluck("longest", &rows).Error; err != nil {
@@ -97,7 +107,7 @@ func streakValue(db *gorm.DB, profileID uint, a models.Achievement) (int, error)
 	return rows[0], nil
 }
 
-func contestantValue(db *gorm.DB, profileID uint, a models.Achievement) (int, error) {
+func contestantValue(db *gorm.DB, profileID uint, a models.Achievement, _ bool) (int, error) {
 	var n int64
 	err := db.Model(&models.Rating{}).Where("user_id = ?", profileID).
 		Distinct("contest_id").Count(&n).Error
@@ -106,18 +116,25 @@ func contestantValue(db *gorm.DB, profileID uint, a models.Achievement) (int, er
 
 // polyglotValue counts language families: C++03, C++17 and C++ THEMIS share
 // judge_language.common_name "C++" and count once.
-func polyglotValue(db *gorm.DB, profileID uint, a models.Achievement) (int, error) {
-	return scanInt(db, db.Table("judge_submission AS js").
+func polyglotValue(db *gorm.DB, profileID uint, a models.Achievement, includeArchived bool) (int, error) {
+	q := db.Table("judge_submission AS js").
 		Select("COUNT(DISTINCT l.common_name)").
 		Joins("JOIN judge_language AS l ON l.id = js.language_id").
-		Where("js.is_archived = 0").
-		Where("js.user_id = ? AND js.result = ?", profileID, "AC"))
+		Where("js.user_id = ? AND js.result = ?", profileID, "AC")
+	if !includeArchived {
+		q = q.Where("js.is_archived = 0")
+	}
+	return scanInt(db, q)
 }
 
-func firstBloodValue(db *gorm.DB, profileID uint, a models.Achievement) (int, error) {
-	n, err := scanInt(db, db.Table("judge_submission").
+func firstBloodValue(db *gorm.DB, profileID uint, a models.Achievement, includeArchived bool) (int, error) {
+	q := db.Table("judge_submission").
 		Select("COUNT(*)").
-		Where("user_id = ? AND result = ? AND is_archived = 0", profileID, "AC"))
+		Where("user_id = ? AND result = ?", profileID, "AC")
+	if !includeArchived {
+		q = q.Where("is_archived = 0")
+	}
+	n, err := scanInt(db, q)
 	if err != nil || n == 0 {
 		return 0, err
 	}
@@ -131,11 +148,22 @@ WHERE ac.user_id = ? AND ac.result = 'AC' AND ac.is_archived = 0
        WHERE bad.user_id = ac.user_id AND bad.problem_id = ac.problem_id
          AND bad.result <> 'AC' AND bad.date < ac.date) >= 10`
 
-func comebackValue(db *gorm.DB, profileID uint, a models.Achievement) (int, error) {
-	return scanInt(db, db.Raw(comebackSQL, profileID))
+const comebackAllSQL = `
+SELECT COUNT(DISTINCT ac.problem_id) FROM judge_submission ac
+WHERE ac.user_id = ? AND ac.result = 'AC'
+  AND (SELECT COUNT(*) FROM judge_submission bad
+       WHERE bad.user_id = ac.user_id AND bad.problem_id = ac.problem_id
+         AND bad.result <> 'AC' AND bad.date < ac.date) >= 10`
+
+func comebackValue(db *gorm.DB, profileID uint, a models.Achievement, includeArchived bool) (int, error) {
+	sql := comebackSQL
+	if includeArchived {
+		sql = comebackAllSQL
+	}
+	return scanInt(db, db.Raw(sql, profileID))
 }
 
-func podiumValue(db *gorm.DB, profileID uint, a models.Achievement) (int, error) {
+func podiumValue(db *gorm.DB, profileID uint, a models.Achievement, _ bool) (int, error) {
 	var best int
 	if err := db.Table("judge_rating").Select("COALESCE(MIN(`rank`), 0)").
 		Where("user_id = ?", profileID).Row().Scan(&best); err != nil {
@@ -147,7 +175,7 @@ func podiumValue(db *gorm.DB, profileID uint, a models.Achievement) (int, error)
 	return 0, nil
 }
 
-func tierValue(db *gorm.DB, profileID uint, a models.Achievement) (int, error) {
+func tierValue(db *gorm.DB, profileID uint, a models.Achievement, _ bool) (int, error) {
 	threshold, err := strconv.Atoi(strings.TrimPrefix(a.Key, "tier:"))
 	if err != nil {
 		return 0, nil
@@ -163,14 +191,17 @@ func tierValue(db *gorm.DB, profileID uint, a models.Achievement) (int, error) {
 	return 0, nil
 }
 
-func untouchedValue(db *gorm.DB, profileID uint, a models.Achievement) (int, error) {
-	n, err := scanInt(db, db.Table("judge_submission AS js").
+func untouchedValue(db *gorm.DB, profileID uint, a models.Achievement, includeArchived bool) (int, error) {
+	q := db.Table("judge_submission AS js").
 		Select("COUNT(*)").
 		Joins("JOIN judge_problem AS jp ON jp.id = js.problem_id").
-		Where("js.is_archived = 0").
 		Where("js.user_id = ? AND js.result = ?", profileID, "AC").
 		Where("jp.is_public = 1 AND jp.is_organization_private = 0").
-		Where("jp.ac_rate < 5 AND jp.user_count >= 20"))
+		Where("jp.ac_rate < 5 AND jp.user_count >= 20")
+	if !includeArchived {
+		q = q.Where("js.is_archived = 0")
+	}
+	n, err := scanInt(db, q)
 	if err != nil || n == 0 {
 		return 0, err
 	}

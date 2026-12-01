@@ -35,17 +35,26 @@ func (t templateRule) Triggers(ev Event) bool {
 }
 
 func (t templateRule) Value(db *gorm.DB, profileID uint, a models.Achievement) (int, error) {
+	return t.value(db, profileID, a, false)
+}
+
+// ValueWithArchived mirrors rule.ValueWithArchived for template rules.
+func (t templateRule) ValueWithArchived(db *gorm.DB, profileID uint, a models.Achievement) (int, error) {
+	return t.value(db, profileID, a, true)
+}
+
+func (t templateRule) value(db *gorm.DB, profileID uint, a models.Achievement, includeArchived bool) (int, error) {
 	p := templateParams(t.params)
 	switch t.name {
 	case "problem_group_complete":
-		return completeGroupValue(db, profileID, p["group_id"])
+		return completeGroupValue(db, profileID, p["group_id"], includeArchived)
 	case "contest_top_n":
 		return contestTopNValue(db, profileID, p["contest_id"], p["n"])
 	case "type_count":
-		n, err := typeSolveCount(db, profileID, uint(p["type_id"]))
+		n, err := typeSolveCount(db, profileID, uint(p["type_id"]), includeArchived)
 		return boolValue(err == nil && p["n"] > 0 && n >= p["n"]), err
 	case "org_member_solves":
-		n, err := orgMemberSolveCount(db, profileID, uint(p["org_id"]))
+		n, err := orgMemberSolveCount(db, profileID, uint(p["org_id"]), includeArchived)
 		return boolValue(err == nil && p["n"] > 0 && n >= p["n"]), err
 	}
 	return 0, nil
@@ -75,7 +84,7 @@ func templateParams(raw string) map[string]int {
 	return out
 }
 
-func completeGroupValue(db *gorm.DB, profileID uint, groupID int) (int, error) {
+func completeGroupValue(db *gorm.DB, profileID uint, groupID int, includeArchived bool) (int, error) {
 	if groupID == 0 {
 		return 0, nil
 	}
@@ -88,12 +97,15 @@ func completeGroupValue(db *gorm.DB, profileID uint, groupID int) (int, error) {
 	if total == 0 {
 		return 0, nil
 	}
-	solved, err := scanInt(db, db.Table("judge_submission AS js").
+	q := db.Table("judge_submission AS js").
 		Select("COUNT(DISTINCT js.problem_id)").
 		Joins("JOIN judge_problem AS jp ON jp.id = js.problem_id").
-		Where("js.is_archived = 0").
 		Where("js.user_id = ? AND js.result = ?", profileID, "AC").
-		Where("jp.group_id = ? AND jp.is_public = 1 AND jp.is_organization_private = 0", groupID))
+		Where("jp.group_id = ? AND jp.is_public = 1 AND jp.is_organization_private = 0", groupID)
+	if !includeArchived {
+		q = q.Where("js.is_archived = 0")
+	}
+	solved, err := scanInt(db, q)
 	if err != nil {
 		return 0, err
 	}
@@ -133,18 +145,21 @@ func contestTopNValue(db *gorm.DB, profileID uint, contestID, n int) (int, error
 	return 0, nil
 }
 
-func typeSolveCount(db *gorm.DB, profileID uint, typeID uint) (int, error) {
-	return scanInt(db, db.Table("judge_submission AS js").
+func typeSolveCount(db *gorm.DB, profileID uint, typeID uint, includeArchived bool) (int, error) {
+	q := db.Table("judge_submission AS js").
 		Select("COUNT(DISTINCT js.problem_id)").
 		Joins("JOIN judge_problem AS jp ON jp.id = js.problem_id").
 		Joins("JOIN judge_problem_types AS pt ON pt.problem_id = jp.id").
-		Where("js.is_archived = 0").
 		Where("js.user_id = ? AND js.result = ?", profileID, "AC").
 		Where("pt.problemtype_id = ?", typeID).
-		Where("jp.is_public = 1 AND jp.is_organization_private = 0"))
+		Where("jp.is_public = 1 AND jp.is_organization_private = 0")
+	if !includeArchived {
+		q = q.Where("js.is_archived = 0")
+	}
+	return scanInt(db, q)
 }
 
-func orgMemberSolveCount(db *gorm.DB, profileID uint, orgID uint) (int, error) {
+func orgMemberSolveCount(db *gorm.DB, profileID uint, orgID uint, includeArchived bool) (int, error) {
 	var member int64
 	if err := db.Table("judge_profile_organizations").
 		Where("profile_id = ? AND organization_id = ?", profileID, orgID).
@@ -154,7 +169,7 @@ func orgMemberSolveCount(db *gorm.DB, profileID uint, orgID uint) (int, error) {
 	if member == 0 {
 		return 0, nil
 	}
-	return solverValue(db, profileID, models.Achievement{})
+	return solverValue(db, profileID, models.Achievement{}, includeArchived)
 }
 
 // Award grants a manual achievement to a profile. Awarding twice is a no-op.
