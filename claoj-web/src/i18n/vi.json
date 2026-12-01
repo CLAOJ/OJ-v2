@@ -394,10 +394,10 @@
     "joinContest": "Tham gia kỳ thi",
     "register": "Đăng ký",
     "registered": "Đã đăng ký",
-    "registeredToast": "Đã đăng ký. Bạn sẽ nhận thông báo khi kỳ thi bắt đầu.",
+    "registeredToast": "Đã đăng ký. Bạn sẽ được vào thi khi kỳ thi bắt đầu.",
     "unregistered": "Đã hủy đăng ký",
     "cancelRegistration": "Đã đăng ký. Bấm để hủy.",
-    "registerHint": "Nhận thông báo khi kỳ thi bắt đầu. Bạn vẫn có thể tham gia mà không cần đăng ký.",
+    "registerHint": "Bạn sẽ được tự động vào thi khi kỳ thi bắt đầu. Kỳ thi có mã truy cập hoặc giới hạn thời gian riêng vẫn cần bấm Tham gia; bạn sẽ được nhắc.",
     "registerFailed": "Không thể cập nhật đăng ký",
     "registeredCount": "{count} người đã đăng ký",
     "joinFailed": "Tham gia kỳ thi thất bại",
@@ -1515,6 +1515,10 @@
   "Notification": {
     "title": "Thông báo",
     "templates": {
+      "contestJoined": {
+        "title": "Đã vào thi: {name}",
+        "message": "Kỳ thi \"{name}\" đã bắt đầu và bạn đã được đưa vào thi theo đăng ký. Chúc may mắn!"
+      },
       "contestStarted": {
         "title": "Kỳ thi đã bắt đầu: {name}",
         "message": "Kỳ thi \"{name}\" bạn đã đăng ký đang diễn ra. Vào thi ngay!"

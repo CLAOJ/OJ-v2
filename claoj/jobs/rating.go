@@ -160,10 +160,15 @@ func rateContest(tx *gorm.DB, c models.Contest) ([]uint, error) {
 		Where("user_id NOT IN (SELECT profile_id FROM judge_contest_rate_exclude WHERE contest_id = ?)", c.ID).
 		Order("score DESC, cumtime ASC, tiebreaker ASC")
 
+	// judge_submission has no contest_id; contest submissions link via
+	// judge_contestsubmission.participation_id.
+	const submitted = "EXISTS (SELECT 1 FROM judge_contestsubmission cs WHERE cs.participation_id = judge_contestparticipation.id)"
 	if !c.RateAll {
-		// judge_submission has no contest_id; contest submissions link via
-		// judge_contestsubmission.participation_id.
-		query = query.Where("EXISTS (SELECT 1 FROM judge_contestsubmission cs WHERE cs.participation_id = judge_contestparticipation.id)")
+		query = query.Where(submitted)
+	} else {
+		// A registered user entered automatically who never submitted is a
+		// no-show, not a participant: rate-all still skips them.
+		query = query.Where("NOT EXISTS (SELECT 1 FROM contest_registration r WHERE r.participation_id = judge_contestparticipation.id) OR " + submitted)
 	}
 
 	if c.RatingFloor != nil {

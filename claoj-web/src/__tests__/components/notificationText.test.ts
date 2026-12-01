@@ -4,7 +4,7 @@ import { notificationText } from '@/components/notifications/useNotificationText
 
 // Echoes key + values so the test sees what reaches next-intl.
 const t = Object.assign((key: string, values?: object) => `${key} ${JSON.stringify(values)}`, {
-    has: (key: string) => /^(contestStarted|streakReminder|achievementUnlocked)\.title$/.test(key),
+    has: (key: string) => /^(contestJoined|contestStarted|streakReminder|achievementUnlocked)\.title$/.test(key),
 });
 
 describe('notificationText', () => {
@@ -30,6 +30,6 @@ describe('notificationText', () => {
     it('has every template in both languages', () => {
         const keys = (m: typeof en) => Object.keys(m.Notification.templates).sort();
         expect(keys(vi as typeof en)).toEqual(keys(en));
-        expect(keys(en)).toEqual(['achievementUnlocked', 'contestStarted', 'streakReminder']);
+        expect(keys(en)).toEqual(['achievementUnlocked', 'contestJoined', 'contestStarted', 'streakReminder']);
     });
 });
