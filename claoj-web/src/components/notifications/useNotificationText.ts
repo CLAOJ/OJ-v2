@@ -1,0 +1,34 @@
+'use client';
+
+import { useCallback } from 'react';
+import { useLocale, useTranslations } from 'next-intl';
+
+type Text = { title: string; message: string };
+type Values = Record<string, string | number>;
+type Translate = { (key: string, values?: Values): string; has(key: string): boolean };
+
+/**
+ * Notifications the server stores as "@<key>" + JSON values
+ * (models.TemplatedNotification) are rendered from Notification.templates in
+ * the reader's language. Anything else, including older rows, shows as stored.
+ */
+export function notificationText(n: Text, t: Translate, locale: string): Text {
+    const key = n.title.startsWith('@') ? n.title.slice(1) : '';
+    if (!key || !t.has(`${key}.title`)) return n;
+    let values: Values;
+    try {
+        values = JSON.parse(n.message);
+    } catch {
+        return n;
+    }
+    if (key === 'achievementUnlocked') {
+        values = { ...values, name: locale === 'en' ? values.nameEn : values.nameVi };
+    }
+    return { title: t(`${key}.title`, values), message: t(`${key}.message`, values) };
+}
+
+export function useNotificationText() {
+    const t = useTranslations('Notification.templates');
+    const locale = useLocale();
+    return useCallback((n: Text) => notificationText(n, t as unknown as Translate, locale), [t, locale]);
+}

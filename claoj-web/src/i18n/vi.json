@@ -1511,6 +1511,20 @@
   },
   "Notification": {
     "title": "Thông báo",
+    "templates": {
+      "contestStarted": {
+        "title": "Kỳ thi đã bắt đầu: {name}",
+        "message": "Kỳ thi \"{name}\" bạn đã đăng ký đang diễn ra. Vào thi ngay!"
+      },
+      "streakReminder": {
+        "title": "Giữ chuỗi {days} ngày của bạn!",
+        "message": "Bạn chưa giải bài mới nào hôm nay. Giải một bài trước nửa đêm để giữ chuỗi."
+      },
+      "achievementUnlocked": {
+        "title": "{name}",
+        "message": "Bạn đã mở khóa thành tựu {name}{level, plural, =0 {} other { (cấp #)}}."
+      }
+    },
     "markAllRead": "Đánh dấu tất cả đã đọc",
     "markAsRead": "Đánh dấu đã đọc",
     "markAsUnread": "Đánh dấu chưa đọc",

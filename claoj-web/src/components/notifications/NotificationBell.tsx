@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils';
 import Link from 'next/link';
 import { formatRelativeTime } from '@/lib/date';
 import { toast } from 'sonner';
+import { useNotificationText } from './useNotificationText';
 
 interface Notification {
     id: number;
@@ -23,6 +24,7 @@ interface Notification {
 
 export default function NotificationBell() {
     const t = useTranslations('Notification');
+    const text = useNotificationText();
     const [isOpen, setIsOpen] = useState(false);
     const dropdownRef = useRef<HTMLDivElement>(null);
     const queryClient = useQueryClient();
@@ -95,8 +97,7 @@ export default function NotificationBell() {
         return () => document.removeEventListener('mousedown', handleClickOutside);
     }, []);
 
-    // Toast a newly delivered achievement unlock (the web renders the stored
-    // Vietnamese title verbatim).
+    // Toast a newly delivered achievement unlock.
     useEffect(() => {
         if (!notificationsData) return;
         const unlocks = notificationsData.filter((n) => n.type === 'achievement');
@@ -109,10 +110,10 @@ export default function NotificationBell() {
             .filter((n) => n.id > lastAchievementId.current!)
             .sort((a, b) => a.id - b.id);
         if (newest.length > 0) {
-            toast.success('🏆 ' + newest[newest.length - 1].title);
+            toast.success('🏆 ' + text(newest[newest.length - 1]).title);
             lastAchievementId.current = maxId;
         }
-    }, [notificationsData]);
+    }, [notificationsData, text]);
 
     const unreadCount = unreadData || 0;
     const notifications = notificationsData || [];
@@ -219,10 +220,10 @@ export default function NotificationBell() {
                                                     "text-sm font-semibold line-clamp-1",
                                                     !notification.read && "text-primary"
                                                 )}>
-                                                    {notification.title}
+                                                    {text(notification).title}
                                                 </p>
                                                 <p className="text-sm text-muted-foreground line-clamp-2 mt-0.5">
-                                                    {notification.message}
+                                                    {text(notification).message}
                                                 </p>
                                                 <p className="text-xs text-muted-foreground/60 mt-1">
                                                     {formatRelativeTime(notification.created_at)}

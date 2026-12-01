@@ -14,10 +14,12 @@ func TestNotifyContestStarts(t *testing.T) {
 	now := time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)
 
 	alice, bob := mkUser(t, database, "alice"), mkUser(t, database, "bob")
-	running := mkContest(t, database, "running", now.Add(30*time.Minute)) // started 30 min ago
+	running := mkContest(t, database, "running", now.Add(55*time.Minute)) // started 5 min ago
+	stale := mkContest(t, database, "stale", now.Add(20*time.Minute))     // started 40 min ago (API was down)
 	upcoming := mkContest(t, database, "upcoming", now.Add(3*time.Hour))
 	for _, r := range []models.ContestRegistration{
 		{ContestID: running.ID, ProfileID: alice.ID}, {ContestID: running.ID, ProfileID: bob.ID},
+		{ContestID: stale.ID, ProfileID: alice.ID},
 		{ContestID: upcoming.ID, ProfileID: alice.ID},
 	} {
 		require.NoError(t, database.Create(&r).Error)
@@ -34,8 +36,10 @@ func TestNotifyContestStarts(t *testing.T) {
 	require.Len(t, notes, 1)
 	require.Equal(t, alice.UserID, notes[0].UserID)
 	require.Equal(t, "/contest/running", notes[0].Link)
+	require.Equal(t, "@contestStarted", notes[0].Title)
+	require.JSONEq(t, `{"name":"running"}`, notes[0].Message)
 
 	var pending int64
 	database.Model(&models.ContestRegistration{}).Where("notified_at IS NULL").Count(&pending)
-	require.EqualValues(t, 1, pending, "only the upcoming contest's registration is left")
+	require.EqualValues(t, 1, pending, "only the upcoming contest's registration is left; the stale one is marked without a notification")
 }

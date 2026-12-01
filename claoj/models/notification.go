@@ -1,6 +1,9 @@
 package models
 
-import "time"
+import (
+	"encoding/json"
+	"time"
+)
 
 // Notification stores user notifications
 type Notification struct {
@@ -30,3 +33,11 @@ type NotificationPreference struct {
 }
 
 func (NotificationPreference) TableName() string { return "notification_preference" }
+
+// TemplatedNotification stores a notification the web renders in the reader's
+// language: Title holds "@<key>" (a Notification.templates entry in the web's
+// i18n files) and Message the JSON values for its placeholders.
+func TemplatedNotification(userID uint, typ, key string, params map[string]any, link string, at time.Time) Notification {
+	values, _ := json.Marshal(params) // map[string]any of plain values never fails
+	return Notification{UserID: userID, Type: typ, Title: "@" + key, Message: string(values), Link: link, CreatedAt: at}
+}
