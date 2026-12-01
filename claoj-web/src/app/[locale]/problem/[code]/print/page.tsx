@@ -7,7 +7,7 @@ import ProblemPrintView from './ProblemPrintView';
 
 // Server-side fetch: forward the visitor's cookies so an editor of a private
 // problem gets their problem instead of a 404. The API's visibility gate stays
-// authoritative — the cookies grant nothing the API would not grant anyway.
+// authoritative - the cookies grant nothing the API would not grant anyway.
 async function fetchProblem(code: string): Promise<ProblemDetail | null> {
     const cookie = (await cookies()).toString();
     try {

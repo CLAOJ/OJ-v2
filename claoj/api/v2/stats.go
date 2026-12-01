@@ -103,12 +103,12 @@ func ProblemStats(c *gin.Context) {
 // Returns overall site statistics
 func OverallStats(c *gin.Context) {
 	type Stats struct {
-		TotalUsers       int64 `json:"total_users"`
-		TotalProblems    int64 `json:"total_problems"`
-		TotalSubmissions int64 `json:"total_submissions"`
-		TotalContests    int64 `json:"total_contests"`
+		TotalUsers         int64 `json:"total_users"`
+		TotalProblems      int64 `json:"total_problems"`
+		TotalSubmissions   int64 `json:"total_submissions"`
+		TotalContests      int64 `json:"total_contests"`
 		TotalOrganizations int64 `json:"total_organizations"`
-		ActiveJudges     int64 `json:"active_judges"`
+		ActiveJudges       int64 `json:"active_judges"`
 	}
 
 	var stats Stats
@@ -116,7 +116,7 @@ func OverallStats(c *gin.Context) {
 	// Count users
 	db.DB.Model(&models.Profile{}).Count(&stats.TotalUsers)
 
-	// Count problems (public ones only — excludes organization-private)
+	// Count problems (public ones only - excludes organization-private)
 	db.DB.Model(&models.Problem{}).
 		Where("is_public = ? AND is_organization_private = ?", true, false).
 		Count(&stats.TotalProblems)
@@ -124,7 +124,7 @@ func OverallStats(c *gin.Context) {
 	// Count submissions
 	db.DB.Model(&models.Submission{}).Count(&stats.TotalSubmissions)
 
-	// Count contests (public ones only — mirrors the public problem count)
+	// Count contests (public ones only - mirrors the public problem count)
 	db.DB.Model(&models.Contest{}).
 		Where("is_visible = ? AND is_organization_private = ? AND is_private = ?", true, false, false).
 		Count(&stats.TotalContests)
@@ -174,7 +174,7 @@ func SubmissionStats(c *gin.Context) {
 	`).Scan(&languageStats)
 
 	c.JSON(http.StatusOK, gin.H{
-		"by_result":  resultStats,
+		"by_result":   resultStats,
 		"by_language": languageStats,
 	})
 }
@@ -212,11 +212,11 @@ func ProblemStatsList(c *gin.Context) {
 // Returns judge queue statistics
 func JudgeStats(c *gin.Context) {
 	type JudgeStat struct {
-		Name      string   `json:"name"`
-		Online    bool     `json:"online"`
-		LastPing  *float64 `json:"last_ping"`
-		Load      *float64 `json:"load"`
-		Submissions int64  `json:"submissions_processed"`
+		Name        string   `json:"name"`
+		Online      bool     `json:"online"`
+		LastPing    *float64 `json:"last_ping"`
+		Load        *float64 `json:"load"`
+		Submissions int64    `json:"submissions_processed"`
 	}
 
 	var judges []JudgeStat
@@ -275,12 +275,12 @@ func UserStats(c *gin.Context) {
 // Returns contest statistics
 func ContestStatsList(c *gin.Context) {
 	type ContestStat struct {
-		Key           string    `json:"key"`
-		Name          string    `json:"name"`
-		StartTime     time.Time `json:"start_time"`
-		EndTime       time.Time `json:"end_time"`
-		Participants  int64     `json:"participants"`
-		Submissions   int64     `json:"submissions"`
+		Key          string    `json:"key"`
+		Name         string    `json:"name"`
+		StartTime    time.Time `json:"start_time"`
+		EndTime      time.Time `json:"end_time"`
+		Participants int64     `json:"participants"`
+		Submissions  int64     `json:"submissions"`
 	}
 
 	var stats []ContestStat

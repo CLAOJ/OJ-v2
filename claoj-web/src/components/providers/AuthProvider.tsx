@@ -173,7 +173,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // module-scoped it is per-tab anyway, so two open tabs would present the
     // same refresh token within the same instant. The backend rotates on every
     // refresh and treats a second use of an already-rotated token as replay,
-    // revoking the entire token family (api/v2/auth/auth.go) — which logged the
+    // revoking the entire token family (api/v2/auth/auth.go) - which logged the
     // user out at random.
     //
     // The response interceptor in lib/api.ts already refreshes on demand when a

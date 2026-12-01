@@ -2,12 +2,12 @@ package jobs
 
 import (
 	"archive/zip"
-	"net/http"
 	"context"
 	"encoding/json"
 	"fmt"
 	"io"
 	"log"
+	"net/http"
 	"os"
 	"path/filepath"
 	"time"
@@ -133,7 +133,7 @@ func createUserExportZIP(userID uint, zipPath string) error {
 	}
 
 	// The judge_* content tables key their user columns by judge_profile.id,
-	// not auth_user.id — pass the resolved profile id, not userID.
+	// not auth_user.id - pass the resolved profile id, not userID.
 	// 2. Submissions (submissions.json)
 	if err := exportSubmissions(w, profile.ID); err != nil {
 		return fmt.Errorf("failed to export submissions: %w", err)
@@ -180,16 +180,16 @@ func exportSubmissions(w *zip.Writer, profileID uint) error {
 	}
 
 	type SubmissionExport struct {
-		ID        uint      `json:"id"`
-		Date      time.Time `json:"date"`
-		Problem   string    `json:"problem"`
-		Language  string    `json:"language"`
-		Status    string    `json:"status"`
-		Points    float64   `json:"points"`
-		Time      float64   `json:"time"`
-		Memory    float64   `json:"memory"`
-		Source    string    `json:"source"`
-		Error     *string   `json:"error,omitempty"`
+		ID       uint      `json:"id"`
+		Date     time.Time `json:"date"`
+		Problem  string    `json:"problem"`
+		Language string    `json:"language"`
+		Status   string    `json:"status"`
+		Points   float64   `json:"points"`
+		Time     float64   `json:"time"`
+		Memory   float64   `json:"memory"`
+		Source   string    `json:"source"`
+		Error    *string   `json:"error,omitempty"`
 	}
 
 	export := make([]SubmissionExport, len(submissions))
@@ -319,7 +319,7 @@ func exportTickets(w *zip.Writer, profileID uint) error {
 		IsOpen         bool      `json:"is_open"`
 		IsContributive bool      `json:"is_contributive"`
 		Notes          string    `json:"notes"`
-		MessageCount int        `json:"message_count"`
+		MessageCount   int       `json:"message_count"`
 	}
 
 	export := make([]TicketExport, len(tickets))
@@ -349,13 +349,13 @@ func exportContests(w *zip.Writer, profileID uint) error {
 	}
 
 	type ContestExport struct {
-		ContestName  string    `json:"contest_name"`
-		ContestKey   string    `json:"contest_key"`
-		Score        float64   `json:"score"`
-		Cumtime      uint      `json:"cumtime"`
-		IsDisqualified bool    `json:"is_disqualified"`
-		Virtual      int       `json:"virtual"`
-		StartTime    time.Time `json:"start_time"`
+		ContestName    string    `json:"contest_name"`
+		ContestKey     string    `json:"contest_key"`
+		Score          float64   `json:"score"`
+		Cumtime        uint      `json:"cumtime"`
+		IsDisqualified bool      `json:"is_disqualified"`
+		Virtual        int       `json:"virtual"`
+		StartTime      time.Time `json:"start_time"`
 	}
 
 	export := make([]ContestExport, len(participations))
@@ -382,12 +382,12 @@ func exportOrganizations(w *zip.Writer, userID uint) error {
 	}
 
 	type OrgExport struct {
-		ID            uint      `json:"id"`
-		Name          string    `json:"name"`
-		Slug          string    `json:"slug"`
-		ShortName     string    `json:"short_name"`
-		About         string    `json:"about"`
-		MemberSince   time.Time `json:"member_since"` // Approximation
+		ID          uint      `json:"id"`
+		Name        string    `json:"name"`
+		Slug        string    `json:"slug"`
+		ShortName   string    `json:"short_name"`
+		About       string    `json:"about"`
+		MemberSince time.Time `json:"member_since"` // Approximation
 	}
 
 	export := make([]OrgExport, len(profile.Organizations))

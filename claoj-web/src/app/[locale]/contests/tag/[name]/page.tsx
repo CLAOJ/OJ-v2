@@ -8,7 +8,7 @@ const SITE_URL = process.env.SITE_URL || 'https://claoj.edu.vn';
 
 // v1 /contests/tag/<name> (ContestTagDetail): the contest list narrowed to one
 // tag. Same segment name as the other dynamic routes under /contests? There are
-// none — `tag` is a static segment beside `calendar`.
+// none - `tag` is a static segment beside `calendar`.
 export async function generateMetadata({
   params,
 }: {

@@ -15,7 +15,7 @@ import (
 func TestAdminSolutionAuthz_DeniesPlainStaff(t *testing.T) {
 	testDB := integration.SetupIntegrationDB(t)
 	defer integration.CleanupDB(t, testDB)
-	// Solution is not in the harness AutoMigrate list — add it here.
+	// Solution is not in the harness AutoMigrate list - add it here.
 	require.NoError(t, testDB.DB.AutoMigrate(&models.Solution{}))
 
 	prob := models.Problem{Code: "sol_p", Name: "SolP", IsPublic: true}

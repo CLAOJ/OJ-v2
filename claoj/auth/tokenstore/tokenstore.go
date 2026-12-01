@@ -37,7 +37,7 @@ type Entry struct {
 // Store manages refresh-token sessions. Implementations must keep a
 // revoked entry retrievable (Get returns found=true, Revoked=true) until
 // its natural expiry so that a reused/rotated-out token can still be
-// detected and its whole family revoked — this is the token
+// detected and its whole family revoked - this is the token
 // rotation-reuse-detection contract relied on by the auth handlers.
 type Store interface {
 	Save(token string, e Entry) error
@@ -278,7 +278,7 @@ func (s *redisStore) Revoke(token string) error {
 
 // markRevokedHash rewrites the value at rt:{hash} with Revoked=true while
 // preserving whatever TTL currently remains on the key, so a subsequent
-// Get still finds the (now revoked) entry until it naturally expires —
+// Get still finds the (now revoked) entry until it naturally expires -
 // this is what lets Refresh detect a reused/rotated-out token.
 //
 // `superseded` distinguishes rotation (the token was replaced by a successor,

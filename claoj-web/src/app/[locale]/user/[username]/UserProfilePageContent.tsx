@@ -767,7 +767,7 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
                                                                 </td>
                                                                 <td className="px-6 py-4 text-center">
                                                                     <span className="text-sm font-medium">
-                                                                        {entry.kind === 'decay' ? '—' : entry.rank}
+                                                                        {entry.kind === 'decay' ? '-' : entry.rank}
                                                                     </span>
                                                                 </td>
                                                                 <td className="px-6 py-4 text-center">

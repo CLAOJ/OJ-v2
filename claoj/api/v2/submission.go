@@ -581,8 +581,8 @@ func SubmissionDiff(c *gin.Context) {
 }
 
 // Helper functions for SubmissionDiff
-// getUserUsername resolves a judge_submission.user_id — a judge_profile.id FK,
-// not an auth_user.id — to the owning auth user's username.
+// getUserUsername resolves a judge_submission.user_id - a judge_profile.id FK,
+// not an auth_user.id - to the owning auth user's username.
 func getUserUsername(profileID uint) string {
 	var profile models.Profile
 	if err := db.DB.Preload("User").First(&profile, profileID).Error; err != nil {

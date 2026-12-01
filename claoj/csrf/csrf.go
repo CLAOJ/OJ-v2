@@ -158,7 +158,7 @@ func setCSRFCookie(c *gin.Context, token string, config Config) {
 		Secure: config.Secure,
 		// Double-submit pattern: the client must read this cookie to echo
 		// it in the X-CSRF-Token header, so it cannot be HttpOnly. Its
-		// value is not a secret from same-origin JS — the protection comes
+		// value is not a secret from same-origin JS - the protection comes
 		// from cross-origin pages being unable to read it.
 		HttpOnly: false,
 		SameSite: http.SameSiteStrictMode,

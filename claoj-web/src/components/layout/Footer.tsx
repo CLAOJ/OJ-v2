@@ -96,7 +96,7 @@ export default function Footer() {
                 </div>
             </footer>
 
-            {/* Donation QR widget — collapsed button by default, expands on tap */}
+            {/* Donation QR widget - collapsed button by default, expands on tap */}
             {onHome && !dismissed && !expanded && (
                 <button
                     onClick={() => setExpanded(true)}

@@ -16,7 +16,7 @@ const maxRuntimeField = 64
 // onJudgeRuntimes rewrites judge_runtimeversion for this judge from the
 // executor list tiervnoj announced in its handshake. v1 parity: delete every
 // row for the judge, then insert one row per entry of each executor key that
-// matches a judge_language.key — version the components joined with ".",
+// matches a judge_language.key - version the components joined with ".",
 // priority the entry's index within its language. Keys without a language
 // row are skipped, not rejected. Delete-then-insert is what makes a
 // replayed packet a no-op instead of a duplicate.

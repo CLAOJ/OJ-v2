@@ -98,7 +98,7 @@ func CanViewProblem(c *gin.Context, problem *models.Problem) bool {
 		if profileID, ok := CurrentProfileID(c); ok && userInProblemOrg(problem.ID, profileID) {
 			return true
 		}
-		// Not an organization member — editors, testers, or see_private_problem
+		// Not an organization member - editors, testers, or see_private_problem
 		// below may still grant access.
 	}
 
@@ -177,7 +177,7 @@ func CanEditContest(c *gin.Context, contest *models.Contest) bool {
 // organization or a private contestant list. Membership is resolved from the
 // database by contest id, so the caller only needs the contest's id and its
 // is_visible / is_organization_private / is_private flags populated (a plain
-// row load is enough — no association preloads required).
+// row load is enough - no association preloads required).
 func CanViewContest(c *gin.Context, contest *models.Contest) bool {
 	access := GetAccess(c)
 	if access.IsSuperuser && access.IsActive {

@@ -157,7 +157,7 @@ export default function ProblemDiffMatrixPage() {
                                             )}
                                         </td>
                                         <td className="px-3 py-2 text-center font-mono">
-                                            {row.points === null ? '—' : row.points}
+                                            {row.points === null ? '-' : row.points}
                                         </td>
                                         <td className="px-3 py-2 text-muted-foreground">{row.language}</td>
                                         <td className="px-3 py-2 text-muted-foreground whitespace-nowrap">
@@ -179,7 +179,7 @@ export default function ProblemDiffMatrixPage() {
                                                             )}
                                                         </div>
                                                     ) : (
-                                                        <span className="text-muted-foreground/40">—</span>
+                                                        <span className="text-muted-foreground/40">-</span>
                                                     )}
                                                 </td>
                                             );

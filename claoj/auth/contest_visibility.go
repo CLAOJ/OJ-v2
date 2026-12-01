@@ -69,13 +69,13 @@ func VisibleContestFilterFor(c *gin.Context, t string) (string, []any) {
 		")"
 
 	args := []any{
-		true,                             // is_visible
-		profileID,                        // per-contest scoreboard viewer
-		false, false,                     // fully public
-		false, true, profileID,           // private only (+ private contestant)
-		true, false, profileID,           // organization private only (+ org member)
+		true,         // is_visible
+		profileID,    // per-contest scoreboard viewer
+		false, false, // fully public
+		false, true, profileID, // private only (+ private contestant)
+		true, false, profileID, // organization private only (+ org member)
 		true, true, profileID, profileID, // both (+ org member, + private contestant)
-		profileID, profileID, profileID,  // author / curator / tester
+		profileID, profileID, profileID, // author / curator / tester
 	}
 	return expr, args
 }
@@ -153,7 +153,7 @@ func CanSeeContestScoreboard(c *gin.Context, contest *models.Contest) bool {
 }
 
 // hasEndedLiveParticipation mirrors Contest.has_completed_contest: a live
-// (virtual = 0) participation whose ContestParticipation.end_time has passed —
+// (virtual = 0) participation whose ContestParticipation.end_time has passed -
 // real_start + time_limit for time-limited contests, otherwise contest end.
 func hasEndedLiveParticipation(contest *models.Contest, profileID uint, now time.Time) bool {
 	var participations []models.ContestParticipation

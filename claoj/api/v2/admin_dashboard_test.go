@@ -40,7 +40,7 @@ func setupDashboardDB(t *testing.T) {
 
 // TestAdminUserList_ReturnsTotal pins the shape the dashboard's Users tile
 // depends on: the tile reads `.data.total`, and TanStack Query v5 rejects a
-// queryFn that resolves to undefined, which is what turns the tile into "—".
+// queryFn that resolves to undefined, which is what turns the tile into "-".
 func TestAdminUserList_ReturnsTotal(t *testing.T) {
 	setupDashboardDB(t)
 	for _, name := range []string{"alice", "bob"} {

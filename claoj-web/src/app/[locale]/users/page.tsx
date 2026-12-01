@@ -190,7 +190,7 @@ export default function UsersListPage({ initialRank = 'points' }: { initialRank?
                                     <tr key={user.username} className="hover:bg-muted/10 transition-colors group">
                                         <td className="px-10 py-8 text-center">
                                             <div className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-muted font-medium text-sm text-muted-foreground">
-                                                {debouncedSearch ? '—' : rank}
+                                                {debouncedSearch ? '-' : rank}
                                             </div>
                                         </td>
                                         <td className="px-6 py-8">

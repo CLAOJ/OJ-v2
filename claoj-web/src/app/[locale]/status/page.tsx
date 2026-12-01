@@ -16,7 +16,7 @@ interface JudgeStatus {
 
 // v1 timedelta: "H:MM:SS", "N days, H:MM:SS" past a day.
 function formatUptime(start: string | null, now: number): string {
-    if (!start) return '—';
+    if (!start) return '-';
     let s = Math.max(0, Math.floor((now - new Date(start).getTime()) / 1000));
     const days = Math.floor(s / 86400);
     s %= 86400;
@@ -89,10 +89,10 @@ export default function StatusPage() {
                                     <TableCell className="whitespace-nowrap font-medium">{j.name}</TableCell>
                                     <TableCell className="whitespace-nowrap tabular-nums">{formatUptime(j.start_time, now)}</TableCell>
                                     <TableCell className="whitespace-nowrap tabular-nums text-right">
-                                        {j.ping != null ? `${(j.ping * 1000).toFixed(3)} ms` : '—'}
+                                        {j.ping != null ? `${(j.ping * 1000).toFixed(3)} ms` : '-'}
                                     </TableCell>
                                     <TableCell className="whitespace-nowrap tabular-nums text-right">
-                                        {j.load != null ? j.load.toFixed(3) : '—'}
+                                        {j.load != null ? j.load.toFixed(3) : '-'}
                                     </TableCell>
                                     <TableCell className="text-sm">
                                         {j.runtimes.map((r, i) => (

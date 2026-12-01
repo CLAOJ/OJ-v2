@@ -135,8 +135,8 @@ func BlogList(c *gin.Context) {
 	c.JSON(http.StatusOK, apiListWithTotal(items, total))
 }
 
-// resolveAuthorProfileID maps a blog author filter — an auth_user username or
-// a judge_profile.id — to the profile id. ok=false means no such profile.
+// resolveAuthorProfileID maps a blog author filter - an auth_user username or
+// a judge_profile.id - to the profile id. ok=false means no such profile.
 func resolveAuthorProfileID(author string) (uint, bool) {
 	var profile models.Profile
 	if err := db.DB.Joins("JOIN auth_user au ON au.id = judge_profile.user_id").

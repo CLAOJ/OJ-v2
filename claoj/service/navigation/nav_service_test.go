@@ -68,7 +68,7 @@ func setupNavServiceDBWithLogger(t *testing.T, out *sqlCapture) {
 }
 
 // MySQL enforces the self-FK per row (RESTRICT), so deleting a subtree
-// root-first — or in one multi-row statement whose row order is arbitrary —
+// root-first - or in one multi-row statement whose row order is arbitrary -
 // fails with error 1451. SQLite only checks at statement end and cannot
 // reproduce that, so assert the DELETE order instead: leaves first.
 func TestDeleteNavigation_DeletesLeavesFirst(t *testing.T) {

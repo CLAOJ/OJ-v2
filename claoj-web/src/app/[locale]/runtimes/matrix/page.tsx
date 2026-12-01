@@ -88,7 +88,7 @@ export default function RuntimeMatrixPage() {
                                                             {formatRuntimeVersions([runtime])}
                                                         </div>
                                                     ))
-                                                    : '—'}
+                                                    : '-'}
                                             </td>
                                         );
                                     })}

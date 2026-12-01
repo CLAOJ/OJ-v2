@@ -25,7 +25,7 @@ const maxMarkdownImageBytes = 2 << 20 // 2 MiB
 const maxMarkdownUploadBytes = maxMarkdownImageBytes + (64 << 10)
 
 // Files are named by the server (<16 hex>.<ext>), so the serve route can
-// require exactly that shape — anything else (".", "..", slashes) is a 404.
+// require exactly that shape - anything else (".", "..", slashes) is a 404.
 var markdownMediaName = regexp.MustCompile(`^[0-9a-f]{16}\.(png|jpg|gif|webp)$`)
 
 // Upload sniffing decides the extension from the bytes, never the filename.

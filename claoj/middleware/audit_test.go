@@ -29,7 +29,7 @@ func waitForEntries(t *testing.T, store auditlog.Store) []auditlog.Entry {
 }
 
 // TestAudit_Middleware_WritesEntry proves that a request routed through
-// Audit() actually reaches the configured store — regression coverage for
+// Audit() actually reaches the configured store - regression coverage for
 // the removed path guard, which previously matched "/api/v2/admin" and
 // therefore never matched the real mounted routes (e.g. "/api/admin/..."),
 // silently disabling auditing entirely.
@@ -67,7 +67,7 @@ func TestAudit_Middleware_WritesEntry(t *testing.T) {
 
 // TestAudit_Middleware_LogsGetRequests documents that GET (VIEW) requests
 // are audited too, matching the pre-existing behavior of logging every
-// method — the removed guard did not gate on method, only (incorrectly)
+// method - the removed guard did not gate on method, only (incorrectly)
 // on path.
 func TestAudit_Middleware_LogsGetRequests(t *testing.T) {
 	gin.SetMode(gin.TestMode)
@@ -99,7 +99,7 @@ func TestAudit_Middleware_LogsGetRequests(t *testing.T) {
 // ("/api/admin/...", see api/router.go: apiv2 := r.Group("/api"), admin
 // routes registered as "/admin/..."). Previously the function trimmed
 // "/api/v2/admin", which never matched any real request path, so every
-// admin path fell through to resource="Api", resourceID="admin" —
+// admin path fell through to resource="Api", resourceID="admin" -
 // defeating resource-based filtering of the audit log.
 func TestExtractResourceInfo(t *testing.T) {
 	tests := []struct {
@@ -142,7 +142,7 @@ func TestExtractResourceInfo(t *testing.T) {
 // TestAudit_Middleware_ExtractsResourceFromRealAdminPath drives the full
 // Audit() middleware over real admin request paths (as they arrive after
 // router mounting, i.e. without the "/api" prefix stripped by the http
-// server's mux — see router.go where admin handlers are registered on
+// server's mux - see router.go where admin handlers are registered on
 // paths like "/admin/user/:id") and confirms the persisted entry's
 // Resource/ResourceID reflect the actual target rather than the stale
 // "/api/v2/admin"-prefixed parsing.

@@ -119,7 +119,7 @@ func TestAdminImpersonate_ExitRestoresActorAndRevokesFamily(t *testing.T) {
 	require.True(t, entry.Revoked, "the impersonated family must be revoked on exit")
 }
 
-// A deactivated actor must not get their session back on exit — and, more
+// A deactivated actor must not get their session back on exit - and, more
 // importantly, the impersonated family must already be revoked when the 403
 // goes out, so the target session cannot outlive the refusal.
 func TestAdminImpersonate_ExitAfterActorDeactivated_RevokesAndForbids(t *testing.T) {

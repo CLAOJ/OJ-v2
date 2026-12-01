@@ -179,7 +179,7 @@ func PasswordChange(c *gin.Context) {
 	}
 
 	// A password change must not leave sessions opened with the old password
-	// alive — that's the whole point of changing it after a suspected
+	// alive - that's the whole point of changing it after a suspected
 	// compromise. Revoke every refresh token for this user, then immediately
 	// mint a fresh pair so the tab that made the change stays signed in.
 	if err := RefreshStore.RevokeAllForUser(userID); err != nil {

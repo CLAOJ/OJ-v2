@@ -13,7 +13,7 @@ interface ErrorProps {
 
 export default function Error({ error, reset }: ErrorProps) {
     // This boundary can catch a failure in the [locale] layout itself, so the
-    // next-intl provider may not exist here — see lib/errorBoundaryMessages.
+    // next-intl provider may not exist here - see lib/errorBoundaryMessages.
     const t = getErrorMessages();
 
     useEffect(() => {

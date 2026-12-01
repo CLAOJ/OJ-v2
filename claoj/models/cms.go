@@ -1,5 +1,5 @@
 // Django's contrib flatpages and redirects tables. Like django_auth.go, v2
-// reads and writes ROWS here but never creates or alters the schema — it is
+// reads and writes ROWS here but never creates or alters the schema - it is
 // owned by Django migrations in the OJ repository.
 package models
 

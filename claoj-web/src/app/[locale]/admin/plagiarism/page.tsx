@@ -39,7 +39,7 @@ function LlmCell({ contestKey, reportPath }: { contestKey: string; reportPath: s
         staleTime: Infinity,
     });
     if (isLoading) return <Skeleton className="h-4 w-20" />;
-    if (!data?.pairs?.length) return <span className="text-muted-foreground">—</span>;
+    if (!data?.pairs?.length) return <span className="text-muted-foreground">-</span>;
     const copied = data.pairs.filter(p => p.verdict === 'likely_copied').length;
     return (
         <details>
@@ -181,7 +181,7 @@ export default function AdminMossPage() {
                                         <span className={`truncate ${selected ? 'font-semibold text-primary' : 'font-medium'}`}>{c.name}</span>
                                         <span className="shrink-0 font-mono text-xs text-muted-foreground">{c.key}</span>
                                         <span className="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums">
-                                            {c.start_time ? dayjs(c.start_time).format('L') : '—'}
+                                            {c.start_time ? dayjs(c.start_time).format('L') : '-'}
                                         </span>
                                         <span className={`shrink-0 w-24 text-right text-xs ${phase === 'ongoing' ? 'text-success' : 'text-muted-foreground'}`}>
                                             {t(`moss.phase.${phase}`)}
@@ -271,10 +271,10 @@ export default function AdminMossPage() {
                                                 <a href={adminMossApi.reportUrl(contestKey, r.report_path)} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline inline-flex items-center gap-1">
                                                     {t('moss.viewReport')} <ExternalLink size={12} />
                                                 </a>
-                                            ) : <span className="text-muted-foreground">—</span>}
+                                            ) : <span className="text-muted-foreground">-</span>}
                                         </td>
                                         <td className="px-4 py-2 align-top">
-                                            {r.report_path ? <LlmCell contestKey={contestKey} reportPath={r.report_path} /> : <span className="text-muted-foreground">—</span>}
+                                            {r.report_path ? <LlmCell contestKey={contestKey} reportPath={r.report_path} /> : <span className="text-muted-foreground">-</span>}
                                         </td>
                                     </tr>
                                 )))}

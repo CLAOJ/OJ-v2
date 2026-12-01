@@ -3,7 +3,7 @@ package models
 import "time"
 
 // BlogPost mirrors judge_blogpost. Authorship is exclusively the
-// judge_blogpost_authors m2m — the table has NO author_id column.
+// judge_blogpost_authors m2m - the table has NO author_id column.
 type BlogPost struct {
 	ID             uint      `gorm:"primaryKey;column:id"`
 	Title          string    `gorm:"column:title;size:100;not null"`

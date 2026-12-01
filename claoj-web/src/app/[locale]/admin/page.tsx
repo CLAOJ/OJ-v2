@@ -150,7 +150,7 @@ export default function AdminDashboardPage() {
                     <Link key={item.href} href={item.href} className="group px-4 py-3 hover:bg-muted/60 transition-colors">
                         <div className="text-xs text-muted-foreground">{item.label}</div>
                         <div className="mt-0.5 text-2xl font-semibold tabular-nums">
-                            {item.q.isLoading ? <Skeleton className="h-8 w-16" /> : item.q.isError ? '—' : item.q.data?.toLocaleString()}
+                            {item.q.isLoading ? <Skeleton className="h-8 w-16" /> : item.q.isError ? '-' : item.q.data?.toLocaleString()}
                         </div>
                     </Link>
                 ))}

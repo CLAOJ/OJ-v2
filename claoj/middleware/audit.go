@@ -18,7 +18,7 @@ import (
 // AuditMiddleware creates middleware that logs admin actions. It is
 // mounted only on the admin route group (see api/router.go:
 // admin.Use(middleware.Audit())), so every request that reaches it is
-// already an admin request — no extra path guard is needed here.
+// already an admin request - no extra path guard is needed here.
 func Audit() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		// Get user info from context
