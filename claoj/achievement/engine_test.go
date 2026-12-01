@@ -40,6 +40,7 @@ func mkUser(t *testing.T, database *gorm.DB, staff, superuser bool) models.Profi
 	u := models.AuthUser{
 		Username: fmt.Sprintf("u%d", achSeq), Email: fmt.Sprintf("u%d@example.com", achSeq),
 		IsActive: true, IsStaff: staff, IsSuperuser: superuser,
+		DateJoined: LegacyCutoff.Add(24 * time.Hour), // not a Legacy holder unless a test says so
 	}
 	require.NoError(t, database.Create(&u).Error)
 	p := models.Profile{UserID: u.ID, Timezone: "UTC"}
