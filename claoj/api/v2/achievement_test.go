@@ -309,3 +309,45 @@ func TestAdminAchievement_AwardManualOnly(t *testing.T) {
 		Where("user_id = ? AND achievement_id = ?", target.ID, manual.ID).Count(&n).Error)
 	require.Equal(t, int64(1), n)
 }
+
+func TestNewAchievements_CountUntilSeenAndAgainOnLevelUp(t *testing.T) {
+	setupAchievementAPI(t)
+	user, profile := seedAccount(t, "solver", false, false)
+	solve := func(n int) {
+		for i := 0; i < n; i++ {
+			addAchAC(t, profile.ID, newAchProblem(t, true).ID, time.Now())
+		}
+		require.NoError(t, achievement.Check(db.DB, profile.ID, achievement.EventBackfill{}, false))
+	}
+	newOnes := func() (int, []string) {
+		router := authedRouter(user.ID, http.MethodGet, "/me/achievements/new", MyNewAchievements)
+		w := doRequest(router, http.MethodGet, "/me/achievements/new", "")
+		require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+		var body struct {
+			Count int      `json:"count"`
+			Keys  []string `json:"keys"`
+		}
+		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+		return body.Count, body.Keys
+	}
+	markSeen := func() {
+		router := authedRouter(user.ID, http.MethodPost, "/me/achievements/seen", MarkAchievementsSeen)
+		w := doRequest(router, http.MethodPost, "/me/achievements/seen", "")
+		require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	}
+
+	solve(10) // First Blood + Solver I
+	n, keys := newOnes()
+	require.Equal(t, len(keys), n)
+	require.Contains(t, keys, "first_blood")
+	require.Contains(t, keys, "solver")
+
+	markSeen()
+	n, _ = newOnes()
+	require.Zero(t, n)
+
+	solve(10) // Solver II: new again
+	n, keys = newOnes()
+	require.Equal(t, 1, n)
+	require.Equal(t, []string{"solver"}, keys)
+}

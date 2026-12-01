@@ -641,6 +641,8 @@ func NewRouter() *gin.Engine {
 
 			// Featured achievement badges (profile header).
 			protected.PUT("/me/featured-achievements", v2.FeaturedAchievementsUpdate)
+			protected.GET("/me/achievements/new", v2.MyNewAchievements)
+			protected.POST("/me/achievements/seen", v2.MarkAchievementsSeen)
 		}
 	}
 

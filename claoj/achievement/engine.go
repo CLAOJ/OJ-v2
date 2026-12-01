@@ -158,7 +158,7 @@ func evalAndStore(db *gorm.DB, profileID uint, a models.Achievement, r Rule, not
 	if !raised {
 		upd := db.Model(&models.UserAchievement{}).
 			Where("user_id = ? AND achievement_id = ? AND level < ?", profileID, a.ID, level).
-			Updates(map[string]any{"level": level, "level_at": now})
+			Updates(map[string]any{"level": level, "level_at": now, "seen_at": nil})
 		if upd.Error != nil {
 			return upd.Error
 		}

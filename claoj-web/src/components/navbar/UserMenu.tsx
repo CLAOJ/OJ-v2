@@ -2,8 +2,8 @@
 
 import { Link } from '@/navigation';
 import { useTranslations } from 'next-intl';
-import { useAuth } from '@/components/providers/AuthProvider';
-import { User, LogOut, ChevronDown, Crown, Settings } from 'lucide-react';
+import { useNewAchievements } from '@/hooks/useNewAchievements';
+import { User, LogOut, ChevronDown, Crown, Settings, Award } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useRef, useEffect } from 'react';
@@ -33,6 +33,7 @@ export default function UserMenu({
     const t = useTranslations('Navbar');
     const userMenuRef = useRef<HTMLDivElement>(null);
     const reduceMotion = useReducedMotion();
+    const newCount = useNewAchievements().data?.count ?? 0;
 
     // Click outside to close user menu
     useEffect(() => {
@@ -57,10 +58,14 @@ export default function UserMenu({
         <div className="relative flex items-center gap-2">
             <button
                 onClick={onToggle}
-                className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-primary/10 text-primary hover:bg-primary/20 transition-all text-sm font-medium"
+                className="relative flex items-center gap-2 px-3 py-1.5 rounded-full bg-primary/10 text-primary hover:bg-primary/20 transition-all text-sm font-medium"
                 aria-expanded={isOpen}
                 aria-haspopup="true"
+                aria-label={newCount > 0 ? t('newAchievements', { n: newCount }) : undefined}
             >
+                {newCount > 0 && (
+                    <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-amber-500 ring-2 ring-background" aria-hidden />
+                )}
                 <User size={16} />
                 <span className="hidden 2xl:inline">{username}</span>
                 <ChevronDown size={14} className={cn("transition-transform", isOpen && "rotate-180")} />
@@ -87,6 +92,17 @@ export default function UserMenu({
                             <User size={16} />
                             <span>{t('profile')}</span>
                         </Link>
+                        {newCount > 0 && (
+                            <Link
+                                href={`/user/${username}?tab=achievements`}
+                                className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-amber-600 dark:text-amber-400 bg-amber-500/10 hover:bg-amber-500/20 transition-colors"
+                                onClick={onClose}
+                                role="menuitem"
+                            >
+                                <Award size={16} />
+                                <span>{t('newAchievements', { n: newCount })}</span>
+                            </Link>
+                        )}
                         {isStaff && (
                             <>
                                 <Link

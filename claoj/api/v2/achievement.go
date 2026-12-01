@@ -331,3 +331,37 @@ func profileByUsername(username string) (*models.Profile, error) {
 	}
 	return &profile, nil
 }
+
+// MyNewAchievements - GET /api/me/achievements/new: the caller's unlocks and
+// level-ups not seen yet (active achievements only).
+func MyNewAchievements(c *gin.Context) {
+	_, profile, ok := resolveUserProfile(c)
+	if !ok {
+		return
+	}
+	keys := []string{}
+	if err := db.DB.Table("user_achievement ua").
+		Joins("JOIN achievement a ON a.id = ua.achievement_id").
+		Where("ua.user_id = ? AND ua.seen_at IS NULL AND a.active = ?", profile.ID, true).
+		Order("a.id ASC").Pluck("a.`key`", &keys).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"count": len(keys), "keys": keys})
+}
+
+// MarkAchievementsSeen - POST /api/me/achievements/seen: opening one's own
+// Achievements tab claims everything new.
+func MarkAchievementsSeen(c *gin.Context) {
+	_, profile, ok := resolveUserProfile(c)
+	if !ok {
+		return
+	}
+	if err := db.DB.Model(&models.UserAchievement{}).
+		Where("user_id = ? AND seen_at IS NULL", profile.ID).
+		Update("seen_at", time.Now()).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"count": 0})
+}
