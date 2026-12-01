@@ -112,6 +112,11 @@ import type {
     AdminContestUpdateRequest,
     ContestAnnouncement,
 } from '@/types';
+import type {
+    BurstFlagDetail,
+    BurstFlagListResponse,
+    BurstFlagStatus,
+} from '@/lib/burstFlag';
 
 /** Builds a query string from non-empty params. */
 function qs(params: Record<string, string | number | undefined>): string {
@@ -251,6 +256,28 @@ export const adminUserApi = {
 
     exitImpersonation: () =>
         api.post<{ success: boolean; user: { id: number; username: string } }>('/admin/impersonate/exit'),
+};
+
+// ============================================================
+// ADMIN BURST FLAGS API (judge.restrict_user)
+// ============================================================
+
+export const adminBurstApi = {
+    list: (status: BurstFlagStatus = 'open') =>
+        api.get<BurstFlagListResponse>(`/admin/burst-flags?status=${status}`),
+
+    detail: (id: number) =>
+        api.get<BurstFlagDetail>(`/admin/burst-flag/${id}`),
+
+    decide: (id: number, data: { status: 'dismissed' | 'actioned'; note: string }) =>
+        api.post<{ success: boolean }>(`/admin/burst-flag/${id}/decision`, data),
+
+    archive: (id: number) =>
+        api.post<{ success: boolean }>(`/admin/burst-flag/${id}/archive`),
+
+    referenceCheck: (id: number, problemIds?: number[]) =>
+        api.post<{ success: boolean }>(`/admin/burst-flag/${id}/reference-check`,
+            problemIds ? { problem_ids: problemIds } : {}),
 };
 
 // ============================================================

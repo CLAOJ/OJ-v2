@@ -462,7 +462,12 @@ const DURATION_PRESETS: DurationPreset[] = ['24h', '3d', '7d', '30d', 'custom', 
  * Active restrictions with Lift, the history, and the add form. Only rendered
  * for a viewer holding judge.restrict_user (or a superuser).
  */
-function RestrictionsSection({ userId }: { userId: number }) {
+export function RestrictionsSection({ userId, source, onCreated }: {
+    userId: number;
+    /** "burst_flag:<id>" when issued from a flag; the API only accepts manual or burst sources. */
+    source?: string;
+    onCreated?: () => void;
+}) {
     const t = useTranslations('Restriction');
     const ta = useTranslations('Restriction.admin');
     const locale = useLocale();
@@ -483,11 +488,13 @@ function RestrictionsSection({ userId }: { userId: number }) {
             kind,
             reason: reason.trim(),
             ends_at: endsAtFor(preset, new Date(), custom ? new Date(custom) : undefined),
+            source,
         }),
         onSuccess: () => {
             toast.success(ta('created'));
             setReason('');
             refresh();
+            onCreated?.();
         },
         onError: (error) => toast.error(adminErrorMessage(error, ta('createError'))),
     });
