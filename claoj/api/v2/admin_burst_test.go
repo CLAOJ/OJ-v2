@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strconv"
 	"testing"
 	"time"
@@ -172,6 +174,23 @@ func TestAdminBurst_ArchiveRefusesDismissed(t *testing.T) {
 	var after models.BurstFlag
 	require.NoError(t, db.DB.First(&after, flag.ID).Error)
 	require.Equal(t, "dismissed", after.Status)
+}
+
+func TestAdminBurst_ReportServesFile(t *testing.T) {
+	admin, target := setupAdminBurstDB(t)
+	flag := createBurstFlag(t, target.ID, 1, "open", nil)
+	old := jobs.PlagiarismDir
+	jobs.PlagiarismDir = t.TempDir()
+	t.Cleanup(func() { jobs.PlagiarismDir = old })
+	dir := filepath.Join(jobs.BurstReportDir(flag.ID), "burstreport", "cpp", "ai")
+	require.NoError(t, os.MkdirAll(dir, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "index.html"), []byte("<html>match</html>"), 0o644))
+
+	w := callAdmin(t, adminRouter(userIDOf(t, admin.ID), http.MethodGet, "/admin/burst-flag/:id/report/*path", AdminBurstFlagReport),
+		http.MethodGet, "/admin/burst-flag/"+strconv.Itoa(int(flag.ID))+"/report/burstreport/cpp/ai/index.html", "")
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	require.Contains(t, w.Body.String(), "match")
+	require.Contains(t, w.Header().Get("Content-Security-Policy"), "sandbox")
 }
 
 func TestAdminBurst_ArchiveStripsPointsAndBadges(t *testing.T) {
