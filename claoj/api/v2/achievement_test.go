@@ -26,7 +26,7 @@ func setupAchievementAPI(t *testing.T) {
 		&models.ProblemGroup{}, &models.Problem{}, &models.Submission{}, &models.ProblemType{},
 		&models.Contest{}, &models.ContestParticipation{}, &models.Rating{},
 		&models.UserStreak{}, &models.Notification{},
-		&models.Achievement{}, &models.UserAchievement{}, &models.FeaturedAchievement{},
+		&models.Achievement{}, &models.UserAchievement{}, &models.FeaturedAchievement{}, &models.MiscConfig{},
 	))
 	require.NoError(t, achievement.Seed(db.DB))
 }
