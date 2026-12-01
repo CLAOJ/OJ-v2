@@ -28,6 +28,10 @@ type IssueInput struct {
 	IssuedBy  *uint
 }
 
+// OnPermanentFull is set from main to end every session of a user who just got
+// a permanent full restriction: this package cannot import the session store.
+var OnPermanentFull func(authUserID uint)
+
 // Issue inserts a restriction, re-derives the legacy flags and notifies the
 // user. A permanent full also drops the API token, as BanUser does.
 func Issue(db *gorm.DB, in IssueInput, now time.Time) (models.UserRestriction, error) {
@@ -56,6 +60,14 @@ func Issue(db *gorm.DB, in IssueInput, now time.Time) (models.UserRestriction, e
 		if err := db.Model(&models.Profile{}).Where("id = ?", in.ProfileID).
 			Update("api_token", nil).Error; err != nil {
 			return row, err
+		}
+		if OnPermanentFull != nil {
+			var authUserID uint
+			if err := db.Model(&models.Profile{}).Where("id = ?", in.ProfileID).
+				Pluck("user_id", &authUserID).Error; err != nil {
+				return row, err
+			}
+			OnPermanentFull(authUserID)
 		}
 	}
 	return row, notifyUser(db, in.ProfileID, "restrictionIssued", row, now)
@@ -234,70 +246,70 @@ func Sync(db *gorm.DB, profileID uint, now time.Time) error {
 // and their old value lands in the baseline first.
 func syncFlags(tx *gorm.DB, profileID uint, want map[string]any) error {
 	var p models.Profile
-		if err := tx.Select("id", "user_id", "mute", "is_unlisted", "ban_reason", "display_rank").
-			First(&p, profileID).Error; err != nil {
-			return err
-		}
-		var u models.AuthUser
-		if err := tx.Select("id", "is_active").First(&u, p.UserID).Error; err != nil {
-			return err
-		}
-		current := map[string]any{
-			"mute": p.Mute, "is_unlisted": p.IsUnlisted,
-			"ban_reason": deref(p.BanReason), "display_rank": p.DisplayRank,
-			"is_active": u.IsActive,
-		}
+	if err := tx.Select("id", "user_id", "mute", "is_unlisted", "ban_reason", "display_rank").
+		First(&p, profileID).Error; err != nil {
+		return err
+	}
+	var u models.AuthUser
+	if err := tx.Select("id", "is_active").First(&u, p.UserID).Error; err != nil {
+		return err
+	}
+	current := map[string]any{
+		"mute": p.Mute, "is_unlisted": p.IsUnlisted,
+		"ban_reason": deref(p.BanReason), "display_rank": p.DisplayRank,
+		"is_active": u.IsActive,
+	}
 
-		base := map[string]any{}
-		var saved models.UserRestrictionBaseline
-		if err := tx.Where("user_id = ?", profileID).Limit(1).Find(&saved).Error; err != nil {
+	base := map[string]any{}
+	var saved models.UserRestrictionBaseline
+	if err := tx.Where("user_id = ?", profileID).Limit(1).Find(&saved).Error; err != nil {
+		return err
+	}
+	if saved.UserID != 0 && saved.Fields != "" {
+		if err := json.Unmarshal([]byte(saved.Fields), &base); err != nil {
 			return err
 		}
-		if saved.UserID != 0 && saved.Fields != "" {
-			if err := json.Unmarshal([]byte(saved.Fields), &base); err != nil {
-				return err
-			}
-		}
+	}
 
-		profileUpd := map[string]any{}
-		userUpd := map[string]any{}
-		for field, value := range want {
-			if reflect.DeepEqual(current[field], value) {
-				continue
-			}
-			if _, ok := base[field]; !ok {
-				base[field] = current[field]
-			}
-			setFlag(field, value, profileUpd, userUpd)
+	profileUpd := map[string]any{}
+	userUpd := map[string]any{}
+	for field, value := range want {
+		if reflect.DeepEqual(current[field], value) {
+			continue
 		}
-		for field, value := range base {
-			if _, ok := want[field]; ok {
-				continue
-			}
-			setFlag(field, value, profileUpd, userUpd)
-			delete(base, field)
+		if _, ok := base[field]; !ok {
+			base[field] = current[field]
 		}
+		setFlag(field, value, profileUpd, userUpd)
+	}
+	for field, value := range base {
+		if _, ok := want[field]; ok {
+			continue
+		}
+		setFlag(field, value, profileUpd, userUpd)
+		delete(base, field)
+	}
 
-		if len(profileUpd) > 0 {
-			if err := tx.Model(&models.Profile{}).Where("id = ?", profileID).
-				Updates(profileUpd).Error; err != nil {
-				return err
-			}
-		}
-		if len(userUpd) > 0 {
-			if err := tx.Model(&models.AuthUser{}).Where("id = ?", p.UserID).
-				Updates(userUpd).Error; err != nil {
-				return err
-			}
-		}
-		if len(base) == 0 {
-			return tx.Where("user_id = ?", profileID).Delete(&models.UserRestrictionBaseline{}).Error
-		}
-		raw, err := json.Marshal(base)
-		if err != nil {
+	if len(profileUpd) > 0 {
+		if err := tx.Model(&models.Profile{}).Where("id = ?", profileID).
+			Updates(profileUpd).Error; err != nil {
 			return err
 		}
-		return tx.Save(&models.UserRestrictionBaseline{UserID: profileID, Fields: string(raw)}).Error
+	}
+	if len(userUpd) > 0 {
+		if err := tx.Model(&models.AuthUser{}).Where("id = ?", p.UserID).
+			Updates(userUpd).Error; err != nil {
+			return err
+		}
+	}
+	if len(base) == 0 {
+		return tx.Where("user_id = ?", profileID).Delete(&models.UserRestrictionBaseline{}).Error
+	}
+	raw, err := json.Marshal(base)
+	if err != nil {
+		return err
+	}
+	return tx.Save(&models.UserRestrictionBaseline{UserID: profileID, Fields: string(raw)}).Error
 }
 
 func setFlag(field string, value any, profileUpd, userUpd map[string]any) {

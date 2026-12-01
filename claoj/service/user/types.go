@@ -50,9 +50,10 @@ type GroupRef struct {
 
 // BanUserRequest holds the parameters for banning a user.
 type BanUserRequest struct {
-	UserID uint
-	Reason string
-	Day    int
+	UserID   uint
+	Reason   string
+	Day      int
+	IssuedBy *uint // acting admin's judge_profile id, when known
 }
 
 // UnbanUserRequest holds the parameters for unbanning a user.

@@ -46,6 +46,7 @@ func (s *UserService) BanUser(req BanUserRequest) error {
 	}
 	_, err := restriction.Issue(db.DB, restriction.IssueInput{
 		ProfileID: profile.ID, Kind: restriction.KindFull, Reason: req.Reason, EndsAt: endsAt,
+		IssuedBy: req.IssuedBy,
 	}, time.Now())
 	return err
 }

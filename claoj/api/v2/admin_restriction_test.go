@@ -142,6 +142,22 @@ func adminBan(t *testing.T, admin, target models.Profile, body string) *httptest
 		http.MethodPost, "/admin/user/"+strconv.Itoa(int(target.ID))+"/ban", body)
 }
 
+func TestAdminRestriction_NoSelfLift(t *testing.T) {
+	admin, _ := setupAdminRestrictionDB(t)
+	row, err := restriction.Issue(db.DB, restriction.IssueInput{
+		ProfileID: admin.ID, Kind: restriction.KindSubmit, Reason: "issued by another admin",
+	}, time.Now())
+	require.NoError(t, err)
+
+	w := callAdmin(t, adminRouter(userIDOf(t, admin.ID), http.MethodPost, "/admin/restriction/:id/lift", AdminRestrictionLift),
+		http.MethodPost, "/admin/restriction/"+strconv.Itoa(int(row.ID))+"/lift", "")
+	require.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
+
+	var lifted models.UserRestriction
+	require.NoError(t, db.DB.First(&lifted, row.ID).Error)
+	require.Nil(t, lifted.LiftedAt, "your own restriction stays until another admin lifts it")
+}
+
 func TestAdminUserBan_DaySetsEndsAt(t *testing.T) {
 	admin, target := setupAdminRestrictionDB(t)
 	w := adminBan(t, admin, target, `{"reason":"cool down","day":3}`)
@@ -152,6 +168,8 @@ func TestAdminUserBan_DaySetsEndsAt(t *testing.T) {
 	require.Equal(t, restriction.KindFull, row.Kind)
 	require.NotNil(t, row.EndsAt)
 	require.WithinDuration(t, time.Now().Add(72*time.Hour), *row.EndsAt, time.Minute)
+	require.NotNil(t, row.IssuedBy, "the acting admin is recorded")
+	require.Equal(t, admin.ID, *row.IssuedBy)
 
 	var u models.AuthUser
 	require.NoError(t, db.DB.First(&u, target.UserID).Error)
@@ -239,6 +257,8 @@ func TestAdminUserUpdate_MuteToggleUsesComment(t *testing.T) {
 	var row models.UserRestriction
 	require.NoError(t, db.DB.Where("user_id = ? AND lifted_at IS NULL", target.ID).First(&row).Error)
 	require.Equal(t, restriction.KindComment, row.Kind)
+	require.NotNil(t, row.IssuedBy, "the acting admin is recorded")
+	require.Equal(t, admin.ID, *row.IssuedBy)
 
 	require.Equal(t, http.StatusOK, update(`{"is_muted":false}`).Code)
 	var active int64

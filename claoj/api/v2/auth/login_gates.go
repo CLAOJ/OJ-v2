@@ -40,15 +40,27 @@ func RejectInactive(c *gin.Context, user models.AuthUser) bool {
 	return true
 }
 
-// banEndsAt is the end of the profile's active `full` restriction: null for a
-// permanent ban (all that reaches this gate today), set once a timed full can
-// deactivate an account.
+// banEndsAt is the end of the profile's active `full` restriction: null when
+// any active full is permanent (a permanent ban wins over a timed one), else
+// the latest timed end.
 func banEndsAt(profileID uint) *time.Time {
-	row, err := restriction.Active(db.DB, profileID, restriction.KindFull, time.Now())
-	if err != nil || row == nil {
+	rows, err := restriction.ActiveAll(db.DB, profileID, time.Now())
+	if err != nil {
 		return nil
 	}
-	return row.EndsAt
+	var latest *time.Time
+	for i := range rows {
+		if rows[i].Kind != restriction.KindFull {
+			continue
+		}
+		if rows[i].EndsAt == nil {
+			return nil
+		}
+		if latest == nil || rows[i].EndsAt.After(*latest) {
+			latest = rows[i].EndsAt
+		}
+	}
+	return latest
 }
 
 // SecondFactorGate returns true after answering the request when a first-factor

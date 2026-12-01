@@ -213,6 +213,21 @@ func TestActive_Window(t *testing.T) {
 	require.Nil(t, got, "not active once lifted")
 }
 
+func TestIssue_PermanentFullRevokesSessions(t *testing.T) {
+	database := setupTestDB(t)
+	profileID, userID := newProfile(t, database, "sessioned")
+	var revoked []uint
+	OnPermanentFull = func(authUserID uint) { revoked = append(revoked, authUserID) }
+	t.Cleanup(func() { OnPermanentFull = nil })
+
+	mustIssue(t, database, IssueInput{ProfileID: profileID, Kind: KindFull, Reason: "permanent"}, base)
+	require.Equal(t, []uint{userID}, revoked, "a permanent full ends every session")
+
+	ends := base.Add(24 * time.Hour)
+	mustIssue(t, database, IssueInput{ProfileID: profileID, Kind: KindFull, Reason: "cool down", EndsAt: &ends}, base)
+	require.Len(t, revoked, 1, "a timed full keeps the session")
+}
+
 func TestExpireDue_ContinuesPastFailingRow(t *testing.T) {
 	database := setupTestDB(t)
 	failingID, failingUser := newProfile(t, database, "failing")

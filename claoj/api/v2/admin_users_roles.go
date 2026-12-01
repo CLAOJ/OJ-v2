@@ -642,10 +642,12 @@ func AdminUserBan(c *gin.Context) {
 		return
 	}
 
+	issuedBy, _ := auth.CurrentProfileID(c)
 	if err := getUserService().BanUser(user.BanUserRequest{
-		UserID: uint(userID),
-		Reason: input.Reason,
-		Day:    input.Day,
+		UserID:   uint(userID),
+		Reason:   input.Reason,
+		Day:      input.Day,
+		IssuedBy: &issuedBy,
 	}); err != nil {
 		if errors.Is(err, user.ErrUserNotFound) {
 			c.JSON(http.StatusNotFound, apiUserError("user not found"))
@@ -654,8 +656,7 @@ func AdminUserBan(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, apiClientError(err))
 		return
 	}
-	// The ban deactivated the account; end its live sessions too.
-	revokeUserSessions(target.UserID)
+	// restriction.Issue already ended the sessions of a permanent full.
 
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
