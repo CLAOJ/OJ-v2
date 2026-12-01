@@ -41,6 +41,13 @@ func main() {
 		} else if n > 0 {
 			log.Printf("db: migrated %d legacy ban/mute rows to restrictions", n)
 		}
+		// One-off, guarded by a misc key: drop badges earned from submissions
+		// that were archived before the rules learned to ignore them.
+		go func() {
+			if err := achievement.RecomputeAllOnce(db.DB); err != nil {
+				log.Printf("achievement: one-time recompute: %v", err)
+			}
+		}()
 	}
 	cache.Connect() // exits if Redis is unreachable
 

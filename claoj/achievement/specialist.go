@@ -29,7 +29,7 @@ func specialistRelevelOnce(db *gorm.DB) error {
 		Select("js.user_id AS user_id, pt.problemtype_id AS type_id").
 		Joins("JOIN judge_problem AS jp ON jp.id = js.problem_id").
 		Joins("JOIN judge_problem_types AS pt ON pt.problem_id = jp.id").
-		Where("js.result = ? AND jp.is_public = 1 AND jp.is_organization_private = 0", "AC").
+		Where("js.result = ? AND js.is_archived = 0 AND jp.is_public = 1 AND jp.is_organization_private = 0", "AC").
 		Group("js.user_id, pt.problemtype_id").
 		Having("COUNT(DISTINCT js.problem_id) >= 5").
 		Scan(&pairs).Error; err != nil {
@@ -67,6 +67,7 @@ func StartedTypeIDs(db *gorm.DB, profileID uint) (map[uint]bool, error) {
 		Joins("JOIN judge_problem AS jp ON jp.id = js.problem_id").
 		Joins("JOIN judge_problem_types AS pt ON pt.problem_id = jp.id").
 		Where("js.user_id = ? AND js.result = ?", profileID, "AC").
+		Where("js.is_archived = 0").
 		Where("jp.is_public = 1 AND jp.is_organization_private = 0").
 		Distinct().Pluck("pt.problemtype_id", &ids).Error; err != nil {
 		return nil, err
