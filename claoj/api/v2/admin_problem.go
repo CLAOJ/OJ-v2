@@ -223,6 +223,10 @@ func createProblemFromInput(c *gin.Context, input adminProblemCreateInput, org *
 		SuggesterID:                    input.SuggesterID,
 	})
 	if err != nil {
+		if errors.Is(err, problem.ErrProblemCodeExists) {
+			c.JSON(http.StatusBadRequest, apiUserError("a problem with this code already exists (codes are case-insensitive)"))
+			return
+		}
 		if errors.Is(err, problem.ErrInvalidVisibilityMode) || errors.Is(err, problem.ErrInvalidLicense) ||
 			errors.Is(err, problem.ErrInvalidPdfURL) ||
 			errors.Is(err, problem.ErrInvalidSuggester) || errors.Is(err, problem.ErrFieldTooLong) ||

@@ -1,0 +1,189 @@
+package problemdata
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/CLAOJ/claoj/config"
+	"gopkg.in/yaml.v3"
+)
+
+// ErrGrading marks a checker/grader setting the judge could not run.
+var ErrGrading = errors.New("invalid grading config")
+
+// Checkers and Graders are the judge_problemdata values tiervnoj can run.
+// "bridged" is a custom checker: a .py module, or a compiled checker whose
+// checker_args give lang (default CPP17) and type (default, testlib, coci,
+// peg, themis, cms).
+var (
+	Checkers = []string{"standard", "floats", "floatsabs", "floatsrel", "rstripped", "sorted",
+		"unordered", "identical", "linecount", "easy", "bridged"}
+	Graders = []string{"standard", "interactive", "signature", "output_only", "custom_judge"}
+)
+
+// gradingKeys are the init.yml keys SetGrading owns.
+var gradingKeys = []string{"checker", "interactive", "signature_grader", "output_only", "custom_judge", "communication"}
+
+// Grading is the checker/grader part of a judge_problemdata row. Custom* hold
+// file names inside the problem's judge directory.
+type Grading struct {
+	Checker, CheckerArgs, CustomChecker             string
+	Grader, GraderArgs, CustomGrader, CustomHeader string
+}
+
+func has(list []string, v string) bool {
+	for _, s := range list {
+		if s == v {
+			return true
+		}
+	}
+	return false
+}
+
+func args(raw, field string) (map[string]any, error) {
+	m := map[string]any{}
+	if strings.TrimSpace(raw) == "" {
+		return m, nil
+	}
+	if err := json.Unmarshal([]byte(raw), &m); err != nil {
+		return nil, fmt.Errorf("%w: %s must be a JSON object", ErrGrading, field)
+	}
+	return m, nil
+}
+
+// keys builds the init.yml entries the way v1's ProblemDataCompiler did.
+func (g Grading) keys() (map[string]any, error) {
+	out := map[string]any{}
+	if g.Checker == "" {
+		g.Checker = "standard"
+	}
+	if g.Grader == "" {
+		g.Grader = "standard"
+	}
+	if !has(Checkers, g.Checker) {
+		return nil, fmt.Errorf("%w: unknown checker %q", ErrGrading, g.Checker)
+	}
+	if !has(Graders, g.Grader) {
+		return nil, fmt.Errorf("%w: unknown grader %q", ErrGrading, g.Grader)
+	}
+	need := func(file, what string) error {
+		if file == "" {
+			return fmt.Errorf("%w: %s needs a %s file", ErrGrading, g.Grader, what)
+		}
+		return nil
+	}
+
+	ca, err := args(g.CheckerArgs, "checker_args")
+	if err != nil {
+		return nil, err
+	}
+	switch {
+	case g.Checker == "bridged" && g.CustomChecker == "":
+		return nil, fmt.Errorf("%w: custom checker needs a checker file", ErrGrading)
+	case g.Checker == "bridged" && strings.HasSuffix(g.CustomChecker, ".py"):
+		g.Checker = g.CustomChecker // tiervnoj loads a .py checker as a module
+	case g.Checker == "bridged":
+		ca["files"] = g.CustomChecker
+		if ca["lang"] == nil {
+			ca["lang"] = "CPP17"
+		}
+	}
+	if len(ca) == 0 {
+		out["checker"] = g.Checker
+	} else {
+		out["checker"] = map[string]any{"name": g.Checker, "args": ca}
+	}
+
+	switch g.Grader {
+	case "interactive":
+		if err := need(g.CustomGrader, "interactor"); err != nil {
+			return nil, err
+		}
+		ga, err := args(g.GraderArgs, "grader_args")
+		if err != nil {
+			return nil, err
+		}
+		ga["files"] = g.CustomGrader
+		if ga["lang"] == nil {
+			ga["lang"] = "CPP17"
+		}
+		out["interactive"] = ga
+	case "signature":
+		if err := need(g.CustomGrader, "grader"); err != nil {
+			return nil, err
+		}
+		if err := need(g.CustomHeader, "header"); err != nil {
+			return nil, err
+		}
+		out["signature_grader"] = map[string]any{"entry": g.CustomGrader, "header": g.CustomHeader}
+	case "output_only":
+		out["output_only"] = true
+	case "custom_judge":
+		if err := need(g.CustomGrader, "judge"); err != nil {
+			return nil, err
+		}
+		out["custom_judge"] = g.CustomGrader
+	}
+	return out, nil
+}
+
+func problemDir(code string) (string, error) {
+	root := config.C.App.ProblemDataRoot
+	if root == "" || code == "" || filepath.Base(code) != code {
+		return "", errors.New("problem data root not configured")
+	}
+	return filepath.Join(root, code), nil
+}
+
+// SaveFile writes a checker/grader/header file into the problem's judge
+// directory. name must be a plain file name.
+func SaveFile(code, name string, data []byte) error {
+	dir, err := problemDir(code)
+	if err != nil {
+		return err
+	}
+	if name == "" || filepath.Base(name) != name || name == "init.yml" || strings.HasPrefix(name, ".") {
+		return fmt.Errorf("%w: bad file name %q", ErrGrading, name)
+	}
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		return err
+	}
+	return writeFileAtomic(filepath.Join(dir, name), data)
+}
+
+// SetGrading replaces the checker/grader keys of the problem's judge init.yml,
+// keeping the archive and test case lists.
+func SetGrading(code string, g Grading) error {
+	k, err := g.keys()
+	if err != nil {
+		return err
+	}
+	dir, err := problemDir(code)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		return err
+	}
+	init := map[string]any{}
+	if raw, err := os.ReadFile(filepath.Join(dir, "init.yml")); err == nil {
+		if err := yaml.Unmarshal(raw, &init); err != nil {
+			return fmt.Errorf("existing init.yml: %w", err)
+		}
+	}
+	for _, key := range gradingKeys {
+		delete(init, key)
+	}
+	for key, v := range k {
+		init[key] = v
+	}
+	raw, err := yaml.Marshal(init)
+	if err != nil {
+		return err
+	}
+	return writeFileAtomic(filepath.Join(dir, "init.yml"), raw)
+}
