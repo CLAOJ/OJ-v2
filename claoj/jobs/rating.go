@@ -54,7 +54,7 @@ func HandleRateContestTask(ctx context.Context, t *asynq.Task) error {
 }
 
 // RateFrom rates contest contestID, then recomputes every later contest that
-// already has ratings, in end_time order — like v1. Re-running it is
+// already has ratings, in end_time order - like v1. Re-running it is
 // idempotent: the old rows are deleted first, so a rerun equals a fresh run.
 func RateFrom(database *gorm.DB, contestID uint) error {
 	var first models.Contest

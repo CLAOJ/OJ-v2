@@ -14,7 +14,7 @@ import type { ApiError } from '@/lib/api';
 
 /**
  * The login page has always linked to /forgot-password, and the backend has
- * always exposed POST /auth/password/reset — but this page didn't exist, so the
+ * always exposed POST /auth/password/reset - but this page didn't exist, so the
  * link 404'd and the password-reset flow was unreachable from the UI.
  *
  * Modelled on the sibling resend-verification page, which drives the same shape

@@ -54,7 +54,7 @@ import {
 } from '@/lib/submissionFile';
 import dayjs from 'dayjs';
 
-// react-pdf touches browser-only APIs — load it client-side only.
+// react-pdf touches browser-only APIs - load it client-side only.
 const PdfStatementViewer = dynamic(() => import('@/components/ui/PdfStatementViewer'), {
     ssr: false,
     loading: () => (
@@ -73,7 +73,7 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
     const tAuth = useTranslations('Auth');
     const { requireAuth } = useRequireAuth();
     const [codeValue, setCodeValue] = useState('');
-    // Empty until the problem's allowed languages arrive — see the effect below.
+    // Empty until the problem's allowed languages arrive - see the effect below.
     // This used to default to the literal 'cpp', which is not a language key the
     // backend knows (the keys are C, CPP17, PY3, ...). No <option> matched it, so
     // the browser displayed the first option while React still held 'cpp', and
@@ -504,7 +504,7 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                                         <Link key={a.username} href={`/user/${a.username}`} className="hover:text-primary hover:underline underline-offset-4">
                                             {a.username}
                                         </Link>
-                                    )) : '—'}
+                                    )) : '-'}
                                 </dd>
                             </div>
                             <div className="flex items-center gap-2 min-w-0">

@@ -49,7 +49,7 @@ func ProblemList(c *gin.Context) {
 	sortField := c.DefaultQuery("sort", "code")
 	order := c.DefaultQuery("order", "asc")
 
-	// judge_submission.user_id is a judge_profile.id FK — resolve the
+	// judge_submission.user_id is a judge_profile.id FK - resolve the
 	// request user's profile id, not the auth_user id from the context.
 	profileID := uint(0)
 	if pid, ok := auth.CurrentProfileID(c); ok {
@@ -317,7 +317,7 @@ func RandomProblem(c *gin.Context) {
 // claoj-web reads these as lowercase (`languages: {key, name}[]`, `types:
 // {name}[]`, `authors: {username}[]` in claoj-web/src/types/index.ts). Without
 // tags, encoding/json emits the Go field names and every field reads as
-// undefined on the client — which blanked out the submit-language <select>.
+// undefined on the client - which blanked out the submit-language <select>.
 type problemLangItem struct {
 	Key           string `json:"key"`
 	Name          string `json:"name"`

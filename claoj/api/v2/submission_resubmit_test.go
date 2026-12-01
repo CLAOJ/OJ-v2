@@ -14,7 +14,7 @@ import (
 )
 
 // v1 /problem/<p>/resubmit/<submission> prefills the submit form from an
-// earlier submission — but only its own author's (judge.resubmit_other may use
+// earlier submission - but only its own author's (judge.resubmit_other may use
 // anyone's). Another user must not be able to read the source this way.
 func TestSubmissionResubmitSource_OwnershipGate(t *testing.T) {
 	setupAdminSubmissionDB(t)

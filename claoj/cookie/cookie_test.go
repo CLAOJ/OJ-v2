@@ -41,7 +41,7 @@ func find(cookies []*http.Cookie, name string) *http.Cookie {
 // Browsers reject `SameSite=None` unless `Secure` is also set. clearCookie used
 // to hardcode SameSite=None while deriving Secure from the site URL, so over a
 // plain-http deployment the deletion header was thrown away and logging out
-// left a perfectly valid session cookie in the browser — the server had revoked
+// left a perfectly valid session cookie in the browser - the server had revoked
 // the refresh token, but the access token kept working until it expired.
 func TestClearAuthTokensNeverEmitsSameSiteNoneWithoutSecure(t *testing.T) {
 	withSiteURL(t, "http://localhost:3000")

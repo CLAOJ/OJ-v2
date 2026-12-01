@@ -1,9 +1,9 @@
 // Django's built-in auth tables. OJ-v2 reads and writes ROWS in these tables
-// (exactly like Django admin does) but never creates or alters them — the
+// (exactly like Django admin does) but never creates or alters them - the
 // schema is owned by Django migrations in the OJ repository.
 package models
 
-// AuthGroup is Django's auth_group — the "role" unit shared with the Django site.
+// AuthGroup is Django's auth_group - the "role" unit shared with the Django site.
 type AuthGroup struct {
 	ID          uint             `gorm:"primaryKey;column:id"`
 	Name        string           `gorm:"column:name;size:150;uniqueIndex"`

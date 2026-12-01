@@ -12,7 +12,7 @@ export default function GlobalError({
     reset: () => void;
 }) {
     // global-error replaces the root layout, so NextIntlClientProvider never
-    // wraps it and useTranslations would throw — see lib/errorBoundaryMessages.
+    // wraps it and useTranslations would throw - see lib/errorBoundaryMessages.
     const t = getErrorMessages();
 
     useEffect(() => {

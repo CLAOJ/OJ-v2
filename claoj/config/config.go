@@ -49,7 +49,6 @@ type ServerConfig struct {
 	Mode string `mapstructure:"mode"` // gin mode: debug | release
 }
 
-
 type DatabaseConfig struct {
 	DSN string `mapstructure:"dsn"` // full MySQL DSN, e.g. user:pass@tcp(host:3306)/db?charset=utf8mb4&parseTime=True&loc=UTC
 }
@@ -253,6 +252,6 @@ func Load() {
 	}
 
 	if C.Database.DSN == "" {
-		log.Println("config: WARNING — DATABASE_DSN is not set; DB will not connect")
+		log.Println("config: WARNING - DATABASE_DSN is not set; DB will not connect")
 	}
 }

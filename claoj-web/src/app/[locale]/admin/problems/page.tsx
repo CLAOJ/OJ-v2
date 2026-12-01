@@ -238,7 +238,7 @@ export default function AdminProblemPage() {
                                                     className="block max-w-[10rem] truncate"
                                                     title={problem.authors.map(a => a.username).join(', ')}
                                                 >
-                                                    {problem.authors.map(a => a.username).join(', ') || '—'}
+                                                    {problem.authors.map(a => a.username).join(', ') || '-'}
                                                 </span>
                                             </td>
                                             <td className="px-4 py-2 text-xs text-muted-foreground whitespace-nowrap">

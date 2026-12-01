@@ -287,7 +287,7 @@ export default function AchievementsAdminPage() {
                                             className="text-sm px-2 py-1 rounded border hover:bg-muted"
                                             aria-pressed={row.hidden}
                                         >
-                                            {row.hidden ? '✓' : '—'}
+                                            {row.hidden ? '✓' : '-'}
                                         </button>
                                     </TableCell>
                                     <TableCell>
@@ -297,7 +297,7 @@ export default function AchievementsAdminPage() {
                                             className="text-sm px-2 py-1 rounded border hover:bg-muted"
                                             aria-pressed={row.active}
                                         >
-                                            {row.active ? '✓' : '—'}
+                                            {row.active ? '✓' : '-'}
                                         </button>
                                     </TableCell>
                                     <TableCell>

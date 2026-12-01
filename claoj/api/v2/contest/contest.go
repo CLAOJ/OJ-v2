@@ -70,7 +70,7 @@ func ContestList(c *gin.Context) {
 
 	var contests []models.Contest
 	// Use raw SQL to properly handle 'key' reserved word in MariaDB.
-	// Restrict to contests the requesting user may see — public contests plus,
+	// Restrict to contests the requesting user may see - public contests plus,
 	// for authenticated users, the organization-private / private contests they
 	// belong to and the contests they run (Django parity:
 	// Contest.get_visible_contests). Without this, organization-limited contests
@@ -88,7 +88,7 @@ func ContestList(c *gin.Context) {
 		whereArgs = append(whereArgs, "%"+search+"%", "%"+search+"%")
 	}
 	// ?tag= mirrors v1's /contests/tag/<name> page (ContestTagDetail): a tag
-	// name, or its numeric id. Keep the visibility predicate above in force —
+	// name, or its numeric id. Keep the visibility predicate above in force -
 	// a tag must never widen a contest's audience.
 	if tagCond, tagArgs := tagFilter(c.Query("tag")); tagCond != "" {
 		sql += " AND " + tagCond

@@ -227,7 +227,7 @@ export default function AdminClassesPage() {
                                         {c.is_active ? t('common.yes') : t('common.no')}
                                     </Badge>
                                 </TableCell>
-                                <TableCell className="font-mono text-sm">{c.access_code ?? '—'}</TableCell>
+                                <TableCell className="font-mono text-sm">{c.access_code ?? '-'}</TableCell>
                                 <TableCell className="tabular-nums">{c.admin_count}</TableCell>
                                 <TableCell className="tabular-nums">{c.member_count}</TableCell>
                                 <TableCell className="text-right">

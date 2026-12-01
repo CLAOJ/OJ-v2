@@ -138,20 +138,20 @@ export default function AiTab({ contestKey, languages, problems }: { contestKey:
                                                 <a href={adminMossApi.reportUrl(contestKey, r.ai_match.report_path, `match_${r.ai_match.match}.html`)} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline inline-flex items-center gap-1 tabular-nums">
                                                     {Math.round(r.ai_match.pct)}% <ExternalLink size={12} />
                                                 </a>
-                                            ) : <span className="text-muted-foreground">—</span>}
+                                            ) : <span className="text-muted-foreground">-</span>}
                                         </td>
                                         <td className="px-4 py-2">
                                             {r.rewrites > 0 ? (
                                                 <Link href={`/submissions?user=${encodeURIComponent(r.username)}&problem=${encodeURIComponent(r.problem_code)}&contest=${encodeURIComponent(contestKey)}`} className="text-accent hover:underline">
                                                     {t('moss.ai.viewRewrites', { n: r.rewrites })}
                                                 </Link>
-                                            ) : <span className="text-muted-foreground">—</span>}
+                                            ) : <span className="text-muted-foreground">-</span>}
                                         </td>
                                         <td className="px-4 py-2 text-xs space-y-0.5">
                                             {r.above_history && <div className="text-warning">{t('moss.ai.aboveHistory', { pts: r.prev_max_points ?? 0 })}</div>}
                                             {r.speed_inversion && <div className="text-warning">{t('moss.ai.speedInversion')}</div>}
                                             {r.rating_before != null && <div className="text-muted-foreground">{t('moss.ai.ratingBefore', { r: r.rating_before })}</div>}
-                                            {!r.above_history && !r.speed_inversion && r.rating_before == null && <span className="text-muted-foreground">—</span>}
+                                            {!r.above_history && !r.speed_inversion && r.rating_before == null && <span className="text-muted-foreground">-</span>}
                                         </td>
                                     </tr>
                                 ))}
@@ -209,7 +209,7 @@ export default function AiTab({ contestKey, languages, problems }: { contestKey:
                                                         onClick={() => setViewing(r)}
                                                         className="inline-flex items-center gap-1 font-mono text-muted-foreground hover:text-foreground hover:underline"
                                                     >
-                                                        <Eye size={12} aria-hidden /> {r.model || '—'}
+                                                        <Eye size={12} aria-hidden /> {r.model || '-'}
                                                         <span className="sr-only">{t('moss.ai.viewRef')}</span>
                                                     </button>
                                                     <button

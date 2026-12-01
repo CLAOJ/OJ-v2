@@ -478,7 +478,7 @@ func WebAuthnFinishLogin(c *gin.Context) {
 
 	// Finalise the session: generate tokens, persist the refresh token, and
 	// plant the httpOnly auth cookies. Shared with the TOTP login paths so a
-	// passkey login is authenticated — and refreshable — exactly like a
+	// passkey login is authenticated - and refreshable - exactly like a
 	// password login. Previously the refresh token was never stored, so
 	// /auth/refresh rotation failed and sessions broke once the ~15-minute
 	// access token expired.

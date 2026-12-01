@@ -109,7 +109,7 @@ func AdminImpersonateStart(c *gin.Context) {
 // and the family is already dead.
 //
 // It sits outside the admin route group on purpose: an impersonated account
-// is usually not staff, so it cannot pass AdminRequiredMiddleware — and the
+// is usually not staff, so it cannot pass AdminRequiredMiddleware - and the
 // exit button must stay reachable from that session.
 func AdminImpersonateExit(c *gin.Context) {
 	impersonatorID := c.GetUint("impersonator_id")

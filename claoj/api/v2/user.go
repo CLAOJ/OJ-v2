@@ -30,7 +30,7 @@ import (
 func UserList(c *gin.Context) {
 	page, pageSize := parsePagination(c)
 
-	// Rankings are always highest-first — only the ranked field varies.
+	// Rankings are always highest-first - only the ranked field varies.
 	// MySQL sorts NULL lowest, so unrated users fall to the end on rating DESC.
 	rankFields := map[string]string{
 		"points":       "judge_profile.performance_points DESC",
@@ -74,7 +74,7 @@ func UserList(c *gin.Context) {
 		ID        uint   `json:"id"`
 		ShortName string `json:"short_name"`
 	}
-	// One extra query for every membership on this page — no per-row lookups.
+	// One extra query for every membership on this page - no per-row lookups.
 	type membershipRow struct {
 		ProfileID uint
 		ID        uint
@@ -296,9 +296,9 @@ func UserRatingHistory(c *gin.Context) {
 	var decays []historyEntry
 	if jobs.DecayEnabled(db.DB) {
 		db.DB.Table("rating_decay").
-		Select("'decay' as kind, jc.end_time as date, jc.name as contest, jc.key as contest_key, rating_decay.amount").
-		Joins("JOIN judge_contest jc ON jc.id = rating_decay.contest_id").
-		Where("rating_decay.user_id = ?", profile.ID).
+			Select("'decay' as kind, jc.end_time as date, jc.name as contest, jc.key as contest_key, rating_decay.amount").
+			Joins("JOIN judge_contest jc ON jc.id = rating_decay.contest_id").
+			Where("rating_decay.user_id = ?", profile.ID).
 			Where(visExpr, visArgs...).
 			Scan(&decays)
 	}

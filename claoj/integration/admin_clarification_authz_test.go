@@ -27,7 +27,7 @@ func adminClarificationDeleteRouter() *gin.Engine {
 func TestClarificationDelete_Authz(t *testing.T) {
 	testDB := integration.SetupIntegrationDB(t)
 	defer integration.CleanupDB(t, testDB)
-	// ProblemClarification is not in the harness AutoMigrate list — add it here.
+	// ProblemClarification is not in the harness AutoMigrate list - add it here.
 	require.NoError(t, testDB.DB.AutoMigrate(&models.ProblemClarification{}))
 
 	prob := models.Problem{Code: "pc", Name: "PC", IsPublic: true}

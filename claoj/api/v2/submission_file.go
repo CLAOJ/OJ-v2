@@ -24,7 +24,7 @@ var submissionFileDir = filepath.Join("data", "submissions")
 
 // Files are named by the server (<16 hex>.<ext>), so the serve route can
 // require exactly that shape: no slashes, dots or traversal in the name. The
-// extension is any short alphanumeric token — uploads validate it against the
+// extension is any short alphanumeric token - uploads validate it against the
 // language's configured extension, and serving pins the Content-Type itself,
 // so the set of servable extensions is not a closed list.
 var submissionFileName = regexp.MustCompile(`^[0-9a-f]{16}\.[a-z0-9]{1,16}$`)
@@ -36,8 +36,8 @@ var submissionFileExtension = regexp.MustCompile(`^[a-z0-9]{1,16}$`)
 // submissionFileContentTypes pins the Content-Type for known extensions; the
 // extension is part of the name the server generated, never a browser-supplied
 // header. Anything unlisted is served as application/octet-stream. User files
-// are always attachments — serving an uploaded .html/.svg inline from our own
-// origin would be stored XSS — and every response carries nosniff.
+// are always attachments - serving an uploaded .html/.svg inline from our own
+// origin would be stored XSS - and every response carries nosniff.
 var submissionFileContentTypes = map[string]string{
 	"zip":   "application/zip",
 	"txt":   textPlain,
@@ -107,7 +107,7 @@ func publicSubmissionFilePath(name string) string { return "/api/submission-file
 // returning its public path. v1 parity (judge/forms.py:327-338): the extension
 // must match the language's own extension and the size must fit
 // language.file_size_limit (MB). The language configuration is the only
-// extension gate — inventing a second list here would silently reject a
+// extension gate - inventing a second list here would silently reject a
 // legitimately configured .sb3/.ino/.asm upload.
 func saveSubmissionFile(c *gin.Context, file *multipart.FileHeader, lang *models.Language) (string, error) {
 	ext := strings.TrimPrefix(strings.ToLower(filepath.Ext(file.Filename)), ".")

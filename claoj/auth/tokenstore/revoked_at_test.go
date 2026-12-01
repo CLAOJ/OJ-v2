@@ -11,7 +11,7 @@ import (
 // Refresh-token rotation needs to tell two situations apart:
 //
 //   - a genuine replay, where a token rotated out long ago resurfaces (an
-//     attacker holding a stolen copy) — the whole family must die; and
+//     attacker holding a stolen copy) - the whole family must die; and
 //   - two tabs of the same browser refreshing within the same instant, where
 //     the loser presents a token the winner rotated out microseconds ago.
 //

@@ -37,7 +37,7 @@ func problemTickets(t *testing.T, userID uint, target string) (ids []uint, statu
 
 // v1 /problem/<p>/tickets (ProblemTicketListView): the problem's editors see
 // every ticket about it, other users only the ones they opened, and a problem
-// they cannot access is a 404 — never a peek at its tickets.
+// they cannot access is a 404 - never a peek at its tickets.
 func TestTicketList_ProblemFilterPermissions(t *testing.T) {
 	f := setupAdminTickets(t)
 

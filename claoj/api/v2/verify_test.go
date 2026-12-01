@@ -42,7 +42,7 @@ func setupVerifyTestDB(t *testing.T) *gorm.DB {
 		&models.Profile{},
 	)
 
-	// Email-verification tokens now live in a session store, not the DB —
+	// Email-verification tokens now live in a session store, not the DB -
 	// give every test a fresh in-memory store.
 	authHandlers.OneTimeTokens = tokenstore.NewMemoryOneTime()
 

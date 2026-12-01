@@ -368,7 +368,7 @@ func EnqueueContestMoss(contestID uint) error {
 	if _, err := Client.Enqueue(task, asynq.Queue("low")); err != nil {
 		if errors.Is(err, asynq.ErrTaskIDConflict) {
 			// A real run is already queued or in progress, so the running key
-			// belongs to that run — keep it.
+			// belongs to that run - keep it.
 			return ErrMossAlreadyRunning
 		}
 		if cache.Client != nil {

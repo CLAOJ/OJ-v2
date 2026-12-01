@@ -212,7 +212,7 @@ This link expires in {{.ValidFor}}.
 {{end}}
 {{.Notice}}
 
-— {{.SiteName}}
+- {{.SiteName}}
 {{.SiteURL}}
 `))
 

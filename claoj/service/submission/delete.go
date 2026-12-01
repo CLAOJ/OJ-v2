@@ -25,7 +25,7 @@ var recomputeParticipation = func(p *models.ContestParticipation) error {
 }
 
 // Delete permanently removes a finished submission together with its source,
-// test cases and contest link — the rows Django's cascade removes — and then
+// test cases and contest link - the rows Django's cascade removes - and then
 // recalculates what the submission fed: the owner's points, the owner's
 // organizations and, for a contest submission, the participation's score.
 //
@@ -136,8 +136,8 @@ func deleteSubmissionRows(tx *gorm.DB, sub *models.Submission) error {
 	return tx.Delete(sub).Error
 }
 
-// RecalculateOwnerPoints refreshes the points a single submission feeds — its
-// owner's stored points and the owner's organizations' — after an admin
+// RecalculateOwnerPoints refreshes the points a single submission feeds - its
+// owner's stored points and the owner's organizations' - after an admin
 // archives or unarchives it. Archived submissions are excluded from PP, so the
 // stored columns must follow the toggle (v1 recalculates on archive).
 func (s *SubmissionService) RecalculateOwnerPoints(sub models.Submission) {
@@ -146,7 +146,7 @@ func (s *SubmissionService) RecalculateOwnerPoints(sub models.Submission) {
 
 // recalculateAffected refreshes what a batch of deleted submissions fed: the
 // owners' points, their organizations' points and the contest participations'
-// scores — once per distinct user, organization and participation, not once
+// scores - once per distinct user, organization and participation, not once
 // per submission. A failure is logged, not returned: retrying the delete could
 // not fix it.
 func recalculateAffected(subs []models.Submission, participations map[uint]*models.ContestParticipation) {

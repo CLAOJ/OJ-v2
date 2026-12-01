@@ -6,10 +6,10 @@ import (
 	"testing"
 	"time"
 
+	v2 "github.com/CLAOJ/claoj/api/v2"
 	authHandlers "github.com/CLAOJ/claoj/api/v2/auth"
 	"github.com/CLAOJ/claoj/auth"
 	"github.com/CLAOJ/claoj/auth/tokenstore"
-	v2 "github.com/CLAOJ/claoj/api/v2"
 	"github.com/CLAOJ/claoj/integration"
 	"github.com/stretchr/testify/assert"
 )
@@ -276,7 +276,7 @@ func TestAuthFlow_TokenRefresh(t *testing.T) {
 
 // TestAuthFlow_RefreshTokenReuse_RevokesWholeFamily is the regression test
 // for rotation-reuse detection: replaying a refresh token that has already
-// been rotated out must not just be rejected — it must burn the entire
+// been rotated out must not just be rejected - it must burn the entire
 // token family (including the live successor token issued during the
 // legitimate rotation), since a replayed token is the signature of a
 // leaked/stolen refresh token.
@@ -314,7 +314,7 @@ func TestAuthFlow_RefreshTokenReuse_RevokesWholeFamily(t *testing.T) {
 	// original (same claims, same second) instead of a distinct token.
 	time.Sleep(1100 * time.Millisecond)
 
-	// 2. Rotate it once — this revokes originalRefreshToken and issues a
+	// 2. Rotate it once - this revokes originalRefreshToken and issues a
 	// live successor token in the same family.
 	firstRefresh := integration.MakeRequest(t, gin, integration.HTTPRequest{
 		Method:  "POST",
@@ -325,7 +325,7 @@ func TestAuthFlow_RefreshTokenReuse_RevokesWholeFamily(t *testing.T) {
 	liveSuccessorToken := firstRefresh.JSONBody["refresh_token"].(string)
 	assert.NotEqual(t, originalRefreshToken, liveSuccessorToken)
 
-	// 3. Replay the now-revoked original token — this must be rejected...
+	// 3. Replay the now-revoked original token - this must be rejected...
 	reuseResp := integration.MakeRequest(t, gin, integration.HTTPRequest{
 		Method:  "POST",
 		Path:    "/auth/refresh",
@@ -335,7 +335,7 @@ func TestAuthFlow_RefreshTokenReuse_RevokesWholeFamily(t *testing.T) {
 
 	// ...AND must revoke the live successor token too, even though it was
 	// never itself replayed. If reuse detection only revoked the replayed
-	// token, the successor below would still refresh successfully — which
+	// token, the successor below would still refresh successfully - which
 	// is exactly the gap rotation-reuse detection exists to close.
 	successorAfterReuse := integration.MakeRequest(t, gin, integration.HTTPRequest{
 		Method:  "POST",
@@ -351,8 +351,8 @@ func TestAuthFlow_RefreshTokenReuse_RevokesWholeFamily(t *testing.T) {
 // refresh token. One wins and rotates; the loser then arrives with a token
 // that was revoked microseconds ago.
 //
-// Judging that as a replay used to revoke the whole family — including the
-// fresh token the winner had just been handed — silently logging the user out
+// Judging that as a replay used to revoke the whole family - including the
+// fresh token the winner had just been handed - silently logging the user out
 // mid-session. Inside RotationGracePeriod the loser must instead be told to
 // retry, with the session left intact.
 func TestAuthFlow_ConcurrentRefreshDoesNotKillTheSession(t *testing.T) {
@@ -411,7 +411,7 @@ func TestAuthFlow_ConcurrentRefreshDoesNotKillTheSession(t *testing.T) {
 // Once reuse detection has killed a family, every token in it must report the
 // revocation plainly. An earlier version of the grace window stamped the
 // revocation time on *all* family members, so the victim's still-fresh token
-// answered 409 "retry" instead of 401 — turning a compromise signal into a
+// answered 409 "retry" instead of 401 - turning a compromise signal into a
 // retry hint, and sending the client round a pointless retry loop.
 func TestAuthFlow_RevokedFamilyReportsRevocationNotRetry(t *testing.T) {
 	testDB := integration.SetupIntegrationDB(t)

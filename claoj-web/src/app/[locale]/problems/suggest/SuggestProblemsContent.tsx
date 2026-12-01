@@ -104,10 +104,10 @@ export default function SuggestProblemsContent() {
                                                         {p.name}
                                                     </Link>
                                                 </td>
-                                                <td className="px-6 py-5 text-sm text-muted-foreground">{p.suggester || '—'}</td>
+                                                <td className="px-6 py-5 text-sm text-muted-foreground">{p.suggester || '-'}</td>
                                                 <td className="px-6 py-5 text-center text-sm font-medium">{p.points}</td>
                                                 <td className="px-6 py-5 text-center text-sm text-muted-foreground">
-                                                    {p.date ? formatDate(p.date, 'short') : '—'}
+                                                    {p.date ? formatDate(p.date, 'short') : '-'}
                                                 </td>
                                             </tr>
                                         ))

@@ -195,7 +195,7 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
                             </select>
                         </div>
 
-                        {/* Types: v1's multi-select — chosen types as removable
+                        {/* Types: v1's multi-select - chosen types as removable
                             tags above a closed "add" select, so the panel stays
                             short instead of listing every taxonomy chip. */}
                         {types && types.length > 0 && (
@@ -259,7 +259,7 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
                         <div className="space-y-4">
                             <div className="flex justify-between items-center ml-1">
                                 <label className="text-xs font-medium text-muted-foreground">{t('points')}</label>
-                                <span className="text-xs font-medium text-primary">{pointsMin} — {pointsMax}</span>
+                                <span className="text-xs font-medium text-primary">{pointsMin} - {pointsMax}</span>
                             </div>
                             <div className="space-y-6">
                                 <input

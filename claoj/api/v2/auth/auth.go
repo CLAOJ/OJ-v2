@@ -40,7 +40,7 @@ var RotationGracePeriod = 10 * time.Second
 // startup in main.go (Redis-backed, or an in-memory fallback when Redis is
 // unavailable) and overridden with tokenstore.NewMemoryOneTime() in tests.
 // The sibling v2 package (api/v2/verify.go) also uses it via this exported
-// var — that package imports this one (not vice versa), so there's no
+// var - that package imports this one (not vice versa), so there's no
 // import cycle.
 var OneTimeTokens tokenstore.OneTimeStore
 
@@ -234,9 +234,9 @@ func Refresh(c *gin.Context) {
 		// This token was already rotated out (or explicitly revoked) but is
 		// being presented again. Two very different things look identical here:
 		//
-		//  1. A genuine replay — an attacker holding a stolen copy of an old
+		//  1. A genuine replay - an attacker holding a stolen copy of an old
 		//     token. The whole family must die.
-		//  2. A benign rotation collision — two tabs of the same browser hit a
+		//  2. A benign rotation collision - two tabs of the same browser hit a
 		//     401 at the same moment and both refreshed with the token that was
 		//     current when they started. One wins; the loser arrives moments
 		//     later with a token the winner just rotated out.
@@ -247,7 +247,7 @@ func Refresh(c *gin.Context) {
 		// this request and leave the family intact. The loser's next attempt
 		// picks up the winner's cookie from the shared jar and succeeds.
 		// Strict `<` so that a zero RotationGracePeriod disables the grace
-		// entirely — the clock can report an elapsed time of exactly zero when
+		// entirely - the clock can report an elapsed time of exactly zero when
 		// both reads land in the same tick.
 		if !entry.RevokedAt.IsZero() && time.Since(entry.RevokedAt) < RotationGracePeriod {
 			c.JSON(http.StatusConflict, gin.H{"error": "refresh already in progress, retry"})
@@ -274,7 +274,7 @@ func Refresh(c *gin.Context) {
 	}
 
 	// Retire the old token in favour of its successor. Supersede (not Revoke)
-	// so that a client still holding it — the losing tab in a refresh race —
+	// so that a client still holding it - the losing tab in a refresh race -
 	// is offered a retry instead of being treated as a replay. A revocation
 	// that is *not* a rotation (logout, family kill) deliberately leaves no
 	// grace, so reuse of those tokens is still reported as reuse.
@@ -350,7 +350,7 @@ func Logout(c *gin.Context) {
 // Revokes all refresh tokens for the current user (force logout all devices)
 func RevokeAllSessions(c *gin.Context) {
 	// BUG FIX: the auth middleware sets "user_id" on the context (see
-	// auth/middleware.go), not "userID" — the old c.GetUint("userID") read
+	// auth/middleware.go), not "userID" - the old c.GetUint("userID") read
 	// always returned the zero value, so this handler 401'd for everyone.
 	rawUserID, exists := c.Get("user_id")
 	if !exists {
@@ -372,4 +372,3 @@ func RevokeAllSessions(c *gin.Context) {
 		"message": "all sessions revoked",
 	})
 }
-

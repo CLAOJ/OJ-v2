@@ -57,7 +57,7 @@ func catalogue(db *gorm.DB) ([]builtin, error) {
 			"Sparkles", "#037d75", false, ""},
 		// Hidden: an account made later can never earn it (see LegacyKey).
 		{LegacyKey, "Di sản", "Legacy",
-			"Đồng hành cùng CLAOJ từ thời v1 (tạo tài khoản trước 02/12/2026)", "With CLAOJ since the v1 days (joined before 2 Dec 2026)",
+			"Đồng hành cùng CLAOJ từ phiên bản đầu tiên (tạo tài khoản trước 02/12/2026)", "With CLAOJ since the first version days (joined before 2 Dec 2026)",
 			"Gem", "#aa00aa", true, ""},
 	}
 	for _, tier := range []struct {
@@ -189,4 +189,3 @@ func seedPermission(db *gorm.DB) error {
 		Codename:      permissionCodename,
 	}).Error
 }
-
