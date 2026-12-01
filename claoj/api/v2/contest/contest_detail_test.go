@@ -198,3 +198,42 @@ func fmtJSON(t *testing.T, v any) string {
 	require.NoError(t, err)
 	return string(b)
 }
+
+// A contest problem's AC rate counts this contest's submissions only, not the
+// problem's global rate.
+func TestContestDetail_AcRateFromContestSubmissions(t *testing.T) {
+	contest := setupContestDetailDB(t)
+	require.NoError(t, db.DB.AutoMigrate(&models.Submission{}, &models.ContestSubmission{}))
+	require.NoError(t, db.DB.Model(&models.Contest{}).Where("id = ?", contest.ID).
+		Updates(map[string]any{"start_time": time.Now().Add(-3 * time.Hour), "end_time": time.Now().Add(-time.Hour)}).Error)
+
+	// Offset ids so a contest-problem id never equals its problem id.
+	require.NoError(t, db.DB.Omit(clause.Associations).Create(&models.Problem{Code: "pad", Name: "pad"}).Error)
+	prob := models.Problem{Code: "p1", Name: "P1", AcRate: 90}
+	require.NoError(t, db.DB.Omit(clause.Associations).Create(&prob).Error)
+	cp := models.ContestProblem{ContestID: contest.ID, ProblemID: prob.ID, Points: 100}
+	require.NoError(t, db.DB.Omit(clause.Associations).Create(&cp).Error)
+	for i, res := range []string{"AC", "WA", "TLE", "WA"} {
+		r := res
+		sub := models.Submission{ProblemID: prob.ID, Result: &r}
+		require.NoError(t, db.DB.Omit(clause.Associations).Create(&sub).Error)
+		require.NoError(t, db.DB.Omit(clause.Associations).Create(&models.ContestSubmission{
+			SubmissionID: sub.ID, ProblemID: cp.ID, ParticipationID: uint(i + 1)}).Error)
+	}
+
+	gin.SetMode(gin.TestMode)
+	router := gin.New()
+	router.Handle(http.MethodGet, "/contest/:key", ContestDetail)
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/contest/c1", nil))
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	var body struct {
+		Problems []struct {
+			Code   string  `json:"code"`
+			AcRate float64 `json:"ac_rate"`
+		} `json:"problems"`
+	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+	require.Len(t, body.Problems, 1)
+	require.Equal(t, 25.0, body.Problems[0].AcRate)
+}

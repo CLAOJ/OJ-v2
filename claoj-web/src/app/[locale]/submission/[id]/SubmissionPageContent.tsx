@@ -92,7 +92,7 @@ const STATUS_INFO: Record<string, { color: string; icon: React.ReactNode }> = {
         icon: <XCircle size={20} />
     },
     'TLE': {
-        color: 'text-amber-500',
+        color: 'text-yellow-600 dark:text-yellow-400',
         icon: <Timer size={20} />
     },
     'MLE': {
@@ -108,7 +108,7 @@ const STATUS_INFO: Record<string, { color: string; icon: React.ReactNode }> = {
         icon: <AlertCircle size={20} />
     },
     'CE': {
-        color: 'text-blue-500',
+        color: 'text-purple-500',
         icon: <FileCode size={20} />
     },
     'IE': {

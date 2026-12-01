@@ -17,6 +17,9 @@ const badgeVariants = cva(
                 outline: "text-foreground",
                 success: "border-transparent bg-emerald-700 text-white hover:bg-emerald-700/90",
                 warning: "border-transparent bg-amber-700 text-white hover:bg-amber-700/90",
+                // Verdicts: TLE yellow (apart from WA red), RTE/CE purple (apart from AC green).
+                caution: "border-transparent bg-yellow-400 text-black hover:bg-yellow-400/90",
+                verdictError: "border-transparent bg-purple-700 text-white hover:bg-purple-700/90",
             },
         },
         defaultVariants: {

@@ -50,11 +50,13 @@ export function getStatusColor(status: string): string {
     switch (status) {
         case 'AC': return 'text-emerald-500';
         case 'WA': return 'text-destructive';
-        case 'TLE': return 'text-amber-500';
+        case 'TLE': return 'text-yellow-600 dark:text-yellow-400';
         case 'MLE': return 'text-amber-500';
         case 'OLE': return 'text-amber-500';
-        case 'RE': return 'text-purple-500';
-        case 'CE': return 'text-blue-500';
+        // CE shares RTE's colour so it never reads as AC.
+        case 'RE':
+        case 'RTE':
+        case 'CE': return 'text-purple-500';
         case 'IE': return 'text-zinc-500';
         case 'QU': return 'text-zinc-400 animate-pulse';
         case 'SC': return 'text-zinc-400 animate-pulse';
@@ -62,14 +64,16 @@ export function getStatusColor(status: string): string {
     }
 }
 
-export function getStatusVariant(status: string): 'success' | 'destructive' | 'warning' | 'default' | 'outline' {
+export function getStatusVariant(status: string): 'success' | 'destructive' | 'warning' | 'caution' | 'verdictError' | 'default' | 'outline' {
     switch (status) {
         case 'AC': return 'success';
         case 'WA': return 'destructive';
-        case 'TLE':
+        case 'TLE': return 'caution';
         case 'MLE':
         case 'OLE': return 'warning';
-        case 'CE': return 'default';
+        case 'RE':
+        case 'RTE':
+        case 'CE': return 'verdictError';
         default: return 'outline';
     }
 }

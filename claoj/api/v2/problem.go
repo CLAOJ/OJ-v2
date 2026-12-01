@@ -298,7 +298,12 @@ func RandomProblem(c *gin.Context) {
 	}
 	var p models.Problem
 	visExpr, visArgs := auth.VisibleProblemFilter(c)
-	if err := db.DB.Where(visExpr, visArgs...).Order("RAND()").First(&p).Error; err != nil {
+	q := db.DB.Where(visExpr, visArgs...)
+	// Pick only from what the user has not solved yet.
+	if pid, ok := auth.CurrentProfileID(c); ok {
+		q = q.Where("judge_problem.id NOT IN (SELECT problem_id FROM judge_submission WHERE "+solvedSubmissionSQL+")", pid)
+	}
+	if err := q.Order("RAND()").First(&p).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			c.JSON(http.StatusNotFound, apiUserError("no problem found"))
 			return

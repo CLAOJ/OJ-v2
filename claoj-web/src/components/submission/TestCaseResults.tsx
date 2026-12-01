@@ -29,12 +29,12 @@ interface TestCaseResultsProps {
 const STATUS_ICONS: Record<string, React.ReactNode> = {
     'AC': <CheckCircle size={16} className="text-emerald-500" />,
     'WA': <XCircle size={16} className="text-destructive" />,
-    'TLE': <Clock size={16} className="text-amber-500" />,
+    'TLE': <Clock size={16} className="text-yellow-600 dark:text-yellow-400" />,
     'MLE': <HardDrive size={16} className="text-amber-500" />,
     'OLE': <AlertCircle size={16} className="text-amber-500" />,
     'RE': <AlertCircle size={16} className="text-purple-500" />,
     'RTE': <AlertCircle size={16} className="text-purple-500" />,
-    'CE': <AlertCircle size={16} className="text-blue-500" />,
+    'CE': <AlertCircle size={16} className="text-purple-500" />,
     'IE': <AlertCircle size={16} className="text-zinc-500" />,
 };
 
