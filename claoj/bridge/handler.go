@@ -410,11 +410,17 @@ func afterAccepted(sub *models.Submission) {
 		if row, err := restriction.Active(db.DB, sub.UserID, restriction.KindNoRewards, time.Now()); err != nil {
 			log.Printf("bridge: no_rewards check for profile %d: %v", sub.UserID, err)
 		} else if row != nil {
-			if err := db.DB.Model(&models.Submission{}).Where("id = ?", sub.ID).
-				Update("is_archived", true).Error; err != nil {
-				log.Printf("bridge: archive restricted submission %d: %v", sub.ID, err)
-			} else if err := scoring.CalculateProfilePoints(db.DB, sub.UserID); err != nil {
-				log.Printf("bridge: points after archiving %d: %v", sub.ID, err)
+			// Only an AC made while the restriction runs loses its rewards: a
+			// rejudged older submission is not a new solve.
+			inWindow := !sub.Date.Before(row.StartsAt) &&
+				(row.EndsAt == nil || sub.Date.Before(*row.EndsAt))
+			if inWindow && sub.RejudgedDate == nil {
+				if err := db.DB.Model(&models.Submission{}).Where("id = ?", sub.ID).
+					Update("is_archived", true).Error; err != nil {
+					log.Printf("bridge: archive restricted submission %d: %v", sub.ID, err)
+				} else if err := scoring.CalculateProfilePoints(db.DB, sub.UserID); err != nil {
+					log.Printf("bridge: points after archiving %d: %v", sub.ID, err)
+				}
 			}
 		}
 	}
