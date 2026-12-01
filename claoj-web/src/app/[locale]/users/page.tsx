@@ -202,7 +202,7 @@ export default function UsersListPage({ initialRank = 'points' }: { initialRank?
                                                     </div>
                                                 )}
                                                 <div className="flex flex-col gap-1">
-                                                    <span data-name className="font-semibold text-lg group-hover/user:text-primary transition-colors">
+                                                    <span data-name className={cn("font-semibold text-lg group-hover/user:underline", getRankColor(user.rating))}>
                                                         {user.display_name || user.username}
                                                     </span>
                                                     <span className="text-xs font-mono text-muted-foreground">@{user.username}</span>

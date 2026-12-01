@@ -660,7 +660,7 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                                             <td className="px-8 py-8">
                                                 <div className="flex flex-col gap-0.5">
                                                     <div className="flex items-center gap-2">
-                                                        <Link href={`/user/${row.username}`} className="font-medium text-base hover:text-primary transition-colors">
+                                                        <Link href={`/user/${row.username}`} className={cn("font-medium text-base hover:underline", getRankColor(row.rating))}>
                                                             {row.username}
                                                         </Link>
                                                         {row.is_virtual && (

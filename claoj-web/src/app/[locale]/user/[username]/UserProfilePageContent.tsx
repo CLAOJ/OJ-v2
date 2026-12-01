@@ -79,7 +79,7 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
     const searchParams = useSearchParams();
     const [activeTab, setActiveTab] = useState<'solved' | 'rating' | 'about' | 'organizations' | 'blogs' | 'achievements'>(
         // Deep link from an unlock notification: /user/NAME?tab=achievements.
-        searchParams.get('tab') === 'achievements' ? 'achievements' : 'solved'
+        searchParams.get('tab') === 'achievements' ? 'achievements' : 'about'
     );
     const [ratingView, setRatingView] = useState<'chart' | 'table'>('chart');
     const [ppBreakdownOpen, setPpBreakdownOpen] = useState(false);
@@ -336,12 +336,12 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
                 {/* Tabs Navigation */}
                 <div className="flex bg-card border p-1 rounded-md shadow-sm sticky top-4 z-10 overflow-x-auto no-scrollbar whitespace-nowrap">
                     {[
+                        { id: 'about', label: t('about'), icon: Info },
                         { id: 'solved', label: t('solvedProblems'), icon: CheckCircle2 },
                         { id: 'rating', label: t('ratingHistory'), icon: TrendingUp },
                         { id: 'achievements', label: t('achievements'), icon: Award },
                         { id: 'blogs', label: t('blogs'), icon: Newspaper },
                         { id: 'organizations', label: t('organizations'), icon: Shield },
-                        { id: 'about', label: t('about'), icon: Info },
                     ].map((tab) => (
                         <button
                             key={tab.id}
