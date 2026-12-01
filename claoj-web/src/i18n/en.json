@@ -116,6 +116,7 @@
     "ticketCreate": { "title": "Send a report" }
   },
   "Navbar": {
+    "newAchievements": "{n, plural, one {# new achievement} other {# new achievements}}",
     "home": "Home",
     "problems": "Problems",
     "contests": "Contests",
@@ -781,6 +782,7 @@
     "userNoPostsDesc": "This user has not published any blog posts yet."
   },
   "achievements": {
+    "new": "New",
     "tab": "Achievements",
     "rarity": "{pct} of CLAOJ users have this",
     "hiddenRemaining": "{n} hidden achievements remaining — details revealed once unlocked",
@@ -793,6 +795,7 @@
     "cancel": "Cancel"
   },
   "Users": {
+    "newAchievementsBanner": "{n, plural, one {You have # new achievement — highlighted below.} other {You have # new achievements — highlighted below.}}",
     "title": "Users",
     "rank": "Rank",
     "username": "Username",

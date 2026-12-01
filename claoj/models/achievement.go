@@ -51,6 +51,8 @@ type UserAchievement struct {
 	UnlockedAt    time.Time `gorm:"column:unlocked_at;not null"`
 	LevelAt       time.Time `gorm:"column:level_at;not null"`
 	AwardedBy     *uint     `gorm:"column:awarded_by"`
+	// SeenAt is nil while the unlock or its latest level is new to the owner.
+	SeenAt *time.Time `gorm:"column:seen_at"`
 }
 
 func (UserAchievement) TableName() string { return "user_achievement" }

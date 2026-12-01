@@ -11,7 +11,8 @@ import { useAuth } from '@/components/providers/AuthProvider';
 import { Badge } from '@/components/ui/Badge';
 import { PaginationBar } from '@/components/ui/PaginationBar';
 import { buildHeatmapWeeks } from '@/lib/heatmap';
-import { use, useMemo, useState } from 'react';
+import { use, useEffect, useMemo, useState } from 'react';
+import { useMarkAchievementsSeen, useNewAchievements } from '@/hooks/useNewAchievements';
 import { useSearchParams } from 'next/navigation';
 import {
     User as UserIcon,
@@ -147,6 +148,25 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
             return res.data;
         }
     });
+
+    // The menu links here with ?tab=achievements even from this same page.
+    const tabParam = searchParams.get('tab');
+    const [lastTabParam, setLastTabParam] = useState(tabParam);
+    if (tabParam !== lastTabParam) {
+        setLastTabParam(tabParam);
+        if (tabParam === 'achievements') setActiveTab('achievements');
+    }
+
+    // Opening one's own Achievements tab claims what is new; the keys are kept
+    // so those badges stay highlighted for this visit.
+    const isOwner = !!viewer && !!user && viewer.username === user.username;
+    const { data: newAchievements } = useNewAchievements(isOwner);
+    const markSeen = useMarkAchievementsSeen();
+    useEffect(() => {
+        if (!isOwner || activeTab !== 'achievements' || !newAchievements?.count || markSeen.isPending) return;
+        markSeen.mutate(newAchievements.keys);
+    }, [isOwner, activeTab, newAchievements, markSeen]);
+    const claimedKeys = markSeen.variables ?? [];
 
     const { data: achievements, isLoading: achievementsLoading } = useQuery({
         queryKey: ['user', username, 'achievements'],
@@ -528,12 +548,17 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
                                             </Badge>
                                         )}
                                     </h3>
+                                    {claimedKeys.length > 0 && (
+                                        <p className="mb-4 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm font-medium text-amber-700 dark:text-amber-300">
+                                            {t('newAchievementsBanner', { n: claimedKeys.length })}
+                                        </p>
+                                    )}
                                     {achievementsLoading ? (
                                         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
                                             {Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-24 w-full rounded-md" />)}
                                         </div>
                                     ) : achievements ? (
-                                        <AchievementGrid items={achievements.items} hiddenRemaining={achievements.hidden_remaining} />
+                                        <AchievementGrid items={achievements.items} hiddenRemaining={achievements.hidden_remaining} newKeys={claimedKeys} />
                                     ) : (
                                         <p className="text-center text-muted-foreground italic py-12">{t('noProblemsSolved')}</p>
                                     )}

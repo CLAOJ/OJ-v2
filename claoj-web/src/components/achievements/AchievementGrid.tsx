@@ -12,7 +12,7 @@ function levelLabel(item: AchievementItem): string {
 }
 
 /** Badge grid: unlocked in colour, locked greyed with a progress bar. */
-export function AchievementGrid({ items, hiddenRemaining }: { items: AchievementItem[]; hiddenRemaining: number }) {
+export function AchievementGrid({ items, hiddenRemaining, newKeys = [] }: { items: AchievementItem[]; hiddenRemaining: number; newKeys?: string[] }) {
     const t = useTranslations('achievements');
 
     return (
@@ -26,6 +26,7 @@ export function AchievementGrid({ items, hiddenRemaining }: { items: Achievement
                     {items.map((item) => {
                         const Icon = achievementIcon(item.icon);
                         const unlocked = item.level > 0;
+                        const isNew = unlocked && newKeys.includes(item.key);
                         const next = item.next_threshold;
                         const progress = next && next > 0 ? Math.min(100, Math.round((item.value / next) * 100)) : 100;
                         const rare = isRare(item.rarity);
@@ -38,7 +39,8 @@ export function AchievementGrid({ items, hiddenRemaining }: { items: Achievement
                                 title={byLevel}
                                 className={cn(
                                     'flex gap-3 rounded-md border p-3 transition-colors',
-                                    unlocked ? 'bg-card' : 'bg-muted/20 opacity-70'
+                                    unlocked ? 'bg-card' : 'bg-muted/20 opacity-70',
+                                    isNew && 'ring-2 ring-amber-500 ring-offset-1 ring-offset-background'
                                 )}
                                 style={unlocked ? { borderColor: item.colour } : undefined}
                             >
@@ -54,6 +56,11 @@ export function AchievementGrid({ items, hiddenRemaining }: { items: Achievement
                                         {item.levels.length > 0 && unlocked && (
                                             <span className="text-xs font-bold tabular-nums" style={{ color: item.colour }}>
                                                 {levelLabel(item)}
+                                            </span>
+                                        )}
+                                        {isNew && (
+                                            <span className="rounded bg-amber-500 px-1.5 py-0.5 text-[10px] font-bold uppercase text-white">
+                                                {t('new')}
                                             </span>
                                         )}
                                     </div>
