@@ -138,6 +138,11 @@ export function getRankColor(rating: number | null | undefined): string {
     return ratingTier(rating).text;
 }
 
+/** Light/dark text colours per rating tier, for CSS outside Tailwind (NameStyles). */
+export function ratingTierColors(): { light: string; dark: string }[] {
+    return RATING_TIERS.map(t => ({ light: t.hex, dark: t.text.match(/dark:text-\[(#[0-9a-f]+)\]/i)![1] }));
+}
+
 export function getRankBadgeColor(rating: number | null | undefined): string {
     return ratingTier(rating).bg;
 }

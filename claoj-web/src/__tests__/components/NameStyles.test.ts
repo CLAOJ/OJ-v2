@@ -26,4 +26,17 @@ describe('nameStylesCss', () => {
         expect(css({ underline: true })).toContain('text-decoration:underline!important');
         expect(css({ underline: true, strike: true })).toContain('text-decoration:underline line-through!important');
     });
+
+    it('colours rated users by tier, light and dark, below a rank colour', () => {
+        const css = nameStylesCss({
+            styles: { staff: { color: '#ff888a', bold: false, strike: false, prefix: '' } },
+            users: { alice: 'staff' },
+            ratings: { alice: 2000, bob: 1500 },
+        });
+        expect(css).toContain(':root{--rating-0:#737373');
+        expect(css).toContain('.dark{--rating-0:#a89f92');
+        expect(css).toMatch(/a\[href\$="\/user\/bob"\][^{]*\{color:var\(--rating-2\)\}/);
+        // The rank colour is !important and comes later, so it wins for alice.
+        expect(css.indexOf('color:#ff888a!important')).toBeGreaterThan(css.indexOf('var(--rating-'));
+    });
 });

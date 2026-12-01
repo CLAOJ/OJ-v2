@@ -638,6 +638,7 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                                                         {p.label}
                                                     </Link>
                                                 ) : p.label}
+                                                <div className="mt-0.5 text-[11px] font-normal tabular-nums opacity-70">{p.points}</div>
                                             </th>
                                         ))}
                                         <th className="px-10 py-6 text-xs font-medium text-muted-foreground text-center">{t('window')}</th>
