@@ -391,20 +391,32 @@ WHERE s.id IN ? AND s.result = 'AC'`, ids).Scan(&probs).Error; err != nil {
 	for i, p := range probs {
 		problemIDs[i] = p.ProblemID
 	}
+	// judge_problem.ac_rate is stale on v2 (0 on problems with ACs), so the
+	// rate is computed live: AC submissions / all submissions, archived excluded.
 	var counts []struct {
 		ProblemID uint
 		N         int
+		Rate      float64
 	}
-	if err := database.Raw(`SELECT problem_id, COUNT(DISTINCT user_id) AS n FROM judge_submission
-WHERE problem_id IN ? AND result = 'AC' AND is_archived = 0 GROUP BY problem_id`, problemIDs).
+	if err := database.Raw(`SELECT problem_id,
+  COUNT(DISTINCT CASE WHEN result = 'AC' THEN user_id END) AS n,
+  SUM(CASE WHEN result = 'AC' THEN 1 ELSE 0 END) * 1.0 / COUNT(*) AS rate
+FROM judge_submission WHERE problem_id IN ? AND is_archived = 0 GROUP BY problem_id`, problemIDs).
 		Scan(&counts).Error; err != nil {
 		return nil, err
 	}
 	solvers := map[uint]int{}
+	rate := map[uint]float64{}
 	for _, c := range counts {
 		solvers[c.ProblemID] = c.N
+		rate[c.ProblemID] = c.Rate
 	}
+	// Lowest AC rate first (points do not track difficulty here);
+	// fewest solvers breaks ties.
 	sort.Slice(probs, func(i, j int) bool {
+		if rate[probs[i].ProblemID] != rate[probs[j].ProblemID] {
+			return rate[probs[i].ProblemID] < rate[probs[j].ProblemID]
+		}
 		if solvers[probs[i].ProblemID] != solvers[probs[j].ProblemID] {
 			return solvers[probs[i].ProblemID] < solvers[probs[j].ProblemID]
 		}

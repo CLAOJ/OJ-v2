@@ -150,6 +150,36 @@ func TestAdminBurst_DetailReferencePlan(t *testing.T) {
 	require.Equal(t, 2, resp.LLMCalls, "only the uncached problem costs two calls")
 }
 
+func TestBurstRefPlan_LowestACRateFirst(t *testing.T) {
+	_, target := setupAdminBurstDB(t)
+	other := seedRestrictionUser(t, "burst-rate-other", false)
+	lang := models.Language{Key: "CPP17", Name: "C++17", CommonName: "C++", Ace: "c_cpp",
+		Pygments: "cpp", Template: "int main(){}", Extension: "cpp"}
+	require.NoError(t, db.DB.Create(&lang).Error)
+	now := time.Now()
+	var ids []uint
+	waOf := map[uint]int{}
+	// One AC each plus n WAs: AC rate 1/(n+1). The stored ac_rate stays 0
+	// everywhere, so only the live rate can order these.
+	for i, n := range []int{0, 5, 1, 4, 3, 9} {
+		p := burstProblem(t, fmt.Sprintf("burstrate%d", i))
+		waOf[p.ID] = n
+		ids = append(ids, burstAC(t, target.ID, p.ID, lang.ID, now.Add(time.Duration(i)*time.Second)).ID)
+		for k := 0; k < n; k++ {
+			wa := "WA"
+			require.NoError(t, db.DB.Omit(clause.Associations).Create(&models.Submission{UserID: other.ID,
+				ProblemID: p.ID, LanguageID: lang.ID, Date: now, Status: "D", Result: &wa}).Error)
+		}
+	}
+	plan, err := burstRefPlan(db.DB, ids, 5)
+	require.NoError(t, err)
+	var got []int
+	for _, r := range plan {
+		got = append(got, waOf[r.ProblemID])
+	}
+	require.Equal(t, []int{9, 5, 4, 3, 1}, got)
+}
+
 func TestAdminBurst_Decision(t *testing.T) {
 	admin, target := setupAdminBurstDB(t)
 	flag := createBurstFlag(t, target.ID, 2, "open", nil)
