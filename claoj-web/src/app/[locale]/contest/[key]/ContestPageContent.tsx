@@ -701,7 +701,7 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                                                 </div>
                                             </td>
                                             <td className="px-8 py-8 text-center font-semibold text-primary text-xl tracking-tighter">
-                                                {Math.round(row.score)}
+                                                {row.score}
                                             </td>
                                             {row.breakdown.map((b, i) => {
                                             const problemCode = ranking?.problems[i]?.code;
@@ -842,7 +842,7 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                                                 </div>
                                             </td>
                                             <td className="px-6 py-4 text-center font-semibold text-primary">
-                                                {Math.round(row.score)}
+                                                {row.score}
                                             </td>
                                             <td className="px-6 py-4 text-center font-mono text-xs text-muted-foreground">
                                                 {formatClock(row.cumtime)}
