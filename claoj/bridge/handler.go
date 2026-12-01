@@ -8,6 +8,7 @@ import (
 
 	"github.com/CLAOJ/claoj/achievement"
 	v2 "github.com/CLAOJ/claoj/api/v2"
+	"github.com/CLAOJ/claoj/burst"
 	"github.com/CLAOJ/claoj/contest_format"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
@@ -450,4 +451,6 @@ func afterAccepted(sub *models.Submission) {
 	}, true); err != nil {
 		log.Printf("bridge: achievement check for profile %d: %v", sub.UserID, err)
 	}
+	// Last: the burst flag only observes, and a failure must not affect grading.
+	burst.MaybeEnqueue(db.DB, sub, time.Now())
 }
