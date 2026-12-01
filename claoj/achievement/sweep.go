@@ -33,15 +33,25 @@ func countActiveProfiles(db *gorm.DB) (int, error) {
 	return int(n), err
 }
 
-// Sweep runs from the hourly loop: it backfills on the first run, checks the
+// backfillDoneKey marks a finished backfill. Not "user_achievement is empty":
+// live events write rows before the first sweep, and a restart can cut a
+// backfill short; both used to leave it never run.
+const backfillDoneKey = "achievement_backfill_done"
+
+func backfillDone(db *gorm.DB) bool {
+	var cfg models.MiscConfig
+	return db.Where("`key` = ?", backfillDoneKey).First(&cfg).Error == nil && cfg.Value == "1"
+}
+
+// Sweep runs from the hourly loop: it backfills until one run finishes, checks the
 // contests that ended since lastRun, and refreshes the rarity holders cache.
 func Sweep(db *gorm.DB, now, lastRun time.Time) error {
-	var rows int64
-	if err := db.Model(&models.UserAchievement{}).Count(&rows).Error; err != nil {
-		return err
-	}
-	if rows == 0 {
+	if !backfillDone(db) {
 		if err := Backfill(db); err != nil {
+			return err
+		}
+		if err := db.Where(models.MiscConfig{Key: backfillDoneKey}).
+			Assign(models.MiscConfig{Value: "1"}).FirstOrCreate(&models.MiscConfig{}).Error; err != nil {
 			return err
 		}
 	}
