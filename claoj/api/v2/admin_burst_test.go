@@ -1,6 +1,7 @@
 package v2
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/CLAOJ/claoj/achievement"
 	"github.com/CLAOJ/claoj/db"
+	"github.com/CLAOJ/claoj/jobs"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm/clause"
@@ -203,4 +205,63 @@ func TestAdminBurst_ArchiveStripsPointsAndBadges(t *testing.T) {
 		Where("user_achievement.user_id = ? AND achievement.`key` = ?", rival.ID, "pioneer").
 		Count(&pioneer).Error)
 	require.Equal(t, int64(1), pioneer, "the next real solver gets pioneer")
+}
+type noopGen struct{}
+
+func (noopGen) Generate(context.Context, jobs.GenerateInput) (string, error) {
+	return "int main(){}", nil
+}
+func (noopGen) Model() string { return "fake-model" }
+
+func TestReferenceCheck_NoLLM(t *testing.T) {
+	admin, target := setupAdminBurstDB(t)
+	flag := createBurstFlag(t, target.ID, 1, "open", nil)
+	oldGen := jobs.BurstGenerator
+	jobs.BurstGenerator = func() jobs.Generator { return nil }
+	t.Cleanup(func() { jobs.BurstGenerator = oldGen })
+
+	w := callAdmin(t, adminRouter(userIDOf(t, admin.ID), http.MethodPost, "/admin/burst-flag/:id/reference-check", AdminBurstFlagReferenceCheck),
+		http.MethodPost, "/admin/burst-flag/"+strconv.Itoa(int(flag.ID))+"/reference-check", "")
+	require.Equal(t, http.StatusConflict, w.Code, w.Body.String())
+	var body struct{ Error string `json:"error"` }
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+	require.Equal(t, "llm_not_configured", body.Error)
+	var got models.BurstFlag
+	require.NoError(t, db.DB.First(&got, flag.ID).Error)
+	require.Equal(t, "none", got.ReferenceStatus)
+}
+
+func TestReferenceCheck_CapsProblems(t *testing.T) {
+	admin, target := setupAdminBurstDB(t)
+	lang := models.Language{Key: "CPP17", Name: "C++17", CommonName: "C++", Ace: "c_cpp",
+		Pygments: "cpp", Template: "int main(){}", Extension: "cpp"}
+	require.NoError(t, db.DB.Create(&lang).Error)
+	now := time.Now()
+	var ids []uint
+	var problemIDs []uint
+	for i := 0; i < 6; i++ {
+		p := burstProblem(t, fmt.Sprintf("burstcap%d", i))
+		ids = append(ids, burstAC(t, target.ID, p.ID, lang.ID, now.Add(time.Duration(i)*time.Second)).ID)
+		problemIDs = append(problemIDs, p.ID)
+	}
+	flag := createBurstFlag(t, target.ID, 1, "open", ids)
+
+	oldGen := jobs.BurstGenerator
+	jobs.BurstGenerator = func() jobs.Generator { return noopGen{} }
+	t.Cleanup(func() { jobs.BurstGenerator = oldGen })
+	var enqueued []uint
+	oldEnq := jobs.EnqueueBurstReference
+	jobs.EnqueueBurstReference = func(_ uint, chosen []uint) error { enqueued = chosen; return nil }
+	t.Cleanup(func() { jobs.EnqueueBurstReference = oldEnq })
+
+	body, err := json.Marshal(map[string]any{"problem_ids": problemIDs})
+	require.NoError(t, err)
+	w := callAdmin(t, adminRouter(userIDOf(t, admin.ID), http.MethodPost, "/admin/burst-flag/:id/reference-check", AdminBurstFlagReferenceCheck),
+		http.MethodPost, "/admin/burst-flag/"+strconv.Itoa(int(flag.ID))+"/reference-check", string(body))
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	require.Len(t, enqueued, 5, "at most BURST_REF_MAX_PROBLEMS are accepted")
+
+	var got models.BurstFlag
+	require.NoError(t, db.DB.First(&got, flag.ID).Error)
+	require.Equal(t, "running", got.ReferenceStatus)
 }

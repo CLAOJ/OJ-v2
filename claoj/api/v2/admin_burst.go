@@ -237,6 +237,86 @@ func AdminBurstFlagArchive(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"success": true})
 }
 
+// AdminBurstFlagReferenceCheck - POST /admin/burst-flag/:id/reference-check
+func AdminBurstFlagReferenceCheck(c *gin.Context) {
+	flag, ok := loadBurstFlag(c)
+	if !ok {
+		return
+	}
+	if flag.ReferenceStatus == "running" {
+		c.JSON(http.StatusConflict, apiUserError("a reference check is already running"))
+		return
+	}
+	if jobs.BurstGenerator() == nil {
+		c.JSON(http.StatusConflict, gin.H{"error": "llm_not_configured"})
+		return
+	}
+	var input struct {
+		ProblemIDs []uint `json:"problem_ids"`
+	}
+	if c.Request.ContentLength > 0 {
+		if err := c.ShouldBindJSON(&input); err != nil {
+			c.JSON(http.StatusBadRequest, apiBindError(err))
+			return
+		}
+	}
+	ids := burstIDs(flag.SubmissionIDs)
+	plan, err := burstRefPlan(db.DB, ids, 0)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return
+	}
+	allowed := map[uint]bool{}
+	var order []uint
+	for _, r := range plan {
+		if !allowed[r.ProblemID] {
+			allowed[r.ProblemID] = true
+			order = append(order, r.ProblemID)
+		}
+	}
+	var chosen []uint
+	if len(input.ProblemIDs) > 0 {
+		for _, id := range input.ProblemIDs {
+			if allowed[id] && !containsUint(chosen, id) {
+				chosen = append(chosen, id)
+			}
+		}
+	} else {
+		chosen = order
+	}
+	if max := burst.RefMaxProblems(); len(chosen) > max {
+		chosen = chosen[:max]
+	}
+	if len(chosen) == 0 {
+		c.JSON(http.StatusBadRequest, apiUserError("no problems to check"))
+		return
+	}
+	if err := db.DB.Model(&models.BurstFlag{}).Where("id = ?", flag.ID).Updates(map[string]any{
+		"reference_status": "running", "reference_report": "",
+	}).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return
+	}
+	if err := jobs.EnqueueBurstReference(flag.ID, chosen); err != nil {
+		raw, _ := json.Marshal(map[string]string{"error": err.Error()})
+		db.DB.Model(&models.BurstFlag{}).Where("id = ?", flag.ID).Updates(map[string]any{
+			"reference_status": "failed", "reference_report": string(raw),
+		})
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"success": true})
+}
+
+func containsUint(ids []uint, id uint) bool {
+	for _, have := range ids {
+		if have == id {
+			return true
+		}
+	}
+	return false
+}
+
 func loadBurstFlag(c *gin.Context) (models.BurstFlag, bool) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 32)
 	if err != nil {

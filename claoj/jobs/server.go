@@ -53,6 +53,7 @@ func StartWorker() {
 	mux.HandleFunc(TypeUserExport, HandleUserExportTask)
 	mux.HandleFunc(TypeContestMoss, HandleContestMossTask)
 	mux.HandleFunc(TypeBurstScore, HandleBurstScoreTask)
+	mux.HandleFunc(TypeBurstReference, HandleBurstReferenceTask)
 
 	log.Println("jobs: Starting Asynq background worker")
 	if err := srv.Run(mux); err != nil {
