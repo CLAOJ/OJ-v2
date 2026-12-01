@@ -17,6 +17,15 @@ export function wrapSelection(value: string, start: number, end: number, before:
     };
 }
 
+/** Wraps the selection in a fenced code block. A fence only counts at the
+ * start of a line, so line breaks are added around it when the selection
+ * starts or ends mid-line. */
+export function wrapCodeBlock(value: string, start: number, end: number, lang: string, placeholder: string): Edit {
+    const before = (start > 0 && value[start - 1] !== '\n' ? '\n' : '') + '```' + lang + '\n';
+    const after = '\n```' + (end < value.length && value[end] !== '\n' ? '\n' : '');
+    return wrapSelection(value, start, end, before, after, placeholder);
+}
+
 /** Prefixes every line touched by the selection (`> `, `- `, `1. `, `### `). */
 export function prefixLines(value: string, start: number, end: number, prefix: string | ((i: number) => string)): Edit {
     const lineStart = value.lastIndexOf('\n', start - 1) + 1;

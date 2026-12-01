@@ -1,4 +1,4 @@
-import { insertText, prefixLines, wrapSelection } from '@/lib/markdownEdit';
+import { insertText, prefixLines, wrapCodeBlock, wrapSelection } from '@/lib/markdownEdit';
 
 describe('markdownEdit', () => {
     it('wraps the selection and keeps it selected', () => {
@@ -19,5 +19,13 @@ describe('markdownEdit', () => {
 
     it('inserts text at the cursor', () => {
         expect(insertText('ab', 1, 1, 'X')).toEqual({ value: 'aXb', start: 2, end: 2 });
+    });
+
+    it('puts a code fence on its own lines', () => {
+        const mid = wrapCodeBlock('see x here', 4, 5, 'cpp', 'code');
+        expect(mid.value).toBe('see \n```cpp\nx\n```\n here');
+        expect(mid.value.slice(mid.start, mid.end)).toBe('x');
+        expect(wrapCodeBlock('', 0, 0, 'cpp', 'code').value).toBe('```cpp\ncode\n```');
+        expect(wrapCodeBlock('a\n\nb', 2, 2, 'cpp', 'code').value).toBe('a\n```cpp\ncode\n```\nb');
     });
 });
