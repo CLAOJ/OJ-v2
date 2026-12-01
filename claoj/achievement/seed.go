@@ -182,3 +182,46 @@ func seedPermission(db *gorm.DB) error {
 		Codename:      permissionCodename,
 	}).Error
 }
+
+// regradeOnce sets every holder of a builtin to the level its rule gives now,
+// lowering or removing (with its featured slot) as well as raising. It is for
+// a rule that came to count less; doneKey makes it run once.
+func regradeOnce(db *gorm.DB, key, doneKey string) error {
+	var done models.MiscConfig
+	if db.Where("`key` = ?", doneKey).Limit(1).Find(&done); done.Value == "1" {
+		return nil
+	}
+	var a models.Achievement
+	if err := db.Where("`key` = ?", key).First(&a).Error; err != nil {
+		return err
+	}
+	r := ruleFor(a)
+	var holders []models.UserAchievement
+	if err := db.Where("achievement_id = ?", a.ID).Find(&holders).Error; err != nil {
+		return err
+	}
+	for _, h := range holders {
+		value, err := r.Value(db, h.UserID, a)
+		if err != nil {
+			return err
+		}
+		level := levelFor(a.Thresholds(), value)
+		switch {
+		case level <= 0:
+			err = db.Transaction(func(tx *gorm.DB) error {
+				if err := tx.Delete(&models.UserAchievement{}, h.ID).Error; err != nil {
+					return err
+				}
+				return tx.Where("user_id = ? AND achievement_id = ?", h.UserID, a.ID).
+					Delete(&models.FeaturedAchievement{}).Error
+			})
+		case level != h.Level:
+			err = db.Model(&models.UserAchievement{}).Where("id = ?", h.ID).Update("level", level).Error
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return db.Where(models.MiscConfig{Key: doneKey}).Assign(models.MiscConfig{Value: "1"}).
+		FirstOrCreate(&models.MiscConfig{}).Error
+}
