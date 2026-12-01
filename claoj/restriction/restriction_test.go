@@ -127,6 +127,30 @@ func TestSync_OverlapKeepsMuteUntilLastEnds(t *testing.T) {
 	require.Equal(t, "user", p.DisplayRank)
 }
 
+func TestSync_SubmitOnlyDoesNotMute(t *testing.T) {
+	database := setupTestDB(t)
+	profileID, _ := newProfile(t, database, "submitter")
+
+	mustIssue(t, database, IssueInput{ProfileID: profileID, Kind: KindSubmit, Reason: "AI pastes"}, base)
+
+	p, u := loadProfile(t, database, profileID)
+	require.False(t, p.Mute, "a submit restriction blocks submissions, not comments")
+	require.True(t, u.IsActive)
+	require.Equal(t, "restricted", p.DisplayRank)
+}
+
+func TestSync_PostOnlyDoesNotMute(t *testing.T) {
+	database := setupTestDB(t)
+	profileID, _ := newProfile(t, database, "poster")
+
+	mustIssue(t, database, IssueInput{ProfileID: profileID, Kind: KindPost, Reason: "spam posts"}, base)
+
+	p, u := loadProfile(t, database, profileID)
+	require.False(t, p.Mute, "a post restriction blocks post creation, not comments")
+	require.True(t, u.IsActive)
+	require.Equal(t, "restricted", p.DisplayRank)
+}
+
 func TestSync_LeavesUnownedFlagsAlone(t *testing.T) {
 	database := setupTestDB(t)
 	profileID, userID := newProfile(t, database, "deleted")

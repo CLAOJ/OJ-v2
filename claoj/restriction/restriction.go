@@ -154,15 +154,19 @@ func Sync(db *gorm.DB, profileID uint, now time.Time) error {
 	}
 	want := map[string]any{}
 	var full *models.UserRestriction
-	partial := false
+	mute := false
+	restrictedRank := false
 	for i := range rows {
 		switch rows[i].Kind {
 		case KindFull:
 			if full == nil || (full.EndsAt != nil && rows[i].EndsAt == nil) {
 				full = &rows[i]
 			}
-		case KindComment, KindSubmit, KindContest, KindPost:
-			partial = true
+		case KindComment:
+			mute = true
+			restrictedRank = true
+		case KindSubmit, KindContest, KindPost:
+			restrictedRank = true
 		}
 	}
 	if full != nil {
@@ -174,8 +178,10 @@ func Sync(db *gorm.DB, profileID uint, now time.Time) error {
 			want["ban_reason"] = full.Reason
 		}
 	}
-	if partial {
+	if mute {
 		want["mute"] = true
+	}
+	if restrictedRank {
 		if _, ok := want["display_rank"]; !ok {
 			want["display_rank"] = "restricted"
 		}
