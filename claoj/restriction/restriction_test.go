@@ -230,32 +230,42 @@ func TestIssue_PermanentFullRevokesSessions(t *testing.T) {
 
 func TestExpireDue_ContinuesPastFailingRow(t *testing.T) {
 	database := setupTestDB(t)
-	failingID, failingUser := newProfile(t, database, "failing")
+	unliftableID, _ := newProfile(t, database, "unliftable")
+	unnotifiedID, unnotifiedUser := newProfile(t, database, "unnotified")
 	okID, okUser := newProfile(t, database, "healthy")
 
 	ends := base.Add(time.Hour)
-	mustIssue(t, database, IssueInput{ProfileID: failingID, Kind: KindComment, Reason: "spam", EndsAt: &ends}, base)
+	mustIssue(t, database, IssueInput{ProfileID: unliftableID, Kind: KindComment, Reason: "spam", EndsAt: &ends}, base)
+	mustIssue(t, database, IssueInput{ProfileID: unnotifiedID, Kind: KindComment, Reason: "spam", EndsAt: &ends}, base)
 	mustIssue(t, database, IssueInput{ProfileID: okID, Kind: KindComment, Reason: "spam", EndsAt: &ends}, base)
-	// The ending notification for one profile cannot be written.
+
+	// Row 1 cannot be lifted, so its transaction fails; row 2 lifts but its
+	// ending notification cannot be written; row 3 is healthy.
+	require.NoError(t, database.Exec(
+		"CREATE TRIGGER fail_lift BEFORE UPDATE ON user_restriction WHEN OLD.id = 1 BEGIN SELECT RAISE(ABORT, 'boom'); END").Error)
 	require.NoError(t, database.Exec(fmt.Sprintf(
 		"CREATE TRIGGER fail_notify BEFORE INSERT ON notification WHEN NEW.user_id = %d BEGIN SELECT RAISE(ABORT, 'boom'); END",
-		failingUser)).Error)
+		unnotifiedUser)).Error)
 
 	n, err := ExpireDue(database, ends)
 	require.NoError(t, err, "a failing row must not stop the sweep")
-	require.Equal(t, 2, n, "both rows still ended")
+	require.Equal(t, 2, n, "two rows ended")
 
 	var rows []models.UserRestriction
 	require.NoError(t, database.Order("id ASC").Find(&rows).Error)
-	require.Len(t, rows, 2)
-	for _, row := range rows {
-		require.NotNil(t, row.LiftedAt)
-	}
-	for _, id := range []uint{failingID, okID} {
+	require.Len(t, rows, 3)
+	require.Nil(t, rows[0].LiftedAt, "the failing transaction rolled back")
+	require.NotNil(t, rows[1].LiftedAt)
+	require.NotNil(t, rows[2].LiftedAt)
+
+	p, _ := loadProfile(t, database, unliftableID)
+	require.True(t, p.Mute, "the row that could not end keeps its flags")
+	for _, id := range []uint{unnotifiedID, okID} {
 		p, _ := loadProfile(t, database, id)
 		require.False(t, p.Mute, "flags are restored before the notification")
 	}
 	require.Equal(t, int64(1), countNotifications(t, database, okUser, "restrictionEnded"))
+	require.Zero(t, countNotifications(t, database, unnotifiedUser, "restrictionEnded"))
 }
 
 func TestExpireDue_NotifiesAndCounts(t *testing.T) {
