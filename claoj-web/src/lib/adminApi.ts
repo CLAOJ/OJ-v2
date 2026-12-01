@@ -14,6 +14,8 @@ import type {
     AdminJudgeUpdateRequest,
     AdminJudgeCreateRequest,
     AdminUserCreateRequest,
+    AdminRestriction,
+    AdminRestrictionCreateRequest,
     AdminOrganizationDetail,
     AdminClassListResponse,
     AdminClassDetail,
@@ -233,6 +235,16 @@ export const adminUserApi = {
 
     unban: (id: number) =>
         api.post(`/admin/user/${id}/unban`),
+
+    /** Restrictions of one profile, newest first (judge.restrict_user). */
+    listRestrictions: (id: number) =>
+        api.get<{ data: AdminRestriction[] }>(`/admin/user/${id}/restrictions`),
+
+    createRestriction: (id: number, data: AdminRestrictionCreateRequest) =>
+        api.post<AdminRestriction>(`/admin/user/${id}/restrictions`, data),
+
+    liftRestriction: (restrictionId: number) =>
+        api.post<{ success: boolean }>(`/admin/restriction/${restrictionId}/lift`),
 
     /** Superuser only: open an impersonated session as judge_profile id. */
     impersonate: (id: number) =>

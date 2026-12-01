@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useTranslations } from 'next-intl';
+import { useTranslations, useLocale } from 'next-intl';
 import { toast } from 'sonner';
 import {
     adminUserApi,
@@ -20,7 +20,10 @@ import {
     type UserEditorForm,
     type UserEditorTab,
 } from '@/lib/adminUser';
-import type { AdminUserDetail } from '@/types';
+import type { AdminUserDetail, AdminRestriction } from '@/types';
+import { useAuth } from '@/components/providers/AuthProvider';
+import { defaultPreset, endsAtFor, type DurationPreset } from '@/lib/restrictionDurations';
+import type { RestrictionKind } from '@/lib/restriction';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { Input } from '@/components/ui/Input';
@@ -87,6 +90,8 @@ function UserEditorBody({ detail, viewer, onClose }: UserEditorBodyProps) {
 
     const isSelf = !!viewer.username && viewer.username === detail.username;
     const guard = userFlagGuard(isSelf, viewer.isSuperuser);
+    const { user: viewerUser } = useAuth();
+    const canRestrict = !!viewerUser?.is_superuser || (viewerUser?.permissions ?? []).includes('judge.restrict_user');
     const readOnly = isReadOnlyTarget(detail, viewer);
     const tabs = visibleUserEditorTabs(viewer.isSuperuser);
     const activeTab = tabs.includes(tab) ? tab : 'identity';
@@ -399,6 +404,8 @@ function UserEditorBody({ detail, viewer, onClose }: UserEditorBodyProps) {
                                     onChange={(v) => setForm({ ...form, is_unlisted: v })}
                                 />
                             </div>
+
+                            {canRestrict && <RestrictionsSection userId={detail.id} />}
                         </div>
                     )}
 
@@ -443,6 +450,129 @@ function UserEditorBody({ detail, viewer, onClose }: UserEditorBodyProps) {
                 )}
             </DialogFooter>
         </>
+    );
+}
+
+const RESTRICTION_KINDS: RestrictionKind[] = [
+    'warning', 'submit', 'contest', 'comment', 'post', 'no_rewards', 'full',
+];
+const DURATION_PRESETS: DurationPreset[] = ['24h', '3d', '7d', '30d', 'custom', 'permanent'];
+
+/**
+ * Active restrictions with Lift, the history, and the add form. Only rendered
+ * for a viewer holding judge.restrict_user (or a superuser).
+ */
+function RestrictionsSection({ userId }: { userId: number }) {
+    const t = useTranslations('Restriction');
+    const ta = useTranslations('Restriction.admin');
+    const locale = useLocale();
+    const queryClient = useQueryClient();
+    const [kind, setKind] = useState<RestrictionKind>('submit');
+    const [preset, setPreset] = useState<DurationPreset>('7d');
+    const [custom, setCustom] = useState('');
+    const [reason, setReason] = useState('');
+
+    const { data: rows = [] } = useQuery({
+        queryKey: ['admin-restrictions', userId],
+        queryFn: async () => (await adminUserApi.listRestrictions(userId)).data.data,
+    });
+    const refresh = () => queryClient.invalidateQueries({ queryKey: ['admin-restrictions', userId] });
+
+    const create = useMutation({
+        mutationFn: () => adminUserApi.createRestriction(userId, {
+            kind,
+            reason: reason.trim(),
+            ends_at: endsAtFor(preset, new Date(), custom ? new Date(custom) : undefined),
+        }),
+        onSuccess: () => {
+            toast.success(ta('created'));
+            setReason('');
+            refresh();
+        },
+        onError: (error) => toast.error(adminErrorMessage(error, ta('createError'))),
+    });
+    const lift = useMutation({
+        mutationFn: (id: number) => adminUserApi.liftRestriction(id),
+        onSuccess: () => {
+            toast.success(ta('lifted'));
+            refresh();
+        },
+        onError: (error) => toast.error(adminErrorMessage(error, ta('liftError'))),
+    });
+
+    const fmt = (iso: string) => new Date(iso).toLocaleDateString(locale, { dateStyle: 'medium' });
+    const line = (r: AdminRestriction) => [
+        t(`kinds.${r.kind}`),
+        r.reason,
+        r.ends_at ? ta('ended', { date: fmt(r.ends_at) }) : ta('forever'),
+        r.issuer ? ta('issuer', { username: r.issuer }) : '',
+    ].filter(Boolean).join(' · ');
+    const active = rows.filter((r) => r.active);
+    const history = rows.filter((r) => !r.active);
+
+    return (
+        <section className="space-y-3 rounded-md border p-3">
+            <h3 className="text-sm font-semibold">{ta('section')}</h3>
+            <div className="space-y-1">
+                <p className="text-xs font-medium text-muted-foreground">{ta('active')}</p>
+                {active.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">{ta('none')}</p>
+                ) : active.map((r) => (
+                    <div key={r.id} className="flex items-center justify-between gap-3 border-b py-1 text-sm last:border-0">
+                        <span className="min-w-0">{line(r)}</span>
+                        <Button variant="outline" size="sm" disabled={lift.isPending} onClick={() => lift.mutate(r.id)}>
+                            {ta('lift')}
+                        </Button>
+                    </div>
+                ))}
+            </div>
+            {history.length > 0 && (
+                <div className="space-y-1">
+                    <p className="text-xs font-medium text-muted-foreground">{ta('history')}</p>
+                    {history.map((r) => (
+                        <div key={r.id} className="text-sm text-muted-foreground">
+                            {line(r)}
+                            {r.lifted_at && ` · ${ta('endedAt', { date: fmt(r.lifted_at) })}`}
+                        </div>
+                    ))}
+                </div>
+            )}
+            <div className="grid grid-cols-1 gap-2 md:grid-cols-4">
+                <Field id="restriction-kind" label={ta('kind')}>
+                    <Select
+                        id="restriction-kind"
+                        value={kind}
+                        onChange={(e) => {
+                            const next = e.target.value as RestrictionKind;
+                            setKind(next);
+                            setPreset(defaultPreset(next));
+                        }}
+                    >
+                        {RESTRICTION_KINDS.map((k) => <option key={k} value={k}>{t(`kinds.${k}`)}</option>)}
+                    </Select>
+                </Field>
+                <Field id="restriction-duration" label={ta('duration')}>
+                    <Select
+                        id="restriction-duration"
+                        value={preset}
+                        onChange={(e) => setPreset(e.target.value as DurationPreset)}
+                    >
+                        {DURATION_PRESETS.map((p) => <option key={p} value={p}>{ta(`presets.${p}`)}</option>)}
+                    </Select>
+                </Field>
+                {preset === 'custom' && (
+                    <Field id="restriction-date" label={ta('customDate')}>
+                        <Input id="restriction-date" type="date" value={custom} onChange={(e) => setCustom(e.target.value)} />
+                    </Field>
+                )}
+                <Field id="restriction-reason" label={ta('reason')}>
+                    <Input id="restriction-reason" value={reason} onChange={(e) => setReason(e.target.value)} />
+                </Field>
+            </div>
+            <Button size="sm" onClick={() => create.mutate()} loading={create.isPending} disabled={!reason.trim()}>
+                {ta('create')}
+            </Button>
+        </section>
     );
 }
 
