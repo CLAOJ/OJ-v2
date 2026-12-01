@@ -2,6 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import api from '@/lib/api';
+import { ratingLevel, ratingTierColors } from '@/lib/utils';
 
 export interface NameStyle {
     color: string;
@@ -15,6 +16,8 @@ export interface NameStyle {
 export interface NameStylesData {
     styles: Record<string, NameStyle>;
     users: Record<string, string>;
+    /** Rated users' ratings: their names take the rating colour everywhere. */
+    ratings?: Record<string, number>;
 }
 
 const COLOR = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
@@ -27,14 +30,32 @@ const cssString = (s: string) => `"${s.replace(/[\\"]/g, '\\$&').replace(/[\r\n<
 // element; avatar links (containing an <img>), menu items (e.g. the user
 // menu's own-profile entry) and [data-plain] links (e.g. "back to profile")
 // are left alone.
-export function nameStylesCss({ styles, users }: NameStylesData): string {
+const nameSelectors = (username: string) => {
+    const a = `a[href$=${cssString('/user/' + username)}]`;
+    return [`${a}:not(:has(img,[data-name])):not([role=menuitem],[data-plain])`, `${a} [data-name]`];
+};
+
+export function nameStylesCss({ styles, users, ratings = {} }: NameStylesData): string {
     const byRank: Record<string, string[]> = {};
     for (const [username, rank] of Object.entries(users)) {
         if (!styles[rank]) continue;
-        const a = `a[href$=${cssString('/user/' + username)}]`;
-        (byRank[rank] ??= []).push(`${a}:not(:has(img,[data-name])):not([role=menuitem],[data-plain])`, `${a} [data-name]`);
+        byRank[rank] ??= [];
+        byRank[rank].push(...nameSelectors(username));
     }
     const out: string[] = [];
+    // Rating colours first and without !important, so a rank's own colour wins.
+    const tiers = ratingTierColors();
+    const byTier: string[][] = tiers.map(() => []);
+    for (const [username, rating] of Object.entries(ratings)) {
+        if (typeof rating === 'number') byTier[ratingLevel(rating)].push(...nameSelectors(username));
+    }
+    if (byTier.some(sels => sels.length)) {
+        out.push(`:root{${tiers.map((c, i) => `--rating-${i}:${c.light}`).join(';')}}`);
+        out.push(`.dark{${tiers.map((c, i) => `--rating-${i}:${c.dark}`).join(';')}}`);
+    }
+    byTier.forEach((sels, i) => {
+        if (sels.length) out.push(`${sels.flatMap(x => [x, `${x} *`]).join(',')}{color:var(--rating-${i})}`);
+    });
     for (const [rank, sels] of Object.entries(byRank)) {
         const s = styles[rank];
         const decl = [

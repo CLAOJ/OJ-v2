@@ -69,7 +69,8 @@ func validNameStyles(styles map[string]nameStyle) string {
 }
 
 // NameStyles - GET /api/v2/name-styles (public): the styles plus the users
-// that have a styled rank, so every page can decorate their names.
+// that have a styled rank, and every rated user's rating, so every page can
+// decorate their names (rating colour unless the rank sets its own).
 func NameStyles(c *gin.Context) {
 	styles := loadNameStyles()
 	ranks := make([]string, 0, len(styles))
@@ -86,8 +87,19 @@ func NameStyles(c *gin.Context) {
 			users[r.Username] = r.DisplayRank
 		}
 	}
+	ratings := map[string]int{}
+	var rated []struct {
+		Username string
+		Rating   int
+	}
+	db.DB.Table("judge_profile p").Select("au.username, p.rating").
+		Joins("JOIN auth_user au ON au.id = p.user_id").
+		Where("p.rating IS NOT NULL").Scan(&rated)
+	for _, r := range rated {
+		ratings[r.Username] = r.Rating
+	}
 	c.Header("Cache-Control", "no-cache") // admin edits must show up at once; React Query caches per tab
-	c.JSON(http.StatusOK, gin.H{"styles": styles, "users": users})
+	c.JSON(http.StatusOK, gin.H{"styles": styles, "users": users, "ratings": ratings})
 }
 
 // AdminNameStylesUpdate - PUT /api/v2/admin/name-styles
