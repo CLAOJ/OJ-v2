@@ -246,7 +246,7 @@ func AdminUserDetail(c *gin.Context) {
 		"mute":                      profile.IsMuted,
 		"is_muted":                  profile.IsMuted,
 		"ban_reason":                profile.BanReason,
-		"is_totp_enabled":           profile.IsTotpEnabled,
+		"is_totp_enabled":           auth.TOTPRequired(profile.UserID), // v2 device or v1 key
 		"is_webauthn_enabled":       profile.IsWebauthnEnabled,
 		"webauthn_credential_count": credCount,
 		"groups":                    groups,

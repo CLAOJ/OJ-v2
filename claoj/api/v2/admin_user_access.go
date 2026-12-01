@@ -204,6 +204,13 @@ func AdminUserSecurity(c *gin.Context) {
 			}).Error; err != nil {
 				return err
 			}
+			// v2 keeps the TOTP secret and backup codes in its own tables.
+			if err := tx.Where("user_id = ?", profile.UserID).Delete(&models.TotpDevice{}).Error; err != nil {
+				return err
+			}
+			if err := tx.Where("user_id = ?", profile.UserID).Delete(&models.BackupCode{}).Error; err != nil {
+				return err
+			}
 		}
 		if input.WebauthnEnabled != nil {
 			if err := tx.Where("user_id = ?", profile.ID).Delete(&models.WebAuthnCredential{}).Error; err != nil {
@@ -230,14 +237,14 @@ func AdminUserSecurity(c *gin.Context) {
 		return
 	}
 	var updated models.Profile
-	if err := db.DB.Select("is_totp_enabled", "is_webauthn_enabled").First(&updated, profile.ID).Error; err != nil {
+	if err := db.DB.Select("is_webauthn_enabled").First(&updated, profile.ID).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
 		return
 	}
 
 	c.JSON(http.StatusOK, gin.H{
 		"success":                   true,
-		"is_totp_enabled":           updated.IsTotpEnabled,
+		"is_totp_enabled":           auth.TOTPRequired(profile.UserID),
 		"is_webauthn_enabled":       updated.IsWebauthnEnabled,
 		"webauthn_credential_count": credCount,
 	})

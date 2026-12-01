@@ -454,6 +454,8 @@ func TestAdminUserSecurity_DisableOnly(t *testing.T) {
 	require.NoError(t, db.DB.Create(&models.WebAuthnCredential{
 		UserID: targetProfile.ID, Name: "key", CredID: "cred-1", PublicKey: "pk",
 	}).Error)
+	require.NoError(t, db.DB.Create(&models.TotpDevice{UserID: targetProfile.UserID, Secret: "enc", Confirmed: true}).Error)
+	require.NoError(t, db.DB.Create(&models.BackupCode{UserID: targetProfile.UserID, Code: "h"}).Error)
 
 	router := authedRouter(root.ID, http.MethodPost, "/admin/user/:id/security", AdminUserSecurity)
 	url := profileURL(targetProfile, "/security")
@@ -481,6 +483,11 @@ func TestAdminUserSecurity_DisableOnly(t *testing.T) {
 	var creds int64
 	require.NoError(t, db.DB.Model(&models.WebAuthnCredential{}).Where("user_id = ?", targetProfile.ID).Count(&creds).Error)
 	require.Zero(t, creds)
+	var devices, codes int64
+	require.NoError(t, db.DB.Model(&models.TotpDevice{}).Where("user_id = ?", targetProfile.UserID).Count(&devices).Error)
+	require.NoError(t, db.DB.Model(&models.BackupCode{}).Where("user_id = ?", targetProfile.UserID).Count(&codes).Error)
+	require.Zero(t, devices, "the v2 TOTP device must be removed")
+	require.Zero(t, codes, "the v2 backup codes must be removed")
 
 	var body map[string]any
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
