@@ -46,14 +46,14 @@ func issueFor(t *testing.T, p models.Profile, kind string, ends *time.Time) mode
 func routerWith(method, path string, mw gin.HandlerFunc) *gin.Engine {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
-	g := r.Group("")
+	g := r.Group("/api") // same prefix as api/router.go, so FullPath matches prod
 	g.Use(RequiredMiddleware(), mw)
 	g.Handle(method, path, func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"ok": true}) })
 	return r
 }
 
 func do(r *gin.Engine, method, path string) *httptest.ResponseRecorder {
-	req := httptest.NewRequest(method, path, nil)
+	req := httptest.NewRequest(method, "/api"+path, nil)
 	req.Header.Set("Authorization", "Bearer "+restrictedToken)
 	w := httptest.NewRecorder()
 	r.ServeHTTP(w, req)
@@ -112,7 +112,7 @@ func TestBlockTimedFull_AllowsTicketAndBlocksComment(t *testing.T) {
 
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
-	g := r.Group("")
+	g := r.Group("/api") // same prefix as api/router.go
 	g.Use(RequiredMiddleware(), BlockTimedFull())
 	ok := func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"ok": true}) }
 	g.POST("/tickets", ok)
@@ -136,7 +136,7 @@ func TestBlockTimedFull_GETPasses(t *testing.T) {
 
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
-	g := r.Group("")
+	g := r.Group("/api")
 	g.Use(RequiredMiddleware(), BlockTimedFull())
 	g.GET("/comments", func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"ok": true}) })
 

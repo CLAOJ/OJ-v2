@@ -124,12 +124,12 @@ func TestAppeal_AllowedUnderTimedFull(t *testing.T) {
 
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
-	r.Handle(http.MethodPost, "/me/restrictions/:id/appeal", func(c *gin.Context) {
+	r.Handle(http.MethodPost, "/api/me/restrictions/:id/appeal", func(c *gin.Context) {
 		c.Set("user_id", user.ID)
 	}, auth.BlockTimedFull(), RestrictionAppeal)
 
 	req := httptest.NewRequest(http.MethodPost,
-		"/me/restrictions/"+strconv.Itoa(int(row.ID))+"/appeal", strings.NewReader(`{"body":"please"}`))
+		"/api/me/restrictions/"+strconv.Itoa(int(row.ID))+"/appeal", strings.NewReader(`{"body":"please"}`))
 	req.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()
 	r.ServeHTTP(w, req)

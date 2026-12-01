@@ -77,8 +77,10 @@ func BlockTimedFull() gin.HandlerFunc {
 }
 
 // timedFullAllowed matches on c.FullPath(), the route pattern, so no request
-// can slip in with a crafted URL.
+// can slip in with a crafted URL. FullPath carries the router's /api group
+// prefix, so strip it before comparing with the patterns below.
 func timedFullAllowed(method, path string) bool {
+	path = strings.TrimPrefix(path, "/api")
 	switch path {
 	case "/tickets", "/ticket/:id/message", "/me/restrictions/:id/appeal":
 		return method == http.MethodPost

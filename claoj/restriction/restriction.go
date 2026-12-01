@@ -71,8 +71,12 @@ func Lift(db *gorm.DB, id uint, liftedBy *uint, now time.Time) error {
 	if row.LiftedAt != nil || (row.EndsAt != nil && !row.EndsAt.After(now)) {
 		return nil
 	}
+	var liftedByValue any
+	if liftedBy != nil {
+		liftedByValue = *liftedBy
+	}
 	if err := db.Model(&models.UserRestriction{}).Where("id = ?", id).
-		Updates(map[string]any{"lifted_at": now, "lifted_by": liftedBy}).Error; err != nil {
+		Updates(map[string]any{"lifted_at": now, "lifted_by": liftedByValue}).Error; err != nil {
 		return err
 	}
 	row.LiftedAt = &now

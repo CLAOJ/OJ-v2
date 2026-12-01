@@ -98,6 +98,11 @@ func TestAdminRestriction_CreateListLift(t *testing.T) {
 		http.MethodPost, liftPath, "")
 	require.Equal(t, http.StatusOK, uw.Code, uw.Body.String())
 
+	var lifted models.UserRestriction
+	require.NoError(t, db.DB.First(&lifted, created.ID).Error)
+	require.NotNil(t, lifted.LiftedBy, "the lifting admin is recorded")
+	require.Equal(t, admin.ID, *lifted.LiftedBy)
+
 	lw = callAdmin(t, adminRouter(userIDOf(t, admin.ID), http.MethodGet, "/admin/user/:id/restrictions", AdminRestrictionList),
 		http.MethodGet, base, "")
 	require.NoError(t, json.Unmarshal(lw.Body.Bytes(), &list))
