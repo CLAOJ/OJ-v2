@@ -32,6 +32,9 @@ func (s *UserServiceTestSuite) SetupTest() {
 		&models.ProfileOrganization{},
 		&models.AuthGroup{},
 		&models.AuthUserGroup{},
+		&models.UserRestriction{},
+		&models.UserRestrictionBaseline{},
+		&models.Notification{},
 	)
 	s.Require().NoError(err)
 

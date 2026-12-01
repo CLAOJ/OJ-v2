@@ -30,6 +30,7 @@ func setupAdminUserCreateDB(t *testing.T) {
 		&models.AuthUserPermission{}, &models.Profile{}, &models.Organization{}, &models.Language{},
 		&models.WebAuthnCredential{}, &models.RegistrationProfile{},
 		&models.TotpDevice{}, &models.BackupCode{},
+		&models.UserRestriction{}, &models.UserRestrictionBaseline{}, &models.Notification{},
 	))
 	db.DB = database
 	userService = nil

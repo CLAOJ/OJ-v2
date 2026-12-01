@@ -207,6 +207,10 @@ func NewRouter() *gin.Engine {
 			admin.DELETE("/admin/user/:id", auth.RequireAnyPerm("judge.deactivate_users", "auth.change_user"), v2.AdminUserDelete)
 			admin.POST("/admin/user/:id/ban", auth.RequireAnyPerm("judge.deactivate_users", "auth.change_user"), v2.AdminUserBan)
 			admin.POST("/admin/user/:id/unban", auth.RequireAnyPerm("judge.deactivate_users", "auth.change_user"), v2.AdminUserUnban)
+			// Restrictions: see, add and lift per-kind or full, timed or not.
+			admin.GET("/admin/user/:id/restrictions", auth.RequirePerm("judge.restrict_user"), v2.AdminRestrictionList)
+			admin.POST("/admin/user/:id/restrictions", auth.RequirePerm("judge.restrict_user"), v2.AdminRestrictionCreate)
+			admin.POST("/admin/restriction/:id/lift", auth.RequirePerm("judge.restrict_user"), v2.AdminRestrictionLift)
 			// Impersonation start lives in the CSRF-protected group below:
 			// it mutates the session, so it must carry the double-submit
 			// token. The admin gate + audit are re-applied per route there.
