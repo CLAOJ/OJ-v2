@@ -278,19 +278,3 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Tag the tested image as latest
         run: docker buildx imagetools create -t ${{ env.IMAGE_WEB }}:latest ${{ env.IMAGE_WEB }}:sha-${GITHUB_SHA::7}
-
-  # Tell watchtower on prod to pull :latest now instead of at its next 2-min
-  # poll. One call after both promotes: watchtower skips a request that arrives
-  # while an update is running. Best effort; the poll is the fallback.
-  deploy:
-    needs: [promote-backend, promote-web]
-    if: ${{ !cancelled() && (needs.promote-backend.result == 'success' || needs.promote-web.result == 'success') }}
-    runs-on: ubuntu-latest
-    steps:
-      - name: Trigger watchtower
-        env:
-          TOKEN: ${{ secrets.WATCHTOWER_TOKEN }}
-        run: |
-          curl -fsS --max-time 90 -X POST -H "Authorization: Bearer $TOKEN" \
-            https://claoj.edu.vn/_watchtower/update \
-            || echo "::warning::watchtower trigger failed; the 2-min poll will deploy"
