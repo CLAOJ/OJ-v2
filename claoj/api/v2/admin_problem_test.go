@@ -208,6 +208,17 @@ func TestAdminProblemCreate_UnknownOrganizationIs400AndAtomic(t *testing.T) {
 	require.Equal(t, int64(0), count, "the rejected relation must not leave an orphan row")
 }
 
+func TestAdminProblemCreate_DuplicateCodeIs400(t *testing.T) {
+	group := setupAdminProblemDB(t)
+	body := `{"code":"dup1","name":"D","description":"d","points":100,"time_limit":1,
+		"memory_limit":262144,"group_id":` + itoa(group.ID) + `}`
+	r := authedRouter(1, http.MethodPost, "/admin/problems", AdminProblemCreate)
+	require.Equal(t, http.StatusOK, doRequest(r, http.MethodPost, "/admin/problems", body).Code)
+	w := doRequest(r, http.MethodPost, "/admin/problems", body)
+	require.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
+	require.Contains(t, w.Body.String(), "already exists")
+}
+
 func TestAdminProblemCreate_UnknownLicenseIs400(t *testing.T) {
 	group := setupAdminProblemDB(t)
 

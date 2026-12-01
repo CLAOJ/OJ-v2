@@ -1,118 +1,127 @@
 'use client';
 
+import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
+import { toast } from 'sonner';
+import { Loader2, Save } from 'lucide-react';
 import { adminProblemDataApi } from '@/lib/adminApi';
-import { Check } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { apiErrorMessage } from '@/lib/apiError';
+
+export interface GradingData {
+    checker?: string;
+    checker_args?: string;
+    custom_checker?: string;
+    grader?: string;
+    grader_args?: string;
+    custom_grader?: string;
+    custom_header?: string;
+}
 
 interface ConfigTabProps {
     code: string;
-    data?: {
-        checker?: string;
-        has_custom_checker?: boolean;
-        grader?: string;
-        has_custom_grader?: boolean;
-        feedback?: string;
-        has_generator_yml?: boolean;
-        has_init_yml?: boolean;
-    } | null;
+    data?: GradingData | null;
 }
 
+// Values tiervnoj runs (claoj/problemdata/grading.go).
+const CHECKERS = ['standard', 'floats', 'floatsabs', 'floatsrel', 'rstripped', 'sorted', 'unordered', 'identical', 'linecount', 'easy', 'bridged'];
+const GRADERS = ['standard', 'interactive', 'signature', 'output_only', 'custom_judge'];
+
+const field = 'w-full px-3 py-2 rounded-lg border bg-background text-sm';
+const fileInput = 'block w-full text-sm text-muted-foreground file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-primary/10 file:text-primary hover:file:bg-primary/20';
+const accept = '.cpp,.cc,.c,.h,.hpp,.py,.pas,.java';
+
+const argsOf = (s?: string) => (s && s !== '{}' ? s : '');
+
+// Remounts the form when the saved config changes or a save completes, so its
+// fields (and file inputs) start from the server's values.
 export function ConfigTab({ code, data }: ConfigTabProps) {
+    const [saves, setSaves] = useState(0);
+    return <GradingForm key={`${saves}:${JSON.stringify(data ?? {})}`} code={code} data={data} onSaved={() => setSaves((n) => n + 1)} />;
+}
+
+function GradingForm({ code, data, onSaved }: ConfigTabProps & { onSaved: () => void }) {
     const t = useTranslations('Admin.problemData');
     const queryClient = useQueryClient();
+    const [checker, setChecker] = useState(data?.checker || 'standard');
+    const [checkerArgs, setCheckerArgs] = useState(argsOf(data?.checker_args));
+    const [grader, setGrader] = useState(data?.grader || 'standard');
+    const [graderArgs, setGraderArgs] = useState(argsOf(data?.grader_args));
+    const [files, setFiles] = useState<Record<string, File | null>>({});
 
-    const updateMutation = useMutation({
-        mutationFn: async (formData: FormData) => {
-            return adminProblemDataApi.upload(code, formData);
+    const save = useMutation({
+        mutationFn: () => {
+            const fd = new FormData();
+            fd.append('type', 'config');
+            fd.append('checker', checker);
+            fd.append('checker_args', checkerArgs);
+            fd.append('grader', grader);
+            fd.append('grader_args', graderArgs);
+            for (const [k, f] of Object.entries(files)) if (f) fd.append(k, f);
+            return adminProblemDataApi.upload(code, fd);
         },
         onSuccess: () => {
+            onSaved();
             queryClient.invalidateQueries({ queryKey: ['problem-data', code] });
-            alert('Configuration updated successfully');
-        }
+            toast.success(t('gradingSaved'));
+        },
+        onError: (err: unknown) => toast.error(apiErrorMessage(err, t('gradingSaveFailed'))),
     });
+
+    const fileRow = (key: 'custom_checker' | 'custom_grader' | 'custom_header', label: string) => (
+        <div>
+            <label className="block text-sm font-medium mb-2">{label}</label>
+            {data?.[key] && <div className="text-xs text-muted-foreground mb-2">{t('currentFile')}: <code>{data[key]!.split('/').pop()}</code></div>}
+            <input type="file" accept={accept} className={fileInput}
+                onChange={(e) => setFiles((f) => ({ ...f, [key]: e.target.files?.[0] || null }))} />
+        </div>
+    );
 
     return (
         <div className="space-y-6">
-            {/* Checker Configuration */}
-            <div className="p-6 border rounded-xl">
-                <h3 className="font-semibold text-lg mb-4">{t('checkerConfigTitle')}</h3>
-                <div className="space-y-4">
-                    <div>
-                        <label className="block text-sm font-medium mb-2">
-                            {t('checkerTypeLabel')}
-                        </label>
-                        <div className="text-muted-foreground">{data?.checker || 'default'}</div>
-                    </div>
-                    {data?.has_custom_checker && (
-                        <div className="p-3 bg-muted rounded-lg">
-                            <div className="flex items-center gap-2 text-success">
-                                <Check size={16} />
-                                <span className="font-medium">{t('customCheckerConfigured')}</span>
-                            </div>
-                        </div>
-                    )}
+            <div className="p-6 border rounded-xl space-y-4">
+                <h3 className="font-semibold text-lg">{t('checkerConfigTitle')}</h3>
+                <div>
+                    <label className="block text-sm font-medium mb-2">{t('checkerTypeLabel')}</label>
+                    <select className={field} value={checker} onChange={(e) => setChecker(e.target.value)}>
+                        {CHECKERS.map((c) => <option key={c} value={c}>{c === 'bridged' ? t('customCheckerOption') : c}</option>)}
+                    </select>
+                </div>
+                {checker === 'bridged' && fileRow('custom_checker', t('checkerFileLabel'))}
+                <div>
+                    <label className="block text-sm font-medium mb-2">{t('checkerArgsLabel')}</label>
+                    <input className={`${field} font-mono`} value={checkerArgs} onChange={(e) => setCheckerArgs(e.target.value)}
+                        placeholder={checker === 'bridged' ? '{"lang": "CPP17", "type": "testlib"}' : checker.startsWith('floats') ? '{"precision": 6}' : '{}'} />
+                    <p className="text-xs text-muted-foreground mt-1">{t('checkerArgsHint')}</p>
                 </div>
             </div>
 
-            {/* Grader Configuration */}
-            <div className="p-6 border rounded-xl">
-                <h3 className="font-semibold text-lg mb-4">{t('graderConfigTitle')}</h3>
-                <div className="space-y-4">
-                    <div>
-                        <label className="block text-sm font-medium mb-2">
-                            {t('graderTypeLabel')}
-                        </label>
-                        <div className="text-muted-foreground">{data?.grader || 'default'}</div>
-                    </div>
-                    {data?.has_custom_grader && (
-                        <div className="p-3 bg-muted rounded-lg">
-                            <div className="flex items-center gap-2 text-success">
-                                <Check size={16} />
-                                <span className="font-medium">{t('customGraderConfigured')}</span>
-                            </div>
-                        </div>
-                    )}
+            <div className="p-6 border rounded-xl space-y-4">
+                <h3 className="font-semibold text-lg">{t('graderConfigTitle')}</h3>
+                <div>
+                    <label className="block text-sm font-medium mb-2">{t('graderTypeLabel')}</label>
+                    <select className={field} value={grader} onChange={(e) => setGrader(e.target.value)}>
+                        {GRADERS.map((g) => <option key={g} value={g}>{g}</option>)}
+                    </select>
                 </div>
+                {grader === 'interactive' && fileRow('custom_grader', t('interactorFileLabel'))}
+                {grader === 'custom_judge' && fileRow('custom_grader', t('customJudgeFileLabel'))}
+                {grader === 'signature' && fileRow('custom_grader', t('signatureGraderFileLabel'))}
+                {grader === 'signature' && fileRow('custom_header', t('headerFileLabel'))}
+                {grader === 'interactive' && (
+                    <div>
+                        <label className="block text-sm font-medium mb-2">{t('graderArgsLabel')}</label>
+                        <input className={`${field} font-mono`} value={graderArgs} onChange={(e) => setGraderArgs(e.target.value)}
+                            placeholder='{"lang": "CPP17", "type": "testlib"}' />
+                    </div>
+                )}
             </div>
 
-            {/* Other Settings */}
-            <div className="p-6 border rounded-xl">
-                <h3 className="font-semibold text-lg mb-4">{t('otherSettingsTitle')}</h3>
-                <div className="grid grid-cols-2 gap-4">
-                    <div className="p-3 bg-muted rounded-lg">
-                        <div className="text-sm text-muted-foreground">{t('feedbackLevelLabel')}</div>
-                        <div className="font-medium">{data?.feedback || 'default'}</div>
-                    </div>
-                    <div className={cn(
-                        "p-3 rounded-lg flex items-center gap-2",
-                        data?.has_generator_yml ? "bg-muted" : "bg-muted/50"
-                    )}>
-                        {data?.has_generator_yml ? (
-                            <>
-                                <Check size={16} className="text-success" />
-                                <span className="font-medium">{t('generatorConfigured')}</span>
-                            </>
-                        ) : (
-                            <span className="text-muted-foreground">{t('noGenerator')}</span>
-                        )}
-                    </div>
-                    <div className={cn(
-                        "p-3 rounded-lg flex items-center gap-2",
-                        data?.has_init_yml ? "bg-muted" : "bg-muted/50"
-                    )}>
-                        {data?.has_init_yml ? (
-                            <>
-                                <Check size={16} className="text-success" />
-                                <span className="font-medium">{t('initYmlPresent')}</span>
-                            </>
-                        ) : (
-                            <span className="text-muted-foreground">{t('noInitYml')}</span>
-                        )}
-                    </div>
-                </div>
-            </div>
+            <button onClick={() => save.mutate()} disabled={save.isPending}
+                className="px-6 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors disabled:opacity-50 inline-flex items-center gap-2">
+                {save.isPending ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
+                {t('saveGrading')}
+            </button>
         </div>
     );
 }

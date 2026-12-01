@@ -302,3 +302,59 @@ func TestJudgeCases_BatchRules(t *testing.T) {
 	_, err = judgeCases(deps)
 	require.Error(t, err, "a batch can only depend on earlier ones")
 }
+
+// type=config: a custom testlib checker reaches the judge init.yml, keeping the
+// case list; a grader missing its file is refused.
+func TestAdminProblemDataUpload_GradingConfig(t *testing.T) {
+	r := setupUploadTest(t)
+	root, _ := filepath.Abs("problems")
+	oldRoot := config.C.App.ProblemDataRoot
+	config.C.App.ProblemDataRoot = root
+	t.Cleanup(func() { config.C.App.ProblemDataRoot = oldRoot })
+	dir := filepath.Join(root, "P1")
+	require.NoError(t, os.MkdirAll(dir, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "init.yml"), []byte("archive: a.zip\ntest_cases:\n- {in: 1.in, out: 1.out, points: 1}\n"), 0o644))
+
+	post := func(fields map[string]string, file string) *httptest.ResponseRecorder {
+		var body bytes.Buffer
+		mw := multipart.NewWriter(&body)
+		mw.WriteField("type", "config")
+		for k, v := range fields {
+			mw.WriteField(k, v)
+		}
+		if file != "" {
+			fw, _ := mw.CreateFormFile("custom_checker", file)
+			fw.Write([]byte("int main(){}"))
+		}
+		mw.Close()
+		req := httptest.NewRequest(http.MethodPost, "/problem/P1/data", &body)
+		req.Header.Set("Content-Type", mw.FormDataContentType())
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req)
+		return w
+	}
+
+	w := post(map[string]string{"checker": "bridged", "checker_args": `{"type":"testlib"}`, "grader": "standard"}, "chk.cpp")
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	require.FileExists(t, filepath.Join(dir, "chk.cpp"))
+	raw, _ := os.ReadFile(filepath.Join(dir, "init.yml"))
+	var init map[string]any
+	require.NoError(t, yaml.Unmarshal(raw, &init))
+	require.Equal(t, "a.zip", init["archive"])
+	require.Len(t, init["test_cases"], 1)
+	require.Equal(t, map[string]any{"name": "bridged", "args": map[string]any{"files": "chk.cpp", "lang": "CPP17", "type": "testlib"}}, init["checker"])
+	var pd models.ProblemData
+	require.NoError(t, db.DB.First(&pd).Error)
+	require.Equal(t, "P1/chk.cpp", pd.CustomChecker)
+
+	// A plain checker drops the custom one from init.yml.
+	require.Equal(t, http.StatusOK, post(map[string]string{"checker": "floatsabs", "checker_args": `{"precision":6}`}, "").Code)
+	raw, _ = os.ReadFile(filepath.Join(dir, "init.yml"))
+	init = nil
+	require.NoError(t, yaml.Unmarshal(raw, &init))
+	require.Equal(t, map[string]any{"name": "floatsabs", "args": map[string]any{"precision": 6}}, init["checker"])
+
+	require.Equal(t, http.StatusBadRequest, post(map[string]string{"checker": "standard", "grader": "interactive"}, "").Code)
+	require.Equal(t, http.StatusBadRequest, post(map[string]string{"checker": "nope"}, "").Code)
+	require.Equal(t, http.StatusBadRequest, post(map[string]string{"checker": "standard", "checker_args": "{bad"}, "").Code)
+}

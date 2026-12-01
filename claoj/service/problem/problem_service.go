@@ -325,6 +325,14 @@ func (s *ProblemService) CreateProblem(req CreateProblemRequest) (*ProblemProfil
 	if req.PdfURL != "" && !storage.ValidPDFURL(req.PdfURL) {
 		return nil, ErrInvalidPdfURL
 	}
+	// The code column collation is case-insensitive, so "Test" collides with "test".
+	var taken int64
+	if err := db.DB.Model(&models.Problem{}).Where("code = ?", req.Code).Count(&taken).Error; err != nil {
+		return nil, err
+	}
+	if taken > 0 {
+		return nil, ErrProblemCodeExists
+	}
 
 	problem := models.Problem{
 		Code:                           req.Code,

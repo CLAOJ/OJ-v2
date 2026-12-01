@@ -385,6 +385,9 @@ func adminProblemDataUploadForm(c *gin.Context, problem models.Problem) {
 	}
 
 	switch c.PostForm("type") {
+	case "config":
+		saveGradingForm(c, form, pd, problem.Code)
+		return
 	case "single":
 		// Browsers submit form text with CRLF line breaks; judges expect LF.
 		crlf := strings.NewReplacer("\r\n", "\n")
@@ -449,6 +452,81 @@ func adminProblemDataUploadForm(c *gin.Context, problem models.Problem) {
 	resp := judgeSync(problem)
 	resp["message"], resp["problem"] = "problem data updated successfully", problem.Code
 	c.JSON(http.StatusOK, resp)
+}
+
+// gradingFileExts are the custom checker/grader/header files tiervnoj can use.
+var gradingFileExts = map[string]bool{".cpp": true, ".cc": true, ".c": true, ".h": true, ".hpp": true, ".py": true, ".pas": true, ".java": true}
+
+// saveGradingForm (type=config) sets the checker and grader: optional files
+// custom_checker / custom_grader / custom_header go to the judge directory,
+// the row keeps "<code>/<file>" as v1 did, and the judge init.yml is rewritten.
+func saveGradingForm(c *gin.Context, form *multipart.Form, pd models.ProblemData, code string) {
+	pd.Checker, pd.Grader = c.PostForm("checker"), c.PostForm("grader")
+	pd.CheckerArgs, pd.GraderArgs = c.PostForm("checker_args"), c.PostForm("grader_args")
+	files := map[string]*string{"custom_checker": &pd.CustomChecker, "custom_grader": &pd.CustomGrader, "custom_header": &pd.CustomHeader}
+	for field, dst := range files {
+		fhs := form.File[field]
+		if len(fhs) == 0 {
+			continue
+		}
+		fh := fhs[0]
+		name := filepath.Base(fh.Filename)
+		if !gradingFileExts[strings.ToLower(filepath.Ext(name))] || len(code)+1+len(name) > 100 {
+			c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("%s: use a .cpp/.c/.h/.py/.pas/.java file with a short name", field)})
+			return
+		}
+		if fh.Size > 4<<20 {
+			c.JSON(http.StatusBadRequest, gin.H{"error": field + ": file over 4 MB"})
+			return
+		}
+		f, err := fh.Open()
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+		data, err := io.ReadAll(f)
+		f.Close()
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+		if err := problemdata.SaveFile(code, name, data); err != nil {
+			status := http.StatusInternalServerError
+			if errors.Is(err, problemdata.ErrGrading) {
+				status = http.StatusBadRequest
+			}
+			c.JSON(status, gin.H{"error": err.Error()})
+			return
+		}
+		*dst = code + "/" + name
+	}
+
+	base := func(p string) string {
+		if p == "" {
+			return ""
+		}
+		return filepath.Base(p)
+	}
+	err := problemdata.SetGrading(code, problemdata.Grading{
+		Checker: pd.Checker, CheckerArgs: pd.CheckerArgs, CustomChecker: base(pd.CustomChecker),
+		Grader: pd.Grader, GraderArgs: pd.GraderArgs, CustomGrader: base(pd.CustomGrader), CustomHeader: base(pd.CustomHeader),
+	})
+	if errors.Is(err, problemdata.ErrGrading) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	if err := db.DB.Model(&models.ProblemData{}).Where("id = ?", pd.ID).Updates(map[string]any{
+		"checker": pd.Checker, "checker_args": pd.CheckerArgs, "custom_checker": pd.CustomChecker,
+		"grader": pd.Grader, "grader_args": pd.GraderArgs, "custom_grader": pd.CustomGrader, "custom_header": pd.CustomHeader,
+	}).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "database error"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "grading updated", "problem": code})
 }
 
 // appendSubtask adds the archive's cases after the existing rows, wrapped in
