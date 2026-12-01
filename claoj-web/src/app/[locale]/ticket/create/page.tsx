@@ -240,7 +240,7 @@ function CreateTicketForm() {
                 <div className="flex justify-end gap-4">
                     <Link
                         href="/tickets"
-                        className="px-8 h-14 rounded-md bg-muted text-muted-foreground font-medium hover:bg-muted/80 transition-all"
+                        className="inline-flex items-center justify-center px-8 h-14 rounded-md bg-muted text-muted-foreground font-medium hover:bg-muted/80 transition-all"
                     >
                         {t('cancelButton')}
                     </Link>
