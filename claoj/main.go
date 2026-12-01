@@ -36,6 +36,11 @@ func main() {
 		if err := restriction.SeedPermission(db.DB); err != nil {
 			log.Fatalf("db: seed restriction permission: %v", err)
 		}
+		if n, err := restriction.MigrateLegacy(db.DB, time.Now()); err != nil {
+			log.Fatalf("db: migrate legacy bans: %v", err)
+		} else if n > 0 {
+			log.Printf("db: migrated %d legacy ban/mute rows to restrictions", n)
+		}
 	}
 	cache.Connect() // exits if Redis is unreachable
 
@@ -57,6 +62,8 @@ func main() {
 	go jobs.RunStreakSweepLoop(context.Background(), time.Hour)
 	// Start reminders for registered users, within a minute of the start.
 	go jobs.RunContestStartLoop(context.Background(), time.Minute)
+	// Timed restrictions end on their own, within a minute of their end time.
+	go jobs.RunRestrictionExpiryLoop(context.Background(), time.Minute)
 
 	events.InitHub()
 	if err := v2.InitWebAuthn(); err != nil {
