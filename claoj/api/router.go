@@ -585,6 +585,9 @@ func NewRouter() *gin.Engine {
 			protected.DELETE("/user/api-token", v2.RevokeAPIToken)
 
 			// User Data Export
+			// Restrictions: the user's appeal of an active one (allowed under a timed
+			// full ban, see auth.BlockTimedFull's allowlist).
+			protected.POST("/me/restrictions/:id/appeal", v2.RestrictionAppeal)
 			protected.POST("/user/export/request", v2.UserExportRequest)
 			protected.GET("/user/export/status", v2.UserExportStatus)
 			protected.GET("/user/export/download/:export_id", v2.UserExportDownload)
