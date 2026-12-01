@@ -394,10 +394,10 @@
     "joinContest": "Join Contest",
     "register": "Register",
     "registered": "Registered",
-    "registeredToast": "Registered. We'll notify you when the contest starts.",
+    "registeredToast": "Registered. You'll be entered when the contest starts.",
     "unregistered": "Registration cancelled",
     "cancelRegistration": "Registered. Click to cancel.",
-    "registerHint": "Get a notification when the contest starts. You can still join without registering.",
+    "registerHint": "You'll be entered automatically when the contest starts. Contests with an access code or a personal time limit still need Join; you'll get a reminder.",
     "registerFailed": "Could not update your registration",
     "registeredCount": "{count} registered",
     "joinFailed": "Failed to join the contest",
@@ -1515,6 +1515,10 @@
   "Notification": {
     "title": "Notifications",
     "templates": {
+      "contestJoined": {
+        "title": "You're in: {name}",
+        "message": "\"{name}\" has started and you were entered, as you registered. Good luck!"
+      },
       "contestStarted": {
         "title": "Contest started: {name}",
         "message": "\"{name}\", which you registered for, is now running. Join now!"

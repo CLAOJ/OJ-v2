@@ -10,8 +10,9 @@ import { useRequireAuth } from '@/hooks/useRequireAuth';
 import { cn } from '@/lib/utils';
 
 /**
- * Register / cancel for an upcoming contest. Registration is optional: it only
- * signs the user up for the "contest started" notification.
+ * Register / cancel for an upcoming contest. Registration is optional: it
+ * approves being entered when the contest starts (or a reminder, when the
+ * contest needs an access code or has a personal time limit).
  */
 export function RegisterButton({ contestKey, registered, size = 'md' }: {
     contestKey: string;

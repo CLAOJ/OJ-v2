@@ -19,12 +19,15 @@ func setupRatingDB(t *testing.T) *gorm.DB {
 	sqlDB.SetMaxOpenConns(1)
 	require.NoError(t, database.AutoMigrate(
 		&models.AuthUser{}, &models.Profile{}, &models.Contest{}, &models.ContestParticipation{},
-		&models.Rating{}, &models.RatingDecay{}, &models.MiscConfig{},
+		&models.Rating{}, &models.RatingDecay{}, &models.MiscConfig{}, &models.ContestRegistration{},
 	))
 	// Decay is off by default; the decay tests exercise it switched on.
 	require.NoError(t, database.Create(&models.MiscConfig{Key: DecayEnabledKey, Value: "1"}).Error)
 	require.NoError(t, database.Exec(
 		"CREATE TABLE judge_contest_rate_exclude (contest_id INTEGER NOT NULL, profile_id INTEGER NOT NULL)",
+	).Error)
+	require.NoError(t, database.Exec(
+		"CREATE TABLE judge_contestsubmission (id INTEGER PRIMARY KEY, participation_id INTEGER NOT NULL)",
 	).Error)
 	return database
 }
@@ -192,4 +195,32 @@ func TestRateFrom_RejectsUnrated(t *testing.T) {
 
 	require.Error(t, RateFrom(database, c.ID))
 	require.Empty(t, ratingRows(t, database))
+}
+
+// In a rate-all contest an automatic entry with no submission is a no-show:
+// not rated. A hand-made entry with no submission still is.
+func TestRateFrom_SkipsAutoJoinedNoShows(t *testing.T) {
+	database := setupRatingDB(t)
+	u1, u2, noShow, worker := mkUser(t, database, "u1"), mkUser(t, database, "u2"), mkUser(t, database, "noshow"), mkUser(t, database, "worker")
+	c := mkContest(t, database, "spring", time.Date(2026, 1, 2, 12, 0, 0, 0, time.UTC))
+	joinContest(t, database, c, u1, 300)
+	joinContest(t, database, c, u2, 0) // joined by hand, submitted nothing
+	joinContest(t, database, c, noShow, 0)
+	joinContest(t, database, c, worker, 100)
+	for _, p := range []models.Profile{noShow, worker} {
+		var part models.ContestParticipation
+		require.NoError(t, database.Where("contest_id = ? AND user_id = ?", c.ID, p.ID).First(&part).Error)
+		require.NoError(t, database.Create(&models.ContestRegistration{ContestID: c.ID, ProfileID: p.ID, ParticipationID: &part.ID}).Error)
+		if p.ID == worker.ID {
+			require.NoError(t, database.Exec("INSERT INTO judge_contestsubmission (participation_id) VALUES (?)", part.ID).Error)
+		}
+	}
+
+	require.NoError(t, RateFrom(database, c.ID))
+
+	rated := map[uint]bool{}
+	for _, r := range ratingRows(t, database) {
+		rated[r.UserID] = true
+	}
+	require.Equal(t, map[uint]bool{u1.ID: true, u2.ID: true, worker.ID: true}, rated)
 }
