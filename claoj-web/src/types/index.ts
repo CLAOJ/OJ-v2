@@ -149,6 +149,8 @@ export interface User {
     permissions?: string[];
     /** True while a superuser is viewing the site as this account (GET /user/me). */
     is_impersonating?: boolean;
+    /** Active restrictions the caller can see and appeal (GET /user/me). */
+    restrictions?: import('@/lib/restriction').Restriction[];
     /** Username of the superuser driving the impersonation, if any. */
     impersonator_username?: string;
     rating?: number | null;
@@ -572,6 +574,31 @@ export interface AdminUserPermissionRef {
     id: number;
     /** "app_label.codename", e.g. "judge.change_profile". */
     codename: string;
+}
+
+/** One user_restriction row as the admin API returns it. */
+export interface AdminRestriction {
+    id: number;
+    kind: import('@/lib/restriction').Restriction['kind'];
+    reason: string;
+    starts_at: string;
+    ends_at: string | null;
+    issued_by: number | null;
+    issuer: string;
+    lifted_at: string | null;
+    lifted_by: number | null;
+    lifter: string;
+    source: string;
+    appeal_ticket_id: number | null;
+    active: boolean;
+}
+
+export interface AdminRestrictionCreateRequest {
+    kind: AdminRestriction['kind'];
+    reason: string;
+    /** RFC3339, or null for a permanent restriction. */
+    ends_at: string | null;
+    source?: string;
 }
 
 /** Detail shape of GET /admin/user/:id (no secrets). */

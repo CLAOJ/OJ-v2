@@ -1511,6 +1511,57 @@
     "siteThemeLight": "Sáng",
     "siteThemeDark": "Tối"
   },
+  "Restriction": {
+    "banner": "{kind}: {reason} ({when})",
+    "until": "đến {date}",
+    "permanently": "vĩnh viễn",
+    "appeal": "Khiếu nại",
+    "appealTitle": "Khiếu nại hạn chế này",
+    "appealBody": "Trình bày lý do hạn chế nên được gỡ.",
+    "appealSend": "Gửi khiếu nại",
+    "appealSent": "Đã gửi khiếu nại",
+    "appealError": "Không gửi được khiếu nại. Vui lòng thử lại.",
+    "cancel": "Hủy",
+    "kinds": {
+      "warning": "Cảnh cáo",
+      "submit": "Nộp bài",
+      "contest": "Tham gia kỳ thi",
+      "comment": "Bình luận",
+      "post": "Đăng bài",
+      "no_rewards": "Không nhận thưởng",
+      "full": "Toàn bộ tài khoản"
+    },
+    "admin": {
+      "section": "Hạn chế",
+      "active": "Đang hiệu lực",
+      "history": "Lịch sử",
+      "none": "Tài khoản này không bị hạn chế.",
+      "add": "Thêm hạn chế",
+      "kind": "Loại",
+      "duration": "Thời hạn",
+      "reason": "Lý do",
+      "lift": "Gỡ",
+      "create": "Áp dụng hạn chế",
+      "created": "Đã áp dụng hạn chế",
+      "createError": "Không áp dụng được hạn chế",
+      "lifted": "Đã gỡ hạn chế",
+      "liftError": "Không gỡ được hạn chế",
+      "started": "bắt đầu {date}",
+      "ended": "kết thúc {date}",
+      "endedAt": "đã kết thúc {date}",
+      "forever": "vĩnh viễn",
+      "issuer": "bởi {username}",
+      "customDate": "Ngày kết thúc",
+      "presets": {
+        "24h": "24 giờ",
+        "3d": "3 ngày",
+        "7d": "7 ngày",
+        "30d": "30 ngày",
+        "custom": "Ngày tùy chọn",
+        "permanent": "Vĩnh viễn"
+      }
+    }
+  },
   "Notification": {
     "title": "Thông báo",
     "templates": {
@@ -1529,6 +1580,18 @@
       "achievementUnlocked": {
         "title": "{name}",
         "message": "Bạn đã mở khóa thành tựu {name}{level, plural, =0 {} other { (cấp #)}}."
+      },
+      "restrictionIssued": {
+        "title": "Tài khoản của bạn bị hạn chế",
+        "message": "{kind} bị hạn chế: {reason}.{until, select, none {} other { Kết thúc vào {until}.}}"
+      },
+      "restrictionLifted": {
+        "title": "Một hạn chế đã được gỡ",
+        "message": "Hạn chế {kind} của bạn đã được gỡ: {reason}."
+      },
+      "restrictionEnded": {
+        "title": "Một hạn chế đã hết hạn",
+        "message": "Hạn chế {kind} của bạn đã hết hạn: {reason}."
       }
     },
     "markAllRead": "Đánh dấu tất cả đã đọc",
