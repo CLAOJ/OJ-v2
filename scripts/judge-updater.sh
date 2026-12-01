@@ -38,20 +38,27 @@ ci_passed() {
     printf '%s' "$body" | grep -Eq '"total_count": *[1-9]'
 }
 
-# queue_busy: true if any judge task is pending, active, scheduled or retrying.
-# In asynq pending/active are lists and scheduled/retry are sorted sets. An
-# unreadable queue counts as busy — never guess.
+# queue_busy: true if any judge task is pending, active, scheduled or retrying,
+# in the shared "judge" queue or any contest-<id> queue (asynq:queues lists
+# them). In asynq pending/active are lists and scheduled/retry are sorted sets.
+# An unreadable queue counts as busy — never guess.
 queue_busy() {
-    local q cmd n busy=0
-    for q in pending:LLEN active:LLEN scheduled:ZCARD retry:ZCARD; do
-        cmd=${q#*:} q=${q%%:*}
-        n=$(docker exec "$REDIS_CONTAINER" redis-cli -n "$REDIS_DB" "$cmd" "asynq:{judge}:$q") && [[ $n =~ ^[0-9]+$ ]] || {
-            log "cannot read asynq:{judge}:$q ($n)"
-            return 0
-        }
-        busy=$((busy + n))
+    local queues queue q cmd n busy=0
+    queues=$(docker exec "$REDIS_CONTAINER" redis-cli -n "$REDIS_DB" SMEMBERS asynq:queues) || {
+        log "cannot list asynq queues"
+        return 0
+    }
+    for queue in judge $(grep -E '^contest-[0-9]+$' <<<"$queues" || true); do
+        for q in pending:LLEN active:LLEN scheduled:ZCARD retry:ZCARD; do
+            cmd=${q#*:} q=${q%%:*}
+            n=$(docker exec "$REDIS_CONTAINER" redis-cli -n "$REDIS_DB" "$cmd" "asynq:{$queue}:$q") && [[ $n =~ ^[0-9]+$ ]] || {
+                log "cannot read asynq:{$queue}:$q ($n)"
+                return 0
+            }
+            busy=$((busy + n))
+        done
     done
-    [ "$busy" -gt 0 ] && log "judge queue not empty ($busy tasks)"
+    [ "$busy" -gt 0 ] && log "judge queues not empty ($busy tasks)"
     [ "$busy" -gt 0 ]
 }
 

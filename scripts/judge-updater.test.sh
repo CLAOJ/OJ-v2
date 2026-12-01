@@ -25,7 +25,9 @@ echo "ok judge-updater CI gate"
 docker() {  # fake: docker exec <c> redis-cli -n <db> <CMD> <key>
     local cmd=$6 key=$7
     case "$cmd:$key" in
-        "LLEN:asynq:{judge}:pending"|"LLEN:asynq:{judge}:active"|"ZCARD:asynq:{judge}:scheduled"|"ZCARD:asynq:{judge}:retry")
+        "SMEMBERS:asynq:queues") printf '%s\n' judge contest-3 default ;;
+        LLEN:asynq:\{judge\}:pending|LLEN:asynq:\{judge\}:active|ZCARD:asynq:\{judge\}:scheduled|ZCARD:asynq:\{judge\}:retry|\
+        LLEN:asynq:\{contest-3\}:pending|LLEN:asynq:\{contest-3\}:active|ZCARD:asynq:\{contest-3\}:scheduled|ZCARD:asynq:\{contest-3\}:retry)
             printf '%s
 ' "${COUNTS[$key]:-0}" ;;
         *) echo "WRONGTYPE Operation against a key holding the wrong kind of value"; return 1 ;;
@@ -37,6 +39,8 @@ COUNTS=(["asynq:{judge}:retry"]=2)
 queue_busy || { echo "FAIL: task in retry set not seen"; exit 1; }
 COUNTS=(["asynq:{judge}:scheduled"]=1)
 queue_busy || { echo "FAIL: task in scheduled set not seen"; exit 1; }
+COUNTS=(["asynq:{contest-3}:active"]=1)
+queue_busy || { echo "FAIL: task being graded on a contest queue not seen"; exit 1; }
 COUNTS=()
 docker() { return 1; }
 queue_busy || { echo "FAIL: unreadable queue treated as empty"; exit 1; }
