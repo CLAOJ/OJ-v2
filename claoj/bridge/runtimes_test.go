@@ -76,6 +76,28 @@ func TestEvent_JudgeRuntimesWritesOneRowPerExecutor(t *testing.T) {
 	assert.Equal(t, 0, py.Priority)
 }
 
+// The handshake also replaces judge_judge_runtimes (the language set /status
+// shows): a language the judge no longer reports must drop out of it.
+func TestEvent_JudgeRuntimesReplacesLanguageSet(t *testing.T) {
+	judge := setupEventDB(t)
+	var py models.Language
+	require.NoError(t, db.DB.Where("key = ?", "PY3").First(&py).Error)
+	require.NoError(t, db.DB.Exec("INSERT INTO judge_judge_runtimes (judge_id, language_id) VALUES (?, ?)", judge.ID, py.ID).Error)
+
+	r := newEventRouter()
+	require.Equal(t, http.StatusNoContent, post(t, r, judgeName, "secret", runtimesPacket(map[string]interface{}{
+		"C": []interface{}{
+			[]interface{}{"GCC 12", []interface{}{12, 2, 0}},
+			[]interface{}{"ld.so", []interface{}{2, 39}},
+		},
+	})))
+
+	var keys []string
+	require.NoError(t, db.DB.Table("judge_judge_runtimes jr").Joins("JOIN judge_language l ON l.id = jr.language_id").
+		Where("jr.judge_id = ?", judge.ID).Pluck("l.key", &keys).Error)
+	assert.Equal(t, []string{"C"}, keys)
+}
+
 func TestEvent_JudgeRuntimesReplayDoesNotDuplicateRows(t *testing.T) {
 	judge := setupEventDB(t)
 	r := newEventRouter()

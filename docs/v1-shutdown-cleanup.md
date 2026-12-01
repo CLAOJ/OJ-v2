@@ -52,7 +52,7 @@ Done 2026-12-01: `claoj_db`, `claoj_redis` and the edge (now `claoj_edge`) run f
 | Where | What it does for v1 | After shutdown |
 |---|---|---|
 | `bridge/watch.go`, `main.go:54` `WatchSubmissions` | polls `judge_submission` every 2 s to publish live events for submissions v1's judges grade | **deleted** on branch `v1-shutdown` |
-| `jobs/judge_status.go` | only marks the `JUDGE_NAME` judges offline because `judge_judge` rows were shared | harmless now; `CONTEST1`-`CONTEST8` (offline since 2024, ~5k submissions reference them) can stay |
+| `jobs/judge_status.go` | only marks the `JUDGE_NAME` judges offline because `judge_judge` rows were shared | **done 2026-12-02**: `JUDGE_NAME` gone, all online judges tracked; `CONTEST1`-`CONTEST8` are live again as contest-only judges (`v2_judge5`..`v2_judge12`, routing in `judge_role`/`contest_judge`) |
 | `JUDGE_NAME` in `/root/claoj-v2/docker-compose.yml` | the "(v2 only)" suffixes told v1 and v2 judges apart | **done 2026-12-01**: suffixes dropped (rows + env); v1's row 2 is now v2 judge `Vịt Con` (`v2_judge4`, key in `v2.judge4.env`), 4 v2 judges in all |
 | `api/v2/admin/problem_data.go` `syncJudgeData` | updates `judge_problemdata.zipfile` so a later v1 save stays consistent | harmless; drop the update if `zipfile` is dropped |
 

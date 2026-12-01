@@ -57,3 +57,17 @@ v2_watchtower
 '; }
 [ "$(judge_services)" = "v2_judge v2_judge2 v2_judge3" ] || { echo "FAIL: judge_services = '$(judge_services)'"; exit 1; }
 echo "ok judge-updater services"
+
+# wait_ready: returns once each service's agent logged `judge "<name>" ready`,
+# and gives up (status 1) after READY_TIMEOUT instead of hanging the update.
+docker() {  # fake: compose ps -q <svc> -> cid; logs <cid> -> its log
+    case "$1" in
+        compose) echo "cid-${*: -1}" ;;
+        logs) [ "${*: -1}" = cid-v2_judge ] && echo '2026/12/02 00:00:00 judge "Vit" ready' ;;
+    esac
+}
+sleep() { :; }
+READY_TIMEOUT=600 wait_ready now v2_judge || { echo "FAIL: ready judge not seen"; exit 1; }
+SECONDS=0
+if READY_TIMEOUT=0 wait_ready now v2_judge2 2>/dev/null; then echo "FAIL: never-ready judge reported ready"; exit 1; fi
+echo "ok judge-updater wait_ready"

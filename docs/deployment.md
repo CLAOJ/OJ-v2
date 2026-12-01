@@ -554,10 +554,13 @@ on the judge queue (its lifecycle hooks never block an update, only log). Instea
 a systemd timer runs `scripts/judge-updater.sh` every 5 min: it fetches the
 public `OJ-v2` repo into a partial + sparse checkout (only `claoj-judge/` is
 downloaded, not the monorepo), rebuilds `claoj/claoj-judge-agent` when that
-source changes, and recreates `v2_judge` **only when asynq's `judge` queue is
-empty** (`pending`/`active`/`scheduled`/`retry` all zero on Redis DB 2). A failed
-build leaves the running judge untouched; a busy queue defers the recreate to the
-next idle window. Install: `scripts/claoj-judge-updater.{service,timer}` plus a
+source changes, and recreates every `v2_judge*` service **only when the judge
+queues are empty** (`judge` and every `contest-<id>`: `pending`/`active`/
+`scheduled`/`retry` all zero on Redis DB 2). It recreates 3 at a time and waits
+for each batch to log `ready` (every agent self-tests all executors on start;
+12 at once overloaded the box and compilers timed out). The queue gate is
+re-checked before each batch. A failed build leaves the running judges
+untouched; a busy queue defers the rest to the next idle window. Install: `scripts/claoj-judge-updater.{service,timer}` plus a
 copy of the script at `/root/claoj-v2/judge-updater.sh`.
 
 ### 10.1 v2 nginx and the shared page cache

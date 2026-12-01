@@ -56,7 +56,26 @@ func onJudgeRuntimes(judge *models.Judge, pkt Packet) error {
 		}
 	}
 
+	// judge_judge_runtimes (the judge's language set, read by /status and the
+	// admin judge page) is rewritten too, as v1 did on every handshake.
+	langs := []map[string]interface{}{}
+	seen := map[uint]bool{}
+	for _, r := range rows {
+		if !seen[r.LanguageID] {
+			seen[r.LanguageID] = true
+			langs = append(langs, map[string]interface{}{"judge_id": judge.ID, "language_id": r.LanguageID})
+		}
+	}
+
 	return db.DB.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Exec("DELETE FROM judge_judge_runtimes WHERE judge_id = ?", judge.ID).Error; err != nil {
+			return err
+		}
+		if len(langs) > 0 {
+			if err := tx.Table("judge_judge_runtimes").Create(langs).Error; err != nil {
+				return err
+			}
+		}
 		if err := tx.Where("judge_id = ?", judge.ID).Delete(&models.RuntimeVersion{}).Error; err != nil {
 			return err
 		}

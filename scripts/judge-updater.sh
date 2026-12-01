@@ -69,6 +69,23 @@ judge_services() {
     docker compose -f "$COMPOSE" config --services | grep -E '^v2_judge[0-9]*$' | tr '\n' ' ' | sed 's/ $//'
 }
 
+# wait_ready SINCE SERVICE...: wait (up to READY_TIMEOUT s) until each service's
+# agent logs `judge "<name>" ready` after SINCE, i.e. finished its self-test.
+wait_ready() {
+    local since=$1 svc cid end=$((SECONDS + ${READY_TIMEOUT:-600}))
+    shift
+    for svc in "$@"; do
+        cid=$(docker compose -f "$COMPOSE" ps -q "$svc")
+        until docker logs --since "$since" "$cid" 2>&1 | grep -q '" ready$'; do
+            if [ "$SECONDS" -ge "$end" ]; then
+                log "$svc not ready after ${READY_TIMEOUT:-600}s; continuing"
+                return 1
+            fi
+            sleep 5
+        done
+    done
+}
+
 # Sourced (by judge-updater.test.sh): only define the functions.
 [ "${BASH_SOURCE[0]}" = "$0" ] || return 0
 
@@ -104,10 +121,29 @@ if queue_busy; then
     exit 0
 fi
 
-# 4. Recreate and remember what we deployed.
-JUDGE_SERVICES="${JUDGE_SERVICES:-$(judge_services)}"
-log "judge queue empty; recreating $JUDGE_SERVICES"
-# shellcheck disable=SC2086 # word-split into service names
-docker compose -f "$COMPOSE" up -d $JUDGE_SERVICES
+# 4. Recreate BATCH at a time, each batch once the previous finished its
+# self-test: every agent self-tests all executors on start, and 12 at once
+# overloaded the box (compiles timed out and languages dropped out). The queue
+# gate is re-checked per batch; if busy, stop here and let the next timer run
+# finish (`up -d` leaves already-updated services alone).
+image_id=$(docker image inspect -f '{{.Id}}' "$IMAGE")
+services=()
+for svc in ${JUDGE_SERVICES:-$(judge_services)}; do
+    cid=$(docker compose -f "$COMPOSE" ps -q "$svc")
+    [ -n "$cid" ] && [ "$(docker inspect -f '{{.Image}}' "$cid")" = "$image_id" ] && continue
+    services+=("$svc")
+done
+BATCH="${BATCH:-3}"
+for ((i = 0; i < ${#services[@]}; i += BATCH)); do
+    batch=("${services[@]:i:BATCH}")
+    if [ "$i" -gt 0 ] && queue_busy; then
+        log "deferring ${services[*]:i}"
+        exit 0
+    fi
+    log "recreating ${batch[*]}"
+    since=$(date -Is)
+    docker compose -f "$COMPOSE" up -d "${batch[@]}"
+    wait_ready "$since" "${batch[@]}" || true
+done
 printf '%s\n' "$sha" > "$STATE"
-log "$JUDGE_SERVICES updated to judge source $sha"
+log "${services[*]} updated to judge source $sha"
