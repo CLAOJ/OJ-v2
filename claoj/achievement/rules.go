@@ -86,10 +86,13 @@ func contestantValue(db *gorm.DB, profileID uint, a models.Achievement) (int, er
 	return int(n), err
 }
 
+// polyglotValue counts language families: C++03, C++17 and C++ THEMIS share
+// judge_language.common_name "C++" and count once.
 func polyglotValue(db *gorm.DB, profileID uint, a models.Achievement) (int, error) {
-	return scanInt(db, db.Table("judge_submission").
-		Select("COUNT(DISTINCT language_id)").
-		Where("user_id = ? AND result = ?", profileID, "AC"))
+	return scanInt(db, db.Table("judge_submission AS js").
+		Select("COUNT(DISTINCT l.common_name)").
+		Joins("JOIN judge_language AS l ON l.id = js.language_id").
+		Where("js.user_id = ? AND js.result = ?", profileID, "AC"))
 }
 
 func firstBloodValue(db *gorm.DB, profileID uint, a models.Achievement) (int, error) {

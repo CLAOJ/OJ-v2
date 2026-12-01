@@ -55,6 +55,10 @@ func Sweep(db *gorm.DB, now, lastRun time.Time) error {
 			return err
 		}
 	}
+	// Polyglot came to count language families instead of versions.
+	if err := regradeOnce(db, "polyglot", "achievement_polyglot_families_done"); err != nil {
+		return err
+	}
 
 	var contests []models.Contest
 	if err := db.Where("end_time > ? AND end_time <= ?", lastRun, now).
