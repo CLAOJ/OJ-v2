@@ -67,7 +67,7 @@ export function AchievementGrid({ items, hiddenRemaining, newKeys = [] }: { item
                                             </span>
                                         )}
                                     </div>
-                                    <p className="text-xs text-muted-foreground line-clamp-2">{item.description}</p>
+                                    <p className="text-xs text-muted-foreground">{item.description}</p>
                                     {(levelled || !unlocked) && (next != null || maxed) && (
                                         <div className="space-y-1">
                                             <div className="h-1.5 rounded-full bg-muted overflow-hidden">
