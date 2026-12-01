@@ -19,7 +19,7 @@ func Sweep(db *gorm.DB, now time.Time) error {
 	var ids []uint
 	if rows == 0 {
 		if err := db.Model(&models.Submission{}).
-			Where("result = ?", "AC").
+			Where("result = ? AND is_archived = ?", "AC", false).
 			Distinct().Pluck("user_id", &ids).Error; err != nil {
 			return err
 		}
@@ -33,7 +33,7 @@ func Sweep(db *gorm.DB, now time.Time) error {
 		// judges, a restart mid-grading) still reaches the streak.
 		var recent []uint
 		if err := db.Model(&models.Submission{}).
-			Where("result = ? AND date >= ?", "AC", now.Add(-48*time.Hour)).
+			Where("result = ? AND is_archived = ? AND date >= ?", "AC", false, now.Add(-48*time.Hour)).
 			Distinct().Pluck("user_id", &recent).Error; err != nil {
 			return err
 		}

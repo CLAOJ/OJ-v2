@@ -131,7 +131,7 @@ func loadProblemDays(db *gorm.DB, profileID uint, loc *time.Location) ([]Problem
 	}
 	err := db.Table("judge_problem AS jp").
 		Select("jp.date AS published, MIN(js.date) AS first_solve").
-		Joins("LEFT JOIN judge_submission AS js ON js.problem_id = jp.id AND js.user_id = ? AND js.result = 'AC'", profileID).
+		Joins("LEFT JOIN judge_submission AS js ON js.problem_id = jp.id AND js.user_id = ? AND js.result = 'AC' AND js.is_archived = 0", profileID).
 		Where("jp.is_public = ? AND jp.is_organization_private = ?", true, false).
 		Group("jp.id, jp.date").
 		Scan(&rows).Error

@@ -109,6 +109,22 @@ func TestRefresh_FirstACOnly(t *testing.T) {
 	require.False(t, res.SolvedToday)
 }
 
+func TestRefresh_IgnoresArchivedAC(t *testing.T) {
+	database := setupStreakDB(t)
+	profile := mkProfile(t, database, "UTC")
+	now := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
+	problem := mkProblem(t, database, true, false, now.AddDate(0, 0, -30))
+	s := ac(t, database, profile.ID, problem.ID, now)
+	require.NoError(t, database.Model(&models.Submission{}).Where("id = ?", s.ID).
+		Update("is_archived", true).Error)
+
+	res, err := Refresh(database, profile.ID, now)
+	require.NoError(t, err)
+	require.Equal(t, 0, res.Current, "an archived AC earns no streak")
+	require.False(t, res.SolvedToday)
+	require.Equal(t, 0, loadStreak(t, database, profile.ID).Current)
+}
+
 func TestRefresh_UsesProfileTimezone(t *testing.T) {
 	database := setupStreakDB(t)
 	profile := mkProfile(t, database, "Asia/Ho_Chi_Minh")
