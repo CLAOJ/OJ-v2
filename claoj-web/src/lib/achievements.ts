@@ -11,7 +11,7 @@ export function isRare(pct: number): boolean {
 
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
 
-/** Level numerals for levelled achievements (1..5 in the catalogue). */
+/** Level numerals for levelled achievements (up to 8 in the catalogue; ROMAN covers 10). */
 export function toRoman(level: number): string {
     return ROMAN[level] ?? String(level);
 }

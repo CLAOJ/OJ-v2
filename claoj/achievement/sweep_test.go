@@ -104,7 +104,7 @@ func TestSweep_Rarity(t *testing.T) {
 	solver := achievementByKey(t, database, "solver")
 	var holders []int
 	require.NoError(t, json.Unmarshal([]byte(solver.Holders), &holders))
-	require.Equal(t, []int{1, 0, 0, 0, 0}, holders)
+	require.Equal(t, []int{1, 0, 0, 0, 0, 0, 0, 0}, holders)
 
 	denom, err := Denominator(database)
 	require.NoError(t, err)
