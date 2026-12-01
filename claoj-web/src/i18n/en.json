@@ -3218,6 +3218,8 @@
       "adminRef": "Admin refs",
       "matched": "Match",
       "report": "Report",
+      "openReport": "Open report",
+      "source": "Source",
       "actionError": "That action failed."
     },
     "moss": {

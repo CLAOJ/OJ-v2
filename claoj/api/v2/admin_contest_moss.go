@@ -109,6 +109,12 @@ func AdminContestMossReport(c *gin.Context) {
 	if !ok {
 		return
 	}
+	serveReportFile(c, jobs.ContestReportDir(contest.ID))
+}
+
+// serveReportFile writes one file from root, rejecting traversal, with a
+// sandbox CSP so scripts inside a compare50 report cannot use the admin session.
+func serveReportFile(c *gin.Context, root string) {
 	raw := c.Param("path")
 	for _, seg := range strings.FieldsFunc(raw, func(r rune) bool { return r == '/' || r == '\\' }) {
 		if seg == ".." {
@@ -116,7 +122,6 @@ func AdminContestMossReport(c *gin.Context) {
 			return
 		}
 	}
-	root := jobs.ContestReportDir(contest.ID)
 	full := filepath.Join(root, filepath.Clean("/"+raw))
 	rel, err := filepath.Rel(root, full)
 	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {

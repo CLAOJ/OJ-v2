@@ -36,6 +36,7 @@ export type BurstSubmission = {
     time: string;
     verdict: string;
     language: string;
+    source: string;
 };
 
 export type BurstReferencePlanEntry = {
@@ -53,6 +54,7 @@ export type BurstReferenceReport = {
     admin: number;
     match_pct: number;
     report_path: string;
+    note: string;
 };
 
 export type BurstFlagDetail = {
@@ -68,7 +70,7 @@ export type BurstFlagDetail = {
     decided_by: number | null;
     decided_at: string | null;
     reference_status: 'none' | 'running' | 'done' | 'failed';
-    reference_report: BurstReferenceReport[] | { error?: string } | null;
+    reference_report: BurstReferenceReport[] | { error?: string; rows?: BurstReferenceReport[] } | null;
     created_at: string;
     submissions: BurstSubmission[];
     restrictions: AdminRestriction[];

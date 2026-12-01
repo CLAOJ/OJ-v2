@@ -109,11 +109,12 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     const { user, loading } = useAuth();
     const [drawerOpen, setDrawerOpen] = useState(false);
     const canSeeBursts = hasPerm(user, 'judge.restrict_user');
-    const { data: burstCount } = useQuery({
+    const { data: burst } = useQuery({
         queryKey: ['admin-burst-flags', 'open'],
-        queryFn: async () => (await adminBurstApi.list('open')).data.open_count,
+        queryFn: async () => (await adminBurstApi.list('open')).data,
         enabled: canSeeBursts,
     });
+    const burstCount = burst?.open_count;
 
     // Superuser-inclusive: admins (is_admin === is_superuser) pass without
     // is_staff, matching the backend admin route gate (is_staff OR is_superuser).

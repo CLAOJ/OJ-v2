@@ -7,7 +7,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
+	"github.com/hibiken/asynq"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -55,16 +57,18 @@ func setupBurstReference(t *testing.T, withRef bool) (*gorm.DB, referenceFixture
 func TestBurstReference_SkipsCached(t *testing.T) {
 	database, f := setupBurstReference(t, true)
 	gen := &fakeGen{}
-	require.NoError(t, runBurstReference(context.Background(), database, f.flag.ID,
-		[]uint{f.problem.ID}, gen, &fakeChecker{}))
+	_, err := runBurstReference(context.Background(), database, f.flag.ID,
+		[]uint{f.problem.ID}, gen, &fakeChecker{})
+	require.NoError(t, err)
 	require.Zero(t, gen.calls.Load(), "a cached problem x language costs no LLM call")
 }
 
 func TestBurstReference_GeneratesOffAndMax(t *testing.T) {
 	database, f := setupBurstReference(t, false)
 	gen := &fakeGen{}
-	require.NoError(t, runBurstReference(context.Background(), database, f.flag.ID,
-		[]uint{f.problem.ID}, gen, &fakeChecker{}))
+	_, err := runBurstReference(context.Background(), database, f.flag.ID,
+		[]uint{f.problem.ID}, gen, &fakeChecker{})
+	require.NoError(t, err)
 	var efforts []string
 	for _, in := range gen.inputs {
 		efforts = append(efforts, in.Effort)
@@ -76,8 +80,18 @@ func TestBurstReference_GeneratesOffAndMax(t *testing.T) {
 func TestBurstReference_StoresMatch(t *testing.T) {
 	database, f := setupBurstReference(t, false)
 	chk := &fakeChecker{results: map[string]string{"brst/cpp/ai": pairJSON("alice", 1, 82)}}
-	require.NoError(t, runBurstReference(context.Background(), database, f.flag.ID,
-		[]uint{f.problem.ID}, &fakeGen{}, chk))
+	oldDB := db.DB
+	db.DB = database
+	t.Cleanup(func() { db.DB = oldDB })
+	oldGen, oldChk := BurstGenerator, BurstChecker
+	BurstGenerator = func() Generator { return &fakeGen{} }
+	BurstChecker = func() Checker { return chk }
+	t.Cleanup(func() { BurstGenerator, BurstChecker = oldGen, oldChk })
+
+	payload, err := json.Marshal(burstReferencePayload{FlagID: f.flag.ID, ProblemIDs: []uint{f.problem.ID}})
+	require.NoError(t, err)
+	require.NoError(t, HandleBurstReferenceTask(context.Background(),
+		asynq.NewTask(TypeBurstReference, payload)))
 
 	var flag models.BurstFlag
 	require.NoError(t, database.First(&flag, f.flag.ID).Error)
@@ -86,12 +100,22 @@ func TestBurstReference_StoresMatch(t *testing.T) {
 		Problem  string `json:"problem"`
 		Language string `json:"language"`
 		Matched  int    `json:"match_pct"`
+		Path     string `json:"report_path"`
 	}
 	require.NoError(t, json.Unmarshal([]byte(flag.ReferenceReport), &report))
 	require.Len(t, report, 1)
 	require.Equal(t, "brst", report[0].Problem)
 	require.Equal(t, "C++", report[0].Language)
 	require.Equal(t, 82, report[0].Matched)
+	require.Equal(t, "brst/cpp/ai", report[0].Path)
 	require.NotEmpty(t, chk.calls, "compare50 ran over the reference and the burst source")
 	require.Contains(t, fmt.Sprint(chk.calls[0]), "main.cpp")
+}
+
+func TestBurstReference_GenerationFailureIsNotClean(t *testing.T) {
+	database, f := setupBurstReference(t, false)
+	_, err := runBurstReference(context.Background(), database, f.flag.ID,
+		[]uint{f.problem.ID}, &fakeGen{failOn: 1}, &fakeChecker{})
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "generation_failed")
 }

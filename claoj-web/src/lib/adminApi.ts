@@ -278,6 +278,9 @@ export const adminBurstApi = {
     referenceCheck: (id: number, problemIds?: number[]) =>
         api.post<{ success: boolean }>(`/admin/burst-flag/${id}/reference-check`,
             problemIds ? { problem_ids: problemIds } : {}),
+
+    reportUrl: (id: number, reportPath: string, file = 'index.html') =>
+        `${api.defaults.baseURL}/admin/burst-flag/${id}/report/${reportPath}/${file}`,
 };
 
 // ============================================================

@@ -3218,6 +3218,8 @@
       "adminRef": "Tham chiếu admin",
       "matched": "Trùng khớp",
       "report": "Báo cáo",
+      "openReport": "Mở báo cáo",
+      "source": "Mã nguồn",
       "actionError": "Thao tác thất bại."
     },
     "moss": {

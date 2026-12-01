@@ -220,6 +220,7 @@ func NewRouter() *gin.Engine {
 			admin.POST("/admin/burst-flag/:id/decision", auth.RequirePerm("judge.restrict_user"), v2.AdminBurstFlagDecision)
 			admin.POST("/admin/burst-flag/:id/archive", auth.RequirePerm("judge.restrict_user"), v2.AdminBurstFlagArchive)
 			admin.POST("/admin/burst-flag/:id/reference-check", auth.RequirePerm("judge.restrict_user"), v2.AdminBurstFlagReferenceCheck)
+			admin.GET("/admin/burst-flag/:id/report/*path", auth.RequirePerm("judge.restrict_user"), v2.AdminBurstFlagReport)
 			// Impersonation start lives in the CSRF-protected group below:
 			// it mutates the session, so it must carry the double-submit
 			// token. The admin gate + audit are re-applied per route there.

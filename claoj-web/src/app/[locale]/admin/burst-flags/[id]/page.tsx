@@ -72,7 +72,8 @@ export default function BurstFlagAdminPage() {
 
     const fmt = (iso: string) =>
         new Date(iso).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' });
-    const report = Array.isArray(flag.reference_report) ? flag.reference_report : [];
+    const report = Array.isArray(flag.reference_report) ? flag.reference_report : (flag.reference_report?.rows ?? []);
+    const reportError = !Array.isArray(flag.reference_report) ? flag.reference_report?.error : undefined;
 
     return (
         <div className="space-y-6">
@@ -124,6 +125,12 @@ export default function BurstFlagAdminPage() {
                                         {s.problem}
                                     </Link>
                                     <span className="ml-2 text-muted-foreground">{s.problem_name}</span>
+                                    {s.source && (
+                                        <details className="mt-1">
+                                            <summary className="cursor-pointer text-xs text-muted-foreground">{t('source')}</summary>
+                                            <pre className="mt-1 max-h-80 overflow-auto rounded bg-muted p-2 text-xs">{s.source}</pre>
+                                        </details>
+                                    )}
                                 </TableCell>
                                 <TableCell className="whitespace-nowrap text-muted-foreground">{fmt(s.time)}</TableCell>
                                 <TableCell>{s.verdict || '-'}</TableCell>
@@ -207,6 +214,8 @@ export default function BurstFlagAdminPage() {
                         return next;
                     })}
                     noLLM={noLLM}
+                    errorText={reportError}
+                    canRun={flag.status === 'open'}
                     onRun={(problemIds) => reference.mutate(problemIds)}
                     running={reference.isPending || flag.reference_status === 'running'}
                 />
@@ -215,12 +224,14 @@ export default function BurstFlagAdminPage() {
     );
 }
 
-function ReferenceCheck({ flag, report, unselected, onToggle, noLLM, onRun, running }: {
+function ReferenceCheck({ flag, report, unselected, onToggle, noLLM, errorText, canRun, onRun, running }: {
     flag: BurstFlagDetail;
     report: BurstReferenceReport[];
     unselected: Set<number>;
     onToggle: (problemId: number) => void;
     noLLM: boolean;
+    errorText?: string;
+    canRun: boolean;
     onRun: (problemIds: number[]) => void;
     running: boolean;
 }) {
@@ -233,9 +244,8 @@ function ReferenceCheck({ flag, report, unselected, onToggle, noLLM, onRun, runn
     const selectedEntries = flag.reference_plan.filter(e => selected.includes(e.problem_id));
     const cached = selectedEntries.filter(e => e.cached).length;
     const calls = selectedEntries.filter(e => !e.cached).length * 2;
-    const failure = !Array.isArray(flag.reference_report) ? flag.reference_report?.error : undefined;
 
-    if (noLLM) {
+    if (noLLM && canRun) {
         return (
             <p className="flex items-center gap-2 text-sm text-muted-foreground">
                 <ShieldAlert size={14} /> {t('referenceNoLLM')}
@@ -247,10 +257,10 @@ function ReferenceCheck({ flag, report, unselected, onToggle, noLLM, onRun, runn
         <>
             {flag.reference_status === 'failed' && (
                 <p className="flex items-center gap-2 text-sm text-destructive">
-                    <ShieldAlert size={14} /> {failure || t('referenceFailed')}
+                    <ShieldAlert size={14} /> {errorText || t('referenceFailed')}
                 </p>
             )}
-            {problems.length === 0 ? (
+            {canRun && (problems.length === 0 ? (
                 <p className="text-sm text-muted-foreground">{t('referenceNoProblems')}</p>
             ) : (
                 <>
@@ -286,7 +296,7 @@ function ReferenceCheck({ flag, report, unselected, onToggle, noLLM, onRun, runn
                         {running ? t('referenceRunning') : t('reference')}
                     </Button>
                 </>
-            )}
+            ))}
 
             {report.length > 0 && (
                 <Table>
@@ -308,7 +318,19 @@ function ReferenceCheck({ flag, report, unselected, onToggle, noLLM, onRun, runn
                                 <TableCell className="tabular-nums">{r.generated}</TableCell>
                                 <TableCell className="tabular-nums">{r.admin}</TableCell>
                                 <TableCell className="tabular-nums">{r.match_pct}%</TableCell>
-                                <TableCell className="text-muted-foreground">{r.report_path}</TableCell>
+                                <TableCell className="text-muted-foreground">
+                                    {r.report_path ? (
+                                        <a
+                                            className="text-accent hover:underline"
+                                            href={adminBurstApi.reportUrl(flag.id, r.report_path)}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                        >
+                                            {t('openReport')}
+                                        </a>
+                                    ) : '-'}
+                                    {r.note && <span className="mt-1 block text-xs">{r.note}</span>}
+                                </TableCell>
                             </TableRow>
                         ))}
                     </TableBody>

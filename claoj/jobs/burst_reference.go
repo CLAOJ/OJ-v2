@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/CLAOJ/claoj/db"
@@ -25,6 +26,9 @@ type burstReferencePayload struct {
 
 // BurstGenerator is LLMGeneratorFromEnv, a var so tests can inject a fake.
 var BurstGenerator = LLMGeneratorFromEnv
+
+// BurstChecker is the compare50 runner, a var so tests can inject a fake.
+var BurstChecker = func() Checker { return Compare50{} }
 
 // EnqueueBurstReference is a var so tests can observe the chosen problems.
 var EnqueueBurstReference = func(flagID uint, problemIDs []uint) error {
@@ -47,15 +51,27 @@ func HandleBurstReferenceTask(ctx context.Context, t *asynq.Task) error {
 	if err := json.Unmarshal(t.Payload(), &p); err != nil {
 		return err
 	}
-	status, report := "done", ""
-	if err := runBurstReference(ctx, db.DB, p.FlagID, p.ProblemIDs, BurstGenerator(), Compare50{}); err != nil {
+	report, runErr := runBurstReference(ctx, db.DB, p.FlagID, p.ProblemIDs, BurstGenerator(), BurstChecker())
+	status := "done"
+	stored, err := json.Marshal(report)
+	if err != nil {
+		return err
+	}
+	if runErr != nil {
 		status = "failed"
-		raw, _ := json.Marshal(map[string]string{"error": err.Error()})
-		report = string(raw)
+		stored, err = json.Marshal(map[string]any{"error": runErr.Error(), "rows": report})
+		if err != nil {
+			return err
+		}
 	}
 	return db.DB.Model(&models.BurstFlag{}).Where("id = ?", p.FlagID).Updates(map[string]any{
-		"reference_status": status, "reference_report": report,
+		"reference_status": status, "reference_report": string(stored),
 	}).Error
+}
+
+// BurstReportDir is where one flag's compare50 report files live.
+func BurstReportDir(flagID uint) string {
+	return filepath.Join(PlagiarismDir, "burst", strconv.FormatUint(uint64(flagID), 10))
 }
 
 type burstRefReport struct {
@@ -65,6 +81,7 @@ type burstRefReport struct {
 	Admin      int    `json:"admin"`
 	MatchPct   int    `json:"match_pct"`
 	ReportPath string `json:"report_path"`
+	Note       string `json:"note"`
 }
 
 type burstRefRow struct {
@@ -77,17 +94,17 @@ type burstRefRow struct {
 	Date      time.Time
 }
 
-func runBurstReference(ctx context.Context, tx *gorm.DB, flagID uint, problemIDs []uint, gen Generator, chk Checker) error {
+func runBurstReference(ctx context.Context, tx *gorm.DB, flagID uint, problemIDs []uint, gen Generator, chk Checker) ([]burstRefReport, error) {
 	var flag models.BurstFlag
 	if err := tx.First(&flag, flagID).Error; err != nil {
-		return err
+		return nil, err
 	}
 	var ids []uint
 	if err := json.Unmarshal([]byte(flag.SubmissionIDs), &ids); err != nil || len(ids) == 0 {
-		return errors.New("flag has no submissions")
+		return nil, errors.New("flag has no submissions")
 	}
 	if len(problemIDs) == 0 {
-		return errors.New("no problems to check")
+		return nil, errors.New("no problems to check")
 	}
 
 	var rows []burstRefRow
@@ -102,7 +119,7 @@ LEFT JOIN judge_profile pr ON pr.id = s.user_id
 LEFT JOIN auth_user au ON au.id = pr.user_id
 WHERE s.id IN ? AND s.result = 'AC'
 ORDER BY s.date ASC, s.id ASC`, ids).Scan(&rows).Error; err != nil {
-		return err
+		return nil, err
 	}
 	chosen := map[uint]bool{}
 	for _, id := range problemIDs {
@@ -122,11 +139,11 @@ ORDER BY s.date ASC, s.id ASC`, ids).Scan(&rows).Error; err != nil {
 		byProblemLang[key] = append(byProblemLang[key], r)
 	}
 	if len(problemOrder) == 0 {
-		return errors.New("no matching submissions")
+		return nil, errors.New("no matching submissions")
 	}
 	var probRows []models.Problem
 	if err := tx.Where("id IN ?", problemOrder).Find(&probRows).Error; err != nil {
-		return err
+		return nil, err
 	}
 	for _, p := range probRows {
 		problems[p.ID] = p
@@ -138,29 +155,32 @@ ORDER BY s.date ASC, s.id ASC`, ids).Scan(&rows).Error; err != nil {
 		if err := tx.Model(&models.PlagiarismAIReference{}).
 			Where("problem_id = ? AND language = ?", byProblemLang[key][0].ProblemID, key[1]).
 			Count(&n).Error; err != nil {
-			return err
+			return nil, err
 		}
 		if n == 0 {
 			targets = append(targets, aiGenTarget{Problem: problems[byProblemLang[key][0].ProblemID], Lang: key[1]})
 		}
 	}
+	notes := map[[2]string]string{}
 	if len(targets) > 0 {
 		if gen == nil {
-			return errors.New("llm not configured")
+			return nil, errors.New("llm not configured")
 		}
-		if _, err := EnsureAllReferences(ctx, tx, gen, targets, aiGenerateBudget, BurstEfforts); err != nil {
-			return err
+		var err error
+		if notes, err = EnsureAllReferences(ctx, tx, gen, targets, aiGenerateBudget, BurstEfforts); err != nil {
+			return nil, err
 		}
 	}
 
 	tmp, err := os.MkdirTemp("", "burst-reference-")
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer os.RemoveAll(tmp)
-	reportRoot := filepath.Join(PlagiarismDir, "burst", strconv.Itoa(int(flag.ID)))
+	reportRoot := BurstReportDir(flag.ID)
 
 	report := []burstRefReport{}
+	var runErr error
 	for _, key := range orderedLangKeys(byProblemLang, problemOrder) {
 		subs := byProblemLang[key]
 		l := aiLang{Problem: problems[subs[0].ProblemID], Lang: key[1], Slug: LanguageSlug(key[1]),
@@ -177,7 +197,7 @@ ORDER BY s.date ASC, s.id ASC`, ids).Scan(&rows).Error; err != nil {
 		}
 		prob, cands, err := aiCheck(ctx, tx, chk, tmp, reportRoot, l, "")
 		if err != nil {
-			return err
+			return report, err
 		}
 		match := 0
 		for _, r := range cands {
@@ -185,17 +205,16 @@ ORDER BY s.date ASC, s.id ASC`, ids).Scan(&rows).Error; err != nil {
 				match = r.Match.Pct
 			}
 		}
+		note := notes[key]
+		if runErr == nil && (strings.HasPrefix(note, "generation_failed") ||
+			strings.HasPrefix(note, "generation_incomplete")) {
+			runErr = fmt.Errorf("%s: %s", key[0], note)
+		}
 		report = append(report, burstRefReport{Problem: prob.ProblemCode, Language: key[1],
 			Generated: prob.Generated, Admin: prob.Admin, MatchPct: match,
-			ReportPath: filepath.Join(reportRoot, prob.ProblemCode, l.Slug, "ai")})
+			ReportPath: filepath.ToSlash(filepath.Join(prob.ProblemCode, l.Slug, "ai")), Note: note})
 	}
-	raw, err := json.Marshal(report)
-	if err != nil {
-		return err
-	}
-	return tx.Model(&models.BurstFlag{}).Where("id = ?", flag.ID).Updates(map[string]any{
-		"reference_status": "done", "reference_report": string(raw),
-	}).Error
+	return report, runErr
 }
 
 func appendUnique(ids []uint, id uint) []uint {

@@ -39,6 +39,7 @@ type adminBurstSubmission struct {
 	Time        time.Time `json:"time"`
 	Verdict     string    `json:"verdict"`
 	Language    string    `json:"language"`
+	Source      string    `json:"source"`
 }
 
 type adminBurstRef struct {
@@ -114,10 +115,12 @@ func AdminBurstFlagDetail(c *gin.Context) {
 	if len(ids) > 0 {
 		if err := db.DB.Raw(`
 SELECT s.id, s.problem_id, p.code AS problem, p.name AS problem_name, s.date AS time,
-       COALESCE(s.result, '') AS verdict, COALESCE(l.common_name, '') AS language
+       COALESCE(s.result, '') AS verdict, COALESCE(l.common_name, '') AS language,
+       COALESCE(src.source, '') AS source
 FROM judge_submission s
 JOIN judge_problem p ON p.id = s.problem_id
 LEFT JOIN judge_language l ON l.id = s.language_id
+LEFT JOIN judge_submissionsource src ON src.submission_id = s.id
 WHERE s.id IN ?
 ORDER BY s.date ASC, s.id ASC`, ids).Scan(&subs).Error; err != nil {
 			c.JSON(http.StatusInternalServerError, apiError(err.Error()))
@@ -154,7 +157,7 @@ ORDER BY s.date ASC, s.id ASC`, ids).Scan(&subs).Error; err != nil {
 		"score": flag.Score, "signals": rawJSON(flag.Signals),
 		"decision_note": flag.DecisionNote, "decided_by": flag.DecidedBy, "decided_at": flag.DecidedAt,
 		"reference_status": flag.ReferenceStatus, "reference_report": rawJSON(flag.ReferenceReport),
-		"created_at": flag.CreatedAt,
+		"created_at":  flag.CreatedAt,
 		"submissions": subs, "restrictions": history,
 		"reference_plan": plan, "llm_calls": llmCalls,
 	})
@@ -199,24 +202,26 @@ func AdminBurstFlagArchive(c *gin.Context) {
 	if !ok {
 		return
 	}
+	if flag.Status != "open" {
+		c.JSON(http.StatusConflict, apiUserError("flag is already decided"))
+		return
+	}
 	ids := burstIDs(flag.SubmissionIDs)
 	actor, _ := auth.CurrentProfileID(c)
 	now := time.Now()
 	var problemIDs []uint
+	// Archive first but decide last: a failure in the recompute leaves the flag
+	// open, so the same request can be retried instead of stranding stale points.
 	err := db.DB.Transaction(func(tx *gorm.DB) error {
-		if len(ids) > 0 {
-			if err := tx.Model(&models.Submission{}).Where("id IN ?", ids).
-				Update("is_archived", true).Error; err != nil {
-				return err
-			}
-			if err := tx.Model(&models.Submission{}).Where("id IN ?", ids).
-				Distinct().Pluck("problem_id", &problemIDs).Error; err != nil {
-				return err
-			}
+		if len(ids) == 0 {
+			return nil
 		}
-		return tx.Model(&models.BurstFlag{}).Where("id = ?", flag.ID).Updates(map[string]any{
-			"status": "actioned", "decided_by": actor, "decided_at": now, "decision_note": "archived",
-		}).Error
+		if err := tx.Model(&models.Submission{}).Where("id IN ?", ids).
+			Update("is_archived", true).Error; err != nil {
+			return err
+		}
+		return tx.Model(&models.Submission{}).Where("id IN ?", ids).
+			Distinct().Pluck("problem_id", &problemIDs).Error
 	})
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
@@ -234,6 +239,12 @@ func AdminBurstFlagArchive(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
 		return
 	}
+	if err := db.DB.Model(&models.BurstFlag{}).Where("id = ?", flag.ID).Updates(map[string]any{
+		"status": "actioned", "decided_by": actor, "decided_at": now, "decision_note": "archived",
+	}).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return
+	}
 	c.JSON(http.StatusOK, gin.H{"success": true})
 }
 
@@ -245,6 +256,10 @@ func AdminBurstFlagReferenceCheck(c *gin.Context) {
 	}
 	if flag.ReferenceStatus == "running" {
 		c.JSON(http.StatusConflict, apiUserError("a reference check is already running"))
+		return
+	}
+	if flag.Status != "open" {
+		c.JSON(http.StatusConflict, apiUserError("flag is already decided"))
 		return
 	}
 	if jobs.BurstGenerator() == nil {
@@ -315,6 +330,15 @@ func containsUint(ids []uint, id uint) bool {
 		}
 	}
 	return false
+}
+
+// AdminBurstFlagReport - GET /admin/burst-flag/:id/report/*path
+func AdminBurstFlagReport(c *gin.Context) {
+	flag, ok := loadBurstFlag(c)
+	if !ok {
+		return
+	}
+	serveReportFile(c, jobs.BurstReportDir(flag.ID))
 }
 
 func loadBurstFlag(c *gin.Context) (models.BurstFlag, bool) {

@@ -114,7 +114,9 @@ func TestAdminBurst_DetailReferencePlan(t *testing.T) {
 		http.MethodGet, "/admin/burst-flag/"+strconv.Itoa(int(flag.ID)), "")
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	var resp struct {
-		Submissions   []struct{ ID uint `json:"id"` } `json:"submissions"`
+		Submissions []struct {
+			ID uint `json:"id"`
+		} `json:"submissions"`
 		ReferencePlan []struct {
 			ProblemID uint   `json:"problem_id"`
 			Language  string `json:"language"`
@@ -152,6 +154,24 @@ func TestAdminBurst_Decision(t *testing.T) {
 	require.NotNil(t, got.DecidedBy)
 	require.Equal(t, admin.ID, *got.DecidedBy)
 	require.NotNil(t, got.DecidedAt)
+}
+
+func TestAdminBurst_ArchiveRefusesDismissed(t *testing.T) {
+	admin, target := setupAdminBurstDB(t)
+	p := burstProblem(t, "burstdismissed")
+	sub := burstAC(t, target.ID, p.ID, 0, time.Now())
+	flag := createBurstFlag(t, target.ID, 1, "dismissed", []uint{sub.ID})
+
+	w := callAdmin(t, adminRouter(userIDOf(t, admin.ID), http.MethodPost, "/admin/burst-flag/:id/archive", AdminBurstFlagArchive),
+		http.MethodPost, "/admin/burst-flag/"+strconv.Itoa(int(flag.ID))+"/archive", "")
+	require.Equal(t, http.StatusConflict, w.Code, w.Body.String())
+
+	var got models.Submission
+	require.NoError(t, db.DB.First(&got, sub.ID).Error)
+	require.False(t, got.IsArchived, "a dismissed flag must not strip points")
+	var after models.BurstFlag
+	require.NoError(t, db.DB.First(&after, flag.ID).Error)
+	require.Equal(t, "dismissed", after.Status)
 }
 
 func TestAdminBurst_ArchiveStripsPointsAndBadges(t *testing.T) {
@@ -206,6 +226,7 @@ func TestAdminBurst_ArchiveStripsPointsAndBadges(t *testing.T) {
 		Count(&pioneer).Error)
 	require.Equal(t, int64(1), pioneer, "the next real solver gets pioneer")
 }
+
 type noopGen struct{}
 
 func (noopGen) Generate(context.Context, jobs.GenerateInput) (string, error) {
@@ -223,7 +244,9 @@ func TestReferenceCheck_NoLLM(t *testing.T) {
 	w := callAdmin(t, adminRouter(userIDOf(t, admin.ID), http.MethodPost, "/admin/burst-flag/:id/reference-check", AdminBurstFlagReferenceCheck),
 		http.MethodPost, "/admin/burst-flag/"+strconv.Itoa(int(flag.ID))+"/reference-check", "")
 	require.Equal(t, http.StatusConflict, w.Code, w.Body.String())
-	var body struct{ Error string `json:"error"` }
+	var body struct {
+		Error string `json:"error"`
+	}
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
 	require.Equal(t, "llm_not_configured", body.Error)
 	var got models.BurstFlag
