@@ -54,7 +54,7 @@ func TestSeed_CreatesCatalogue(t *testing.T) {
 	require.True(t, achievementByKey(t, database, "pioneer").Hidden, "pioneer is hidden")
 
 	specialist := achievementByKey(t, database, "specialist:"+strconv.Itoa(int(ptype.ID)))
-	require.Equal(t, []int{25, 50, 100, 150, 200}, specialist.Thresholds())
+	require.Equal(t, []int{5, 10, 25, 50, 100}, specialist.Thresholds())
 	require.True(t, achievementByKey(t, database, "tag_master:"+strconv.Itoa(int(ptype.ID))).Hidden)
 
 	tier := achievementByKey(t, database, "tier:1900")
