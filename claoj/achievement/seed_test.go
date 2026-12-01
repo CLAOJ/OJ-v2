@@ -2,6 +2,7 @@ package achievement
 
 import (
 	"strconv"
+	"time"
 	"testing"
 
 	"github.com/CLAOJ/claoj/models"
@@ -43,6 +44,7 @@ func TestSeed_CreatesCatalogue(t *testing.T) {
 	solver := achievementByKey(t, database, "solver")
 	require.Equal(t, []int{10, 20, 50, 100, 200, 500, 1000, 2000}, solver.Thresholds())
 	require.Equal(t, []int{1, 5, 10, 20, 50, 100}, achievementByKey(t, database, "contestant").Thresholds())
+	require.Equal(t, []int{7, 14, 30, 90, 180, 365}, achievementByKey(t, database, "streak").Thresholds())
 	require.True(t, solver.Builtin)
 	require.Equal(t, "builtin", solver.Kind)
 	require.False(t, solver.Hidden)
@@ -96,4 +98,27 @@ func TestSeed_Permission(t *testing.T) {
 	require.NoError(t, database.Model(&models.AuthPermission{}).
 		Where("content_type_id = ? AND codename = ?", ct.ID, "manage_achievements").Count(&n).Error)
 	require.Equal(t, int64(1), n, "seeding twice creates the permission once")
+}
+
+// New thresholds renumber the levels; stored levels must catch up at once,
+// since the one-time backfill has already run.
+func TestSeed_ThresholdChangeReevaluates(t *testing.T) {
+	database := setupAchDB(t)
+	profile := mkUser(t, database, false, false)
+	for i := 0; i < 20; i++ {
+		problem := mkProblem(t, database, true, false, 50, 100)
+		addResult(t, database, profile.ID, problem.ID, "AC", time.Now())
+	}
+	solver := achievementByKey(t, database, "solver")
+	require.NoError(t, database.Model(&solver).Update("levels", "[10,50]").Error)
+	require.NoError(t, database.Create(&models.UserAchievement{
+		UserID: profile.ID, AchievementID: solver.ID, Level: 1, UnlockedAt: time.Now(),
+	}).Error)
+
+	require.NoError(t, Seed(database))
+
+	var ua models.UserAchievement
+	require.NoError(t, database.Where("user_id = ? AND achievement_id = ?", profile.ID, solver.ID).First(&ua).Error)
+	require.Equal(t, 2, ua.Level, "20 solves is level 2 of 10, 20, 50, ...")
+	require.Zero(t, achievementNotifications(t, database), "re-evaluation is silent")
 }

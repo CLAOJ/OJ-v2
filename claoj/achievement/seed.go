@@ -33,7 +33,7 @@ func catalogue(db *gorm.DB) ([]builtin, error) {
 			"Trophy", "#037d75", false, levels(10, 20, 50, 100, 200, 500, 1000, 2000)},
 		{"streak", "Ngọn lửa bền bỉ", "Streak",
 			"Chuỗi ngày giải bài liên tiếp dài nhất", "Longest daily solving streak",
-			"Flame", "#b85600", false, levels(7, 30, 100, 200, 365)},
+			"Flame", "#b85600", false, levels(7, 14, 30, 90, 180, 365)},
 		{"contestant", "Chiến binh đấu trường", "Contestant",
 			"Số kỳ thi xếp hạng đã tham gia", "Rated contests entered",
 			"Swords", "#0000ff", false, levels(1, 5, 10, 20, 50, 100)},
@@ -112,6 +112,7 @@ func Seed(db *gorm.DB) error {
 		return err
 	}
 	now := time.Now()
+	var renumbered []uint
 	for _, b := range rows {
 		var existing models.Achievement
 		if err := db.Where("`key` = ?", b.key).Limit(1).Find(&existing).Error; err != nil {
@@ -136,6 +137,16 @@ func Seed(db *gorm.DB) error {
 				"desc_vi": b.descVi, "desc_en": b.descEn,
 				"icon": b.icon, "colour": b.colour, "levels": b.levels,
 			}).Error; err != nil {
+			return err
+		}
+		if existing.Levels != b.levels {
+			renumbered = append(renumbered, existing.ID)
+		}
+	}
+	// New thresholds renumber the levels, and the one-time backfill has
+	// already run: re-evaluate everyone (silently; levels only go up).
+	for _, id := range renumbered {
+		if err := BackfillAchievement(db, id); err != nil {
 			return err
 		}
 	}
