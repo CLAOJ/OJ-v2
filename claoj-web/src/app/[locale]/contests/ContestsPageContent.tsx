@@ -156,7 +156,7 @@ export default function ContestsPageContent({ initialTag = '' }: { initialTag?: 
                                                     <div className="flex items-center gap-2 flex-wrap">
                                                         <span className="text-xs text-muted-foreground font-mono">{c.key}</span>
                                                         {c.is_rated && <Badge variant="warning" className="text-xs h-4 ">{t('rated')}</Badge>}
-                                                        {c.format && c.format !== 'default' && <Badge variant="outline" className="text-xs h-4 ">{contestFormatLabel(c.format)}</Badge>}
+                                                        {c.format && c.format !== 'default' && <Badge variant="outline" className="text-xs h-4 ">{contestFormatLabel(c.format, c.format)}</Badge>}
                                                         {c.tags && c.tags.map(tag => (
                                                             <Link key={tag.id} href={contestTagPath(tag.name)}>
                                                                 <Badge

@@ -26,7 +26,7 @@
       "startingIn": "Starting in {time}",
       "ongoing": "Ongoing",
       "ended": "Ended",
-      "description": "{name} - {format} contest on CLAOJ. {status}",
+      "description": "{name} - {format, select, default {CLAOJ contest} other {{format} contest on CLAOJ}}. {status}",
       "upcoming": "Upcoming"
     },
     "users": {
@@ -433,6 +433,8 @@
     "notFoundDesc": "The contest you're looking for doesn't exist or isn't visible.",
     "acPercent": "{rate}% AC",
     "formatBadge": "{format} Format",
+    "formatBadgeDefault": "Default Format",
+    "formatDefault": "Default",
     "participating": "Participating",
     "descriptionPlaceholder": "The contest description will be displayed here.",
     "rulesAndFormat": "Rules & Format",

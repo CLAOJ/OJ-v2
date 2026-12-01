@@ -47,6 +47,12 @@ api.interceptors.request.use((config) => {
     // Token is automatically sent via httpOnly cookie
     // No need to manually add Authorization header - backend reads from cookie
 
+    // The backend localizes (achievement names, descriptions) by
+    // Accept-Language; send the site's language, not the browser's.
+    if (typeof document !== 'undefined' && document.documentElement.lang) {
+        config.headers['Accept-Language'] = document.documentElement.lang;
+    }
+
     // Double-submit CSRF: echo the csrf_token cookie (planted by the backend
     // on authenticated GETs) as a header on every mutating request.
     const method = (config.method || 'get').toLowerCase();

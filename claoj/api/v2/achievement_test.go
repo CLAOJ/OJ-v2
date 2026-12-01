@@ -83,7 +83,7 @@ func TestUserAchievements_ShapeAndRarity(t *testing.T) {
 	require.Equal(t, []any{float64(10), float64(20), float64(50), float64(100), float64(200), float64(500), float64(1000), float64(2000)}, solver["levels"])
 	require.NotNil(t, solver["unlocked_at"])
 	require.Equal(t, false, solver["hidden"])
-	require.Equal(t, "Người giải bài", solver["name"], "vi is the default locale")
+	require.Equal(t, "Nhà giải thuật", solver["name"], "vi is the default locale")
 
 	enRouter := gin.New()
 	enRouter.GET("/user/:user/achievements", func(c *gin.Context) {

@@ -255,7 +255,9 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                     <div className="space-y-4">
                         <div className="flex flex-wrap items-center gap-4">
                             <Badge variant="outline" className="px-4 py-1.5 rounded border-primary/20 bg-primary/5 text-primary text-xs font-medium shadow-sm">
-                                {t('formatBadge', { format: contestFormatLabel(contest.format) })}
+                                {!contest.format || contest.format === 'default'
+                                    ? t('formatBadgeDefault')
+                                    : t('formatBadge', { format: contestFormatLabel(contest.format, t('formatDefault')) })}
                             </Badge>
                             <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground bg-muted/30 px-4 py-1.5 rounded border border-dashed">
                                 <Clock size={14} className="text-primary" />
@@ -434,7 +436,7 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                                 <div className="space-y-4">
                                     <div className="space-y-1.5">
                                         <p className="text-xs font-medium text-muted-foreground ">{t('contestSystem')}</p>
-                                        <p className="text-sm font-medium">{contestFormatLabel(contest.format)}</p>
+                                        <p className="text-sm font-medium">{contestFormatLabel(contest.format, t('formatDefault'))}</p>
                                     </div>
                                     <div className="space-y-1.5">
                                         <p className="text-xs font-medium text-muted-foreground ">{t('timeConstraint')}</p>

@@ -36,7 +36,8 @@ export async function generateMetadata({
     const isRunning = now > Date.parse(contest.start_time) && now < Date.parse(contest.end_time);
     const isPast = now > Date.parse(contest.end_time);
     const status = t(isPast ? 'ended' : isRunning ? 'ongoing' : 'upcoming');
-    const format = contestFormatLabel(contest.format);
+    // 'default' picks the message's own wording ("Kỳ thi CLAOJ").
+    const format = contestFormatLabel(contest.format, 'default');
 
     const title = contest.name;
     const description = contest.summary || t('description', { name: contest.name, format, status });

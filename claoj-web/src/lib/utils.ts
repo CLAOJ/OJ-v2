@@ -164,12 +164,13 @@ export function getRankTitle(rating: number | null | undefined): string {
 }
 
 // Readable contest format names (keys from claoj/contest_format/registry.go).
-// "default" is DMOJ's scoring, the format almost every CLAOJ contest uses.
+// "default" (the format almost every CLAOJ contest uses) is translated, so the
+// caller passes its label: t('formatDefault') in the Contest namespace.
 const CONTEST_FORMAT_LABELS: Record<string, string> = {
-    default: 'DMOJ', ioi: 'IOI', ioi16: 'IOI', icpc: 'ICPC', atcoder: 'AtCoder', ecoo: 'ECOO',
+    ioi: 'IOI', ioi16: 'IOI', icpc: 'ICPC', atcoder: 'AtCoder', ecoo: 'ECOO',
 };
 
-export function contestFormatLabel(format: string | null | undefined): string {
-    if (!format) return CONTEST_FORMAT_LABELS.default;
+export function contestFormatLabel(format: string | null | undefined, defaultLabel: string): string {
+    if (!format || format === 'default') return defaultLabel;
     return CONTEST_FORMAT_LABELS[format] ?? format;
 }
