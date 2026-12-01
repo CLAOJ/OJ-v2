@@ -28,22 +28,22 @@ type builtin struct {
 
 func catalogue(db *gorm.DB) ([]builtin, error) {
 	rows := []builtin{
-		{"solver", "Người giải bài", "Solver",
+		{"solver", "Nhà giải thuật", "Solver",
 			"Số bài công khai bạn đã giải", "Public problems solved",
 			"Trophy", "#037d75", false, levels(10, 20, 50, 100, 200, 500, 1000, 2000)},
-		{"streak", "Chuỗi ngày", "Streak",
+		{"streak", "Ngọn lửa bền bỉ", "Streak",
 			"Chuỗi ngày giải bài liên tiếp dài nhất", "Longest daily solving streak",
 			"Flame", "#b85600", false, levels(7, 30, 100, 200, 365)},
-		{"contestant", "Đấu trường", "Contestant",
+		{"contestant", "Chiến binh đấu trường", "Contestant",
 			"Số kỳ thi xếp hạng đã tham gia", "Rated contests entered",
 			"Swords", "#0000ff", false, levels(1, 5, 10, 20, 50, 100)},
-		{"polyglot", "Đa ngôn ngữ", "Polyglot",
+		{"polyglot", "Thông thạo đa ngôn ngữ", "Polyglot",
 			"Số ngôn ngữ lập trình khác nhau bạn đã AC", "Distinct languages accepted",
 			"Languages", "#aa00aa", false, levels(2, 3, 5, 7, 10)},
 		{"pioneer", "Người tiên phong", "Pioneer",
-			"Số bài bạn là người đầu tiên giải", "Problems you were the first to solve",
+			"Số bài công khai bạn là người giải được đầu tiên", "Problems you were the first to solve",
 			"Flag", "#037d75", true, levels(1, 5, 10, 25, 50)},
-		{"first_blood", "Máu đầu tiên", "First Blood",
+		{"first_blood", "Chiến công đầu", "First Blood",
 			"Giải được bài đầu tiên", "Your first accepted solution",
 			"Droplet", "#d10000", false, ""},
 		{"comeback", "Lội ngược dòng", "Comeback",
@@ -52,8 +52,8 @@ func catalogue(db *gorm.DB) ([]builtin, error) {
 		{"podium", "Bục vinh quang", "Podium",
 			"Lọt top 3 một kỳ thi xếp hạng", "Top 3 in a rated contest",
 			"Medal", "#b85600", false, ""},
-		{"untouched", "Vùng đất mới", "Untouched",
-			"AC một bài công khai mà ít hơn 5% người thử giải được", "Accepted a public problem fewer than 5% of attempted users solved",
+		{"untouched", "Dũng sĩ vượt ải", "Untouched",
+			"AC một bài công khai có tỉ lệ giải được dưới 5%", "Accepted a public problem fewer than 5% of attempted users solved",
 			"Sparkles", "#037d75", false, ""},
 	}
 	for _, tier := range []struct {
@@ -69,7 +69,7 @@ func catalogue(db *gorm.DB) ([]builtin, error) {
 	} {
 		rows = append(rows, builtin{
 			key:    "tier:" + strconv.Itoa(tier.rating),
-			nameVi: "Danh hiệu " + tier.name,
+			nameVi: tier.name,
 			nameEn: tier.name,
 			descVi: "Đạt mốc rating " + strconv.Itoa(tier.rating),
 			descEn: "Reached a rating of " + strconv.Itoa(tier.rating),
@@ -87,14 +87,14 @@ func catalogue(db *gorm.DB) ([]builtin, error) {
 			builtin{
 				key:    "specialist" + suffix,
 				nameVi: "Chuyên gia " + pt.FullName, nameEn: "Specialist: " + pt.FullName,
-				descVi: "Số bài công khai thuộc thể loại " + pt.FullName + " bạn đã giải",
+				descVi: "Số bài công khai thuộc dạng " + pt.FullName + " bạn đã giải",
 				descEn: "Public problems solved of type " + pt.FullName,
 				icon:   "Puzzle", colour: "#037d75", levels: levels(25, 50, 100, 150, 200),
 			},
 			builtin{
 				key:    "tag_master" + suffix,
 				nameVi: "Bậc thầy " + pt.FullName, nameEn: "Master of " + pt.FullName,
-				descVi: "Giải hết mọi bài công khai thuộc thể loại " + pt.FullName,
+				descVi: "Giải toàn bộ bài công khai thuộc dạng " + pt.FullName,
 				descEn: "Solved every public problem of type " + pt.FullName,
 				icon:   "Star", colour: "#aa00aa", hidden: true,
 			},

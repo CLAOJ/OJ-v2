@@ -46,7 +46,7 @@ interface FormatSectionProps {
 // Mirrors claoj/contest_format/registry.go. An empty format_name is stored as
 // "default" by the backend, so the select must show that, not ICPC.
 const CONTEST_FORMATS = [
-    { value: 'default', label: 'Default (DMOJ)' },
+    { value: 'default', label: '' }, // translated: Contest.formatDefault
     { value: 'ioi16', label: 'IOI 2016' },
     { value: 'icpc', label: 'ICPC' },
     { value: 'ioi', label: 'IOI' },
@@ -56,6 +56,7 @@ const CONTEST_FORMATS = [
 
 export function FormatSection({ formData, selectedFormat, register, setValue, formatConfigError }: FormatSectionProps) {
     const t = useTranslations('Admin');
+    const tc = useTranslations('Contest');
     return (
         <div className="bg-card rounded-md border p-6 space-y-4">
             <h3 className="text-lg font-semibold">{t('contestForm.formatSettingsTitle')}</h3>
@@ -74,7 +75,7 @@ export function FormatSection({ formData, selectedFormat, register, setValue, fo
                             <option value={selectedFormat}>{selectedFormat}</option>
                         )}
                         {CONTEST_FORMATS.map(f => (
-                            <option key={f.value} value={f.value}>{f.label}</option>
+                            <option key={f.value} value={f.value}>{f.label || tc('formatDefault')}</option>
                         ))}
                     </select>
                 </div>
