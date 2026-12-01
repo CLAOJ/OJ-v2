@@ -118,3 +118,39 @@ func applyDecay(tx *gorm.DB, c models.Contest, rated map[uint]bool) ([]uint, err
 	log.Printf("jobs: contest %d decayed %d profiles", c.ID, len(decayed))
 	return decayed, nil
 }
+
+// DecayEnabledKey is the judge_miscconfig key holding the global decay switch
+// ("1" = on). Missing or anything else = off.
+const DecayEnabledKey = "rating_decay_enabled"
+
+// DecayEnabled reports whether rating decay is switched on. A read error
+// (missing row or table) means off.
+func DecayEnabled(tx *gorm.DB) bool {
+	var cfg models.MiscConfig
+	return tx.Where("`key` = ?", DecayEnabledKey).First(&cfg).Error == nil && cfg.Value == "1"
+}
+
+// SetDecayEnabled stores the switch and recomputes the displayed rating of
+// every profile with decay rows, so the change shows at once.
+func SetDecayEnabled(database *gorm.DB, on bool) error {
+	value := "0"
+	if on {
+		value = "1"
+	}
+	return database.Transaction(func(tx *gorm.DB) error {
+		cfg := models.MiscConfig{Key: DecayEnabledKey}
+		if err := tx.Where("`key` = ?", DecayEnabledKey).Assign(models.MiscConfig{Value: value}).FirstOrCreate(&cfg).Error; err != nil {
+			return err
+		}
+		var ids []uint
+		if err := tx.Model(&models.RatingDecay{}).Distinct().Pluck("user_id", &ids).Error; err != nil {
+			return err
+		}
+		for _, id := range ids {
+			if err := refreshDisplayedRating(tx, id); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}

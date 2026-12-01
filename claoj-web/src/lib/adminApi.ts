@@ -144,6 +144,9 @@ export const adminProblemDataApi = {
     deleteTestCase: (code: string, testCaseId: number) =>
         api.delete(`/admin/problem/${code}/data/testcase/${testCaseId}`),
 
+    deleteAllTestCases: (code: string) =>
+        api.delete<{ deleted: number }>(`/admin/problem/${code}/data/testcases`),
+
     reorder: (code: string, data: TestCaseReorderRequest) =>
         api.patch<{ success: boolean; test_cases: ProblemTestCase[] }>(`/admin/problem/${code}/data/reorder`, data),
 
@@ -290,6 +293,12 @@ export const adminContestApi = {
 
     rate: (key: string) =>
         api.post<{ queued: boolean }>(`/admin/contest/${key}/rate`),
+
+    ratingDecay: () =>
+        api.get<{ enabled: boolean }>('/admin/rating-decay'),
+
+    setRatingDecay: (enabled: boolean) =>
+        api.put<{ enabled: boolean }>('/admin/rating-decay', { enabled }),
 
     clone: (key: string, data: {
         new_key: string;

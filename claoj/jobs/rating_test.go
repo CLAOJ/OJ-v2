@@ -19,8 +19,10 @@ func setupRatingDB(t *testing.T) *gorm.DB {
 	sqlDB.SetMaxOpenConns(1)
 	require.NoError(t, database.AutoMigrate(
 		&models.AuthUser{}, &models.Profile{}, &models.Contest{}, &models.ContestParticipation{},
-		&models.Rating{}, &models.RatingDecay{},
+		&models.Rating{}, &models.RatingDecay{}, &models.MiscConfig{},
 	))
+	// Decay is off by default; the decay tests exercise it switched on.
+	require.NoError(t, database.Create(&models.MiscConfig{Key: DecayEnabledKey, Value: "1"}).Error)
 	require.NoError(t, database.Exec(
 		"CREATE TABLE judge_contest_rate_exclude (contest_id INTEGER NOT NULL, profile_id INTEGER NOT NULL)",
 	).Error)

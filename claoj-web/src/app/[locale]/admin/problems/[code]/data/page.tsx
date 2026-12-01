@@ -79,6 +79,15 @@ export default function ProblemDataPage() {
         }
     });
 
+    const deleteAllMutation = useMutation({
+        mutationFn: () => adminProblemDataApi.deleteAllTestCases(code),
+        onSuccess: (res) => {
+            queryClient.invalidateQueries({ queryKey: ['problem-data', code] });
+            toast.success(t('problemData.deleteAllSucceeded', { count: res.data.deleted }));
+        },
+        onError: (err: unknown) => toast.error(apiErrorMessage(err, t('problemData.deleteAllFailed')))
+    });
+
     const reorderMutation = useMutation({
         mutationFn: (testCases: { id: number; order: number }[]) =>
             adminProblemDataApi.reorder(code, { test_cases: testCases }),
@@ -122,6 +131,13 @@ export default function ProblemDataPage() {
             deleteMutation.mutate(testCaseId);
         }
     }, [confirm, deleteMutation, t]);
+
+    const handleDeleteAll = useCallback(async () => {
+        const count = problemData?.test_cases.length ?? 0;
+        if (await confirm(t('problemData.deleteAllConfirm', { count }), { variant: 'danger' })) {
+            deleteAllMutation.mutate();
+        }
+    }, [confirm, deleteAllMutation, problemData?.test_cases.length, t]);
 
     const handleReorder = useCallback((newOrder: number[]) => {
         if (!problemData?.test_cases) return;
@@ -256,12 +272,13 @@ export default function ProblemDataPage() {
                     onSingleUpload={handleSingleUpload}
                     onBatchUpload={handleBatchUpload}
                     onDelete={handleDelete}
+                    onDeleteAll={handleDeleteAll}
                     onView={(testCase, type) => {
                         setSelectedTestCase(testCase);
                         setViewingContent({ type, data: '' });
                     }}
                     isUploading={uploadMutation.isPending}
-                    isDeleting={deleteMutation.isPending}
+                    isDeleting={deleteMutation.isPending || deleteAllMutation.isPending}
                 />
             )}
 
@@ -371,6 +388,7 @@ interface TestCasesTabProps {
     onSingleUpload: () => void;
     onBatchUpload: (e: React.ChangeEvent<HTMLInputElement>, subtaskPoints: string) => void;
     onDelete: (id: number) => void;
+    onDeleteAll: () => void;
     onView: (testCase: TestCaseWithContent, type: 'input' | 'output') => void;
     isUploading: boolean;
     isDeleting: boolean;
@@ -385,6 +403,7 @@ function TestCasesTab({
     onSingleUpload,
     onBatchUpload,
     onDelete,
+    onDeleteAll,
     onView,
     isUploading,
     isDeleting
@@ -494,8 +513,17 @@ function TestCasesTab({
 
             {/* Test Cases List */}
             <div className="border rounded-xl overflow-hidden">
-                <div className="bg-muted/30 px-4 py-3 border-b font-medium">
-                    {t('problemData.testCasesTab', { count: testCases.length })}
+                <div className="bg-muted/30 px-4 py-2 border-b font-medium flex items-center justify-between gap-3">
+                    <span>{t('problemData.testCasesTab', { count: testCases.length })}</span>
+                    <button
+                        type="button"
+                        onClick={onDeleteAll}
+                        disabled={testCases.length === 0 || isDeleting}
+                        className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-sm font-medium text-destructive border border-destructive/40 hover:bg-destructive/10 disabled:opacity-50 disabled:pointer-events-none transition-colors"
+                    >
+                        <Trash2 size={14} />
+                        {t('problemData.deleteAll')}
+                    </button>
                 </div>
                 <div className="divide-y">
                     {/* One compact line per test: real problems carry ~100 tests. */}

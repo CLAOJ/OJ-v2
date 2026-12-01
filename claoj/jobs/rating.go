@@ -263,6 +263,11 @@ func rateContest(tx *gorm.DB, c models.Contest) ([]uint, error) {
 	for _, id := range userIDs {
 		rated[id] = true
 	}
+	// Contests rated while decay is off never decay anyone, even after it is
+	// switched back on.
+	if !DecayEnabled(tx) {
+		return userIDs, nil
+	}
 	decayed, err := applyDecay(tx, c, rated)
 	if err != nil {
 		return nil, err
@@ -292,6 +297,10 @@ func refreshDisplayedRating(tx *gorm.DB, profileID uint) error {
 	}
 
 	var decayed int
+	if !DecayEnabled(tx) {
+		return tx.Model(&models.Profile{}).Where("id = ?", profileID).
+			Update("rating", lastRating.RatingVal).Error
+	}
 	if err := tx.Model(&models.RatingDecay{}).
 		Joins("JOIN judge_contest jc ON jc.id = rating_decay.contest_id").
 		Where("rating_decay.user_id = ? AND jc.end_time > ?", profileID, lastEnd).
