@@ -3,12 +3,14 @@ package restriction
 import (
 	"encoding/json"
 	"errors"
+	"log"
 	"reflect"
 	"strings"
 	"time"
 
 	"github.com/CLAOJ/claoj/models"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 var (
@@ -114,35 +116,40 @@ func activeQuery(db *gorm.DB, now time.Time) *gorm.DB {
 }
 
 // ExpireDue ends every restriction whose end time has passed, re-derives the
-// flags of each affected profile and returns how many rows ended.
+// flags of each affected profile and returns how many rows ended. Each row is
+// one transaction (lifted_at + Sync) so one bad row is logged and skipped
+// instead of stopping the sweep; the notification is best-effort and sent after
+// the commit.
 func ExpireDue(db *gorm.DB, now time.Time) (int, error) {
 	var due []models.UserRestriction
 	if err := db.Where("lifted_at IS NULL AND ends_at IS NOT NULL AND ends_at <= ?", now).
 		Order("id ASC").Find(&due).Error; err != nil {
 		return 0, err
 	}
-	profiles := map[uint]bool{}
+	ended := 0
 	for i := range due {
 		row := due[i]
-		if err := db.Model(&models.UserRestriction{}).Where("id = ?", row.ID).
-			Updates(map[string]any{"lifted_at": row.EndsAt, "lifted_by": nil}).Error; err != nil {
-			return 0, err
-		}
 		own := models.UserRestriction{
 			ID: row.ID, UserID: row.UserID, Kind: row.Kind, Reason: row.Reason,
 			StartsAt: row.StartsAt, EndsAt: row.EndsAt, Source: row.Source,
 		}
+		err := db.Transaction(func(tx *gorm.DB) error {
+			if err := tx.Model(&models.UserRestriction{}).Where("id = ?", row.ID).
+				Updates(map[string]any{"lifted_at": row.EndsAt, "lifted_by": nil}).Error; err != nil {
+				return err
+			}
+			return Sync(tx, row.UserID, now)
+		})
+		if err != nil {
+			log.Printf("restriction: expire row %d of profile %d: %v", row.ID, row.UserID, err)
+			continue
+		}
+		ended++
 		if err := notifyUser(db, row.UserID, "restrictionEnded", own, now); err != nil {
-			return 0, err
-		}
-		profiles[row.UserID] = true
-	}
-	for profileID := range profiles {
-		if err := Sync(db, profileID, now); err != nil {
-			return 0, err
+			log.Printf("restriction: notify expiry of row %d: %v", row.ID, err)
 		}
 	}
-	return len(due), nil
+	return ended, nil
 }
 
 // ManagedFields lists the profile columns an active restriction currently owns
@@ -170,54 +177,63 @@ func ManagedFields(db *gorm.DB, profileID uint) (map[string]bool, error) {
 // Sync derives the legacy flags other code still reads from the active rows,
 // remembering the pre-restriction value so the last lift restores it.
 func Sync(db *gorm.DB, profileID uint, now time.Time) error {
-	rows, err := ActiveAll(db, profileID, now)
-	if err != nil {
-		return err
-	}
-	want := map[string]any{}
-	var full *models.UserRestriction
-	mute := false
-	restrictedRank := false
-	for i := range rows {
-		switch rows[i].Kind {
-		case KindFull:
-			if full == nil || (full.EndsAt != nil && rows[i].EndsAt == nil) {
-				full = &rows[i]
+	return db.Transaction(func(tx *gorm.DB) error {
+		// Lock the profile row so two concurrent syncs of one profile serialize:
+		// the active rows are read inside the same transaction. sqlite ignores
+		// the lock and is single-writer anyway.
+		var lock models.Profile
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id").
+			First(&lock, profileID).Error; err != nil {
+			return err
+		}
+		rows, err := ActiveAll(tx, profileID, now)
+		if err != nil {
+			return err
+		}
+		want := map[string]any{}
+		var full *models.UserRestriction
+		mute := false
+		restrictedRank := false
+		for i := range rows {
+			switch rows[i].Kind {
+			case KindFull:
+				if full == nil || (full.EndsAt != nil && rows[i].EndsAt == nil) {
+					full = &rows[i]
+				}
+			case KindComment:
+				mute = true
+				restrictedRank = true
+			case KindSubmit, KindContest, KindPost:
+				restrictedRank = true
 			}
-		case KindComment:
-			mute = true
-			restrictedRank = true
-		case KindSubmit, KindContest, KindPost:
-			restrictedRank = true
 		}
-	}
-	if full != nil {
-		want["is_unlisted"] = true
-		want["mute"] = true
-		want["display_rank"] = "banned"
-		if full.EndsAt == nil { // permanent: exactly today's ban
-			want["is_active"] = false
-			want["ban_reason"] = full.Reason
+		if full != nil {
+			want["is_unlisted"] = true
+			want["mute"] = true
+			want["display_rank"] = "banned"
+			if full.EndsAt == nil { // permanent: exactly today's ban
+				want["is_active"] = false
+				want["ban_reason"] = full.Reason
+			}
 		}
-	}
-	if mute {
-		want["mute"] = true
-	}
-	if restrictedRank {
-		if _, ok := want["display_rank"]; !ok {
-			want["display_rank"] = "restricted"
+		if mute {
+			want["mute"] = true
 		}
-	}
-	return syncFlags(db, profileID, want)
+		if restrictedRank {
+			if _, ok := want["display_rank"]; !ok {
+				want["display_rank"] = "restricted"
+			}
+		}
+		return syncFlags(tx, profileID, want)
+	})
 }
 
-// syncFlags applies want and restores baseline fields no longer wanted, in one
-// transaction. Unowned flags (soft delete, direct admin edits) are never
-// touched: they are only written when a restriction needs to change them, and
-// their old value lands in the baseline first.
-func syncFlags(db *gorm.DB, profileID uint, want map[string]any) error {
-	return db.Transaction(func(tx *gorm.DB) error {
-		var p models.Profile
+// syncFlags applies want and restores baseline fields no longer wanted, inside
+// the caller's transaction. Unowned flags (soft delete, direct admin edits) are
+// never touched: they are only written when a restriction needs to change them,
+// and their old value lands in the baseline first.
+func syncFlags(tx *gorm.DB, profileID uint, want map[string]any) error {
+	var p models.Profile
 		if err := tx.Select("id", "user_id", "mute", "is_unlisted", "ban_reason", "display_rank").
 			First(&p, profileID).Error; err != nil {
 			return err
@@ -282,7 +298,6 @@ func syncFlags(db *gorm.DB, profileID uint, want map[string]any) error {
 			return err
 		}
 		return tx.Save(&models.UserRestrictionBaseline{UserID: profileID, Fields: string(raw)}).Error
-	})
 }
 
 func setFlag(field string, value any, profileUpd, userUpd map[string]any) {

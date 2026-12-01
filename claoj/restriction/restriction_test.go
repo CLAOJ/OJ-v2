@@ -1,6 +1,7 @@
 package restriction
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
@@ -210,6 +211,36 @@ func TestActive_Window(t *testing.T) {
 	got, err = Active(database, profileID, KindSubmit, base.Add(2*time.Hour))
 	require.NoError(t, err)
 	require.Nil(t, got, "not active once lifted")
+}
+
+func TestExpireDue_ContinuesPastFailingRow(t *testing.T) {
+	database := setupTestDB(t)
+	failingID, failingUser := newProfile(t, database, "failing")
+	okID, okUser := newProfile(t, database, "healthy")
+
+	ends := base.Add(time.Hour)
+	mustIssue(t, database, IssueInput{ProfileID: failingID, Kind: KindComment, Reason: "spam", EndsAt: &ends}, base)
+	mustIssue(t, database, IssueInput{ProfileID: okID, Kind: KindComment, Reason: "spam", EndsAt: &ends}, base)
+	// The ending notification for one profile cannot be written.
+	require.NoError(t, database.Exec(fmt.Sprintf(
+		"CREATE TRIGGER fail_notify BEFORE INSERT ON notification WHEN NEW.user_id = %d BEGIN SELECT RAISE(ABORT, 'boom'); END",
+		failingUser)).Error)
+
+	n, err := ExpireDue(database, ends)
+	require.NoError(t, err, "a failing row must not stop the sweep")
+	require.Equal(t, 2, n, "both rows still ended")
+
+	var rows []models.UserRestriction
+	require.NoError(t, database.Order("id ASC").Find(&rows).Error)
+	require.Len(t, rows, 2)
+	for _, row := range rows {
+		require.NotNil(t, row.LiftedAt)
+	}
+	for _, id := range []uint{failingID, okID} {
+		p, _ := loadProfile(t, database, id)
+		require.False(t, p.Mute, "flags are restored before the notification")
+	}
+	require.Equal(t, int64(1), countNotifications(t, database, okUser, "restrictionEnded"))
 }
 
 func TestExpireDue_NotifiesAndCounts(t *testing.T) {
