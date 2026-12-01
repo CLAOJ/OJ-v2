@@ -277,6 +277,55 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                     </div>
                 </div>
 
+                {/* Technical Details */}
+                <div className="bg-card border rounded-md p-6 shadow-sm space-y-6">
+                    <h3 className="text-xs font-semibold text-muted-foreground">{t('details')}</h3>
+
+                    <div className="space-y-4">
+                        <div className="flex flex-col gap-1.5">
+                            <div className="flex items-center gap-2 text-muted-foreground text-xs font-medium ">
+                                <Monitor size={14} className="text-muted-foreground" />
+                                <span>{t('ioMethod')}</span>
+                            </div>
+                            <span className="text-sm font-medium">{t('standardConsole')}</span>
+                        </div>
+
+                        <div className="flex flex-col gap-1.5">
+                            <div className="flex items-center gap-2 text-muted-foreground text-xs font-medium ">
+                                <Clock size={14} className="text-muted-foreground" />
+                                <span>{t('timeLimit')}</span>
+                            </div>
+                            <span className="text-sm font-medium">{problem.time_limit}s</span>
+                        </div>
+
+                        <div className="flex flex-col gap-1.5">
+                            <div className="flex items-center gap-2 text-muted-foreground text-xs font-medium ">
+                                <HardDrive size={14} className="text-muted-foreground" />
+                                <span>{t('memoryLimit')}</span>
+                            </div>
+                            <span className="text-sm font-medium">{formatMemoryLimit(problem.memory_limit)}</span>
+                        </div>
+                    </div>
+
+                    <div className="pt-4 border-t space-y-2">
+                        <div className="flex justify-between items-center text-xs">
+                            <span className="text-muted-foreground font-medium">{t('acRate')}</span>
+                            <span className="font-medium text-primary">{Math.round(problem.ac_rate)}%</span>
+                        </div>
+                        <div className="w-full h-1.5 bg-muted rounded-full overflow-hidden" role="presentation">
+                            <div
+                                className="h-full bg-primary transition-all duration-500"
+                                style={{ width: `${Math.min(100, Math.max(0, problem.ac_rate))}%` }}
+                                role="progressbar"
+                                aria-valuenow={Math.round(problem.ac_rate)}
+                                aria-valuemin={0}
+                                aria-valuemax={100}
+                                aria-label={t('acRateAria')}
+                            />
+                        </div>
+                    </div>
+                </div>
+
                 {/* Submissions Links */}
                 <div className="bg-card border rounded-md p-6 shadow-sm space-y-3">
                     <h3 className="text-xs font-semibold text-muted-foreground mb-4">{t('activity')}</h3>
@@ -411,55 +460,6 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                         </Link>
                     </div>
                 )}
-
-                {/* Technical Details */}
-                <div className="bg-card border rounded-md p-6 shadow-sm space-y-6">
-                    <h3 className="text-xs font-semibold text-muted-foreground">{t('details')}</h3>
-
-                    <div className="space-y-4">
-                        <div className="flex flex-col gap-1.5">
-                            <div className="flex items-center gap-2 text-muted-foreground text-xs font-medium ">
-                                <Monitor size={14} className="text-muted-foreground" />
-                                <span>{t('ioMethod')}</span>
-                            </div>
-                            <span className="text-sm font-medium">{t('standardConsole')}</span>
-                        </div>
-
-                        <div className="flex flex-col gap-1.5">
-                            <div className="flex items-center gap-2 text-muted-foreground text-xs font-medium ">
-                                <Clock size={14} className="text-muted-foreground" />
-                                <span>{t('timeLimit')}</span>
-                            </div>
-                            <span className="text-sm font-medium">{problem.time_limit}s</span>
-                        </div>
-
-                        <div className="flex flex-col gap-1.5">
-                            <div className="flex items-center gap-2 text-muted-foreground text-xs font-medium ">
-                                <HardDrive size={14} className="text-muted-foreground" />
-                                <span>{t('memoryLimit')}</span>
-                            </div>
-                            <span className="text-sm font-medium">{formatMemoryLimit(problem.memory_limit)}</span>
-                        </div>
-                    </div>
-
-                    <div className="pt-4 border-t space-y-2">
-                        <div className="flex justify-between items-center text-xs">
-                            <span className="text-muted-foreground font-medium">{t('acRate')}</span>
-                            <span className="font-medium text-primary">{Math.round(problem.ac_rate)}%</span>
-                        </div>
-                        <div className="w-full h-1.5 bg-muted rounded-full overflow-hidden" role="presentation">
-                            <div
-                                className="h-full bg-primary transition-all duration-500"
-                                style={{ width: `${Math.min(100, Math.max(0, problem.ac_rate))}%` }}
-                                role="progressbar"
-                                aria-valuenow={Math.round(problem.ac_rate)}
-                                aria-valuemin={0}
-                                aria-valuemax={100}
-                                aria-label={t('acRateAria')}
-                            />
-                        </div>
-                    </div>
-                </div>
             </aside>
 
             {/* Main Content: Statement & Editor */}
