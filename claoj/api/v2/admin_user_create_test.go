@@ -28,7 +28,7 @@ func setupAdminUserCreateDB(t *testing.T) {
 		&models.AuthUser{}, &models.AuthGroup{}, &models.DjangoContentType{},
 		&models.AuthPermission{}, &models.AuthUserGroup{}, &models.AuthGroupPermission{},
 		&models.AuthUserPermission{}, &models.Profile{}, &models.Organization{}, &models.Language{},
-		&models.WebAuthnCredential{}, &models.RegistrationProfile{},
+		&models.WebAuthnCredential{},
 		&models.TotpDevice{}, &models.BackupCode{},
 		&models.UserRestriction{}, &models.UserRestrictionBaseline{}, &models.Notification{},
 	))

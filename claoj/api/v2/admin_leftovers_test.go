@@ -21,7 +21,7 @@ func setupAdminLeftoversDB(t *testing.T) {
 	setupAdminDetailDB(t)
 	require.NoError(t, db.DB.AutoMigrate(
 		&models.Class{}, &models.Comment{}, &models.CommentLock{},
-		&models.ProblemPointsVote{}, &models.OrganizationRequest{},
+		&models.OrganizationRequest{},
 		&models.Judge{}, &models.RuntimeVersion{},
 	))
 }
@@ -60,53 +60,6 @@ func leftoversRouter(userID uint, method, path string, guards []gin.HandlerFunc,
 	return r
 }
 
-func TestAdminPointsVoteList_MappingSearchFilter(t *testing.T) {
-	setupAdminLeftoversDB(t)
-	alice := createContestTestUser(t, "alice")
-	bob := createContestTestUser(t, "bob")
-	p1 := models.Problem{Code: "aplusb", Name: "A+B"}
-	p2 := models.Problem{Code: "ccc", Name: "CCC"}
-	require.NoError(t, db.DB.Omit(clause.Associations).Create(&p1).Error)
-	require.NoError(t, db.DB.Omit(clause.Associations).Create(&p2).Error)
-	votes := []models.ProblemPointsVote{
-		{Points: 10, VoterID: alice.ID, ProblemID: p1.ID, VoteTime: time.Now()},
-		{Points: 20, VoterID: bob.ID, ProblemID: p2.ID, VoteTime: time.Now()},
-	}
-	for i := range votes {
-		require.NoError(t, db.DB.Omit("Voter", "Problem").Create(&votes[i]).Error)
-	}
-
-	var body struct {
-		Data  []map[string]any `json:"data"`
-		Total int64            `json:"total"`
-	}
-	call := func(query string) {
-		w := doRequest(superRouter(1, http.MethodGet, "/admin/points-votes", AdminPointsVoteList),
-			http.MethodGet, "/admin/points-votes"+query, "")
-		require.Equal(t, http.StatusOK, w.Code, w.Body.String())
-		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
-	}
-
-	call("")
-	require.EqualValues(t, 2, body.Total)
-
-	call("?search=ali")
-	require.EqualValues(t, 1, body.Total)
-	require.Equal(t, "alice", body.Data[0]["voter"])
-	require.Equal(t, "aplusb", body.Data[0]["problem"])
-	require.Equal(t, "A+B", body.Data[0]["problem_name"])
-	require.EqualValues(t, 10, body.Data[0]["points"])
-	require.NotEmpty(t, body.Data[0]["vote_time"])
-
-	call("?search=ccc")
-	require.EqualValues(t, 1, body.Total)
-	require.Equal(t, "bob", body.Data[0]["voter"])
-
-	call("?problem=ccc")
-	require.EqualValues(t, 1, body.Total)
-	require.Equal(t, "ccc", body.Data[0]["problem"])
-}
-
 func TestAdminLeftoverLists_RequireStaff(t *testing.T) {
 	setupAdminLeftoversDB(t)
 	plain := models.AuthUser{Username: "plain", IsActive: true}
@@ -116,7 +69,6 @@ func TestAdminLeftoverLists_RequireStaff(t *testing.T) {
 		path    string
 		handler gin.HandlerFunc
 	}{
-		{"/admin/points-votes", AdminPointsVoteList},
 		{"/admin/organization-requests", AdminOrganizationRequestList},
 		{"/admin/comment-locks", AdminCommentLockList},
 	}

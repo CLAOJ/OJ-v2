@@ -93,14 +93,6 @@ export default function AdminRegistrationsPage() {
 
     const rows = data?.data ?? [];
 
-    const registrationState = (r: AdminRegistration) => {
-        if (!r.registration) return t('registrations.v1None');
-        if (r.registration.activated) return t('registrations.v1Activated');
-        return r.registration.has_activation_key
-            ? t('registrations.v1KeyPending')
-            : t('registrations.v1NoKey');
-    };
-
     return (
         <div className="space-y-6">
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
@@ -162,14 +154,13 @@ export default function AdminRegistrationsPage() {
                                         order={order}
                                         onClick={handleSort}
                                     />
-                                    <th className="px-4 py-2.5 text-xs font-bold uppercase text-muted-foreground">{t('registrations.colRegistration')}</th>
                                     <th className="px-4 py-2.5 text-xs font-bold uppercase text-muted-foreground text-right">{t('common.actions')}</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y">
                                 {rows.length === 0 ? (
                                     <tr>
-                                        <td colSpan={5} className="px-4 py-12 text-center text-muted-foreground">
+                                        <td colSpan={4}className="px-4 py-12 text-center text-muted-foreground">
                                             {t('registrations.noRows')}
                                         </td>
                                     </tr>
@@ -207,9 +198,6 @@ export default function AdminRegistrationsPage() {
                                             </td>
                                             <td className="px-4 py-2 text-xs text-muted-foreground whitespace-nowrap">
                                                 {row.date_joined ? dayjs(row.date_joined).format('L') : t('common.notAvailable')}
-                                            </td>
-                                            <td className="px-4 py-2 text-xs text-muted-foreground">
-                                                {registrationState(row)}
                                             </td>
                                             <td className="px-4 py-2 text-right">
                                                 <div className="flex justify-end gap-1">

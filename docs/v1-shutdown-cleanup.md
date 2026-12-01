@@ -84,11 +84,15 @@ Tables v2 never references:
 | `judge_contest_spectators` | 0 | — | |
 | `judge_contest_rate_exclude` | 1 | — | v1 feature v2 lacks, see §6 |
 | `judge_judge_bak_split` | 12 | — | manual backup from the 2026-11-27 judge split |
+| `judge_problempointsvote` | 0 | — | v1 point votes; v2 never had voting, admin screen removed 2026-12-02 |
+| `registration_registrationprofile` | 5,699 | — | v1 sign-up activation keys; v2 uses email tokens, admin column removed 2026-12-02 |
+| `judge_judge_problems` | — | — | v1 per-judge problem list; v2 routes by queue, editor removed 2026-12-02 |
 
 Columns only v1 uses (v2 now writes 0 to the first four; drop them or give them a DB default):
 `judge_profile.is_banned_from_problem_voting`, `judge_contest.tester_see_scoreboard`,
 `judge_organization.class_required`, `judge_profile_organizations.sort_value`,
-`judge_organizationrequest.request_class_id`. `judge_problemtestcase.batch_dependencies` is filled by
+`judge_organizationrequest.request_class_id`. `judge_judge.tier` (v2 writes 1, never reads it; admin
+field removed 2026-12-02). `judge_problemtestcase.batch_dependencies` is filled by
 v2 now; it can get a `DEFAULT ''` instead.
 
 ## 5. Looks like v1 compatibility, but keep it

@@ -21,7 +21,6 @@ import type {
     AdminClassDetail,
     AdminClassCreateRequest,
     AdminClassUpdateRequest,
-    AdminPointsVoteListResponse,
     AdminOrganizationRequestListResponse,
     AdminCommentLock,
     AdminCommentLockListResponse,
@@ -504,15 +503,6 @@ export const adminClassApi = {
 
     delete: (id: number) =>
         api.delete<{ message: string }>(`/admin/class/${id}`),
-};
-
-// ============================================================
-// ADMIN POINTS VOTES (read-only; v1 ProblemPointsVoteAdmin)
-// ============================================================
-
-export const adminPointsVoteApi = {
-    list: (page: number = 1, pageSize: number = 20, filters: { search?: string; problem?: string } = {}) =>
-        api.get<AdminPointsVoteListResponse>(`/admin/points-votes?${qs({ page, page_size: pageSize, ...filters })}`),
 };
 
 // ============================================================

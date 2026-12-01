@@ -19,16 +19,7 @@ import (
 // Registration (account activation) admin.
 //
 // v2 verifies email addresses with one-time tokens (tokenstore.KindEmailVerify
-// plus auth_user.is_active); the v1 django-registration-redux row in
-// registration_registrationprofile is shown for parity and marked activated on
-// manual activation, but it is not the source of truth.
-
-// adminRegistrationV1 is the read-only v1 registration row state.
-type adminRegistrationV1 struct {
-	ID               uint `json:"id"`
-	Activated        bool `json:"activated"`
-	HasActivationKey bool `json:"has_activation_key"`
-}
+// plus auth_user.is_active).
 
 // AdminRegistrationList - GET /api/admin/registrations
 //
@@ -52,10 +43,7 @@ func AdminRegistrationList(c *gin.Context) {
 
 	query := db.DB.Table("auth_user").
 		Select(`auth_user.id AS user_id, auth_user.username, auth_user.email,
-			auth_user.is_active, auth_user.date_joined,
-			rp.id AS profile_id, rp.activated AS v1_activated,
-			rp.activation_key AS v1_key`).
-		Joins("LEFT JOIN registration_registrationprofile rp ON rp.user_id = auth_user.id")
+			auth_user.is_active, auth_user.date_joined`)
 
 	if status == "pending" {
 		query = query.Where("auth_user.is_active = ?", false)
@@ -74,14 +62,11 @@ func AdminRegistrationList(c *gin.Context) {
 	}
 
 	var rows []struct {
-		UserID      uint      `gorm:"column:user_id"`
-		Username    string    `gorm:"column:username"`
-		Email       string    `gorm:"column:email"`
-		IsActive    bool      `gorm:"column:is_active"`
-		DateJoined  time.Time `gorm:"column:date_joined"`
-		ProfileID   *uint     `gorm:"column:profile_id"`
-		V1Activated *bool     `gorm:"column:v1_activated"`
-		V1Key       *string   `gorm:"column:v1_key"`
+		UserID     uint      `gorm:"column:user_id"`
+		Username   string    `gorm:"column:username"`
+		Email      string    `gorm:"column:email"`
+		IsActive   bool      `gorm:"column:is_active"`
+		DateJoined time.Time `gorm:"column:date_joined"`
 	}
 	if err := query.
 		Order("auth_user.date_joined " + order + ", auth_user.id " + order).
@@ -94,17 +79,6 @@ func AdminRegistrationList(c *gin.Context) {
 
 	items := make([]gin.H, len(rows))
 	for i, r := range rows {
-		var registration *adminRegistrationV1
-		if r.ProfileID != nil {
-			registration = &adminRegistrationV1{ID: *r.ProfileID}
-			if r.V1Activated != nil {
-				registration.Activated = *r.V1Activated
-			}
-			if r.V1Key != nil {
-				registration.HasActivationKey = *r.V1Key != ""
-			}
-		}
-
 		hasToken := false
 		if authHandlers.OneTimeTokens != nil {
 			ok, err := authHandlers.OneTimeTokens.HasOutstanding(tokenstore.KindEmailVerify, r.UserID)
@@ -122,7 +96,6 @@ func AdminRegistrationList(c *gin.Context) {
 			"email":             r.Email,
 			"is_active":         r.IsActive,
 			"date_joined":       r.DateJoined,
-			"registration":      registration,
 			"has_pending_token": hasToken,
 		}
 	}
@@ -152,8 +125,7 @@ func registrationTarget(c *gin.Context) (models.AuthUser, bool) {
 
 // AdminRegistrationActivate - POST /api/admin/registration/:userId/activate
 //
-// Activates the account (is_active = true) and marks the v1 registration row
-// activated when it exists. Outstanding verification tokens are revoked
+// Activates the account (is_active = true). Outstanding verification tokens are revoked
 // because the account no longer needs them. Sessions are not touched: this
 // only lets the user log in. Idempotent.
 func AdminRegistrationActivate(c *gin.Context) {
@@ -175,17 +147,8 @@ func AdminRegistrationActivate(c *gin.Context) {
 		return
 	}
 
-	err := db.DB.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Model(&models.AuthUser{}).Where("id = ?", target.ID).
-			Update("is_active", true).Error; err != nil {
-			return err
-		}
-		// v1 activation blanks the key: the account can log in, so the
-		// activation link must stop working.
-		return tx.Model(&models.RegistrationProfile{}).
-			Where("user_id = ?", target.ID).
-			Updates(map[string]any{"activated": true, "activation_key": ""}).Error
-	})
+	err := db.DB.Model(&models.AuthUser{}).Where("id = ?", target.ID).
+		Update("is_active", true).Error
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, apiUserError("failed to activate account"))
 		return

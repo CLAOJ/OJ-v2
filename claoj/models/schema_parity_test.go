@@ -58,7 +58,6 @@ var v1Required = []struct {
 	{&ProblemClarification{}, []string{"description", "date", "problem_id"}},
 	{&ProblemData{}, []string{"feedback", "checker", "checker_args", "problem_id", "grader", "grader_args"}},
 	{&ProblemGroup{}, []string{"name", "full_name"}},
-	{&ProblemPointsVote{}, []string{"points", "note", "vote_time", "problem_id", "voter_id"}},
 	{&ProblemTestCase{}, []string{"order", "type", "input_file", "output_file", "generator_args", "is_pretest", "checker", "checker_args", "dataset_id", "batch_dependencies"}},
 	{&ProblemTranslation{}, []string{"language", "name", "description", "problem_id"}},
 	{&ProblemType{}, []string{"name", "full_name"}},
@@ -77,7 +76,6 @@ var v1Required = []struct {
 	{&PlagiarismAIReference{}, []string{"problem_id", "language", "source", "origin", "created_at"}},
 	{&PlagiarismResult{}, []string{"contest_id", "problem_id", "language", "created_at"}},
 	{&ProfileAvatar{}, []string{"profile_id", "url", "updated_at"}},
-	{&RegistrationProfile{}, []string{"activation_key", "user_id", "activated"}},
 	{&TotpDevice{}, []string{"user_id", "secret", "created_at"}},
 }
 

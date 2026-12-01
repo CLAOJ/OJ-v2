@@ -527,14 +527,6 @@ export interface AdminUserGroupRef {
     name: string;
 }
 
-/** v1 django-registration-redux row shown read-only in the registrations admin. */
-export interface AdminRegistrationV1 {
-    /** registration_registrationprofile.id. */
-    id: number;
-    activated: boolean;
-    has_activation_key: boolean;
-}
-
 /** Row shape of GET /admin/registrations. */
 export interface AdminRegistration {
     /** auth_user.id — what the activate/resend endpoints take. */
@@ -543,7 +535,6 @@ export interface AdminRegistration {
     email: string;
     is_active: boolean;
     date_joined: string;
-    registration: AdminRegistrationV1 | null;
     has_pending_token: boolean;
 }
 
@@ -921,8 +912,6 @@ export interface AdminProblem {
 export interface AdminJudge {
     id: number;
     name: string;
-    /** v1 tier: informational in v2, the queue has no tier routing. */
-    tier: number;
     online: boolean;
     is_blocked: boolean;
     is_disabled: boolean;
@@ -935,12 +924,8 @@ export interface AdminJudge {
 export interface AdminJudgeDetail extends AdminJudge {
     start_time?: string;
     description: string;
-    problems: { id: number; code: string; name: string }[];
-    /** Language ids the judge is assigned (what the edit form writes). */
-    problem_ids: number[];
+    /** Runtimes the agent reported on its last handshake. */
     runtimes: { key: string; name: string; version: string }[];
-    runtime_ids: number[];
-    assigned_runtimes: { id: number; key: string; name: string }[];
     /** Routing: grades the shared queue. */
     normal: boolean;
     /** Routing: joins every contest created later. */
@@ -974,10 +959,7 @@ export interface AdminUserCreateRequest {
 export interface AdminJudgeUpdateRequest extends AdminJudgeRoutingRequest {
     name?: string;
     auth_key?: string;
-    tier?: number;
     description?: string;
-    problem_ids?: number[];
-    runtime_ids?: number[];
 }
 
 export interface AdminOrganization {
@@ -2182,23 +2164,8 @@ export interface ContestStats {
 }
 
 // ============================================================
-// PHASE 6 ADMIN LEFTOVERS (points votes, org requests, comment locks)
+// PHASE 6 ADMIN LEFTOVERS (org requests, comment locks)
 // ============================================================
-
-/** GET /admin/points-votes row (v1 ProblemPointsVoteAdmin). */
-export interface AdminPointsVote {
-    id: number;
-    points: number;
-    note: string;
-    vote_time: string;
-    voter_id: number;
-    voter: string;
-    problem_id: number;
-    problem: string;
-    problem_name: string;
-}
-
-export type AdminPointsVoteListResponse = AdminListResponse<AdminPointsVote>;
 
 /** GET /admin/organization-requests row (v1 OrganizationRequestAdmin). */
 export interface AdminOrganizationRequest {

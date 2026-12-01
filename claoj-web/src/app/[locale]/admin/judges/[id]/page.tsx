@@ -5,8 +5,6 @@ import { useParams, useRouter } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { adminJudgeApi, adminErrorMessage } from '@/lib/adminApi';
-import { searchProblems, searchLanguages } from '@/lib/adminSearch';
-import { EntityPicker } from '@/components/admin/EntityPicker';
 import { JudgeRoutingFields, JudgeRouting, judgeRoutingPayload } from '@/components/admin/JudgeRoutingFields';
 import { Link } from '@/navigation';
 import { toast } from 'sonner';
@@ -22,7 +20,6 @@ import {
     Power,
     Clock,
     MapPin,
-    FileText,
     Code,
     CheckCircle,
     ArrowLeft,
@@ -48,10 +45,7 @@ export default function AdminJudgeDetailPage() {
     const [draft, setDraft] = useState<{
         name: string;
         auth_key: string;
-        tier: string;
         description: string;
-        problem_ids: number[];
-        runtime_ids: number[];
         routing: JudgeRouting;
     } | null>(null);
     // Re-seed when the route id changes (the component is not remounted on a
@@ -67,10 +61,7 @@ export default function AdminJudgeDetailPage() {
     const form = draft ?? {
         name: judge?.name ?? '',
         auth_key: judge?.auth_key ?? '',
-        tier: String(judge?.tier ?? 1),
         description: judge?.description ?? '',
-        problem_ids: judge?.problem_ids ?? [],
-        runtime_ids: judge?.runtime_ids ?? [],
         routing: {
             normal: judge?.normal ?? true,
             contest: (judge?.contest_ids?.length ?? 0) > 0 || !!judge?.new_contests,
@@ -87,10 +78,7 @@ export default function AdminJudgeDetailPage() {
     const dirty = !!judge && (
         form.name !== judge.name ||
         form.auth_key !== (judge.auth_key ?? '') ||
-        form.tier !== String(judge.tier ?? 1) ||
         form.description !== (judge.description ?? '') ||
-        form.problem_ids.join(',') !== (judge.problem_ids ?? []).join(',') ||
-        form.runtime_ids.join(',') !== (judge.runtime_ids ?? []).join(',') ||
         JSON.stringify(judgeRoutingPayload(form.routing)) !== savedRouting
     );
 
@@ -105,10 +93,7 @@ export default function AdminJudgeDetailPage() {
             if (judge && form.auth_key !== (judge.auth_key ?? '')) identity.auth_key = form.auth_key;
             return adminJudgeApi.update(judgeId, {
                 ...identity,
-                tier: Number(form.tier),
                 description: form.description,
-                problem_ids: form.problem_ids,
-                runtime_ids: form.runtime_ids,
                 ...judgeRoutingPayload(form.routing),
             });
         },
@@ -261,34 +246,8 @@ export default function AdminJudgeDetailPage() {
                 </div>
             </div>
 
-            {/* Info Cards */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                {/* Problems */}
-                <div className="bg-card rounded-md p-6 border">
-                    <h3 className="font-semibold text-lg flex items-center gap-2 mb-4">
-                        <FileText size={20} className="text-primary" />
-                        {t('judgeDetail.assignedProblems', { count: judge.problems.length })}
-                    </h3>
-                    {judge.problems.length === 0 ? (
-                        <p className="text-muted-foreground text-sm">{t('judgeDetail.noProblemsAssigned')}</p>
-                    ) : (
-                        <div className="space-y-2 max-h-64 overflow-y-auto">
-                            {judge.problems.map((problem) => (
-                                <div key={problem.code} className="flex items-center justify-between p-2 rounded-lg hover:bg-muted/50">
-                                    <Link
-                                        href={`/problem/${problem.code}`}
-                                        className="font-medium text-accent hover:underline"
-                                    >
-                                        {problem.code}
-                                    </Link>
-                                    <span className="text-sm text-muted-foreground truncate max-w-[200px]">{problem.name}</span>
-                                </div>
-                            ))}
-                        </div>
-                    )}
-                </div>
-
-                {/* Runtimes */}
+            {/* Runtimes the agent reported on its last handshake */}
+            <div>
                 <div className="bg-card rounded-md p-6 border">
                     <h3 className="font-semibold text-lg flex items-center gap-2 mb-4">
                         <Code size={20} className="text-primary" />
@@ -316,7 +275,7 @@ export default function AdminJudgeDetailPage() {
                     <p className="text-sm text-warning">{t('judgeDetail.onlineHint')}</p>
                 )}
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                         <label htmlFor="judge-name" className="text-sm font-medium text-muted-foreground block mb-2">{t('judgeDetail.nameLabel')}</label>
                         <input
@@ -351,20 +310,6 @@ export default function AdminJudgeDetailPage() {
                             </button>
                         </div>
                     </div>
-                    <div>
-                        <label htmlFor="judge-tier" className="text-sm font-medium text-muted-foreground block mb-2">{t('judgeDetail.tierLabel')}</label>
-                        <input
-                            id="judge-tier"
-                            type="number"
-                            min={1}
-                            max={2147483647}
-                            step={1}
-                            value={form.tier}
-                            onChange={e => patch({ tier: e.target.value.replace(/[^0-9]/g, '') })}
-                            className="w-full h-9 px-3 rounded-md border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-ring/40"
-                        />
-                        <p className="text-xs text-muted-foreground mt-1">{t('judgeDetail.tierHint')}</p>
-                    </div>
                 </div>
 
                 <div>
@@ -379,29 +324,6 @@ export default function AdminJudgeDetailPage() {
                     />
                 </div>
 
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                    <EntityPicker
-                        id="judge-problems"
-                        label={t('judgeDetail.problemsPickerLabel')}
-                        value={form.problem_ids}
-                        onChange={ids => patch({ problem_ids: ids })}
-                        search={searchProblems}
-                        queryKey="problems"
-                        initialOptions={judge.problems.map(p => ({ id: p.id, label: p.code, detail: p.name }))}
-                        placeholder={t('judgeDetail.problemsPickerPlaceholder')}
-                    />
-                    <EntityPicker
-                        id="judge-runtimes"
-                        label={t('judgeDetail.runtimesPickerLabel')}
-                        value={form.runtime_ids}
-                        onChange={ids => patch({ runtime_ids: ids })}
-                        search={searchLanguages}
-                        queryKey="languages"
-                        initialOptions={judge.assigned_runtimes.map(r => ({ id: r.id, label: r.name, detail: r.key }))}
-                        placeholder={t('judgeDetail.runtimesPickerPlaceholder')}
-                    />
-                </div>
-                <p className="text-xs text-muted-foreground">{t('judgeDetail.capabilitiesHint')}</p>
 
                 <JudgeRoutingFields
                     idPrefix="judge-routing"
@@ -414,7 +336,7 @@ export default function AdminJudgeDetailPage() {
                     <p className="text-xs text-muted-foreground">{t('judgeDetail.keyHint')}</p>
                     <button
                         onClick={() => updateMutation.mutate(judge.id)}
-                        disabled={updateMutation.isPending || !dirty || Number(form.tier) < 1 || Number(form.tier) > 2147483647 || !form.name.trim() || (judge.auth_key !== undefined && !form.auth_key)}
+                        disabled={updateMutation.isPending || !dirty || !form.name.trim() || (judge.auth_key !== undefined && !form.auth_key)}
                         className="h-9 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 disabled:opacity-50 shrink-0"
                     >
                         {updateMutation.isPending ? t('common.saving') : t('common.saveChanges')}
@@ -433,15 +355,6 @@ export default function AdminJudgeDetailPage() {
                         <div>
                             <div className="text-sm text-muted-foreground">{t('judgeDetail.lastIpLabel')}</div>
                             <div className="font-mono text-sm">{judge.last_ip || t('common.notAvailable')}</div>
-                        </div>
-                    </div>
-                    <div className="flex items-center gap-3">
-                        <div className="p-2 rounded-lg bg-muted/50">
-                            <Shield size={18} />
-                        </div>
-                        <div>
-                            <div className="text-sm text-muted-foreground">{t('judgeDetail.tierLabel')}</div>
-                            <div className="font-semibold text-sm">{judge.tier}</div>
                         </div>
                     </div>
                 </div>

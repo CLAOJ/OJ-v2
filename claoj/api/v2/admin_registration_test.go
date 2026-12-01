@@ -1,7 +1,6 @@
 package v2
 
 import (
-	"encoding/json"
 	"net/http"
 	"strconv"
 	"testing"
@@ -15,7 +14,7 @@ import (
 )
 
 // setupRegistrationDB builds on the admin user test DB (auth_user,
-// judge_profile, registration_registrationprofile) with a fresh in-memory
+// judge_profile) with a fresh in-memory
 // token store and an email-helper spy.
 func setupRegistrationDB(t *testing.T) *[]struct{ To, Username, Link string } {
 	t.Helper()
@@ -63,21 +62,9 @@ func registrationItem(t *testing.T, body map[string]any, username string) map[st
 func TestAdminRegistrationList_FiltersSearchAndState(t *testing.T) {
 	setupRegistrationDB(t)
 	root, _ := seedAccount(t, "root", true, true)
-	active, _ := seedAccount(t, "verified", false, false)
+	seedAccount(t, "verified", false, false)
 	pending, _ := seedInactiveAccount(t, "pending1", time.Now().Add(-2*time.Hour))
 	pending2, _ := seedInactiveAccount(t, "pending2", time.Now().Add(-time.Hour))
-
-	require.NoError(t, db.DB.Create(&models.RegistrationProfile{
-		UserID: active.ID, ActivationKey: "active-key", Activated: true,
-	}).Error)
-	var activeReg models.RegistrationProfile
-	require.NoError(t, db.DB.Where("user_id = ?", active.ID).First(&activeReg).Error)
-	require.NoError(t, db.DB.Create(&models.RegistrationProfile{
-		UserID: pending.ID, ActivationKey: "pending-key", Activated: false,
-	}).Error)
-
-	var pendingReg models.RegistrationProfile
-	require.NoError(t, db.DB.Where("user_id = ?", pending.ID).First(&pendingReg).Error)
 
 	// Only pending2 has a live v2 verification token.
 	require.NoError(t, authHandlers.OneTimeTokens.Issue(tokenstore.KindEmailVerify, "token-pending2", pending2.ID, time.Hour))
@@ -92,23 +79,16 @@ func TestAdminRegistrationList_FiltersSearchAndState(t *testing.T) {
 	p1 := registrationItem(t, body, "pending1")
 	require.Equal(t, false, p1["is_active"])
 	require.Equal(t, float64(pending.ID), p1["user_id"], "user_id is the auth_user id used by the actions")
-	require.NotContains(t, p1, "id", "the v1 profile id is only exposed under registration")
 	require.Equal(t, false, p1["has_pending_token"])
-	reg := p1["registration"].(map[string]any)
-	require.Equal(t, float64(pendingReg.ID), reg["id"])
-	require.Equal(t, false, reg["activated"])
-	require.Equal(t, true, reg["has_activation_key"], "the key itself is never serialized")
 
 	p2 := registrationItem(t, body, "pending2")
 	require.Equal(t, true, p2["has_pending_token"])
-	require.Nil(t, p2["registration"], "no v1 row means registration is null")
 
 	w = doRequest(router, http.MethodGet, "/admin/registrations?status=active", "")
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	body = detailBody(t, w.Body)
 	require.Equal(t, float64(2), body["total"], "root and verified are active")
-	require.Equal(t, float64(activeReg.ID), registrationItem(t, body, "verified")["registration"].(map[string]any)["id"])
-	require.Equal(t, true, registrationItem(t, body, "verified")["registration"].(map[string]any)["activated"])
+	require.Equal(t, true, registrationItem(t, body, "verified")["is_active"])
 
 	w = doRequest(router, http.MethodGet, "/admin/registrations?search=pending1", "")
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
@@ -136,9 +116,6 @@ func TestAdminRegistrationActivate_IdempotentAndRevokesTokens(t *testing.T) {
 	setupRegistrationDB(t)
 	root, _ := seedAccount(t, "root", true, true)
 	target, _ := seedInactiveAccount(t, "waiting", time.Now())
-	require.NoError(t, db.DB.Create(&models.RegistrationProfile{
-		UserID: target.ID, ActivationKey: "k", Activated: false,
-	}).Error)
 	require.NoError(t, authHandlers.OneTimeTokens.Issue(tokenstore.KindEmailVerify, "tok", target.ID, time.Hour))
 
 	url := "/admin/registration/" + strconv.Itoa(int(target.ID)) + "/activate"
@@ -151,11 +128,6 @@ func TestAdminRegistrationActivate_IdempotentAndRevokesTokens(t *testing.T) {
 	require.NoError(t, db.DB.First(&u, target.ID).Error)
 	require.True(t, u.IsActive)
 
-	var reg models.RegistrationProfile
-	require.NoError(t, db.DB.Where("user_id = ?", target.ID).First(&reg).Error)
-	require.True(t, reg.Activated)
-	require.Equal(t, "", reg.ActivationKey, "v1 activation blanks the key so the link stops working")
-
 	has, err := authHandlers.OneTimeTokens.HasOutstanding(tokenstore.KindEmailVerify, target.ID)
 	require.NoError(t, err)
 	require.False(t, has, "verification tokens are revoked on activation")
@@ -166,39 +138,6 @@ func TestAdminRegistrationActivate_IdempotentAndRevokesTokens(t *testing.T) {
 
 	w = doRequest(router, http.MethodPost, "/admin/registration/999999/activate", "")
 	require.Equal(t, http.StatusNotFound, w.Code)
-}
-
-// Most accounts come from v2 registration and have no v1 row at all; activate
-// must still work (the v1 update simply matches no rows).
-func TestAdminRegistrationActivate_WithoutV1Row(t *testing.T) {
-	setupRegistrationDB(t)
-	root, _ := seedAccount(t, "root", true, true)
-	target, _ := seedInactiveAccount(t, "waiting", time.Now())
-
-	router := authedRouter(root.ID, http.MethodPost, "/admin/registration/:userId/activate", AdminRegistrationActivate)
-	w := doRequest(router, http.MethodPost, "/admin/registration/"+strconv.Itoa(int(target.ID))+"/activate", "")
-	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
-
-	var u models.AuthUser
-	require.NoError(t, db.DB.First(&u, target.ID).Error)
-	require.True(t, u.IsActive)
-}
-
-// If the v1 write fails the auth_user update must roll back: a half-applied
-// activation would leave the account active with a live-looking v1 row.
-func TestAdminRegistrationActivate_RollsBackOnV1Failure(t *testing.T) {
-	setupRegistrationDB(t)
-	root, _ := seedAccount(t, "root", true, true)
-	target, _ := seedInactiveAccount(t, "waiting", time.Now())
-	require.NoError(t, db.DB.Migrator().DropTable(&models.RegistrationProfile{}))
-
-	router := authedRouter(root.ID, http.MethodPost, "/admin/registration/:userId/activate", AdminRegistrationActivate)
-	w := doRequest(router, http.MethodPost, "/admin/registration/"+strconv.Itoa(int(target.ID))+"/activate", "")
-	require.Equal(t, http.StatusInternalServerError, w.Code, w.Body.String())
-
-	var u models.AuthUser
-	require.NoError(t, db.DB.First(&u, target.ID).Error)
-	require.False(t, u.IsActive, "a failed v1 write must roll the activation back")
 }
 
 func TestAdminRegistrationMutations_SuperuserOnly(t *testing.T) {
@@ -245,26 +184,4 @@ func TestAdminRegistrationResend_GuardsAndTokenIssuance(t *testing.T) {
 
 	w = doRequest(router, http.MethodPost, "/admin/registration/999999/resend", "")
 	require.Equal(t, http.StatusNotFound, w.Code)
-}
-
-// Guards against the response accidentally serializing the v1 activation key:
-// it is a live credential in v1.
-func TestAdminRegistrationList_DoesNotLeakActivationKey(t *testing.T) {
-	setupRegistrationDB(t)
-	root, _ := seedAccount(t, "root", true, true)
-	pending, _ := seedInactiveAccount(t, "pending", time.Now())
-	require.NoError(t, db.DB.Create(&models.RegistrationProfile{
-		UserID: pending.ID, ActivationKey: "super-secret-key", Activated: false,
-	}).Error)
-
-	router := authedRouter(root.ID, http.MethodGet, "/admin/registrations", AdminRegistrationList)
-	w := doRequest(router, http.MethodGet, "/admin/registrations?status=pending", "")
-	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
-	require.NotContains(t, w.Body.String(), "super-secret-key")
-
-	var body struct {
-		Data []map[string]any `json:"data"`
-	}
-	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
-	require.Len(t, body.Data, 1)
 }
