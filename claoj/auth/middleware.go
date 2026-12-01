@@ -3,11 +3,43 @@ package auth
 import (
 	"net/http"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/gin-gonic/gin"
 )
+
+// lastAccessInterval throttles judge_profile.last_access writes: every
+// authenticated request would otherwise touch the row.
+const lastAccessInterval = 5 * time.Minute
+
+// lastAccessSeen remembers when each user's last_access was last written.
+// shortcut: the gate is per process, so N API instances can write at most N
+// times per interval; move to Redis if that write rate ever matters.
+var lastAccessSeen = struct {
+	sync.Mutex
+	at map[uint]time.Time
+}{at: map[uint]time.Time{}}
+
+// touchLastAccess records that userID was active now, at most once per
+// lastAccessInterval. It feeds the profile page's "Seen ..." line; a failed
+// heartbeat must not fail the request.
+func touchLastAccess(userID uint) {
+	if db.DB == nil {
+		return
+	}
+	now := time.Now()
+	lastAccessSeen.Lock()
+	if last, ok := lastAccessSeen.at[userID]; ok && now.Sub(last) < lastAccessInterval {
+		lastAccessSeen.Unlock()
+		return
+	}
+	lastAccessSeen.at[userID] = now
+	lastAccessSeen.Unlock()
+	db.DB.Model(&models.Profile{}).Where("user_id = ?", userID).UpdateColumn("last_access", now)
+}
 
 // isJWTFormat checks if a token string is in JWT format (3 base64 parts separated by dots)
 func isJWTFormat(token string) bool {
@@ -49,6 +81,7 @@ func RequiredMiddleware() gin.HandlerFunc {
 			c.Set("is_admin", claims.IsAdmin)
 			c.Set("impersonator_id", claims.ImpersonatorID)
 			c.Set("family_id", claims.FamilyID)
+			touchLastAccess(claims.UserID)
 			c.Next()
 			return
 		}
@@ -65,6 +98,7 @@ func RequiredMiddleware() gin.HandlerFunc {
 			c.Set("user_id", authUser.ID)
 			c.Set("username", authUser.Username)
 			c.Set("is_admin", authUser.IsSuperuser)
+			touchLastAccess(authUser.ID)
 			c.Next()
 			return
 		}
@@ -113,6 +147,7 @@ func OptionalMiddleware() gin.HandlerFunc {
 					c.Set("is_admin", claims.IsAdmin)
 					c.Set("impersonator_id", claims.ImpersonatorID)
 					c.Set("family_id", claims.FamilyID)
+					touchLastAccess(claims.UserID)
 				}
 			} else if len(tokenString) == 64 && isHexString(tokenString) {
 				// Try API token
@@ -120,6 +155,7 @@ func OptionalMiddleware() gin.HandlerFunc {
 					c.Set("user_id", authUser.ID)
 					c.Set("username", authUser.Username)
 					c.Set("is_admin", authUser.IsSuperuser)
+					touchLastAccess(authUser.ID)
 				}
 			}
 		}
