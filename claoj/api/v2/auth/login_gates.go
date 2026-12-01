@@ -2,12 +2,14 @@ package auth
 
 import (
 	"net/http"
+	"time"
 
 	"github.com/CLAOJ/claoj/auth"
 	"github.com/CLAOJ/claoj/auth/tokenstore"
 	"github.com/CLAOJ/claoj/config"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
+	"github.com/CLAOJ/claoj/restriction"
 	"github.com/gin-gonic/gin"
 )
 
@@ -22,9 +24,10 @@ func RejectInactive(c *gin.Context, user models.AuthUser) bool {
 		var profile models.Profile
 		if err := db.DB.Where("user_id = ?", user.ID).First(&profile).Error; err == nil && profile.BanReason != nil && *profile.BanReason != "" {
 			c.JSON(http.StatusForbidden, gin.H{
-				"error":      "account_banned",
-				"message":    "Your account has been banned.",
-				"ban_reason": *profile.BanReason,
+				"error":        "account_banned",
+				"message":      "Your account has been banned.",
+				"ban_reason":   *profile.BanReason,
+				"ban_ends_at":  banEndsAt(profile.ID),
 			})
 			return true
 		}
@@ -35,6 +38,17 @@ func RejectInactive(c *gin.Context, user models.AuthUser) bool {
 		"requires_email_verification": true,
 	})
 	return true
+}
+
+// banEndsAt is the end of the profile's active `full` restriction: null for a
+// permanent ban (all that reaches this gate today), set once a timed full can
+// deactivate an account.
+func banEndsAt(profileID uint) *time.Time {
+	row, err := restriction.Active(db.DB, profileID, restriction.KindFull, time.Now())
+	if err != nil || row == nil {
+		return nil
+	}
+	return row.EndsAt
 }
 
 // SecondFactorGate returns true after answering the request when a first-factor

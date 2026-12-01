@@ -20,6 +20,7 @@ SELECT COUNT(*) FROM (
   JOIN judge_profile pr ON pr.id = js.user_id
   JOIN auth_user au ON au.id = pr.user_id
   WHERE js.user_id = ? AND js.result = 'AC'
+    AND js.is_archived = 0
     AND jp.is_public = 1 AND jp.is_organization_private = 0
     AND au.is_staff = 0 AND au.is_superuser = 0
     AND js.user_id NOT IN (SELECT profile_id FROM judge_problem_authors WHERE problem_id = js.problem_id)
@@ -30,6 +31,7 @@ SELECT COUNT(*) FROM (
       JOIN judge_profile xp ON xp.id = x.user_id
       JOIN auth_user xa ON xa.id = xp.user_id
       WHERE x.problem_id = js.problem_id AND x.result = 'AC'
+        AND x.is_archived = 0
         AND xa.is_staff = 0 AND xa.is_superuser = 0
         AND x.user_id NOT IN (SELECT profile_id FROM judge_problem_authors WHERE problem_id = x.problem_id)
         AND x.user_id NOT IN (SELECT profile_id FROM judge_problem_curators WHERE problem_id = x.problem_id)
@@ -51,6 +53,7 @@ func specialistValue(db *gorm.DB, profileID uint, a models.Achievement) (int, er
 		Select("COUNT(DISTINCT js.problem_id)").
 		Joins("JOIN judge_problem AS jp ON jp.id = js.problem_id").
 		Joins("JOIN judge_problem_types AS pt ON pt.problem_id = jp.id").
+		Where("js.is_archived = 0").
 		Where("js.user_id = ? AND js.result = ?", profileID, "AC").
 		Where("pt.problemtype_id = ?", typeID).
 		Where("jp.is_public = 1 AND jp.is_organization_private = 0"))
@@ -75,6 +78,7 @@ func tagMasterValue(db *gorm.DB, profileID uint, a models.Achievement) (int, err
 		Select("COUNT(DISTINCT js.problem_id)").
 		Joins("JOIN judge_problem AS jp ON jp.id = js.problem_id").
 		Joins("JOIN judge_problem_types AS pt ON pt.problem_id = jp.id").
+		Where("js.is_archived = 0").
 		Where("js.user_id = ? AND js.result = ?", profileID, "AC").
 		Where("pt.problemtype_id = ?", typeID).
 		Where("jp.is_public = 1 AND jp.is_organization_private = 0"))

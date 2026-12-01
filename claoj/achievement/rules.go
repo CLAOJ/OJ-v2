@@ -80,6 +80,7 @@ func solverValue(db *gorm.DB, profileID uint, a models.Achievement) (int, error)
 	return scanInt(db, db.Table("judge_submission AS js").
 		Select("COUNT(DISTINCT js.problem_id)").
 		Joins("JOIN judge_problem AS jp ON jp.id = js.problem_id").
+		Where("js.is_archived = 0").
 		Where("js.user_id = ? AND js.result = ?", profileID, "AC").
 		Where("jp.is_public = 1 AND jp.is_organization_private = 0"))
 }
@@ -109,13 +110,14 @@ func polyglotValue(db *gorm.DB, profileID uint, a models.Achievement) (int, erro
 	return scanInt(db, db.Table("judge_submission AS js").
 		Select("COUNT(DISTINCT l.common_name)").
 		Joins("JOIN judge_language AS l ON l.id = js.language_id").
+		Where("js.is_archived = 0").
 		Where("js.user_id = ? AND js.result = ?", profileID, "AC"))
 }
 
 func firstBloodValue(db *gorm.DB, profileID uint, a models.Achievement) (int, error) {
 	n, err := scanInt(db, db.Table("judge_submission").
 		Select("COUNT(*)").
-		Where("user_id = ? AND result = ?", profileID, "AC"))
+		Where("user_id = ? AND result = ? AND is_archived = 0", profileID, "AC"))
 	if err != nil || n == 0 {
 		return 0, err
 	}
@@ -124,7 +126,7 @@ func firstBloodValue(db *gorm.DB, profileID uint, a models.Achievement) (int, er
 
 const comebackSQL = `
 SELECT COUNT(DISTINCT ac.problem_id) FROM judge_submission ac
-WHERE ac.user_id = ? AND ac.result = 'AC'
+WHERE ac.user_id = ? AND ac.result = 'AC' AND ac.is_archived = 0
   AND (SELECT COUNT(*) FROM judge_submission bad
        WHERE bad.user_id = ac.user_id AND bad.problem_id = ac.problem_id
          AND bad.result <> 'AC' AND bad.date < ac.date) >= 10`
@@ -165,6 +167,7 @@ func untouchedValue(db *gorm.DB, profileID uint, a models.Achievement) (int, err
 	n, err := scanInt(db, db.Table("judge_submission AS js").
 		Select("COUNT(*)").
 		Joins("JOIN judge_problem AS jp ON jp.id = js.problem_id").
+		Where("js.is_archived = 0").
 		Where("js.user_id = ? AND js.result = ?", profileID, "AC").
 		Where("jp.is_public = 1 AND jp.is_organization_private = 0").
 		Where("jp.ac_rate < 5 AND jp.user_count >= 20"))

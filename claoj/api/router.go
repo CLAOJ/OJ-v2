@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/CLAOJ/claoj/api/v2"
+	v2 "github.com/CLAOJ/claoj/api/v2"
 	adminHandlers "github.com/CLAOJ/claoj/api/v2/admin"
 	authHandlers "github.com/CLAOJ/claoj/api/v2/auth"
 	contestHandlers "github.com/CLAOJ/claoj/api/v2/contest"
@@ -15,6 +15,7 @@ import (
 	"github.com/CLAOJ/claoj/csrf"
 	"github.com/CLAOJ/claoj/events"
 	"github.com/CLAOJ/claoj/middleware"
+	"github.com/CLAOJ/claoj/restriction"
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
@@ -89,7 +90,7 @@ func NewRouter() *gin.Engine {
 		// Email verification
 		apiv2.POST("/auth/verify-email", v2.VerifyEmail)
 		apiv2.POST("/auth/resend-verification", v2.ResendVerification)
-		// TOTP/2FA — login-completion steps only. These run pre-session (the
+		// TOTP/2FA - login-completion steps only. These run pre-session (the
 		// user has passed the password step but has no access token yet), so
 		// they must stay public. The management routes (status/setup/confirm/
 		// disable/backup-codes) require an authenticated session and live in
@@ -206,6 +207,10 @@ func NewRouter() *gin.Engine {
 			admin.DELETE("/admin/user/:id", auth.RequireAnyPerm("judge.deactivate_users", "auth.change_user"), v2.AdminUserDelete)
 			admin.POST("/admin/user/:id/ban", auth.RequireAnyPerm("judge.deactivate_users", "auth.change_user"), v2.AdminUserBan)
 			admin.POST("/admin/user/:id/unban", auth.RequireAnyPerm("judge.deactivate_users", "auth.change_user"), v2.AdminUserUnban)
+			// Restrictions: see, add and lift per-kind or full, timed or not.
+			admin.GET("/admin/user/:id/restrictions", auth.RequirePerm("judge.restrict_user"), v2.AdminRestrictionList)
+			admin.POST("/admin/user/:id/restrictions", auth.RequirePerm("judge.restrict_user"), v2.AdminRestrictionCreate)
+			admin.POST("/admin/restriction/:id/lift", auth.RequirePerm("judge.restrict_user"), v2.AdminRestrictionLift)
 			// Impersonation start lives in the CSRF-protected group below:
 			// it mutates the session, so it must carry the double-submit
 			// token. The admin gate + audit are re-applied per route there.
@@ -219,7 +224,7 @@ func NewRouter() *gin.Engine {
 			admin.POST("/admin/registration/:userId/activate", v2.AdminRegistrationActivate)
 			admin.POST("/admin/registration/:userId/resend", v2.AdminRegistrationResend)
 
-			// Django group (role) management — writes rows in Django's own auth tables
+			// Django group (role) management - writes rows in Django's own auth tables
 			admin.GET("/admin/groups", auth.RequireAnyPerm("auth.view_group", "auth.change_group"), v2.AdminGroupList)
 			admin.GET("/admin/group/:id", auth.RequireAnyPerm("auth.view_group", "auth.change_group"), v2.AdminGroupDetail)
 			admin.POST("/admin/groups", v2.AdminGroupCreate)
@@ -527,6 +532,8 @@ func NewRouter() *gin.Engine {
 		protected := apiv2.Group("")
 		protected.Use(auth.RequiredMiddleware())
 		protected.Use(csrf.Middleware(csrf.DefaultConfig()))
+		// A timed full blocks every write except the appeal/security allowlist.
+		protected.Use(auth.BlockTimedFull())
 		{
 			protected.POST("/auth/revoke-all-sessions", authHandlers.RevokeAllSessions)
 			// Logged-in password change (the settings page). Distinct from the
@@ -538,11 +545,11 @@ func NewRouter() *gin.Engine {
 			protected.POST("/auth/email/change", v2.EmailChangeStart)
 			protected.POST("/auth/email/change/confirm", v2.EmailChangeConfirm)
 			// Hidden problem suggestions (v1 ProblemSuggest form).
-			protected.POST("/problems/suggest", auth.RequirePerm("judge.suggest_new_problem"), v2.SuggestProblemCreate)
+			protected.POST("/problems/suggest", auth.RequirePerm("judge.suggest_new_problem"), auth.RequireUnrestricted(restriction.KindPost), v2.SuggestProblemCreate)
 
 			// TOTP/2FA management (requires an authenticated session).
 			// Previously mis-registered in the public group before the auth
-			// middleware, so these ran with user_id=0 — setup returned "user
+			// middleware, so these ran with user_id=0 - setup returned "user
 			// not found" and 2FA could never be enabled.
 			protected.GET("/auth/totp/status", v2.TotpStatus)
 			protected.POST("/auth/totp/setup", v2.TotpSetup)
@@ -578,6 +585,9 @@ func NewRouter() *gin.Engine {
 			protected.DELETE("/user/api-token", v2.RevokeAPIToken)
 
 			// User Data Export
+			// Restrictions: the user's appeal of an active one (allowed under a timed
+			// full ban, see auth.BlockTimedFull's allowlist).
+			protected.POST("/me/restrictions/:id/appeal", v2.RestrictionAppeal)
 			protected.POST("/user/export/request", v2.UserExportRequest)
 			protected.GET("/user/export/status", v2.UserExportStatus)
 			protected.GET("/user/export/download/:export_id", v2.UserExportDownload)
@@ -606,18 +616,18 @@ func NewRouter() *gin.Engine {
 			protected.GET("/comment/:id/revisions", v2.CommentRevisionList)
 
 			// Contest clarifications (protected write)
-			protected.POST("/contest/:key/clarifications", contestHandlers.ContestClarificationCreate)
+			protected.POST("/contest/:key/clarifications", auth.RequireUnrestricted(restriction.KindComment), contestHandlers.ContestClarificationCreate)
 			protected.POST("/contest/:key/clarification/:id/answer", contestHandlers.ContestClarificationAnswer)
 			protected.DELETE("/contest/:key/clarification/:id", contestHandlers.ContestClarificationDelete)
 
 			// Blogs
 			protected.POST("/blog/:id/vote", v2.BlogVoteHandler)
 			// Public blog authoring (v1 /post/new, /post/<id>/edit).
-			protected.POST("/blogs", v2.PublicBlogPostCreate)
-			protected.PATCH("/blog/:id", v2.PublicBlogPostUpdate)
+			protected.POST("/blogs", auth.RequireUnrestricted(restriction.KindPost), v2.PublicBlogPostCreate)
+			protected.PATCH("/blog/:id", auth.RequireUnrestricted(restriction.KindPost), v2.PublicBlogPostUpdate)
 
 			// Organizations
-			protected.POST("/organizations", v2.PublicOrganizationCreate)
+			protected.POST("/organizations", auth.RequireUnrestricted(restriction.KindPost), v2.PublicOrganizationCreate)
 			protected.PATCH("/organization/:id", v2.UpdateOrganization)
 			protected.POST("/organization/:id/join", v2.JoinOrganization)
 			protected.POST("/organization/:id/leave", v2.LeaveOrganization)
@@ -629,7 +639,7 @@ func NewRouter() *gin.Engine {
 			// create permission + org-admin membership, organization forced.
 			protected.POST("/organization/:id/problems", v2.OrganizationProblemCreate)
 			protected.POST("/organization/:id/contests", v2.OrganizationContestCreate)
-			protected.POST("/organization/:id/blog-posts", v2.OrganizationBlogPostCreate)
+			protected.POST("/organization/:id/blog-posts", auth.RequireUnrestricted(restriction.KindPost), v2.OrganizationBlogPostCreate)
 
 			// Notifications
 			protected.GET("/notifications", v2.NotificationList)

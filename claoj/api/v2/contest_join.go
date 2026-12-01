@@ -10,6 +10,7 @@ import (
 	"github.com/CLAOJ/claoj/auth"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
+	"github.com/CLAOJ/claoj/restriction"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
@@ -92,6 +93,23 @@ func ContestJoin(c *gin.Context) {
 		return
 	}
 
+	// Starting a virtual participation of an ended contest is practice
+	// (`submit`); joining a running contest is `contest` (spectators too: the
+	// join still registers them for the contest).
+	joinKind := restriction.KindContest
+	if !now.Before(ct.EndTime) {
+		joinKind = restriction.KindSubmit
+	}
+	row, err := restriction.Active(db.DB, profile.ID, joinKind, now)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "database error"})
+		return
+	}
+	if row != nil {
+		auth.RestrictedJSON(c, row)
+		return
+	}
+
 	// v1 ContestJoin.join_contest: editors and testers may enter before the
 	// start, as spectators.
 	spectator := auth.CanEditContest(c, &ct) || auth.IsContestTester(c, &ct)
@@ -136,7 +154,7 @@ func ContestJoin(c *gin.Context) {
 	if spectator {
 		virtual = models.ParticipationSpectate
 	}
-	err := db.DB.Where("contest_id = ? AND user_id = ? AND virtual = ?", ct.ID, profile.ID, virtual).First(&part).Error
+	err = db.DB.Where("contest_id = ? AND user_id = ? AND virtual = ?", ct.ID, profile.ID, virtual).First(&part).Error
 	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "database error"})
 		return

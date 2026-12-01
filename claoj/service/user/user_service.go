@@ -7,6 +7,7 @@ import (
 
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
+	"github.com/CLAOJ/claoj/restriction"
 	"gorm.io/gorm"
 )
 
@@ -36,20 +37,17 @@ func (s *UserService) BanUser(req BanUserRequest) error {
 		return err
 	}
 
-	// A ban must be enforced, not just recorded: deactivate the account (the
-	// login gate) and drop the non-expiring API token. UnbanUser reverses both.
-	return db.DB.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Model(&profile).Updates(map[string]interface{}{
-			"is_unlisted": true,
-			"mute":        true,
-			"ban_reason":  req.Reason,
-			"api_token":   gorm.Expr("NULL"),
-		}).Error; err != nil {
-			return err
-		}
-		return tx.Model(&models.AuthUser{}).Where("id = ?", profile.UserID).
-			Update("is_active", false).Error
-	})
+	// A ban is a permanent (or day-limited) `full` restriction; restriction.Sync
+	// derives the flags and drops the API token.
+	var endsAt *time.Time
+	if req.Day > 0 {
+		t := time.Now().Add(time.Duration(req.Day) * 24 * time.Hour)
+		endsAt = &t
+	}
+	_, err := restriction.Issue(db.DB, restriction.IssueInput{
+		ProfileID: profile.ID, Kind: restriction.KindFull, Reason: req.Reason, EndsAt: endsAt,
+	}, time.Now())
+	return err
 }
 
 // UnbanUser unbans a previously banned user. It also reactivates the account
@@ -68,6 +66,22 @@ func (s *UserService) UnbanUser(req UnbanUserRequest) error {
 		return err
 	}
 
+	now := time.Now()
+	rows, err := restriction.ActiveAll(db.DB, profile.ID, now)
+	if err != nil {
+		return err
+	}
+	for _, row := range rows {
+		if row.Kind != restriction.KindFull {
+			continue
+		}
+		if err := restriction.Lift(db.DB, row.ID, nil, now); err != nil {
+			return err
+		}
+	}
+
+	// v1 unban also reinstates a soft-deleted account; Sync then re-applies any
+	// restriction that is still active.
 	if err := db.DB.Model(&profile).Updates(map[string]interface{}{
 		"is_unlisted": false,
 		"mute":        false,
@@ -75,9 +89,11 @@ func (s *UserService) UnbanUser(req UnbanUserRequest) error {
 	}).Error; err != nil {
 		return err
 	}
-
-	return db.DB.Model(&models.AuthUser{}).Where("id = ?", profile.UserID).
-		Update("is_active", true).Error
+	if err := db.DB.Model(&models.AuthUser{}).Where("id = ?", profile.UserID).
+		Update("is_active", true).Error; err != nil {
+		return err
+	}
+	return restriction.Sync(db.DB, profile.ID, now)
 }
 
 // UpdateUser updates a user's profile information.

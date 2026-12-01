@@ -8,6 +8,7 @@ import (
 	"github.com/CLAOJ/claoj/auth"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
+	"github.com/CLAOJ/claoj/restriction"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
@@ -48,6 +49,13 @@ func registrationCount(contestID uint) int64 {
 func ContestRegister(c *gin.Context) {
 	ct, profileID, ok := registerTarget(c)
 	if !ok {
+		return
+	}
+	if row, err := restriction.Active(db.DB, profileID, restriction.KindContest, time.Now()); err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return
+	} else if row != nil {
+		auth.RestrictedJSON(c, row)
 		return
 	}
 	// Passing the contest's own code skips the access-code gate only.

@@ -16,6 +16,7 @@ import { DayjsLocale } from "@/components/providers/DayjsLocale";
 import Navbar from "@/components/layout/Navbar";
 import { NameStyles } from "@/components/providers/NameStyles";
 import { ImpersonationBanner } from "@/components/admin/ImpersonationBanner";
+import { RestrictionBanner } from "@/components/RestrictionBanner";
 import Footer from "@/components/layout/Footer";
 import { SITE_URL, TITLE_TEMPLATE, generateWebSiteJsonLd, generateOrganizationJsonLd } from '@/lib/seo';
 import JsonLd from '@/components/seo/JsonLd';
@@ -54,7 +55,7 @@ export const metadata: Metadata = {
   },
   description: "Hệ thống chấm bài tự động CLAOJ, nơi học sinh rèn luyện Tin học cho các kỳ thi HSG, Tin học trẻ, Olympic 30/4.",
   metadataBase: new URL(siteUrl),
-  // NOTE: no blanket `alternates.canonical` here — a site-wide root canonical
+  // NOTE: no blanket `alternates.canonical` here - a site-wide root canonical
   // makes every page look like a duplicate of the homepage. Each page sets its
   // own self-canonical in generateMetadata instead.
 
@@ -164,13 +165,14 @@ export default async function RootLayout({
                   <NameStyles />
                   <Navbar initialNavigation={navigation} hasSession={hasSession} />
                   <ImpersonationBanner />
+                  <RestrictionBanner />
                   <main id="main-content" tabIndex={-1} className="flex-grow container mx-auto px-4 py-8 focus:outline-none">
                     {children}
                   </main>
                   <Footer />
                   {/* Ten components call sonner's toast() for success and
                       error feedback, but the Toaster was never mounted, so
-                      every one of those notifications rendered nowhere —
+                      every one of those notifications rendered nowhere -
                       failed actions looked like nothing had happened. */}
                   <Toaster position="top-right" richColors closeButton />
                  </ConfirmProvider>

@@ -11,6 +11,7 @@ import (
 	"github.com/CLAOJ/claoj/auth"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
+	"github.com/CLAOJ/claoj/restriction"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
@@ -87,6 +88,23 @@ func CurrentUser(c *gin.Context) {
 		Order("o.name ASC").
 		Scan(&adminOf)
 
+	// Active restrictions the user must be able to see and appeal. `warning` is
+	// a quiet notice, so it stays out of the banner.
+	activeRestrictions := make([]gin.H, 0)
+	rows, err := restriction.ActiveAll(db.DB, profile.ID, time.Now())
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "database error"})
+		return
+	}
+	for _, r := range rows {
+		if r.Kind == restriction.KindWarning {
+			continue
+		}
+		activeRestrictions = append(activeRestrictions, gin.H{
+			"id": r.ID, "kind": r.Kind, "reason": r.Reason, "ends_at": r.EndsAt,
+		})
+	}
+
 	// We don't expose sensitive info like Password or TOTP keys.
 	// is_staff and is_admin drive the frontend admin surface: the admin gate
 	// (AdminAccessWrapper / AdminSidebar) hides all admin UI unless is_staff is
@@ -117,6 +135,7 @@ func CurrentUser(c *gin.Context) {
 		"admin_of":               adminOf,
 		"is_impersonating":       impersonatorID != 0,
 		"impersonator_username":  impersonatorUsername,
+		"restrictions":           activeRestrictions,
 	})
 }
 

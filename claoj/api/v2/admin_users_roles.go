@@ -10,6 +10,7 @@ import (
 	"github.com/CLAOJ/claoj/auth"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
+	"github.com/CLAOJ/claoj/restriction"
 	"github.com/CLAOJ/claoj/service/user"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -414,6 +415,42 @@ func AdminUserUpdate(c *gin.Context) {
 		}
 	}
 
+	// Mute is a `comment` restriction now, so the profile flag only mirrors the
+	// active rows; the service must not write it directly.
+	if input.Mute != nil {
+		if *input.Mute {
+			row, err := restriction.Active(db.DB, uint(userID), restriction.KindComment, time.Now())
+			if err != nil {
+				c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+				return
+			}
+			if row == nil {
+				if _, err := restriction.Issue(db.DB, restriction.IssueInput{
+					ProfileID: uint(userID), Kind: restriction.KindComment, Reason: "Muted by admin",
+				}, time.Now()); err != nil {
+					c.JSON(http.StatusBadRequest, apiUserError(err.Error()))
+					return
+				}
+			}
+		} else {
+			rows, err := restriction.ActiveAll(db.DB, uint(userID), time.Now())
+			if err != nil {
+				c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+				return
+			}
+			for _, row := range rows {
+				if row.Kind != restriction.KindComment {
+					continue
+				}
+				if err := restriction.Lift(db.DB, row.ID, nil, time.Now()); err != nil {
+					c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+					return
+				}
+			}
+		}
+		input.Mute = nil
+	}
+
 	if err := getUserService().UpdateUser(user.UpdateUserRequest{
 		UserID:                  uint(userID),
 		Username:                input.Username,
@@ -546,8 +583,8 @@ func AdminUserBan(c *gin.Context) {
 
 	var input struct {
 		Reason string `json:"reason" binding:"required"`
-		// Accepted for older clients and ignored: judge_profile has no
-		// ban-expiry column, so every ban lasts until an unban.
+		// 0 = permanent; the ban is a `full` restriction that expires after
+		// this many days.
 		Day int `json:"day"`
 	}
 
@@ -568,6 +605,7 @@ func AdminUserBan(c *gin.Context) {
 	if err := getUserService().BanUser(user.BanUserRequest{
 		UserID: uint(userID),
 		Reason: input.Reason,
+		Day:    input.Day,
 	}); err != nil {
 		if errors.Is(err, user.ErrUserNotFound) {
 			c.JSON(http.StatusNotFound, apiUserError("user not found"))

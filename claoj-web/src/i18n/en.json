@@ -1511,6 +1511,57 @@
     "siteThemeLight": "Light",
     "siteThemeDark": "Dark"
   },
+  "Restriction": {
+    "banner": "{kind}: {reason} ({when})",
+    "until": "until {date}",
+    "permanently": "permanent",
+    "appeal": "Appeal",
+    "appealTitle": "Appeal this restriction",
+    "appealBody": "Explain why this restriction should be lifted.",
+    "appealSend": "Send appeal",
+    "appealSent": "Appeal sent",
+    "appealError": "Could not send the appeal. Please try again.",
+    "cancel": "Cancel",
+    "kinds": {
+      "warning": "Warning",
+      "submit": "Submitting",
+      "contest": "Contest participation",
+      "comment": "Commenting",
+      "post": "Posting",
+      "no_rewards": "No rewards",
+      "full": "Full account access"
+    },
+    "admin": {
+      "section": "Restrictions",
+      "active": "Active",
+      "history": "History",
+      "none": "No restrictions on this account.",
+      "add": "Add restriction",
+      "kind": "Kind",
+      "duration": "Duration",
+      "reason": "Reason",
+      "lift": "Lift",
+      "create": "Apply restriction",
+      "created": "Restriction applied",
+      "createError": "Could not apply the restriction",
+      "lifted": "Restriction lifted",
+      "liftError": "Could not lift the restriction",
+      "started": "started {date}",
+      "ended": "ends {date}",
+      "endedAt": "ended {date}",
+      "forever": "permanent",
+      "issuer": "by {username}",
+      "customDate": "End date",
+      "presets": {
+        "24h": "24 hours",
+        "3d": "3 days",
+        "7d": "7 days",
+        "30d": "30 days",
+        "custom": "Custom date",
+        "permanent": "Permanent"
+      }
+    }
+  },
   "Notification": {
     "title": "Notifications",
     "templates": {
@@ -1529,6 +1580,18 @@
       "achievementUnlocked": {
         "title": "{name}",
         "message": "You unlocked the achievement {name}{level, plural, =0 {} other { (level #)}}."
+      },
+      "restrictionIssued": {
+        "title": "A restriction was applied to your account",
+        "message": "{kind} restricted: {reason}.{until, select, none {} other { Ends on {until}.}}"
+      },
+      "restrictionLifted": {
+        "title": "A restriction was lifted",
+        "message": "Your {kind} restriction was lifted: {reason}."
+      },
+      "restrictionEnded": {
+        "title": "A restriction ended",
+        "message": "Your {kind} restriction ended: {reason}."
       }
     },
     "markAllRead": "Mark all as read",

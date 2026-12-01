@@ -65,6 +65,8 @@ func SetupIntegrationDB(t *testing.T) *TestDB {
 		&models.AuthGroupPermission{},
 		&models.AuthUserGroup{},
 		&models.AuthUserPermission{},
+		&models.UserRestriction{},
+		&models.UserRestrictionBaseline{},
 		&models.Profile{},
 		&models.Language{},
 		&models.Judge{},
@@ -90,7 +92,7 @@ func SetupIntegrationDB(t *testing.T) *TestDB {
 	// Set global DB for handlers
 	db.DB = database
 
-	// Refresh tokens now live in a session store, not the DB — give every
+	// Refresh tokens now live in a session store, not the DB - give every
 	// integration test a fresh in-memory store so Login/Refresh/Logout
 	// don't hit a nil RefreshStore.
 	authHandlers.RefreshStore = tokenstore.NewMemoryStore()
@@ -219,27 +221,27 @@ func CreateTestProblem(db *gorm.DB, code, name string, isPublic bool, points flo
 // CreateTestContest creates a test contest with the given time range.
 func CreateTestContest(db *gorm.DB, key, name, description string, startTime, endTime time.Time) models.Contest {
 	contest := models.Contest{
-		Key:                  key,
-		Name:                 name,
-		Description:          description,
-		StartTime:            startTime,
-		EndTime:              endTime,
-		IsVisible:            true,
-		IsRated:              false,
-		ScoreboardVisibility: "V",
-		UseClarifications:    true,
-		PushAnnouncements:    false,
-		RateAll:              false,
-		IsPrivate:            false,
-		HideProblemTags:      false,
-		HideProblemAuthors:   false,
-		RunPretestsOnly:      false,
-		ShowShortDisplay:     false,
+		Key:                   key,
+		Name:                  name,
+		Description:           description,
+		StartTime:             startTime,
+		EndTime:               endTime,
+		IsVisible:             true,
+		IsRated:               false,
+		ScoreboardVisibility:  "V",
+		UseClarifications:     true,
+		PushAnnouncements:     false,
+		RateAll:               false,
+		IsPrivate:             false,
+		HideProblemTags:       false,
+		HideProblemAuthors:    false,
+		RunPretestsOnly:       false,
+		ShowShortDisplay:      false,
 		IsOrganizationPrivate: false,
-		FormatName:           "default",
-		FormatConfig:         nil,
-		ProblemLabelScript:   "",
-		PointsPrecision:      3,
+		FormatName:            "default",
+		FormatConfig:          nil,
+		ProblemLabelScript:    "",
+		PointsPrecision:       3,
 	}
 	db.Create(&contest)
 	return contest

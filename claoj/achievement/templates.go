@@ -91,6 +91,7 @@ func completeGroupValue(db *gorm.DB, profileID uint, groupID int) (int, error) {
 	solved, err := scanInt(db, db.Table("judge_submission AS js").
 		Select("COUNT(DISTINCT js.problem_id)").
 		Joins("JOIN judge_problem AS jp ON jp.id = js.problem_id").
+		Where("js.is_archived = 0").
 		Where("js.user_id = ? AND js.result = ?", profileID, "AC").
 		Where("jp.group_id = ? AND jp.is_public = 1 AND jp.is_organization_private = 0", groupID))
 	if err != nil {
@@ -137,6 +138,7 @@ func typeSolveCount(db *gorm.DB, profileID uint, typeID uint) (int, error) {
 		Select("COUNT(DISTINCT js.problem_id)").
 		Joins("JOIN judge_problem AS jp ON jp.id = js.problem_id").
 		Joins("JOIN judge_problem_types AS pt ON pt.problem_id = jp.id").
+		Where("js.is_archived = 0").
 		Where("js.user_id = ? AND js.result = ?", profileID, "AC").
 		Where("pt.problemtype_id = ?", typeID).
 		Where("jp.is_public = 1 AND jp.is_organization_private = 0"))

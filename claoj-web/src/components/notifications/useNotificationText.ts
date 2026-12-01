@@ -12,7 +12,12 @@ type Translate = { (key: string, values?: Values): string; has(key: string): boo
  * (models.TemplatedNotification) are rendered from Notification.templates in
  * the reader's language. Anything else, including older rows, shows as stored.
  */
-export function notificationText(n: Text, t: Translate, locale: string): Text {
+export function notificationText(
+    n: Text,
+    t: Translate,
+    locale: string,
+    kindLabel?: (kind: string) => string
+): Text {
     const key = n.title.startsWith('@') ? n.title.slice(1) : '';
     if (!key || !t.has(`${key}.title`)) return n;
     let values: Values;
@@ -24,11 +29,28 @@ export function notificationText(n: Text, t: Translate, locale: string): Text {
     if (key === 'achievementUnlocked') {
         values = { ...values, name: locale === 'en' ? values.nameEn : values.nameVi };
     }
+    if (key.startsWith('restriction')) {
+        // {kind} is a codename; {until} is "none" for a permanent restriction,
+        // which the ICU select in the message turns into nothing.
+        const kind = typeof values.kind === 'string' ? values.kind : '';
+        values = {
+            ...values,
+            kind: kindLabel ? kindLabel(kind) : kind,
+            until: typeof values.endsAt === 'string'
+                ? new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(values.endsAt))
+                : 'none',
+        };
+    }
     return { title: t(`${key}.title`, values), message: t(`${key}.message`, values) };
 }
 
 export function useNotificationText() {
     const t = useTranslations('Notification.templates');
+    const tKinds = useTranslations('Restriction.kinds');
     const locale = useLocale();
-    return useCallback((n: Text) => notificationText(n, t as unknown as Translate, locale), [t, locale]);
+    const kindLabel = useCallback((kind: string) => (tKinds.has(kind) ? tKinds(kind) : kind), [tKinds]);
+    return useCallback(
+        (n: Text) => notificationText(n, t as unknown as Translate, locale, kindLabel),
+        [t, locale, kindLabel]
+    );
 }

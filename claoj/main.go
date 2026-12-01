@@ -17,6 +17,7 @@ import (
 	"github.com/CLAOJ/claoj/events"
 	"github.com/CLAOJ/claoj/jobs"
 	"github.com/CLAOJ/claoj/models"
+	"github.com/CLAOJ/claoj/restriction"
 	"github.com/gin-gonic/gin"
 )
 
@@ -32,6 +33,21 @@ func main() {
 		if err := achievement.Seed(db.DB); err != nil {
 			log.Fatalf("db: seed achievements: %v", err)
 		}
+		if err := restriction.SeedPermission(db.DB); err != nil {
+			log.Fatalf("db: seed restriction permission: %v", err)
+		}
+		if n, err := restriction.MigrateLegacy(db.DB, time.Now()); err != nil {
+			log.Fatalf("db: migrate legacy bans: %v", err)
+		} else if n > 0 {
+			log.Printf("db: migrated %d legacy ban/mute rows to restrictions", n)
+		}
+		// One-off, guarded by a misc key: drop badges earned from submissions
+		// that were archived before the rules learned to ignore them.
+		go func() {
+			if err := achievement.RecomputeAllOnce(db.DB); err != nil {
+				log.Printf("achievement: one-time recompute: %v", err)
+			}
+		}()
 	}
 	cache.Connect() // exits if Redis is unreachable
 
@@ -53,6 +69,8 @@ func main() {
 	go jobs.RunStreakSweepLoop(context.Background(), time.Hour)
 	// Start reminders for registered users, within a minute of the start.
 	go jobs.RunContestStartLoop(context.Background(), time.Minute)
+	// Timed restrictions end on their own, within a minute of their end time.
+	go jobs.RunRestrictionExpiryLoop(context.Background(), time.Minute)
 
 	events.InitHub()
 	if err := v2.InitWebAuthn(); err != nil {

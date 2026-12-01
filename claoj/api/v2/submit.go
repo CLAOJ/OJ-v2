@@ -13,6 +13,7 @@ import (
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/jobs"
 	"github.com/CLAOJ/claoj/models"
+	"github.com/CLAOJ/claoj/restriction"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
@@ -170,6 +171,34 @@ func Submit(c *gin.Context) {
 		return
 	}
 
+	// A restricted user cannot submit: a live contest submission is governed by
+	// `contest`, everything else - practice, and virtual participations of an
+	// ended contest - by `submit`.
+	if profileID, ok := auth.CurrentProfileID(c); ok {
+		kind := restriction.KindSubmit
+		if inLive && livePart.Virtual == 0 {
+			var inContest int64
+			if err := db.DB.Model(&models.ContestProblem{}).
+				Where("contest_id = ? AND problem_id = ?", liveContest.ID, problem.ID).
+				Count(&inContest).Error; err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{"error": "database error"})
+				return
+			}
+			if inContest > 0 {
+				kind = restriction.KindContest
+			}
+		}
+		row, err := restriction.Active(db.DB, profileID, kind, time.Now())
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "database error"})
+			return
+		}
+		if row != nil {
+			auth.RestrictedJSON(c, row)
+			return
+		}
+	}
+
 	// 3. Validate the source for the language's submission mode
 	sourceValue := req.Source
 	storedPath := ""
@@ -232,7 +261,7 @@ func Submit(c *gin.Context) {
 		zeroFloat := 0.0
 
 		// judge_submission.user_id is a FK to judge_profile.id, NOT
-		// auth_user.id — the two id sequences diverge on real data, so
+		// auth_user.id - the two id sequences diverge on real data, so
 		// resolve the profile first.
 		var submitter models.Profile
 		if err := tx.Where("user_id = ?", userID).First(&submitter).Error; err != nil {

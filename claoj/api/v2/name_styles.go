@@ -27,11 +27,12 @@ type nameStyle struct {
 
 // v1 ranks.scss.
 var defaultNameStyles = map[string]nameStyle{
-	"admin":   {Bold: true},
-	"staff":   {Color: "#ff888a", Bold: true, Prefix: "🔥"},
-	"teacher": {Prefix: "🧑‍🏫"},
-	"banned":  {Strike: true, Prefix: "🚫"},
-	"tst24":   {Color: "#fb9ec6", Prefix: "👑"},
+	"admin":      {Bold: true},
+	"staff":      {Color: "#ff888a", Bold: true, Prefix: "🔥"},
+	"teacher":    {Prefix: "🧑‍🏫"},
+	"banned":     {Strike: true, Prefix: "🚫"},
+	"restricted": {Color: "#888888", Prefix: "⛔"},
+	"tst24":      {Color: "#fb9ec6", Prefix: "👑"},
 }
 
 var (

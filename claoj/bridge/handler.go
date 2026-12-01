@@ -11,6 +11,7 @@ import (
 	"github.com/CLAOJ/claoj/contest_format"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
+	"github.com/CLAOJ/claoj/restriction"
 	"github.com/CLAOJ/claoj/scoring"
 	"github.com/CLAOJ/claoj/streak"
 	"gorm.io/gorm"
@@ -37,7 +38,7 @@ func HandleEvent(judge *models.Judge, pkt Packet, clientIP string) error {
 	}
 
 	// judge-status also carries no submission-id: it reports the latency the
-	// agent measured posting to this backend — v2's replacement for v1's
+	// agent measured posting to this backend - v2's replacement for v1's
 	// websocket ping, plus the machine load (online is jobs.MarkJudgeAlive's).
 	if pkt.Name() == "judge-status" {
 		return onJudgeStatus(judge, pkt, clientIP)
@@ -82,8 +83,8 @@ func RecordLastIP(judgeID uint, ip string) error {
 
 // onJudgeStatus records the round trip and machine load the agent measured,
 // which are v2's analog of v1's judge_judge.ping/load (v1's daemon reported
-// both). Fields that are absent or negative — an older agent, or a failed
-// read — are left untouched rather than zeroed. last_ip rides along in the same
+// both). Fields that are absent or negative - an older agent, or a failed
+// read - are left untouched rather than zeroed. last_ip rides along in the same
 // UPDATE (an empty client address never blanks it).
 func onJudgeStatus(judge *models.Judge, pkt Packet, clientIP string) error {
 	updates := map[string]interface{}{}
@@ -260,7 +261,7 @@ func onGradingEnd(subID uint) error {
 	}
 
 	// notification.user_id is keyed by auth_user.id; sub.UserID is a
-	// judge_profile.id — pass the profile's owning auth user id.
+	// judge_profile.id - pass the profile's owning auth user id.
 	authUserID := sub.User.UserID
 	go func() {
 		_, _ = v2.CreateSubmissionResultNotification(authUserID, int(subID), sub.Problem.Code, sub.Problem.Name, worstStatus)
@@ -286,7 +287,7 @@ func onGradingEnd(subID uint) error {
 // submission AFTER it was graded only drops the points when a rejudge
 // recalculates, which is exactly v1's behaviour. The calculation itself skips
 // non-public, organization-private and archived rows. Failures are logged and
-// never returned — a points problem must not fail grading.
+// never returned - a points problem must not fail grading.
 func recalcProfilePoints(sub *models.Submission) {
 	if err := scoring.CalculateProfilePoints(db.DB, sub.UserID); err != nil {
 		log.Printf("bridge: sub %d: recalculate profile %d points: %v", sub.ID, sub.UserID, err)
@@ -379,11 +380,44 @@ func truncate(s string, n int) string {
 	return string(r[:n])
 }
 
+// isPracticeSubmission reports whether the submission is outside a live
+// contest: no contest submission row at all, or a virtual (or spectated)
+// participation. Virtual participations count as practice.
+func isPracticeSubmission(submissionID uint) bool {
+	var rows []struct{ Virtual int }
+	if err := db.DB.Table("judge_contestsubmission AS jcs").
+		Select("cp.virtual").
+		Joins("JOIN judge_contestparticipation AS cp ON cp.id = jcs.participation_id").
+		Where("jcs.submission_id = ?", submissionID).Scan(&rows).Error; err != nil {
+		return false // unknown: do not archive on a database error
+	}
+	for _, r := range rows {
+		if r.Virtual == models.ParticipationLive {
+			return false
+		}
+	}
+	return true
+}
+
 // afterAccepted runs the AC hooks: the daily streak (public problems only)
 // and achievements. Both are best-effort caches, so a failure is logged and
 // never fails grading. Re-running them is harmless (idempotent, no repeat
 // notifications), so the watcher calls this for v1-graded ACs too.
 func afterAccepted(sub *models.Submission) {
+	// no_rewards: a practice AC (no contest participation, or a virtual one)
+	// earns nothing, so it is archived before the hooks below look at it.
+	if isPracticeSubmission(sub.ID) {
+		if row, err := restriction.Active(db.DB, sub.UserID, restriction.KindNoRewards, time.Now()); err != nil {
+			log.Printf("bridge: no_rewards check for profile %d: %v", sub.UserID, err)
+		} else if row != nil {
+			if err := db.DB.Model(&models.Submission{}).Where("id = ?", sub.ID).
+				Update("is_archived", true).Error; err != nil {
+				log.Printf("bridge: archive restricted submission %d: %v", sub.ID, err)
+			} else if err := scoring.CalculateProfilePoints(db.DB, sub.UserID); err != nil {
+				log.Printf("bridge: points after archiving %d: %v", sub.ID, err)
+			}
+		}
+	}
 	if sub.Problem.IsPublic && !sub.Problem.IsOrganizationPrivate {
 		if _, err := streak.Refresh(db.DB, sub.UserID, time.Now()); err != nil {
 			log.Printf("bridge: streak refresh for profile %d: %v", sub.UserID, err)
