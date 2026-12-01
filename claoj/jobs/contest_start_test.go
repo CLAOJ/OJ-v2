@@ -50,6 +50,16 @@ func TestNotifyContestStarts_AutoJoins(t *testing.T) {
 	require.NoError(t, database.Create(&models.NotificationPreference{UserID: bob.UserID}).Error)
 	require.NoError(t, database.Model(&models.NotificationPreference{}).Where("user_id = ?", bob.UserID).Update("web_on_contest_start", false).Error)
 
+	// Bob is busy in another running contest; Erin's pointer is on an ended one.
+	busy := mkContest(t, database, "busy", now.Add(2*time.Hour))
+	busyPart := models.ContestParticipation{ContestID: busy.ID, UserID: bob.ID, RealStart: now}
+	require.NoError(t, database.Create(&busyPart).Error)
+	require.NoError(t, database.Model(&bob).Update("current_contest_id", busyPart.ID).Error)
+	over := mkContest(t, database, "over", now.Add(-time.Hour))
+	overPart := models.ContestParticipation{ContestID: over.ID, UserID: erin.ID, RealStart: now.Add(-2 * time.Hour)}
+	require.NoError(t, database.Create(&overPart).Error)
+	require.NoError(t, database.Model(&erin).Update("current_contest_id", overPart.ID).Error)
+
 	for _, r := range []models.ContestRegistration{
 		{ContestID: open.ID, ProfileID: alice.ID}, {ContestID: open.ID, ProfileID: bob.ID},
 		{ContestID: open.ID, ProfileID: dave.ID}, {ContestID: open.ID, ProfileID: frank.ID},
@@ -86,6 +96,24 @@ func TestNotifyContestStarts_AutoJoins(t *testing.T) {
 	require.NoError(t, database.Where("contest_id = ? AND profile_id = ?", open.ID, alice.ID).First(&reg).Error)
 	require.NotNil(t, reg.ParticipationID)
 	require.Equal(t, auto.ID, *reg.ParticipationID)
+	// Entered and put in the contest, as v1 Join does, unless already busy in
+	// another running contest; the user count follows.
+	inContest := func(p models.Profile) *uint {
+		var prof models.Profile
+		require.NoError(t, database.First(&prof, p.ID).Error)
+		return prof.CurrentContestID
+	}
+	require.NotNil(t, inContest(alice))
+	require.Equal(t, auto.ID, *inContest(alice))
+	require.Equal(t, busyPart.ID, *inContest(bob), "not pulled out of a running contest")
+	require.NotNil(t, inContest(erin), "an ended contest's pointer is replaced")
+	var staleEntry models.ContestParticipation
+	require.NoError(t, database.Where("contest_id = ? AND user_id = ?", stale.ID, erin.ID).First(&staleEntry).Error)
+	require.Equal(t, staleEntry.ID, *inContest(erin))
+	var openNow models.Contest
+	require.NoError(t, database.First(&openNow, open.ID).Error)
+	require.Equal(t, 3, openNow.UserCount, "alice, bob, frank")
+
 	var franks models.ContestRegistration
 	require.NoError(t, database.Where("contest_id = ? AND profile_id = ?", open.ID, frank.ID).First(&franks).Error)
 	require.Nil(t, franks.ParticipationID, "a hand-made entry is not marked automatic")

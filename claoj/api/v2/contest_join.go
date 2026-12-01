@@ -3,6 +3,7 @@ package v2
 import (
 	"crypto/subtle"
 	"errors"
+	"log"
 	"net/http"
 	"time"
 
@@ -120,6 +121,7 @@ func ContestJoin(c *gin.Context) {
 		if !setCurrentContest(c, profile.ID, part.ID) {
 			return
 		}
+		refreshUserCount(ct.ID)
 		c.JSON(http.StatusOK, gin.H{
 			"message":      "successfully started virtual participation",
 			"virtual":      true,
@@ -163,7 +165,16 @@ func ContestJoin(c *gin.Context) {
 	if !setCurrentContest(c, profile.ID, part.ID) {
 		return
 	}
+	refreshUserCount(ct.ID)
 	c.JSON(http.StatusOK, gin.H{"message": "successfully joined contest", "spectate": part.Virtual == models.ParticipationSpectate})
+}
+
+// refreshUserCount runs v1's update_user_count after a join. The join already
+// happened, so a failure is only logged.
+func refreshUserCount(contestID uint) {
+	if err := models.RefreshContestUserCount(db.DB, contestID); err != nil {
+		log.Printf("contest join: user count for contest %d: %v", contestID, err)
+	}
 }
 
 // setCurrentContest points profile.current_contest at the participation, as

@@ -123,27 +123,45 @@ func ContestRanking(c *gin.Context) {
 	ratingChangeMap := make(map[uint]int) // user_id -> rating change in this contest
 	performanceMap := make(map[uint]float64) // user_id -> performance in this contest
 
-	if ct.IsRated && ct.EndTime.Before(time.Now()) {
-		// Contest is rated and ended - fetch rating changes
-		var contestRatings []models.Rating
-		if err := db.DB.Where("contest_id = ?", ct.ID).Find(&contestRatings).Error; err == nil {
-			for _, cr := range contestRatings {
-				ratingChangeMap[cr.UserID] = cr.RatingVal
-				performanceMap[cr.UserID] = cr.Performance
-				ratingsMap[cr.UserID] = cr.RatingVal // Current rating after this contest
-			}
-		}
-	} else {
-		// Contest not rated or not ended - fetch current ratings.
-		// userIDs holds judge_profile ids (participation.user_id is a profile
-		// FK), so match on judge_profile.id and key the map by profile id.
+	// Current ratings first. userIDs holds judge_profile ids (participation.user_id
+	// is a profile FK). Unrated profiles stay out of the map so the UI shows them
+	// as unrated instead of as a made-up 1200.
+	if len(userIDs) > 0 {
 		var profiles []models.Profile
-		if err := db.DB.Where("id IN ?", userIDs).Find(&profiles).Error; err == nil {
+		if err := db.DB.Select("id", "rating").Where("id IN ?", userIDs).Find(&profiles).Error; err == nil {
 			for _, p := range profiles {
 				if p.Rating != nil {
 					ratingsMap[p.ID] = *p.Rating
-				} else {
-					ratingsMap[p.ID] = 1200 // Default for new users
+				}
+			}
+		}
+	}
+
+	if ct.IsRated && ct.EndTime.Before(time.Now()) {
+		// Rated and ended: show the rating this contest produced, and its delta
+		// against the participant's previous rated contest.
+		var contestRatings []models.Rating
+		if err := db.DB.Where("contest_id = ?", ct.ID).Find(&contestRatings).Error; err == nil && len(contestRatings) > 0 {
+			ratedIDs := make([]uint, len(contestRatings))
+			for i, cr := range contestRatings {
+				ratedIDs[i] = cr.UserID
+			}
+			// ponytail: decays between contests are not subtracted from the previous rating.
+			var prior []models.Rating
+			db.DB.Select("user_id", "rating").
+				Where("user_id IN ? AND last_rated < ? AND contest_id <> ?", ratedIDs, contestRatings[0].LastRated, ct.ID).
+				Order("last_rated DESC").Find(&prior)
+			prevRating := make(map[uint]int, len(prior))
+			for _, r := range prior {
+				if _, seen := prevRating[r.UserID]; !seen {
+					prevRating[r.UserID] = r.RatingVal
+				}
+			}
+			for _, cr := range contestRatings {
+				ratingsMap[cr.UserID] = cr.RatingVal
+				performanceMap[cr.UserID] = cr.Performance
+				if prev, ok := prevRating[cr.UserID]; ok {
+					ratingChangeMap[cr.UserID] = cr.RatingVal - prev
 				}
 			}
 		}

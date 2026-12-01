@@ -1,6 +1,10 @@
 package models
 
-import "time"
+import (
+	"time"
+
+	"gorm.io/gorm"
+)
 
 // ContestRegistration is a v2-owned sign-up for an upcoming contest. It never
 // gates joining; registering approves being entered when the contest starts
@@ -17,3 +21,13 @@ type ContestRegistration struct {
 }
 
 func (ContestRegistration) TableName() string { return "contest_registration" }
+
+// RefreshContestUserCount mirrors v1 Contest.update_user_count, run after every
+// join: live entries in user_count, live and virtual runs (not spectators) in
+// virtual_count.
+func RefreshContestUserCount(db *gorm.DB, contestID uint) error {
+	return db.Exec("UPDATE judge_contest SET "+
+		"user_count = (SELECT COUNT(*) FROM judge_contestparticipation WHERE contest_id = ? AND virtual = 0), "+
+		"virtual_count = (SELECT COUNT(*) FROM judge_contestparticipation WHERE contest_id = ? AND virtual > -1) "+
+		"WHERE id = ?", contestID, contestID, contestID).Error
+}
