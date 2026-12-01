@@ -17,6 +17,7 @@ import (
 	"github.com/CLAOJ/claoj/events"
 	"github.com/CLAOJ/claoj/jobs"
 	"github.com/CLAOJ/claoj/models"
+	"github.com/CLAOJ/claoj/restriction"
 	"github.com/gin-gonic/gin"
 )
 
@@ -31,6 +32,9 @@ func main() {
 		}
 		if err := achievement.Seed(db.DB); err != nil {
 			log.Fatalf("db: seed achievements: %v", err)
+		}
+		if err := restriction.SeedPermission(db.DB); err != nil {
+			log.Fatalf("db: seed restriction permission: %v", err)
 		}
 	}
 	cache.Connect() // exits if Redis is unreachable
