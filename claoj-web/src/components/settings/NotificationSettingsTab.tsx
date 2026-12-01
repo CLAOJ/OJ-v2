@@ -103,12 +103,6 @@ export default function NotificationSettingsTab() {
                 <div className="space-y-4">
                     <h3 className="text-sm font-bold text-muted-foreground uppercase tracking-wider">{t('emailNotifications')}</h3>
                     <ToggleSwitch
-                        label={t('notifySubmissionResults')}
-                        description={t('emailSubmissionResultsDesc')}
-                        checked={preferences?.email_on_submission_result ?? true}
-                        onChange={(val) => updatePreferences({ email_on_submission_result: val })}
-                    />
-                    <ToggleSwitch
                         label={t('notifyContestStart')}
                         description={t('emailContestStartDesc')}
                         checked={preferences?.email_on_contest_start ?? true}
@@ -122,12 +116,6 @@ export default function NotificationSettingsTab() {
                     />
 
                     <h3 className="text-sm font-bold text-muted-foreground uppercase tracking-wider mt-6">{t('webNotifications')}</h3>
-                    <ToggleSwitch
-                        label={t('notifySubmissionResults')}
-                        description={t('webSubmissionResultsDesc')}
-                        checked={preferences?.web_on_submission_result ?? true}
-                        onChange={(val) => updatePreferences({ web_on_submission_result: val })}
-                    />
                     <ToggleSwitch
                         label={t('notifyContestStart')}
                         description={t('webContestStartDesc')}
