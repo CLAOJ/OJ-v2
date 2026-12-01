@@ -35,6 +35,13 @@ const (
 // came out like high). One reference per level, so aiRefsPerLang matches its length.
 var aiGenEfforts = []string{"off", "minimal", "low", "high", "max"}
 
+// ContestEfforts keeps every thinking level for the contest check.
+var ContestEfforts = aiGenEfforts
+
+// BurstEfforts is the cheaper pair an admin-triggered burst check generates;
+// cached levels from an earlier contest run are still reused.
+var BurstEfforts = []string{"off", "max"}
+
 // aiGenDefaultWaits mirrors compare50's _llm.py RETRY_WAITS default.
 var aiGenDefaultWaits = []time.Duration{5 * time.Second, 15 * time.Second, 30 * time.Second}
 
@@ -201,17 +208,17 @@ type aiGenTarget struct {
 }
 
 // EnsureReferences tops up "generated" references for one problem x language.
-func EnsureReferences(ctx context.Context, tx *gorm.DB, gen Generator, p models.Problem, lang string) (note string, err error) {
-	notes, err := EnsureAllReferences(ctx, tx, gen, []aiGenTarget{{p, lang}}, aiGenerateBudget)
+func EnsureReferences(ctx context.Context, tx *gorm.DB, gen Generator, p models.Problem, lang string, efforts []string) (note string, err error) {
+	notes, err := EnsureAllReferences(ctx, tx, gen, []aiGenTarget{{p, lang}}, aiGenerateBudget, efforts)
 	return notes[[2]string{p.Code, lang}], err
 }
 
-// EnsureAllReferences tops up "generated" references to aiRefsPerLang for every
-// target through one shared pool of aiGenWorkers, within budget in total. Calls
+// EnsureAllReferences tops up references to len(efforts) for every target
+// through one shared pool of aiGenWorkers, within budget in total. Calls
 // not finished in time are abandoned and their target gets a "time budget" note.
 // Notes are keyed by {problem code, language}; "" means fine. Only DB failures
 // return an error.
-func EnsureAllReferences(ctx context.Context, tx *gorm.DB, gen Generator, targets []aiGenTarget, budget time.Duration) (map[[2]string]string, error) {
+func EnsureAllReferences(ctx context.Context, tx *gorm.DB, gen Generator, targets []aiGenTarget, budget time.Duration, efforts []string) (map[[2]string]string, error) {
 	notes := map[[2]string]string{}
 	var jobs []aiGenJob
 	for i, t := range targets {
@@ -237,8 +244,8 @@ func EnsureAllReferences(ctx context.Context, tx *gorm.DB, gen Generator, target
 				done[m.String[k+1:]] = true
 			}
 		}
-		slots := int(aiRefsPerLang) - len(have) // untagged older refs still count
-		for _, e := range aiGenEfforts {
+		slots := len(efforts) - len(have) // untagged older refs still count
+		for _, e := range efforts {
 			if slots <= 0 {
 				break
 			}
@@ -253,7 +260,7 @@ func EnsureAllReferences(ctx context.Context, tx *gorm.DB, gen Generator, target
 	// Fastest levels first across all targets, so a tight budget still leaves
 	// every problem its cheap references.
 	sort.SliceStable(jobs, func(a, b int) bool {
-		return slices.Index(aiGenEfforts, jobs[a].in.Effort) < slices.Index(aiGenEfforts, jobs[b].in.Effort)
+		return slices.Index(efforts, jobs[a].in.Effort) < slices.Index(efforts, jobs[b].in.Effort)
 	})
 	if len(jobs) == 0 {
 		return notes, nil
