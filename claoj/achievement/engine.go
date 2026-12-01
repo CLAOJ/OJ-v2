@@ -143,21 +143,32 @@ func evalAndStore(db *gorm.DB, profileID uint, a models.Achievement, r Rule, not
 		return nil
 	}
 
-	row := models.UserAchievement{
-		UserID: profileID, AchievementID: a.ID,
-		Level: level, UnlockedAt: now, LevelAt: now,
+	// Look before inserting: on MariaDB, gorm's "insert or do nothing" adds
+	// RETURNING id and reports 1 row even when the row already exists, so its
+	// RowsAffected can't tell a new unlock from an existing one.
+	var existing models.UserAchievement
+	if err := db.Where("user_id = ? AND achievement_id = ?", profileID, a.ID).
+		Limit(1).Find(&existing).Error; err != nil {
+		return err
 	}
-	res := db.Clauses(clause.OnConflict{
-		Columns:   []clause.Column{{Name: "user_id"}, {Name: "achievement_id"}},
-		DoNothing: true,
-	}).Create(&row)
-	if res.Error != nil {
-		return res.Error
-	}
-	raised := res.RowsAffected > 0
-	if !raised {
+	raised := false
+	if existing.ID == 0 {
+		row := models.UserAchievement{
+			UserID: profileID, AchievementID: a.ID,
+			Level: level, UnlockedAt: now, LevelAt: now,
+		}
+		// ponytail: two racing first unlocks can both notify; the unique index
+		// still keeps one row.
+		if err := db.Clauses(clause.OnConflict{
+			Columns:   []clause.Column{{Name: "user_id"}, {Name: "achievement_id"}},
+			DoNothing: true,
+		}).Create(&row).Error; err != nil {
+			return err
+		}
+		raised = true
+	} else {
 		upd := db.Model(&models.UserAchievement{}).
-			Where("user_id = ? AND achievement_id = ? AND level < ?", profileID, a.ID, level).
+			Where("id = ? AND level < ?", existing.ID, level).
 			Updates(map[string]any{"level": level, "level_at": now, "seen_at": nil})
 		if upd.Error != nil {
 			return upd.Error

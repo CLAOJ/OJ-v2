@@ -148,3 +148,20 @@ func TestSweepKeysFitMiscConfig(t *testing.T) {
 		}
 	}
 }
+
+// A rated user with no AC submission on record (v1-era) is still backfilled.
+func TestBackfill_IncludesRatedWithoutAC(t *testing.T) {
+	database := setupAchDB(t)
+	p := mkUser(t, database, false, false)
+	require.NoError(t, database.Omit(clause.Associations).Create(&models.Rating{
+		UserID: p.ID, ContestID: 1, ParticipationID: 1, RatingVal: 1500, LastRated: time.Now(),
+	}).Error)
+
+	require.NoError(t, Backfill(database))
+
+	contestant := achievementByKey(t, database, "contestant")
+	var n int64
+	require.NoError(t, database.Model(&models.UserAchievement{}).
+		Where("user_id = ? AND achievement_id = ?", p.ID, contestant.ID).Count(&n).Error)
+	require.Equal(t, int64(1), n)
+}

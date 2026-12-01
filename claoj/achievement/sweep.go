@@ -68,14 +68,10 @@ func Sweep(db *gorm.DB, now, lastRun time.Time) error {
 	}{
 		// Polyglot came to count language families instead of versions.
 		{polyglotRegradeKey, func() error { return regrade(db, "polyglot") }},
-		// Streak levels became 7, 14, 30, 90, 180, 365: stored levels are low.
-		{"ach_streak_levels_2026_12", func() error {
-			var a models.Achievement
-			if err := db.Where("`key` = ?", "streak").First(&a).Error; err != nil {
-				return err
-			}
-			return BackfillAchievement(db, a.ID)
-		}},
+		// On MariaDB no level-up of an existing holder was ever stored (see
+		// evalAndStore), and the backfill skipped rated users without an AC:
+		// re-run it once. Silent, levels only go up.
+		{"ach_relevel_2026_12_02", func() error { return Backfill(db) }},
 		{"ach_legacy_granted", func() error { return grantLegacy(db, now) }},
 	} {
 		if err := once(db, job.key, job.run); err != nil {
@@ -142,11 +138,28 @@ func BackfillAchievement(db *gorm.DB, achievementID uint) error {
 	return nil
 }
 
+// activeProfileIDs is who a backfill evaluates: users with an AC, plus rated
+// users (a v1-era rating can outlive its submissions).
 func activeProfileIDs(db *gorm.DB) ([]uint, error) {
 	var ids []uint
-	err := db.Model(&models.Submission{}).Where("result = ?", "AC").
-		Distinct().Pluck("user_id", &ids).Error
-	return ids, err
+	if err := db.Model(&models.Submission{}).Where("result = ?", "AC").
+		Distinct().Pluck("user_id", &ids).Error; err != nil {
+		return nil, err
+	}
+	var rated []uint
+	if err := db.Model(&models.Rating{}).Distinct().Pluck("user_id", &rated).Error; err != nil {
+		return nil, err
+	}
+	seen := make(map[uint]bool, len(ids))
+	for _, id := range ids {
+		seen[id] = true
+	}
+	for _, id := range rated {
+		if !seen[id] {
+			ids = append(ids, id)
+		}
+	}
+	return ids, nil
 }
 
 func recomputeRarity(db *gorm.DB) error {
