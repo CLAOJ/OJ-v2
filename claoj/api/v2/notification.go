@@ -129,8 +129,8 @@ func NotificationMarkAllRead(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{
-		"message":       "All notifications marked as read",
-		"marked_count":  result.RowsAffected,
+		"message":      "All notifications marked as read",
+		"marked_count": result.RowsAffected,
 	})
 }
 
@@ -167,14 +167,11 @@ func NotificationPreferencesGet(c *gin.Context) {
 		if err == gorm.ErrRecordNotFound {
 			// Return default preferences
 			prefs = models.NotificationPreference{
-				UserID:                  userID,
-				EmailOnSubmissionResult: true,
-				EmailOnContestStart:     true,
-				EmailOnTicketReply:      true,
-				WebOnSubmissionResult:   true,
-				WebOnContestStart:       true,
-				WebOnTicketReply:        true,
-				WebOnStreakReminder:     true,
+				UserID:                userID,
+				WebOnSubmissionResult: true,
+				WebOnContestStart:     true,
+				WebOnTicketReply:      true,
+				WebOnStreakReminder:   true,
 			}
 		} else {
 			c.JSON(http.StatusInternalServerError, apiUserError("failed to get preferences"))
@@ -183,26 +180,20 @@ func NotificationPreferencesGet(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{
-		"email_on_submission_result": prefs.EmailOnSubmissionResult,
-		"email_on_contest_start":     prefs.EmailOnContestStart,
-		"email_on_ticket_reply":      prefs.EmailOnTicketReply,
-		"web_on_submission_result":   prefs.WebOnSubmissionResult,
-		"web_on_contest_start":       prefs.WebOnContestStart,
-		"web_on_ticket_reply":        prefs.WebOnTicketReply,
-		"web_on_streak_reminder":     prefs.WebOnStreakReminder,
+		"web_on_submission_result": prefs.WebOnSubmissionResult,
+		"web_on_contest_start":     prefs.WebOnContestStart,
+		"web_on_ticket_reply":      prefs.WebOnTicketReply,
+		"web_on_streak_reminder":   prefs.WebOnStreakReminder,
 	})
 }
 
 // NotificationPreferencesUpdate - PATCH /api/v2/notifications/preferences
 // Updates user's notification preferences
 type NotificationPreferencesRequest struct {
-	EmailOnSubmissionResult *bool `json:"email_on_submission_result,omitempty"`
-	EmailOnContestStart     *bool `json:"email_on_contest_start,omitempty"`
-	EmailOnTicketReply      *bool `json:"email_on_ticket_reply,omitempty"`
-	WebOnSubmissionResult   *bool `json:"web_on_submission_result,omitempty"`
-	WebOnContestStart       *bool `json:"web_on_contest_start,omitempty"`
-	WebOnTicketReply        *bool `json:"web_on_ticket_reply,omitempty"`
-	WebOnStreakReminder     *bool `json:"web_on_streak_reminder,omitempty"`
+	WebOnSubmissionResult *bool `json:"web_on_submission_result,omitempty"`
+	WebOnContestStart     *bool `json:"web_on_contest_start,omitempty"`
+	WebOnTicketReply      *bool `json:"web_on_ticket_reply,omitempty"`
+	WebOnStreakReminder   *bool `json:"web_on_streak_reminder,omitempty"`
 }
 
 func NotificationPreferencesUpdate(c *gin.Context) {
@@ -237,15 +228,6 @@ func NotificationPreferencesUpdate(c *gin.Context) {
 	}
 
 	// Update fields if provided
-	if req.EmailOnSubmissionResult != nil {
-		prefs.EmailOnSubmissionResult = *req.EmailOnSubmissionResult
-	}
-	if req.EmailOnContestStart != nil {
-		prefs.EmailOnContestStart = *req.EmailOnContestStart
-	}
-	if req.EmailOnTicketReply != nil {
-		prefs.EmailOnTicketReply = *req.EmailOnTicketReply
-	}
 	if req.WebOnSubmissionResult != nil {
 		prefs.WebOnSubmissionResult = *req.WebOnSubmissionResult
 	}

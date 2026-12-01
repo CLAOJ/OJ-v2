@@ -34,9 +34,6 @@ CREATE TABLE IF NOT EXISTS notification (
 CREATE TABLE IF NOT EXISTS notification_preference (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   user_id BIGINT UNSIGNED NOT NULL,
-  email_on_submission_result TINYINT(1) NOT NULL DEFAULT 1,
-  email_on_contest_start TINYINT(1) NOT NULL DEFAULT 1,
-  email_on_ticket_reply TINYINT(1) NOT NULL DEFAULT 1,
   web_on_submission_result TINYINT(1) NOT NULL DEFAULT 1,
   web_on_contest_start TINYINT(1) NOT NULL DEFAULT 1,
   web_on_ticket_reply TINYINT(1) NOT NULL DEFAULT 1,
