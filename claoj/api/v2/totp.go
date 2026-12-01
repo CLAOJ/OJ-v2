@@ -8,7 +8,6 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"fmt"
-	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -411,20 +410,14 @@ func TotpVerify(c *gin.Context) {
 		return
 	}
 
-	// The v2 device, else the key v1 stored (2FA set up on the old site).
-	var secret string
 	var device models.TotpDevice
-	if err := db.DB.Where("user_id = ? AND confirmed = ?", user.ID, true).First(&device).Error; err == nil {
-		if secret, err = decryptSecret(device.Secret); err != nil {
-			c.JSON(http.StatusInternalServerError, apiUserError("failed to decrypt secret"))
-			return
-		}
-	} else if s, err := auth.V1TOTPSecret(user.ID); err != nil {
-		log.Printf("totp: v1 key for user %d: %v", user.ID, err)
-		c.JSON(http.StatusInternalServerError, apiUserError("failed to decrypt secret"))
-		return
-	} else if secret = s; secret == "" {
+	if err := db.DB.Where("user_id = ? AND confirmed = ?", user.ID, true).First(&device).Error; err != nil {
 		c.JSON(http.StatusBadRequest, apiUserError("TOTP not enabled for this account"))
+		return
+	}
+	secret, err := decryptSecret(device.Secret)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, apiUserError("failed to decrypt secret"))
 		return
 	}
 

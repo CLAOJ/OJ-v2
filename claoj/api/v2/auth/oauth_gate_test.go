@@ -51,7 +51,10 @@ func setupOAuthGate(t *testing.T, active, totp bool) {
 	if !active {
 		database.Model(&u).Update("is_active", false)
 	}
-	database.Create(&models.Profile{UserID: u.ID, Timezone: "UTC", LanguageID: 1, LastAccess: time.Now(), DisplayRank: "user", IsTotpEnabled: totp})
+	database.Create(&models.Profile{UserID: u.ID, Timezone: "UTC", LanguageID: 1, LastAccess: time.Now(), DisplayRank: "user"})
+	if totp {
+		database.Create(&models.TotpDevice{UserID: u.ID, Secret: "enc", Confirmed: true, CreatedAt: time.Now()})
+	}
 	database.Create(&OAuthUserLink{UserID: u.ID, Provider: "google", ProviderID: "g1", Email: u.Email, CreatedAt: time.Now()})
 
 	orig := http.DefaultTransport

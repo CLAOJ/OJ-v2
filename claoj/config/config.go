@@ -68,13 +68,11 @@ type RedisConfig struct {
 
 type AppConfig struct {
 	SecretKey            string `mapstructure:"secret_key"`
-	V1SecretKey          string `mapstructure:"v1_secret_key"` // v1 Django SECRET_KEY, to read v1 2FA keys
 	JwtSecretKey         string `mapstructure:"jwt_secret_key"`
 	RequireTotpForAdmins bool   `mapstructure:"require_totp_for_admins"`
 	SiteFullURL          string `mapstructure:"site_full_url"`
 	DefaultLanguage      string `mapstructure:"default_language"`
 	ProblemDataRoot      string `mapstructure:"problem_data_root"` // read-only mount of the judges' problem data (<code>/init.yml + archive); feeds the submission test-case view
-	V1MediaRoot          string `mapstructure:"v1_media_root"` // read-only mount of the v1 Django media dir; resolves v1-migrated /pdf/<uuid>.pdf statements
 }
 
 type EmailConfig struct {
@@ -144,7 +142,6 @@ func Load() {
 	v.SetDefault("app.require_totp_for_admins", false)
 	v.SetDefault("app.site_full_url", "http://localhost:8081")
 	v.SetDefault("app.default_language", "py3")
-	v.SetDefault("app.v1_media_root", "")
 	v.SetDefault("app.problem_data_root", "")
 	v.SetDefault("email.smtp_host", "")
 	v.SetDefault("email.smtp_port", 587)
@@ -176,12 +173,10 @@ func Load() {
 	v.BindEnv("server.port", "SERVER_PORT", "CLAOJ_SERVER_PORT")
 	v.BindEnv("server.mode", "SERVER_MODE", "CLAOJ_SERVER_MODE")
 	v.BindEnv("app.secret_key", "SECRET_KEY", "CLAOJ_APP_SECRET_KEY")
-	v.BindEnv("app.v1_secret_key", "V1_SECRET_KEY")
 	v.BindEnv("app.jwt_secret_key", "JWT_SECRET_KEY", "CLAOJ_JWT_SECRET_KEY")
 	v.BindEnv("app.require_totp_for_admins", "REQUIRE_TOTP_FOR_ADMINS", "CLAOJ_REQUIRE_TOTP_FOR_ADMINS")
 	v.BindEnv("app.site_full_url", "SITE_URL", "SITE_FULL_URL", "CLAOJ_SITE_FULL_URL")
 	v.BindEnv("app.default_language", "DEFAULT_LANG", "DEFAULT_LANGUAGE", "CLAOJ_DEFAULT_LANGUAGE")
-	v.BindEnv("app.v1_media_root", "V1_MEDIA_ROOT", "CLAOJ_APP_V1_MEDIA_ROOT")
 	v.BindEnv("app.problem_data_root", "PROBLEM_DATA_ROOT", "CLAOJ_APP_PROBLEM_DATA_ROOT")
 	v.BindEnv("judge.name", "JUDGE_NAME", "CLAOJ_JUDGE_NAME")
 	for _, k := range []string{"account_id", "access_key_id", "secret_access_key", "bucket", "public_url", "pdf_bucket"} {
