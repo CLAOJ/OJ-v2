@@ -110,3 +110,32 @@ func TestSweep_Rarity(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, 4, denom)
 }
+
+// A live event (an AC, a streak) can write rows before the first sweep, and a
+// deploy can cut a backfill short: the backfill must still run to the end.
+func TestSweep_BackfillsUntilDone(t *testing.T) {
+	database := setupAchDB(t)
+	now := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
+	early, late := mkUser(t, database, false, false), mkUser(t, database, false, false)
+	for _, p := range []models.Profile{early, late} {
+		problem := mkProblem(t, database, true, false, 50, 100)
+		addResult(t, database, p.ID, problem.ID, "AC", now.Add(-time.Hour))
+	}
+	require.NoError(t, Check(database, early.ID, EventStreak{ProfileID: early.ID}, false))
+	holds := func(id uint) int64 {
+		var n int64
+		require.NoError(t, database.Model(&models.UserAchievement{}).Where("user_id = ?", id).Count(&n).Error)
+		return n
+	}
+	require.Zero(t, holds(late.ID))
+
+	require.NoError(t, Sweep(database, now, now.Add(-time.Hour)))
+	require.Positive(t, holds(late.ID), "backfilled although rows already existed")
+	require.True(t, backfillDone(database))
+
+	evaluated := 0
+	onValue = func(string) { evaluated++ }
+	defer func() { onValue = nil }()
+	require.NoError(t, Sweep(database, now.Add(time.Hour), now))
+	require.Zero(t, evaluated, "a finished backfill does not run again")
+}
