@@ -91,4 +91,13 @@ func (w *watcher) step(rows []watchRow, publish func(watchRow)) {
 func publishChange(r watchRow) {
 	PostSubmissionState(r.ID, "update", map[string]interface{}{"status": r.Status})
 	PostGlobalSubmissionUpdate(r.ID, r.Status, r.done())
+	// v1's bridge runs none of v2's AC hooks (streak, achievements).
+	if r.done() && r.Result != nil && *r.Result == "AC" {
+		var sub models.Submission
+		if err := db.DB.Preload("Problem").First(&sub, r.ID).Error; err != nil {
+			log.Printf("bridge: watch AC %d: %v", r.ID, err)
+			return
+		}
+		afterAccepted(&sub)
+	}
 }

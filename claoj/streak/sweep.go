@@ -29,6 +29,23 @@ func Sweep(db *gorm.DB, now time.Time) error {
 			Pluck("user_id", &ids).Error; err != nil {
 			return err
 		}
+		// Plus anyone with a recent AC: one graded where no hook ran (v1's
+		// judges, a restart mid-grading) still reaches the streak.
+		var recent []uint
+		if err := db.Model(&models.Submission{}).
+			Where("result = ? AND date >= ?", "AC", now.Add(-48*time.Hour)).
+			Distinct().Pluck("user_id", &recent).Error; err != nil {
+			return err
+		}
+		seen := make(map[uint]bool, len(ids))
+		for _, id := range ids {
+			seen[id] = true
+		}
+		for _, id := range recent {
+			if !seen[id] {
+				ids = append(ids, id)
+			}
+		}
 	}
 
 	for _, id := range ids {
