@@ -789,6 +789,7 @@
     "rarity": "{pct} người dùng CLAOJ đã đạt",
     "hiddenRemaining": "Còn {n} thành tựu ẩn — chi tiết sẽ hiện khi mở khóa",
     "progress": "{value} / {next}",
+    "maxed": "{value} · cấp tối đa",
     "chooseFeatured": "Chọn thành tựu nổi bật",
     "featuredLimit": "Chọn tối đa 3",
     "featured": "Nổi bật",
