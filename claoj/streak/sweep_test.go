@@ -151,3 +151,21 @@ func TestSweep_ReminderUsesProfileTimezone(t *testing.T) {
 	require.NoError(t, Sweep(database, now))
 	require.Equal(t, int64(1), countNotifications(t, database))
 }
+// An AC graded where no hook ran (v1's judges) still reaches the streak on the
+// next sweep, even for a user with no row or a broken (zero) streak.
+func TestSweep_RefreshesRecentSolvers(t *testing.T) {
+	database := setupStreakDB(t)
+	now := time.Date(2026, 12, 1, 22, 0, 0, 0, time.UTC)
+	_, other := mkAccount(t, database, "UTC")
+	solvedLastDays(t, database, other.ID, 1, now.AddDate(0, 0, -10))
+	require.NoError(t, Sweep(database, now.AddDate(0, 0, -10)), "first sweep fills the table")
+
+	_, missed := mkAccount(t, database, "UTC")
+	leaveOneUnsolved(t, database, now)
+	solvedLastDays(t, database, missed.ID, 1, now)
+	require.NoError(t, Sweep(database, now))
+
+	var row models.UserStreak
+	require.NoError(t, database.Where("user_id = ?", missed.ID).First(&row).Error)
+	require.Equal(t, 1, row.Current)
+}

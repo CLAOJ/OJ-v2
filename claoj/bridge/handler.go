@@ -255,21 +255,8 @@ func onGradingEnd(subID uint) error {
 	// (judge_handler.on_grading_end -> Profile.calculate_points).
 	recalcProfilePoints(&sub)
 
-	// A fresh AC on a public problem can move the daily streak. It is a cache:
-	// a failure here must never fail grading.
-	if worstStatus == "AC" && sub.Problem.IsPublic && !sub.Problem.IsOrganizationPrivate {
-		if _, err := streak.Refresh(db.DB, sub.UserID, time.Now()); err != nil {
-			log.Printf("bridge: streak refresh for profile %d: %v", sub.UserID, err)
-		}
-	}
-	// Achievement hooks are best-effort too: a broken rule must not fail
-	// grading or leave the submission ungraded.
 	if worstStatus == "AC" {
-		if err := achievement.Check(db.DB, sub.UserID, achievement.EventAC{
-			ProfileID: sub.UserID, ProblemID: sub.ProblemID,
-		}, true); err != nil {
-			log.Printf("bridge: achievement check for profile %d: %v", sub.UserID, err)
-		}
+		afterAccepted(&sub)
 	}
 
 	// notification.user_id is keyed by auth_user.id; sub.UserID is a
@@ -390,4 +377,21 @@ func truncate(s string, n int) string {
 		return s
 	}
 	return string(r[:n])
+}
+
+// afterAccepted runs the AC hooks: the daily streak (public problems only)
+// and achievements. Both are best-effort caches, so a failure is logged and
+// never fails grading. Re-running them is harmless (idempotent, no repeat
+// notifications), so the watcher calls this for v1-graded ACs too.
+func afterAccepted(sub *models.Submission) {
+	if sub.Problem.IsPublic && !sub.Problem.IsOrganizationPrivate {
+		if _, err := streak.Refresh(db.DB, sub.UserID, time.Now()); err != nil {
+			log.Printf("bridge: streak refresh for profile %d: %v", sub.UserID, err)
+		}
+	}
+	if err := achievement.Check(db.DB, sub.UserID, achievement.EventAC{
+		ProfileID: sub.UserID, ProblemID: sub.ProblemID,
+	}, true); err != nil {
+		log.Printf("bridge: achievement check for profile %d: %v", sub.UserID, err)
+	}
 }
