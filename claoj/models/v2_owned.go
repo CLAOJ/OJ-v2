@@ -10,6 +10,7 @@ var V2OwnedModels = []any{
 	&Achievement{}, &UserAchievement{}, &FeaturedAchievement{},
 	&ContestRegistration{}, &JudgeRole{}, &ContestJudge{},
 	&UserRestriction{}, &UserRestrictionBaseline{},
+	&BurstFlag{},
 }
 
 // MigrateV2Owned creates or updates the v2-owned tables.

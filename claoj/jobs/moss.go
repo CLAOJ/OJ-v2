@@ -212,7 +212,7 @@ func RunContestMoss(ctx context.Context, tx *gorm.DB, contestID uint, chk Checke
 			targets[i] = aiGenTarget{l.Problem, l.Lang}
 		}
 		var err error
-		if notes, err = EnsureAllReferences(ctx, tx, gen, targets, aiGenerateBudget); err != nil {
+		if notes, err = EnsureAllReferences(ctx, tx, gen, targets, aiGenerateBudget, ContestEfforts); err != nil {
 			return 0, err
 		}
 	}

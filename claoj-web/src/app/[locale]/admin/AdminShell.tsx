@@ -2,8 +2,10 @@
 
 import { Suspense, useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
+import { useQuery } from '@tanstack/react-query';
 import { Link, usePathname, useRouter } from '@/navigation';
 import { useAuth } from '@/components/providers/AuthProvider';
+import { adminBurstApi } from '@/lib/adminApi';
 import { cn } from '@/lib/utils';
 import { hasPerm } from '@/lib/permissions';
 import {
@@ -40,9 +42,10 @@ import {
     type LucideIcon,
     Palette,
     Award,
+    Zap,
 } from 'lucide-react';
 
-type NavItem = { href: string; key: string; icon: LucideIcon };
+type NavItem = { href: string; key: string; icon: LucideIcon; perm?: string };
 
 // Grouped the way staff actually work: what is published, who uses it,
 // how it is judged, and how the site itself is configured.
@@ -62,6 +65,7 @@ const NAV_GROUPS: { key: string; items: NavItem[] }[] = [
         key: 'community',
         items: [
             { href: '/admin/users', key: 'users', icon: Users },
+            { href: '/admin/burst-flags', key: 'burstFlags', icon: Zap, perm: 'judge.restrict_user' },
             { href: '/admin/registrations', key: 'registrations', icon: MailCheck },
             { href: '/admin/groups', key: 'groups', icon: Shield },
             { href: '/admin/organizations', key: 'organizations', icon: Building2 },
@@ -104,6 +108,13 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     const router = useRouter();
     const { user, loading } = useAuth();
     const [drawerOpen, setDrawerOpen] = useState(false);
+    const canSeeBursts = hasPerm(user, 'judge.restrict_user');
+    const { data: burst } = useQuery({
+        queryKey: ['admin-burst-flags', 'open'],
+        queryFn: async () => (await adminBurstApi.list('open')).data,
+        enabled: canSeeBursts,
+    });
+    const burstCount = burst?.open_count;
 
     // Superuser-inclusive: admins (is_admin === is_superuser) pass without
     // is_staff, matching the backend admin route gate (is_staff OR is_superuser).
@@ -147,7 +158,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         );
     }
 
-    const navLink = (href: string, label: string, Icon: LucideIcon) => (
+    const navLink = (href: string, label: string, Icon: LucideIcon, badge?: number) => (
         <Link
             key={href}
             href={href}
@@ -162,6 +173,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         >
             <Icon size={16} className="shrink-0" />
             <span className="truncate">{label}</span>
+            {badge ? (
+                <span className="ml-auto rounded-full bg-destructive/10 px-1.5 text-xs font-semibold text-destructive tabular-nums">
+                    {badge}
+                </span>
+            ) : null}
         </Link>
     );
 
@@ -177,7 +193,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                         {t(`navGroups.${group.key}`)}
                     </h2>
                     <div className="flex flex-col gap-0.5">
-                        {group.items.map(item => navLink(item.href, t(`nav.${item.key}`), item.icon))}
+                        {group.items.map(item => (!item.perm || hasPerm(user, item.perm)) &&
+                            navLink(item.href, t(`nav.${item.key}`), item.icon,
+                                item.key === 'burstFlags' ? burstCount : undefined))}
                     </div>
                 </div>
             ))}

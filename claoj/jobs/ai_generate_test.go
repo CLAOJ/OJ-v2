@@ -65,7 +65,7 @@ func TestEnsureReferences_TopsUpToFive(t *testing.T) {
 	}
 
 	gen := &fakeGen{}
-	note, err := EnsureReferences(context.Background(), database, gen, f.problem, "C++")
+	note, err := EnsureReferences(context.Background(), database, gen, f.problem, "C++", ContestEfforts)
 	require.NoError(t, err)
 	require.Equal(t, "", note)
 	require.Equal(t, int32(3), gen.calls.Load())
@@ -92,12 +92,47 @@ func TestEnsureAllReferences_RunsLevelByLevel(t *testing.T) {
 	f.problem.Description = longStatement()
 	gen := &fakeGen{}
 	_, err := EnsureAllReferences(context.Background(), database, gen,
-		[]aiGenTarget{{f.problem, "C++"}, {f.problem, "Python"}}, time.Minute)
+		[]aiGenTarget{{f.problem, "C++"}, {f.problem, "Python"}}, time.Minute, ContestEfforts)
 	require.NoError(t, err)
 	require.Len(t, gen.inputs, 10)
 	for i, in := range gen.inputs {
 		require.Equal(t, aiGenEfforts[i/2], in.Effort, "call %d", i)
 	}
+}
+
+func TestEnsureAllReferences_BurstEffortsOnly(t *testing.T) {
+	database := setupMossDB(t)
+	f := newContest(t, database)
+	f.problem.Description = longStatement()
+	gen := &fakeGen{}
+	_, err := EnsureAllReferences(context.Background(), database, gen,
+		[]aiGenTarget{{f.problem, "C++"}}, time.Minute, BurstEfforts)
+	require.NoError(t, err)
+	var efforts []string
+	for _, in := range gen.inputs {
+		efforts = append(efforts, in.Effort)
+	}
+	require.Equal(t, []string{"off", "max"}, efforts)
+}
+
+func TestEnsureAllReferences_ContestTopsUpMissing(t *testing.T) {
+	database := setupMossDB(t)
+	f := newContest(t, database)
+	f.problem.Description = longStatement()
+	for _, m := range []string{"old/off", "old/max"} {
+		m := m
+		require.NoError(t, database.Create(&models.PlagiarismAIReference{ProblemID: f.problem.ID, Language: "C++",
+			Source: "x", Origin: "generated", Model: &m, CreatedAt: time.Now()}).Error)
+	}
+	gen := &fakeGen{}
+	_, err := EnsureAllReferences(context.Background(), database, gen,
+		[]aiGenTarget{{f.problem, "C++"}}, time.Minute, ContestEfforts)
+	require.NoError(t, err)
+	var efforts []string
+	for _, in := range gen.inputs {
+		efforts = append(efforts, in.Effort)
+	}
+	require.ElementsMatch(t, []string{"minimal", "low", "high"}, efforts)
 }
 
 func TestEnsureReferences_FillsMissingEffortLevels(t *testing.T) {
@@ -110,7 +145,7 @@ func TestEnsureReferences_FillsMissingEffortLevels(t *testing.T) {
 			Source: "x", Origin: "generated", Model: &m, CreatedAt: time.Now()}).Error)
 	}
 	gen := &fakeGen{}
-	_, err := EnsureReferences(context.Background(), database, gen, f.problem, "C++")
+	_, err := EnsureReferences(context.Background(), database, gen, f.problem, "C++", ContestEfforts)
 	require.NoError(t, err)
 	var efforts []string
 	for _, in := range gen.inputs {
@@ -125,7 +160,7 @@ func TestEnsureReferences_NoStatement(t *testing.T) {
 	f.problem.Description = strings.Repeat("x", 50)
 
 	gen := &fakeGen{}
-	note, err := EnsureReferences(context.Background(), database, gen, f.problem, "C++")
+	note, err := EnsureReferences(context.Background(), database, gen, f.problem, "C++", ContestEfforts)
 	require.NoError(t, err)
 	require.Equal(t, "no_statement", note)
 	require.Equal(t, int32(0), gen.calls.Load())
@@ -136,7 +171,7 @@ func TestEnsureReferences_NilGenerator(t *testing.T) {
 	f := newContest(t, database)
 	f.problem.Description = longStatement()
 
-	note, err := EnsureReferences(context.Background(), database, nil, f.problem, "C++")
+	note, err := EnsureReferences(context.Background(), database, nil, f.problem, "C++", ContestEfforts)
 	require.NoError(t, err)
 	require.Equal(t, "no_llm", note)
 	require.Equal(t, int64(0), countRefs(t, database, f.problem.ID, "C++", "generated"))
@@ -148,7 +183,7 @@ func TestEnsureReferences_PartialFailure(t *testing.T) {
 	f.problem.Description = longStatement()
 
 	gen := &fakeGen{failOn: 2}
-	note, err := EnsureReferences(context.Background(), database, gen, f.problem, "C++")
+	note, err := EnsureReferences(context.Background(), database, gen, f.problem, "C++", ContestEfforts)
 	require.NoError(t, err)
 	require.True(t, strings.HasPrefix(note, "generation_failed: "), note)
 	require.Contains(t, note, "upstream exploded")
@@ -168,7 +203,7 @@ func TestEnsureReferences_EmptyReplyIsFailure(t *testing.T) {
 	database := setupMossDB(t)
 	f := newContest(t, database)
 	f.problem.Description = longStatement()
-	note, err := EnsureReferences(context.Background(), database, &emptyGen{}, f.problem, "C++")
+	note, err := EnsureReferences(context.Background(), database, &emptyGen{}, f.problem, "C++", ContestEfforts)
 	require.NoError(t, err)
 	require.Contains(t, note, "generation_failed: empty reply")
 	require.Equal(t, int64(aiRefsPerLang-2), countRefs(t, database, f.problem.ID, "C++", "generated"))
@@ -250,7 +285,7 @@ func TestEnsureAllReferences_BudgetAbandonsSlowCalls(t *testing.T) {
 	gen := &slowGen{fast: 3}
 	start := time.Now()
 	notes, err := EnsureAllReferences(context.Background(), database, gen,
-		[]aiGenTarget{{f.problem, "C++"}}, 200*time.Millisecond)
+		[]aiGenTarget{{f.problem, "C++"}}, 200*time.Millisecond, ContestEfforts)
 	require.NoError(t, err)
 	require.Less(t, time.Since(start), 5*time.Second)
 	// Levels run in order, so the first three finish and high, max run out of time.
@@ -264,7 +299,7 @@ func TestEnsureAllReferences_SharedPoolAcrossTargets(t *testing.T) {
 	f.problem.Description = longStatement()
 	gen := &fakeGen{}
 	notes, err := EnsureAllReferences(context.Background(), database, gen,
-		[]aiGenTarget{{f.problem, "C++"}, {f.problem, "Python"}}, time.Minute)
+		[]aiGenTarget{{f.problem, "C++"}, {f.problem, "Python"}}, time.Minute, ContestEfforts)
 	require.NoError(t, err)
 	require.Empty(t, notes)
 	require.Equal(t, int32(2*aiRefsPerLang), gen.calls.Load())
