@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/CLAOJ/claoj/auth"
-	"github.com/CLAOJ/claoj/config"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/CLAOJ/claoj/storage"
@@ -471,35 +470,17 @@ func problemHasTickets(c *gin.Context, problem *models.Problem, canEdit bool) bo
 }
 
 var (
-	errPDFMediaUnavailable = errors.New("pdf media root not configured")
+	errPDFMediaUnavailable = errors.New("pdf only in object storage")
 	errPDFInvalidPath      = errors.New("invalid PDF path")
 )
 
-// resolveStatementPDFPath maps a problem's stored pdf_url to an on-disk file path.
-//
-// Two shapes are supported:
-//   - v2-native: a bare filename stored under the problem's data directory,
-//     e.g. "statement.pdf" -> data/problems/<code>/statement.pdf
-//   - v1-migrated: a site-relative media path served by the v1 stack,
-//     e.g. "/pdf/<uuid>.pdf" -> <v1MediaRoot>/pdf/<uuid>.pdf
-//
-// v1MediaRoot is the read-only mount of the v1 Django media directory
-// (config app.v1_media_root / env V1_MEDIA_ROOT). A v1-style path requested
-// with no media root configured yields errPDFMediaUnavailable (the caller 404s).
-// Any resolved path escaping its intended root yields errPDFInvalidPath.
-func resolveStatementPDFPath(pdfURL, code, v1MediaRoot string) (string, error) {
+// resolveStatementPDFPath maps a v2-native pdf_url (a bare filename) to
+// data/problems/<code>/<file>. A v1-migrated "/pdf/<uuid>.pdf" lives only in
+// R2 (migrated 2026-12-01), so it has no local file: errPDFMediaUnavailable.
+// Any path escaping the problem directory yields errPDFInvalidPath.
+func resolveStatementPDFPath(pdfURL, code string) (string, error) {
 	if strings.HasPrefix(pdfURL, "/") {
-		if v1MediaRoot == "" {
-			return "", errPDFMediaUnavailable
-		}
-		root := filepath.Clean(v1MediaRoot)
-		clean := filepath.Clean(filepath.Join(root, filepath.FromSlash(pdfURL)))
-		// Must resolve to a file strictly under the media root — reject the root
-		// directory itself (e.g. pdf_url "/") as well as anything that escapes it.
-		if clean == root || !strings.HasPrefix(clean, root+string(os.PathSeparator)) {
-			return "", errPDFInvalidPath
-		}
-		return clean, nil
+		return "", errPDFMediaUnavailable
 	}
 	base := filepath.Clean(filepath.Join("data", "problems", code))
 	clean := filepath.Clean(filepath.Join(base, pdfURL))
@@ -549,11 +530,8 @@ func ProblemStatementPDF(c *gin.Context) {
 		return
 	}
 
-	// Resolve the stored pdf_url to an on-disk file. v2-native problems store a
-	// bare filename under data/problems/<code>/; v1-migrated problems store a
-	// site-relative media path like /pdf/<uuid>.pdf served from the v1 Django
-	// media directory (mounted read-only at config app.v1_media_root).
-	cleanPath, err := resolveStatementPDFPath(problem.PdfURL, code, config.C.App.V1MediaRoot)
+	// Not in R2: a v2-native PDF may still be on local disk.
+	cleanPath, err := resolveStatementPDFPath(problem.PdfURL, code)
 	if err != nil {
 		if errors.Is(err, errPDFMediaUnavailable) {
 			c.JSON(http.StatusNotFound, gin.H{"error": "PDF statement not available"})

@@ -8,7 +8,6 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"fmt"
-	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -411,20 +410,14 @@ func TotpVerify(c *gin.Context) {
 		return
 	}
 
-	// The v2 device, else the key v1 stored (2FA set up on the old site).
-	var secret string
 	var device models.TotpDevice
-	if err := db.DB.Where("user_id = ? AND confirmed = ?", user.ID, true).First(&device).Error; err == nil {
-		if secret, err = decryptSecret(device.Secret); err != nil {
-			c.JSON(http.StatusInternalServerError, apiUserError("failed to decrypt secret"))
-			return
-		}
-	} else if s, err := auth.V1TOTPSecret(user.ID); err != nil {
-		log.Printf("totp: v1 key for user %d: %v", user.ID, err)
-		c.JSON(http.StatusInternalServerError, apiUserError("failed to decrypt secret"))
-		return
-	} else if secret = s; secret == "" {
+	if err := db.DB.Where("user_id = ? AND confirmed = ?", user.ID, true).First(&device).Error; err != nil {
 		c.JSON(http.StatusBadRequest, apiUserError("TOTP not enabled for this account"))
+		return
+	}
+	secret, err := decryptSecret(device.Secret)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, apiUserError("failed to decrypt secret"))
 		return
 	}
 
@@ -676,31 +669,4 @@ func HashBackupCode(code string) (string, error) {
 func VerifyBackupCode(code, hash string) bool {
 	err := bcrypt.CompareHashAndPassword([]byte(hash), []byte(strings.ToUpper(code)))
 	return err == nil
-}
-
-// MigrateV1TOTP copies every v1 2FA key (judge_profile.totp_key) into a
-// confirmed v2 TotpDevice, so login stops depending on V1_SECRET_KEY. Users
-// who already have a v2 device keep it. Returns how many devices it created.
-func MigrateV1TOTP() (int, error) {
-	var ids []uint
-	if err := db.DB.Model(&models.Profile{}).
-		Where("is_totp_enabled = ? AND totp_key IS NOT NULL AND totp_key <> ''", true).
-		Where("user_id NOT IN (?)", db.DB.Model(&models.TotpDevice{}).Select("user_id")).
-		Pluck("user_id", &ids).Error; err != nil {
-		return 0, err
-	}
-	for i, id := range ids {
-		secret, err := auth.V1TOTPSecret(id)
-		if err != nil {
-			return i, fmt.Errorf("user %d: %w", id, err)
-		}
-		enc, err := encryptSecret(secret)
-		if err != nil {
-			return i, err
-		}
-		if err := db.DB.Create(&models.TotpDevice{UserID: id, Secret: enc, Confirmed: true, CreatedAt: time.Now()}).Error; err != nil {
-			return i, fmt.Errorf("user %d: %w", id, err)
-		}
-	}
-	return len(ids), nil
 }

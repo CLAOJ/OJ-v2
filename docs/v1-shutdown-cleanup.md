@@ -51,7 +51,7 @@ Done 2026-12-01: `claoj_db`, `claoj_redis` and the edge (now `claoj_edge`) run f
 
 | Where | What it does for v1 | After shutdown |
 |---|---|---|
-| `bridge/watch.go`, `main.go:54` `WatchSubmissions` | polls `judge_submission` every 2 s to publish live events for submissions v1's judges grade | delete; v2's bridge publishes its own events |
+| `bridge/watch.go`, `main.go:54` `WatchSubmissions` | polls `judge_submission` every 2 s to publish live events for submissions v1's judges grade | **deleted** on branch `v1-shutdown` |
 | `jobs/judge_status.go` | only marks v2 judges offline because `judge_judge` rows are shared | simplify; delete row `Vịt Con (v1 only)` and the stale `CONTEST1`-`CONTEST8` rows |
 | `JUDGE_NAME` in `/root/claoj-v2/docker-compose.yml` | the "(v2 only)" suffixes tell v1 and v2 judges apart | rename if wanted (judge rows + env together) |
 | `api/v2/admin/problem_data.go` `syncJudgeData` | updates `judge_problemdata.zipfile` so a later v1 save stays consistent | harmless; drop the update if `zipfile` is dropped |
@@ -117,7 +117,9 @@ Batched (subtask) test data is editable in v2 since 2026-11-30 (upload with "sub
 1. ~~Migrate 2FA secrets and PDFs (§3).~~ Done 2026-12-01.
 2. ~~Move `claoj_db`, `claoj_redis` (named volume) and the edge nginx into the v2 compose (§1).~~ Done 2026-12-01.
 3. ~~Stop v1 containers~~ (done 2026-12-01); watch v2 until 2026-12-08.
-4. Remove the code in §2 and §3; remove the stopped v1 containers, networks and the redis anonymous volume (§1).
+4. Remove the code in §2 and §3 (**done on branch `v1-shutdown`**, not merged: watcher, v1 2FA reader,
+   v1 PDF disk path, `V1_SECRET_KEY`/`V1_MEDIA_ROOT` config). After it deploys, drop `V1_SECRET_KEY`
+   from `v2.prod.env` and `V1_MEDIA_ROOT` + the `claoj_media:/v1media` mount from the compose. Remove the stopped v1 containers, networks and the redis anonymous volume (§1).
 5. Adopt schema migrations, archive-dump, then drop the tables and columns in §4.
 
 ## Shutdown log, 2026-12-01

@@ -46,6 +46,7 @@ func TestAdminUserDetail_ShapeAndNoSecrets(t *testing.T) {
 		"scratch_codes": scratch, "api_token": apiToken, "timezone": "Asia/Ho_Chi_Minh",
 		"mute": true, "user_script": "console.log(1)",
 	}).Error)
+	require.NoError(t, db.DB.Create(&models.TotpDevice{UserID: target.ID, Secret: "enc", Confirmed: true}).Error)
 
 	g := models.AuthGroup{Name: "moderators"}
 	require.NoError(t, db.DB.Create(&g).Error)
