@@ -62,6 +62,8 @@ func main() {
 	// Daily streaks: hourly replay of the rows that can change without a solve,
 	// the first-run backfill, and the 20:00 local reminder.
 	go jobs.RunStreakSweepLoop(context.Background(), time.Hour)
+	// Start reminders for registered users, within a minute of the start.
+	go jobs.RunContestStartLoop(context.Background(), time.Minute)
 
 	events.InitHub()
 	go bridge.WatchSubmissions(2 * time.Second) // v1-graded submissions, while v1 shares the DB

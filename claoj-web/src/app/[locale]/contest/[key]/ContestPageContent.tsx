@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { useConfirm } from '@/components/providers/ConfirmProvider';
 import api from '@/lib/api';
 import { joinContest as joinContestRequest } from '@/lib/contestJoin';
+import { RegisterButton } from '@/components/contests/RegisterButton';
 import { ContestDetail, RankingResponse, ContestParticipation } from '@/types';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Badge } from '@/components/ui/Badge';
@@ -278,6 +279,16 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                                 <LogOut size={18} />
                                 {t('leaveContest')}
                             </button>
+                        ) : dayjs().isBefore(contest.start_time) ? (
+                            <>
+                                <RegisterButton contestKey={key} registered={!!contest.is_registered} />
+                                {!!contest.registered_count && (
+                                    <span className="flex items-center gap-2 text-sm text-muted-foreground">
+                                        <Users size={16} />
+                                        {t('registeredCount', { count: contest.registered_count })}
+                                    </span>
+                                )}
+                            </>
                         ) : isRunning && (
                             <button
                                 onClick={() => requireAuth(() => joinContest(), tAuth('loginToJoinContest'))}

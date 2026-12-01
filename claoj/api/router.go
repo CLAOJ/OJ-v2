@@ -583,6 +583,8 @@ func NewRouter() *gin.Engine {
 
 			protected.POST("/contest/:key/join", v2.ContestJoin)
 			protected.POST("/contest/:key/leave", v2.ContestLeave)
+			protected.POST("/contest/:key/register", v2.ContestRegister)
+			protected.DELETE("/contest/:key/register", v2.ContestUnregister)
 			protected.POST("/submission/:id/abort", v2.SubmissionAbort)
 			// v1 /problem/<p>/resubmit/<submission>: prefill from an earlier
 			// submission (owner, or judge.resubmit_other).

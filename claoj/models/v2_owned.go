@@ -8,6 +8,7 @@ import "gorm.io/gorm"
 var V2OwnedModels = []any{
 	&RatingDecay{}, &UserStreak{}, &NotificationPreference{},
 	&Achievement{}, &UserAchievement{}, &FeaturedAchievement{},
+	&ContestRegistration{},
 }
 
 // MigrateV2Owned creates or updates the v2-owned tables.

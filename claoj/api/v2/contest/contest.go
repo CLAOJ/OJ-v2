@@ -150,6 +150,33 @@ func ContestList(c *gin.Context) {
 		}
 	}
 
+	// Registrations for upcoming contests: the caller's and the counts.
+	ids := make([]uint, len(contests))
+	for i, ct := range contests {
+		ids[i] = ct.ID
+	}
+	registered := map[uint]bool{}
+	regCount := map[uint]int{}
+	if len(ids) > 0 {
+		var counts []struct {
+			ContestID uint
+			N         int
+		}
+		db.DB.Model(&models.ContestRegistration{}).Select("contest_id, COUNT(*) AS n").
+			Where("contest_id IN ?", ids).Group("contest_id").Scan(&counts)
+		for _, r := range counts {
+			regCount[r.ContestID] = r.N
+		}
+		if profileID, ok := auth.CurrentProfileID(c); ok {
+			var mine []uint
+			db.DB.Model(&models.ContestRegistration{}).
+				Where("contest_id IN ? AND profile_id = ?", ids, profileID).Pluck("contest_id", &mine)
+			for _, id := range mine {
+				registered[id] = true
+			}
+		}
+	}
+
 	type Tag struct {
 		ID    uint   `json:"id"`
 		Name  string `json:"name"`
@@ -166,6 +193,9 @@ func ContestList(c *gin.Context) {
 		UserCount int       `json:"user_count"`
 		IsJoined  bool      `json:"is_joined"`
 		Tags      []Tag     `json:"tags"`
+
+		IsRegistered    bool `json:"is_registered"`
+		RegisteredCount int  `json:"registered_count"`
 	}
 	items := make([]Item, len(contests))
 	for i, ct := range contests {
@@ -183,6 +213,8 @@ func ContestList(c *gin.Context) {
 			ct.UserCount,
 			joinedKeys[ct.Key],
 			tags,
+			registered[ct.ID],
+			regCount[ct.ID],
 		}
 	}
 	c.JSON(http.StatusOK, gin.H{"results": items, "total": total})
@@ -299,6 +331,15 @@ func ContestDetail(c *gin.Context) {
 		}
 	}
 
+	var registeredCount int64
+	db.DB.Model(&models.ContestRegistration{}).Where("contest_id = ?", ct.ID).Count(&registeredCount)
+	isRegistered := false
+	if profileID, ok := auth.CurrentProfileID(c); ok {
+		var n int64
+		db.DB.Model(&models.ContestRegistration{}).Where("contest_id = ? AND profile_id = ?", ct.ID, profileID).Count(&n)
+		isRegistered = n > 0
+	}
+
 	c.JSON(http.StatusOK, gin.H{
 		"key":              ct.Key,
 		"name":             ct.Name,
@@ -314,6 +355,8 @@ func ContestDetail(c *gin.Context) {
 		"can_see_problems": canSeeProblems,
 		"announcements":    announcementItems,
 		"is_joined":        isJoined,
+		"is_registered":    isRegistered,
+		"registered_count": registeredCount,
 		"is_in_contest":    isInContest,
 		"is_virtual":       isVirtual,
 		"is_active":        isActive,
