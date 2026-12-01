@@ -197,3 +197,35 @@ func TestDecay_EmptyContest(t *testing.T) {
 	require.Len(t, rows, 1)
 	require.Equal(t, 30, rows[0].Amount)
 }
+
+func TestDecay_SwitchOff(t *testing.T) {
+	database := setupRatingDB(t)
+	top := seedTop(t, database, 2400, ratingDay)
+
+	// Rated while on: one 30-point row.
+	c1 := mkContest(t, database, "skip1", ratingDay.Add(24*time.Hour))
+	require.NoError(t, RateFrom(database, c1.ID))
+	require.Equal(t, 2370, profileRating(t, database, top.ID))
+
+	// Switching off restores the real rating at once and records nothing new.
+	require.NoError(t, SetDecayEnabled(database, false))
+	require.False(t, DecayEnabled(database))
+	require.Equal(t, 2400, profileRating(t, database, top.ID))
+	c2 := mkContest(t, database, "skip2", ratingDay.Add(48*time.Hour))
+	require.NoError(t, RateFrom(database, c2.ID))
+	require.Len(t, decayRows(t, database, top.ID), 1)
+	require.Equal(t, 2400, profileRating(t, database, top.ID))
+
+	// Switching back on brings back only the row recorded while on.
+	require.NoError(t, SetDecayEnabled(database, true))
+	require.True(t, DecayEnabled(database))
+	require.Equal(t, 2370, profileRating(t, database, top.ID))
+}
+
+func TestDecayEnabled_DefaultsOff(t *testing.T) {
+	database := setupRatingDB(t)
+	require.NoError(t, database.Where("1 = 1").Delete(&models.MiscConfig{}).Error)
+	require.False(t, DecayEnabled(database))
+	require.NoError(t, database.Migrator().DropTable(&models.MiscConfig{}))
+	require.False(t, DecayEnabled(database))
+}

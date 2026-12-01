@@ -127,6 +127,7 @@ func NewRouter() *gin.Engine {
 			editor.POST("/admin/problem/:code/clone", auth.RequirePerm("judge.clone_problem"), v2.AdminProblemClone)
 			editor.GET("/admin/problem/:code/data", auth.RequireProblemEdit(), adminHandlers.AdminProblemData)
 			editor.POST("/admin/problem/:code/data", auth.RequireProblemEdit(), adminHandlers.AdminProblemDataUpload)
+			editor.DELETE("/admin/problem/:code/data/testcases", auth.RequireProblemEdit(), adminHandlers.AdminProblemDataDeleteAllTestCases)
 			editor.DELETE("/admin/problem/:code/data/testcase/:id", auth.RequireProblemEdit(), adminHandlers.AdminProblemDataDeleteTestCase)
 			editor.POST("/admin/problem/:code/pdf", auth.RequireProblemEdit(), adminHandlers.AdminProblemPdfUpload)
 			editor.POST("/admin/problem/:code/pdf/commit", auth.RequireProblemEdit(), v2.AdminProblemPdfCommit)
@@ -389,6 +390,8 @@ func NewRouter() *gin.Engine {
 			admin.POST("/admin/misc-configs", auth.RequirePerm("judge.add_miscconfig"), v2.AdminMiscConfigCreate)
 			admin.PATCH("/admin/misc-config/:id", auth.RequirePerm("judge.change_miscconfig"), v2.AdminMiscConfigUpdate)
 			admin.DELETE("/admin/misc-config/:id", auth.RequirePerm("judge.delete_miscconfig"), v2.AdminMiscConfigDelete)
+			admin.GET("/admin/rating-decay", auth.RequireAnyPerm("judge.view_miscconfig", "judge.change_miscconfig"), v2.AdminRatingDecayGet)
+			admin.PUT("/admin/rating-decay", auth.RequirePerm("judge.change_miscconfig"), v2.AdminRatingDecayUpdate)
 			admin.PUT("/admin/name-styles", auth.RequirePerm("judge.change_miscconfig"), v2.AdminNameStylesUpdate)
 
 			// Audit Logs

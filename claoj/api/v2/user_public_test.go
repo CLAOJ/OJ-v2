@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/CLAOJ/claoj/db"
+	"github.com/CLAOJ/claoj/jobs"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/CLAOJ/claoj/scoring"
 	"github.com/gin-gonic/gin"
@@ -179,7 +180,8 @@ func TestProfileRating_ReturnsContestKey(t *testing.T) {
 // displayed rating after the hit.
 func TestUserRatingHistory_IncludesRankAndDecay(t *testing.T) {
 	fx := setupProfileDB(t)
-	require.NoError(t, db.DB.AutoMigrate(&models.Rating{}, &models.RatingDecay{}))
+	require.NoError(t, db.DB.AutoMigrate(&models.Rating{}, &models.RatingDecay{}, &models.MiscConfig{}))
+	require.NoError(t, db.DB.Create(&models.MiscConfig{Key: jobs.DecayEnabledKey, Value: "1"}).Error)
 
 	rated := models.Contest{Key: "r1", Name: "Rating One", IsVisible: true,
 		EndTime: time.Date(2026, 5, 1, 12, 0, 0, 0, time.UTC)}
@@ -221,13 +223,19 @@ func TestUserRatingHistory_IncludesRankAndDecay(t *testing.T) {
 	require.Equal(t, "decay", third["kind"])
 	require.EqualValues(t, 60, third["amount"])
 	require.EqualValues(t, 2310, third["rating"])
+
+	// Decay switched off: the missed-contest rows are hidden.
+	require.NoError(t, db.DB.Model(&models.MiscConfig{}).Where("`key` = ?", jobs.DecayEnabledKey).Update("value", "0").Error)
+	_, body = profileGet(t, 0, "/user/solver/rating", "/user/:user/rating", UserRatingHistory)
+	require.Len(t, body["data"].([]any), 1)
 }
 
 // A decay row on an organization-private contest must not leak its name to a
 // viewer who cannot see the contest.
 func TestUserRatingHistory_HidesPrivateDecay(t *testing.T) {
 	fx := setupProfileDB(t)
-	require.NoError(t, db.DB.AutoMigrate(&models.Rating{}, &models.RatingDecay{}))
+	require.NoError(t, db.DB.AutoMigrate(&models.Rating{}, &models.RatingDecay{}, &models.MiscConfig{}))
+	require.NoError(t, db.DB.Create(&models.MiscConfig{Key: jobs.DecayEnabledKey, Value: "1"}).Error)
 
 	rated := models.Contest{Key: "r1", Name: "Rating One", IsVisible: true,
 		EndTime: time.Date(2026, 5, 1, 12, 0, 0, 0, time.UTC)}

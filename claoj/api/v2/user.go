@@ -294,12 +294,14 @@ func UserRatingHistory(c *gin.Context) {
 		Scan(&entries)
 
 	var decays []historyEntry
-	db.DB.Table("rating_decay").
+	if jobs.DecayEnabled(db.DB) {
+		db.DB.Table("rating_decay").
 		Select("'decay' as kind, jc.end_time as date, jc.name as contest, jc.key as contest_key, rating_decay.amount").
 		Joins("JOIN judge_contest jc ON jc.id = rating_decay.contest_id").
 		Where("rating_decay.user_id = ?", profile.ID).
-		Where(visExpr, visArgs...).
-		Scan(&decays)
+			Where(visExpr, visArgs...).
+			Scan(&decays)
+	}
 	entries = append(entries, decays...)
 
 	sort.SliceStable(entries, func(i, j int) bool { return entries[i].Date.Before(entries[j].Date) })

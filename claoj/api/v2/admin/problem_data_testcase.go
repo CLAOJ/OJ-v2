@@ -50,6 +50,44 @@ func AdminProblemDataDeleteTestCase(c *gin.Context) {
 	c.JSON(http.StatusOK, resp)
 }
 
+// AdminProblemDataDeleteAllTestCases - DELETE /api/v2/admin/problem/:code/data/testcases
+// Removes every test case row of the problem and its input/output files; other
+// data files (checker, generator) stay.
+func AdminProblemDataDeleteAllTestCases(c *gin.Context) {
+	problemCode := c.Param("code")
+	problem, err := GetProblemByCode(problemCode)
+	if err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "problem not found"})
+		return
+	}
+
+	var testCases []models.ProblemTestCase
+	if err := db.DB.Where("dataset_id = ?", problem.ID).Find(&testCases).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to load test cases"})
+		return
+	}
+	if err := db.DB.Where("dataset_id = ?", problem.ID).Delete(&models.ProblemTestCase{}).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete test cases"})
+		return
+	}
+
+	// Files go after the rows, so a failed delete never leaves rows without files.
+	dataDir := filepath.Clean(filepath.Join("data", "problems", problemCode, "testcase"))
+	for _, tc := range testCases {
+		for _, name := range []string{tc.InputFile, tc.OutputFile} {
+			path := filepath.Join(dataDir, name)
+			if name != "" && strings.HasPrefix(path, dataDir+string(os.PathSeparator)) {
+				os.Remove(path)
+			}
+		}
+	}
+
+	resp := judgeSync(problem)
+	resp["message"] = "test cases deleted"
+	resp["deleted"] = len(testCases)
+	c.JSON(http.StatusOK, resp)
+}
+
 // TestCaseReorderRequest - PATCH /api/v2/admin/problem/:code/data/reorder
 type TestCaseReorderRequest struct {
 	TestCases []struct {

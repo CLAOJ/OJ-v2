@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { CloneContestModal } from '@/components/admin/CloneContestModal';
+import { RatingDecaySwitch } from '@/components/admin/RatingDecaySwitch';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
@@ -80,6 +81,7 @@ export default function AdminContestPage() {
                         {t('contests.title')}
                     </h1>
                     <p className="text-muted-foreground mt-1">{t('contests.subtitle')}</p>
+                    <RatingDecaySwitch />
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3">
