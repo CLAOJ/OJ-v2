@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { useRequireAuth } from '@/hooks/useRequireAuth';
+import { RegisterButton } from '@/components/contests/RegisterButton';
 import api from '@/lib/api';
 import { joinContest } from '@/lib/contestJoin';
 import { Contest } from '@/types';
@@ -195,6 +196,9 @@ export default function ContestsPageContent({ initialTag = '' }: { initialTag?: 
                                                 <div className="flex items-center justify-center gap-1">
                                                     <Users size={14} /> {c.user_count}
                                                 </div>
+                                                {now.isBefore(dayjs(c.start_time)) && !!c.registered_count && (
+                                                    <div className="text-xs mt-0.5">{t('registeredCount', { count: c.registered_count })}</div>
+                                                )}
                                             </td>
                                             <td className="px-6 py-4 text-right">
                                                 <div className="flex justify-end gap-2">
@@ -213,6 +217,9 @@ export default function ContestsPageContent({ initialTag = '' }: { initialTag?: 
                                                         >
                                                             <Trophy size={14} /> {t('enter')}
                                                         </Link>
+                                                    )}
+                                                    {now.isBefore(dayjs(c.start_time)) && (
+                                                        <RegisterButton contestKey={c.key} registered={!!c.is_registered} size="sm" />
                                                     )}
                                                     {!isRunning && !now.isAfter(dayjs(c.end_time)) && (
                                                         <Link

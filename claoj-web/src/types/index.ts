@@ -199,6 +199,9 @@ export interface Contest {
     user_count: number;
     is_joined: boolean;
     tags?: { id: number; name: string; color: string }[];
+    /** Signed up for the start reminder (upcoming contests). */
+    is_registered?: boolean;
+    registered_count?: number;
 }
 
 export interface ContestCalendarItem {
