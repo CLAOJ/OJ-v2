@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { adminAchievementApi, adminErrorMessage } from '@/lib/adminApi';
 import type { AdminAchievement, AdminAchievementCreateRequest } from '@/types';
 import { Button } from '@/components/ui/Button';
@@ -72,6 +72,7 @@ function formParams(form: FormState): Record<string, number> {
 
 export default function AchievementsAdminPage() {
     const t = useTranslations('Admin');
+    const en = useLocale() === 'en';
     const [rows, setRows] = useState<AdminAchievement[]>([]);
     const [loading, setLoading] = useState(false);
     const [formOpen, setFormOpen] = useState(false);
@@ -273,8 +274,8 @@ export default function AchievementsAdminPage() {
                                         <div className="flex items-center gap-2">
                                             <Icon size={16} style={{ color: row.colour }} />
                                             <div className="min-w-0">
-                                                <p className="text-sm font-medium truncate">{row.name_vi}</p>
-                                                <p className="text-xs text-muted-foreground truncate">{row.name_en}</p>
+                                                <p className="text-sm font-medium truncate">{en ? row.name_en : row.name_vi}</p>
+                                                <p className="text-xs text-muted-foreground truncate">{en ? row.name_vi : row.name_en}</p>
                                             </div>
                                         </div>
                                     </TableCell>
@@ -401,7 +402,7 @@ export default function AchievementsAdminPage() {
                 <DialogContent>
                     <DialogHeader>
                         <DialogTitle>{t('achievements.awardTitle')}</DialogTitle>
-                        <DialogDescription>{awarding?.name_vi}</DialogDescription>
+                        <DialogDescription>{en ? awarding?.name_en : awarding?.name_vi}</DialogDescription>
                     </DialogHeader>
                     <div className="space-y-1">
                         <Label htmlFor="ach-username">{t('achievements.username')}</Label>
