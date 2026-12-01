@@ -787,7 +787,7 @@
     "new": "New",
     "tab": "Achievements",
     "rarity": "{pct} of CLAOJ users have this",
-    "hiddenRemaining": "{n} hidden achievements remaining — details revealed once unlocked",
+    "hiddenRemaining": "{n} hidden achievements remaining - details revealed once unlocked",
     "progress": "{value} / {next}",
     "maxed": "{value} · max level",
     "chooseFeatured": "Choose featured",
@@ -798,7 +798,7 @@
     "cancel": "Cancel"
   },
   "Users": {
-    "newAchievementsBanner": "{n, plural, one {You have # new achievement — highlighted below.} other {You have # new achievements — highlighted below.}}",
+    "newAchievementsBanner": "{n, plural, one {You have # new achievement - highlighted below.} other {You have # new achievements - highlighted below.}}",
     "title": "Users",
     "rank": "Rank",
     "username": "Username",
@@ -876,7 +876,7 @@
     "streak": "{n}-day streak",
     "streakBest": "best {n}",
     "streakFreezes": "{n} freezes",
-    "streakPaused": "Paused — you've solved every problem",
+    "streakPaused": "Paused - you've solved every problem",
     "streakGrace": "New problems! Grace until {date}",
     "streakRule": "Solve one public problem you haven't solved before each day. A 7-day run earns a freeze (max 2) that covers a missed day.",
     "heatmapFrozen": "Frozen"
@@ -2228,8 +2228,8 @@
       "checkerHints": {
         "standard": "Compares tokens in order; any spaces and line breaks between them are ignored. Fits most problems.",
         "floats": "Line by line (blank lines ignored); numbers pass if absolute OR relative error ≤ 10^-precision (default 6), other tokens must match exactly.",
-        "floatsabs": "Like floats, but only absolute error counts: |expected − output| ≤ 10^-precision.",
-        "floatsrel": "Like floats, but only relative error counts: |expected − output| / |expected| ≤ 10^-precision.",
+        "floatsabs": "Like floats, but only absolute error counts: |expected - output| ≤ 10^-precision.",
+        "floatsrel": "Like floats, but only relative error counts: |expected - output| / |expected| ≤ 10^-precision.",
         "rstripped": "Compares line by line after removing trailing whitespace on each line; leading spaces and the number of lines (blank ones included) must match.",
         "sorted": "Lines may come in any order; tokens inside each line must match (blank lines ignored). {\"split_on\": \"whitespace\"} ignores line breaks and sorts all tokens instead.",
         "unordered": "Same as sorted with split_on whitespace: all tokens compared as a multiset, order and line breaks do not matter.",
@@ -3279,7 +3279,7 @@
       "tabCode": "Code copy",
       "tabAi": "AI submissions",
       "ai": {
-        "suspects": "Suspects — for review, not proof",
+        "suspects": "Suspects - for review, not proof",
         "disclaimer": "These rows are signals for a human to review, not proof of AI use. Check each submission before acting.",
         "filter": "Filter by user or problem",
         "colUser": "User",
