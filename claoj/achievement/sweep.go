@@ -38,10 +38,6 @@ func countActiveProfiles(db *gorm.DB) (int, error) {
 // backfill short; both used to leave it never run.
 const backfillDoneKey = "achievement_backfill_done"
 
-// polyglotRegradeKey marks the one-off Polyglot regrade done. judge_miscconfig.key
-// is varchar(30): a longer key fails the insert and the sweep with it.
-const polyglotRegradeKey = "ach_polyglot_families_done"
-
 func backfillDone(db *gorm.DB) bool {
 	var cfg models.MiscConfig
 	return db.Where("`key` = ?", backfillDoneKey).First(&cfg).Error == nil && cfg.Value == "1"
@@ -56,25 +52,6 @@ func Sweep(db *gorm.DB, now, lastRun time.Time) error {
 		}
 		if err := db.Where(models.MiscConfig{Key: backfillDoneKey}).
 			Assign(models.MiscConfig{Value: "1"}).FirstOrCreate(&models.MiscConfig{}).Error; err != nil {
-			return err
-		}
-	}
-	// One-off jobs, each run once (marker in judge_miscconfig) here in the
-	// background sweep, never at start-up.
-	// ponytail: delete each job (and its code) once it has run in production.
-	for _, job := range []struct {
-		key string
-		run func() error
-	}{
-		// Polyglot came to count language families instead of versions.
-		{polyglotRegradeKey, func() error { return regrade(db, "polyglot") }},
-		// On MariaDB no level-up of an existing holder was ever stored (see
-		// evalAndStore), and the backfill skipped rated users without an AC:
-		// re-run it once. Silent, levels only go up.
-		{"ach_relevel_2026_12_02", func() error { return Backfill(db) }},
-		{"ach_legacy_granted", func() error { return grantLegacy(db, now) }},
-	} {
-		if err := once(db, job.key, job.run); err != nil {
 			return err
 		}
 	}
@@ -220,53 +197,3 @@ func recomputeRarity(db *gorm.DB) error {
 	return nil
 }
 
-// grantLegacy gives Legacy to every account made before LegacyCutoff that
-// lacks it, with the usual "achievement unlocked" notification. A one-off job
-// (see Sweep): remove it once it has run.
-func grantLegacy(db *gorm.DB, now time.Time) error {
-	var a models.Achievement
-	if err := db.Where("`key` = ? AND active = ?", LegacyKey, true).Limit(1).Find(&a).Error; err != nil || a.ID == 0 {
-		return err
-	}
-	var owners []struct {
-		ProfileID uint
-		UserID    uint
-		Username  string
-	}
-	if err := db.Table("judge_profile AS jp").
-		Select("jp.id AS profile_id, au.id AS user_id, au.username").
-		Joins("JOIN auth_user AS au ON au.id = jp.user_id").
-		Where("au.date_joined < ?", LegacyCutoff.UTC()).
-		Where("NOT EXISTS (SELECT 1 FROM user_achievement ua WHERE ua.user_id = jp.id AND ua.achievement_id = ?)", a.ID).
-		Scan(&owners).Error; err != nil || len(owners) == 0 {
-		return err
-	}
-	rows := make([]models.UserAchievement, len(owners))
-	notes := make([]models.Notification, len(owners))
-	for i, o := range owners {
-		rows[i] = models.UserAchievement{UserID: o.ProfileID, AchievementID: a.ID, Level: 1, UnlockedAt: now, LevelAt: now}
-		notes[i] = models.TemplatedNotification(o.UserID, "achievement", "achievementUnlocked",
-			map[string]any{"nameVi": a.NameVi, "nameEn": a.NameEn, "level": 0},
-			"/user/"+o.Username+"?tab=achievements", now)
-	}
-	return db.Transaction(func(tx *gorm.DB) error {
-		if err := tx.CreateInBatches(rows, 500).Error; err != nil {
-			return err
-		}
-		return tx.CreateInBatches(notes, 500).Error
-	})
-}
-
-// once runs fn unless its marker is set, then sets it. judge_miscconfig.key is
-// varchar(30): a longer key fails the insert and the sweep with it.
-func once(db *gorm.DB, key string, fn func() error) error {
-	var done models.MiscConfig
-	if err := db.Where("`key` = ?", key).Limit(1).Find(&done).Error; err != nil || done.Value == "1" {
-		return err
-	}
-	if err := fn(); err != nil {
-		return err
-	}
-	return db.Where(models.MiscConfig{Key: key}).Assign(models.MiscConfig{Value: "1"}).
-		FirstOrCreate(&models.MiscConfig{}).Error
-}
