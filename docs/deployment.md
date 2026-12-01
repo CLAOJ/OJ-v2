@@ -377,7 +377,6 @@ file you deploy against:
 | `REDIS_ADDR` | `redis:6379` | `redis:6379` |
 | `REDIS_DB` | `2` | `2` |
 | `SERVER_PORT` | `8081` | `8081` |
-| `JUDGE_NAME` | `Vịt Toàn Năng` (comma-separated `judge_judge` rows the v2 judges use; drives online/load sync and task signing — each task is signed once per listed row's `auth_key`, and a judge whose row is missing here refuses every task) | every v2 judge's row, e.g. `Vịt Toàn Năng (v2 only),Vịt Nhân Phẩm (v2 only)` |
 | `SECRET_KEY` / `JWT_SECRET_KEY` | fresh (`openssl rand -base64 48`) | fresh, distinct from local's |
 | `SITE_URL` | `http://localhost:8090` | `https://beta.claoj.edu.vn` |
 
@@ -609,7 +608,7 @@ replicas pull from it and POST results to the backend's
 `/internal/judge/event`. Nothing dials into a judge, so backend and judge
 are both plain replicated services with the same shape on k3s and Swarm:
 
-- `backend`: N replicas, env `JUDGE_NAME`. Route only `/api/` to it from the
+- `backend`: N replicas. Route only `/api/` to it from the
   public ingress/nginx; `/internal/` must stay cluster-internal.
 - `judge`: M replicas of `claoj/claoj-judge-agent`, `SYS_PTRACE`, stop grace
   ≥ 30 s, env `REDIS_ADDR`, `REDIS_DB` (= backend's), `BACKEND_URL` (the

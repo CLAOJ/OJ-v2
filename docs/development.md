@@ -305,8 +305,7 @@ docker run -d --name claoj_judge_local --cap-add SYS_PTRACE \
   claoj/claoj-judge-agent
 ```
 
-The backend needs `JUDGE_NAME="Vịt Toàn Năng"`; within 30 s `GET /api/judges`
-reports it `online`. Nothing connects to the judge: it pulls from Redis.
+Within 30 s `GET /api/judges` reports it `online`. Nothing connects to the judge: it pulls from Redis.
 
 **6.3 Submit and watch it grade** (against the host-run backend on `:8081`):
 

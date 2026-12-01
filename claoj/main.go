@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"log"
-	"strings"
 	"time"
 
 	"github.com/CLAOJ/claoj/achievement"
@@ -48,16 +47,7 @@ func main() {
 	// by claoj-judge agents, which POST results to /internal/judge/event.
 	jobs.InitClient()
 	go jobs.StartWorker()
-	if config.C.Judge.Name != "" {
-		// Comma-separated: one judge_judge row per v2 agent.
-		names := strings.Split(config.C.Judge.Name, ",")
-		for i := range names {
-			names[i] = strings.TrimSpace(names[i])
-		}
-		go jobs.RunJudgeStatusLoop(context.Background(), names, 30*time.Second)
-	} else {
-		log.Printf("warning: JUDGE_NAME unset; judge online status is not synced")
-	}
+	go jobs.RunJudgeStatusLoop(context.Background(), 30*time.Second)
 	// Daily streaks: hourly replay of the rows that can change without a solve,
 	// the first-run backfill, and the 20:00 local reminder.
 	go jobs.RunStreakSweepLoop(context.Background(), time.Hour)

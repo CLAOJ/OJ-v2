@@ -3,6 +3,7 @@ package v2
 import (
 	"crypto/rand"
 	"encoding/base64"
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -44,6 +45,7 @@ func AdminJudgeCreate(c *gin.Context) {
 		Name        string `json:"name"`
 		AuthKey     string `json:"auth_key"`
 		Description string `json:"description"`
+		judgeRoutingInput
 	}
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, apiBindError(err))
@@ -87,7 +89,17 @@ func AdminJudgeCreate(c *gin.Context) {
 		Tier:        1,
 		Description: input.Description,
 	}
-	if err := db.DB.Create(&judge).Error; err != nil {
+	err = db.DB.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(&judge).Error; err != nil {
+			return err
+		}
+		return input.judgeRoutingInput.save(tx, judge.ID)
+	})
+	if errors.Is(err, errUnknownContest) {
+		c.JSON(http.StatusBadRequest, apiUserError("unknown contest id"))
+		return
+	}
+	if err != nil {
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
 		return
 	}
@@ -134,6 +146,12 @@ func AdminJudgeDelete(c *gin.Context) {
 			return err
 		}
 		if err := tx.Model(&judge).Association("Runtimes").Clear(); err != nil {
+			return err
+		}
+		if err := tx.Where("judge_id = ?", judge.ID).Delete(&models.ContestJudge{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("judge_id = ?", judge.ID).Delete(&models.JudgeRole{}).Error; err != nil {
 			return err
 		}
 		return tx.Delete(&judge).Error

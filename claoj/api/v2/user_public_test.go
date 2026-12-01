@@ -37,7 +37,7 @@ func setupProfileDB(t *testing.T) profileFixture {
 	setupAdminUserCreateDB(t)
 	require.NoError(t, db.DB.AutoMigrate(
 		&models.ProblemGroup{}, &models.Problem{}, &models.Submission{},
-		&models.Contest{}, &models.ContestParticipation{}, &models.BlogPost{},
+		&models.Contest{}, &models.JudgeRole{}, &models.ContestJudge{}, &models.ContestParticipation{}, &models.BlogPost{},
 	))
 
 	user, profile := seedAccount(t, "solver", false, false)

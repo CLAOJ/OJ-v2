@@ -30,7 +30,7 @@ func setupContestDetailDB(t *testing.T) models.Contest {
 		&models.AuthPermission{}, &models.AuthUserGroup{}, &models.AuthGroupPermission{},
 		&models.AuthUserPermission{}, &models.Profile{}, &models.Organization{}, &models.Language{},
 		&models.ProblemGroup{}, &models.ProblemType{}, &models.Problem{}, &models.ContestTag{},
-		&models.Contest{}, &models.ContestProblem{}, &models.ContestAnnouncement{},
+		&models.Contest{}, &models.JudgeRole{}, &models.ContestJudge{}, &models.ContestProblem{}, &models.ContestAnnouncement{},
 		&models.ContestParticipation{},
 	))
 	db.DB = database

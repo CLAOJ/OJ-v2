@@ -29,11 +29,11 @@ func MarkJudgeAlive(id uint) error {
 		Updates(map[string]interface{}{"online": true, "start_time": time.Now()}).Error
 }
 
-// SyncJudgeStatus marks offline the v2 judges (names; v1's rows belong to v1's
-// bridge) whose beat expired. Idempotent, so every backend replica may run it.
-func SyncJudgeStatus(names []string) error {
+// SyncJudgeStatus marks offline the judges whose beat expired. Idempotent, so
+// every backend replica may run it.
+func SyncJudgeStatus() error {
 	var online []models.Judge
-	if err := db.DB.Select("id").Where("name IN ? AND online = ?", names, true).Find(&online).Error; err != nil {
+	if err := db.DB.Select("id").Where("online = ?", true).Find(&online).Error; err != nil {
 		return err
 	}
 	for _, j := range online {
@@ -52,11 +52,11 @@ func SyncJudgeStatus(names []string) error {
 
 // RunJudgeStatusLoop calls SyncJudgeStatus now and then every interval
 // until ctx is done.
-func RunJudgeStatusLoop(ctx context.Context, names []string, every time.Duration) {
+func RunJudgeStatusLoop(ctx context.Context, every time.Duration) {
 	ticker := time.NewTicker(every)
 	defer ticker.Stop()
 	for {
-		if err := SyncJudgeStatus(names); err != nil {
+		if err := SyncJudgeStatus(); err != nil {
 			log.Printf("jobs: judge status sync: %v", err)
 		}
 		select {

@@ -26,7 +26,7 @@ func TestContestList_ReturnsFilteredTotal(t *testing.T) {
 	sqlDB, err := database.DB()
 	require.NoError(t, err)
 	sqlDB.SetMaxOpenConns(1)
-	require.NoError(t, database.AutoMigrate(&models.Contest{}, &models.ContestTag{}))
+	require.NoError(t, database.AutoMigrate(&models.Contest{}, &models.JudgeRole{}, &models.ContestJudge{}, &models.ContestTag{}))
 	db.DB = database
 
 	now := time.Now()

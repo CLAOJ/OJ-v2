@@ -914,9 +914,23 @@ export interface AdminJudgeDetail extends AdminJudge {
     runtimes: { key: string; name: string; version: string }[];
     runtime_ids: number[];
     assigned_runtimes: { id: number; key: string; name: string }[];
+    /** Routing: grades the shared queue. */
+    normal: boolean;
+    /** Routing: joins every contest created later. */
+    new_contests: boolean;
+    /** Routing: contests this judge is dedicated to. */
+    contest_ids: number[];
+    contests: { id: number; key: string; name: string }[];
 }
 
-export interface AdminJudgeCreateRequest {
+/** Judge routing fields accepted by create and update. */
+export interface AdminJudgeRoutingRequest {
+    normal?: boolean;
+    new_contests?: boolean;
+    contest_ids?: number[];
+}
+
+export interface AdminJudgeCreateRequest extends AdminJudgeRoutingRequest {
     name: string;
     auth_key?: string;
     description?: string;
@@ -930,7 +944,7 @@ export interface AdminUserCreateRequest {
     is_active?: boolean;
 }
 
-export interface AdminJudgeUpdateRequest {
+export interface AdminJudgeUpdateRequest extends AdminJudgeRoutingRequest {
     name?: string;
     auth_key?: string;
     tier?: number;

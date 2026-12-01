@@ -47,21 +47,17 @@ func judgeTaskID(subID uint) string { return fmt.Sprintf("sub-%d", subID) }
 
 // signJudgeTask wraps a submission-request packet in the envelope judge agents
 // accept: {"packet": <raw>, "sigs": [hex(HMAC-SHA256(auth_key, raw)), ...]},
-// one signature per judge_judge row named in config judge.name (comma-separated,
-// one row per agent). An agent grades only if one signature matches its own
-// key, so anyone else who can write the queue can't forge a grading job.
-// Without a matching row the task carries no signature and agents refuse it,
-// so a misconfiguration fails closed.
+// one signature per enabled judge_judge row. An agent grades only if one
+// signature matches its own key, so anyone else who can write the queue can't
+// forge a grading job. Every judge signs (not just the queue's), so a task
+// survives a change of a contest's judges. No enabled judge: no signature,
+// and agents refuse it (fails closed).
 func signJudgeTask(raw []byte) ([]byte, error) {
-	var names []string
-	for _, n := range strings.Split(config.C.Judge.Name, ",") {
-		if n = strings.TrimSpace(n); n != "" {
-			names = append(names, n)
-		}
-	}
 	var keys []string
-	if len(names) > 0 {
-		db.DB.Model(&models.Judge{}).Where("name IN ? AND auth_key <> ''", names).Pluck("auth_key", &keys)
+	if err := db.DB.Model(&models.Judge{}).
+		Where("auth_key <> '' AND is_blocked = ? AND is_disabled = ?", false, false).
+		Pluck("auth_key", &keys).Error; err != nil {
+		return nil, err
 	}
 	sigs := []string{}
 	for _, k := range keys {
@@ -70,7 +66,7 @@ func signJudgeTask(raw []byte) ([]byte, error) {
 		sigs = append(sigs, hex.EncodeToString(m.Sum(nil)))
 	}
 	if len(sigs) == 0 {
-		log.Printf("jobs: no auth key for judges %q; judge task left unsigned and will be refused", config.C.Judge.Name)
+		log.Printf("jobs: no enabled judge has an auth key; judge task left unsigned and will be refused")
 	}
 	return json.Marshal(struct {
 		Packet json.RawMessage `json:"packet"`
@@ -150,8 +146,9 @@ func EnqueueJudgeSubmission(subID uint) error {
 
 	task := asynq.NewTask(TypeJudgeSubmission, payload)
 	id := judgeTaskID(subID)
+	queue := judgeQueue(subID)
 	opts := []asynq.Option{
-		asynq.Queue(QueueJudge),
+		asynq.Queue(queue),
 		asynq.TaskID(id),
 		asynq.MaxRetry(judgeMaxRetry),
 		asynq.Timeout(30 * time.Minute),
@@ -159,7 +156,7 @@ func EnqueueJudgeSubmission(subID uint) error {
 
 	_, err = enqueueFunc(task, opts...)
 	if errors.Is(err, asynq.ErrTaskIDConflict) {
-		info, ierr := getTaskInfo(QueueJudge, id)
+		info, ierr := getTaskInfo(queue, id)
 		switch {
 		case errors.Is(ierr, asynq.ErrTaskNotFound):
 			// finished between the two calls: just enqueue again
@@ -168,7 +165,7 @@ func EnqueueJudgeSubmission(subID uint) error {
 		case info.State != asynq.TaskStateArchived && info.State != asynq.TaskStateCompleted:
 			return nil // already queued or being graded
 		default:
-			if err := deleteTask(QueueJudge, id); err != nil {
+			if err := deleteTask(queue, id); err != nil {
 				return err
 			}
 		}
@@ -178,7 +175,7 @@ func EnqueueJudgeSubmission(subID uint) error {
 		return err
 	}
 
-	log.Printf("jobs: queued judge task %s", id)
+	log.Printf("jobs: queued judge task %s on %s", id, queue)
 	return nil
 }
 
@@ -186,20 +183,23 @@ func EnqueueJudgeSubmission(subID uint) error {
 // judge is grading (the agent then sends terminate-submission to tiervnoj).
 func AbortJudgeSubmission(subID uint) error {
 	id := judgeTaskID(subID)
-	info, err := getTaskInfo(QueueJudge, id)
-	if errors.Is(err, asynq.ErrTaskNotFound) || errors.Is(err, asynq.ErrQueueNotFound) {
+	for _, queue := range candidateQueues(subID) {
+		info, err := getTaskInfo(queue, id)
+		if errors.Is(err, asynq.ErrTaskNotFound) || errors.Is(err, asynq.ErrQueueNotFound) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if info.State == asynq.TaskStateActive {
+			return cancelProcessing(id)
+		}
+		if err := deleteTask(queue, id); err != nil {
+			// A judge picked the task up between the lookup and the delete (or
+			// it just finished): cancel whatever is running; a no-op otherwise.
+			return cancelProcessing(id)
+		}
 		return nil
-	}
-	if err != nil {
-		return err
-	}
-	if info.State == asynq.TaskStateActive {
-		return cancelProcessing(id)
-	}
-	if err := deleteTask(QueueJudge, id); err != nil {
-		// A judge picked the task up between the lookup and the delete (or
-		// it just finished): cancel whatever is running; a no-op otherwise.
-		return cancelProcessing(id)
 	}
 	return nil
 }

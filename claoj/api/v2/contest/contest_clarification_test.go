@@ -38,7 +38,7 @@ func setupClarificationDB(t *testing.T) clarFixture {
 		&models.AuthPermission{}, &models.AuthUserGroup{}, &models.AuthGroupPermission{},
 		&models.AuthUserPermission{}, &models.Profile{}, &models.Organization{}, &models.Language{},
 		&models.ProblemGroup{}, &models.ProblemType{}, &models.Problem{}, &models.ContestTag{},
-		&models.Contest{}, &models.ContestClarification{},
+		&models.Contest{}, &models.JudgeRole{}, &models.ContestJudge{}, &models.ContestClarification{},
 	))
 	db.DB = database
 

@@ -24,7 +24,7 @@ func setupDeleteDB(t *testing.T) models.Profile {
 	require.NoError(t, database.AutoMigrate(
 		&models.AuthUser{}, &models.Profile{}, &models.Organization{}, &models.Language{},
 		&models.ProblemGroup{}, &models.ProblemType{}, &models.Problem{}, &models.ContestTag{},
-		&models.Contest{}, &models.ContestParticipation{},
+		&models.Contest{}, &models.JudgeRole{}, &models.ContestJudge{}, &models.ContestParticipation{},
 		&models.Submission{}, &models.SubmissionSource{}, &models.SubmissionTestCase{}, &models.ContestSubmission{},
 	))
 	db.DB = database

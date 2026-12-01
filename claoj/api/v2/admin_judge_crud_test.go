@@ -3,6 +3,7 @@ package v2
 import (
 	"encoding/json"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -30,6 +31,7 @@ func setupJudgeCrudDB(t *testing.T) {
 		&models.Judge{}, &models.RuntimeVersion{}, &models.Submission{},
 		&models.AuthGroup{}, &models.DjangoContentType{}, &models.AuthPermission{},
 		&models.AuthUserGroup{}, &models.AuthGroupPermission{}, &models.AuthUserPermission{},
+		&models.Contest{}, &models.ContestJudge{}, &models.JudgeRole{},
 	))
 	db.DB = database
 }
@@ -401,4 +403,50 @@ func TestAdminJudgeDetail_HidesKeyFromStaffWithoutChangePerm(t *testing.T) {
 	require.False(t, hasKey, "auth_key stays out of the payload")
 	require.NotContains(t, w.Body.String(), j.AuthKey)
 	require.Equal(t, j.Name, body["name"], "the rest of the detail is unchanged")
+}
+
+func TestAdminJudge_Routing(t *testing.T) {
+	setupJudgeCrudDB(t)
+	for _, c := range []models.Contest{{ID: 1, Key: "a", Name: "A"}, {ID: 2, Key: "b", Name: "B"}} {
+		c.StartTime, c.EndTime = time.Now(), time.Now().Add(time.Hour)
+		require.NoError(t, db.DB.Omit(clause.Associations).Create(&c).Error)
+	}
+
+	create := authedRouter(1, http.MethodPost, "/admin/judges", AdminJudgeCreate)
+	w := doRequest(create, http.MethodPost, "/admin/judges", `{"name":"CONTEST1","normal":false,"new_contests":true,"contest_ids":[1,2,2]}`)
+	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
+	var created struct{ ID uint }
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &created))
+
+	detail := authedRouter(1, http.MethodGet, "/admin/judge/:id", AdminJudgeDetail)
+	url := "/admin/judge/" + strconv.Itoa(int(created.ID))
+	w = doRequest(detail, http.MethodGet, url, "")
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	var body map[string]any
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+	require.Equal(t, false, body["normal"])
+	require.Equal(t, true, body["new_contests"])
+	require.ElementsMatch(t, []any{1.0, 2.0}, body["contest_ids"])
+
+	update := authedRouter(1, http.MethodPatch, "/admin/judge/:id", AdminJudgeUpdate)
+	w = doRequest(update, http.MethodPatch, url, `{"normal":true,"contest_ids":[2]}`)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	var role models.JudgeRole
+	require.NoError(t, db.DB.First(&role, "judge_id = ?", created.ID).Error)
+	require.True(t, role.Normal)
+	require.True(t, role.NewContests, "omitted field keeps its value")
+	var ids []uint
+	require.NoError(t, db.DB.Model(&models.ContestJudge{}).Where("judge_id = ?", created.ID).Pluck("contest_id", &ids).Error)
+	require.Equal(t, []uint{2}, ids)
+
+	w = doRequest(update, http.MethodPatch, url, `{"contest_ids":[99]}`)
+	require.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
+
+	del := authedRouter(1, http.MethodDelete, "/admin/judge/:id", AdminJudgeDelete)
+	require.Equal(t, http.StatusOK, doRequest(del, http.MethodDelete, url, "").Code)
+	var n int64
+	db.DB.Model(&models.ContestJudge{}).Count(&n)
+	require.Zero(t, n)
+	db.DB.Model(&models.JudgeRole{}).Count(&n)
+	require.Zero(t, n)
 }

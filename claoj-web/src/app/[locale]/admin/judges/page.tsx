@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Dialog, DialogHeader, DialogTitle, DialogContent, DialogFooter } from '@/components/ui/Dialog';
+import { JudgeRoutingFields, JudgeRouting, judgeRoutingPayload } from '@/components/admin/JudgeRoutingFields';
 import Link from 'next/link';
 import {
     Search,
@@ -37,7 +38,9 @@ export default function AdminJudgesPage() {
     const queryClient = useQueryClient();
 
     const [showCreate, setShowCreate] = useState(false);
+    const emptyRouting: JudgeRouting = { normal: true, contest: false, new_contests: false, contest_ids: [] };
     const [form, setForm] = useState({ name: '', auth_key: '', description: '' });
+    const [routing, setRouting] = useState<JudgeRouting>(emptyRouting);
     const [created, setCreated] = useState<{ name: string; auth_key: string } | null>(null);
     const [copied, setCopied] = useState(false);
     const [deleteTarget, setDeleteTarget] = useState<AdminJudge | null>(null);
@@ -60,6 +63,7 @@ export default function AdminJudgesPage() {
             name: form.name.trim(),
             auth_key: form.auth_key || undefined,
             description: form.description || undefined,
+            ...judgeRoutingPayload(routing),
         }),
         onSuccess: (res) => setCreated({ name: res.data.name, auth_key: res.data.auth_key }),
     });
@@ -77,6 +81,7 @@ export default function AdminJudgesPage() {
         setCreated(null);
         setCopied(false);
         setForm({ name: '', auth_key: '', description: '' });
+        setRouting(emptyRouting);
         createMutation.reset();
         queryClient.invalidateQueries({ queryKey: ['admin-judges'] });
     };
@@ -369,6 +374,7 @@ export default function AdminJudgesPage() {
                                 <Input id="judge-desc" value={form.description}
                                     onChange={(e) => setForm({ ...form, description: e.target.value })} />
                             </div>
+                            <JudgeRoutingFields idPrefix="new-judge-routing" value={routing} onChange={setRouting} />
                             {createMutation.isError && (
                                 <p role="alert" className="text-sm text-destructive">
                                     {adminErrorMessage(createMutation.error, t('judges.saveError'))}

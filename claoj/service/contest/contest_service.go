@@ -231,6 +231,9 @@ func (s *ContestService) CreateContest(req CreateContestRequest) (*ContestProfil
 		if err := tx.Create(&contest).Error; err != nil {
 			return err
 		}
+		if err := models.AddNewContestJudges(tx, contest.ID); err != nil {
+			return err
+		}
 		// GORM substitutes the model default for zero-value fields, so the
 		// legal v1 values false/0 must be written explicitly.
 		explicit := map[string]interface{}{}
@@ -644,6 +647,9 @@ func (s *ContestService) CloneContest(req CloneContestRequest) (*ContestProfile,
 	}
 
 	if err := db.DB.Create(&newContest).Error; err != nil {
+		return nil, err
+	}
+	if err := models.AddNewContestJudges(db.DB, newContest.ID); err != nil {
 		return nil, err
 	}
 

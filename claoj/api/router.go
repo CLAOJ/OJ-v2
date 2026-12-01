@@ -75,6 +75,7 @@ func NewRouter() *gin.Engine {
 	// Judge agents POST grading packets here. Deliberately outside /api/:
 	// the public nginx/ingress only forwards /api/ to the backend.
 	r.POST("/internal/judge/event", bridge.EventHandler)
+	r.GET("/internal/judge/queues", bridge.QueuesHandler)
 
 	apiv2 := r.Group("/api")
 	{

@@ -37,7 +37,7 @@ func setupRankingDB(t *testing.T) rankingFixture {
 		&models.AuthPermission{}, &models.AuthUserGroup{}, &models.AuthGroupPermission{},
 		&models.AuthUserPermission{}, &models.Profile{}, &models.Organization{}, &models.Language{},
 		&models.ProblemGroup{}, &models.ProblemType{}, &models.Problem{},
-		&models.Contest{}, &models.ContestProblem{}, &models.ContestParticipation{},
+		&models.Contest{}, &models.JudgeRole{}, &models.ContestJudge{}, &models.ContestProblem{}, &models.ContestParticipation{},
 	))
 	db.DB = database
 

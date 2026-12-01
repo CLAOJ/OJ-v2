@@ -24,7 +24,7 @@ func setupAchievementAPI(t *testing.T) {
 	setupAdminUserCreateDB(t)
 	require.NoError(t, db.DB.AutoMigrate(
 		&models.ProblemGroup{}, &models.Problem{}, &models.Submission{}, &models.ProblemType{},
-		&models.Contest{}, &models.ContestParticipation{}, &models.Rating{},
+		&models.Contest{}, &models.JudgeRole{}, &models.ContestJudge{}, &models.ContestParticipation{}, &models.Rating{},
 		&models.UserStreak{}, &models.Notification{},
 		&models.Achievement{}, &models.UserAchievement{}, &models.FeaturedAchievement{}, &models.MiscConfig{},
 	))

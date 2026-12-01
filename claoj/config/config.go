@@ -26,7 +26,6 @@ func readSecretFromFile(filePath string) string {
 // Config holds all application configuration.
 type Config struct {
 	Server   ServerConfig   `mapstructure:"server"`
-	Judge    JudgeConfig    `mapstructure:"judge"`
 	Database DatabaseConfig `mapstructure:"database"`
 	Redis    RedisConfig    `mapstructure:"redis"`
 	App      AppConfig      `mapstructure:"app"`
@@ -50,11 +49,6 @@ type ServerConfig struct {
 	Mode string `mapstructure:"mode"` // gin mode: debug | release
 }
 
-type JudgeConfig struct {
-	// Name of the judge_judge row all v2 judge agents share; its online/load
-	// columns are kept in sync from asynq heartbeats. Empty = don't sync.
-	Name string `mapstructure:"name"`
-}
 
 type DatabaseConfig struct {
 	DSN string `mapstructure:"dsn"` // full MySQL DSN, e.g. user:pass@tcp(host:3306)/db?charset=utf8mb4&parseTime=True&loc=UTC
@@ -133,7 +127,6 @@ func Load() {
 	v.SetDefault("server.port", "8081")
 	v.SetDefault("server.mode", "debug")
 	v.SetDefault("database.dsn", "")
-	v.SetDefault("judge.name", "")
 	v.SetDefault("redis.addr", "127.0.0.1:6379")
 	v.SetDefault("redis.password", "")
 	v.SetDefault("redis.db", 0)
@@ -178,7 +171,6 @@ func Load() {
 	v.BindEnv("app.site_full_url", "SITE_URL", "SITE_FULL_URL", "CLAOJ_SITE_FULL_URL")
 	v.BindEnv("app.default_language", "DEFAULT_LANG", "DEFAULT_LANGUAGE", "CLAOJ_DEFAULT_LANGUAGE")
 	v.BindEnv("app.problem_data_root", "PROBLEM_DATA_ROOT", "CLAOJ_APP_PROBLEM_DATA_ROOT")
-	v.BindEnv("judge.name", "JUDGE_NAME", "CLAOJ_JUDGE_NAME")
 	for _, k := range []string{"account_id", "access_key_id", "secret_access_key", "bucket", "public_url", "pdf_bucket"} {
 		v.BindEnv("r2."+k, "R2_"+strings.ToUpper(k))
 	}

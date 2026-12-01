@@ -48,15 +48,15 @@ func TestJudgeStatus_PerJudgeBeat(t *testing.T) {
 	require.NoError(t, MarkJudgeAlive(a.ID))
 	assert.True(t, get(a.ID).StartTime.Equal(started))
 
-	// b stops beating: only b goes offline; v1's row (not listed) is untouched.
+	// b stops beating: b goes offline, and so does a row that never beat.
 	mr.Del(judgeBeatKey(b.ID))
-	require.NoError(t, SyncJudgeStatus([]string{"a", "b"}))
+	require.NoError(t, SyncJudgeStatus())
 	assert.True(t, get(a.ID).Online)
 	assert.False(t, get(b.ID).Online)
-	assert.True(t, get(v1.ID).Online)
+	assert.False(t, get(v1.ID).Online)
 
 	// TTL expiry does the same as a missing beat.
 	mr.FastForward(judgeBeatTTL + time.Second)
-	require.NoError(t, SyncJudgeStatus([]string{"a", "b"}))
+	require.NoError(t, SyncJudgeStatus())
 	assert.False(t, get(a.ID).Online)
 }

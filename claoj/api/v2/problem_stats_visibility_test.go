@@ -21,7 +21,7 @@ func setupVisibilityDB(t *testing.T) {
 	require.NoError(t, database.AutoMigrate(
 		&models.AuthUser{}, &models.AuthGroup{}, &models.DjangoContentType{}, &models.AuthPermission{},
 		&models.AuthUserGroup{}, &models.AuthGroupPermission{}, &models.AuthUserPermission{},
-		&models.Profile{}, &models.Problem{}, &models.Submission{}, &models.Contest{}, &models.Organization{},
+		&models.Profile{}, &models.Problem{}, &models.Submission{}, &models.Contest{}, &models.JudgeRole{}, &models.ContestJudge{}, &models.Organization{},
 	))
 	db.DB = database
 }

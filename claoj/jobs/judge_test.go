@@ -27,11 +27,10 @@ func setupJudgeDB(t *testing.T) {
 	require.NoError(t, database.AutoMigrate(
 		&models.Language{}, &models.Problem{}, &models.Submission{},
 		&models.SubmissionSource{}, &models.LanguageLimit{}, &models.Judge{},
+		&models.Contest{}, &models.ContestParticipation{}, &models.ContestSubmission{},
+		&models.ContestJudge{}, &models.JudgeRole{},
 	))
 	db.DB = database
-	oldName := config.C.Judge.Name
-	config.C.Judge.Name = "shared"
-	t.Cleanup(func() { config.C.Judge.Name = oldName })
 	require.NoError(t, db.DB.Create(&models.Judge{Name: "shared", AuthKey: "judge-key", Created: time.Now()}).Error)
 	require.NoError(t, db.DB.Create(&models.Language{ID: 1, Key: "CPP17", Name: "C++17", CommonName: "C++", Ace: "c_cpp", Pygments: "cpp", Extension: "cpp"}).Error)
 	require.NoError(t, db.DB.Create(&models.Problem{ID: 1, Code: "aplusb", Name: "A+B", GroupID: 1, TimeLimit: 1, MemoryLimit: 65536, Points: 100}).Error)
@@ -261,13 +260,13 @@ func TestAbortJudgeSubmission(t *testing.T) {
 	})
 }
 
-// JUDGE_NAME lists several judge_judge rows (one per agent, each its own key):
-// the task carries one signature per row so whichever agent dequeues it can
-// verify it.
+// The task carries one signature per enabled judge row, so whichever agent
+// dequeues it can verify it; disabled and blocked judges are left out.
 func TestSignJudgeTask_OneSigPerJudgeRow(t *testing.T) {
 	setupJudgeDB(t)
 	require.NoError(t, db.DB.Create(&models.Judge{Name: "second", AuthKey: "key-2", Created: time.Now()}).Error)
-	config.C.Judge.Name = "shared, second"
+	require.NoError(t, db.DB.Create(&models.Judge{Name: "off", AuthKey: "key-off", Created: time.Now(), IsDisabled: true}).Error)
+	require.NoError(t, db.DB.Create(&models.Judge{Name: "banned", AuthKey: "key-ban", Created: time.Now(), IsBlocked: true}).Error)
 
 	out, err := signJudgeTask([]byte(`{"name":"submission-request"}`))
 	require.NoError(t, err)

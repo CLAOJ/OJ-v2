@@ -35,6 +35,10 @@ Invariants worth knowing before changing anything:
 - **Judges pull, nothing dials them.** Submissions go to the asynq `judge`
   queue in Redis; agents grade and POST packets to `/internal/judge/event`.
   There is no bridge/listen port on the v2 backend.
+- **Contest judges.** A judge's admin form picks its work: Normal (the `judge`
+  queue) and/or dedicated contests (optionally every new contest). While a
+  contest with dedicated judges runs, its submissions go to `contest-<id>` and
+  wait for those judges. Agents poll `GET /internal/judge/queues` every 30 s.
 - **Same-origin API.** Browsers call `/api` on the web origin; nginx proxies
   it to the Go API. The base is `/api` (not `/api/v2`).
 - **Auth is cookie + CSRF.** httpOnly `access_token`/`refresh_token` cookies,
@@ -101,7 +105,6 @@ Server-side fetches reach the API through `API_URL_INTERNAL`
 | `SECRET_KEY` | — | **required**; boot fails on empty/`changeme` |
 | `JWT_SECRET_KEY` | falls back to `SECRET_KEY` | |
 | `SITE_URL` | `http://localhost:8081` | public web origin; drives CORS and cookie flags |
-| `JUDGE_NAME` | — | comma-separated `judge_judge` rows to keep online |
 | `EMAIL_NO_REPLY` | `true` | set `false` + `SMTP_*` to send mail |
 
 `*_FILE` variants exist for Docker secrets; `CLAOJ_*`-prefixed and legacy

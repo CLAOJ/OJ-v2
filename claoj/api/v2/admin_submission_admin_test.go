@@ -27,7 +27,7 @@ func setupAdminSubmissionDB(t *testing.T) {
 	require.NoError(t, database.AutoMigrate(
 		&models.AuthUser{}, &models.Profile{}, &models.Organization{}, &models.Language{},
 		&models.ProblemGroup{}, &models.ProblemType{}, &models.Problem{}, &models.Judge{},
-		&models.Contest{}, &models.ContestParticipation{}, &models.ContestSubmission{},
+		&models.Contest{}, &models.JudgeRole{}, &models.ContestJudge{}, &models.ContestParticipation{}, &models.ContestSubmission{},
 		&models.Submission{}, &models.SubmissionSource{}, &models.SubmissionTestCase{},
 		&models.DjangoContentType{}, &models.AuthPermission{}, &models.AuthUserPermission{},
 		&models.AuthGroup{}, &models.AuthUserGroup{}, &models.AuthGroupPermission{},

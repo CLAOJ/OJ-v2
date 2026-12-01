@@ -70,3 +70,21 @@ func authenticateJudge(r *http.Request) (*models.Judge, bool) {
 	}
 	return &judge, true
 }
+
+// QueuesHandler is GET /internal/judge/queues: the asynq queues this judge
+// should read, highest priority first (jobs.JudgeQueues). Agents poll it, so
+// an admin's change to the judge's routing takes effect without a restart.
+func QueuesHandler(c *gin.Context) {
+	judge, ok := authenticateJudge(c.Request)
+	if !ok {
+		c.AbortWithStatus(http.StatusUnauthorized)
+		return
+	}
+	queues, err := jobs.JudgeQueues(judge.ID)
+	if err != nil {
+		log.Printf("bridge: queues for %q: %v", judge.Name, err)
+		c.AbortWithStatus(http.StatusInternalServerError)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"queues": queues})
+}

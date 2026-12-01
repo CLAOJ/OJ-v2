@@ -7,6 +7,7 @@ import { useTranslations } from 'next-intl';
 import { adminJudgeApi, adminErrorMessage } from '@/lib/adminApi';
 import { searchProblems, searchLanguages } from '@/lib/adminSearch';
 import { EntityPicker } from '@/components/admin/EntityPicker';
+import { JudgeRoutingFields, JudgeRouting, judgeRoutingPayload } from '@/components/admin/JudgeRoutingFields';
 import { Link } from '@/navigation';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/Badge';
@@ -51,6 +52,7 @@ export default function AdminJudgeDetailPage() {
         description: string;
         problem_ids: number[];
         runtime_ids: number[];
+        routing: JudgeRouting;
     } | null>(null);
     // Re-seed when the route id changes (the component is not remounted on a
     // client-side param change): dropping the draft makes the fields track
@@ -69,7 +71,17 @@ export default function AdminJudgeDetailPage() {
         description: judge?.description ?? '',
         problem_ids: judge?.problem_ids ?? [],
         runtime_ids: judge?.runtime_ids ?? [],
+        routing: {
+            normal: judge?.normal ?? true,
+            contest: (judge?.contest_ids?.length ?? 0) > 0 || !!judge?.new_contests,
+            new_contests: judge?.new_contests ?? false,
+            contest_ids: judge?.contest_ids ?? [],
+        },
     };
+    const savedRouting = judge ? JSON.stringify(judgeRoutingPayload({
+        normal: judge.normal ?? true, contest: true,
+        new_contests: judge.new_contests ?? false, contest_ids: judge.contest_ids ?? [],
+    })) : '';
     const patch = (change: Partial<typeof form>) => setDraft({ ...form, ...change });
 
     const dirty = !!judge && (
@@ -78,7 +90,8 @@ export default function AdminJudgeDetailPage() {
         form.tier !== String(judge.tier ?? 1) ||
         form.description !== (judge.description ?? '') ||
         form.problem_ids.join(',') !== (judge.problem_ids ?? []).join(',') ||
-        form.runtime_ids.join(',') !== (judge.runtime_ids ?? []).join(',')
+        form.runtime_ids.join(',') !== (judge.runtime_ids ?? []).join(',') ||
+        JSON.stringify(judgeRoutingPayload(form.routing)) !== savedRouting
     );
 
     const updateMutation = useMutation({
@@ -96,6 +109,7 @@ export default function AdminJudgeDetailPage() {
                 description: form.description,
                 problem_ids: form.problem_ids,
                 runtime_ids: form.runtime_ids,
+                ...judgeRoutingPayload(form.routing),
             });
         },
         onSuccess: () => {
@@ -388,6 +402,13 @@ export default function AdminJudgeDetailPage() {
                     />
                 </div>
                 <p className="text-xs text-muted-foreground">{t('judgeDetail.capabilitiesHint')}</p>
+
+                <JudgeRoutingFields
+                    idPrefix="judge-routing"
+                    value={form.routing}
+                    onChange={routing => patch({ routing })}
+                    initialContests={(judge.contests ?? []).map(c => ({ id: c.id, label: c.key, detail: c.name }))}
+                />
 
                 <div className="flex justify-between items-center gap-3">
                     <p className="text-xs text-muted-foreground">{t('judgeDetail.keyHint')}</p>

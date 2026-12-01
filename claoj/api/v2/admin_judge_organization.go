@@ -213,6 +213,14 @@ func AdminJudgeDetail(c *gin.Context) {
 	if auth.HasPerm(c, "judge.change_judge") {
 		body["auth_key"] = judge.AuthKey
 	}
+	routing, err := judgeRouting(db.DB, judge.ID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return
+	}
+	for k, v := range routing {
+		body[k] = v
+	}
 	c.JSON(http.StatusOK, body)
 }
 
@@ -280,6 +288,7 @@ func AdminJudgeUpdate(c *gin.Context) {
 		Description *string `json:"description"`
 		ProblemIDs  []uint  `json:"problem_ids"`
 		RuntimeIDs  []uint  `json:"runtime_ids"`
+		judgeRoutingInput
 	}
 
 	if err := c.ShouldBindJSON(&input); err != nil {
@@ -342,6 +351,17 @@ func AdminJudgeUpdate(c *gin.Context) {
 	if len(updates) > 0 {
 		if err := db.DB.Model(&judge).Updates(updates).Error; err != nil {
 			c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+			return
+		}
+	}
+
+	if !input.judgeRoutingInput.empty() {
+		if err := db.DB.Transaction(func(tx *gorm.DB) error { return input.judgeRoutingInput.save(tx, judge.ID) }); err != nil {
+			if errors.Is(err, errUnknownContest) {
+				c.JSON(http.StatusBadRequest, apiUserError("unknown contest id"))
+			} else {
+				c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+			}
 			return
 		}
 	}

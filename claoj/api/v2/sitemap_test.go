@@ -33,7 +33,7 @@ func setupSitemapDB(t *testing.T) {
 	sqlDB.SetMaxOpenConns(1)
 	require.NoError(t, database.AutoMigrate(
 		&models.AuthUser{}, &models.Profile{}, &models.Organization{}, &models.Language{},
-		&models.ProblemGroup{}, &models.ProblemType{}, &models.Problem{}, &models.Contest{},
+		&models.ProblemGroup{}, &models.ProblemType{}, &models.Problem{}, &models.Contest{}, &models.JudgeRole{}, &models.ContestJudge{},
 		&models.BlogPost{}, &models.Solution{},
 	))
 	db.DB = database

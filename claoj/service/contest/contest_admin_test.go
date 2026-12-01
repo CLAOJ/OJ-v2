@@ -24,7 +24,7 @@ func setupContestDB(t *testing.T) *gorm.DB {
 	require.NoError(t, database.AutoMigrate(
 		&models.AuthUser{}, &models.Profile{}, &models.Organization{}, &models.Language{},
 		&models.ProblemGroup{}, &models.ProblemType{}, &models.Problem{}, &models.ContestTag{},
-		&models.Contest{}, &models.ContestParticipation{}, &models.Submission{}, &models.ContestSubmission{},
+		&models.Contest{}, &models.JudgeRole{}, &models.ContestJudge{}, &models.ContestParticipation{}, &models.Submission{}, &models.ContestSubmission{},
 		&models.Rating{},
 	))
 	require.NoError(t, database.Migrator().DropTable("judge_contestproblem"))
@@ -600,4 +600,19 @@ func TestUpdateContest_ICPCFormatConfigTypes(t *testing.T) {
 	got, err := svc.GetContest(GetContestRequest{ContestKey: c.Key})
 	require.NoError(t, err)
 	require.Equal(t, float64(20), got.FormatConfig["penalty"])
+}
+
+// A judge marked "every new contest" is dedicated to each contest created.
+func TestCreateContest_AddsNewContestJudges(t *testing.T) {
+	setupContestDB(t)
+	require.NoError(t, db.DB.Create(&models.JudgeRole{JudgeID: 9, Normal: false, NewContests: true}).Error)
+	start := time.Date(2026, 10, 1, 8, 0, 0, 0, time.UTC)
+	svc := NewContestService()
+	_, err := svc.CreateContest(CreateContestRequest{Key: "auto", Name: "Auto", StartTime: start, EndTime: start.Add(time.Hour)})
+	require.NoError(t, err)
+	var c models.Contest
+	require.NoError(t, db.DB.Where(&models.Contest{Key: "auto"}).First(&c).Error)
+	var judges []uint
+	require.NoError(t, db.DB.Model(&models.ContestJudge{}).Where("contest_id = ?", c.ID).Pluck("judge_id", &judges).Error)
+	require.Equal(t, []uint{9}, judges)
 }
