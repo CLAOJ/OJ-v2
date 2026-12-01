@@ -2,7 +2,6 @@ package achievement
 
 import (
 	"strconv"
-	"time"
 	"testing"
 
 	"github.com/CLAOJ/claoj/models"
@@ -100,31 +99,3 @@ func TestSeed_Permission(t *testing.T) {
 	require.Equal(t, int64(1), n, "seeding twice creates the permission once")
 }
 
-// The streak levels became 7, 14, 30, 90, 180, 365: a stored level from the old
-// numbering is raised once, by the sweep (never at start-up), then left alone.
-func TestSweep_StreakLevelsRecheckedOnce(t *testing.T) {
-	database := setupAchDB(t)
-	now := time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
-	profile := mkUser(t, database, false, false)
-	problem := mkProblem(t, database, true, false, 50, 100)
-	addResult(t, database, profile.ID, problem.ID, "AC", now.Add(-time.Hour))
-	require.NoError(t, database.Create(&models.UserStreak{UserID: profile.ID, Longest: 100}).Error)
-	streak := achievementByKey(t, database, "streak")
-	require.NoError(t, database.Create(&models.UserAchievement{
-		UserID: profile.ID, AchievementID: streak.ID, Level: 3, UnlockedAt: now, LevelAt: now,
-	}).Error)
-	require.NoError(t, Seed(database))
-	level := func() int {
-		var ua models.UserAchievement
-		require.NoError(t, database.Where("user_id = ? AND achievement_id = ?", profile.ID, streak.ID).First(&ua).Error)
-		return ua.Level
-	}
-	require.Equal(t, 3, level(), "start-up (Seed) re-evaluates nothing")
-
-	require.NoError(t, Sweep(database, now, now.Add(-time.Hour)))
-	require.Equal(t, 4, level(), "100 days is level 4 of 7, 14, 30, 90, ...")
-
-	require.NoError(t, database.Model(&models.UserAchievement{}).Where("user_id = ? AND achievement_id = ?", profile.ID, streak.ID).Update("level", 1).Error)
-	require.NoError(t, Sweep(database, now.Add(time.Hour), now))
-	require.Equal(t, 1, level(), "the re-check ran once")
-}

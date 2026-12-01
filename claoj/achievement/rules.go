@@ -56,8 +56,8 @@ var builtinRules = []*rule{
 }
 
 // LegacyKey is the badge for accounts from the CLAOJ v1 days: made before v2
-// took over at LegacyCutoff. The sweep grants it to every such account (see
-// grantLegacy); nobody can earn it later, so non-holders never see it.
+// took over at LegacyCutoff. Every such account got it in a one-off grant on
+// 2026-12-02; nobody can earn it later, so non-holders never see it.
 const LegacyKey = "legacy"
 
 // LegacyCutoff is 2026-12-02 00:00 Vietnam time.

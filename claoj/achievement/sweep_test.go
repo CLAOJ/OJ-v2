@@ -142,7 +142,7 @@ func TestSweep_BackfillsUntilDone(t *testing.T) {
 
 // judge_miscconfig.key is varchar(30) in prod; SQLite would not catch a longer one.
 func TestSweepKeysFitMiscConfig(t *testing.T) {
-	for _, k := range []string{backfillDoneKey, polyglotRegradeKey} {
+	for _, k := range []string{backfillDoneKey} {
 		if len(k) > 30 {
 			t.Errorf("%q is %d chars, judge_miscconfig.key holds 30", k, len(k))
 		}
