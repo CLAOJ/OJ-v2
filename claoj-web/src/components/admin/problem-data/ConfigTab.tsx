@@ -86,6 +86,7 @@ function GradingForm({ code, data, onSaved }: ConfigTabProps & { onSaved: () => 
                     <select className={field} value={checker} onChange={(e) => setChecker(e.target.value)}>
                         {CHECKERS.map((c) => <option key={c} value={c}>{c === 'bridged' ? t('customCheckerOption') : c}</option>)}
                     </select>
+                    <p className="text-xs text-muted-foreground mt-1">{t(`checkerHints.${checker}`)}</p>
                 </div>
                 {checker === 'bridged' && fileRow('custom_checker', t('checkerFileLabel'))}
                 <div>
@@ -103,6 +104,7 @@ function GradingForm({ code, data, onSaved }: ConfigTabProps & { onSaved: () => 
                     <select className={field} value={grader} onChange={(e) => setGrader(e.target.value)}>
                         {GRADERS.map((g) => <option key={g} value={g}>{g}</option>)}
                     </select>
+                    <p className="text-xs text-muted-foreground mt-1">{t(`graderHints.${grader}`)}</p>
                 </div>
                 {grader === 'interactive' && fileRow('custom_grader', t('interactorFileLabel'))}
                 {grader === 'custom_judge' && fileRow('custom_grader', t('customJudgeFileLabel'))}

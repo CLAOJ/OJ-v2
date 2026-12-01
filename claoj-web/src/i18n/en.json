@@ -2225,6 +2225,26 @@
       "checkerFileLabel": "Checker file (.cpp or .py)",
       "checkerArgsLabel": "Checker args (JSON)",
       "checkerArgsHint": "floats*: {\"precision\": 6}. Custom C++ checker: {\"lang\": \"CPP17\", \"type\": \"testlib\"}; type is default, testlib, coci, peg, themis or cms.",
+      "checkerHints": {
+        "standard": "Compares tokens in order; any spaces and line breaks between them are ignored. Fits most problems.",
+        "floats": "Line by line (blank lines ignored); numbers pass if absolute OR relative error ≤ 10^-precision (default 6), other tokens must match exactly.",
+        "floatsabs": "Like floats, but only absolute error counts: |expected − output| ≤ 10^-precision.",
+        "floatsrel": "Like floats, but only relative error counts: |expected − output| / |expected| ≤ 10^-precision.",
+        "rstripped": "Compares line by line after removing trailing whitespace on each line; leading spaces and the number of lines (blank ones included) must match.",
+        "sorted": "Lines may come in any order; tokens inside each line must match (blank lines ignored). {\"split_on\": \"whitespace\"} ignores line breaks and sorts all tokens instead.",
+        "unordered": "Same as sorted with split_on whitespace: all tokens compared as a multiset, order and line breaks do not matter.",
+        "identical": "Output must match byte for byte, whitespace included. Whitespace-only differences show as Presentation Error (still 0 points); {\"pe_allowed\": false} turns that off.",
+        "linecount": "Line by line: each non-empty line must contain the same tokens (spacing within a line ignored). Stricter than standard because line breaks matter (Polygon lcmp).",
+        "easy": "Very lenient: ignores case, whitespace and the order of characters. Only for problems where that is acceptable.",
+        "bridged": "Runs your own checker program (upload below); set lang and type in the args."
+      },
+      "graderHints": {
+        "standard": "Runs the submission on each input and passes its output to the checker.",
+        "interactive": "Your interactor talks to the submission live through stdin/stdout and decides the verdict.",
+        "signature": "Contestants implement functions only; your grader (with main) and header are compiled together with the submission.",
+        "output_only": "The submission is the output itself (not executed); it is compared by the checker.",
+        "custom_judge": "A Python file that takes over the whole grading of each test case."
+      },
       "graderArgsLabel": "Interactor args (JSON)",
       "interactorFileLabel": "Interactor file",
       "customJudgeFileLabel": "Custom judge file (.py)",

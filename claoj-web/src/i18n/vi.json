@@ -2225,6 +2225,26 @@
       "checkerFileLabel": "Tệp checker (.cpp hoặc .py)",
       "checkerArgsLabel": "Tham số checker (JSON)",
       "checkerArgsHint": "floats*: {\"precision\": 6}. Checker C++ tùy chỉnh: {\"lang\": \"CPP17\", \"type\": \"testlib\"}; type là default, testlib, coci, peg, themis hoặc cms.",
+      "checkerHints": {
+        "standard": "So sánh các token theo thứ tự; bỏ qua mọi khoảng trắng và xuống dòng giữa chúng. Phù hợp hầu hết bài.",
+        "floats": "So sánh từng dòng (bỏ dòng trống); số được chấp nhận nếu sai số tuyệt đối HOẶC tương đối ≤ 10^-precision (mặc định 6), token khác phải giống hệt.",
+        "floatsabs": "Như floats, nhưng chỉ xét sai số tuyệt đối: |đáp án − output| ≤ 10^-precision.",
+        "floatsrel": "Như floats, nhưng chỉ xét sai số tương đối: |đáp án − output| / |đáp án| ≤ 10^-precision.",
+        "rstripped": "So sánh từng dòng sau khi bỏ khoảng trắng cuối dòng; khoảng trắng đầu dòng và số dòng (kể cả dòng trống) phải khớp.",
+        "sorted": "Các dòng có thể theo thứ tự bất kỳ; token trong mỗi dòng phải khớp (bỏ dòng trống). {\"split_on\": \"whitespace\"} bỏ qua xuống dòng và sắp xếp toàn bộ token.",
+        "unordered": "Giống sorted với split_on whitespace: mọi token so sánh như đa tập, thứ tự và xuống dòng không quan trọng.",
+        "identical": "Output phải giống hệt từng byte, kể cả khoảng trắng. Chỉ khác khoảng trắng sẽ báo Presentation Error (vẫn 0 điểm); {\"pe_allowed\": false} để tắt.",
+        "linecount": "So sánh từng dòng: mỗi dòng không trống phải có cùng các token (bỏ qua khoảng cách trong dòng). Chặt hơn standard vì xuống dòng có ý nghĩa (lcmp của Polygon).",
+        "easy": "Rất dễ dãi: bỏ qua hoa/thường, khoảng trắng và thứ tự ký tự. Chỉ dùng khi bài cho phép.",
+        "bridged": "Chạy chương trình checker của bạn (tải lên bên dưới); đặt lang và type trong tham số."
+      },
+      "graderHints": {
+        "standard": "Chạy bài nộp với từng input rồi đưa output cho checker.",
+        "interactive": "Interactor của bạn giao tiếp trực tiếp với bài nộp qua stdin/stdout và quyết định kết quả.",
+        "signature": "Thí sinh chỉ cài đặt hàm; grader (chứa main) và header của bạn được biên dịch cùng bài nộp.",
+        "output_only": "Bài nộp chính là output (không chạy); được checker so sánh.",
+        "custom_judge": "Tệp Python đảm nhận toàn bộ việc chấm từng test."
+      },
       "graderArgsLabel": "Tham số interactor (JSON)",
       "interactorFileLabel": "Tệp interactor",
       "customJudgeFileLabel": "Tệp custom judge (.py)",
