@@ -86,6 +86,9 @@ func catalogue(db *gorm.DB) ([]builtin, error) {
 		return nil, err
 	}
 	for _, pt := range types {
+		if pt.Name == "uncategorized" || pt.Name == "adhoc" {
+			continue // not topics: no badges
+		}
 		suffix := ":" + strconv.Itoa(int(pt.ID))
 		rows = append(rows,
 			builtin{
@@ -93,7 +96,7 @@ func catalogue(db *gorm.DB) ([]builtin, error) {
 				nameVi: "Chuyên gia " + pt.FullName, nameEn: "Specialist: " + pt.FullName,
 				descVi: "Số bài công khai thuộc dạng " + pt.FullName + " bạn đã giải",
 				descEn: "Public problems solved of type " + pt.FullName,
-				icon:   "Puzzle", colour: "#037d75", levels: levels(25, 50, 100, 150, 200),
+				icon:   "Puzzle", colour: "#037d75", levels: levels(5, 10, 25, 50, 100),
 			},
 			builtin{
 				key:    "tag_master" + suffix,
@@ -116,6 +119,17 @@ func Seed(db *gorm.DB) error {
 		return err
 	}
 	now := time.Now()
+	keys := make([]string, 0, len(rows))
+	for _, b := range rows {
+		keys = append(keys, b.key)
+	}
+	// Built-ins that left the catalogue (a dropped type) are switched off, not
+	// deleted: holders' rows stay.
+	if err := db.Model(&models.Achievement{}).
+		Where("builtin = ? AND `key` NOT IN ?", true, keys).
+		Update("active", false).Error; err != nil {
+		return err
+	}
 	for _, b := range rows {
 		var existing models.Achievement
 		if err := db.Where("`key` = ?", b.key).Limit(1).Find(&existing).Error; err != nil {

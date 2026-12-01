@@ -191,6 +191,12 @@ func UserAchievements(c *gin.Context) {
 		return
 	}
 
+	started, err := achievement.StartedTypeIDs(db.DB, profile.ID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return
+	}
+
 	locale := requestLocale(c)
 	items := make([]achievementItem, 0, len(achievements))
 	hiddenRemaining := 0
@@ -199,6 +205,9 @@ func UserAchievements(c *gin.Context) {
 		row, ownedRow := owned[a.ID]
 		if a.Key == achievement.LegacyKey && !ownedRow {
 			continue // can't be earned any more: not even a hidden slot
+		}
+		if typeID, typed := achievement.TypedKeyID(a.Key); typed && !ownedRow && !started[typeID] {
+			continue // category not started yet: out of view, not a hidden slot
 		}
 		if a.Hidden && !ownedRow {
 			hiddenRemaining++
