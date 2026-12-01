@@ -1,3 +1,9 @@
+# Where /app/main comes from. "builder" compiles it here (local builds). CI
+# compiles it on the runner, where setup-go's cache is far cheaper than moving
+# BuildKit cache mounts, and passes BIN_STAGE=prebuilt with ./main in the
+# context. BuildKit builds only the stage that is used.
+ARG BIN_STAGE=builder
+
 # compare50 (plagiarism fork) stage: venv with the fork installed at /opt/compare50
 FROM alpine:latest AS compare50
 
@@ -15,8 +21,6 @@ WORKDIR /app
 # Install build dependencies
 RUN apk add --no-cache git
 
-# Module and build caches are cache mounts (CI keeps them between runs), so
-# a source change recompiles only the changed packages.
 COPY go.mod go.sum ./
 RUN --mount=type=cache,target=/go/pkg/mod go mod download
 
@@ -26,6 +30,11 @@ RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 GOOS=linux go build -o main .
 
+FROM scratch AS prebuilt
+COPY main /app/main
+
+FROM ${BIN_STAGE} AS bin
+
 # Production stage
 FROM alpine:latest
 
@@ -34,8 +43,7 @@ WORKDIR /app
 # Install runtime dependencies
 RUN apk --no-cache add ca-certificates tzdata wget python3
 
-# Copy binary from builder
-COPY --from=builder /app/main .
+COPY --from=bin /app/main .
 
 # compare50 venv for plagiarism checks (jobs.Compare50Python)
 COPY --from=compare50 /opt/compare50 /opt/compare50
