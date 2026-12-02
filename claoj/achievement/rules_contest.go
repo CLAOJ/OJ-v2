@@ -143,3 +143,120 @@ func firstToSolveValue(db *gorm.DB, profileID uint, a models.Achievement, _ bool
 		return false, nil
 	})
 }
+
+func darkHorseValue(db *gorm.DB, profileID uint, a models.Achievement, _ bool) (int, error) {
+	var ratings []int
+	if err := db.Table("judge_rating").Where("user_id = ?", profileID).
+		Order("last_rated ASC, id ASC").Pluck("rating", &ratings).Error; err != nil {
+		return 0, err
+	}
+	for i := 1; i < len(ratings); i++ {
+		if ratings[i]-ratings[i-1] >= 300 {
+			return 1, nil
+		}
+	}
+	return 0, nil
+}
+
+type contestSubRow struct {
+	ParticipationID uint
+	ProblemID       uint
+	Points          float64
+	Date            time.Time
+	Start           time.Time
+}
+
+// reverseSweepValue: rank 1 in a rated default-format contest, won by a
+// score-raising submission in the final minute while someone was above.
+func reverseSweepValue(db *gorm.DB, profileID uint, a models.Achievement, _ bool) (int, error) {
+	return anyPart(db, profileID, func(p ratedPart) (bool, error) {
+		if p.Rank != 1 || p.FormatName != "default" {
+			return false, nil
+		}
+		var subs []contestSubRow
+		if err := db.Table("judge_contestsubmission AS cs").
+			Select("cs.problem_id AS problem_id, cs.points AS points, s.date AS date").
+			Joins("JOIN judge_submission AS s ON s.id = cs.submission_id").
+			Where("cs.participation_id = ?", p.ParticipationID).
+			Order("s.date ASC, s.id ASC").Scan(&subs).Error; err != nil {
+			return false, err
+		}
+		best := map[uint]float64{}
+		var lastRaise time.Time
+		for _, s := range subs {
+			if s.Points > best[s.ProblemID] {
+				best[s.ProblemID] = s.Points
+				lastRaise = s.Date
+			}
+		}
+		if lastRaise.IsZero() || !inFinalMinute(lastRaise, p.windowEnd()) {
+			return false, nil
+		}
+		return replayAbove(db, p.ContestID, p.ParticipationID, lastRaise)
+	})
+}
+
+// replayAbove rebuilds the default-format standings from the contest
+// submissions made before `before` (as contest_format/default.go scores:
+// best points per problem; cumtime = sum of the latest submission time per
+// scored problem since the participant's start) and reports whether a live
+// participant other than winnerPart was ranked above it.
+func replayAbove(db *gorm.DB, contestID, winnerPart uint, before time.Time) (bool, error) {
+	var rows []contestSubRow
+	if err := db.Table("judge_contestsubmission AS cs").
+		Select("cs.participation_id AS participation_id, cs.problem_id AS problem_id, "+
+			"cs.points AS points, s.date AS date, pp.start AS start").
+		Joins("JOIN judge_submission AS s ON s.id = cs.submission_id").
+		Joins("JOIN judge_contestparticipation AS pp ON pp.id = cs.participation_id").
+		Where("pp.contest_id = ? AND pp.virtual = 0 AND pp.is_disqualified = 0", contestID).
+		Where("s.date < ?", before).
+		Scan(&rows).Error; err != nil {
+		return false, err
+	}
+	type cell struct {
+		points float64
+		latest time.Time
+	}
+	cells := map[uint]map[uint]*cell{}
+	starts := map[uint]time.Time{}
+	for _, r := range rows {
+		starts[r.ParticipationID] = r.Start
+		if cells[r.ParticipationID] == nil {
+			cells[r.ParticipationID] = map[uint]*cell{}
+		}
+		c := cells[r.ParticipationID][r.ProblemID]
+		if c == nil {
+			c = &cell{}
+			cells[r.ParticipationID][r.ProblemID] = c
+		}
+		if r.Points > c.points {
+			c.points = r.Points
+		}
+		if r.Date.After(c.latest) {
+			c.latest = r.Date
+		}
+	}
+	standing := func(part uint) (score, cumtime float64) {
+		for _, c := range cells[part] {
+			score += c.points
+			if c.points > 0 {
+				if dt := c.latest.Sub(starts[part]).Seconds(); dt > 0 {
+					cumtime += dt
+				}
+			}
+		}
+		return
+	}
+	const eps = 1e-9
+	ws, wc := standing(winnerPart)
+	for part := range cells {
+		if part == winnerPart {
+			continue
+		}
+		s, c := standing(part)
+		if s > ws+eps || (s > ws-eps && c < wc) {
+			return true, nil
+		}
+	}
+	return false, nil
+}

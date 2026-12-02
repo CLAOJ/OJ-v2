@@ -66,6 +66,8 @@ var builtinRules = []*rule{
 	{key: "finishing_blow", events: []string{"rated", "backfill"}, value: finishingBlowValue},
 	{key: "clean_sweep", events: []string{"rated", "backfill"}, value: cleanSweepValue},
 	{key: "first_to_solve", events: []string{"rated", "backfill"}, value: firstToSolveValue},
+	{key: "dark_horse", events: []string{"rated", "backfill"}, value: darkHorseValue},
+	{key: "reverse_sweep", events: []string{"rated", "backfill"}, value: reverseSweepValue},
 	{key: LegacyKey, events: []string{"backfill"}, value: legacyValue},
 }
 

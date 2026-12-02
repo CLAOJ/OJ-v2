@@ -120,3 +120,95 @@ func TestRule_FirstToSolve(t *testing.T) {
 	require.Equal(t, 1, valueOf(t, database, b.ID, "first_to_solve"))
 	require.Equal(t, 0, valueOf(t, database, a.ID, "first_to_solve"))
 }
+
+func TestRule_DarkHorse(t *testing.T) {
+	database := setupAchDB(t)
+	t1, t2 := utc("2026-10-01 12:00:00"), utc("2026-11-01 12:00:00")
+	// ratings are (rating, last_rated) pairs, inserted in this order.
+	history := func(ratings ...struct {
+		r  int
+		at time.Time
+	}) int {
+		user := mkUser(t, database, false, false)
+		for _, x := range ratings {
+			c := mkContest(t, database, x.at, nil)
+			rate(t, database, join(t, database, c, user, x.at.Add(-time.Hour), 0), 1, x.r, x.at)
+		}
+		return valueOf(t, database, user.ID, "dark_horse")
+	}
+	type rt = struct {
+		r  int
+		at time.Time
+	}
+	require.Equal(t, 1, history(rt{1200, t1}, rt{1500, t2}))
+	require.Equal(t, 0, history(rt{1200, t1}, rt{1499, t2}))
+	require.Equal(t, 0, history(rt{1800, t1}), "a first contest does not count")
+	require.Equal(t, 1, history(rt{1500, t2}, rt{1200, t1}), "ordered by last_rated, not id")
+	require.Equal(t, 0, history(rt{1200, t2}, rt{1500, t1}), "that is a drop")
+}
+
+// sweepScene: A and B are live in a contest ending at E with problems p1 and
+// p2 (100 points each); subs lists who scores what when. A finishes rank 1.
+type sweepSub struct {
+	who    string // "A", "B" or "S" (spectator)
+	prob   int    // 1 or 2
+	points float64
+	before time.Duration // before the end
+}
+
+func sweepScene(t *testing.T, database *gorm.DB, format string, subs ...sweepSub) (int, int) {
+	t.Helper()
+	end := utc("2026-11-01 12:00:00")
+	start := end.Add(-3 * time.Hour)
+	c := mkContest(t, database, end, nil)
+	if format != "default" {
+		require.NoError(t, database.Model(&c).Update("format_name", format).Error)
+	}
+	cps := map[int]models.ContestProblem{1: mkContestProblem(t, database, c, 100), 2: mkContestProblem(t, database, c, 100)}
+	a, b, s := mkUser(t, database, false, false), mkUser(t, database, false, false), mkUser(t, database, false, false)
+	parts := map[string]models.ContestParticipation{
+		"A": join(t, database, c, a, start, 0), "B": join(t, database, c, b, start, 0), "S": join(t, database, c, s, start, -1),
+	}
+	for _, x := range subs {
+		result := "WA"
+		if x.points == 100 {
+			result = "AC"
+		}
+		contestSub(t, database, parts[x.who], cps[x.prob], x.points, result, end.Add(-x.before))
+	}
+	rate(t, database, parts["A"], 1, 1500, end)
+	rate(t, database, parts["B"], 2, 1500, end)
+	return valueOf(t, database, a.ID, "reverse_sweep"), valueOf(t, database, b.ID, "reverse_sweep")
+}
+
+func TestRule_ReverseSweep(t *testing.T) {
+	database := setupAchDB(t)
+	m := time.Minute
+	s := time.Second
+
+	a, b := sweepScene(t, database, "default",
+		sweepSub{"A", 1, 50, 10 * m}, sweepSub{"B", 1, 100, 10 * m}, sweepSub{"A", 2, 100, 20 * s})
+	require.Equal(t, 1, a, "overtook in the final minute")
+	require.Equal(t, 0, b)
+
+	a, _ = sweepScene(t, database, "default",
+		sweepSub{"A", 1, 100, 10 * m}, sweepSub{"B", 1, 50, 9 * m}, sweepSub{"A", 2, 50, 20 * s})
+	require.Equal(t, 0, a, "led all along")
+
+	a, _ = sweepScene(t, database, "default",
+		sweepSub{"A", 1, 50, 10 * m}, sweepSub{"B", 1, 100, 10 * m}, sweepSub{"A", 2, 100, 61 * s})
+	require.Equal(t, 0, a, "61 s before the end is not the final minute")
+
+	a, _ = sweepScene(t, database, "default",
+		sweepSub{"B", 1, 100, 2 * time.Hour}, sweepSub{"A", 1, 100, time.Hour}, sweepSub{"A", 2, 100, 20 * s})
+	require.Equal(t, 1, a, "B was above on time")
+
+	a, _ = sweepScene(t, database, "default",
+		sweepSub{"A", 1, 100, 10 * m}, sweepSub{"S", 1, 100, 10 * m}, sweepSub{"S", 2, 100, 5 * m},
+		sweepSub{"A", 2, 50, 20 * s})
+	require.Equal(t, 0, a, "a spectator is never above")
+
+	a, _ = sweepScene(t, database, "icpc",
+		sweepSub{"A", 1, 50, 10 * m}, sweepSub{"B", 1, 100, 10 * m}, sweepSub{"A", 2, 100, 20 * s})
+	require.Equal(t, 0, a, "only the default format is replayed")
+}
