@@ -1,6 +1,7 @@
 package v2
 
 import (
+	"html"
 	"net/http"
 	"strings"
 	"time"
@@ -127,13 +128,20 @@ func AdminContestAnnouncementCreate(c *gin.Context) {
 // Best effort: the announcement itself is already saved.
 func notifyContestAnnouncement(a *models.ContestAnnouncement) {
 	var contest models.Contest
-	if db.DB.Select("id", "key").First(&contest, a.ContestID).Error != nil {
+	if db.DB.Select("id", "key", "name").First(&contest, a.ContestID).Error != nil {
 		return
 	}
+	// Templated so the item names its contest ("Contest announcement · <name>");
+	// the body is HTML, the bell shows plain text.
+	n := models.TemplatedNotification(0, "contest", "contestAnnouncement", map[string]any{
+		"contest": contest.Name,
+		"title":   a.Title,
+		"body":    html.UnescapeString(sanitization.StrictPolicy.Sanitize(a.Description)),
+	}, "/contest/"+contest.Key, time.Now())
 	db.DB.Exec("INSERT INTO notification (user_id, type, title, message, link, `read`, created_at) "+
-		"SELECT DISTINCT p.user_id, 'contest', ?, ?, ?, 0, ? FROM judge_contestparticipation cp "+
+		"SELECT DISTINCT p.user_id, ?, ?, ?, ?, 0, ? FROM judge_contestparticipation cp "+
 		"JOIN judge_profile p ON p.id = cp.user_id WHERE cp.contest_id = ?",
-		a.Title, a.Description, "/contest/"+contest.Key, time.Now(), contest.ID)
+		n.Type, n.Title, n.Message, n.Link, n.CreatedAt, contest.ID)
 }
 
 // AdminContestAnnouncementUpdate – PATCH /api/v2/admin/contest/:key/announcements/:id

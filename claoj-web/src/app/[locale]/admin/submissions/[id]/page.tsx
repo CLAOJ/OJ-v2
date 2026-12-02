@@ -18,7 +18,7 @@ import { hasPerm } from '@/lib/permissions';
 import { Badge } from '@/components/ui/Badge';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { toast } from 'sonner';
-import { getStatusVariant } from '@/lib/utils';
+import { getStatusVariant, formatPts } from '@/lib/utils';
 import { VERDICT_CODES } from '@/lib/submissionStatus';
 import {
     ArrowLeft,
@@ -166,7 +166,7 @@ export default function AdminSubmissionDetailPage() {
                     </div>
                     <div>
                         <div className="text-xs text-muted-foreground">{t('submissionDetail.points')}</div>
-                        <div className="font-medium">{sub.points ?? t('common.notAvailable')} · {sub.case_points}/{sub.case_total}</div>
+                        <div className="font-medium">{sub.points != null ? formatPts(sub.points) : t('common.notAvailable')} · {formatPts(sub.case_points)}/{formatPts(sub.case_total)}</div>
                     </div>
                     <div>
                         <div className="text-xs text-muted-foreground">{t('submissionDetail.timeMemory')}</div>
@@ -369,7 +369,7 @@ export default function AdminSubmissionDetailPage() {
                                     <td className="px-4 py-2 font-mono">{tc.status}</td>
                                     <td className="px-4 py-2 tabular-nums">{tc.time !== null ? `${tc.time.toFixed(3)}s` : '-'}</td>
                                     <td className="px-4 py-2 tabular-nums">{formatMemoryMb(tc.memory)}</td>
-                                    <td className="px-4 py-2 tabular-nums">{tc.points ?? '-'}{tc.total !== null ? ` / ${tc.total}` : ''}</td>
+                                    <td className="px-4 py-2 tabular-nums">{tc.points != null ? formatPts(tc.points) : '-'}{tc.total !== null ? ` / ${formatPts(tc.total)}` : ''}</td>
                                     <td className="px-4 py-2 font-mono text-xs">{tc.feedback || '-'}</td>
                                 </tr>
                             ))}

@@ -50,7 +50,7 @@ import {
     FilePlus,
     PenLine,
 } from 'lucide-react';
-import { cn, getRankColor, getStatusVariant } from '@/lib/utils';
+import { cn, getRankColor, getStatusVariant, formatPts } from '@/lib/utils';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
 import { motion } from 'framer-motion';
@@ -677,7 +677,7 @@ export default function OrganizationDetailPage({ params }: { params: Promise<{ i
                                                         </Link>
                                                     </td>
                                                     <td className="px-6 py-4 text-sm text-muted-foreground">{p.group}</td>
-                                                    <td className="px-6 py-4 text-center text-sm font-medium">{p.points}</td>
+                                                    <td className="px-6 py-4 text-center text-sm font-medium">{formatPts(p.points)}</td>
                                                     <td className="px-6 py-4 text-center text-sm">{p.user_count}</td>
                                                     <td className="px-6 py-4 text-center">
                                                         <span className={cn('text-sm font-medium', p.is_solved && 'text-emerald-500')}>

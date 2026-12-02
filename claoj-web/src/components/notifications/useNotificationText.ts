@@ -3,7 +3,7 @@
 import { useCallback } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 
-type Text = { title: string; message: string };
+type Text = { title: string; message: string; source?: string };
 type Values = Record<string, string | number>;
 type Translate = { (key: string, values?: Values): string; has(key: string): boolean };
 
@@ -41,7 +41,12 @@ export function notificationText(
                 : 'none',
         };
     }
-    return { title: t(`${key}.title`, values), message: t(`${key}.message`, values) };
+    return {
+        title: t(`${key}.title`, values),
+        message: t(`${key}.message`, values),
+        // Optional context line ("Contest announcement · <name>") for templates that define one.
+        source: t.has(`${key}.source`) ? t(`${key}.source`, values) : undefined,
+    };
 }
 
 export function useNotificationText() {

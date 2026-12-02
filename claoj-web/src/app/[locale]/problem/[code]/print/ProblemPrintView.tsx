@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 import { Link } from '@/navigation';
 import { ArrowLeft, Printer } from 'lucide-react';
 import MathRenderer from '@/components/ui/MathRenderer';
-import { formatMemoryLimit } from '@/lib/utils';
+import { formatMemoryLimit, formatPts } from '@/lib/utils';
 import type { ProblemDetail } from '@/types';
 
 /**
@@ -89,7 +89,7 @@ export default function ProblemPrintView({
                     <div>
                         <dt className="text-xs text-muted-foreground">{t('points')}</dt>
                         <dd className="font-medium">
-                            {problem.points}
+                            {formatPts(problem.points)}
                             {problem.partial && <span className="ml-1 text-xs">({t('partialScoring')})</span>}
                         </dd>
                     </div>

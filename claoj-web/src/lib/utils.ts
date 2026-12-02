@@ -174,3 +174,9 @@ export function contestFormatLabel(format: string | null | undefined, defaultLab
     if (!format || format === 'default') return defaultLabel;
     return CONTEST_FORMAT_LABELS[format] ?? format;
 }
+
+/** Score/points for display: at most 2 decimals, no trailing zeros (0.15000000000000002 -> 0.15, 100 -> 100). */
+export function formatPts(points: number | string | null | undefined): number {
+    const n = Number(points);
+    return Number.isFinite(n) ? +n.toFixed(2) : 0;
+}

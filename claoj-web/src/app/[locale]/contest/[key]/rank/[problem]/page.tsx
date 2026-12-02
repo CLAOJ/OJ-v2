@@ -11,7 +11,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { PaginationBar } from '@/components/ui/PaginationBar';
 import { Link } from '@/navigation';
 import { ArrowLeft, BarChart3, Trophy } from 'lucide-react';
-import { cn, getStatusVariant } from '@/lib/utils';
+import { cn, getStatusVariant, formatPts } from '@/lib/utils';
 import { formatMemoryMb } from '@/lib/submissionDetail';
 import dayjs from 'dayjs';
 
@@ -75,7 +75,7 @@ export default function ContestProblemRankPage() {
                                 {data.problem.code}
                             </Link>
                         )}
-                        <span>{t('points')}: {data.problem.points}</span>
+                        <span>{t('points')}: {formatPts(data.problem.points)}</span>
                     </div>
                 </div>
             </header>
@@ -124,7 +124,7 @@ export default function ContestProblemRankPage() {
                                                 "text-sm font-medium text-white px-2 py-1 rounded-lg inline-block min-w-[50px] shadow-sm",
                                                 row.points > 0 ? "bg-emerald-500 hover:bg-emerald-600" : "bg-zinc-200 text-zinc-500 dark:bg-zinc-800"
                                             )}>
-                                                {row.points}
+                                                {formatPts(row.points)}
                                             </span>
                                         </Link>
                                     </td>

@@ -27,7 +27,7 @@ import {
     Lock,
     MessageCircle
 } from 'lucide-react';
-import { cn, getRankColor } from '@/lib/utils';
+import { cn, getRankColor, formatPts } from '@/lib/utils';
 import { RatingCircle } from '@/components/ui/RatingCircle';
 import { formatCountdown } from '@/lib/countdown';
 import { formatDuration } from '@/lib/date';
@@ -604,7 +604,7 @@ export default function HomePageContent({ initial }: { initial?: HomeInitial }) 
                                         {problem.name}
                                     </Link>
                                     <span className="px-2 py-0.5 bg-muted rounded text-xs font-medium text-muted-foreground ml-2">
-                                        {problem.points}
+                                        {formatPts(problem.points)}
                                     </span>
                                 </div>
                             ))}

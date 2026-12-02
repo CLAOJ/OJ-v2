@@ -35,7 +35,7 @@ import {
     BarChart3,
     Newspaper
 } from 'lucide-react';
-import { cn, getRankColor, getRankBadgeColor, getRankTitle, ratingBands } from '@/lib/utils';
+import { cn, getRankColor, getRankBadgeColor, getRankTitle, ratingBands, formatPts } from '@/lib/utils';
 import { formatPoints } from '@/lib/organizationView';
 import { RatingCircle } from '@/components/ui/RatingCircle';
 import dayjs from 'dayjs';
@@ -519,7 +519,7 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
                                                             </td>
                                                             <td className="px-4 py-3 text-sm font-mono text-muted-foreground">{p.language}</td>
                                                             <td className="px-4 py-3 text-right text-sm text-muted-foreground whitespace-nowrap">
-                                                                {p.case_points} / {p.case_total}
+                                                                {formatPts(p.case_points)} / {formatPts(p.case_total)}
                                                             </td>
                                                             <td className="px-4 py-3 text-right text-sm font-medium">{p.points.toFixed(2)}</td>
                                                         </tr>

@@ -18,7 +18,7 @@ import {
     MessageSquare,
     Loader2
 } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn, formatPts } from '@/lib/utils';
 import { useAuth } from '@/components/providers/AuthProvider';
 
 type TicketFormValues = {
@@ -210,7 +210,7 @@ function CreateTicketForm() {
                                             <span className="font-mono font-medium text-primary">{problem.code}</span>
                                             <span className="ml-2 font-medium">{problem.name}</span>
                                         </div>
-                                        <span className="text-xs font-medium text-muted-foreground">{t('pointsLabel', { points: problem.points })}</span>
+                                        <span className="text-xs font-medium text-muted-foreground">{t('pointsLabel', { points: formatPts(problem.points) })}</span>
                                     </button>
                                 ))}
                             </div>

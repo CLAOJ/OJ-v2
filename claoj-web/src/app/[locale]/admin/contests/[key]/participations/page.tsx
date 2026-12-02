@@ -18,7 +18,7 @@ import {
     XCircle,
     ArrowLeft
 } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn, formatPts } from '@/lib/utils';
 import type { ApiError } from '@/lib/api';
 
 export default function ContestParticipationsPage() {
@@ -142,7 +142,7 @@ export default function ContestParticipationsPage() {
                                             "font-medium text-primary",
                                             row.is_disqualified && "text-muted-foreground line-through"
                                         )}>
-                                            {row.score}
+                                            {formatPts(row.score)}
                                         </span>
                                     </td>
                                     <td className="px-6 py-4 text-sm text-muted-foreground">

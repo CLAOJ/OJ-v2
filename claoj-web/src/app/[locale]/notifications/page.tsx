@@ -208,6 +208,11 @@ export default function NotificationsPage() {
                                 >
                                     <div className="flex items-start justify-between gap-4">
                                         <div>
+                                            {text(notification).source && (
+                                                <p className="text-xs font-medium text-muted-foreground mb-1">
+                                                    {text(notification).source}
+                                                </p>
+                                            )}
                                             <h3 className={cn(
                                                 "font-semibold text-lg",
                                                 !notification.read && "text-primary"

@@ -4,13 +4,19 @@ import { notificationText } from '@/components/notifications/useNotificationText
 
 // Echoes key + values so the test sees what reaches next-intl.
 const t = Object.assign((key: string, values?: object) => `${key} ${JSON.stringify(values)}`, {
-    has: (key: string) => /^(contestJoined|contestStarted|streakReminder|achievementUnlocked|restrictionIssued|restrictionLifted|restrictionEnded)\.title$/.test(key),
+    has: (key: string) => /^(contestAnnouncement|contestJoined|contestStarted|streakReminder|achievementUnlocked|restrictionIssued|restrictionLifted|restrictionEnded)\.title$|^contestAnnouncement\.source$/.test(key),
 });
 
 describe('notificationText', () => {
     it('passes a template key and its stored values to the translator', () => {
         const out = notificationText({ title: '@contestStarted', message: '{"name":"Round 1"}' }, t, 'en');
         expect(out.title).toBe('contestStarted.title {"name":"Round 1"}');
+    });
+
+    it('names the contest an announcement came from, only for templates with a source', () => {
+        const n = { title: '@contestAnnouncement', message: '{"contest":"CLAOJ BC 14","title":"Lỗi","body":"x"}' };
+        expect(notificationText(n, t, 'vi').source).toBe('contestAnnouncement.source {"contest":"CLAOJ BC 14","title":"Lỗi","body":"x"}');
+        expect(notificationText({ title: '@contestStarted', message: '{}' }, t, 'en').source).toBeUndefined();
     });
 
     it('picks the achievement name for the locale', () => {
@@ -32,6 +38,7 @@ describe('notificationText', () => {
         expect(keys(vi as typeof en)).toEqual(keys(en));
         expect(keys(en)).toEqual([
             'achievementUnlocked',
+            'contestAnnouncement',
             'contestJoined',
             'contestStarted',
             'restrictionEnded',

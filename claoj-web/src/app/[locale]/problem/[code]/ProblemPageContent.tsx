@@ -38,7 +38,7 @@ import {
     Pencil,
     Database
 } from 'lucide-react';
-import { cn, formatMemoryLimit } from '@/lib/utils';
+import { cn, formatMemoryLimit, formatPts } from '@/lib/utils';
 import { useSearchParams } from 'next/navigation';
 import Comments from '@/components/common/Comments';
 import { useRequireAuth } from '@/hooks/useRequireAuth';
@@ -479,7 +479,7 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                                     </Badge>
                                 ))}
                                 <Badge variant="outline" className="border-primary/20 bg-primary/5 text-primary font-medium px-3 py-1">
-                                    {problem.points} {t('points')}
+                                    {formatPts(problem.points)} {t('points')}
                                 </Badge>
                                 {problem.partial && (
                                     <Badge variant="outline" className="border-amber-500/30 bg-amber-500/5 text-amber-600 font-medium px-3 py-1">

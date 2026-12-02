@@ -1565,6 +1565,11 @@
   "Notification": {
     "title": "Thông báo",
     "templates": {
+      "contestAnnouncement": {
+        "source": "Thông báo kỳ thi · {contest}",
+        "title": "{title}",
+        "message": "{body}"
+      },
       "contestJoined": {
         "title": "Đã vào thi: {name}",
         "message": "Kỳ thi \"{name}\" đã bắt đầu và bạn đã được đưa vào thi theo đăng ký. Chúc may mắn!"

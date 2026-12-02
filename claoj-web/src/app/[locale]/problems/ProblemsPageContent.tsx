@@ -23,7 +23,7 @@ import {
     Lightbulb,
     X
 } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn, formatPts } from '@/lib/utils';
 import { PaginationBar } from '@/components/ui/PaginationBar';
 
 /** Server-rendered first view (see page.tsx); any field may be missing if its fetch failed. */
@@ -399,7 +399,7 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
                                                 </Link>
                                             </td>
                                             <td className="hidden md:table-cell px-3 text-xs text-muted-foreground whitespace-nowrap">{p.group}</td>
-                                            <td className="px-3 text-right font-medium">{p.points}</td>
+                                            <td className="px-3 text-right font-medium">{formatPts(p.points)}</td>
                                             <td className="hidden sm:table-cell px-3 text-right text-muted-foreground">{Math.round(p.ac_rate)}%</td>
                                             <td className="hidden sm:table-cell px-3 text-right text-muted-foreground">{p.user_count}</td>
                                         </tr>

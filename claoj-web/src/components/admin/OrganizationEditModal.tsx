@@ -18,6 +18,7 @@ import type { AdminOrganizationDetail } from '@/types';
 import { Link } from '@/navigation';
 import { X, Edit, Trash2, RefreshCw, ExternalLink } from 'lucide-react';
 import dayjs from 'dayjs';
+import { formatPts } from '@/lib/utils';
 
 interface OrganizationEditModalProps {
     /** null creates a new organization; an id edits that organization. */
@@ -325,7 +326,7 @@ function OrganizationForm({ organizationId, detail, onClose }: OrganizationFormP
                         <div className="flex justify-between items-center">
                             <span className="text-muted-foreground">{t('organizations.performancePointsLabel')}</span>
                             <span className="font-medium flex items-center gap-3">
-                                {detail.performance_points}
+                                {formatPts(detail.performance_points)}
                                 <button
                                     type="button"
                                     onClick={() => recalcMutation.mutate()}

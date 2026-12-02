@@ -1565,6 +1565,11 @@
   "Notification": {
     "title": "Notifications",
     "templates": {
+      "contestAnnouncement": {
+        "source": "Contest announcement · {contest}",
+        "title": "{title}",
+        "message": "{body}"
+      },
       "contestJoined": {
         "title": "You're in: {name}",
         "message": "\"{name}\" has started and you were entered, as you registered. Good luck!"

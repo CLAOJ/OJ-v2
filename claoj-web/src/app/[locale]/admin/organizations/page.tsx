@@ -11,6 +11,7 @@ import { useListParams } from '@/hooks/useListParams';
 import { useDebounce } from '@/hooks/useDebounce';
 import { PaginationBar } from '@/components/ui/PaginationBar';
 import OrganizationEditModal from '@/components/admin/OrganizationEditModal';
+import { formatPts } from '@/lib/utils';
 import {
     Search,
     Database,
@@ -99,7 +100,7 @@ export default function AdminOrganizationsPage() {
                                                     {t('organizations.memberCount', { count: org.member_count })}
                                                 </div>
                                                 <span className="text-muted-foreground">|</span>
-                                                <span>{t('organizations.pointsShort', { points: org.performance_points })}</span>
+                                                <span>{t('organizations.pointsShort', { points: formatPts(org.performance_points) })}</span>
                                             </div>
                                         </div>
                                     </Link>

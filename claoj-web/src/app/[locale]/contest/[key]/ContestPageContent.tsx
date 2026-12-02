@@ -41,7 +41,7 @@ import {
     LogOut,
     Pencil
 } from 'lucide-react';
-import { cn, getRankColor, getRankBadgeColor, getRatingChangeColor, formatRatingChange, contestFormatLabel } from '@/lib/utils';
+import { cn, getRankColor, getRankBadgeColor, getRatingChangeColor, formatRatingChange, contestFormatLabel, formatPts } from '@/lib/utils';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -414,7 +414,7 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                                                     <span className="w-6 font-mono text-sm text-muted-foreground">{String.fromCharCode(65 + idx)}</span>
                                                     <span className="flex-1 font-medium">{prob.name}</span>
                                                     {prob.is_solved && <CheckCircle2 size={16} className="text-emerald-600" aria-label={t('solved')} />}
-                                                    <span className="text-sm tabular-nums text-muted-foreground">{prob.points}</span>
+                                                    <span className="text-sm tabular-nums text-muted-foreground">{formatPts(prob.points)}</span>
                                                 </Link>
                                             </li>
                                         ))}
@@ -526,7 +526,7 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                                                     )}
                                                 </td>
                                                 <td className="px-6 py-6 text-center">
-                                                    <span className="text-sm font-medium">{prob.points}</span>
+                                                    <span className="text-sm font-medium">{formatPts(prob.points)}</span>
                                                 </td>
                                                 <td className="px-10 py-6 text-center">
                                                     <div className="flex flex-col items-center gap-1.5">
@@ -640,7 +640,7 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                                                         {p.label}
                                                     </Link>
                                                 ) : p.label}
-                                                <div className="mt-0.5 text-[11px] font-normal tabular-nums opacity-70">{p.points}</div>
+                                                <div className="mt-0.5 text-[11px] font-normal tabular-nums opacity-70">{formatPts(p.points)}</div>
                                             </th>
                                         ))}
                                         <th className="px-10 py-6 text-xs font-medium text-muted-foreground text-center">{t('window')}</th>
@@ -704,7 +704,7 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                                                 </div>
                                             </td>
                                             <td className="px-8 py-8 text-center font-semibold text-primary text-xl tracking-tighter">
-                                                {+Number(row.score).toFixed(2)}
+                                                {formatPts(row.score)}
                                             </td>
                                             {row.breakdown.map((b, i) => {
                                             const problemCode = ranking?.problems[i]?.code;
@@ -727,10 +727,10 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                                                                     href={`/contest/${key}/rank/${problemCode}`}
                                                                     className={scoreClass}
                                                                 >
-                                                                    {+Number(b.points).toFixed(2)}
+                                                                    {formatPts(b.points)}
                                                                 </Link>
                                                             ) : (
-                                                                <div className={scoreClass}>{+Number(b.points).toFixed(2)}</div>
+                                                                <div className={scoreClass}>{formatPts(b.points)}</div>
                                                             )}
                                                             <div className="text-xs text-muted-foreground font-medium opacity-50">
                                                                 {b.time != null ? formatClock(b.time) : '-'}
@@ -845,7 +845,7 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                                                 </div>
                                             </td>
                                             <td className="px-6 py-4 text-center font-semibold text-primary">
-                                                {+Number(row.score).toFixed(2)}
+                                                {formatPts(row.score)}
                                             </td>
                                             <td className="px-6 py-4 text-center font-mono text-xs text-muted-foreground">
                                                 {formatClock(row.cumtime)}

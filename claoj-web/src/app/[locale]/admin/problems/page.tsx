@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { CloneProblemModal } from '@/components/admin/CloneProblemModal';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { formatPts } from '@/lib/utils';
 
 const FILTER_KEYS = ['search', 'is_public', 'group_id', 'creator', 'year', 'sort', 'order'] as const;
 const PAGE_SIZE = 50;
@@ -229,7 +230,7 @@ export default function AdminProblemPage() {
                                                 </div>
                                             </td>
                                             <td className="px-4 py-2 font-mono text-xs text-muted-foreground whitespace-nowrap">{problem.code}</td>
-                                            <td className="px-4 py-2 text-sm text-right whitespace-nowrap">{problem.points}</td>
+                                            <td className="px-4 py-2 text-sm text-right whitespace-nowrap">{formatPts(problem.points)}</td>
                                             <td className="px-4 py-2 text-xs text-muted-foreground whitespace-nowrap">{formatShortDate(problem.date)}</td>
                                             <td className="px-4 py-2 text-xs text-right whitespace-nowrap">{Math.round(problem.ac_rate)}%</td>
                                             <td className="px-4 py-2 text-xs text-right whitespace-nowrap">{problem.user_count}</td>

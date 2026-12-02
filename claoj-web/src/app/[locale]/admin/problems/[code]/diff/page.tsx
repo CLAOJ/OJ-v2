@@ -11,7 +11,7 @@ import { buildDiffMatrix, diffSelectionUrl, toggleDiffSelection } from '@/lib/di
 import { Badge } from '@/components/ui/Badge';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Link } from '@/navigation';
-import { cn, getStatusVariant } from '@/lib/utils';
+import { cn, getStatusVariant, formatPts } from '@/lib/utils';
 
 /**
  * Setter diff matrix (v1 ProblemSubmissionDiff): rows are the problem's
@@ -157,7 +157,7 @@ export default function ProblemDiffMatrixPage() {
                                             )}
                                         </td>
                                         <td className="px-3 py-2 text-center font-mono">
-                                            {row.points === null ? '-' : row.points}
+                                            {row.points === null ? '-' : formatPts(row.points)}
                                         </td>
                                         <td className="px-3 py-2 text-muted-foreground">{row.language}</td>
                                         <td className="px-3 py-2 text-muted-foreground whitespace-nowrap">
@@ -174,7 +174,7 @@ export default function ProblemDiffMatrixPage() {
                                                             </Badge>
                                                             {cell.points !== null && cell.total !== null && (
                                                                 <span className="text-xs font-mono text-muted-foreground">
-                                                                    {cell.points}/{cell.total}
+                                                                    {formatPts(cell.points)}/{formatPts(cell.total)}
                                                                 </span>
                                                             )}
                                                         </div>

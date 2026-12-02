@@ -216,6 +216,11 @@ export default function NotificationBell() {
                                                 }}
                                                 className="block"
                                             >
+                                                {text(notification).source && (
+                                                    <p className="text-xs font-medium text-muted-foreground line-clamp-1 mb-0.5">
+                                                        {text(notification).source}
+                                                    </p>
+                                                )}
                                                 <p className={cn(
                                                     "text-sm font-semibold line-clamp-1",
                                                     !notification.read && "text-primary"

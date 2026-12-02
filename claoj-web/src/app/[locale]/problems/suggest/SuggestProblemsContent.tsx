@@ -11,6 +11,7 @@ import { PaginationBar, PAGE_SIZE_OPTIONS } from '@/components/ui/PaginationBar'
 import { formatDate } from '@/lib/date';
 import { ArrowLeft, ClipboardList, Lock, Plus } from 'lucide-react';
 import { useState } from 'react';
+import { formatPts } from '@/lib/utils';
 
 export default function SuggestProblemsContent() {
     const t = useTranslations('Problems.suggest');
@@ -105,7 +106,7 @@ export default function SuggestProblemsContent() {
                                                     </Link>
                                                 </td>
                                                 <td className="px-6 py-5 text-sm text-muted-foreground">{p.suggester || '-'}</td>
-                                                <td className="px-6 py-5 text-center text-sm font-medium">{p.points}</td>
+                                                <td className="px-6 py-5 text-center text-sm font-medium">{formatPts(p.points)}</td>
                                                 <td className="px-6 py-5 text-center text-sm text-muted-foreground">
                                                     {p.date ? formatDate(p.date, 'short') : '-'}
                                                 </td>
