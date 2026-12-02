@@ -1929,6 +1929,8 @@
       "banReasonPlaceholder": "Nhập lý do cấm...",
       "banUserButton": "Cấm người dùng",
       "banUserTitle": "Cấm người dùng: {username}",
+      "banAccountSection": "Khóa tài khoản",
+      "banAccountHint": "Chặn đăng nhập hoàn toàn cho đến khi được bỏ cấm. Để cấm có thời hạn hoặc cấm một phần, hãy áp dụng hạn chế ở trên.",
       "createButton": "Tạo thành viên",
       "createTitle": "Tạo thành viên",
       "usernameLabel": "Tên đăng nhập",

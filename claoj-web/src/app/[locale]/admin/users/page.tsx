@@ -19,7 +19,7 @@ import { Switch } from '@/components/ui/Switch';
 import { Dialog, DialogHeader, DialogTitle, DialogContent, DialogFooter } from '@/components/ui/Dialog';
 import { PaginationBar } from '@/components/ui/PaginationBar';
 import { SortableHeader } from '@/components/ui/SortableHeader';
-import { UserEditorModal } from '@/components/admin/UserEditorModal';
+import { UserEditorModal, RestrictionsSection } from '@/components/admin/UserEditorModal';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import {
     Search,
@@ -156,6 +156,7 @@ export default function AdminUserPage() {
     // Status/password endpoints refuse a non-superuser acting on a staff or
     // superuser account, so those row actions are hidden rather than failing.
     const canManageAccount = (u: AdminUser) => isSuperuser || !(u.is_staff || u.is_super_user);
+    const canRestrict = isSuperuser || (viewer?.permissions ?? []).includes('judge.restrict_user');
 
     return (
         <div className="space-y-6">
@@ -363,7 +364,7 @@ export default function AdminUserPage() {
                                                             <KeyRound size={16} />
                                                         </button>
                                                     )}
-                                                    {canManageAccount(user) && (!user.is_active ? (
+                                                    {canManageAccount(user) && !user.is_active && (
                                                         <button
                                                             onClick={() => unbanMutation.mutate(user.id)}
                                                             disabled={unbanMutation.isPending}
@@ -373,7 +374,8 @@ export default function AdminUserPage() {
                                                         >
                                                             <UserCheck size={16} />
                                                         </button>
-                                                    ) : (
+                                                    )}
+                                                    {(canRestrict || (canManageAccount(user) && user.is_active)) && (
                                                         <button
                                                             onClick={() => { banMutation.reset(); setBanReason(''); setBanTarget(user); }}
                                                             className="p-1.5 hover:bg-destructive/10 text-destructive rounded-lg transition-colors"
@@ -382,7 +384,7 @@ export default function AdminUserPage() {
                                                         >
                                                             <Ban size={16} />
                                                         </button>
-                                                    ))}
+                                                    )}
                                                     {canManageAccount(user) && (
                                                         <button
                                                             onClick={() => setDeleteTarget(user)}
@@ -415,29 +417,41 @@ export default function AdminUserPage() {
                 />
             )}
 
-            <Dialog open={banTarget !== null} onOpenChange={(open) => { if (!open) setBanTarget(null); }} className="max-w-md">
+            <Dialog open={banTarget !== null} onOpenChange={(open) => { if (!open) setBanTarget(null); }} className="max-w-2xl">
                 <DialogHeader>
                     <DialogTitle id="ban-user-title">{t('users.banUserTitle', { username: banTarget?.username ?? '' })}</DialogTitle>
                 </DialogHeader>
-                <form onSubmit={(e) => { e.preventDefault(); if (banTarget) banMutation.mutate({ id: banTarget.id, reason: banReason }); }}>
-                    <DialogContent className="space-y-4">
-                        <div>
-                            <label htmlFor="ban-reason" className="text-sm font-medium text-muted-foreground block mb-2">{t('users.banReasonLabel')}</label>
-                            <Input id="ban-reason" required value={banReason}
-                                placeholder={t('users.banReasonPlaceholder')}
-                                onChange={(e) => setBanReason(e.target.value)} />
-                        </div>
-                        {banMutation.isError && (
-                            <p role="alert" className="text-sm text-destructive">
-                                {adminErrorMessage(banMutation.error, t('users.saveError'))}
-                            </p>
-                        )}
-                    </DialogContent>
-                    <DialogFooter>
-                        <Button type="button" variant="outline" onClick={() => setBanTarget(null)}>{t('common.cancel')}</Button>
-                        <Button type="submit" variant="destructive" disabled={banMutation.isPending}>{t('users.banUserButton')}</Button>
-                    </DialogFooter>
-                </form>
+                <DialogContent className="space-y-4">
+                    {banTarget && canRestrict && <RestrictionsSection userId={banTarget.id} />}
+                    {banTarget && canManageAccount(banTarget) && banTarget.is_active && (
+                        <form
+                            className="space-y-3 rounded-md border border-destructive/40 p-3"
+                            onSubmit={(e) => { e.preventDefault(); banMutation.mutate({ id: banTarget.id, reason: banReason }); }}
+                        >
+                            <div>
+                                <h3 className="text-sm font-semibold">{t('users.banAccountSection')}</h3>
+                                <p className="text-xs text-muted-foreground mt-0.5">{t('users.banAccountHint')}</p>
+                            </div>
+                            <div>
+                                <label htmlFor="ban-reason" className="text-sm font-medium text-muted-foreground block mb-2">{t('users.banReasonLabel')}</label>
+                                <Input id="ban-reason" required value={banReason}
+                                    placeholder={t('users.banReasonPlaceholder')}
+                                    onChange={(e) => setBanReason(e.target.value)} />
+                            </div>
+                            {banMutation.isError && (
+                                <p role="alert" className="text-sm text-destructive">
+                                    {adminErrorMessage(banMutation.error, t('users.saveError'))}
+                                </p>
+                            )}
+                            <Button type="submit" size="sm" variant="destructive" disabled={banMutation.isPending || !banReason.trim()}>
+                                {t('users.banUserButton')}
+                            </Button>
+                        </form>
+                    )}
+                </DialogContent>
+                <DialogFooter>
+                    <Button type="button" variant="outline" onClick={() => setBanTarget(null)}>{t('common.close')}</Button>
+                </DialogFooter>
             </Dialog>
 
             <Dialog open={loginAsTarget !== null} onOpenChange={(open) => { if (!open) setLoginAsTarget(null); }} className="max-w-md">

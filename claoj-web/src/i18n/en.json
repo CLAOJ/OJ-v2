@@ -1929,6 +1929,8 @@
       "banReasonPlaceholder": "Enter ban reason...",
       "banUserButton": "Ban User",
       "banUserTitle": "Ban user: {username}",
+      "banAccountSection": "Deactivate account",
+      "banAccountHint": "Blocks sign-in entirely until the user is unbanned. For a time-limited or partial ban, apply a restriction above.",
       "createButton": "Create user",
       "createTitle": "Create user",
       "usernameLabel": "Username",

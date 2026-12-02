@@ -21,7 +21,6 @@ import {
     type UserEditorTab,
 } from '@/lib/adminUser';
 import type { AdminUserDetail, AdminRestriction } from '@/types';
-import { useAuth } from '@/components/providers/AuthProvider';
 import { defaultPreset, endsAtFor, type DurationPreset } from '@/lib/restrictionDurations';
 import type { RestrictionKind } from '@/lib/restriction';
 import { Button } from '@/components/ui/Button';
@@ -90,8 +89,6 @@ function UserEditorBody({ detail, viewer, onClose }: UserEditorBodyProps) {
 
     const isSelf = !!viewer.username && viewer.username === detail.username;
     const guard = userFlagGuard(isSelf, viewer.isSuperuser);
-    const { user: viewerUser } = useAuth();
-    const canRestrict = !!viewerUser?.is_superuser || (viewerUser?.permissions ?? []).includes('judge.restrict_user');
     const readOnly = isReadOnlyTarget(detail, viewer);
     const tabs = visibleUserEditorTabs(viewer.isSuperuser);
     const activeTab = tabs.includes(tab) ? tab : 'identity';
@@ -404,8 +401,6 @@ function UserEditorBody({ detail, viewer, onClose }: UserEditorBodyProps) {
                                     onChange={(v) => setForm({ ...form, is_unlisted: v })}
                                 />
                             </div>
-
-                            {canRestrict && <RestrictionsSection userId={detail.id} />}
                         </div>
                     )}
 
