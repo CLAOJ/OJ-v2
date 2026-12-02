@@ -2199,6 +2199,7 @@
       "subtaskPointsHint": "Nhập điểm để thêm các file thành một subtask. Để trống sẽ thay thế toàn bộ test.",
       "subtaskStart": "Subtask · {points} điểm",
       "subtaskEnd": "Hết subtask",
+      "uploading": "Đang tải dữ liệu test lên",
       "uploadSucceeded": "Đã tải dữ liệu test lên",
       "uploadFailed": "Tải lên thất bại",
       "testCaseNumber": "Test #{order}",
