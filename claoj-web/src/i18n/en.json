@@ -2199,6 +2199,7 @@
       "subtaskPointsHint": "Set it to add the files as one subtask worth these points. Leave it empty to replace all test cases.",
       "subtaskStart": "Subtask · {points} points",
       "subtaskEnd": "End of subtask",
+      "uploading": "Uploading test data",
       "uploadSucceeded": "Test data uploaded",
       "uploadFailed": "Upload failed",
       "testCaseNumber": "Test Case #{order}",

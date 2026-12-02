@@ -138,14 +138,46 @@ export interface ProblemTestCase {
     output_file: string;
 }
 
+const UPLOAD_CHUNK = 4 << 20; // backend accepts up to 8 MiB per slice
+
 export const adminProblemDataApi = {
     detail: (code: string) =>
         api.get<ProblemData>(`/admin/problem/${code}/data`),
 
-    upload: (code: string, formData: FormData) =>
-        api.post<{ success: boolean; test_cases: ProblemTestCase[] }>(`/admin/problem/${code}/data`, formData, {
-            headers: { 'Content-Type': 'multipart/form-data' }
-        }),
+    // A .zip over UPLOAD_CHUNK goes up in slices (POST .../data/chunk, 3 tries
+    // each) and is then named by upload_id, so no single request is big enough
+    // to hit the 100 s Cloudflare timeout on a slow path.
+    upload: async (code: string, formData: FormData, onProgress?: (percent: number) => void) => {
+        const multipart = { headers: { 'Content-Type': 'multipart/form-data' } };
+        const url = `/admin/problem/${code}/data`;
+        const files = [...formData.values()].filter((v): v is File => v instanceof File);
+        const zip = files.length === 1 && files[0].name.toLowerCase().endsWith('.zip') && files[0].size > UPLOAD_CHUNK ? files[0] : null;
+        if (!zip) return api.post<{ success: boolean; test_cases: ProblemTestCase[] }>(url, formData, multipart);
+
+        const uploadId = crypto.randomUUID().replace(/-/g, '');
+        const chunks = Math.ceil(zip.size / UPLOAD_CHUNK);
+        for (let i = 0; i < chunks; i++) {
+            const part = new FormData();
+            part.append('upload_id', uploadId);
+            part.append('index', String(i));
+            part.append('chunk', zip.slice(i * UPLOAD_CHUNK, (i + 1) * UPLOAD_CHUNK), 'chunk');
+            for (let attempt = 1; ; attempt++) {
+                try {
+                    await api.post(`${url}/chunk`, part, multipart);
+                    break;
+                } catch (err) {
+                    if (attempt >= 3) throw err;
+                }
+            }
+            onProgress?.(Math.round(((i + 1) * 100) / chunks));
+        }
+        const finish = new FormData();
+        for (const [k, v] of formData) if (!(v instanceof File)) finish.append(k, v);
+        finish.append('upload_id', uploadId);
+        finish.append('chunks', String(chunks));
+        finish.append('filename', zip.name);
+        return api.post<{ success: boolean; test_cases: ProblemTestCase[] }>(url, finish, multipart);
+    },
 
     deleteTestCase: (code: string, testCaseId: number) =>
         api.delete(`/admin/problem/${code}/data/testcase/${testCaseId}`),

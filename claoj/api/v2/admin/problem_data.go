@@ -417,7 +417,11 @@ func adminProblemDataUploadForm(c *gin.Context, problem models.Problem) {
 		})
 	case "batch":
 		var archive *utils.ProblemDataArchive
-		archive, err = archiveFromForm(form)
+		if id := c.PostForm("upload_id"); id != "" {
+			archive, err = archiveFromChunks(problem.Code, id, c.PostForm("chunks"), c.PostForm("filename"))
+		} else {
+			archive, err = archiveFromForm(form)
+		}
 		if err != nil {
 			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 			return

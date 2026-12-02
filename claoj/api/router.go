@@ -131,6 +131,7 @@ func NewRouter() *gin.Engine {
 			editor.POST("/admin/problem/:code/clone", auth.RequirePerm("judge.clone_problem"), v2.AdminProblemClone)
 			editor.GET("/admin/problem/:code/data", auth.RequireProblemEdit(), adminHandlers.AdminProblemData)
 			editor.POST("/admin/problem/:code/data", auth.RequireProblemEdit(), adminHandlers.AdminProblemDataUpload)
+			editor.POST("/admin/problem/:code/data/chunk", auth.RequireProblemEdit(), adminHandlers.AdminProblemDataChunk)
 			editor.DELETE("/admin/problem/:code/data/testcases", auth.RequireProblemEdit(), adminHandlers.AdminProblemDataDeleteAllTestCases)
 			editor.DELETE("/admin/problem/:code/data/testcase/:id", auth.RequireProblemEdit(), adminHandlers.AdminProblemDataDeleteTestCase)
 			editor.POST("/admin/problem/:code/pdf", auth.RequireProblemEdit(), adminHandlers.AdminProblemPdfUpload)

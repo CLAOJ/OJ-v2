@@ -98,7 +98,9 @@ export default function ProblemDataPage() {
 
     const uploadMutation = useMutation({
         mutationFn: (formData: FormData) =>
-            adminProblemDataApi.upload(code, formData),
+            adminProblemDataApi.upload(code, formData, (p) =>
+                toast.loading(`${t('problemData.uploading')} ${p}%`, { id: 'testdata-upload' })),
+        onSettled: () => toast.dismiss('testdata-upload'),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['problem-data', code] });
             setNewTestCase({ input: '', output: '' });
