@@ -50,6 +50,12 @@ func (c Compare50) Check(ctx context.Context, subsDir, archiveDir, outDir string
 	if err != nil {
 		return err
 	}
+	// A rerun reuses outDir: compare50 then asks to overwrite, reads EOF,
+	// prints "Quitting..." and exits 1; and with no pairs it writes nothing,
+	// so a stale results.json would be read as this run's.
+	if err := os.RemoveAll(absOut); err != nil {
+		return err
+	}
 	args := []string{"-m", "compare50"}
 	folders := 0
 	for _, e := range entries {
@@ -87,11 +93,13 @@ func (c Compare50) Check(ctx context.Context, subsDir, archiveDir, outDir string
 	// AI review settings (COMPARE50_LLM_*, incl. _LANGUAGE) reach compare50 through the inherited env.
 	args = append(args, "-o", absOut, "-n", strconv.Itoa(maxPairs))
 
-	// ponytail: buffers all of stderr; fine at compare50's output size.
+	// ponytail: buffers all output; fine at compare50's output size.
+	// stdout too: some of compare50's exit-1 paths only print there.
 	var stderr bytes.Buffer
 	cmd := exec.CommandContext(ctx, Compare50Python, args...)
 	cmd.Dir = subsDir
 	cmd.WaitDelay = 10 * time.Second
+	cmd.Stdout = &stderr
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
 		tail := stderr.Bytes()

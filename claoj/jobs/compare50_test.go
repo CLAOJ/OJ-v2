@@ -122,3 +122,23 @@ func indexOf(s []string, v string) int {
 	}
 	return -1
 }
+
+// A rerun must not trip compare50's "output exists" prompt (EOF -> exit 1).
+func TestCompare50Check_RerunClearsOutDir(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("sh fake")
+	}
+	dir := t.TempDir()
+	script := filepath.Join(dir, "fakepy.sh")
+	// Like compare50: refuse (stdout, exit 1) when -o already exists.
+	body := "#!/bin/sh\nwhile [ \"$1\" != -o ]; do shift; done\n[ -e \"$2\" ] && { echo Quitting...; exit 1; }\nmkdir \"$2\"\n"
+	require.NoError(t, os.WriteFile(script, []byte(body), 0o755))
+	old := Compare50Python
+	Compare50Python = script
+	t.Cleanup(func() { Compare50Python = old })
+
+	subsDir, out := filepath.Join(dir, "subs"), filepath.Join(dir, "out")
+	require.NoError(t, os.MkdirAll(filepath.Join(subsDir, "a"), 0o755))
+	require.NoError(t, Compare50{}.Check(context.Background(), subsDir, "", out))
+	require.NoError(t, Compare50{}.Check(context.Background(), subsDir, "", out))
+}
