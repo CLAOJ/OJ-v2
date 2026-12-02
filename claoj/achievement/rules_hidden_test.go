@@ -95,3 +95,31 @@ func TestRule_OneShot(t *testing.T) {
 	require.Equal(t, 0, try(mkProblem(t, database, true, false, 5, 19), "AC"))
 	require.Equal(t, 0, try(mkProblem(t, database, false, false, 5, 50), "AC"))
 }
+
+// Joined 2021-06-14 18:00 UTC = 15/06/2021 01:00 Vietnam time.
+func TestRule_Anniversary(t *testing.T) {
+	database := setupAchDB(t)
+	problem := mkProblem(t, database, true, false, 50, 100)
+	user := mkUser(t, database, false, false)
+	joinedAt(t, database, user, utc("2021-06-14 18:00:00"))
+	ac := func(at string) { addResult(t, database, user.ID, problem.ID, "AC", utc(at)) }
+
+	ac("2021-06-14 19:00:00") // the join day itself
+	require.Equal(t, 0, valueOf(t, database, user.ID, "anniversary"))
+
+	ac("2022-06-14 18:30:00") // 15/06/2022 01:30
+	ac("2022-06-15 03:00:00") // 15/06/2022 10:00, same anniversary
+	require.Equal(t, 1, valueOf(t, database, user.ID, "anniversary"))
+
+	ac("2023-06-15 17:30:00") // 16/06/2023 00:30, a day late
+	require.Equal(t, 1, valueOf(t, database, user.ID, "anniversary"))
+
+	ac("2024-06-14 20:00:00") // 15/06/2024 03:00
+	require.Equal(t, 2, valueOf(t, database, user.ID, "anniversary"))
+
+	require.NoError(t, Check(database, user.ID, EventAC{ProfileID: user.ID, ProblemID: problem.ID}, false))
+	var row models.UserAchievement
+	require.NoError(t, database.Where("user_id = ? AND achievement_id = ?", user.ID,
+		achievementByKey(t, database, "anniversary").ID).First(&row).Error)
+	require.Equal(t, 2, row.Level)
+}

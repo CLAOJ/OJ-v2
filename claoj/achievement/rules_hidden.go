@@ -86,3 +86,15 @@ func oneShotValue(db *gorm.DB, profileID uint, a models.Achievement, includeArch
 	}
 	return 1, nil
 }
+
+// anniversaryValue counts the later years in which the profile got an AC on
+// its join anniversary (same Vietnam-time month and day): one level each.
+func anniversaryValue(db *gorm.DB, profileID uint, a models.Achievement, includeArchived bool) (int, error) {
+	acDay, joinDay := vnDate(db, "js.date"), vnDate(db, "au.date_joined")
+	return scanInt(db, acQuery(db, profileID, includeArchived).
+		Select("COUNT(DISTINCT SUBSTR("+acDay+", 1, 4))").
+		Joins("JOIN judge_profile AS jpr ON jpr.id = js.user_id").
+		Joins("JOIN auth_user AS au ON au.id = jpr.user_id").
+		Where("SUBSTR(" + acDay + ", 6, 5) = SUBSTR(" + joinDay + ", 6, 5)").
+		Where("SUBSTR(" + acDay + ", 1, 4) > SUBSTR(" + joinDay + ", 1, 4)"))
+}

@@ -62,6 +62,7 @@ var builtinRules = []*rule{
 	{key: "night_owl", events: []string{"ac", "backfill"}, value: nightOwlValue},
 	{key: "unyielding", events: []string{"ac", "backfill"}, value: unyieldingValue},
 	{key: "one_shot", events: []string{"ac", "backfill"}, value: oneShotValue},
+	{key: "anniversary", events: []string{"ac", "backfill"}, value: anniversaryValue},
 	{key: LegacyKey, events: []string{"backfill"}, value: legacyValue},
 }
 
