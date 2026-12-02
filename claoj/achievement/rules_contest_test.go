@@ -94,7 +94,11 @@ func TestRule_CleanSweep(t *testing.T) {
 		user := mkUser(t, database, false, false)
 		part := join(t, database, c, user, end.Add(-3*time.Hour), 0)
 		contestSub(t, database, part, big, 100, "AC", at)
-		contestSub(t, database, part, small, smallPoints, "WA", at)
+		result := "WA"
+		if smallPoints == 50 {
+			result = "AC"
+		}
+		contestSub(t, database, part, small, smallPoints, result, at)
 		rate(t, database, part, 1, 1500, end)
 		return valueOf(t, database, user.ID, "clean_sweep")
 	}
@@ -211,4 +215,58 @@ func TestRule_ReverseSweep(t *testing.T) {
 	a, _ = sweepScene(t, database, "icpc",
 		sweepSub{"A", 1, 50, 10 * m}, sweepSub{"B", 1, 100, 10 * m}, sweepSub{"A", 2, 100, 20 * s})
 	require.Equal(t, 0, a, "only the default format is replayed")
+}
+
+// Review fix: times count from the contest start (as ParticipationStart does
+// without a time limit), not from when someone joined.
+func TestRule_ReverseSweep_LateJoinerCountsFromContestStart(t *testing.T) {
+	database := setupAchDB(t)
+	end := utc("2026-11-01 12:00:00")
+	start := end.Add(-3 * time.Hour)
+	c := mkContest(t, database, end, nil)
+	p1, p2 := mkContestProblem(t, database, c, 100), mkContestProblem(t, database, c, 100)
+	a, b := mkUser(t, database, false, false), mkUser(t, database, false, false)
+	pa := join(t, database, c, a, start, 0)
+	pb := join(t, database, c, b, start.Add(40*time.Minute), 0) // joined late
+	contestSub(t, database, pa, p1, 100, "AC", start.Add(50*time.Minute))
+	contestSub(t, database, pb, p1, 100, "AC", start.Add(60*time.Minute)) // tied, but later
+	contestSub(t, database, pa, p2, 50, "WA", end.Add(-20*time.Second))
+	rate(t, database, pa, 1, 1500, end)
+	rate(t, database, pb, 2, 1500, end)
+	require.Equal(t, 0, valueOf(t, database, a.ID, "reverse_sweep"), "A was ahead on time all along")
+}
+
+// Review fix: a participant left out of the rating is not someone to overtake.
+func TestRule_ReverseSweep_IgnoresUnratedParticipants(t *testing.T) {
+	database := setupAchDB(t)
+	end := utc("2026-11-01 12:00:00")
+	start := end.Add(-3 * time.Hour)
+	c := mkContest(t, database, end, nil)
+	p1, p2 := mkContestProblem(t, database, c, 100), mkContestProblem(t, database, c, 100)
+	a, b, strong := mkUser(t, database, false, false), mkUser(t, database, false, false), mkUser(t, database, false, false)
+	pa, pb, ps := join(t, database, c, a, start, 0), join(t, database, c, b, start, 0), join(t, database, c, strong, start, 0)
+	contestSub(t, database, ps, p1, 100, "AC", start.Add(10*time.Minute))
+	contestSub(t, database, ps, p2, 100, "AC", start.Add(20*time.Minute))
+	contestSub(t, database, pa, p1, 100, "AC", start.Add(30*time.Minute))
+	contestSub(t, database, pb, p1, 50, "WA", start.Add(40*time.Minute))
+	contestSub(t, database, pa, p2, 50, "WA", end.Add(-20*time.Second))
+	rate(t, database, pa, 1, 1500, end) // the strong one is unrated
+	rate(t, database, pb, 2, 1500, end)
+	require.Equal(t, 0, valueOf(t, database, a.ID, "reverse_sweep"))
+}
+
+// Review fix: v2 can store contest-submission points on the problem's own
+// scale; an AC is full marks whatever the scale.
+func TestRule_FullMarksByAC_NotPointsScale(t *testing.T) {
+	database := setupAchDB(t)
+	end := utc("2026-11-01 12:00:00")
+	start := end.Add(-3 * time.Hour)
+	c := mkContest(t, database, end, nil)
+	cp := mkContestProblem(t, database, c, 100)
+	user := mkUser(t, database, false, false)
+	part := join(t, database, c, user, start, 0)
+	contestSub(t, database, part, cp, 50, "AC", start.Add(time.Minute)) // problem worth 50, contest 100
+	rate(t, database, part, 1, 1500, end)
+	require.Equal(t, 1, valueOf(t, database, user.ID, "clean_sweep"))
+	require.Equal(t, 1, valueOf(t, database, user.ID, "first_to_solve"))
 }
