@@ -334,24 +334,6 @@ export default function SubmissionPageContent({ params, initial }: { params: Pro
                             </span>
                         </div>
 
-                        {sub.error && (
-                            <div className={cn(
-                                'rounded-xl border text-sm',
-                                sub.status === 'CE'
-                                    ? 'bg-destructive/10 border-destructive/20 text-destructive'
-                                    : 'bg-amber-500/10 border-amber-500/20 text-amber-600 dark:text-amber-400'
-                            )}>
-                                <div className="flex items-center gap-2 px-4 pt-3 font-semibold">
-                                    <AlertCircle size={16} className="shrink-0" />
-                                    {sub.status === 'CE' ? t('compilationError') : t('compilationWarnings')}
-                                </div>
-                                {/* No wrapping: gcc's ^~~~ markers must stay under the code line. */}
-                                <pre className="overflow-x-auto max-h-96 px-4 pb-3 pt-2 font-mono text-xs leading-relaxed whitespace-pre">
-                                    {stripAnsi(sub.error)}
-                                </pre>
-                            </div>
-                        )}
-
                         {rejudgeError && (
                             <div className="p-4 rounded-xl bg-destructive/10 border border-destructive/20 text-destructive text-sm">
                                 {rejudgeError}
@@ -517,9 +499,27 @@ export default function SubmissionPageContent({ params, initial }: { params: Pro
                         )}
                     </div>
 
+                    {sub.error && (
+                        <div className={cn(
+                            'rounded-md border text-sm',
+                            sub.status === 'CE'
+                                ? 'bg-destructive/10 border-destructive/20 text-destructive'
+                                : 'bg-amber-500/10 border-amber-500/20 text-amber-600 dark:text-amber-400'
+                        )}>
+                            <div className="flex items-center gap-2 px-4 pt-3 font-semibold">
+                                <AlertCircle size={16} className="shrink-0" />
+                                {sub.status === 'CE' ? t('compilationError') : t('compilationWarnings')}
+                            </div>
+                            {/* No wrapping: gcc's ^~~~ markers must stay under the code line. */}
+                            <pre className="overflow-x-auto max-h-[32rem] px-4 pb-3 pt-2 font-mono text-xs leading-relaxed whitespace-pre">
+                                {stripAnsi(sub.error)}
+                            </pre>
+                        </div>
+                    )}
+
                     {sub.test_cases.length > 0 ? (
                         <TestCaseResults testCases={sub.test_cases} />
-                    ) : (
+                    ) : sub.status === 'CE' && sub.error ? null : (
                         <div className="p-4 rounded-md border bg-card text-center">
                             <Cpu size={40} className="mx-auto text-muted-foreground mb-4" />
                             <p className="text-muted-foreground font-medium">{t('noTestCaseResults')}</p>
