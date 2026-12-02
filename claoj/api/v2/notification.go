@@ -51,6 +51,9 @@ func NotificationList(c *gin.Context) {
 	} else if readFilter == "false" {
 		query = query.Where("`read` = ?", false)
 	}
+	if t := c.Query("type"); t != "" {
+		query = query.Where("type = ?", t)
+	}
 
 	query.Model(&models.Notification{}).Count(&total)
 	query.Order("created_at DESC").Offset(offset).Limit(pageSize).Find(&notifications)

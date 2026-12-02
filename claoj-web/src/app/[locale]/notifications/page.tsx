@@ -52,6 +52,8 @@ export default function NotificationsPage() {
             let url = `/notifications?page=${page}&page_size=${pageSize}`;
             if (filter === 'unread') {
                 url += '&read=false';
+            } else if (filter !== 'all') {
+                url += `&type=${filter}`;
             }
             const res = await api.get(url);
             return res.data;
