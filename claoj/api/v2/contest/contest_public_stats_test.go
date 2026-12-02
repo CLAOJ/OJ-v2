@@ -67,3 +67,25 @@ func TestContestPublicStats_RunningContestWithheldUntilEnd(t *testing.T) {
 	problems := body["problems"].([]any)
 	require.Equal(t, "secret", problems[0].(map[string]any)["problem_code"], "ended contests show everything")
 }
+
+// An ended contest with no submissions must still return arrays, not null:
+// the stats page calls .map on every list.
+func TestContestPublicStats_EmptyListsAreArrays(t *testing.T) {
+	setupParticipationDB(t)
+	require.NoError(t, db.DB.AutoMigrate(&models.ProblemGroup{}, &models.Problem{}, &models.ContestSubmission{}))
+	require.NoError(t, db.DB.Migrator().DropTable(&models.ContestProblem{}))
+	require.NoError(t, db.DB.Migrator().CreateTable(&models.ContestProblem{}))
+	createParticipationContest(t, "empty", "E", time.Now().Add(-2*time.Hour), time.Now().Add(-time.Hour))
+
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	r.GET("/contest/:key/stats/public", ContestPublicStats)
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/contest/empty/stats/public", nil))
+
+	var body map[string]any
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body), w.Body.String())
+	for _, k := range []string{"problems", "languages", "score_distribution"} {
+		require.IsType(t, []any{}, body[k], "%s: %s", k, w.Body.String())
+	}
+}

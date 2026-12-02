@@ -236,7 +236,7 @@ func ContestPublicStats(c *gin.Context) {
 		ACRate       string `json:"ac_rate"`
 	}
 
-	var problemStats []ProblemSubmissionStats
+	problemStats := []ProblemSubmissionStats{} // [] not null: the page .maps it
 	db.DB.Raw(`
 		SELECT p.code as problem_code, p.name as problem_name, cp.` + "`order`" + ` as problem_order,
 		       COUNT(cs.submission_id) as total,
@@ -277,7 +277,7 @@ func ContestPublicStats(c *gin.Context) {
 		Count    int64  `json:"count"`
 	}
 
-	var languageStats []LanguageStats
+	languageStats := []LanguageStats{}
 	db.DB.Raw(`
 		SELECT l.name as language, COUNT(cs.submission_id) as count
 		FROM judge_contestsubmission cs
@@ -307,7 +307,7 @@ func ContestPublicStats(c *gin.Context) {
 		Count      int64  `json:"count"`
 	}
 
-	var scoreDist []ScoreDistribution
+	scoreDist := []ScoreDistribution{}
 	db.DB.Raw(`
 		SELECT
 			CASE
