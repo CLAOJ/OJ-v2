@@ -821,7 +821,7 @@
     "contributionShort": "Contr.",
     "solvedCount": "Solved Count",
     "ratingRank": "Rating Rank",
-    "joinedOn": "Joined {date}",
+    "joinedOn": "Member since {date}",
     "seenAt": "Seen {time}",
     "solvedProblems": "Solved Problems",
     "ratingHistory": "Rating History",

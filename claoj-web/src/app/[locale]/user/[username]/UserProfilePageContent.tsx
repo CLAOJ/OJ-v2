@@ -319,7 +319,7 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
                 <div className="bg-muted/30 border border-dashed rounded-md p-6 space-y-4 text-sm">
                     <div className="flex items-center gap-3 text-muted-foreground">
                         <Calendar size={16} />
-                        <span>{t('joinedOn', { date: dayjs(user.date_joined).format('MMM YYYY') })}</span>
+                        <span>{t('joinedOn', { date: dayjs(user.date_joined).format('L') })}</span>
                     </div>
                     <div className="flex items-center gap-3 text-muted-foreground">
                         <Clock size={16} />
