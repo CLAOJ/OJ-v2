@@ -27,6 +27,7 @@ func setupAchDB(t *testing.T) *gorm.DB {
 		&models.Rating{}, &models.UserStreak{}, &models.Notification{},
 		&models.Organization{}, &models.DjangoContentType{}, &models.AuthPermission{},
 		&models.Achievement{}, &models.UserAchievement{}, &models.FeaturedAchievement{}, &models.MiscConfig{}, &models.Language{},
+		&models.ContestProblem{}, &models.ContestSubmission{},
 	))
 	require.NoError(t, Seed(database))
 	return database
