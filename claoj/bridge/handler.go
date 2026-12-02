@@ -270,18 +270,18 @@ func onGradingEnd(subID uint) error {
 
 	// Recompute contest participation if this was a contest submission.
 	var cSub models.ContestSubmission
-	if err := db.DB.Preload("Participation.Contest").Preload("Problem").Where("submission_id = ?", subID).First(&cSub).Error; err == nil {
+	if err := db.DB.Preload("Participation.Contest").Where("submission_id = ?", subID).First(&cSub).Error; err == nil {
 		// Contest points scale to the contest problem's points/partial (DMOJ),
 		// not the archive problem's - otherwise a 100-pt contest problem scores 1.5.
-		cp := cSub.Problem
-		cSub.Points = 0
-		if total > 0 {
-			cSub.Points = pts / total * float64(cp.Points)
+		// Loaded by id, not Preload("Problem"): ContestProblem has its own
+		// problem_id column, so GORM resolves that association the wrong way
+		// round and returns an empty row (points 0).
+		var cp models.ContestProblem
+		if err := db.DB.First(&cp, cSub.ProblemID).Error; err != nil {
+			return fmt.Errorf("bridge: sub %d: load contest problem %d: %w", subID, cSub.ProblemID, err)
 		}
-		if !cp.Partial && cSub.Points != float64(cp.Points) {
-			cSub.Points = 0
-		}
-		db.DB.Save(&cSub)
+		cSub.Points = contestPoints(pts, total, cp)
+		db.DB.Model(&models.ContestSubmission{}).Where("id = ?", cSub.ID).Update("points", cSub.Points)
 		cf := contest_format.GetFormat(cSub.Participation.Contest.FormatName, &cSub.Participation.Contest, cSub.Participation.Contest.FormatConfig)
 		if err := cf.UpdateParticipation(&cSub.Participation); err != nil {
 			log.Printf("bridge: sub %d: update contest participation: %v", subID, err)
@@ -462,4 +462,17 @@ func afterAccepted(sub *models.Submission) {
 	}
 	// Last: the burst flag only observes, and a failure must not affect grading.
 	burst.MaybeEnqueue(db.DB, sub, time.Now())
+}
+
+// contestPoints scales a graded submission to the contest problem's points;
+// a non-partial contest problem gives all or nothing.
+func contestPoints(casePts, caseTotal float64, cp models.ContestProblem) float64 {
+	pts := 0.0
+	if caseTotal > 0 {
+		pts = casePts / caseTotal * float64(cp.Points)
+	}
+	if !cp.Partial && pts != float64(cp.Points) {
+		return 0
+	}
+	return pts
 }
