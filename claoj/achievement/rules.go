@@ -59,6 +59,8 @@ var builtinRules = []*rule{
 	{key: "podium", events: []string{"rated", "backfill"}, value: podiumValue},
 	{prefix: "tier:", events: []string{"rated", "backfill"}, value: tierValue},
 	{key: "untouched", events: []string{"ac", "backfill"}, value: untouchedValue},
+	{key: "night_owl", events: []string{"ac", "backfill"}, value: nightOwlValue},
+	{key: "unyielding", events: []string{"ac", "backfill"}, value: unyieldingValue},
 	{key: LegacyKey, events: []string{"backfill"}, value: legacyValue},
 }
 

@@ -83,7 +83,8 @@ func countsUserACs(a models.Achievement) bool {
 		return false
 	}
 	switch a.Key {
-	case "solver", "polyglot", "pioneer", "first_blood", "comeback", "untouched":
+	case "solver", "polyglot", "pioneer", "first_blood", "comeback", "untouched",
+		"night_owl", "unyielding":
 		return true
 	}
 	return strings.HasPrefix(a.Key, "specialist:") || strings.HasPrefix(a.Key, "tag_master:")
