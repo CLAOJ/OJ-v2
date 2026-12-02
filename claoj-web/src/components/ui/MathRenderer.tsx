@@ -11,7 +11,8 @@ import { useTranslations } from 'next-intl';
 import { Check, Copy } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
-import { normalizeDmojMarkdown, markdownSanitizeSchema } from '@/lib/markdown';
+import { normalizeDmojMarkdown } from '@/lib/markdown';
+import { markdownSanitizeSchema } from '@/lib/markdownSanitize';
 
 interface MathRendererProps {
     content: string;

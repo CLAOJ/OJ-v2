@@ -152,7 +152,7 @@ func TestContestAnnouncementAdminRoundTrip(t *testing.T) {
 	})
 }
 
-func TestContestAnnouncementDescriptionIsSanitized(t *testing.T) {
+func TestContestAnnouncementDescriptionKeepsMarkdown(t *testing.T) {
 	root, _, _ := setupSmallGapsDB(t)
 	contest := models.Contest{Key: "san", Name: "San"}
 	require.NoError(t, db.DB.Omit(clause.Associations).Create(&contest).Error)
@@ -162,16 +162,17 @@ func TestContestAnnouncementDescriptionIsSanitized(t *testing.T) {
 	updateRouter := announcementRouter(root.ID, http.MethodPatch, base+"/:id", AdminContestAnnouncementUpdate)
 
 	w := doRequest(createRouter, http.MethodPost, "/admin/contest/san/announcements",
-		`{"title":"Tên","description":"<script>alert(1)</script><p>an toàn</p>"}`)
+		`{"title":"Tên","description":"$1 \\le n < 2$ & x"}`)
 	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
 
 	var got models.ContestAnnouncement
 	require.NoError(t, db.DB.Where("contest_id = ?", contest.ID).First(&got).Error)
-	require.Equal(t, "<p>an toàn</p>", got.Description)
+	// Stored as written; raw HTML is sanitized where it is rendered.
+	require.Equal(t, `$1 \le n < 2$ & x`, got.Description)
 
 	w = doRequest(updateRouter, http.MethodPatch, "/admin/contest/san/announcements/"+strconv.Itoa(int(got.ID)),
-		`{"title":"Tên","description":"<script>alert(2)</script>mới"}`)
+		`{"title":"Tên","description":"  $a<b$ mới\n"}`)
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	require.NoError(t, db.DB.First(&got, got.ID).Error)
-	require.Equal(t, "mới", got.Description)
+	require.Equal(t, "$a<b$ mới", got.Description)
 }

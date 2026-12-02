@@ -136,7 +136,7 @@ func TestProblemTranslationAdminRoundTrip(t *testing.T) {
 	})
 }
 
-func TestProblemTranslationDescriptionIsSanitized(t *testing.T) {
+func TestProblemTranslationDescriptionKeepsMarkdown(t *testing.T) {
 	root, _, _ := setupSmallGapsDB(t)
 	p := models.Problem{Code: "san", Name: "San"}
 	require.NoError(t, db.DB.Omit(clause.Associations).Create(&p).Error)
@@ -146,16 +146,17 @@ func TestProblemTranslationDescriptionIsSanitized(t *testing.T) {
 	updateRouter := translationRouter(root.ID, http.MethodPatch, base+"/:id", ProblemTranslationUpdate)
 
 	w := doRequest(createRouter, http.MethodPost, "/admin/problem/san/translations",
-		`{"language":"vi","name":"Tên","description":"<script>alert(1)</script><p>an toàn</p>"}`)
+		`{"language":"vi","name":"Tên","description":"$1 \\le n < 2$ & x"}`)
 	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
 
 	var got models.ProblemTranslation
 	require.NoError(t, db.DB.Where("problem_id = ? AND language = ?", p.ID, "vi").First(&got).Error)
-	require.Equal(t, "<p>an toàn</p>", got.Description)
+	// Stored as written; raw HTML is sanitized where it is rendered.
+	require.Equal(t, `$1 \le n < 2$ & x`, got.Description)
 
 	w = doRequest(updateRouter, http.MethodPatch, "/admin/problem/san/translations/"+strconv.Itoa(int(got.ID)),
-		`{"language":"vi","name":"Tên","description":"<script>alert(2)</script>mới"}`)
+		`{"language":"vi","name":"Tên","description":"  $a<b$ mới\n"}`)
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	require.NoError(t, db.DB.First(&got, got.ID).Error)
-	require.Equal(t, "mới", got.Description)
+	require.Equal(t, "$a<b$ mới", got.Description)
 }
