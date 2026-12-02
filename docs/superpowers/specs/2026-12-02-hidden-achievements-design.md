@@ -35,7 +35,7 @@ UTC; "Vietnam time" = UTC+7.
 
 | Key | Name (vi / en) | Rule | Events |
 |---|---|---|---|
-| `reverse_sweep` | Ngược dòng phút cuối / Reverse Sweep | Rank 1 (`judge_rating.rank = 1`) in a rated `default`-format contest; the participation's last score-raising contest submission was made in the final 60 s of the participant's window; and in the standings replayed just before that submission, someone was ranked strictly above them. | rated, backfill |
+| `reverse_sweep` | Lật kèo / Reverse Sweep | Rank 1 (`judge_rating.rank = 1`) in a rated `default`-format contest; the participation's last score-raising contest submission was made in the final 60 s of the participant's window; and in the standings replayed just before that submission, someone was ranked strictly above them. | rated, backfill |
 | `finishing_blow` | Đòn kết liễu / Finishing Blow | A live participation in a rated contest has a contest submission with result AC made in the final 60 s of the participant's window. | rated, backfill |
 | `night_owl` | Cú đêm / Night Owl | An AC submitted between 02:00 and 03:59:59 Vietnam time. | ac, backfill |
 | `one_shot` | Bách phát bách trúng / One Shot | On a public, non-org-private problem with `ac_rate < 10` and `user_count >= 20`, the user's first non-CE submission is AC. | ac, backfill |
