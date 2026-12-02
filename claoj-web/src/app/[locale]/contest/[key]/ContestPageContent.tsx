@@ -222,7 +222,7 @@ export default function ContestPageContent({ params, initial }: { params: Promis
     const isRunning = dayjs().isAfter(contest.start_time) && dayjs().isBefore(contest.end_time);
     const isPast = dayjs().isAfter(contest.end_time);
     const limitSeconds = contestTimeLimitSeconds(contest.time_limit);
-    const totalAc = ranking ? countTotalAc(ranking.rankings, ranking.problems) : [];
+    const totalAc = ranking ? countTotalAc(ranking.rankings.filter(r => !r.is_disqualified), ranking.problems) : [];
 
     const downloadScoreboardCsv = () => {
         if (!ranking) return;
@@ -648,10 +648,11 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                                 </thead>
                                 <tbody className="divide-y divide-muted/50">
                                     {ranking?.rankings.map((row, rowIndex) => (
-                                        <tr key={row.participation_id ?? `${row.username}-${rowIndex}`} className="hover:bg-muted/5 transition-colors">
+                                        <tr key={row.participation_id ?? `${row.username}-${rowIndex}`} className={cn("hover:bg-muted/5 transition-colors", row.is_disqualified && "bg-destructive/5 opacity-70")}>
                                             <td className="px-10 py-8 text-center">
                                                 <span className={cn(
                                                     "inline-flex items-center justify-center w-9 h-9 rounded-xl font-medium text-sm",
+                                                    row.is_disqualified ? "bg-muted text-muted-foreground" :
                                                     row.rank === 1 ? "bg-amber-700 text-white" :
                                                         row.rank === 2 ? "bg-zinc-400 text-white" :
                                                             row.rank === 3 ? "bg-orange-600 text-white" :
@@ -663,11 +664,14 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                                             <td className="px-8 py-8">
                                                 <div className="flex flex-col gap-0.5">
                                                     <div className="flex items-center gap-2">
-                                                        <Link href={`/user/${row.username}`} className={cn("font-medium text-base hover:underline", getRankColor(row.rating))}>
+                                                        <Link href={`/user/${row.username}`} className={cn("font-medium text-base hover:underline", getRankColor(row.rating), row.is_disqualified && "line-through")}>
                                                             {row.username}
                                                         </Link>
                                                         {row.is_virtual && (
                                                             <Badge variant="outline" className="text-xs h-4">{t('virtual')}</Badge>
+                                                        )}
+                                                        {row.is_disqualified && (
+                                                            <Badge variant="destructive" className="text-xs h-4">{t('disqualified')}</Badge>
                                                         )}
                                                     </div>
                                                     {showNames && row.display_name && row.display_name !== row.username && (
@@ -703,7 +707,7 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                                                     )}
                                                 </div>
                                             </td>
-                                            <td className="px-8 py-8 text-center font-semibold text-primary text-xl tracking-tighter">
+                                            <td className={cn("px-8 py-8 text-center font-semibold text-xl tracking-tighter", row.is_disqualified ? "text-muted-foreground line-through" : "text-primary")}>
                                                 {formatPts(row.score)}
                                             </td>
                                             {row.breakdown.map((b, i) => {
@@ -825,7 +829,7 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                                 </thead>
                                 <tbody className="divide-y divide-muted/50">
                                     {participations?.results.map((row, index) => (
-                                        <tr key={`${row.user}-${index}`} className="hover:bg-muted/5 transition-colors">
+                                        <tr key={`${row.user}-${index}`} className={cn("hover:bg-muted/5 transition-colors", row.is_disqualified && "bg-destructive/5 opacity-70")}>
                                             <td className="px-8 py-4 text-center text-xs font-medium text-muted-foreground">
                                                 {(participationPage - 1) * PARTICIPATION_PAGE_SIZE + index + 1}
                                             </td>

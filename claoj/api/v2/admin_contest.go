@@ -3,11 +3,13 @@ package v2
 import (
 	"errors"
 	"gorm.io/gorm"
+	"log"
 	"net/http"
 	"strings"
 	"time"
 
 	"github.com/CLAOJ/claoj/auth"
+	"github.com/CLAOJ/claoj/cache"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/jobs"
 	"github.com/CLAOJ/claoj/models"
@@ -667,6 +669,15 @@ func AdminContestClone(c *gin.Context) {
 	})
 }
 
+// notifyContestUpdate tells open contest pages to refetch the scoreboard and
+// participant list (same "update" event bridge.PostEvent sends after grading;
+// bridge imports this package, so publish through cache directly).
+func notifyContestUpdate(key string) {
+	if err := cache.Publish("contest_"+key, `{"type":"update"}`); err != nil {
+		log.Printf("contest %s: publish update: %v", key, err)
+	}
+}
+
 // AdminContestParticipationDisqualify - POST /api/v2/admin/contest/:key/participation/:id/disqualify
 func AdminContestParticipationDisqualify(c *gin.Context) {
 	key := c.Param("key")
@@ -694,6 +705,7 @@ func AdminContestParticipationDisqualify(c *gin.Context) {
 		return
 	}
 
+	notifyContestUpdate(key)
 	c.JSON(http.StatusOK, gin.H{
 		"message": "participation disqualified",
 		"participation": gin.H{
@@ -730,6 +742,7 @@ func AdminContestParticipationUndisqualify(c *gin.Context) {
 		return
 	}
 
+	notifyContestUpdate(key)
 	c.JSON(http.StatusOK, gin.H{
 		"message": "participation undisqualified",
 		"participation": gin.H{

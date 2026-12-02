@@ -95,7 +95,8 @@ func ParticipationList(c *gin.Context) {
 	if err := base.Session(&gorm.Session{}).
 		Select("judge_contestparticipation.*, judge_contest.`key` as contest_key, " +
 			"auth_user.username AS username, judge_profile.username_display_override AS display_name").
-		Order("judge_contestparticipation.score DESC, judge_contestparticipation.cumtime ASC, judge_contestparticipation.id ASC").
+		// Disqualified rows go last, as on the scoreboard.
+		Order("judge_contestparticipation.is_disqualified ASC, judge_contestparticipation.score DESC,judge_contestparticipation.cumtime ASC, judge_contestparticipation.id ASC").
 		Offset((page - 1) * pageSize).
 		Limit(pageSize).
 		Find(&rows).Error; err != nil {
