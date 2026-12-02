@@ -704,7 +704,7 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                                                 </div>
                                             </td>
                                             <td className="px-8 py-8 text-center font-semibold text-primary text-xl tracking-tighter">
-                                                {row.score}
+                                                {+Number(row.score).toFixed(2)}
                                             </td>
                                             {row.breakdown.map((b, i) => {
                                             const problemCode = ranking?.problems[i]?.code;
@@ -727,10 +727,10 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                                                                     href={`/contest/${key}/rank/${problemCode}`}
                                                                     className={scoreClass}
                                                                 >
-                                                                    {b.points}
+                                                                    {+Number(b.points).toFixed(2)}
                                                                 </Link>
                                                             ) : (
-                                                                <div className={scoreClass}>{b.points}</div>
+                                                                <div className={scoreClass}>{+Number(b.points).toFixed(2)}</div>
                                                             )}
                                                             <div className="text-xs text-muted-foreground font-medium opacity-50">
                                                                 {b.time != null ? formatClock(b.time) : '-'}
@@ -845,7 +845,7 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                                                 </div>
                                             </td>
                                             <td className="px-6 py-4 text-center font-semibold text-primary">
-                                                {row.score}
+                                                {+Number(row.score).toFixed(2)}
                                             </td>
                                             <td className="px-6 py-4 text-center font-mono text-xs text-muted-foreground">
                                                 {formatClock(row.cumtime)}

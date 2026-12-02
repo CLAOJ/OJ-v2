@@ -270,8 +270,17 @@ func onGradingEnd(subID uint) error {
 
 	// Recompute contest participation if this was a contest submission.
 	var cSub models.ContestSubmission
-	if err := db.DB.Preload("Participation.Contest").Where("submission_id = ?", subID).First(&cSub).Error; err == nil {
-		cSub.Points = finalPts
+	if err := db.DB.Preload("Participation.Contest").Preload("Problem").Where("submission_id = ?", subID).First(&cSub).Error; err == nil {
+		// Contest points scale to the contest problem's points/partial (DMOJ),
+		// not the archive problem's - otherwise a 100-pt contest problem scores 1.5.
+		cp := cSub.Problem
+		cSub.Points = 0
+		if total > 0 {
+			cSub.Points = pts / total * float64(cp.Points)
+		}
+		if !cp.Partial && cSub.Points != float64(cp.Points) {
+			cSub.Points = 0
+		}
 		db.DB.Save(&cSub)
 		cf := contest_format.GetFormat(cSub.Participation.Contest.FormatName, &cSub.Participation.Contest, cSub.Participation.Contest.FormatConfig)
 		if err := cf.UpdateParticipation(&cSub.Participation); err != nil {
