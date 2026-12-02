@@ -75,3 +75,23 @@ func TestRule_Unyielding(t *testing.T) {
 	require.Equal(t, 0, valueOf(t, database, fight(49).ID, "unyielding"))
 	require.Equal(t, 1, valueOf(t, database, fight(50).ID, "unyielding"))
 }
+
+func TestRule_OneShot(t *testing.T) {
+	database := setupAchDB(t)
+	at := utc("2026-11-01 00:00:00")
+	try := func(problem models.Problem, results ...string) int {
+		user := mkUser(t, database, false, false)
+		for i, r := range results {
+			addResult(t, database, user.ID, problem.ID, r, at.Add(time.Duration(i)*time.Minute))
+		}
+		return valueOf(t, database, user.ID, "one_shot")
+	}
+	hard := func() models.Problem { return mkProblem(t, database, true, false, 9.9, 20) }
+
+	require.Equal(t, 1, try(hard(), "AC"))
+	require.Equal(t, 0, try(hard(), "WA", "AC"))
+	require.Equal(t, 1, try(hard(), "CE", "AC"), "a compile error is not a try")
+	require.Equal(t, 0, try(mkProblem(t, database, true, false, 10, 20), "AC"))
+	require.Equal(t, 0, try(mkProblem(t, database, true, false, 5, 19), "AC"))
+	require.Equal(t, 0, try(mkProblem(t, database, false, false, 5, 50), "AC"))
+}

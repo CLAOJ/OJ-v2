@@ -62,3 +62,27 @@ func unyieldingValue(db *gorm.DB, profileID uint, a models.Achievement, includeA
 	}
 	return 1, nil
 }
+
+// oneShotSQL: an AC on a hard public problem with no earlier non-CE try.
+const oneShotSQL = `
+SELECT COUNT(*) FROM judge_submission f
+JOIN judge_problem jp ON jp.id = f.problem_id
+WHERE f.user_id = ? AND f.result = 'AC' %[1]s
+  AND jp.is_public = 1 AND jp.is_organization_private = 0
+  AND jp.ac_rate < 10 AND jp.user_count >= 20
+  AND NOT EXISTS (SELECT 1 FROM judge_submission e
+       WHERE e.user_id = f.user_id AND e.problem_id = f.problem_id
+         AND (e.result IS NULL OR e.result <> 'CE') %[2]s
+         AND (e.date < f.date OR (e.date = f.date AND e.id < f.id)))`
+
+func oneShotValue(db *gorm.DB, profileID uint, a models.Achievement, includeArchived bool) (int, error) {
+	fa, ea := "AND f.is_archived = 0", "AND e.is_archived = 0"
+	if includeArchived {
+		fa, ea = "", ""
+	}
+	n, err := scanInt(db, db.Raw(fmt.Sprintf(oneShotSQL, fa, ea), profileID))
+	if err != nil || n == 0 {
+		return 0, err
+	}
+	return 1, nil
+}
