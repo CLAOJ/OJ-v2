@@ -39,8 +39,8 @@ func TestUserAchievements_HidesUnstartedTypes(t *testing.T) {
 
 	var hidden int64
 	require.NoError(t, db.DB.Model(&models.Achievement{}).
-		Where("active = ? AND hidden = ? AND `key` NOT IN ?", true, true,
-			[]string{achievement.LegacyKey, "tag_master:" + strconv.Itoa(int(other.ID))}).
+		Where("active = ? AND hidden = ? AND `key` <> ? AND `key` NOT LIKE ?", true, true,
+			achievement.LegacyKey, "tag_master:%").
 		Where("id NOT IN (?)", db.DB.Model(&models.UserAchievement{}).
 			Select("achievement_id").Where("user_id = ?", profile.ID)).
 		Count(&hidden).Error)

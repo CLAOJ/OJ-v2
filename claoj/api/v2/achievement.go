@@ -223,7 +223,11 @@ func UserAchievements(c *gin.Context) {
 			continue // category not started yet: out of view, not a hidden slot
 		}
 		if a.Hidden && !ownedRow {
-			hiddenRemaining++
+			// Bậc thầy is Chuyên gia's known last step, not a secret: counting
+			// it would make the hidden total track categories started.
+			if !strings.HasPrefix(a.Key, "tag_master:") {
+				hiddenRemaining++
+			}
 			continue
 		}
 		var pointer *models.UserAchievement
