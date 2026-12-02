@@ -13,6 +13,7 @@ import { useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { normalizeDmojMarkdown } from '@/lib/markdown';
 import { markdownSanitizeSchema } from '@/lib/markdownSanitize';
+import { MarkdownImage } from '@/components/common/markdownImage';
 
 interface MathRendererProps {
     content: string;
@@ -78,7 +79,9 @@ export default function MathRenderer({ content, className, copyable = false }: M
                 // setters/admins, but rehype-sanitize still strips scripts/handlers
                 // (the API stores markdown unsanitized).
                 rehypePlugins={[rehypeRaw, [rehypeSanitize, markdownSanitizeSchema], rehypeKatex]}
-                components={copyable ? { pre: ({ children }) => <CopyablePre>{children}</CopyablePre> } : undefined}
+                components={copyable
+                    ? { img: MarkdownImage, pre: ({ children }) => <CopyablePre>{children}</CopyablePre> }
+                    : { img: MarkdownImage }}
             >
                 {normalizeDmojMarkdown(content)}
             </ReactMarkdown>
