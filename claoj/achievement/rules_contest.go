@@ -96,22 +96,21 @@ func cleanSweepValue(db *gorm.DB, profileID uint, a models.Achievement, _ bool) 
 		if err != nil || len(cps) == 0 {
 			return false, err
 		}
-		var best []struct {
-			ProblemID uint
-			Points    float64
-		}
-		if err := db.Table("judge_contestsubmission").
-			Select("problem_id, MAX(points) AS points").
-			Where("participation_id = ?", p.ParticipationID).
-			Group("problem_id").Scan(&best).Error; err != nil {
+		// An AC is full marks: v2 can store contest-submission points on the
+		// problem's own scale, so points can't be compared with cp.Points.
+		var solved []uint
+		if err := db.Table("judge_contestsubmission AS cs").
+			Joins("JOIN judge_submission AS s ON s.id = cs.submission_id").
+			Where("cs.participation_id = ? AND s.result = ?", p.ParticipationID, "AC").
+			Distinct().Pluck("cs.problem_id", &solved).Error; err != nil {
 			return false, err
 		}
-		got := map[uint]float64{}
-		for _, b := range best {
-			got[b.ProblemID] = b.Points
+		got := map[uint]bool{}
+		for _, id := range solved {
+			got[id] = true
 		}
 		for _, cp := range cps {
-			if got[cp.ID] < float64(cp.Points) {
+			if !got[cp.ID] {
 				return false, nil
 			}
 		}
@@ -130,7 +129,7 @@ func firstToSolveValue(db *gorm.DB, profileID uint, a models.Achievement, _ bool
 			if err := db.Table("judge_contestsubmission AS cs").
 				Joins("JOIN judge_submission AS s ON s.id = cs.submission_id").
 				Joins("JOIN judge_contestparticipation AS pp ON pp.id = cs.participation_id").
-				Where("cs.problem_id = ? AND cs.points >= ?", cp.ID, cp.Points).
+				Where("cs.problem_id = ? AND s.result = ?", cp.ID, "AC").
 				Where("pp.virtual = 0 AND pp.is_disqualified = 0").
 				Order("s.date ASC, s.id ASC").Limit(1).
 				Pluck("cs.participation_id", &first).Error; err != nil {
@@ -164,6 +163,8 @@ type contestSubRow struct {
 	Points          float64
 	Date            time.Time
 	Start           time.Time
+	ContestStart    time.Time
+	TimeLimit       *int64
 }
 
 // reverseSweepValue: rank 1 in a rated default-format contest, won by a
@@ -199,15 +200,20 @@ func reverseSweepValue(db *gorm.DB, profileID uint, a models.Achievement, _ bool
 // replayAbove rebuilds the default-format standings from the contest
 // submissions made before `before` (as contest_format/default.go scores:
 // best points per problem; cumtime = sum of the latest submission time per
-// scored problem since the participant's start) and reports whether a live
-// participant other than winnerPart was ranked above it.
+// scored problem since the participant's start, per ParticipationStart) and
+// reports whether another rated live participant was ranked above winnerPart.
 func replayAbove(db *gorm.DB, contestID, winnerPart uint, before time.Time) (bool, error) {
 	var rows []contestSubRow
 	if err := db.Table("judge_contestsubmission AS cs").
 		Select("cs.participation_id AS participation_id, cs.problem_id AS problem_id, "+
-			"cs.points AS points, s.date AS date, pp.start AS start").
+			"cs.points AS points, s.date AS date, "+
+			"pp.start AS start, c.start_time AS contest_start, c.time_limit AS time_limit").
 		Joins("JOIN judge_submission AS s ON s.id = cs.submission_id").
 		Joins("JOIN judge_contestparticipation AS pp ON pp.id = cs.participation_id").
+		Joins("JOIN judge_contest AS c ON c.id = pp.contest_id").
+		// Only rated participants: someone left out of the rating is not
+		// someone the winner overtook.
+		Joins("JOIN judge_rating AS rr ON rr.participation_id = pp.id").
 		Where("pp.contest_id = ? AND pp.virtual = 0 AND pp.is_disqualified = 0", contestID).
 		Where("s.date < ?", before).
 		Scan(&rows).Error; err != nil {
@@ -220,7 +226,12 @@ func replayAbove(db *gorm.DB, contestID, winnerPart uint, before time.Time) (boo
 	cells := map[uint]map[uint]*cell{}
 	starts := map[uint]time.Time{}
 	for _, r := range rows {
-		starts[r.ParticipationID] = r.Start
+		// As contest_format.ParticipationStart: live participants count from
+		// the contest start unless the contest has a personal time limit.
+		starts[r.ParticipationID] = r.ContestStart
+		if r.TimeLimit != nil {
+			starts[r.ParticipationID] = r.Start
+		}
 		if cells[r.ParticipationID] == nil {
 			cells[r.ParticipationID] = map[uint]*cell{}
 		}
