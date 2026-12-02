@@ -156,7 +156,7 @@ export default function NotificationBell() {
                         animate={{ opacity: 1, y: 0, scale: 1 }}
                         exit={{ opacity: 0, y: 10, scale: 0.95 }}
                         transition={{ duration: 0.15 }}
-                        className="absolute right-0 mt-2 w-80 sm:w-96 bg-card border rounded-xl shadow-lg z-50 overflow-hidden"
+                        className="fixed inset-x-2 top-[4.5rem] sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-2 sm:w-96 bg-card border rounded-xl shadow-lg z-50 overflow-hidden"
                     >
                         {/* Header */}
                         <div className="flex items-center justify-between p-4 border-b bg-muted/30">
@@ -178,7 +178,7 @@ export default function NotificationBell() {
                         </div>
 
                         {/* Notifications List */}
-                        <div className="max-h-96 overflow-y-auto">
+                        <div className="max-h-[min(24rem,calc(100dvh-12rem))] overflow-y-auto">
                             {isLoading ? (
                                 <div className="flex items-center justify-center p-8">
                                     <Loader2 size={24} className="animate-spin text-muted-foreground" />
@@ -230,7 +230,7 @@ export default function NotificationBell() {
                                                 </p>
                                             </Link>
                                         </div>
-                                        <div className="flex flex-col gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                        <div className="flex flex-col gap-1 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100 transition-opacity">
                                             {!notification.read && (
                                                 <button
                                                     onClick={(e) => {
