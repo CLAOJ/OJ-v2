@@ -249,12 +249,13 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
         <div className="flex flex-col lg:flex-row gap-4 min-h-[calc(100vh-12rem)] mt-4">
             {/* Left Sidebar: Problem Metadata & Status */}
             <aside className="order-last lg:order-none w-full lg:w-72 flex flex-col gap-6 shrink-0 h-fit lg:sticky lg:top-4">
-                {/* Status Card */}
+                {/* Status + Technical Details Card */}
                 <div className={cn(
-                    "relative overflow-hidden rounded-md border p-6 flex flex-col items-center gap-4 transition-all shadow-sm",
+                    "relative overflow-hidden rounded-md border transition-all shadow-sm",
                     problem.is_solved ? "bg-emerald-50/50 border-emerald-200" :
-                        problem.is_attempted ? "bg-amber-50/50 border-amber-200" : "bg-card shadow-sm"
+                        problem.is_attempted ? "bg-amber-50/50 border-amber-200" : "bg-card"
                 )}>
+                <div className="p-6 flex flex-col items-center gap-4">
                     {problem.is_solved ? (
                         <div className="p-4 rounded-full bg-emerald-700 text-white">
                             <CheckCircle2 size={40} />
@@ -277,8 +278,7 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                     </div>
                 </div>
 
-                {/* Technical Details */}
-                <div className="bg-card border rounded-md p-6 shadow-sm space-y-6">
+                <div className="border-t p-6 space-y-6">
                     <h3 className="text-xs font-semibold text-muted-foreground">{t('details')}</h3>
 
                     <div className="space-y-4">
@@ -324,6 +324,7 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                             />
                         </div>
                     </div>
+                </div>
                 </div>
 
                 {/* Submissions Links */}
