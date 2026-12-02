@@ -5,7 +5,6 @@ import { useTranslations } from 'next-intl';
 import type { ContestFormData } from '../ContestForm';
 
 interface Settings {
-    push_announcements: boolean;
     hide_problem_authors: boolean;
     show_short_display: boolean;
     use_clarifications: boolean;
@@ -23,16 +22,6 @@ export function SettingsSection({ settings, register }: SettingsSectionProps) {
             <h3 className="text-lg font-semibold">{t('contestForm.settingsTitle')}</h3>
 
             <div className="flex flex-wrap items-center gap-4">
-                <label className="flex items-center gap-2 cursor-pointer">
-                    <input
-                        type="checkbox"
-                        className="rounded w-5 h-5"
-                        {...register('push_announcements')}
-                        checked={settings.push_announcements}
-                    />
-                    <span className="text-sm font-medium">{t('contestForm.pushAnnouncementsLabel')}</span>
-                </label>
-
                 <label className="flex items-center gap-2 cursor-pointer">
                     <input
                         type="checkbox"

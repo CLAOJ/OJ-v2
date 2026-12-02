@@ -121,12 +121,13 @@ func AdminContestAnnouncementCreate(c *gin.Context) {
 	c.JSON(http.StatusCreated, newContestAnnouncementItem(announcement))
 }
 
-// notifyContestAnnouncement is v1 ContestAnnouncement.send: when the contest
-// pushes announcements, every participant gets it (v2: a bell notification).
+// notifyContestAnnouncement sends every announcement to every participant's
+// bell (and so the /notifications history). Unlike v1 this ignores
+// push_announcements: with it off, contestants never saw announcements.
 // Best effort: the announcement itself is already saved.
 func notifyContestAnnouncement(a *models.ContestAnnouncement) {
 	var contest models.Contest
-	if db.DB.Select("id", "key", "push_announcements").First(&contest, a.ContestID).Error != nil || !contest.PushAnnouncements {
+	if db.DB.Select("id", "key").First(&contest, a.ContestID).Error != nil {
 		return
 	}
 	db.DB.Exec("INSERT INTO notification (user_id, type, title, message, link, `read`, created_at) "+

@@ -3097,7 +3097,6 @@
       "problemLabelScriptPlaceholder": "Python snippet that labels problems",
       "problemLabelScriptHint": "Optional script that renders the problem labels shown on the scoreboard.",
       "settingsTitle": "Settings",
-      "pushAnnouncementsLabel": "Push announcements",
       "hideProblemAuthorsLabel": "Hide problem authors",
       "showShortDisplayLabel": "Show short display",
       "noCommentsLabel": "No comments",

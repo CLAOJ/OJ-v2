@@ -248,7 +248,6 @@ export default function ContestForm({ initialData, initialOptions, search, onSub
 
             <SettingsSection
                 settings={{
-                    push_announcements: watch('push_announcements') || false,
                     hide_problem_authors: watch('hide_problem_authors') || false,
                     show_short_display: watch('show_short_display') || false,
                     use_clarifications: watch('use_clarifications') ?? true
