@@ -91,25 +91,14 @@ func SanitizeTitle(input string) string {
 	return StrictPolicy.Sanitize(strings.TrimSpace(input))
 }
 
-// SanitizeProblemContent sanitizes problem statement content
-// Allows more HTML for problem statements including math
+// SanitizeProblemContent bounds problem statement / editorial markdown.
+// It is stored as written: an HTML sanitizer would escape `<` and `&`
+// (breaking `$n < 2$` and code blocks) and eat `$a<b$` as a <b> tag.
+// Raw HTML in it is sanitized where it is rendered (rehype-sanitize in
+// claoj-web's Markdown/MathRenderer).
 func SanitizeProblemContent(input string) string {
 	if len(input) > 100000 {
 		input = input[:100000]
 	}
-
-	// Create a more permissive policy for problem statements
-	policy := bluemonday.UGCPolicy()
-	policy.AllowElements(
-		"p", "br", "strong", "b", "em", "i", "u",
-		"code", "pre", "blockquote",
-		"ul", "ol", "li",
-		"h1", "h2", "h3", "h4", "h5", "h6",
-		"table", "thead", "tbody", "tr", "th", "td",
-		"div", "span", "hr",
-		"sup", "sub", // For mathematical notation
-	)
-	policy.AllowAttrs("class").OnElements("code", "pre", "span", "div")
-
-	return policy.Sanitize(strings.TrimSpace(input))
+	return strings.TrimSpace(input)
 }

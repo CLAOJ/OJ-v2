@@ -5,8 +5,9 @@ import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
 import rehypeRaw from 'rehype-raw';
+import rehypeSanitize from 'rehype-sanitize';
 import 'katex/dist/katex.min.css';
-import { normalizeDmojMarkdown } from '@/lib/markdown';
+import { normalizeDmojMarkdown, markdownSanitizeSchema } from '@/lib/markdown';
 import Spoiler from '@/components/common/Spoiler';
 import { MarkdownImage } from '@/components/common/markdownImage';
 import { cn } from '@/lib/utils';
@@ -46,7 +47,7 @@ export default function Markdown({ content, safe, className }: MarkdownProps) {
                 // problem setters (same trust tier as full-markup statements).
                 // safe: anyone can write it, so HTML stays text (react-markdown
                 // drops raw HTML without rehype-raw and filters unsafe URLs).
-                rehypePlugins={safe ? [rehypeKatex] : [rehypeRaw, rehypeKatex]}
+                rehypePlugins={safe ? [rehypeKatex] : [rehypeRaw, [rehypeSanitize, markdownSanitizeSchema], rehypeKatex]}
                 components={components}
             >
                 {normalizeDmojMarkdown(content)}

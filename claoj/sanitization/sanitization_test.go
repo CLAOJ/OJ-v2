@@ -156,3 +156,10 @@ func TestSanitizeTicketBody(t *testing.T) {
 		})
 	}
 }
+
+func TestSanitizeProblemContentKeepsMarkdown(t *testing.T) {
+	in := `$1 \le n < 2 \cdot 10^5$, $a<b$, x && y`
+	if got := SanitizeProblemContent("  " + in + "\n"); got != in {
+		t.Errorf("SanitizeProblemContent() = %q, want %q", got, in)
+	}
+}

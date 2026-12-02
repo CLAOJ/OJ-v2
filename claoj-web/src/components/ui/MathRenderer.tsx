@@ -5,12 +5,13 @@ import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
 import rehypeRaw from 'rehype-raw';
+import rehypeSanitize from 'rehype-sanitize';
 import 'katex/dist/katex.min.css';
 import { useTranslations } from 'next-intl';
 import { Check, Copy } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
-import { normalizeDmojMarkdown } from '@/lib/markdown';
+import { normalizeDmojMarkdown, markdownSanitizeSchema } from '@/lib/markdown';
 
 interface MathRendererProps {
     content: string;
@@ -73,8 +74,9 @@ export default function MathRenderer({ content, className, copyable = false }: M
                 // which passes inline HTML through, so plain statements legitimately
                 // contain `<i>`, `<sub>`, etc. It must run before rehype-katex so math
                 // inside raw HTML is processed. Content is authored by trusted problem
-                // setters/admins – the same trust boundary as v1.
-                rehypePlugins={[rehypeRaw, rehypeKatex]}
+                // setters/admins, but rehype-sanitize still strips scripts/handlers
+                // (the API stores markdown unsanitized).
+                rehypePlugins={[rehypeRaw, [rehypeSanitize, markdownSanitizeSchema], rehypeKatex]}
                 components={copyable ? { pre: ({ children }) => <CopyablePre>{children}</CopyablePre> } : undefined}
             >
                 {normalizeDmojMarkdown(content)}

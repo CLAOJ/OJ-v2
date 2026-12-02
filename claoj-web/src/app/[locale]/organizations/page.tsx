@@ -7,6 +7,7 @@ import { Organization, UserDetail } from '@/types';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Link } from '@/navigation';
 import { useState } from 'react';
+import { useDebounce } from '@/hooks/useDebounce';
 import {
     Users,
     Search,
@@ -28,6 +29,7 @@ export default function OrganizationsListPage() {
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(PAGE_SIZE_OPTIONS[1]);
     const [search, setSearch] = useState('');
+    const debouncedSearch = useDebounce(search, 300);
 
     // "Your organizations" (v1 organization/list.html) reuses the public profile
     // payload instead of a dedicated endpoint.
@@ -41,12 +43,12 @@ export default function OrganizationsListPage() {
     });
 
     const { data, isLoading } = useQuery({
-        queryKey: ['organizations', page, pageSize, search],
+        queryKey: ['organizations', page, pageSize, debouncedSearch],
         queryFn: async () => {
             const params = new URLSearchParams({
                 page: page.toString(),
                 page_size: pageSize.toString(),
-                search,
+                search: debouncedSearch,
             });
             const res = await api.get<{ data: Organization[]; total: number }>(`/organizations?${params.toString()}`);
             return res.data;

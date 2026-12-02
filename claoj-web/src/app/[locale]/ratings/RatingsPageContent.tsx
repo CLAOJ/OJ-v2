@@ -7,6 +7,7 @@ import { RatingLeaderboardResponse, StreakLeaderboardResponse } from '@/types';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Badge } from '@/components/ui/Badge';
 import { useState } from 'react';
+import { useDebounce } from '@/hooks/useDebounce';
 import { Trophy, Search, TrendingUp, Users } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { getRankBadgeColor, getRankTitle } from '@/lib/utils';
@@ -18,15 +19,16 @@ export default function RatingsPageContent() {
     const [tab, setTab] = useState<'rating' | 'streak'>('rating');
     const [page, setPage] = useState(1);
     const [search, setSearch] = useState('');
+    const debouncedSearch = useDebounce(search, 300);
     const [limit, setLimit] = useState(PAGE_SIZE_OPTIONS[1]);
 
     const { data, isLoading } = useQuery({
-        queryKey: ['ratings-leaderboard', page, limit, search],
+        queryKey: ['ratings-leaderboard', page, limit, debouncedSearch],
         queryFn: async () => {
             const params = new URLSearchParams({
                 page: page.toString(),
                 limit: limit.toString(),
-                ...(search && { search })
+                ...(debouncedSearch && { search: debouncedSearch })
             });
             const res = await api.get<RatingLeaderboardResponse>(`/ratings/leaderboard?${params}`);
             return res.data;

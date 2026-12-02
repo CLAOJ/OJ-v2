@@ -46,11 +46,8 @@ func AdminProblemData(c *gin.Context) {
 	}
 
 	var problemData models.ProblemData
-	if err := db.DB.Where("problem_id = ?", problem.ID).First(&problemData).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			c.JSON(http.StatusOK, gin.H{"data": nil, "message": "no problem data configured"})
-			return
-		}
+	// No row yet (new problem): answer with the same shape and empty fields.
+	if err := db.DB.Where("problem_id = ?", problem.ID).First(&problemData).Error; err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "database error"})
 		return
 	}

@@ -133,11 +133,11 @@ export default function ProblemDataPage() {
     }, [confirm, deleteMutation, t]);
 
     const handleDeleteAll = useCallback(async () => {
-        const count = problemData?.test_cases.length ?? 0;
+        const count = problemData?.test_cases?.length ?? 0;
         if (await confirm(t('problemData.deleteAllConfirm', { count }), { variant: 'danger' })) {
             deleteAllMutation.mutate();
         }
-    }, [confirm, deleteAllMutation, problemData?.test_cases.length, t]);
+    }, [confirm, deleteAllMutation, problemData?.test_cases?.length, t]);
 
     const handleReorder = useCallback((newOrder: number[]) => {
         if (!problemData?.test_cases) return;

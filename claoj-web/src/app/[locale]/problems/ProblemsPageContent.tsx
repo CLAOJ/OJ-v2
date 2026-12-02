@@ -10,6 +10,7 @@ import { buildProblemListParams, addProblemType, removeProblemType, defaultProbl
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Link, useRouter } from '@/navigation';
 import { useState } from 'react';
+import { useDebounce } from '@/hooks/useDebounce';
 import {
     Search,
     ChevronUp,
@@ -54,15 +55,18 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
     const [order, setOrder] = useState<'asc' | 'desc'>('desc');
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState<number>(DEFAULT_PROBLEM_PAGE_SIZE);
+    // Typing and slider drags fire per step; query once the input settles.
+    const debouncedSearch = useDebounce(search, 300);
+    const debouncedPointsMax = useDebounce(pointsMax, 300);
 
     const listParams = buildProblemListParams({
-        search,
+        search: debouncedSearch,
         status: status !== 'all' ? status : '',
         group,
         types: problemTypes,
         hasEditorial,
         pointsMin,
-        pointsMax: pointsMax >= POINTS_MAX ? null : pointsMax,
+        pointsMax: debouncedPointsMax >= POINTS_MAX ? null : debouncedPointsMax,
         sort,
         order,
         page,
@@ -71,7 +75,7 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
     const isDefaultView = listParams === defaultProblemListParams().toString();
 
     const { data: problemData, isLoading } = useQuery({
-        queryKey: ['problems', search, status, group, problemTypes, hasEditorial, pointsMin, pointsMax, sort, order, page, pageSize],
+        queryKey: ['problems', debouncedSearch, status, group, problemTypes, hasEditorial, pointsMin, debouncedPointsMax, sort, order, page, pageSize],
         queryFn: async () => {
             const res = await api.get<PaginatedList<Problem>>(`/problems?${listParams}`);
             return res.data;

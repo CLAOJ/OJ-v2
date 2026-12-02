@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useMemo } from 'react';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 
 export type ListFilters = Record<string, string>;
 
@@ -31,7 +31,6 @@ export function buildListQuery(page: number, filters: ListFilters): string {
  * constant for `keys`.
  */
 export function useListParams(keys: readonly string[]) {
-    const router = useRouter();
     const pathname = usePathname();
     const searchParams = useSearchParams();
     const { page, filters } = useMemo(
@@ -39,9 +38,13 @@ export function useListParams(keys: readonly string[]) {
         [searchParams, keys]
     );
 
+    // history.replaceState, not router.replace: Next syncs useSearchParams
+    // without a server (RSC) round trip, so typing in a search box no longer
+    // fires one request per keystroke (rate-limited with 429). Data comes from
+    // react-query in the callers, not from the server component.
     const go = useCallback(
-        (p: number, f: ListFilters) => router.replace(pathname + buildListQuery(p, f), { scroll: false }),
-        [router, pathname]
+        (p: number, f: ListFilters) => window.history.replaceState(null, '', pathname + buildListQuery(p, f)),
+        [pathname]
     );
     const setFilters = useCallback((patch: ListFilters) => go(1, { ...filters, ...patch }), [go, filters]);
     const setPage = useCallback((p: number) => go(p, filters), [go, filters]);
