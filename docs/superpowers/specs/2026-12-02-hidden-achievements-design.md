@@ -94,7 +94,9 @@ may limit those to profiles with a `judge_rating` row.
 So people know their anniversary, the profile card shows the full join date
 instead of month and year: `UserProfilePageContent.tsx` formats
 `user.date_joined` with dayjs `'L'` (vi "15/06/2021", en "06/15/2021")
-instead of `'MMM YYYY'`, keeping the `joinedOn` message.
+instead of `'MMM YYYY'`. The `Users.joinedOn` message becomes
+"Thành viên từ {date}" (vi) and "Member since {date}" (en), so the card reads
+"Thành viên từ 15/06/2021".
 
 ## Constraints
 
