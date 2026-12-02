@@ -24,11 +24,11 @@ first-try solve of a hard problem, a long fight with one problem.
   needs an eventual AC; contest badges need rated contests).
 - No new tables or columns. Contest formats other than `default` are not
   replayed (no rated contest uses one).
-- No levels. Each badge is earned once.
+- No levels, except Mừng tuổi (one per anniversary). The others are earned once.
 
 ## The badges
 
-All are `hidden: true`, unlevelled, kind `builtin`. Names: vi / en.
+All are `hidden: true`, kind `builtin`, and unlevelled except Mừng tuổi. Names: vi / en.
 "Live" = `judge_contestparticipation.virtual = 0` and not disqualified.
 "Rated contest" = the contest has rows in `judge_rating`. Times are stored in
 UTC; "Vietnam time" = UTC+7.
@@ -43,7 +43,7 @@ UTC; "Vietnam time" = UTC+7.
 | `clean_sweep` | Toàn thắng / Clean Sweep | A live participation in a rated contest has full points on every contest problem (score equals the sum of `judge_contestproblem.points`). | rated, backfill |
 | `dark_horse` | Ngựa ô / Dark Horse | A rating row whose `rating` is at least 300 above the user's previous rating row (by `last_rated`). A user's first rated contest does not count. | rated, backfill |
 | `unyielding` | Bền bỉ / Unyielding | An AC on a problem after at least 50 earlier non-AC submissions on it (the `comeback` query with 50 instead of 10). | ac, backfill |
-| `anniversary` | Kỷ niệm / Anniversary | An AC whose Vietnam-time date has the same month and day as the account's Vietnam-time join date, in a later year. | ac, backfill |
+| `anniversary` | Mừng tuổi / Anniversary | Levelled, `levels(1, 2, …, 10)`. Value = the number of distinct later years in which the user has an AC on the Vietnam-time date with the same month and day as the account's Vietnam-time join date. Each anniversary celebrated with an AC adds a level. | ac, backfill |
 
 ### Definitions used above
 
@@ -89,6 +89,13 @@ nine keys, without notifications, as the earlier one-offs did. It is removed
 after it has run in prod. Contest badges only need rated users; the builder
 may limit those to profiles with a `judge_rating` row.
 
+## Join date on the profile
+
+So people know their anniversary, the profile card shows the full join date
+instead of month and year: `UserProfilePageContent.tsx` formats
+`user.date_joined` with dayjs `'L'` (vi "15/06/2021", en "06/15/2021")
+instead of `'MMM YYYY'`, keeping the `joinedOn` message.
+
 ## Constraints
 
 - Every query must run on MariaDB 10.11 (prod) and SQLite (tests). Date and
@@ -99,11 +106,13 @@ may limit those to profiles with a `judge_rating` row.
   (`claoj-web/src/components/achievements/icons.ts`); add a lucide icon there
   if none fits.
 - Calls of mine, open to correction:
-  - Vietnam time, not the user's timezone setting, for Cú đêm and Kỷ niệm,
+  - Vietnam time, not the user's timezone setting, for Cú đêm and Mừng tuổi,
     so that changing the setting can't take a badge away.
+  - Mừng tuổi: a level needs an AC on the anniversary, not just another year
+    of membership; 10 levels (the oldest accounts are from 2017).
   - Đòn kết liễu: rated contests only.
   - Bách phát bách trúng: compile errors don't count as a try.
-  - Kỷ niệm: a 29 February join date only matches 29 February.
+  - Mừng tuổi: a 29 February join date only matches 29 February.
   - Bách phát bách trúng uses the problem's current `ac_rate`, as Dũng sĩ
     vượt ải does, so `Recompute` can remove it if the rate rises above 10%.
 
@@ -115,6 +124,8 @@ One test per rule, with a positive and a negative case. At least these:
   overtook in the final minute (badge), and an overtake at 61 s (no badge).
 - `finishing_blow`: an AC at 59 s versus 61 s before a personal window end.
 - `dark_horse`: a first contest with a large gain (no badge).
+- `anniversary`: ACs on two anniversaries give level 2; two ACs on the same
+  anniversary give level 1; an AC on the join day itself gives nothing.
 - The one-off backfill grants a historical case and sets its marker.
 
 ## Left to the builder
