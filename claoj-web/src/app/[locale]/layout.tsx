@@ -153,7 +153,7 @@ export default async function RootLayout({
           <DayjsLocale locale={locale} />
           <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
             <QueryProvider>
-              <AuthProvider>
+              <AuthProvider hasSession={hasSession}>
                 <WebSocketProvider>
                  <ConfirmProvider>
                   <a

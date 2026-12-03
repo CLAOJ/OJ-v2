@@ -29,9 +29,12 @@ interface LoginResponse {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-export function AuthProvider({ children }: { children: React.ReactNode }) {
+// hasSession: the server saw an access/refresh cookie. Without one the visitor
+// is certainly logged out, so the mount-time /user/me probe (a 401 plus a
+// failed /auth/refresh per guest page load) is skipped.
+export function AuthProvider({ children, hasSession = true }: { children: React.ReactNode; hasSession?: boolean }) {
     const [user, setUser] = useState<User | null>(null);
-    const [loading, setLoading] = useState(true);
+    const [loading, setLoading] = useState(hasSession);
     // Proof of the password step, required by /auth/totp/verify.
     const totpToken = useRef<string | null>(null);
 
@@ -152,7 +155,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             }
         };
 
-        checkAuth();
+        if (hasSession) checkAuth();
 
         // Listen for auth state changes from other components/tabs
         const handleAuthChange = () => {
@@ -164,7 +167,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             isSubscribed = false;
             window.removeEventListener('auth-state-change', handleAuthChange);
         };
-    }, []);
+    }, [hasSession]);
 
     // NOTE: there is deliberately no periodic background refresh here.
     //
