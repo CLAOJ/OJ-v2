@@ -71,6 +71,7 @@ func TestTicketDetail_HidesInvisibleLinkedContest(t *testing.T) {
 // tickets.
 func TestTicket_V1AccessRules(t *testing.T) {
 	f := setupAdminTickets(t)
+	require.NoError(t, db.DB.AutoMigrate(&models.Notification{}, &models.NotificationPreference{}))
 	p := f.problem(t, "p1", "Two Sum")
 	require.NoError(t, db.DB.Model(&p).Update("is_public", true).Error)
 	authorUser, authorProf := seedAccount(t, "author", false, false)
@@ -101,6 +102,15 @@ func TestTicket_V1AccessRules(t *testing.T) {
 
 	require.NoError(t, db.DB.Model(&models.Ticket{}).Where("id = ?", created.ID).Update("is_open", false).Error)
 	require.Less(t, reply(authorUser.ID), 300, "v1 accepts replies on closed tickets")
+
+	// The creator is notified of the assignee's reply (keyed by auth user id); the replier is not.
+	notified := func(uid uint) (n int64) {
+		db.DB.Model(&models.Notification{}).Where("user_id = ? AND type = ? AND link = ?",
+			uid, "ticket", fmt.Sprintf("/ticket/%d", created.ID)).Count(&n)
+		return
+	}
+	require.EqualValues(t, 1, notified(f.plain.ID))
+	require.Zero(t, notified(authorUser.ID))
 
 	require.NoError(t, db.DB.Model(&models.Profile{}).Where("id = ?", f.plainProfile.ID).Update("mute", true).Error)
 	require.Equal(t, http.StatusForbidden, doRequest(authedRouter(f.plain.ID, http.MethodPost, "/tickets", TicketCreate),

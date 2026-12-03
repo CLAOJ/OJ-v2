@@ -29,7 +29,7 @@ func TicketReply(c *gin.Context) {
 	}
 
 	var ticket models.Ticket
-	query := db.DB.Model(&models.Ticket{})
+	query := db.DB.Model(&models.Ticket{}).Preload("User").Preload("Assignees")
 
 	var req TicketMessageRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -65,5 +65,20 @@ func TicketReply(c *gin.Context) {
 		return
 	}
 
+	notifyTicketReply(&ticket, profile.ID)
+
 	c.JSON(http.StatusCreated, gin.H{"message": "reply posted"})
+}
+
+// notifyTicketReply tells the creator and assignees about a new reply, except
+// whoever wrote it. Notifications are keyed by auth_user id, not profile id.
+func notifyTicketReply(ticket *models.Ticket, replierProfileID uint) {
+	seen := map[uint]bool{replierProfileID: true}
+	for _, p := range append([]models.Profile{ticket.User}, ticket.Assignees...) {
+		if p.ID == 0 || seen[p.ID] {
+			continue
+		}
+		seen[p.ID] = true
+		_, _ = CreateTicketReplyNotification(p.UserID, int(ticket.ID), ticket.Title)
+	}
 }

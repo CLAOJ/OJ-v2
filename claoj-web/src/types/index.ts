@@ -1338,6 +1338,7 @@ export interface TicketMessage {
     body: string;
     time: string;
     username: string;
+    avatar_url?: string;
 }
 
 export interface TicketCreateRequest {

@@ -29,7 +29,7 @@ type Translate = {
 export function restrictionMessage(r: Restriction, t: Translate, locale = 'en'): string {
     const kind = t(`kinds.${r.kind}`);
     const when = r.ends_at
-        ? t('until', { date: new Date(r.ends_at).toLocaleDateString(locale, { dateStyle: 'medium' }) })
+        ? t('until', { date: new Date(r.ends_at).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' }) })
         : t('permanently');
     return t('banner', { kind, reason: r.reason, when });
 }

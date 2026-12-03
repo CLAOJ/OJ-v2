@@ -304,17 +304,20 @@ func TicketDetail(c *gin.Context) {
 	type MsgItem struct {
 		ID       uint      `json:"id"`
 		Body     string    `json:"body"`
-		Time     time.Time `json:"time"`
-		Username string    `json:"username"`
+		Time      time.Time `json:"time"`
+		Username  string    `json:"username"`
+		AvatarURL string    `json:"avatar_url"`
 	}
 
+	avatars := ticketMessageAvatars(ticket.Messages)
 	messages := make([]MsgItem, len(ticket.Messages))
 	for i, m := range ticket.Messages {
 		messages[i] = MsgItem{
-			ID:       m.ID,
-			Body:     m.Body,
-			Time:     m.Time,
-			Username: m.User.User.Username,
+			ID:        m.ID,
+			Body:      m.Body,
+			Time:      m.Time,
+			Username:  m.User.User.Username,
+			AvatarURL: avatarURLFrom(&m.User, avatars),
 		}
 	}
 
@@ -532,18 +535,21 @@ func AdminTicketDetail(c *gin.Context) {
 		ID       uint      `json:"id"`
 		UserID   uint      `json:"user_id"`
 		Body     string    `json:"body"`
-		Time     time.Time `json:"time"`
-		Username string    `json:"username"`
+		Time      time.Time `json:"time"`
+		Username  string    `json:"username"`
+		AvatarURL string    `json:"avatar_url"`
 	}
 
+	avatars := ticketMessageAvatars(ticket.Messages)
 	messages := make([]MsgItem, len(ticket.Messages))
 	for i, m := range ticket.Messages {
 		messages[i] = MsgItem{
-			ID:       m.ID,
-			UserID:   m.UserID,
-			Body:     m.Body,
-			Time:     m.Time,
-			Username: m.User.User.Username,
+			ID:        m.ID,
+			UserID:    m.UserID,
+			Body:      m.Body,
+			Time:      m.Time,
+			Username:  m.User.User.Username,
+			AvatarURL: avatarURLFrom(&m.User, avatars),
 		}
 	}
 
@@ -823,6 +829,15 @@ func AdminTicketUpdate(c *gin.Context) {
 type AdminTicketMessageUpdateRequest struct {
 	Body   *string `json:"body"`
 	UserID *uint   `json:"user_id"` // judge_profile id, same space as the ticket creator
+}
+
+// ticketMessageAvatars loads every message author's uploaded avatar in one query.
+func ticketMessageAvatars(msgs []models.TicketMessage) map[uint]string {
+	ids := make([]uint, len(msgs))
+	for i, m := range msgs {
+		ids[i] = m.UserID
+	}
+	return avatarOverrides(ids)
 }
 
 // loadTicketMessage resolves the :id/:messageId pair, writing 404 when the

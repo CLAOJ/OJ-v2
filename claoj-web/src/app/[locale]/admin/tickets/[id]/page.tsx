@@ -200,10 +200,12 @@ function MessageBubble({ ticketId, message, isOP, onDelete, onChanged }: Message
             )}
         >
             <div className={cn(
-                "w-12 h-12 rounded-md flex items-center justify-center flex-shrink-0 font-semibold text-lg",
+                "w-12 h-12 rounded-md flex items-center justify-center flex-shrink-0 font-semibold text-lg overflow-hidden",
                 isOP ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"
             )}>
-                {message.username[0]?.toUpperCase()}
+                {message.avatar_url
+                    ? <img src={message.avatar_url} alt="" className="w-full h-full object-cover" />
+                    : message.username[0]?.toUpperCase()}
             </div>
             <div className={cn(
                 "flex-1 bg-card border rounded-md p-6",

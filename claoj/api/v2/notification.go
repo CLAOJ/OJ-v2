@@ -290,10 +290,15 @@ func CreateContestStartNotification(userID uint, contestKey, contestName string)
 }
 
 // CreateTicketReplyNotification creates a notification for ticket reply
+// userID is an auth_user id. Skipped when the user turned web_on_ticket_reply off.
 func CreateTicketReplyNotification(userID uint, ticketID int, ticketTitle string) (*models.Notification, error) {
+	var prefs models.NotificationPreference
+	if db.DB.Where("user_id = ?", userID).First(&prefs).Error == nil && !prefs.WebOnTicketReply {
+		return nil, nil
+	}
 	title := "Ticket Reply"
 	message := "Your ticket \"" + ticketTitle + "\" has received a reply"
-	link := "/tickets/" + strconv.Itoa(ticketID)
+	link := "/ticket/" + strconv.Itoa(ticketID)
 
 	return CreateNotification(userID, "ticket", title, message, link)
 }
