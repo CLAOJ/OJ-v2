@@ -292,12 +292,12 @@ func (noopGen) Generate(context.Context, jobs.GenerateInput) (string, error) {
 }
 func (noopGen) Model() string { return "fake-model" }
 
-func TestReferenceCheck_NoLLM(t *testing.T) {
+func TestAdminBurstReferenceCheck_NoLLM(t *testing.T) {
 	admin, target := setupAdminBurstDB(t)
 	flag := createBurstFlag(t, target.ID, 1, "open", nil)
-	oldGen := jobs.BurstGenerator
-	jobs.BurstGenerator = func() jobs.Generator { return nil }
-	t.Cleanup(func() { jobs.BurstGenerator = oldGen })
+	oldRev := jobs.BurstReviewer
+	jobs.BurstReviewer = func() jobs.Reviewer { return nil }
+	t.Cleanup(func() { jobs.BurstReviewer = oldRev })
 
 	w := callAdmin(t, adminRouter(userIDOf(t, admin.ID), http.MethodPost, "/admin/burst-flag/:id/reference-check", AdminBurstFlagReferenceCheck),
 		http.MethodPost, "/admin/burst-flag/"+strconv.Itoa(int(flag.ID))+"/reference-check", "")
@@ -312,7 +312,86 @@ func TestReferenceCheck_NoLLM(t *testing.T) {
 	require.Equal(t, "none", got.ReferenceStatus)
 }
 
-func TestReferenceCheck_CapsProblems(t *testing.T) {
+// burstTestReviewer stands in for the LLM reviewer; the enqueue hook is stubbed, so it is never called.
+type burstTestReviewer struct{}
+
+func (burstTestReviewer) Complete(context.Context, []jobs.ChatMessage) (jobs.ChatReply, error) {
+	return jobs.ChatReply{}, nil
+}
+func (burstTestReviewer) Model() string { return "fake-reviewer" }
+
+func stubBurstLLM(t *testing.T) {
+	t.Helper()
+	oldRev, oldGen := jobs.BurstReviewer, jobs.BurstGenerator
+	jobs.BurstReviewer = func() jobs.Reviewer { return burstTestReviewer{} }
+	jobs.BurstGenerator = func() jobs.Generator { return noopGen{} }
+	t.Cleanup(func() { jobs.BurstReviewer, jobs.BurstGenerator = oldRev, oldGen })
+}
+
+type burstRefEnqueue struct {
+	calls  int
+	chosen []uint
+	delay  time.Duration
+}
+
+func stubEnqueueBurstRef(t *testing.T) *burstRefEnqueue {
+	rec := &burstRefEnqueue{}
+	old := jobs.EnqueueBurstReference
+	jobs.EnqueueBurstReference = func(_ uint, chosen []uint, delay time.Duration) error {
+		rec.calls++
+		rec.chosen, rec.delay = chosen, delay
+		return nil
+	}
+	t.Cleanup(func() { jobs.EnqueueBurstReference = old })
+	return rec
+}
+
+func TestAdminBurstReferenceCheck_EmptyMeansReviewOnly(t *testing.T) {
+	admin, target := setupAdminBurstDB(t)
+	lang := models.Language{Key: "CPP17", Name: "C++17", CommonName: "C++", Ace: "c_cpp",
+		Pygments: "cpp", Template: "int main(){}", Extension: "cpp"}
+	require.NoError(t, db.DB.Create(&lang).Error)
+	p := burstProblem(t, "burstreviewonly")
+	ac := burstAC(t, target.ID, p.ID, lang.ID, time.Now())
+	flag := createBurstFlag(t, target.ID, 1, "open", []uint{ac.ID})
+	stubBurstLLM(t)
+	rec := stubEnqueueBurstRef(t)
+
+	w := callAdmin(t, adminRouter(userIDOf(t, admin.ID), http.MethodPost, "/admin/burst-flag/:id/reference-check", AdminBurstFlagReferenceCheck),
+		http.MethodPost, "/admin/burst-flag/"+strconv.Itoa(int(flag.ID))+"/reference-check", "")
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	require.Equal(t, 1, rec.calls)
+	require.Empty(t, rec.chosen, "no problems chosen means review only")
+	require.Zero(t, rec.delay)
+	var got models.BurstFlag
+	require.NoError(t, db.DB.First(&got, flag.ID).Error)
+	require.Equal(t, "running", got.ReferenceStatus)
+}
+
+func TestAdminBurstReferenceCheck_ChosenNeedsGenerator(t *testing.T) {
+	admin, target := setupAdminBurstDB(t)
+	lang := models.Language{Key: "CPP17", Name: "C++17", CommonName: "C++", Ace: "c_cpp",
+		Pygments: "cpp", Template: "int main(){}", Extension: "cpp"}
+	require.NoError(t, db.DB.Create(&lang).Error)
+	p := burstProblem(t, "burstnogen")
+	ac := burstAC(t, target.ID, p.ID, lang.ID, time.Now())
+	flag := createBurstFlag(t, target.ID, 1, "open", []uint{ac.ID})
+	stubBurstLLM(t)
+	oldGen := jobs.BurstGenerator
+	jobs.BurstGenerator = func() jobs.Generator { return nil }
+	t.Cleanup(func() { jobs.BurstGenerator = oldGen })
+	rec := stubEnqueueBurstRef(t)
+
+	body, err := json.Marshal(map[string]any{"problem_ids": []uint{p.ID}})
+	require.NoError(t, err)
+	w := callAdmin(t, adminRouter(userIDOf(t, admin.ID), http.MethodPost, "/admin/burst-flag/:id/reference-check", AdminBurstFlagReferenceCheck),
+		http.MethodPost, "/admin/burst-flag/"+strconv.Itoa(int(flag.ID))+"/reference-check", string(body))
+	require.Equal(t, http.StatusConflict, w.Code, w.Body.String())
+	require.Contains(t, w.Body.String(), "llm_not_configured")
+	require.Zero(t, rec.calls)
+}
+
+func TestAdminBurstReferenceCheck_CapsChosenProblems(t *testing.T) {
 	admin, target := setupAdminBurstDB(t)
 	lang := models.Language{Key: "CPP17", Name: "C++17", CommonName: "C++", Ace: "c_cpp",
 		Pygments: "cpp", Template: "int main(){}", Extension: "cpp"}
@@ -320,27 +399,22 @@ func TestReferenceCheck_CapsProblems(t *testing.T) {
 	now := time.Now()
 	var ids []uint
 	var problemIDs []uint
-	for i := 0; i < 6; i++ {
+	for i := 0; i < 7; i++ {
 		p := burstProblem(t, fmt.Sprintf("burstcap%d", i))
 		ids = append(ids, burstAC(t, target.ID, p.ID, lang.ID, now.Add(time.Duration(i)*time.Second)).ID)
 		problemIDs = append(problemIDs, p.ID)
 	}
 	flag := createBurstFlag(t, target.ID, 1, "open", ids)
-
-	oldGen := jobs.BurstGenerator
-	jobs.BurstGenerator = func() jobs.Generator { return noopGen{} }
-	t.Cleanup(func() { jobs.BurstGenerator = oldGen })
-	var enqueued []uint
-	oldEnq := jobs.EnqueueBurstReference
-	jobs.EnqueueBurstReference = func(_ uint, chosen []uint) error { enqueued = chosen; return nil }
-	t.Cleanup(func() { jobs.EnqueueBurstReference = oldEnq })
+	stubBurstLLM(t)
+	rec := stubEnqueueBurstRef(t)
 
 	body, err := json.Marshal(map[string]any{"problem_ids": problemIDs})
 	require.NoError(t, err)
 	w := callAdmin(t, adminRouter(userIDOf(t, admin.ID), http.MethodPost, "/admin/burst-flag/:id/reference-check", AdminBurstFlagReferenceCheck),
 		http.MethodPost, "/admin/burst-flag/"+strconv.Itoa(int(flag.ID))+"/reference-check", string(body))
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
-	require.Len(t, enqueued, 5, "at most BURST_REF_MAX_PROBLEMS are accepted")
+	require.Len(t, rec.chosen, 5, "at most BURST_REF_MAX_PROBLEMS chosen problems are accepted")
+	require.Zero(t, rec.delay)
 
 	var got models.BurstFlag
 	require.NoError(t, db.DB.First(&got, flag.ID).Error)

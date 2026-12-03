@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log"
 	"time"
 
 	"github.com/CLAOJ/claoj/burst"
@@ -41,6 +42,15 @@ func HandleBurstScoreTask(_ context.Context, t *asynq.Task) error {
 	if err := json.Unmarshal(t.Payload(), &p); err != nil {
 		return err
 	}
-	_, err := burst.Score(db.DB, p.ProfileID, time.Now())
-	return err
+	flag, err := burst.Score(db.DB, p.ProfileID, time.Now())
+	if err != nil {
+		return err
+	}
+	if flag != nil && flag.Status == "open" && flag.ReferenceStatus != "running" {
+		// A queue failure is logged, not returned: the scoring is done and must not be retried for it.
+		if err := EnqueueBurstReference(flag.ID, nil, burstReviewDelay); err != nil {
+			log.Printf("jobs: auto burst review for flag %d not queued: %v", flag.ID, err)
+		}
+	}
+	return nil
 }

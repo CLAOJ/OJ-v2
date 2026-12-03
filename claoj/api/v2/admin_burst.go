@@ -262,7 +262,7 @@ func AdminBurstFlagReferenceCheck(c *gin.Context) {
 		c.JSON(http.StatusConflict, apiUserError("flag is already decided"))
 		return
 	}
-	if jobs.BurstGenerator() == nil {
+	if jobs.BurstReviewer() == nil {
 		c.JSON(http.StatusConflict, gin.H{"error": "llm_not_configured"})
 		return
 	}
@@ -282,28 +282,21 @@ func AdminBurstFlagReferenceCheck(c *gin.Context) {
 		return
 	}
 	allowed := map[uint]bool{}
-	var order []uint
 	for _, r := range plan {
-		if !allowed[r.ProblemID] {
-			allowed[r.ProblemID] = true
-			order = append(order, r.ProblemID)
-		}
+		allowed[r.ProblemID] = true
 	}
+	// Empty problem_ids is a review only: no references are generated.
 	var chosen []uint
-	if len(input.ProblemIDs) > 0 {
-		for _, id := range input.ProblemIDs {
-			if allowed[id] && !containsUint(chosen, id) {
-				chosen = append(chosen, id)
-			}
+	for _, id := range input.ProblemIDs {
+		if allowed[id] && !containsUint(chosen, id) {
+			chosen = append(chosen, id)
 		}
-	} else {
-		chosen = order
 	}
 	if max := burst.RefMaxProblems(); len(chosen) > max {
 		chosen = chosen[:max]
 	}
-	if len(chosen) == 0 {
-		c.JSON(http.StatusBadRequest, apiUserError("no problems to check"))
+	if len(chosen) > 0 && jobs.BurstGenerator() == nil {
+		c.JSON(http.StatusConflict, gin.H{"error": "llm_not_configured"})
 		return
 	}
 	if err := db.DB.Model(&models.BurstFlag{}).Where("id = ?", flag.ID).Updates(map[string]any{
@@ -312,7 +305,7 @@ func AdminBurstFlagReferenceCheck(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
 		return
 	}
-	if err := jobs.EnqueueBurstReference(flag.ID, chosen); err != nil {
+	if err := jobs.EnqueueBurstReference(flag.ID, chosen, 0); err != nil {
 		raw, _ := json.Marshal(map[string]string{"error": err.Error()})
 		db.DB.Model(&models.BurstFlag{}).Where("id = ?", flag.ID).Updates(map[string]any{
 			"reference_status": "failed", "reference_report": string(raw),

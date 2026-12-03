@@ -30,8 +30,13 @@ var BurstGenerator = LLMGeneratorFromEnv
 // BurstReviewer is LLMReviewerFromEnv, a var so tests can inject a fake.
 var BurstReviewer = LLMReviewerFromEnv
 
-// EnqueueBurstReference is a var so tests can observe the chosen problems.
-var EnqueueBurstReference = func(flagID uint, problemIDs []uint) error {
+// burstReviewDelay is how long a new flag waits before its automatic review, so a
+// burst that is still growing is reviewed once it settles.
+const burstReviewDelay = 10 * time.Minute
+
+// EnqueueBurstReference is a var so tests can observe the chosen problems. A
+// duplicate of a task still pending is not an error.
+var EnqueueBurstReference = func(flagID uint, problemIDs []uint, delay time.Duration) error {
 	if Client == nil {
 		return nil
 	}
@@ -40,7 +45,11 @@ var EnqueueBurstReference = func(flagID uint, problemIDs []uint) error {
 		return err
 	}
 	_, err = Client.Enqueue(asynq.NewTask(TypeBurstReference, raw),
-		asynq.Queue("low"), asynq.MaxRetry(0), asynq.Timeout(mossJobTimeout))
+		asynq.Queue("low"), asynq.MaxRetry(0), asynq.Timeout(mossJobTimeout),
+		asynq.ProcessIn(delay), asynq.Unique(delay+15*time.Minute))
+	if errors.Is(err, asynq.ErrDuplicateTask) {
+		return nil
+	}
 	return err
 }
 
