@@ -190,10 +190,7 @@ func ContestPrefix(in ContestReviewInput) string {
 // the contestant's facts and sources. When that exceeds maxChars, the sources of
 // rejected attempts are dropped (keeping AC, first and last attempts) and truncated is true.
 func ContestUserPrompt(in ContestReviewInput, idx *shapeIndex, u ContestUser, maxChars int) (prompt string, matches []ReviewMatch, truncated bool) {
-	subs := slices.Clone(u.Subs)
-	slices.SortFunc(subs, func(a, b ReviewSubmission) int {
-		return cmp.Or(a.Date.Compare(b.Date), cmp.Compare(a.ID, b.ID))
-	})
+	subs := sortedSubs(u.Subs)
 	lines, matches, others := userFacts(idx, u, subs)
 	prefix := ContestPrefix(in) + "\n\n"
 	full := prefix + userPart(u, subs, lines, others, nil)
@@ -201,6 +198,15 @@ func ContestUserPrompt(in ContestReviewInput, idx *shapeIndex, u ContestUser, ma
 		return full, matches, false
 	}
 	return prefix + userPart(u, subs, lines, others, keepSources(subs)), matches, true
+}
+
+// sortedSubs returns a copy of subs in (date, id) order.
+func sortedSubs(subs []ReviewSubmission) []ReviewSubmission {
+	out := slices.Clone(subs)
+	slices.SortFunc(out, func(a, b ReviewSubmission) int {
+		return cmp.Or(a.Date.Compare(b.Date), cmp.Compare(a.ID, b.ID))
+	})
+	return out
 }
 
 // userFacts writes one timeline line per submission and collects the similarity matches.
@@ -218,6 +224,9 @@ func userFacts(idx *shapeIndex, u ContestUser, subs []ReviewSubmission) (lines [
 		when := "first"
 		if i > 0 {
 			when = fmt.Sprintf("%.0fs after previous", s.Date.Sub(subs[i-1].Date).Seconds())
+		}
+		// As the spike's `if seen_t:`: only once an earlier submission has named a template.
+		if i > 0 && len(seenNames) > 0 {
 			var added []string
 			for n := range names {
 				if !seenNames[n] {
@@ -393,21 +402,25 @@ func ReviewContest(ctx context.Context, rv Reviewer, in ContestReviewInput, budg
 	rows := make([]AIReviewRow, len(users))
 	review := func(i int) {
 		u := users[i]
+		row := AIReviewRow{Username: u.Username, Facts: u.Facts, Review: Review{Verdict: "not_reviewed"}}
+		if bctx.Err() != nil {
+			// Past the deadline: only the matches are needed, so skip building the prompt.
+			_, row.Matches, _ = userFacts(idx, u, sortedSubs(u.Subs))
+			rows[i] = row
+			return
+		}
 		prompt, matches, truncated := ContestUserPrompt(in, idx, u, maxChars)
-		row := AIReviewRow{Username: u.Username, Facts: u.Facts, Matches: matches,
-			Review: Review{Verdict: "not_reviewed"}}
-		if bctx.Err() == nil {
-			allowed := map[uint]bool{}
-			for _, s := range u.Subs {
-				allowed[s.ID] = true
-			}
-			row.Review = RunReview(bctx, rv, system, prompt, allowed)
-			if row.Review.Verdict == "error" && bctx.Err() != nil {
-				// Cut off by the budget: not reviewed, rather than a failure.
-				row.Review = Review{Verdict: "not_reviewed"}
-			} else if truncated && row.Review.Note == "" {
-				row.Review.Note = "truncated"
-			}
+		row.Matches = matches
+		allowed := map[uint]bool{}
+		for _, s := range u.Subs {
+			allowed[s.ID] = true
+		}
+		row.Review = RunReview(bctx, rv, system, prompt, allowed)
+		if row.Review.Verdict == "error" && bctx.Err() != nil {
+			// Cut off by the budget: not reviewed, rather than a failure.
+			row.Review = Review{Verdict: "not_reviewed"}
+		} else if truncated && row.Review.Note == "" {
+			row.Review.Note = "truncated"
 		}
 		rows[i] = row
 	}

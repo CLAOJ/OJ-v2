@@ -432,6 +432,20 @@ func TestContestUserPrompt_TemplateChanged(t *testing.T) {
 	}
 }
 
+func TestContestUserPrompt_TemplateNeedsEarlierNames(t *testing.T) {
+	// The first attempt names no macros, so a later burst of new names is not a template change.
+	newTmpl := "#define FORD for\n#define SZ(x) ((int)(x).size())\n#define str string\nusing maximum = long long;\n"
+	at := contestStart
+	u := contestUser("hank", contestStart,
+		contestSub(1, 1, "A", cppBfs, at.Add(1*time.Minute)),
+		contestSub(2, 1, "A", newTmpl+cppBrute, at.Add(5*time.Minute)))
+	in := ContestReviewInput{Problems: []models.Problem{contestProblem(1, "A")}, Users: []ContestUser{u}}
+	prompt, _, _ := ContestUserPrompt(in, newShapeIndex(in), u, 1<<30)
+	if l := factLine(t, prompt, 2); strings.Contains(l, "TEMPLATE_CHANGED") {
+		t.Errorf("line 2 = %q: earlier submission had no template names, want no TEMPLATE_CHANGED", l)
+	}
+}
+
 func TestContestUserPrompt_AIRefSimilar(t *testing.T) {
 	in := ContestReviewInput{
 		Problems: []models.Problem{contestProblem(1, "A")},
@@ -510,7 +524,7 @@ func TestReviewContest_WarmsThenFansOut(t *testing.T) {
 func TestReviewContest_BudgetMarksNotReviewed(t *testing.T) {
 	in := simpleContest("alice", "bob", "carol", "dave", "erin", "frank")
 	fake := &contestFake{wait: map[string]bool{"bob": true, "carol": true, "dave": true, "erin": true, "frank": true}}
-	rows := ReviewContest(context.Background(), fake, in, 50*time.Millisecond)
+	rows := ReviewContest(context.Background(), fake, in, 200*time.Millisecond)
 
 	got := map[string]string{}
 	for _, r := range rows {
@@ -572,7 +586,11 @@ func (f *contestFake) Complete(ctx context.Context, msgs []ChatMessage) (ChatRep
 	f.event("start:" + user)
 	defer f.event("end:" + user)
 	if f.wait[user] {
-		<-ctx.Done()
+		// Sleeps well past the budget; the budget's cancel ends it first.
+		select {
+		case <-ctx.Done():
+		case <-time.After(2 * time.Second):
+		}
 		return ChatReply{}, ctx.Err()
 	}
 	if err := f.err[user]; err != nil {
