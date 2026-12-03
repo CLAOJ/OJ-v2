@@ -72,13 +72,18 @@ func HandleBurstReferenceTask(ctx context.Context, t *asynq.Task) error {
 		return err
 	}
 	// An auto review may have waited while the flag was dismissed or decided: keep the stored report.
-	res := db.DB.Model(&models.BurstFlag{}).Where("id = ? AND status = ?", p.FlagID, "open").
-		Update("reference_status", "running")
-	if res.Error != nil {
-		return res.Error
+	// Load the status instead of counting updated rows: MySQL reports 0 for running -> running
+	// (the admin endpoint already set it), which would skip every admin review.
+	var flag models.BurstFlag
+	if err := db.DB.Select("status").First(&flag, p.FlagID).Error; err != nil {
+		return err
 	}
-	if res.RowsAffected == 0 {
+	if flag.Status != "open" {
 		return nil
+	}
+	if err := db.DB.Model(&models.BurstFlag{}).Where("id = ?", p.FlagID).
+		Update("reference_status", "running").Error; err != nil {
+		return err
 	}
 	var report BurstReviewReport
 	var runErr error

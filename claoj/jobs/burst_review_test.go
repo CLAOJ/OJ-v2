@@ -333,3 +333,28 @@ func TestBurstReview_HandlerSkipsDecidedFlag(t *testing.T) {
 	require.Equal(t, "done", stored.ReferenceStatus)
 	require.Equal(t, `{"keep":true}`, stored.ReferenceReport)
 }
+
+// The admin endpoint sets "running" before enqueueing, so the handler must run on an open, running flag.
+func TestBurstReview_HandlerRunsAlreadyRunningFlag(t *testing.T) {
+	env := setupBurstReview(t)
+	ac := burstSubmit(t, env.db, env.alice, env.brst, env.lang, "AC", burstBase.Add(5*time.Minute), cppCopy)
+	flag := burstFlag(t, env, ac.ID) // open, reference_status "running"
+
+	oldDB := db.DB
+	db.DB = env.db
+	t.Cleanup(func() { db.DB = oldDB })
+	oldGen, oldRev := BurstGenerator, BurstReviewer
+	rv := &scriptedReviewer{replies: []ChatReply{{Content: `{"verdict":"clean","summary":"ok","evidence":[]}`}}}
+	BurstGenerator = func() Generator { return &fakeGen{} }
+	BurstReviewer = func() Reviewer { return rv }
+	t.Cleanup(func() { BurstGenerator, BurstReviewer = oldGen, oldRev })
+
+	payload, err := json.Marshal(burstReferencePayload{FlagID: flag.ID})
+	require.NoError(t, err)
+	require.NoError(t, HandleBurstReferenceTask(context.Background(), asynq.NewTask(TypeBurstReference, payload)))
+
+	var stored models.BurstFlag
+	require.NoError(t, env.db.First(&stored, flag.ID).Error)
+	require.Equal(t, "done", stored.ReferenceStatus)
+	require.NotEmpty(t, rv.calls, "the review must actually run")
+}
