@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
+import api from '@/lib/api';
 import { adminTicketApi, adminUserApi, adminErrorMessage } from '@/lib/adminApi';
 import { searchProblems, searchContests, searchUsers } from '@/lib/adminSearch';
 import { EntityPicker } from '@/components/admin/EntityPicker';
@@ -324,17 +325,14 @@ export default function AdminTicketDetailPage() {
 
     const replyMutation = useMutation({
         mutationFn: async (body: string) => {
-            const res = await fetch(`/api/ticket/${id}/message`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ body })
-            });
-            return res.json();
+            const res = await api.post(`/ticket/${id}/message`, { body });
+            return res.data;
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['admin-ticket', id] });
             setReplyContent('');
-        }
+        },
+        onError: (error) => toast.error(adminErrorMessage(error, t('messageSaveFailed'))),
     });
 
     const toggleOpenMutation = useMutation({
