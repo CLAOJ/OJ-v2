@@ -65,7 +65,8 @@ func FingerprintOf(src string) Fingerprint {
 
 	seen := map[string]bool{}
 	for _, id := range identRe.FindAllString(stripStringsAndComments(src), -1) {
-		if seen[id] {
+		// Library names (push_back, lower_bound, ...) are not the contestant's naming style.
+		if seen[id] || shapeKeywords[id] {
 			continue
 		}
 		seen[id] = true

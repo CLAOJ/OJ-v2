@@ -236,6 +236,19 @@ func TestFingerprint_IndentAndNaming(t *testing.T) {
 	}
 }
 
+func TestFingerprint_KeywordsNotNaming(t *testing.T) {
+	src := "int main() {\n\tvector<int> v;\n\tv.push_back(1);\n\tint ketQua = lower_bound(v.begin(), v.end(), 1) - v.begin();\n\treturn ketQua;\n}\n"
+	f := FingerprintOf(src)
+	if f.Camel != 1 || f.Snake != 0 {
+		t.Errorf("Camel=%d Snake=%d, want Camel=1 Snake=0", f.Camel, f.Snake)
+	}
+	for _, flag := range f.Flags() {
+		if flag == "MIXED_NAMING" {
+			t.Errorf("unexpected MIXED_NAMING from library names")
+		}
+	}
+}
+
 func TestFingerprint_TemplateHashChanges(t *testing.T) {
 	a := "#define N 100\nint main() { return N; }\n"
 	b := "#define N 200\nint main() { return N; }\n"
