@@ -226,7 +226,18 @@ func runBurstReview(ctx context.Context, tx *gorm.DB, flagID uint, problemIDs []
 	}
 	report.Review = mergeBurstReviews(reviews)
 	report.Chunks = len(chunks)
-	if report.Review.Verdict == "error" && runErr == nil {
+	failed := 0
+	for _, r := range reviews {
+		if r.Verdict == "error" {
+			failed++
+		}
+	}
+	// A failed chunk keeps the merged verdict of the others, but the admin must see that
+	// part of the window was not reviewed, so the run is stored as failed.
+	if failed > 0 {
+		report.Review.Note = fmt.Sprintf("partial: %d of %d chunks failed; %s", failed, len(reviews), report.Review.Note)
+	}
+	if (failed > 0 || report.Review.Verdict == "error") && runErr == nil {
 		runErr = fmt.Errorf("review: %s", report.Review.Note)
 	}
 	return report, runErr
@@ -379,7 +390,7 @@ func burstPairs(subs []burstSub, chosen []uint) []burstPair {
 	var out []burstPair
 	seen := map[burstPair]bool{}
 	for _, s := range subs {
-		if !slices.Contains(chosen, s.ProblemID) {
+		if !slices.Contains(chosen, s.ProblemID) || s.Language == "" {
 			continue
 		}
 		k := burstPair{s.ProblemID, s.Language}
@@ -403,6 +414,13 @@ func burstFacts(subs []burstSub, probs map[uint]models.Problem, refs map[uint][]
 		sh := ShapeOf(src)
 		shapes[id] = sh
 		return sh
+	}
+	// Each prompt reference is shaped once, not once per submission.
+	refShapes := map[uint]Shape{}
+	for _, rs := range refs {
+		for _, r := range burstPromptRefs(rs) {
+			refShapes[r.ID] = ShapeOf(r.Source)
+		}
 	}
 	out := make([]burstFact, 0, len(subs))
 	var prev time.Time
@@ -441,7 +459,7 @@ func burstFacts(subs []burstSub, probs map[uint]models.Problem, refs map[uint][]
 			matched = &best
 		}
 		for _, r := range burstPromptRefs(refs[s.ProblemID]) {
-			if small, _ := Overlap(own, ShapeOf(r.Source)); small >= simMinContest {
+			if small, _ := Overlap(own, refShapes[r.ID]); small >= simMinContest {
 				flags = append(flags, fmt.Sprintf("AI_REF_SIMILAR %s to ref%d", pctStr(small), r.ID))
 			}
 		}

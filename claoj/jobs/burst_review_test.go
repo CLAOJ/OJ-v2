@@ -243,6 +243,53 @@ func TestBurstReview_HandlerStoresReport(t *testing.T) {
 	require.Equal(t, 1, report.Chunks)
 }
 
+func TestBurstReview_PartialChunkFailureFailsRun(t *testing.T) {
+	env := setupBurstReview(t)
+	ac1 := burstSubmit(t, env.db, env.alice, env.brst, env.lang, "AC", burstBase.Add(5*time.Minute), cppCopy)
+	ac2 := burstSubmit(t, env.db, env.alice, env.wide, env.lang, "AC", burstBase.Add(10*time.Minute), cppBfs)
+	flag := burstFlag(t, env, ac1.ID, ac2.ID)
+
+	// Measure the whole prompt, then cap just under it so the window splits into two chunks.
+	t.Setenv("COMPARE50_LLM_REVIEW_MAX_CHARS", "1000000")
+	whole := &scriptedReviewer{replies: []ChatReply{{Content: `{"verdict":"clean","summary":"ok","evidence":[]}`}}}
+	_, err := runBurstReview(context.Background(), env.db, flag.ID, nil, nil, whole)
+	require.NoError(t, err)
+	t.Setenv("COMPARE50_LLM_REVIEW_MAX_CHARS", uitoa(uint(len(whole.calls[0][1].Content)-1)))
+
+	// Chunk 1: invalid JSON, then invalid again on the retry, so its verdict is error.
+	// Chunk 2: suspicious.
+	oldDB := db.DB
+	db.DB = env.db
+	t.Cleanup(func() { db.DB = oldDB })
+	oldGen, oldRev := BurstGenerator, BurstReviewer
+	rv := &scriptedReviewer{replies: []ChatReply{
+		{Content: "not json"},
+		{Content: "still not json"},
+		{Content: `{"verdict":"suspicious","summary":"odd style","evidence":[]}`},
+	}}
+	BurstGenerator = func() Generator { return nil }
+	BurstReviewer = func() Reviewer { return rv }
+	t.Cleanup(func() { BurstGenerator, BurstReviewer = oldGen, oldRev })
+
+	payload, err := json.Marshal(burstReferencePayload{FlagID: flag.ID})
+	require.NoError(t, err)
+	require.NoError(t, HandleBurstReferenceTask(context.Background(),
+		asynq.NewTask(TypeBurstReference, payload)))
+
+	var stored models.BurstFlag
+	require.NoError(t, env.db.First(&stored, flag.ID).Error)
+	require.Equal(t, "failed", stored.ReferenceStatus)
+	var report struct {
+		BurstReviewReport
+		Error string `json:"error"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(stored.ReferenceReport), &report))
+	require.Equal(t, "suspicious", report.Review.Verdict)
+	require.Equal(t, 2, report.Chunks)
+	require.True(t, strings.HasPrefix(report.Review.Note, "partial: 1 of 2"), report.Review.Note)
+	require.NotEmpty(t, report.Error)
+}
+
 func joinIDs(ids []uint) string {
 	parts := make([]string, len(ids))
 	for i, id := range ids {
