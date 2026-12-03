@@ -663,15 +663,15 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                                             </td>
                                             <td className="px-8 py-8">
                                                 <div className="flex flex-col gap-0.5">
-                                                    <div className="flex items-center gap-2">
-                                                        <Link href={`/user/${row.username}`} className={cn("font-medium text-base hover:underline", getRankColor(row.rating), row.is_disqualified && "line-through")}>
+                                                    <div className="flex items-center gap-2 min-w-0">
+                                                        <Link href={`/user/${row.username}`} className={cn("font-medium text-base hover:underline truncate min-w-0", getRankColor(row.rating), row.is_disqualified && "line-through")}>
                                                             {row.username}
                                                         </Link>
                                                         {row.is_virtual && (
-                                                            <Badge variant="outline" className="text-xs h-4">{t('virtual')}</Badge>
+                                                            <Badge variant="outline" className="text-xs h-4 shrink-0 whitespace-nowrap">{t('virtual')}</Badge>
                                                         )}
                                                         {row.is_disqualified && (
-                                                            <Badge variant="destructive" className="text-xs h-4">{t('disqualified')}</Badge>
+                                                            <Badge variant="destructive" className="text-xs h-4 shrink-0 whitespace-nowrap">{t('disqualified')}</Badge>
                                                         )}
                                                     </div>
                                                     {showNames && row.display_name && row.display_name !== row.username && (

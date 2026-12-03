@@ -2143,6 +2143,7 @@
       "manuallyManaged": "Quản lý test thủ công",
       "autoManaged": "Tự động",
       "editTitle": "Sửa bài tập",
+      "viewTitle": "Xem bài tập",
       "manageDataTitle": "Quản lý dữ liệu",
       "cloneTitle": "Nhân bản bài tập",
       "deleteTitle": "Xóa bài tập",

@@ -21,7 +21,6 @@ import {
     Tag,
     Trophy,
     Ban,
-    Edit,
     Trash2,
     RefreshCw,
     Play,
@@ -176,7 +175,13 @@ export default function AdminContestPage() {
                                         <tr key={contest.key} className="hover:bg-muted/30 transition-colors">
                                             <td className="px-4 py-2">
                                                 <div className="flex items-center gap-2">
-                                                    <span className="font-semibold text-sm">{contest.name}</span>
+                                                    <Link
+                                                        href={`/admin/contests/${contest.key}/edit`}
+                                                        className="font-semibold text-sm hover:text-primary transition-colors"
+                                                        title={contest.name}
+                                                    >
+                                                        {contest.name}
+                                                    </Link>
                                                     {contest.is_rated && (
                                                         <Badge variant="warning" className="text-xs py-0 px-1.5">{t('contests.rated')}</Badge>
                                                     )}
@@ -212,13 +217,6 @@ export default function AdminContestPage() {
                                                     >
                                                         <CopyIcon size={16} />
                                                     </button>
-                                                    <Link
-                                                        href={`/admin/contests/${contest.key}/edit`}
-                                                        className="p-1.5 hover:bg-primary/10 text-primary rounded-lg transition-colors"
-                                                        title={t('contests.editTitle')}
-                                                    >
-                                                        <Edit size={16} />
-                                                    </Link>
                                                     <button
                                                         onClick={() => setDeleteTarget(contest.key)}
                                                         disabled={deleteMutation.isPending}

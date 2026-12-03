@@ -2143,6 +2143,7 @@
       "manuallyManaged": "Manually Managed",
       "autoManaged": "Auto",
       "editTitle": "Edit problem",
+      "viewTitle": "View problem",
       "manageDataTitle": "Manage data",
       "cloneTitle": "Clone problem",
       "deleteTitle": "Delete problem",

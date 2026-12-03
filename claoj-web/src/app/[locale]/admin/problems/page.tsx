@@ -16,7 +16,7 @@ import { toggleSort, yearOptions, type ProblemSort, type SortOrder } from '@/lib
 import {
     Search,
     Code2,
-    Edit,
+    ExternalLink,
     Trash2,
     Database,
     Plus,
@@ -213,7 +213,7 @@ export default function AdminProblemPage() {
                                             <td className="px-4 py-2">
                                                 <div className="flex items-center gap-2">
                                                     <Link
-                                                        href={`/problem/${problem.code}`}
+                                                        href={`/admin/problems/${problem.code}/edit`}
                                                         className="font-semibold text-sm hover:text-primary transition-colors truncate max-w-[22rem]"
                                                         title={problem.name}
                                                     >
@@ -248,11 +248,11 @@ export default function AdminProblemPage() {
                                             <td className="px-4 py-2 text-right sticky right-0 bg-card">
                                                 <div className="flex justify-end gap-1">
                                                     <Link
-                                                        href={`/admin/problems/${problem.code}/edit`}
+                                                        href={`/problem/${problem.code}`}
                                                         className="p-1.5 hover:bg-primary/10 text-primary rounded-lg transition-colors"
-                                                        title={t('problems.editTitle')}
+                                                        title={t('problems.viewTitle')}
                                                     >
-                                                        <Edit size={16} />
+                                                        <ExternalLink size={16} />
                                                     </Link>
                                                     <Link
                                                         href={`/admin/problems/${problem.code}/data`}
