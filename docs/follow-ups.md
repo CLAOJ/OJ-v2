@@ -4,6 +4,13 @@ Open items parked during implementation, one line each, naming the file each liv
 Nothing here blocks a deploy; each was triaged at a review gate and parked with a reason.
 The plans/specs these came from were removed once their phases shipped — see git history.
 
+## 2026-12-03 — `feat/ai-cheat-review` (LLM cheat review)
+
+- `claoj/api/v2/admin_burst.go` (`AdminBurstFlagReport`, route in `claoj/api/router.go`) — burst
+  flags no longer produce compare50 report files. The `GET /admin/burst-flag/:id/report/*path`
+  endpoint and `jobs.BurstReportDir` are kept only so old flags' files stay viewable; remove both
+  once those files are no longer needed.
+
 ## 2026-10-09 → 2026-10-10 — `feat/judge-pull-queue` (judge pull-queue)
 
 Carried from the batch reviews and the whole-branch review:

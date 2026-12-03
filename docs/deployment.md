@@ -122,6 +122,17 @@ EMAIL_NO_REPLY=true
 # OAuth (optional)
 # OAUTH_GOOGLE_CLIENT_ID / _SECRET / _REDIRECT_URL / _ENABLED
 # OAUTH_GITHUB_CLIENT_ID / _SECRET / _REDIRECT_URL / _ENABLED
+
+# AI cheat review (optional; any OpenAI-compatible /chat/completions provider)
+# COMPARE50_LLM_URL=<base URL, /chat/completions is appended>
+# COMPARE50_LLM_KEY=<api key>                 # secret, use a *_FILE secret in prod
+# COMPARE50_LLM_MODEL=<model>                 # reference generation; reviews too unless below
+# COMPARE50_LLM_REVIEW_MODEL=<model>          # optional, model for reviews only
+# COMPARE50_LLM_LANGUAGE=English              # answer language, e.g. Vietnamese
+# COMPARE50_LLM_REVIEW_MAX_CHARS=400000       # prompt budget; bigger burst windows are chunked
+# BURST_REF_MAX_PROBLEMS=5                    # problems an admin may pick for AI references
+# Thinking is sent only as the reasoning_effort field: reviews "high", deep pair
+# check "max", reference generation "off" (sent as "none").
 ```
 
 **Security-critical settings:**
