@@ -249,6 +249,47 @@ func TestFingerprint_KeywordsNotNaming(t *testing.T) {
 	}
 }
 
+func TestFingerprint_LibraryAndQualifiedNamesNotNaming(t *testing.T) {
+	src := "#include <ext/pb_ds/assoc_container.hpp>\n" +
+		"int main() {\n" +
+		"\tios_base::sync_with_stdio(false);\n" +
+		"\tvector<int> v;\n" +
+		"\tsize_t n = 0;\n" +
+		"\tv.emplace_back(make_pair(1, 2).first);\n" +
+		"\tint ketQua = n;\n" +
+		"\treturn ketQua;\n" +
+		"}\n"
+	f := FingerprintOf(src)
+	if f.Snake != 0 || f.Camel != 1 {
+		t.Errorf("Camel=%d Snake=%d, want Camel=1 Snake=0", f.Camel, f.Snake)
+	}
+	for _, flag := range f.Flags() {
+		if flag == "MIXED_NAMING" {
+			t.Errorf("unexpected MIXED_NAMING from library/qualified names")
+		}
+	}
+}
+
+func TestFingerprint_RealSnakeStillMixes(t *testing.T) {
+	src := "int main() {\n\tint ketQua = 0;\n\tint so_chuoi = 1;\n\treturn ketQua + so_chuoi;\n}\n"
+	f := FingerprintOf(src)
+	if f.Camel != 1 || f.Snake != 1 {
+		t.Fatalf("Camel=%d Snake=%d, want 1 and 1", f.Camel, f.Snake)
+	}
+	if got := strings.Join(f.Flags(), ","); got != "MIXED_NAMING" {
+		t.Errorf("Flags = %q, want MIXED_NAMING", got)
+	}
+}
+
+func TestFingerprint_TemplateCRLFSameAsLF(t *testing.T) {
+	lf := "#define N 100\nusing str=string;\nint main() { return N; }\n"
+	crlf := strings.ReplaceAll(lf, "\n", "\r\n")
+	a, b := FingerprintOf(lf).Template, FingerprintOf(crlf).Template
+	if a == "" || a != b {
+		t.Errorf("Template LF=%q CRLF=%q, want equal and non-empty", a, b)
+	}
+}
+
 func TestFingerprint_TemplateHashChanges(t *testing.T) {
 	a := "#define N 100\nint main() { return N; }\n"
 	b := "#define N 200\nint main() { return N; }\n"

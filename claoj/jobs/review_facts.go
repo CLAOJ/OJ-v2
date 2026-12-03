@@ -39,6 +39,7 @@ func FingerprintOf(src string) Fingerprint {
 	var f Fingerprint
 	var tmpl []string
 	for _, line := range strings.Split(src, "\n") {
+		line = strings.TrimRight(line, "\r") // CRLF and LF sources must hash the same
 		if strings.TrimSpace(line) == "" {
 			continue
 		}
@@ -63,10 +64,23 @@ func FingerprintOf(src string) Fingerprint {
 		f.Template = hex.EncodeToString(sum[:])[:6]
 	}
 
+	// Naming scan skips #include lines, library names, *_t types and qualified names
+	// (ns::x, obj.x, p->x): those are not the contestant's own naming style.
+	var code []string
+	for _, line := range strings.Split(src, "\n") {
+		if !strings.HasPrefix(strings.TrimLeft(line, " \t"), "#include") {
+			code = append(code, line)
+		}
+	}
+	text := stripStringsAndComments(strings.Join(code, "\n"))
 	seen := map[string]bool{}
-	for _, id := range identRe.FindAllString(stripStringsAndComments(src), -1) {
-		// Library names (push_back, lower_bound, ...) are not the contestant's naming style.
-		if seen[id] || shapeKeywords[id] {
+	for _, loc := range identRe.FindAllStringIndex(text, -1) {
+		id := text[loc[0]:loc[1]]
+		if seen[id] || shapeKeywords[id] || namingLibraryNames[id] || strings.HasSuffix(id, "_t") {
+			continue
+		}
+		before := text[:loc[0]]
+		if strings.HasSuffix(before, "::") || strings.HasSuffix(before, ".") || strings.HasSuffix(before, "->") {
 			continue
 		}
 		seen[id] = true
@@ -79,6 +93,10 @@ func FingerprintOf(src string) Fingerprint {
 	}
 	return f
 }
+
+// namingLibraryNames are common library functions outside shapeKeywords that would
+// otherwise match the snake_case rule.
+var namingLibraryNames = keywordSet(`make_pair emplace_back pop_back push_front pop_front to_string ios_base numeric_limits max_element min_element next_permutation prev_permutation is_sorted`)
 
 // Flags returns the style warnings for this fingerprint.
 func (f Fingerprint) Flags() []string {
