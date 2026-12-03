@@ -6,7 +6,7 @@ import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { ChevronDown, ChevronRight, Eye, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { adminContestApi, adminMossApi, adminErrorMessage, type AIProblem, type AIReference, type ReviewVerdict } from '@/lib/adminApi';
-import { EvidenceList, SubmissionLink, VerdictBadge } from '@/components/admin/ReviewEvidence';
+import { EvidenceList, InlineMarkdown, SubmissionLink, VerdictBadge } from '@/components/admin/ReviewEvidence';
 import { useConfirm } from '@/components/providers/ConfirmProvider';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Textarea } from '@/components/ui/Textarea';
@@ -179,7 +179,7 @@ export default function AiTab({ contestKey, languages, problems }: { contestKey:
                                                     <tr>
                                                         <td className="px-4 py-2"><VerdictBadge verdict={r.verdict} /></td>
                                                         <td className="px-4 py-2 font-medium">{r.username}</td>
-                                                        <td className="px-4 py-2 text-muted-foreground">{r.summary}</td>
+                                                        <td className="px-4 py-2 text-muted-foreground"><InlineMarkdown text={r.summary} /></td>
                                                         <td className="px-4 py-2">
                                                             <button
                                                                 type="button"

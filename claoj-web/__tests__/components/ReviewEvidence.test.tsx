@@ -1,6 +1,6 @@
 import { createElement } from 'react';
 import { render, screen } from '@testing-library/react';
-import { EvidenceList } from '@/components/admin/ReviewEvidence';
+import { EvidenceList, InlineMarkdown } from '@/components/admin/ReviewEvidence';
 import type { ReviewEvidence } from '@/lib/adminApi';
 
 // Resolve keys from the real en.json, so the tests check the words the admin sees.
@@ -54,5 +54,15 @@ describe('EvidenceList', () => {
     it('renders null evidence as the no-evidence message', () => {
         render(<EvidenceList evidence={null} />);
         expect(screen.getByText('No evidence cited.')).toBeInTheDocument();
+    });
+});
+
+describe('InlineMarkdown', () => {
+    it('renders **bold** and `code`, keeps HTML as text', () => {
+        const { container } = render(<InlineMarkdown text={'**Đổi template.** dùng `maximum`, <b>x</b>'} />);
+        expect(container.querySelector('strong')?.textContent).toBe('Đổi template.');
+        expect(container.querySelector('code')?.textContent).toBe('maximum');
+        expect(container.querySelector('b')).toBeNull();
+        expect(container.textContent).toContain('<b>x</b>');
     });
 });

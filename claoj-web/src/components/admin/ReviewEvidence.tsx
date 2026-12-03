@@ -38,6 +38,22 @@ export function SubmissionLink({ id }: { id: number }) {
     );
 }
 
+// The LLM writes evidence with inline Markdown: **bold** and `code`. Render just
+// those two; everything stays React text, so nothing it echoes becomes HTML.
+export function InlineMarkdown({ text }: { text: string }) {
+    return (
+        <span>
+            {text.split(/(`[^`]+`|\*\*[^*]+\*\*)/).map((part, i) =>
+                part.startsWith('`') && part.endsWith('`') && part.length > 1
+                    ? <code key={i} className="rounded bg-muted px-1 font-mono text-[0.85em]">{part.slice(1, -1)}</code>
+                    : part.startsWith('**') && part.endsWith('**') && part.length > 3
+                        ? <strong key={i}>{part.slice(2, -2)}</strong>
+                        : part,
+            )}
+        </span>
+    );
+}
+
 export function EvidenceList({ evidence }: { evidence: Evidence[] | null }) {
     const t = useTranslations('Admin.review');
     if (!evidence?.length) return <p className="text-xs text-muted-foreground">{t('noEvidence')}</p>;
@@ -48,7 +64,7 @@ export function EvidenceList({ evidence }: { evidence: Evidence[] | null }) {
                     <span className="text-xs rounded bg-muted px-1.5 py-0.5 text-muted-foreground">
                         {t(`kind.${KINDS.includes(ev.kind) ? ev.kind : 'other'}`)}
                     </span>
-                    <span>{ev.text}</span>
+                    <InlineMarkdown text={ev.text} />
                     {ev.submissions.map(id => <SubmissionLink key={id} id={id} />)}
                 </li>
             ))}
