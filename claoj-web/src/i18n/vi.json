@@ -3280,6 +3280,7 @@
       "firstPass": "Lượt đầu:",
       "overlap": "Trùng: {small}% bản nhỏ, {large}% bản lớn",
       "sharedPart": "Phần chung: {shared}",
+      "deepNote": "Kiểm tra sâu chưa xong: {reason}",
       "verdict": {
         "copied": "Sao chép",
         "standard_approach": "Cách làm chuẩn",

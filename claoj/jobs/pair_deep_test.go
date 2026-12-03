@@ -207,3 +207,56 @@ func TestDeepCheck_UsesMaxEffort(t *testing.T) {
 	require.Equal(t, []string{"max"}, fake.efforts)
 	require.Equal(t, 0, fake.plain, "Complete must not be used when CompleteEffort is available")
 }
+
+// blockingFake blocks every call until its ctx is done.
+type blockingFake struct{ deepFake }
+
+func (f *blockingFake) CompleteEffort(ctx context.Context, _ []ChatMessage, _ string) (ChatReply, error) {
+	f.mu.Lock()
+	f.efforts = append(f.efforts, pairDeepEffort)
+	f.mu.Unlock()
+	<-ctx.Done()
+	return ChatReply{}, ctx.Err()
+}
+
+func TestDeepCheck_TimeBudget(t *testing.T) {
+	src := "print(1)"
+	wantSmall, wantLarge := Overlap(ShapeOf(src), ShapeOf(src))
+	subs := map[string]PairSide{
+		"alice": deepSide("alice", deepSub(1, src, 100, deepT0)),
+		"bob":   deepSide("bob", deepSub(2, src, 100, deepT0.Add(time.Minute))),
+	}
+	llm := `{"model":"m","pairs":[{"match":1,"a":"alice","b":"bob","verdict":"likely_copied"}]}`
+	results := `{"pairs":[{"match":1,"pct_a":70,"pct_b":70}]}`
+
+	t.Run("expired context skips the calls", func(t *testing.T) {
+		dir := t.TempDir()
+		writeDeepFixture(t, dir, llm, results)
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+		fake := &deepFake{reply: deepStandardReply}
+		require.NoError(t, DeepCheckPairs(ctx, fake, dir, deepProblem, subs))
+
+		require.Empty(t, fake.efforts)
+		require.Equal(t, 0, fake.plain)
+		deep := readLLMPairs(t, dir)[0]["deep"].(map[string]any)
+		require.Equal(t, "error", deep["verdict"])
+		require.Equal(t, []any{pairDeepBudgetReason}, deep["reasons"])
+		require.Equal(t, wantSmall, deep["overlap_small"])
+		require.Equal(t, wantLarge, deep["overlap_large"])
+	})
+
+	t.Run("a call blocked past the deadline is cut off", func(t *testing.T) {
+		dir := t.TempDir()
+		writeDeepFixture(t, dir, llm, results)
+		ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+		defer cancel()
+		start := time.Now()
+		require.NoError(t, DeepCheckPairs(ctx, &blockingFake{}, dir, deepProblem, subs))
+		require.Less(t, time.Since(start), 5*time.Second)
+
+		deep := readLLMPairs(t, dir)[0]["deep"].(map[string]any)
+		require.Equal(t, "error", deep["verdict"])
+		require.Equal(t, []any{pairDeepBudgetReason}, deep["reasons"])
+	})
+}

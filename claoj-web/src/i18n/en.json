@@ -3280,6 +3280,7 @@
       "firstPass": "First pass:",
       "overlap": "Overlap: {small}% of the smaller, {large}% of the larger",
       "sharedPart": "Shared part: {shared}",
+      "deepNote": "Deep check not completed: {reason}",
       "verdict": {
         "copied": "Copied",
         "standard_approach": "Standard approach",

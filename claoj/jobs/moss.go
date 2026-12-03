@@ -53,6 +53,10 @@ func RunContestMoss(ctx context.Context, tx *gorm.DB, contestID uint, chk Checke
 	defer os.RemoveAll(tmp)
 	subsRoot := filepath.Join(tmp, "subs")
 	reportRoot := filepath.Join(tmp, "report")
+	// The deep pass shares one deadline of a quarter of the job timeout, so the
+	// contestant review keeps most of the time (ReviewContest gets the rest).
+	deepCtx, cancelDeep := context.WithDeadline(ctx, runStart.Add(mossJobTimeout/4))
+	defer cancelDeep()
 
 	now := time.Now()
 	var rows []models.PlagiarismResult
@@ -192,7 +196,7 @@ func RunContestMoss(ctx context.Context, tx *gorm.DB, contestID uint, chk Checke
 				// Advisory: a failed deep check is logged and the run goes on.
 				reportDir := filepath.Join(reportRoot, p.Code, slug)
 				if _, err := os.Stat(filepath.Join(reportDir, "llm.json")); rv != nil && err == nil {
-					if err := DeepCheckPairs(ctx, rv, reportDir, p, sides[lang]); err != nil {
+					if err := DeepCheckPairs(deepCtx, rv, reportDir, p, sides[lang]); err != nil {
 						log.Printf("jobs: plagiarism %s/%s: deep check: %v", p.Code, lang, err)
 					}
 				}

@@ -36,10 +36,15 @@ var pairDeepVerdicts = map[string]bool{"copied": true, "standard_approach": true
 // pairDeepEffort is the reasoning effort of the deep check: few pairs, highest stakes.
 const pairDeepEffort = "max"
 
+// pairDeepBudgetReason is the reason recorded for a pair the deep pass did not check in time.
+const pairDeepBudgetReason = "not checked: time budget"
+
 // DeepCheckPairs adds a "deep" field to the pairs of llm.json in reportDir that have
 // evidence (verdict likely_copied or unclear, or a match of at least 50% in results.json).
 // subs holds the contestants of p in one language, keyed by SubmissionFolder(username).
-// Calls run in parallel; a failed call or reply is recorded as verdict "error".
+// Calls run in parallel; a failed call or reply is recorded as verdict "error". Once ctx is
+// done, pairs not yet started, and calls cut off by it, are recorded as "error" with the
+// time-budget reason. Every checked pair gets its overlap, error or not.
 func DeepCheckPairs(ctx context.Context, rv Reviewer, reportDir string, p models.Problem, subs map[string]PairSide) error {
 	llmPath := filepath.Join(reportDir, "llm.json")
 	raw, err := os.ReadFile(llmPath)
@@ -87,9 +92,10 @@ func DeepCheckPairs(ctx context.Context, rv Reviewer, reportDir string, p models
 	}
 
 	type job struct {
-		idx        int
-		a, b       PairSide
-		srcA, srcB ReviewSubmission
+		idx          int
+		a, b         PairSide
+		srcA, srcB   ReviewSubmission
+		small, large float64
 	}
 	var jobs []job
 	for i, m := range read.Pairs {
@@ -107,7 +113,8 @@ func DeepCheckPairs(ctx context.Context, rv Reviewer, reportDir string, p models
 		if !okA || !okB {
 			continue
 		}
-		jobs = append(jobs, job{idx: i, a: a, b: b, srcA: sa, srcB: sb})
+		small, large := Overlap(ShapeOf(sa.Source), ShapeOf(sb.Source))
+		jobs = append(jobs, job{idx: i, a: a, b: b, srcA: sa, srcB: sb, small: small, large: large})
 	}
 	if len(jobs) == 0 {
 		return nil
@@ -124,7 +131,12 @@ func DeepCheckPairs(ctx context.Context, rv Reviewer, reportDir string, p models
 		go func() {
 			defer wg.Done()
 			defer func() { <-sem }()
-			deeps[k] = deepOne(ctx, rv, system, deepPrompt(p, j.a, j.b, j.srcA, j.srcB, maxChars))
+			d := PairDeep{Verdict: "error", Reasons: []string{pairDeepBudgetReason}}
+			if ctx.Err() == nil {
+				d = deepOne(ctx, rv, system, deepPrompt(p, j.a, j.b, j.srcA, j.srcB, j.small, j.large, maxChars))
+			}
+			d.Small, d.Large = j.small, j.large
+			deeps[k] = d
 		}()
 	}
 	wg.Wait()
@@ -168,7 +180,8 @@ func bestAttempt(side PairSide) (ReviewSubmission, bool) {
 	return best, ok
 }
 
-// deepOne makes one call and parses its reply. It always fills the overlap of the two sources.
+// deepOne makes one call and parses its reply. It returns verdict "error" with the reason
+// on failure (the time-budget reason when ctx is done). The overlap is not set here; the caller fills it.
 func deepOne(ctx context.Context, rv Reviewer, system, user string) PairDeep {
 	msgs := []ChatMessage{{Role: "system", Content: system}, {Role: "user", Content: user}}
 	var reply ChatReply
@@ -184,6 +197,9 @@ func deepOne(ctx context.Context, rv Reviewer, system, user string) PairDeep {
 		if err == nil {
 			return d
 		}
+	}
+	if ctx.Err() != nil {
+		return PairDeep{Verdict: "error", Reasons: []string{pairDeepBudgetReason}}
 	}
 	return PairDeep{Verdict: "error", Reasons: []string{aiGenClip(err.Error(), 200)}}
 }
@@ -206,11 +222,10 @@ func parsePairDeep(raw string) (PairDeep, error) {
 
 // deepPrompt is the user message: the statement, the overlap, who came first, each side's
 // attempts and both compared sources. Sources are cut only beyond half of maxChars each.
-func deepPrompt(p models.Problem, a, b PairSide, srcA, srcB ReviewSubmission, maxChars int) string {
+func deepPrompt(p models.Problem, a, b PairSide, srcA, srcB ReviewSubmission, small, large float64, maxChars int) string {
 	var sb strings.Builder
 	fmt.Fprintf(&sb, "# PROBLEM %s — %s (%g pts, %g s, %d KB)\n\n%s\n\n", p.Code, p.Name, p.Points, p.TimeLimit, p.MemoryLimit, p.Description)
 
-	small, large := Overlap(ShapeOf(srcA.Source), ShapeOf(srcB.Source))
 	fmt.Fprintf(&sb, "## OVERLAP\nOverlap small=%s large=%s (identifiers ignored; small = share of the smaller program, large = share of the larger one).\n",
 		pctStr(small), pctStr(large))
 	firstA, firstB := firstAttempt(a), firstAttempt(b)

@@ -38,6 +38,9 @@ const DEEP_VERDICT_CLASS: Record<string, string> = {
     error: 'bg-muted text-muted-foreground',
 };
 
+// A pair counts as copied by its deep verdict when that is not an error; otherwise by the first pass.
+const isCopied = (p: LLMReviewPair) => (p.deep && p.deep.verdict !== 'error' ? p.deep.verdict === 'copied' : p.verdict === 'likely_copied');
+
 // LLM second opinion for one report (llm.json). Absent when the LLM is not configured.
 function LlmCell({ contestKey, reportPath }: { contestKey: string; reportPath: string }) {
     const t = useTranslations('Admin');
@@ -49,20 +52,24 @@ function LlmCell({ contestKey, reportPath }: { contestKey: string; reportPath: s
     });
     if (isLoading) return <Skeleton className="h-4 w-20" />;
     if (!data?.pairs?.length) return <span className="text-muted-foreground">-</span>;
-    const copied = data.pairs.filter(p => p.verdict === 'likely_copied').length;
+    const copied = data.pairs.filter(isCopied).length;
     return (
         <details>
             <summary className={`cursor-pointer text-xs ${copied ? 'text-destructive font-medium' : 'text-muted-foreground'}`}>
                 {t('moss.llmSummary', { copied, total: data.pairs.length })}
             </summary>
             <ul className="mt-2 space-y-2 text-xs">
-                {data.pairs.map(p => (
+                {data.pairs.map(p => {
+                    // A usable deep verdict decides the colour. A failed deep check keeps the first pass.
+                    const deep = p.deep && p.deep.verdict !== 'error' ? p.deep : undefined;
+                    const deepError = p.deep && p.deep.verdict === 'error' ? p.deep : undefined;
+                    return (
                     <li key={p.match} className="space-y-0.5">
                         <div className="flex flex-wrap items-center gap-1.5">
-                            {p.deep
+                            {deep
                                 ? <>
-                                    <span className={`px-1.5 py-0.5 rounded font-medium ${DEEP_VERDICT_CLASS[p.deep.verdict] ?? VERDICT_CLASS.unclear}`}>
-                                        {t('moss.deepPrefix')} {t(`moss.verdict.${p.deep.verdict}`)}
+                                    <span className={`px-1.5 py-0.5 rounded font-medium ${DEEP_VERDICT_CLASS[deep.verdict] ?? VERDICT_CLASS.unclear}`}>
+                                        {t('moss.deepPrefix')} {t(`moss.verdict.${deep.verdict}`)}
                                     </span>
                                     <span className="text-muted-foreground">{t('moss.firstPass')} {t(`moss.verdict.${p.verdict}`)}</span>
                                   </>
@@ -77,14 +84,16 @@ function LlmCell({ contestKey, reportPath }: { contestKey: string; reportPath: s
                         {p.deep && (
                             <p className="text-muted-foreground">
                                 {t('moss.overlap', { small: Math.round(p.deep.overlap_small * 100), large: Math.round(p.deep.overlap_large * 100) })}
-                                {p.deep.shared && <> · {t('moss.sharedPart', { shared: p.deep.shared })}</>}
+                                {deep?.shared && <> · {t('moss.sharedPart', { shared: deep.shared })}</>}
                             </p>
                         )}
+                        {deepError && <p className="text-muted-foreground/80">{t('moss.deepNote', { reason: deepError.reasons[0] ?? '' })}</p>}
                         {p.error
                             ? <p className="text-muted-foreground">{p.error}</p>
-                            : ((p.deep ? p.deep.reasons : p.reasons) ?? []).map((s, i) => <p key={i} className="text-muted-foreground">• {s}</p>)}
+                            : ((deep ? deep.reasons : p.reasons) ?? []).map((s, i) => <p key={i} className="text-muted-foreground">• {s}</p>)}
                     </li>
-                ))}
+                    );
+                })}
                 <li className="text-muted-foreground/70">{data.model}</li>
             </ul>
         </details>
