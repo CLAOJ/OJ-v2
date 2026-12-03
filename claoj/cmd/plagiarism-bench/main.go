@@ -49,12 +49,13 @@ func run(dsn string, keys []string, out, py string) error {
 		return err
 	}
 	gen := jobs.LLMGeneratorFromEnv()
+	rv := jobs.LLMReviewerFromEnv()
 	for _, key := range keys {
 		var c models.Contest
 		if err := db.Where("`key` = ?", strings.TrimSpace(key)).First(&c).Error; err != nil {
 			return fmt.Errorf("contest %q: %w", key, err)
 		}
-		n, err := jobs.RunContestMoss(context.Background(), db, c.ID, jobs.Compare50{}, gen)
+		n, err := jobs.RunContestMoss(context.Background(), db, c.ID, jobs.Compare50{}, gen, rv)
 		if err != nil {
 			return fmt.Errorf("contest %q: %w", key, err)
 		}

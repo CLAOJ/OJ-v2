@@ -33,15 +33,12 @@ const (
 // aiGenEfforts is the thinking level of each generated reference, fastest
 // first: "off" disables thinking, the rest are DeepSeek reasoning_effort
 // values (prod, entertain: off 32 s, low 160 s, high 227 s, max 386 s; medium
-// came out like high). One reference per level, so aiRefsPerLang matches its length.
+// came out like high). One reference per level.
 var aiGenEfforts = []string{"off", "minimal", "low", "high", "max"}
 
-// ContestEfforts keeps every thinking level for the contest check.
-var ContestEfforts = aiGenEfforts
-
-// BurstEfforts is the cheaper pair an admin-triggered burst check generates;
-// cached levels from an earlier contest run are still reused.
-var BurstEfforts = []string{"off", "max"}
+// ReviewRefEfforts are the reference levels the LLM review uses (contest and
+// burst); cached levels from other runs are still reused.
+var ReviewRefEfforts = []string{"off", "max"}
 
 // aiGenDefaultWaits mirrors compare50's _llm.py RETRY_WAITS default.
 var aiGenDefaultWaits = []time.Duration{5 * time.Second, 15 * time.Second, 30 * time.Second}

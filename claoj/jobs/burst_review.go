@@ -193,7 +193,7 @@ func runBurstReview(ctx context.Context, tx *gorm.DB, flagID uint, problemIDs []
 			if gen == nil {
 				return BurstReviewReport{}, errors.New("llm not configured")
 			}
-			if notes, err = EnsureAllReferences(ctx, tx, gen, targets, aiGenerateBudget, BurstEfforts); err != nil {
+			if notes, err = EnsureAllReferences(ctx, tx, gen, targets, aiGenerateBudget, ReviewRefEfforts); err != nil {
 				return BurstReviewReport{}, err
 			}
 			if refs, err = loadBurstRefs(tx, pids); err != nil {

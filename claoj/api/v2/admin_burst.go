@@ -147,7 +147,7 @@ ORDER BY s.date ASC, s.id ASC`, ids).Scan(&subs).Error; err != nil {
 	llmCalls := 0
 	for _, r := range plan {
 		if !r.Cached {
-			llmCalls += len(jobs.BurstEfforts)
+			llmCalls += len(jobs.ReviewRefEfforts)
 		}
 	}
 

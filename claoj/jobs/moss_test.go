@@ -175,7 +175,7 @@ func TestRunContestMoss_WritesReportsAndRows(t *testing.T) {
 	c := seed(t, database)
 	chk := &fakeChecker{}
 
-	n, err := RunContestMoss(context.Background(), database, c.ID, chk, nil)
+	n, err := RunContestMoss(context.Background(), database, c.ID, chk, nil, nil)
 	require.NoError(t, err)
 	require.Equal(t, 1, n, "one row per language present")
 	require.Equal(t, []map[string]string{{
@@ -202,7 +202,7 @@ func TestRunContestMoss_SingleSubmissionSkipsChecker(t *testing.T) {
 	addSubmission(t, database, f, py, "alice", 0, 10, "print(1)")
 	chk := &fakeChecker{}
 
-	n, err := RunContestMoss(context.Background(), database, f.contest.ID, chk, nil)
+	n, err := RunContestMoss(context.Background(), database, f.contest.ID, chk, nil, nil)
 	require.NoError(t, err)
 	require.Equal(t, 1, n)
 	require.Empty(t, chk.calls)
@@ -224,7 +224,7 @@ func TestRunContestMoss_FailureKeepsOldRowsAndFiles(t *testing.T) {
 	require.NoError(t, os.MkdirAll(filepath.Join(ContestReportDir(c.ID), "old"), 0o755))
 	require.NoError(t, os.WriteFile(filepath.Join(ContestReportDir(c.ID), "old", "index.html"), []byte("old"), 0o644))
 
-	_, err := RunContestMoss(context.Background(), database, c.ID, &fakeChecker{err: errors.New("compare50 exploded")}, nil)
+	_, err := RunContestMoss(context.Background(), database, c.ID, &fakeChecker{err: errors.New("compare50 exploded")}, nil, nil)
 	require.Error(t, err)
 
 	var rows []models.PlagiarismResult
@@ -249,7 +249,7 @@ func TestRunContestMoss_NoPairsLeavesReportPathNil(t *testing.T) {
 	addSubmission(t, database, f, py, "alice", 0, 10, "print(1)")
 	addSubmission(t, database, f, py, "bob", 0, 10, "print(2)")
 
-	_, err := RunContestMoss(context.Background(), database, f.contest.ID, &fakeChecker{noReport: true}, nil)
+	_, err := RunContestMoss(context.Background(), database, f.contest.ID, &fakeChecker{noReport: true}, nil, nil)
 	require.NoError(t, err)
 
 	var nullPaths, count int64
@@ -270,7 +270,7 @@ func TestRunContestMoss_TieOnPointsPicksLowestID(t *testing.T) {
 	addSubmission(t, database, f, cpp, "bob", 0, 50, "bob")
 	chk := &fakeChecker{}
 
-	_, err := RunContestMoss(context.Background(), database, f.contest.ID, chk, nil)
+	_, err := RunContestMoss(context.Background(), database, f.contest.ID, chk, nil, nil)
 	require.NoError(t, err)
 	require.Equal(t, "first", chk.calls[0]["alice/main.cpp"])
 }
@@ -293,7 +293,7 @@ func TestRunContestMoss_SkipsUnsafeProblemCodes(t *testing.T) {
 	addSubmission(t, database, badF, cpp, "bob", 0, 100, "b")
 	chk := &fakeChecker{}
 
-	n, err := RunContestMoss(context.Background(), database, f.contest.ID, chk, nil)
+	n, err := RunContestMoss(context.Background(), database, f.contest.ID, chk, nil, nil)
 	require.NoError(t, err)
 	require.Equal(t, 1, n)
 	require.Len(t, chk.calls, 1)
@@ -305,13 +305,13 @@ func TestRunContestMoss_DBFailureRollsBackSwap(t *testing.T) {
 	useTempPlagiarismDir(t)
 	database := setupMossDB(t)
 	c := seed(t, database)
-	_, err := RunContestMoss(context.Background(), database, c.ID, &fakeChecker{}, nil)
+	_, err := RunContestMoss(context.Background(), database, c.ID, &fakeChecker{}, nil, nil)
 	require.NoError(t, err)
 	marker := filepath.Join(ContestReportDir(c.ID), "knap", "cpp", "marker.txt")
 	require.NoError(t, os.WriteFile(marker, []byte("old"), 0o644))
 
 	require.NoError(t, database.Migrator().DropTable(&models.PlagiarismResult{}))
-	_, err = RunContestMoss(context.Background(), database, c.ID, &fakeChecker{}, nil)
+	_, err = RunContestMoss(context.Background(), database, c.ID, &fakeChecker{}, nil, nil)
 	require.Error(t, err)
 
 	b, readErr := os.ReadFile(marker)
@@ -331,7 +331,7 @@ func TestRunContestMoss_LeavesV1TableAlone(t *testing.T) {
 	url := "http://moss/report"
 	require.NoError(t, database.Create(&models.ContestMoss{ContestID: c.ID, ProblemID: 1, Language: "C++", SubmissionCount: 4, URL: &url}).Error)
 
-	_, err := RunContestMoss(context.Background(), database, c.ID, &fakeChecker{}, nil)
+	_, err := RunContestMoss(context.Background(), database, c.ID, &fakeChecker{}, nil, nil)
 	require.NoError(t, err)
 
 	var v1 []models.ContestMoss
@@ -352,7 +352,7 @@ func TestRunContestMoss_SafeFolderNames(t *testing.T) {
 	}
 	chk := &fakeChecker{}
 
-	_, err := RunContestMoss(context.Background(), database, f.contest.ID, chk, nil)
+	_, err := RunContestMoss(context.Background(), database, f.contest.ID, chk, nil, nil)
 	require.NoError(t, err)
 	require.Len(t, chk.calls, 1)
 	require.Equal(t, map[string]string{

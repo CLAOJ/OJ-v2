@@ -9,7 +9,9 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/CLAOJ/claoj/cache"
@@ -27,10 +29,13 @@ var ErrMossAlreadyRunning = errors.New("moss: a run for this contest is already 
 
 // RunContestMoss runs compare50 for every contest problem × language that has
 // submissions, and records one plagiarism_result row per problem × language.
-// Each live/spectating contestant's best-scored source is used. Reports and
-// rows are replaced only after every check succeeded, so a failed run keeps
-// the previous results.
-func RunContestMoss(ctx context.Context, tx *gorm.DB, contestID uint, chk Checker, gen Generator) (int, error) {
+// Each live/spectating contestant's best-scored source is used for the
+// compare50 pairs. Every such contestant also gets one LLM review (rv; nil
+// skips the review), and ai.json is written with them. Reports and rows are
+// replaced only after every check succeeded, so a failed run keeps the
+// previous results.
+func RunContestMoss(ctx context.Context, tx *gorm.DB, contestID uint, chk Checker, gen Generator, rv Reviewer) (int, error) {
+	runStart := time.Now()
 	var problems []models.Problem
 	if err := tx.Table("judge_problem").
 		Select("judge_problem.*").
@@ -51,17 +56,16 @@ func RunContestMoss(ctx context.Context, tx *gorm.DB, contestID uint, chk Checke
 
 	now := time.Now()
 	var rows []models.PlagiarismResult
-	var aiRows []AIRow
-	var aiProbs []AIProblem
+	var targets []aiGenTarget // problem x language with any submission
+	var reviewProblems []models.Problem
 	aiUsers := map[string]uint{} // username -> profile id
-	aiACs := map[uint]*aiUser{}  // profile id -> S4 data
-	aiProblems := map[string]models.Problem{}
-	var aiLangs []aiLang
+	aiACs := map[uint]*aiUser{}  // profile id -> submissions and history
 	for _, p := range problems {
 		if !safeProblemCode.MatchString(p.Code) {
 			log.Printf("jobs: plagiarism: skipping problem with unsafe code %q", p.Code)
 			continue
 		}
+		reviewProblems = append(reviewProblems, p)
 		var subs []struct {
 			Language  string
 			Username  string
@@ -69,11 +73,12 @@ func RunContestMoss(ctx context.Context, tx *gorm.DB, contestID uint, chk Checke
 			ID        uint
 			Date      time.Time
 			Result    *string
+			Points    *float64
 			ProfileID uint
 			RealStart time.Time
 		}
 		if err := tx.Table("judge_submission s").
-			Select("l.common_name AS language, u.username AS username, src.source AS source, s.id AS id, s.date AS date, s.result AS result, pr.id AS profile_id, part.start AS real_start").
+			Select("l.common_name AS language, u.username AS username, src.source AS source, s.id AS id, s.date AS date, s.result AS result, s.points AS points, pr.id AS profile_id, part.start AS real_start").
 			Joins("JOIN judge_submissionsource src ON src.submission_id = s.id").
 			Joins("JOIN judge_language l ON l.id = s.language_id").
 			Joins("JOIN judge_profile pr ON pr.id = s.user_id").
@@ -90,34 +95,40 @@ func RunContestMoss(ctx context.Context, tx *gorm.DB, contestID uint, chk Checke
 		// subs is ordered by points, so the first entry per (language, user) is the best one.
 		type entry struct {
 			user, source string
-			id           uint
-			ac           bool // the best submission in this language is AC
 		}
 		byLang := map[string][]entry{}
 		attempts := map[string]map[string][]aiAttempt{} // language -> user -> attempts
 		var langs []string
 		seen := map[[2]string]bool{}
-		bestLang := map[string]string{} // username -> language of the best-scored submission
-		aiProblems[p.Code] = p
 		for _, s := range subs {
 			aiUsers[s.Username] = s.ProfileID
-			if attempts[s.Language] == nil {
-				attempts[s.Language] = map[string][]aiAttempt{}
+			u := aiACs[s.ProfileID]
+			if u == nil {
+				u = &aiUser{solved: map[uint]SolvedProblem{}}
+				aiACs[s.ProfileID] = u
 			}
-			attempts[s.Language][s.Username] = append(attempts[s.Language][s.Username], aiAttempt{ID: s.ID, Date: s.Date, Username: s.Username, Source: s.Source})
-			if s.Result != nil && *s.Result == "AC" {
-				u := aiACs[s.ProfileID]
-				if u == nil {
-					u = &aiUser{start: s.RealStart, solved: map[uint]SolvedProblem{}}
-					aiACs[s.ProfileID] = u
-				}
+			if u.start.IsZero() || s.RealStart.Before(u.start) {
+				u.start = s.RealStart
+			}
+			var points float64
+			if s.Points != nil {
+				points = *s.Points
+			}
+			result := ""
+			if s.Result != nil {
+				result = *s.Result
+			}
+			u.subs = append(u.subs, ReviewSubmission{ID: s.ID, ProblemID: p.ID, ProblemCode: p.Code,
+				Language: s.Language, Result: result, Points: points, Date: s.Date, Source: s.Source})
+			if result == "AC" {
 				if cur, ok := u.solved[p.ID]; !ok || s.Date.Before(cur.ACAt) {
 					u.solved[p.ID] = SolvedProblem{ProblemID: p.ID, Points: p.Points, ACAt: s.Date}
 				}
 			}
-			if _, ok := bestLang[s.Username]; !ok {
-				bestLang[s.Username] = s.Language
+			if attempts[s.Language] == nil {
+				attempts[s.Language] = map[string][]aiAttempt{}
 			}
+			attempts[s.Language][s.Username] = append(attempts[s.Language][s.Username], aiAttempt{ID: s.ID, Date: s.Date, Username: s.Username, Source: s.Source})
 			k := [2]string{s.Language, s.Username}
 			if seen[k] {
 				continue
@@ -126,36 +137,23 @@ func RunContestMoss(ctx context.Context, tx *gorm.DB, contestID uint, chk Checke
 			if _, ok := byLang[s.Language]; !ok {
 				langs = append(langs, s.Language)
 			}
-			byLang[s.Language] = append(byLang[s.Language], entry{s.Username, s.Source, s.ID, s.Result != nil && *s.Result == "AC"})
+			byLang[s.Language] = append(byLang[s.Language], entry{s.Username, s.Source})
 		}
 		sort.Strings(langs)
 
-		// S3: rewrites are summed over all of a user's language chains for this
-		// problem and carried by one row only (most attempts; ties go to the best
-		// submission's language), so the evidence is not repeated per language.
-		rewrites := map[string]int{}
-		rewriteSubs := map[string][]uint{}
-		rewriteLang := map[string]string{}
-		for lang, langChains := range attempts {
+		// Rewrites are counted in each language chain and summed per user over
+		// all languages and problems; the review shows the total as a fact.
+		for _, langChains := range attempts {
 			for user, chain := range langChains {
-				cur, ok := rewriteLang[user]
-				if n, c := len(chain), len(attempts[cur][user]); !ok || n > c ||
-					(n == c && (lang == bestLang[user] || (cur != bestLang[user] && lang < cur))) {
-					rewriteLang[user] = lang
-				}
 				sort.SliceStable(chain, func(i, j int) bool {
 					if !chain[i].Date.Equal(chain[j].Date) {
 						return chain[i].Date.Before(chain[j].Date)
 					}
 					return chain[i].ID < chain[j].ID
 				})
-				n, ids := aiRewrites(chain)
-				rewrites[user] += n
-				rewriteSubs[user] = append(rewriteSubs[user], ids...)
+				n, _ := aiRewrites(chain)
+				aiACs[aiUsers[user]].rewrites += n
 			}
-		}
-		for _, ids := range rewriteSubs {
-			sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
 		}
 
 		for _, lang := range langs {
@@ -183,59 +181,82 @@ func RunContestMoss(ctx context.Context, tx *gorm.DB, contestID uint, chk Checke
 				}
 			}
 			rows = append(rows, row)
-
-			// The AI check covers only contestants who ended with AC in this
-			// language: a cheater who pasted AI code got it accepted, and a
-			// problem x language nobody solved costs no LLM calls.
-			l := aiLang{Problem: p, Lang: lang, Slug: slug, Attempts: attempts[lang], Rewrites: rewrites, RewriteSubs: rewriteSubs, RewriteLang: rewriteLang}
-			for _, e := range ents {
-				if e.ac {
-					l.Best = append(l.Best, aiAttempt{ID: e.id, Username: e.user, Source: e.source})
-				}
-			}
-			if len(l.Best) > 0 {
-				aiLangs = append(aiLangs, l)
-			}
+			targets = append(targets, aiGenTarget{p, lang})
 		}
 	}
 
-	// Generate all missing references up front through one shared pool, then check.
-	// Without the table (v2_runtime_tables.sql not applied) the AI part degrades to a note.
+	// References are generated up front through one shared pool, then the
+	// review reads them. Without the table (v2_runtime_tables.sql not applied)
+	// the AI part degrades to a note.
 	haveRefTable := tx.Migrator().HasTable(&models.PlagiarismAIReference{})
 	if !haveRefTable {
-		log.Printf("jobs: plagiarism: plagiarism_ai_reference is missing; skipping AI checks")
+		log.Printf("jobs: plagiarism: plagiarism_ai_reference is missing; skipping AI references")
 	}
 	var notes map[[2]string]string
+	var refs []models.PlagiarismAIReference
 	if haveRefTable {
-		targets := make([]aiGenTarget, len(aiLangs))
-		for i, l := range aiLangs {
-			targets[i] = aiGenTarget{l.Problem, l.Lang}
-		}
 		var err error
-		if notes, err = EnsureAllReferences(ctx, tx, gen, targets, aiGenerateBudget, ContestEfforts); err != nil {
+		if notes, err = EnsureAllReferences(ctx, tx, gen, targets, aiGenerateBudget, ReviewRefEfforts); err != nil {
+			return 0, err
+		}
+		if refs, err = reviewRefs(tx, reviewProblems); err != nil {
 			return 0, err
 		}
 	}
-	for _, l := range aiLangs {
-		note := notes[[2]string{l.Problem.Code, l.Lang}]
-		if !haveRefTable {
-			note = "no_references_table"
+
+	type refKey struct {
+		problem uint
+		lang    string
+	}
+	adminRefs, genRefs := map[refKey]int{}, map[refKey]int{}
+	refsByProblem := map[uint][]models.PlagiarismAIReference{}
+	for _, r := range refs {
+		k := refKey{r.ProblemID, r.Language}
+		if r.Origin == "admin" {
+			adminRefs[k]++
+		} else {
+			genRefs[k]++
 		}
-		prob, cands, err := aiCheck(ctx, tx, chk, tmp, reportRoot, l, note)
-		if err != nil {
-			return 0, err
+		refsByProblem[r.ProblemID] = append(refsByProblem[r.ProblemID], r)
+	}
+	aiProbs := make([]AIProblem, 0, len(targets))
+	for _, t := range targets {
+		k := refKey{t.Problem.ID, t.Lang}
+		prob := AIProblem{ProblemCode: t.Problem.Code, Language: t.Lang, Generated: genRefs[k], Admin: adminRefs[k],
+			Note: notes[[2]string{t.Problem.Code, t.Lang}]}
+		if !haveRefTable {
+			prob.Note = "no_references_table"
+		}
+		if prob.Generated == 0 && prob.Admin == 0 && prob.Note == "" {
+			prob.Note = "no_references"
 		}
 		aiProbs = append(aiProbs, prob)
-		aiRows = append(aiRows, cands...)
 	}
 
 	var contest models.Contest
 	if err := tx.First(&contest, contestID).Error; err != nil {
 		return 0, err
 	}
-	report, err := buildAIReport(tx, contest, aiRows, aiProbs, aiUsers, aiACs, aiProblems)
+	facts, err := contestFacts(tx, contest, aiUsers, aiACs)
 	if err != nil {
 		return 0, err
+	}
+	in := ContestReviewInput{Problems: reviewProblems, Refs: refsByProblem}
+	for name, pid := range aiUsers {
+		u := aiACs[pid]
+		in.Users = append(in.Users, ContestUser{Username: name, Start: u.start, Subs: u.subs, Facts: facts[name]})
+	}
+
+	report := AIReport{GeneratedAt: time.Now(), Problems: aiProbs}
+	if rv == nil {
+		report.Rows = noReviewRows(in)
+	} else {
+		report.Model = rv.Model()
+		budget := mossJobTimeout - time.Since(runStart) - 2*time.Minute
+		if budget <= 0 {
+			budget = time.Millisecond // out of time: every contestant comes out not_reviewed
+		}
+		report.Rows = ReviewContest(ctx, rv, in, budget)
 	}
 	aiJSON, err := json.Marshal(report)
 	if err != nil {
@@ -291,6 +312,21 @@ func RunContestMoss(ctx context.Context, tx *gorm.DB, contestID uint, chk Checke
 		_ = os.RemoveAll(oldDir)
 	}
 	return len(rows), nil
+}
+
+// noReviewRows is the result without an LLM: every contestant not_reviewed,
+// with their facts and similarity matches.
+func noReviewRows(in ContestReviewInput) []AIReviewRow {
+	idx := newShapeIndex(in)
+	users := slices.Clone(in.Users)
+	slices.SortFunc(users, func(a, b ContestUser) int { return strings.Compare(a.Username, b.Username) })
+	rows := make([]AIReviewRow, 0, len(users))
+	for _, u := range users {
+		_, matches, _ := userFacts(idx, u, sortedSubs(u.Subs))
+		rows = append(rows, AIReviewRow{Username: u.Username, Review: Review{Verdict: "not_reviewed", Note: "no_llm"},
+			Facts: u.Facts, Matches: matches})
+	}
+	return rows
 }
 
 type contestMossPayload struct {
@@ -391,7 +427,7 @@ func HandleContestMossTask(ctx context.Context, t *asynq.Task) error {
 		}
 	}()
 	clearMossRunError(p.ContestID)
-	n, err := RunContestMoss(ctx, db.DB, p.ContestID, Compare50{}, LLMGeneratorFromEnv())
+	n, err := RunContestMoss(ctx, db.DB, p.ContestID, Compare50{}, LLMGeneratorFromEnv(), LLMReviewerFromEnv())
 	if err != nil {
 		log.Printf("jobs: plagiarism check for contest %d failed: %v", p.ContestID, err)
 		setMossRunError(p.ContestID, err.Error())

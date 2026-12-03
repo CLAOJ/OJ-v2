@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -14,22 +16,6 @@ import (
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 )
-
-func pairJSON(sub string, ref uint, pct int) string {
-	return fmt.Sprintf(`{"pairs":[{"match":1,"a":"./%s","b":"/x/refs/ref_%d","archive_a":false,"archive_b":true,"score":1,"pct_a":%d,"pct_b":10}]}`, sub, ref, pct)
-}
-
-// pairsJSON merges the pairs of several single-pair documents.
-func pairsJSON(items ...string) string {
-	var all []json.RawMessage
-	for _, it := range items {
-		var d struct{ Pairs []json.RawMessage }
-		_ = json.Unmarshal([]byte(it), &d)
-		all = append(all, d.Pairs...)
-	}
-	b, _ := json.Marshal(map[string]any{"pairs": all})
-	return string(b)
-}
 
 func readAI(t *testing.T, contestID uint) AIReport {
 	t.Helper()
@@ -59,133 +45,44 @@ func lines(tag string) string {
 	return s
 }
 
-func aiCall(chk *fakeChecker) (map[string]string, string) {
-	for i, a := range chk.archives {
-		if a != "" {
-			return chk.calls[i], a
+// promptRecorder answers every review with a clean verdict and keeps each user prompt.
+type promptRecorder struct {
+	mu      sync.Mutex
+	prompts []string
+}
+
+func (p *promptRecorder) Complete(_ context.Context, msgs []ChatMessage) (ChatReply, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.prompts = append(p.prompts, msgs[1].Content)
+	return ChatReply{Content: `{"verdict":"clean","summary":"ok","evidence":[]}`}, nil
+}
+
+func (p *promptRecorder) Model() string { return "rec" }
+
+func TestAIReview_EveryParticipantReviewed(t *testing.T) {
+	database, f, cpp, _ := aiFixture(t)
+	at := f.contest.StartTime.Add(time.Minute)
+	addAttempt(t, database, f, cpp, "alice", at, "AC", 100, "alice code")
+	addAttempt(t, database, f, cpp, "bob", at, "WA", 0, "bob code")
+	addAttempt(t, database, f, cpp, "carol", at, "CE", 0, "carol code")
+	rv := &contestFake{}
+	_, err := RunContestMoss(context.Background(), database, f.contest.ID, &fakeChecker{}, nil, rv)
+	require.NoError(t, err)
+
+	r := readAI(t, f.contest.ID)
+	require.Len(t, r.Rows, 3)
+	require.Equal(t, "fake", r.Model)
+	starts := 0
+	for _, e := range rv.log {
+		if strings.HasPrefix(e, "start:") {
+			starts++
 		}
 	}
-	return nil, ""
+	require.Equal(t, 3, starts, "one review call per participant")
 }
 
-func TestAIDetect_MatchFlagsRow(t *testing.T) {
-	database, f, cpp, ref := aiFixture(t)
-	at := f.contest.StartTime.Add(time.Minute)
-	for _, u := range []string{"alice", "bob", "carol", "dave"} {
-		addAttempt(t, database, f, cpp, u, at, "AC", 100, "code "+u)
-	}
-	chk := &fakeChecker{results: map[string]string{"knap/cpp/ai": pairsJSON(
-		pairJSON("alice", ref.ID, 82), pairJSON("bob", ref.ID, 20), pairJSON("carol", ref.ID, 10), pairJSON("dave", ref.ID, 30))}}
-	_, err := RunContestMoss(context.Background(), database, f.contest.ID, chk, nil)
-	require.NoError(t, err)
-
-	r := readAI(t, f.contest.ID)
-	require.Len(t, r.Rows, 1)
-	require.Equal(t, "alice", r.Rows[0].Username)
-	require.NotNil(t, r.Rows[0].Match)
-	require.Equal(t, 82, r.Rows[0].Match.Pct)
-	require.Equal(t, "knap/cpp/ai", r.Rows[0].Match.ReportPath)
-	require.Len(t, r.Problems, 1)
-	require.Equal(t, 4, r.Problems[0].Contestants)
-	require.Equal(t, 1, r.Problems[0].Matched)
-	require.False(t, r.Problems[0].Trivial)
-	require.Equal(t, 1, r.Problems[0].Admin)
-	_, archive := aiCall(chk)
-	require.NotEmpty(t, archive)
-	require.True(t, filepath.IsAbs(archive))
-	require.Equal(t, "refs", filepath.Base(archive))
-	require.Contains(t, chk.archiveFolders[len(chk.archiveFolders)-1], fmt.Sprintf("ref_%d", ref.ID))
-}
-
-func TestAIDetect_TrivialProblemNeedsRewrites(t *testing.T) {
-	database, f, cpp, ref := aiFixture(t)
-	at := f.contest.StartTime.Add(time.Minute)
-	for _, u := range []string{"alice", "bob", "carol", "dave"} {
-		addAttempt(t, database, f, cpp, u, at, "AC", 100, "code "+u)
-	}
-	chk := &fakeChecker{results: map[string]string{"knap/cpp/ai": pairsJSON(
-		pairJSON("alice", ref.ID, 82), pairJSON("bob", ref.ID, 70), pairJSON("carol", ref.ID, 60), pairJSON("dave", ref.ID, 30))}}
-	_, err := RunContestMoss(context.Background(), database, f.contest.ID, chk, nil)
-	require.NoError(t, err)
-	r := readAI(t, f.contest.ID)
-	require.True(t, r.Problems[0].Trivial)
-	require.Empty(t, r.Rows)
-
-	// alice gets two full rewrites
-	addAttempt(t, database, f, cpp, "alice", at.Add(time.Minute), "WA", 0, lines("a"))
-	addAttempt(t, database, f, cpp, "alice", at.Add(2*time.Minute), "WA", 0, lines("b"))
-	addAttempt(t, database, f, cpp, "alice", at.Add(3*time.Minute), "WA", 0, lines("c"))
-	_, err = RunContestMoss(context.Background(), database, f.contest.ID, chk, nil)
-	require.NoError(t, err)
-	r = readAI(t, f.contest.ID)
-	require.Len(t, r.Rows, 1)
-	require.Equal(t, "alice", r.Rows[0].Username)
-	require.Equal(t, 2, r.Rows[0].Signals)
-	require.GreaterOrEqual(t, r.Rows[0].Rewrites, 2)
-	require.Len(t, r.Rows[0].RewriteSubs, r.Rows[0].Rewrites)
-}
-
-func TestAIDetect_FirstAttemptFolder(t *testing.T) {
-	database, f, cpp, ref := aiFixture(t)
-	at := f.contest.StartTime.Add(time.Minute)
-	addAttempt(t, database, f, cpp, "alice", at, "WA", 0, "alice first")
-	addAttempt(t, database, f, cpp, "alice", at.Add(time.Minute), "AC", 100, "alice best")
-	addAttempt(t, database, f, cpp, "bob", at, "AC", 100, "bob only")
-	addAttempt(t, database, f, cpp, "carol", at, "AC", 100, "carol only")
-	addAttempt(t, database, f, cpp, "dave", at, "AC", 100, "dave only")
-	chk := &fakeChecker{results: map[string]string{"knap/cpp/ai": pairJSON("alice~first", ref.ID, 77)}}
-	_, err := RunContestMoss(context.Background(), database, f.contest.ID, chk, nil)
-	require.NoError(t, err)
-
-	call, _ := aiCall(chk)
-	require.Equal(t, map[string]string{
-		"alice/main.cpp": "alice best", "alice~first/main.cpp": "alice first", "bob/main.cpp": "bob only",
-		"carol/main.cpp": "carol only", "dave/main.cpp": "dave only",
-	}, call)
-	r := readAI(t, f.contest.ID)
-	require.Len(t, r.Rows, 1)
-	require.Equal(t, "alice", r.Rows[0].Username)
-	require.Equal(t, 77, r.Rows[0].Match.Pct)
-}
-
-func TestAIDetect_WrappedUsername(t *testing.T) {
-	database, f, cpp, ref := aiFixture(t)
-	at := f.contest.StartTime.Add(time.Minute)
-	addAttempt(t, database, f, cpp, "con", at, "WA", 0, "first")
-	addAttempt(t, database, f, cpp, "con", at.Add(time.Minute), "AC", 100, "best")
-	for _, u := range []string{"bob", "carol", "dave"} {
-		addAttempt(t, database, f, cpp, u, at, "AC", 100, u)
-	}
-	chk := &fakeChecker{results: map[string]string{"knap/cpp/ai": pairJSON("~con~~first", ref.ID, 90)}}
-	_, err := RunContestMoss(context.Background(), database, f.contest.ID, chk, nil)
-	require.NoError(t, err)
-	call, _ := aiCall(chk)
-	require.Contains(t, call, "~con~/main.cpp")
-	require.Contains(t, call, "~con~~first/main.cpp")
-	r := readAI(t, f.contest.ID)
-	require.Len(t, r.Rows, 1)
-	require.Equal(t, "con", r.Rows[0].Username)
-}
-
-func TestAIDetect_NoReferencesNote(t *testing.T) {
-	useTempPlagiarismDir(t)
-	database := setupMossDB(t)
-	f := newContest(t, database)
-	cpp := addLanguage(t, database, "CPP17", "C++17", "C++")
-	addAttempt(t, database, f, cpp, "alice", f.contest.StartTime.Add(time.Minute), "AC", 100, "x")
-	chk := &fakeChecker{}
-	_, err := RunContestMoss(context.Background(), database, f.contest.ID, chk, nil)
-	require.NoError(t, err)
-	require.Empty(t, chk.calls)
-	require.Equal(t, "no_llm", readAI(t, f.contest.ID).Problems[0].Note)
-
-	_, err = RunContestMoss(context.Background(), database, f.contest.ID, chk, &fakeGen{})
-	require.NoError(t, err)
-	require.Equal(t, "no_statement", readAI(t, f.contest.ID).Problems[0].Note)
-	require.Empty(t, chk.calls)
-}
-
-func TestAIDetect_OutlierAddsSignalOnly(t *testing.T) {
+func TestAIReview_RowCarriesFacts(t *testing.T) {
 	database, f, cpp, _ := aiFixture(t)
 	require.NoError(t, database.Model(&models.Problem{}).Where("id = ?", f.problem.ID).Update("points", 50).Error)
 	old := models.Problem{Code: "old", Name: "Old", Points: 10}
@@ -195,24 +92,72 @@ func TestAIDetect_OutlierAddsSignalOnly(t *testing.T) {
 	res := "AC"
 	pre := models.Submission{UserID: a1.UserID, ProblemID: old.ID, LanguageID: cpp.ID, Status: "D", Result: &res, Date: start.Add(-time.Hour)}
 	require.NoError(t, database.Omit("User", "Problem", "Language").Create(&pre).Error)
-
-	_, err := RunContestMoss(context.Background(), database, f.contest.ID, &fakeChecker{}, nil)
-	require.NoError(t, err)
-	require.Empty(t, readAI(t, f.contest.ID).Rows, "S4 alone is not listed")
-
 	addAttempt(t, database, f, cpp, "alice", start.Add(2*time.Minute), "WA", 0, lines("a"))
 	addAttempt(t, database, f, cpp, "alice", start.Add(3*time.Minute), "WA", 0, lines("b"))
 	addAttempt(t, database, f, cpp, "alice", start.Add(4*time.Minute), "WA", 0, lines("c"))
-	_, err = RunContestMoss(context.Background(), database, f.contest.ID, &fakeChecker{}, nil)
+
+	_, err := RunContestMoss(context.Background(), database, f.contest.ID, &fakeChecker{}, nil, &contestFake{})
 	require.NoError(t, err)
 	r := readAI(t, f.contest.ID)
 	require.Len(t, r.Rows, 1)
-	row := r.Rows[0]
-	require.NotNil(t, row.AboveHistory)
-	require.True(t, *row.AboveHistory)
-	require.NotNil(t, row.PrevMaxPoints)
-	require.Equal(t, 10.0, *row.PrevMaxPoints)
-	require.Equal(t, 2, row.Signals)
+	facts := r.Rows[0].Facts
+	require.Equal(t, 2, facts.Rewrites)
+	require.NotNil(t, facts.AboveHistory)
+	require.True(t, *facts.AboveHistory)
+	require.NotNil(t, facts.PrevMaxPoints)
+	require.Equal(t, 10.0, *facts.PrevMaxPoints)
+}
+
+func TestAIReview_NoReviewerMarksNotReviewed(t *testing.T) {
+	database, f, cpp, _ := aiFixture(t)
+	at := f.contest.StartTime.Add(time.Minute)
+	addAttempt(t, database, f, cpp, "alice", at, "AC", 100, "alice code")
+	addAttempt(t, database, f, cpp, "bob", at, "WA", 0, "bob code")
+
+	_, err := RunContestMoss(context.Background(), database, f.contest.ID, &fakeChecker{}, nil, nil)
+	require.NoError(t, err)
+	r := readAI(t, f.contest.ID)
+	require.Empty(t, r.Model)
+	require.Len(t, r.Rows, 2)
+	for _, row := range r.Rows {
+		require.Equal(t, "not_reviewed", row.Verdict, row.Username)
+		require.Equal(t, "no_llm", row.Note, row.Username)
+	}
+}
+
+func TestAIReview_UsesOffAndMaxReferences(t *testing.T) {
+	database, f, cpp, _ := aiFixture(t)
+	for _, r := range []struct{ src, model string }{{"REF_OFF", "fake/off"}, {"REF_LOW", "fake/low"}, {"REF_MAX", "fake/max"}} {
+		m := r.model
+		require.NoError(t, database.Create(&models.PlagiarismAIReference{ProblemID: f.problem.ID, Language: "C++",
+			Source: r.src, Origin: "generated", Model: &m, CreatedAt: time.Now()}).Error)
+	}
+	addAttempt(t, database, f, cpp, "alice", f.contest.StartTime.Add(time.Minute), "AC", 100, "alice code")
+	rv := &promptRecorder{}
+	_, err := RunContestMoss(context.Background(), database, f.contest.ID, &fakeChecker{}, nil, rv)
+	require.NoError(t, err)
+	require.NotEmpty(t, rv.prompts)
+	for _, p := range rv.prompts {
+		require.Contains(t, p, "REF_OFF")
+		require.Contains(t, p, "REF_MAX")
+		require.Contains(t, p, "int main(){}", "admin reference")
+		require.NotContains(t, p, "REF_LOW")
+	}
+}
+
+func TestAIReview_GeneratesOffAndMax(t *testing.T) {
+	database, f, cpp, _ := aiFixture(t)
+	f.problem.Description = longStatement()
+	require.NoError(t, database.Save(&f.problem).Error)
+	addAttempt(t, database, f, cpp, "alice", f.contest.StartTime.Add(time.Minute), "AC", 100, "alice code")
+	gen := &fakeGen{}
+	_, err := RunContestMoss(context.Background(), database, f.contest.ID, &fakeChecker{}, gen, nil)
+	require.NoError(t, err)
+	var efforts []string
+	for _, in := range gen.inputs {
+		efforts = append(efforts, in.Effort)
+	}
+	require.Equal(t, []string{"off", "max"}, efforts)
 }
 
 func TestAIDetect_FailedRunKeepsOldAIJSON(t *testing.T) {
@@ -222,7 +167,7 @@ func TestAIDetect_FailedRunKeepsOldAIJSON(t *testing.T) {
 	addAttempt(t, database, f, cpp, "bob", at, "AC", 100, "b")
 	require.NoError(t, os.MkdirAll(ContestReportDir(f.contest.ID), 0o755))
 	require.NoError(t, os.WriteFile(filepath.Join(ContestReportDir(f.contest.ID), "ai.json"), []byte(`{"old":true}`), 0o644))
-	_, err := RunContestMoss(context.Background(), database, f.contest.ID, &fakeChecker{err: errors.New("boom")}, nil)
+	_, err := RunContestMoss(context.Background(), database, f.contest.ID, &fakeChecker{err: errors.New("boom")}, nil, nil)
 	require.Error(t, err)
 	b, err := os.ReadFile(filepath.Join(ContestReportDir(f.contest.ID), "ai.json"))
 	require.NoError(t, err)
@@ -237,48 +182,30 @@ func TestAIDetect_RewritesSumAcrossLanguages(t *testing.T) {
 	addAttempt(t, database, f, cpp, "alice", at.Add(time.Minute), "AC", 100, lines("b"))
 	addAttempt(t, database, f, py, "alice", at.Add(2*time.Minute), "WA", 0, lines("c"))
 	addAttempt(t, database, f, py, "alice", at.Add(3*time.Minute), "AC", 100, lines("d"))
-	_, err := RunContestMoss(context.Background(), database, f.contest.ID, &fakeChecker{}, nil)
+	_, err := RunContestMoss(context.Background(), database, f.contest.ID, &fakeChecker{}, nil, nil)
 	require.NoError(t, err)
 	r := readAI(t, f.contest.ID)
-	require.NotEmpty(t, r.Rows)
-	carriers := 0
-	for _, row := range r.Rows {
-		require.Equal(t, "alice", row.Username)
-		if row.Rewrites > 0 {
-			carriers++
-			require.Equal(t, 2, row.Rewrites)
-		}
-	}
-	require.Equal(t, 1, carriers, "the rewrite total is carried by exactly one language row")
+	require.Len(t, r.Rows, 1)
+	require.Equal(t, "alice", r.Rows[0].Username)
+	require.Equal(t, 2, r.Rows[0].Facts.Rewrites, "one rewrite per language, summed")
 }
 
-// Only contestants whose best submission in the language is AC are checked;
-// a problem x language without one makes no LLM calls. Code copy still covers everyone.
-func TestAIDetect_OnlyACContestants(t *testing.T) {
-	database, f, cpp, _ := aiFixture(t)
-	py := addLanguage(t, database, "PY3", "Python 3", "Python")
-	f.problem.Description = longStatement()
-	require.NoError(t, database.Save(&f.problem).Error)
-	at := f.contest.StartTime.Add(time.Minute)
-	addAttempt(t, database, f, cpp, "alice", at, "AC", 100, lines("a"))
-	addAttempt(t, database, f, cpp, "bob", at, "WA", 0, lines("b"))
-	addAttempt(t, database, f, cpp, "bob", at.Add(time.Minute), "WA", 0, lines("c"))
-	addAttempt(t, database, f, py, "carol", at, "WA", 0, lines("d"))
-	addAttempt(t, database, f, py, "dave", at, "TLE", 50, lines("e"))
-	gen := &fakeGen{}
-	_, err := RunContestMoss(context.Background(), database, f.contest.ID, &fakeChecker{}, gen)
+func TestAIDetect_NoReferencesNote(t *testing.T) {
+	useTempPlagiarismDir(t)
+	database := setupMossDB(t)
+	f := newContest(t, database)
+	cpp := addLanguage(t, database, "CPP17", "C++17", "C++")
+	addAttempt(t, database, f, cpp, "alice", f.contest.StartTime.Add(time.Minute), "AC", 100, "x")
+	chk := &fakeChecker{}
+	_, err := RunContestMoss(context.Background(), database, f.contest.ID, chk, nil, nil)
 	require.NoError(t, err)
-	r := readAI(t, f.contest.ID)
-	for _, row := range r.Rows {
-		require.Equal(t, "alice", row.Username)
-	}
-	require.Len(t, r.Problems, 1)
-	require.Equal(t, "C++", r.Problems[0].Language)
-	require.Equal(t, 1, r.Problems[0].Contestants)
-	for _, in := range gen.inputs {
-		require.Equal(t, "C++", in.Language, "no generation for a language nobody solved")
-	}
-	require.FileExists(t, filepath.Join(ContestReportDir(f.contest.ID), "knap", LanguageSlug("Python"), "index.html"), "code copy still compares non-AC contestants")
+	require.Empty(t, chk.calls)
+	require.Equal(t, "no_llm", readAI(t, f.contest.ID).Problems[0].Note)
+
+	_, err = RunContestMoss(context.Background(), database, f.contest.ID, chk, &fakeGen{}, nil)
+	require.NoError(t, err)
+	require.Equal(t, "no_statement", readAI(t, f.contest.ID).Problems[0].Note)
+	require.Empty(t, chk.calls)
 }
 
 func TestAIDetect_MissingReferenceTableDegrades(t *testing.T) {
@@ -288,7 +215,7 @@ func TestAIDetect_MissingReferenceTableDegrades(t *testing.T) {
 	addAttempt(t, database, f, cpp, "bob", at, "AC", 100, lines("b"))
 	require.NoError(t, database.Migrator().DropTable(&models.PlagiarismAIReference{}))
 	chk := &fakeChecker{}
-	_, err := RunContestMoss(context.Background(), database, f.contest.ID, chk, &fakeGen{})
+	_, err := RunContestMoss(context.Background(), database, f.contest.ID, chk, &fakeGen{}, nil)
 	require.NoError(t, err)
 	r := readAI(t, f.contest.ID)
 	require.Len(t, r.Problems, 1)
