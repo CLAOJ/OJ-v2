@@ -209,7 +209,7 @@ func TestEnsureReferences_EmptyReplyIsFailure(t *testing.T) {
 	require.Equal(t, int64(aiRefsPerLang-2), countRefs(t, database, f.problem.ID, "C++", "generated"))
 }
 
-func TestLLMGenerator_ExtractsFencedCode(t *testing.T) {
+func TestLLMGenerator_OffSendsReasoningNone(t *testing.T) {
 	var gotAuth, gotPath string
 	var gotBody map[string]any
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -238,7 +238,69 @@ func TestLLMGenerator_ExtractsFencedCode(t *testing.T) {
 	require.Equal(t, "Bearer secret-key", gotAuth)
 	require.Equal(t, "test-model", gotBody["model"])
 	// Thinking mode took 208 s per call on prod (deepseek-flash) and hit the timeout.
-	require.Equal(t, map[string]any{"type": "disabled"}, gotBody["thinking"])
+	require.Equal(t, "none", gotBody["reasoning_effort"])
+	_, has := gotBody["thinking"]
+	require.False(t, has, "thinking object must never be sent")
+}
+
+func TestLLMGenerator_LevelSendsReasoningEffort(t *testing.T) {
+	var gotBody map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewDecoder(r.Body).Decode(&gotBody)
+		_, _ = w.Write([]byte(`{"choices":[{"message":{"content":"int main(){}"}}]}`))
+	}))
+	defer srv.Close()
+	t.Setenv("COMPARE50_LLM_URL", srv.URL)
+	t.Setenv("COMPARE50_LLM_KEY", "k")
+	t.Setenv("COMPARE50_LLM_MODEL", "m")
+
+	_, err := LLMGeneratorFromEnv().Generate(context.Background(), GenerateInput{Statement: longStatement(), Effort: "max"})
+	require.NoError(t, err)
+	require.Equal(t, "max", gotBody["reasoning_effort"])
+	_, has := gotBody["thinking"]
+	require.False(t, has, "thinking object must never be sent")
+}
+
+func TestLLMReviewer_ParsesUsage(t *testing.T) {
+	var gotBody map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewDecoder(r.Body).Decode(&gotBody)
+		_, _ = w.Write([]byte(`{"choices":[{"message":{"content":"{}"}}],"usage":{"prompt_tokens":100,` +
+			`"prompt_tokens_details":{"cached_tokens":60},"completion_tokens_details":{"reasoning_tokens":7}}}`))
+	}))
+	defer srv.Close()
+	t.Setenv("COMPARE50_LLM_URL", srv.URL)
+	t.Setenv("COMPARE50_LLM_KEY", "k")
+	t.Setenv("COMPARE50_LLM_MODEL", "chat-model")
+	t.Setenv("COMPARE50_LLM_REVIEW_MODEL", "review-model")
+
+	rev := LLMReviewerFromEnv()
+	require.NotNil(t, rev)
+	require.Equal(t, "review-model", rev.Model())
+
+	reply, err := rev.Complete(context.Background(), []ChatMessage{{Role: "user", Content: "hi"}})
+	require.NoError(t, err)
+	require.Equal(t, ChatReply{Content: "{}", PromptTokens: 100, CachedTokens: 60, ReasoningTokens: 7}, reply)
+	require.Equal(t, "review-model", gotBody["model"])
+	require.Equal(t, "high", gotBody["reasoning_effort"])
+	require.Equal(t, 0.2, gotBody["temperature"])
+}
+
+func TestLLMReviewer_FallsBackToChatModel(t *testing.T) {
+	t.Setenv("COMPARE50_LLM_URL", "http://x")
+	t.Setenv("COMPARE50_LLM_KEY", "k")
+	t.Setenv("COMPARE50_LLM_MODEL", "chat-model")
+	t.Setenv("COMPARE50_LLM_REVIEW_MODEL", "")
+	require.Equal(t, "chat-model", LLMReviewerFromEnv().Model())
+}
+
+func TestLLMReviewerFromEnv_NilWhenUnconfigured(t *testing.T) {
+	t.Setenv("COMPARE50_LLM_URL", "")
+	t.Setenv("COMPARE50_LLM_KEY", "k")
+	t.Setenv("COMPARE50_LLM_MODEL", "m")
+	t.Setenv("COMPARE50_LLM_REVIEW_MODEL", "")
+	rev := LLMReviewerFromEnv()
+	require.True(t, rev == nil, "must be a nil interface, not a typed nil")
 }
 
 func TestLLMGenerator_RetriesOn429(t *testing.T) {

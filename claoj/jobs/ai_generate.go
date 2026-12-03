@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"os"
 	"slices"
@@ -64,9 +65,59 @@ func LLMGeneratorFromEnv() Generator {
 	if url == "" || key == "" || model == "" {
 		return nil
 	}
+	return newLLMGenerator(url, key, model)
+}
+
+// LLMReviewerFromEnv returns nil unless URL and KEY are set and a model is
+// given by COMPARE50_LLM_REVIEW_MODEL or, failing that, COMPARE50_LLM_MODEL.
+func LLMReviewerFromEnv() Reviewer {
+	url, key := os.Getenv("COMPARE50_LLM_URL"), os.Getenv("COMPARE50_LLM_KEY")
+	model := os.Getenv("COMPARE50_LLM_REVIEW_MODEL")
+	if model == "" {
+		model = os.Getenv("COMPARE50_LLM_MODEL")
+	}
+	if url == "" || key == "" || model == "" {
+		return nil
+	}
+	return llmReviewer{g: newLLMGenerator(url, key, model), model: model}
+}
+
+func newLLMGenerator(url, key, model string) *llmGenerator {
 	return &llmGenerator{url: strings.TrimRight(url, "/") + "/chat/completions", key: key, model: model,
 		waits: aiGenRetryWaits(), client: &http.Client{Timeout: aiGenTimeout}}
 }
+
+// ChatMessage is one turn of a chat request.
+type ChatMessage struct {
+	Role    string `json:"role"`
+	Content string `json:"content"`
+}
+
+// ChatReply is the first choice of a chat response plus its token usage.
+type ChatReply struct {
+	Content         string
+	PromptTokens    int
+	CachedTokens    int
+	ReasoningTokens int
+}
+
+// Reviewer is the chat model used for the contest review. Effort and
+// temperature are fixed by the implementation.
+type Reviewer interface {
+	Complete(ctx context.Context, msgs []ChatMessage) (ChatReply, error)
+	Model() string
+}
+
+type llmReviewer struct {
+	g     *llmGenerator
+	model string
+}
+
+func (r llmReviewer) Complete(ctx context.Context, msgs []ChatMessage) (ChatReply, error) {
+	return r.g.Complete(ctx, r.model, msgs, "high", 0.2)
+}
+
+func (r llmReviewer) Model() string { return r.model }
 
 // aiGenRetryWaits reads COMPARE50_LLM_RETRY_WAITS (comma-separated seconds) like the fork.
 func aiGenRetryWaits() []time.Duration {
@@ -98,32 +149,39 @@ type llmGenerator struct {
 func (g *llmGenerator) Model() string { return g.model }
 
 func (g *llmGenerator) Generate(ctx context.Context, in GenerateInput) (string, error) {
-	req := map[string]any{
-		"model":       g.model,
-		"temperature": 0.8,
-		"messages": []map[string]string{
-			{"role": "system", "content": aiGenSystemPrompt},
-			// Statement first, language last: another language of the same
-			// problem then reuses the cached prefix.
-			{"role": "user", "content": fmt.Sprintf("%s\n\nTime limit: %g seconds\nMemory limit: %d KB\nLanguage: %s",
-				in.Statement, in.TimeLimit, in.MemoryLimitKB, in.Language)},
-		},
+	msgs := []ChatMessage{
+		{Role: "system", Content: aiGenSystemPrompt},
+		// Statement first, language last: another language of the same
+		// problem then reuses the cached prefix.
+		{Role: "user", Content: fmt.Sprintf("%s\n\nTime limit: %g seconds\nMemory limit: %d KB\nLanguage: %s",
+			in.Statement, in.TimeLimit, in.MemoryLimitKB, in.Language)},
 	}
-	// DeepSeek V4 thinks by default, so "off" has to say so.
-	// ponytail: DeepSeek-only fields; gate them on the URL if another provider rejects them.
-	if in.Effort == "" || in.Effort == "off" {
-		req["thinking"] = map[string]string{"type": "disabled"}
-	} else {
-		req["thinking"] = map[string]string{"type": "enabled"}
-		req["reasoning_effort"] = in.Effort
-	}
-	body, err := json.Marshal(req)
+	reply, err := g.Complete(ctx, g.model, msgs, in.Effort, 0.8)
 	if err != nil {
 		return "", err
+	}
+	return aiGenExtractCode(reply.Content), nil
+}
+
+// Complete sends one chat request with reasoning_effort set to effort. ""
+// and "off" send "none" (no thinking). Thinking is only ever controlled this
+// way, never with a provider-specific thinking object.
+func (g *llmGenerator) Complete(ctx context.Context, model string, msgs []ChatMessage, effort string, temperature float64) (ChatReply, error) {
+	if effort == "" || effort == "off" {
+		effort = "none"
+	}
+	body, err := json.Marshal(map[string]any{
+		"model":            model,
+		"temperature":      temperature,
+		"messages":         msgs,
+		"reasoning_effort": effort,
+	})
+	if err != nil {
+		return ChatReply{}, err
 	}
 	raw, err := g.post(ctx, body)
 	if err != nil {
-		return "", err
+		return ChatReply{}, err
 	}
 	var reply struct {
 		Choices []struct {
@@ -131,14 +189,31 @@ func (g *llmGenerator) Generate(ctx context.Context, in GenerateInput) (string, 
 				Content string `json:"content"`
 			} `json:"message"`
 		} `json:"choices"`
+		Usage struct {
+			PromptTokens        int `json:"prompt_tokens"`
+			PromptTokensDetails struct {
+				CachedTokens int `json:"cached_tokens"`
+			} `json:"prompt_tokens_details"`
+			CompletionTokensDetails struct {
+				ReasoningTokens int `json:"reasoning_tokens"`
+			} `json:"completion_tokens_details"`
+		} `json:"usage"`
 	}
 	if err := json.Unmarshal(raw, &reply); err != nil {
-		return "", fmt.Errorf("bad response: %w", err)
+		return ChatReply{}, fmt.Errorf("bad response: %w", err)
 	}
 	if len(reply.Choices) == 0 {
-		return "", errors.New("response has no choices")
+		return ChatReply{}, errors.New("response has no choices")
 	}
-	return aiGenExtractCode(reply.Choices[0].Message.Content), nil
+	u := reply.Usage
+	log.Printf("llm model=%s effort=%s prompt_tokens=%d cached_tokens=%d reasoning_tokens=%d",
+		model, effort, u.PromptTokens, u.PromptTokensDetails.CachedTokens, u.CompletionTokensDetails.ReasoningTokens)
+	return ChatReply{
+		Content:         reply.Choices[0].Message.Content,
+		PromptTokens:    u.PromptTokens,
+		CachedTokens:    u.PromptTokensDetails.CachedTokens,
+		ReasoningTokens: u.CompletionTokensDetails.ReasoningTokens,
+	}, nil
 }
 
 // post retries 429 and 5xx responses after each wait in g.waits, then gives up.
