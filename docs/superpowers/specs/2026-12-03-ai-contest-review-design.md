@@ -76,6 +76,16 @@ Script: scratchpad `spike_code/review.py` and `burst.py` (throwaway).
     AI-similarity fact he was flagged in both runs. Students paste from fast non-thinking chat.
   - Without an explicit direction the model blamed the original author for a copy; saying "the
     other submission was EARLIER/LATER" in the fact fixed it.
+  - RESTORE `match_2.html` (Thekin0701 vs tik25_TrinhDucMinh, pair review said `likely_copied`
+    0.78) is a false positive: both wrote the textbook subtask-1 brute force (|A|,|B|,|C| <= 7), and
+    they were the only two contestants who attempted that subtask. Fixes: a contestant match
+    also needs the shared part to be >= 50 % of the larger program (true copies 0.83-1.0, this pair
+    0.30); the per-problem "typical match" comes from raw scores; the prompt says a shared
+    standard approach is not evidence (pair matches only). Then Minh was clean 3/3, ntnghia
+    likely_cheat 3/3.
+  - A template *hash* change fired on almost every submission; "new macro/alias names >= 3"
+    fires only where it matters (ntnghia's RESTORE: `FORD, SZ, maximum, str`).
+  - The output is advice; admins decide. The UI calls it a suggestion.
 - **Burst flag #3** (TC___CTVG, 54 submissions over 49 problems, 34 min): one call, 85 s, ~102 K
   prompt tokens. Verdict likely_cheat (admins had actioned it), per-problem 31 own / 13 not own /
   4 unclear, evidence: a copy of another user's earlier AC (74 %, names changed), four problems
