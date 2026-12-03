@@ -2,6 +2,7 @@ package auth
 
 import (
 	"net/http"
+	"net/url"
 	"strings"
 	"sync"
 	"time"
@@ -176,6 +177,16 @@ func activeUserMiddleware(requireStaff bool) gin.HandlerFunc {
 		// First check if user is authenticated
 		uid, exists := c.Get("user_id")
 		if !exists {
+			// A plain link (plagiarism/burst report HTML) never passes through the
+			// SPA's refresh-on-401, so once the 15-min access cookie lapses the
+			// page dies. Bounce browser navigations that still hold a refresh
+			// cookie to /auth/renew, which refreshes and comes straight back.
+			if _, err := c.Cookie("refresh_token"); err == nil &&
+				c.Request.Method == http.MethodGet && c.GetHeader("Sec-Fetch-Mode") == "navigate" {
+				c.Redirect(http.StatusFound, "/auth/renew?next="+url.QueryEscape(c.Request.URL.RequestURI()))
+				c.Abort()
+				return
+			}
 			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "authorization required"})
 			return
 		}
