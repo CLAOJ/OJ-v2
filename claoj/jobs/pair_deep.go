@@ -242,7 +242,7 @@ func deepPrompt(p models.Problem, a, b PairSide, srcA, srcB ReviewSubmission, sm
 		for _, s := range sortedSubs(side.Submissions) {
 			fmt.Fprintf(&sb, "- #%d %s, %s, %s, %d lines\n", s.ID, s.Date.UTC().Format(time.RFC3339), s.Result, s.Language, strings.Count(s.Source, "\n")+1)
 		}
-		fmt.Fprintf(&sb, "\n#### Compared source: #%d\n```\n%s\n```\n\n", compared.ID, clipSource(compared.Source, maxChars/2))
+		sb.WriteString("\n" + fenceSource(fmt.Sprintf("#### Compared source: #%d", compared.ID), clipSource(compared.Source, maxChars/2)) + "\n\n")
 	}
 	writeSide(a, srcA)
 	writeSide(b, srcB)

@@ -515,7 +515,7 @@ func burstPrompt(flag models.BurstFlag, username string, group []uint, subs []bu
 		p := probs[pid]
 		fmt.Fprintf(&b, "\n\n### %s — %s (%g pts, %d solvers)\n%s", p.Code, p.Name, p.Points, p.UserCount, p.Description)
 		for _, r := range burstPromptRefs(refs[pid]) {
-			fmt.Fprintf(&b, "\n\n#### AI reference ref%d\n```\n%s\n```", r.ID, r.Source)
+			b.WriteString("\n\n" + fenceSource(fmt.Sprintf("#### AI reference ref%d", r.ID), r.Source))
 		}
 	}
 
@@ -527,8 +527,8 @@ func burstPrompt(flag models.BurstFlag, username string, group []uint, subs []bu
 		if i > 0 {
 			b.WriteString("\n\n")
 		}
-		fmt.Fprintf(&b, "#### Earlier AC #%d — %s, fingerprint %s\n```\n%s\n```",
-			o.ID, o.Code, fingerprintText(FingerprintOf(o.Source)), o.Source)
+		b.WriteString(fenceSource(fmt.Sprintf("#### Earlier AC #%d — %s, fingerprint %s",
+			o.ID, o.Code, fingerprintText(FingerprintOf(o.Source))), o.Source))
 	}
 
 	fmt.Fprintf(&b, "\n\n# FACTS\nWindow %s – %s, flag signals %s\n",
@@ -555,8 +555,8 @@ func burstPrompt(flag models.BurstFlag, username string, group []uint, subs []bu
 			b.WriteString("\n\n")
 		}
 		first = false
-		fmt.Fprintf(&b, "#### Submission #%d — %s, %s, %s\n```\n%s\n```",
-			s.ID, probs[s.ProblemID].Code, s.Language, s.Result, s.Source)
+		b.WriteString(fenceSource(fmt.Sprintf("#### Submission #%d — %s, %s, %s",
+			s.ID, probs[s.ProblemID].Code, s.Language, s.Result), s.Source))
 		if m := facts[i].matched; m != nil && !seen[m.ID] {
 			seen[m.ID] = true
 			matched = append(matched, *m)
@@ -565,7 +565,7 @@ func burstPrompt(flag models.BurstFlag, username string, group []uint, subs []bu
 	if len(matched) > 0 {
 		b.WriteString("\n\n# OTHER USERS' MATCHED CODE (for comparison, do not cite)")
 		for _, m := range matched {
-			fmt.Fprintf(&b, "\n\n#### %s #%d\n```\n%s\n```", m.Username, m.ID, m.Source)
+			b.WriteString("\n\n" + fenceSource(fmt.Sprintf("#### %s #%d", m.Username, m.ID), m.Source))
 		}
 	}
 	return b.String()

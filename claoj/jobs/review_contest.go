@@ -180,7 +180,7 @@ func ContestPrefix(in ContestReviewInput) string {
 		fmt.Fprintf(&b, "\n\n### Problem %s — %s (%g pts, %g s, %d KB)\n\n%s",
 			p.Code, p.Name, p.Points, p.TimeLimit, p.MemoryLimit, p.Description)
 		for _, r := range in.Refs[p.ID] {
-			fmt.Fprintf(&b, "\n\n#### AI reference ref%d (%s)\n```\n%s\n```", r.ID, refLabel(r), r.Source)
+			b.WriteString("\n\n" + fenceSource(fmt.Sprintf("#### AI reference ref%d (%s)", r.ID, refLabel(r)), r.Source))
 		}
 	}
 	return b.String()
@@ -318,13 +318,13 @@ func userPart(u ContestUser, subs []ReviewSubmission, lines []string, others []s
 			b.WriteString("(source omitted; see facts)")
 			continue
 		}
-		fmt.Fprintf(&b, "```\n%s\n```", s.Source)
+		b.WriteString(fenceSource("", s.Source))
 	}
 	if len(others) > 0 {
 		b.WriteString("\n\n## OTHER CONTESTANTS' MATCHED CODE (for comparison, do not cite)")
 		for _, o := range others {
-			fmt.Fprintf(&b, "\n\n#### %s #%d — %s, %s, %s\n```\n%s\n```",
-				o.user, o.sub.ID, o.sub.ProblemCode, o.sub.Language, o.sub.Result, o.sub.Source)
+			b.WriteString("\n\n" + fenceSource(fmt.Sprintf("#### %s #%d — %s, %s, %s",
+				o.user, o.sub.ID, o.sub.ProblemCode, o.sub.Language, o.sub.Result), o.sub.Source))
 		}
 	}
 	return b.String()
@@ -452,4 +452,23 @@ func ReviewContest(ctx context.Context, rv Reviewer, in ContestReviewInput, budg
 			strings.Compare(a.Username, b.Username))
 	})
 	return rows
+}
+
+// fenceSource returns label (if any) followed by src in a backtick fence longer than any
+// backtick run inside src, so contestant code cannot close the fence and add its own text.
+func fenceSource(label, src string) string {
+	longest, run := 0, 0
+	for _, r := range src {
+		if r == '`' {
+			run++
+			longest = max(longest, run)
+		} else {
+			run = 0
+		}
+	}
+	fence := strings.Repeat("`", max(3, longest+1))
+	if label != "" {
+		label += "\n"
+	}
+	return label + fence + "\n" + src + "\n" + fence
 }
