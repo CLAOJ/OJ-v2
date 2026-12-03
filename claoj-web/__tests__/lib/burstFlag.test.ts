@@ -1,4 +1,4 @@
-import { formatScore, signalRows, type BurstSignals } from '@/lib/burstFlag';
+import { formatScore, reportError, reviewReport, signalRows, type BurstSignals } from '@/lib/burstFlag';
 
 const t = (key: string) => key;
 
@@ -42,5 +42,38 @@ describe('signalRows', () => {
     it('translates a false hardness jump', () => {
         const rows = signalRows({ ...signals, hardness_jump: false }, t);
         expect(rows.find(r => r.key === 'hardness_jump')!.value).toBe('no');
+    });
+});
+
+describe('reviewReport', () => {
+    it('returns the review part of a current report', () => {
+        const report = { review: { verdict: 'clean', summary: '', evidence: [] }, chunks: 1 };
+        expect(reviewReport(report as any)).toBe(report);
+    });
+
+    it('returns null for old shapes and for non-object values', () => {
+        expect(reviewReport(null)).toBeNull();
+        expect(reviewReport([{ verdict: 'copied' }] as any)).toBeNull();
+        expect(reviewReport({ rows: [] } as any)).toBeNull();
+        expect(reviewReport('boom' as any)).toBeNull();
+        expect(reviewReport(42 as any)).toBeNull();
+        expect(reviewReport(true as any)).toBeNull();
+    });
+});
+
+describe('reportError', () => {
+    it('reads the error of a failed run or an enqueue failure', () => {
+        expect(reportError({ review: { verdict: 'error', summary: '', evidence: [] }, chunks: 0, error: 'timeout' } as any)).toBe('timeout');
+        expect(reportError({ error: 'queue unavailable' } as any)).toBe('queue unavailable');
+    });
+
+    it('returns null for a report without an error, for legacy shapes and for non-object values', () => {
+        expect(reportError(null)).toBeNull();
+        expect(reportError({ review: { verdict: 'clean', summary: '', evidence: [] }, chunks: 1 } as any)).toBeNull();
+        expect(reportError({ error: '' } as any)).toBeNull();
+        expect(reportError({ rows: [], error: 'old' } as any)).toBeNull();
+        expect(reportError([{ error: 'old' }] as any)).toBeNull();
+        expect(reportError('boom' as any)).toBeNull();
+        expect(reportError(42 as any)).toBeNull();
     });
 });

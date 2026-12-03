@@ -90,8 +90,15 @@ export type BurstFlagDetail = {
 
 /** The review part of a stored report; null when there is none or it is an old shape. */
 export function reviewReport(report: BurstFlagDetail['reference_report']): BurstReviewReport | null {
-    if (!report || Array.isArray(report) || !('review' in report)) return null;
+    if (typeof report !== 'object' || report === null || Array.isArray(report) || !('review' in report)) return null;
     return report as BurstReviewReport;
+}
+
+/** The error text of a stored report: a failed run's, or an enqueue failure's {error} alone. */
+export function reportError(report: BurstFlagDetail['reference_report']): string | null {
+    if (typeof report !== 'object' || report === null || Array.isArray(report) || 'rows' in report) return null;
+    const { error } = report as { error?: unknown };
+    return typeof error === 'string' && error !== '' ? error : null;
 }
 
 type Translate = (key: string, values?: Record<string, string | number>) => string;

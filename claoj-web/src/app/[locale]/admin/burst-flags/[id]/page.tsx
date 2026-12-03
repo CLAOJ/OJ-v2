@@ -8,7 +8,7 @@ import { toast } from 'sonner';
 import { ArrowLeft, Archive, Eye, ShieldAlert } from 'lucide-react';
 import { Link } from '@/navigation';
 import { adminBurstApi, adminErrorMessage } from '@/lib/adminApi';
-import { formatScore, reviewReport, signalRows, type BurstFlagDetail, type BurstReviewReport } from '@/lib/burstFlag';
+import { formatScore, reportError, reviewReport, signalRows, type BurstFlagDetail, type BurstReviewReport } from '@/lib/burstFlag';
 import { EvidenceList, ProblemMark, VerdictBadge } from '@/components/admin/ReviewEvidence';
 import { RestrictionsSection } from '@/components/admin/UserEditorModal';
 import { useConfirm } from '@/components/providers/ConfirmProvider';
@@ -79,7 +79,8 @@ export default function BurstFlagAdminPage() {
         new Date(iso).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' });
     const review = reviewReport(flag.reference_report);
     // A stored report that is not the current shape: the admin must run the review again.
-    const legacy = flag.reference_report != null && review === null;
+    // An {error} report (enqueue failure) is not legacy; its error is shown instead.
+    const legacy = !!flag.reference_report && review === null && reportError(flag.reference_report) === null;
     const marks = new Map((review?.review.problems ?? []).map(p => [p.submission, p.verdict] as const));
 
     return (
@@ -266,7 +267,7 @@ function ReviewPanel({ flag, review, legacy, picked, onToggle, noLLM, canRun, on
             )}
             {flag.reference_status === 'failed' && (
                 <p className="flex items-center gap-2 text-sm text-destructive">
-                    <ShieldAlert size={14} /> {review?.error || t('reviewFailed')}
+                    <ShieldAlert size={14} /> {reportError(flag.reference_report) ?? t('reviewFailed')}
                 </p>
             )}
 
