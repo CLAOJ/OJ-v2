@@ -309,3 +309,27 @@ func countWithPrefix(s, prefix string) int {
 }
 
 func uitoa(n uint) string { return strconv.FormatUint(uint64(n), 10) }
+
+func TestBurstReview_HandlerSkipsDecidedFlag(t *testing.T) {
+	env := setupBurstReview(t)
+	ac := burstSubmit(t, env.db, env.alice, env.brst, env.lang, "AC", burstBase.Add(5*time.Minute), cppCopy)
+	flag := burstFlag(t, env, ac.ID)
+	require.NoError(t, env.db.Model(&models.BurstFlag{}).Where("id = ?", flag.ID).Updates(map[string]any{
+		"status": "dismissed", "reference_status": "done", "reference_report": `{"keep":true}`}).Error)
+
+	oldDB := db.DB
+	db.DB = env.db
+	t.Cleanup(func() { db.DB = oldDB })
+	oldRev := BurstReviewer
+	BurstReviewer = func() Reviewer { t.Fatal("must not review a decided flag"); return nil }
+	t.Cleanup(func() { BurstReviewer = oldRev })
+
+	payload, err := json.Marshal(burstReferencePayload{FlagID: flag.ID})
+	require.NoError(t, err)
+	require.NoError(t, HandleBurstReferenceTask(context.Background(), asynq.NewTask(TypeBurstReference, payload)))
+
+	var stored models.BurstFlag
+	require.NoError(t, env.db.First(&stored, flag.ID).Error)
+	require.Equal(t, "done", stored.ReferenceStatus)
+	require.Equal(t, `{"keep":true}`, stored.ReferenceReport)
+}

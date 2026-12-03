@@ -124,3 +124,18 @@ func TestBurstScore_SkipsDecidedFlag(t *testing.T) {
 	require.NoError(t, runBurstScoreHandler(t))
 	require.Zero(t, rec.calls, "a decided flag is not reviewed")
 }
+
+func TestBurstScore_ReviewedFlagNotRequeued(t *testing.T) {
+	for _, status := range []string{"done", "failed"} {
+		t.Run(status, func(t *testing.T) {
+			database := burstScoreDB(t)
+			require.NoError(t, runBurstScoreHandler(t))
+			require.NoError(t, database.Model(&models.BurstFlag{}).Where("user_id = ?", 7).
+				Update("reference_status", status).Error)
+
+			rec := stubEnqueueBurstReference(t)
+			require.NoError(t, runBurstScoreHandler(t))
+			require.Zero(t, rec.calls, "a reviewed flag is not auto-reviewed again")
+		})
+	}
+}

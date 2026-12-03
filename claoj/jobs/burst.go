@@ -46,7 +46,8 @@ func HandleBurstScoreTask(_ context.Context, t *asynq.Task) error {
 	if err != nil {
 		return err
 	}
-	if flag != nil && flag.Status == "open" && flag.ReferenceStatus != "running" {
+	// Auto-review only a flag never reviewed; growth after a review is re-run by an admin.
+	if flag != nil && flag.Status == "open" && (flag.ReferenceStatus == "none" || flag.ReferenceStatus == "") {
 		// A queue failure is logged, not returned: the scoring is done and must not be retried for it.
 		if err := EnqueueBurstReference(flag.ID, nil, burstReviewDelay); err != nil {
 			log.Printf("jobs: auto burst review for flag %d not queued: %v", flag.ID, err)

@@ -71,9 +71,14 @@ func HandleBurstReferenceTask(ctx context.Context, t *asynq.Task) error {
 	if err := json.Unmarshal(t.Payload(), &p); err != nil {
 		return err
 	}
-	if err := db.DB.Model(&models.BurstFlag{}).Where("id = ?", p.FlagID).
-		Update("reference_status", "running").Error; err != nil {
-		return err
+	// An auto review may have waited while the flag was dismissed or decided: keep the stored report.
+	res := db.DB.Model(&models.BurstFlag{}).Where("id = ? AND status = ?", p.FlagID, "open").
+		Update("reference_status", "running")
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		return nil
 	}
 	var report BurstReviewReport
 	var runErr error
