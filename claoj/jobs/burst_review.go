@@ -44,9 +44,14 @@ var EnqueueBurstReference = func(flagID uint, problemIDs []uint, delay time.Dura
 	if err != nil {
 		return err
 	}
-	_, err = Client.Enqueue(asynq.NewTask(TypeBurstReference, raw),
-		asynq.Queue("low"), asynq.MaxRetry(0), asynq.Timeout(mossJobTimeout),
-		asynq.ProcessIn(delay), asynq.Unique(delay+15*time.Minute))
+	opts := []asynq.Option{asynq.Queue("low"), asynq.MaxRetry(0), asynq.Timeout(mossJobTimeout),
+		asynq.ProcessIn(delay)}
+	// Only automatic (delayed) enqueues are unique: the key is queue+type+payload, so an
+	// admin run with the same payload would otherwise be dropped against a pending auto review.
+	if delay > 0 {
+		opts = append(opts, asynq.Unique(delay+15*time.Minute))
+	}
+	_, err = Client.Enqueue(asynq.NewTask(TypeBurstReference, raw), opts...)
 	if errors.Is(err, asynq.ErrDuplicateTask) {
 		return nil
 	}
