@@ -98,6 +98,7 @@ func RunContestMoss(ctx context.Context, tx *gorm.DB, contestID uint, chk Checke
 		}
 		byLang := map[string][]entry{}
 		attempts := map[string]map[string][]aiAttempt{} // language -> user -> attempts
+		sides := map[string]map[string]PairSide{}       // language -> folder -> attempts, for DeepCheckPairs
 		var langs []string
 		seen := map[[2]string]bool{}
 		for _, s := range subs {
@@ -118,8 +119,17 @@ func RunContestMoss(ctx context.Context, tx *gorm.DB, contestID uint, chk Checke
 			if s.Result != nil {
 				result = *s.Result
 			}
-			u.subs = append(u.subs, ReviewSubmission{ID: s.ID, ProblemID: p.ID, ProblemCode: p.Code,
-				Language: s.Language, Result: result, Points: points, Date: s.Date, Source: s.Source})
+			rs := ReviewSubmission{ID: s.ID, ProblemID: p.ID, ProblemCode: p.Code,
+				Language: s.Language, Result: result, Points: points, Date: s.Date, Source: s.Source}
+			u.subs = append(u.subs, rs)
+			if sides[s.Language] == nil {
+				sides[s.Language] = map[string]PairSide{}
+			}
+			key := SubmissionFolder(s.Username)
+			side := sides[s.Language][key]
+			side.Username = s.Username
+			side.Submissions = append(side.Submissions, rs)
+			sides[s.Language][key] = side
 			if result == "AC" {
 				if cur, ok := u.solved[p.ID]; !ok || s.Date.Before(cur.ACAt) {
 					u.solved[p.ID] = SolvedProblem{ProblemID: p.ID, Points: p.Points, ACAt: s.Date}
@@ -178,6 +188,13 @@ func RunContestMoss(ctx context.Context, tx *gorm.DB, contestID uint, chk Checke
 				if _, err := os.Stat(filepath.Join(reportRoot, p.Code, slug, "index.html")); err == nil {
 					reportPath := p.Code + "/" + slug
 					row.ReportPath = &reportPath
+				}
+				// Advisory: a failed deep check is logged and the run goes on.
+				reportDir := filepath.Join(reportRoot, p.Code, slug)
+				if _, err := os.Stat(filepath.Join(reportDir, "llm.json")); rv != nil && err == nil {
+					if err := DeepCheckPairs(ctx, rv, reportDir, p, sides[lang]); err != nil {
+						log.Printf("jobs: plagiarism %s/%s: deep check: %v", p.Code, lang, err)
+					}
 				}
 			}
 			rows = append(rows, row)

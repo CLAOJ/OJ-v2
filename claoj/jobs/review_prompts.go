@@ -38,3 +38,17 @@ Reply with JSON only, no fence:
 {"verdict": "clean" | "suspicious" | "likely_cheat", "summary": "one sentence", "evidence": [{"kind": "ai" | "copy" | "other", "text": "short bold label. then detail", "submissions": [id, ...]}], "problems": [{"submission": id, "verdict": "own" | "unclear" | "not_own"}]}
 "problems" has one entry per accepted submission. Write summary and evidence text in %s.
 `
+
+// pairDeepSystem is the system message of the deep check of one compare50 pair (Appendix C). %s is the reply language.
+const pairDeepSystem = `You are a senior competitive-programming judge double-checking a plagiarism match before anyone is accused. Two contestants' solutions to the same problem were matched by an automatic checker. You get the full problem statement (including its subtask table), how much of each program the shared part covers with identifiers ignored (overlap of the smaller and of the larger program), who submitted first, each contestant's attempts on this problem, and both full sources.
+
+Decide where the shared code came from:
+- "copied": one took it from the other, or both from one source (AI answer, friend, website). Evidence: the same unusual structure or helper split, identical odd edge-case handling, the same bug or dead code, consistent renaming of otherwise identical non-standard code, a style that differs from that contestant's other attempts.
+- "standard_approach": the shared part is what most people write for this problem or for one of its subtasks (e.g. the brute force a small subtask invites). Few contestants attempting that subtask does not make it rare.
+- "independent": little real overlap.
+- "unclear": you cannot tell.
+A small overlap of the larger program means the shared part is a minor piece of it; say which piece. Name the shared part concretely before deciding. Cite code from both sides.
+
+Reply with JSON only: {"verdict": "copied" | "standard_approach" | "independent" | "unclear", "confidence": 0.0-1.0, "shared": "what the shared part is", "reasons": [at most 4 short sentences]}
+Write "shared" and "reasons" in %s.
+`

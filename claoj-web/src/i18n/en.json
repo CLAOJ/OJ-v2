@@ -3276,7 +3276,13 @@
       "errorLabel": "Last run error:",
       "colLlm": "AI review",
       "llmSummary": "{copied} likely copied / {total} reviewed",
+      "deepPrefix": "Deep check:",
+      "firstPass": "First pass:",
+      "overlap": "Overlap: {small}% of the smaller, {large}% of the larger",
+      "sharedPart": "Shared part: {shared}",
       "verdict": {
+        "copied": "Copied",
+        "standard_approach": "Standard approach",
         "likely_copied": "Likely copied",
         "shared_template": "Shared template",
         "independent": "Independent",

@@ -3276,7 +3276,13 @@
       "errorLabel": "Lỗi lần chạy gần nhất:",
       "colLlm": "Đánh giá AI",
       "llmSummary": "{copied} nghi sao chép / {total} cặp đã xét",
+      "deepPrefix": "Kiểm tra sâu:",
+      "firstPass": "Lượt đầu:",
+      "overlap": "Trùng: {small}% bản nhỏ, {large}% bản lớn",
+      "sharedPart": "Phần chung: {shared}",
       "verdict": {
+        "copied": "Sao chép",
+        "standard_approach": "Cách làm chuẩn",
         "likely_copied": "Nghi sao chép",
         "shared_template": "Dùng chung template",
         "independent": "Độc lập",

@@ -29,6 +29,15 @@ const VERDICT_CLASS: Record<LLMReviewPair['verdict'], string> = {
     error: 'bg-muted text-muted-foreground',
 };
 
+// Deep-check verdicts (pair deep); standard_approach is neutral, not evidence of copying.
+const DEEP_VERDICT_CLASS: Record<string, string> = {
+    copied: 'bg-destructive/15 text-destructive',
+    standard_approach: 'bg-muted text-foreground',
+    independent: 'bg-success/15 text-success',
+    unclear: 'bg-muted text-muted-foreground',
+    error: 'bg-muted text-muted-foreground',
+};
+
 // LLM second opinion for one report (llm.json). Absent when the LLM is not configured.
 function LlmCell({ contestKey, reportPath }: { contestKey: string; reportPath: string }) {
     const t = useTranslations('Admin');
@@ -50,17 +59,30 @@ function LlmCell({ contestKey, reportPath }: { contestKey: string; reportPath: s
                 {data.pairs.map(p => (
                     <li key={p.match} className="space-y-0.5">
                         <div className="flex flex-wrap items-center gap-1.5">
-                            <span className={`px-1.5 py-0.5 rounded font-medium ${VERDICT_CLASS[p.verdict] ?? VERDICT_CLASS.unclear}`}>
-                                {t(`moss.verdict.${p.verdict}`)}
-                            </span>
+                            {p.deep
+                                ? <>
+                                    <span className={`px-1.5 py-0.5 rounded font-medium ${DEEP_VERDICT_CLASS[p.deep.verdict] ?? VERDICT_CLASS.unclear}`}>
+                                        {t('moss.deepPrefix')} {t(`moss.verdict.${p.deep.verdict}`)}
+                                    </span>
+                                    <span className="text-muted-foreground">{t('moss.firstPass')} {t(`moss.verdict.${p.verdict}`)}</span>
+                                  </>
+                                : <span className={`px-1.5 py-0.5 rounded font-medium ${VERDICT_CLASS[p.verdict] ?? VERDICT_CLASS.unclear}`}>
+                                    {t(`moss.verdict.${p.verdict}`)}
+                                  </span>}
                             <a href={adminMossApi.reportUrl(contestKey, reportPath, `match_${p.match}.html`)} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline font-mono">
                                 {p.a} ↔ {p.b}
                             </a>
                             {p.verdict !== 'error' && <span className="text-muted-foreground tabular-nums">{Math.round(p.confidence * 100)}%</span>}
                         </div>
+                        {p.deep && (
+                            <p className="text-muted-foreground">
+                                {t('moss.overlap', { small: Math.round(p.deep.overlap_small * 100), large: Math.round(p.deep.overlap_large * 100) })}
+                                {p.deep.shared && <> · {t('moss.sharedPart', { shared: p.deep.shared })}</>}
+                            </p>
+                        )}
                         {p.error
                             ? <p className="text-muted-foreground">{p.error}</p>
-                            : (p.reasons ?? []).map((s, i) => <p key={i} className="text-muted-foreground">• {s}</p>)}
+                            : ((p.deep ? p.deep.reasons : p.reasons) ?? []).map((s, i) => <p key={i} className="text-muted-foreground">• {s}</p>)}
                     </li>
                 ))}
                 <li className="text-muted-foreground/70">{data.model}</li>

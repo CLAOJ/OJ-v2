@@ -1189,6 +1189,7 @@ export interface LLMReviewPair {
     confidence: number;
     reasons: string[] | null;
     error?: string;
+    deep?: {verdict: string; confidence: number; shared: string; reasons: string[]; overlap_small: number; overlap_large: number};
 }
 
 export interface LLMReview {

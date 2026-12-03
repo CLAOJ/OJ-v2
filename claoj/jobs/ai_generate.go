@@ -105,6 +105,11 @@ type Reviewer interface {
 	Model() string
 }
 
+// EffortReviewer is a Reviewer that also takes the reasoning effort per call.
+type EffortReviewer interface {
+	CompleteEffort(ctx context.Context, msgs []ChatMessage, effort string) (ChatReply, error)
+}
+
 type llmReviewer struct {
 	g     *llmGenerator
 	model string
@@ -115,6 +120,10 @@ func (r llmReviewer) Complete(ctx context.Context, msgs []ChatMessage) (ChatRepl
 }
 
 func (r llmReviewer) Model() string { return r.model }
+
+func (r llmReviewer) CompleteEffort(ctx context.Context, msgs []ChatMessage, effort string) (ChatReply, error) {
+	return r.g.Complete(ctx, r.model, msgs, effort, 0.2)
+}
 
 // aiGenRetryWaits reads COMPARE50_LLM_RETRY_WAITS (comma-separated seconds) like the fork.
 func aiGenRetryWaits() []time.Duration {
