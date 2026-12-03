@@ -125,7 +125,7 @@ EMAIL_NO_REPLY=true
 
 # AI cheat review (optional; any OpenAI-compatible /chat/completions provider)
 # COMPARE50_LLM_URL=<base URL, /chat/completions is appended>
-# COMPARE50_LLM_KEY=<api key>                 # secret, use a *_FILE secret in prod
+# COMPARE50_LLM_KEY=<api key>                 # secret, keep it out of committed files
 # COMPARE50_LLM_MODEL=<model>                 # reference generation; reviews too unless below
 # COMPARE50_LLM_REVIEW_MODEL=<model>          # optional, model for reviews only
 # COMPARE50_LLM_LANGUAGE=English              # answer language, e.g. Vietnamese
