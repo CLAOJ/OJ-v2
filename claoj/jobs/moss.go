@@ -217,7 +217,13 @@ func RunContestMoss(ctx context.Context, tx *gorm.DB, contestID uint, chk Checke
 	var refs []models.PlagiarismAIReference
 	if haveRefTable {
 		var err error
-		if notes, err = EnsureAllReferences(ctx, tx, gen, targets, aiGenerateBudget, ReviewRefEfforts); err != nil {
+		if genBudget := refGenBudget(time.Since(runStart)); genBudget <= 0 {
+			// The deep pass used the time; keep the review's share and use only existing references.
+			notes = map[[2]string]string{}
+			for _, t := range targets {
+				notes[[2]string{t.Problem.Code, t.Lang}] = "no_time"
+			}
+		} else if notes, err = EnsureAllReferences(ctx, tx, gen, targets, genBudget, ReviewRefEfforts); err != nil {
 			return 0, err
 		}
 		if refs, err = reviewRefs(tx, reviewProblems); err != nil {
@@ -393,11 +399,21 @@ func IsContestMossRunning(contestID uint) bool {
 	return err == nil && n > 0
 }
 
-// EnqueueContestMoss queues one run per contest; a second request while one
-// is pending returns ErrMossAlreadyRunning.
-// mossJobTimeout leaves aiGenerateBudget room for the compare50 runs.
+// mossJobTimeout is the whole job: compare50 and the deep pass, then reference
+// generation (at most aiGenerateBudget, and never into reviewReserve), then the review.
 const mossJobTimeout = 90 * time.Minute
 
+// reviewReserve is the part of the job reference generation may not use.
+const reviewReserve = 30 * time.Minute
+
+// refGenBudget is how long reference generation may run after elapsed time of the job;
+// zero or less means skip it.
+func refGenBudget(elapsed time.Duration) time.Duration {
+	return min(aiGenerateBudget, mossJobTimeout-elapsed-reviewReserve)
+}
+
+// EnqueueContestMoss queues one run per contest; a second request while one
+// is pending returns ErrMossAlreadyRunning.
 func EnqueueContestMoss(contestID uint) error {
 	payload, err := json.Marshal(contestMossPayload{ContestID: contestID})
 	if err != nil {

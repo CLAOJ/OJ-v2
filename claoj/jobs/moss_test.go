@@ -468,3 +468,10 @@ func addRef(t *testing.T, database *gorm.DB, problemID uint, lang, source, origi
 	require.NoError(t, database.Create(&r).Error)
 	return r
 }
+
+func TestRefGenBudget(t *testing.T) {
+	require.Equal(t, mossJobTimeout-reviewReserve, refGenBudget(0), "even a fresh job keeps the review reserve")
+	require.Equal(t, 20*time.Minute, refGenBudget(mossJobTimeout-reviewReserve-20*time.Minute), "capped by what is left")
+	require.LessOrEqual(t, refGenBudget(mossJobTimeout-reviewReserve), time.Duration(0), "no time: generation is skipped")
+	require.LessOrEqual(t, refGenBudget(mossJobTimeout), time.Duration(0))
+}
