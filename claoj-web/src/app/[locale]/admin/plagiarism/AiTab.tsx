@@ -1,11 +1,12 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
-import { Eye, ExternalLink, Plus, RefreshCw, Trash2 } from 'lucide-react';
-import { adminContestApi, adminMossApi, adminErrorMessage, type AIProblem, type AIReference } from '@/lib/adminApi';
+import { ChevronDown, ChevronRight, Eye, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { adminContestApi, adminMossApi, adminErrorMessage, type AIProblem, type AIReference, type ReviewVerdict } from '@/lib/adminApi';
+import { EvidenceList, SubmissionLink, VerdictBadge } from '@/components/admin/ReviewEvidence';
 import { useConfirm } from '@/components/providers/ConfirmProvider';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Textarea } from '@/components/ui/Textarea';
@@ -15,11 +16,16 @@ import { Link } from '@/navigation';
 type ApiError = { response?: { status?: number; data?: { error?: string } } };
 const errorText = (e: unknown) => (e as ApiError)?.response?.data?.error ?? String(e);
 
+// Severity order, as the backend sorts rows. Only clean starts hidden.
+const VERDICTS: ReviewVerdict[] = ['likely_cheat', 'suspicious', 'error', 'not_reviewed', 'clean'];
+
 export default function AiTab({ contestKey, languages, problems }: { contestKey: string; languages: string[]; problems: string[] }) {
     const t = useTranslations('Admin');
     const confirm = useConfirm();
     const queryClient = useQueryClient();
     const [filter, setFilter] = useState('');
+    const [shown, setShown] = useState<Set<ReviewVerdict>>(() => new Set(VERDICTS.filter(v => v !== 'clean')));
+    const [open, setOpen] = useState<Set<string>>(() => new Set());
     const [adding, setAdding] = useState(false);
     const [problem, setProblem] = useState('');
     const [lang, setLang] = useState('');
@@ -61,10 +67,29 @@ export default function AiTab({ contestKey, languages, problems }: { contestKey:
         onError: e => toast.error(errorText(e)),
     });
 
+    const allRows = useMemo(() => report.data?.rows ?? [], [report.data]);
+    // An ai.json from before the review format has rows without a verdict.
+    const oldFormat = allRows.some(r => !r.verdict);
+    const counts = useMemo(() => {
+        const c = new Map<ReviewVerdict, number>();
+        for (const r of allRows) c.set(r.verdict, (c.get(r.verdict) ?? 0) + 1);
+        return c;
+    }, [allRows]);
     const rows = useMemo(() => {
         const q = filter.trim().toLowerCase();
-        return (report.data?.rows ?? []).filter(r => !q || r.username.toLowerCase().includes(q) || r.problem_code.toLowerCase().includes(q));
-    }, [report.data, filter]);
+        return allRows.filter(r => shown.has(r.verdict) && (!q || r.username.toLowerCase().includes(q)));
+    }, [allRows, filter, shown]);
+
+    const toggleShown = (v: ReviewVerdict) => setShown(prev => {
+        const next = new Set(prev);
+        if (next.has(v)) next.delete(v); else next.add(v);
+        return next;
+    });
+    const toggleOpen = (username: string) => setOpen(prev => {
+        const next = new Set(prev);
+        if (next.has(username)) next.delete(username); else next.add(username);
+        return next;
+    });
 
     // Problem x language entries: report problems plus any problem that only has references.
     const entries = useMemo(() => {
@@ -72,7 +97,7 @@ export default function AiTab({ contestKey, languages, problems }: { contestKey:
         for (const p of report.data?.problems ?? []) map.set(`${p.problem_code}/${p.language}`, p);
         for (const r of refs.data ?? []) {
             const k = `${r.problem_code}/${r.language}`;
-            if (!map.has(k)) map.set(k, { problem_code: r.problem_code, language: r.language, generated: 0, admin: 0, contestants: 0, matched: 0, trivial: false, note: '' });
+            if (!map.has(k)) map.set(k, { problem_code: r.problem_code, language: r.language, generated: 0, admin: 0, note: '' });
         }
         return [...map.values()].sort((a, b) => a.problem_code.localeCompare(b.problem_code) || a.language.localeCompare(b.language));
     }, [report.data, refs.data]);
@@ -110,54 +135,109 @@ export default function AiTab({ contestKey, languages, problems }: { contestKey:
                     <p className="px-4 py-8 text-center text-sm text-muted-foreground">{t('moss.ai.noRun')}</p>
                 ) : report.isError ? (
                     <p className="px-4 py-8 text-center text-sm text-destructive">{errorText(report.error)}</p>
-                ) : !(report.data?.rows ?? []).length ? (
+                ) : oldFormat ? (
+                    <p className="px-4 py-8 text-center text-sm text-warning">{t('moss.ai.oldFormat')}</p>
+                ) : !allRows.length ? (
                     <p className="px-4 py-8 text-center text-sm text-muted-foreground">{t('moss.ai.noSuspects')}</p>
-                ) : rows.length === 0 ? (
-                    <p className="px-4 py-8 text-center text-sm text-muted-foreground">{t('moss.ai.noMatches')}</p>
                 ) : (
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-sm">
-                            <thead className="text-left text-xs text-muted-foreground">
-                                <tr>
-                                    <th className="px-4 py-2 font-semibold">{t('moss.ai.colUser')}</th>
-                                    <th className="px-4 py-2 font-semibold">{t('moss.ai.colProblem')}</th>
-                                    <th className="px-4 py-2 font-semibold">{t('moss.ai.colLang')}</th>
-                                    <th className="px-4 py-2 font-semibold">{t('moss.ai.colMatch')}</th>
-                                    <th className="px-4 py-2 font-semibold">{t('moss.ai.colRewrites')}</th>
-                                    <th className="px-4 py-2 font-semibold">{t('moss.ai.colOutlier')}</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y">
-                                {rows.map(r => (
-                                    <tr key={`${r.username}-${r.problem_code}-${r.language}`}>
-                                        <td className="px-4 py-2 font-medium">{r.username}</td>
-                                        <td className="px-4 py-2">{r.problem_code}</td>
-                                        <td className="px-4 py-2">{r.language}</td>
-                                        <td className="px-4 py-2">
-                                            {r.ai_match ? (
-                                                <a href={adminMossApi.reportUrl(contestKey, r.ai_match.report_path, `match_${r.ai_match.match}.html`)} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline inline-flex items-center gap-1 tabular-nums">
-                                                    {Math.round(r.ai_match.pct)}% <ExternalLink size={12} />
-                                                </a>
-                                            ) : <span className="text-muted-foreground">-</span>}
-                                        </td>
-                                        <td className="px-4 py-2">
-                                            {r.rewrites > 0 ? (
-                                                <Link href={`/submissions?user=${encodeURIComponent(r.username)}&problem=${encodeURIComponent(r.problem_code)}&contest=${encodeURIComponent(contestKey)}`} className="text-accent hover:underline">
-                                                    {t('moss.ai.viewRewrites', { n: r.rewrites })}
-                                                </Link>
-                                            ) : <span className="text-muted-foreground">-</span>}
-                                        </td>
-                                        <td className="px-4 py-2 text-xs space-y-0.5">
-                                            {r.above_history && <div className="text-warning">{t('moss.ai.aboveHistory', { pts: r.prev_max_points ?? 0 })}</div>}
-                                            {r.speed_inversion && <div className="text-warning">{t('moss.ai.speedInversion')}</div>}
-                                            {r.rating_before != null && <div className="text-muted-foreground">{t('moss.ai.ratingBefore', { r: r.rating_before })}</div>}
-                                            {!r.above_history && !r.speed_inversion && r.rating_before == null && <span className="text-muted-foreground">-</span>}
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
+                    <>
+                        <div className="flex flex-wrap gap-2 px-4 py-3 border-b">
+                            {VERDICTS.map(v => (
+                                <button
+                                    key={v}
+                                    type="button"
+                                    aria-pressed={shown.has(v)}
+                                    onClick={() => toggleShown(v)}
+                                    className={`inline-flex items-center gap-1.5 h-7 px-2 rounded-md border text-xs hover:bg-muted ${shown.has(v) ? 'bg-muted/60' : 'opacity-50'}`}
+                                >
+                                    <VerdictBadge verdict={v} />
+                                    <span className="tabular-nums">{counts.get(v) ?? 0}</span>
+                                </button>
+                            ))}
+                        </div>
+                        {rows.length === 0 ? (
+                            <p className="px-4 py-8 text-center text-sm text-muted-foreground">{t('moss.ai.noMatches')}</p>
+                        ) : (
+                            <div className="overflow-x-auto">
+                                <table className="w-full text-sm">
+                                    <thead className="text-left text-xs text-muted-foreground">
+                                        <tr>
+                                            <th className="px-4 py-2 font-semibold">{t('moss.ai.colSuggestion')}</th>
+                                            <th className="px-4 py-2 font-semibold">{t('moss.ai.colUser')}</th>
+                                            <th className="px-4 py-2 font-semibold">{t('moss.ai.colSummary')}</th>
+                                            <th className="px-4 py-2 w-10"><span className="sr-only">{t('moss.ai.details')}</span></th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y">
+                                        {rows.map(r => {
+                                            const isOpen = open.has(r.username);
+                                            return (
+                                                <Fragment key={r.username}>
+                                                    <tr>
+                                                        <td className="px-4 py-2"><VerdictBadge verdict={r.verdict} /></td>
+                                                        <td className="px-4 py-2 font-medium">{r.username}</td>
+                                                        <td className="px-4 py-2 text-muted-foreground">{r.summary}</td>
+                                                        <td className="px-4 py-2">
+                                                            <button
+                                                                type="button"
+                                                                aria-expanded={isOpen}
+                                                                aria-label={isOpen ? t('moss.ai.hideDetails') : t('moss.ai.showDetails')}
+                                                                onClick={() => toggleOpen(r.username)}
+                                                                className="p-1 rounded hover:bg-muted"
+                                                            >
+                                                                {isOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                                                            </button>
+                                                        </td>
+                                                    </tr>
+                                                    {isOpen && (
+                                                        <tr>
+                                                            <td colSpan={4} className="px-4 py-3 bg-muted/30 space-y-3">
+                                                                {r.note && <p className="text-xs text-warning">{r.note}</p>}
+                                                                <div>
+                                                                    <h3 className="text-xs font-semibold text-muted-foreground mb-1">{t('review.evidence')}</h3>
+                                                                    <EvidenceList evidence={r.evidence} />
+                                                                </div>
+                                                                <div className="text-xs space-y-0.5">
+                                                                    <h3 className="font-semibold text-muted-foreground mb-1">{t('moss.ai.facts')}</h3>
+                                                                    {r.facts.rewrites > 0 && (
+                                                                        <div>
+                                                                            <Link href={`/submissions?user=${encodeURIComponent(r.username)}&contest=${encodeURIComponent(contestKey)}`} className="text-accent hover:underline">
+                                                                                {t('moss.ai.viewRewrites', { n: r.facts.rewrites })}
+                                                                            </Link>
+                                                                        </div>
+                                                                    )}
+                                                                    {r.facts.above_history && <div className="text-warning">{t('moss.ai.aboveHistory', { pts: r.facts.prev_max_points ?? 0 })}</div>}
+                                                                    {r.facts.speed_inversion && <div className="text-warning">{t('moss.ai.speedInversion')}</div>}
+                                                                    {r.facts.rating_before != null && <div className="text-muted-foreground">{t('moss.ai.ratingBefore', { r: r.facts.rating_before })}</div>}
+                                                                </div>
+                                                                {!!r.matches?.length && (
+                                                                    <div>
+                                                                        <h3 className="text-xs font-semibold text-muted-foreground mb-1">{t('moss.ai.matches')}</h3>
+                                                                        <ul className="space-y-0.5 text-xs">
+                                                                            {r.matches.map((m, i) => (
+                                                                                <li key={i} className="flex flex-wrap items-center gap-x-2">
+                                                                                    <span className="tabular-nums">{m.pct}%</span>
+                                                                                    <SubmissionLink id={m.submission_id} />
+                                                                                    <span className="text-muted-foreground">{t(m.earlier ? 'moss.ai.matchEarlier' : 'moss.ai.matchLater')}</span>
+                                                                                    {m.ai_ref
+                                                                                        ? <span>{m.other_user}</span>
+                                                                                        : <span>{m.other_user} <SubmissionLink id={m.other_submission_id} /></span>}
+                                                                                </li>
+                                                                            ))}
+                                                                        </ul>
+                                                                    </div>
+                                                                )}
+                                                            </td>
+                                                        </tr>
+                                                    )}
+                                                </Fragment>
+                                            );
+                                        })}
+                                    </tbody>
+                                </table>
+                            </div>
+                        )}
+                    </>
                 )}
             </section>
 
@@ -181,14 +261,6 @@ export default function AiTab({ contestKey, languages, problems }: { contestKey:
                                         <span className="text-xs text-muted-foreground">
                                             {t('moss.ai.refCounts', { generated: mine.filter(r => r.origin === 'generated').length, admin: mine.filter(r => r.origin !== 'generated').length })}
                                         </span>
-                                        <span className="text-xs text-muted-foreground tabular-nums">
-                                            {t('moss.ai.matched', { matched: e.matched, total: e.contestants })}
-                                        </span>
-                                        {e.trivial && (
-                                            <span className="text-xs rounded-md border border-amber-500/40 bg-amber-500/10 px-1.5 py-0.5 text-amber-700 dark:text-amber-400">
-                                                {t('moss.ai.trivial')}
-                                            </span>
-                                        )}
                                         <button
                                             type="button"
                                             onClick={async () => { if (await confirm(t('moss.ai.regenerateConfirm'), { variant: 'danger' })) regen.mutate(e.problem_code); }}

@@ -1137,35 +1137,53 @@ export const adminMossApi = {
         api.delete<{ deleted: number }>(`/admin/contest/${key}/plagiarism/references`, { params: { problem_code: problemCode, origin: 'generated' } }),
 };
 
-export interface AIRow {
+// LLM review output. It is advice for admins, never a final verdict.
+export type ReviewVerdict = 'clean' | 'suspicious' | 'likely_cheat' | 'error' | 'not_reviewed';
+
+export type ReviewEvidence = {
+    kind: 'ai' | 'copy' | 'other';
+    text: string;
+    submissions: number[];
+};
+
+export type Review = {
+    verdict: ReviewVerdict;
+    summary: string;
+    evidence: ReviewEvidence[] | null;
+    problems?: { submission: number; verdict: 'own' | 'unclear' | 'not_own' }[];
+    note?: string;
+};
+
+export type AIRow = Review & {
     username: string;
-    problem_code: string;
-    language: string;
-    best_submission_id: number;
-    first_submission_id: number;
-    ai_match: { pct: number; report_path: string; match: number } | null;
-    rewrites: number;
-    rewrite_submission_ids: number[] | null;
-    above_history: boolean | null;
-    prev_max_points: number | null;
-    rating_before: number | null;
-    speed_inversion: boolean;
-    signals: unknown;
-}
+    facts: {
+        rewrites: number;
+        above_history: boolean | null;
+        prev_max_points: number | null;
+        rating_before: number | null;
+        speed_inversion: boolean;
+    };
+    matches: {
+        submission_id: number;
+        other_user: string;
+        other_submission_id: number;
+        pct: number;
+        earlier: boolean;
+        ai_ref: boolean;
+    }[] | null;
+};
 
 export interface AIProblem {
     problem_code: string;
     language: string;
     generated: number;
     admin: number;
-    contestants: number;
-    matched: number;
-    trivial: boolean;
     note: string;
 }
 
 export interface AIReport {
     generated_at: string;
+    model: string;
     rows: AIRow[] | null;
     problems: AIProblem[] | null;
 }

@@ -8,7 +8,8 @@ import { toast } from 'sonner';
 import { ArrowLeft, Archive, Eye, ShieldAlert } from 'lucide-react';
 import { Link } from '@/navigation';
 import { adminBurstApi, adminErrorMessage } from '@/lib/adminApi';
-import { formatScore, signalRows, type BurstFlagDetail, type BurstReferenceReport } from '@/lib/burstFlag';
+import { formatScore, reviewReport, signalRows, type BurstFlagDetail, type BurstReviewReport } from '@/lib/burstFlag';
+import { EvidenceList, ProblemMark, VerdictBadge } from '@/components/admin/ReviewEvidence';
 import { RestrictionsSection } from '@/components/admin/UserEditorModal';
 import { useConfirm } from '@/components/providers/ConfirmProvider';
 import { Button } from '@/components/ui/Button';
@@ -17,6 +18,9 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/Table';
 
 type ApiError = { response?: { data?: { error?: string } } };
+
+// The server caps reference generation at this many problems.
+const REFERENCE_LIMIT = 5;
 
 export default function BurstFlagAdminPage() {
     const params = useParams<{ id: string }>();
@@ -27,7 +31,7 @@ export default function BurstFlagAdminPage() {
     const confirm = useConfirm();
     const queryClient = useQueryClient();
     const [note, setNote] = useState('');
-    const [unselected, setUnselected] = useState<Set<number>>(new Set());
+    const [picked, setPicked] = useState<Set<number>>(new Set());
     const [noLLM, setNoLLM] = useState(false);
 
     const { data: flag, isLoading } = useQuery({
@@ -57,7 +61,8 @@ export default function BurstFlagAdminPage() {
         onError: fail,
     });
     const reference = useMutation({
-        mutationFn: (problemIds: number[]) => adminBurstApi.referenceCheck(id, problemIds),
+        // An empty list means review only, with no reference generation.
+        mutationFn: (problemIds: number[]) => adminBurstApi.referenceCheck(id, problemIds.length ? problemIds : undefined),
         onSuccess: () => { toast.success(t('referenceStarted')); refresh(); },
         onError: (error) => {
             if ((error as ApiError)?.response?.data?.error === 'llm_not_configured') {
@@ -72,8 +77,10 @@ export default function BurstFlagAdminPage() {
 
     const fmt = (iso: string) =>
         new Date(iso).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' });
-    const report = Array.isArray(flag.reference_report) ? flag.reference_report : (flag.reference_report?.rows ?? []);
-    const reportError = !Array.isArray(flag.reference_report) ? flag.reference_report?.error : undefined;
+    const review = reviewReport(flag.reference_report);
+    // A stored report that is not the current shape: the admin must run the review again.
+    const legacy = flag.reference_report != null && review === null;
+    const marks = new Map((review?.review.problems ?? []).map(p => [p.submission, p.verdict] as const));
 
     return (
         <div className="space-y-6">
@@ -115,28 +122,33 @@ export default function BurstFlagAdminPage() {
                             <TableHead>{t('colTime')}</TableHead>
                             <TableHead>{t('colVerdict')}</TableHead>
                             <TableHead>{t('colLanguage')}</TableHead>
+                            <TableHead>{t('colMark')}</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {flag.submissions.map(s => (
-                            <TableRow key={s.id}>
-                                <TableCell>
-                                    <Link href={`/submission/${s.id}`} className="text-accent hover:underline">
-                                        {s.problem}
-                                    </Link>
-                                    <span className="ml-2 text-muted-foreground">{s.problem_name}</span>
-                                    {s.source && (
-                                        <details className="mt-1">
-                                            <summary className="cursor-pointer text-xs text-muted-foreground">{t('source')}</summary>
-                                            <pre className="mt-1 max-h-80 overflow-auto rounded bg-muted p-2 text-xs">{s.source}</pre>
-                                        </details>
-                                    )}
-                                </TableCell>
-                                <TableCell className="whitespace-nowrap text-muted-foreground">{fmt(s.time)}</TableCell>
-                                <TableCell>{s.verdict || '-'}</TableCell>
-                                <TableCell>{s.language || '-'}</TableCell>
-                            </TableRow>
-                        ))}
+                        {flag.submissions.map(s => {
+                            const mark = marks.get(s.id);
+                            return (
+                                <TableRow key={s.id}>
+                                    <TableCell>
+                                        <Link href={`/submission/${s.id}`} className="text-accent hover:underline">
+                                            {s.problem}
+                                        </Link>
+                                        <span className="ml-2 text-muted-foreground">{s.problem_name}</span>
+                                        {s.source && (
+                                            <details className="mt-1">
+                                                <summary className="cursor-pointer text-xs text-muted-foreground">{t('source')}</summary>
+                                                <pre className="mt-1 max-h-80 overflow-auto rounded bg-muted p-2 text-xs">{s.source}</pre>
+                                            </details>
+                                        )}
+                                    </TableCell>
+                                    <TableCell className="whitespace-nowrap text-muted-foreground">{fmt(s.time)}</TableCell>
+                                    <TableCell>{s.verdict || '-'}</TableCell>
+                                    <TableCell>{s.language || '-'}</TableCell>
+                                    <TableCell>{mark ? <ProblemMark verdict={mark} /> : <span className="text-muted-foreground">-</span>}</TableCell>
+                                </TableRow>
+                            );
+                        })}
                     </TableBody>
                 </Table>
             </section>
@@ -202,19 +214,19 @@ export default function BurstFlagAdminPage() {
 
             <section className="space-y-3 rounded-md border p-4">
                 <h2 className="flex items-center gap-2 text-sm font-semibold">
-                    <Eye size={14} /> {t('reference')}
+                    <Eye size={14} /> {t('review')}
                 </h2>
-                <ReferenceCheck
+                <ReviewPanel
                     flag={flag}
-                    report={report}
-                    unselected={unselected}
-                    onToggle={(pid) => setUnselected(prev => {
+                    review={review}
+                    legacy={legacy}
+                    picked={picked}
+                    onToggle={(pid) => setPicked(prev => {
                         const next = new Set(prev);
                         if (next.has(pid)) next.delete(pid); else next.add(pid);
                         return next;
                     })}
                     noLLM={noLLM}
-                    errorText={reportError}
                     canRun={flag.status === 'open'}
                     onRun={(problemIds) => reference.mutate(problemIds)}
                     running={reference.isPending || flag.reference_status === 'running'}
@@ -224,117 +236,95 @@ export default function BurstFlagAdminPage() {
     );
 }
 
-function ReferenceCheck({ flag, report, unselected, onToggle, noLLM, errorText, canRun, onRun, running }: {
+function ReviewPanel({ flag, review, legacy, picked, onToggle, noLLM, canRun, onRun, running }: {
     flag: BurstFlagDetail;
-    report: BurstReferenceReport[];
-    unselected: Set<number>;
+    review: BurstReviewReport | null;
+    legacy: boolean;
+    picked: Set<number>;
     onToggle: (problemId: number) => void;
     noLLM: boolean;
-    errorText?: string;
     canRun: boolean;
     onRun: (problemIds: number[]) => void;
     running: boolean;
 }) {
     const t = useTranslations('Admin.burst');
+    const tv = useTranslations('Admin.review');
     const problems: number[] = [];
     for (const entry of flag.reference_plan) {
         if (!problems.includes(entry.problem_id)) problems.push(entry.problem_id);
     }
-    const selected = problems.filter(id => !unselected.has(id));
-    const selectedEntries = flag.reference_plan.filter(e => selected.includes(e.problem_id));
+    const selectedEntries = flag.reference_plan.filter(e => picked.has(e.problem_id));
     const cached = selectedEntries.filter(e => e.cached).length;
     const calls = selectedEntries.filter(e => !e.cached).length * 2;
 
-    if (noLLM && canRun) {
-        return (
-            <p className="flex items-center gap-2 text-sm text-muted-foreground">
-                <ShieldAlert size={14} /> {t('referenceNoLLM')}
-            </p>
-        );
-    }
-
     return (
         <>
-            {flag.reference_status === 'failed' && (
-                <p className="flex items-center gap-2 text-sm text-destructive">
-                    <ShieldAlert size={14} /> {errorText || t('referenceFailed')}
+            {noLLM && (
+                <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <ShieldAlert size={14} /> {t('referenceNoLLM')}
                 </p>
             )}
-            {canRun && (problems.length === 0 ? (
-                <p className="text-sm text-muted-foreground">{t('referenceNoProblems')}</p>
-            ) : (
-                <>
-                    <ul className="space-y-1 text-sm">
-                        {problems.map(pid => {
-                            const entry = flag.reference_plan.find(e => e.problem_id === pid)!;
-                            return (
-                                <li key={pid} className="flex items-center gap-2">
-                                    <input
-                                        type="checkbox"
-                                        checked={!unselected.has(pid)}
-                                        onChange={() => onToggle(pid)}
-                                        aria-label={entry.problem}
-                                    />
-                                    <span className="font-mono">{entry.problem}</span>
-                                    <span className="text-muted-foreground">{entry.name}</span>
-                                    <span className="text-xs text-muted-foreground">
-                                        {entry.cached ? t('cached') : t('uncached')}
-                                    </span>
-                                </li>
-                            );
-                        })}
-                    </ul>
-                    <p className="text-sm text-muted-foreground">
-                        {t('referenceCached', { cached, total: selectedEntries.length })} {t('referenceCalls', { calls })}
-                    </p>
-                    <Button
-                        size="sm"
-                        disabled={running || selected.length === 0}
-                        loading={running}
-                        onClick={() => onRun(selected)}
-                    >
-                        {running ? t('referenceRunning') : t('reference')}
-                    </Button>
-                </>
-            ))}
+            {flag.reference_status === 'failed' && (
+                <p className="flex items-center gap-2 text-sm text-destructive">
+                    <ShieldAlert size={14} /> {review?.error || t('reviewFailed')}
+                </p>
+            )}
 
-            {report.length > 0 && (
-                <Table>
-                    <TableHeader>
-                        <TableRow>
-                            <TableHead>{t('colProblem')}</TableHead>
-                            <TableHead>{t('colLanguage')}</TableHead>
-                            <TableHead>{t('generated')}</TableHead>
-                            <TableHead>{t('adminRef')}</TableHead>
-                            <TableHead>{t('matched')}</TableHead>
-                            <TableHead>{t('report')}</TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {report.map((r, i) => (
-                            <TableRow key={`${r.problem}-${r.language}-${i}`}>
-                                <TableCell className="font-mono">{r.problem}</TableCell>
-                                <TableCell>{r.language}</TableCell>
-                                <TableCell className="tabular-nums">{r.generated}</TableCell>
-                                <TableCell className="tabular-nums">{r.admin}</TableCell>
-                                <TableCell className="tabular-nums">{r.match_pct}%</TableCell>
-                                <TableCell className="text-muted-foreground">
-                                    {r.report_path ? (
-                                        <a
-                                            className="text-accent hover:underline"
-                                            href={adminBurstApi.reportUrl(flag.id, r.report_path)}
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                        >
-                                            {t('openReport')}
-                                        </a>
-                                    ) : '-'}
-                                    {r.note && <span className="mt-1 block text-xs">{r.note}</span>}
-                                </TableCell>
-                            </TableRow>
-                        ))}
-                    </TableBody>
-                </Table>
+            {review?.review.verdict ? (
+                <div className="space-y-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-xs text-muted-foreground">{tv('suggestion')}</span>
+                        <VerdictBadge verdict={review.review.verdict} />
+                    </div>
+                    {review.review.summary && <p className="text-sm">{review.review.summary}</p>}
+                    {review.review.note && <p className="text-xs text-warning">{review.review.note}</p>}
+                    <div>
+                        <h3 className="mb-1 text-xs font-semibold text-muted-foreground">{tv('evidence')}</h3>
+                        <EvidenceList evidence={review.review.evidence} />
+                    </div>
+                </div>
+            ) : legacy ? (
+                <p className="text-sm text-muted-foreground">{t('reviewOldFormat')}</p>
+            ) : null}
+
+            {canRun && !noLLM && (
+                <div className="space-y-3">
+                    {problems.length > 0 && (
+                        <div className="space-y-2 rounded-md border p-3">
+                            <p className="text-xs text-muted-foreground">{t('reviewOptional')}</p>
+                            <ul className="space-y-1 text-sm">
+                                {problems.map(pid => {
+                                    const entry = flag.reference_plan.find(e => e.problem_id === pid)!;
+                                    const checked = picked.has(pid);
+                                    return (
+                                        <li key={pid} className="flex items-center gap-2">
+                                            <input
+                                                type="checkbox"
+                                                checked={checked}
+                                                disabled={!checked && picked.size >= REFERENCE_LIMIT}
+                                                onChange={() => onToggle(pid)}
+                                                aria-label={entry.problem}
+                                            />
+                                            <span className="font-mono">{entry.problem}</span>
+                                            <span className="text-muted-foreground">{entry.name}</span>
+                                            <span className="text-xs text-muted-foreground">
+                                                {entry.cached ? t('cached') : t('uncached')}
+                                            </span>
+                                        </li>
+                                    );
+                                })}
+                            </ul>
+                            {selectedEntries.length > 0 && (
+                                <p className="text-sm text-muted-foreground">
+                                    {t('referenceCached', { cached, total: selectedEntries.length })} {t('referenceCalls', { calls })}
+                                </p>
+                            )}
+                        </div>
+                    )}
+                    <Button size="sm" disabled={running} loading={running} onClick={() => onRun([...picked])}>
+                        {running ? t('reviewRunning') : t('reviewAgain')}
+                    </Button>
+                </div>
             )}
         </>
     );

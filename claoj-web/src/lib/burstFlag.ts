@@ -1,5 +1,6 @@
 /** Burst flags: admin list/detail shapes and the signal table. */
 import type { AdminRestriction } from '@/types';
+import type { Review } from '@/lib/adminApi';
 
 export type BurstFlagStatus = 'open' | 'dismissed' | 'actioned';
 
@@ -52,10 +53,19 @@ export type BurstReferenceReport = {
     language: string;
     generated: number;
     admin: number;
-    match_pct: number;
-    report_path: string;
     note: string;
 };
+
+// Stored by the current review run. A failed run also carries error.
+export type BurstReviewReport = {
+    review: Review;
+    references?: BurstReferenceReport[];
+    chunks: number;
+    error?: string;
+};
+
+// Old report shapes (a bare array or {rows}); shown as "run the review again".
+export type BurstLegacyReport = unknown[] | { rows?: unknown[]; error?: string };
 
 export type BurstFlagDetail = {
     id: number;
@@ -70,13 +80,19 @@ export type BurstFlagDetail = {
     decided_by: number | null;
     decided_at: string | null;
     reference_status: 'none' | 'running' | 'done' | 'failed';
-    reference_report: BurstReferenceReport[] | { error?: string; rows?: BurstReferenceReport[] } | null;
+    reference_report: BurstReviewReport | BurstLegacyReport | null;
     created_at: string;
     submissions: BurstSubmission[];
     restrictions: AdminRestriction[];
     reference_plan: BurstReferencePlanEntry[];
     llm_calls: number;
 };
+
+/** The review part of a stored report; null when there is none or it is an old shape. */
+export function reviewReport(report: BurstFlagDetail['reference_report']): BurstReviewReport | null {
+    if (!report || Array.isArray(report) || !('review' in report)) return null;
+    return report as BurstReviewReport;
+}
 
 type Translate = (key: string, values?: Record<string, string | number>) => string;
 

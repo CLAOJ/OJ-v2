@@ -3231,23 +3231,21 @@
       "archive": "Archive burst",
       "archiveConfirm": "Archive every submission in this burst? Points and badges are recomputed.",
       "archivedToast": "Burst archived",
-      "reference": "Run reference check",
-      "referenceNoProblems": "No problems to compare.",
       "referenceCached": "{cached} of {total} pairs already have references.",
       "referenceCalls": "The check makes {calls} LLM calls.",
-      "referenceStarted": "Reference check queued",
-      "referenceRunning": "Running…",
-      "referenceFailed": "Reference check failed",
-      "referenceNoLLM": "The LLM is not configured; reference checks are unavailable.",
+      "referenceStarted": "Review queued",
+      "referenceNoLLM": "The LLM is not configured; reviews are unavailable.",
       "cached": "cached",
       "uncached": "not cached",
-      "generated": "Generated",
-      "adminRef": "Admin refs",
-      "matched": "Match",
-      "report": "Report",
-      "openReport": "Open report",
       "source": "Source",
-      "actionError": "That action failed."
+      "actionError": "That action failed.",
+      "review": "LLM review",
+      "reviewAgain": "Review again",
+      "reviewRunning": "Reviewing…",
+      "reviewOptional": "Optional: generate reference solutions for these problems first, up to 5. The review works without them.",
+      "reviewOldFormat": "Run the review again to see results.",
+      "reviewFailed": "Review failed",
+      "colMark": "Suggestion"
     },
     "moss": {
       "title": "Plagiarism check",
@@ -3295,13 +3293,9 @@
       "ai": {
         "suspects": "Suspects - for review, not proof",
         "disclaimer": "These rows are signals for a human to review, not proof of AI use. Check each submission before acting.",
-        "filter": "Filter by user or problem",
+        "filter": "Filter by user",
         "colUser": "User",
         "colProblem": "Problem",
-        "colLang": "Lang",
-        "colMatch": "AI match",
-        "colRewrites": "Rewrites",
-        "colOutlier": "Outlier",
         "viewRewrites": "{n} submissions",
         "aboveHistory": "above history (prev max {pts})",
         "speedInversion": "faster than an easier problem",
@@ -3312,8 +3306,6 @@
         "refs": "Reference solutions",
         "refsHint": "Contestant code is compared with these. Changes apply on the next run.",
         "refCounts": "{generated} generated, {admin} added by admin",
-        "matched": "{matched} of {total} contestants matched",
-        "trivial": "Trivial problem: an AI match alone is not listed",
         "note": {
           "no_llm": "No LLM is configured, so no references were generated.",
           "no_statement": "The problem has no statement to generate from.",
@@ -3335,7 +3327,17 @@
         "close": "Close",
         "deleteConfirm": "Delete this reference solution?",
         "appliesNext": "Applies on the next run.",
-        "noRefs": "No reference solutions yet."
+        "noRefs": "No reference solutions yet.",
+        "oldFormat": "This result is from an older check and cannot be shown. Run the plagiarism check again.",
+        "colSuggestion": "Suggestion",
+        "colSummary": "Summary",
+        "details": "Details",
+        "showDetails": "Show details",
+        "hideDetails": "Hide details",
+        "facts": "Facts",
+        "matches": "Matches",
+        "matchEarlier": "other submission is earlier",
+        "matchLater": "other submission is later"
       }
     },
     "navGroups": {
@@ -3401,6 +3403,28 @@
       "loading": "Loading…",
       "userCount": "{count, plural, =0 {no users} one {# user} other {# users}}",
       "hint": "Rank must match a user's display rank (set in the user editor). No colour keeps the rating colour."
+    },
+    "review": {
+      "suggestion": "Suggestion",
+      "evidence": "Evidence",
+      "noEvidence": "No evidence cited.",
+      "verdict": {
+        "clean": "Clean",
+        "suspicious": "Suspicious",
+        "likely_cheat": "Likely cheating",
+        "error": "Error",
+        "not_reviewed": "Not reviewed"
+      },
+      "kind": {
+        "ai": "AI",
+        "copy": "Copy",
+        "other": "Other"
+      },
+      "problem": {
+        "own": "Own",
+        "unclear": "Unclear",
+        "not_own": "Not own"
+      }
     }
   },
   "MarkdownEditor": {

@@ -3231,23 +3231,21 @@
       "archive": "Lưu trữ đợt nộp bài",
       "archiveConfirm": "Lưu trữ toàn bộ bài nộp trong đợt này? Điểm và huy hiệu sẽ được tính lại.",
       "archivedToast": "Đã lưu trữ đợt nộp bài",
-      "reference": "Chạy kiểm tra tham chiếu",
-      "referenceNoProblems": "Không có bài nào để so sánh.",
       "referenceCached": "{cached}/{total} cặp đã có tham chiếu.",
       "referenceCalls": "Lần kiểm tra này gọi LLM {calls} lần.",
-      "referenceStarted": "Đã xếp hàng kiểm tra tham chiếu",
-      "referenceRunning": "Đang chạy…",
-      "referenceFailed": "Kiểm tra tham chiếu thất bại",
-      "referenceNoLLM": "LLM chưa được cấu hình; không thể chạy kiểm tra tham chiếu.",
+      "referenceStarted": "Đã xếp lịch xem xét",
+      "referenceNoLLM": "Chưa cấu hình LLM; không thể xem xét.",
       "cached": "đã có",
       "uncached": "chưa có",
-      "generated": "Sinh tự động",
-      "adminRef": "Tham chiếu admin",
-      "matched": "Trùng khớp",
-      "report": "Báo cáo",
-      "openReport": "Mở báo cáo",
       "source": "Mã nguồn",
-      "actionError": "Thao tác thất bại."
+      "actionError": "Thao tác thất bại.",
+      "review": "Đánh giá bằng LLM",
+      "reviewAgain": "Xem xét lại",
+      "reviewRunning": "Đang xem xét…",
+      "reviewOptional": "Không bắt buộc: tạo lời giải tham chiếu cho các bài này trước (tối đa 5). Xem xét vẫn chạy nếu không có.",
+      "reviewOldFormat": "Hãy xem xét lại để xem kết quả.",
+      "reviewFailed": "Xem xét thất bại",
+      "colMark": "Gợi ý"
     },
     "moss": {
       "title": "Kiểm tra gian lận",
@@ -3295,13 +3293,9 @@
       "ai": {
         "suspects": "Nghi vấn - để xem xét, không phải bằng chứng",
         "disclaimer": "Các dòng này chỉ là tín hiệu để người kiểm tra xem xét, không phải bằng chứng dùng AI. Hãy kiểm tra từng bài nộp trước khi xử lý.",
-        "filter": "Lọc theo người dùng hoặc bài tập",
+        "filter": "Lọc theo người dùng",
         "colUser": "Người dùng",
         "colProblem": "Bài tập",
-        "colLang": "Ngôn ngữ",
-        "colMatch": "Khớp với AI",
-        "colRewrites": "Số lần viết lại",
-        "colOutlier": "Bất thường",
         "viewRewrites": "{n} bài nộp",
         "aboveHistory": "vượt lịch sử (điểm cao nhất trước đó {pts})",
         "speedInversion": "nhanh hơn một bài dễ hơn",
@@ -3312,8 +3306,6 @@
         "refs": "Lời giải tham chiếu",
         "refsHint": "Code của thí sinh được so sánh với các lời giải này. Thay đổi có hiệu lực ở lần chạy tiếp theo.",
         "refCounts": "{generated} do AI sinh, {admin} do quản trị viên thêm",
-        "matched": "{matched} trên {total} thí sinh khớp",
-        "trivial": "Bài quá dễ: chỉ khớp với AI thì không được liệt kê",
         "note": {
           "no_llm": "Chưa cấu hình LLM nên không sinh được lời giải tham chiếu.",
           "no_statement": "Bài tập không có đề bài để sinh lời giải.",
@@ -3335,7 +3327,17 @@
         "close": "Đóng",
         "deleteConfirm": "Xóa lời giải tham chiếu này?",
         "appliesNext": "Có hiệu lực ở lần chạy tiếp theo.",
-        "noRefs": "Chưa có lời giải tham chiếu."
+        "noRefs": "Chưa có lời giải tham chiếu.",
+        "oldFormat": "Kết quả này thuộc lần kiểm tra cũ nên không hiển thị được. Hãy chạy lại kiểm tra đạo văn.",
+        "colSuggestion": "Gợi ý",
+        "colSummary": "Tóm tắt",
+        "details": "Chi tiết",
+        "showDetails": "Xem chi tiết",
+        "hideDetails": "Ẩn chi tiết",
+        "facts": "Dữ kiện",
+        "matches": "Trùng khớp",
+        "matchEarlier": "bài kia nộp trước",
+        "matchLater": "bài kia nộp sau"
       }
     },
     "navGroups": {
@@ -3401,6 +3403,28 @@
       "loading": "Đang tải…",
       "userCount": "{count, plural, =0 {chưa có ai} other {# người}}",
       "hint": "Cấp phải trùng với cấp hiển thị của người dùng (đặt trong trình sửa người dùng). Không chọn màu sẽ giữ màu theo rating."
+    },
+    "review": {
+      "suggestion": "Gợi ý",
+      "evidence": "Bằng chứng",
+      "noEvidence": "Không có bằng chứng được nêu.",
+      "verdict": {
+        "clean": "Sạch",
+        "suspicious": "Đáng ngờ",
+        "likely_cheat": "Có khả năng gian lận",
+        "error": "Lỗi",
+        "not_reviewed": "Chưa xem xét"
+      },
+      "kind": {
+        "ai": "AI",
+        "copy": "Sao chép",
+        "other": "Khác"
+      },
+      "problem": {
+        "own": "Tự làm",
+        "unclear": "Chưa rõ",
+        "not_own": "Không tự làm"
+      }
     }
   },
   "MarkdownEditor": {
