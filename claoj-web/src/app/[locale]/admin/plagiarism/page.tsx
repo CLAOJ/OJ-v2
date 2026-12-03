@@ -79,7 +79,7 @@ function LlmCell({ contestKey, reportPath }: { contestKey: string; reportPath: s
                             <a href={adminMossApi.reportUrl(contestKey, reportPath, `match_${p.match}.html`)} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline font-mono">
                                 {p.a} ↔ {p.b}
                             </a>
-                            {p.verdict !== 'error' && <span className="text-muted-foreground tabular-nums">{Math.round(p.confidence * 100)}%</span>}
+                            {p.verdict !== 'error' && <span className="text-muted-foreground tabular-nums">{Math.round((deep ?? p).confidence * 100)}%</span>}
                         </div>
                         {p.deep && (
                             <p className="text-muted-foreground">

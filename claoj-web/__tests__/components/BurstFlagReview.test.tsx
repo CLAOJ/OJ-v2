@@ -135,7 +135,7 @@ describe('burst flag review panel', () => {
         }));
 
         expect(await screen.findByText('upstream timeout')).toBeInTheDocument();
-        expect(screen.getByText('partial: 1 of 2 chunks failed')).toBeInTheDocument();
+        expect(screen.getByText('Partial review: 1 of 2 chunks failed')).toBeInTheDocument();
         expect(screen.getByText('Only one chunk could be read.')).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Review again' })).toBeEnabled();
     });

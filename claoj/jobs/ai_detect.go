@@ -14,7 +14,6 @@ const (
 	aiStatementMinChars  = 300 // shorter statements are too thin to generate references from
 	rewriteMaxSimilarity = 0.3 // max similarity to the original for a rewrite to count
 	rewriteMinLines      = 5   // min lines a rewritten solution needs to be judged
-	rewritesToFlag       = 2   // rewrites needed before a submission is flagged
 	historyMargin        = 1.5 // margin over the contestant's own history
 )
 

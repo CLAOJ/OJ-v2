@@ -132,7 +132,7 @@ EMAIL_NO_REPLY=true
 # COMPARE50_LLM_REVIEW_MAX_CHARS=400000       # prompt budget; bigger burst windows are chunked
 # BURST_REF_MAX_PROBLEMS=5                    # problems an admin may pick for AI references
 # Thinking is sent only as the reasoning_effort field: reviews "high", deep pair
-# check "max", reference generation "off" (sent as "none").
+# check "max", reference generation off or max ("off" is sent as "none").
 ```
 
 **Security-critical settings:**

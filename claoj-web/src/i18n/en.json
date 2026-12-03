@@ -3292,7 +3292,8 @@
       "tabAi": "AI submissions",
       "ai": {
         "suspects": "Suspects - for review, not proof",
-        "disclaimer": "These rows are signals for a human to review, not proof of AI use. Check each submission before acting.",
+        "disclaimer": "These rows are signals for a human to review, not proof of AI use or copying. The reviewer can be wrong; admins decide, so check each submission before acting.",
+        "generatedAt": "Generated {when} by {model}",
         "filter": "Filter by user",
         "colUser": "User",
         "colProblem": "Problem",
@@ -3312,7 +3313,10 @@
           "no_references": "No reference solutions are available.",
           "no_references_table": "The reference table is missing; apply scripts/v2_runtime_tables.sql.",
           "generation_failed": "Generation failed",
-          "generation_incomplete": "Not finished in time; the next run generates the missing levels"
+          "generation_incomplete": "Not finished in time; the next run generates the missing levels",
+          "no_time": "No time left in the job to generate references; existing ones were used.",
+          "truncated": "Some code was left out to fit the prompt.",
+          "partial": "{n} of {m} chunks failed"
         },
         "add": "Add reference",
         "addTitle": "Add a reference solution",
@@ -3407,6 +3411,11 @@
     "review": {
       "suggestion": "Suggestion",
       "evidence": "Evidence",
+      "note": {
+        "no_llm": "No LLM is configured, so this was not reviewed.",
+        "truncated": "Some code was left out to fit the prompt.",
+        "partial": "Partial review: {n} of {m} chunks failed"
+      },
       "noEvidence": "No evidence cited.",
       "verdict": {
         "clean": "Clean",

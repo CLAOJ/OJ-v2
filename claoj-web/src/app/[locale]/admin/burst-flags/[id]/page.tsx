@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import { ArrowLeft, Archive, Eye, ShieldAlert } from 'lucide-react';
 import { Link } from '@/navigation';
 import { adminBurstApi, adminErrorMessage } from '@/lib/adminApi';
+import { noteText } from '@/lib/reviewNote';
 import { formatScore, reportError, reviewReport, signalRows, type BurstFlagDetail, type BurstReviewReport } from '@/lib/burstFlag';
 import { EvidenceList, ProblemMark, VerdictBadge } from '@/components/admin/ReviewEvidence';
 import { RestrictionsSection } from '@/components/admin/UserEditorModal';
@@ -278,7 +279,7 @@ function ReviewPanel({ flag, review, legacy, picked, onToggle, noLLM, canRun, on
                         <VerdictBadge verdict={review.review.verdict} />
                     </div>
                     {review.review.summary && <p className="text-sm">{review.review.summary}</p>}
-                    {review.review.note && <p className="text-xs text-warning">{review.review.note}</p>}
+                    {review.review.note && <p className="text-xs text-warning">{noteText(tv, 'note', review.review.note)}</p>}
                     <div>
                         <h3 className="mb-1 text-xs font-semibold text-muted-foreground">{tv('evidence')}</h3>
                         <EvidenceList evidence={review.review.evidence} />

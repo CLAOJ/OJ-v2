@@ -3292,7 +3292,8 @@
       "tabAi": "Bài nộp do AI",
       "ai": {
         "suspects": "Nghi vấn - để xem xét, không phải bằng chứng",
-        "disclaimer": "Các dòng này chỉ là tín hiệu để người kiểm tra xem xét, không phải bằng chứng dùng AI. Hãy kiểm tra từng bài nộp trước khi xử lý.",
+        "disclaimer": "Các dòng này chỉ là tín hiệu để người kiểm tra xem xét, không phải bằng chứng dùng AI hay sao chép. Trình đánh giá có thể sai; quản trị viên quyết định, hãy kiểm tra từng bài nộp trước khi xử lý.",
+        "generatedAt": "Tạo lúc {when} bởi {model}",
         "filter": "Lọc theo người dùng",
         "colUser": "Người dùng",
         "colProblem": "Bài tập",
@@ -3312,7 +3313,10 @@
           "no_references": "Chưa có lời giải tham chiếu nào.",
           "no_references_table": "Thiếu bảng lời giải tham chiếu; hãy chạy scripts/v2_runtime_tables.sql.",
           "generation_failed": "Sinh lời giải thất bại",
-          "generation_incomplete": "Chưa sinh xong trong thời gian cho phép; lần chạy sau sẽ sinh tiếp các mức còn thiếu"
+          "generation_incomplete": "Chưa sinh xong trong thời gian cho phép; lần chạy sau sẽ sinh tiếp các mức còn thiếu",
+          "no_time": "Không còn thời gian để sinh lời giải tham chiếu; đã dùng các lời giải có sẵn.",
+          "truncated": "Một phần mã bị lược bỏ để vừa với prompt.",
+          "partial": "{n} trên {m} phần bị lỗi"
         },
         "add": "Thêm lời giải",
         "addTitle": "Thêm lời giải tham chiếu",
@@ -3407,6 +3411,11 @@
     "review": {
       "suggestion": "Gợi ý",
       "evidence": "Bằng chứng",
+      "note": {
+        "no_llm": "Chưa cấu hình LLM nên chưa được xem xét.",
+        "truncated": "Một phần mã bị lược bỏ để vừa với prompt.",
+        "partial": "Xem xét một phần: {n} trên {m} phần bị lỗi"
+      },
       "noEvidence": "Không có bằng chứng được nêu.",
       "verdict": {
         "clean": "Sạch",

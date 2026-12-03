@@ -55,6 +55,7 @@ const report = {
             username: 'nova_ko',
             verdict: 'likely_cheat',
             summary: 'Solutions track an AI reference closely.',
+            note: 'partial: 1 of 3 chunks failed; bad reply',
             evidence: [
                 { kind: 'ai', text: 'Matches the generated reference on A', submissions: [9001] },
                 { kind: 'copy', text: 'Same identifiers as an earlier entry', submissions: [8842] },
@@ -152,9 +153,18 @@ describe('AiTab with a review-format ai.json', () => {
 
         // AI-reference match is text only: no link to its other submission ID.
         expect(screen.getByText('88%')).toBeInTheDocument();
-        expect(screen.getByText('other submission is later')).toBeInTheDocument();
+        // An AI-reference match has no earlier/later direction.
+        expect(screen.queryByText('other submission is later')).not.toBeInTheDocument();
         expect(container.querySelector('a[href="/submission/0"]')).toBeNull();
         expect(screen.getByText('ai_reference')).toBeInTheDocument();
+    });
+
+    it('translates the row note and shows when and by which model the report was made', async () => {
+        renderTab();
+        await screen.findByText('nova_ko');
+        expect(screen.getByText(/by sample-model/)).toBeInTheDocument();
+        fireEvent.click(within(rowOf('nova_ko')).getByRole('button', { name: 'Show details' }));
+        expect(screen.getByText('Partial review: 1 of 3 chunks failed: bad reply')).toBeInTheDocument();
     });
 
     it('renders null evidence and null matches without crashing', async () => {

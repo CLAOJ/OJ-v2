@@ -12,6 +12,8 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { Textarea } from '@/components/ui/Textarea';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
 import { Link } from '@/navigation';
+import { formatDateTime } from '@/lib/date';
+import { noteText as translateNote } from '@/lib/reviewNote';
 
 type ApiError = { response?: { status?: number; data?: { error?: string } } };
 const errorText = (e: unknown) => (e as ApiError)?.response?.data?.error ?? String(e);
@@ -107,11 +109,7 @@ export default function AiTab({ contestKey, languages, problems }: { contestKey:
     // Codes may arrive after the dialog opens: fall back to the first one.
     const selected = problem || problemCodes[0] || '';
 
-    const noteText = (note: string) => {
-        if (!note) return null;
-        const [kind, ...detail] = note.split(': ');
-        return t.has(`moss.ai.note.${kind}`) ? `${t(`moss.ai.note.${kind}`)}${detail.length ? `: ${detail.join(': ')}` : ''}` : note;
-    };
+    const noteText = (note: string) => translateNote(t, 'moss.ai.note', note);
 
     const noRun = (report.error as ApiError | null)?.response?.status === 404;
 
@@ -129,6 +127,11 @@ export default function AiTab({ contestKey, languages, problems }: { contestKey:
                     />
                 </header>
                 <p className="px-4 py-2 text-xs text-warning bg-warning/15 border-b">{t('moss.ai.disclaimer')}</p>
+                {report.data && (
+                    <p className="px-4 py-1.5 text-xs text-muted-foreground border-b">
+                        {t('moss.ai.generatedAt', { when: formatDateTime(report.data.generated_at), model: report.data.model || '-' })}
+                    </p>
+                )}
                 {report.isLoading ? (
                     <div className="p-4 space-y-2">{[1, 2, 3].map(i => <Skeleton key={i} className="h-5 w-full" />)}</div>
                 ) : noRun ? (
@@ -192,7 +195,7 @@ export default function AiTab({ contestKey, languages, problems }: { contestKey:
                                                     {isOpen && (
                                                         <tr>
                                                             <td colSpan={4} className="px-4 py-3 bg-muted/30 space-y-3">
-                                                                {r.note && <p className="text-xs text-warning">{r.note}</p>}
+                                                                {r.note && <p className="text-xs text-warning">{translateNote(t, 'review.note', r.note)}</p>}
                                                                 <div>
                                                                     <h3 className="text-xs font-semibold text-muted-foreground mb-1">{t('review.evidence')}</h3>
                                                                     <EvidenceList evidence={r.evidence} />
@@ -218,7 +221,7 @@ export default function AiTab({ contestKey, languages, problems }: { contestKey:
                                                                                 <li key={i} className="flex flex-wrap items-center gap-x-2">
                                                                                     <span className="tabular-nums">{m.pct}%</span>
                                                                                     <SubmissionLink id={m.submission_id} />
-                                                                                    <span className="text-muted-foreground">{t(m.earlier ? 'moss.ai.matchEarlier' : 'moss.ai.matchLater')}</span>
+                                                                                    {!m.ai_ref && <span className="text-muted-foreground">{t(m.earlier ? 'moss.ai.matchEarlier' : 'moss.ai.matchLater')}</span>}
                                                                                     {m.ai_ref
                                                                                         ? <span>{m.other_user}</span>
                                                                                         : <span>{m.other_user} <SubmissionLink id={m.other_submission_id} /></span>}
