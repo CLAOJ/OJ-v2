@@ -42,15 +42,24 @@ export default function NotificationBell() {
         refetchInterval: 30000, // Refetch every 30 seconds
     });
 
-    // Fetch notifications
-    const { data: notificationsData, isLoading } = useQuery({
+    // Fetch notifications. Not polled: the list only changes when something new
+    // arrives, which the unread count shows, so refetch on a rise or on open.
+    const { data: notificationsData, isLoading, refetch: refetchList } = useQuery({
         queryKey: ['notifications'],
         queryFn: async () => {
             const res = await api.get('/notifications?page_size=10');
             return res.data.results as Notification[];
         },
-        refetchInterval: 30000,
     });
+    const lastUnread = useRef<number | undefined>(undefined);
+    useEffect(() => {
+        if (unreadData === undefined) return;
+        if (lastUnread.current !== undefined && unreadData > lastUnread.current) refetchList();
+        lastUnread.current = unreadData;
+    }, [unreadData, refetchList]);
+    useEffect(() => {
+        if (isOpen) refetchList();
+    }, [isOpen, refetchList]);
 
     // Mark as read mutation
     const markAsRead = useMutation({
