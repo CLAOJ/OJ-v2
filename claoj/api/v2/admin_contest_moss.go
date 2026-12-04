@@ -141,6 +141,9 @@ func serveReportFile(c *gin.Context, root string) {
 	}
 	c.Header("Content-Security-Policy", "sandbox allow-scripts allow-popups")
 	c.Header("X-Content-Type-Options", "nosniff")
+	// A rerun replaces these files under the same URL; without this the browser
+	// keeps the old llm.json/ai.json for its heuristic lifetime (~1h).
+	c.Header("Cache-Control", "no-cache")
 	// ServeContent rather than c.File: http.ServeFile redirects any request
 	// ending in /index.html, which is exactly what report pages are.
 	http.ServeContent(c.Writer, c.Request, info.Name(), info.ModTime(), f)

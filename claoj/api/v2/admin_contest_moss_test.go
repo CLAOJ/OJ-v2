@@ -143,6 +143,7 @@ func TestContestMoss_ReportServesWithSandbox(t *testing.T) {
 	require.Contains(t, w.Body.String(), "<html>knap</html>")
 	require.Equal(t, "sandbox allow-scripts allow-popups", w.Header().Get("Content-Security-Policy"))
 	require.Equal(t, "nosniff", w.Header().Get("X-Content-Type-Options"))
+	require.Equal(t, "no-cache", w.Header().Get("Cache-Control"))
 }
 
 func TestContestMoss_ReportRejectsTraversal(t *testing.T) {
