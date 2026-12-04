@@ -26,8 +26,8 @@ import { useDebounce } from '@/hooks/useDebounce';
 type RankBy = 'points' | 'rating' | 'contribution';
 
 const RANKINGS: { key: RankBy; icon: typeof Trophy; labelKey: 'points' | 'rating' | 'contributors' }[] = [
-    { key: 'points', icon: Trophy, labelKey: 'points' },
     { key: 'rating', icon: TrendingUp, labelKey: 'rating' },
+    { key: 'points', icon: Trophy, labelKey: 'points' },
     { key: 'contribution', icon: ThumbsUp, labelKey: 'contributors' },
 ];
 
@@ -40,7 +40,7 @@ function rankFromUrl(value: string | null, fallback: RankBy): RankBy {
  * The leaderboard. `/contributors` renders the same table with the contribution
  * ranking preselected (v1 had Leaderboard | Contributors tabs over one list).
  */
-export default function UsersListPage({ initialRank = 'points' }: { initialRank?: RankBy } = {}) {
+export default function UsersListPage({ initialRank = 'rating' }: { initialRank?: RankBy } = {}) {
     const t = useTranslations('Users');
     const tCommon = useTranslations('Common');
     const searchParams = useSearchParams();
@@ -118,7 +118,7 @@ export default function UsersListPage({ initialRank = 'points' }: { initialRank?
                     <button
                         onClick={() => {
                             setSearch('');
-                            setRankBy('points');
+                            setRankBy(initialRank);
                             setPage(1);
                         }}
                         className="h-9 px-6 rounded-md bg-muted/30 border hover:bg-muted font-medium text-xs flex items-center gap-2"
