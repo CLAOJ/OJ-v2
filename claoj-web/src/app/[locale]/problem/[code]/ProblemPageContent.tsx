@@ -252,8 +252,8 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                 {/* Status + Technical Details Card */}
                 <div className={cn(
                     "relative overflow-hidden rounded-md border transition-all shadow-sm",
-                    problem.is_solved ? "bg-emerald-50/50 border-emerald-200" :
-                        problem.is_attempted ? "bg-amber-50/50 border-amber-200" : "bg-card"
+                    problem.is_solved ? "bg-emerald-50/50 border-emerald-200 dark:bg-emerald-900/20 dark:border-emerald-800" :
+                        problem.is_attempted ? "bg-amber-50/50 border-amber-200 dark:bg-amber-900/20 dark:border-amber-800" : "bg-card"
                 )}>
                 <div className="p-6 flex flex-col items-center gap-4">
                     {problem.is_solved ? (
