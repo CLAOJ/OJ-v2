@@ -185,10 +185,12 @@ export default function ContestPageContent({ params, initial }: { params: Promis
         if (!contest) return;
 
         let interval: ReturnType<typeof setInterval> | undefined;
+        // In the contest, count the viewer's own window: a virtual run (or a
+        // time-limited one) starts at join, not at the contest's start.
+        const start = dayjs(contest.participation_start ?? contest.start_time);
+        const end = dayjs(contest.participation_end ?? contest.end_time);
         const tick = () => {
             const now = dayjs();
-            const start = dayjs(contest.start_time);
-            const end = dayjs(contest.end_time);
 
             if (now.isBefore(start)) {
                 setTimeLeft(`${t('startIn')} ${formatCountdown(start.diff(now))}`);
@@ -201,7 +203,7 @@ export default function ContestPageContent({ params, initial }: { params: Promis
         };
         // Fill the badge right away; it used to stay empty for the first second.
         tick();
-        if (dayjs().isBefore(dayjs(contest.end_time))) interval = setInterval(tick, 1000);
+        if (dayjs().isBefore(end)) interval = setInterval(tick, 1000);
 
         return () => clearInterval(interval);
     }, [contest, t]);

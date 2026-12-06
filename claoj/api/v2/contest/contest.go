@@ -252,24 +252,32 @@ func ContestDetail(c *gin.Context) {
 	canVirtual := hasEnded // Can only do virtual participation after contest ends
 	solvedCodes := make(map[string]bool)
 	var partID uint
+	// The viewer's own window (virtual participations run from their join).
+	var partStart, partEnd *time.Time
 	// judge_contestparticipation.user_id is a judge_profile.id FK
 	if profileID, ok := auth.CurrentProfileID(c); ok {
-		db.DB.Table("judge_contestparticipation").
-			Where("contest_id = ? AND user_id = ?", ct.ID, profileID).
-			Pluck("id", &partID)
-		if partID > 0 {
+		// v1's "in contest" is profile.current_contest (the session), not
+		// merely having a scoreboard row: leaving clears only the pointer.
+		// Prefer that participation; a user with a live row and virtual rows
+		// otherwise got an arbitrary one, and the page showed the wrong clock.
+		var prof models.Profile
+		db.DB.Select("current_contest_id").Where("id = ?", profileID).Take(&prof)
+		var part models.ContestParticipation
+		found := prof.CurrentContestID != nil && db.DB.
+			Where("id = ? AND contest_id = ? AND user_id = ?", *prof.CurrentContestID, ct.ID, profileID).
+			Take(&part).Error == nil
+		if !found {
+			found = db.DB.Where("contest_id = ? AND user_id = ?", ct.ID, profileID).
+				Order("virtual ASC").Take(&part).Error == nil
+		}
+		if found {
+			partID = part.ID
 			isJoined = true
-			// v1's "in contest" is profile.current_contest (the session), not
-			// merely having a scoreboard row: leaving clears only the pointer.
-			// Pluck needs a slice; into a bare *uint it silently failed and
-			// isInContest was always false.
-			var prof models.Profile
-			db.DB.Select("current_contest_id").Where("id = ?", profileID).Take(&prof)
 			isInContest = prof.CurrentContestID != nil && *prof.CurrentContestID == partID
-			// Check if this is a virtual participation
-			var part models.ContestParticipation
-			if err := db.DB.Where("id = ?", partID).First(&part).Error; err == nil {
-				isVirtual = part.Virtual > 0
+			isVirtual = part.Virtual > 0
+			if isInContest {
+				start, end := part.RealStart, auth.ParticipationEnd(&ct, &part)
+				partStart, partEnd = &start, &end
 			}
 			var codes []string
 			db.DB.Table("judge_contestsubmission").
@@ -365,27 +373,29 @@ func ContestDetail(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{
-		"key":              ct.Key,
-		"name":             ct.Name,
-		"description":      ct.Description,
-		"summary":          ct.Summary,
-		"start_time":       ct.StartTime,
-		"end_time":         ct.EndTime,
-		"time_limit":       ct.TimeLimit,
-		"is_rated":         ct.IsRated,
-		"format":           ct.FormatName,
-		"problems":         problems,
-		"problem_count":    len(ct.ContestProblems),
-		"can_see_problems": canSeeProblems,
-		"announcements":    announcementItems,
-		"is_joined":        isJoined,
-		"is_registered":    isRegistered,
-		"registered_count": registeredCount,
-		"is_in_contest":    isInContest,
-		"is_virtual":       isVirtual,
-		"is_active":        isActive,
-		"has_ended":        hasEnded,
-		"can_virtual":      canVirtual,
+		"key":                 ct.Key,
+		"name":                ct.Name,
+		"description":         ct.Description,
+		"summary":             ct.Summary,
+		"start_time":          ct.StartTime,
+		"end_time":            ct.EndTime,
+		"time_limit":          ct.TimeLimit,
+		"is_rated":            ct.IsRated,
+		"format":              ct.FormatName,
+		"problems":            problems,
+		"problem_count":       len(ct.ContestProblems),
+		"can_see_problems":    canSeeProblems,
+		"announcements":       announcementItems,
+		"is_joined":           isJoined,
+		"is_registered":       isRegistered,
+		"registered_count":    registeredCount,
+		"is_in_contest":       isInContest,
+		"is_virtual":          isVirtual,
+		"participation_start": partStart,
+		"participation_end":   partEnd,
+		"is_active":           isActive,
+		"has_ended":           hasEnded,
+		"can_virtual":         canVirtual,
 		// v1 contest-tabs.html: "Edit" tab for Contest.is_editable_by.
 		"can_edit": auth.CanEditContest(c, &ct),
 	})

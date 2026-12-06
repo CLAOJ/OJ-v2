@@ -231,6 +231,9 @@ export interface ContestDetail extends Contest {
     is_joined: boolean;
     /** v1 profile.current_contest points at this contest (join/leave session). */
     is_in_contest?: boolean;
+    /** The viewer's own window while in the contest (a virtual run starts at join). */
+    participation_start?: string | null;
+    participation_end?: string | null;
     /** v1 Contest.is_editable_by: shows the Edit button. */
     can_edit?: boolean;
     problem_count?: number;
