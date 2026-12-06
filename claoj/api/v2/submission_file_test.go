@@ -408,10 +408,9 @@ func TestSubmissionFileNameShape(t *testing.T) {
 	}
 }
 
-// A submit to an ended contest is the user's mistake (400, readable message)
-// and must not insert a row first: the rolled-back insert burned an id on
-// MariaDB, leaving gaps like 190594-190596 that looked like deleted rows.
-func TestSubmit_EndedContestRejectedBeforeInsert(t *testing.T) {
+// Upsolving: a ?contest= key of an ended participation is stale, so a
+// visible problem is submitted as practice, not linked to the contest.
+func TestSubmit_EndedContestKeySubmitsAsPractice(t *testing.T) {
 	useTempSubmissionFileDir(t)
 	fx := setupSubmitDB(t)
 
@@ -425,21 +424,18 @@ func TestSubmit_EndedContestRejectedBeforeInsert(t *testing.T) {
 	require.NoError(t, db.DB.Model(&profile).Update("current_contest_id", oldPart.ID).Error)
 	require.NoError(t, db.DB.Omit(clause.Associations).Create(&models.ContestProblem{ContestID: contest.ID, ProblemID: fx.problem.ID, Points: 100, Order: 1}).Error)
 
-	var inserts int
-	require.NoError(t, db.DB.Callback().Create().Before("gorm:create").Register("count_sub_inserts", func(tx *gorm.DB) {
-		if tx.Statement.Table == "judge_submission" {
-			inserts++
-		}
-	}))
-
 	w := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPost, "/problem/FILE1/submit?contest=old", strings.NewReader(`{"language":"C","source":"int main(){}"}`))
 	req.Header.Set("Content-Type", "application/json")
 	authedRouter(fx.userID, http.MethodPost, "/problem/:code/submit", Submit).ServeHTTP(w, req)
 
-	require.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
-	require.Contains(t, w.Body.String(), "not taking part in this contest", "the participation has ended")
-	require.Zero(t, inserts, "no submission insert may be attempted")
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	var sub models.Submission
+	require.NoError(t, db.DB.Order("id DESC").First(&sub).Error)
+	require.Nil(t, sub.ContestObjectID, "ended contest must not be linked")
+	var csubs int64
+	db.DB.Table("judge_contestsubmission").Count(&csubs)
+	require.Zero(t, csubs)
 }
 
 // v1 links contest submissions through profile.current_contest, not a client

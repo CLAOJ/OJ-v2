@@ -13,7 +13,7 @@ import { Badge } from '@/components/ui/Badge';
 import { PaginationBar, PAGE_SIZE_OPTIONS } from '@/components/ui/PaginationBar';
 import { useDebounce } from '@/hooks/useDebounce';
 import { formatCountdown, contestTagPath } from '@/lib/contestView';
-import { Link } from '@/navigation';
+import { Link, useRouter } from '@/navigation';
 import { useSearchParams } from 'next/navigation';
 import { useState, useEffect } from 'react';
 import {
@@ -43,6 +43,7 @@ export default function ContestsPageContent({ initialTag = '' }: { initialTag?: 
     const tAuth = useTranslations('Auth');
     const { requireAuth } = useRequireAuth();
     const queryClient = useQueryClient();
+    const router = useRouter();
     const searchParams = useSearchParams();
     const [search, setSearch] = useState('');
     // One request per pause in typing instead of one per keystroke.
@@ -87,8 +88,9 @@ export default function ContestsPageContent({ initialTag = '' }: { initialTag?: 
 
     const joinMutation = useMutation({
         mutationFn: (key: string) => joinContest(key, t('accessCodePrompt')),
-        onSuccess: () => {
+        onSuccess: (_, key) => {
             queryClient.invalidateQueries({ queryKey: ['contests'] });
+            router.push(`/contest/${key}`);
         },
         // Without this, React Query absorbed the rejection and a failed join
         // looked identical to no click at all.
@@ -226,7 +228,11 @@ export default function ContestsPageContent({ initialTag = '' }: { initialTag?: 
                                                     )}
                                                     {now.isAfter(dayjs(c.end_time)) && (
                                                         <>
-                                                            <button className="text-primary hover:text-primary/80 px-2 py-1 text-xs font-medium transition-colors border rounded-md">
+                                                            <button
+                                                                onClick={() => requireAuth(() => joinMutation.mutate(c.key), tAuth('loginToJoinContest'))}
+                                                                disabled={joinMutation.isPending}
+                                                                className="text-primary hover:text-primary/80 px-2 py-1 text-xs font-medium transition-colors border rounded-md disabled:opacity-50"
+                                                            >
                                                                 {t('virtualJoin')}
                                                             </button>
                                                             <Link href={`/contest/${c.key}`} className="p-1.5 hover:bg-muted rounded-md transition-colors">

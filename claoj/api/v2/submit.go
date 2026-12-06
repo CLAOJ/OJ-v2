@@ -164,11 +164,12 @@ func Submit(c *gin.Context) {
 
 	// v1 links a submission to a contest through profile.current_contest:
 	// the viewer's live participation, when the problem is in that contest.
-	// A client-sent contest key must name that same contest.
+	// A client key naming any other contest is stale (upsolving an ended
+	// contest from its ?contest= link): the problem passed CanViewProblem, so
+	// it is a practice submit.
 	liveContest, livePart, inLive := auth.CurrentLiveParticipation(c)
 	if req.ContestKey != "" && (!inLive || liveContest.Key != req.ContestKey) {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "you are not taking part in this contest"})
-		return
+		req.ContestKey = ""
 	}
 
 	// A restricted user cannot submit: a live contest submission is governed by
