@@ -897,7 +897,11 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
                                                     ))}
                                                 </div>
                                             </div>
-                                            <div className="flex items-center gap-2 pt-3 text-xs font-medium text-muted-foreground">
+                                        </div>
+                                    )}
+                                    <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground">
+                                        {!analyticsLoading && heatmapWeeks.length > 0 && (
+                                            <>
                                                 <span>{t('less')}</span>
                                                 {[0, 1, 2, 3, 4].map((level) => (
                                                     <span
@@ -915,9 +919,16 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
                                                 <span>{t('more')}</span>
                                                 <span className="w-3 h-3 rounded-sm bg-sky-300 dark:bg-sky-700 ml-2" />
                                                 <span>{t('heatmapFrozen')}</span>
-                                            </div>
-                                        </div>
-                                    )}
+                                            </>
+                                        )}
+                                        <Link
+                                            href={`/submissions?user=${encodeURIComponent(user.username)}`}
+                                            className="ml-auto inline-flex items-center gap-1 rounded-md border px-2.5 py-1 hover:text-primary hover:border-primary transition-colors"
+                                        >
+                                            {t('viewSubmissions')}
+                                            <ArrowUpRight size={14} />
+                                        </Link>
+                                    </div>
                                 </div>
 
                                 <div className="bg-card border rounded-md p-4 shadow-sm prose prose-sm dark:prose-invert max-w-none min-h-[40vh]">

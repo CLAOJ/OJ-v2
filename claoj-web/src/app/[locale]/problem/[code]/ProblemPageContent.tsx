@@ -36,7 +36,8 @@ import {
     Scale,
     X,
     Pencil,
-    Database
+    Database,
+    History
 } from 'lucide-react';
 import { cn, formatMemoryLimit, formatPts } from '@/lib/utils';
 import { useSearchParams } from 'next/navigation';
@@ -340,6 +341,18 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                         </div>
                         <ArrowUpRight size={16} className="text-muted-foreground opacity-0 group-hover:opacity-100 transition-all" />
                     </Link>
+                    {user && problem.is_attempted && (
+                        <Link
+                            href={`/submissions?problem=${problem.code}&user=${encodeURIComponent(user.username)}`}
+                            className="flex items-center justify-between group p-3 rounded-md hover:bg-primary/5 transition-all outline-none"
+                        >
+                            <div className="flex items-center gap-3">
+                                <History size={18} className="text-muted-foreground" />
+                                <span className="text-sm font-medium">{t('mySubmissions')}</span>
+                            </div>
+                            <ArrowUpRight size={16} className="text-muted-foreground opacity-0 group-hover:opacity-100 transition-all" />
+                        </Link>
+                    )}
                     <Link
                         href={`/submissions?problem=${problem.code}&best=1`}
                         className="flex items-center justify-between group p-3 rounded-md hover:bg-amber-500/5 transition-all outline-none"

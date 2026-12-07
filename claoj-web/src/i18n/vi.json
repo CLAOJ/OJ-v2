@@ -301,6 +301,7 @@
     "idLabel": "ID: {id}",
     "activity": "Hoạt động",
     "allSubmissions": "Tất cả bài nộp",
+    "mySubmissions": "Bài nộp của tôi",
     "bestSolutions": "Bài nộp tốt nhất",
     "clarificationsCount": "Làm rõ ({count})",
     "details": "Chi tiết",

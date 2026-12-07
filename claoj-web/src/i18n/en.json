@@ -301,6 +301,7 @@
     "idLabel": "ID: {id}",
     "activity": "Activity",
     "allSubmissions": "All Submissions",
+    "mySubmissions": "My Submissions",
     "bestSolutions": "Best Solutions",
     "clarificationsCount": "Clarifications ({count})",
     "details": "Details",
