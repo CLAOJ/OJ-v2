@@ -2474,6 +2474,7 @@
       "openBadge": "Open",
       "unlistedBadge": "Unlisted",
       "editTitle": "Edit organization",
+      "viewTitle": "View organization",
       "createModalTitle": "Create Organization",
       "nameLabel": "Name",
       "slugLabel": "Slug",

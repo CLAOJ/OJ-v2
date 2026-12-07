@@ -11,6 +11,7 @@ import { buildDiffMatrix, diffSelectionUrl, toggleDiffSelection } from '@/lib/di
 import { Badge } from '@/components/ui/Badge';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Link } from '@/navigation';
+import { adminHref } from '@/lib/adminLinks';
 import { cn, getStatusVariant, formatPts } from '@/lib/utils';
 
 /**
@@ -140,12 +141,12 @@ export default function ProblemDiffMatrixPage() {
                                             />
                                         </td>
                                         <td className="px-3 py-2 font-mono">
-                                            <Link href={`/submission/${row.id}`} className="hover:text-primary">
+                                            <Link href={adminHref.submission(row.id)} className="hover:text-primary">
                                                 {row.id}
                                             </Link>
                                         </td>
                                         <td className="px-3 py-2">
-                                            <Link href={`/user/${row.user}`} className="hover:text-primary">
+                                            <Link href={adminHref.user(row.user)} className="hover:text-primary">
                                                 {row.user}
                                             </Link>
                                         </td>

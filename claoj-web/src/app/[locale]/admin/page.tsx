@@ -3,6 +3,7 @@
 import { useQuery, useQueries } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { Link } from '@/navigation';
+import { adminHref } from '@/lib/adminLinks';
 import { useAuth } from '@/components/providers/AuthProvider';
 import {
     adminUserApi,
@@ -175,13 +176,13 @@ export default function AdminDashboardPage() {
                                         return (
                                             <tr key={s.id} className="hover:bg-muted/40">
                                                 <td className="px-4 py-2 tabular-nums">
-                                                    <Link href={`/submission/${s.id}`} className="text-accent hover:underline">#{s.id}</Link>
+                                                    <Link href={adminHref.submission(s.id)} className="text-accent hover:underline">#{s.id}</Link>
                                                 </td>
                                                 <td className="px-2 py-2 font-medium truncate max-w-[10rem]">
-                                                    <Link href={`/user/${s.user}`} className="hover:underline">{s.user}</Link>
+                                                    <Link href={adminHref.user(s.user)} className="hover:underline">{s.user}</Link>
                                                 </td>
                                                 <td className="px-2 py-2 truncate max-w-[12rem]">
-                                                    <Link href={`/problem/${s.problem}`} className="hover:underline">{s.problem}</Link>
+                                                    <Link href={adminHref.problem(s.problem)} className="hover:underline">{s.problem}</Link>
                                                 </td>
                                                 <td className={cn('px-2 py-2 font-semibold whitespace-nowrap', getStatusColor(code))}>
                                                     {tSub(`status.${statusKey(code)}`)}

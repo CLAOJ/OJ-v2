@@ -10,6 +10,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Link } from '@/navigation';
+import { adminHref } from '@/lib/adminLinks';
 import {
     Trophy,
     Users,
@@ -128,7 +129,7 @@ export default function ContestParticipationsPage() {
                                     </td>
                                     <td className="px-6 py-4">
                                         <Link
-                                            href={`/user/${row.username}`}
+                                            href={adminHref.user(row.username)}
                                             className={cn(
                                                 "font-medium text-sm hover:text-primary transition-colors",
                                                 row.is_disqualified && "line-through text-muted-foreground"

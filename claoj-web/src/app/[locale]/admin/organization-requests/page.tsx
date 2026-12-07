@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { adminOrganizationRequestApi } from '@/lib/adminApi';
 import { formatDate } from '@/lib/date';
 import { Link } from '@/navigation';
+import { adminHref } from '@/lib/adminLinks';
 import { useListParams } from '@/hooks/useListParams';
 import { useDebounce } from '@/hooks/useDebounce';
 import { PaginationBar } from '@/components/ui/PaginationBar';
@@ -101,10 +102,10 @@ export default function AdminOrganizationRequestsPage() {
                         ) : requests.map((req) => (
                             <TableRow key={req.id}>
                                 <TableCell>
-                                    <Link href={`/user/${req.username}`} className="hover:underline">{req.username}</Link>
+                                    <Link href={adminHref.user(req.username)} className="hover:underline">{req.username}</Link>
                                 </TableCell>
                                 <TableCell>
-                                    <Link href={`/organization/${req.organization_id}`} className="hover:underline">
+                                    <Link href={adminHref.organization(req.organization)} className="hover:underline">
                                         {req.organization}
                                     </Link>
                                 </TableCell>

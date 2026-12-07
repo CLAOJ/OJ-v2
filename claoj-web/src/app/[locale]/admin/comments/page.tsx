@@ -28,6 +28,7 @@ import { Textarea } from '@/components/ui/Textarea';
 import { toast } from 'sonner';
 import { Eye, EyeOff, Trash2, Edit, Search, Filter, Link as LinkIcon } from 'lucide-react';
 import { Link } from '@/navigation';
+import { adminHref } from '@/lib/adminLinks';
 import { formatDateTime } from '@/lib/date';
 import { EntityPicker } from '@/components/admin/EntityPicker';
 import { searchUsers } from '@/lib/adminSearch';
@@ -292,7 +293,7 @@ export default function CommentAdminPage() {
                                     <TableCell className="font-mono text-sm">{comment.id}</TableCell>
                                     <TableCell>
                                         <Link
-                                            href={`/user/${comment.username}`}
+                                            href={adminHref.user(comment.username)}
                                             className="text-primary hover:underline font-medium"
                                         >
                                             {comment.username}

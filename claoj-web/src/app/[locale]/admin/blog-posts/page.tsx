@@ -293,7 +293,7 @@ export default function BlogPostAdminPage() {
                                 <TableRow key={post.id}>
                                     <TableCell>
                                         <div>
-                                            <div className="font-medium">{post.title}</div>
+                                            <button type="button" onClick={() => openEditDialog(post)} className="font-medium text-left hover:text-primary hover:underline underline-offset-4">{post.title}</button>
                                             <code className="text-xs text-muted-foreground">{post.slug}</code>
                                             <div className="flex gap-2 mt-1">
                                                 {post.sticky && (

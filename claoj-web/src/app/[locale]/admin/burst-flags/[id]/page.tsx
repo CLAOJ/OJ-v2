@@ -7,6 +7,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { ArrowLeft, Archive, Eye, ShieldAlert } from 'lucide-react';
 import { Link } from '@/navigation';
+import { adminHref } from '@/lib/adminLinks';
 import { adminBurstApi, adminErrorMessage } from '@/lib/adminApi';
 import { noteText } from '@/lib/reviewNote';
 import { formatScore, reportError, reviewReport, signalRows, type BurstFlagDetail, type BurstReviewReport } from '@/lib/burstFlag';
@@ -133,7 +134,7 @@ export default function BurstFlagAdminPage() {
                             return (
                                 <TableRow key={s.id}>
                                     <TableCell>
-                                        <Link href={`/submission/${s.id}`} className="text-accent hover:underline">
+                                        <Link href={adminHref.submission(s.id)} className="text-accent hover:underline">
                                             {s.problem}
                                         </Link>
                                         <span className="ml-2 text-muted-foreground">{s.problem_name}</span>

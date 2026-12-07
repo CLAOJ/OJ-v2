@@ -6,6 +6,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { adminLanguageApi, adminSubmissionApi, adminErrorMessage } from '@/lib/adminApi';
 import { Link } from '@/navigation';
+import { adminHref } from '@/lib/adminLinks';
 import { useAuth } from '@/components/providers/AuthProvider';
 import {
     buildSubmissionUpdatePayload,
@@ -140,11 +141,11 @@ export default function AdminSubmissionDetailPage() {
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 text-sm">
                     <div>
                         <div className="text-xs text-muted-foreground">{t('submissionDetail.user')}</div>
-                        <Link href={`/user/${sub.user}`} className="font-medium text-accent hover:underline">{sub.user}</Link>
+                        <Link href={adminHref.user(sub.user)} className="font-medium text-accent hover:underline">{sub.user}</Link>
                     </div>
                     <div>
                         <div className="text-xs text-muted-foreground">{t('submissionDetail.problem')}</div>
-                        <Link href={`/problem/${sub.problem}`} className="font-medium text-accent hover:underline">
+                        <Link href={adminHref.problem(sub.problem)} className="font-medium text-accent hover:underline">
                             {sub.problem} · {sub.problem_name}
                         </Link>
                     </div>
@@ -195,7 +196,7 @@ export default function AdminSubmissionDetailPage() {
                         <div className="font-medium">
                             {sub.contest_object_id ? (
                                 sub.contest_key ? (
-                                    <Link href={`/contest/${sub.contest_key}`} className="text-accent hover:underline">
+                                    <Link href={adminHref.contest(sub.contest_key)} className="text-accent hover:underline">
                                         {sub.contest_key}{sub.contest_name ? ` · ${sub.contest_name}` : ''}
                                     </Link>
                                 ) : (

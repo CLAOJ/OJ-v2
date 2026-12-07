@@ -2,6 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { Link } from '@/navigation';
+import { adminHref } from '@/lib/adminLinks';
 import type { ReviewEvidence as Evidence, ReviewVerdict } from '@/lib/adminApi';
 
 // Same colours as the LLM pair verdicts on the plagiarism page.
@@ -32,7 +33,7 @@ export function ProblemMark({ verdict }: { verdict: 'own' | 'unclear' | 'not_own
 
 export function SubmissionLink({ id }: { id: number }) {
     return (
-        <Link href={`/submission/${id}`} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline tabular-nums">
+        <Link href={adminHref.submission(id)} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline tabular-nums">
             #{id}
         </Link>
     );

@@ -9,6 +9,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Badge } from '@/components/ui/Badge';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Link } from '@/navigation';
+import { adminHref } from '@/lib/adminLinks';
 import { toast } from 'sonner';
 import { PaginationBar } from '@/components/ui/PaginationBar';
 import { useListParams } from '@/hooks/useListParams';
@@ -394,10 +395,10 @@ export default function AdminSubmissionPage() {
                                             <Link href={`/admin/submissions/${s.id}`} className="hover:text-primary hover:underline outline-none">#{s.id}</Link>
                                         </td>
                                         <td className="px-3 py-2">
-                                            <Link href={`/user/${s.user}`} className="font-medium whitespace-nowrap hover:text-primary hover:underline underline-offset-4">{s.user}</Link>
+                                            <Link href={adminHref.user(s.user)} className="font-medium whitespace-nowrap hover:text-primary hover:underline underline-offset-4">{s.user}</Link>
                                         </td>
                                         <td className="px-3 py-2">
-                                            <Link href={`/submission/${s.id}`} className="block max-w-[22rem] truncate hover:text-primary hover:underline underline-offset-4" title={s.problem_name || s.problem}>
+                                            <Link href={adminHref.problem(s.problem)} className="block max-w-[22rem] truncate hover:text-primary hover:underline underline-offset-4" title={s.problem_name || s.problem}>
                                                 <span className="font-mono text-xs text-muted-foreground">{s.problem}</span> {s.problem_name}
                                             </Link>
                                         </td>

@@ -2474,6 +2474,7 @@
       "openBadge": "Mở",
       "unlistedBadge": "Không công khai",
       "editTitle": "Chỉnh sửa tổ chức",
+      "viewTitle": "Xem tổ chức",
       "createModalTitle": "Tạo tổ chức",
       "nameLabel": "Tên",
       "slugLabel": "Đường dẫn (slug)",

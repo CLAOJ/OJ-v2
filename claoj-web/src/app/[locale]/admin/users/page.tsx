@@ -279,7 +279,7 @@ export default function AdminUserPage() {
                                                         {user.username[0]?.toUpperCase()}
                                                     </div>
                                                     <div className="min-w-0">
-                                                        <div className="font-medium truncate">{user.username}</div>
+                                                        <button type="button" onClick={() => setEditorUserId(user.id)} className="block max-w-full font-medium truncate text-left hover:text-primary hover:underline underline-offset-4">{user.username}</button>
                                                         <div className="text-xs text-muted-foreground truncate">{user.email}</div>
                                                     </div>
                                                 </div>

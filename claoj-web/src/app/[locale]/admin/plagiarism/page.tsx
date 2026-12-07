@@ -12,6 +12,7 @@ import { useListParams } from '@/hooks/useListParams';
 import { useDebounce } from '@/hooks/useDebounce';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Link } from '@/navigation';
+import { adminHref } from '@/lib/adminLinks';
 import dayjs from 'dayjs';
 import AiTab from './AiTab';
 
@@ -231,7 +232,7 @@ export default function AdminMossPage() {
                 <section className="rounded-md border bg-card">
                     <header className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-b bg-secondary/60">
                         <h2 className="text-sm font-semibold">
-                            <Link href={`/contest/${contestKey}`} className="hover:underline">{contestKey}</Link>
+                            <Link href={adminHref.contest(contestKey)} className="hover:underline">{contestKey}</Link>
                             {data?.running && <span className="ml-2 text-xs font-normal text-warning">{t('moss.running')}</span>}
                         </h2>
                         <div className="flex gap-2">

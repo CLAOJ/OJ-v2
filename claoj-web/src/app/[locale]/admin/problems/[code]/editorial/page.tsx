@@ -13,6 +13,7 @@ import Link from 'next/link';
 import CodeEditor from '@/components/ui/CodeEditor';
 import LoadingSpinner from '@/components/common/LoadingSpinner';
 import { toLocalInput } from '@/lib/adminForms';
+import { adminHref } from '@/lib/adminLinks';
 
 export default function AdminSolutionEditorPage() {
     const params = useParams();
@@ -141,7 +142,7 @@ export default function AdminSolutionEditorPage() {
                 {problem && (
                     <p className="text-sm text-muted-foreground">
                         {t('admin.problem')}:{' '}
-                        <Link href={`/problem/${problem.code}`} className="font-medium text-foreground hover:text-primary hover:underline underline-offset-4">
+                        <Link href={adminHref.problem(problem.code)} className="font-medium text-foreground hover:text-primary hover:underline underline-offset-4">
                             {problem.code} – {problem.name}
                         </Link>
                     </p>

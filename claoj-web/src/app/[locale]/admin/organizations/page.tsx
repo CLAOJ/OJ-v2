@@ -17,7 +17,8 @@ import {
     Database,
     Plus,
     Users,
-    Edit
+    Edit,
+    ExternalLink
 } from 'lucide-react';
 
 const FILTER_KEYS = ['search'] as const;
@@ -84,7 +85,7 @@ export default function AdminOrganizationsPage() {
                         organizations.map((org) => (
                             <div key={org.id} className="bg-card rounded-md p-6 border hover:border-primary/30 hover:shadow-lg transition-all">
                                 <div className="flex items-center justify-between">
-                                    <Link href={`/organization/${org.id}`} className="flex items-center gap-4 flex-1">
+                                    <button type="button" onClick={() => setModalOrgId(org.id)} className="flex items-center gap-4 flex-1 text-left">
                                         <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center text-primary font-bold text-lg overflow-hidden shrink-0">
                                             {org.logo_override_image ? (
                                                 <img src={org.logo_override_image} alt="" className="w-full h-full object-cover" />
@@ -103,7 +104,7 @@ export default function AdminOrganizationsPage() {
                                                 <span>{t('organizations.pointsShort', { points: formatPts(org.performance_points) })}</span>
                                             </div>
                                         </div>
-                                    </Link>
+                                    </button>
                                     <div className="flex items-center gap-2">
                                         {org.is_open && (
                                             <Badge variant="success" className="text-xs">{t('organizations.openBadge')}</Badge>
@@ -111,11 +112,15 @@ export default function AdminOrganizationsPage() {
                                         {org.is_unlisted && (
                                             <Badge variant="secondary" className="text-xs">{t('organizations.unlistedBadge')}</Badge>
                                         )}
+                                        <Link
+                                            href={`/organization/${org.id}`}
+                                            className="p-2 hover:bg-primary/10 text-primary rounded-lg transition-colors"
+                                            title={t('organizations.viewTitle')}
+                                        >
+                                            <ExternalLink size={18} />
+                                        </Link>
                                         <button
-                                            onClick={(e) => {
-                                                e.stopPropagation();
-                                                setModalOrgId(org.id);
-                                            }}
+                                            onClick={() => setModalOrgId(org.id)}
                                             className="p-2 hover:bg-primary/10 text-primary rounded-lg transition-colors"
                                             title={t('organizations.editTitle')}
                                         >

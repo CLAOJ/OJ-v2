@@ -14,6 +14,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Link, useRouter } from '@/navigation';
 import { useParams } from 'next/navigation';
 import { cn } from '@/lib/utils';
+import { adminHref } from '@/lib/adminLinks';
 import { toast } from 'sonner';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
@@ -35,8 +36,7 @@ import {
     Users,
     Pencil,
     Save,
-    X,
-    ExternalLink
+    X
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 
@@ -137,10 +137,12 @@ function TicketDetailsForm({ ticket, onSaved }: { ticket: AdminTicketDetail; onS
                     )}
                     {ticket.linked_path && (
                         <Link
-                            href={ticket.linked_path}
+                            href={ticket.linked_type
+                                ? adminHref[ticket.linked_type](decodeURIComponent(ticket.linked_path.split('/').pop() ?? ''))
+                                : ticket.linked_path}
                             className="inline-flex items-center gap-1 text-sm text-primary hover:underline"
                         >
-                            <ExternalLink size={14} />
+                            <Pencil size={14} />
                             {ticket.linked_label}
                         </Link>
                     )}
