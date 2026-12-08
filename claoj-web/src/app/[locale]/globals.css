@@ -342,3 +342,9 @@
 .prose code::after {
   content: none;
 }
+
+/* The problem page is a full-width workspace: drop the site container there. */
+main:has([data-problem-workspace]) {
+  max-width: none;
+  padding: 16px 16px 40px;
+}

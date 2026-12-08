@@ -343,7 +343,23 @@
     "editProblem": "Edit problem",
     "myTickets": "My tickets",
     "resubmitLoaded": "Loaded the source of submission #{id}.",
-    "resubmitFailed": "That submission cannot be reused."
+    "resubmitFailed": "That submission cannot be reused.",
+    "layout": {
+      "admin": "Admin",
+      "tabProblem": "Problem",
+      "tabComments": "Comments",
+      "focus": "Focus",
+      "exitFocus": "Exit focus",
+      "focusHint": "Fold both side columns",
+      "exitFocusHint": "Bring back both side columns",
+      "hideDetails": "Collapse problem details",
+      "showDetails": "Show problem details",
+      "hideEditor": "Collapse editor",
+      "showEditor": "Show editor",
+      "editor": "Code editor",
+      "resize": "Resize statement and editor",
+      "languagesAllowed": "{count, plural, one {# language allowed} other {# languages allowed}}"
+    }
   },
   "License": {
     "source": "Source",

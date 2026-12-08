@@ -127,6 +127,17 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
         }
     };
 
+    const resetFilters = () => {
+        setSearch('');
+        setStatus('all');
+        setGroup('');
+        setProblemTypes([]);
+        setHasEditorial(false);
+        setPointsMin(0);
+        setPointsMax(POINTS_MAX);
+        setPage(1);
+    };
+
     const toggleSort = (field: string) => {
         if (sort === field) {
             setOrder(order === 'asc' ? 'desc' : 'asc');
@@ -138,11 +149,9 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
 
     return (
         <div className="flex flex-col lg:flex-row gap-4 min-h-[calc(100vh-12rem)] mt-4">
-            {/* Sidebar: Filters & Hot Problems.
-                Deliberately not sticky: the column is taller than a typical
-                viewport, so pinning it either overlaps the cards or clips the
-                last one behind an inner scrollbar. */}
-            <aside className="w-full lg:w-80 flex flex-col gap-4 shrink-0">
+            {/* Sidebar: calendar, actions, trending. Follows the scroll below the
+                sticky navbar (h-16); scrolls inside itself on short viewports. */}
+            <aside className="w-full lg:w-80 flex flex-col gap-4 shrink-0 lg:sticky lg:top-20 lg:self-start lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto">
                 {user && <StreakCalendar username={user.username} />}
 
                 {/* Random Problem Action */}
@@ -167,14 +176,49 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
                     )}
                 </div>
 
+                {/* Hot Problems */}
+                <div className="rounded-md bg-card border">
+                    <h3 className="px-4 py-3 border-b text-xs font-semibold text-muted-foreground flex items-center gap-2">
+                        <Flame size={14} />
+                        {t('trendingNow')}
+                    </h3>
+                    {/* A plain ranked list: one line per problem, its solver count on the right. */}
+                    <ol className="divide-y text-sm">
+                        {hotProblems?.map(hp => (
+                            <li key={hp.code}>
+                                <Link
+                                    href={`/problem/${hp.code}`}
+                                    prefetch={false}
+                                    className="flex items-center gap-3 px-4 py-2 hover:bg-muted/50 transition-colors"
+                                    title={`${hp.code} · ${t('acPercent', { rate: Math.round(hp.ac_rate) })}`}
+                                >
+                                    <span className="min-w-0 flex-1 truncate font-medium hover:text-primary">{hp.name}</span>
+                                    <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{t('usersSolved', { count: hp.user_count })}</span>
+                                </Link>
+                            </li>
+                        ))}
+                    </ol>
+                </div>
+            </aside>
+
+            {/* Main Content: Problems Table */}
+            <div className="flex-grow flex flex-col gap-6 min-w-0">
                 {/* Advanced Filter Card */}
                 <div className="p-4 rounded-md bg-card border shadow-sm space-y-4">
-                    <div className="flex items-center gap-3">
-                        <SlidersHorizontal size={20} className="text-muted-foreground" />
-                        <h3 className="text-xs font-semibold text-primary">{t('advancedFilters')}</h3>
+                    <div className="flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3">
+                            <SlidersHorizontal size={20} className="text-muted-foreground" />
+                            <h3 className="text-xs font-semibold text-primary">{t('advancedFilters')}</h3>
+                        </div>
+                        <button
+                            onClick={resetFilters}
+                            className="h-8 px-4 rounded-md bg-muted/30 border hover:bg-muted font-medium text-xs flex items-center gap-2 transition-colors"
+                        >
+                            <RefreshCw size={14} /> {t('resetFilters')}
+                        </button>
                     </div>
 
-                    <div className="space-y-6">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
                         {/* Search */}
                         <div className="space-y-2">
                             <label className="text-xs font-medium text-muted-foreground ml-1">{t('search')}</label>
@@ -199,7 +243,7 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
                                         key={s}
                                         onClick={() => setStatus(s)}
                                         className={cn(
-                                            "h-10 text-xs font-medium rounded-xl border transition-all",
+                                            "h-12 text-xs font-medium rounded-md border transition-all",
                                             status === s
                                                 ? "bg-primary text-primary-foreground border-primary"
                                                 : "bg-muted/30 hover:bg-muted/50 border-transparent text-muted-foreground"
@@ -274,7 +318,7 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
                         )}
 
                         {/* Editorial */}
-                        <label className="flex items-center gap-3 ml-1 cursor-pointer">
+                        <label className="flex items-center gap-3 ml-1 h-12 self-end cursor-pointer">
                             <input
                                 type="checkbox"
                                 className="h-4 w-4 accent-primary cursor-pointer"
@@ -285,12 +329,12 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
                         </label>
 
                         {/* Point Range */}
-                        <div className="space-y-4">
+                        <div className="space-y-2">
                             <div className="flex justify-between items-center ml-1">
                                 <label className="text-xs font-medium text-muted-foreground">{t('points')}</label>
                                 <span className="text-xs font-medium text-primary">{pointsMin} - {pointsMax}</span>
                             </div>
-                            <div className="space-y-6">
+                            <div className="h-12 flex items-center">
                                 <input
                                     type="range"
                                     min="0"
@@ -302,51 +346,9 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
                                 />
                             </div>
                         </div>
-
-                        <button
-                            onClick={() => {
-                                setSearch('');
-                                setStatus('all');
-                                setGroup('');
-                                setProblemTypes([]);
-                                setHasEditorial(false);
-                                setPointsMin(0);
-                                setPointsMax(POINTS_MAX);
-                            }}
-                            className="w-full h-9 rounded-md bg-muted/50 text-xs font-medium hover:bg-muted transition-all border border-dashed flex items-center justify-center gap-2"
-                        >
-                            <RefreshCw size={14} /> {t('resetFilters')}
-                        </button>
                     </div>
                 </div>
 
-                {/* Hot Problems */}
-                <div className="rounded-md bg-card border">
-                    <h3 className="px-4 py-3 border-b text-xs font-semibold text-muted-foreground flex items-center gap-2">
-                        <Flame size={14} />
-                        {t('trendingNow')}
-                    </h3>
-                    {/* A plain ranked list: one line per problem, its solver count on the right. */}
-                    <ol className="divide-y text-sm">
-                        {hotProblems?.map(hp => (
-                            <li key={hp.code}>
-                                <Link
-                                    href={`/problem/${hp.code}`}
-                                    prefetch={false}
-                                    className="flex items-center gap-3 px-4 py-2 hover:bg-muted/50 transition-colors"
-                                    title={`${hp.code} · ${t('acPercent', { rate: Math.round(hp.ac_rate) })}`}
-                                >
-                                    <span className="min-w-0 flex-1 truncate font-medium hover:text-primary">{hp.name}</span>
-                                    <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{t('usersSolved', { count: hp.user_count })}</span>
-                                </Link>
-                            </li>
-                        ))}
-                    </ol>
-                </div>
-            </aside>
-
-            {/* Main Content: Problems Table */}
-            <div className="flex-grow flex flex-col gap-6 min-w-0">
                 <div className="bg-card border rounded-md overflow-hidden shadow-sm">
                     <div className="overflow-x-auto selection:bg-primary/10">
                         <table className="w-full text-left border-collapse text-sm tabular-nums">

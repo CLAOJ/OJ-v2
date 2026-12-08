@@ -5,23 +5,20 @@ import { useRouter, Link } from '@/navigation';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import api, { problemClarificationApi, problemPdfApi, problemSubmitApi } from '@/lib/api';
-import { ProblemDetail, ProblemClarification } from '@/types';
+import { ProblemDetail } from '@/types';
 import MathRenderer from '@/components/ui/MathRenderer';
 import CodeEditor from '@/components/ui/CodeEditor';
 import { isStockSource, templateFor } from '@/lib/codeLanguage';
 import { Badge } from '@/components/ui/Badge';
 import { Skeleton } from '@/components/ui/Skeleton';
-import { useState, useEffect, useRef, use } from 'react';
+import { useState, useEffect, useRef, use, type ReactNode, type CSSProperties } from 'react';
 import {
     Clock,
     HardDrive,
     User as UserIcon,
     Tag,
     Send,
-    ChevronRight,
     Loader2,
-    CheckCircle2,
-    XCircle,
     Activity,
     ArrowUpRight,
     Trophy,
@@ -37,7 +34,15 @@ import {
     X,
     Pencil,
     Database,
-    History
+    History,
+    Check,
+    ChevronDown,
+    PanelLeftClose,
+    PanelLeftOpen,
+    PanelRightClose,
+    PanelRightOpen,
+    Maximize2,
+    Minimize2,
 } from 'lucide-react';
 import { cn, formatMemoryLimit, formatPts } from '@/lib/utils';
 import { useSearchParams } from 'next/navigation';
@@ -65,6 +70,41 @@ const PdfStatementViewer = dynamic(() => import('@/components/ui/PdfStatementVie
     ),
 });
 
+// Per-browser conveniences only; every read/write tolerates blocked storage.
+const LAYOUT_KEY = 'claoj-problem-layout';
+const LANG_KEY = 'claoj-problem-lang';
+const draftKey = (problem: string, lang: string) => `claoj-draft:${problem}:${lang}`;
+const store = {
+    get: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } },
+    set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* storage blocked */ } },
+    del: (k: string) => { try { localStorage.removeItem(k); } catch { /* storage blocked */ } },
+};
+
+// Which side columns are open on a wide screen, and the editor width once dragged.
+type Layout = { l: boolean; r: boolean; rw?: number };
+
+const rowCls = 'flex w-full items-center gap-2.5 -mx-2 px-2 py-1.5 rounded-md text-sm font-medium text-foreground hover:bg-primary/5 hover:text-primary transition-colors [&>svg]:text-muted-foreground hover:[&>svg]:text-primary';
+const ibCls = 'inline-grid place-items-center size-8 shrink-0 rounded-md text-muted-foreground hover:bg-muted hover:text-foreground transition-colors';
+
+function Section({ label, children }: { label?: string; children: ReactNode }) {
+    return (
+        <div className="px-4 py-3.5 border-b last:border-b-0">
+            {label && <p className="mb-2 text-xs font-semibold text-muted-foreground">{label}</p>}
+            {children}
+        </div>
+    );
+}
+
+// `stacked` puts a long value under its label instead of squeezing it beside.
+function Fact({ icon, label, stacked, children }: { icon: ReactNode; label: string; stacked?: boolean; children: ReactNode }) {
+    return (
+        <div className={cn('flex gap-3', stacked ? 'flex-col gap-1' : 'items-start justify-between')}>
+            <dt className="flex items-center gap-2 text-[13px] text-muted-foreground whitespace-nowrap">{icon}{label}</dt>
+            <dd className={cn('text-sm font-medium [overflow-wrap:anywhere]', stacked ? 'pl-[23px]' : 'text-right')}>{children}</dd>
+        </div>
+    );
+}
+
 export default function ProblemPageContent({ params, initial }: { params: Promise<{ code: string }>; initial?: ProblemDetail | null }) {
     const { code } = use(params);
     const searchParams = useSearchParams();
@@ -85,6 +125,11 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
     const [showPdfViewer, setShowPdfViewer] = useState(false);
     const [submissionFile, setSubmissionFile] = useState<File | null>(null);
     const [isReadingFile, setIsReadingFile] = useState(false);
+    const [tab, setTab] = useState<'problem' | 'comments'>('problem');
+    const [layout, setLayout] = useState<Layout>({ l: true, r: true });
+    const [dragging, setDragging] = useState(false);
+    const preFocus = useRef<{ l: boolean; r: boolean } | null>(null);
+    const gridRef = useRef<HTMLDivElement>(null);
     const submissionFileInput = useRef<HTMLInputElement>(null);
     const textFileInput = useRef<HTMLInputElement>(null);
 
@@ -99,26 +144,114 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
         }
     });
 
-    // Keep the selected language pinned to something the problem actually
-    // allows: on first load, and again if the user navigates to a problem whose
-    // allowed set doesn't include the current pick. The starter snippet is C++,
-    // so prefer a C++ variant when one is permitted.
+    // Restore the saved layout after mount (server render has no storage).
+    // First visit: details open only on screens wide enough to spare it.
+    useEffect(() => {
+        let saved: Layout | null = null;
+        try { saved = JSON.parse(store.get(LAYOUT_KEY) || 'null'); } catch { /* bad JSON */ }
+        setLayout(saved ?? { l: window.innerWidth >= 1400, r: true });
+    }, []);
+
+    const saveLayout = (next: Layout) => {
+        setLayout(next);
+        store.set(LAYOUT_KEY, JSON.stringify(next));
+    };
+    const toggleSide = (side: 'l' | 'r') => {
+        preFocus.current = null;
+        saveLayout({ ...layout, [side]: !layout[side] });
+    };
+    const inFocus = !layout.l && !layout.r;
+    const toggleFocus = () => {
+        if (inFocus) {
+            const back = preFocus.current ?? { l: true, r: true };
+            preFocus.current = null;
+            saveLayout({ ...layout, ...back });
+        } else {
+            preFocus.current = { l: layout.l, r: layout.r };
+            saveLayout({ ...layout, l: false, r: false });
+        }
+    };
+
+    // [ and ] fold the side columns, F toggles focus. Wide screens only, and
+    // never while typing. Monaco is matched by class: it can take input through
+    // the EditContext API, where the target is neither a textarea nor contenteditable.
+    useEffect(() => {
+        const onKey = (e: KeyboardEvent) => {
+            if (e.ctrlKey || e.metaKey || e.altKey || !window.matchMedia('(min-width: 1024px)').matches) return;
+            const el = e.target as HTMLElement;
+            if (el.isContentEditable || el.closest('input, textarea, select, [contenteditable], .monaco-editor')) return;
+            if (e.key === '[') toggleSide('l');
+            else if (e.key === ']') toggleSide('r');
+            else if (e.key === 'f' || e.key === 'F') toggleFocus();
+            else return;
+            e.preventDefault();
+        };
+        document.addEventListener('keydown', onKey);
+        return () => document.removeEventListener('keydown', onKey);
+    });
+
+    // Splitter between statement and editor. While dragging, the width goes
+    // straight onto the grid's CSS variable so the statement is not re-rendered
+    // on every pointer move; it is committed to state on release.
+    const clampRw = (w: number) => {
+        const gw = gridRef.current?.getBoundingClientRect().width ?? 0;
+        return Math.round(Math.min(Math.max(w, 360), gw - (layout.l ? 288 : 60) - 16 - 380));
+    };
+    const liveRw = useRef<number | undefined>(undefined);
+    const onSplitDown = (e: React.PointerEvent<HTMLDivElement>) => {
+        if (!layout.r) return;
+        e.preventDefault();
+        e.currentTarget.setPointerCapture(e.pointerId);
+        liveRw.current = layout.rw;
+        setDragging(true);
+    };
+    const onSplitMove = (e: React.PointerEvent<HTMLDivElement>) => {
+        if (!dragging || !gridRef.current) return;
+        liveRw.current = clampRw(gridRef.current.getBoundingClientRect().right - e.clientX);
+        gridRef.current.style.setProperty('--pw-rw', `${liveRw.current}px`);
+    };
+    const onSplitUp = () => {
+        if (!dragging) return;
+        setDragging(false);
+        saveLayout({ ...layout, rw: liveRw.current });
+    };
+    const onSplitKey = (e: React.KeyboardEvent) => {
+        const d = ({ ArrowLeft: 40, ArrowRight: -40 } as Record<string, number>)[e.key];
+        if (!d || !layout.r) return;
+        e.preventDefault();
+        const cur = gridRef.current?.querySelector<HTMLElement>('[data-pw-right]')?.offsetWidth ?? 600;
+        saveLayout({ ...layout, rw: clampRw(cur + d) });
+    };
+
+    // Load the saved draft for this problem and language if there is one;
+    // otherwise swap in the starter template, but never clobber code the user
+    // put in the editor.
+    const codeFor = (key: string) => (prev: string) =>
+        store.get(draftKey(code, key)) ?? (isStockSource(prev) ? templateFor(key) : prev);
+
+    // Keep the selected language pinned to something the problem allows. The
+    // last language picked on any problem wins, then a C++ variant.
     useEffect(() => {
         const allowed = problem?.languages;
         if (!allowed?.length) return;
         if (allowed.some(l => l.key === language)) return;
-        const preferred = allowed.find(l => l.key === 'CPP17')
+        const last = store.get(LANG_KEY);
+        const preferred = allowed.find(l => l.key === last)
+            ?? allowed.find(l => l.key === 'CPP17')
             ?? allowed.find(l => l.key.startsWith('CPP'))
             ?? allowed[0];
         setLanguage(preferred.key);
+        setCodeValue(codeFor(preferred.key));
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [problem, language]);
 
-    // Swap the starter template with the language, but never clobber code the
-    // user (or a resubmit prefill) put in the editor.
-    useEffect(() => {
-        if (!language) return;
-        setCodeValue(prev => (isStockSource(prev) ? templateFor(language) : prev));
-    }, [language]);
+    const pickLanguage = (key: string) => {
+        setLanguage(key);
+        setLangOpen(false);
+        setSubmissionFile(null);
+        setCodeValue(codeFor(key));
+        store.set(LANG_KEY, key);
+    };
 
     // v1 /problem/<p>/resubmit/<submission>: prefill the editor from an earlier
     // submission. The API decides whether this viewer may read it (owner, or
@@ -175,6 +308,16 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
     // DMOJ stores the extension without a dot ("zip"); tolerate either shape.
     const fileExtension = (selectedLanguage?.extension ?? '').replace(/^\./, '');
 
+    // Save the draft shortly after typing stops; a stock template is not a draft.
+    useEffect(() => {
+        if (!language || isFileOnly) return;
+        const id = setTimeout(() => {
+            if (isStockSource(codeValue)) store.del(draftKey(code, language));
+            else store.set(draftKey(code, language), codeValue);
+        }, 400);
+        return () => clearTimeout(id);
+    }, [code, language, codeValue, isFileOnly]);
+
     const { mutate: submitSolution, isPending: isSubmitting } = useMutation({
         mutationFn: async () => {
             const body = isFileOnly
@@ -222,6 +365,8 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
 
     const handleSubmitClick = () => requireAuth(() => {
         if (isFileOnly && !submissionFile) {
+            // The file picker lives in the editor column; open it if folded.
+            if (!layout.r) toggleSide('r');
             toast.error(t('fileSubmit.errors.missing'));
             return;
         }
@@ -230,8 +375,9 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
 
     if (isLoading) {
         return (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 h-[calc(100vh-12rem)] ">
-                <div className="space-y-6 overflow-y-auto pr-4">
+            <div className="grid grid-cols-1 lg:grid-cols-[272px_minmax(0,1fr)_minmax(0,40vw)] gap-4">
+                <Skeleton className="hidden lg:block h-[60vh] w-full" />
+                <div className="space-y-4">
                     <Skeleton className="h-10 w-3/4" />
                     <div className="flex gap-4">
                         <Skeleton className="h-6 w-24" />
@@ -239,256 +385,242 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                     </div>
                     <Skeleton className="h-[60vh] w-full" />
                 </div>
-                <Skeleton className="h-full w-full rounded-md" />
+                <Skeleton className="h-[72vh] w-full rounded-md" />
             </div>
         );
     }
 
     if (!problem) return <div className="p-4">{t('notFound')}</div>;
 
+    const showMine = !!user && problem.is_attempted;
+    const clarCount = clarificationsData?.length ?? 0;
+    const statusLabel = problem.is_solved ? t('solved') : problem.is_attempted ? t('attempted') : t('unsolved');
+    const langName = selectedLanguage?.name ?? '';
+    const lw = layout.l ? 272 : 44;
+    const gridStyle = {
+        '--pw-rw': layout.r ? (layout.rw ? `${layout.rw}px` : 'clamp(440px, 40vw, 900px)') : '44px',
+        '--pw-cols': `${lw + 16}px minmax(0,1fr) 16px var(--pw-rw)`,
+    } as CSSProperties;
+
+    const links = {
+        all: `/submissions?problem=${problem.code}`,
+        mine: user ? `/submissions?problem=${problem.code}&user=${encodeURIComponent(user.username)}` : '',
+        best: `/submissions?problem=${problem.code}&best=1`,
+    };
+
+    const submitButton = (
+        <button
+            onClick={handleSubmitClick}
+            disabled={isSubmitting}
+            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-medium transition-all disabled:opacity-50"
+        >
+            {isSubmitting ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
+            {t('submit')}
+        </button>
+    );
+
     return (
-        <div className="flex flex-col lg:flex-row gap-4 min-h-[calc(100vh-12rem)] mt-4">
-            {/* Left Sidebar: Problem Metadata & Status */}
-            <aside className="order-last lg:order-none w-full lg:w-72 flex flex-col gap-6 shrink-0 h-fit lg:sticky lg:top-4">
-                {/* Status + Technical Details Card */}
+        <div
+            ref={gridRef}
+            data-problem-workspace
+            style={gridStyle}
+            className={cn(
+                'flex flex-col gap-4 lg:grid lg:gap-0 lg:items-start lg:[grid-template-columns:var(--pw-cols)]',
+                !dragging && 'lg:transition-[grid-template-columns] lg:duration-200 motion-reduce:transition-none'
+            )}
+        >
+            {/* Left: problem details. Folds to a rail of icon links. */}
+            <aside
+                aria-label={t('details')}
+                className="order-3 lg:order-none lg:sticky lg:top-20 lg:mr-4 lg:max-h-[calc(100vh-96px)] min-w-0 flex flex-col"
+            >
                 <div className={cn(
-                    "relative overflow-hidden rounded-md border transition-all shadow-sm",
-                    problem.is_solved ? "bg-emerald-50/50 border-emerald-200 dark:bg-emerald-900/20 dark:border-emerald-800" :
-                        problem.is_attempted ? "bg-amber-50/50 border-amber-200 dark:bg-amber-900/20 dark:border-amber-800" : "bg-card"
+                    'min-h-0 overflow-auto rounded-md border shadow-sm lg:min-w-[256px]',
+                    !layout.l && 'lg:hidden',
+                    problem.is_solved ? 'bg-emerald-50/50 border-emerald-200 dark:bg-emerald-900/20 dark:border-emerald-800' :
+                        problem.is_attempted ? 'bg-amber-50/50 border-amber-200 dark:bg-amber-900/20 dark:border-amber-800' : 'bg-card'
                 )}>
-                <div className="p-6 flex flex-col items-center gap-4">
-                    {problem.is_solved ? (
-                        <div className="p-4 rounded-full bg-emerald-700 text-white">
-                            <CheckCircle2 size={40} />
+                    <div className="flex items-start justify-between gap-2 border-b py-3 pl-4 pr-2">
+                        <div>
+                            <p className={cn(
+                                'text-xs font-semibold',
+                                problem.is_solved ? 'text-emerald-700 dark:text-emerald-400' :
+                                    problem.is_attempted ? 'text-amber-700 dark:text-amber-400' : 'text-muted-foreground'
+                            )}>{statusLabel}</p>
+                            <h2 className="mt-0.5 text-xl font-semibold tracking-tight">{problem.code}</h2>
+                            <span className="font-mono text-xs text-muted-foreground">{t('idLabel', { id: String(problem.id) })}</span>
                         </div>
-                    ) : problem.is_attempted ? (
-                        <div className="p-4 rounded-full bg-amber-700 text-white">
-                            <XCircle size={40} />
-                        </div>
-                    ) : null}
-
-                    <div className="text-center space-y-1">
-                        <p className="text-xs font-medium text-muted-foreground">
-                            {problem.is_solved ? t('solved') : problem.is_attempted ? t('attempted') : t('unsolved')}
-                        </p>
-                        <h2 className="text-xl font-semibold tracking-tight">{problem.code}</h2>
+                        <button type="button" className={cn(ibCls, 'hidden lg:inline-grid')} onClick={() => toggleSide('l')}
+                            title={`${t('layout.hideDetails')}  [`} aria-label={t('layout.hideDetails')} aria-expanded>
+                            <PanelLeftClose size={16} />
+                        </button>
                     </div>
 
-                    <div className="absolute top-2 right-2 text-xs font-mono text-muted-foreground opacity-30">
-                        {t('idLabel', { id: String(problem.id) })}
-                    </div>
-                </div>
-
-                <div className="border-t p-6 space-y-6">
-                    <h3 className="text-xs font-semibold text-muted-foreground">{t('details')}</h3>
-
-                    <div className="space-y-4">
-                        <div className="flex flex-col gap-1.5">
-                            <div className="flex items-center gap-2 text-muted-foreground text-xs font-medium ">
-                                <Monitor size={14} className="text-muted-foreground" />
-                                <span>{t('ioMethod')}</span>
+                    <Section label={t('details')}>
+                        <dl className="grid gap-2">
+                            <Fact icon={<Monitor size={15} />} label={t('ioMethod')} stacked>
+                                {problem.file_io ? (
+                                    <span className="font-mono text-[13px]">
+                                        {t('fileIoInput')}: {problem.file_io.input}<br />{t('fileIoOutput')}: {problem.file_io.output}
+                                    </span>
+                                ) : t('standardConsole')}
+                            </Fact>
+                            <Fact icon={<Clock size={15} />} label={t('timeLimit')}>{problem.time_limit}s</Fact>
+                            <Fact icon={<HardDrive size={15} />} label={t('memoryLimit')}>{formatMemoryLimit(problem.memory_limit)}</Fact>
+                        </dl>
+                        <div className="mt-3">
+                            <div className="mb-1.5 flex justify-between text-[13px] text-muted-foreground">
+                                <span>{t('acRate')}</span>
+                                <b className="font-semibold text-primary">{Math.round(problem.ac_rate)}%</b>
                             </div>
-                            {problem.file_io ? (
-                                <span className="text-sm font-medium font-mono break-all">
-                                    {t('fileIoInput')}: {problem.file_io.input}
-                                    <br />
-                                    {t('fileIoOutput')}: {problem.file_io.output}
-                                </span>
-                            ) : (
-                                <span className="text-sm font-medium">{t('standardConsole')}</span>
-                            )}
-                        </div>
-
-                        <div className="flex flex-col gap-1.5">
-                            <div className="flex items-center gap-2 text-muted-foreground text-xs font-medium ">
-                                <Clock size={14} className="text-muted-foreground" />
-                                <span>{t('timeLimit')}</span>
-                            </div>
-                            <span className="text-sm font-medium">{problem.time_limit}s</span>
-                        </div>
-
-                        <div className="flex flex-col gap-1.5">
-                            <div className="flex items-center gap-2 text-muted-foreground text-xs font-medium ">
-                                <HardDrive size={14} className="text-muted-foreground" />
-                                <span>{t('memoryLimit')}</span>
-                            </div>
-                            <span className="text-sm font-medium">{formatMemoryLimit(problem.memory_limit)}</span>
-                        </div>
-                    </div>
-
-                    <div className="pt-4 border-t space-y-2">
-                        <div className="flex justify-between items-center text-xs">
-                            <span className="text-muted-foreground font-medium">{t('acRate')}</span>
-                            <span className="font-medium text-primary">{Math.round(problem.ac_rate)}%</span>
-                        </div>
-                        <div className="w-full h-1.5 bg-muted rounded-full overflow-hidden" role="presentation">
                             <div
-                                className="h-full bg-primary transition-all duration-500"
-                                style={{ width: `${Math.min(100, Math.max(0, problem.ac_rate))}%` }}
+                                className="h-1.5 w-full overflow-hidden rounded-full bg-muted"
                                 role="progressbar"
                                 aria-valuenow={Math.round(problem.ac_rate)}
                                 aria-valuemin={0}
                                 aria-valuemax={100}
                                 aria-label={t('acRateAria')}
-                            />
-                        </div>
-                    </div>
-                </div>
-                </div>
-
-                {/* Submissions Links */}
-                <div className="bg-card border rounded-md p-6 shadow-sm space-y-3">
-                    <h3 className="text-xs font-semibold text-muted-foreground mb-4">{t('activity')}</h3>
-                    <Link
-                        href={`/submissions?problem=${problem.code}`}
-                        className="flex items-center justify-between group p-3 rounded-md hover:bg-primary/5 transition-all outline-none"
-                    >
-                        <div className="flex items-center gap-3">
-                            <Activity size={18} className="text-muted-foreground" />
-                            <span className="text-sm font-medium">{t('allSubmissions')}</span>
-                        </div>
-                        <ArrowUpRight size={16} className="text-muted-foreground opacity-0 group-hover:opacity-100 transition-all" />
-                    </Link>
-                    {user && problem.is_attempted && (
-                        <Link
-                            href={`/submissions?problem=${problem.code}&user=${encodeURIComponent(user.username)}`}
-                            className="flex items-center justify-between group p-3 rounded-md hover:bg-primary/5 transition-all outline-none"
-                        >
-                            <div className="flex items-center gap-3">
-                                <History size={18} className="text-muted-foreground" />
-                                <span className="text-sm font-medium">{t('mySubmissions')}</span>
+                            >
+                                <div className="h-full bg-primary" style={{ width: `${Math.min(100, Math.max(0, problem.ac_rate))}%` }} />
                             </div>
-                            <ArrowUpRight size={16} className="text-muted-foreground opacity-0 group-hover:opacity-100 transition-all" />
-                        </Link>
-                    )}
-                    <Link
-                        href={`/submissions?problem=${problem.code}&best=1`}
-                        className="flex items-center justify-between group p-3 rounded-md hover:bg-amber-500/5 transition-all outline-none"
-                    >
-                        <div className="flex items-center gap-3">
-                            <Trophy size={18} className="text-muted-foreground" />
-                            <span className="text-sm font-medium">{t('bestSolutions')}</span>
                         </div>
-                        <ArrowUpRight size={16} className="text-muted-foreground opacity-0 group-hover:opacity-100 transition-all" />
-                    </Link>
-                </div>
+                    </Section>
 
-                {/* Editorial Link */}
-                {editorialData?.exists && (
-                    <div className="bg-card border rounded-md p-6 shadow-sm">
-                        <Link
-                            href={`/problem/${code}/editorial`}
-                            className="flex items-center gap-3 p-3 rounded-md hover:bg-primary/5 transition-all outline-none"
-                        >
-                            <BookOpen size={18} className="text-muted-foreground" />
-                            <span className="text-sm font-medium">{t('editorial')}</span>
-                            <ArrowUpRight size={16} className="text-muted-foreground opacity-0 group-hover:opacity-100 transition-all ml-auto" />
-                        </Link>
-                    </div>
-                )}
-
-                {/* PDF Statement Link */}
-                {problem.pdf_url && (
-                    <div className="bg-card border rounded-md p-6 shadow-sm">
-                        <button
-                            onClick={() => setShowPdfViewer(true)}
-                            className="flex items-center gap-3 p-3 rounded-md hover:bg-primary/5 transition-all outline-none w-full"
-                        >
-                            <FileText size={18} className="text-muted-foreground" />
-                            <span className="text-sm font-medium">{t('pdfViewer.sidebarLabel')}</span>
-                            <ArrowUpRight size={16} className="text-muted-foreground opacity-0 group-hover:opacity-100 transition-all ml-auto" />
-                        </button>
-                    </div>
-                )}
-
-                {/* Print / Save as PDF. v2 has no server-side HTML to PDF engine, so
-                    problems without an uploaded PDF open a print-optimized view and
-                    hand off to the browser's print dialog. */}
-                {!problem.pdf_url && (
-                    <div className="bg-card border rounded-md p-6 shadow-sm">
-                        <Link
-                            href={problemPrintPath(problem.code)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="flex items-center gap-3 p-3 rounded-md hover:bg-primary/5 transition-all outline-none"
-                        >
-                            <Printer size={18} className="text-muted-foreground" />
-                            <span className="text-sm font-medium">{t('downloadPdf')}</span>
-                            <ArrowUpRight size={16} className="text-muted-foreground opacity-0 group-hover:opacity-100 transition-all ml-auto" />
-                        </Link>
-                    </div>
-                )}
-
-                {/* Problem-scoped report / clarification ticket */}
-                <div className="bg-card border rounded-md p-6 shadow-sm">
-                    <Link
-                        href={problemReportPath(problem.code)}
-                        className="flex items-center gap-3 p-3 rounded-md hover:bg-primary/5 transition-all outline-none"
-                    >
-                        <Flag size={18} className="text-muted-foreground" />
-                        <span className="text-sm font-medium">{t('reportProblem')}</span>
-                        <ArrowUpRight size={16} className="text-muted-foreground opacity-0 group-hover:opacity-100 transition-all ml-auto" />
-                    </Link>
-                </div>
-
-                {/* v1 problem.html: "Manage tickets" for editors, "My tickets"
-                    for users who already have one on this problem. */}
-                {(problem.can_edit || problem.has_tickets) && (
-                    <div className="bg-card border rounded-md p-6 shadow-sm">
-                        <Link
-                            href={problemTicketsPath(problem.code)}
-                            className="flex items-center gap-3 p-3 rounded-md hover:bg-primary/5 transition-all outline-none"
-                        >
-                            <MessageSquare size={18} className="text-muted-foreground" />
-                            <span className="text-sm font-medium">
-                                {problem.can_edit ? t('manageTickets') : t('myTickets')}
-                            </span>
-                            <ArrowUpRight size={16} className="text-muted-foreground opacity-0 group-hover:opacity-100 transition-all ml-auto" />
-                        </Link>
-                        {/* v1 problem.html: "Edit problem" / "Edit test data" for editors. */}
-                        {problem.can_edit && (
-                            <>
-                                <Link
-                                    href={`/admin/problems/${problem.code}/edit`}
-                                    className="flex items-center gap-3 p-3 rounded-md hover:bg-primary/5 transition-all outline-none"
-                                >
-                                    <Pencil size={18} className="text-muted-foreground" />
-                                    <span className="text-sm font-medium">{t('editProblem')}</span>
-                                </Link>
-                                {!problem.is_manually_managed && (
-                                    <Link
-                                        href={`/admin/problems/${problem.code}/data`}
-                                        className="flex items-center gap-3 p-3 rounded-md hover:bg-primary/5 transition-all outline-none"
-                                    >
-                                        <Database size={18} className="text-muted-foreground" />
-                                        <span className="text-sm font-medium">{t('editTestData')}</span>
+                    <Section>
+                        <dl className="grid gap-2">
+                            <Fact icon={<UserIcon size={15} />} label={t('authors')}>
+                                {problem.authors.length ? (
+                                    <span className="flex flex-wrap justify-end gap-x-2">
+                                        {problem.authors.map(a => (
+                                            <Link key={a.username} href={`/user/${a.username}`} className="text-primary hover:underline">
+                                                {a.username}
+                                            </Link>
+                                        ))}
+                                    </span>
+                                ) : '-'}
+                            </Fact>
+                            <Fact icon={<Tag size={15} />} label={t('group')}>{problem.group}</Fact>
+                            {/* v1 problem.html: license link labelled display or name. */}
+                            {problem.license && (
+                                <Fact icon={<Scale size={15} />} label={t('license')}>
+                                    <Link href={`/license/${problem.license.key}`} className="text-primary hover:underline">
+                                        {problem.license.display || problem.license.name}
                                     </Link>
-                                )}
-                            </>
-                        )}
-                    </div>
-                )}
+                                </Fact>
+                            )}
+                        </dl>
+                    </Section>
 
-                {/* Problem Clarifications Link */}
-                {clarificationsData && clarificationsData.length > 0 && (
-                    <div className="bg-card border rounded-md p-6 shadow-sm">
-                        <Link
-                            href={`#clarifications`}
-                            className="flex items-center gap-3 p-3 rounded-md hover:bg-primary/5 transition-all outline-none"
-                        >
-                            <MessageSquare size={18} className="text-muted-foreground" />
-                            <span className="text-sm font-medium">{t('clarificationsCount', { count: clarificationsData.length })}</span>
-                            <ArrowUpRight size={16} className="text-muted-foreground opacity-0 group-hover:opacity-100 transition-all ml-auto" />
-                        </Link>
+                    <Section label={t('activity')}>
+                        <nav aria-label={t('activity')}>
+                            <Link href={links.all} className={rowCls}><Activity size={16} />{t('allSubmissions')}</Link>
+                            {showMine && (
+                                <Link href={links.mine} className={rowCls}><History size={16} />{t('mySubmissions')}</Link>
+                            )}
+                            <Link href={links.best} className={rowCls}><Trophy size={16} />{t('bestSolutions')}</Link>
+                            {editorialData?.exists && (
+                                <Link href={`/problem/${code}/editorial`} className={rowCls}><BookOpen size={16} />{t('editorial')}</Link>
+                            )}
+                            {clarCount > 0 && (
+                                <a href="#clarifications" onClick={() => setTab('problem')} className={rowCls}>
+                                    <MessageSquare size={16} />{t('clarificationsCount', { count: clarCount })}
+                                </a>
+                            )}
+                        </nav>
+                    </Section>
+
+                    <Section>
+                        {/* Problems with an uploaded PDF open it in a viewer; the rest
+                            get a print-optimized view (v2 has no HTML to PDF engine). */}
+                        {problem.pdf_url ? (
+                            <button type="button" onClick={() => setShowPdfViewer(true)} className={rowCls}>
+                                <FileText size={16} />{t('pdfViewer.sidebarLabel')}
+                            </button>
+                        ) : (
+                            <Link href={problemPrintPath(problem.code)} target="_blank" rel="noopener noreferrer" className={rowCls}>
+                                <Printer size={16} />{t('downloadPdf')}<ArrowUpRight size={14} className="ml-auto opacity-60" />
+                            </Link>
+                        )}
+                        <Link href={problemReportPath(problem.code)} className={rowCls}><Flag size={16} />{t('reportProblem')}</Link>
+                        {/* v1 problem.html: "My tickets" for users who already have one here. */}
+                        {!problem.can_edit && problem.has_tickets && (
+                            <Link href={problemTicketsPath(problem.code)} className={rowCls}><MessageSquare size={16} />{t('myTickets')}</Link>
+                        )}
+                    </Section>
+
+                    {/* v1 problem.html: tickets, problem and test data for editors. */}
+                    {problem.can_edit && (
+                        <Section label={t('layout.admin')}>
+                            <Link href={problemTicketsPath(problem.code)} className={rowCls}><MessageSquare size={16} />{t('manageTickets')}</Link>
+                            <Link href={`/admin/problems/${problem.code}/edit`} className={rowCls}><Pencil size={16} />{t('editProblem')}</Link>
+                            {!problem.is_manually_managed && (
+                                <Link href={`/admin/problems/${problem.code}/data`} className={rowCls}><Database size={16} />{t('editTestData')}</Link>
+                            )}
+                        </Section>
+                    )}
+                </div>
+
+                {layout.l ? null : (
+                    <div className="hidden lg:flex w-11 flex-col items-center gap-1 rounded-md border bg-card pt-1.5 pb-3 shadow-sm">
+                        <button type="button" className={ibCls} onClick={() => toggleSide('l')}
+                            title={`${t('layout.showDetails')}  [`} aria-label={t('layout.showDetails')} aria-expanded={false}>
+                            <PanelLeftOpen size={16} />
+                        </button>
+                        <hr className="my-1 w-5" />
+                        <Link href={links.all} className={ibCls} title={t('allSubmissions')} aria-label={t('allSubmissions')}><Activity size={16} /></Link>
+                        {showMine && (
+                            <Link href={links.mine} className={ibCls} title={t('mySubmissions')} aria-label={t('mySubmissions')}><History size={16} /></Link>
+                        )}
+                        <Link href={links.best} className={ibCls} title={t('bestSolutions')} aria-label={t('bestSolutions')}><Trophy size={16} /></Link>
+                        <Link href={problemReportPath(problem.code)} className={ibCls} title={t('reportProblem')} aria-label={t('reportProblem')}><Flag size={16} /></Link>
+                        <button type="button" onClick={() => toggleSide('l')} title={t('layout.showDetails')}
+                            className="mt-2 whitespace-nowrap text-[13px] font-medium text-muted-foreground [writing-mode:vertical-rl] rotate-180">
+                            <b className="font-semibold text-foreground">{problem.code}</b> · {problem.time_limit}s · {formatMemoryLimit(problem.memory_limit)}
+                        </button>
                     </div>
                 )}
             </aside>
 
-            {/* Main Content: Statement & Editor */}
-            <div className="flex-1 flex flex-col gap-4 min-w-0">
-                <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start">
-                    {/* Problem Statement */}
-                    <div className="space-y-4 min-w-0">
+            {/* Middle: statement and comments. */}
+            <section className="order-1 lg:order-none min-w-0">
+                <div className="mx-auto max-w-[940px]">
+                    <div className="sticky top-16 z-20 -mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 bg-background py-3">
+                        <div role="tablist" aria-label={problem.code} className="flex gap-1 rounded-md bg-muted p-0.5">
+                            {(['problem', 'comments'] as const).map(id => (
+                                <button
+                                    key={id}
+                                    type="button"
+                                    role="tab"
+                                    id={`tab-${id}`}
+                                    aria-selected={tab === id}
+                                    aria-controls={`panel-${id}`}
+                                    onClick={() => setTab(id)}
+                                    className={cn(
+                                        'h-8 rounded px-3 text-sm font-medium transition-colors',
+                                        tab === id ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
+                                    )}
+                                >
+                                    {id === 'problem' ? t('layout.tabProblem') : t('layout.tabComments')}
+                                </button>
+                            ))}
+                        </div>
+                        <span className="flex-1" />
+                        <button
+                            type="button"
+                            onClick={toggleFocus}
+                            aria-pressed={inFocus}
+                            title={`${inFocus ? t('layout.exitFocusHint') : t('layout.focusHint')}  F`}
+                            className={cn(
+                                'hidden lg:inline-flex h-8 items-center gap-1.5 rounded-md border px-3 text-sm font-medium transition-colors',
+                                inFocus ? 'border-primary bg-primary text-primary-foreground' : 'bg-card hover:border-primary hover:text-primary'
+                            )}
+                        >
+                            {inFocus ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
+                            {inFocus ? t('layout.exitFocus') : t('layout.focus')}
+                        </button>
+                    </div>
+
+                    <div id="panel-problem" role="tabpanel" aria-labelledby="tab-problem" hidden={tab !== 'problem'} className="space-y-4">
                         <header className="space-y-2">
                             <h1 className="text-3xl lg:text-4xl font-semibold tracking-tight leading-tight text-balance">
                                 {problem.name}
@@ -517,44 +649,14 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                         )}
                         {problem.pdf_url && <PdfStatementViewer code={code} />}
 
-                        {/* Authors, group and license: one metadata line, not three cards. */}
-                        <dl className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
-                            <div className="flex items-center gap-2">
-                                <dt className="flex items-center gap-1.5 text-muted-foreground"><UserIcon size={14} aria-hidden /> {t('authors')}</dt>
-                                <dd className="flex flex-wrap gap-x-2 font-medium">
-                                    {problem.authors.length ? problem.authors.map(a => (
-                                        <Link key={a.username} href={`/user/${a.username}`} className="hover:text-primary hover:underline underline-offset-4">
-                                            {a.username}
-                                        </Link>
-                                    )) : '-'}
-                                </dd>
-                            </div>
-                            <div className="flex items-center gap-2 min-w-0">
-                                <dt className="flex items-center gap-1.5 text-muted-foreground"><Tag size={14} aria-hidden /> {t('group')}</dt>
-                                <dd className="font-medium truncate">{problem.group}</dd>
-                            </div>
-                            {/* v1 problem.html: license link labelled display or name. */}
-                            {problem.license && (
-                                <div className="flex items-center gap-2">
-                                    <dt className="flex items-center gap-1.5 text-muted-foreground"><Scale size={14} aria-hidden /> {t('license')}</dt>
-                                    <dd>
-                                        <Link href={`/license/${problem.license.key}`} className="font-medium hover:text-primary hover:underline underline-offset-4">
-                                            {problem.license.display || problem.license.name}
-                                        </Link>
-                                    </dd>
-                                </div>
-                            )}
-                        </dl>
-
-                        {/* Problem Clarifications */}
-                        {clarificationsData && clarificationsData.length > 0 && (
-                            <section id="clarifications" className="space-y-4">
+                        {clarCount > 0 && (
+                            <section id="clarifications" className="space-y-4 scroll-mt-32">
                                 <h2 className="text-2xl font-semibold flex items-center gap-2">
                                     <MessageSquare className="w-6 h-6" />
                                     {t('problemClarifications')}
                                 </h2>
                                 <div className="space-y-3">
-                                    {clarificationsData.map((clar) => (
+                                    {clarificationsData!.map((clar) => (
                                         <div key={clar.id} className="bg-card border rounded-md p-6">
                                             <div className="flex items-center gap-2 text-sm text-muted-foreground mb-3">
                                                 <Clock className="w-4 h-4" />
@@ -566,142 +668,192 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                                 </div>
                             </section>
                         )}
-
-                        <section className="pt-10 border-t">
-                            <Comments page={`p:${problem.code}`} problemName={problem.name} contextType="problem" />
-                        </section>
                     </div>
 
-                    {/* Editor Section */}
-                    <div className="flex flex-col gap-4 lg:sticky lg:top-4 h-[75vh] xl:h-[85vh]">
-                        <div className="bg-card border rounded-md shadow-sm">
-                            <div className="flex justify-between items-center p-2">
-                                <div className="flex items-center gap-2 pl-2">
-                                    <Code2 size={16} className="text-muted-foreground" />
-                                    <div
-                                        className="relative"
-                                        onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setLangOpen(false); }}
-                                    >
-                                        <button
-                                            type="button"
-                                            aria-haspopup="listbox"
-                                            aria-expanded={langOpen}
-                                            onClick={() => setLangOpen(o => !o)}
-                                            className="bg-transparent font-medium outline-none text-xs cursor-pointer hover:text-primary transition-colors"
-                                        >
-                                            {problem.languages.find(l => l.key === language)?.name ?? ''}
-                                        </button>
-                                        {langOpen && (
-                                            <ul role="listbox" className="absolute left-0 z-20 mt-1 max-h-72 min-w-[10rem] overflow-y-auto rounded-md border bg-card py-1 shadow-md">
-                                                {problem.languages.map(l => (
-                                                    <li
-                                                        key={l.key}
-                                                        role="option"
-                                                        aria-selected={l.key === language}
-                                                        tabIndex={0}
-                                                        onClick={() => { setLanguage(l.key); setLangOpen(false); setSubmissionFile(null); }}
-                                                        onKeyDown={(e) => {
-                                                            if (e.key === 'Enter' || e.key === ' ') {
-                                                                e.preventDefault();
-                                                                setLanguage(l.key);
-                                                                setLangOpen(false);
-                                                                setSubmissionFile(null);
-                                                            }
-                                                        }}
-                                                        className="cursor-pointer px-3 py-1 text-xs font-medium text-primary hover:bg-muted hover:text-muted-foreground outline-none"
-                                                    >
-                                                        {l.name}
-                                                    </li>
-                                                ))}
-                                            </ul>
-                                        )}
-                                    </div>
-                                </div>
+                    <div id="panel-comments" role="tabpanel" aria-labelledby="tab-comments" hidden={tab !== 'comments'}>
+                        <Comments page={`p:${problem.code}`} problemName={problem.name} contextType="problem" />
+                    </div>
+                </div>
+            </section>
 
-                                <button
-                                    onClick={handleSubmitClick}
-                                    disabled={isSubmitting}
-                                    className="flex items-center gap-2 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-medium transition-all disabled:opacity-50"
+            <div
+                role="separator"
+                aria-orientation="vertical"
+                aria-label={t('layout.resize')}
+                tabIndex={layout.r ? 0 : -1}
+                onPointerDown={onSplitDown}
+                onPointerMove={onSplitMove}
+                onPointerUp={onSplitUp}
+                onPointerCancel={onSplitUp}
+                onDoubleClick={() => saveLayout({ ...layout, rw: undefined })}
+                onKeyDown={onSplitKey}
+                className={cn(
+                    'group relative hidden lg:block sticky top-20 h-[calc(100vh-96px)] cursor-col-resize touch-none outline-none',
+                    !layout.r && 'invisible'
+                )}
+            >
+                <span className={cn(
+                    'absolute left-[7px] w-0.5 rounded-sm transition-colors',
+                    dragging ? 'top-0 h-full bg-primary' : 'top-[calc(50%-18px)] h-9 bg-border group-hover:top-0 group-hover:h-full group-hover:bg-primary group-focus-visible:top-0 group-focus-visible:h-full group-focus-visible:bg-primary'
+                )} />
+            </div>
+
+            {/* Right: editor. Folds to a rail that keeps Submit one click away. */}
+            <section
+                data-pw-right
+                aria-label={t('layout.editor')}
+                className={cn(
+                    'order-2 lg:order-none min-w-0 flex flex-col lg:sticky lg:top-20',
+                    'h-[72vh] min-h-[420px] lg:h-[calc(100vh-96px)] lg:min-h-[460px]',
+                    !layout.r && 'lg:h-auto lg:min-h-0'
+                )}
+            >
+                <div className={cn('flex flex-1 min-h-0 flex-col gap-3 lg:min-w-[400px]', !layout.r && 'lg:hidden')}>
+                    <div className="bg-card border rounded-md shadow-sm">
+                        <div className="flex justify-between items-center p-2">
+                            <div className="flex items-center gap-2 pl-2">
+                                <Code2 size={16} className="text-muted-foreground" />
+                                <div
+                                    className="relative"
+                                    onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setLangOpen(false); }}
+                                    onKeyDown={(e) => { if (e.key === 'Escape') setLangOpen(false); }}
                                 >
-                                    {isSubmitting ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
-                                    {t('submit')}
-                                </button>
+                                    <button
+                                        type="button"
+                                        aria-haspopup="listbox"
+                                        aria-expanded={langOpen}
+                                        onClick={() => setLangOpen(o => !o)}
+                                        className="inline-flex items-center gap-1 bg-transparent font-medium outline-none text-xs cursor-pointer hover:text-primary transition-colors"
+                                    >
+                                        {langName}
+                                        <ChevronDown size={14} className="opacity-70" />
+                                    </button>
+                                    {langOpen && (
+                                        <ul role="listbox" aria-label={t('allowedLanguages')} className="absolute left-0 z-40 mt-2 max-h-[min(60vh,440px)] w-56 overflow-y-auto rounded-md border bg-popover p-1.5 text-popover-foreground shadow-md">
+                                            <li role="presentation" className="px-2 pt-1.5 pb-1 text-xs font-medium text-muted-foreground">{t('allowedLanguages')}</li>
+                                            {problem.languages.map(l => (
+                                                <li
+                                                    key={l.key}
+                                                    role="option"
+                                                    aria-selected={l.key === language}
+                                                    tabIndex={0}
+                                                    onClick={() => pickLanguage(l.key)}
+                                                    onKeyDown={(e) => {
+                                                        if (e.key === 'Enter' || e.key === ' ') {
+                                                            e.preventDefault();
+                                                            pickLanguage(l.key);
+                                                        }
+                                                    }}
+                                                    className={cn(
+                                                        'flex cursor-pointer items-center justify-between rounded px-2 py-1.5 text-[13px] outline-none hover:bg-muted focus-visible:bg-muted',
+                                                        l.key === language && 'font-semibold text-primary'
+                                                    )}
+                                                >
+                                                    {l.name}
+                                                    {l.key === language && <Check size={14} />}
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    )}
+                                </div>
                             </div>
 
-                            {/* Allowed languages: the exact set the submit dropdown offers. */}
-                            <div className="flex flex-wrap items-center gap-1.5 border-t px-3 py-2 text-xs text-muted-foreground">
-                                <span className="font-medium">{t('allowedLanguages')}:</span>
-                                {problem.languages.map(l => (
-                                    <span key={l.key} className="rounded bg-muted px-2 py-0.5 font-medium">
-                                        {l.name}
-                                    </span>
-                                ))}
+                            <div className="flex items-center gap-2">
+                                <button type="button" className={cn(ibCls, 'hidden lg:inline-grid')} onClick={() => toggleSide('r')}
+                                    title={`${t('layout.hideEditor')}  ]`} aria-label={t('layout.hideEditor')} aria-expanded>
+                                    <PanelRightClose size={16} />
+                                </button>
+                                {submitButton}
                             </div>
                         </div>
+                    </div>
 
-                        {isFileOnly ? (
-                            <div className="flex-1 rounded-md border bg-card flex flex-col items-center justify-center gap-3 p-6 text-center">
-                                <Upload size={32} className="text-muted-foreground" />
-                                <p className="text-sm font-medium">{t('fileSubmit.label')}</p>
+                    <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                        <span>{t('layout.languagesAllowed', { count: problem.languages.length })}</span>
+                        {!isFileOnly && (
+                            <>
                                 <input
-                                    ref={submissionFileInput}
+                                    ref={textFileInput}
                                     type="file"
-                                    accept={fileExtension ? `.${fileExtension}` : undefined}
                                     className="sr-only"
+                                    tabIndex={-1}
                                     onChange={(e) => {
-                                        pickSubmissionFile(e.target.files?.[0]);
+                                        void loadTextFile(e.target.files?.[0]);
                                         e.target.value = '';
                                     }}
                                 />
                                 <button
                                     type="button"
-                                    onClick={() => submissionFileInput.current?.click()}
-                                    className="max-w-full truncate rounded-md border bg-muted/30 px-4 py-2 text-sm font-medium hover:border-primary/40 hover:text-primary transition-all"
+                                    onClick={() => textFileInput.current?.click()}
+                                    disabled={isReadingFile}
+                                    title={t('loadFromFileHint', { size: MAX_TEXT_SOURCE_BYTES / 1024 })}
+                                    className="flex items-center gap-1.5 font-medium hover:text-primary transition-colors disabled:opacity-50"
                                 >
-                                    {submissionFile ? submissionFile.name : t('fileSubmit.choose')}
+                                    {isReadingFile ? <Loader2 size={14} className="animate-spin" /> : <FileText size={14} />}
+                                    {t('loadFromFile')}
                                 </button>
-                                <p className="text-xs text-muted-foreground">
-                                    {t('fileSubmit.hint', {
-                                        ext: fileExtension,
-                                        size: selectedLanguage?.file_size_limit ?? 0,
-                                    })}
-                                </p>
-                            </div>
-                        ) : (
-                            <>
-                                <div className="flex items-center justify-end gap-2 text-xs">
-                                    <input
-                                        ref={textFileInput}
-                                        type="file"
-                                        className="sr-only"
-                                        onChange={(e) => {
-                                            void loadTextFile(e.target.files?.[0]);
-                                            e.target.value = '';
-                                        }}
-                                    />
-                                    <button
-                                        type="button"
-                                        onClick={() => textFileInput.current?.click()}
-                                        disabled={isReadingFile}
-                                        title={t('loadFromFileHint', { size: MAX_TEXT_SOURCE_BYTES / 1024 })}
-                                        className="flex items-center gap-1.5 font-medium text-muted-foreground hover:text-primary transition-colors disabled:opacity-50"
-                                    >
-                                        {isReadingFile ? <Loader2 size={14} className="animate-spin" /> : <FileText size={14} />}
-                                        {t('loadFromFile')}
-                                    </button>
-                                </div>
-                                <div className="flex-1 rounded-md border overflow-hidden shadow-inner bg-[#1e1e1e]">
-                                    <CodeEditor
-                                        value={codeValue}
-                                        onChange={(val) => setCodeValue(val || '')}
-                                        language={language}
-                                    />
-                                </div>
                             </>
                         )}
                     </div>
+
+                    {isFileOnly ? (
+                        <div className="flex-1 rounded-md border bg-card flex flex-col items-center justify-center gap-3 p-6 text-center">
+                            <Upload size={32} className="text-muted-foreground" />
+                            <p className="text-sm font-medium">{t('fileSubmit.label')}</p>
+                            <input
+                                ref={submissionFileInput}
+                                type="file"
+                                accept={fileExtension ? `.${fileExtension}` : undefined}
+                                className="sr-only"
+                                onChange={(e) => {
+                                    pickSubmissionFile(e.target.files?.[0]);
+                                    e.target.value = '';
+                                }}
+                            />
+                            <button
+                                type="button"
+                                onClick={() => submissionFileInput.current?.click()}
+                                className="max-w-full truncate rounded-md border bg-muted/30 px-4 py-2 text-sm font-medium hover:border-primary/40 hover:text-primary transition-all"
+                            >
+                                {submissionFile ? submissionFile.name : t('fileSubmit.choose')}
+                            </button>
+                            <p className="text-xs text-muted-foreground">
+                                {t('fileSubmit.hint', {
+                                    ext: fileExtension,
+                                    size: selectedLanguage?.file_size_limit ?? 0,
+                                })}
+                            </p>
+                        </div>
+                    ) : (
+                        <div className="flex-1 min-h-0 rounded-md border overflow-hidden shadow-inner bg-[#1e1e1e]">
+                            <CodeEditor
+                                value={codeValue}
+                                onChange={(val) => setCodeValue(val || '')}
+                                language={language}
+                            />
+                        </div>
+                    )}
                 </div>
-            </div>
+
+                {layout.r ? null : (
+                    <div className="hidden lg:flex w-11 flex-col items-center gap-1 rounded-md border bg-card pt-1.5 pb-3 shadow-sm">
+                        <button type="button" className={ibCls} onClick={() => toggleSide('r')}
+                            title={`${t('layout.showEditor')}  ]`} aria-label={t('layout.showEditor')} aria-expanded={false}>
+                            <PanelRightOpen size={16} />
+                        </button>
+                        <hr className="my-1 w-5" />
+                        <button type="button" onClick={handleSubmitClick} disabled={isSubmitting}
+                            title={t('submit')} aria-label={t('submit')}
+                            className={cn(ibCls, 'bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground hover:brightness-110 disabled:opacity-50')}>
+                            {isSubmitting ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
+                        </button>
+                        <button type="button" onClick={() => toggleSide('r')} title={t('layout.showEditor')}
+                            className="mt-2 whitespace-nowrap text-[13px] font-medium text-muted-foreground [writing-mode:vertical-rl] rotate-180">
+                            {t('code')} <b className="font-semibold text-foreground">{langName}</b>
+                        </button>
+                    </div>
+                )}
+            </section>
 
             {/* PDF Viewer Modal */}
             {showPdfViewer && problem.pdf_url && (

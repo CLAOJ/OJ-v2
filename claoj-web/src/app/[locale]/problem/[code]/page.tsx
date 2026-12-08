@@ -73,7 +73,8 @@ export default async function ProblemPage({
   return (
     <NextIntlClientProvider locale={locale} messages={messages}>
       {problem && <ProblemJsonLd problem={problem} />}
-      <ProblemPageContent params={params} initial={problem} />
+      {/* key: a fresh editor and layout state per problem, so one problem's draft never lands in another. */}
+      <ProblemPageContent key={code} params={params} initial={problem} />
     </NextIntlClientProvider>
   );
 }

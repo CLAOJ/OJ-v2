@@ -343,7 +343,23 @@
     "editProblem": "Chỉnh sửa bài",
     "myTickets": "Báo cáo của tôi",
     "resubmitLoaded": "Đã nạp mã nguồn của bài nộp #{id}.",
-    "resubmitFailed": "Không thể dùng lại bài nộp này."
+    "resubmitFailed": "Không thể dùng lại bài nộp này.",
+    "layout": {
+      "admin": "Quản trị",
+      "tabProblem": "Đề bài",
+      "tabComments": "Bình luận",
+      "focus": "Tập trung",
+      "exitFocus": "Thoát tập trung",
+      "focusHint": "Thu gọn cả hai cột bên",
+      "exitFocusHint": "Mở lại cả hai cột bên",
+      "hideDetails": "Thu gọn thông tin bài",
+      "showDetails": "Hiện thông tin bài",
+      "hideEditor": "Thu gọn trình soạn thảo",
+      "showEditor": "Hiện trình soạn thảo",
+      "editor": "Trình soạn thảo mã",
+      "resize": "Đổi kích thước đề bài và trình soạn thảo",
+      "languagesAllowed": "{count} ngôn ngữ được phép"
+    }
   },
   "License": {
     "source": "Nguồn",
