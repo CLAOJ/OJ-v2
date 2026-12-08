@@ -344,6 +344,7 @@
     "myTickets": "My tickets",
     "resubmitLoaded": "Loaded the source of submission #{id}.",
     "resubmitFailed": "That submission cannot be reused.",
+    "emptySource": "Write your solution before submitting.",
     "layout": {
       "admin": "Admin",
       "tabProblem": "Problem",

@@ -370,6 +370,13 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
             toast.error(t('fileSubmit.errors.missing'));
             return;
         }
+        // A blank editor or the untouched starter template is never a real
+        // attempt (e.g. a stray click on Submit); don't spend a submission on it.
+        if (!isFileOnly && isStockSource(codeValue)) {
+            if (!layout.r) toggleSide('r');
+            toast.error(t('emptySource'));
+            return;
+        }
         submitSolution();
     }, tAuth('loginToSubmit'));
 
@@ -758,12 +765,15 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                                 </div>
                             </div>
 
+                            {/* Collapse sits at the far right, the same spot as the
+                                rail's expand button, so a double-click there only
+                                opens and closes the editor and never lands on Submit. */}
                             <div className="flex items-center gap-2">
+                                {submitButton}
                                 <button type="button" className={cn(ibCls, 'hidden lg:inline-grid')} onClick={() => toggleSide('r')}
                                     title={`${t('layout.hideEditor')}  ]`} aria-label={t('layout.hideEditor')} aria-expanded>
                                     <PanelRightClose size={16} />
                                 </button>
-                                {submitButton}
                             </div>
                         </div>
                     </div>

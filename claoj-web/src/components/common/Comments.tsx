@@ -117,14 +117,23 @@ export default function Comments({ page, problemName, contextType }: CommentsPro
 
     return (
         <div className="space-y-10">
-            <div className="flex items-center justify-between border-b pb-6">
-                <h3 className="text-2xl font-semibold tracking-tighter flex items-center gap-3">
-                    <MessageSquare className="text-primary" size={28} />
-                    {t('title')}
-                </h3>
-                <span className="text-xs font-medium text-muted-foreground bg-muted/50 border px-4 py-1.5 rounded">
-                    {t('count', { count: comments?.length || 0 })}
-                </span>
+            <div className="flex items-center justify-between gap-4 border-b pb-6">
+                <div className="space-y-1">
+                    <h3 className="text-2xl font-semibold tracking-tighter flex items-center gap-3">
+                        <MessageSquare className="text-primary" size={28} />
+                        {t('title')}
+                    </h3>
+                    {/* Empty thread: say so up top, next to the composer, rather
+                        than as faint text below it that nobody scrolls to. */}
+                    {tree.length === 0 && (
+                        <p className="text-sm text-muted-foreground">{contextTranslations('noComments')}</p>
+                    )}
+                </div>
+                {tree.length > 0 && (
+                    <span className="text-xs font-medium text-muted-foreground bg-muted/50 border px-4 py-1.5 rounded">
+                        {t('count', { count: comments?.length || 0 })}
+                    </span>
+                )}
             </div>
 
             {user ? (
@@ -155,14 +164,9 @@ export default function Comments({ page, problemName, contextType }: CommentsPro
                 </div>
             )}
 
-            <div className="space-y-10 pt-4">
-                {tree.length === 0 ? (
-                    <div className="py-20 text-center text-muted-foreground/50 flex flex-col items-center gap-4">
-                        <MessageSquare size={48} className="opacity-10" />
-                        <p className="font-medium">{contextTranslations('noComments')}</p>
-                    </div>
-                ) : (
-                    tree.map(node => (
+            {tree.length > 0 && (
+                <div className="space-y-10 pt-4">
+                    {tree.map(node => (
                         <CommentNodeComponent
                             key={node.id}
                             node={node}
@@ -179,9 +183,9 @@ export default function Comments({ page, problemName, contextType }: CommentsPro
                             onHide={(params) => hideComment.mutate(params)}
                             onVote={(params) => voteComment.mutate(params)}
                         />
-                    ))
-                )}
-            </div>
+                    ))}
+                </div>
+            )}
 
             <CommentDialogs
                 editingComment={editingComment}
