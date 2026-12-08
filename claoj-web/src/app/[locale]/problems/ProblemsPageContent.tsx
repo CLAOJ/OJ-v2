@@ -145,6 +145,28 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
             <aside className="w-full lg:w-80 flex flex-col gap-4 shrink-0">
                 {user && <StreakCalendar username={user.username} />}
 
+                {/* Random Problem Action */}
+                <div className="space-y-2">
+                    <button
+                        onClick={launchRandomProblem}
+                        className="w-full h-9 rounded-md border bg-card hover:bg-muted text-sm font-medium flex items-center justify-center gap-2 transition-colors"
+                    >
+                        <Gamepad2 size={16} />
+                        <span>{t('surpriseMe')}</span>
+                    </button>
+                    {/* v1 shows a "Suggest" tab in the problem list header
+                        for holders of judge.suggest_new_problem. */}
+                    {hasPerm(user, 'judge.suggest_new_problem') && (
+                        <Link
+                            href="/problems/suggest"
+                            className="w-full h-10 rounded-md bg-muted/50 hover:bg-muted border border-dashed text-xs font-medium flex items-center justify-center gap-2 transition-all"
+                        >
+                            <Lightbulb size={16} />
+                            <span>{t('suggestions')}</span>
+                        </Link>
+                    )}
+                </div>
+
                 {/* Advanced Filter Card */}
                 <div className="p-4 rounded-md bg-card border shadow-sm space-y-4">
                     <div className="flex items-center gap-3">
@@ -295,28 +317,6 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
                         >
                             <RefreshCw size={14} /> {t('resetFilters')}
                         </button>
-                    </div>
-
-                    {/* Random Problem Action */}
-                    <div className="pt-6 border-t space-y-2">
-                        <button
-                            onClick={launchRandomProblem}
-                            className="w-full h-9 rounded-md border bg-card hover:bg-muted text-sm font-medium flex items-center justify-center gap-2 transition-colors"
-                        >
-                            <Gamepad2 size={16} />
-                            <span>{t('surpriseMe')}</span>
-                        </button>
-                        {/* v1 shows a "Suggest" tab in the problem list header
-                            for holders of judge.suggest_new_problem. */}
-                        {hasPerm(user, 'judge.suggest_new_problem') && (
-                            <Link
-                                href="/problems/suggest"
-                                className="w-full h-10 rounded-md bg-muted/50 hover:bg-muted border border-dashed text-xs font-medium flex items-center justify-center gap-2 transition-all"
-                            >
-                                <Lightbulb size={16} />
-                                <span>{t('suggestions')}</span>
-                            </Link>
-                        )}
                     </div>
                 </div>
 
