@@ -55,9 +55,12 @@ export function StreakCalendarView({ streak, onDayEnd }: { streak: UserStreak; o
         const id = setInterval(tick, 1000);
         return () => clearInterval(id);
     }, [endsAt]);
+    // Ask for the new day at 0, then every 5 s until it arrives: the browser
+    // clock can run ahead of the server's, which then still sends today.
+    const overdueStep = left <= 0 ? Math.floor(-left / 5000) : -1;
     useEffect(() => {
-        if (left <= 0) onDayEnd();
-    }, [left <= 0]); // eslint-disable-line react-hooks/exhaustive-deps
+        if (overdueStep >= 0) onDayEnd();
+    }, [overdueStep]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const frozen = useMemo(() => new Set(streak.frozen_days), [streak.frozen_days]);
     const max = useMemo(() => {
@@ -147,6 +150,8 @@ export function StreakCalendar({ username }: { username: string }) {
     const { data } = useQuery({
         queryKey,
         queryFn: async () => (await api.get<UserStreak>(`/user/${username}/streak`)).data,
+        // Fresh on every visit: people come back here right after an AC.
+        staleTime: 0,
     });
     if (!data?.solved_counts) return null;
     return <StreakCalendarView streak={data} onDayEnd={() => queryClient.invalidateQueries({ queryKey })} />;

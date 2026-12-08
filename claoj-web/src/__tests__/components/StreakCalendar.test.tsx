@@ -1,5 +1,9 @@
-import { render, screen, fireEvent } from '@testing-library/react';
-import { StreakCalendarView, monthGrid, levelOf } from '@/components/streak/StreakCalendar';
+import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import api from '@/lib/api';
+import { StreakCalendar, StreakCalendarView, monthGrid, levelOf } from '@/components/streak/StreakCalendar';
+
+jest.mock('@/lib/api', () => ({ __esModule: true, default: { get: jest.fn() } }));
 import type { UserStreak } from '@/types';
 
 jest.mock('next-intl', () => ({
@@ -76,5 +80,26 @@ describe('StreakCalendarView', () => {
         render(<StreakCalendarView streak={streak({ day_ends_at: new Date(Date.now() - 1000).toISOString() })} onDayEnd={onDayEnd} />);
         expect(screen.getByText(/00:00:00/)).toBeInTheDocument();
         expect(onDayEnd).toHaveBeenCalled();
+    });
+});
+
+describe('StreakCalendar review fixes', () => {
+    afterEach(() => jest.useRealTimers());
+
+    it('keeps asking for the new day every 5 s while the server still sends the old one', () => {
+        jest.useFakeTimers();
+        const onDayEnd = jest.fn();
+        render(<StreakCalendarView streak={streak({ day_ends_at: new Date(Date.now() - 1000).toISOString() })} onDayEnd={onDayEnd} />);
+        expect(onDayEnd).toHaveBeenCalledTimes(1);
+        act(() => { jest.advanceTimersByTime(5000); });
+        expect(onDayEnd).toHaveBeenCalledTimes(2);
+    });
+
+    it('refetches on mount even when the cached streak is still fresh', async () => {
+        const client = new QueryClient({ defaultOptions: { queries: { staleTime: 5 * 60_000, retry: false } } });
+        client.setQueryData(['user', 'me', 'streak'], streak());
+        (api.get as jest.Mock).mockResolvedValue({ data: streak({ current: 7 }) });
+        render(<QueryClientProvider client={client}><StreakCalendar username="me" /></QueryClientProvider>);
+        await waitFor(() => expect(api.get).toHaveBeenCalledWith('/user/me/streak'));
     });
 });
