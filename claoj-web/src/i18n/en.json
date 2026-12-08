@@ -334,7 +334,6 @@
         "title": "Suggest a new problem",
         "subtitle": "Reviewers will see the suggestion in the queue. It stays hidden until they publish it.",
         "backToQueue": "Back to suggestions",
-        "groupRequired": "Choose a problem group",
         "submit": "Submit suggestion",
         "submitting": "Submitting...",
         "submitFailed": "Could not submit the suggestion. Please try again."

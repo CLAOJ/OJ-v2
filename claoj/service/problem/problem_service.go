@@ -368,6 +368,19 @@ func (s *ProblemService) CreateProblem(req CreateProblemRequest) (*ProblemProfil
 		if err := checkSuggesterExists(tx, req.SuggesterID); err != nil {
 			return err
 		}
+		// No group chosen: fall back to the general practice group.
+		groupQ := tx.Model(&models.ProblemGroup{}).Where("id = ?", req.GroupID)
+		if req.GroupID == 0 {
+			groupQ = tx.Model(&models.ProblemGroup{}).Where("name = ?", DefaultGroupName)
+		}
+		var group models.ProblemGroup
+		if err := groupQ.First(&group).Error; err != nil {
+			if err == gorm.ErrRecordNotFound {
+				return ErrInvalidGroup
+			}
+			return err
+		}
+		problem.GroupID = group.ID
 		if err := tx.Create(&problem).Error; err != nil {
 			return err
 		}
@@ -375,6 +388,9 @@ func (s *ProblemService) CreateProblem(req CreateProblemRequest) (*ProblemProfil
 			var types []models.ProblemType
 			tx.Where("id IN ?", req.TypeIDs).Find(&types)
 			tx.Model(&problem).Association("Types").Append(&types)
+		}
+		if err := ensureProblemType(tx, &problem); err != nil {
+			return err
 		}
 		if len(req.AllowedLangIDs) > 0 {
 			var langs []models.Language
@@ -525,6 +541,9 @@ func (s *ProblemService) UpdateProblem(req UpdateProblemRequest) (*ProblemProfil
 		}
 
 		if err := relations.Sync[models.ProblemType](tx, &problem, "Types", req.TypeIDs, req.AddTypeIDs, req.RemoveTypeIDs); err != nil {
+			return err
+		}
+		if err := ensureProblemType(tx, &problem); err != nil {
 			return err
 		}
 		if err := relations.Sync[models.Profile](tx, &problem, "Authors", req.AuthorIDs, req.AddAuthorIDs, req.RemoveAuthorIDs); err != nil {
@@ -848,6 +867,27 @@ func getProfileIDs(profiles []models.Profile) []uint {
 		ids[i] = p.ID
 	}
 	return ids
+}
+
+// DefaultGroupName is the group a new problem gets when none is chosen.
+const DefaultGroupName = "Luyện tập"
+
+// ensureProblemType gives a problem with no types the "uncategorized" type
+// (Chưa phân loại), so every problem shows up under some type. It does
+// nothing if that type does not exist.
+func ensureProblemType(tx *gorm.DB, p *models.Problem) error {
+	var n int64
+	if err := tx.Table("judge_problem_types").Where("problem_id = ?", p.ID).Count(&n).Error; err != nil || n > 0 {
+		return err
+	}
+	var t models.ProblemType
+	if err := tx.Where("name = ?", "uncategorized").First(&t).Error; err != nil {
+		if err == gorm.ErrRecordNotFound {
+			return nil
+		}
+		return err
+	}
+	return tx.Model(p).Association("Types").Append(&t)
 }
 
 func getTypeIDs(types []models.ProblemType) []uint {

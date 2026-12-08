@@ -504,6 +504,50 @@ func (s *ProblemServiceTestSuite) TestUpdateProblem_GroupID() {
 	s.ErrorIs(err, ErrInvalidGroup)
 }
 
+func (s *ProblemServiceTestSuite) TestProblemWithoutTypes_GetsUncategorized() {
+	g := s.createTestGroup("gu")
+	unc := s.createTestType("uncategorized")
+	other := s.createTestType("dp")
+
+	_, err := s.service.CreateProblem(CreateProblemRequest{
+		Code: "UNC1", Name: "U", Description: "body", Points: 1, TimeLimit: 1, MemoryLimit: 1024, GroupID: g.ID,
+	})
+	s.Require().NoError(err)
+	got, _ := s.service.GetProblem(GetProblemRequest{ProblemCode: "UNC1"})
+	s.Equal([]uint{unc.ID}, got.TypeIDs)
+
+	// Picking a real type leaves just that one; clearing all falls back again.
+	ids := []uint{other.ID}
+	_, err = s.service.UpdateProblem(UpdateProblemRequest{ProblemCode: "UNC1", TypeIDs: &ids})
+	s.Require().NoError(err)
+	got, _ = s.service.GetProblem(GetProblemRequest{ProblemCode: "UNC1"})
+	s.Equal([]uint{other.ID}, got.TypeIDs)
+
+	empty := []uint{}
+	_, err = s.service.UpdateProblem(UpdateProblemRequest{ProblemCode: "UNC1", TypeIDs: &empty})
+	s.Require().NoError(err)
+	got, _ = s.service.GetProblem(GetProblemRequest{ProblemCode: "UNC1"})
+	s.Equal([]uint{unc.ID}, got.TypeIDs)
+
+	_, err = s.service.CreateProblem(CreateProblemRequest{
+		Code: "UNC2", Name: "U", Description: "body", Points: 1, TimeLimit: 1, MemoryLimit: 1024, GroupID: 98765,
+	})
+	s.ErrorIs(err, ErrInvalidGroup)
+
+	// No group chosen: falls back to the default group, an error if it is gone.
+	_, err = s.service.CreateProblem(CreateProblemRequest{
+		Code: "UNC3", Name: "U", Description: "body", Points: 1, TimeLimit: 1, MemoryLimit: 1024,
+	})
+	s.ErrorIs(err, ErrInvalidGroup)
+	def := s.createTestGroup(DefaultGroupName)
+	_, err = s.service.CreateProblem(CreateProblemRequest{
+		Code: "UNC3", Name: "U", Description: "body", Points: 1, TimeLimit: 1, MemoryLimit: 1024,
+	})
+	s.Require().NoError(err)
+	got, _ = s.service.GetProblem(GetProblemRequest{ProblemCode: "UNC3"})
+	s.Equal(def.ID, got.GroupID)
+}
+
 func (s *ProblemServiceTestSuite) TestListProblems_FiltersAndCountsFilteredTotal() {
 	g1 := s.createTestGroup("ga")
 	g2 := s.createTestGroup("gb")

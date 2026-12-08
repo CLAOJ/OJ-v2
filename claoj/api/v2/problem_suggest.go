@@ -23,7 +23,7 @@ type SuggestProblemRequest struct {
 	Partial                *bool   `json:"partial"`
 	TimeLimit              float64 `json:"time_limit" binding:"required"`
 	MemoryLimit            uint    `json:"memory_limit" binding:"required"`
-	GroupID                uint    `json:"group_id" binding:"required"`
+	GroupID                uint    `json:"group_id"` // 0 = default group (Luyện tập)
 	TypeIDs                []uint  `json:"type_ids"`
 	Source                 string  `json:"source"`
 	TestcaseVisibilityMode string  `json:"testcase_visibility_mode"`
@@ -106,7 +106,8 @@ func SuggestProblemCreate(c *gin.Context) {
 	})
 	if err != nil {
 		if errors.Is(err, problem.ErrInvalidVisibilityMode) || errors.Is(err, problem.ErrFieldTooLong) ||
-			errors.Is(err, problem.ErrInvalidSuggester) || errors.Is(err, relations.ErrUnknownID) {
+			errors.Is(err, problem.ErrInvalidSuggester) || errors.Is(err, problem.ErrInvalidGroup) ||
+			errors.Is(err, relations.ErrUnknownID) {
 			c.JSON(http.StatusBadRequest, apiUserError(err.Error()))
 			return
 		}

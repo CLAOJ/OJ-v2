@@ -334,7 +334,6 @@
         "title": "Đề xuất bài tập mới",
         "subtitle": "Người duyệt sẽ thấy đề xuất trong hàng đợi. Bài vẫn ẩn cho đến khi được duyệt.",
         "backToQueue": "Quay lại danh sách đề xuất",
-        "groupRequired": "Hãy chọn nhóm bài tập",
         "submit": "Gửi đề xuất",
         "submitting": "Đang gửi...",
         "submitFailed": "Không thể gửi đề xuất. Vui lòng thử lại."

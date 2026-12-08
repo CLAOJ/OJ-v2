@@ -119,7 +119,7 @@ type adminProblemCreateInput struct {
 	IsPublic                       bool       `json:"is_public"`
 	TimeLimit                      float64    `json:"time_limit" binding:"required"`
 	MemoryLimit                    uint       `json:"memory_limit" binding:"required"`
-	GroupID                        uint       `json:"group_id"`
+	GroupID                        uint       `json:"group_id"` // 0 = default group (Luyện tập)
 	TypeIDs                        []uint     `json:"type_ids"`
 	AuthorIDs                      []uint     `json:"author_ids"`
 	CuratorIDs                     []uint     `json:"curator_ids"`
@@ -228,7 +228,7 @@ func createProblemFromInput(c *gin.Context, input adminProblemCreateInput, org *
 			return
 		}
 		if errors.Is(err, problem.ErrInvalidVisibilityMode) || errors.Is(err, problem.ErrInvalidLicense) ||
-			errors.Is(err, problem.ErrInvalidPdfURL) ||
+			errors.Is(err, problem.ErrInvalidPdfURL) || errors.Is(err, problem.ErrInvalidGroup) ||
 			errors.Is(err, problem.ErrInvalidSuggester) || errors.Is(err, problem.ErrFieldTooLong) ||
 			errors.Is(err, relations.ErrUnknownID) {
 			c.JSON(http.StatusBadRequest, apiClientError(err))

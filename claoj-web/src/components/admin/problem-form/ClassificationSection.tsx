@@ -40,6 +40,7 @@ export function ClassificationSection({
                 <label htmlFor="problem-group" className="text-sm font-medium text-muted-foreground block mb-2">
                     {tProblems('problemGroup')}
                 </label>
+                {/* Empty = the API puts the problem in the default group (Luyện tập). */}
                 <select
                     id="problem-group"
                     className="w-full px-3 py-2 rounded-lg bg-card border focus:ring-2 focus:ring-primary/20 outline-none"

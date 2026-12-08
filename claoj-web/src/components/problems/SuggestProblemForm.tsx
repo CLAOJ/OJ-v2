@@ -36,7 +36,7 @@ export default function SuggestProblemForm() {
     const [submitError, setSubmitError] = useState<string | null>(null);
     const [description, setDescription] = useState('');
 
-    const { register, handleSubmit, watch, setValue, setError, formState: { errors } } = useForm<ProblemFormData>({
+    const { register, handleSubmit, watch, setValue, formState: { errors } } = useForm<ProblemFormData>({
         defaultValues: {
             code: '',
             name: '',
@@ -77,10 +77,6 @@ export default function SuggestProblemForm() {
 
     const submit = (data: ProblemFormData) => {
         setSubmitError(null);
-        if (!data.group_id) {
-            setError('group_id', { message: t('groupRequired') });
-            return;
-        }
         createMutation.mutate(data);
     };
 
@@ -130,7 +126,6 @@ export default function SuggestProblemForm() {
                 onGroupChange={(groupId) => setValue('group_id', groupId)}
                 onTypeToggle={handleTypeToggle}
             />
-            {errors.group_id && <p className="text-destructive text-xs">{errors.group_id.message}</p>}
 
             <div className="bg-card rounded-md border p-6 space-y-4">
                 <div>
