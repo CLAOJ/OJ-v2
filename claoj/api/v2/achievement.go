@@ -130,12 +130,11 @@ func buildAchievementItem(a *models.Achievement, row *models.UserAchievement, pr
 			countByLevel[i] = holders[i]
 		}
 	}
+	// The share and count for the level the user holds (level I while locked),
+	// so a card never says 0 users have the badge its owner has.
 	rarityIndex := 0
-	if len(levels) > 0 {
-		rarityIndex = level
-		if rarityIndex > len(levels)-1 {
-			rarityIndex = len(levels) - 1
-		}
+	if len(levels) > 0 && level > 1 {
+		rarityIndex = min(level, len(levels)) - 1
 	}
 	rarity := 0.0
 	count := 0
