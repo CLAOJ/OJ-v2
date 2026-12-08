@@ -135,7 +135,7 @@ describe('AiTab with a review-format ai.json', () => {
         expect(screen.getByText('Matches the generated reference on A')).toBeInTheDocument();
         expect(screen.getByText('AI')).toBeInTheDocument();
         const evidenceItem = screen.getByText('Matches the generated reference on A').closest('li') as HTMLElement;
-        expect(within(evidenceItem).getByRole('link', { name: '#9001' })).toHaveAttribute('href', '/submission/9001');
+        expect(within(evidenceItem).getByRole('link', { name: '#9001' })).toHaveAttribute('href', '/admin/submissions/9001');
 
         // Facts.
         expect(screen.getByRole('link', { name: '2 submissions' })).toHaveAttribute(
@@ -149,13 +149,13 @@ describe('AiTab with a review-format ai.json', () => {
         // Earlier match links to the other submission.
         expect(screen.getByText('93%')).toBeInTheDocument();
         expect(screen.getByText('other submission is earlier')).toBeInTheDocument();
-        expect(container.querySelector('a[href="/submission/8842"]')).toHaveTextContent('#8842');
+        expect(container.querySelector('a[href="/admin/submissions/8842"]')).toHaveTextContent('#8842');
 
         // AI-reference match is text only: no link to its other submission ID.
         expect(screen.getByText('88%')).toBeInTheDocument();
         // An AI-reference match has no earlier/later direction.
         expect(screen.queryByText('other submission is later')).not.toBeInTheDocument();
-        expect(container.querySelector('a[href="/submission/0"]')).toBeNull();
+        expect(container.querySelector('a[href="/admin/submissions/0"]')).toBeNull();
         expect(screen.getByText('ai_reference')).toBeInTheDocument();
     });
 

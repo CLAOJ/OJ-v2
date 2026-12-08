@@ -44,9 +44,9 @@ describe('EvidenceList', () => {
         const { container } = render(<EvidenceList evidence={evidence} />);
         const links = [...container.querySelectorAll('a')];
         expect(links.map(a => a.getAttribute('href'))).toEqual([
-            '/submission/101',
-            '/submission/102',
-            '/submission/103',
+            '/admin/submissions/101',
+            '/admin/submissions/102',
+            '/admin/submissions/103',
         ]);
         expect(screen.getByRole('link', { name: '#101' })).toHaveAttribute('target', '_blank');
     });
