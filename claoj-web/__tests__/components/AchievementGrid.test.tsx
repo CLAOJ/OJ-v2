@@ -28,9 +28,24 @@ describe('AchievementGrid', () => {
         expect(screen.getByText(/rarity:/)).toBeInTheDocument();
     });
 
-    it('shows other viewers level I\'s requirement on a locked badge', () => {
-        render(<AchievementGrid items={[solver({ level: 0, unlocked_at: null, value: 3, next_threshold: 10 })]} hiddenRemaining={0} isOwner={false} />);
-        expect(screen.getByText('levelNeeds:{"level":"I","n":10}')).toBeInTheDocument();
-        expect(screen.queryByText(/progress:/)).not.toBeInTheDocument();
+    it('hides badges the user does not have from other viewers, and the hidden count', () => {
+        const locked = solver({ key: 'bitmask', name: 'Bitmask', level: 0, unlocked_at: null, value: 2, next_threshold: 5 });
+        render(<AchievementGrid items={[solver(), locked]} hiddenRemaining={3} isOwner={false} />);
+        expect(screen.getByText('Solver')).toBeInTheDocument();
+        expect(screen.queryByText('Bitmask')).not.toBeInTheDocument();
+        expect(screen.queryByText(/hiddenRemaining/)).not.toBeInTheDocument();
+    });
+
+    it('still shows the owner their locked badges greyed, and the hidden count', () => {
+        const locked = solver({ key: 'bitmask', name: 'Bitmask', level: 0, unlocked_at: null, value: 2, next_threshold: 5 });
+        render(<AchievementGrid items={[solver(), locked]} hiddenRemaining={3} isOwner />);
+        expect(screen.getByText('Bitmask')).toBeInTheDocument();
+        expect(screen.getByText('progress:{"value":2,"next":5}')).toBeInTheDocument();
+        expect(screen.getByText(/hiddenRemaining/)).toBeInTheDocument();
+    });
+
+    it('says nothing is unlocked when another viewer finds only locked badges', () => {
+        render(<AchievementGrid items={[solver({ level: 0, unlocked_at: null })]} hiddenRemaining={0} isOwner={false} />);
+        expect(screen.getByText('noneUnlocked')).toBeInTheDocument();
     });
 });

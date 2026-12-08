@@ -11,11 +11,12 @@ function levelLabel(item: AchievementItem): string {
     return toRoman(item.level || 1);
 }
 
-/** Badge grid: unlocked in colour, locked greyed. The owner sees their progress
- *  toward the next level; everyone else sees what the held level (level I while
- *  locked) takes, since another user's progress means little to them. */
-export function AchievementGrid({ items, hiddenRemaining, newKeys = [], isOwner = false }: { items: AchievementItem[]; hiddenRemaining: number; newKeys?: string[]; isOwner?: boolean }) {
+/** Badge grid. The owner sees every badge (locked ones greyed) with progress
+ *  toward the next level; everyone else sees only the badges the user has,
+ *  each with what its level takes. */
+export function AchievementGrid({ items: all, hiddenRemaining, newKeys = [], isOwner = false }: { items: AchievementItem[]; hiddenRemaining: number; newKeys?: string[]; isOwner?: boolean }) {
     const t = useTranslations('achievements');
+    const items = isOwner ? all : all.filter((item) => item.level > 0);
 
     return (
         <div className="space-y-4">
@@ -98,7 +99,7 @@ export function AchievementGrid({ items, hiddenRemaining, newKeys = [], isOwner 
                     })}
                 </div>
             )}
-            {hiddenRemaining > 0 && (
+            {isOwner && hiddenRemaining > 0 && (
                 <p className="text-sm text-muted-foreground border border-dashed rounded-md bg-muted/20 px-3 py-2">
                     🔒 {t('hiddenRemaining', { n: hiddenRemaining })}
                 </p>
