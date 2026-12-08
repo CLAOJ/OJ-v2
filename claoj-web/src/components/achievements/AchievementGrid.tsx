@@ -11,9 +11,10 @@ function levelLabel(item: AchievementItem): string {
     return toRoman(item.level || 1);
 }
 
-/** Badge grid: unlocked in colour, locked greyed. Levelled badges always show
- *  their count: toward the next level, or the count alone at the top level. */
-export function AchievementGrid({ items, hiddenRemaining, newKeys = [] }: { items: AchievementItem[]; hiddenRemaining: number; newKeys?: string[] }) {
+/** Badge grid: unlocked in colour, locked greyed. The owner sees their progress
+ *  toward the next level; everyone else sees what the held level (level I while
+ *  locked) takes, since another user's progress means little to them. */
+export function AchievementGrid({ items, hiddenRemaining, newKeys = [], isOwner = false }: { items: AchievementItem[]; hiddenRemaining: number; newKeys?: string[]; isOwner?: boolean }) {
     const t = useTranslations('achievements');
 
     return (
@@ -68,7 +69,12 @@ export function AchievementGrid({ items, hiddenRemaining, newKeys = [] }: { item
                                         )}
                                     </div>
                                     <p className="text-xs text-muted-foreground">{item.description}</p>
-                                    {(levelled || !unlocked) && (next != null || maxed) && (
+                                    {!isOwner && levelled && (
+                                        <p className="text-[11px] text-muted-foreground tabular-nums">
+                                            {t('levelNeeds', { level: toRoman(item.level || 1), n: item.levels[Math.max(item.level, 1) - 1] })}
+                                        </p>
+                                    )}
+                                    {isOwner && (levelled || !unlocked) && (next != null || maxed) && (
                                         <div className="space-y-1">
                                             <div className="h-1.5 rounded-full bg-muted overflow-hidden">
                                                 <div

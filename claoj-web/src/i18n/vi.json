@@ -806,6 +806,7 @@
     "new": "Mới",
     "tab": "Thành tựu",
     "rarity": "{pct} ({n}) người dùng CLAOJ đã đạt",
+    "levelNeeds": "Cấp {level}: đạt {n}",
     "hiddenRemaining": "Còn {n} thành tựu ẩn - chi tiết sẽ hiện khi mở khóa",
     "progress": "{value} / {next}",
     "maxed": "{value} · cấp tối đa",
