@@ -41,8 +41,6 @@ export function StreakCalendarView({ streak, onDayEnd }: { streak: UserStreak; o
     const t = useTranslations('StreakCalendar');
     const locale = useLocale();
     const todayMonth = monthIndex(streak.today);
-    const solvedDays = Object.keys(streak.solved_counts);
-    const firstMonth = solvedDays.length ? Math.min(todayMonth, ...solvedDays.map(monthIndex)) : todayMonth;
     const [shown, setShown] = useState(todayMonth);
     const year = Math.floor(shown / 12);
     const month = shown % 12;
@@ -82,9 +80,9 @@ export function StreakCalendarView({ streak, onDayEnd }: { streak: UserStreak; o
                     <h3 className="text-xs font-semibold text-primary capitalize truncate">{heading}</h3>
                 </div>
                 <div className="flex items-center gap-1">
-                    <button type="button" aria-label={t('prevMonth')} disabled={shown <= firstMonth}
+                    <button type="button" aria-label={t('prevMonth')}
                         onClick={() => setShown(shown - 1)}
-                        className="p-1 rounded hover:bg-muted disabled:opacity-30 disabled:pointer-events-none">
+                        className="p-1 rounded hover:bg-muted">
                         <ChevronLeft size={16} />
                     </button>
                     <button type="button" aria-label={t('nextMonth')} disabled={shown >= todayMonth}

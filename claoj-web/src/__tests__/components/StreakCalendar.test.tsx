@@ -58,20 +58,29 @@ describe('StreakCalendarView', () => {
         expect(screen.getByText(/\d{2}:\d{2}:\d{2}/)).toBeInTheDocument();
     });
 
-    it('goes back to earlier months, down to the first solve, and not past today', () => {
-        render(<StreakCalendarView streak={streak()} onDayEnd={jest.fn()} />);
+    it('goes back freely even with no solves, showing empty months, but not past today', () => {
+        render(<StreakCalendarView streak={streak({ solved_counts: {}, frozen_days: [] })} onDayEnd={jest.fn()} />);
         const prev = screen.getByRole('button', { name: 'prevMonth' });
         const next = screen.getByRole('button', { name: 'nextMonth' });
         expect(screen.getByRole('heading')).toHaveTextContent('December 2026');
+        expect(prev).not.toBeDisabled();
         expect(next).toBeDisabled();
 
         fireEvent.click(prev);
-        expect(screen.getByRole('heading')).toHaveTextContent('November 2026');
-        expect(next).not.toBeDisabled();
+        fireEvent.click(prev);
+        expect(screen.getByRole('heading')).toHaveTextContent('October 2026');
+        expect(prev).not.toBeDisabled();
+        expect(screen.getByTestId('day-10')).toHaveAttribute('data-level', '0');
 
-        for (let i = 0; i < 17; i++) fireEvent.click(prev); // back to June 2025
+        fireEvent.click(next);
+        expect(screen.getByRole('heading')).toHaveTextContent('November 2026');
+    });
+
+    it('shows past solves when going back', () => {
+        render(<StreakCalendarView streak={streak()} onDayEnd={jest.fn()} />);
+        const prev = screen.getByRole('button', { name: 'prevMonth' });
+        for (let i = 0; i < 18; i++) fireEvent.click(prev); // back to June 2025
         expect(screen.getByRole('heading')).toHaveTextContent('June 2025');
-        expect(prev).toBeDisabled();
         expect(screen.getByTestId('day-10')).toHaveAttribute('data-level', '4');
     });
 

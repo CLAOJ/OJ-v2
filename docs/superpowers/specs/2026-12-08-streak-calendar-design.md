@@ -22,7 +22,8 @@ showing their own streak:
   streak's own rule), using the heatmap's colours and level formula
   (`ceil(count / max * 4)`, max over the shown month). Frozen days show ❄,
   today is outlined, and hovering a day shows "N bài mới".
-- History: arrows go back month by month to the user's first solve, so earlier
+- History: the previous-month arrow goes back without limit, like a normal
+  calendar (months with no solves show empty), so earlier
   streaks show as runs of shaded days. Frozen days are kept for the last 12
   months (the streak replay's existing window), so older months show solves
   only. The next-month arrow is disabled on the current month.
