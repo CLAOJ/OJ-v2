@@ -42,7 +42,7 @@ import {
     PanelRightClose,
     PanelRightOpen,
     Maximize2,
-    Minimize2,
+    Columns3,
 } from 'lucide-react';
 import { cn, formatMemoryLimit, formatPts } from '@/lib/utils';
 import { useSearchParams } from 'next/navigation';
@@ -622,7 +622,7 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                                 inFocus ? 'border-primary bg-primary text-primary-foreground' : 'bg-card hover:border-primary hover:text-primary'
                             )}
                         >
-                            {inFocus ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
+                            {inFocus ? <Columns3 size={15} /> : <Maximize2 size={15} />}
                             {inFocus ? t('layout.exitFocus') : t('layout.focus')}
                         </button>
                     </div>
