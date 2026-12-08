@@ -307,6 +307,8 @@
     "details": "Details",
     "ioMethod": "IO Method",
     "standardConsole": "Standard Console",
+    "fileIoInput": "Input file",
+    "fileIoOutput": "Output file",
     "timeLimit": "Time Limit",
     "memoryLimit": "Memory Limit",
     "acRateAria": "Accepted submission rate",

@@ -181,9 +181,35 @@ func SetGrading(code string, g Grading) error {
 	for key, v := range k {
 		init[key] = v
 	}
+	// v1 ProblemDataCompiler: grader_args io_method "file" becomes file_io. Only
+	// an explicit io_method changes it, so init.yml files that carry file_io
+	// without it in grader_args keep theirs.
+	if io, set := fileIO(g.GraderArgs); set {
+		delete(init, "file_io")
+		if io != nil {
+			init["file_io"] = io
+		}
+	}
 	raw, err := yaml.Marshal(init)
 	if err != nil {
 		return err
 	}
 	return writeFileAtomic(filepath.Join(dir, "init.yml"), raw)
+}
+
+// fileIO reads io_method from grader_args: set is false when it is absent (or
+// the args are not JSON), io is nil when it is anything but "file".
+func fileIO(graderArgs string) (io map[string]any, set bool) {
+	var ga struct {
+		IOMethod *string `json:"io_method"`
+		Input    string  `json:"io_input_file"`
+		Output   string  `json:"io_output_file"`
+	}
+	if json.Unmarshal([]byte(graderArgs), &ga) != nil || ga.IOMethod == nil {
+		return nil, false
+	}
+	if *ga.IOMethod != "file" {
+		return nil, true
+	}
+	return map[string]any{"input": ga.Input, "output": ga.Output}, true
 }

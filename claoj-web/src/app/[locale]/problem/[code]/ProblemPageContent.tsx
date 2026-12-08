@@ -288,7 +288,15 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                                 <Monitor size={14} className="text-muted-foreground" />
                                 <span>{t('ioMethod')}</span>
                             </div>
-                            <span className="text-sm font-medium">{t('standardConsole')}</span>
+                            {problem.file_io ? (
+                                <span className="text-sm font-medium font-mono break-all">
+                                    {t('fileIoInput')}: {problem.file_io.input}
+                                    <br />
+                                    {t('fileIoOutput')}: {problem.file_io.output}
+                                </span>
+                            ) : (
+                                <span className="text-sm font-medium">{t('standardConsole')}</span>
+                            )}
                         </div>
 
                         <div className="flex flex-col gap-1.5">

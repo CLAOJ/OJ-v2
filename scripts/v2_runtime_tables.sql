@@ -193,3 +193,11 @@ CREATE TABLE IF NOT EXISTS profile_avatar (
   updated_at DATETIME(6) NOT NULL,
   PRIMARY KEY (profile_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------
+-- judge_ticket: v2 lets a ticket have no linked item (the related problem
+-- is optional), stored as content_type_id = 0 / object_id = 0. Django's FK
+-- to django_content_type rejected that ("failed to create ticket").
+-- ---------------------------------------------------------------------
+ALTER TABLE judge_ticket
+  DROP FOREIGN KEY IF EXISTS judge_ticket_content_type_id_376ebcf9_fk_django_content_type_id;

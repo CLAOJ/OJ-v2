@@ -64,8 +64,8 @@ function CreateTicketForm() {
         queryKey: ['problems-search', problemSearch],
         queryFn: async () => {
             if (!problemSearch) return [];
-            const res = await api.get<{ items: Problem[] }>(`/problems?search=${problemSearch}&page_size=5`);
-            return res.data.items;
+            const res = await api.get<{ data: Problem[] }>(`/problems?search=${encodeURIComponent(problemSearch)}&page_size=5`);
+            return res.data.data;
         },
         enabled: !!problemSearch
     });
