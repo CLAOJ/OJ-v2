@@ -16,7 +16,9 @@ export default function RandomProblemPage() {
     useEffect(() => {
         randomProblemApi.getRandomProblem()
             .then((res) => {
-                router.push(`/problem/${res.data.code}`);
+                // replace, not push: Back must return to where the user was,
+                // not to this page, which would roll a new random problem.
+                router.replace(`/problem/${res.data.code}`);
             })
             .catch((err) => {
                 setError(t('randomLoadFailed'));

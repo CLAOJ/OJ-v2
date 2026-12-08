@@ -9,7 +9,7 @@ import { StreakCalendar } from '@/components/streak/StreakCalendar';
 import { hasPerm } from '@/lib/permissions';
 import { buildProblemListParams, addProblemType, removeProblemType, defaultProblemListParams, DEFAULT_PROBLEM_PAGE_SIZE, TRENDING_LIMIT } from '@/lib/problemFilters';
 import { Skeleton } from '@/components/ui/Skeleton';
-import { Link, useRouter } from '@/navigation';
+import { Link } from '@/navigation';
 import { useState } from 'react';
 import { useDebounce } from '@/hooks/useDebounce';
 import {
@@ -43,7 +43,6 @@ const POINTS_MAX = 100;
 export default function ProblemsPageContent({ initial = {} }: { initial?: ProblemsInitialData }) {
     const t = useTranslations('Problems');
     const tCommon = useTranslations('Common');
-    const router = useRouter();
     const { user } = useAuth();
     const [search, setSearch] = useState('');
     const [status, setStatus] = useState<string>('all');
@@ -118,15 +117,6 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
         initialData: initial.hot,
     });
 
-    const launchRandomProblem = async () => {
-        try {
-            const res = await api.get<{ code: string }>('/problems/random');
-            router.push(`/problem/${res.data.code}`);
-        } catch (err) {
-            // Failed to launch random problem - user will see error state
-        }
-    };
-
     const resetFilters = () => {
         setSearch('');
         setStatus('all');
@@ -156,8 +146,8 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
 
                 {/* Random Problem Action */}
                 <div className="space-y-2">
-                    <button
-                        onClick={launchRandomProblem}
+                    <Link
+                        href="/problems/random"
                         className="w-full py-2 rounded-md border bg-card hover:bg-muted text-sm font-medium flex flex-col items-center justify-center transition-colors"
                     >
                         <span className="flex items-center gap-2">
@@ -165,7 +155,7 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
                             {t('surpriseMe')}
                         </span>
                         <span className="text-xs font-normal text-muted-foreground">{t('surpriseMeHint')}</span>
-                    </button>
+                    </Link>
                     {/* v1 shows a "Suggest" tab in the problem list header
                         for holders of judge.suggest_new_problem. */}
                     {hasPerm(user, 'judge.suggest_new_problem') && (
