@@ -158,20 +158,26 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
                 <div className="space-y-2">
                     <button
                         onClick={launchRandomProblem}
-                        className="w-full h-9 rounded-md border bg-card hover:bg-muted text-sm font-medium flex items-center justify-center gap-2 transition-colors"
+                        className="w-full py-2 rounded-md border bg-card hover:bg-muted text-sm font-medium flex flex-col items-center justify-center transition-colors"
                     >
-                        <Gamepad2 size={16} />
-                        <span>{t('surpriseMe')}</span>
+                        <span className="flex items-center gap-2">
+                            <Gamepad2 size={16} />
+                            {t('surpriseMe')}
+                        </span>
+                        <span className="text-xs font-normal text-muted-foreground">{t('surpriseMeHint')}</span>
                     </button>
                     {/* v1 shows a "Suggest" tab in the problem list header
                         for holders of judge.suggest_new_problem. */}
                     {hasPerm(user, 'judge.suggest_new_problem') && (
                         <Link
                             href="/problems/suggest"
-                            className="w-full h-10 rounded-md bg-muted/50 hover:bg-muted border border-dashed text-xs font-medium flex items-center justify-center gap-2 transition-all"
+                            className="w-full py-2 rounded-md bg-muted/50 hover:bg-muted border border-dashed text-sm font-medium flex flex-col items-center justify-center transition-all"
                         >
-                            <Lightbulb size={16} />
-                            <span>{t('suggestions')}</span>
+                            <span className="flex items-center gap-2">
+                                <Lightbulb size={16} />
+                                {t('suggestions')}
+                            </span>
+                            <span className="text-xs font-normal text-muted-foreground">{t('suggestionsHint')}</span>
                         </Link>
                     )}
                 </div>
