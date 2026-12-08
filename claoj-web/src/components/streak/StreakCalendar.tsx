@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarDays, ChevronLeft, ChevronRight, Trophy } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
 import api from '@/lib/api';
 import { cn } from '@/lib/utils';
 import type { UserStreak } from '@/types';
@@ -133,9 +133,7 @@ export function StreakCalendarView({ streak, onDayEnd }: { streak: UserStreak; o
                 </div>
                 <div className="rounded-md bg-muted/40 py-2">
                     <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{t('best')}</p>
-                    <p className="text-sm font-bold inline-flex items-center gap-1">
-                        <Trophy size={16} className="text-yellow-500" aria-hidden />{t('days', { n: streak.longest })}
-                    </p>
+                    <p className="text-sm font-bold">🏆 {t('days', { n: streak.longest })}</p>
                 </div>
             </div>
             <p className="text-xs text-muted-foreground text-center">{t('rule')}</p>
