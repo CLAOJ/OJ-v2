@@ -2249,6 +2249,8 @@ export interface AchievementItem {
     next_threshold: number | null;
     rarity: number;
     rarity_by_level: number[];
+    holders: number;
+    holders_by_level: number[];
     hidden: boolean;
 }
 

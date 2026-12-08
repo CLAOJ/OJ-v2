@@ -2,7 +2,6 @@ package v2
 
 import (
 	"encoding/json"
-	"math"
 	"net/http"
 	"strconv"
 	"strings"
@@ -54,23 +53,27 @@ func percent(holders, denominator int) float64 {
 	if denominator <= 0 {
 		return 0
 	}
-	return math.Round(float64(holders)*1000/float64(denominator)) / 10
+	// Unrounded: the web rounds for display, and rounding here turned one
+	// holder among thousands into 0.
+	return float64(holders) * 100 / float64(denominator)
 }
 
 type achievementItem struct {
-	Key           string     `json:"key"`
-	Name          string     `json:"name"`
-	Description   string     `json:"description"`
-	Icon          string     `json:"icon"`
-	Colour        string     `json:"colour"`
-	Levels        []int      `json:"levels"`
-	Level         int        `json:"level"`
-	UnlockedAt    *time.Time `json:"unlocked_at"`
-	Value         int        `json:"value"`
-	NextThreshold *int       `json:"next_threshold"`
-	Rarity        float64    `json:"rarity"`
-	RarityByLevel []float64  `json:"rarity_by_level"`
-	Hidden        bool       `json:"hidden"`
+	Key            string     `json:"key"`
+	Name           string     `json:"name"`
+	Description    string     `json:"description"`
+	Icon           string     `json:"icon"`
+	Colour         string     `json:"colour"`
+	Levels         []int      `json:"levels"`
+	Level          int        `json:"level"`
+	UnlockedAt     *time.Time `json:"unlocked_at"`
+	Value          int        `json:"value"`
+	NextThreshold  *int       `json:"next_threshold"`
+	Rarity         float64    `json:"rarity"`
+	RarityByLevel  []float64  `json:"rarity_by_level"`
+	Holders        int        `json:"holders"`
+	HoldersByLevel []int      `json:"holders_by_level"`
+	Hidden         bool       `json:"hidden"`
 }
 
 func achievementRow(profileID, achievementID uint) (*models.UserAchievement, error) {
@@ -117,12 +120,14 @@ func buildAchievementItem(a *models.Achievement, row *models.UserAchievement, pr
 
 	holders := parseHolders(a.Holders)
 	byLevel := make([]float64, len(levels))
+	countByLevel := make([]int, len(levels))
 	if len(byLevel) == 0 {
 		byLevel = []float64{}
 	}
 	for i := range byLevel {
 		if i < len(holders) {
 			byLevel[i] = percent(holders[i], denominator)
+			countByLevel[i] = holders[i]
 		}
 	}
 	rarityIndex := 0
@@ -133,28 +138,33 @@ func buildAchievementItem(a *models.Achievement, row *models.UserAchievement, pr
 		}
 	}
 	rarity := 0.0
+	count := 0
 	if len(byLevel) == 0 {
 		if len(holders) > 0 {
 			rarity = percent(holders[0], denominator)
+			count = holders[0]
 		}
 	} else {
 		rarity = byLevel[rarityIndex]
+		count = countByLevel[rarityIndex]
 	}
 
 	return achievementItem{
-		Key:           a.Key,
-		Name:          achievementName(a, locale),
-		Description:   achievementDescription(a, locale),
-		Icon:          a.Icon,
-		Colour:        a.Colour,
-		Levels:        levels,
-		Level:         level,
-		UnlockedAt:    unlockedAt,
-		Value:         value,
-		NextThreshold: next,
-		Rarity:        rarity,
-		RarityByLevel: byLevel,
-		Hidden:        a.Hidden,
+		Key:            a.Key,
+		Name:           achievementName(a, locale),
+		Description:    achievementDescription(a, locale),
+		Icon:           a.Icon,
+		Colour:         a.Colour,
+		Levels:         levels,
+		Level:          level,
+		UnlockedAt:     unlockedAt,
+		Value:          value,
+		NextThreshold:  next,
+		Rarity:         rarity,
+		RarityByLevel:  byLevel,
+		Holders:        count,
+		HoldersByLevel: countByLevel,
+		Hidden:         a.Hidden,
 	}, nil
 }
 

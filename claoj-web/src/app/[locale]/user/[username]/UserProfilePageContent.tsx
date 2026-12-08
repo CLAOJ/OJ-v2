@@ -334,8 +334,8 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
                 </div>
             </aside>
 
-            {/* Right Content Area */}
-            <div className="flex-1 space-y-6">
+            {/* Right Content Area; min-w-0 so the nowrap tab bar can't widen it past the page */}
+            <div className="flex-1 min-w-0 space-y-6">
                 {/* Tabs Navigation */}
                 <div className="flex bg-card border p-1 rounded-md shadow-sm sticky top-4 z-10 overflow-x-auto no-scrollbar whitespace-nowrap">
                     {[

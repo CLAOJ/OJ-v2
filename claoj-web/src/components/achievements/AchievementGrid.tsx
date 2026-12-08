@@ -34,7 +34,7 @@ export function AchievementGrid({ items, hiddenRemaining, newKeys = [] }: { item
                         const maxed = levelled && unlocked && next == null;
                         const rare = isRare(item.rarity);
                         const byLevel = item.rarity_by_level.length
-                            ? item.rarity_by_level.map((pct, i) => `${toRoman(i + 1)} ${formatRarity(pct)}`).join(' · ')
+                            ? item.rarity_by_level.map((pct, i) => `${toRoman(i + 1)} ${formatRarity(pct)} (${item.holders_by_level[i] ?? 0})`).join(' · ')
                             : undefined;
                         return (
                             <div
@@ -84,7 +84,7 @@ export function AchievementGrid({ items, hiddenRemaining, newKeys = [] }: { item
                                     {/* mt-auto: rarity sits on the card's bottom edge, so a row of
                                         cards with different text lengths still lines up. */}
                                     <p className={cn('mt-auto text-[11px] font-medium', rare ? 'text-amber-500' : 'text-muted-foreground')}>
-                                        {t('rarity', { pct: formatRarity(item.rarity) })}
+                                        {t('rarity', { pct: formatRarity(item.rarity), n: item.holders })}
                                     </p>
                                 </div>
                             </div>
