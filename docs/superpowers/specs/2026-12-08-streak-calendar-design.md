@@ -16,19 +16,25 @@ showing their own streak:
 
 - Header: month and year, "Ngày 8 · còn 17:51:14" (day of month and a live
   countdown to the end of today).
-- A Monday-first month grid (T2 … CN). A day is marked "solved" when it has a
-  first AC on a currently public problem (the streak's own rule), "frozen"
-  (❄) when a freeze covered it, and today is outlined. Arrows move between
-  months; the next month is disabled after the current one.
+- A Monday-first month grid (T2 … CN) that looks like the profile's
+  submission-activity heatmap: each day is shaded in 5 levels by the number of
+  new problems solved that day (first AC on a currently public problem, the
+  streak's own rule), using the heatmap's colours and level formula
+  (`ceil(count / max * 4)`, max over the shown month). Frozen days show ❄,
+  today is outlined, and hovering a day shows "N bài mới".
+- History: arrows go back month by month to the user's first solve, so earlier
+  streaks show as runs of shaded days. Frozen days are kept for the last 12
+  months (the streak replay's existing window), so older months show solves
+  only. The next-month arrow is disabled on the current month.
 - Footer: current streak, best streak, and the rule line ("Mỗi ngày giải ít
   nhất một bài mới để giữ chuỗi").
 
 ## Decisions
 
 - Data from the existing `GET /api/v2/user/:user/streak`, which gains:
-  - `solved_days`: `"YYYY-MM-DD"` days, in the user's timezone setting, of
-    every first AC on a currently public, non-org-private, non-archived
-    problem. This is the same source as the streak replay
+  - `solved_counts`: `{"YYYY-MM-DD": n}`, over the whole history, in the
+    user's timezone setting: how many currently public, non-org-private
+    problems got their first non-archived AC that day. This is the same source as the streak replay
     (`streak.loadProblemDays`), so the calendar and the streak always agree.
   - `today`: today's date (`"YYYY-MM-DD"`) in the user's timezone; the
     calendar opens on its month and outlines it.
