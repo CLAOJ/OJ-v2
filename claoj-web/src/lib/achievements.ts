@@ -1,6 +1,6 @@
-/** "4.2%" with one decimal; anything under 0.1% reads "<0.1%". */
+/** "4.2%" with one decimal; a share under 0.1% rounds up to the next 0.01%, so it never reads 0. */
 export function formatRarity(pct: number): string {
-    if (pct > 0 && pct < 0.1) return '<0.1%';
+    if (pct > 0 && pct < 0.1) return `${(Math.ceil(pct * 100) / 100).toFixed(2)}%`;
     return `${pct.toFixed(1)}%`;
 }
 

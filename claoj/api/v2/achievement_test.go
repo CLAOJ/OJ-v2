@@ -80,6 +80,8 @@ func TestUserAchievements_ShapeAndRarity(t *testing.T) {
 	require.Equal(t, float64(20), solver["next_threshold"])
 	require.Equal(t, float64(0), solver["rarity"], "the next level has no holder yet")
 	require.Equal(t, []any{float64(100), float64(0), float64(0), float64(0), float64(0), float64(0), float64(0), float64(0)}, solver["rarity_by_level"])
+	require.Equal(t, float64(0), solver["holders"], "holders count the same level as rarity")
+	require.Equal(t, []any{float64(1), float64(0), float64(0), float64(0), float64(0), float64(0), float64(0), float64(0)}, solver["holders_by_level"])
 	require.Equal(t, []any{float64(10), float64(20), float64(50), float64(100), float64(200), float64(500), float64(1000), float64(2000)}, solver["levels"])
 	require.NotNil(t, solver["unlocked_at"])
 	require.Equal(t, false, solver["hidden"])
@@ -350,4 +352,10 @@ func TestNewAchievements_CountUntilSeenAndAgainOnLevelUp(t *testing.T) {
 	n, keys = newOnes()
 	require.Equal(t, 1, n)
 	require.Equal(t, []string{"solver"}, keys)
+}
+
+func TestPercent_KeepsTinySharesAboveZero(t *testing.T) {
+	require.InDelta(t, 100.0/3000, percent(1, 3000), 1e-9)
+	require.Equal(t, float64(0), percent(0, 3000))
+	require.Equal(t, float64(0), percent(1, 0))
 }
