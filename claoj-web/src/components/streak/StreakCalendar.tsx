@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, Trophy } from 'lucide-react';
 import api from '@/lib/api';
 import { cn } from '@/lib/utils';
 import type { UserStreak } from '@/types';
@@ -41,8 +41,6 @@ export function StreakCalendarView({ streak, onDayEnd }: { streak: UserStreak; o
     const t = useTranslations('StreakCalendar');
     const locale = useLocale();
     const todayMonth = monthIndex(streak.today);
-    const solvedDays = Object.keys(streak.solved_counts);
-    const firstMonth = solvedDays.length ? Math.min(todayMonth, ...solvedDays.map(monthIndex)) : todayMonth;
     const [shown, setShown] = useState(todayMonth);
     const year = Math.floor(shown / 12);
     const month = shown % 12;
@@ -82,9 +80,9 @@ export function StreakCalendarView({ streak, onDayEnd }: { streak: UserStreak; o
                     <h3 className="text-xs font-semibold text-primary capitalize truncate">{heading}</h3>
                 </div>
                 <div className="flex items-center gap-1">
-                    <button type="button" aria-label={t('prevMonth')} disabled={shown <= firstMonth}
+                    <button type="button" aria-label={t('prevMonth')}
                         onClick={() => setShown(shown - 1)}
-                        className="p-1 rounded hover:bg-muted disabled:opacity-30 disabled:pointer-events-none">
+                        className="p-1 rounded hover:bg-muted">
                         <ChevronLeft size={16} />
                     </button>
                     <button type="button" aria-label={t('nextMonth')} disabled={shown >= todayMonth}
@@ -135,7 +133,9 @@ export function StreakCalendarView({ streak, onDayEnd }: { streak: UserStreak; o
                 </div>
                 <div className="rounded-md bg-muted/40 py-2">
                     <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{t('best')}</p>
-                    <p className="text-sm font-bold">{t('days', { n: streak.longest })}</p>
+                    <p className="text-sm font-bold inline-flex items-center gap-1">
+                        <Trophy size={16} className="text-yellow-500" aria-hidden />{t('days', { n: streak.longest })}
+                    </p>
                 </div>
             </div>
             <p className="text-xs text-muted-foreground text-center">{t('rule')}</p>
