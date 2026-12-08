@@ -2,6 +2,7 @@ package v2
 
 import (
 	"errors"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -155,16 +156,11 @@ func TicketCreate(c *gin.Context) {
 		return
 	}
 
-	// v1 TicketForm.clean: muted users may not open tickets, nor may users
-	// outside a contest who have not solved anything yet. A timed full is the
+	// v1 TicketForm.clean: muted users may not open tickets. A timed full is the
 	// exception: /tickets is on its allowlist, so the user can appeal it.
 	liveContest, inLive := auth.CurrentLiveContest(c)
 	if profile.Mute && !mutedOnlyByTimedFull(profile.ID) {
 		c.JSON(http.StatusForbidden, gin.H{"error": "your account is muted"})
-		return
-	}
-	if !inLive && !hasAnySolves(profile.ID) {
-		c.JSON(http.StatusForbidden, gin.H{"error": "you must solve at least one problem before you can create a ticket"})
 		return
 	}
 
@@ -246,6 +242,7 @@ func TicketCreate(c *gin.Context) {
 	})
 
 	if err != nil {
+		log.Printf("ticket: create for profile %d: %v", profile.ID, err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create ticket"})
 		return
 	}
@@ -302,8 +299,8 @@ func TicketDetail(c *gin.Context) {
 	}
 
 	type MsgItem struct {
-		ID       uint      `json:"id"`
-		Body     string    `json:"body"`
+		ID        uint      `json:"id"`
+		Body      string    `json:"body"`
 		Time      time.Time `json:"time"`
 		Username  string    `json:"username"`
 		AvatarURL string    `json:"avatar_url"`
@@ -532,9 +529,9 @@ func AdminTicketDetail(c *gin.Context) {
 	}
 
 	type MsgItem struct {
-		ID       uint      `json:"id"`
-		UserID   uint      `json:"user_id"`
-		Body     string    `json:"body"`
+		ID        uint      `json:"id"`
+		UserID    uint      `json:"user_id"`
+		Body      string    `json:"body"`
 		Time      time.Time `json:"time"`
 		Username  string    `json:"username"`
 		AvatarURL string    `json:"avatar_url"`

@@ -56,7 +56,7 @@ func setupAdminTickets(t *testing.T) ticketFixture {
 	require.NoError(t, db.DB.Omit(clause.Associations).Create(&f.creator).Error)
 	require.NotEqual(t, f.creator.ID, f.creator.UserID)
 
-	// v1 TicketForm.clean: ticket authors need a solved problem.
+	// Tables the ticket handlers read (live-contest lookup).
 	require.NoError(t, db.DB.AutoMigrate(&models.Submission{}, &models.ContestParticipation{}))
 	seedSolve(t, f.plainProfile.ID)
 	seedSolve(t, f.creator.ID)

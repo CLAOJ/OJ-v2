@@ -66,6 +66,8 @@ export interface ProblemDetail extends Problem {
     can_edit?: boolean;
     /** The viewer has at least one ticket on this problem (see /tickets?problem=). */
     has_tickets?: boolean;
+    /** Input/output file names when the judge uses file I/O; null for standard I/O. */
+    file_io?: { input: string; output: string } | null;
     /** Sent only to editors; hides the "Edit test data" link. */
     is_manually_managed?: boolean;
 }

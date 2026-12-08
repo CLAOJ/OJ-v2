@@ -75,3 +75,28 @@ func (a *Archive) Read(name string, limit int64) (string, bool, error) {
 	}
 	return strings.ToValidUTF8(string(data), ""), f.UncompressedSize64 > uint64(limit), nil
 }
+
+// FileIO returns the input/output file names of problem code when its init.yml
+// sets file_io, the way the judge reads them; ok is false for standard I/O or
+// when the data is missing.
+// ponytail: parses init.yml on each problem view; cache it if that shows up in latency.
+func FileIO(code string) (input, output string, ok bool) {
+	root := config.C.App.ProblemDataRoot
+	if root == "" || code == "" || filepath.Base(code) != code {
+		return "", "", false
+	}
+	raw, err := os.ReadFile(filepath.Join(root, code, "init.yml"))
+	if err != nil {
+		return "", "", false
+	}
+	var init struct {
+		FileIO struct {
+			Input  string `yaml:"input"`
+			Output string `yaml:"output"`
+		} `yaml:"file_io"`
+	}
+	if yaml.Unmarshal(raw, &init) != nil || init.FileIO.Input == "" && init.FileIO.Output == "" {
+		return "", "", false
+	}
+	return init.FileIO.Input, init.FileIO.Output, true
+}

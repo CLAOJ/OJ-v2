@@ -307,6 +307,8 @@
     "details": "Chi tiết",
     "ioMethod": "Phương thức nhập/xuất",
     "standardConsole": "Nhập/xuất chuẩn",
+    "fileIoInput": "Nhập từ file",
+    "fileIoOutput": "Xuất ra file",
     "timeLimit": "Giới hạn thời gian",
     "memoryLimit": "Giới hạn bộ nhớ",
     "acRateAria": "Tỷ lệ bài nộp được chấp nhận",

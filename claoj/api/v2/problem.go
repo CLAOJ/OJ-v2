@@ -12,6 +12,7 @@ import (
 	"github.com/CLAOJ/claoj/auth"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
+	"github.com/CLAOJ/claoj/problemdata"
 	"github.com/CLAOJ/claoj/storage"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -470,7 +471,19 @@ func ProblemDetail(c *gin.Context) {
 		// v1 problem.html hides "Edit test data" for these; editors only.
 		"is_manually_managed": canEdit && p.IsManuallyManaged,
 		"has_tickets":         hasTickets,
+		"file_io":             problemFileIO(p.Code),
 	})
+}
+
+// problemFileIO is v1 problem.html's IO line: the file names the judge uses
+// (init.yml file_io), nil for standard I/O. grader_args is not used: on prod
+// it disagrees with init.yml for some problems, and the judge reads init.yml.
+func problemFileIO(code string) gin.H {
+	in, out, ok := problemdata.FileIO(code)
+	if !ok {
+		return nil
+	}
+	return gin.H{"input": in, "output": out}
 }
 
 // problemHasTickets reports whether the request user has any ticket to see on
