@@ -561,7 +561,7 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
                                             {Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-24 w-full rounded-md" />)}
                                         </div>
                                     ) : achievements ? (
-                                        <AchievementGrid items={achievements.items} hiddenRemaining={achievements.hidden_remaining} newKeys={claimedKeys} />
+                                        <AchievementGrid items={achievements.items} hiddenRemaining={achievements.hidden_remaining} newKeys={claimedKeys} isOwner={isOwner} />
                                     ) : (
                                         <p className="text-center text-muted-foreground italic py-12">{t('noProblemsSolved')}</p>
                                     )}
