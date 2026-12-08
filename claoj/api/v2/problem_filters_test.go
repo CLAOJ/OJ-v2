@@ -242,3 +242,36 @@ func TestProblemGroupList_PublicShape(t *testing.T) {
 		"full_name": "Graph Theory",
 	}, rows[1])
 }
+
+func TestTrendingProblems_LastSevenDays(t *testing.T) {
+	setupProblemListDB(t)
+	require.NoError(t, db.DB.AutoMigrate(&models.Submission{}))
+	id := func(code string) uint {
+		var p models.Problem
+		require.NoError(t, db.DB.Where("code = ?", code).First(&p).Error)
+		return p.ID
+	}
+	ac := "AC"
+	wa := "WA"
+	solve := func(user uint, code string, age time.Duration, result *string) {
+		require.NoError(t, db.DB.Omit(clause.Associations).Create(&models.Submission{
+			UserID: user, ProblemID: id(code), Date: time.Now().Add(-age), Result: result,
+			Status: "D", CasePoints: 10, CaseTotal: 10,
+		}).Error)
+	}
+	day := 24 * time.Hour
+	solve(1, "plain", day, &ac)
+	solve(2, "plain", day, &ac)
+	solve(2, "plain", 2*day, &ac) // same user twice counts once
+	solve(1, "geo", day, &ac)
+	solve(3, "geo", day, &wa)      // not accepted
+	solve(1, "typed", 10*day, &ac) // outside the window
+	solve(1, "hidden", day, &ac)   // not public
+	solve(2, "hidden", day, &ac)
+	solve(3, "hidden", day, &ac)
+
+	code, body := getProblemListJSON(t, TrendingProblems, "/problems")
+	require.Equal(t, http.StatusOK, code)
+	require.Equal(t, []string{"plain", "geo"}, codes(t, body))
+	require.EqualValues(t, 2, body["data"].([]any)[0].(map[string]any)["user_count"])
+}

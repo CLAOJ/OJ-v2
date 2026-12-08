@@ -46,7 +46,7 @@ async function fetchInitial(): Promise<ProblemsInitialData> {
     get<PaginatedList<Problem>>(`/problems?${defaultProblemListParams()}`),
     get<PaginatedList<ProblemTaxonomy>>('/problem-groups'),
     get<PaginatedList<ProblemTaxonomy>>('/problem-types'),
-    get<PaginatedList<Problem>>(`/problems?sort=user_count&order=desc&page_size=${TRENDING_LIMIT}`),
+    get<PaginatedList<Problem>>('/problems/trending'),
   ]);
   return {
     problems,

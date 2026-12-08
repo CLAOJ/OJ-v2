@@ -111,7 +111,7 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
         queryKey: ['hot-problems'],
         queryFn: async () => {
             const res = await api.get<PaginatedList<Problem>>(
-                `/problems?sort=user_count&order=desc&page_size=${TRENDING_LIMIT}`
+                '/problems/trending'
             );
             return res.data.data.slice(0, TRENDING_LIMIT);
         },

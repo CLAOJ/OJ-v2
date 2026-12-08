@@ -288,6 +288,33 @@ func SuggestProblemList(c *gin.Context) {
 	c.JSON(http.StatusOK, apiListWithTotal(items, total))
 }
 
+// trendingWindow is how far back the trending box counts solvers.
+const trendingWindow = 7 * 24 * time.Hour
+
+// TrendingProblems – GET /api/v2/problems/trending
+// The public problems that the most distinct users fully solved in the last 7
+// days. user_count in each row is that weekly count, not the all-time column.
+// Public problems only, so every visitor (and the anonymous SSR copy) sees the
+// same list.
+func TrendingProblems(c *gin.Context) {
+	var problems []models.Problem
+	if err := db.DB.Model(&models.Problem{}).
+		Joins(`JOIN (SELECT problem_id, COUNT(DISTINCT user_id) AS solvers FROM judge_submission
+			WHERE result = 'AC' AND is_archived = 0 AND case_points >= case_total AND date >= ?
+			GROUP BY problem_id) t ON t.problem_id = judge_problem.id`, time.Now().Add(-trendingWindow)).
+		Where("judge_problem.is_public = ? AND judge_problem.is_organization_private = ?", true, false).
+		Preload("Group").
+		Select("judge_problem.id, judge_problem.code, judge_problem.name, judge_problem.points, judge_problem.partial, judge_problem.ac_rate, judge_problem.group_id, t.solvers AS user_count").
+		Order("t.solvers DESC, judge_problem.id DESC").
+		Limit(5).
+		Find(&problems).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return
+	}
+	pid, _ := auth.CurrentProfileID(c)
+	c.JSON(http.StatusOK, apiListWithTotal(problemListItems(problems, pid), int64(len(problems))))
+}
+
 // RandomProblem – GET /api/v2/problems/random
 func RandomProblem(c *gin.Context) {
 	// v1 RandomProblem: not available while taking part in a contest.
