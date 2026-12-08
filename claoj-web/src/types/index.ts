@@ -429,6 +429,12 @@ export interface UserStreak {
     grace_until: string | null;
     solved_today: boolean;
     frozen_days: string[];
+    /** New problems solved per day (YYYY-MM-DD, the user's timezone), whole history. */
+    solved_counts: Record<string, number>;
+    /** Today in the user's timezone, YYYY-MM-DD. */
+    today: string;
+    /** Next midnight in the user's timezone (RFC 3339). */
+    day_ends_at: string;
 }
 
 export interface StreakLeaderboardEntry {

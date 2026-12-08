@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import api from '@/lib/api';
 import { Problem, PaginatedList, ProblemTaxonomy } from '@/types';
 import { useAuth } from '@/components/providers/AuthProvider';
+import { StreakCalendar } from '@/components/streak/StreakCalendar';
 import { hasPerm } from '@/lib/permissions';
 import { buildProblemListParams, addProblemType, removeProblemType, defaultProblemListParams, DEFAULT_PROBLEM_PAGE_SIZE, TRENDING_LIMIT } from '@/lib/problemFilters';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -142,6 +143,8 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
                 viewport, so pinning it either overlaps the cards or clips the
                 last one behind an inner scrollbar. */}
             <aside className="w-full lg:w-80 flex flex-col gap-4 shrink-0">
+                {user && <StreakCalendar username={user.username} />}
+
                 {/* Advanced Filter Card */}
                 <div className="p-4 rounded-md bg-card border shadow-sm space-y-4">
                     <div className="flex items-center gap-3">
