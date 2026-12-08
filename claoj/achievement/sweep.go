@@ -56,10 +56,6 @@ func Sweep(db *gorm.DB, now, lastRun time.Time) error {
 		}
 	}
 
-	if err := hiddenSetBackfillOnce(db); err != nil {
-		return err
-	}
-
 	var contests []models.Contest
 	if err := db.Where("end_time > ? AND end_time <= ?", lastRun, now).
 		Order("end_time ASC").Find(&contests).Error; err != nil {

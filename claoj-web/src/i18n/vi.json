@@ -3460,5 +3460,17 @@
     "invalidType": "Chỉ chấp nhận ảnh PNG, JPEG, GIF hoặc WebP",
     "tooLarge": "Ảnh phải có kích thước tối đa 2 MB",
     "hint": "Hỗ trợ Markdown và LaTeX ($x^2$). Dán hoặc kéo thả ảnh để tải lên. Ctrl+Enter để đăng."
+  },
+  "StreakCalendar": {
+    "weekdays": "T2,T3,T4,T5,T6,T7,CN",
+    "prevMonth": "Tháng trước",
+    "nextMonth": "Tháng sau",
+    "dayLeft": "Ngày {day} · còn {time}",
+    "newProblems": "{n} bài mới",
+    "frozen": "Đóng băng",
+    "current": "Chuỗi hiện tại",
+    "best": "Kỷ lục",
+    "days": "{n} ngày",
+    "rule": "Mỗi ngày giải ít nhất một bài mới để giữ chuỗi"
   }
 }

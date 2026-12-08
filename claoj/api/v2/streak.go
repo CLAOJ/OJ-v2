@@ -8,6 +8,7 @@ import (
 
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
+	"github.com/CLAOJ/claoj/streak"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
@@ -40,12 +41,14 @@ func UserStreak(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
 		return
 	}
+	// Calendar days follow the profile's timezone, as the streak does.
+	loc := time.UTC
+	if l, lerr := time.LoadLocation(profile.Timezone); lerr == nil {
+		loc = l
+	}
+	today := time.Now().In(loc)
 	if err == nil {
 		// Stored dates are calendar days: format them as stored, in UTC.
-		today := time.Now()
-		if loc, lerr := time.LoadLocation(profile.Timezone); lerr == nil {
-			today = today.In(loc)
-		}
 		var graceUntil any
 		if row.GraceUntil != nil {
 			graceUntil = row.GraceUntil.Format("2006-01-02")
@@ -67,6 +70,16 @@ func UserStreak(c *gin.Context) {
 			"frozen_days":  frozen,
 		}
 	}
+
+	counts, err := streak.SolvedCounts(db.DB, profile.ID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return
+	}
+	y, m, d := today.Date()
+	resp["solved_counts"] = counts
+	resp["today"] = today.Format("2006-01-02")
+	resp["day_ends_at"] = time.Date(y, m, d+1, 0, 0, 0, 0, loc).Format(time.RFC3339)
 	c.JSON(http.StatusOK, resp)
 }
 

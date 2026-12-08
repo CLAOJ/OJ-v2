@@ -3460,5 +3460,17 @@
     "invalidType": "Only PNG, JPEG, GIF or WebP images are allowed",
     "tooLarge": "Image must be 2 MB or smaller",
     "hint": "Markdown and LaTeX ($x^2$) supported. Paste or drop images to upload. Ctrl+Enter to post."
+  },
+  "StreakCalendar": {
+    "weekdays": "Mo,Tu,We,Th,Fr,Sa,Su",
+    "prevMonth": "Previous month",
+    "nextMonth": "Next month",
+    "dayLeft": "Day {day} · {time} left",
+    "newProblems": "{n} new problems",
+    "frozen": "Frozen",
+    "current": "Current streak",
+    "best": "Best streak",
+    "days": "{n} days",
+    "rule": "Solve at least one new problem a day to keep your streak"
   }
 }
