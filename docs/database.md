@@ -1,0 +1,1397 @@
+# OJ-v2 database schema
+
+Reference for the MariaDB database behind claoj.edu.vn. Every table below is
+documented from the Go GORM models in `claoj/` plus the two SQL scripts in
+`scripts/` — nothing here is inferred from the running server.
+
+## 1. Overview
+
+| Item | Value |
+|---|---|
+| Engine | MariaDB (DB name `claoj`, container `claoj_db`, compose network `v2`) |
+| Charset / engine | `utf8mb4` / `utf8mb4_unicode_ci`, `InnoDB` for all v2-owned tables |
+| Origin | The schema is the retired v1 Django/DMOJ schema: `auth_*`, `django_*`, `judge_*`, plus a set of v2-only tables |
+| Go ORM | GORM (`gorm.io/gorm`); models in `claoj/models/*.go` plus two models declared outside that package (`claoj/api/v2/auth/oauth_helpers.go`, `claoj/api/v2/comment.go`) |
+| ID convention | Django-era tables use `BIGINT UNSIGNED AUTO_INCREMENT` ids (`BigAutoField`); v2 tables do the same |
+
+### Table ownership
+
+Two ownership classes, and the difference matters:
+
+1. **Django-era tables** (`auth_*`, `django_*`, `judge_*` that map to a v1 Django
+   model). The Go code reads and writes **rows** only — it never creates or
+   alters the schema. Schema changes go through explicit, reviewed SQL in
+   `scripts/` (`scripts/v2_runtime_tables.sql` to add, `scripts/cleanup_v2_tables.sql`
+   to remove what the deleted v2 migrations had created). The DDL guard that
+   enforced this in Go (`claoj/db/ddl_guard.go`) was deleted on 2026-12-01, so
+   the invariant is now procedural.
+2. **v2-owned tables**. AutoMigrated on API start by `models.MigrateV2Owned(db)`,
+   scoped to `models.V2OwnedModels` (`claoj/models/v2_owned.go`):
+
+   `rating_decay`, `user_streak`, `notification_preference`, `achievement`,
+   `user_achievement`, `profile_featured_achievement`, `contest_registration`,
+   `judge_role`, `contest_judge`, `user_restriction`,
+   `user_restriction_baseline`, `burst_flag`.
+
+   A few other v2-only tables are **not** in that list and are provisioned only
+   by `scripts/v2_runtime_tables.sql`: `notification`, `totp_device`,
+   `backup_code`, `oauth_user_link`, `moss_result`, `plagiarism_result`,
+   `plagiarism_ai_reference`, `profile_avatar`, `judge_commentrevision`,
+   `judge_contestclarification`. Re-run that script when adding a column to any
+   of them.
+
+### DB shell
+
+```bash
+docker exec -i claoj_db sh -c 'mariadb -uroot -p"$MYSQL_ROOT_PASSWORD" claoj'
+```
+
+### How to read the tables below
+
+Types are taken from the GORM tags; where `scripts/v2_runtime_tables.sql`
+defines a table explicitly, its literal SQL type is used. The mapping used
+throughout: `uint` → `BIGINT UNSIGNED`, `*uint` → nullable `BIGINT UNSIGNED`,
+`int` → `INT`, `*int` → nullable `INT`, `int64` → `BIGINT`, `float64` → `DOUBLE`,
+`bool` → `TINYINT(1)`, `time.Time` → `DATETIME(6)`, `type:date` → `DATE`,
+`size:N` → `VARCHAR(N)`, `type:text` → `TEXT`, `type:longtext` → `LONGTEXT`.
+`Null = Y` means the column is nullable; a `not null` GORM tag means `N`.
+`Key/FK` shows PK / UQ (unique index) / IDX (plain index) and, for relation
+fields, the table the foreign key points at. Relation-only Go fields (structs and
+slices with `foreignKey`/`many2many` tags) are **not** columns; they are listed as
+FK/many2many notes and the implied join tables are documented in their domain
+section.
+
+---
+
+## 2. Entity relationships (core tables)
+
+```mermaid
+erDiagram
+    auth_user ||--|| judge_profile : "profile"
+    judge_profile ||--o{ judge_submission : "submits"
+    judge_problem ||--o{ judge_submission : "receives"
+    judge_language ||--o{ judge_submission : "written in"
+    judge_judge ||--o{ judge_submission : "graded on"
+    judge_submission ||--|| judge_submissionsource : "source code"
+    judge_submission ||--o{ judge_submissiontestcase : "per-case results"
+    judge_submission ||--o| judge_contestsubmission : "scored as"
+    judge_problem ||--o{ judge_contestproblem : "entered into"
+    judge_contest ||--o{ judge_contestproblem : "lists problems"
+    judge_contest ||--o{ judge_contestparticipation : "entries"
+    judge_profile ||--o{ judge_contestparticipation : "joins"
+    judge_contestparticipation ||--o{ judge_contestsubmission : "awards points"
+    judge_contestparticipation ||--|| judge_rating : "rating change"
+    judge_organization ||--o{ judge_class : "classes"
+    judge_profile }o--o{ judge_organization : "member of"
+    judge_profile ||--o{ judge_comment : "author"
+    judge_comment ||--o{ judge_comment : "reply to"
+    judge_blogpost ||--o{ judge_blogvote : "votes"
+    judge_ticket ||--o{ judge_ticketmessage : "messages"
+    judge_judge ||--o{ judge_runtimeversion : "runs"
+    judge_language ||--o{ judge_runtimeversion : "version of"
+```
+
+---
+
+## 3. Tables by domain
+
+### 3.1 Auth & users
+
+Django's `auth_*` tables are the shared login identity: v2 authenticates against
+`auth_user` rows and never alters them.
+
+#### `auth_user` — `models.AuthUser` · `claoj/models/profile.go`
+
+Django's built-in user row; the login identity every `judge_profile` extends.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| username | VARCHAR(150) | N | UQ | |
+| password | VARCHAR(128) | N | | hashed; empty string for OAuth-only accounts |
+| first_name | VARCHAR(150) | N | | |
+| last_name | VARCHAR(150) | N | | |
+| email | VARCHAR(254) | N | | OAuth linking matches on this |
+| is_staff | TINYINT(1) | N | | default 0 |
+| is_active | TINYINT(1) | N | | default 1 |
+| is_superuser | TINYINT(1) | N | | default 0 |
+| date_joined | DATETIME(6) | N | | |
+| last_login | DATETIME(6) | Y | | |
+
+many2many: `auth_user_groups` → `auth_group` (join model `AuthUserGroup`).
+
+#### `auth_group` — `models.AuthGroup` · `claoj/models/django_auth.go`
+
+Django group; the "role" unit shared with the old Django admin.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| name | VARCHAR(150) | N | UQ | |
+
+many2many: `auth_group_permissions` → `auth_permission`.
+
+#### `auth_permission` — `models.AuthPermission` · `claoj/models/django_auth.go`
+
+Django permission; full codename is `"{app_label}.{codename}"`.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| name | VARCHAR(255) | N | | |
+| content_type_id | BIGINT UNSIGNED | N | FK -> `django_content_type.id` | |
+| codename | VARCHAR(100) | N | | |
+
+#### `django_content_type` — `models.DjangoContentType` · `claoj/models/django_auth.go`
+
+Django content types; qualifies permission codenames with an app label.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| app_label | VARCHAR(100) | N | | |
+| model | VARCHAR(100) | N | | |
+
+Referenced by `judge_ticket.content_type_id`.
+
+#### `auth_user_groups` — `models.AuthUserGroup` · `claoj/models/django_auth.go`
+
+Django's user↔group join row.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| user_id | BIGINT UNSIGNED | N | FK -> `auth_user.id` | |
+| group_id | BIGINT UNSIGNED | N | FK -> `auth_group.id` | |
+
+#### `auth_group_permissions` — `models.AuthGroupPermission` · `claoj/models/django_auth.go`
+
+Django's group↔permission join row.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| group_id | BIGINT UNSIGNED | N | FK -> `auth_group.id` | |
+| permission_id | BIGINT UNSIGNED | N | FK -> `auth_permission.id` | |
+
+#### `auth_user_user_permissions` — `models.AuthUserPermission` · `claoj/models/django_auth.go`
+
+Django's user↔direct-permission join row.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| user_id | BIGINT UNSIGNED | N | FK -> `auth_user.id` | |
+| permission_id | BIGINT UNSIGNED | N | FK -> `auth_permission.id` | |
+
+#### `judge_profile` — `models.Profile` · `claoj/models/profile.go`
+
+Per-user extended state; one row per `auth_user`, keyed by its own id everywhere else in v2.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | referenced as "user id" by all v2 feature tables |
+| user_id | BIGINT UNSIGNED | N | UQ, FK -> `auth_user.id` | |
+| about | LONGTEXT | Y | | |
+| timezone | VARCHAR(50) | N | | |
+| language_id | BIGINT UNSIGNED | N | FK -> `judge_language.id` | |
+| points | DOUBLE | N | IDX | default 0; displayed rating |
+| performance_points | DOUBLE | N | IDX | default 0 |
+| contribution_points | INT | N | IDX | default 0 |
+| problem_count | INT | N | IDX | default 0 |
+| ace_theme | VARCHAR(30) | N | | default `'auto'` |
+| site_theme | VARCHAR(10) | N | | default `'auto'` |
+| last_access | DATETIME(6) | N | | |
+| ip | VARCHAR(39) | Y | | last known IP (v6-safe width) |
+| display_rank | VARCHAR(10) | N | | default `'user'` |
+| mute | TINYINT(1) | N | | default 0 |
+| is_unlisted | TINYINT(1) | N | | default 0 |
+| is_banned_from_problem_voting | TINYINT(1) | N | | NOT NULL with no DB default in the v1 schema |
+| ban_reason | LONGTEXT | Y | | |
+| rating | INT | Y | | |
+| user_script | LONGTEXT | N | | |
+| current_contest_id | BIGINT UNSIGNED | Y | UQ | |
+| math_engine | VARCHAR(4) | N | | |
+| is_totp_enabled | TINYINT(1) | N | | default 0 |
+| is_webauthn_enabled | TINYINT(1) | N | | default 0 |
+| totp_key | VARCHAR(255) | Y | | stored encrypted |
+| scratch_codes | VARCHAR(255) | Y | | stored encrypted |
+| last_totp_timecode | INT | N | | default 0 |
+| api_token | VARCHAR(64) | Y | | |
+| notes | LONGTEXT | Y | | staff notes |
+| data_last_downloaded | DATETIME(6) | Y | | |
+| username_display_override | VARCHAR(100) | N | | default `''` |
+
+FK: `judge_language` (`Language`), `auth_user` (`User`).
+many2many: `judge_profile_organizations` → `judge_organization` (join model
+`ProfileOrganization`).
+
+#### `judge_webauthncredential` — `models.WebAuthnCredential` · `claoj/models/profile.go`
+
+Registered passkey/WebAuthn credentials.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| user_id | BIGINT UNSIGNED | N | IDX, FK -> `judge_profile.id` | |
+| name | VARCHAR(100) | N | | label chosen by the user |
+| cred_id | VARCHAR(255) | N | UQ | credential id |
+| public_key | LONGTEXT | N | | |
+| counter | BIGINT | N | | signature counter |
+
+#### `totp_device` — `models.TotpDevice` · `claoj/models/runtime.go`
+
+v2-only TOTP secret per profile (supersedes `judge_profile.totp_key`).
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| user_id | BIGINT UNSIGNED | N | UQ (`uq_totp_device_user_id`) | |
+| secret | VARCHAR(255) | N | | stored encrypted |
+| confirmed | TINYINT(1) | N | | default 0 |
+| created_at | DATETIME(6) | N | | |
+
+Provisioned by `scripts/v2_runtime_tables.sql`.
+
+#### `backup_code` — `models.BackupCode` · `claoj/models/runtime.go`
+
+v2-only 2FA backup codes.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| user_id | BIGINT UNSIGNED | N | IDX (`idx_backup_code_user_id`) | |
+| code | VARCHAR(64) | N | | hashed |
+| used | TINYINT(1) | N | | default 0 |
+| created_at | DATETIME(6) | N | | |
+
+#### `oauth_user_link` — `models.OAuthUserLink` · `claoj/api/v2/auth/oauth_helpers.go`
+
+Links a Google/GitHub OAuth account to a local `auth_user`.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| user_id | BIGINT UNSIGNED | N | UQ `idx_oauth_link(user_id, provider)` | |
+| provider | VARCHAR(20) | N | UQ `idx_oauth_link(user_id, provider)` | |
+| provider_id | VARCHAR(100) | N | | provider's user id |
+| email | VARCHAR(254) | N | | |
+| access_token | LONGTEXT | Y | | |
+| refresh_token | LONGTEXT | Y | | |
+| expiry | DATETIME(6) | Y | | |
+| created_at | DATETIME(6) | N | | |
+
+Declared outside `models/`; provisioned by `scripts/v2_runtime_tables.sql`.
+
+#### `profile_avatar` — `models.ProfileAvatar` · `claoj/models/profile_avatar.go`
+
+v2-only uploaded avatar (stored on R2) overriding the Gravatar identicon.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| profile_id | BIGINT UNSIGNED | N | PK (no autoincrement) | `judge_profile.id`; no row = identicon |
+| url | VARCHAR(255) | N | | R2 URL |
+| updated_at | DATETIME(6) | N | | |
+
+### 3.2 Problems
+
+Problem statements and their DMOJ-format data. `judge_problem` is the DMOJ
+problem the judges read; test data lives in `judge_problemdata` +
+`judge_problemtestcase`.
+
+#### `judge_problem` — `models.Problem` · `claoj/models/problem.go`
+
+The problem itself: limits, visibility, scoring defaults.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| code | VARCHAR(32) | N | UQ | DMOJ problem code, e.g. `knap` |
+| name | VARCHAR(100) | N | IDX | |
+| source | VARCHAR(200) | N | IDX | default `''` |
+| description | LONGTEXT | N | | statement body |
+| pdf_url | VARCHAR(200) | N | | default `''` |
+| group_id | BIGINT UNSIGNED | N | FK -> `judge_problemgroup.id` | |
+| time_limit | DOUBLE | N | | |
+| memory_limit | BIGINT UNSIGNED | N | | |
+| short_circuit | TINYINT(1) | N | | default 0 |
+| points | DOUBLE | N | | |
+| partial | TINYINT(1) | N | | default 0 |
+| is_public | TINYINT(1) | N | IDX | default 0 |
+| is_manually_managed | TINYINT(1) | N | IDX | default 0 |
+| date | DATETIME(6) | Y | IDX | |
+| license_id | BIGINT UNSIGNED | Y | FK -> `judge_license.id` | |
+| og_image | VARCHAR(150) | N | | default `''` |
+| summary | LONGTEXT | N | | |
+| user_count | INT | N | | default 0 |
+| ac_rate | DOUBLE | N | | default 0 |
+| is_full_markup | TINYINT(1) | N | | default 0 |
+| submission_source_visibility_mode | VARCHAR(1) | N | | `A`/`S`/`O`/`F`, default `'F'` |
+| testcase_visibility_mode | VARCHAR(1) | N | | `A`/`C`/`O`, default `'C'` |
+| is_organization_private | TINYINT(1) | N | | default 0 |
+| suggester_id | BIGINT UNSIGNED | Y | FK -> `judge_profile.id` | real Django field, not the removed `suggestion_*` workflow |
+
+FKs: `ProblemGroup`, `License`, `Suggester`.
+many2many: `judge_problem_authors`, `judge_problem_curators`,
+`judge_problem_testers`, `judge_problem_types`, `judge_problem_allowed_languages`,
+`judge_problem_organizations`, `judge_problem_banned_users`,
+`judge_judge_problems`.
+
+#### `judge_problemgroup` — `models.ProblemGroup` · `claoj/models/problem.go`
+
+Problem grouping (the `group_id` taxonomy).
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| name | VARCHAR(20) | N | UQ | |
+| full_name | VARCHAR(100) | N | | |
+
+#### `judge_problemtype` — `models.ProblemType` · `claoj/models/problem.go`
+
+Problem tags/types, m2m to problems.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| name | VARCHAR(20) | N | UQ | |
+| full_name | VARCHAR(100) | N | | |
+
+#### `judge_license` — `models.License` · `claoj/models/problem.go`
+
+Available licenses for problems and editorials.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| key | VARCHAR(20) | N | UQ | |
+| link | VARCHAR(256) | N | | |
+| name | VARCHAR(256) | N | | |
+| display | VARCHAR(256) | N | | default `''` |
+| icon | VARCHAR(256) | N | | default `''` |
+| text | LONGTEXT | N | | |
+
+#### `judge_problemtranslation` — `models.ProblemTranslation` · `claoj/models/problem.go`
+
+Localised problem name/statement per language code.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| problem_id | BIGINT UNSIGNED | N | IDX, FK -> `judge_problem.id` | |
+| language | VARCHAR(7) | N | | language code (`en`, `vi`) |
+| name | VARCHAR(100) | N | IDX | |
+| description | LONGTEXT | N | | |
+
+#### `judge_problemclarification` — `models.ProblemClarification` · `claoj/models/problem.go`
+
+A clarification attached to a problem statement (Django's own model).
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| problem_id | BIGINT UNSIGNED | N | IDX, FK -> `judge_problem.id` | |
+| description | LONGTEXT | N | | |
+| date | DATETIME(6) | N | | |
+
+Do not confuse with `judge_contestclarification` (v2-only, contest-scoped Q&A).
+
+#### `judge_languagelimit` — `models.LanguageLimit` · `claoj/models/problem.go`
+
+Per-problem, per-language time/memory overrides.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| problem_id | BIGINT UNSIGNED | N | IDX, FK -> `judge_problem.id` | |
+| language_id | BIGINT UNSIGNED | N | IDX, FK -> `judge_language.id` | |
+| time_limit | DOUBLE | N | | |
+| memory_limit | INT | N | | |
+
+#### `judge_solution` — `models.Solution` · `claoj/models/problem.go`
+
+Editorial for a problem (one row per problem).
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| problem_id | BIGINT UNSIGNED | N | UQ, FK -> `judge_problem.id` | one editorial per problem |
+| pdf_url | VARCHAR(200) | N | | default `''` |
+| content | LONGTEXT | N | | |
+| is_public | TINYINT(1) | N | IDX | default 0 |
+| is_official | TINYINT(1) | N | | **v2-only column**, default 0 |
+| publish_on | DATETIME(6) | Y | IDX | |
+| valid_until | DATETIME(6) | Y | | **v2-only column** |
+| summary | LONGTEXT | Y | | **v2-only column** |
+| language | VARCHAR(7) | N | | **v2-only column**, default `'en'` |
+
+many2many: `judge_solution_authors`. The four v2-only columns are added by
+`scripts/v2_runtime_tables.sql` on this Django-owned table.
+
+#### `judge_problemdata` — `models.ProblemData` · `claoj/models/problem_data.go`
+
+The DMOJ data bundle config for a problem (one row per problem).
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| problem_id | BIGINT UNSIGNED | N | UQ, FK -> `judge_problem.id` | |
+| zipfile | VARCHAR(100) | N | | default `''` |
+| generator | VARCHAR(100) | N | | default `''` |
+| output_prefix | INT | Y | | |
+| output_limit | INT | Y | | |
+| feedback | LONGTEXT | N | | default `''` |
+| checker | VARCHAR(10) | N | | default `'standard'` |
+| grader | VARCHAR(30) | N | | default `'standard'` |
+| checker_args | LONGTEXT | N | | default `''` |
+| custom_checker | VARCHAR(100) | N | | default `''` |
+| custom_grader | VARCHAR(100) | N | | default `''` |
+| custom_header | VARCHAR(100) | N | | default `''` |
+| grader_args | LONGTEXT | N | | default `''` |
+
+#### `judge_problemtestcase` — `models.ProblemTestCase` · `claoj/models/problem_data.go`
+
+One testcase inside a problem's dataset.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| dataset_id | BIGINT UNSIGNED | N | IDX, FK -> `judge_problem.id` | v1 naming: "dataset" points at the problem |
+| order | INT | N | | |
+| type | VARCHAR(1) | N | | `A`/`C`/`O`, default `'C'` |
+| input_file | VARCHAR(100) | N | | default `''` |
+| output_file | VARCHAR(100) | N | | default `''` |
+| generator_args | LONGTEXT | N | | default `''` |
+| points | INT | Y | | |
+| is_pretest | TINYINT(1) | N | | default 0 |
+| output_prefix | INT | Y | | |
+| output_limit | INT | Y | | |
+| checker | VARCHAR(10) | N | | default `''` |
+| checker_args | LONGTEXT | N | | default `''` |
+| batch_dependencies | LONGTEXT | N | | NOT NULL, no DB default in v1 — inserts fail on MariaDB without it |
+
+#### Implied many2many join tables (Problems)
+
+No join model exists for these; Django created them, v2 writes rows through GORM.
+
+| Table | Columns | Links |
+|---|---|---|
+| `judge_problem_authors` | `problem_id`, `profile_id` | `judge_problem` ↔ `judge_profile` |
+| `judge_problem_curators` | `problem_id`, `profile_id` | `judge_problem` ↔ `judge_profile` |
+| `judge_problem_testers` | `problem_id`, `profile_id` | `judge_problem` ↔ `judge_profile` |
+| `judge_problem_types` | `problem_id`, `problemtype_id` | `judge_problem` ↔ `judge_problemtype` |
+| `judge_problem_allowed_languages` | `problem_id`, `language_id` | `judge_problem` ↔ `judge_language` |
+| `judge_problem_organizations` | `problem_id`, `organization_id` | `judge_problem` ↔ `judge_organization` |
+| `judge_problem_banned_users` | `problem_id`, `profile_id` | `judge_problem` ↔ `judge_profile` |
+
+### 3.3 Contests
+
+Contest run, entries, scoreboard, and per-contest problem placement.
+
+#### `judge_contest` — `models.Contest` · `claoj/models/contest.go`
+
+A contest: schedule, visibility, scoreboard and format settings.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| key | VARCHAR(32) | N | UQ | URL key |
+| name | VARCHAR(100) | N | IDX | |
+| description | LONGTEXT | N | | |
+| start_time | DATETIME(6) | N | IDX | |
+| end_time | DATETIME(6) | N | IDX | |
+| time_limit | BIGINT | Y | | microseconds (Django `DurationField`) |
+| summary | LONGTEXT | N | | |
+| is_visible | TINYINT(1) | N | | default 0 |
+| is_rated | TINYINT(1) | N | | default 0 |
+| scoreboard_visibility | VARCHAR(1) | N | | default `'V'` |
+| scoreboard_cache_timeout | BIGINT UNSIGNED | N | | default 0 |
+| use_clarifications | TINYINT(1) | N | | display toggle only, default 1 |
+| push_announcements | TINYINT(1) | N | | default 0 |
+| rating_floor | INT | Y | | |
+| rating_ceiling | INT | Y | | |
+| performance_ceiling_override | BIGINT UNSIGNED | N | | |
+| rate_all | TINYINT(1) | N | | default 0 |
+| tester_see_scoreboard | TINYINT(1) | N | | default 0; NOT NULL, no DB default in v1 |
+| tester_see_submissions | TINYINT(1) | N | | default 0; NOT NULL, no DB default in v1 |
+| is_private | TINYINT(1) | N | | default 0 |
+| hide_problem_tags | TINYINT(1) | N | | default 0 |
+| hide_problem_authors | TINYINT(1) | N | | default 0 |
+| run_pretests_only | TINYINT(1) | N | | default 0 |
+| show_short_display | TINYINT(1) | N | | default 0 |
+| is_organization_private | TINYINT(1) | N | | default 0 |
+| limit_join_organizations | TINYINT(1) | N | | default 0 |
+| og_image | VARCHAR(150) | N | | default `''` |
+| logo_override_image | VARCHAR(150) | N | | default `''` |
+| user_count | INT | N | | default 0; live entries, refreshed by `RefreshContestUserCount` |
+| virtual_count | INT | N | | default 0; live + virtual runs |
+| access_code | VARCHAR(255) | N | | default `''` |
+| format_name | VARCHAR(32) | N | | default `'default'` |
+| format_config | LONGTEXT | Y | | JSON (`JSONField`) |
+| problem_label_script | LONGTEXT | N | | |
+| locked_after | DATETIME(6) | Y | | |
+| points_precision | INT | N | | default 3 |
+
+No `max_submissions` here (that column belongs to `judge_contestproblem`;
+`judge_contest.max_submissions` was dropped by `scripts/cleanup_v2_tables.sql`).
+FK relations: `ContestProblems`.
+many2many: `judge_contest_authors`, `judge_contest_curators`,
+`judge_contest_testers`, `judge_contestproblem`, `judge_contest_tags`,
+`judge_contest_organizations`, `judge_contest_banned_users`,
+`judge_contest_private_contestants`,
+`judge_contest_view_contest_scoreboard`, `judge_contest_join_organizations`,
+`judge_contest_classes`.
+
+#### `judge_contesttag` — `models.ContestTag` · `claoj/models/contest.go`
+
+Contest tag with a display colour.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| name | VARCHAR(20) | N | UQ | |
+| color | VARCHAR(7) | N | | hex colour |
+| description | LONGTEXT | N | | |
+
+#### `judge_contestannouncement` — `models.ContestAnnouncement` · `claoj/models/contest.go`
+
+Announcement posted inside a contest.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| contest_id | BIGINT UNSIGNED | N | IDX, FK -> `judge_contest.id` | |
+| title | VARCHAR(100) | N | | |
+| description | LONGTEXT | N | | |
+| date | DATETIME(6) | N | | |
+
+#### `judge_contestclarification` — `models.ContestClarification` · `claoj/models/contest.go`
+
+Contest-scoped Q&A thread (**v2-only table**, `judge_` prefix caveat).
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| contest_id | BIGINT UNSIGNED | N | IDX, FK -> `judge_contest.id` | |
+| question | LONGTEXT | N | | |
+| answer | LONGTEXT | Y | | |
+| time | DATETIME(6) | N | | Go field `CreateTime` |
+| is_answered | TINYINT(1) | N | | default 0 |
+| is_inlined | TINYINT(1) | N | | default 0 |
+| author_id | BIGINT UNSIGNED | N | IDX, FK -> `judge_profile.id` | |
+
+#### `judge_contestparticipation` — `models.ContestParticipation` · `claoj/models/contest.go`
+
+One user's entry (run) in a contest; scoreboard row source.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| contest_id | BIGINT UNSIGNED | N | IDX, FK -> `judge_contest.id` | |
+| user_id | BIGINT UNSIGNED | N | IDX, FK -> `judge_profile.id` | |
+| start | DATETIME(6) | N | | Go field `RealStart`, `db_column='start'` |
+| score | DOUBLE | N | IDX | default 0 |
+| cumtime | BIGINT UNSIGNED | N | | default 0 |
+| is_disqualified | TINYINT(1) | N | | default 0 |
+| tiebreaker | DOUBLE | N | | default 0 |
+| virtual | INT | N | | `0` = live, `-1` = spectate, `> 0` = virtual run id |
+| format_data | LONGTEXT | Y | | JSON (`JSONField`) |
+
+#### `judge_contestproblem` — `models.ContestProblem` · `claoj/models/contest.go`
+
+A problem entered into a contest, with its contest-specific scoring.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| problem_id | BIGINT UNSIGNED | N | IDX, FK -> `judge_problem.id` | |
+| contest_id | BIGINT UNSIGNED | N | IDX, FK -> `judge_contest.id` | |
+| points | INT | N | | |
+| partial | TINYINT(1) | N | | default 1 |
+| is_pretested | TINYINT(1) | N | | default 0 |
+| order | BIGINT UNSIGNED | N | IDX | |
+| output_prefix_override | INT | Y | | default 0 |
+| max_submissions | INT | Y | | real Django field on `ContestProblem` |
+
+#### `judge_contestsubmission` — `models.ContestSubmission` · `claoj/models/contest.go`
+
+The contest-scoped score row for a submission.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| submission_id | BIGINT UNSIGNED | N | UQ, FK -> `judge_submission.id` | |
+| problem_id | BIGINT UNSIGNED | N | IDX | FK-typed as `ContestProblem`; the column references the problem |
+| participation_id | BIGINT UNSIGNED | N | IDX, FK -> `judge_contestparticipation.id` | |
+| points | DOUBLE | N | | default 0 |
+| is_pretest | TINYINT(1) | N | | default 0 |
+
+#### `judge_rating` — `models.Rating` · `claoj/models/contest.go`
+
+One rating change applied to a profile at the end of a rated contest.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| user_id | BIGINT UNSIGNED | N | IDX, FK -> `judge_profile.id` | |
+| contest_id | BIGINT UNSIGNED | N | IDX, FK -> `judge_contest.id` | |
+| participation_id | BIGINT UNSIGNED | N | UQ, FK -> `judge_contestparticipation.id` | |
+| rank | INT | N | | |
+| rating | INT | N | | Go field `RatingVal` |
+| mean | DOUBLE | N | | |
+| performance | DOUBLE | N | | |
+| last_rated | DATETIME(6) | N | IDX | |
+
+#### `judge_contestmoss` — `models.ContestMoss` · `claoj/models/contest.go`
+
+v1's MOSS report pointer per contest problem × language (Django's model; v2's
+plagiarism feature uses `plagiarism_result` instead).
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| contest_id | BIGINT UNSIGNED | N | IDX | |
+| problem_id | BIGINT UNSIGNED | N | IDX | |
+| language | VARCHAR(10) | N | | |
+| submission_count | BIGINT UNSIGNED | N | | default 0 |
+| url | VARCHAR(200) | Y | | |
+
+#### Implied many2many join tables (Contests)
+
+| Table | Columns | Links |
+|---|---|---|
+| `judge_contest_authors` | `contest_id`, `profile_id` | `judge_contest` ↔ `judge_profile` |
+| `judge_contest_curators` | `contest_id`, `profile_id` | `judge_contest` ↔ `judge_profile` |
+| `judge_contest_testers` | `contest_id`, `profile_id` | `judge_contest` ↔ `judge_profile` |
+| `judge_contest_tags` | `contest_id`, `contesttag_id` | `judge_contest` ↔ `judge_contesttag` |
+| `judge_contest_organizations` | `contest_id`, `organization_id` | `judge_contest` ↔ `judge_organization` |
+| `judge_contest_join_organizations` | `contest_id`, `organization_id` | `judge_contest` ↔ `judge_organization` |
+| `judge_contest_banned_users` | `contest_id`, `profile_id` | `judge_contest` ↔ `judge_profile` |
+| `judge_contest_private_contestants` | `contest_id`, `profile_id` | `judge_contest` ↔ `judge_profile` |
+| `judge_contest_view_contest_scoreboard` | `contest_id`, `profile_id` | `judge_contest` ↔ `judge_profile` |
+| `judge_contest_classes` | `contest_id`, `class_id` | `judge_contest` ↔ `judge_class` |
+
+### 3.4 Submissions & judging
+
+The judge pipeline: submission row, its source, per-case results, and the judge
+/language/runtime metadata.
+
+#### `judge_submission` — `models.Submission` · `claoj/models/submission.go`
+
+One submission and its judging verdict.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| user_id | BIGINT UNSIGNED | N | IDX, FK -> `judge_profile.id` | |
+| problem_id | BIGINT UNSIGNED | N | IDX, FK -> `judge_problem.id` | |
+| date | DATETIME(6) | N | IDX | |
+| time | DOUBLE | Y | IDX | seconds |
+| memory | DOUBLE | Y | | KiB |
+| points | DOUBLE | Y | IDX | |
+| language_id | BIGINT UNSIGNED | N | FK -> `judge_language.id` | |
+| status | VARCHAR(2) | N | IDX | `QU`/`P`/`G`/`D`/`IE`/`CE`/`AB`, default `'QU'` |
+| result | VARCHAR(3) | Y | IDX | `AC`/`WA`/`TLE`/`MLE`/`OLE`/`IR`/`RTE`/`CE`/`IE`/`SC`/`AB` |
+| error | LONGTEXT | Y | | |
+| current_testcase | INT | N | | default 0 |
+| batch | TINYINT(1) | N | | default 0 |
+| case_points | DOUBLE | N | | default 0 |
+| case_total | DOUBLE | N | | default 0 |
+| judged_on_id | BIGINT UNSIGNED | Y | FK -> `judge_judge.id` | |
+| judged_date | DATETIME(6) | Y | | |
+| rejudged_date | DATETIME(6) | Y | | |
+| is_pretested | TINYINT(1) | N | | default 0 |
+| contest_object_id | BIGINT UNSIGNED | Y | IDX | generic contest FK (content-type style) |
+| locked_after | DATETIME(6) | Y | | real Django field |
+| is_archived | TINYINT(1) | N | | default 0 |
+
+FKs: `Profile`, `Problem`, `Language`, `Judge`, `SubmissionSource`,
+`SubmissionTestCase`.
+
+#### `judge_submissionsource` — `models.SubmissionSource` · `claoj/models/submission.go`
+
+The submitted source code (1:1 with the submission).
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| submission_id | BIGINT UNSIGNED | N | UQ, FK -> `judge_submission.id` | |
+| source | LONGTEXT | N | | |
+
+#### `judge_submissiontestcase` — `models.SubmissionTestCase` · `claoj/models/submission.go`
+
+Per-testcase judging output for one submission.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| submission_id | BIGINT UNSIGNED | N | IDX, FK -> `judge_submission.id` | |
+| case | INT | N | | case number |
+| status | VARCHAR(3) | N | | |
+| time | DOUBLE | Y | | |
+| memory | DOUBLE | Y | | |
+| points | DOUBLE | Y | | |
+| total | DOUBLE | Y | | |
+| batch | INT | Y | | batch group id |
+| feedback | VARCHAR(50) | N | | default `''` |
+| extended_feedback | LONGTEXT | N | | |
+| output | LONGTEXT | N | | |
+
+#### `judge_language` — `models.Language` · `claoj/models/runtime.go`
+
+A language the judges can compile/run, including its source template.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| key | VARCHAR(10) | N | UQ | e.g. `cpp`, `py3` |
+| name | VARCHAR(20) | N | | |
+| short_name | VARCHAR(10) | Y | | |
+| common_name | VARCHAR(20) | N | | |
+| ace | VARCHAR(20) | N | | editor mode |
+| pygments | VARCHAR(20) | N | | highlighter lexer |
+| template | LONGTEXT | N | | DMOJ submission template |
+| info | VARCHAR(50) | N | | default `''` |
+| description | LONGTEXT | N | | |
+| extension | VARCHAR(10) | N | | source file extension |
+| file_only | TINYINT(1) | N | | default 0 |
+| file_size_limit | INT | N | | default 0 |
+| include_in_problem | TINYINT(1) | N | | default 0 |
+
+#### `judge_judge` — `models.Judge` · `claoj/models/runtime.go`
+
+A registered judge agent (one row per `claoj_v2_judge*` container).
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| name | VARCHAR(50) | N | UQ | e.g. `Vịt Toàn Năng` |
+| created | DATETIME(6) | N | | |
+| auth_key | VARCHAR(100) | N | | agent auth token |
+| is_blocked | TINYINT(1) | N | | default 0 |
+| is_disabled | TINYINT(1) | N | | default 0 |
+| tier | INT | N | | v1 tier; informational in v2, no tier routing |
+| online | TINYINT(1) | N | | default 0 |
+| start_time | DATETIME(6) | Y | | |
+| ping | DOUBLE | Y | | |
+| load | DOUBLE | Y | | |
+| description | LONGTEXT | N | | |
+| last_ip | VARCHAR(39) | Y | | |
+
+many2many: `judge_judge_problems`, `judge_judge_runtimes`.
+Routing is decided by `judge_role` / `contest_judge` (v2-owned), not by `tier`.
+
+#### `judge_runtimeversion` — `models.RuntimeVersion` · `claoj/models/runtime.go`
+
+A language version installed on a judge.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| language_id | BIGINT UNSIGNED | N | IDX, FK -> `judge_language.id` | |
+| judge_id | BIGINT UNSIGNED | N | IDX, FK -> `judge_judge.id` | |
+| name | VARCHAR(64) | N | | |
+| version | VARCHAR(64) | N | | default `''` |
+| priority | INT | N | | default 0 |
+
+#### `judge_judge_problems` (join, no model)
+
+`judge_id`, `problem_id` — `judge_judge` ↔ `judge_problem`.
+
+#### `judge_judge_runtimes` (join, no model)
+
+`judge_id`, `language_id` — `judge_judge` ↔ `judge_language`.
+
+### 3.5 Organizations
+
+School/team groupings, classes, membership and join requests.
+
+#### `judge_organization` — `models.Organization` · `claoj/models/profile.go`
+
+An organisation (school/team) with membership and ranking stats.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| name | VARCHAR(128) | N | | |
+| slug | VARCHAR(128) | N | | |
+| short_name | VARCHAR(20) | N | | |
+| about | LONGTEXT | N | | |
+| creation_date | DATETIME(6) | N | | |
+| is_open | TINYINT(1) | N | | default 0; open to join requests |
+| is_unlisted | TINYINT(1) | N | | default 1 |
+| slots | INT | Y | | member cap |
+| access_code | VARCHAR(7) | Y | | code to self-join |
+| logo_override_image | VARCHAR(150) | N | | default `''` |
+| member_count | INT | N | | default 0 |
+| performance_points | DOUBLE | N | | default 0 |
+| class_required | TINYINT(1) | N | | NOT NULL, no DB default in v1; org creation failed without it |
+
+FK: `Admins`/`Members`.
+many2many: `judge_organization_admins`, `judge_profile_organizations`.
+
+#### `judge_class` — `models.Class` · `claoj/models/profile.go`
+
+An organisation-scoped student class.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| organization_id | BIGINT UNSIGNED | N | IDX, FK -> `judge_organization.id` | |
+| name | VARCHAR(128) | N | UQ | |
+| slug | VARCHAR(128) | N | | |
+| description | LONGTEXT | N | | |
+| is_active | TINYINT(1) | N | | default 1 |
+| access_code | VARCHAR(7) | Y | | |
+
+many2many: `judge_class_admins`, `judge_class_members`.
+
+#### `judge_organizationrequest` — `models.OrganizationRequest` · `claoj/models/profile.go`
+
+A user's pending/approved/rejected request to join an organisation.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| user_id | BIGINT UNSIGNED | N | IDX, FK -> `judge_profile.id` | |
+| organization_id | BIGINT UNSIGNED | N | IDX, FK -> `judge_organization.id` | |
+| time | DATETIME(6) | N | | |
+| state | VARCHAR(1) | N | | `P` pending, `A` approved, `R` rejected |
+| reason | LONGTEXT | N | | |
+
+#### `judge_profile_organizations` — `models.ProfileOrganization` · `claoj/models/org_member.go`
+
+v1's sorted-m2m membership table; `sort_value` orders a profile's organisations.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| profile_id | BIGINT UNSIGNED | N | FK -> `judge_profile.id` | no `id` column in the model |
+| organization_id | BIGINT UNSIGNED | N | FK -> `judge_organization.id` | |
+| sort_value | INT | N | | NOT NULL, no default — must be written by `models.AddOrganizationMember` (gorm's association append fails on MariaDB) |
+
+#### `judge_organization_admins` (join, no model)
+
+`organization_id`, `profile_id` — `judge_organization` ↔ `judge_profile`.
+
+#### `judge_class_admins` (join, no model)
+
+`class_id`, `profile_id` — `judge_class` ↔ `judge_profile`.
+
+#### `judge_class_members` (join, no model)
+
+`class_id`, `profile_id` — `judge_class` ↔ `judge_profile`.
+
+### 3.6 Comments, blog & tickets
+
+#### `judge_comment` — `models.Comment` · `claoj/models/comment.go`
+
+A comment thread node (django-mptt tree) attached to a page key.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| author_id | BIGINT UNSIGNED | N | IDX, FK -> `judge_profile.id` | |
+| time | DATETIME(6) | N | | |
+| page | VARCHAR(30) | N | IDX | `p:<code>`, `s:<code>`, `c:<key>`, `b:<blog id>` |
+| score | INT | N | IDX | default 0 |
+| body | LONGTEXT | N | | |
+| hidden | TINYINT(1) | N | | default 0 |
+| parent_id | BIGINT UNSIGNED | Y | IDX, self-FK -> `judge_comment.id` | |
+| revisions | INT | N | | v1 edit counter, default 1; v2 history is a separate table |
+| lft | INT | N | IDX | MPTT (django-mptt managed) |
+| rght | INT | N | IDX | MPTT |
+| tree_id | INT | N | IDX | MPTT |
+| level | INT | N | IDX | MPTT |
+
+#### `judge_commentvote` — `models.CommentVote` · `claoj/models/comment.go`
+
+One user's vote on a comment.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| comment_id | BIGINT UNSIGNED | N | IDX, FK -> `judge_comment.id` | |
+| voter_id | BIGINT UNSIGNED | N | IDX, FK -> `judge_profile.id` | |
+| score | INT | N | | +1/-1 |
+
+#### `judge_commentlock` — `models.CommentLock` · `claoj/models/comment.go`
+
+A page whose comment box is closed.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| page | VARCHAR(30) | N | UQ | same key format as `judge_comment.page` |
+
+#### `judge_commentrevision` — `models.CommentRevision` · `claoj/models/comment.go` (duplicate declaration in `claoj/api/v2/comment.go`)
+
+Comment edit history (**v2-only table** on a `judge_`-prefixed name).
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| comment_id | BIGINT UNSIGNED | N | IDX, FK -> `judge_comment.id` | |
+| editor_id | BIGINT UNSIGNED | N | IDX, FK -> `judge_profile.id` | |
+| time | DATETIME(6) | N | | |
+| body | LONGTEXT | N | | body at revision time |
+| reason | VARCHAR(200) | Y | | |
+
+#### `judge_blogpost` — `models.BlogPost` · `claoj/models/interface.go`
+
+A blog post; authorship is only the m2m (there is no `author_id` column).
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| title | VARCHAR(100) | N | | |
+| slug | VARCHAR(100) | N | | |
+| publish_on | DATETIME(6) | N | | |
+| content | LONGTEXT | N | | |
+| summary | LONGTEXT | N | | |
+| visible | TINYINT(1) | N | | default 0 |
+| sticky | TINYINT(1) | N | | default 0 |
+| score | INT | N | | default 0 |
+| global_post | TINYINT(1) | N | | default 0; shown outside its org |
+| og_image | VARCHAR(150) | N | | default `''` |
+| organization_id | BIGINT UNSIGNED | Y | IDX, FK -> `judge_organization.id` | |
+
+many2many: `judge_blogpost_authors`.
+
+#### `judge_blogvote` — `models.BlogVote` · `claoj/models/interface.go`
+
+One user's vote on a blog post.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| blog_id | BIGINT UNSIGNED | N | UQ `idx_blog_voter(blog_id, voter_id)`, FK -> `judge_blogpost.id` | |
+| voter_id | BIGINT UNSIGNED | N | UQ `idx_blog_voter(blog_id, voter_id)`, FK -> `judge_profile.id` | |
+| score | INT | N | | |
+
+#### `judge_ticket` — `models.Ticket` · `claoj/models/ticket.go`
+
+A support ticket, optionally linked to a problem/contest/blog object.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| title | VARCHAR(100) | N | | |
+| user_id | BIGINT UNSIGNED | N | IDX, FK -> `judge_profile.id` | belongs-to forced (`references:ID`) because `judge_profile` also has a `user_id` column |
+| time | DATETIME(6) | N | | |
+| notes | LONGTEXT | N | | default `''` |
+| content_type_id | BIGINT UNSIGNED | N | IDX, → `django_content_type.id` | `0` = no linked object (v2 dropped the Django FK) |
+| object_id | BIGINT UNSIGNED | N | | id of the linked object |
+| is_contributive | TINYINT(1) | N | | default 0 |
+| is_open | TINYINT(1) | N | | default 1 |
+
+many2many: `judge_ticket_assignees`. `user_restriction.appeal_ticket_id` may
+point here.
+
+#### `judge_ticketmessage` — `models.TicketMessage` · `claoj/models/ticket.go`
+
+One message in a ticket thread.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| ticket_id | BIGINT UNSIGNED | N | IDX, FK -> `judge_ticket.id` | |
+| user_id | BIGINT UNSIGNED | N | IDX, FK -> `judge_profile.id` | |
+| body | LONGTEXT | N | | |
+| time | DATETIME(6) | N | | |
+
+#### `judge_generalissue` — `models.GeneralIssue` · `claoj/models/ticket.go`
+
+Django's "general issue" link rows (external issue tracker URL).
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| issue_url | VARCHAR(200) | N | | |
+
+#### `judge_blogpost_authors` (join, no model)
+
+`blogpost_id`, `profile_id` — `judge_blogpost` ↔ `judge_profile`.
+
+#### `judge_ticket_assignees` (join, no model)
+
+`ticket_id`, `profile_id` — `judge_ticket` ↔ `judge_profile`.
+
+### 3.7 Site config & CMS
+
+#### `judge_miscconfig` — `models.MiscConfig` · `claoj/models/interface.go`
+
+Key/value site configuration store.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| key | VARCHAR(30) | N | UQ | |
+| value | LONGTEXT | N | | |
+
+#### `judge_navigationbar` — `models.NavigationBar` · `claoj/models/interface.go`
+
+Header/nav entries (MPTT tree) with an activation regex.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| key | VARCHAR(10) | N | | |
+| label | VARCHAR(20) | N | | |
+| path | VARCHAR(255) | N | | |
+| regex | LONGTEXT | N | | route pattern that activates the entry |
+| parent_id | BIGINT UNSIGNED | Y | IDX, self-FK -> `judge_navigationbar.id` | |
+| order | INT | N | | default 0 |
+| lft | INT | N | IDX | MPTT |
+| rght | INT | N | IDX | MPTT |
+| tree_id | INT | N | IDX | MPTT |
+| level | INT | N | IDX | MPTT |
+
+#### `django_flatpage` — `models.FlatPage` · `claoj/models/cms.go`
+
+Django flatpage (static CMS page). Django 4.2: no `site` column, sites are the m2m below.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| url | VARCHAR(100) | N | IDX | unique per site, not globally |
+| title | VARCHAR(200) | N | | |
+| content | LONGTEXT | N | | |
+| enable_comments | TINYINT(1) | N | | default 0 |
+| template_name | VARCHAR(70) | N | | |
+| registration_required | TINYINT(1) | N | | default 0 |
+
+#### `django_flatpage_sites` — `models.FlatPageSite` · `claoj/models/cms.go`
+
+Django's flatpage↔site join row.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| flatpage_id | BIGINT UNSIGNED | N | UQ `uq_flatpage_site(flatpage_id, site_id)`, FK -> `django_flatpage.id` | |
+| site_id | BIGINT UNSIGNED | N | UQ `uq_flatpage_site(flatpage_id, site_id)` | always 1 (`models.CMSSiteID`) |
+
+#### `django_redirect` — `models.Redirect` · `claoj/models/cms.go`
+
+Django redirect: old path → new path per site.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| site_id | BIGINT UNSIGNED | N | UQ `uq_redirect_site_old(site_id, old_path)` | always 1 |
+| old_path | VARCHAR(200) | N | UQ `uq_redirect_site_old(site_id, old_path)` | |
+| new_path | VARCHAR(200) | N | | |
+
+### 3.8 v2-owned
+
+Tables v2 creates and owns; the ones in `models.V2OwnedModels` are AutoMigrated
+on API start, the rest come from `scripts/v2_runtime_tables.sql`. `user_id`
+columns here are `judge_profile.id`, never `auth_user.id`.
+
+#### `rating_decay` — `models.RatingDecay` · `claoj/models/rating_decay.go`
+
+Inactivity penalty: rating points removed for skipping a contest. AutoMigrated.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| user_id | BIGINT UNSIGNED | N | UQ `idx_rating_decay_user_contest` | |
+| contest_id | BIGINT UNSIGNED | N | IDX, UQ `idx_rating_decay_user_contest` | |
+| amount | INT | N | | |
+| created_at | DATETIME(6) | N | | |
+
+#### `user_streak` — `models.UserStreak` · `claoj/models/user_streak.go`
+
+Cached daily-solving streak per profile. AutoMigrated.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| user_id | BIGINT UNSIGNED | N | PK (no autoincrement) | |
+| current | INT | N | IDX | default 0 |
+| longest | INT | N | | default 0 |
+| freezes | INT | N | | default 0 |
+| state | VARCHAR(8) | N | | default `'normal'` |
+| grace_until | DATE | Y | | |
+| last_solve_day | DATE | Y | | |
+| reminded_on | DATE | Y | | |
+| frozen_days | TEXT | N | | |
+| updated_at | DATETIME(6) | N | | |
+
+#### `contest_registration` — `models.ContestRegistration` · `claoj/models/contest_registration.go`
+
+Sign-up for an upcoming contest; approved automatically when it starts. AutoMigrated.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| contest_id | BIGINT UNSIGNED | N | IDX, UQ `idx_contest_registration(contest_id, profile_id)` | |
+| profile_id | BIGINT UNSIGNED | N | UQ `idx_contest_registration(contest_id, profile_id)` | |
+| created_at | DATETIME(6) | N | | |
+| notified_at | DATETIME(6) | Y | | set by `jobs.NotifyContestStarts` |
+| participation_id | BIGINT UNSIGNED | Y | IDX | live entry created for the user, if any |
+
+#### `user_restriction` — `models.UserRestriction` · `claoj/models/restriction.go`
+
+One restriction (ban/mute/etc.) on a profile; rows are never deleted. AutoMigrated.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| user_id | BIGINT UNSIGNED | N | IDX `idx_user_restriction_user_kind(user_id, kind, ends_at)` | |
+| kind | VARCHAR(16) | N | IDX (composite above) | |
+| reason | TEXT | N | | |
+| starts_at | DATETIME(6) | N | | |
+| ends_at | DATETIME(6) | Y | IDX (composite above) | `NULL` = permanent |
+| issued_by | BIGINT UNSIGNED | Y | | profile id |
+| lifted_at | DATETIME(6) | Y | | |
+| lifted_by | BIGINT UNSIGNED | Y | | profile id |
+| source | VARCHAR(32) | N | | default `'manual'` |
+| appeal_ticket_id | BIGINT UNSIGNED | Y | → `judge_ticket.id` | |
+| created_at | DATETIME(6) | N | | |
+
+#### `user_restriction_baseline` — `models.UserRestrictionBaseline` · `claoj/models/restriction.go`
+
+Pre-restriction `judge_profile`/`auth_user` values, so lifting restores them. AutoMigrated.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| user_id | BIGINT UNSIGNED | N | PK (no autoincrement) | |
+| fields | TEXT | N | | JSON object: field → previous value |
+
+#### `burst_flag` — `models.BurstFlag` · `claoj/models/burst_flag.go`
+
+A practice-solve burst flagged for admin review. AutoMigrated.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| user_id | BIGINT UNSIGNED | N | IDX `idx_burst_flag_user_status(user_id, status)` | |
+| status | VARCHAR(16) | N | IDX `idx_burst_flag_status_score(status, score)`, composite above | |
+| window_start | DATETIME(6) | N | | |
+| window_end | DATETIME(6) | N | | |
+| submission_ids | TEXT | N | | JSON `[]uint` |
+| signals | TEXT | N | | JSON; admin-only |
+| score | DOUBLE | N | IDX (composite above) | default 0 |
+| decided_by | BIGINT UNSIGNED | Y | | |
+| decided_at | DATETIME(6) | Y | | |
+| decision_note | TEXT | N | | |
+| reference_status | VARCHAR(16) | N | | default `'none'` |
+| reference_report | LONGTEXT | Y | | |
+| created_at | DATETIME(6) | N | | |
+| updated_at | DATETIME(6) | N | | |
+
+#### `judge_role` — `models.JudgeRole` · `claoj/models/judge_routing.go`
+
+Per-judge routing flags; a judge with no row serves the normal queue only. AutoMigrated.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| judge_id | BIGINT UNSIGNED | N | PK (no autoincrement) | `judge_judge.id` |
+| normal | TINYINT(1) | N | | grades the shared queue; no `default` tag on purpose |
+| new_contests | TINYINT(1) | N | | every new contest gets this judge |
+
+Name collides with the old v2 migration table dropped by
+`scripts/cleanup_v2_tables.sql` — see gotchas.
+
+#### `contest_judge` — `models.ContestJudge` · `claoj/models/judge_routing.go`
+
+Dedicates judges to a contest; while it runs only these judges grade it. AutoMigrated.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| contest_id | BIGINT UNSIGNED | N | PK (composite) | |
+| judge_id | BIGINT UNSIGNED | N | PK (composite), IDX | |
+
+#### `achievement` — `models.Achievement` · `claoj/models/achievement.go`
+
+A badge definition (builtin rows seeded by key, custom rows `custom:{id}`). AutoMigrated.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| key | VARCHAR(64) | N | UQ | |
+| builtin | TINYINT(1) | N | | default 0 |
+| kind | VARCHAR(16) | N | | `builtin`/`manual`/`template`, default `'builtin'` |
+| template | VARCHAR(32) | N | | default `''` |
+| params | TEXT | N | | |
+| name_vi | VARCHAR(150) | N | | default `''` |
+| name_en | VARCHAR(150) | N | | default `''` |
+| desc_vi | TEXT | N | | |
+| desc_en | TEXT | N | | |
+| icon | VARCHAR(32) | N | | default `''` |
+| colour | VARCHAR(16) | N | | default `''` |
+| hidden | TINYINT(1) | N | | default 0 |
+| active | TINYINT(1) | N | | default 1 |
+| levels | TEXT | N | | JSON array of thresholds |
+| holders | TEXT | N | | |
+| created_at | DATETIME(6) | N | | |
+
+#### `user_achievement` — `models.UserAchievement` · `claoj/models/achievement.go`
+
+A profile's unlocked badge and level. AutoMigrated.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| user_id | BIGINT UNSIGNED | N | UQ `idx_user_achievement(user_id, achievement_id)` | profile id |
+| achievement_id | BIGINT UNSIGNED | N | IDX, UQ `idx_user_achievement(user_id, achievement_id)`, FK -> `achievement.id` | |
+| level | INT | N | | default 1; only rises for builtin/template |
+| unlocked_at | DATETIME(6) | N | | |
+| level_at | DATETIME(6) | N | | |
+| awarded_by | BIGINT UNSIGNED | Y | | profile id; manual awards can be revoked |
+| seen_at | DATETIME(6) | Y | | `NULL` while the unlock/level is new to the owner |
+
+#### `profile_featured_achievement` — `models.FeaturedAchievement` · `claoj/models/achievement.go`
+
+Pins up to three badges to a profile's top. AutoMigrated.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| user_id | BIGINT UNSIGNED | N | UQ `idx_featured_position(user_id, position)` | profile id |
+| achievement_id | BIGINT UNSIGNED | N | IDX, FK -> `achievement.id` | |
+| position | INT | N | UQ `idx_featured_position(user_id, position)` | 0–2 |
+
+#### `notification` — `models.Notification` · `claoj/models/notification.go`
+
+In-app notification. Provisioned by `scripts/v2_runtime_tables.sql`, **not** AutoMigrated.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| user_id | BIGINT UNSIGNED | N | IDX (`idx_notification_user_id`) | |
+| type | VARCHAR(20) | N | | `submission`, `contest`, `ticket`, … |
+| title | VARCHAR(200) | N | | `@<i18n key>` for templated notifications |
+| message | LONGTEXT | N | | JSON values when templated |
+| link | VARCHAR(500) | Y | | |
+| read | TINYINT(1) | N | | default 0; reserved word, quoted in SQL |
+| created_at | DATETIME(6) | N | IDX (`idx_notification_created_at`) | |
+
+#### `notification_preference` — `models.NotificationPreference` · `claoj/models/notification.go`
+
+Per-user notification toggles. In `V2OwnedModels` (AutoMigrated) — the one
+Django-era-named exception the spec made.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| user_id | BIGINT UNSIGNED | N | UQ (`uq_notification_preference_user_id`) | |
+| web_on_submission_result | TINYINT(1) | N | | default 1 |
+| web_on_contest_start | TINYINT(1) | N | | default 1 |
+| web_on_ticket_reply | TINYINT(1) | N | | default 1 |
+| web_on_streak_reminder | TINYINT(1) | N | | default 1; **not in `scripts/v2_runtime_tables.sql`** — created only via AutoMigrate |
+
+#### `plagiarism_result` — `models.PlagiarismResult` · `claoj/models/plagiarism.go`
+
+compare50 plagiarism report pointer per contest problem × language.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| contest_id | BIGINT UNSIGNED | N | IDX (`idx_plagiarism_result_contest_id`) | |
+| problem_id | BIGINT UNSIGNED | N | | |
+| language | VARCHAR(20) | N | | |
+| submission_count | BIGINT UNSIGNED | N | | default 0 |
+| report_path | VARCHAR(255) | Y | | relative to the contest report dir, e.g. `knap/cpp` |
+| created_at | DATETIME(6) | N | | |
+
+#### `plagiarism_ai_reference` — `models.PlagiarismAIReference` · `claoj/models/plagiarism.go`
+
+AI-written or admin-supplied reference solution per problem × language.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| problem_id | BIGINT UNSIGNED | N | IDX `idx_plagiarism_ai_reference_problem(problem_id, language)` | |
+| language | VARCHAR(20) | N | IDX (composite above) | |
+| source | LONGTEXT | N | | |
+| origin | VARCHAR(10) | N | | `'generated'` or `'admin'` |
+| model | VARCHAR(100) | Y | | generating model name |
+| created_by | BIGINT UNSIGNED | Y | | `judge_profile.id` |
+| created_at | DATETIME(6) | N | | |
+
+### 3.9 Other
+
+#### `moss_result` — **no Go model** · only `scripts/v2_runtime_tables.sql`
+
+Cached MOSS result row. The model this was documented against
+(`claoj/api/v2/moss.go`) **does not exist in the tree** — the file is absent, so
+nothing in the Go code reads or writes this table today.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| primary_submission_id | BIGINT UNSIGNED | N | IDX (`idx_moss_result_primary_submission_id`) | |
+| compared_submission_ids | LONGTEXT | Y | | |
+| similarity_url | LONGTEXT | Y | | |
+| created_at | VARCHAR(255) | Y | | note: stored as a string, not a DATETIME |
+
+#### Tables removed by `scripts/cleanup_v2_tables.sql`
+
+Not part of the current schema; listed so nobody looks for them.
+
+`judge_profile_roles`, `judge_role_permissions`, `judge_permission`,
+`judge_role` (the old migration version), `audit_log`, `refresh_token`,
+`password_reset_token`, `email_verification_token`, plus
+`judge_contest.max_submissions` and the `judge_problem.suggestion_*` columns.
+
+---
+
+## 4. Known differences / gotchas
+
+- **Zero DRIFT vs. v1 Django** (`docs/schema-audit.md`): every object is either
+  pure Django parity or a deliberate v2-only addition; the audit's counts are
+  44 OK Django-table models + 9 RETAINED-V2 tables + 4 additive
+  `judge_solution` columns.
+- **Ownership is procedural now.** The Go DDL guard was deleted on 2026-12-01;
+  `models.MigrateV2Owned(db)` runs on every API start and touches only
+  `models.V2OwnedModels`. Any *other* schema change must be hand-written SQL in
+  `scripts/` — including the v2-only tables that are deliberately kept out of
+  that list (`notification`, `totp_device`, `backup_code`, `oauth_user_link`,
+  `plagiarism_*`, `profile_avatar`, `judge_commentrevision`,
+  `judge_contestclarification`).
+- **Two v2 tables squat on Django's reserved `judge_` prefix**:
+  `judge_commentrevision` and `judge_contestclarification`. No current Django
+  migration claims them, but this must be re-checked before any schema upgrade.
+  Django's own equivalents are `django-reversion` and
+  `ProblemClarification`-filtered-by-contest.
+- **`judge_role` name collision.** `scripts/cleanup_v2_tables.sql` drops a
+  `judge_role` table from the deleted v2 migrations (roles/permissions system),
+  while `models.JudgeRole` reuses that exact name for v2 judge routing and
+  AutoMigrates it. Run the cleanup *before* the first `MigrateV2Owned`, or the
+  AutoMigrate will land on the old table's columns.
+- **`notification_preference.web_on_streak_reminder`** exists only in the Go model
+  and `scripts/v2_runtime_tables.sql`'s `CREATE TABLE` omits it — the column
+  arrives only through AutoMigrate.
+- **`NOT NULL` columns with no DB default** in the v1 schema break inserts if
+  GORM omits them: `judge_profile.is_banned_from_problem_voting`,
+  `judge_problemtestcase.batch_dependencies`, `judge_organization.class_required`,
+  and the four `judge_contest` tester/hiding booleans. The models carry explicit
+  `not null;default:` tags for exactly this reason.
+- **`judge_profile_organizations` is v1's sorted-m2m.** `sort_value` is
+  `NOT NULL` with no default, so membership must be added via
+  `models.AddOrganizationMember` (raw INSERT with `MAX(sort_value)+1`); gorm's
+  `Association.Append` writes only the two keys and fails on MariaDB.
+- **User ids are profile ids, not `auth_user` ids**, in every v2 feature table
+  (`rating_decay`, `user_streak`, `achievement` holders, `contest_registration`,
+  `user_restriction`, `burst_flag`, `notification`, …). `judge_ticket.user_id`
+  and `judge_ticketmessage.user_id` are also profile ids — which is why those
+  relations need `references:ID;belongsTo:User`.
+- **Contest ids are ambiguous by design:** `judge_submission.contest_object_id`
+  is a generic (content-type style) column, while `judge_contestparticipation`
+  and friends use a real `contest_id`.
+- **`moss_result` has no model.** `claoj/api/v2/moss.go` does not exist, so the
+  table in `scripts/v2_runtime_tables.sql` is orphaned; v2's live plagiarism
+  feature uses `plagiarism_result`, and Django's own `judge_contestmoss`
+  (`models.ContestMoss`) is mapped but unused by the v2 judging path.
+- **Duplicate model declaration:** `claoj/api/v2/comment.go` declares a second,
+  unused `CommentRevision` mapping the same `judge_commentrevision` table; call
+  sites use `models.CommentRevision`. Dead code, no schema impact.
+- **`judge_solution` is a Django-owned table with 4 v2-only columns**
+  (`is_official`, `valid_until`, `summary`, `language`) added by ALTER in
+  `scripts/v2_runtime_tables.sql`; `summary` was a late addition found during
+  the audit.
+- **`judge_ticket` allows no linked object** (`content_type_id = 0`), which
+  required dropping Django's FK to `django_content_type` in
+  `scripts/v2_runtime_tables.sql`.
+- **CMS is single-site:** `django_flatpage` has no `site` column in Django 4.2,
+  and v2 hardcodes `models.CMSSiteID = 1` rather than modelling `django_site`.
