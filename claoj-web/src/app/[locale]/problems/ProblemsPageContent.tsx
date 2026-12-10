@@ -351,11 +351,6 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
                             <thead>
                                 <tr className="bg-muted/30 border-b text-xs font-medium text-muted-foreground">
                                     <th className="w-10 px-3 py-2 text-center"><span className="sr-only">{tCommon('status')}</span></th>
-                                    <th className="px-3 py-2 cursor-pointer whitespace-nowrap" onClick={() => toggleSort('code')}>
-                                        <span className="inline-flex items-center gap-1">
-                                            {t('code')} {sort === 'code' && (order === 'asc' ? <ChevronUp size={14} /> : <ChevronDown size={14} />)}
-                                        </span>
-                                    </th>
                                     <th className="px-3 py-2 cursor-pointer" onClick={() => toggleSort('name')}>
                                         <span className="inline-flex items-center gap-1">
                                             {t('name')} {sort === 'name' && (order === 'asc' ? <ChevronUp size={14} /> : <ChevronDown size={14} />)}
@@ -382,7 +377,7 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
                             <tbody className="divide-y divide-border">
                                 {isLoading ? (
                                     Array.from({ length: Math.min(pageSize, 10) }).map((_, i) => (
-                                        <tr key={i}><td colSpan={7} className="px-3 py-2"><Skeleton className="h-5 w-full rounded" /></td></tr>
+                                        <tr key={i}><td colSpan={6} className="px-3 py-2"><Skeleton className="h-5 w-full rounded" /></td></tr>
                                     ))
                                 ) : (
                                     problemData?.data.map(p => (
@@ -392,7 +387,6 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
                                                     <CheckCircle2 size={16} className="inline text-emerald-600 dark:text-emerald-400" aria-label={t('solved')} />
                                                 )}
                                             </td>
-                                            <td className="px-3 font-mono text-xs text-muted-foreground whitespace-nowrap">{p.code}</td>
                                             <td className="px-3 max-w-0 w-full">
                                                 {/* No viewport prefetch: 50 rows meant 50 server renders per page view. */}
                                                 <Link href={`/problem/${p.code}`} prefetch={false} className="block truncate font-medium hover:text-primary hover:underline underline-offset-4">
