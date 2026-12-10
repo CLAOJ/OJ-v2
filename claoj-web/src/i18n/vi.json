@@ -211,6 +211,7 @@
     "logInToVote": "Hãy đăng nhập để bình chọn",
     "endsIn": "Kết thúc trong {countdown}",
     "startingIn": "Bắt đầu trong {countdown}",
+    "loadMorePosts": "Tải thêm bài đăng",
     "loadingMorePosts": "Đang tải thêm bài đăng...",
     "noMorePosts": "Không còn bài đăng nào để tải",
     "startsRelative": "Bắt đầu {time}",

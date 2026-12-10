@@ -9,9 +9,11 @@ import { BlogPost, Contest, UserListItem, Problem } from '@/types';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Badge } from '@/components/ui/Badge';
 import { Link, useRouter } from '@/navigation';
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import { AdminWelcomeBanner } from '@/components/admin/AdminWelcomeBanner';
 import {
+    ChevronDown,
+    Loader2,
     Flame,
     Trophy,
     Users,
@@ -62,9 +64,8 @@ export default function HomePageContent({ initial }: { initial?: HomeInitial }) 
     });
     const router = useRouter();
     const [activeTab, setActiveTab] = useState<'blog' | 'events'>('blog');
-    const loaderRef = useRef<HTMLDivElement>(null);
 
-    // Fetch blog posts with infinite scroll
+    // Blog posts, a page at a time: the next page loads on the "Load more" button
     const {
         data: postsData,
         fetchNextPage,
@@ -153,32 +154,6 @@ export default function HomePageContent({ initial }: { initial?: HomeInitial }) 
             return res.data.data;
         }
     });
-
-    // Infinite scroll handler
-    const handleObserver = useCallback((entries: IntersectionObserverEntry[]) => {
-        const target = entries[0];
-        if (target.isIntersecting && hasNextPage && !isFetchingNextPage) {
-            fetchNextPage();
-        }
-    }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
-
-    useEffect(() => {
-        const observer = new IntersectionObserver(handleObserver, {
-            root: null,
-            rootMargin: '200px',
-            threshold: 0
-        });
-
-        if (loaderRef.current) {
-            observer.observe(loaderRef.current);
-        }
-
-        return () => {
-            if (loaderRef.current) {
-                observer.unobserve(loaderRef.current);
-            }
-        };
-    }, [handleObserver]);
 
     const [now, setNow] = useState(dayjs());
     useEffect(() => {
@@ -346,17 +321,21 @@ export default function HomePageContent({ initial }: { initial?: HomeInitial }) 
                                 </article>
                             ))}
 
-                            {/* Infinite Scroll Loader */}
-                            <div ref={loaderRef} className="py-8 text-center">
-                                {isFetchingNextPage && (
-                                    <div className="flex items-center justify-center gap-2 text-muted-foreground">
-                                        <div className="w-2 h-2 rounded-full bg-primary motion-safe:animate-pulse" style={{ animationDelay: '0ms' }} />
-                                        <div className="w-2 h-2 rounded-full bg-primary motion-safe:animate-pulse" style={{ animationDelay: '150ms' }} />
-                                        <div className="w-2 h-2 rounded-full bg-primary motion-safe:animate-pulse" style={{ animationDelay: '300ms' }} />
-                                        <span className="text-sm font-medium">{t('loadingMorePosts')}</span>
-                                    </div>
-                                )}
-                                {!hasNextPage && posts.length > 0 && (
+                            {/* A button, not infinite scroll, so the footer stays reachable. */}
+                            <div className="py-6 text-center">
+                                {hasNextPage ? (
+                                    <button
+                                        type="button"
+                                        onClick={() => fetchNextPage()}
+                                        disabled={isFetchingNextPage}
+                                        className="inline-flex items-center gap-2 rounded-md border bg-card px-4 py-2 text-sm font-medium shadow-sm transition-colors hover:bg-muted disabled:opacity-60"
+                                    >
+                                        {isFetchingNextPage
+                                            ? <Loader2 size={16} className="animate-spin" />
+                                            : <ChevronDown size={16} />}
+                                        {isFetchingNextPage ? t('loadingMorePosts') : t('loadMorePosts')}
+                                    </button>
+                                ) : posts.length > 0 && (
                                     <div className="text-sm text-gray-500">
                                         {t('noMorePosts')}
                                     </div>

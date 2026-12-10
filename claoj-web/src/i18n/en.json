@@ -211,6 +211,7 @@
     "logInToVote": "Please log in to vote",
     "endsIn": "Ends in {countdown}",
     "startingIn": "Starting in {countdown}",
+    "loadMorePosts": "Load more posts",
     "loadingMorePosts": "Loading more posts...",
     "noMorePosts": "No more posts to load",
     "startsRelative": "Starts {time}",
