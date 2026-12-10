@@ -22,6 +22,7 @@ import {
     Loader2,
     Activity,
     ArrowUpRight,
+    Award,
     Trophy,
     Monitor,
     Code2,
@@ -478,6 +479,7 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                             </Fact>
                             <Fact icon={<Clock size={15} />} label={t('timeLimit')}>{problem.time_limit}s</Fact>
                             <Fact icon={<HardDrive size={15} />} label={t('memoryLimit')}>{formatMemoryLimit(problem.memory_limit)}</Fact>
+                            <Fact icon={<Award size={15} />} label={t('points')}>{formatPts(problem.points)}</Fact>
                         </dl>
                         <div className="mt-3">
                             <div className="mb-1.5 flex justify-between text-[13px] text-muted-foreground">

@@ -2,7 +2,7 @@
 
 import { Link, usePathname } from '@/navigation';
 import { useAuth } from '@/components/providers/AuthProvider';
-import { User, LogOut, Menu, X, RefreshCw, Crown, Settings as SettingsIcon, Ticket } from 'lucide-react';
+import { User, LogOut, Menu, X, Shuffle, Crown, Settings as SettingsIcon, Ticket } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
@@ -133,7 +133,7 @@ export default function MobileMenu({ isOpen, onToggle, links }: MobileMenuProps)
                                         pathname === '/problems/random' ? "text-primary" : "text-muted-foreground"
                                     )}
                                 >
-                                    <RefreshCw size={20} />
+                                    <Shuffle size={20} />
                                     <span>{t('randomProblem')}</span>
                                 </Link>
 

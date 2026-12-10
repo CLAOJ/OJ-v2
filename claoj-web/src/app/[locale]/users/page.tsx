@@ -14,7 +14,8 @@ import {
     Trophy,
     TrendingUp,
     ThumbsUp,
-    RefreshCw,
+    RotateCcw,
+    SlidersHorizontal,
     Building2
 } from 'lucide-react';
 import { cn, getRankColor } from '@/lib/utils';
@@ -104,7 +105,6 @@ export default function UsersListPage({ initialRank = 'rating' }: { initialRank?
                         <Users className="text-primary" size={48} />
                         {initialRank === 'contribution' ? t('contributors') : (t('title') || 'Users')}
                     </h1>
-                    <p className="text-muted-foreground font-medium opacity-80">{t('subtitle')}</p>
                 </header>
 
                 <div className="flex flex-wrap items-center gap-3">
@@ -115,21 +115,28 @@ export default function UsersListPage({ initialRank = 'rating' }: { initialRank?
                         <ThumbsUp size={14} />
                         {initialRank === 'contribution' ? t('leaderboard') : t('contributors')}
                     </Link>
-                    <button
-                        onClick={() => {
-                            setSearch('');
-                            setRankBy(initialRank);
-                            setPage(1);
-                        }}
-                        className="h-9 px-6 rounded-md bg-muted/30 border hover:bg-muted font-medium text-xs flex items-center gap-2"
-                    >
-                        <RefreshCw size={14} /> {tCommon('reset')}
-                    </button>
                 </div>
             </div>
 
             {/* Search and Ranking Bar */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-6 rounded-md bg-card border shadow-sm">
+                <div className="col-span-full flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                        <SlidersHorizontal size={20} className="text-muted-foreground" />
+                        <h2 className="text-xs font-semibold text-primary">{tCommon('filters')}</h2>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setSearch('');
+                            setRankBy(initialRank);
+                            setPage(1);
+                        }}
+                        className="h-8 px-4 rounded-md bg-muted/30 border hover:bg-muted font-medium text-xs flex items-center gap-2 transition-colors"
+                    >
+                        <RotateCcw size={14} /> {tCommon('reset')}
+                    </button>
+                </div>
                 <div className="space-y-2">
                     <label className="text-xs font-medium text-muted-foreground ml-1">{tCommon('search')}</label>
                     <div className="relative">

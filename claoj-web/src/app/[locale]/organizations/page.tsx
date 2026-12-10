@@ -12,7 +12,8 @@ import {
     Users,
     Search,
     Building2,
-    RefreshCw,
+    RotateCcw,
+    SlidersHorizontal,
     Shield,
     TrendingUp,
     Plus
@@ -79,20 +80,27 @@ export default function OrganizationsListPage() {
                             </Link>
                         )
                     )}
-                    <button
-                        onClick={() => {
-                            setSearch('');
-                            setPage(1);
-                        }}
-                        className="h-9 px-6 rounded-md bg-muted/30 border hover:bg-muted font-medium text-xs flex items-center gap-2"
-                    >
-                        <RefreshCw size={14} /> {tCommon('reset')}
-                    </button>
                 </div>
             </div>
 
             {/* Search Bar */}
-            <div className="p-6 rounded-md bg-card border shadow-sm">
+            <div className="grid grid-cols-1 gap-4 p-6 rounded-md bg-card border shadow-sm">
+                <div className="col-span-full flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                        <SlidersHorizontal size={20} className="text-muted-foreground" />
+                        <h2 className="text-xs font-semibold text-primary">{tCommon('filters')}</h2>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setSearch('');
+                            setPage(1);
+                        }}
+                        className="h-8 px-4 rounded-md bg-muted/30 border hover:bg-muted font-medium text-xs flex items-center gap-2 transition-colors"
+                    >
+                        <RotateCcw size={14} /> {tCommon('reset')}
+                    </button>
+                </div>
                 <div className="space-y-2">
                     <label className="text-xs font-medium text-muted-foreground ml-1">{tCommon('search')}</label>
                     <div className="relative">

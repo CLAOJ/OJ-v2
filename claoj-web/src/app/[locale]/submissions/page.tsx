@@ -16,13 +16,15 @@ import {
     Building2,
     BrainCircuit,
     RefreshCw,
+    RotateCcw,
     Shield,
+    SlidersHorizontal,
     X
 } from 'lucide-react';
 import { cn, getStatusVariant } from '@/lib/utils';
 import { PaginationBar, PAGE_SIZE_OPTIONS } from '@/components/ui/PaginationBar';
 import { buildSubmissionListParams, addFilterValue, removeFilterValue } from '@/lib/submissionFilters';
-import { VERDICT_CODES } from '@/lib/submissionStatus';
+import { VERDICT_CODES, statusKey } from '@/lib/submissionStatus';
 import { formatMemoryMb } from '@/lib/submissionDetail';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { useConfirm } from '@/components/providers/ConfirmProvider';
@@ -203,7 +205,6 @@ export default function SubmissionListPage() {
                         <BrainCircuit className="text-muted-foreground" size={48} />
                         {t('title')}
                     </h1>
-                    <p className="text-muted-foreground font-medium opacity-80">{t('subtitle')}</p>
                     {bestOnly && (
                         <Badge variant="warning" title={t('bestModeHint')}>
                             {t('bestModeBadge')}
@@ -223,19 +224,23 @@ export default function SubmissionListPage() {
                         </div>
                     )}
                 </header>
-
-                <div className="flex flex-wrap items-center gap-3">
-                    <button
-                        onClick={resetFilters}
-                        className="h-9 px-6 rounded-md bg-muted/30 border hover:bg-muted font-medium text-xs flex items-center gap-2"
-                    >
-                        <RefreshCw size={14} /> {tCommon('reset')}
-                    </button>
-                </div>
             </div>
 
             {/* Advanced Filters Bar */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 p-6 rounded-md bg-card border shadow-sm">
+                <div className="col-span-full flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                        <SlidersHorizontal size={20} className="text-muted-foreground" />
+                        <h2 className="text-xs font-semibold text-primary">{tCommon('filters')}</h2>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={resetFilters}
+                        className="h-8 px-4 rounded-md bg-muted/30 border hover:bg-muted font-medium text-xs flex items-center gap-2 transition-colors"
+                    >
+                        <RotateCcw size={14} /> {tCommon('reset')}
+                    </button>
+                </div>
                 <div className="space-y-2">
                     <label className="text-xs font-medium text-muted-foreground ml-1">{t('usernameLabel')}</label>
                     <div className="relative">
@@ -388,7 +393,7 @@ export default function SubmissionListPage() {
                                             {/* v1 row: verdict, case score and language read as one unit. */}
                                             <td className="px-3 whitespace-nowrap">
                                                 <Link href={`/submission/${s.id}`} className="inline-flex items-center gap-2 hover:underline underline-offset-4">
-                                                    <Badge variant={getStatusVariant(verdict)} className="min-w-10 justify-center px-1.5 py-0.5 rounded text-xs font-semibold">
+                                                    <Badge variant={getStatusVariant(verdict)} title={t(`status.${statusKey(verdict)}`)} className="min-w-10 justify-center px-1.5 py-0.5 rounded text-xs font-semibold">
                                                         {verdict}
                                                     </Badge>
                                                     <span className="hidden sm:inline text-xs text-muted-foreground">
