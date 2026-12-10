@@ -360,6 +360,7 @@
       "showDetails": "Show problem details",
       "hideEditor": "Collapse editor",
       "showEditor": "Show editor",
+      "writeCode": "Write code",
       "editor": "Code editor",
       "resize": "Resize statement and editor",
       "languagesAllowed": "{count, plural, one {# language allowed} other {# languages allowed}}"

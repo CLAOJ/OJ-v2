@@ -360,6 +360,7 @@
       "showDetails": "Hiện thông tin bài",
       "hideEditor": "Thu gọn trình soạn thảo",
       "showEditor": "Hiện trình soạn thảo",
+      "writeCode": "Viết code",
       "editor": "Trình soạn thảo mã",
       "resize": "Đổi kích thước đề bài và trình soạn thảo",
       "languagesAllowed": "{count} ngôn ngữ được phép"

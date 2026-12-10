@@ -728,7 +728,7 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                 )} />
             </div>
 
-            {/* Right: editor. Folds to a rail that keeps Submit one click away. */}
+            {/* Right: editor. Folds to a rail whose button reopens it (no submit there). */}
             <section
                 data-pw-right
                 aria-label={t('layout.editor')}
@@ -875,14 +875,15 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                             <PanelRightOpen size={16} />
                         </button>
                         <hr className="my-1 w-5" />
-                        <button type="button" onClick={handleSubmitClick} disabled={isSubmitting}
-                            title={t('submit')} aria-label={t('submit')}
-                            className={cn(ibCls, 'bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground hover:brightness-110 disabled:opacity-50')}>
-                            {isSubmitting ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
-                        </button>
-                        <button type="button" onClick={() => toggleSide('r')} title={t('layout.showEditor')}
-                            className="mt-2 whitespace-nowrap text-[13px] font-medium text-muted-foreground [writing-mode:vertical-rl] rotate-180">
-                            {t('code')} <b className="font-semibold text-foreground">{langName}</b>
+                        {/* Only opens the editor: no submit on the folded rail, so a
+                            stray click can't send code the user never looked at. */}
+                        <button type="button" onClick={() => toggleSide('r')}
+                            title={`${t('layout.showEditor')}  ]`} aria-expanded={false}
+                            className="flex w-8 flex-col items-center gap-2 rounded-md bg-primary py-2.5 text-primary-foreground shadow-sm transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card">
+                            <Code2 size={16} aria-hidden />
+                            <span className="whitespace-nowrap text-[13px] font-semibold [writing-mode:vertical-rl] rotate-180">
+                                {t('layout.writeCode')} · {langName}
+                            </span>
                         </button>
                     </div>
                 )}
