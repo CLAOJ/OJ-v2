@@ -12,10 +12,12 @@ import { formatDate } from '@/lib/date';
 import { ArrowLeft, ClipboardList, Lock, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { formatPts } from '@/lib/utils';
+import { useAuth } from '@/components/providers/AuthProvider';
 
 export default function SuggestProblemsContent() {
     const t = useTranslations('Problems.suggest');
     const tProblems = useTranslations('Problems');
+    const { user } = useAuth();
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState<number>(PAGE_SIZE_OPTIONS[1]);
 
@@ -104,6 +106,14 @@ export default function SuggestProblemsContent() {
                                                     >
                                                         {p.name}
                                                     </Link>
+                                                    {user && p.suggester === user.username && (
+                                                        <Link
+                                                            href={`/admin/problems/${p.code}/data`}
+                                                            className="ml-3 text-xs font-medium text-primary hover:underline underline-offset-4"
+                                                        >
+                                                            {t('manageTests')}
+                                                        </Link>
+                                                    )}
                                                 </td>
                                                 <td className="px-6 py-5 text-sm text-muted-foreground">{p.suggester || '-'}</td>
                                                 <td className="px-6 py-5 text-center text-sm font-medium">{formatPts(p.points)}</td>

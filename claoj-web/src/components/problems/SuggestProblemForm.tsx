@@ -68,7 +68,8 @@ export default function SuggestProblemForm() {
                 memory_limit: Math.round((Number(data.memory_limit) || 0) * 1024),
             });
         },
-        onSuccess: () => router.push('/problems/suggest'),
+        // Straight to test data upload for the new suggestion.
+        onSuccess: (res) => router.push(`/admin/problems/${res.data.problem.code}/data`),
         onError: (err: unknown) => {
             const message = (err as { response?: { data?: { error?: string } } }).response?.data?.error;
             setSubmitError(message || t('submitFailed'));

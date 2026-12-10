@@ -328,6 +328,7 @@
       "error": "Không thể tải danh sách bài đề xuất. Vui lòng thử lại.",
       "empty": "Không có đề xuất nào đang chờ duyệt.",
       "suggester": "Người đề xuất",
+      "manageTests": "Quản lý test",
       "date": "Ngày",
       "newSuggestion": "Đề xuất bài tập",
       "form": {

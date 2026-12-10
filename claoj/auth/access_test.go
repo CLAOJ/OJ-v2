@@ -96,6 +96,36 @@ func TestCanEditProblem_DjangoSemantics(t *testing.T) {
 	}
 }
 
+// v2 addition: suggesters manage their own hidden suggestion.
+func TestCanEditProblem_Suggester(t *testing.T) {
+	cases := []struct {
+		name        string
+		perms       []string
+		isSuggester bool
+		isPublic    bool
+		want        bool
+	}{
+		{"suggester, hidden", []string{"suggest_new_problem"}, true, false, true},
+		{"suggester, published", []string{"suggest_new_problem"}, true, true, false},
+		{"suggest perm, not suggester", []string{"suggest_new_problem"}, false, false, false},
+		{"suggester without suggest perm", nil, true, false, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			setupPermsDB(t)
+			user := newActiveUser(t, "user")
+			profile := newProfileFor(t, user.ID)
+			problem := models.Problem{Code: "code", Name: "Problem", IsPublic: tc.isPublic}
+			if tc.isSuggester {
+				problem.SuggesterID = &profile.ID
+			}
+			require.NoError(t, db.DB.Create(&problem).Error)
+			grantPermsViaGroup(t, user.ID, tc.perms)
+			require.Equal(t, tc.want, CanEditProblem(ginContextForUser(user.ID), &problem))
+		})
+	}
+}
+
 func TestCanViewProblem(t *testing.T) {
 	// mirrors the codename-relevant parts of OJ/judge/models/problem.py:240-284
 	cases := []struct {

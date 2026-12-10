@@ -130,11 +130,15 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     const contestEditor = pathname === '/admin/contests/create'
         ? hasPerm(user, 'judge.add_contest')
         : hasPerm(user, 'judge.edit_own_contest') || hasPerm(user, 'judge.edit_all_contest');
-    const allowed = isStaff || (problemSetter && onProblemPages) || (contestEditor && onContestPages);
+    // Suggesters reach their own suggestion's pages (the backend checks it is theirs).
+    const suggester = hasPerm(user, 'judge.suggest_new_problem');
+    const suggesterPage = suggester && pathname.startsWith('/admin/problems/') && pathname !== '/admin/problems/create';
+    const allowed = isStaff || (problemSetter && onProblemPages) || suggesterPage || (contestEditor && onContestPages);
 
     useEffect(() => {
-        if (!loading && !allowed) router.push('/');
-    }, [loading, allowed, router]);
+        // Back links on the problem pages go to /admin/problems; send suggesters to their list instead.
+        if (!loading && !allowed) router.push(suggester && onProblemPages ? '/problems/suggest' : '/');
+    }, [loading, allowed, suggester, onProblemPages, router]);
 
     // The most specific match wins so /admin/contests/tags lights up
     // "Contest tags", not "Contests".

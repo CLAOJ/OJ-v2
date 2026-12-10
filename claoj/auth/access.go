@@ -51,6 +51,14 @@ func CanEditProblem(c *gin.Context, problem *models.Problem) bool {
 	if access.IsSuperuser && access.IsActive {
 		return true
 	}
+	// v2 addition: a suggester manages their own suggestion (statement, test
+	// data) while it is hidden, without edit_own_problem. Publishing still
+	// needs change_public_visibility (AdminProblemUpdate).
+	if !problem.IsPublic && problem.SuggesterID != nil && access.HasPerm("judge.suggest_new_problem") {
+		if profileID, ok := CurrentProfileID(c); ok && *problem.SuggesterID == profileID {
+			return true
+		}
+	}
 	if !access.HasPerm("judge.edit_own_problem") {
 		return false
 	}

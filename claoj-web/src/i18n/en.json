@@ -328,6 +328,7 @@
       "error": "Could not load suggested problems. Please try again.",
       "empty": "No suggestions are waiting for review.",
       "suggester": "Suggester",
+      "manageTests": "Manage tests",
       "date": "Date",
       "newSuggestion": "Suggest a problem",
       "form": {
