@@ -30566,6 +30566,7 @@ components:
       - user_count
       - ac_rate
       - group
+      - types
       - is_solved
       properties:
         id:
@@ -30588,6 +30589,11 @@ components:
         group:
           type: string
           description: Problem group full name.
+        types:
+          type: array
+          description: The problem's types, sorted by full name; empty when it has none.
+          items:
+            $ref: '#/components/schemas/ProblemTypeItem'
         is_solved:
           type: boolean
           description: True when the logged-in profile fully solved it; always false for anonymous callers.

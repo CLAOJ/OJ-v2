@@ -17,6 +17,7 @@ import {
     HardDrive,
     User as UserIcon,
     Tag,
+    Tags,
     Send,
     Loader2,
     Activity,
@@ -114,6 +115,9 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
     const tAuth = useTranslations('Auth');
     const { requireAuth } = useRequireAuth();
     const [codeValue, setCodeValue] = useState('');
+    // Types hint at the solution, so they stay folded until asked for, on
+    // every visit (v1 problem.html folds them too). Never saved.
+    const [typesOpen, setTypesOpen] = useState(false);
     // Empty until the problem's allowed languages arrive - see the effect below.
     // This used to default to the literal 'cpp', which is not a language key the
     // backend knows (the keys are C, CPP17, PY3, ...). No <option> matched it, so
@@ -565,6 +569,28 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                             )}
                         </Section>
                     )}
+
+                    {problem.types.length > 0 && (
+                        <Section>
+                            <button
+                                type="button"
+                                onClick={() => setTypesOpen(open => !open)}
+                                aria-expanded={typesOpen}
+                                aria-controls="problem-types-list"
+                                className={rowCls}
+                            >
+                                <Tags size={16} />{t('problemTypes')}
+                                <ChevronDown size={14} className={cn('ml-auto transition-transform', !typesOpen && '-rotate-90')} />
+                            </button>
+                            <div id="problem-types-list" hidden={!typesOpen} className="mt-2 flex flex-wrap gap-1.5">
+                                {problem.types.map(type => (
+                                    <Badge key={type.name} variant="secondary" className="bg-muted/50 font-medium">
+                                        {type.name}
+                                    </Badge>
+                                ))}
+                            </div>
+                        </Section>
+                    )}
                 </div>
 
                 {layout.l ? null : (
@@ -633,11 +659,6 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                                 {problem.name}
                             </h1>
                             <div className="flex flex-wrap gap-2 pt-2">
-                                {problem.types.map(type => (
-                                    <Badge key={type.name} variant="secondary" className="px-3 py-1 bg-muted/50 font-medium hover:bg-primary hover:text-primary-foreground transition-all cursor-default">
-                                        {type.name}
-                                    </Badge>
-                                ))}
                                 <Badge variant="outline" className="border-primary/20 bg-primary/5 text-primary font-medium px-3 py-1">
                                     {formatPts(problem.points)} {t('points')}
                                 </Badge>

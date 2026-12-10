@@ -168,7 +168,10 @@ type problemListItem struct {
 	UserCount int     `json:"user_count"`
 	AcRate    float64 `json:"ac_rate"`
 	Group     string  `json:"group"`
-	IsSolved  bool    `json:"is_solved"`
+	// Type full names, sorted; [] when the problem has none. The list page
+	// shows them in a column the visitor can turn on.
+	Types    []problemTypeItem `json:"types"`
+	IsSolved bool              `json:"is_solved"`
 }
 
 // problemListItems builds those rows, flagging what profileID already solved
@@ -186,8 +189,14 @@ func problemListItems(problems []models.Problem, profileID uint) []problemListIt
 		}
 	}
 
+	typesByProblem := problemTypesByID(problems)
+
 	items := make([]problemListItem, len(problems))
 	for i, p := range problems {
+		types := typesByProblem[p.ID]
+		if types == nil {
+			types = []problemTypeItem{}
+		}
 		items[i] = problemListItem{
 			ID:        p.ID,
 			Code:      p.Code,
@@ -197,10 +206,38 @@ func problemListItems(problems []models.Problem, profileID uint) []problemListIt
 			UserCount: p.UserCount,
 			AcRate:    p.AcRate,
 			Group:     p.Group.FullName,
+			Types:     types,
 			IsSolved:  solvedIDs[p.ID],
 		}
 	}
 	return items
+}
+
+// problemTypesByID loads the types of every listed problem in one query,
+// keyed by problem id and sorted by full name.
+func problemTypesByID(problems []models.Problem) map[uint][]problemTypeItem {
+	byID := make(map[uint][]problemTypeItem)
+	if len(problems) == 0 {
+		return byID
+	}
+	ids := make([]uint, len(problems))
+	for i, p := range problems {
+		ids[i] = p.ID
+	}
+	var rows []struct {
+		ProblemID uint
+		FullName  string
+	}
+	db.DB.Table("judge_problem_types").
+		Select("judge_problem_types.problem_id, judge_problemtype.full_name").
+		Joins("JOIN judge_problemtype ON judge_problemtype.id = judge_problem_types.problemtype_id").
+		Where("judge_problem_types.problem_id IN ?", ids).
+		Order("judge_problemtype.full_name").
+		Scan(&rows)
+	for _, r := range rows {
+		byID[r.ProblemID] = append(byID[r.ProblemID], problemTypeItem{Name: r.FullName})
+	}
+	return byID
 }
 
 // publicEditorialCondition is the v1 editorial visibility rule

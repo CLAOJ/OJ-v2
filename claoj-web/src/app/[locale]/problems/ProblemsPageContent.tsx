@@ -40,6 +40,8 @@ export interface ProblemsInitialData {
 // must never hide anything above the slider range.
 const POINTS_MAX = 100;
 
+const typeNames = (p: Problem) => (p.types ?? []).map(pt => pt.name).join(', ');
+
 export default function ProblemsPageContent({ initial = {} }: { initial?: ProblemsInitialData }) {
     const t = useTranslations('Problems');
     const tCommon = useTranslations('Common');
@@ -55,6 +57,9 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
     const [order, setOrder] = useState<'asc' | 'desc'>('desc');
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState<number>(DEFAULT_PROBLEM_PAGE_SIZE);
+    // Types hint at how to solve a problem, so the column starts hidden on
+    // every visit and the choice is never saved.
+    const [showTypes, setShowTypes] = useState(false);
     // Typing and slider drags fire per step; query once the input settles.
     const debouncedSearch = useDebounce(search, 300);
     const debouncedPointsMax = useDebounce(pointsMax, 300);
@@ -313,16 +318,27 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
                             </div>
                         )}
 
-                        {/* Editorial */}
-                        <label className="flex items-center gap-3 ml-1 h-12 self-end cursor-pointer">
-                            <input
-                                type="checkbox"
-                                className="h-4 w-4 accent-primary cursor-pointer"
-                                checked={hasEditorial}
-                                onChange={(e) => { setHasEditorial(e.target.checked); setPage(1); }}
-                            />
-                            <span className="text-xs font-medium text-muted-foreground">{t('hasEditorial')}</span>
-                        </label>
+                        {/* Editorial filter, and the types column toggle */}
+                        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 ml-1 min-h-12 self-end">
+                            <label className="flex items-center gap-3 cursor-pointer">
+                                <input
+                                    type="checkbox"
+                                    className="h-4 w-4 accent-primary cursor-pointer"
+                                    checked={hasEditorial}
+                                    onChange={(e) => { setHasEditorial(e.target.checked); setPage(1); }}
+                                />
+                                <span className="text-xs font-medium text-muted-foreground">{t('hasEditorial')}</span>
+                            </label>
+                            <label className="flex items-center gap-3 cursor-pointer">
+                                <input
+                                    type="checkbox"
+                                    className="h-4 w-4 accent-primary cursor-pointer"
+                                    checked={showTypes}
+                                    onChange={(e) => setShowTypes(e.target.checked)}
+                                />
+                                <span className="text-xs font-medium text-muted-foreground">{t('showTypes')}</span>
+                            </label>
+                        </div>
 
                         {/* Point Range */}
                         <div className="space-y-2">
@@ -356,6 +372,7 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
                                             {t('name')} {sort === 'name' && (order === 'asc' ? <ChevronUp size={14} /> : <ChevronDown size={14} />)}
                                         </span>
                                     </th>
+                                    {showTypes && <th className="px-3 py-2 whitespace-nowrap">{t('problemTypes')}</th>}
                                     <th className="hidden md:table-cell px-3 py-2">{t('problemGroup')}</th>
                                     <th className="px-3 py-2 text-right cursor-pointer whitespace-nowrap" onClick={() => toggleSort('points')}>
                                         <span className="inline-flex items-center gap-1">
@@ -377,7 +394,7 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
                             <tbody className="divide-y divide-border">
                                 {isLoading ? (
                                     Array.from({ length: Math.min(pageSize, 10) }).map((_, i) => (
-                                        <tr key={i}><td colSpan={6} className="px-3 py-2"><Skeleton className="h-5 w-full rounded" /></td></tr>
+                                        <tr key={i}><td colSpan={showTypes ? 7 : 6} className="px-3 py-2"><Skeleton className="h-5 w-full rounded" /></td></tr>
                                     ))
                                 ) : (
                                     problemData?.data.map(p => (
@@ -393,6 +410,13 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
                                                     {p.name}
                                                 </Link>
                                             </td>
+                                            {showTypes && (
+                                                <td className="px-3 text-xs text-muted-foreground">
+                                                    <div className="max-w-32 md:max-w-56 truncate" title={typeNames(p)}>
+                                                        {typeNames(p)}
+                                                    </div>
+                                                </td>
+                                            )}
                                             <td className="hidden md:table-cell px-3 text-xs text-muted-foreground whitespace-nowrap">{p.group}</td>
                                             <td className="px-3 text-right font-medium">{formatPts(p.points)}</td>
                                             <td className="hidden sm:table-cell px-3 text-right text-muted-foreground">{Math.round(p.ac_rate)}%</td>

@@ -20,6 +20,9 @@ export interface Problem {
     ac_rate: number;
     date?: string;
     group: string;
+    /** Type full names, sorted; empty when the problem has none. Missing from
+     *  servers (and cached pages) older than the types column. */
+    types?: { name: string }[];
     is_solved: boolean;
 }
 
