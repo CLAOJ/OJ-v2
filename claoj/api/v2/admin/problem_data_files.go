@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/CLAOJ/claoj/problemdata"
 	"github.com/gin-gonic/gin"
 )
 
@@ -67,6 +68,26 @@ func AdminProblemDataFiles(c *gin.Context) {
 	})
 
 	c.JSON(http.StatusOK, gin.H{"files": files})
+}
+
+// AdminProblemDataDownload - GET /api/v2/admin/problem/:code/data/download
+// sends the judges' test-data zip: every test file, as the judges run them.
+func AdminProblemDataDownload(c *gin.Context) {
+	code := c.Param("code")
+	if _, err := GetProblemByCode(code); err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "problem not found"})
+		return
+	}
+	path, err := problemdata.ArchivePath(code)
+	if err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "no test data"})
+		return
+	}
+	if _, err := os.Stat(path); err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "no test data"})
+		return
+	}
+	c.FileAttachment(path, code+".zip")
 }
 
 // AdminProblemDataFileContent - GET /api/v2/admin/problem/:code/data/file/*path

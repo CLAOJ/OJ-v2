@@ -2238,6 +2238,8 @@
       "noTestCases": "No test cases yet",
       "noTestCasesHint": "Upload test cases using the form above",
       "deleteAll": "Delete all",
+      "downloadAll": "Download all (.zip)",
+      "downloadFailed": "Could not download the test data",
       "deleteAllConfirm": "Delete all {count} test cases and their input/output files? Other data files stay. This cannot be undone.",
       "deleteAllSucceeded": "Deleted {count} test cases",
       "deleteAllFailed": "Could not delete the test cases",

@@ -4,7 +4,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { adminProblemDataApi, adminProblemApi } from '@/lib/adminApi';
-import { ArrowLeft, Database, Upload, Trash2, Edit2, FileText, Check, X, Loader2, Eye, GitCompare } from 'lucide-react';
+import { ArrowLeft, Database, Upload, Trash2, Edit2, FileText, Check, X, Loader2, Eye, GitCompare, Download } from 'lucide-react';
 import { Link } from '@/navigation';
 import { useState, useCallback } from 'react';
 import { toast } from 'sonner';
@@ -86,6 +86,19 @@ export default function ProblemDataPage() {
             toast.success(t('problemData.deleteAllSucceeded', { count: res.data.deleted }));
         },
         onError: (err: unknown) => toast.error(apiErrorMessage(err, t('problemData.deleteAllFailed')))
+    });
+
+    const downloadMutation = useMutation({
+        mutationFn: () => adminProblemDataApi.downloadAll(code),
+        onSuccess: (res) => {
+            const url = URL.createObjectURL(res.data);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `${code}.zip`;
+            a.click();
+            URL.revokeObjectURL(url);
+        },
+        onError: (err: unknown) => toast.error(apiErrorMessage(err, t('problemData.downloadFailed')))
     });
 
     const reorderMutation = useMutation({
@@ -275,6 +288,8 @@ export default function ProblemDataPage() {
                     onBatchUpload={handleBatchUpload}
                     onDelete={handleDelete}
                     onDeleteAll={handleDeleteAll}
+                    onDownloadAll={() => downloadMutation.mutate()}
+                    isDownloading={downloadMutation.isPending}
                     onView={(testCase, type) => {
                         setSelectedTestCase(testCase);
                         setViewingContent({ type, data: '' });
@@ -391,6 +406,8 @@ interface TestCasesTabProps {
     onBatchUpload: (e: React.ChangeEvent<HTMLInputElement>, subtaskPoints: string) => void;
     onDelete: (id: number) => void;
     onDeleteAll: () => void;
+    onDownloadAll: () => void;
+    isDownloading: boolean;
     onView: (testCase: TestCaseWithContent, type: 'input' | 'output') => void;
     isUploading: boolean;
     isDeleting: boolean;
@@ -406,6 +423,8 @@ function TestCasesTab({
     onBatchUpload,
     onDelete,
     onDeleteAll,
+    onDownloadAll,
+    isDownloading,
     onView,
     isUploading,
     isDeleting
@@ -516,7 +535,16 @@ function TestCasesTab({
             {/* Test Cases List */}
             <div className="border rounded-xl overflow-hidden">
                 <div className="bg-muted/30 px-4 py-2 border-b font-medium flex items-center justify-between gap-3">
-                    <span>{t('problemData.testCasesTab', { count: testCases.length })}</span>
+                    <span className="flex-1">{t('problemData.testCasesTab', { count: testCases.length })}</span>
+                    <button
+                        type="button"
+                        onClick={onDownloadAll}
+                        disabled={testCases.length === 0 || isDownloading}
+                        className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-sm font-medium border hover:bg-muted disabled:opacity-50 disabled:pointer-events-none transition-colors"
+                    >
+                        {isDownloading ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
+                        {t('problemData.downloadAll')}
+                    </button>
                     <button
                         type="button"
                         onClick={onDeleteAll}

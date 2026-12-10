@@ -22,29 +22,38 @@ type Archive struct {
 	Files map[string]*zip.File
 }
 
-// Open opens the archive of problem code. The caller closes it.
-func Open(code string) (*Archive, error) {
+// ArchivePath returns the path of the zip that problem code's init.yml names.
+func ArchivePath(code string) (string, error) {
 	root := config.C.App.ProblemDataRoot
 	if root == "" || code == "" || filepath.Base(code) != code {
-		return nil, os.ErrNotExist
+		return "", os.ErrNotExist
 	}
 	dir := filepath.Join(root, code)
 	raw, err := os.ReadFile(filepath.Join(dir, "init.yml"))
 	if err != nil {
-		return nil, err
+		return "", err
 	}
 	var init struct {
 		Archive string `yaml:"archive"`
 	}
 	if err := yaml.Unmarshal(raw, &init); err != nil {
-		return nil, err
+		return "", err
 	}
 	if init.Archive == "" {
-		return nil, os.ErrNotExist
+		return "", os.ErrNotExist
 	}
 	path := filepath.Clean(filepath.Join(dir, init.Archive))
 	if !strings.HasPrefix(path, filepath.Clean(dir)+string(os.PathSeparator)) {
-		return nil, errors.New("archive outside problem directory")
+		return "", errors.New("archive outside problem directory")
+	}
+	return path, nil
+}
+
+// Open opens the archive of problem code. The caller closes it.
+func Open(code string) (*Archive, error) {
+	path, err := ArchivePath(code)
+	if err != nil {
+		return nil, err
 	}
 	rc, err := zip.OpenReader(path)
 	if err != nil {

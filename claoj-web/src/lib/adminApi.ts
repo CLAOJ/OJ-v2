@@ -185,6 +185,9 @@ export const adminProblemDataApi = {
     deleteAllTestCases: (code: string) =>
         api.delete<{ deleted: number }>(`/admin/problem/${code}/data/testcases`),
 
+    downloadAll: (code: string) =>
+        api.get<Blob>(`/admin/problem/${code}/data/download`, { responseType: 'blob' }),
+
     reorder: (code: string, data: TestCaseReorderRequest) =>
         api.patch<{ success: boolean; test_cases: ProblemTestCase[] }>(`/admin/problem/${code}/data/reorder`, data),
 

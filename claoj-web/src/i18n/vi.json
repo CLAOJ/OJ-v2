@@ -2238,6 +2238,8 @@
       "noTestCases": "Chưa có test nào",
       "noTestCasesHint": "Tải lên test bằng biểu mẫu phía trên",
       "deleteAll": "Xóa tất cả",
+      "downloadAll": "Tải tất cả (.zip)",
+      "downloadFailed": "Không thể tải dữ liệu test",
       "deleteAllConfirm": "Xóa toàn bộ {count} test cùng file input/output? Các file dữ liệu khác được giữ lại. Hành động này không thể hoàn tác.",
       "deleteAllSucceeded": "Đã xóa {count} test",
       "deleteAllFailed": "Không thể xóa các test",
