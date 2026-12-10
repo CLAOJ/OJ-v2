@@ -61,7 +61,9 @@ export default function UserMenu({
     };
 
     return (
-        <div className="relative flex items-center gap-2">
+        // The ref covers the toggle too: a click on it is not "outside", so it
+        // closes the menu instead of closing on mousedown and reopening on click.
+        <div ref={userMenuRef} className="relative flex items-center gap-2">
             <button
                 onClick={onToggle}
                 className="relative flex items-center gap-2 px-3 py-1.5 rounded-full bg-primary/10 text-primary hover:bg-primary/20 transition-all text-sm font-medium"
@@ -92,7 +94,6 @@ export default function UserMenu({
             <AnimatePresence>
                 {isOpen && (
                     <motion.div
-                        ref={userMenuRef}
                         initial={{ opacity: 0, y: 10 }}
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: 10 }}
