@@ -45,6 +45,11 @@ func CurrentUser(c *gin.Context) {
 		return
 	}
 
+	// The navbar shows the caller's avatar: an uploaded one, else Gravatar
+	// (getAvatarURL reads the email from profile.User).
+	profile.User = authUser
+	avatarURL := getAvatarURL(&profile)
+
 	// can_organization_admin gates the organization admin/slots/open fields in
 	// the FE form, matching the judge.organization_admin check on the API.
 	// LoadUserAccess resolves superuser-as-all-perms itself, so no gin context
@@ -119,6 +124,7 @@ func CurrentUser(c *gin.Context) {
 		"is_admin":     authUser.IsSuperuser,
 		"is_superuser": authUser.IsSuperuser,
 		"date_joined":  authUser.DateJoined,
+		"avatar_url":   avatarURL,
 		"profile": gin.H{
 			"id":            profile.ID, // judge_profile id: what author pickers store
 			"points":        profile.Points,

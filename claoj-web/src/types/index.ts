@@ -160,6 +160,8 @@ export interface User {
     impersonator_username?: string;
     rating?: number | null;
     performance_points?: number;
+    /** GET /user/me: uploaded avatar, else Gravatar. Absent on login responses. */
+    avatar_url?: string;
     /** GET /user/me: the caller's own profile stats (blog gate, etc.). */
     profile?: {
         /** judge_profile id (author/curator pickers use these, not user.id). */

@@ -79,7 +79,11 @@ export default function ProfileSettingsTab({ onSuccess }: ProfileSettingsTabProp
     // verifies and keeps it. No photo = the Gravatar identicon, as in v1.
     const fileInput = useRef<HTMLInputElement>(null);
     const hasUploadedAvatar = !!profile?.avatar_url && !profile.avatar_url.includes('gravatar.com');
-    const refreshProfile = () => queryClient.invalidateQueries({ queryKey: ['user', user?.username] });
+    const refreshProfile = () => {
+        queryClient.invalidateQueries({ queryKey: ['user', user?.username] });
+        // Re-read /user/me too, so the navbar avatar follows the change.
+        window.dispatchEvent(new Event('auth-state-change'));
+    };
     const avatarError = (err: unknown) =>
         toast.error((err as ApiError).response?.data?.error || t('avatarUploadError'));
 

@@ -346,6 +346,20 @@ func TestCurrentUser_Permissions(t *testing.T) {
 	require.Empty(t, perms(root.ID), "superusers get their real grants, not the catalogue")
 }
 
+// GET /user/me carries the caller's avatar for the navbar; without an upload
+// it is the Gravatar identicon, like every other avatar on the site.
+func TestCurrentUser_AvatarURL(t *testing.T) {
+	setupAdminUserCreateDB(t)
+	user, _ := seedAccount(t, "pic", false, false)
+
+	router := authedRouter(user.ID, http.MethodGet, "/user/me", CurrentUser)
+	w := doRequest(router, http.MethodGet, "/user/me", "")
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	var body map[string]any
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+	require.Contains(t, body["avatar_url"], "https://www.gravatar.com/avatar/")
+}
+
 func TestAdminOrganizationUpdate_UnknownAdminIDs(t *testing.T) {
 	setupAdminUserCreateDB(t)
 	root, _ := seedAccount(t, "root", true, true)

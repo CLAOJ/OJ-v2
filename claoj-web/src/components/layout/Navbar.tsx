@@ -109,6 +109,7 @@ export default function Navbar({
                                 <>
                                     <UserMenu
                                         username={user.username}
+                                        avatarUrl={user.avatar_url}
                                         isStaff={user.is_staff || user.is_admin}
                                         canAddProblem={hasPerm(user, 'judge.add_problem')}
                                         isOpen={userMenuOpen}

@@ -30946,6 +30946,9 @@ components:
         date_joined:
           type: string
           format: date-time
+        avatar_url:
+          type: string
+          description: The caller's uploaded avatar, else their Gravatar identicon. Shown in the navbar.
         profile:
           $ref: '#/components/schemas/CurrentUserProfile'
         can_organization_admin:
