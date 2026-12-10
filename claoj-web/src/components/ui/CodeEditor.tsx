@@ -18,7 +18,7 @@ export default function CodeEditor({ value, onChange, language = 'cpp' }: CodeEd
     const resolved = resolveLanguage(language);
 
     return (
-        <div className="h-full border rounded-xl overflow-hidden bg-card">
+        <div className="h-full bg-card">
             <Editor
                 height="100%"
                 // Controlled `language`, not `defaultLanguage` (which only applies
