@@ -53,7 +53,7 @@ export function Dialog({ open, onOpenChange, children, className }: DialogProps)
     // the width limit has to sit on the panel, which is what the user sees.
     const contentWidth = body.flatMap((c) =>
         React.isValidElement<{ className?: string }>(c) && c.type === DialogContent
-            ? (c.props.className ?? '').split(/s+/).filter((k) => /^(w+:)?max-w-/.test(k))
+            ? (c.props.className ?? '').split(/\s+/).filter((k) => /^(\w+:)?max-w-/.test(k))
             : []);
 
     return (
@@ -83,7 +83,7 @@ export function Dialog({ open, onOpenChange, children, className }: DialogProps)
                             exit={{ opacity: 0 }}
                             transition={{ duration: reduceMotion ? 0 : 0.2 }}
                             className={cn(
-                                "fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[90vw] max-w-lg -translate-x-1/2 -translate-y-1/2 overflow-auto rounded-lg bg-popover p-6 shadow-lg outline-none",
+                                "fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[90vw] max-w-lg -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-lg bg-popover p-6 shadow-lg outline-none",
                                 contentWidth,
                                 className
                             )}
@@ -158,7 +158,11 @@ interface DialogFooterProps {
 }
 
 export function DialogFooter({ children, className }: DialogFooterProps) {
-    return <div className={cn("flex justify-end gap-2 mt-6 pt-4 border-t", className)}>{children}</div>;
+    return (
+        <div className={cn("flex flex-col-reverse gap-2 sm:flex-row sm:justify-end mt-6 pt-4 border-t", className)}>
+            {children}
+        </div>
+    );
 }
 
 interface DialogCloseProps {
@@ -173,7 +177,7 @@ export function DialogClose({ className, ariaLabel }: DialogCloseProps) {
                 e.stopPropagation();
                 e.currentTarget.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
             }}
-            className={cn("p-2 rounded-lg hover:bg-muted transition-colors", className)}
+            className={cn("h-10 w-10 inline-flex items-center justify-center rounded-lg hover:bg-muted transition-colors", className)}
             aria-label={ariaLabel || 'Close dialog'}
         >
             <X size={20} />

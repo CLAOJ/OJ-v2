@@ -2,6 +2,7 @@
 
 import {
     Dialog,
+    DialogClose,
     DialogContent,
     DialogHeader,
     DialogTitle,
@@ -10,6 +11,7 @@ import {
 } from './Dialog';
 import { Button } from './Button';
 import { Loader2, AlertTriangle, Trash2 } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { cn } from '@/lib/utils';
 import { useEffect, useState } from 'react';
 
@@ -81,6 +83,7 @@ export function ConfirmDialog({
 }: ConfirmDialogProps) {
     const config = variantConfig[variant];
     const Icon = config.icon;
+    const t = useTranslations('Common');
     const [typed, setTyped] = useState('');
     // A fresh dialog (or a new target) starts empty (adjusted during render).
     const typedKey = `${isOpen}|${confirmPhrase ?? ''}`;
@@ -92,9 +95,9 @@ export function ConfirmDialog({
     const phraseOk = !confirmPhrase || typed.trim() === confirmPhrase;
 
     return (
-        <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+        <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()} className="relative">
             <DialogContent className="sm:max-w-md">
-                <DialogHeader className="flex-col items-start gap-3">
+                <DialogHeader className="flex-col items-start gap-3 pr-10">
                     <div className="flex items-center gap-3">
                         <div className={cn(
                             'p-2 rounded-full bg-muted',
@@ -147,6 +150,11 @@ export function ConfirmDialog({
                         {confirmText}
                     </Button>
                 </DialogFooter>
+
+                {/* Last in the DOM on purpose: the close button is positioned
+                    absolutely, and the focus trap focuses the first focusable
+                    element on open, which must stay the confirm-phrase field. */}
+                <DialogClose className="absolute right-2 top-2" ariaLabel={t('close')} />
             </DialogContent>
         </Dialog>
     );

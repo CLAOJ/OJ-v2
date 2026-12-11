@@ -100,6 +100,72 @@ describe('Dialog Component', () => {
     });
 });
 
+describe('Dialog layout classes', () => {
+    it('moves max-w-* from DialogContent to the panel and nothing else', () => {
+        render(
+            <Dialog open={true} onOpenChange={() => {}}>
+                <DialogContent className="sm:max-w-md p-4">
+                    <p>content</p>
+                </DialogContent>
+            </Dialog>
+        );
+
+        const panel = screen.getByRole('dialog');
+        expect(panel).toHaveClass('sm:max-w-md');
+        expect(panel).not.toHaveClass('p-4');
+    });
+
+    it('moves unprefixed max-w-* to the panel', () => {
+        render(
+            <Dialog open={true} onOpenChange={() => {}}>
+                <DialogContent className="max-w-2xl">
+                    <p>content</p>
+                </DialogContent>
+            </Dialog>
+        );
+
+        expect(screen.getByRole('dialog')).toHaveClass('max-w-2xl');
+    });
+
+    it('sizes the panel against the dynamic viewport and scrolls vertically', () => {
+        render(
+            <Dialog open={true} onOpenChange={() => {}}>
+                <DialogContent>
+                    <p>content</p>
+                </DialogContent>
+            </Dialog>
+        );
+
+        const panel = screen.getByRole('dialog');
+        expect(panel).toHaveClass('max-h-[calc(100dvh-2rem)]');
+        expect(panel).not.toHaveClass('max-h-[90vh]');
+        expect(panel).toHaveClass('overflow-y-auto');
+    });
+
+    it('has a 40px close button', () => {
+        render(
+            <Dialog open={true} onOpenChange={() => {}}>
+                <DialogClose />
+            </Dialog>
+        );
+
+        expect(screen.getByLabelText('Close dialog')).toHaveClass('h-10', 'w-10');
+    });
+
+    it('stacks the footer on mobile and keeps the row on desktop', () => {
+        render(
+            <Dialog open={true} onOpenChange={() => {}}>
+                <DialogFooter>
+                    <button>Action</button>
+                </DialogFooter>
+            </Dialog>
+        );
+
+        const footer = screen.getByRole('button', { name: 'Action' }).parentElement;
+        expect(footer).toHaveClass('flex-col-reverse', 'gap-2', 'sm:flex-row', 'sm:justify-end');
+    });
+});
+
 describe('DialogTrigger Component', () => {
     it('renders trigger with children', () => {
         const DialogWithTrigger = () => {
