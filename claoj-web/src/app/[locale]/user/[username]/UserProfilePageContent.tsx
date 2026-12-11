@@ -105,6 +105,38 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
         }
     });
 
+    // The API sends every solved problem at once, newest first. Show the most
+    // valuable first; the Points and Date headers re-sort it. Ties go to the
+    // most recent solve, then the problem code.
+    const [solvedSort, setSolvedSort] = useState<{ key: 'points' | 'date'; dir: 'asc' | 'desc' }>({ key: 'points', dir: 'desc' });
+    const sortedSolved = useMemo(() => {
+        const sign = solvedSort.dir === 'asc' ? 1 : -1;
+        return [...(solvedData ?? [])].sort((a, b) => {
+            const primary = solvedSort.key === 'points'
+                ? a.points - b.points
+                : Date.parse(a.date) - Date.parse(b.date);
+            return sign * primary || Date.parse(b.date) - Date.parse(a.date) || a.code.localeCompare(b.code);
+        });
+    }, [solvedData, solvedSort]);
+    // A new column starts highest/newest first; the active one flips.
+    const toggleSolvedSort = (key: 'points' | 'date') =>
+        setSolvedSort(s => (s.key === key ? { key, dir: s.dir === 'desc' ? 'asc' : 'desc' } : { key, dir: 'desc' }));
+    const solvedSortHeader = (key: 'points' | 'date', label: string, alignRight = false) => (
+        <th
+            className={cn('px-4 py-3 text-xs font-medium text-muted-foreground', alignRight && 'text-right')}
+            aria-sort={solvedSort.key === key ? (solvedSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+        >
+            <button
+                type="button"
+                onClick={() => toggleSolvedSort(key)}
+                className="inline-flex items-center gap-1 hover:text-foreground transition-colors"
+            >
+                {label}
+                {solvedSort.key === key && (solvedSort.dir === 'asc' ? <ChevronUp size={14} /> : <ChevronDown size={14} />)}
+            </button>
+        </th>
+    );
+
     const { data: analytics, isLoading: analyticsLoading, isError: analyticsError } = useQuery({
         queryKey: ['user', username, 'analytics'],
         queryFn: async () => {
@@ -499,14 +531,14 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
                                                 <thead>
                                                     <tr className="bg-muted/30 border-b">
                                                         <th className="px-4 py-3 text-xs font-medium text-muted-foreground">{t('problem')}</th>
-                                                        <th className="px-4 py-3 text-xs font-medium text-muted-foreground">{t('date')}</th>
+                                                        {solvedSortHeader('date', t('date'))}
                                                         <th className="px-4 py-3 text-xs font-medium text-muted-foreground">{t('language')}</th>
                                                         <th className="px-4 py-3 text-xs font-medium text-muted-foreground text-right">{t('tests')}</th>
-                                                        <th className="px-4 py-3 text-xs font-medium text-muted-foreground text-right">{t('points')}</th>
+                                                        {solvedSortHeader('points', t('points'), true)}
                                                     </tr>
                                                 </thead>
                                                 <tbody className="divide-y divide-muted/50">
-                                                    {solvedData.map((p) => (
+                                                    {sortedSolved.map((p) => (
                                                         <tr key={p.code} className="hover:bg-muted/5 transition-colors">
                                                             <td className="px-4 py-3">
                                                                 <Link href={`/problem/${p.code}`} className="text-sm font-medium hover:text-primary transition-colors">
