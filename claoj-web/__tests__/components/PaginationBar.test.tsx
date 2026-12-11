@@ -105,6 +105,14 @@ describe('PaginationBar on phones', () => {
         expect(container.innerHTML).not.toContain('text-[11px]');
     });
 
+    it('gives the rows-per-page buttons a phone-size touch target', () => {
+        renderBar(1, 150);
+
+        const sizeButton = screen.getByRole('button', { name: '10' });
+        expect(sizeButton).toHaveClass('h-10');
+        expect(sizeButton).toHaveClass('sm:h-9');
+    });
+
     it('still navigates to a page number on tap', () => {
         const onPageChange = jest.fn();
         renderBar(3, 200, 10, onPageChange);

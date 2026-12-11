@@ -65,7 +65,9 @@ export function PaginationBar({
 
     // Below `sm` only PHONE_PAGE_COUNT numbers survive. Which ones are dropped
     // is decided by distance from the current page, never by position in the
-    // window, so the page you are on is never the one that gets hidden.
+    // window, so the page you are on is never the one that gets hidden. The
+    // survivors hide through `max-sm:hidden`, not `hidden sm:flex`, so above
+    // `sm` the buttons keep their default display and desktop renders as before.
     const hiddenOnPhone = (pageNum: number) =>
         windowSize > PHONE_PAGE_COUNT &&
         pageNumbers.filter(
@@ -93,7 +95,7 @@ export function PaginationBar({
                                 key={size}
                                 onClick={() => onPageSizeChange(size)}
                                 className={cn(
-                                    'h-9 w-12 rounded-xl text-xs font-medium transition-all',
+                                    'h-10 sm:h-9 w-12 rounded-xl text-xs font-medium transition-all',
                                     pageSize === size
                                         ? 'bg-primary text-primary-foreground'
                                         : 'text-muted-foreground hover:bg-muted'
@@ -126,9 +128,6 @@ export function PaginationBar({
                             aria-current={page === pageNum ? 'page' : undefined}
                             className={cn(
                                 'min-w-10 h-10 px-3 rounded-xl text-xs font-medium transition-all',
-                                // `max-sm:hidden`, not `hidden sm:flex`: above `sm`
-                                // the button keeps its default display, so desktop
-                                // renders exactly as before.
                                 hiddenOnPhone(pageNum) && 'max-sm:hidden',
                                 page === pageNum
                                     ? 'bg-primary text-primary-foreground'
