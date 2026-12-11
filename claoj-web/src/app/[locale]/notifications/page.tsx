@@ -231,12 +231,12 @@ export default function NotificationsPage() {
                                     </div>
                                 </Link>
                             </div>
-                            <div className="flex flex-col gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                            <div className="flex flex-col gap-2 opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 focus-visible:opacity-100 transition-opacity">
                                 {!notification.read && (
                                     <button
                                         onClick={() => markAsRead.mutate(notification.id)}
                                         disabled={markAsRead.isPending}
-                                        className="p-2 rounded-xl hover:bg-primary/10 text-primary transition-colors"
+                                        className="h-10 w-10 inline-flex items-center justify-center md:h-auto md:w-auto md:p-2 rounded-xl hover:bg-primary/10 text-primary transition-colors"
                                         title={t('markAsRead')}
                                     >
                                         <Check size={18} />
@@ -245,7 +245,7 @@ export default function NotificationsPage() {
                                 <button
                                     onClick={() => deleteNotification.mutate(notification.id)}
                                     disabled={deleteNotification.isPending}
-                                    className="p-2 rounded-xl hover:bg-destructive/10 text-destructive transition-colors"
+                                    className="h-10 w-10 inline-flex items-center justify-center md:h-auto md:w-auto md:p-2 rounded-xl hover:bg-destructive/10 text-destructive transition-colors"
                                     title={t('delete')}
                                 >
                                     <Trash2 size={18} />

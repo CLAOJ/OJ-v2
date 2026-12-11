@@ -363,7 +363,7 @@ export default function LicenseAdminPage() {
                                 value={formData.text}
                                 onChange={(e) => setFormData({ ...formData, text: e.target.value })}
                                 rows={10}
-                                className="font-mono text-sm"
+                                className="font-mono"
                                 placeholder={t('licenses.textPlaceholder')}
                             />
                         </div>

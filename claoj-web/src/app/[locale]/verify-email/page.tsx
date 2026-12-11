@@ -7,7 +7,7 @@ import { useTranslations } from 'next-intl';
 import api from '@/lib/api';
 import { motion } from 'framer-motion';
 import { CheckCircle, XCircle, Loader2, Mail } from 'lucide-react';
-import Link from 'next/link';
+import { Link } from '@/navigation';
 import type { ApiError } from '@/lib/api';
 
 export default function VerifyEmailPage() {

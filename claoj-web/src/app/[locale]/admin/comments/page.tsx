@@ -463,7 +463,7 @@ export default function CommentAdminPage() {
                                 value={editBody}
                                 onChange={(e) => setEditBody(e.target.value)}
                                 rows={8}
-                                className="font-mono text-sm"
+                                className="font-mono"
                             />
                         </div>
                         <div className="grid gap-2">

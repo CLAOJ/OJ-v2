@@ -303,7 +303,7 @@ export default function FlatPagesAdminPage() {
                                 value={formData.content}
                                 onChange={(e) => setFormData({ ...formData, content: e.target.value })}
                                 rows={14}
-                                className="font-mono text-sm"
+                                className="font-mono"
                                 placeholder={t('flatPages.contentPlaceholder')}
                             />
                         </div>

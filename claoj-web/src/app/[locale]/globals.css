@@ -237,6 +237,22 @@
   }
 }
 
+/* Tab strips and table wrappers that opt out of the platform scrollbar
+   (`no-scrollbar`) or ask for the thin one (`custom-scrollbar`). Used across
+   the contest/profile/ratings pages; Tailwind v4 needs them declared here as
+   `@utility` so they are generated once and can be variant-prefixed. */
+@utility no-scrollbar {
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@utility custom-scrollbar {
+  scrollbar-width: thin;
+}
+
 /* Original CLAOJ styling utilities */
 @layer utilities {
   .problem-points {

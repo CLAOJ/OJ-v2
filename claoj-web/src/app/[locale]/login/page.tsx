@@ -365,7 +365,7 @@ export default function LoginPage() {
                             <Button
                                 variant="outline"
                                 onClick={() => setShowWebAuthnForm(true)}
-                                className="w-full h-12"
+                                className="w-full h-12 sm:h-12"
                             >
                                 <Key className="h-5 w-5 mr-2" />
                                 {t('signInWithPasskey')}

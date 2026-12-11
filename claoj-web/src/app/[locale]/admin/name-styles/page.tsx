@@ -77,7 +77,7 @@ function NameStylesEditor({ data }: { data: NameStylesData }) {
                                         maxLength={10}
                                         aria-label={t('rank')}
                                         onChange={e => update(i, { rank: e.target.value.toLowerCase() })}
-                                        className="h-9 w-28 font-mono"
+                                        className="sm:h-9 w-28 font-mono"
                                     />
                                     <span className="mt-1 block text-xs text-muted-foreground">
                                         {t('userCount', { count: counts[r.rank] ?? 0 })}
@@ -114,7 +114,7 @@ function NameStylesEditor({ data }: { data: NameStylesData }) {
                                     <input type="checkbox" checked={!!r.underline} aria-label={t('underline')} onChange={e => update(i, { underline: e.target.checked })} className="h-4 w-4" />
                                 </td>
                                 <td className="p-3">
-                                    <Input value={r.prefix} maxLength={8} aria-label={t('prefix')} onChange={e => update(i, { prefix: e.target.value })} className="h-9 w-20" />
+                                    <Input value={r.prefix} maxLength={8} aria-label={t('prefix')} onChange={e => update(i, { prefix: e.target.value })} className="sm:h-9 w-20" />
                                 </td>
                                 <td className="p-3 whitespace-nowrap">
                                     <span

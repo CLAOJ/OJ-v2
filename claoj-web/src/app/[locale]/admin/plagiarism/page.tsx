@@ -282,36 +282,38 @@ export default function AdminMossPage() {
                     ) : grouped.length === 0 ? (
                         <p className="px-4 py-8 text-center text-sm text-muted-foreground">{t('moss.noResults')}</p>
                     ) : (
-                        <table className="w-full text-sm">
-                            <thead className="text-left text-xs text-muted-foreground">
-                                <tr>
-                                    <th className="px-4 py-2 font-semibold">{t('moss.colProblem')}</th>
-                                    <th className="px-4 py-2 font-semibold">{t('moss.colLanguage')}</th>
-                                    <th className="px-4 py-2 font-semibold text-right">{t('moss.colSubmissions')}</th>
-                                    <th className="px-4 py-2 font-semibold">{t('moss.colReport')}</th>
-                                    <th className="px-4 py-2 font-semibold">{t('moss.colLlm')}</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y">
-                                {grouped.flatMap(([code, g]) => g.rows.map((r, i) => (
-                                    <tr key={`${code}-${r.language}`}>
-                                        <td className="px-4 py-2">{i === 0 && <><span className="font-medium">{code}</span> <span className="text-muted-foreground">{g.name}</span></>}</td>
-                                        <td className="px-4 py-2">{r.language}</td>
-                                        <td className="px-4 py-2 text-right tabular-nums">{r.submission_count}</td>
-                                        <td className="px-4 py-2">
-                                            {r.report_path ? (
-                                                <a href={adminMossApi.reportUrl(contestKey, r.report_path)} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline inline-flex items-center gap-1">
-                                                    {t('moss.viewReport')} <ExternalLink size={12} />
-                                                </a>
-                                            ) : <span className="text-muted-foreground">-</span>}
-                                        </td>
-                                        <td className="px-4 py-2 align-top">
-                                            {r.report_path ? <LlmCell contestKey={contestKey} reportPath={r.report_path} /> : <span className="text-muted-foreground">-</span>}
-                                        </td>
+                        <div className="max-w-full overflow-x-auto">
+                            <table className="w-full text-sm">
+                                <thead className="text-left text-xs text-muted-foreground">
+                                    <tr>
+                                        <th className="px-4 py-2 font-semibold">{t('moss.colProblem')}</th>
+                                        <th className="px-4 py-2 font-semibold">{t('moss.colLanguage')}</th>
+                                        <th className="px-4 py-2 font-semibold text-right">{t('moss.colSubmissions')}</th>
+                                        <th className="px-4 py-2 font-semibold">{t('moss.colReport')}</th>
+                                        <th className="px-4 py-2 font-semibold">{t('moss.colLlm')}</th>
                                     </tr>
-                                )))}
-                            </tbody>
-                        </table>
+                                </thead>
+                                <tbody className="divide-y">
+                                    {grouped.flatMap(([code, g]) => g.rows.map((r, i) => (
+                                        <tr key={`${code}-${r.language}`}>
+                                            <td className="px-4 py-2">{i === 0 && <><span className="font-medium">{code}</span> <span className="text-muted-foreground">{g.name}</span></>}</td>
+                                            <td className="px-4 py-2">{r.language}</td>
+                                            <td className="px-4 py-2 text-right tabular-nums">{r.submission_count}</td>
+                                            <td className="px-4 py-2">
+                                                {r.report_path ? (
+                                                    <a href={adminMossApi.reportUrl(contestKey, r.report_path)} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline inline-flex items-center gap-1">
+                                                        {t('moss.viewReport')} <ExternalLink size={12} />
+                                                    </a>
+                                                ) : <span className="text-muted-foreground">-</span>}
+                                            </td>
+                                            <td className="px-4 py-2 align-top">
+                                                {r.report_path ? <LlmCell contestKey={contestKey} reportPath={r.report_path} /> : <span className="text-muted-foreground">-</span>}
+                                            </td>
+                                        </tr>
+                                    )))}
+                                </tbody>
+                            </table>
+                        </div>
                     )}
                 </section>
             )}

@@ -21,10 +21,10 @@ const buttonVariants = cva(
                 warning: "bg-amber-700 text-white hover:bg-amber-700/90",
             },
             size: {
-                default: "h-9 px-4 py-2",
-                sm: "h-8 rounded-md px-3",
-                lg: "h-10 rounded-md px-5",
-                icon: "h-9 w-9",
+                default: "h-11 sm:h-9 px-4 py-2",
+                sm: "h-10 sm:h-8 rounded-md px-3",
+                lg: "h-11 sm:h-10 rounded-md px-5",
+                icon: "h-11 w-11 sm:h-9 sm:w-9",
             },
             loading: {
                 true: "pointer-events-none",

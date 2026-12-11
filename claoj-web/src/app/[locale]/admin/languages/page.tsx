@@ -296,7 +296,7 @@ export default function LanguageAdminPage() {
                     value={formData.template}
                     onChange={(e) => setFormData({ ...formData, template: e.target.value })}
                     rows={6}
-                    className="font-mono text-sm"
+                    className="font-mono"
                     placeholder={t('languages.templatePlaceholder')}
                 />
             </div>

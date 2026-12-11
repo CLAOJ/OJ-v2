@@ -119,6 +119,17 @@ export function CredentialList({ credentials }: CredentialListProps) {
                                     >
                                         <Edit2 className="h-4 w-4" />
                                     </Button>
+                                    <Button
+                                        size="sm"
+                                        variant="outline"
+                                        aria-label={t('deleteCredential')}
+                                        onClick={() => {
+                                            setDeletingId(cred.id);
+                                            setDeletePassword('');
+                                        }}
+                                    >
+                                        <Trash2 className="h-4 w-4" />
+                                    </Button>
                                 </div>
                             </>
                         )}
@@ -126,7 +137,7 @@ export function CredentialList({ credentials }: CredentialListProps) {
                 ))}
             </div>
 
-            {deletingId !== null ? (
+            {deletingId !== null && (
                 <div className="space-y-3 p-4 border rounded-lg bg-destructive/10">
                     <p className="text-sm font-medium">{t('enterPasswordConfirmDeletion')}</p>
                     <Input
@@ -154,14 +165,6 @@ export function CredentialList({ credentials }: CredentialListProps) {
                         </Button>
                     </div>
                 </div>
-            ) : (
-                <Button
-                    variant="destructive"
-                    onClick={() => setDeletingId(credentials?.[0]?.id ?? null)}
-                >
-                    <Trash2 className="h-4 w-4 mr-2" />
-                    {t('deleteCredential')}
-                </Button>
             )}
         </div>
     );
