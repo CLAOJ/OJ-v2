@@ -11,6 +11,8 @@ export interface SubmissionListQuery {
     contest?: string;
     /** One best submission per user (highest points, then fastest). */
     best?: boolean;
+    /** With `best`: rank by shortest source instead (full ACs only). */
+    bySize?: boolean;
     page?: number;
     pageSize?: number;
 }
@@ -29,6 +31,7 @@ export function buildSubmissionListParams(q: SubmissionListQuery): URLSearchPara
     if (q.organization) params.set('organization', q.organization);
     if (q.contest) params.set('contest', q.contest);
     if (q.best) params.set('best', '1');
+    if (q.best && q.bySize) params.set('sort', 'size');
     if (q.page !== undefined) params.set('page', String(q.page));
     if (q.pageSize !== undefined) params.set('page_size', String(q.pageSize));
     return params;

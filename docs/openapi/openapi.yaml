@@ -20441,6 +20441,92 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/submissions/stats:
+    get:
+      tags:
+      - Submissions
+      summary: Verdict counts for a submission list (v1's statistics chart).
+      operationId: submissionResultStats
+      description: 'Handler `api/v2/submission.go SubmissionResultStats`, v1''s `get_result_data`. Takes the same `user`,
+        `problem`, `language`, `organization` and `contest` filters as `GET /api/submissions` and applies the same visibility
+        rules (shared `submissionListQuery`), but ignores `result`, `best` and `sort`: it counts every graded submission of
+        the list, grouped by `result`. Ungraded submissions (null result) are left out. Scoped lists only: without a user,
+        problem, contest (a live participation counts) or organization filter it answers 400, since a GROUP BY over every
+        submission is too slow to run per request (v1 cached its global chart for an hour).'
+      security:
+      - {}
+      - AccessTokenCookie: []
+      - BearerToken: []
+      parameters:
+      - name: user
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: problem
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: language
+        in: query
+        required: false
+        description: Language keys, repeated or comma-separated.
+        schema:
+          type: string
+      - name: organization
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: contest
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        '200':
+          description: One row per result value, most frequent first, and their sum.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - total
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - result
+                      - count
+                      properties:
+                        result:
+                          type: string
+                          description: Result code, e.g. `AC`, `WA`, `TLE`, `RTE`.
+                        count:
+                          type: integer
+                  total:
+                    type: integer
+                    description: Sum of `count` over `data`.
+        '400':
+          description: No scoping filter, or a malformed organization id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: a user, problem, contest or organization filter is required
+        '404':
+          description: The `contest` filter names a contest the caller may not see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: contest not found
   /api/submissions:
     get:
       tags:
@@ -20534,6 +20620,17 @@ paths:
           type: string
           enum:
           - '1'
+      - name: sort
+        in: query
+        required: false
+        description: 'Only with `best=1` and `problem`; ignored otherwise. `size` ranks shortest solutions instead (Kattis-style): full
+          `AC` submissions only, file-only languages left out, each user''s smallest source, ordered `LENGTH(source) ASC,
+          date ASC, id ASC`. Size is bytes as submitted, computed in the query, and each row carries it as `source_size`.
+          Combine with `language` to rank one language.'
+        schema:
+          type: string
+          enum:
+          - size
       responses:
         '200':
           description: Two envelopes. Scoped queries (a user/problem/contest/organization filter or `best=1`) answer `{data,
@@ -28811,6 +28908,9 @@ components:
         case_total:
           type: number
           description: Total points available from the test cases.
+        source_size:
+          type: integer
+          description: Source size in bytes as submitted. Only present with `problem`, `best=1` and `sort=size`.
     SubmissionListUncountedResponse:
       type: object
       description: 'Envelope for the unscoped global page: no COUNT is run, so only `has_more` is reported. One extra row

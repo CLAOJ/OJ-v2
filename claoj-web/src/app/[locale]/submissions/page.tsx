@@ -10,6 +10,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { Link } from '@/navigation';
 import { useRef, useState } from 'react';
 import { useEventChannel } from '@/contexts/WebSocketContext';
+import { useDebounce } from '@/hooks/useDebounce';
 import {
     User,
     Hash,
@@ -25,6 +26,7 @@ import { cn, getStatusVariant } from '@/lib/utils';
 import { PaginationBar, PAGE_SIZE_OPTIONS } from '@/components/ui/PaginationBar';
 import { buildSubmissionListParams, addFilterValue, removeFilterValue } from '@/lib/submissionFilters';
 import { VERDICT_CODES, statusKey } from '@/lib/submissionStatus';
+import ResultChart from '@/components/submissions/ResultChart';
 import { formatMemoryMb } from '@/lib/submissionDetail';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { useConfirm } from '@/components/providers/ConfirmProvider';
@@ -103,16 +105,23 @@ export default function SubmissionListPage() {
     // query already uses the new value.
     const urlUser = searchParams.get('user');
     const urlBest = searchParams.get('best') === '1';
+    const urlBySize = searchParams.get('sort') === 'size';
     const urlContest = searchParams.get('contest') ?? '';
     const urlProblem = searchParams.get('problem') ?? '';
     const [userFilter, setUserFilter] = useState(urlUser ?? '');
     const [problemFilter, setProblemFilter] = useState(urlProblem);
-    const [resultFilters, setResultFilters] = useState<string[]>([]);
+    // Problem stats (best mode) lists accepted solutions by default; the full
+    // list is what "All submissions" is for. The visitor can still change it.
+    const [resultFilters, setResultFilters] = useState<string[]>(urlBest ? ['AC'] : []);
     const [langFilters, setLangFilters] = useState<string[]>([]);
     const [orgFilter, setOrgFilter] = useState('');
     // `best=1` comes from the problem page's "Best solutions" link; it is a
-    // mode, not a filter the visitor edits here.
+    // mode, not a filter the visitor edits here. It ranks fastest first.
     const [bestOnly, setBestOnly] = useState(urlBest);
+    // In best mode on one problem: rank by shortest source (Kattis-style)
+    // instead of score. Across problems sizes don't compare, so the switch
+    // only shows with a problem filter, and the backend ignores it without.
+    const [bySize, setBySize] = useState(urlBySize);
     const [seenUrlUser, setSeenUrlUser] = useState(urlUser);
     if (urlUser !== seenUrlUser) {
         setSeenUrlUser(urlUser);
@@ -129,8 +138,21 @@ export default function SubmissionListPage() {
     if (urlBest !== seenUrlBest) {
         setSeenUrlBest(urlBest);
         setBestOnly(urlBest);
+        setResultFilters(urlBest ? ['AC'] : []);
         setPage(1);
     }
+    const [seenUrlBySize, setSeenUrlBySize] = useState(urlBySize);
+    if (urlBySize !== seenUrlBySize) {
+        setSeenUrlBySize(urlBySize);
+        setBySize(urlBySize);
+        setPage(1);
+    }
+    // The text boxes update on every keystroke; the list, the chart and the
+    // layout wait until typing pauses, so "abc" is one request, not three.
+    const userQuery = useDebounce(userFilter, 300);
+    const problemQuery = useDebounce(problemFilter, 300);
+    const canRankBySize = bestOnly && problemQuery !== '';
+    const showSize = canRankBySize && bySize;
     // `?contest=<key>` scopes the list to one contest (v1's contest submission
     // pages). It is a mode like best: the visitor cannot edit it here.
     const contestFilter = urlContest;
@@ -165,17 +187,18 @@ export default function SubmissionListPage() {
     });
 
     const { data, isLoading } = useQuery({
-        queryKey: ['submissions', page, pageSize, userFilter, problemFilter, resultFilters, langFilters, orgFilter, bestOnly, contestFilter],
+        queryKey: ['submissions', page, pageSize, userQuery, problemQuery, resultFilters, langFilters, orgFilter, bestOnly, showSize, contestFilter],
         queryFn: async () => {
             const res = await api.get<PaginatedList<Submission>>('/submissions', {
                 params: buildSubmissionListParams({
-                    user: userFilter,
-                    problem: problemFilter,
+                    user: userQuery,
+                    problem: problemQuery,
                     results: resultFilters,
                     languages: langFilters,
                     organization: orgFilter,
                     contest: contestFilter,
                     best: bestOnly,
+                    bySize: showSize,
                     page,
                     pageSize,
                 })
@@ -189,7 +212,7 @@ export default function SubmissionListPage() {
     const resetFilters = () => {
         setUserFilter('');
         setProblemFilter('');
-        setResultFilters([]);
+        setResultFilters(bestOnly ? ['AC'] : []);
         setLangFilters([]);
         setOrgFilter('');
         setPage(1);
@@ -206,9 +229,30 @@ export default function SubmissionListPage() {
                         {t('title')}
                     </h1>
                     {bestOnly && (
-                        <Badge variant="warning" title={t('bestModeHint')}>
-                            {t('bestModeBadge')}
-                        </Badge>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <Badge variant="warning" title={showSize ? t('sizeHint') : t('bestModeHint')} className="h-7">
+                                {t('bestModeBadge')}
+                            </Badge>
+                            {canRankBySize && (
+                                <div role="group" aria-label={t('rankBy')} className="inline-flex h-7 rounded-md border bg-card p-0.5 text-xs font-medium">
+                                    {([false, true] as const).map(size => (
+                                        <button
+                                            key={String(size)}
+                                            type="button"
+                                            aria-pressed={bySize === size}
+                                            onClick={() => { setBySize(size); setPage(1); }}
+                                            title={size ? t('sizeHint') : t('bestModeHint')}
+                                            className={cn(
+                                                'inline-flex items-center rounded px-2.5 transition-colors',
+                                                bySize === size ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
+                                            )}
+                                        >
+                                            {size ? t('rankShortest') : t('rankFastest')}
+                                        </button>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
                     )}
                     {contestFilter && (
                         <div className="flex flex-wrap items-center gap-2">
@@ -226,7 +270,8 @@ export default function SubmissionListPage() {
                 </header>
             </div>
 
-            {/* Advanced Filters Bar */}
+            {/* Filters, with the problem's overall verdict chart beside them. */}
+            <div className={cn(problemQuery && 'grid gap-4 lg:grid-cols-[minmax(0,1fr)_14rem]')}>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 p-6 rounded-md bg-card border shadow-sm">
                 <div className="col-span-full flex items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
@@ -284,10 +329,26 @@ export default function SubmissionListPage() {
                     </div>
                 </div>
 
-                {/* v1's multi-select shape: chosen values as removable tags
-                    above one closed "add" select, instead of a chip cloud. */}
+                {/* v1's multi-select shape: one closed "add" select with the chosen
+                    values as removable tags, instead of a chip cloud. The tags go
+                    below it so the selects stay level across the row. */}
                 <div className="space-y-2 sm:col-span-2 lg:col-span-1">
                     <label htmlFor="verdict-filter" className="text-xs font-medium text-muted-foreground ml-1">{t('verdictLabel')}</label>
+                    <select
+                        id="verdict-filter"
+                        value=""
+                        className={filterSelectClass}
+                        onChange={(e) => {
+                            if (!e.target.value) return;
+                            setResultFilters(addFilterValue(resultFilters, e.target.value));
+                            setPage(1);
+                        }}
+                    >
+                        <option value="">{t('addVerdictPlaceholder')}</option>
+                        {RESULTS.filter(r => !resultFilters.includes(r)).map(r => (
+                            <option key={r} value={r}>{r}</option>
+                        ))}
+                    </select>
                     {resultFilters.length > 0 && (
                         <div className="flex flex-wrap gap-1.5">
                             {resultFilters.map(r => (
@@ -305,25 +366,25 @@ export default function SubmissionListPage() {
                             ))}
                         </div>
                     )}
-                    <select
-                        id="verdict-filter"
-                        value=""
-                        className={filterSelectClass}
-                        onChange={(e) => {
-                            if (!e.target.value) return;
-                            setResultFilters(addFilterValue(resultFilters, e.target.value));
-                            setPage(1);
-                        }}
-                    >
-                        <option value="">{t('addVerdictPlaceholder')}</option>
-                        {RESULTS.filter(r => !resultFilters.includes(r)).map(r => (
-                            <option key={r} value={r}>{r}</option>
-                        ))}
-                    </select>
                 </div>
 
                 <div className="space-y-2 sm:col-span-2">
                     <label htmlFor="language-filter" className="text-xs font-medium text-muted-foreground ml-1">{t('language')}</label>
+                    <select
+                        id="language-filter"
+                        value=""
+                        className={filterSelectClass}
+                        onChange={(e) => {
+                            if (!e.target.value) return;
+                            setLangFilters(addFilterValue(langFilters, e.target.value));
+                            setPage(1);
+                        }}
+                    >
+                        <option value="">{t('addLanguagePlaceholder')}</option>
+                        {(languages ?? []).filter(l => !langFilters.includes(l.key)).map(l => (
+                            <option key={l.key} value={l.key}>{l.short_name || l.key}</option>
+                        ))}
+                    </select>
                     {langFilters.length > 0 && (
                         <div className="flex flex-wrap gap-1.5">
                             {langFilters.map(key => {
@@ -345,22 +406,14 @@ export default function SubmissionListPage() {
                             })}
                         </div>
                     )}
-                    <select
-                        id="language-filter"
-                        value=""
-                        className={filterSelectClass}
-                        onChange={(e) => {
-                            if (!e.target.value) return;
-                            setLangFilters(addFilterValue(langFilters, e.target.value));
-                            setPage(1);
-                        }}
-                    >
-                        <option value="">{t('addLanguagePlaceholder')}</option>
-                        {(languages ?? []).filter(l => !langFilters.includes(l.key)).map(l => (
-                            <option key={l.key} value={l.key}>{l.short_name || l.key}</option>
-                        ))}
-                    </select>
                 </div>
+            </div>
+            {problemQuery && (
+                // The problem as a whole: the user, verdict and language filters
+                // don't change it. A contest scope still applies (v1 hides other
+                // submissions during a contest).
+                <ResultChart filters={{ problem: problemQuery, contest: contestFilter }} />
+            )}
             </div>
 
             <div className="bg-card border rounded-md overflow-hidden">
@@ -373,6 +426,7 @@ export default function SubmissionListPage() {
                                 <th className="px-3 py-2">{t('user')}</th>
                                 <th className="hidden sm:table-cell px-3 py-2 text-right">{t('time')}</th>
                                 <th className="hidden md:table-cell px-3 py-2 text-right">{t('memory')}</th>
+                                {showSize && <th className="px-3 py-2 text-right" title={t('sizeHint')}>{t('size')}</th>}
                                 <th className="hidden sm:table-cell px-3 py-2 text-right">{t('date')}</th>
                                 {isAdmin && <th className="hidden sm:table-cell px-3 py-2 text-right"><span className="sr-only">{t('adminActions')}</span></th>}
                             </tr>
@@ -381,7 +435,7 @@ export default function SubmissionListPage() {
                             {isLoading ? (
                                 Array.from({ length: 15 }).map((_, i) => (
                                     <tr key={i}>
-                                        <td colSpan={isAdmin ? 7 : 6} className="px-3 py-2"><Skeleton className="h-5 w-full rounded" /></td>
+                                        <td colSpan={6 + (isAdmin ? 1 : 0) + (showSize ? 1 : 0)} className="px-3 py-2"><Skeleton className="h-5 w-full rounded" /></td>
                                     </tr>
                                 ))
                             ) : (
@@ -412,6 +466,11 @@ export default function SubmissionListPage() {
                                             </td>
                                             <td className="hidden sm:table-cell px-3 text-right text-xs text-muted-foreground whitespace-nowrap">{submissionTime(s)}</td>
                                             <td className="hidden md:table-cell px-3 text-right text-xs text-muted-foreground whitespace-nowrap">{submissionMemory(s)}</td>
+                                            {showSize && (
+                                                <td className="px-3 text-right text-xs font-semibold whitespace-nowrap">
+                                                    {s.source_size != null ? `${s.source_size.toLocaleString()} B` : ''}
+                                                </td>
+                                            )}
                                             <td className="hidden sm:table-cell px-3 text-right text-xs text-muted-foreground whitespace-nowrap" title={dayjs(s.date).format('L HH:mm:ss')}>
                                                 {dayjs(s.date).fromNow()}
                                             </td>

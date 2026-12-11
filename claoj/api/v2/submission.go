@@ -30,17 +30,70 @@ import (
 // `contest` keeps only submissions linked to that contest (v1's in-contest
 // submission lists) and applies v1's ForceContestMixin visibility rules.
 // `best=1` keeps one row per user (v1 RankedSubmissions: highest points, then
-// fastest time), dropping zero-point rows and unlisted profiles.
+// fastest time), dropping zero-point rows and unlisted profiles. With
+// `sort=size` it ranks shortest solutions instead (Kattis-style): full ACs
+// only, each user's smallest source, smallest first, ties to the earlier one.
 func SubmissionList(c *gin.Context) {
 	page, pageSize := parsePagination(c)
+	q, scoped, ok := submissionListQuery(c)
+	if !ok {
+		return
+	}
+	if resultFilters := queryValues(c, "result"); len(resultFilters) > 0 {
+		q = q.Where("judge_submission.result IN ?", resultFilters)
+	}
+
+	best := c.Query("best") == "1"
+	order := submissionOrderDate
+	if best {
+		order = submissionOrderBest
+		q = q.Where("jp.is_unlisted = ?", false).
+			Where("judge_submission.points > ?", 0).
+			Where("judge_submission.is_archived = ?", false)
+		if c.Query("sort") == "size" && c.Query("problem") != "" {
+			// Shortest is a per-problem board: across problems, sizes don't
+			// compare, and ranking every AC source on the site is slow.
+			// Size is LENGTH(source): bytes as submitted, whitespace and comments
+			// included, computed here because judge_submissionsource is a
+			// Django-owned table. File-only languages store the uploaded file's
+			// address, not its contents, so they have no meaningful size.
+			order = submissionOrderSize
+			q = q.Joins("JOIN judge_submissionsource src ON src.submission_id = judge_submission.id").
+				Where("judge_submission.result = ?", "AC").
+				Where("l.file_only = ?", false)
+		}
+		// Rank the already-filtered rows per submitter and keep the winner, so
+		// the pager's COUNT and the page fetch both see one row per user.
+		ranked := q.Session(&gorm.Session{}).
+			Select("judge_submission.id, ROW_NUMBER() OVER (" +
+				"PARTITION BY judge_submission.user_id " +
+				"ORDER BY " + string(order) +
+				") AS best_rank")
+		q = q.Joins("JOIN (?) AS best_rows ON best_rows.id = judge_submission.id", ranked).
+			Where("best_rows.best_rank = 1")
+	}
+
+	// v1 AllSubmissions uses InfinitePaginationMixin: the unscoped list never
+	// counts, because COUNT(*) over every submission with these joins costs
+	// seconds. Lists scoped to a user/problem/contest/organization stay small
+	// and keep the exact total, as v1's DiggPaginator lists did.
+	countTotal := scoped || best
+	writeSubmissionList(c, q, page, pageSize, order, countTotal)
+}
+
+// submissionListQuery builds the shared /submissions query: the joins, the
+// user/problem/language/organization/contest filters and the visibility
+// rules, but not the verdict filter or best mode. scoped reports a user,
+// problem, contest (a live one included) or organization scope. ok=false
+// means an error response has been written.
+func submissionListQuery(c *gin.Context) (q *gorm.DB, scoped bool, ok bool) {
 	userFilter := c.Query("user")
 	problemFilter := c.Query("problem")
-	resultFilters := queryValues(c, "result")
 	langFilters := queryValues(c, "language")
 	orgFilter := strings.TrimSpace(c.Query("organization"))
 	contestFilter := strings.TrimSpace(c.Query("contest"))
 
-	q := db.DB.Model(&models.Submission{}).
+	q = db.DB.Model(&models.Submission{}).
 		Joins("JOIN judge_profile jp ON jp.id = judge_submission.user_id").
 		Joins("JOIN auth_user au ON au.id = jp.user_id").
 		Joins("JOIN judge_problem pr ON pr.id = judge_submission.problem_id").
@@ -52,9 +105,6 @@ func SubmissionList(c *gin.Context) {
 	if problemFilter != "" {
 		q = q.Where("pr.code = ?", problemFilter)
 	}
-	if len(resultFilters) > 0 {
-		q = q.Where("judge_submission.result IN ?", resultFilters)
-	}
 	if len(langFilters) > 0 {
 		q = q.Where("l.key IN ?", langFilters)
 	}
@@ -62,7 +112,7 @@ func SubmissionList(c *gin.Context) {
 		orgID, err := strconv.ParseUint(orgFilter, 10, 64)
 		if err != nil {
 			c.JSON(http.StatusBadRequest, apiUserError("invalid organization id"))
-			return
+			return nil, false, false
 		}
 		// Organization membership only; the problem visibility filter below
 		// still decides which submissions (and org-private problems) are listed.
@@ -79,14 +129,14 @@ func SubmissionList(c *gin.Context) {
 		if err := db.DB.Preload("Authors").Preload("Curators").
 			Where("`key` = ?", contestFilter).First(ct).Error; err != nil {
 			c.JSON(http.StatusNotFound, apiUserError("contest not found"))
-			return
+			return nil, false, false
 		}
 		// v1 ForceContestMixin.access_check: hidden contests 404, and a contest
 		// that has not started is not readable without see_private_contest.
 		if !auth.CanViewContest(c, ct) ||
 			(time.Now().Before(ct.StartTime) && !auth.HasPerm(c, "judge.see_private_contest")) {
 			c.JSON(http.StatusNotFound, apiUserError("contest not found"))
-			return
+			return nil, false, false
 		}
 	} else if inLiveContest {
 		ct = liveContest
@@ -127,29 +177,56 @@ func SubmissionList(c *gin.Context) {
 		q = q.Where(visExpr, visArgs...).Where(ctExpr, ctArgs...)
 	}
 
-	best := c.Query("best") == "1"
-	if best {
-		q = q.Where("jp.is_unlisted = ?", false).
-			Where("judge_submission.points > ?", 0).
-			Where("judge_submission.is_archived = ?", false)
-		// Rank the already-filtered rows per submitter and keep the winner, so
-		// the pager's COUNT and the page fetch both see one row per user.
-		ranked := q.Session(&gorm.Session{}).
-			Select("judge_submission.id, ROW_NUMBER() OVER (" +
-				"PARTITION BY judge_submission.user_id " +
-				"ORDER BY judge_submission.points DESC, judge_submission.time ASC, judge_submission.id ASC" +
-				") AS best_rank")
-		q = q.Joins("JOIN (?) AS best_rows ON best_rows.id = judge_submission.id", ranked).
-			Where("best_rows.best_rank = 1")
+	return q, userFilter != "" || problemFilter != "" || ct != nil || orgFilter != "", true
+}
+
+// SubmissionResultStats – GET /api/v2/submissions/stats
+// v1's submission-list statistics chart (get_result_data): the /submissions
+// filters and visibility rules, minus the verdict filter and best mode, as
+// a count per result. Ungraded submissions are left out. Scoped lists only:
+// v1 cached the global chart for an hour, and a GROUP BY over every
+// submission is too slow to run per request.
+func SubmissionResultStats(c *gin.Context) {
+	q, scoped, ok := submissionListQuery(c)
+	if !ok {
+		return
+	}
+	if !scoped {
+		c.JSON(http.StatusBadRequest, apiUserError("a user, problem, contest or organization filter is required"))
+		return
 	}
 
-	// v1 AllSubmissions uses InfinitePaginationMixin: the unscoped list never
-	// counts, because COUNT(*) over every submission with these joins costs
-	// seconds. Lists scoped to a user/problem/contest/organization stay small
-	// and keep the exact total, as v1's DiggPaginator lists did.
-	countTotal := userFilter != "" || problemFilter != "" || ct != nil || orgFilter != "" || best
-	writeSubmissionList(c, q, page, pageSize, best, countTotal)
+	rows := []submissionResultCount{}
+	if err := q.Where("judge_submission.result IS NOT NULL").
+		Select("judge_submission.result AS result, COUNT(*) AS count").
+		Group("judge_submission.result").
+		Order("count DESC").
+		Scan(&rows).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return
+	}
+	var total int64
+	for _, r := range rows {
+		total += r.Count
+	}
+	c.JSON(http.StatusOK, gin.H{"data": rows, "total": total})
 }
+
+type submissionResultCount struct {
+	Result string `json:"result"`
+	Count  int64  `json:"count"`
+}
+
+// submissionOrder is a list's ORDER BY: also the per-user ranking in best mode.
+type submissionOrder string
+
+const (
+	submissionOrderDate submissionOrder = "judge_submission.date DESC"
+	// v1 RankedSubmissions: highest points, then fastest.
+	submissionOrderBest submissionOrder = "judge_submission.points DESC, judge_submission.time ASC, judge_submission.id ASC"
+	// Shortest source first; needs the judge_submissionsource join as `src`.
+	submissionOrderSize submissionOrder = "LENGTH(src.source) ASC, judge_submission.date ASC, judge_submission.id ASC"
+)
 
 // submissionListRow is the public submission row shape, shared by the global
 // list and the organization submissions tab.
@@ -167,14 +244,17 @@ type submissionListRow struct {
 	Memory      *float64  `json:"memory"`
 	CasePoints  float64   `json:"case_points"`
 	CaseTotal   float64   `json:"case_total"`
+	// SourceSize is the source in bytes, only in the shortest-solutions list.
+	SourceSize *int64 `json:"source_size,omitempty"`
 }
 
 // writeSubmissionList pages a submission query (which must already carry the
 // judge_profile/ auth_user / judge_problem / judge_language joins) and writes
-// the list response. `best` switches the order to v1's best-solutions ranking.
+// the list response, ordered by `order` (submissionOrderSize also returns
+// each row's source_size).
 // countTotal=false skips the COUNT and answers {data, has_more} instead of
 // {data, total}, fetching one extra row to learn whether a next page exists.
-func writeSubmissionList(c *gin.Context, q *gorm.DB, page, pageSize int, best, countTotal bool) {
+func writeSubmissionList(c *gin.Context, q *gorm.DB, page, pageSize int, order submissionOrder, countTotal bool) {
 	var total int64
 	if countTotal {
 		if err := q.Session(&gorm.Session{}).Count(&total).Error; err != nil {
@@ -193,16 +273,16 @@ func writeSubmissionList(c *gin.Context, q *gorm.DB, page, pageSize int, best, c
 		ProblemCode string
 		ProblemName string
 		LangKey     string
+		SourceSize  *int64
 	}
 
-	order := "judge_submission.date DESC"
-	if best {
-		order = "judge_submission.points DESC, judge_submission.time ASC, judge_submission.id ASC"
+	columns := "judge_submission.*, au.username, pr.code as problem_code, pr.name as problem_name, l.key as lang_key"
+	if order == submissionOrderSize {
+		columns += ", LENGTH(src.source) AS source_size"
 	}
-
 	if err := q.Session(&gorm.Session{}).
-		Select("judge_submission.*, au.username, pr.code as problem_code, pr.name as problem_name, l.key as lang_key").
-		Order(order).
+		Select(columns).
+		Order(string(order)).
 		Offset((page - 1) * pageSize).
 		Limit(limit).
 		Find(&rows).Error; err != nil {
@@ -230,6 +310,7 @@ func writeSubmissionList(c *gin.Context, q *gorm.DB, page, pageSize int, best, c
 			Memory:      r.Submission.Memory,
 			CasePoints:  r.Submission.CasePoints,
 			CaseTotal:   r.Submission.CaseTotal,
+			SourceSize:  r.SourceSize,
 		}
 	}
 	if !countTotal {

@@ -109,6 +109,8 @@ export interface Submission {
     // v1 row score: test-case points earned / available.
     case_points: number;
     case_total: number;
+    // Source size in bytes as submitted; only in the shortest-solutions list.
+    source_size?: number;
 }
 
 export interface SubmissionDetail {

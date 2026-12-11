@@ -463,6 +463,7 @@ func NewRouter() *gin.Engine {
 		apiv2.GET("/contest/:key/participations", contestHandlers.ParticipationList)
 
 		apiv2.GET("/submissions", v2.SubmissionList)
+		apiv2.GET("/submissions/stats", v2.SubmissionResultStats)
 		apiv2.GET("/submission/:id", v2.SubmissionDetail)
 		apiv2.GET("/submissions/:id1/diff/:id2", v2.SubmissionDiff)
 
