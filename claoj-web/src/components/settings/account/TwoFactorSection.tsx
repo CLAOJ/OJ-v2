@@ -230,7 +230,7 @@ export function TwoFactorSection({ onStepChange }: TwoFactorSectionProps) {
                         <p className="text-sm font-medium text-amber-700 mb-2">
                             <strong>{t('importantLabel')}</strong> {t('saveBackupCodesWarning')}
                         </p>
-                        <div className="grid grid-cols-2 gap-2 font-mono text-xs bg-white p-3 rounded-lg border">
+                        <div className="grid grid-cols-2 gap-2 font-mono text-xs bg-card p-3 rounded-lg border">
                             {backupCodes.map((code, i) => (
                                 <div key={i} className="flex items-center justify-between p-1.5 bg-muted rounded">
                                     <span>{code}</span>

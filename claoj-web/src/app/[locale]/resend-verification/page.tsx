@@ -9,7 +9,7 @@ import { motion } from 'framer-motion';
 import { Loader2, Mail, ArrowLeft, CheckCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import api from '@/lib/api';
-import Link from 'next/link';
+import { Link } from '@/navigation';
 import type { ApiError } from '@/lib/api';
 
 export default function ResendVerificationPage() {
