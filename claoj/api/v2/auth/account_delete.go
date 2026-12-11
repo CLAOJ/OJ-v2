@@ -138,7 +138,7 @@ func deleteAccountTx(userID uint) error {
 	return db.DB.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Model(&models.AuthUser{}).Where("id = ?", userID).Updates(map[string]any{
 			"is_active":  false,
-			"username":   "deleted_" + strconv.FormatUint(uint64(userID), 10),
+			"username":   auth.DeletedUsername(userID),
 			"email":      "",
 			"first_name": "",
 			"last_name":  "",
@@ -176,15 +176,17 @@ func deleteAccountTx(userID uint) error {
 		// Credentials are deleted rather than neutralized: judge_webauthncredential
 		// and judge_profile.is_webauthn_enabled are the same secret kept twice,
 		// and a TOTP secret left behind is a live credential for a "deleted"
-		// account. judge_webauthncredential.user_id is a judge_profile.id FK
-		// (Django parity), the other tables use auth_user.id.
+		// account. Note the key columns: judge_webauthncredential.user_id is a
+		// judge_profile.id FK (Django parity), while totp_device, backup_code and
+		// oauth_user_link key on auth_user.id. Mixing the two deletes another
+		// account's credentials whenever profile.id != user.id.
 		if err := tx.Where("user_id = ?", profile.ID).Delete(&models.WebAuthnCredential{}).Error; err != nil {
 			return err
 		}
-		if err := tx.Where("user_id = ?", profile.ID).Delete(&models.TotpDevice{}).Error; err != nil {
+		if err := tx.Where("user_id = ?", userID).Delete(&models.TotpDevice{}).Error; err != nil {
 			return err
 		}
-		if err := tx.Where("user_id = ?", profile.ID).Delete(&models.BackupCode{}).Error; err != nil {
+		if err := tx.Where("user_id = ?", userID).Delete(&models.BackupCode{}).Error; err != nil {
 			return err
 		}
 		return tx.Where("user_id = ?", userID).Delete(&OAuthUserLink{}).Error

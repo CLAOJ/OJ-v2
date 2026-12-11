@@ -152,6 +152,14 @@ func generateUsernameFromEmail(email string) string {
 		return -1
 	}, username)
 
+	// "deleted_<number>" is the anonymized namespace self-service deletion
+	// writes; a live account may not occupy it or its deletion would collide.
+	// Prefix before the uniqueness loop, otherwise the numeric suffix could
+	// itself land on a reserved name (deleted_5 → deleted_51).
+	if auth.IsReservedUsername(username) {
+		username = "u_" + username
+	}
+
 	// Check if username exists, append random suffix if needed
 	baseUsername := username
 	counter := 1

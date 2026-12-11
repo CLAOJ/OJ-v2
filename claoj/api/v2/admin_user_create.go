@@ -35,6 +35,10 @@ func AdminUserCreate(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, apiUserError("invalid username: must be 1-30 chars, alphanumeric or underscore"))
 		return
 	}
+	if auth.IsReservedUsername(input.Username) {
+		c.JSON(http.StatusBadRequest, apiUserError("invalid username: deleted_<number> names are reserved"))
+		return
+	}
 	if _, err := mail.ParseAddress(input.Email); err != nil {
 		c.JSON(http.StatusBadRequest, apiUserError("invalid email address"))
 		return

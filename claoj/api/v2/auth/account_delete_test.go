@@ -412,6 +412,71 @@ func TestDeleteAccount_DeactivatedUserIsRefusedAtLogin(t *testing.T) {
 	assert.Equal(t, http.StatusForbidden, w.Code, w.Body.String())
 }
 
+// The credential tables do not share a key space: judge_webauthncredential keys on
+// judge_profile.id, totp_device / backup_code on auth_user.id. In production the
+// two ids differ (profiles were created after their auth_user), so a delete keyed
+// by the wrong one removes another account's 2FA rows and leaves the deleting
+// account's in place. The fixtures above happen to have profile.id == user.id,
+// which hid exactly that.
+func TestDeleteAccount_CredentialDeletesUseTheRightKey(t *testing.T) {
+	database := setupAccountDeleteDB(t)
+
+	// The victim's profile id equals the bystander's auth_user id, so a delete
+	// keyed by the profile id lands on the bystander's rows.
+	bystander := models.AuthUser{ID: 3, Username: "bystander", Email: "b@example.com", IsActive: true, DateJoined: time.Now()}
+	bystanderProfile := models.Profile{ID: 9, UserID: bystander.ID, Timezone: "UTC", DisplayRank: "user"}
+	require.NoError(t, database.Create(&bystander).Error)
+	require.NoError(t, database.Create(&bystanderProfile).Error)
+
+	hashed, err := auth.HashPassword("password123")
+	require.NoError(t, err)
+	victim := models.AuthUser{ID: 7, Username: "victim", Email: "v@example.com", Password: hashed, IsActive: true, DateJoined: time.Now()}
+	victimProfile := models.Profile{ID: 3, UserID: victim.ID, Timezone: "UTC", DisplayRank: "user"}
+	require.NoError(t, database.Create(&victim).Error)
+	require.NoError(t, database.Create(&victimProfile).Error)
+
+	// auth_user.id keys: the bystander owns auth_user.id 3, the victim 7.
+	require.NoError(t, database.Create(&models.TotpDevice{UserID: bystander.ID, Secret: "bystander-secret", Confirmed: true, CreatedAt: time.Now()}).Error)
+	require.NoError(t, database.Create(&models.BackupCode{UserID: bystander.ID, Code: "bystander-code"}).Error)
+	require.NoError(t, database.Create(&models.TotpDevice{UserID: victim.ID, Secret: "victim-secret", Confirmed: true, CreatedAt: time.Now()}).Error)
+	require.NoError(t, database.Create(&models.BackupCode{UserID: victim.ID, Code: "victim-code"}).Error)
+	// judge_profile.id keys: the victim owns profile 3, the bystander profile 9.
+	require.NoError(t, database.Create(&models.WebAuthnCredential{UserID: victimProfile.ID, Name: "victim-key", CredID: "victim-cred", PublicKey: "pk"}).Error)
+	require.NoError(t, database.Create(&models.WebAuthnCredential{UserID: bystanderProfile.ID, Name: "bystander-key", CredID: "bystander-cred", PublicKey: "pk"}).Error)
+
+	w, _ := deleteAccountRequest(t, victim.ID, `{"password":"password123","confirm":"victim"}`)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+
+	// The victim's own credentials are gone...
+	var n int64
+	require.NoError(t, database.Model(&models.TotpDevice{}).Where("user_id = ?", victim.ID).Count(&n).Error)
+	assert.Zero(t, n, "the deleted account's TOTP device survived")
+	require.NoError(t, database.Model(&models.BackupCode{}).Where("user_id = ?", victim.ID).Count(&n).Error)
+	assert.Zero(t, n, "the deleted account's backup codes survived")
+	require.NoError(t, database.Model(&models.WebAuthnCredential{}).Where("user_id = ?", victimProfile.ID).Count(&n).Error)
+	assert.Zero(t, n, "the deleted account's WebAuthn credential survived")
+
+	// ...and the account whose auth_user.id matches that profile id keeps all
+	// of its own.
+	require.NoError(t, database.Model(&models.TotpDevice{}).Where("user_id = ?", bystander.ID).Count(&n).Error)
+	assert.EqualValues(t, 1, n, "a bystander's TOTP device was deleted")
+	require.NoError(t, database.Model(&models.BackupCode{}).Where("user_id = ?", bystander.ID).Count(&n).Error)
+	assert.EqualValues(t, 1, n, "a bystander's backup code was deleted")
+	require.NoError(t, database.Model(&models.WebAuthnCredential{}).Where("user_id = ?", bystanderProfile.ID).Count(&n).Error)
+	assert.EqualValues(t, 1, n, "a bystander's WebAuthn credential was deleted")
+
+	var bystanderAfter models.AuthUser
+	require.NoError(t, database.First(&bystanderAfter, bystander.ID).Error)
+	assert.Equal(t, "bystander", bystanderAfter.Username)
+	assert.True(t, bystanderAfter.IsActive)
+
+	// The victim's anonymized name is the id-based one the reserved namespace
+	// protects.
+	var victimAfter models.AuthUser
+	require.NoError(t, database.First(&victimAfter, victim.ID).Error)
+	assert.Equal(t, "deleted_7", victimAfter.Username)
+}
+
 func itoa(v uint) string {
 	return strconv.FormatUint(uint64(v), 10)
 }

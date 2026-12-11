@@ -521,6 +521,10 @@ func AdminUserUpdate(c *gin.Context) {
 			c.JSON(http.StatusNotFound, apiUserError("user not found"))
 			return
 		}
+		if errors.Is(err, user.ErrUsernameReserved) {
+			c.JSON(http.StatusBadRequest, apiUserError(err.Error()))
+			return
+		}
 		if errors.Is(err, user.ErrUsernameTaken) || errors.Is(err, user.ErrEmailTaken) {
 			c.JSON(http.StatusConflict, apiUserError(err.Error()))
 			return
