@@ -58,7 +58,7 @@ export default function BlogPostCard({ post }: { post: BlogPost }) {
                         {post.authors.map(a => a.username).join(', ')}
                     </span>
                 </div>
-                <span className="text-sm font-medium text-primary opacity-0 group-hover:opacity-100 transition-opacity">
+                <span className="text-sm font-medium text-primary opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 focus-visible:opacity-100 transition-opacity">
                     {t('readMore')} →
                 </span>
             </div>

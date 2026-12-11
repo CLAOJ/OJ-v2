@@ -67,7 +67,7 @@ function TestCaseRow({ tc, isExpanded, onToggle, t }: { tc: TestCase; isExpanded
                 aria-expanded={hasDetails ? isExpanded : undefined}
                 aria-label={t('toggleCase', { n: tc.case })}
                 className={cn(
-                    "grid w-full grid-cols-12 gap-2 px-4 py-3 items-center text-left text-sm transition-colors",
+                    "grid w-full grid-cols-12 gap-2 px-4 py-3 items-center text-left text-sm transition-colors min-w-[560px] sm:min-w-0",
                     hasDetails ? "cursor-pointer hover:bg-muted/50" : "cursor-default"
                 )}
             >
@@ -199,31 +199,33 @@ export default function TestCaseResults({ testCases, className }: TestCaseResult
                 </div>
             </div>
 
-            {/* Table Header */}
-            <div className="grid grid-cols-12 gap-2 px-4 py-3 bg-muted/30 border-b text-xs font-medium text-muted-foreground">
-                <div className="col-span-1 text-center">#</div>
-                <div className="col-span-3">{t('resultHeader')}</div>
-                <div className="col-span-2 text-right">{t('timeHeader')}</div>
-                <div className="col-span-2 text-right">{t('memoryHeader')}</div>
-                <div className="col-span-3 text-right">{t('scoreHeader')}</div>
-                <div className="col-span-1"></div>
-            </div>
+            {/* Table Header + rows scroll together on narrow screens */}
+            <div className="overflow-x-auto">
+                <div className="grid grid-cols-12 gap-2 px-4 py-3 bg-muted/30 border-b text-xs font-medium text-muted-foreground min-w-[560px] sm:min-w-0">
+                    <div className="col-span-1 text-center">#</div>
+                    <div className="col-span-3">{t('resultHeader')}</div>
+                    <div className="col-span-2 text-right">{t('timeHeader')}</div>
+                    <div className="col-span-2 text-right">{t('memoryHeader')}</div>
+                    <div className="col-span-3 text-right">{t('scoreHeader')}</div>
+                    <div className="col-span-1"></div>
+                </div>
 
-            {testCases.some(tc => tc.input !== undefined) && (
-                <p className="px-4 py-2 border-b text-xs text-muted-foreground">{t('truncatedNote')}</p>
-            )}
+                {testCases.some(tc => tc.input !== undefined) && (
+                    <p className="px-4 py-2 border-b text-xs text-muted-foreground">{t('truncatedNote')}</p>
+                )}
 
-            {/* Test Cases */}
-            <div className="divide-y">
-                {testCases.map((tc) => (
-                    <TestCaseRow
-                        key={tc.case}
-                        tc={tc}
-                        isExpanded={expandedCases.has(tc.case)}
-                        onToggle={() => toggleCase(tc.case)}
-                        t={t}
-                    />
-                ))}
+                {/* Test Cases */}
+                <div className="divide-y min-w-[560px] sm:min-w-0">
+                    {testCases.map((tc) => (
+                        <TestCaseRow
+                            key={tc.case}
+                            tc={tc}
+                            isExpanded={expandedCases.has(tc.case)}
+                            onToggle={() => toggleCase(tc.case)}
+                            t={t}
+                        />
+                    ))}
+                </div>
             </div>
         </div>
     );

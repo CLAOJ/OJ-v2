@@ -95,7 +95,7 @@ export default function ContestParticipationsPage() {
                     </p>
                 </div>
             ) : (
-                <div className="bg-card border rounded-md overflow-hidden">
+                <div className="bg-card border rounded-md overflow-x-auto">
                     <table className="w-full text-left">
                         <thead className="bg-muted/50 border-b">
                             <tr>

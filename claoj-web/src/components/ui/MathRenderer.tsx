@@ -58,7 +58,7 @@ function CopyablePre({ children }: { children?: React.ReactNode }) {
                 onClick={copy}
                 aria-label={label}
                 title={label}
-                className="absolute right-2 top-2 z-10 rounded border bg-card/90 p-1.5 text-muted-foreground opacity-0 transition-opacity hover:text-primary focus:opacity-100 group-hover:opacity-100 print:hidden"
+                className="absolute right-2 top-2 z-10 rounded border bg-card/90 p-1.5 text-muted-foreground opacity-100 transition-opacity hover:text-primary focus:opacity-100 focus-visible:opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 print:hidden"
             >
                 {copied ? <Check size={14} /> : <Copy size={14} />}
             </button>

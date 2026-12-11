@@ -492,7 +492,7 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                         className="space-y-4"
                     >
                         {contest.problems.length > 0 ? (
-                            <div className="bg-card border rounded-md overflow-hidden shadow-sm">
+                            <div className="bg-card border rounded-md overflow-x-auto shadow-sm">
                                 <table className="w-full text-left border-collapse">
                                     <thead>
                                         <tr className="bg-muted/30 border-b">
