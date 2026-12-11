@@ -2,6 +2,9 @@ import { describe, it, expect, beforeEach, jest } from '@jest/globals';
 import { screen, fireEvent, renderWithProviders } from '../test-utils';
 import React from 'react';
 
+// jest.Mock from @jest/globals defaults to UnknownFunction, whose arguments are `unknown`.
+type AnyMock = jest.Mock<(...args: any[]) => any>;
+
 // Every pane is a heavy, api-driven tab; the strip's own behaviour is what is
 // under test, so each pane is replaced by a marker element.
 jest.mock('@/components/settings/ProfileSettingsTab', () => ({
@@ -61,10 +64,11 @@ beforeEach(() => {
 
 describe('SettingsPage tab strip', () => {
     it('lists every tab, including OAuth only when a provider is configured', () => {
-        const { unmount } = renderWithProviders(<SettingsPage />);
+        const phone = renderWithProviders(<SettingsPage />);
         expect(screen.getAllByRole('button')).toHaveLength(6);
         expect(screen.queryByRole('button', { name: /oauth/ })).toBeNull();
-        unmount();
+        // Unmount before the next render: two mounted pages share one `screen`.
+        phone.unmount();
 
         providers.push('google');
         renderWithProviders(<SettingsPage />);
@@ -92,5 +96,23 @@ describe('SettingsPage tab strip', () => {
         // Once for the mount, once for the newly active tab.
         expect(scrollIntoView).toHaveBeenCalledTimes(2);
         expect((scrollIntoView.mock.instances[1] as HTMLElement).textContent).toBe('apiToken');
+    });
+
+    it('leaves the scroll alone once the tabs are a vertical list', () => {
+        // From `md` up the list is always fully visible, so nothing is scrolled.
+        (window.matchMedia as unknown as AnyMock).mockImplementation((query: string) => ({
+            matches: query === '(min-width: 48rem)',
+            media: query,
+            onchange: null,
+            addListener: jest.fn(),
+            removeListener: jest.fn(),
+            addEventListener: jest.fn(),
+            removeEventListener: jest.fn(),
+            dispatchEvent: jest.fn(),
+        }));
+
+        renderWithProviders(<SettingsPage />);
+
+        expect(scrollIntoView).not.toHaveBeenCalled();
     });
 });

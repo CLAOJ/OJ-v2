@@ -339,8 +339,10 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
             {/* Right Content Area; min-w-0 so the nowrap tab bar can't widen it past the page */}
             <div className="flex-1 min-w-0 space-y-6 max-lg:order-3">
                 {/* Tabs Navigation. Phones get a wrapping strip so every tab is visible at
-                    once; from `sm` up it stays one nowrap, horizontally scrollable row. */}
-                <div className="flex flex-wrap sm:flex-nowrap bg-card border p-1 rounded-md shadow-sm sticky top-4 z-10 overflow-x-auto no-scrollbar whitespace-nowrap">
+                    once; from `sm` up it stays one nowrap, horizontally scrollable row.
+                    The strip pins from `sm` up: two or three wrapped rows (~110px) would
+                    otherwise sit over the content on a phone. */}
+                <div className="flex flex-wrap sm:flex-nowrap bg-card border p-1 rounded-md shadow-sm sticky top-4 z-10 max-sm:static overflow-x-auto no-scrollbar whitespace-nowrap">
                     {[
                         { id: 'about', label: t('about'), icon: Info },
                         { id: 'solved', label: t('solvedProblems'), icon: CheckCircle2 },
@@ -353,7 +355,9 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
                             key={tab.id}
                             onClick={() => setActiveTab(tab.id as typeof activeTab)}
                             className={cn(
-                                "flex items-center gap-2 px-4 sm:px-6 py-2 rounded text-sm font-medium transition-all",
+                                // Different property from `py-2`, so the 40px phone target
+                                // cannot be overridden by the padding rule.
+                                "flex items-center gap-2 px-4 sm:px-6 py-2 max-sm:min-h-10 rounded text-sm font-medium transition-all",
                                 activeTab === tab.id
                                     ? "bg-primary text-primary-foreground"
                                     : "text-muted-foreground hover:bg-muted"

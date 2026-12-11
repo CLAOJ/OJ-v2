@@ -10,6 +10,7 @@ import { PreferencesSection } from '@/components/settings/PreferencesSection';
 import AccountSettingsTab from '@/components/settings/AccountSettingsTab';
 import OAuthSettingsTab from '@/components/settings/OAuthSettingsTab';
 import { useOAuthProviders } from '@/hooks/useOAuthProviders';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import NotificationSettingsTab from '@/components/settings/NotificationSettingsTab';
 import APITokenSettingsTab from '@/components/settings/APITokenSettingsTab';
 import DataExportSettingsTab from '@/components/settings/DataExportSettingsTab';
@@ -34,7 +35,7 @@ export default function SettingsPage() {
                 {/* Sidebar Tabs. On phones the seven tabs become one horizontally
                     scrolling strip that bleeds to the edge of the page's px-4 gutter;
                     from `md` up it is today's vertical list. */}
-                <aside className="w-full md:w-64 flex md:block gap-2 overflow-x-auto no-scrollbar -mx-4 px-4 md:mx-0 md:px-0 md:space-y-1">
+                <aside className="w-full md:w-64 flex md:block gap-2 overflow-x-auto md:overflow-visible no-scrollbar -mx-4 px-4 md:mx-0 md:px-0 md:space-y-1">
                     <TabButton icon={User} label={t('profile')} active={activeTab === 'profile'} onClick={() => setActiveTab('profile')} />
                     <TabButton icon={Shield} label={t('account')} active={activeTab === 'account'} onClick={() => setActiveTab('account')} />
                     {oauthProviders.length > 0 && <TabButton icon={Globe} label={t('oauth')} active={activeTab === 'oauth'} onClick={() => setActiveTab('oauth')} />}
@@ -66,13 +67,16 @@ export default function SettingsPage() {
 
 function TabButton({ icon: Icon, label, active, onClick }: { icon: React.ComponentType<{ size: number }>; label: string; active: boolean; onClick: () => void }) {
     const ref = useRef<HTMLButtonElement>(null);
+    // From `md` up the tabs are a vertical list that is always fully visible.
+    const isWide = useMediaQuery('(min-width: 48rem)');
 
     // On phones the strip scrolls sideways, so the active tab is scrolled into
     // view. `inline: 'nearest'` is a no-op when it already is, and matching
     // `block: 'nearest'` keeps the page itself from jumping.
     useEffect(() => {
-        if (active) ref.current?.scrollIntoView?.({ inline: 'nearest', block: 'nearest' });
-    }, [active]);
+        if (!active || isWide) return;
+        ref.current?.scrollIntoView?.({ inline: 'nearest', block: 'nearest' });
+    }, [active, isWide]);
 
     return (
         <button
