@@ -6,6 +6,9 @@ import { cn } from '@/lib/utils';
 
 export const PAGE_SIZE_OPTIONS = [10, 20, 50];
 
+/** Page numbers a phone-width bar has room for; desktop keeps the full window. */
+const PHONE_PAGE_COUNT = 3;
+
 interface PaginationBarProps {
     page: number;
     onPageChange: (page: number) => void;
@@ -23,7 +26,8 @@ interface PaginationBarProps {
 /**
  * The single pagination control for public list pages: rows-per-page on the
  * left, page navigation in the middle, range summary on the right. Always sits
- * below the list it pages.
+ * below the list it pages. Below `sm` the bar tightens its padding and shows
+ * three page numbers instead of five, so a phone-width row still fits.
  *
  * @example
  * <PaginationBar
@@ -59,13 +63,22 @@ export function PaginationBar({
     );
     const pageNumbers = Array.from({ length: windowSize }, (_, i) => windowStart + i);
 
+    // Below `sm` only PHONE_PAGE_COUNT numbers survive. Which ones are dropped
+    // is decided by distance from the current page, never by position in the
+    // window, so the page you are on is never the one that gets hidden.
+    const hiddenOnPhone = (pageNum: number) =>
+        windowSize > PHONE_PAGE_COUNT &&
+        pageNumbers.filter(
+            other => other !== pageNum && Math.abs(other - page) < Math.abs(pageNum - page)
+        ).length >= PHONE_PAGE_COUNT;
+
     const firstItem = total === 0 ? 0 : (page - 1) * pageSize + 1;
     const lastItem = knowsTotal ? Math.min(page * pageSize, total) : page * pageSize;
 
     return (
         <div
             className={cn(
-                'flex flex-col-reverse sm:flex-row items-center justify-between gap-4 px-6 py-5 rounded-md bg-card border',
+                'flex flex-col-reverse sm:flex-row items-center justify-between gap-4 px-3 sm:px-6 py-5 rounded-md bg-card border',
                 className
             )}
         >
@@ -80,7 +93,7 @@ export function PaginationBar({
                                 key={size}
                                 onClick={() => onPageSizeChange(size)}
                                 className={cn(
-                                    'h-9 w-12 rounded-xl text-[11px] font-medium transition-all',
+                                    'h-9 w-12 rounded-xl text-xs font-medium transition-all',
                                     pageSize === size
                                         ? 'bg-primary text-primary-foreground'
                                         : 'text-muted-foreground hover:bg-muted'
@@ -113,6 +126,10 @@ export function PaginationBar({
                             aria-current={page === pageNum ? 'page' : undefined}
                             className={cn(
                                 'min-w-10 h-10 px-3 rounded-xl text-xs font-medium transition-all',
+                                // `max-sm:hidden`, not `hidden sm:flex`: above `sm`
+                                // the button keeps its default display, so desktop
+                                // renders exactly as before.
+                                hiddenOnPhone(pageNum) && 'max-sm:hidden',
                                 page === pageNum
                                     ? 'bg-primary text-primary-foreground'
                                     : 'bg-muted/30 border hover:bg-muted text-muted-foreground'
@@ -138,7 +155,7 @@ export function PaginationBar({
             </div>
 
             {knowsTotal ? (
-                <div className="text-[11px] font-medium text-muted-foreground">
+                <div className="text-xs font-medium text-muted-foreground">
                     {t.rich('paginationShowing', {
                         from: firstItem,
                         to: lastItem,
