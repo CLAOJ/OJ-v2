@@ -11,7 +11,7 @@ import { useAuth } from '@/components/providers/AuthProvider';
 import { Badge } from '@/components/ui/Badge';
 import { PaginationBar } from '@/components/ui/PaginationBar';
 import { buildHeatmapWeeks } from '@/lib/heatmap';
-import { use, useEffect, useMemo, useState } from 'react';
+import { Fragment, use, useEffect, useMemo, useState } from 'react';
 import { useMarkAchievementsSeen, useNewAchievements } from '@/hooks/useNewAchievements';
 import { useSearchParams } from 'next/navigation';
 import {
@@ -358,9 +358,19 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
                         <span>{t('seenAt', { time: dayjs(user.last_access).fromNow() })}</span>
                     </div>
                     {user.organizations.length > 0 && (
-                        <div className="flex items-center gap-3 text-muted-foreground">
-                            <MapPin size={16} />
-                            <span>{user.organizations[0].name}</span>
+                        // Every organization, by name (v1's "From A, B").
+                        <div className="flex items-start gap-3 text-muted-foreground">
+                            <MapPin size={16} className="mt-0.5 shrink-0" />
+                            <span>
+                                {user.organizations.map((org, i) => (
+                                    <Fragment key={org.id}>
+                                        {i > 0 && ', '}
+                                        <Link href={`/organization/${org.id}`} className="hover:text-primary hover:underline">
+                                            {org.name}
+                                        </Link>
+                                    </Fragment>
+                                ))}
+                            </span>
                         </div>
                     )}
                 </div>
