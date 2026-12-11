@@ -23,9 +23,17 @@ describe('Input Component', () => {
         render(<Input />);
         const input = screen.getByRole('textbox');
         expect(input).toHaveClass('flex');
-        expect(input).toHaveClass('h-9');
+        expect(input).toHaveClass('h-11');
+        expect(input).toHaveClass('sm:h-9');
         expect(input).toHaveClass('rounded-md');
         expect(input).toHaveClass('border');
+    });
+
+    it('uses a 16px font size on mobile and keeps text-sm on desktop', () => {
+        render(<Input />);
+        const input = screen.getByRole('textbox');
+        expect(input).toHaveClass('text-base');
+        expect(input).toHaveClass('sm:text-sm');
     });
 
     it('merges custom className', () => {
