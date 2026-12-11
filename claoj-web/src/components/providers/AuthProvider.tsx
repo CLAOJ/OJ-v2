@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import api, { webauthnApi } from '@/lib/api';
 import { credentialJSON, requestOptions } from '@/lib/webauthn';
 import { requiresLogin, splitLocale } from '@/lib/loginRequired';
@@ -19,7 +20,8 @@ interface AuthContextType {
     loginTotp: (username: string, code: string) => Promise<User>;
     loginWebAuthn: (username: string) => Promise<User>;
     logout: () => Promise<void>;
-    /** Drop the client's copy of a session that is already gone server-side,
+    /** Drop the client's copy of a session that is already gone server-side —
+     *  the signed-in state and the private query data that came with it —
      *  without the page-leave redirect `logout()` performs. */
     clearSession: () => void;
 }
@@ -38,6 +40,8 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export function AuthProvider({ children, hasSession = true }: { children: React.ReactNode; hasSession?: boolean }) {
     const [user, setUser] = useState<User | null>(null);
     const [loading, setLoading] = useState(hasSession);
+    // QueryProvider mounts above this provider (app/[locale]/layout.tsx).
+    const queryClient = useQueryClient();
     // Proof of the password step, required by /auth/totp/verify.
     const totpToken = useRef<string | null>(null);
 
@@ -94,6 +98,10 @@ export function AuthProvider({ children, hasSession = true }: { children: React.
     // it itself): drop the client copy and let every listener re-probe.
     const clearSession = () => {
         setUser(null);
+        // Everything cached is private to a session that no longer exists. A
+        // caller that keeps navigating (account delete) would otherwise render
+        // the previous user's data under the signed-out state.
+        queryClient.clear();
         // Broadcast auth state change for other tabs/components
         if (typeof window !== 'undefined') {
             window.dispatchEvent(new Event('auth-state-change'));

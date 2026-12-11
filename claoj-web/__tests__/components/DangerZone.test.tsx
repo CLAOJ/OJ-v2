@@ -4,6 +4,7 @@ import { describe, it, expect, beforeEach, jest } from '@jest/globals';
 type AnyMock = jest.Mock<(...args: any[]) => any>;
 
 import { screen, fireEvent, waitFor } from '@testing-library/react';
+import { QueryClient } from '@tanstack/react-query';
 import { renderWithProviders } from '../test-utils';
 import { AuthProvider, useAuth } from '@/components/providers/AuthProvider';
 import { DangerZone } from '@/components/settings/account/DangerZone';
@@ -44,12 +45,16 @@ function SessionProbe() {
     return <div data-testid="session">{user ? user.username : 'signed out'}</div>;
 }
 
+// The client the provider empties on clearSession(); tests inspect it.
+let client: QueryClient;
+
 function renderSignedIn() {
     renderWithProviders(
         <AuthProvider>
             <SessionProbe />
             <DangerZone />
-        </AuthProvider>
+        </AuthProvider>,
+        { queryClient: client }
     );
 }
 
@@ -87,6 +92,7 @@ describe('DangerZone', () => {
     beforeEach(() => {
         jest.clearAllMocks();
         sessionAlive = true;
+        client = new QueryClient();
         get.mockImplementation((url: string) =>
             url === '/user/me'
                 ? sessionAlive
@@ -125,6 +131,7 @@ describe('DangerZone', () => {
 
     it('posts the password and typed username, signs the client out and redirects home', async () => {
         await mountSignedIn();
+        client.setQueryData(['notifications', 'unread'], 4);
         openDialog();
         typeConfirm('alice');
         typePassword('secret123');
@@ -141,6 +148,9 @@ describe('DangerZone', () => {
         await waitFor(() => expect(screen.getByTestId('session')).toHaveTextContent('signed out'));
         await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/'));
         expect(toast.success).toHaveBeenCalledWith('deleteAccountSuccess');
+        // No full page load on this path, so the deleted user's private data
+        // must not survive in the cache.
+        expect(client.getQueryData(['notifications', 'unread'])).toBeUndefined();
     });
 
     it('clears the dialog fields when it closes', async () => {

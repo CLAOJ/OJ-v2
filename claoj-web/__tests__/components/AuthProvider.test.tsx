@@ -4,6 +4,7 @@ import { describe, it, expect, beforeEach, jest } from '@jest/globals';
 type AnyMock = jest.Mock<(...args: any[]) => any>;
 import { renderHook, act, waitFor } from '@testing-library/react';
 import React from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider, useAuth } from '@/components/providers/AuthProvider';
 import { User } from '@/types';
 
@@ -33,9 +34,19 @@ jest.mock('@/lib/api', () => ({
 
 import api from '@/lib/api';
 
-const wrapper = ({ children }: { children: React.ReactNode }) => (
-    <AuthProvider>{children}</AuthProvider>
-);
+// AuthProvider reads the query client (`clearSession` empties it), so it is
+// nested the way the root layout nests it: QueryProvider above AuthProvider.
+function createWrapper(client: QueryClient = new QueryClient()) {
+    const Wrapper = ({ children }: { children: React.ReactNode }) => (
+        <QueryClientProvider client={client}>
+            <AuthProvider>{children}</AuthProvider>
+        </QueryClientProvider>
+    );
+    Wrapper.displayName = 'AuthProviderWrapper';
+    return Wrapper;
+}
+
+const wrapper = createWrapper();
 
 describe('AuthProvider', () => {
     beforeEach(() => {
@@ -276,7 +287,7 @@ describe('AuthProvider', () => {
         // DangerZone uses clearSession rather than logout(): no second
         // /auth/logout call and none of logout's page-leave behaviour, so the
         // caller is free to show a toast and send the user home.
-        it('clears the user without calling the logout endpoint', async () => {
+        it('clears the user and the private query cache without calling the logout endpoint', async () => {
             const mockUser: User = {
                 id: 1,
                 username: 'testuser',
@@ -286,12 +297,16 @@ describe('AuthProvider', () => {
 
             (api.post as AnyMock).mockResolvedValue({ data: { user: mockUser } });
 
-            const { result } = renderHook(() => useAuth(), { wrapper });
+            const client = new QueryClient();
+            client.setQueryData(['submissions', 'testuser'], [{ id: 1 }]);
+
+            const { result } = renderHook(() => useAuth(), { wrapper: createWrapper(client) });
 
             await act(async () => {
                 await result.current.login('testuser', 'password123');
             });
             await waitFor(() => expect(result.current.user).toEqual(mockUser));
+            expect(client.getQueryData(['submissions', 'testuser'])).toEqual([{ id: 1 }]);
 
             await act(async () => {
                 result.current.clearSession();
@@ -299,6 +314,8 @@ describe('AuthProvider', () => {
 
             expect(result.current.user).toBeNull();
             expect(api.post).not.toHaveBeenCalledWith('/auth/logout');
+            // No full page load on this path, so the cache has to go with it.
+            expect(client.getQueryData(['submissions', 'testuser'])).toBeUndefined();
         });
     });
 
