@@ -50,7 +50,6 @@ export default function HomePageContent({ initial }: { initial?: HomeInitial }) 
     const t = useTranslations('Home');
     const tUsers = useTranslations('Users');
     const tBlog = useTranslations('Blog');
-    const tContest = useTranslations('Contest');
     const { user: viewer } = useAuth();
     const queryClient = useQueryClient();
     const voteMutation = useMutation({
@@ -193,14 +192,6 @@ export default function HomePageContent({ initial }: { initial?: HomeInitial }) 
     const formatContestTime = (startTime: string, endTime: string) =>
         formatDuration(dayjs(endTime).diff(dayjs(startTime)), 3);
 
-    const getTimeRemaining = (endTime: string) => {
-        const diff = dayjs(endTime).diff(now);
-        if (diff <= 0) return tContest('ended');
-
-        return formatCountdown(diff);
-    };
-
-
     return (
         <div className="flex flex-col gap-6">
             {/* The home page opens on the feed; the page still needs a top-level
@@ -212,6 +203,14 @@ export default function HomePageContent({ initial }: { initial?: HomeInitial }) 
             <div className="flex flex-col lg:flex-row gap-6">
                 {/* Main Content - Blog Posts */}
             <div className="flex-grow min-w-0">
+                {/* Ongoing contests lead on phones; the sidebar copy below is lg-only.
+                    Same component, same query - no extra request. */}
+                {ongoingContests && ongoingContests.length > 0 && (
+                    <div className="lg:hidden mb-6">
+                        <OngoingContestsCard contests={ongoingContests} now={now} />
+                    </div>
+                )}
+
                 {/* Mobile Tabs */}
                 <div className="md:hidden mb-4">
                     <div className="flex border rounded-lg overflow-hidden bg-card">
@@ -372,7 +371,7 @@ export default function HomePageContent({ initial }: { initial?: HomeInitial }) 
 
                 {/* Events Tab (for mobile) */}
                 <div className={cn("space-y-6", activeTab !== 'events' && "hidden md:block")}>
-                    {/* Upcoming Contests - Only show, no ongoing in main content */}
+                    {/* Upcoming Contests - the phone slot above carries the ongoing ones */}
                     {upcomingContests && upcomingContests.length > 0 && (
                         <div className="bg-card border rounded-xl overflow-hidden">
                             <div className="bg-muted px-4 py-3 border-b">
@@ -414,31 +413,8 @@ export default function HomePageContent({ initial }: { initial?: HomeInitial }) 
             <aside className="w-full lg:w-80 space-y-4 shrink-0">
                 {/* Ongoing Contests (Desktop - Right Sidebar Only) */}
                 {ongoingContests && ongoingContests.length > 0 && (
-                    <div className="rounded-lg overflow-hidden">
-                        <h3 className="bg-muted px-4 py-3 text-sm font-semibold text-foreground flex items-center gap-2">
-                            <Trophy className="text-muted-foreground" size={16} />
-                            {t('ongoingContests')}
-                        </h3>
-                        <div className="p-4 space-y-3">
-                            {ongoingContests.map(contest => (
-                                <div key={contest.key}>
-                                    <Link
-                                        href={`/contest/${contest.key}`}
-                                        className="text-sm font-medium hover:text-primary transition-colors block"
-                                    >
-                                        {contest.name}
-                                    </Link>
-                                    <div className="text-xs text-muted-foreground">
-                                        {t.rich('endsInCountdown', {
-                                            countdown: getTimeRemaining(contest.end_time),
-                                            // The countdown is now in the SSR HTML too; its
-                                            // server value is already a second stale.
-                                            highlight: (chunks) => <span className="text-yellow-400 font-mono" suppressHydrationWarning>{chunks}</span>
-                                        })}
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
+                    <div className="hidden lg:block">
+                        <OngoingContestsCard contests={ongoingContests} now={now} />
                     </div>
                 )}
 
@@ -656,6 +632,52 @@ export default function HomePageContent({ initial }: { initial?: HomeInitial }) 
                 )}
             </aside>
         </div>
+        </div>
+    );
+}
+
+/**
+ * Ongoing contests block. Rendered twice - above the feed on phones and in the
+ * sidebar from `lg` up - but both copies read the page's single
+ * `home-contests` query, so nothing is fetched or counted a second time.
+ */
+function OngoingContestsCard({ contests, now }: { contests: Contest[]; now: dayjs.Dayjs }) {
+    const t = useTranslations('Home');
+    const tContest = useTranslations('Contest');
+
+    const getTimeRemaining = (endTime: string) => {
+        const diff = dayjs(endTime).diff(now);
+        if (diff <= 0) return tContest('ended');
+
+        return formatCountdown(diff);
+    };
+
+    return (
+        <div className="rounded-lg overflow-hidden">
+            <h3 className="bg-muted px-4 py-3 text-sm font-semibold text-foreground flex items-center gap-2">
+                <Trophy className="text-muted-foreground" size={16} />
+                {t('ongoingContests')}
+            </h3>
+            <div className="p-4 space-y-3">
+                {contests.map(contest => (
+                    <div key={contest.key}>
+                        <Link
+                            href={`/contest/${contest.key}`}
+                            className="text-sm font-medium hover:text-primary transition-colors block"
+                        >
+                            {contest.name}
+                        </Link>
+                        <div className="text-xs text-muted-foreground">
+                            {t.rich('endsInCountdown', {
+                                countdown: getTimeRemaining(contest.end_time),
+                                // The countdown is in the SSR HTML too; its server
+                                // value is already a second stale.
+                                highlight: (chunks) => <span className="text-yellow-400 font-mono" suppressHydrationWarning>{chunks}</span>
+                            })}
+                        </div>
+                    </div>
+                ))}
+            </div>
         </div>
     );
 }

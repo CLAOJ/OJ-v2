@@ -1,7 +1,7 @@
 'use client';
 
 import { useAuth } from '@/components/providers/AuthProvider';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { User, Shield, Bell, Key, Globe, Download } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -31,8 +31,10 @@ export default function SettingsPage() {
             </header>
 
             <div className="flex flex-col md:flex-row gap-8">
-                {/* Sidebar Tabs */}
-                <aside className="w-full md:w-64 space-y-1">
+                {/* Sidebar Tabs. On phones the seven tabs become one horizontally
+                    scrolling strip that bleeds to the edge of the page's px-4 gutter;
+                    from `md` up it is today's vertical list. */}
+                <aside className="w-full md:w-64 flex md:block gap-2 overflow-x-auto no-scrollbar -mx-4 px-4 md:mx-0 md:px-0 md:space-y-1">
                     <TabButton icon={User} label={t('profile')} active={activeTab === 'profile'} onClick={() => setActiveTab('profile')} />
                     <TabButton icon={Shield} label={t('account')} active={activeTab === 'account'} onClick={() => setActiveTab('account')} />
                     {oauthProviders.length > 0 && <TabButton icon={Globe} label={t('oauth')} active={activeTab === 'oauth'} onClick={() => setActiveTab('oauth')} />}
@@ -43,7 +45,7 @@ export default function SettingsPage() {
                 </aside>
 
                 {/* Content Area */}
-                <div className="flex-grow p-8 rounded-md border bg-card shadow-sm">
+                <div className="flex-grow p-4 sm:p-8 rounded-md border bg-card shadow-sm">
                     {activeTab === 'profile' && (
                         <div className="space-y-10">
                             <ProfileSettingsTab />
@@ -63,11 +65,21 @@ export default function SettingsPage() {
 }
 
 function TabButton({ icon: Icon, label, active, onClick }: { icon: React.ComponentType<{ size: number }>; label: string; active: boolean; onClick: () => void }) {
+    const ref = useRef<HTMLButtonElement>(null);
+
+    // On phones the strip scrolls sideways, so the active tab is scrolled into
+    // view. `inline: 'nearest'` is a no-op when it already is, and matching
+    // `block: 'nearest'` keeps the page itself from jumping.
+    useEffect(() => {
+        if (active) ref.current?.scrollIntoView?.({ inline: 'nearest', block: 'nearest' });
+    }, [active]);
+
     return (
         <button
+            ref={ref}
             onClick={onClick}
             className={cn(
-                "w-full flex items-center gap-3 px-4 py-2.5 rounded-xl font-medium text-sm text-left transition-all",
+                "w-auto shrink-0 md:w-full flex items-center gap-3 px-4 py-2.5 rounded-xl font-medium text-sm text-left transition-all",
                 active
                     ? "bg-primary/10 text-primary"
                     : "hover:bg-muted text-muted-foreground"

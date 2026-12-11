@@ -223,10 +223,12 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
 
     return (
         <div className="max-w-7xl mx-auto flex flex-col lg:flex-row gap-4 pb-20 mt-4">
-            {/* Left Sidebar */}
-            <aside className="w-full lg:w-72 flex flex-col gap-6">
+            {/* Left Sidebar. Below `lg` the aside dissolves (`contents`) so its cards become
+                flex items of this container and the profile details can be ordered around the
+                tab content; from `lg` up it is today's 18rem column. */}
+            <aside className="w-full max-lg:contents lg:flex lg:w-72 lg:flex-col lg:gap-6">
                 {/* Avatar Card */}
-                <div className="bg-card border rounded-md overflow-hidden shadow-sm flex flex-col items-center p-4 space-y-4">
+                <div className="bg-card border rounded-md overflow-hidden shadow-sm flex flex-col items-center p-4 space-y-4 max-lg:order-1">
                     <div className="relative group">
                         <img
                             // The API sends avatar_url, not email_hash; the old URL asked
@@ -283,7 +285,7 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
                 </div>
 
                 {/* Points Card */}
-                <div className="bg-card border rounded-md p-6 shadow-sm space-y-6">
+                <div className="bg-card border rounded-md p-6 shadow-sm space-y-6 max-lg:order-2">
                     <div className="grid grid-cols-2 gap-4">
                         {stats.map((s) => (
                             <div key={s.label} className="space-y-1 group">
@@ -316,7 +318,7 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
                 </div>
 
                 {/* Additional Info */}
-                <div className="bg-muted/30 border border-dashed rounded-md p-6 space-y-4 text-sm">
+                <div className="bg-muted/30 border border-dashed rounded-md p-6 space-y-4 text-sm max-lg:order-4">
                     <div className="flex items-center gap-3 text-muted-foreground">
                         <Calendar size={16} />
                         <span>{t('joinedOn', { date: dayjs(user.date_joined).format('L') })}</span>
@@ -335,9 +337,10 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
             </aside>
 
             {/* Right Content Area; min-w-0 so the nowrap tab bar can't widen it past the page */}
-            <div className="flex-1 min-w-0 space-y-6">
-                {/* Tabs Navigation */}
-                <div className="flex bg-card border p-1 rounded-md shadow-sm sticky top-4 z-10 overflow-x-auto no-scrollbar whitespace-nowrap">
+            <div className="flex-1 min-w-0 space-y-6 max-lg:order-3">
+                {/* Tabs Navigation. Phones get a wrapping strip so every tab is visible at
+                    once; from `sm` up it stays one nowrap, horizontally scrollable row. */}
+                <div className="flex flex-wrap sm:flex-nowrap bg-card border p-1 rounded-md shadow-sm sticky top-4 z-10 overflow-x-auto no-scrollbar whitespace-nowrap">
                     {[
                         { id: 'about', label: t('about'), icon: Info },
                         { id: 'solved', label: t('solvedProblems'), icon: CheckCircle2 },
@@ -350,7 +353,7 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
                             key={tab.id}
                             onClick={() => setActiveTab(tab.id as typeof activeTab)}
                             className={cn(
-                                "flex items-center gap-2 px-6 py-2 rounded text-sm font-medium transition-all",
+                                "flex items-center gap-2 px-4 sm:px-6 py-2 rounded text-sm font-medium transition-all",
                                 activeTab === tab.id
                                     ? "bg-primary text-primary-foreground"
                                     : "text-muted-foreground hover:bg-muted"
@@ -402,7 +405,7 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
                                     ) : ppBreakdown ? (
                                         <>
                                             {/* Summary Cards */}
-                                            <div className="grid grid-cols-3 gap-4">
+                                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                                                 <div className="bg-muted/30 rounded-md p-4 border text-center">
                                                     <p className="text-xs font-medium text-muted-foreground">{t('weightedSum')}</p>
                                                     <p className="text-2xl font-semibold text-primary">{ppBreakdown.weighted_sum.toFixed(2)}</p>
@@ -664,7 +667,7 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
                                     </div>
 
                                     {ratingView === 'chart' ? (
-                                        <div className="h-[400px] w-full">
+                                        <div className="h-[240px] sm:h-[400px] w-full">
                                             {ratingLoading ? (
                                                 <Skeleton className="h-full w-full rounded-md" />
                                             ) : ratingData && ratingData.length > 0 ? (
