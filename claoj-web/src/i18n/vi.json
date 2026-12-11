@@ -1453,7 +1453,7 @@
     "backupCodesFileHeader": "Mã dự phòng CLAOJ",
     "backupCodesFileGeneratedOn": "Được tạo lúc: {date}",
     "dangerZone": "Khu vực nguy hiểm",
-    "deleteAccountWarning": "Sau khi bạn xóa tài khoản, không thể khôi phục lại được. Hành động này là vĩnh viễn và không thể hoàn tác.",
+    "deleteAccountWarning": "Đóng tài khoản sẽ xóa thông tin cá nhân của bạn, nhưng không phải là xóa sạch: các bài nộp và các bảng xếp hạng thi đấu vẫn ở lại, dưới một tên vô danh.",
     "deleteAccount": "Xóa tài khoản",
     "deleteAccountConfirmLabel": "Nhập tên đăng nhập ({username}) để xác nhận",
     "deleteAccountSuccess": "Tài khoản của bạn đã bị xóa.",

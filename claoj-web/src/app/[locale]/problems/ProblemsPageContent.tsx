@@ -223,9 +223,9 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
                 <details
                     open={filtersOpen}
                     onToggle={(e) => setFiltersOpenedByUser(e.currentTarget.open)}
-                    className="group flex flex-col gap-4 p-4 rounded-md bg-card border shadow-sm"
+                    className="group p-4 rounded-md bg-card border shadow-sm"
                 >
-                    <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 lg:hidden [&::-webkit-details-marker]:hidden">
+                    <summary className="flex min-h-11 mb-4 cursor-pointer list-none items-center justify-between gap-3 lg:hidden [&::-webkit-details-marker]:hidden">
                         <span className="flex min-w-0 items-center gap-3">
                             <SlidersHorizontal size={20} className="shrink-0 text-muted-foreground" />
                             <span className="text-sm font-semibold text-primary">{t('filters')}</span>
@@ -240,148 +240,151 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
                             className="shrink-0 text-muted-foreground transition-transform group-open:rotate-180 motion-reduce:transition-none"
                         />
                     </summary>
-                    <div className="flex items-center justify-between gap-3">
-                        <div className="hidden lg:flex items-center gap-3">
-                            <SlidersHorizontal size={20} className="text-muted-foreground" />
-                            <h3 className="text-xs font-semibold text-primary">{t('advancedFilters')}</h3>
-                        </div>
-                        <button
-                            onClick={resetFilters}
-                            className="ml-auto h-10 px-4 sm:h-8 rounded-md bg-muted/30 border hover:bg-muted font-medium text-xs flex items-center gap-2 transition-colors"
-                        >
-                            <RefreshCw size={14} /> {t('resetFilters')}
-                        </button>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-                        {/* Search */}
-                        <div className="space-y-2">
-                            <label className="text-xs font-medium text-muted-foreground ml-1">{t('search')}</label>
-                            <div className="relative">
-                                <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground/50" size={16} />
-                                <input
-                                    type="text"
-                                    placeholder={t('searchPlaceholder')}
-                                    className="w-full h-12 bg-muted/30 border border-muted-foreground/10 rounded-md pl-12 pr-4 text-base sm:text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:border-primary/30 transition-all outline-none"
-                                    value={search}
-                                    onChange={(e) => setSearch(e.target.value)}
-                                />
+                {/* Reset row and filter grid stay 16px apart. */}
+                <div className="space-y-4">
+                        <div className="flex items-center justify-between gap-3">
+                            <div className="hidden lg:flex items-center gap-3">
+                                <SlidersHorizontal size={20} className="text-muted-foreground" />
+                                <h3 className="text-xs font-semibold text-primary">{t('advancedFilters')}</h3>
                             </div>
-                        </div>
-
-                        {/* Status */}
-                        <div className="space-y-2">
-                            <label className="text-xs font-medium text-muted-foreground ml-1">{t('solvedStatus')}</label>
-                            <div className="grid grid-cols-3 gap-2">
-                                {['all', 'unsolved', 'solved'].map((s) => (
-                                    <button
-                                        key={s}
-                                        onClick={() => setStatus(s)}
-                                        className={cn(
-                                            "h-12 text-xs font-medium rounded-md border transition-all",
-                                            status === s
-                                                ? "bg-primary text-primary-foreground border-primary"
-                                                : "bg-muted/30 hover:bg-muted/50 border-transparent text-muted-foreground"
-                                        )}
-                                    >
-                                        {s === 'all' ? t('statusAll') : s === 'solved' ? t('solved') : t('unsolved')}
-                                    </button>
-                                ))}
-                            </div>
-                        </div>
-
-                        {/* Group */}
-                        <div className="space-y-2">
-                            <label className="text-xs font-medium text-muted-foreground ml-1">{t('problemGroup')}</label>
-                            <select
-                                className="w-full h-12 bg-muted/30 border border-transparent rounded-md px-4 text-base sm:text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:bg-background focus:border-muted-foreground/10 transition-all outline-none cursor-pointer"
-                                value={group}
-                                onChange={(e) => { setGroup(e.target.value); setPage(1); }}
+                            <button
+                                onClick={resetFilters}
+                                className="ml-auto h-10 px-4 sm:h-8 rounded-md bg-muted/30 border hover:bg-muted font-medium text-xs flex items-center gap-2 transition-colors"
                             >
-                                <option value="">{t('allGroups')}</option>
-                                {groups?.map(g => <option key={g.id} value={g.id}>{g.full_name}</option>)}
-                            </select>
+                                <RefreshCw size={14} /> {t('resetFilters')}
+                            </button>
                         </div>
 
-                        {/* Types: v1's multi-select - chosen types as removable
-                            tags above a closed "add" select, so the panel stays
-                            short instead of listing every taxonomy chip. */}
-                        {types && types.length > 0 && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+                            {/* Search */}
                             <div className="space-y-2">
-                                <label htmlFor="problem-types" className="text-xs font-medium text-muted-foreground ml-1">{t('problemTypes')}</label>
-                                {problemTypes.length > 0 && (
-                                    <div className="flex flex-wrap gap-1.5">
-                                        {problemTypes.map(id => {
-                                            const pt = types.find(x => x.id === id);
-                                            if (!pt) return null;
-                                            return (
-                                                <span
-                                                    key={id}
-                                                    className="inline-flex items-center gap-1 pl-2.5 pr-1 h-7 rounded-md bg-primary/15 text-primary text-xs font-medium"
-                                                >
-                                                    {pt.full_name}
-                                                    <button
-                                                        type="button"
-                                                        aria-label={t('removeType', { name: pt.full_name })}
-                                                        onClick={() => { setProblemTypes(removeProblemType(problemTypes, id)); setPage(1); }}
-                                                        className="p-0.5 rounded hover:bg-primary/20 transition-colors"
-                                                    >
-                                                        <X size={12} />
-                                                    </button>
-                                                </span>
-                                            );
-                                        })}
-                                    </div>
-                                )}
-                                <select
-                                    id="problem-types"
-                                    value=""
-                                    onChange={(e) => {
-                                        const id = Number(e.target.value);
-                                        if (!id) return;
-                                        setProblemTypes(addProblemType(problemTypes, id));
-                                        setPage(1);
-                                    }}
-                                    className="w-full h-12 bg-muted/30 border border-transparent rounded-md px-4 text-base sm:text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:bg-background focus:border-muted-foreground/10 transition-all outline-none cursor-pointer"
-                                >
-                                    <option value="">{t('addTypePlaceholder')}</option>
-                                    {types.filter(pt => !problemTypes.includes(pt.id)).map(pt => (
-                                        <option key={pt.id} value={pt.id}>{pt.full_name}</option>
+                                <label className="text-xs font-medium text-muted-foreground ml-1">{t('search')}</label>
+                                <div className="relative">
+                                    <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground/50" size={16} />
+                                    <input
+                                        type="text"
+                                        placeholder={t('searchPlaceholder')}
+                                        className="w-full h-12 bg-muted/30 border border-muted-foreground/10 rounded-md pl-12 pr-4 text-base sm:text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:border-primary/30 transition-all outline-none"
+                                        value={search}
+                                        onChange={(e) => setSearch(e.target.value)}
+                                    />
+                                </div>
+                            </div>
+
+                            {/* Status */}
+                            <div className="space-y-2">
+                                <label className="text-xs font-medium text-muted-foreground ml-1">{t('solvedStatus')}</label>
+                                <div className="grid grid-cols-3 gap-2">
+                                    {['all', 'unsolved', 'solved'].map((s) => (
+                                        <button
+                                            key={s}
+                                            onClick={() => setStatus(s)}
+                                            className={cn(
+                                                "h-12 text-xs font-medium rounded-md border transition-all",
+                                                status === s
+                                                    ? "bg-primary text-primary-foreground border-primary"
+                                                    : "bg-muted/30 hover:bg-muted/50 border-transparent text-muted-foreground"
+                                            )}
+                                        >
+                                            {s === 'all' ? t('statusAll') : s === 'solved' ? t('solved') : t('unsolved')}
+                                        </button>
                                     ))}
+                                </div>
+                            </div>
+
+                            {/* Group */}
+                            <div className="space-y-2">
+                                <label className="text-xs font-medium text-muted-foreground ml-1">{t('problemGroup')}</label>
+                                <select
+                                    className="w-full h-12 bg-muted/30 border border-transparent rounded-md px-4 text-base sm:text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:bg-background focus:border-muted-foreground/10 transition-all outline-none cursor-pointer"
+                                    value={group}
+                                    onChange={(e) => { setGroup(e.target.value); setPage(1); }}
+                                >
+                                    <option value="">{t('allGroups')}</option>
+                                    {groups?.map(g => <option key={g.id} value={g.id}>{g.full_name}</option>)}
                                 </select>
                             </div>
-                        )}
 
-                        {/* Editorial */}
-                        <label className="flex items-center gap-3 ml-1 h-12 self-end cursor-pointer">
-                            <input
-                                type="checkbox"
-                                className="h-4 w-4 accent-primary cursor-pointer"
-                                checked={hasEditorial}
-                                onChange={(e) => { setHasEditorial(e.target.checked); setPage(1); }}
-                            />
-                            <span className="text-xs font-medium text-muted-foreground">{t('hasEditorial')}</span>
-                        </label>
+                            {/* Types: v1's multi-select - chosen types as removable
+                                tags above a closed "add" select, so the panel stays
+                                short instead of listing every taxonomy chip. */}
+                            {types && types.length > 0 && (
+                                <div className="space-y-2">
+                                    <label htmlFor="problem-types" className="text-xs font-medium text-muted-foreground ml-1">{t('problemTypes')}</label>
+                                    {problemTypes.length > 0 && (
+                                        <div className="flex flex-wrap gap-1.5">
+                                            {problemTypes.map(id => {
+                                                const pt = types.find(x => x.id === id);
+                                                if (!pt) return null;
+                                                return (
+                                                    <span
+                                                        key={id}
+                                                        className="inline-flex items-center gap-1 pl-2.5 pr-1 h-7 rounded-md bg-primary/15 text-primary text-xs font-medium"
+                                                    >
+                                                        {pt.full_name}
+                                                        <button
+                                                            type="button"
+                                                            aria-label={t('removeType', { name: pt.full_name })}
+                                                            onClick={() => { setProblemTypes(removeProblemType(problemTypes, id)); setPage(1); }}
+                                                            className="p-0.5 rounded hover:bg-primary/20 transition-colors"
+                                                        >
+                                                            <X size={12} />
+                                                        </button>
+                                                    </span>
+                                                );
+                                            })}
+                                        </div>
+                                    )}
+                                    <select
+                                        id="problem-types"
+                                        value=""
+                                        onChange={(e) => {
+                                            const id = Number(e.target.value);
+                                            if (!id) return;
+                                            setProblemTypes(addProblemType(problemTypes, id));
+                                            setPage(1);
+                                        }}
+                                        className="w-full h-12 bg-muted/30 border border-transparent rounded-md px-4 text-base sm:text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:bg-background focus:border-muted-foreground/10 transition-all outline-none cursor-pointer"
+                                    >
+                                        <option value="">{t('addTypePlaceholder')}</option>
+                                        {types.filter(pt => !problemTypes.includes(pt.id)).map(pt => (
+                                            <option key={pt.id} value={pt.id}>{pt.full_name}</option>
+                                        ))}
+                                    </select>
+                                </div>
+                            )}
 
-                        {/* Point Range */}
-                        <div className="space-y-2">
-                            <div className="flex justify-between items-center ml-1">
-                                <label className="text-xs font-medium text-muted-foreground">{t('points')}</label>
-                                <span className="text-xs font-medium text-primary">{pointsMin} - {pointsMax}</span>
-                            </div>
-                            <div className="h-12 flex items-center">
+                            {/* Editorial */}
+                            <label className="flex items-center gap-3 ml-1 h-12 self-end cursor-pointer">
                                 <input
-                                    type="range"
-                                    min="0"
-                                    max={POINTS_MAX}
-                                    step="1"
-                                    value={pointsMax}
-                                    onChange={(e) => setPointsMax(parseInt(e.target.value))}
-                                    className="w-full accent-primary h-1.5 bg-muted rounded-full cursor-pointer"
+                                    type="checkbox"
+                                    className="h-4 w-4 accent-primary cursor-pointer"
+                                    checked={hasEditorial}
+                                    onChange={(e) => { setHasEditorial(e.target.checked); setPage(1); }}
                                 />
+                                <span className="text-xs font-medium text-muted-foreground">{t('hasEditorial')}</span>
+                            </label>
+
+                            {/* Point Range */}
+                            <div className="space-y-2">
+                                <div className="flex justify-between items-center ml-1">
+                                    <label className="text-xs font-medium text-muted-foreground">{t('points')}</label>
+                                    <span className="text-xs font-medium text-primary">{pointsMin} - {pointsMax}</span>
+                                </div>
+                                <div className="h-12 flex items-center">
+                                    <input
+                                        type="range"
+                                        min="0"
+                                        max={POINTS_MAX}
+                                        step="1"
+                                        value={pointsMax}
+                                        onChange={(e) => setPointsMax(parseInt(e.target.value))}
+                                        className="w-full accent-primary h-1.5 bg-muted rounded-full cursor-pointer"
+                                    />
+                                </div>
                             </div>
                         </div>
-                    </div>
+                </div>
                 </details>
 
                 <div className="bg-card border rounded-md overflow-hidden shadow-sm">

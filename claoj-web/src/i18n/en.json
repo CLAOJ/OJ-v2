@@ -1453,7 +1453,7 @@
     "backupCodesFileHeader": "CLAOJ Backup Codes",
     "backupCodesFileGeneratedOn": "Generated on: {date}",
     "dangerZone": "Danger Zone",
-    "deleteAccountWarning": "Once you delete your account, there is no going back. This action is permanent and irreversible.",
+    "deleteAccountWarning": "Closing your account removes your personal details, but it is not a deletion: your submissions and the contest rankings they sit in stay, under an anonymous name.",
     "deleteAccount": "Delete Account",
     "deleteAccountConfirmLabel": "Type your username ({username}) to confirm",
     "deleteAccountSuccess": "Your account has been deleted.",

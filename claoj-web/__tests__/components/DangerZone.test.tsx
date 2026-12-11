@@ -184,6 +184,38 @@ describe('DangerZone', () => {
         expect(mockPush).not.toHaveBeenCalled();
     });
 
+    // A 401 that is not the coded password failure is a different answer (an
+    // expired session, a missing account), so it must not read as "wrong
+    // password".
+    it('uses the generic failure text for a 401 with any other reason', async () => {
+        post.mockRejectedValue({ response: { status: 401, data: { error: 'access token required' } } });
+
+        await mountSignedIn();
+        openDialog();
+        typeConfirm('alice');
+        typePassword('secret123');
+        submit();
+
+        expect(await screen.findByRole('alert')).toHaveTextContent('deleteAccountError');
+        expect(screen.queryByText('deleteAccountWrongPassword')).not.toBeInTheDocument();
+    });
+
+    // The server's `message` is English prose written for the API, so it stays
+    // out of the UI: every answer is translated, whatever status carries it.
+    it('uses the generic failure text for a 403 with any other reason', async () => {
+        post.mockRejectedValue({ response: { status: 403, data: { message: 'some other refusal' } } });
+
+        await mountSignedIn();
+        openDialog();
+        typeConfirm('alice');
+        typePassword('secret123');
+        submit();
+
+        expect(await screen.findByRole('alert')).toHaveTextContent('deleteAccountError');
+        expect(screen.queryByText('deleteAccountAdminBlocked')).not.toBeInTheDocument();
+        expect(screen.queryByText('some other refusal')).not.toBeInTheDocument();
+    });
+
     it('explains that admin accounts cannot be deleted on a 403', async () => {
         post.mockRejectedValue({
             response: {

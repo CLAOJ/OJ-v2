@@ -20,6 +20,10 @@ import {
 import { useAuth } from '@/components/providers/AuthProvider';
 import { useRouter } from '@/navigation';
 
+// The reasons claoj/api/v2/auth/account_delete.go codes for this endpoint.
+const WRONG_PASSWORD = 'current password is incorrect';
+const ADMIN_BLOCKED = 'admin accounts cannot be deleted';
+
 /** v1 settings danger zone: self-service account closure (POST /auth/account/delete). */
 export function DangerZone() {
     const t = useTranslations('Settings');
@@ -59,10 +63,15 @@ export function DangerZone() {
             router.push('/');
         },
         onError: (err: unknown) => {
+            // The server codes its own reasons in the `error` field; anything
+            // else on that status (an expired session, an unknown failure) gets
+            // the generic line. The `message` field is English prose written for
+            // the API, so it stays out of the UI: every answer is i18n.
+            const error = (err as ApiError)?.response?.data?.error;
             const status = (err as ApiError)?.response?.status;
-            if (status === 401) {
+            if (status === 401 && error === WRONG_PASSWORD) {
                 setError(t('deleteAccountWrongPassword'));
-            } else if (status === 403) {
+            } else if (status === 403 && error === ADMIN_BLOCKED) {
                 setError(t('deleteAccountAdminBlocked'));
             } else {
                 setError(t('deleteAccountError'));
