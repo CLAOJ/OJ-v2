@@ -708,6 +708,18 @@ One submission and its judging verdict.
 FKs: `Profile`, `Problem`, `Language`, `Judge`, `SubmissionSource`,
 `SubmissionTestCase`.
 
+Query plan note: the unscoped `/submissions` feed (no user, problem, contest
+or organization filter, not best mode, no language filter) is sent with
+`SELECT STRAIGHT_JOIN`. That makes MariaDB read `judge_submission`
+newest-first through the `date` index and stop once the page is full.
+Without it the optimizer starts from the visible problems, joins every one of
+their submissions and sorts them all. On a copy with about 190k submissions,
+page 1 went from 360–500 ms to 1 ms, and a page at offset 20,000 from about
+385 ms to 60–85 ms, with the same rows. A language filter keeps the default
+plan: forced, a rarely used language took about 330 ms instead of 1 ms.
+SQLite (tests) skips the hint. See `SubmissionList` in
+`claoj/api/v2/submission.go`.
+
 #### `judge_submissionsource` — `models.SubmissionSource` · `claoj/models/submission.go`
 
 The submitted source code (1:1 with the submission).

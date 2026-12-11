@@ -78,7 +78,13 @@ func SubmissionList(c *gin.Context) {
 	// seconds. Lists scoped to a user/problem/contest/organization stay small
 	// and keep the exact total, as v1's DiggPaginator lists did.
 	countTotal := scoped || best
-	writeSubmissionList(c, q, page, pageSize, order, countTotal)
+	// The unscoped date feed must read judge_submission newest-first and stop
+	// at the page. Left alone, MariaDB starts from the ~1.5k visible problems,
+	// joins every one of their submissions and sorts them all (~400 ms on 160k
+	// submissions, <1 ms forced). Not with a language filter: there the
+	// language-first plan is what keeps a rarely used language fast.
+	straightJoin := !scoped && !best && len(queryValues(c, "language")) == 0
+	writeSubmissionList(c, q, page, pageSize, order, countTotal, straightJoin)
 }
 
 // submissionListQuery builds the shared /submissions query: the joins, the
@@ -254,7 +260,8 @@ type submissionListRow struct {
 // each row's source_size).
 // countTotal=false skips the COUNT and answers {data, has_more} instead of
 // {data, total}, fetching one extra row to learn whether a next page exists.
-func writeSubmissionList(c *gin.Context, q *gorm.DB, page, pageSize int, order submissionOrder, countTotal bool) {
+// straightJoin reads the tables in join order, judge_submission first.
+func writeSubmissionList(c *gin.Context, q *gorm.DB, page, pageSize int, order submissionOrder, countTotal, straightJoin bool) {
 	var total int64
 	if countTotal {
 		if err := q.Session(&gorm.Session{}).Count(&total).Error; err != nil {
@@ -279,6 +286,10 @@ func writeSubmissionList(c *gin.Context, q *gorm.DB, page, pageSize int, order s
 	columns := "judge_submission.*, au.username, pr.code as problem_code, pr.name as problem_name, l.key as lang_key"
 	if order == submissionOrderSize {
 		columns += ", LENGTH(src.source) AS source_size"
+	}
+	// MariaDB in prod; SQLite (tests) has no join-order hint and needs none.
+	if straightJoin && q.Dialector.Name() != "sqlite" {
+		columns = "STRAIGHT_JOIN " + columns
 	}
 	if err := q.Session(&gorm.Session{}).
 		Select(columns).
