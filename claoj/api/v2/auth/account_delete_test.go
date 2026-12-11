@@ -38,7 +38,7 @@ func setupAccountDeleteDB(t *testing.T) *gorm.DB {
 	require.NoError(t, database.AutoMigrate(
 		&models.AuthUser{}, &models.Profile{}, &models.WebAuthnCredential{},
 		&models.TotpDevice{}, &models.BackupCode{}, &models.Submission{},
-		&OAuthUserLink{},
+		&models.ProfileAvatar{}, &OAuthUserLink{},
 	))
 	db.DB = database
 
@@ -54,8 +54,8 @@ func setupAccountDeleteDB(t *testing.T) *gorm.DB {
 }
 
 // accountDeleteUser builds a fully populated account: hashed password, profile
-// with every scrubbed field set, a WebAuthn credential, a TOTP device with
-// backup codes, an OAuth link and one submission.
+// with every scrubbed field set, an uploaded avatar, a WebAuthn credential, a
+// TOTP device with backup codes, an OAuth link and one submission.
 func accountDeleteUser(t *testing.T, database *gorm.DB, username, password string) (models.AuthUser, models.Profile) {
 	t.Helper()
 	hashed, err := auth.HashPassword(password)
@@ -102,6 +102,12 @@ func accountDeleteUser(t *testing.T, database *gorm.DB, username, password strin
 
 	require.NoError(t, database.Create(&models.WebAuthnCredential{
 		UserID: profile.ID, Name: "key", CredID: username + "-cred", PublicKey: "pk",
+	}).Error)
+	// The uploaded avatar is served publicly in preference to the Gravatar
+	// identicon, so it is part of what closing the account has to take back.
+	require.NoError(t, database.Create(&models.ProfileAvatar{
+		ProfileID: profile.ID, URL: "https://cdn.example.com/avatars/" + itoa(profile.ID) + "-duck.png",
+		UpdatedAt: time.Now(),
 	}).Error)
 	require.NoError(t, database.Create(&models.TotpDevice{
 		UserID: user.ID, Secret: "enc-secret", Confirmed: true, CreatedAt: time.Now(),
@@ -325,6 +331,14 @@ func TestDeleteAccount_ScrubsAccountAndKeepsHistory(t *testing.T) {
 		require.Zero(t, count, "%T rows survived", scoped.model)
 	}
 
+	// profile_avatar keys on profile_id and is public, so a surviving row would
+	// keep showing the closed account's picture instead of a Gravatar.
+	var avatars int64
+	require.NoError(t, database.Model(&models.ProfileAvatar{}).Where("profile_id = ?", profile.ID).Count(&avatars).Error)
+	assert.Zero(t, avatars, "the deleted account's avatar survived")
+	require.NoError(t, database.Model(&models.ProfileAvatar{}).Where("profile_id = ?", otherProfile.ID).Count(&avatars).Error)
+	assert.EqualValues(t, 1, avatars, "another account's avatar was deleted")
+
 	// Submissions (ratings, contest history) stay.
 	var submissions int64
 	require.NoError(t, database.Model(&models.Submission{}).Where("user_id = ?", user.ID).Count(&submissions).Error)
@@ -443,6 +457,9 @@ func TestDeleteAccount_CredentialDeletesUseTheRightKey(t *testing.T) {
 	// judge_profile.id keys: the victim owns profile 3, the bystander profile 9.
 	require.NoError(t, database.Create(&models.WebAuthnCredential{UserID: victimProfile.ID, Name: "victim-key", CredID: "victim-cred", PublicKey: "pk"}).Error)
 	require.NoError(t, database.Create(&models.WebAuthnCredential{UserID: bystanderProfile.ID, Name: "bystander-key", CredID: "bystander-cred", PublicKey: "pk"}).Error)
+	// judge_profile.id keys: same for the public avatar row.
+	require.NoError(t, database.Create(&models.ProfileAvatar{ProfileID: victimProfile.ID, URL: "https://cdn.example.com/avatars/victim.png", UpdatedAt: time.Now()}).Error)
+	require.NoError(t, database.Create(&models.ProfileAvatar{ProfileID: bystanderProfile.ID, URL: "https://cdn.example.com/avatars/bystander.png", UpdatedAt: time.Now()}).Error)
 
 	w, _ := deleteAccountRequest(t, victim.ID, `{"password":"password123","confirm":"victim"}`)
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
@@ -455,6 +472,8 @@ func TestDeleteAccount_CredentialDeletesUseTheRightKey(t *testing.T) {
 	assert.Zero(t, n, "the deleted account's backup codes survived")
 	require.NoError(t, database.Model(&models.WebAuthnCredential{}).Where("user_id = ?", victimProfile.ID).Count(&n).Error)
 	assert.Zero(t, n, "the deleted account's WebAuthn credential survived")
+	require.NoError(t, database.Model(&models.ProfileAvatar{}).Where("profile_id = ?", victimProfile.ID).Count(&n).Error)
+	assert.Zero(t, n, "the deleted account's avatar survived")
 
 	// ...and the account whose auth_user.id matches that profile id keeps all
 	// of its own.
@@ -464,6 +483,8 @@ func TestDeleteAccount_CredentialDeletesUseTheRightKey(t *testing.T) {
 	assert.EqualValues(t, 1, n, "a bystander's backup code was deleted")
 	require.NoError(t, database.Model(&models.WebAuthnCredential{}).Where("user_id = ?", bystanderProfile.ID).Count(&n).Error)
 	assert.EqualValues(t, 1, n, "a bystander's WebAuthn credential was deleted")
+	require.NoError(t, database.Model(&models.ProfileAvatar{}).Where("profile_id = ?", bystanderProfile.ID).Count(&n).Error)
+	assert.EqualValues(t, 1, n, "a bystander's avatar was deleted")
 
 	var bystanderAfter models.AuthUser
 	require.NoError(t, database.First(&bystanderAfter, bystander.ID).Error)
@@ -475,6 +496,24 @@ func TestDeleteAccount_CredentialDeletesUseTheRightKey(t *testing.T) {
 	var victimAfter models.AuthUser
 	require.NoError(t, database.First(&victimAfter, victim.ID).Error)
 	assert.Equal(t, "deleted_7", victimAfter.Username)
+}
+
+// profile_avatar is a runtime table (scripts/v2_runtime_tables.sql), not an
+// AutoMigrated v2 model, so an environment can legitimately not have it. The
+// avatar cleanup happens after the commit and is best-effort: a missing table
+// must not turn an already completed deletion into a 500.
+func TestDeleteAccount_MissingAvatarTableDoesNotFail(t *testing.T) {
+	database := setupAccountDeleteDB(t)
+	user, _ := accountDeleteUser(t, database, "alice", "password123")
+	require.NoError(t, database.Migrator().DropTable(&models.ProfileAvatar{}), "fixture should drop the table")
+
+	w, resp := deleteAccountRequest(t, user.ID, `{"password":"password123","confirm":"alice"}`)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Equal(t, "account deleted", resp["message"])
+
+	var after models.AuthUser
+	require.NoError(t, database.First(&after, user.ID).Error)
+	assert.False(t, after.IsActive)
 }
 
 func itoa(v uint) string {

@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"context"
 	"crypto/rand"
 	"errors"
 	"log"
@@ -15,6 +16,7 @@ import (
 	"github.com/CLAOJ/claoj/cookie"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
+	"github.com/CLAOJ/claoj/storage"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
@@ -92,7 +94,8 @@ func DeleteAccount(c *gin.Context) {
 		}
 	}
 
-	if err := deleteAccountTx(user.ID); err != nil {
+	profileID, err := deleteAccountTx(user.ID)
+	if err != nil {
 		// The one branch where a partial scrub or a constraint violation (a real
 		// "deleted_<id>" username) can happen is the branch that would leave
 		// nothing behind. Keep the client answer generic, keep the cause here.
@@ -100,6 +103,12 @@ func DeleteAccount(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete account"})
 		return
 	}
+
+	// The uploaded avatar is public: getAvatarURL (api/v2/helpers.go) prefers the
+	// profile_avatar row over the Gravatar identicon, so a surviving row would
+	// keep the closed account's picture on every page. Best-effort, after the
+	// commit - see dropAvatar.
+	dropAvatar(c.Request.Context(), profileID)
 
 	// End every session: a deactivated account must not be able to refresh
 	// its way back in. Best-effort, as in PasswordChange - the cookies are
@@ -128,14 +137,17 @@ func hasUsablePassword(stored string) bool {
 }
 
 // deleteAccountTx deactivates and anonymizes the account in one transaction so
-// a failure cannot leave a half-scrubbed account behind.
-func deleteAccountTx(userID uint) error {
+// a failure cannot leave a half-scrubbed account behind. It returns the id of
+// the scrubbed judge_profile row (0 when the account has none) so the caller
+// can clean up what is keyed on it.
+func deleteAccountTx(userID uint) (uint, error) {
 	unusable, err := unusablePassword()
 	if err != nil {
-		return err
+		return 0, err
 	}
 
-	return db.DB.Transaction(func(tx *gorm.DB) error {
+	profileID := uint(0)
+	err = db.DB.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Model(&models.AuthUser{}).Where("id = ?", userID).Updates(map[string]any{
 			"is_active":  false,
 			"username":   auth.DeletedUsername(userID),
@@ -189,8 +201,67 @@ func deleteAccountTx(userID uint) error {
 		if err := tx.Where("user_id = ?", userID).Delete(&models.BackupCode{}).Error; err != nil {
 			return err
 		}
-		return tx.Where("user_id = ?", userID).Delete(&OAuthUserLink{}).Error
+		if err := tx.Where("user_id = ?", userID).Delete(&OAuthUserLink{}).Error; err != nil {
+			return err
+		}
+		// The caller cleans up what is keyed on judge_profile.id.
+		profileID = profile.ID
+		return nil
 	})
+	if err != nil {
+		return 0, err
+	}
+	return profileID, nil
+}
+
+// avatarKeyPrefix is where uploaded avatars live in the public bucket: the
+// "avatars/" purpose prefix of api/v2 upload.go, repeated here because that
+// package imports this one, so the constant cannot cross the import cycle.
+const avatarKeyPrefix = "avatars/"
+
+// dropAvatar deletes the account's uploaded avatar row and its stored object.
+//
+// profile_avatar is a runtime table (scripts/v2_runtime_tables.sql), not one of
+// the AutoMigrated v2 models, so it can be missing in an environment - the same
+// reason api/v2/helpers.go reads an avatar lookup error as "no avatar". It is
+// best-effort and runs after the account transaction: a missing table or a
+// storage hiccup must not turn an already completed deletion into a 500.
+// Row first, then the object, like api/v2 AvatarDelete; storage.Delete is a
+// no-op when the public bucket is not configured.
+func dropAvatar(ctx context.Context, profileID uint) {
+	if profileID == 0 {
+		return
+	}
+
+	var rows []models.ProfileAvatar
+	if err := db.DB.Where("profile_id = ?", profileID).Find(&rows).Error; err != nil {
+		log.Printf("account delete: profile %d avatar lookup failed: %v", profileID, err)
+		return
+	}
+	if len(rows) == 0 {
+		return
+	}
+
+	if err := db.DB.Where("profile_id = ?", profileID).Delete(&models.ProfileAvatar{}).Error; err != nil {
+		// The row still points at a live object, so the object stays too.
+		log.Printf("account delete: profile %d avatar row delete failed: %v", profileID, err)
+		return
+	}
+	for _, row := range rows {
+		deleteAvatarObject(ctx, row.URL)
+	}
+}
+
+// deleteAvatarObject removes one public-bucket object behind an avatar URL, if
+// the URL points into this site's avatar prefix.
+func deleteAvatarObject(ctx context.Context, url string) {
+	key, found := strings.CutPrefix(url, storage.PublicURL(""))
+	if !found || !strings.HasPrefix(key, avatarKeyPrefix) {
+		return
+	}
+	if err := storage.Delete(ctx, storage.Public, key); err != nil {
+		log.Printf("account delete: avatar object %s delete failed: %v", key, err)
+	}
 }
 
 // unusablePassword returns Django's unusable-password marker: "!" followed by
