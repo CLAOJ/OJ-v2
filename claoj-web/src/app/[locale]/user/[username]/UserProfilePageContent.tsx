@@ -913,12 +913,16 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
                                             {t('noActivity')}
                                         </p>
                                     ) : (
-                                        <div className="overflow-x-auto custom-scrollbar">
+                                        // Scrolls sideways on narrow screens only. The grid is a block
+                                        // (w-max), not inline-flex: an inline box sits on a text line
+                                        // whose descender space made it taller than this box, and with
+                                        // overflow-x set that showed a vertical scrollbar.
+                                        <div className="overflow-x-auto overflow-y-hidden custom-scrollbar">
                                             {/* One summary label for the grid; the 365 cells are
                                                 decorative and would only add noise to a screen
                                                 reader (the title attribute still serves hover). */}
                                             <div
-                                                className="inline-flex gap-2"
+                                                className="flex w-max gap-2"
                                                 role="img"
                                                 aria-label={t('activitySummary', { count: activityTotal })}
                                             >
