@@ -1,0 +1,82 @@
+import React from 'react';
+import { createElement } from 'react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { describe, it, expect, jest, beforeEach } from '@jest/globals';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+
+// `t.rich` is used by the pagination bar; the global mock only has the plain
+// translation function.
+jest.mock('next-intl', () => ({
+    useTranslations: () =>
+        Object.assign((key: string) => key, {
+            rich: (key: string) => key,
+        }),
+    NextIntlClientProvider: ({ children }: { children: React.ReactNode }) => children,
+}));
+
+// The global mock turns Link into a bare jest.fn(), which cannot be rendered.
+jest.mock('@/navigation', () => ({
+    Link: ({ href, children, ...rest }: any) => createElement('a', { href, ...rest }, children),
+}));
+
+jest.mock('@/components/providers/AuthProvider', () => ({
+    useAuth: () => ({ user: null }),
+}));
+
+jest.mock('@/lib/api', () => ({
+    __esModule: true,
+    default: {
+        get: jest.fn(() => Promise.resolve({ data: { data: [], total: 0 } })),
+    },
+}));
+
+// Breakpoint under test; the phone layout is the interesting one.
+let mockWide = false;
+jest.mock('@/hooks/useMediaQuery', () => ({ useMediaQuery: () => mockWide }));
+
+import ProblemsPageContent from '@/app/[locale]/problems/ProblemsPageContent';
+
+function renderPage() {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    return render(
+        <QueryClientProvider client={client}>
+            <ProblemsPageContent />
+        </QueryClientProvider>
+    );
+}
+
+const panel = () => document.querySelector('details') as HTMLDetailsElement;
+
+describe('ProblemsPageContent filter panel', () => {
+    beforeEach(() => {
+        mockWide = false;
+    });
+
+    it('folds the filters behind a "Filters" summary on phones', async () => {
+        renderPage();
+
+        await waitFor(() => expect(panel()).not.toHaveAttribute('open'));
+        expect(screen.getByText('filters')).toBeInTheDocument();
+        // No count badge while nothing narrows the list.
+        expect(screen.queryByText('filtersActive')).not.toBeInTheDocument();
+    });
+
+    it('shows the filters unfolded on a wide screen', async () => {
+        mockWide = true;
+        renderPage();
+
+        await waitFor(() => expect(panel()).toHaveAttribute('open'));
+    });
+
+    it('unfolds on a phone as soon as a filter is applied, and counts it', async () => {
+        mockWide = false;
+        renderPage();
+        await waitFor(() => expect(panel()).not.toHaveAttribute('open'));
+
+        // The solved-status toggle inside the (still folded) panel.
+        fireEvent.click(screen.getByRole('button', { name: 'solved' }));
+
+        await waitFor(() => expect(panel()).toHaveAttribute('open'));
+        expect(screen.getByText('filtersActive')).toBeInTheDocument();
+    });
+});

@@ -7,10 +7,11 @@ import { Problem, PaginatedList, ProblemTaxonomy } from '@/types';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { StreakCalendar } from '@/components/streak/StreakCalendar';
 import { hasPerm } from '@/lib/permissions';
-import { buildProblemListParams, addProblemType, removeProblemType, defaultProblemListParams, DEFAULT_PROBLEM_PAGE_SIZE, TRENDING_LIMIT } from '@/lib/problemFilters';
+import { buildProblemListParams, addProblemType, removeProblemType, defaultProblemListParams, DEFAULT_PROBLEM_PAGE_SIZE, TRENDING_LIMIT, POINTS_MAX, countActiveProblemFilters, shouldOpenFilterPanel } from '@/lib/problemFilters';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Link } from '@/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useDebounce } from '@/hooks/useDebounce';
 import {
     Search,
@@ -34,11 +35,6 @@ export interface ProblemsInitialData {
     types?: ProblemTaxonomy[];
     hot?: Problem[];
 }
-
-// Slider ceiling, and the points value at which the upper bound is not sent at
-// all: problems are authored with at most 100 points, and a hard `points_max`
-// must never hide anything above the slider range.
-const POINTS_MAX = 100;
 
 export default function ProblemsPageContent({ initial = {} }: { initial?: ProblemsInitialData }) {
     const t = useTranslations('Problems');
@@ -73,6 +69,24 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
         pageSize,
     }).toString();
     const isDefaultView = listParams === defaultProblemListParams().toString();
+    const activeFilterCount = countActiveProblemFilters({
+        search,
+        status,
+        group,
+        types: problemTypes,
+        hasEditorial,
+        pointsMin,
+        pointsMax,
+    });
+
+    // Phones fold the filter panel: it opens as soon as a filter narrows the
+    // list and folds again on reset. Wide screens always show it, so it starts
+    // open - that way desktop renders today's card straight from the server.
+    const isWideViewport = useMediaQuery('(min-width: 1024px)');
+    const [filtersOpen, setFiltersOpen] = useState(true);
+    useEffect(() => {
+        setFiltersOpen(shouldOpenFilterPanel(isWideViewport, activeFilterCount > 0));
+    }, [isWideViewport, activeFilterCount]);
 
     const { data: problemData, isLoading } = useQuery({
         queryKey: ['problems', debouncedSearch, status, group, problemTypes, hasEditorial, pointsMin, debouncedPointsMax, sort, order, page, pageSize],
@@ -140,8 +154,9 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
     return (
         <div className="flex flex-col lg:flex-row gap-4 min-h-[calc(100vh-12rem)] mt-4">
             {/* Sidebar: calendar, actions, trending. Follows the scroll below the
-                sticky navbar (h-16); scrolls inside itself on short viewports. */}
-            <aside className="w-full lg:w-80 flex flex-col gap-4 shrink-0 lg:sticky lg:top-20 lg:self-start lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto">
+                sticky navbar (h-16); scrolls inside itself on short viewports.
+                On phones the list comes first, so this sits after it. */}
+            <aside className="order-2 lg:order-none w-full lg:w-80 flex flex-col gap-4 shrink-0 lg:sticky lg:top-20 lg:self-start lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto">
                 {user && <StreakCalendar username={user.username} />}
 
                 {/* Random Problem Action */}
@@ -198,17 +213,38 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
             </aside>
 
             {/* Main Content: Problems Table */}
-            <div className="flex-grow flex flex-col gap-6 min-w-0">
-                {/* Advanced Filter Card */}
-                <div className="p-4 rounded-md bg-card border shadow-sm space-y-4">
+            <div className="order-1 lg:order-none flex-grow flex flex-col gap-6 min-w-0">
+                {/* Advanced filters. On phones the panel folds behind a "Filters"
+                    summary carrying the count of applied filters; from lg up the
+                    summary is hidden and the panel is always open, as before. */}
+                <details
+                    open={filtersOpen}
+                    onToggle={(e) => setFiltersOpen(e.currentTarget.open)}
+                    className="group flex flex-col gap-4 p-4 rounded-md bg-card border shadow-sm"
+                >
+                    <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 lg:hidden [&::-webkit-details-marker]:hidden">
+                        <span className="flex min-w-0 items-center gap-3">
+                            <SlidersHorizontal size={20} className="shrink-0 text-muted-foreground" />
+                            <span className="text-sm font-semibold text-primary">{t('filters')}</span>
+                            {activeFilterCount > 0 && (
+                                <span className="rounded-full bg-primary/15 px-2 py-0.5 text-xs font-semibold text-primary tabular-nums">
+                                    {t('filtersActive', { count: activeFilterCount })}
+                                </span>
+                            )}
+                        </span>
+                        <ChevronDown
+                            size={18}
+                            className="shrink-0 text-muted-foreground transition-transform group-open:rotate-180 motion-reduce:transition-none"
+                        />
+                    </summary>
                     <div className="flex items-center justify-between gap-3">
-                        <div className="flex items-center gap-3">
+                        <div className="hidden lg:flex items-center gap-3">
                             <SlidersHorizontal size={20} className="text-muted-foreground" />
                             <h3 className="text-xs font-semibold text-primary">{t('advancedFilters')}</h3>
                         </div>
                         <button
                             onClick={resetFilters}
-                            className="h-8 px-4 rounded-md bg-muted/30 border hover:bg-muted font-medium text-xs flex items-center gap-2 transition-colors"
+                            className="ml-auto h-10 px-4 sm:h-8 rounded-md bg-muted/30 border hover:bg-muted font-medium text-xs flex items-center gap-2 transition-colors"
                         >
                             <RefreshCw size={14} /> {t('resetFilters')}
                         </button>
@@ -343,7 +379,7 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
                             </div>
                         </div>
                     </div>
-                </div>
+                </details>
 
                 <div className="bg-card border rounded-md overflow-hidden shadow-sm">
                     <div className="overflow-x-auto selection:bg-primary/10">
@@ -351,7 +387,7 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
                             <thead>
                                 <tr className="bg-muted/30 border-b text-xs font-medium text-muted-foreground">
                                     <th className="w-10 px-3 py-2 text-center"><span className="sr-only">{tCommon('status')}</span></th>
-                                    <th className="px-3 py-2 cursor-pointer whitespace-nowrap" onClick={() => toggleSort('code')}>
+                                    <th className="hidden sm:table-cell px-3 py-2 cursor-pointer whitespace-nowrap" onClick={() => toggleSort('code')}>
                                         <span className="inline-flex items-center gap-1">
                                             {t('code')} {sort === 'code' && (order === 'asc' ? <ChevronUp size={14} /> : <ChevronDown size={14} />)}
                                         </span>
@@ -392,10 +428,15 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
                                                     <CheckCircle2 size={16} className="inline text-success" aria-label={t('solved')} />
                                                 )}
                                             </td>
-                                            <td className="px-3 font-mono text-xs text-muted-foreground whitespace-nowrap">{p.code}</td>
-                                            <td className="px-3 max-w-0 w-full">
+                                            <td className="hidden sm:table-cell px-3 font-mono text-xs text-muted-foreground whitespace-nowrap">{p.code}</td>
+                                            {/* The title cell is relative so its link can
+                                                stretch over it on phones, where this is
+                                                nearly the whole row and a row-sized tap
+                                                target beats a text-only one. Desktop
+                                                keeps the plain text link. */}
+                                            <td className="relative px-3 max-w-0 w-full">
                                                 {/* No viewport prefetch: 50 rows meant 50 server renders per page view. */}
-                                                <Link href={`/problem/${p.code}`} prefetch={false} className="block truncate font-medium hover:text-primary hover:underline underline-offset-4">
+                                                <Link href={`/problem/${p.code}`} prefetch={false} className="block truncate font-medium hover:text-primary hover:underline underline-offset-4 max-lg:after:absolute max-lg:after:inset-0 max-lg:after:content-['']">
                                                     {p.name}
                                                 </Link>
                                             </td>

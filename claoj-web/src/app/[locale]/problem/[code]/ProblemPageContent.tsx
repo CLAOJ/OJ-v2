@@ -415,11 +415,11 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
         best: `/submissions?problem=${problem.code}&best=1`,
     };
 
-    const submitButton = (
+    const submitButton = (extra?: string) => (
         <button
             onClick={handleSubmitClick}
             disabled={isSubmitting}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-medium transition-all disabled:opacity-50"
+            className={cn('flex items-center gap-2 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-medium transition-all disabled:opacity-50', extra)}
         >
             {isSubmitting ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
             {t('submit')}
@@ -432,7 +432,7 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
             data-problem-workspace
             style={gridStyle}
             className={cn(
-                'flex flex-col gap-4 lg:grid lg:gap-0 lg:items-start lg:[grid-template-columns:var(--pw-cols)]',
+                'flex flex-col gap-4 pb-24 lg:pb-0 lg:grid lg:gap-0 lg:items-start lg:[grid-template-columns:var(--pw-cols)]',
                 !dragging && 'lg:transition-[grid-template-columns] lg:duration-200 motion-reduce:transition-none'
             )}
         >
@@ -632,6 +632,28 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                             <h1 className="text-3xl lg:text-4xl font-semibold tracking-tight leading-tight text-balance">
                                 {problem.name}
                             </h1>
+                            {/* Phones: the details card sits below the editor, so
+                                the limits belong under the title. Desktop keeps
+                                them in the card only. */}
+                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground lg:hidden">
+                                <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                                    <Clock size={14} className="shrink-0" />
+                                    <span className="sr-only">{t('timeLimit')}: </span>{problem.time_limit}s
+                                </span>
+                                <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                                    <HardDrive size={14} className="shrink-0" />
+                                    <span className="sr-only">{t('memoryLimit')}: </span>{formatMemoryLimit(problem.memory_limit)}
+                                </span>
+                                <span className="inline-flex min-w-0 items-center gap-1.5">
+                                    <Monitor size={14} className="shrink-0" />
+                                    <span className="sr-only">{t('ioMethod')}: </span>
+                                    <span className="truncate">
+                                        {problem.file_io
+                                            ? `${problem.file_io.input} → ${problem.file_io.output}`
+                                            : t('standardConsole')}
+                                    </span>
+                                </span>
+                            </div>
                             <div className="flex flex-wrap gap-2 pt-2">
                                 {problem.types.map(type => (
                                     <Badge key={type.name} variant="secondary" className="px-3 py-1 bg-muted/50 font-medium hover:bg-primary hover:text-primary-foreground transition-all cursor-default">
@@ -769,7 +791,7 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                                 rail's expand button, so a double-click there only
                                 opens and closes the editor and never lands on Submit. */}
                             <div className="flex items-center gap-2">
-                                {submitButton}
+                                {submitButton()}
                                 <button type="button" className={cn(ibCls, 'hidden lg:inline-grid')} onClick={() => toggleSide('r')}
                                     title={`${t('layout.hideEditor')}  ]`} aria-label={t('layout.hideEditor')} aria-expanded>
                                     <PanelRightClose size={16} />
@@ -864,6 +886,13 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                     </div>
                 )}
             </section>
+
+            {/* Phones: the statement and the editor are stacked, so Submit has to
+                stay reachable while reading. Same handler as the editor's own
+                button - one submit path, no second copy of the checks. */}
+            <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-card p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:hidden">
+                {submitButton('h-11 w-full justify-center')}
+            </div>
 
             {/* PDF Viewer Modal */}
             {showPdfViewer && problem.pdf_url && (

@@ -278,6 +278,8 @@
       }
     },
     "advancedFilters": "Advanced Filters",
+    "filters": "Filters",
+    "filtersActive": "{count} active",
     "solvedStatus": "Solved Status",
     "statusAll": "All",
     "resetFilters": "Reset Filters",

@@ -278,6 +278,8 @@
       }
     },
     "advancedFilters": "Bộ lọc nâng cao",
+    "filters": "Bộ lọc",
+    "filtersActive": "{count} đang bật",
     "solvedStatus": "Trạng thái giải",
     "statusAll": "Tất cả",
     "resetFilters": "Đặt lại bộ lọc",
