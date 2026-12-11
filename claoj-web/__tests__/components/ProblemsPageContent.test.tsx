@@ -47,6 +47,16 @@ function renderPage() {
 
 const panel = () => document.querySelector('details') as HTMLDetailsElement;
 
+/**
+ * What a browser does when someone taps the summary: jsdom flips the
+ * `open` attribute but never reports the toggle, so report it.
+ */
+function userTogglesSummary(open: boolean) {
+    panel().open = open;
+    // `toggle` is not in RTL's event map, and React listens for it directly.
+    fireEvent(panel(), new Event('toggle', { bubbles: true }));
+}
+
 describe('ProblemsPageContent filter panel', () => {
     beforeEach(() => {
         mockWide = false;
@@ -78,5 +88,37 @@ describe('ProblemsPageContent filter panel', () => {
 
         await waitFor(() => expect(panel()).toHaveAttribute('open'));
         expect(screen.getByText('filtersActive')).toBeInTheDocument();
+    });
+
+    it('stays open when the last filter is cleared', async () => {
+        mockWide = false;
+        renderPage();
+        await waitFor(() => expect(panel()).not.toHaveAttribute('open'));
+
+        // Open it by hand, search for something, then empty the box again.
+        userTogglesSummary(true);
+        const search = screen.getByPlaceholderText('searchPlaceholder');
+        fireEvent.change(search, { target: { value: 'dijkstra' } });
+        await waitFor(() => expect(panel()).toHaveAttribute('open'));
+        expect(screen.getByText('filtersActive')).toBeInTheDocument();
+
+        fireEvent.change(search, { target: { value: '' } });
+
+        // The count drops, but only the user may close the panel.
+        expect(screen.queryByText('filtersActive')).not.toBeInTheDocument();
+        expect(panel()).toHaveAttribute('open');
+    });
+
+    it('lets the user fold the panel again on a phone', async () => {
+        mockWide = false;
+        renderPage();
+        await waitFor(() => expect(panel()).not.toHaveAttribute('open'));
+
+        userTogglesSummary(true);
+        fireEvent.click(screen.getByRole('button', { name: 'solved' }));
+        await waitFor(() => expect(panel()).toHaveAttribute('open'));
+
+        userTogglesSummary(false);
+        expect(panel()).not.toHaveAttribute('open');
     });
 });

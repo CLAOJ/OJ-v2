@@ -10,7 +10,7 @@ import { hasPerm } from '@/lib/permissions';
 import { buildProblemListParams, addProblemType, removeProblemType, defaultProblemListParams, DEFAULT_PROBLEM_PAGE_SIZE, TRENDING_LIMIT, POINTS_MAX, countActiveProblemFilters, shouldOpenFilterPanel } from '@/lib/problemFilters';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Link } from '@/navigation';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useDebounce } from '@/hooks/useDebounce';
 import {
@@ -79,14 +79,14 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
         pointsMax,
     });
 
-    // Phones fold the filter panel: it opens as soon as a filter narrows the
-    // list and folds again on reset. Wide screens always show it, so it starts
-    // open - that way desktop renders today's card straight from the server.
+    // Phones fold the filter panel and open it as soon as a filter narrows the
+    // list (or whenever the screen is wide). Nothing closes it by itself: the
+    // last filter cleared must not fold the panel away from under the field
+    // the user is still typing in, so only a tap on the summary folds it.
     const isWideViewport = useMediaQuery('(min-width: 1024px)');
-    const [filtersOpen, setFiltersOpen] = useState(true);
-    useEffect(() => {
-        setFiltersOpen(shouldOpenFilterPanel(isWideViewport, activeFilterCount > 0));
-    }, [isWideViewport, activeFilterCount]);
+    const [filtersOpenedByUser, setFiltersOpenedByUser] = useState(false);
+    const filtersOpen =
+        filtersOpenedByUser || shouldOpenFilterPanel(isWideViewport, activeFilterCount > 0);
 
     const { data: problemData, isLoading } = useQuery({
         queryKey: ['problems', debouncedSearch, status, group, problemTypes, hasEditorial, pointsMin, debouncedPointsMax, sort, order, page, pageSize],
@@ -219,7 +219,7 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
                     summary is hidden and the panel is always open, as before. */}
                 <details
                     open={filtersOpen}
-                    onToggle={(e) => setFiltersOpen(e.currentTarget.open)}
+                    onToggle={(e) => setFiltersOpenedByUser(e.currentTarget.open)}
                     className="group flex flex-col gap-4 p-4 rounded-md bg-card border shadow-sm"
                 >
                     <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 lg:hidden [&::-webkit-details-marker]:hidden">
@@ -434,7 +434,7 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
                                                 nearly the whole row and a row-sized tap
                                                 target beats a text-only one. Desktop
                                                 keeps the plain text link. */}
-                                            <td className="relative px-3 max-w-0 w-full">
+                                            <td className="max-lg:relative px-3 max-w-0 w-full">
                                                 {/* No viewport prefetch: 50 rows meant 50 server renders per page view. */}
                                                 <Link href={`/problem/${p.code}`} prefetch={false} className="block truncate font-medium hover:text-primary hover:underline underline-offset-4 max-lg:after:absolute max-lg:after:inset-0 max-lg:after:content-['']">
                                                     {p.name}
