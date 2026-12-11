@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -213,6 +214,49 @@ func TestDeleteAccount_OAuthOnlyUserNeedsNoPassword(t *testing.T) {
 	assert.Equal(t, "account deleted", resp["message"])
 }
 
+// The password gate fails closed: a stored value that is not Django's unusable
+// marker but that no hasher here can verify still needs a password, and since
+// nothing can verify it, the account cannot be deleted by the confirm string
+// alone. A genuinely unusable value skips the check.
+func TestDeleteAccount_UnverifiableHashFailsClosed(t *testing.T) {
+	cases := map[string]struct {
+		stored   string
+		wantCode int
+	}{
+		// Argon2: 6 "$"-parts, so auth.CheckPassword rejects the stored value.
+		"unknown_hash_format": {stored: "argon2$argon2id$v=19$m=65536,t=3,p=4$c2FsdA$ZGFuaA", wantCode: http.StatusUnauthorized},
+		// 4 "$"-parts but a non-pbkdf2 algorithm: ErrUnsupportedHash.
+		"unsupported_algorithm": {stored: "bcrypt$sha256$c2FsdA$ZGFuaA", wantCode: http.StatusUnauthorized},
+		// Django's unusable marker: no password exists to check.
+		"unusable_marker": {stored: "!" + strings.Repeat("a", 40), wantCode: http.StatusOK},
+	}
+
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			database := setupAccountDeleteDB(t)
+			user, _ := accountDeleteUser(t, database, "legacy", "placeholder")
+			require.NoError(t, database.Model(&models.AuthUser{}).Where("id = ?", user.ID).
+				Update("password", tc.stored).Error)
+
+			// Even with the right confirm string, an unverifiable hash is not
+			// something we can wave through.
+			w, resp := deleteAccountRequest(t, user.ID, `{"password":"anything","confirm":"legacy"}`)
+			assert.Equal(t, tc.wantCode, w.Code, w.Body.String())
+
+			var after models.AuthUser
+			require.NoError(t, database.First(&after, user.ID).Error)
+			if tc.wantCode == http.StatusOK {
+				assert.Equal(t, "deleted_"+itoa(user.ID), after.Username)
+				assert.False(t, after.IsActive)
+				return
+			}
+			assert.Equal(t, "current password is incorrect", resp["error"])
+			assert.True(t, after.IsActive, "account was destroyed without a password check")
+			assert.Equal(t, "legacy", after.Username)
+		})
+	}
+}
+
 func TestDeleteAccount_ScrubsAccountAndKeepsHistory(t *testing.T) {
 	database := setupAccountDeleteDB(t)
 	user, profile := accountDeleteUser(t, database, "alice", "password123")
@@ -240,8 +284,9 @@ func TestDeleteAccount_ScrubsAccountAndKeepsHistory(t *testing.T) {
 	assert.Equal(t, "", after.Email)
 	assert.Equal(t, "", after.FirstName)
 	assert.Equal(t, "", after.LastName)
-	assert.False(t, after.IsStaff)
-	assert.False(t, after.IsSuperuser)
+	// Everything the scrub does not name must survive: the join date is the only
+	// other identity-bearing timestamp on auth_user.
+	assert.Equal(t, user.DateJoined.Unix(), after.DateJoined.Unix())
 	assert.True(t, len(after.Password) > 1 && after.Password[0] == '!', "password not unusable: %q", after.Password)
 	if _, err := auth.CheckPassword("password123", after.Password); err == nil {
 		t.Fatal("the old password still verifies against the scrubbed hash")

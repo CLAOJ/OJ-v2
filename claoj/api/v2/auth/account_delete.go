@@ -7,6 +7,7 @@ import (
 	"math/big"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/CLAOJ/claoj/auditlog"
@@ -77,26 +78,36 @@ func DeleteAccount(c *gin.Context) {
 		return
 	}
 
-	// A usable password must be confirmed. err != nil means the stored value is
-	// not a hash we can verify - Django's unusable-password marker ("!" + 40
-	// chars), an empty password from the OAuth signup path, or a hash from
-	// another algorithm - so there is nothing to check and the confirm field
-	// alone authorizes the request.
-	if valid, err := auth.CheckPassword(req.Password, user.Password); err == nil && !valid {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "current password is incorrect"})
-		return
+	// A usable password must be confirmed. Only a password Django itself marks
+	// as unusable skips the check: the "!" marker written by this handler's own
+	// re-scrub, or the empty password the OAuth signup path stores. Every other
+	// stored value is treated as usable, and an unrecognised hash format
+	// therefore fails closed (wrong password) instead of letting the account be
+	// destroyed with the confirm string alone.
+	if hasUsablePassword(user.Password) {
+		valid, err := auth.CheckPassword(req.Password, user.Password)
+		if err != nil || !valid {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "current password is incorrect"})
+			return
+		}
 	}
 
 	if err := deleteAccountTx(user.ID); err != nil {
+		// The one branch where a partial scrub or a constraint violation (a real
+		// "deleted_<id>" username) can happen is the branch that would leave
+		// nothing behind. Keep the client answer generic, keep the cause here.
+		log.Printf("account delete: user %d: %v", userID, err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete account"})
 		return
 	}
 
 	// End every session: a deactivated account must not be able to refresh
-	// its way back in. Best-effort, as in PasswordChange.
+	// its way back in. Best-effort, as in PasswordChange - the cookies are
+	// cleared below, so a failed revocation can only leave a session alive
+	// until its refresh token expires.
 	if RefreshStore != nil {
 		if err := RefreshStore.RevokeAllForUser(userID); err != nil {
-			// Best-effort: the account is already deactivated.
+			log.Printf("account delete: user %d: session revocation failed: %v", userID, err)
 		}
 	}
 	cookie.Helper().ClearAuthTokens(c)
@@ -106,6 +117,14 @@ func DeleteAccount(c *gin.Context) {
 	writeAccountDeletionAudit(c, user)
 
 	c.JSON(http.StatusOK, gin.H{"message": "account deleted"})
+}
+
+// hasUsablePassword reports whether the stored value can be verified as a
+// password: Django's unusable marker ("!" + 40 chars) and the empty value the
+// OAuth signup path writes cannot be, anything else has to be treated as a real
+// password and confirmed.
+func hasUsablePassword(stored string) bool {
+	return stored != "" && !strings.HasPrefix(stored, "!")
 }
 
 // deleteAccountTx deactivates and anonymizes the account in one transaction so
