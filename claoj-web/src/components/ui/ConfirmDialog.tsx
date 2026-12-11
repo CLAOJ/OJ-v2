@@ -95,7 +95,7 @@ export function ConfirmDialog({
     const phraseOk = !confirmPhrase || typed.trim() === confirmPhrase;
 
     return (
-        <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()} className="relative">
+        <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
             <DialogContent className="sm:max-w-md">
                 <DialogHeader className="flex-col items-start gap-3 pr-10">
                     <div className="flex items-center gap-3">
