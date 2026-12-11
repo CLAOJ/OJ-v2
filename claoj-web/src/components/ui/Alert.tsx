@@ -10,10 +10,13 @@ const alertVariants = cva(
                 default: "bg-background text-foreground",
                 destructive:
                     "border-destructive/50 text-destructive dark:border-destructive [&>svg]:text-destructive",
+                // Border and icon carry the token; the *text* stays on the amber/
+                // green palette shades, because light --warning (#ffa000) is only
+                // ~1.9:1 on white and would leave a warning's body text unreadable.
                 success:
                     "border-success/50 text-success dark:border-success [&>svg]:text-success",
                 warning:
-                    "border-warning/50 text-warning dark:border-warning [&>svg]:text-warning",
+                    "border-warning/50 text-amber-600 dark:text-amber-400 dark:border-warning [&>svg]:text-warning",
                 info:
                     "border-primary/50 text-primary dark:border-primary [&>svg]:text-primary",
             },

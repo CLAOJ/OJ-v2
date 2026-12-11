@@ -162,7 +162,7 @@ export default function ContestStatsPage() {
                 <div className="flex items-center gap-4">
                   <div className="w-32 bg-foreground/10 rounded-full h-2">
                     <div
-                      className="bg-primary h-2 rounded-full"
+                      className="bg-blue-600 h-2 rounded-full"
                       style={{
                         width: `${(lang.count / Math.max(stats.total_submissions, 1)) * 100}%`,
                       }}
@@ -192,7 +192,7 @@ export default function ContestStatsPage() {
                 <div className="flex items-center gap-4">
                   <div className="w-32 bg-foreground/10 rounded-full h-2">
                     <div
-                      className="bg-success h-2 rounded-full"
+                      className="bg-green-600 h-2 rounded-full"
                       style={{
                         width: `${(dist.count / Math.max(stats.total_participants, 1)) * 100}%`,
                       }}

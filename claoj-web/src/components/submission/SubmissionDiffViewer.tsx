@@ -149,13 +149,13 @@ export default function SubmissionDiffViewer({
 
             {/* Diff stats */}
             <div className="flex gap-4 items-center">
-                <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-destructive/10 border border-destructive/20">
-                    <span className="text-sm font-medium text-destructive">
+                <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-red-500/10 border border-red-500/20">
+                    <span className="text-sm font-medium text-red-500">
                         {t('deletionsCount', { count: data.stats.deletions })}
                     </span>
                 </div>
-                <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-success/10 border border-success/20">
-                    <span className="text-sm font-medium text-success">
+                <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
+                    <span className="text-sm font-medium text-emerald-500">
                         {t('additionsCount', { count: data.stats.additions })}
                     </span>
                 </div>

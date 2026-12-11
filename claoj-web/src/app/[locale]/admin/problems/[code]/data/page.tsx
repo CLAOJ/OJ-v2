@@ -336,7 +336,7 @@ export default function ProblemDataPage() {
                                     <button
                                         onClick={() => handleSaveTestCaseContent(viewingContent.data)}
                                         disabled={updateTestCaseMutation.isPending}
-                                        className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors disabled:opacity-50 flex items-center gap-2"
+                                        className="px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors disabled:opacity-50 flex items-center gap-2"
                                     >
                                         {updateTestCaseMutation.isPending ? (
                                             <Loader2 size={16} className="animate-spin" />
@@ -483,7 +483,7 @@ function TestCasesTab({
                         <button
                             onClick={onSingleUpload}
                             disabled={isUploading}
-                            className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors disabled:opacity-50 flex items-center gap-2"
+                            className="px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors disabled:opacity-50 flex items-center gap-2"
                         >
                             {isUploading && <Loader2 size={16} className="animate-spin" />}
                             {t('problemData.uploadTestCaseButton')}
@@ -646,7 +646,7 @@ function UploadModeButton({ active, onClick, label }: UploadModeButtonProps) {
             className={cn(
                 "px-4 py-2 rounded-lg font-medium transition-colors",
                 active
-                    ? "bg-primary text-white"
+                    ? "bg-primary text-primary-foreground"
                     : "bg-muted hover:bg-muted/70"
             )}
         >
