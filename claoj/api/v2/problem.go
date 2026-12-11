@@ -128,7 +128,12 @@ func ProblemList(c *gin.Context) {
 		"date": "date",
 	}
 	dbField, ok := validSorts[sortField]
-	if !ok {
+	// sort=solved: the viewer's solved problems first (asc) or last (desc),
+	// then easiest first. The profile's topic links open the list this way.
+	bySolved := sortField == "solved"
+	if bySolved {
+		dbField = "points"
+	} else if !ok {
 		dbField = "code"
 	}
 	if order != "asc" && order != "desc" {
@@ -141,12 +146,24 @@ func ProblemList(c *gin.Context) {
 		return
 	}
 
+	fetch := q.Session(&gorm.Session{})
+	secondary := order
+	if bySolved {
+		secondary = "asc"
+		if profileID > 0 {
+			// A distinct derived table: at most one row per problem, so the
+			// join keeps the page's rows (the COUNT above runs without it).
+			fetch = fetch.
+				Joins("LEFT JOIN (SELECT DISTINCT problem_id FROM judge_submission WHERE "+solvedSubmissionSQL+") solved ON solved.problem_id = judge_problem.id", profileID).
+				Order("solved.problem_id IS NULL " + order)
+		}
+	}
 	var problems []models.Problem
-	if err := q.Session(&gorm.Session{}).
+	if err := fetch.
 		Preload("Group").
 		Select("judge_problem.id, judge_problem.code, judge_problem.name, judge_problem.points, judge_problem.partial, judge_problem.is_public, judge_problem.user_count, judge_problem.ac_rate, judge_problem.group_id, judge_problem.date").
-		Order("judge_problem." + dbField + " " + order).
-		Order("judge_problem.id " + order). // stable pages when dates tie or are NULL
+		Order("judge_problem." + dbField + " " + secondary).
+		Order("judge_problem.id " + secondary). // stable pages when dates tie or are NULL
 		Offset((page - 1) * pageSize).
 		Limit(pageSize).
 		Find(&problems).Error; err != nil {
@@ -226,16 +243,17 @@ func problemTypesByID(problems []models.Problem) map[uint][]problemTypeItem {
 	}
 	var rows []struct {
 		ProblemID uint
+		Name      string
 		FullName  string
 	}
 	db.DB.Table("judge_problem_types").
-		Select("judge_problem_types.problem_id, judge_problemtype.full_name").
+		Select("judge_problem_types.problem_id, judge_problemtype.name, judge_problemtype.full_name").
 		Joins("JOIN judge_problemtype ON judge_problemtype.id = judge_problem_types.problemtype_id").
 		Where("judge_problem_types.problem_id IN ?", ids).
 		Order("judge_problemtype.full_name").
 		Scan(&rows)
 	for _, r := range rows {
-		byID[r.ProblemID] = append(byID[r.ProblemID], problemTypeItem{Name: r.FullName})
+		byID[r.ProblemID] = append(byID[r.ProblemID], problemTypeItem{Slug: r.Name, Name: r.FullName})
 	}
 	return byID
 }
@@ -392,6 +410,9 @@ type problemLangItem struct {
 }
 
 type problemTypeItem struct {
+	// Slug is judge_problemtype.name: the web app keys its English topic
+	// names on it. Name is the full (Vietnamese) name.
+	Slug string `json:"slug"`
 	Name string `json:"name"`
 }
 
@@ -443,7 +464,7 @@ func ProblemDetail(c *gin.Context) {
 
 	types := make([]problemTypeItem, len(p.Types))
 	for i, t := range p.Types {
-		types[i] = problemTypeItem{Name: t.FullName}
+		types[i] = problemTypeItem{Slug: t.Name, Name: t.FullName}
 	}
 
 	authors := make([]problemAuthorItem, len(p.Authors))

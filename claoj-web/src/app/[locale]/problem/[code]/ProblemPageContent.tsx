@@ -10,6 +10,7 @@ import MathRenderer from '@/components/ui/MathRenderer';
 import CodeEditor from '@/components/ui/CodeEditor';
 import { isStockSource, templateFor } from '@/lib/codeLanguage';
 import { Badge } from '@/components/ui/Badge';
+import { useTopicName } from '@/lib/topicName';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useState, useEffect, useRef, use, type ReactNode, type CSSProperties } from 'react';
 import {
@@ -113,6 +114,7 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
     const contestKey = searchParams.get('contest');
     const router = useRouter();
     const t = useTranslations('Problems');
+    const topicName = useTopicName();
     const tAuth = useTranslations('Auth');
     const { requireAuth } = useRequireAuth();
     const [codeValue, setCodeValue] = useState('');
@@ -586,8 +588,8 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                             </button>
                             <div id="problem-types-list" hidden={!typesOpen} className="mt-2 flex flex-wrap gap-1.5">
                                 {problem.types.map(type => (
-                                    <Badge key={type.name} variant="secondary" className="bg-muted/50 font-medium">
-                                        {type.name}
+                                    <Badge key={type.slug ?? type.name} variant="secondary" className="bg-muted/50 font-medium">
+                                        {topicName(type)}
                                     </Badge>
                                 ))}
                             </div>

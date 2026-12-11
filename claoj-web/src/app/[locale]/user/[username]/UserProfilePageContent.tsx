@@ -3,13 +3,14 @@
 import { useQuery } from '@tanstack/react-query';
 import { useLocale, useTranslations } from 'next-intl';
 import api, { ppBreakdownApi } from '@/lib/api';
-import { UserDetail, SolvedProblem, RatingHistoryEntry, APIResponse, PPBreakdown, BlogPost, PaginatedList, UserAnalytics, UserStreak, UserAchievementsResponse } from '@/types';
+import { UserDetail, SolvedProblem, RatingHistoryEntry, APIResponse, PPBreakdown, BlogPost, PaginatedList, UserAnalytics, UserStreak, UserSolvedStats, UserAchievementsResponse } from '@/types';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { AchievementGrid } from '@/components/achievements/AchievementGrid';
 import { FeaturedBadges } from '@/components/achievements/FeaturedBadges';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { Badge } from '@/components/ui/Badge';
 import { PaginationBar } from '@/components/ui/PaginationBar';
+import SolvedBreakdown, { TopicStrengths } from '@/components/profile/SolvedBreakdown';
 import { buildHeatmapWeeks } from '@/lib/heatmap';
 import { Fragment, use, useEffect, useMemo, useState } from 'react';
 import { useMarkAchievementsSeen, useNewAchievements } from '@/hooks/useNewAchievements';
@@ -95,6 +96,16 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
             const res = await api.get<UserDetail>(`/user/${username}`);
             return res.data;
         }
+    });
+
+    // Topic and difficulty counts: the sidebar's strongest topics need them on
+    // every tab, the Solved tab draws them.
+    const { data: solvedStats } = useQuery({
+        queryKey: ['user', username, 'solved-stats'],
+        queryFn: async () => {
+            const res = await api.get<UserSolvedStats>(`/user/${username}/solved-stats`);
+            return res.data;
+        },
     });
 
     const { data: solvedData, isLoading: solvedLoading } = useQuery({
@@ -301,6 +312,7 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
                                 )}
                             </div>
                         )}
+                        {solvedStats && <TopicStrengths topics={solvedStats.topics} />}
                         {achievements && (
                             <div className="pt-2">
                                 <FeaturedBadges
@@ -526,6 +538,7 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
                                 exit={{ opacity: 0, y: -10 }}
                                 className="space-y-6"
                             >
+                                {solvedStats && solvedStats.difficulty.length > 0 && <SolvedBreakdown stats={solvedStats} />}
                                 <div className="bg-card border rounded-md p-4 shadow-sm">
                                     <h3 className="text-xl font-semibold tracking-tight mb-6 flex items-center gap-2">
                                         {t('solvedProblems')}

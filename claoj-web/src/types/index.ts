@@ -22,7 +22,8 @@ export interface Problem {
     group: string;
     /** Type full names, sorted; empty when the problem has none. Missing from
      *  servers (and cached pages) older than the types column. */
-    types?: { name: string }[];
+    /** slug: judge_problemtype.name, keys the English name (lib/topicName). */
+    types?: { slug?: string; name: string }[];
     is_solved: boolean;
 }
 
@@ -58,7 +59,7 @@ export interface ProblemDetail extends Problem {
         /** Max upload size in MB; 0 means file submissions are disabled. */
         file_size_limit?: number;
     }[];
-    types: { name: string }[];
+    types: { slug?: string; name: string }[];
     authors: { username: string }[];
     is_solved: boolean;
     is_attempted: boolean;
@@ -427,6 +428,14 @@ export interface UserAnalytics {
     active_days: number;
     performance_points: number;
     contribution_points: number;
+}
+
+/** GET /user/:username/solved-stats: solved problems by topic and point value. */
+export interface UserSolvedStats {
+    /** Most solved first; "uncategorized" is left out. */
+    topics: { id: number; slug: string; name: string; solved: number; total: number }[];
+    /** One row per problem point value the user solved. */
+    difficulty: { points: number; solved: number }[];
 }
 
 /** GET /user/:username/streak */

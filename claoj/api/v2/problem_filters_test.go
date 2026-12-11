@@ -158,7 +158,8 @@ func TestProblemList_TypeFilter(t *testing.T) {
 	require.EqualValues(t, 0, body["total"])
 }
 
-// Every row carries its type names, sorted, and [] (never null) when it has none.
+// Every row carries its types (slug and name), sorted by name, and [] (never
+// null) when it has none.
 func TestProblemList_RowsCarryTypes(t *testing.T) {
 	setupProblemListDB(t)
 
@@ -169,8 +170,8 @@ func TestProblemList_RowsCarryTypes(t *testing.T) {
 		byCode[row["code"].(string)] = row["types"]
 	}
 	require.Equal(t, []any{
-		map[string]any{"name": "Dynamic Programming"},
-		map[string]any{"name": "Greedy"},
+		map[string]any{"slug": "dp", "name": "Dynamic Programming"},
+		map[string]any{"slug": "greedy", "name": "Greedy"},
 	}, byCode["typed"])
 	require.Equal(t, []any{}, byCode["plain"])
 }

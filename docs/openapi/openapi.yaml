@@ -19155,7 +19155,8 @@ paths:
       - name: sort
         in: query
         required: false
-        description: Sort field.
+        description: Sort field. `solved` puts the caller's fully solved problems first (`order=asc`) or last (`order=desc`),
+          each block by points then id, ascending; for an anonymous caller it is points order.
         schema:
           type: string
           enum:
@@ -19165,6 +19166,7 @@ paths:
           - ac_rate
           - user_count
           - date
+          - solved
           default: code
       - name: order
         in: query
@@ -21973,6 +21975,80 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: The solved-problems query failed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/user/{user}/solved-stats:
+    get:
+      tags:
+      - Users
+      summary: Topics and difficulty of the problems one user solved.
+      operationId: userSolvedStats
+      description: Feeds the profile's Solved tab charts and its strongest-topics line. Solved follows `problem_count`
+        (scoring.CalculatePP) - fully accepted (`AC` with `case_points >= case_total`), unarchived, on public problems that
+        are not organization-private. `topics` has one row per problem type with at least one such visible problem
+        (`uncategorized` is left out), most solved first, then biggest, then by name. `total` counts the type's visible problems
+        and `solved` how many of them the user solved; a problem with several types counts in each. `difficulty` has one
+        row per problem point value the user solved, lowest first. The counts are public and the same for every caller.
+      security:
+      - {}
+      - AccessTokenCookie: []
+      - BearerToken: []
+      parameters:
+      - name: user
+        in: path
+        required: true
+        description: '`auth_user.username`.'
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The counts.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [topics, difficulty]
+                properties:
+                  topics:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, slug, name, solved, total]
+                      properties:
+                        id:
+                          type: integer
+                          description: '`judge_problemtype.id`, the problems list''s `type` filter value.'
+                        slug:
+                          type: string
+                          description: '`judge_problemtype.name`.'
+                        name:
+                          type: string
+                          description: '`judge_problemtype.full_name`.'
+                        solved:
+                          type: integer
+                        total:
+                          type: integer
+                  difficulty:
+                    type: array
+                    items:
+                      type: object
+                      required: [points, solved]
+                      properties:
+                        points:
+                          type: number
+                          description: The problems' point value.
+                        solved:
+                          type: integer
+        '404':
+          description: No user with that username.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: One of the queries failed.
           content:
             application/json:
               schema:
@@ -27600,7 +27676,7 @@ components:
             $ref: '#/components/schemas/ProblemPublicLanguage'
         types:
           type: array
-          description: Problem types (names only).
+          description: Problem types (slug and full name).
           items:
             $ref: '#/components/schemas/ProblemTypeItem'
         authors:
@@ -27680,10 +27756,14 @@ components:
           description: Maximum upload size in bytes.
     ProblemTypeItem:
       type: object
-      description: Problem type name (Go struct `problemTypeItem`); also the row shape of `/api/problem-types`.
+      description: Problem type (Go struct `problemTypeItem`) on problem detail and list rows.
       required:
+      - slug
       - name
       properties:
+        slug:
+          type: string
+          description: '`judge_problemtype.name`; the web app keys its English topic names on it.'
         name:
           type: string
           description: '`judge_problemtype.full_name`.'

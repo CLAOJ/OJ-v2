@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import api from '@/lib/api';
 import { Problem, PaginatedList, ProblemTaxonomy } from '@/types';
 import { useAuth } from '@/components/providers/AuthProvider';
@@ -11,6 +11,8 @@ import { buildProblemListParams, addProblemType, removeProblemType, defaultProbl
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Link } from '@/navigation';
 import { useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { topicName } from '@/lib/topicName';
 import { useDebounce } from '@/hooks/useDebounce';
 import {
     Search,
@@ -40,23 +42,57 @@ export interface ProblemsInitialData {
 // must never hide anything above the slider range.
 const POINTS_MAX = 100;
 
-const typeNames = (p: Problem) => (p.types ?? []).map(pt => pt.name).join(', ');
+// Sorts the list accepts from the address (the profile's topic links send
+// ?type=ID&sort=solved). Anything else falls back to the default view.
+const URL_SORTS = ['date', 'name', 'points', 'ac_rate', 'user_count', 'solved'];
+
+// Filters a link can set: ?type=1,2&sort=solved&order=asc.
+function filtersFromUrl(params: URLSearchParams) {
+    const types = (params.get('type') ?? '')
+        .split(',')
+        .map(Number)
+        .filter(n => Number.isInteger(n) && n > 0);
+    const urlSort = params.get('sort') ?? '';
+    const known = URL_SORTS.includes(urlSort);
+    return {
+        types,
+        sort: known ? urlSort : 'date',
+        order: (known ? (params.get('order') === 'desc' ? 'desc' : 'asc') : 'desc') as 'asc' | 'desc',
+    };
+}
 
 export default function ProblemsPageContent({ initial = {} }: { initial?: ProblemsInitialData }) {
     const t = useTranslations('Problems');
     const tCommon = useTranslations('Common');
     const { user } = useAuth();
+    const locale = useLocale();
+    const typeNames = (p: Problem) => (p.types ?? [])
+        .map(pt => topicName(locale, pt))
+        .sort((a, b) => a.localeCompare(b, locale))
+        .join(', ');
     const [search, setSearch] = useState('');
     const [status, setStatus] = useState<string>('all');
     const [group, setGroup] = useState<string>('');
-    const [problemTypes, setProblemTypes] = useState<number[]>([]);
+    const searchParams = useSearchParams();
+    const fromUrl = filtersFromUrl(searchParams);
+    const [problemTypes, setProblemTypes] = useState<number[]>(fromUrl.types);
     const [hasEditorial, setHasEditorial] = useState(false);
     const [pointsMin, setPointsMin] = useState<number>(0);
     const [pointsMax, setPointsMax] = useState<number>(POINTS_MAX);
-    const [sort, setSort] = useState<string>('date');
-    const [order, setOrder] = useState<'asc' | 'desc'>('desc');
+    const [sort, setSort] = useState<string>(fromUrl.sort);
+    const [order, setOrder] = useState<'asc' | 'desc'>(fromUrl.order);
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState<number>(DEFAULT_PROBLEM_PAGE_SIZE);
+    // Follow the address when a link changes it while the page is open.
+    const urlKey = searchParams.toString();
+    const [seenUrlKey, setSeenUrlKey] = useState(urlKey);
+    if (urlKey !== seenUrlKey) {
+        setSeenUrlKey(urlKey);
+        setProblemTypes(fromUrl.types);
+        setSort(fromUrl.sort);
+        setOrder(fromUrl.order);
+        setPage(1);
+    }
     // Types hint at how to solve a problem, so the column starts hidden on
     // every visit and the choice is never saved.
     const [showTypes, setShowTypes] = useState(false);
@@ -280,15 +316,16 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
                                         {problemTypes.map(id => {
                                             const pt = types.find(x => x.id === id);
                                             if (!pt) return null;
+                                            const label = topicName(locale, { slug: pt.name, name: pt.full_name });
                                             return (
                                                 <span
                                                     key={id}
                                                     className="inline-flex items-center gap-1 pl-2.5 pr-1 h-7 rounded-md bg-primary/15 text-primary text-xs font-medium"
                                                 >
-                                                    {pt.full_name}
+                                                    {label}
                                                     <button
                                                         type="button"
-                                                        aria-label={t('removeType', { name: pt.full_name })}
+                                                        aria-label={t('removeType', { name: label })}
                                                         onClick={() => { setProblemTypes(removeProblemType(problemTypes, id)); setPage(1); }}
                                                         className="p-0.5 rounded hover:bg-primary/20 transition-colors"
                                                     >
@@ -311,9 +348,13 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
                                     className="w-full h-12 bg-muted/30 border border-transparent rounded-md px-4 text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:bg-background focus:border-muted-foreground/10 transition-all outline-none cursor-pointer"
                                 >
                                     <option value="">{t('addTypePlaceholder')}</option>
-                                    {types.filter(pt => !problemTypes.includes(pt.id)).map(pt => (
-                                        <option key={pt.id} value={pt.id}>{pt.full_name}</option>
-                                    ))}
+                                    {types
+                                        .filter(pt => !problemTypes.includes(pt.id))
+                                        .map(pt => ({ id: pt.id, label: topicName(locale, { slug: pt.name, name: pt.full_name }) }))
+                                        .sort((a, b) => a.label.localeCompare(b.label, locale))
+                                        .map(pt => (
+                                            <option key={pt.id} value={pt.id}>{pt.label}</option>
+                                        ))}
                                 </select>
                             </div>
                         )}
@@ -366,7 +407,16 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
                         <table className="w-full text-left border-collapse text-sm tabular-nums">
                             <thead>
                                 <tr className="bg-muted/30 border-b text-xs font-medium text-muted-foreground">
-                                    <th className="w-10 px-3 py-2 text-center"><span className="sr-only">{tCommon('status')}</span></th>
+                                    {/* Solved column: sorts the viewer's solved problems first, then last. */}
+                                    <th
+                                        className={cn('w-10 px-3 py-2 text-center', user && 'cursor-pointer')}
+                                        onClick={user ? () => toggleSort('solved') : undefined}
+                                        title={user ? t('sortSolvedFirst') : undefined}
+                                        aria-sort={sort === 'solved' ? (order === 'asc' ? 'ascending' : 'descending') : undefined}
+                                    >
+                                        <span className="sr-only">{tCommon('status')}</span>
+                                        {sort === 'solved' && (order === 'asc' ? <ChevronUp size={14} className="mx-auto" /> : <ChevronDown size={14} className="mx-auto" />)}
+                                    </th>
                                     <th className="px-3 py-2 cursor-pointer" onClick={() => toggleSort('name')}>
                                         <span className="inline-flex items-center gap-1">
                                             {t('name')} {sort === 'name' && (order === 'asc' ? <ChevronUp size={14} /> : <ChevronDown size={14} />)}
