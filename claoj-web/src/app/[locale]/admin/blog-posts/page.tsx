@@ -508,7 +508,7 @@ export default function BlogPostAdminPage() {
                                 value={formData.content}
                                 onChange={(e) => setFormData({ ...formData, content: e.target.value })}
                                 rows={12}
-                                className="font-mono text-sm"
+                                className="font-mono"
                                 placeholder={t('blogPosts.contentPlaceholder')}
                             />
                         </div>

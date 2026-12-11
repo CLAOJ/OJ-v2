@@ -126,7 +126,7 @@ export function ConfirmDialog({
                             autoFocus
                             autoComplete="off"
                             spellCheck={false}
-                            className="h-10 rounded-md border bg-background px-3 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-destructive/40"
+                            className="h-10 rounded-md border bg-background px-3 font-mono text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-destructive/40"
                         />
                     </label>
                 )}

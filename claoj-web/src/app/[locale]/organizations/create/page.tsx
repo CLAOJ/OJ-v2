@@ -100,7 +100,6 @@ export default function CreateOrganizationPage() {
                         value={form.about}
                         onChange={(e) => setForm({ ...form, about: e.target.value })}
                         rows={6}
-                        className="text-sm"
                     />
                 </div>
 

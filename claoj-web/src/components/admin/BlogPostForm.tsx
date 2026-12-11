@@ -103,7 +103,7 @@ export default function BlogPostForm({ initialData, onSubmit, isLoading }: BlogP
                         value={form.content}
                         onChange={e => update('content', e.target.value)}
                         rows={14}
-                        className="font-mono text-sm"
+                        className="font-mono"
                         placeholder={t('blogPosts.contentPlaceholder')}
                         required
                     />

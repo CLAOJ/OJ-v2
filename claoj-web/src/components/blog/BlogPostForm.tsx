@@ -147,7 +147,7 @@ export default function BlogPostForm({ mode, postId, initial }: BlogPostFormProp
                     value={values.content}
                     onChange={(e) => setValues({ ...values, content: e.target.value })}
                     rows={18}
-                    className="font-mono text-sm"
+                    className="font-mono"
                     placeholder={t('contentPlaceholder')}
                     required
                 />
