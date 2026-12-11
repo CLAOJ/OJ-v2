@@ -1,0 +1,372 @@
+package auth
+
+import (
+	"bytes"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strconv"
+	"testing"
+	"time"
+
+	"github.com/CLAOJ/claoj/auditlog"
+	"github.com/CLAOJ/claoj/auth"
+	"github.com/CLAOJ/claoj/auth/tokenstore"
+	"github.com/CLAOJ/claoj/config"
+	"github.com/CLAOJ/claoj/db"
+	"github.com/CLAOJ/claoj/models"
+	"github.com/gin-gonic/gin"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"gorm.io/driver/sqlite"
+	"gorm.io/gorm"
+	"gorm.io/gorm/logger"
+)
+
+func setupAccountDeleteDB(t *testing.T) *gorm.DB {
+	t.Helper()
+	database, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{
+		DisableForeignKeyConstraintWhenMigrating: true,
+		Logger:                                   logger.Default.LogMode(logger.Silent),
+	})
+	require.NoError(t, err)
+	sqlDB, err := database.DB()
+	require.NoError(t, err)
+	sqlDB.SetMaxOpenConns(1)
+
+	require.NoError(t, database.AutoMigrate(
+		&models.AuthUser{}, &models.Profile{}, &models.WebAuthnCredential{},
+		&models.TotpDevice{}, &models.BackupCode{}, &models.Submission{},
+		&OAuthUserLink{},
+	))
+	db.DB = database
+
+	RefreshStore = tokenstore.NewMemoryStore()
+	OneTimeTokens = tokenstore.NewMemoryOneTime()
+
+	// Deletion writes an audit entry; keep it in memory instead of dropping it
+	// (and logging) into whatever the surrounding test left behind.
+	prevAudit := auditlog.Default
+	auditlog.Default = auditlog.NewMemoryStore()
+	t.Cleanup(func() { auditlog.Default = prevAudit })
+	return database
+}
+
+// accountDeleteUser builds a fully populated account: hashed password, profile
+// with every scrubbed field set, a WebAuthn credential, a TOTP device with
+// backup codes, an OAuth link and one submission.
+func accountDeleteUser(t *testing.T, database *gorm.DB, username, password string) (models.AuthUser, models.Profile) {
+	t.Helper()
+	hashed, err := auth.HashPassword(password)
+	require.NoError(t, err)
+
+	user := models.AuthUser{
+		Username:   username,
+		Email:      username + "@example.com",
+		Password:   hashed,
+		FirstName:  "Test",
+		LastName:   "User",
+		IsActive:   true,
+		DateJoined: time.Now(),
+	}
+	require.NoError(t, database.Create(&user).Error)
+
+	about := "about me"
+	notes := "mod notes"
+	token := username + "-api-token"
+	totpKey := "totp-secret"
+	scratch := "scratch-codes"
+	ip := "203.0.113.7"
+	profile := models.Profile{
+		UserID:                  user.ID,
+		About:                   &about,
+		Notes:                   &notes,
+		Timezone:                "UTC",
+		LanguageID:              1,
+		LastAccess:              time.Now(),
+		IP:                      &ip,
+		DisplayRank:             "user",
+		AceTheme:                "auto",
+		SiteTheme:               "auto",
+		MathEngine:              "TeX",
+		IsTotpEnabled:           true,
+		TotpKey:                 &totpKey,
+		ScratchCodes:            &scratch,
+		ApiToken:                &token,
+		IsWebauthnEnabled:       true,
+		UsernameDisplayOverride: "Display " + username,
+		UserScript:              "console.log(1)",
+	}
+	require.NoError(t, database.Create(&profile).Error)
+
+	require.NoError(t, database.Create(&models.WebAuthnCredential{
+		UserID: profile.ID, Name: "key", CredID: username + "-cred", PublicKey: "pk",
+	}).Error)
+	require.NoError(t, database.Create(&models.TotpDevice{
+		UserID: user.ID, Secret: "enc-secret", Confirmed: true, CreatedAt: time.Now(),
+	}).Error)
+	require.NoError(t, database.Create(&models.BackupCode{
+		UserID: user.ID, Code: "hashed-code", Used: false,
+	}).Error)
+	require.NoError(t, database.Create(&OAuthUserLink{
+		UserID: user.ID, Provider: "google", ProviderID: username + "-gid",
+		Email: username + "@example.com", CreatedAt: time.Now(),
+	}).Error)
+	require.NoError(t, database.Create(&models.Submission{
+		UserID: user.ID, ProblemID: 1, Date: time.Now(), LanguageID: 1, Status: "AC",
+	}).Error)
+
+	return user, profile
+}
+
+// deleteAccountRequest posts to the handler with user_id already in context,
+// as the auth middleware would set it.
+func deleteAccountRequest(t *testing.T, userID uint, body string) (*httptest.ResponseRecorder, map[string]any) {
+	t.Helper()
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	r.POST("/auth/account/delete", func(c *gin.Context) {
+		c.Set("user_id", userID)
+		c.Next()
+	}, DeleteAccount)
+
+	req := httptest.NewRequest(http.MethodPost, "/auth/account/delete", bytes.NewBufferString(body))
+	req.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+
+	var resp map[string]any
+	_ = json.Unmarshal(w.Body.Bytes(), &resp)
+	return w, resp
+}
+
+func TestDeleteAccount_WrongConfirmIsRejected(t *testing.T) {
+	database := setupAccountDeleteDB(t)
+	user, _ := accountDeleteUser(t, database, "alice", "password123")
+
+	for _, confirm := range []string{"Alice", "alice ", ""} {
+		w, resp := deleteAccountRequest(t, user.ID, `{"password":"password123","confirm":"`+confirm+`"}`)
+		assert.Equal(t, http.StatusBadRequest, w.Code, "confirm=%q", confirm)
+		assert.NotEmpty(t, resp["error"])
+	}
+
+	var after models.AuthUser
+	require.NoError(t, database.First(&after, user.ID).Error)
+	assert.True(t, after.IsActive)
+	assert.Equal(t, "alice", after.Username)
+}
+
+func TestDeleteAccount_WrongOrMissingPasswordIsRejected(t *testing.T) {
+	database := setupAccountDeleteDB(t)
+	user, _ := accountDeleteUser(t, database, "alice", "password123")
+
+	for _, body := range []string{
+		`{"password":"wrong-password","confirm":"alice"}`,
+		`{"confirm":"alice"}`,
+		`{"password":"","confirm":"alice"}`,
+	} {
+		w, resp := deleteAccountRequest(t, user.ID, body)
+		assert.Equal(t, http.StatusUnauthorized, w.Code, "body=%s", body)
+		assert.Equal(t, "current password is incorrect", resp["error"])
+	}
+
+	var after models.AuthUser
+	require.NoError(t, database.First(&after, user.ID).Error)
+	assert.True(t, after.IsActive)
+}
+
+func TestDeleteAccount_StaffAndSuperuserAreRefused(t *testing.T) {
+	for name, flags := range map[string]struct{ staff, super bool }{
+		"staff":     {staff: true},
+		"superuser": {super: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			database := setupAccountDeleteDB(t)
+			user, _ := accountDeleteUser(t, database, "admin", "password123")
+			require.NoError(t, database.Model(&models.AuthUser{}).Where("id = ?", user.ID).
+				Updates(map[string]any{"is_staff": flags.staff, "is_superuser": flags.super}).Error)
+
+			w, _ := deleteAccountRequest(t, user.ID, `{"password":"password123","confirm":"admin"}`)
+			assert.Equal(t, http.StatusForbidden, w.Code)
+
+			var after models.AuthUser
+			require.NoError(t, database.First(&after, user.ID).Error)
+			assert.True(t, after.IsActive)
+			assert.Equal(t, "admin", after.Username)
+			assert.Equal(t, "admin@example.com", after.Email)
+		})
+	}
+}
+
+// An OAuth-created account has no usable password, so the confirm field alone
+// authorizes the deletion.
+func TestDeleteAccount_OAuthOnlyUserNeedsNoPassword(t *testing.T) {
+	database := setupAccountDeleteDB(t)
+	user, _ := accountDeleteUser(t, database, "oauthuser", "placeholder")
+	// Create() with a not-null column ignores "" only for defaults; set the
+	// empty password explicitly, the way the OAuth signup path does.
+	require.NoError(t, database.Model(&models.AuthUser{}).Where("id = ?", user.ID).
+		Update("password", "").Error)
+
+	w, resp := deleteAccountRequest(t, user.ID, `{"confirm":"oauthuser"}`)
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Equal(t, "account deleted", resp["message"])
+}
+
+func TestDeleteAccount_ScrubsAccountAndKeepsHistory(t *testing.T) {
+	database := setupAccountDeleteDB(t)
+	user, profile := accountDeleteUser(t, database, "alice", "password123")
+	other, otherProfile := accountDeleteUser(t, database, "bob", "password456")
+
+	// A live session for the account being deleted.
+	RefreshStore.Save("alice-refresh", tokenstore.Entry{
+		UserID: user.ID, FamilyID: "f1", ExpiresAt: time.Now().Add(time.Hour), CreatedAt: time.Now(),
+	})
+	RefreshStore.Save("bob-refresh", tokenstore.Entry{
+		UserID: other.ID, FamilyID: "f2", ExpiresAt: time.Now().Add(time.Hour), CreatedAt: time.Now(),
+	})
+
+	store := auditlog.Default
+
+	w, resp := deleteAccountRequest(t, user.ID, `{"password":"password123","confirm":"alice"}`)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Equal(t, "account deleted", resp["message"])
+
+	var after models.AuthUser
+	require.NoError(t, database.First(&after, user.ID).Error)
+	expectedUsername := "deleted_" + itoa(user.ID)
+	assert.Equal(t, expectedUsername, after.Username)
+	assert.False(t, after.IsActive)
+	assert.Equal(t, "", after.Email)
+	assert.Equal(t, "", after.FirstName)
+	assert.Equal(t, "", after.LastName)
+	assert.False(t, after.IsStaff)
+	assert.False(t, after.IsSuperuser)
+	assert.True(t, len(after.Password) > 1 && after.Password[0] == '!', "password not unusable: %q", after.Password)
+	if _, err := auth.CheckPassword("password123", after.Password); err == nil {
+		t.Fatal("the old password still verifies against the scrubbed hash")
+	}
+
+	var afterProfile models.Profile
+	require.NoError(t, database.First(&afterProfile, profile.ID).Error)
+	assert.Nil(t, afterProfile.About)
+	assert.Nil(t, afterProfile.Notes)
+	assert.Nil(t, afterProfile.ApiToken)
+	assert.False(t, afterProfile.IsTotpEnabled)
+	assert.Nil(t, afterProfile.TotpKey)
+	assert.Nil(t, afterProfile.ScratchCodes)
+	assert.False(t, afterProfile.IsWebauthnEnabled)
+	assert.Equal(t, "", afterProfile.UsernameDisplayOverride)
+	assert.Equal(t, "", afterProfile.UserScript)
+	assert.Nil(t, afterProfile.IP)
+	assert.True(t, afterProfile.IsUnlisted)
+	// Kept: the profile row itself, so submissions/ratings still resolve.
+	assert.Equal(t, user.ID, afterProfile.UserID)
+	assert.Equal(t, "UTC", afterProfile.Timezone)
+
+	// judge_webauthncredential.user_id is a judge_profile.id FK; the rest use
+	// auth_user.id.
+	for _, scoped := range []struct {
+		model any
+		id    uint
+	}{
+		{&models.WebAuthnCredential{}, profile.ID},
+		{&models.TotpDevice{}, user.ID},
+		{&models.BackupCode{}, user.ID},
+		{&OAuthUserLink{}, user.ID},
+	} {
+		var count int64
+		require.NoError(t, database.Model(scoped.model).Where("user_id = ?", scoped.id).Count(&count).Error)
+		require.Zero(t, count, "%T rows survived", scoped.model)
+	}
+
+	// Submissions (ratings, contest history) stay.
+	var submissions int64
+	require.NoError(t, database.Model(&models.Submission{}).Where("user_id = ?", user.ID).Count(&submissions).Error)
+	assert.Equal(t, int64(1), submissions, "submission lost")
+
+	// Only this account's sessions die.
+	entry, found, err := RefreshStore.Get("alice-refresh")
+	require.NoError(t, err)
+	assert.True(t, found && entry.Revoked, "the deleted account's session survived")
+	entry, found, err = RefreshStore.Get("bob-refresh")
+	require.NoError(t, err)
+	assert.True(t, found && !entry.Revoked, "another user's session was revoked")
+
+	// Another user is untouched.
+	var otherAfter models.AuthUser
+	require.NoError(t, database.First(&otherAfter, other.ID).Error)
+	assert.Equal(t, "bob", otherAfter.Username)
+	assert.True(t, otherAfter.IsActive)
+	assert.Equal(t, other.Password, otherAfter.Password)
+	var otherAfterProfile models.Profile
+	require.NoError(t, database.First(&otherAfterProfile, otherProfile.ID).Error)
+	assert.NotNil(t, otherAfterProfile.ApiToken)
+	assert.False(t, otherAfterProfile.IsUnlisted)
+
+	// The deletion is in the audit trail with the pre-deletion identity.
+	entries, _, err := store.List(auditlog.Filters{Action: "DELETE"}, 1, 10)
+	require.NoError(t, err)
+	require.Len(t, entries, 1)
+	assert.Equal(t, "alice", entries[0].Username)
+	assert.Equal(t, "User", entries[0].Resource)
+	assert.Equal(t, itoa(user.ID), entries[0].ResourceID)
+}
+
+// Deactivating the account must also close the login doors: the old username no
+// longer resolves, and even if it did, is_active=false is refused at login.
+func TestDeleteAccount_OldCredentialsNoLongerLogIn(t *testing.T) {
+	database := setupAccountDeleteDB(t)
+	config.C.App.JwtSecretKey = "test-secret-key-for-jwt-tokens-generation-minimum-32-characters"
+	user, _ := accountDeleteUser(t, database, "alice", "password123")
+
+	w, _ := deleteAccountRequest(t, user.ID, `{"password":"password123","confirm":"alice"}`)
+	require.Equal(t, http.StatusOK, w.Code)
+
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	r.POST("/auth/login", Login)
+
+	login := func(username, password string) *httptest.ResponseRecorder {
+		body, err := json.Marshal(map[string]string{"username": username, "password": password})
+		require.NoError(t, err)
+		req := httptest.NewRequest(http.MethodPost, "/auth/login", bytes.NewBuffer(body))
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, req)
+		return rec
+	}
+
+	old := login("alice", "password123")
+	assert.Equal(t, http.StatusUnauthorized, old.Code, "old username still logs in: %s", old.Body.String())
+
+	// The renamed account cannot log in either: is_active=false is refused.
+	renamed := login("deleted_"+itoa(user.ID), "password123")
+	assert.Equal(t, http.StatusForbidden, renamed.Code, "deactivated account logged in: %s", renamed.Body.String())
+}
+
+// is_active=false alone must be refused, independent of the deletion path.
+func TestDeleteAccount_DeactivatedUserIsRefusedAtLogin(t *testing.T) {
+	database := setupAccountDeleteDB(t)
+	config.C.App.JwtSecretKey = "test-secret-key-for-jwt-tokens-generation-minimum-32-characters"
+	user, _ := accountDeleteUser(t, database, "inactive", "password123")
+	require.NoError(t, database.Model(&models.AuthUser{}).Where("id = ?", user.ID).
+		Update("is_active", false).Error)
+
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	r.POST("/auth/login", Login)
+
+	body, err := json.Marshal(map[string]string{"username": "inactive", "password": "password123"})
+	require.NoError(t, err)
+	req := httptest.NewRequest(http.MethodPost, "/auth/login", bytes.NewBuffer(body))
+	req.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+
+	assert.Equal(t, http.StatusForbidden, w.Code, w.Body.String())
+}
+
+func itoa(v uint) string {
+	return strconv.FormatUint(uint64(v), 10)
+}
