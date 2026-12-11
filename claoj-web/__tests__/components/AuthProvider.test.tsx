@@ -271,6 +271,37 @@ describe('AuthProvider', () => {
         });
     });
 
+    describe('clearSession', () => {
+        // Closing the account ends the session on the server itself, so
+        // DangerZone uses clearSession rather than logout(): no second
+        // /auth/logout call and none of logout's page-leave behaviour, so the
+        // caller is free to show a toast and send the user home.
+        it('clears the user without calling the logout endpoint', async () => {
+            const mockUser: User = {
+                id: 1,
+                username: 'testuser',
+                is_admin: false,
+                is_staff: false,
+            };
+
+            (api.post as AnyMock).mockResolvedValue({ data: { user: mockUser } });
+
+            const { result } = renderHook(() => useAuth(), { wrapper });
+
+            await act(async () => {
+                await result.current.login('testuser', 'password123');
+            });
+            await waitFor(() => expect(result.current.user).toEqual(mockUser));
+
+            await act(async () => {
+                result.current.clearSession();
+            });
+
+            expect(result.current.user).toBeNull();
+            expect(api.post).not.toHaveBeenCalledWith('/auth/logout');
+        });
+    });
+
     describe('checkAuth (initial load)', () => {
         it('should set user from /user/me response (user data in res.data)', async () => {
             const mockUser: User = {

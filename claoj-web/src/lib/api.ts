@@ -76,6 +76,10 @@ const AUTH_ENDPOINTS = [
     '/auth/register',
     '/auth/refresh',
     '/auth/logout',
+    // Closing the account: its 401 is "current password is incorrect", the real
+    // answer. Refreshing first would spend a token rotation and, if the session
+    // had in fact expired, hand the caller the refresh error instead.
+    '/auth/account/delete',
     '/auth/totp',
     '/auth/webauthn',
     '/auth/password/reset',

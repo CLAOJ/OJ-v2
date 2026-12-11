@@ -25,7 +25,7 @@ export function DangerZone() {
     const t = useTranslations('Settings');
     const tc = useTranslations('Common');
     const router = useRouter();
-    const { user, logout } = useAuth();
+    const { user, clearSession } = useAuth();
 
     const [open, setOpen] = useState(false);
     const [confirmUsername, setConfirmUsername] = useState('');
@@ -48,11 +48,13 @@ export function DangerZone() {
         mutationFn: async () => {
             await api.post('/auth/account/delete', { password, confirm: confirmUsername });
         },
-        onSuccess: async () => {
-            setOpen(false);
+        onSuccess: () => {
+            close();
             // The endpoint already revoked the refresh token and cleared the
-            // cookies; logout() is what drops the client's copy of the session.
-            await logout();
+            // cookies. clearSession drops the client copy of the session without
+            // the /login redirect `logout()` performs, so the toast and the
+            // trip home below actually reach the user.
+            clearSession();
             toast.success(t('deleteAccountSuccess'));
             router.push('/');
         },

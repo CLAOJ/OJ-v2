@@ -19,6 +19,9 @@ interface AuthContextType {
     loginTotp: (username: string, code: string) => Promise<User>;
     loginWebAuthn: (username: string) => Promise<User>;
     logout: () => Promise<void>;
+    /** Drop the client's copy of a session that is already gone server-side,
+     *  without the page-leave redirect `logout()` performs. */
+    clearSession: () => void;
 }
 
 interface LoginResponse {
@@ -87,6 +90,16 @@ export function AuthProvider({ children, hasSession = true }: { children: React.
         return userData;
     };
 
+    // The session is dead (revoked by the server, or by an endpoint that closed
+    // it itself): drop the client copy and let every listener re-probe.
+    const clearSession = () => {
+        setUser(null);
+        // Broadcast auth state change for other tabs/components
+        if (typeof window !== 'undefined') {
+            window.dispatchEvent(new Event('auth-state-change'));
+        }
+    };
+
     const logout = async () => {
         // Call logout endpoint to revoke tokens and clear cookies
         try {
@@ -94,12 +107,10 @@ export function AuthProvider({ children, hasSession = true }: { children: React.
         } catch (err) {
             // Logout error - continue to clear user state anyway
         }
-        setUser(null);
-        // Broadcast auth state change for other tabs/components
+        clearSession();
+        // A login-only page can't stay open logged out: send it to login
+        // (full load also drops cached private query data).
         if (typeof window !== 'undefined') {
-            window.dispatchEvent(new Event('auth-state-change'));
-            // A login-only page can't stay open logged out: send it to login
-            // (full load also drops cached private query data).
             const { pathname } = window.location;
             if (requiresLogin(pathname)) {
                 window.location.assign(`${splitLocale(pathname).prefix}/login`);
@@ -184,7 +195,7 @@ export function AuthProvider({ children, hasSession = true }: { children: React.
     // needed. Proactive refreshing bought nothing and caused the races.
 
     return (
-        <AuthContext.Provider value={{ user, loading, login, loginTotp, loginWebAuthn, logout }}>
+        <AuthContext.Provider value={{ user, loading, login, loginTotp, loginWebAuthn, logout, clearSession }}>
             {children}
         </AuthContext.Provider>
     );

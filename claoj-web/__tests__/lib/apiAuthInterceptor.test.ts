@@ -60,10 +60,15 @@ describe('api 401 interceptor', () => {
         expect(postSpy).not.toHaveBeenCalled();
     });
 
+    // Closing the account answers 401 "current password is incorrect": that is
+    // the real answer, not a stale-access-token signal. Refreshing first would
+    // also hand the caller the *refresh* error when the session had in fact
+    // expired, which the dialog would render as "wrong password".
     it.each([
         '/auth/register',
         '/auth/refresh',
         '/auth/logout',
+        '/auth/account/delete',
         '/auth/totp/verify',
         '/auth/webauthn/login',
         '/auth/password/reset',

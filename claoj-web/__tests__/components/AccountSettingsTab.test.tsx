@@ -17,13 +17,13 @@ jest.mock('@/lib/api', () => ({
     },
 }));
 
-// DangerZone reads the signed-in username (confirm field) and `logout` from the
-// auth context; the real provider is not mounted in these tests.
+// DangerZone reads the signed-in username (confirm field) and `clearSession`
+// from the auth context; the real provider is not mounted in these tests.
 jest.mock('@/components/providers/AuthProvider', () => ({
     useAuth: () => ({
         user: { id: 7, username: 'alice', is_admin: false, is_staff: false },
         loading: false,
-        logout: jest.fn(),
+        clearSession: jest.fn(),
     }),
 }));
 

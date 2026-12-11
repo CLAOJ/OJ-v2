@@ -5,27 +5,21 @@ type AnyMock = jest.Mock<(...args: any[]) => any>;
 
 import { screen, fireEvent, waitFor } from '@testing-library/react';
 import { renderWithProviders } from '../test-utils';
+import { AuthProvider, useAuth } from '@/components/providers/AuthProvider';
 import { DangerZone } from '@/components/settings/account/DangerZone';
 
+// Only the network is stubbed. The real AuthProvider is mounted, so the tests
+// exercise what `clearSession()` actually does to the signed-in state — the
+// review of the first pass found `logout()` there hard-navigated to /login.
 jest.mock('@/lib/api', () => ({
     __esModule: true,
     default: {
         post: jest.fn(),
+        get: jest.fn(),
     },
 }));
 
 jest.mock('sonner', () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
-
-// The signed-in account the settings page would show. `logout` is what clears
-// the client's copy of the session, so the test asserts it is called.
-const mockLogout = jest.fn<() => Promise<void>>();
-jest.mock('@/components/providers/AuthProvider', () => ({
-    useAuth: () => ({
-        user: { id: 7, username: 'alice', is_admin: false, is_staff: false },
-        loading: false,
-        logout: mockLogout,
-    }),
-}));
 
 const mockPush = jest.fn();
 jest.mock('@/navigation', () => ({
@@ -36,28 +30,84 @@ import api from '@/lib/api';
 import { toast } from 'sonner';
 
 const post = api.post as unknown as AnyMock;
+const get = api.get as unknown as AnyMock;
+
+const USER = { id: 7, username: 'alice', is_admin: false, is_staff: false };
+
+// Flipped once the delete request goes out: after that point the server has no
+// session left, so a `/user/me` probe has to fail like the real one does.
+let sessionAlive = true;
+
+/** Exposes the provider's own view of the session. */
+function SessionProbe() {
+    const { user } = useAuth();
+    return <div data-testid="session">{user ? user.username : 'signed out'}</div>;
+}
+
+function renderSignedIn() {
+    renderWithProviders(
+        <AuthProvider>
+            <SessionProbe />
+            <DangerZone />
+        </AuthProvider>
+    );
+}
+
+/** Renders signed in as `alice` and waits until the session is settled. */
+async function mountSignedIn() {
+    renderSignedIn();
+    await waitFor(() => expect(screen.getByTestId('session')).toHaveTextContent('alice'));
+}
 
 function openDialog() {
-    renderWithProviders(<DangerZone />);
     fireEvent.click(screen.getByRole('button', { name: 'deleteAccount' }));
 }
 
+function confirmInput() {
+    return screen.getByLabelText('deleteAccountConfirmLabel');
+}
+
+function passwordInput() {
+    return screen.getByLabelText('passwordLabel');
+}
+
 function typeConfirm(value: string) {
-    fireEvent.change(screen.getByLabelText('deleteAccountConfirmLabel'), { target: { value } });
+    fireEvent.change(confirmInput(), { target: { value } });
 }
 
 function typePassword(value: string) {
-    fireEvent.change(screen.getByLabelText('passwordLabel'), { target: { value } });
+    fireEvent.change(passwordInput(), { target: { value } });
+}
+
+function submit() {
+    fireEvent.click(screen.getByRole('button', { name: 'confirm' }));
 }
 
 describe('DangerZone', () => {
     beforeEach(() => {
         jest.clearAllMocks();
-        mockLogout.mockResolvedValue(undefined);
+        sessionAlive = true;
+        get.mockImplementation((url: string) =>
+            url === '/user/me'
+                ? sessionAlive
+                    ? Promise.resolve({ status: 200, data: USER })
+                    : Promise.reject({ response: { status: 401 } })
+                : Promise.resolve({ status: 200, data: {} })
+        );
+        post.mockImplementation((url: string) => {
+            if (url === '/auth/account/delete') sessionAlive = false;
+            return Promise.resolve({ data: { message: 'account deleted' } });
+        });
     });
 
-    it('keeps confirm disabled until the typed username matches', () => {
+    it('keeps confirm disabled until the typed username matches', async () => {
+        await mountSignedIn();
         openDialog();
+
+        // The confirm field is wired to the signed-in account.
+        expect(confirmInput()).toHaveAttribute('placeholder', 'alice');
+        expect(confirmInput()).toHaveAttribute('autocomplete', 'off');
+        expect(passwordInput()).toHaveAttribute('autocomplete', 'current-password');
 
         const confirm = screen.getByRole('button', { name: 'confirm' });
         expect(confirm).toBeDisabled();
@@ -73,13 +123,12 @@ describe('DangerZone', () => {
         expect(confirm).toBeDisabled();
     });
 
-    it('posts the password and typed username, then logs out and redirects home', async () => {
-        post.mockResolvedValue({ data: { message: 'account deleted' } });
-
+    it('posts the password and typed username, signs the client out and redirects home', async () => {
+        await mountSignedIn();
         openDialog();
         typeConfirm('alice');
         typePassword('secret123');
-        fireEvent.click(screen.getByRole('button', { name: 'confirm' }));
+        submit();
 
         await waitFor(() => {
             expect(post).toHaveBeenCalledWith('/auth/account/delete', {
@@ -87,9 +136,25 @@ describe('DangerZone', () => {
                 confirm: 'alice',
             });
         });
-        await waitFor(() => expect(mockLogout).toHaveBeenCalled());
+        // The endpoint closed the session itself, so logout must not run again.
+        expect(post).not.toHaveBeenCalledWith('/auth/logout');
+        await waitFor(() => expect(screen.getByTestId('session')).toHaveTextContent('signed out'));
         await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/'));
         expect(toast.success).toHaveBeenCalledWith('deleteAccountSuccess');
+    });
+
+    it('clears the dialog fields when it closes', async () => {
+        await mountSignedIn();
+        openDialog();
+        typeConfirm('alice');
+        typePassword('secret123');
+        submit();
+        await waitFor(() => expect(post).toHaveBeenCalled());
+
+        // Reopening after the round trip must start empty, not pre-filled.
+        openDialog();
+        expect(confirmInput()).toHaveValue('');
+        expect(passwordInput()).toHaveValue('');
     });
 
     it('shows a translated wrong-password message inline instead of the API string', async () => {
@@ -97,14 +162,15 @@ describe('DangerZone', () => {
             response: { status: 401, data: { error: 'current password is incorrect' } },
         });
 
+        await mountSignedIn();
         openDialog();
         typeConfirm('alice');
         typePassword('nope');
-        fireEvent.click(screen.getByRole('button', { name: 'confirm' }));
+        submit();
 
         expect(await screen.findByRole('alert')).toHaveTextContent('deleteAccountWrongPassword');
         expect(screen.queryByText('current password is incorrect')).not.toBeInTheDocument();
-        expect(mockLogout).not.toHaveBeenCalled();
+        expect(screen.getByTestId('session')).toHaveTextContent('alice');
         expect(mockPush).not.toHaveBeenCalled();
     });
 
@@ -116,10 +182,11 @@ describe('DangerZone', () => {
             },
         });
 
+        await mountSignedIn();
         openDialog();
         typeConfirm('alice');
         typePassword('secret123');
-        fireEvent.click(screen.getByRole('button', { name: 'confirm' }));
+        submit();
 
         expect(await screen.findByRole('alert')).toHaveTextContent('deleteAccountAdminBlocked');
     });
@@ -127,11 +194,26 @@ describe('DangerZone', () => {
     it('falls back to a generic message for any other failure', async () => {
         post.mockRejectedValue({ response: { status: 500, data: {} } });
 
+        await mountSignedIn();
         openDialog();
         typeConfirm('alice');
         typePassword('secret123');
-        fireEvent.click(screen.getByRole('button', { name: 'confirm' }));
+        submit();
 
         expect(await screen.findByRole('alert')).toHaveTextContent('deleteAccountError');
+    });
+
+    it('drops the error as soon as a field is edited again', async () => {
+        post.mockRejectedValue({ response: { status: 401, data: { error: 'current password is incorrect' } } });
+
+        await mountSignedIn();
+        openDialog();
+        typeConfirm('alice');
+        typePassword('nope');
+        submit();
+        await screen.findByRole('alert');
+
+        typePassword('better');
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     });
 });
