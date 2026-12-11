@@ -121,8 +121,8 @@ export default function ContestProblemRankPage() {
                                     <td className="px-6 py-6 text-center">
                                         <Link href={`/submission/${row.id}`} className="inline-block">
                                             <span className={cn(
-                                                "text-sm font-medium text-white px-2 py-1 rounded-lg inline-block min-w-[50px] shadow-sm",
-                                                row.points > 0 ? "bg-emerald-500 hover:bg-emerald-600" : "bg-zinc-200 text-zinc-500 dark:bg-zinc-800"
+                                                "text-sm font-medium px-2 py-1 rounded-lg inline-block min-w-[50px] shadow-sm",
+                                                row.points > 0 ? "bg-success hover:bg-success/90 text-success-foreground" : "bg-zinc-200 text-zinc-500 dark:bg-zinc-800"
                                             )}>
                                                 {formatPts(row.points)}
                                             </span>

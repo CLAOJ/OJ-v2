@@ -100,7 +100,7 @@ export default function OrganizationsListPage() {
                         <input
                             type="text"
                             placeholder={t('searchPlaceholder')}
-                            className="w-full h-9 bg-muted/30 border border-transparent rounded-md pl-12 pr-4 text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:bg-background focus:border-muted-foreground/10 transition-all outline-none"
+                            className="w-full h-11 sm:h-9 bg-muted/30 border border-transparent rounded-md pl-12 pr-4 text-base sm:text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:bg-background focus:border-muted-foreground/10 transition-all outline-none"
                             value={search}
                             onChange={(e) => { setSearch(e.target.value); setPage(1); }}
                         />
@@ -150,7 +150,7 @@ export default function OrganizationsListPage() {
                                     )}
                                     <div className="flex gap-2">
                                         {org.is_open && (
-                                            <div className="px-3 py-1.5 rounded-xl bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
+                                            <div className="px-3 py-1.5 rounded-xl bg-success/10 text-success border border-success/20">
                                                 <span className="text-xs font-medium ">{t('open')}</span>
                                             </div>
                                         )}

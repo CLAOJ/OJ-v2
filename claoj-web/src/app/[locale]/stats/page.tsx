@@ -67,7 +67,7 @@ export default function StatsPage() {
     return (
       <div className="container mx-auto px-4 py-8">
         <div className="flex items-center justify-center h-64">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
         </div>
       </div>
     );
@@ -107,7 +107,7 @@ export default function StatsPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
         {/* Submission Stats by Result */}
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
+        <div className="bg-card rounded-lg shadow p-6">
           <h2 className="text-xl font-semibold mb-4">
             {t('stats.submissions_by_result')}
           </h2>
@@ -122,7 +122,7 @@ export default function StatsPage() {
         </div>
 
         {/* Language Stats */}
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
+        <div className="bg-card rounded-lg shadow p-6">
           <h2 className="text-xl font-semibold mb-4">
             {t('stats.submissions_by_language')}
           </h2>
@@ -132,7 +132,7 @@ export default function StatsPage() {
                 <span>{stat.language}</span>
                 <div className="text-right">
                   <div className="font-semibold">{stat.count.toLocaleString()}</div>
-                  <div className="text-sm text-gray-500">
+                  <div className="text-sm text-muted-foreground">
                     {t('stats.ac_rate_percent', { rate: stat.ac_rate.toFixed(1) })}
                   </div>
                 </div>
@@ -142,7 +142,7 @@ export default function StatsPage() {
         </div>
 
         {/* User Stats */}
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
+        <div className="bg-card rounded-lg shadow p-6">
           <h2 className="text-xl font-semibold mb-4">
             {t('stats.user_statistics')}
           </h2>
@@ -167,7 +167,7 @@ export default function StatsPage() {
         </div>
 
         {/* Judge Stats */}
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
+        <div className="bg-card rounded-lg shadow p-6">
           <h2 className="text-xl font-semibold mb-4">
             {t('stats.judge_queue')}
           </h2>
@@ -184,17 +184,17 @@ export default function StatsPage() {
             {judgeStats?.judges.map((judge) => (
               <div
                 key={judge.name}
-                className="flex justify-between items-center p-2 bg-gray-50 dark:bg-gray-700 rounded"
+                className="flex justify-between items-center p-2 bg-muted rounded"
               >
                 <div className="flex items-center gap-2">
                   <div
                     className={`w-3 h-3 rounded-full ${
-                      judge.online ? 'bg-green-500' : 'bg-gray-400'
+                      judge.online ? 'bg-success' : 'bg-muted-foreground'
                     }`}
                   />
                   <span className="font-mono">{judge.name}</span>
                 </div>
-                <div className="text-sm text-gray-500">
+                <div className="text-sm text-muted-foreground">
                   {t('stats.judge_load_percent', { load: judge.load })}
                 </div>
               </div>
@@ -208,9 +208,9 @@ export default function StatsPage() {
 
 function StatCard({ label, value }: { label: string; value: string | number }) {
   return (
-    <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-4 text-center">
-      <div className="text-2xl font-bold text-blue-600 mb-1">{value}</div>
-      <div className="text-sm text-gray-600 dark:text-gray-400">{label}</div>
+    <div className="bg-card rounded-lg shadow p-4 text-center">
+      <div className="text-2xl font-bold text-primary mb-1">{value}</div>
+      <div className="text-sm text-muted-foreground">{label}</div>
     </div>
   );
 }
@@ -218,7 +218,7 @@ function StatCard({ label, value }: { label: string; value: string | number }) {
 function UserStatRow({ label, value }: { label: string; value: string | number }) {
   return (
     <div className="flex justify-between items-center">
-      <span className="text-gray-600 dark:text-gray-400">{label}</span>
+      <span className="text-muted-foreground">{label}</span>
       <span className="font-semibold">{value}</span>
     </div>
   );

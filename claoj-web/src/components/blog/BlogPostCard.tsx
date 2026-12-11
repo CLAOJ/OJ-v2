@@ -20,7 +20,7 @@ export default function BlogPostCard({ post }: { post: BlogPost }) {
                 <div className="flex-1">
                     <div className="flex items-center gap-2 mb-3">
                         {post.sticky && (
-                            <Badge className="text-xs font-medium bg-amber-500/10 text-amber-500 border-amber-500/20">
+                            <Badge className="text-xs font-medium bg-warning/10 text-amber-500 border-warning/20">
                                 {t('sticky')}
                             </Badge>
                         )}

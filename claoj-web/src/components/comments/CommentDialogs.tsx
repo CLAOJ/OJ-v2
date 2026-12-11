@@ -98,7 +98,7 @@ function EditCommentDialog({ editingComment, onEditCancel, onEditSubmit, isEditi
                     onChange={(e) => setReason(e.target.value)}
                     placeholder={t('editReason')}
                     aria-label={t('editReason')}
-                    className="w-full h-10 px-3 rounded-md border bg-background text-sm outline-none focus:ring-2 focus:ring-primary/20"
+                    className="w-full h-10 px-3 rounded-md border bg-background text-base sm:text-sm outline-none focus:ring-2 focus:ring-primary/20"
                     onKeyDown={(e) => e.key === 'Enter' && submit()}
                 />
                 <DialogFooter>

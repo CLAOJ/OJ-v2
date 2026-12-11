@@ -129,7 +129,7 @@ export default function CommentNode({
                             className={cn(
                                 "flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded transition-colors",
                                 voteDirection === 1
-                                    ? "bg-green-500/10 text-green-500"
+                                    ? "bg-success/10 text-success"
                                     : "text-muted-foreground hover:text-primary hover:bg-primary/5"
                             )}
                         >

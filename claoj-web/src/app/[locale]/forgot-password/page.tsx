@@ -65,8 +65,8 @@ export default function ForgotPasswordPage() {
                     animate={{ opacity: 1, y: 0 }}
                     className="w-full max-w-md space-y-4 p-5 rounded-md border bg-card text-center"
                 >
-                    <div className="mx-auto w-20 h-20 rounded-full bg-emerald-500/10 flex items-center justify-center">
-                        <CheckCircle size={40} className="text-emerald-500" />
+                    <div className="mx-auto w-20 h-20 rounded-full bg-success/10 flex items-center justify-center">
+                        <CheckCircle size={40} className="text-success" />
                     </div>
                     <h2 className="text-2xl font-semibold">{t('resetEmailSentTitle')}</h2>
                     <p className="text-muted-foreground">
@@ -112,15 +112,17 @@ export default function ForgotPasswordPage() {
                     )}
 
                     <div className="space-y-2">
-                        <label className="text-sm font-medium">{t('email')}</label>
+                        <label htmlFor="forgot-password-email" className="text-sm font-medium">{t('email')}</label>
                         <div className="relative">
                             <Mail className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
                             <input
                                 {...register('email')}
+                                id="forgot-password-email"
+                                autoComplete="email"
                                 type="email"
                                 placeholder="you@example.com"
                                 className={cn(
-                                    "flex h-12 w-full rounded-xl border border-input bg-background px-10 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 transition-all",
+                                    "flex h-12 w-full rounded-xl border border-input bg-background px-10 py-2 text-base sm:text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 transition-all",
                                     errors.email && "border-destructive focus-visible:ring-destructive/20"
                                 )}
                             />

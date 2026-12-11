@@ -163,8 +163,8 @@ export default function ContestCalendarPage() {
                                         {dayContests.slice(0, 3).map(contest => {
                                             const status = getContestStatus(contest);
                                             const statusColors = {
-                                                ongoing: 'bg-emerald-500/10 text-emerald-600 border-emerald-200',
-                                                upcoming: 'bg-blue-500/10 text-blue-600 border-blue-200',
+                                                ongoing: 'bg-success/10 text-success border-success/30',
+                                                upcoming: 'bg-primary/10 text-primary border-primary/30',
                                                 past: 'bg-muted text-muted-foreground border-muted'
                                             };
 
@@ -225,12 +225,12 @@ export default function ContestCalendarPage() {
                     const statusConfig = {
                         ongoing: {
                             label: t('statusOngoing'),
-                            color: 'bg-emerald-700 text-white',
+                            color: 'bg-success text-success-foreground',
                             icon: Zap
                         },
                         upcoming: {
                             label: t('statusUpcoming'),
-                            color: 'bg-blue-500 text-white',
+                            color: 'bg-primary text-primary-foreground',
                             icon: Clock
                         },
                         past: {
@@ -374,11 +374,11 @@ export default function ContestCalendarPage() {
                 <h3 className="text-sm font-semibold mb-3">{t('legend')}</h3>
                 <div className="flex flex-wrap gap-4">
                     <div className="flex items-center gap-2">
-                        <div className="w-4 h-4 rounded bg-emerald-500/10 border border-emerald-200" />
+                        <div className="w-4 h-4 rounded bg-success/10 border border-success/30" />
                         <span className="text-sm text-muted-foreground">{t('statusOngoing')}</span>
                     </div>
                     <div className="flex items-center gap-2">
-                        <div className="w-4 h-4 rounded bg-blue-500/10 border border-blue-200" />
+                        <div className="w-4 h-4 rounded bg-primary/10 border border-primary/30" />
                         <span className="text-sm text-muted-foreground">{t('statusUpcoming')}</span>
                     </div>
                     <div className="flex items-center gap-2">

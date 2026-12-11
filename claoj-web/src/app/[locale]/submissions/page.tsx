@@ -193,7 +193,7 @@ export default function SubmissionListPage() {
         setPage(1);
     };
 
-        const filterSelectClass = 'w-full h-12 bg-muted/30 border border-transparent rounded-md px-4 text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:bg-background focus:border-muted-foreground/10 transition-all outline-none cursor-pointer';
+        const filterSelectClass = 'w-full h-12 bg-muted/30 border border-transparent rounded-md px-4 text-base sm:text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:bg-background focus:border-muted-foreground/10 transition-all outline-none cursor-pointer';
 
     return (
         <div className="max-w-7xl mx-auto space-y-4 mt-4 pb-20">
@@ -243,7 +243,7 @@ export default function SubmissionListPage() {
                         <input
                             type="text"
                             placeholder={t('searchUserPlaceholder')}
-                            className="w-full h-12 bg-muted/30 border border-transparent rounded-md pl-12 pr-4 text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:bg-background focus:border-muted-foreground/10 transition-all outline-none"
+                            className="w-full h-12 bg-muted/30 border border-transparent rounded-md pl-12 pr-4 text-base sm:text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:bg-background focus:border-muted-foreground/10 transition-all outline-none"
                             value={userFilter}
                             onChange={(e) => { setUserFilter(e.target.value); setPage(1); }}
                         />
@@ -257,7 +257,7 @@ export default function SubmissionListPage() {
                         <input
                             type="text"
                             placeholder={t('problemCodePlaceholder')}
-                            className="w-full h-12 bg-muted/30 border border-transparent rounded-md pl-12 pr-4 text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:bg-background focus:border-muted-foreground/10 transition-all outline-none"
+                            className="w-full h-12 bg-muted/30 border border-transparent rounded-md pl-12 pr-4 text-base sm:text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:bg-background focus:border-muted-foreground/10 transition-all outline-none"
                             value={problemFilter}
                             onChange={(e) => { setProblemFilter(e.target.value); setPage(1); }}
                         />
@@ -269,7 +269,7 @@ export default function SubmissionListPage() {
                     <div className="relative">
                         <Building2 className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground/40" size={16} />
                         <select
-                            className="w-full h-12 bg-muted/30 border border-transparent rounded-md pl-12 pr-4 text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:bg-background focus:border-muted-foreground/10 transition-all outline-none cursor-pointer"
+                            className="w-full h-12 bg-muted/30 border border-transparent rounded-md pl-12 pr-4 text-base sm:text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:bg-background focus:border-muted-foreground/10 transition-all outline-none cursor-pointer"
                             value={orgFilter}
                             onChange={(e) => { setOrgFilter(e.target.value); setPage(1); }}
                         >

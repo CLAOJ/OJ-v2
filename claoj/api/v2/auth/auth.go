@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"log"
 	"net/http"
 	"time"
 
@@ -263,6 +264,23 @@ func Refresh(c *gin.Context) {
 
 	if entry.ExpiresAt.Before(time.Now()) {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "refresh token has expired"})
+		return
+	}
+
+	// The session is only as good as the account behind it. The access-token
+	// middleware refuses an inactive user, so without this check a deactivated,
+	// banned or self-deleted account whose refresh token is still inside its
+	// lifetime would rotate forever. Fail closed with 401 and no rotation, so a
+	// client that refreshes on 401 stops instead of getting a working session
+	// back. Only is_active is read - the password hash has no business here.
+	var account models.AuthUser
+	if err := db.DB.Select("id, is_active").Where("id = ?", claims.UserID).First(&account).Error; err != nil {
+		log.Printf("refresh: account %d lookup failed: %v", claims.UserID, err)
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid or expired refresh token"})
+		return
+	}
+	if !account.IsActive {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "account is not active"})
 		return
 	}
 

@@ -90,7 +90,7 @@ function NameStylesEditor({ data }: { data: NameStylesData }) {
                                             value={r.color || '#000000'}
                                             aria-label={t('color')}
                                             onChange={e => update(i, { color: e.target.value })}
-                                            className={`h-9 w-10 cursor-pointer rounded border bg-transparent ${r.color ? '' : 'opacity-25'}`}
+                                            className={`h-11 sm:h-9 w-10 cursor-pointer rounded border bg-transparent ${r.color ? '' : 'opacity-25'}`}
                                         />
                                         {r.color ? (
                                             <button type="button" onClick={() => update(i, { color: '' })} className="text-xs text-muted-foreground hover:underline">

@@ -178,7 +178,7 @@ export function MarkdownEditor({ value, onChange, placeholder, rows = 6, autoFoc
                     rows={rows}
                     autoFocus={autoFocus}
                     placeholder={placeholder}
-                    className="block w-full resize-y bg-transparent px-4 py-3 text-sm leading-relaxed outline-none"
+                    className="block w-full resize-y bg-transparent px-4 py-3 text-base sm:text-sm leading-relaxed outline-none"
                 />
             ) : (
                 <div className="px-4 py-3 overflow-x-auto" style={{ minHeight: `${rows * 1.6 + 1.5}rem` }}>

@@ -128,6 +128,10 @@ func Register(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, apiUserError("invalid username: must be 1-30 chars, alphanumeric or underscore"))
 		return
 	}
+	if auth.IsReservedUsername(req.Username) {
+		c.JSON(http.StatusBadRequest, apiUserError("invalid username: deleted_<number> names are reserved"))
+		return
+	}
 
 	// 2. Validate Password Strength
 	if err := validatePasswordStrength(req.Password); err != nil {

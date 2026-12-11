@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/CLAOJ/claoj/auth"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/CLAOJ/claoj/restriction"
@@ -155,6 +156,9 @@ func (s *UserService) UpdateUser(req UpdateUserRequest) error {
 	// changed.
 	userUpdates := make(map[string]interface{})
 	if req.Username != nil && *req.Username != profile.User.Username {
+		if auth.IsReservedUsername(*req.Username) {
+			return ErrUsernameReserved
+		}
 		var count int64
 		if err := db.DB.Model(&models.AuthUser{}).
 			Where("username = ? AND id <> ?", *req.Username, profile.UserID).

@@ -33,7 +33,7 @@ export default function EmailChangeConfirmContent({ token }: { token: string }) 
     return (
         <div className="max-w-lg mx-auto mt-16 p-8 rounded-md border bg-card shadow-sm text-center space-y-4">
             {state === 'loading' && <Loader2 size={32} className="mx-auto animate-spin text-primary" />}
-            {state === 'done' && <CheckCircle size={32} className="mx-auto text-emerald-500" />}
+            {state === 'done' && <CheckCircle size={32} className="mx-auto text-success" />}
             {state === 'failed' && <XCircle size={32} className="mx-auto text-destructive" />}
 
             <h1 className="text-xl font-semibold">

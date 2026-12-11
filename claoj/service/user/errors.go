@@ -12,4 +12,7 @@ var (
 	ErrNotBanned     = errors.New("user: user is not banned")
 	ErrUsernameTaken = errors.New("user: username already taken")
 	ErrEmailTaken    = errors.New("user: email already taken")
+	// ErrUsernameReserved: "deleted_<number>" is the namespace self-service
+	// account deletion writes, so a live account may not be renamed into it.
+	ErrUsernameReserved = errors.New("user: username is reserved")
 )

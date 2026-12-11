@@ -78,7 +78,7 @@ export function SettingsSection({ settings, register }: SettingsSectionProps) {
                 <input
                     id="pdf-url"
                     type="url"
-                    className="w-full px-3 py-2 rounded-lg bg-card border focus:ring-2 focus:ring-primary/20 outline-none"
+                    className="w-full px-3 py-2 rounded-lg bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
                     placeholder="https://example.com/problem.pdf"
                     {...register('pdf_url')}
                     value={settings.pdf_url || ''}

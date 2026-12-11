@@ -47,7 +47,7 @@ export function RegisterButton({ contestKey, registered, size = 'md' }: {
                 'flex items-center font-medium transition-all disabled:opacity-50',
                 sm ? 'gap-1 px-4 py-1.5 rounded-lg text-xs' : 'gap-3 px-4 h-10 rounded-md',
                 registered
-                    ? 'border border-emerald-500/40 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10'
+                    ? 'border border-success/40 text-success hover:bg-success/10'
                     : 'bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm'
             )}
         >

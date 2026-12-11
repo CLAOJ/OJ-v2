@@ -39,7 +39,7 @@ export function PublishingSection({
     onTestcaseModeChange
 }: PublishingSectionProps) {
     const t = useTranslations('Admin.problemForm');
-    const fieldClass = 'w-full px-3 py-2 rounded-lg bg-card border focus:ring-2 focus:ring-primary/20 outline-none';
+    const fieldClass = 'w-full px-3 py-2 rounded-lg bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base';
 
     return (
         <div className="bg-card rounded-md border p-6 space-y-4">

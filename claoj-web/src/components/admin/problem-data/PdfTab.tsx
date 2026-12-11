@@ -94,7 +94,7 @@ export function PdfTab({ code }: PdfTabProps) {
                                 href={`/api/problem/${code}/pdf`}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors inline-flex items-center gap-2"
+                                className="px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors inline-flex items-center gap-2"
                             >
                                 <Eye size={16} />
                                 {t('pdfView')}
@@ -122,12 +122,12 @@ export function PdfTab({ code }: PdfTabProps) {
                                 type="file"
                                 accept=".pdf"
                                 onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
-                                className="block w-full text-sm text-muted-foreground file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-primary/10 file:text-primary hover:file:bg-primary/20"
+                                className="block w-full text-base sm:text-sm text-muted-foreground file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-primary/10 file:text-primary hover:file:bg-primary/20"
                             />
                             <button
                                 onClick={handleUpload}
                                 disabled={!selectedFile || isUploading}
-                                className="px-6 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors disabled:opacity-50 inline-flex items-center gap-2"
+                                className="px-6 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors disabled:opacity-50 inline-flex items-center gap-2"
                             >
                                 {isUploading ? (
                                     <Loader2 size={16} className="animate-spin" />

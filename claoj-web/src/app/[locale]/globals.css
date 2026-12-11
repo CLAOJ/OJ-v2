@@ -15,18 +15,6 @@
 
 @layer base {
   :root {
-    /* Primary colors from original dark theme */
-    --color-primary-0: 200 13% 13%;    /* #1c2429 */
-    --color-primary-5: 195 19% 19%;    /* #263238 - navbar, light background */
-    --color-primary-10: 195 19% 23%;   /* #304047 - background */
-    --color-primary-25: 195 19% 28%;   /* #3b4d56 - border */
-    --color-primary-33: 0 0% 33%;      /* #555 - widget */
-    --color-primary-50: 197 24% 43%;   /* #546e7a */
-    --color-primary-60: 198 23% 54%;   /* #78909c */
-    --color-primary-75: 200 23% 63%;   /* #90a4ae - widget */
-    --color-primary-90: 198 25% 73%;   /* #b0bec5 */
-    --color-primary-100: 200 26% 83%;  /* #cfd8dc */
-
     /* Link colors */
     --color-link-50: 174 100% 29%;     /* #009688 - default title */
     --color-link-75: 199 89% 48%;      /* #039be5 - default */
@@ -68,7 +56,14 @@
     --destructive: 0 70% 50%;
     --destructive-foreground: 210 40% 98%;
     --success: 151 82% 68%;            /* #69f0ae - score_ac (dark) */
+    --success-foreground: 195 19% 13%; /* dark ink on the bright green fill */
     --warning: 34 100% 50%;            /* #ff8f00 - link200 (dark) */
+    --warning-foreground: 195 19% 13%; /* dark ink on the orange fill */
+
+    /* Code chrome (editor + source/diff viewers). v1 renders these on the same
+       near-black surface in both themes, so the value does not change with the
+       theme; keep it a token so the chrome can be retinted in one place. */
+    --code-bg: #1e1e1e;
 
     --border: 195 19% 28%;             /* #3b4d56 */
     --input: 195 19% 23%;
@@ -101,10 +96,15 @@
     --destructive: 0 66% 47%;          /* #c62828 - announcement_red */
     --destructive-foreground: 0 0% 100%;
     --success: 123 41% 39%;            /* #388e3c - score_ac */
+    --success-foreground: 0 0% 100%;   /* white on the dark green fill */
     --warning: 38 100% 50%;            /* #ffa000 - link200 */
+    --warning-foreground: 0 0% 13%;    /* #212121 reads on #ffa000, white does not */
     --border: 210 6% 80%;              /* #c8ccd0 - primary25 */
     --input: 210 6% 80%;
     --ring: 174 100% 29%;
+
+    /* Same near-black editor chrome as the dark theme (see :root). */
+    --code-bg: #1e1e1e;
 
     --sidebox-bg: #fff;
     --sidebox-header-bg: #f5f5f5;
@@ -147,7 +147,11 @@
   --color-destructive-foreground: hsl(var(--destructive-foreground));
 
   --color-success: hsl(var(--success));
+  --color-success-foreground: hsl(var(--success-foreground));
   --color-warning: hsl(var(--warning));
+  --color-warning-foreground: hsl(var(--warning-foreground));
+
+  --color-code-bg: var(--code-bg);
 
   --color-muted: hsl(var(--muted));
   --color-muted-foreground: hsl(var(--muted-foreground));

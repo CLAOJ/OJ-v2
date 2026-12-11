@@ -78,14 +78,14 @@ export default function Comments({ page, problemName, contextType }: CommentsPro
             <div className={cn(
                 "p-4 rounded-md border flex items-start gap-3",
                 commentType === 'editorial'
-                    ? "bg-emerald-50/50 border-emerald-200 dark:bg-emerald-900/20 dark:border-emerald-800"
-                    : "bg-blue-50/50 border-blue-200 dark:bg-blue-900/20 dark:border-blue-800"
+                    ? "bg-success/10 border-success/30"
+                    : "bg-primary/10 border-primary/30"
             )}>
                 <div className={cn(
                     "p-2 rounded-lg",
                     commentType === 'editorial'
-                        ? "bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400"
-                        : "bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400"
+                        ? "bg-success/20 text-success"
+                        : "bg-primary/20 text-primary"
                 )}>
                     {commentType === 'editorial' ? <BookOpen size={18} /> : <FileText size={18} />}
                 </div>

@@ -52,7 +52,7 @@ const EMPTY_FORM: OrgForm = {
     admins: [],
 };
 
-const inputClass = 'w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none';
+const inputClass = 'w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base';
 
 export default function OrganizationEditModal({ organizationId, onClose }: OrganizationEditModalProps) {
     const t = useTranslations('Admin');
@@ -233,7 +233,7 @@ function OrganizationForm({ organizationId, detail, onClose }: OrganizationFormP
                         {t('organizations.aboutLabel')}
                     </label>
                     <textarea
-                        className={`${inputClass} min-h-[100px] text-sm`}
+                        className={`${inputClass} min-h-[100px] text-base sm:text-sm`}
                         value={form.about}
                         onChange={(e) => setForm({ ...form, about: e.target.value })}
                     />
@@ -375,7 +375,7 @@ function OrganizationForm({ organizationId, detail, onClose }: OrganizationFormP
                         type="button"
                         onClick={() => saveMutation.mutate()}
                         disabled={saveMutation.isPending || !isValid}
-                        className="px-4 py-2 rounded-xl bg-primary text-white hover:bg-primary/90 transition-colors flex items-center gap-2 font-medium disabled:opacity-50"
+                        className="px-4 py-2 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 transition-colors flex items-center gap-2 font-medium disabled:opacity-50"
                     >
                         <Edit size={18} />
                         {saveMutation.isPending

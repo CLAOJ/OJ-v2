@@ -66,13 +66,15 @@ export function PasswordChangeForm() {
 
                 <div className="grid grid-cols-1 gap-6">
                     <div className="space-y-2">
-                        <label className="text-sm font-medium">{t('oldPassword')}</label>
+                        <label htmlFor="password-current" className="text-sm font-medium">{t('oldPassword')}</label>
                         <div className="relative">
                             <Lock className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
                             <input
                                 {...register('current_password')}
+                                id="password-current"
+                                autoComplete="current-password"
                                 type="password"
-                                className="flex h-12 w-full rounded-xl border border-input bg-background px-10 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 transition-all font-medium"
+                                className="flex h-12 w-full rounded-xl border border-input bg-background px-10 py-2 text-base sm:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 transition-all font-medium"
                             />
                         </div>
                         {errors.current_password && (
@@ -81,13 +83,15 @@ export function PasswordChangeForm() {
                     </div>
 
                     <div className="space-y-2">
-                        <label className="text-sm font-medium">{t('newPassword')}</label>
+                        <label htmlFor="password-new" className="text-sm font-medium">{t('newPassword')}</label>
                         <div className="relative">
                             <Key className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
                             <input
                                 {...register('new_password')}
+                                id="password-new"
+                                autoComplete="new-password"
                                 type="password"
-                                className="flex h-12 w-full rounded-xl border border-input bg-background px-10 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 transition-all font-medium"
+                                className="flex h-12 w-full rounded-xl border border-input bg-background px-10 py-2 text-base sm:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 transition-all font-medium"
                             />
                         </div>
                         {errors.new_password && (
@@ -96,13 +100,15 @@ export function PasswordChangeForm() {
                     </div>
 
                     <div className="space-y-2">
-                        <label className="text-sm font-medium">{t('confirmNewPassword')}</label>
+                        <label htmlFor="password-confirm" className="text-sm font-medium">{t('confirmNewPassword')}</label>
                         <div className="relative">
                             <Key className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
                             <input
                                 {...register('confirm_password')}
+                                id="password-confirm"
+                                autoComplete="new-password"
                                 type="password"
-                                className="flex h-12 w-full rounded-xl border border-input bg-background px-10 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 transition-all font-medium"
+                                className="flex h-12 w-full rounded-xl border border-input bg-background px-10 py-2 text-base sm:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 transition-all font-medium"
                             />
                         </div>
                         {errors.confirm_password && (
@@ -116,7 +122,7 @@ export function PasswordChangeForm() {
                 <motion.div
                     initial={{ opacity: 0, height: 0 }}
                     animate={{ opacity: 1, height: 'auto' }}
-                    className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-500 text-sm flex items-center gap-3 font-medium"
+                    className="p-4 rounded-xl bg-success/10 border border-success/20 text-success text-sm flex items-center gap-3 font-medium"
                 >
                     <CheckCircle size={18} />
                     {t('passwordChangeSuccess')}

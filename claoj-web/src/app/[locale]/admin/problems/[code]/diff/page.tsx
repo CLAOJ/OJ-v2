@@ -60,13 +60,13 @@ export default function ProblemDiffMatrixPage() {
                         value={userFilter}
                         onChange={(e) => { setUserFilter(e.target.value); setSelected([]); }}
                         placeholder={t('problems.diffUserPlaceholder')}
-                        className="h-10 w-56 rounded-xl border bg-background pl-9 pr-3 text-sm outline-none focus:ring-2 focus:ring-primary/20"
+                        className="h-10 w-56 rounded-xl border bg-background pl-9 pr-3 text-base sm:text-sm outline-none focus:ring-2 focus:ring-primary/20"
                     />
                 </div>
                 {diffUrl ? (
                     <Link
                         href={diffUrl}
-                        className="px-4 py-2 rounded-xl bg-primary text-white hover:bg-primary/90 transition-colors flex items-center gap-2 font-medium"
+                        className="px-4 py-2 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 transition-colors flex items-center gap-2 font-medium"
                     >
                         <GitCompare size={18} />
                         {t('problems.diffCompare')}

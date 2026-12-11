@@ -48,7 +48,7 @@ export default function ResetPasswordPage() {
         }
     };
 
-    const inputClass = "flex h-12 w-full rounded-xl border border-input bg-background px-10 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 transition-all";
+    const inputClass = "flex h-12 w-full rounded-xl border border-input bg-background px-10 py-2 text-base sm:text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 transition-all";
 
     if (success) {
         return (
@@ -58,8 +58,8 @@ export default function ResetPasswordPage() {
                     animate={{ opacity: 1, y: 0 }}
                     className="w-full max-w-md space-y-4 p-5 rounded-md border bg-card text-center"
                 >
-                    <div className="mx-auto w-20 h-20 rounded-full bg-emerald-500/10 flex items-center justify-center">
-                        <CheckCircle size={40} className="text-emerald-500" />
+                    <div className="mx-auto w-20 h-20 rounded-full bg-success/10 flex items-center justify-center">
+                        <CheckCircle size={40} className="text-success" />
                     </div>
                     <h2 className="text-2xl font-semibold">{t('passwordResetDoneTitle')}</h2>
                     <p className="text-muted-foreground">{t('passwordResetDoneDesc')}</p>

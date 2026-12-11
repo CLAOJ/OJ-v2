@@ -89,14 +89,14 @@ export default function AdminContestPage() {
                         <input
                             type="text"
                             placeholder={t('contests.searchPlaceholder')}
-                            className="w-full h-10 pl-10 pr-4 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none"
+                            className="w-full h-10 pl-10 pr-4 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
                             value={filters.search ?? ''}
                             onChange={(e) => setFilters({ search: e.target.value })}
                         />
                     </div>
                     <select
                         aria-label={t('contests.statusFilter')}
-                        className="h-10 px-3 rounded-xl bg-card border"
+                        className="h-10 px-3 rounded-xl bg-card border max-sm:text-base"
                         value={filters.status ?? ''}
                         onChange={(e) => setFilters({ status: e.target.value })}
                     >
@@ -115,7 +115,7 @@ export default function AdminContestPage() {
                         </Link>
                         <Link
                             href="/admin/contests/create"
-                            className="px-4 py-2 rounded-xl bg-primary text-white hover:bg-primary/90 transition-colors flex items-center gap-2 font-medium"
+                            className="px-4 py-2 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 transition-colors flex items-center gap-2 font-medium"
                         >
                             <Play size={18} />
                             {t('common.create')}

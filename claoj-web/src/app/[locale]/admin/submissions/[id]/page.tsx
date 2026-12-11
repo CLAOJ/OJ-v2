@@ -32,7 +32,7 @@ import {
 
 const STATUS_CODES = ['QU', 'P', 'G', 'D', 'IE', 'CE', 'AB'];
 const RESULT_CODES = VERDICT_CODES;
-const field = 'h-9 px-3 rounded-md border bg-card text-sm focus:outline-none focus:ring-2 focus:ring-ring/40';
+const field = 'h-11 sm:h-9 px-3 rounded-md border bg-card text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-ring/40';
 
 export default function AdminSubmissionDetailPage() {
     const t = useTranslations('Admin');
@@ -311,7 +311,7 @@ export default function AdminSubmissionDetailPage() {
                     {t('submissionDetail.error')}
                     <textarea
                         rows={4}
-                        className="w-full rounded-md border bg-background p-3 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-ring/40"
+                        className="w-full rounded-md border bg-background p-3 text-base sm:text-sm font-mono focus:outline-none focus:ring-2 focus:ring-ring/40"
                         value={values.error}
                         onChange={e => set('error', e.target.value)}
                     />
@@ -321,7 +321,7 @@ export default function AdminSubmissionDetailPage() {
                     {t('submissionDetail.source')}
                     <textarea
                         rows={14}
-                        className="w-full rounded-md border bg-background p-3 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-ring/40"
+                        className="w-full rounded-md border bg-background p-3 text-base sm:text-sm font-mono focus:outline-none focus:ring-2 focus:ring-ring/40"
                         value={values.source}
                         onChange={e => set('source', e.target.value)}
                     />

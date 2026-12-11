@@ -75,7 +75,7 @@ export default function SubmissionDiffViewer({
     if (error) {
         return (
             <div className="p-4 text-center space-y-4">
-                <AlertCircle size={48} className="mx-auto text-red-500" />
+                <AlertCircle size={48} className="mx-auto text-destructive" />
                 <h3 className="text-lg font-semibold">{t('diffLoadFailed')}</h3>
                 <p className="text-muted-foreground">
                     {(error as Error).message || t('diffCompareFailed')}

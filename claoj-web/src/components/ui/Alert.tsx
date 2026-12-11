@@ -10,12 +10,16 @@ const alertVariants = cva(
                 default: "bg-background text-foreground",
                 destructive:
                     "border-destructive/50 text-destructive dark:border-destructive [&>svg]:text-destructive",
+                // Border, tinted background and icon carry the token; the *text*
+                // stays on --foreground, because the light success (#388e3c, 3.66:1
+                // on a 10% tint) and warning (#ffa000, ~2:1) shades are too faint
+                // for normal-size body text in either mode.
                 success:
-                    "border-emerald-500/50 text-emerald-500 dark:border-emerald-500 [&>svg]:text-emerald-500",
+                    "bg-success/10 border-success/50 text-foreground dark:border-success [&>svg]:text-success",
                 warning:
-                    "border-amber-500/50 text-amber-500 dark:border-amber-500 [&>svg]:text-amber-500",
+                    "bg-warning/10 border-warning/50 text-foreground dark:border-warning [&>svg]:text-warning",
                 info:
-                    "border-blue-500/50 text-blue-500 dark:border-blue-500 [&>svg]:text-blue-500",
+                    "border-primary/50 text-primary dark:border-primary [&>svg]:text-primary",
             },
         },
         defaultVariants: {

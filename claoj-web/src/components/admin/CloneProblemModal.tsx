@@ -73,7 +73,7 @@ export function CloneProblemModal({ open, onOpenChange, problemCode, problemName
                                     value={newCode}
                                     onChange={(e) => setNewCode(e.target.value)}
                                     placeholder={t('problems.newCodePlaceholder')}
-                                    className="w-full px-4 py-2 rounded-lg bg-card border focus:ring-2 focus:ring-primary/20 outline-none"
+                                    className="w-full px-4 py-2 rounded-lg bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
                                     required
                                 />
                             </div>
@@ -85,7 +85,7 @@ export function CloneProblemModal({ open, onOpenChange, problemCode, problemName
                                     value={newName}
                                     onChange={(e) => setNewName(e.target.value)}
                                     placeholder={t('problems.newNamePlaceholder')}
-                                    className="w-full px-4 py-2 rounded-lg bg-card border focus:ring-2 focus:ring-primary/20 outline-none"
+                                    className="w-full px-4 py-2 rounded-lg bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
                                     required
                                 />
                             </div>

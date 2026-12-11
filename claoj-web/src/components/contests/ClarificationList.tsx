@@ -101,7 +101,7 @@ export function ContestClarificationList({ contestKey, canCreate, isAdmin, onCla
                 <div className="flex justify-end">
                     <button
                         onClick={() => setShowCreateForm(!showCreateForm)}
-                        className="px-4 py-2 rounded-xl bg-primary text-white hover:bg-primary/90 transition-colors flex items-center gap-2"
+                        className="px-4 py-2 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 transition-colors flex items-center gap-2"
                     >
                         <MessageSquarePlus size={18} />
                         {t('ask_clarification')}
@@ -113,7 +113,7 @@ export function ContestClarificationList({ contestKey, canCreate, isAdmin, onCla
                 <div className="bg-card border rounded-xl p-4 space-y-3">
                     <h3 className="font-bold">{t('new_clarification_question')}</h3>
                     <textarea
-                        className="w-full p-3 rounded-xl bg-muted border min-h-[100px] focus:ring-2 focus:ring-primary/20 outline-none resize-none"
+                        className="w-full p-3 rounded-xl bg-muted border min-h-[100px] focus:ring-2 focus:ring-primary/20 outline-none resize-none max-sm:text-base"
                         placeholder={t('clarification_question_placeholder')}
                         value={newQuestion}
                         onChange={(e) => setNewQuestion(e.target.value)}
@@ -132,7 +132,7 @@ export function ContestClarificationList({ contestKey, canCreate, isAdmin, onCla
                         <button
                             onClick={handleCreate}
                             disabled={!newQuestion.trim() || createMutation.isPending}
-                            className="px-4 py-2 rounded-xl bg-primary text-white hover:bg-primary/90 disabled:opacity-50 transition-colors"
+                            className="px-4 py-2 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition-colors"
                         >
                             {t('submit_question')}
                         </button>
@@ -198,7 +198,7 @@ export function ContestClarificationList({ contestKey, canCreate, isAdmin, onCla
                                                     {t('answer_clarification')}
                                                 </h4>
                                                 <textarea
-                                                    className="w-full p-3 rounded-xl bg-background border min-h-[80px] focus:ring-2 focus:ring-primary/20 outline-none resize-none"
+                                                    className="w-full p-3 rounded-xl bg-background border min-h-[80px] focus:ring-2 focus:ring-primary/20 outline-none resize-none max-sm:text-base"
                                                     placeholder={t('clarification_answer_placeholder')}
                                                     value={answerText}
                                                     onChange={(e) => setAnswerText(e.target.value)}
@@ -219,7 +219,7 @@ export function ContestClarificationList({ contestKey, canCreate, isAdmin, onCla
                                                     <button
                                                         onClick={() => handleAnswer(clarification.id)}
                                                         disabled={!answerText.trim() || answerMutation.isPending}
-                                                        className="px-4 py-2 rounded-xl bg-primary text-white hover:bg-primary/90 disabled:opacity-50 transition-colors flex items-center gap-2"
+                                                        className="px-4 py-2 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition-colors flex items-center gap-2"
                                                     >
                                                         {answerMutation.isPending && <Loader2 size={16} className="animate-spin" />}
                                                         {t('submit_answer')}

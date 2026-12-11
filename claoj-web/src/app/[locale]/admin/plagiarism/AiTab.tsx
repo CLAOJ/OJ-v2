@@ -123,7 +123,7 @@ export default function AiTab({ contestKey, languages, problems }: { contestKey:
                         placeholder={t('moss.ai.filter')}
                         value={filter}
                         onChange={e => setFilter(e.target.value)}
-                        className="w-full sm:w-64 h-8 px-3 rounded-md border bg-card text-sm focus:outline-none focus:ring-2 focus:ring-ring/40"
+                        className="w-full sm:w-64 h-11 sm:h-8 px-3 rounded-md border bg-card text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-ring/40"
                     />
                 </header>
                 <p className="px-4 py-2 text-xs text-warning bg-warning/15 border-b">{t('moss.ai.disclaimer')}</p>
@@ -321,13 +321,13 @@ export default function AiTab({ contestKey, languages, problems }: { contestKey:
                     <div className="space-y-3 px-1">
                         <label className="block text-sm">
                             <span className="text-muted-foreground">{t('moss.ai.colProblem')}</span>
-                            <select value={selected} onChange={e => setProblem(e.target.value)} className="mt-1 w-full h-9 px-2 rounded-md border bg-card text-sm">
+                            <select value={selected} onChange={e => setProblem(e.target.value)} className="mt-1 w-full h-11 sm:h-9 px-2 rounded-md border bg-card text-base sm:text-sm">
                                 {problemCodes.map(c => <option key={c} value={c}>{c}</option>)}
                             </select>
                         </label>
                         <label className="block text-sm">
                             <span className="text-muted-foreground">{t('moss.ai.language')}</span>
-                            <select value={lang} onChange={e => setLang(e.target.value)} className="mt-1 w-full h-9 px-2 rounded-md border bg-card text-sm">
+                            <select value={lang} onChange={e => setLang(e.target.value)} className="mt-1 w-full h-11 sm:h-9 px-2 rounded-md border bg-card text-base sm:text-sm">
                                 {langOptions.map(l => <option key={l} value={l}>{l}</option>)}
                             </select>
                         </label>

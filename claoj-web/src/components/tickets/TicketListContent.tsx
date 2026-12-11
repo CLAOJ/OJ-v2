@@ -119,7 +119,7 @@ export default function TicketListContent({ problem }: { problem?: string } = {}
                         <input
                             type="text"
                             placeholder={t('searchPlaceholder')}
-                            className="w-full h-12 bg-muted/30 border border-transparent rounded-md pl-12 pr-4 text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:bg-background focus:border-muted-foreground/10 transition-all outline-none"
+                            className="w-full h-12 bg-muted/30 border border-transparent rounded-md pl-12 pr-4 text-base sm:text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:bg-background focus:border-muted-foreground/10 transition-all outline-none"
                             value={search}
                             onChange={(e) => { setSearch(e.target.value); setPage(1); }}
                         />
@@ -198,7 +198,7 @@ export default function TicketListContent({ problem }: { problem?: string } = {}
                                         {!ticket.is_open ? (
                                             <CheckCircle2 size={20} className="text-muted-foreground flex-shrink-0" />
                                         ) : (
-                                            <AlertCircle size={20} className="text-amber-500 flex-shrink-0" />
+                                            <AlertCircle size={20} className="text-warning flex-shrink-0" />
                                         )}
                                         <h3 className="text-xl font-semibold tracking-tight group-hover:text-primary transition-colors">
                                             {ticket.title}
@@ -217,7 +217,7 @@ export default function TicketListContent({ problem }: { problem?: string } = {}
                                             {t('closed')}
                                         </Badge>
                                     ) : (
-                                        <Badge className="text-xs font-medium bg-amber-500/10 text-amber-500 border-amber-500/20">
+                                        <Badge className="text-xs font-medium bg-warning/10 text-amber-500 border-warning/20">
                                             {t('open')}
                                         </Badge>
                                     )}

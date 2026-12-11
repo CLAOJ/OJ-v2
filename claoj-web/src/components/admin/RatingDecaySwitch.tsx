@@ -51,7 +51,7 @@ export function RatingDecaySwitch() {
             >
                 <span
                     className={cn(
-                        'absolute top-1 w-4 h-4 rounded-full bg-white shadow transition-transform',
+                        'absolute top-1 w-4 h-4 rounded-full bg-background shadow transition-transform',
                         on ? 'left-6' : 'left-1'
                     )}
                 />

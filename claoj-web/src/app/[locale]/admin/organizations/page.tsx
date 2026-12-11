@@ -56,14 +56,14 @@ export default function AdminOrganizationsPage() {
                         <input
                             type="text"
                             placeholder={t('organizations.searchPlaceholder')}
-                            className="w-full h-10 pl-10 pr-4 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none"
+                            className="w-full h-10 pl-10 pr-4 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
                             value={filters.search ?? ''}
                             onChange={(e) => setFilters({ search: e.target.value })}
                         />
                     </div>
                     <button
                         onClick={() => setModalOrgId(null)}
-                        className="px-4 py-2 rounded-xl bg-primary text-white hover:bg-primary/90 transition-colors flex items-center gap-2 font-medium"
+                        className="px-4 py-2 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 transition-colors flex items-center gap-2 font-medium"
                     >
                         <Plus size={18} /> {t('common.create')}
                     </button>

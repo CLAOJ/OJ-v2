@@ -77,7 +77,7 @@ export default function PdfStatementViewer({ code, variant = 'inline' }: PdfStat
         return (
             <div className="bg-card border rounded-md shadow-sm">
                 <div className="flex flex-col items-center justify-center gap-4 p-4 text-center">
-                    <FileText size={40} className="text-red-500" />
+                    <FileText size={40} className="text-destructive" />
                     <p className="text-sm text-muted-foreground">{t('pdfViewer.error')}</p>
                     <div className="flex items-center gap-2">
                         <a href={downloadUrl} download className="flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-lg font-medium text-sm">

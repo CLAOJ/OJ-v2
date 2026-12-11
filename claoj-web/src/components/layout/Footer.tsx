@@ -102,7 +102,7 @@ export default function Footer() {
                     onClick={() => setExpanded(true)}
                     aria-label={t('supportTitle')}
                     title={t('supportTitle')}
-                    className="fixed bottom-5 right-5 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-primary text-white shadow-lg transition-transform print:hidden"
+                    className="fixed bottom-5 right-5 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg transition-transform print:hidden"
                 >
                     <Heart size={20} className="fill-white" />
                 </button>

@@ -267,7 +267,7 @@ export default function OrganizationManagePage() {
                                                 <button
                                                     onClick={() => handleRequest(request.id, 'approve')}
                                                     disabled={handleRequestMutation.isPending}
-                                                    className="p-2 bg-green-500/10 text-green-500 rounded-lg hover:bg-green-500/20 transition-colors disabled:opacity-50"
+                                                    className="p-2 bg-success/10 text-success rounded-lg hover:bg-success/20 transition-colors disabled:opacity-50"
                                                     title={t('approve')}
                                                 >
                                                     <Check size={18} />
@@ -275,7 +275,7 @@ export default function OrganizationManagePage() {
                                                 <button
                                                     onClick={() => handleRequest(request.id, 'reject')}
                                                     disabled={handleRequestMutation.isPending}
-                                                    className="p-2 bg-red-500/10 text-red-500 rounded-lg hover:bg-red-500/20 transition-colors disabled:opacity-50"
+                                                    className="p-2 bg-destructive/10 text-destructive rounded-lg hover:bg-destructive/20 transition-colors disabled:opacity-50"
                                                     title={t('reject')}
                                                 >
                                                     <X size={18} />
@@ -334,14 +334,14 @@ export default function OrganizationManagePage() {
                                     <button
                                         onClick={() => handleRequest(selectedRequest.id, 'reject')}
                                         disabled={handleRequestMutation.isPending}
-                                        className="px-4 py-2 rounded-xl bg-red-500/10 text-red-500 font-medium hover:bg-red-500/20 transition-colors disabled:opacity-50"
+                                        className="px-4 py-2 rounded-xl bg-destructive/10 text-destructive font-medium hover:bg-destructive/20 transition-colors disabled:opacity-50"
                                     >
                                         {t('reject')}
                                     </button>
                                     <button
                                         onClick={() => handleRequest(selectedRequest.id, 'approve')}
                                         disabled={handleRequestMutation.isPending}
-                                        className="px-4 py-2 rounded-xl bg-green-500/10 text-green-500 font-medium hover:bg-green-500/20 transition-colors disabled:opacity-50"
+                                        className="px-4 py-2 rounded-xl bg-success/10 text-success font-medium hover:bg-success/20 transition-colors disabled:opacity-50"
                                     >
                                         {t('approve')}
                                     </button>
@@ -412,10 +412,10 @@ function RequestStateBadge({ state }: { state: OrganizationRequest['state'] }) {
     const t = useTranslations('Organization');
     const label = state === 'A' ? t('requestApproved') : state === 'R' ? t('requestRejected') : t('requestPending');
     const styles = state === 'A'
-        ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20'
+        ? 'bg-success/10 text-success border-success/20'
         : state === 'R'
-            ? 'bg-red-500/10 text-red-500 border-red-500/20'
-            : 'bg-amber-500/10 text-amber-500 border-amber-500/20';
+            ? 'bg-destructive/10 text-destructive border-destructive/20'
+            : 'bg-warning/10 text-amber-500 border-warning/20';
     return <Badge className={cn('text-xs font-medium', styles)}>{label}</Badge>;
 }
 
@@ -462,7 +462,7 @@ function EditOrganizationForm({ organization, onSuccess }: { organization: Organ
                         type="text"
                         value={formData.name}
                         onChange={(e) => setFormData(prev => ({ ...prev, name: e.target.value }))}
-                        className="w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none"
+                        className="w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
                         required
                     />
                 </div>
@@ -473,7 +473,7 @@ function EditOrganizationForm({ organization, onSuccess }: { organization: Organ
                         type="text"
                         value={formData.short_name}
                         onChange={(e) => setFormData(prev => ({ ...prev, short_name: e.target.value }))}
-                        className="w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none"
+                        className="w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
                         placeholder={t('shortNamePlaceholder')}
                     />
                 </div>
@@ -483,7 +483,7 @@ function EditOrganizationForm({ organization, onSuccess }: { organization: Organ
                     <textarea
                         value={formData.about}
                         onChange={(e) => setFormData(prev => ({ ...prev, about: e.target.value }))}
-                        className="w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none min-h-[150px]"
+                        className="w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none min-h-[150px] max-sm:text-base"
                         placeholder={t('aboutPlaceholder')}
                     />
                 </div>
@@ -521,7 +521,7 @@ function EditOrganizationForm({ organization, onSuccess }: { organization: Organ
                         min="0"
                         value={formData.slots}
                         onChange={(e) => setFormData(prev => ({ ...prev, slots: parseInt(e.target.value) || 0 }))}
-                        className="w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none"
+                        className="w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
                     />
                 </div>
             </div>
@@ -536,7 +536,7 @@ function EditOrganizationForm({ organization, onSuccess }: { organization: Organ
                 <button
                     type="submit"
                     disabled={isLoading}
-                    className="px-6 py-2.5 rounded-xl bg-primary text-white font-medium hover:bg-primary/90 transition-colors disabled:opacity-50 flex items-center gap-2"
+                    className="px-6 py-2.5 rounded-xl bg-primary text-primary-foreground font-medium hover:bg-primary/90 transition-colors disabled:opacity-50 flex items-center gap-2"
                 >
                     {isLoading && <Loader2 size={16} className="animate-spin" />}
                     {tCommon('saveChanges')}

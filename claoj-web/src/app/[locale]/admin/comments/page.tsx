@@ -197,7 +197,7 @@ export default function CommentAdminPage() {
                         setPageTypeFilter(e.target.value as typeof pageTypeFilter);
                         setPage(1);
                     }}
-                    className="px-4 py-2 border rounded-lg bg-background"
+                    className="px-4 py-2 border rounded-lg bg-background max-sm:text-base"
                 >
                     <option value="all">{t('comments.allTypesOption')}</option>
                     <option value="problem">{t('comments.problemCommentsOption')}</option>
@@ -211,7 +211,7 @@ export default function CommentAdminPage() {
                         setHiddenFilter(e.target.value as typeof hiddenFilter);
                         setPage(1);
                     }}
-                    className="px-4 py-2 border rounded-lg bg-background"
+                    className="px-4 py-2 border rounded-lg bg-background max-sm:text-base"
                 >
                     <option value="all">{t('comments.allCommentsOption')}</option>
                     <option value="false">{t('comments.visibleOption')}</option>

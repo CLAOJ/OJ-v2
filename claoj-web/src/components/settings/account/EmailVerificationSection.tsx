@@ -44,18 +44,18 @@ export function EmailVerificationSection() {
             </div>
 
             {isEmailVerified ? (
-                <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-between">
-                    <p className="text-sm font-medium text-emerald-700 flex items-center gap-2">
+                <div className="p-4 rounded-xl bg-success/10 border border-success/20 flex items-center justify-between">
+                    <p className="text-sm font-medium text-success flex items-center gap-2">
                         <CheckCircle size={16} />
                         {t('emailVerifiedMsg')}
                     </p>
-                    <Badge variant="default" className="bg-emerald-700 text-white">
+                    <Badge variant="default" className="bg-success text-success-foreground">
                         {t('verifiedBadge')}
                     </Badge>
                 </div>
             ) : (
                 <div className="space-y-4">
-                    <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-start gap-3">
+                    <div className="p-4 rounded-xl bg-warning/10 border border-warning/20 flex items-start gap-3">
                         <AlertTriangle size={18} className="text-amber-600 mt-0.5 flex-shrink-0" />
                         <div className="space-y-1">
                             <p className="text-sm font-medium text-amber-700">

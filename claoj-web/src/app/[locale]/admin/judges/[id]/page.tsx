@@ -284,7 +284,7 @@ export default function AdminJudgeDetailPage() {
                             maxLength={50}
                             disabled={judge.online}
                             onChange={e => patch({ name: e.target.value })}
-                            className="w-full h-9 px-3 rounded-md border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-ring/40 disabled:opacity-50"
+                            className="w-full h-11 sm:h-9 px-3 rounded-md border bg-background text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-ring/40 disabled:opacity-50"
                         />
                     </div>
                     <div>
@@ -297,7 +297,7 @@ export default function AdminJudgeDetailPage() {
                                 maxLength={100}
                                 disabled={judge.online || judge.auth_key === undefined}
                                 onChange={e => patch({ auth_key: e.target.value })}
-                                className="w-full h-9 pl-3 pr-9 rounded-md border bg-background text-sm font-mono focus:outline-none focus:ring-2 focus:ring-ring/40 disabled:opacity-50"
+                                className="w-full h-11 sm:h-9 pl-3 pr-9 rounded-md border bg-background text-base sm:text-sm font-mono focus:outline-none focus:ring-2 focus:ring-ring/40 disabled:opacity-50"
                             />
                             <button
                                 type="button"
@@ -320,7 +320,7 @@ export default function AdminJudgeDetailPage() {
                         value={form.description}
                         onChange={e => patch({ description: e.target.value })}
                         placeholder={t('judgeDetail.descriptionPlaceholder')}
-                        className="w-full rounded-md border bg-background p-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring/40"
+                        className="w-full rounded-md border bg-background p-3 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-ring/40"
                     />
                 </div>
 

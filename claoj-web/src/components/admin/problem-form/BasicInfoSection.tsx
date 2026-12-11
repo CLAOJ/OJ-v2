@@ -73,7 +73,7 @@ export function BasicInfoSection({
                         id="problem-code"
                         type="text"
                         className={cn(
-                            "w-full px-3 py-2 rounded-lg bg-card border focus:ring-2 focus:ring-primary/20 outline-none",
+                            "w-full px-3 py-2 rounded-lg bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base",
                             errors.code && "border-destructive"
                         )}
                         placeholder={t('problemCodePlaceholder')}
@@ -93,7 +93,7 @@ export function BasicInfoSection({
                         id="problem-name"
                         type="text"
                         className={cn(
-                            "w-full px-3 py-2 rounded-lg bg-card border focus:ring-2 focus:ring-primary/20 outline-none",
+                            "w-full px-3 py-2 rounded-lg bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base",
                             errors.name && "border-destructive"
                         )}
                         placeholder={t('problemNamePlaceholder')}
@@ -123,7 +123,7 @@ export function BasicInfoSection({
                 <textarea
                     id="problem-description"
                     className={cn(
-                        "w-full px-3 py-2 rounded-lg bg-card border focus:ring-2 focus:ring-primary/20 outline-none min-h-[300px] font-mono text-sm",
+                        "w-full px-3 py-2 rounded-lg bg-card border focus:ring-2 focus:ring-primary/20 outline-none min-h-[300px] font-mono text-base sm:text-sm",
                         errors.description && "border-destructive",
                         preview && "hidden"
                     )}
@@ -154,7 +154,7 @@ export function BasicInfoSection({
                         id="problem-points"
                         type="number"
                         step="0.01"
-                        className="w-full px-3 py-2 rounded-lg bg-card border focus:ring-2 focus:ring-primary/20 outline-none"
+                        className="w-full px-3 py-2 rounded-lg bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
                         {...register('points', { required: true, min: 0, valueAsNumber: true })}
                     />
                 </div>
@@ -168,7 +168,7 @@ export function BasicInfoSection({
                         type="number"
                         step="0.1"
                         min="0.1"
-                        className="w-full px-3 py-2 rounded-lg bg-card border focus:ring-2 focus:ring-primary/20 outline-none"
+                        className="w-full px-3 py-2 rounded-lg bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
                         {...register('time_limit', { required: true, min: 0.1, valueAsNumber: true })}
                     />
                 </div>
@@ -182,7 +182,7 @@ export function BasicInfoSection({
                     id="problem-memory-limit"
                     type="number"
                     min="1"
-                    className="w-full px-3 py-2 rounded-lg bg-card border focus:ring-2 focus:ring-primary/20 outline-none"
+                    className="w-full px-3 py-2 rounded-lg bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
                     {...register('memory_limit', { required: true, min: 1, valueAsNumber: true })}
                 />
             </div>

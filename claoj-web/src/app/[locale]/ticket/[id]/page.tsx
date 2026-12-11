@@ -160,7 +160,7 @@ export default function TicketDetailPage() {
                         {!ticket.is_open ? (
                             <CheckCircle2 size={32} className="text-muted-foreground flex-shrink-0" />
                         ) : (
-                            <AlertCircle size={32} className="text-amber-500 flex-shrink-0" />
+                            <AlertCircle size={32} className="text-warning flex-shrink-0" />
                         )}
                         <div>
                             <h1 className="text-3xl font-semibold tracking-tight mb-2">{ticket.title}</h1>
@@ -192,7 +192,7 @@ export default function TicketDetailPage() {
                                 {t('closed')}
                             </Badge>
                         ) : (
-                            <Badge className="text-xs font-medium px-4 py-2 bg-amber-500/10 text-amber-500 border-amber-500/20">
+                            <Badge className="text-xs font-medium px-4 py-2 bg-warning/10 text-amber-500 border-warning/20">
                                 {t('open')}
                             </Badge>
                         )}
@@ -241,7 +241,7 @@ export default function TicketDetailPage() {
                             onChange={(e) => setReplyContent(e.target.value)}
                             placeholder={t('replyPlaceholder')}
                             rows={6}
-                            className="w-full bg-muted/30 border border-muted-foreground/10 rounded-md px-4 py-3 text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:border-primary/30 transition-all outline-none resize-none"
+                            className="w-full bg-muted/30 border border-muted-foreground/10 rounded-md px-4 py-3 text-base sm:text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:border-primary/30 transition-all outline-none resize-none"
                         />
                         <div className="flex justify-end">
                             <button

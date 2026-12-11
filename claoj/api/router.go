@@ -552,6 +552,10 @@ func NewRouter() *gin.Engine {
 			// public /auth/password/reset* pair, which is the forgot-password
 			// flow for users who can't sign in.
 			protected.POST("/auth/password/change", authHandlers.PasswordChange)
+			// Self-service account deactivation (settings → Danger zone).
+			// Deactivates and anonymizes the account; rows that rankings and
+			// problem stats depend on are kept.
+			protected.POST("/auth/account/delete", authHandlers.DeleteAccount)
 			// Self-service email change (settings Account tab): start mails a
 			// one-time link, confirm redeems it for the logged-in account.
 			protected.POST("/auth/email/change", v2.EmailChangeStart)

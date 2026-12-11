@@ -336,7 +336,7 @@ export default function ProblemDataPage() {
                                     <button
                                         onClick={() => handleSaveTestCaseContent(viewingContent.data)}
                                         disabled={updateTestCaseMutation.isPending}
-                                        className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors disabled:opacity-50 flex items-center gap-2"
+                                        className="px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors disabled:opacity-50 flex items-center gap-2"
                                     >
                                         {updateTestCaseMutation.isPending ? (
                                             <Loader2 size={16} className="animate-spin" />
@@ -361,7 +361,7 @@ export default function ProblemDataPage() {
                                     onChange={(e) => setViewingContent(prev =>
                                         prev ? { ...prev, data: e.target.value } : null
                                     )}
-                                    className="w-full h-[500px] p-4 border rounded-lg font-mono text-sm bg-background whitespace-pre-wrap break-all"
+                                    className="w-full h-[500px] p-4 border rounded-lg font-mono text-base sm:text-sm bg-background whitespace-pre-wrap break-all"
                                 />
                             </div>
                         </motion.div>
@@ -467,7 +467,7 @@ function TestCasesTab({
                             <textarea
                                 value={newTestCase.input}
                                 onChange={(e) => setNewTestCase({ ...newTestCase, input: e.target.value })}
-                                className="w-full min-h-[150px] p-3 border rounded-lg font-mono text-sm bg-background"
+                                className="w-full min-h-[150px] p-3 border rounded-lg font-mono text-base sm:text-sm bg-background"
                                 placeholder={t('problemData.inputDataPlaceholder')}
                             />
                         </div>
@@ -476,14 +476,14 @@ function TestCasesTab({
                             <textarea
                                 value={newTestCase.output}
                                 onChange={(e) => setNewTestCase({ ...newTestCase, output: e.target.value })}
-                                className="w-full min-h-[150px] p-3 border rounded-lg font-mono text-sm bg-background"
+                                className="w-full min-h-[150px] p-3 border rounded-lg font-mono text-base sm:text-sm bg-background"
                                 placeholder={t('problemData.outputDataPlaceholder')}
                             />
                         </div>
                         <button
                             onClick={onSingleUpload}
                             disabled={isUploading}
-                            className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors disabled:opacity-50 flex items-center gap-2"
+                            className="px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors disabled:opacity-50 flex items-center gap-2"
                         >
                             {isUploading && <Loader2 size={16} className="animate-spin" />}
                             {t('problemData.uploadTestCaseButton')}
@@ -499,7 +499,7 @@ function TestCasesTab({
                                 min={1}
                                 value={subtaskPoints}
                                 onChange={(e) => setSubtaskPoints(e.target.value)}
-                                className="w-32 p-2 border rounded-lg text-sm bg-background"
+                                className="w-32 p-2 border rounded-lg text-base sm:text-sm bg-background"
                             />
                             <p className="text-xs text-muted-foreground mt-1">{t('problemData.subtaskPointsHint')}</p>
                         </div>
@@ -646,7 +646,7 @@ function UploadModeButton({ active, onClick, label }: UploadModeButtonProps) {
             className={cn(
                 "px-4 py-2 rounded-lg font-medium transition-colors",
                 active
-                    ? "bg-primary text-white"
+                    ? "bg-primary text-primary-foreground"
                     : "bg-muted hover:bg-muted/70"
             )}
         >

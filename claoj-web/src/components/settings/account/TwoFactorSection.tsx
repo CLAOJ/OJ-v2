@@ -155,7 +155,7 @@ export function TwoFactorSection({ onStepChange }: TwoFactorSectionProps) {
                                 value={twoFactorPassword}
                                 onChange={(e) => setTwoFactorPassword(e.target.value)}
                                 placeholder={t('enterPasswordContinue')}
-                                className="flex h-12 w-full rounded-xl border border-input bg-background px-10 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 transition-all font-medium"
+                                className="flex h-12 w-full rounded-xl border border-input bg-background px-10 py-2 text-base sm:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 transition-all font-medium"
                             />
                         </div>
                     </div>
@@ -194,7 +194,7 @@ export function TwoFactorSection({ onStepChange }: TwoFactorSectionProps) {
                             value={twoFactorCode}
                             onChange={(e) => setTwoFactorCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                             placeholder={t('enterCodeFromApp')}
-                            className="flex h-12 w-full rounded-xl border border-input bg-background px-4 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 transition-all font-medium text-center "
+                            className="flex h-12 w-full rounded-xl border border-input bg-background px-4 py-2 text-base sm:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 transition-all font-medium text-center "
                             maxLength={6}
                         />
                     </div>
@@ -220,13 +220,13 @@ export function TwoFactorSection({ onStepChange }: TwoFactorSectionProps) {
             {/* Fresh backup codes (after enabling or regenerating) are shown once. */}
             {backupCodes && (
                 <div className="space-y-4">
-                    <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
-                        <p className="text-sm font-medium text-emerald-600 flex items-center gap-2">
+                    <div className="p-4 rounded-xl bg-success/10 border border-success/20">
+                        <p className="text-sm font-medium text-success flex items-center gap-2">
                             <CheckCircle size={16} />
                             {t('twoFactorEnabledSuccess')}
                         </p>
                     </div>
-                    <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/20">
+                    <div className="p-4 rounded-xl bg-warning/10 border border-warning/20">
                         <p className="text-sm font-medium text-amber-700 mb-2">
                             <strong>{t('importantLabel')}</strong> {t('saveBackupCodesWarning')}
                         </p>
@@ -252,12 +252,12 @@ export function TwoFactorSection({ onStepChange }: TwoFactorSectionProps) {
 
             {twoFactorStep === 'enabled' && (
                 <div className="space-y-4">
-                    <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-between">
-                        <p className="text-sm font-medium text-emerald-700 flex items-center gap-2">
+                    <div className="p-4 rounded-xl bg-success/10 border border-success/20 flex items-center justify-between">
+                        <p className="text-sm font-medium text-success flex items-center gap-2">
                             <CheckCircle size={16} />
                             {t('twoFactorEnabledMsg')}
                         </p>
-                        <Badge variant="default" className="bg-emerald-700 text-white">
+                        <Badge variant="default" className="bg-success text-success-foreground">
                             {tc('active')}
                         </Badge>
                     </div>
@@ -271,7 +271,7 @@ export function TwoFactorSection({ onStepChange }: TwoFactorSectionProps) {
                                     value={disableCode}
                                     onChange={(e) => setDisableCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                                     placeholder={t('enter6DigitCode')}
-                                    className="flex h-12 w-full rounded-xl border border-input bg-background px-10 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 transition-all font-medium"
+                                    className="flex h-12 w-full rounded-xl border border-input bg-background px-10 py-2 text-base sm:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 transition-all font-medium"
                                     maxLength={6}
                                 />
                             </div>
@@ -282,7 +282,7 @@ export function TwoFactorSection({ onStepChange }: TwoFactorSectionProps) {
                                     value={disablePassword}
                                     onChange={(e) => setDisablePassword(e.target.value)}
                                     placeholder={t('enterYourPasswordPlaceholder')}
-                                    className="flex h-12 w-full rounded-xl border border-input bg-background px-10 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 transition-all font-medium"
+                                    className="flex h-12 w-full rounded-xl border border-input bg-background px-10 py-2 text-base sm:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 transition-all font-medium"
                                 />
                             </div>
                         </div>

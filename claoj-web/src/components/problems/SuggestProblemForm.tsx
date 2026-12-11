@@ -137,7 +137,7 @@ export default function SuggestProblemForm() {
                         id="suggest-source"
                         type="text"
                         maxLength={200}
-                        className="w-full px-3 py-2 rounded-lg bg-card border focus:ring-2 focus:ring-primary/20 outline-none"
+                        className="w-full px-3 py-2 rounded-lg bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
                         placeholder={tForm('sourcePlaceholder')}
                         {...register('source')}
                     />
@@ -149,7 +149,7 @@ export default function SuggestProblemForm() {
                     </label>
                     <select
                         id="suggest-testcase-visibility"
-                        className="w-full px-3 py-2 rounded-lg bg-card border focus:ring-2 focus:ring-primary/20 outline-none"
+                        className="w-full px-3 py-2 rounded-lg bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
                         {...register('testcase_visibility_mode')}
                     >
                         {TESTCASE_MODES.map(mode => (
@@ -170,7 +170,7 @@ export default function SuggestProblemForm() {
                 <button
                     type="submit"
                     disabled={createMutation.isPending}
-                    className="px-6 py-2.5 rounded-lg bg-primary text-white font-medium hover:bg-primary/90 transition-colors disabled:opacity-50"
+                    className="px-6 py-2.5 rounded-lg bg-primary text-primary-foreground font-medium hover:bg-primary/90 transition-colors disabled:opacity-50"
                 >
                     {createMutation.isPending ? t('submitting') : t('submit')}
                 </button>

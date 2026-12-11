@@ -132,14 +132,16 @@ export default function RegisterPage() {
 
                             <div className="space-y-4">
                                 <div className="space-y-2">
-                                    <label className="text-sm font-medium">{t('username')}</label>
+                                    <label htmlFor="register-username" className="text-sm font-medium">{t('username')}</label>
                                     <div className="relative">
                                         <UserIcon className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
                                         <input
                                             {...register('username')}
+                                            id="register-username"
+                                            autoComplete="username"
                                             type="text"
                                             className={cn(
-                                                "flex h-12 w-full rounded-xl border border-input bg-background px-10 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 transition-all",
+                                                "flex h-12 w-full rounded-xl border border-input bg-background px-10 py-2 text-base sm:text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 transition-all",
                                                 errors.username && "border-destructive focus-visible:ring-destructive/20"
                                             )}
                                         />
@@ -148,14 +150,16 @@ export default function RegisterPage() {
                                 </div>
 
                                 <div className="space-y-2">
-                                    <label className="text-sm font-medium">{t('email')}</label>
+                                    <label htmlFor="register-email" className="text-sm font-medium">{t('email')}</label>
                                     <div className="relative">
                                         <Mail className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
                                         <input
                                             {...register('email')}
+                                            id="register-email"
+                                            autoComplete="email"
                                             type="email"
                                             className={cn(
-                                                "flex h-12 w-full rounded-xl border border-input bg-background px-10 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 transition-all",
+                                                "flex h-12 w-full rounded-xl border border-input bg-background px-10 py-2 text-base sm:text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 transition-all",
                                                 errors.email && "border-destructive focus-visible:ring-destructive/20"
                                             )}
                                         />
@@ -164,14 +168,16 @@ export default function RegisterPage() {
                                 </div>
 
                                 <div className="space-y-2">
-                                    <label className="text-sm font-medium">{t('password')}</label>
+                                    <label htmlFor="register-password" className="text-sm font-medium">{t('password')}</label>
                                     <div className="relative">
                                         <Lock className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
                                         <input
                                             {...register('password')}
+                                            id="register-password"
+                                            autoComplete="new-password"
                                             type="password"
                                             className={cn(
-                                                "flex h-12 w-full rounded-xl border border-input bg-background px-10 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 transition-all",
+                                                "flex h-12 w-full rounded-xl border border-input bg-background px-10 py-2 text-base sm:text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 transition-all",
                                                 errors.password && "border-destructive focus-visible:ring-destructive/20"
                                             )}
                                         />
@@ -180,14 +186,16 @@ export default function RegisterPage() {
                                 </div>
 
                                 <div className="space-y-2">
-                                    <label className="text-sm font-medium">{t('confirmPassword')}</label>
+                                    <label htmlFor="register-confirm-password" className="text-sm font-medium">{t('confirmPassword')}</label>
                                     <div className="relative">
                                         <Lock className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
                                         <input
                                             {...register('confirmPassword')}
+                                            id="register-confirm-password"
+                                            autoComplete="new-password"
                                             type="password"
                                             className={cn(
-                                                "flex h-12 w-full rounded-xl border border-input bg-background px-10 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 transition-all",
+                                                "flex h-12 w-full rounded-xl border border-input bg-background px-10 py-2 text-base sm:text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 transition-all",
                                                 errors.confirmPassword && "border-destructive focus-visible:ring-destructive/20"
                                             )}
                                         />

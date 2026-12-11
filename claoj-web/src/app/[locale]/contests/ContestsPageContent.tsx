@@ -202,7 +202,7 @@ export default function ContestsPageContent({ initialTag = '' }: { initialTag?: 
                                                     {!c.is_joined && isRunning && (
                                                         <button
                                                             onClick={() => requireAuth(() => joinMutation.mutate(c.key), tAuth('loginToJoinContest'))}
-                                                            className="bg-emerald-500 hover:bg-emerald-600 text-white px-4 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1 shadow-sm"
+                                                            className="bg-success hover:bg-success/90 text-success-foreground px-4 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1 shadow-sm"
                                                         >
                                                             <Play size={14} fill="currentColor" /> {t('join')}
                                                         </button>
@@ -278,7 +278,7 @@ export default function ContestsPageContent({ initialTag = '' }: { initialTag?: 
                             <input
                                 type="text"
                                 placeholder={t('searchPlaceholder')}
-                                className="w-full h-12 bg-card border rounded-md pl-12 pr-4 text-sm font-medium focus:ring-2 focus:ring-primary/20 transition-all outline-none"
+                                className="w-full h-12 bg-card border rounded-md pl-12 pr-4 text-base sm:text-sm font-medium focus:ring-2 focus:ring-primary/20 transition-all outline-none"
                                 value={search}
                                 onChange={(e) => { setSearch(e.target.value); setPage(1); }}
                             />

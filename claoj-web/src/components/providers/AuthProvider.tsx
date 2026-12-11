@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import api, { webauthnApi } from '@/lib/api';
 import { credentialJSON, requestOptions } from '@/lib/webauthn';
 import { requiresLogin, splitLocale } from '@/lib/loginRequired';
@@ -19,6 +20,10 @@ interface AuthContextType {
     loginTotp: (username: string, code: string) => Promise<User>;
     loginWebAuthn: (username: string) => Promise<User>;
     logout: () => Promise<void>;
+    /** Drop the client's copy of a session that is already gone server-side —
+     *  the signed-in state and the private query data that came with it —
+     *  without the page-leave redirect `logout()` performs. */
+    clearSession: () => void;
 }
 
 interface LoginResponse {
@@ -35,6 +40,8 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export function AuthProvider({ children, hasSession = true }: { children: React.ReactNode; hasSession?: boolean }) {
     const [user, setUser] = useState<User | null>(null);
     const [loading, setLoading] = useState(hasSession);
+    // QueryProvider mounts above this provider (app/[locale]/layout.tsx).
+    const queryClient = useQueryClient();
     // Proof of the password step, required by /auth/totp/verify.
     const totpToken = useRef<string | null>(null);
 
@@ -87,6 +94,20 @@ export function AuthProvider({ children, hasSession = true }: { children: React.
         return userData;
     };
 
+    // The session is dead (revoked by the server, or by an endpoint that closed
+    // it itself): drop the client copy and let every listener re-probe.
+    const clearSession = () => {
+        setUser(null);
+        // Everything cached is private to a session that no longer exists. A
+        // caller that keeps navigating (account delete) would otherwise render
+        // the previous user's data under the signed-out state.
+        queryClient.clear();
+        // Broadcast auth state change for other tabs/components
+        if (typeof window !== 'undefined') {
+            window.dispatchEvent(new Event('auth-state-change'));
+        }
+    };
+
     const logout = async () => {
         // Call logout endpoint to revoke tokens and clear cookies
         try {
@@ -94,12 +115,10 @@ export function AuthProvider({ children, hasSession = true }: { children: React.
         } catch (err) {
             // Logout error - continue to clear user state anyway
         }
-        setUser(null);
-        // Broadcast auth state change for other tabs/components
+        clearSession();
+        // A login-only page can't stay open logged out: send it to login
+        // (full load also drops cached private query data).
         if (typeof window !== 'undefined') {
-            window.dispatchEvent(new Event('auth-state-change'));
-            // A login-only page can't stay open logged out: send it to login
-            // (full load also drops cached private query data).
             const { pathname } = window.location;
             if (requiresLogin(pathname)) {
                 window.location.assign(`${splitLocale(pathname).prefix}/login`);
@@ -184,7 +203,7 @@ export function AuthProvider({ children, hasSession = true }: { children: React.
     // needed. Proactive refreshing bought nothing and caused the races.
 
     return (
-        <AuthContext.Provider value={{ user, loading, login, loginTotp, loginWebAuthn, logout }}>
+        <AuthContext.Provider value={{ user, loading, login, loginTotp, loginWebAuthn, logout, clearSession }}>
             {children}
         </AuthContext.Provider>
     );

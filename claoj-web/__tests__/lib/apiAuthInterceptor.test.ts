@@ -60,6 +60,10 @@ describe('api 401 interceptor', () => {
         expect(postSpy).not.toHaveBeenCalled();
     });
 
+    // Closing the account answers 401 "current password is incorrect": that is
+    // the real answer, not a stale-access-token signal. Refreshing first would
+    // also hand the caller the *refresh* error when the session had in fact
+    // expired, which the dialog would render as "wrong password".
     it.each([
         '/auth/register',
         '/auth/refresh',
@@ -74,6 +78,28 @@ describe('api 401 interceptor', () => {
             response: { data: { error: 'nope' } },
         });
         expect(postSpy).not.toHaveBeenCalled();
+    });
+
+    // Closing the account is behind the auth middleware like any other call, so
+    // a 401 there can also mean the access token had expired. Refreshing first
+    // means the user gets the real wrong-password answer when the session was
+    // alive, instead of being told the session expired.
+    it('refreshes and retries the account deletion when the access token expired', async () => {
+        let calls = 0;
+        handler = (config) => {
+            calls += 1;
+            return calls === 1
+                ? reject(401, { error: 'access token required' }, config)
+                : reject(401, { error: 'current password is incorrect' }, config);
+        };
+        postSpy.mockResolvedValue({ status: 200, data: {} } as never);
+
+        await expect(api.post('/auth/account/delete', { confirm: 'alice' })).rejects.toMatchObject({
+            response: { data: { error: 'current password is incorrect' } },
+        });
+
+        expect(postSpy).toHaveBeenCalledTimes(1);
+        expect(postSpy.mock.calls[0][0]).toContain('/auth/refresh');
     });
 
     it('still refreshes and retries an ordinary request that returns 401', async () => {

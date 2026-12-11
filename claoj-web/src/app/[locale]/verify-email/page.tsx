@@ -65,10 +65,10 @@ export default function VerifyEmailPage() {
 
                     {status === 'success' && (
                         <>
-                            <div className="mx-auto w-20 h-20 rounded-full bg-emerald-500/10 flex items-center justify-center">
-                                <CheckCircle size={40} className="text-emerald-500" />
+                            <div className="mx-auto w-20 h-20 rounded-full bg-success/10 flex items-center justify-center">
+                                <CheckCircle size={40} className="text-success" />
                             </div>
-                            <h2 className="text-2xl font-semibold text-emerald-500">{t('emailVerifiedTitle')}</h2>
+                            <h2 className="text-2xl font-semibold text-success">{t('emailVerifiedTitle')}</h2>
                             <p className="text-muted-foreground">{message}</p>
                             <p className="text-sm text-muted-foreground">{t('redirectingToLogin')}</p>
                         </>

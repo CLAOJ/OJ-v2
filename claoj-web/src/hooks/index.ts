@@ -7,3 +7,4 @@ export { useOnClickOutside, useDismissible } from './useOnClickOutside';
 // Re-export existing hooks
 export { useFocusTrap } from './useFocusTrap';
 export { useWebSocket } from './useWebSocket';
+export { useMediaQuery } from './useMediaQuery';

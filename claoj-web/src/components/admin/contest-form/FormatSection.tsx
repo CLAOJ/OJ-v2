@@ -67,7 +67,7 @@ export function FormatSection({ formData, selectedFormat, register, setValue, fo
                         {t('contestForm.formatLabel')}
                     </label>
                     <select
-                        className="w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none"
+                        className="w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
                         value={selectedFormat || 'default'}
                         onChange={(e) => setValue('format_name', e.target.value)}
                     >
@@ -86,7 +86,7 @@ export function FormatSection({ formData, selectedFormat, register, setValue, fo
                     </label>
                     <input
                         type="text"
-                        className="w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none"
+                        className="w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
                         placeholder={t('contestForm.accessCodePlaceholder')}
                         {...register('access_code')}
                     />
@@ -99,7 +99,7 @@ export function FormatSection({ formData, selectedFormat, register, setValue, fo
                 </label>
                 <textarea
                     rows={5}
-                    className="w-full px-3 py-2 rounded-xl bg-card border font-mono text-sm focus:ring-2 focus:ring-primary/20 outline-none"
+                    className="w-full px-3 py-2 rounded-xl bg-card border font-mono text-base sm:text-sm focus:ring-2 focus:ring-primary/20 outline-none"
                     placeholder={t('contestForm.formatConfigPlaceholder')}
                     {...register('format_config', {
                         // Empty is fine: the format keeps its defaults.
