@@ -79,11 +79,14 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
         pointsMax,
     });
 
-    // Phones fold the filter panel and open it as soon as a filter narrows the
-    // list (or whenever the screen is wide). Nothing closes it by itself: the
-    // last filter cleared must not fold the panel away from under the field
-    // the user is still typing in, so only a tap on the summary folds it.
-    const isWideViewport = useMediaQuery('(min-width: 1024px)');
+    // The server cannot know the viewport, so an unknown one counts as wide:
+    // the panel ships open and a wide screen never moves. A narrow screen folds
+    // once the media query answers, right after hydration. After that only
+    // opening is automatic and only closing is the user's - a tap on the summary
+    // is what writes `filtersOpenedByUser`, which keeps the panel open when the
+    // last filter is cleared, while a panel that same tap closed still re-opens
+    // for the next filter through the rule below.
+    const isWideViewport = useMediaQuery('(min-width: 1024px)', true);
     const [filtersOpenedByUser, setFiltersOpenedByUser] = useState(false);
     const filtersOpen =
         filtersOpenedByUser || shouldOpenFilterPanel(isWideViewport, activeFilterCount > 0);

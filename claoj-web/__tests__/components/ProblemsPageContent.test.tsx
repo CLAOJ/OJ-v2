@@ -71,11 +71,14 @@ describe('ProblemsPageContent filter panel', () => {
         expect(screen.queryByText('filtersActive')).not.toBeInTheDocument();
     });
 
-    it('shows the filters unfolded on a wide screen', async () => {
+    it('renders the filters unfolded on a wide screen with no filter applied', () => {
         mockWide = true;
         renderPage();
 
-        await waitFor(() => expect(panel()).toHaveAttribute('open'));
+        // Open on the first render, not on a later pass: the wide layout has
+        // nothing applied and must not move once.
+        expect(panel()).toHaveAttribute('open');
+        expect(screen.queryByText('filtersActive')).not.toBeInTheDocument();
     });
 
     it('unfolds on a phone as soon as a filter is applied, and counts it', async () => {
@@ -120,5 +123,18 @@ describe('ProblemsPageContent filter panel', () => {
 
         userTogglesSummary(false);
         expect(panel()).not.toHaveAttribute('open');
+    });
+
+    it('opens again for the next filter after a user fold', async () => {
+        mockWide = false;
+        renderPage();
+        await waitFor(() => expect(panel()).not.toHaveAttribute('open'));
+
+        // Fold it by hand, then apply a filter: opening is allowed to be automatic.
+        userTogglesSummary(true);
+        userTogglesSummary(false);
+        fireEvent.click(screen.getByRole('button', { name: 'solved' }));
+
+        expect(panel()).toHaveAttribute('open');
     });
 });
