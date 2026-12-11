@@ -375,7 +375,7 @@ export default function HomePageContent({ initial }: { initial?: HomeInitial }) 
                     {/* Upcoming Contests - Only show, no ongoing in main content */}
                     {upcomingContests && upcomingContests.length > 0 && (
                         <div className="bg-card border rounded-xl overflow-hidden">
-                            <div className="bg-muted px-4 py-3 border-b border-primary-50">
+                            <div className="bg-muted px-4 py-3 border-b">
                                 <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
                                     <Calendar className="text-muted-foreground" size={18} />
                                     {t('upcomingContests')}
@@ -385,7 +385,7 @@ export default function HomePageContent({ initial }: { initial?: HomeInitial }) 
                                 {upcomingContests.map(contest => (
                                     <div
                                         key={contest.key}
-                                        className="bg-primary-10 rounded-lg p-4 border border-muted hover:border-primary/50 transition-colors"
+                                        className="rounded-lg p-4 border border-muted hover:border-primary/50 transition-colors"
                                     >
                                         <Link
                                             href={`/contest/${contest.key}`}
@@ -414,7 +414,7 @@ export default function HomePageContent({ initial }: { initial?: HomeInitial }) 
             <aside className="w-full lg:w-80 space-y-4 shrink-0">
                 {/* Ongoing Contests (Desktop - Right Sidebar Only) */}
                 {ongoingContests && ongoingContests.length > 0 && (
-                    <div className="bg-primary-10 rounded-lg overflow-hidden">
+                    <div className="rounded-lg overflow-hidden">
                         <h3 className="bg-muted px-4 py-3 text-sm font-semibold text-foreground flex items-center gap-2">
                             <Trophy className="text-muted-foreground" size={16} />
                             {t('ongoingContests')}
@@ -444,7 +444,7 @@ export default function HomePageContent({ initial }: { initial?: HomeInitial }) 
 
                 {/* Upcoming Contests */}
                 {upcomingContests && upcomingContests.length > 0 && (
-                    <div className="bg-primary-10 rounded-lg overflow-hidden">
+                    <div className="rounded-lg overflow-hidden">
                         <h3 className="bg-muted px-4 py-3 text-sm font-semibold text-foreground flex items-center gap-2">
                             <Calendar className="text-muted-foreground" size={16} />
                             {t('upcomingContests')}
@@ -469,7 +469,7 @@ export default function HomePageContent({ initial }: { initial?: HomeInitial }) 
 
                 {/* Top Rating Users (limit 10) */}
                 {topRatingUsers && topRatingUsers.length > 0 && (
-                    <div className="bg-primary-10 rounded-lg overflow-hidden">
+                    <div className="rounded-lg overflow-hidden">
                         <h3 className="bg-muted px-4 py-3 text-sm font-semibold text-foreground flex items-center gap-2">
                             <Trophy className="text-muted-foreground" size={16} />
                             {t('topRatingUsers')}
@@ -509,7 +509,7 @@ export default function HomePageContent({ initial }: { initial?: HomeInitial }) 
 
                 {/* Top Scorers (limit 10) */}
                 {topScorers && topScorers.length > 0 && (
-                    <div className="bg-primary-10 rounded-lg overflow-hidden">
+                    <div className="rounded-lg overflow-hidden">
                         <h3 className="bg-muted px-4 py-3 text-sm font-semibold text-foreground flex items-center gap-2">
                             <Star className="text-muted-foreground" size={16} />
                             {t('topScorers')}
@@ -549,7 +549,7 @@ export default function HomePageContent({ initial }: { initial?: HomeInitial }) 
 
                 {/* Top Contributors (limit 10) */}
                 {topContributors && topContributors.length > 0 && (
-                    <div className="bg-primary-10 rounded-lg overflow-hidden">
+                    <div className="rounded-lg overflow-hidden">
                         <h3 className="bg-muted px-4 py-3 text-sm font-semibold text-foreground flex items-center gap-2">
                             <ThumbsUp className="text-muted-foreground" size={16} />
                             {t('topContributors')}
@@ -589,7 +589,7 @@ export default function HomePageContent({ initial }: { initial?: HomeInitial }) 
 
                 {/* New Problems (limit 10) */}
                 {newProblems && newProblems.length > 0 && (
-                    <div className="bg-primary-10 rounded-lg overflow-hidden">
+                    <div className="rounded-lg overflow-hidden">
                         <h3 className="bg-muted px-4 py-3 text-sm font-semibold text-foreground flex items-center gap-2">
                             <TrendingUp className="text-muted-foreground" size={16} />
                             {t('newProblems')}
@@ -614,7 +614,7 @@ export default function HomePageContent({ initial }: { initial?: HomeInitial }) 
 
                 {/* Comment Stream */}
                 {recentComments && recentComments.length > 0 && (
-                    <div className="bg-primary-10 rounded-lg overflow-hidden">
+                    <div className="rounded-lg overflow-hidden">
                         <h3 className="bg-muted px-4 py-3 text-sm font-semibold text-foreground flex items-center gap-2">
                             <MessageSquare className="text-muted-foreground" size={16} />
                             <span className="mr-2">{t('commentStream')}</span>

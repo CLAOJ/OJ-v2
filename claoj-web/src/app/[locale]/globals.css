@@ -15,18 +15,6 @@
 
 @layer base {
   :root {
-    /* Primary colors from original dark theme */
-    --color-primary-0: 200 13% 13%;    /* #1c2429 */
-    --color-primary-5: 195 19% 19%;    /* #263238 - navbar, light background */
-    --color-primary-10: 195 19% 23%;   /* #304047 - background */
-    --color-primary-25: 195 19% 28%;   /* #3b4d56 - border */
-    --color-primary-33: 0 0% 33%;      /* #555 - widget */
-    --color-primary-50: 197 24% 43%;   /* #546e7a */
-    --color-primary-60: 198 23% 54%;   /* #78909c */
-    --color-primary-75: 200 23% 63%;   /* #90a4ae - widget */
-    --color-primary-90: 198 25% 73%;   /* #b0bec5 */
-    --color-primary-100: 200 26% 83%;  /* #cfd8dc */
-
     /* Link colors */
     --color-link-50: 174 100% 29%;     /* #009688 - default title */
     --color-link-75: 199 89% 48%;      /* #039be5 - default */
