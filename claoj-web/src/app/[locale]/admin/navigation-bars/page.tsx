@@ -383,7 +383,7 @@ export default function NavigationBarsAdminPage() {
                                     aria-label={t('navigationBars.regexPreviewLabel')}
                                     value={samplePath}
                                     onChange={(e) => setSamplePath(e.target.value)}
-                                    className="h-9 font-mono"
+                                    className="sm:h-9 font-mono"
                                 />
                                 <Badge
                                     variant={
