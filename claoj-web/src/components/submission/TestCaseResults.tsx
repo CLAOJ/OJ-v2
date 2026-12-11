@@ -211,7 +211,7 @@ export default function TestCaseResults({ testCases, className }: TestCaseResult
                 </div>
 
                 {testCases.some(tc => tc.input !== undefined) && (
-                    <p className="px-4 py-2 border-b text-xs text-muted-foreground">{t('truncatedNote')}</p>
+                    <p className="px-4 py-2 border-b text-xs text-muted-foreground min-w-[560px] sm:min-w-0">{t('truncatedNote')}</p>
                 )}
 
                 {/* Test Cases */}

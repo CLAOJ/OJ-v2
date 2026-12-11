@@ -32,7 +32,7 @@ export function CommentActions({
             <button
                 onClick={() => setShowMenu(!showMenu)}
                 aria-label={t('moreActions')}
-                className="p-2 opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 focus-visible:opacity-100 transition-opacity hover:bg-muted rounded-lg"
+                className="h-10 w-10 inline-flex items-center justify-center md:h-auto md:w-auto md:p-2 opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 focus-visible:opacity-100 transition-opacity hover:bg-muted rounded-lg"
             >
                 <MoreVertical size={18} className="text-muted-foreground" />
             </button>

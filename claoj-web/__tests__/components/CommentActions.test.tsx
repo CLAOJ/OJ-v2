@@ -40,6 +40,9 @@ test('the actions trigger is named and revealed without hover on phones', () => 
     expect(trigger.className).toContain('md:opacity-0');
     expect(trigger.className).toContain('md:group-hover:opacity-100');
     expect(trigger.className).toContain('focus-visible:opacity-100');
+    // 40px floor for the icon button on touch, desktop padding restored at md.
+    expect(trigger).toHaveClass('h-10', 'w-10');
+    expect(trigger.className).toContain('md:h-auto');
 });
 
 test('the menu still opens on tap and offers the editable actions', () => {
