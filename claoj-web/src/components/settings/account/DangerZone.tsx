@@ -1,11 +1,79 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import { useTranslations } from 'next-intl';
+import { useMutation } from '@tanstack/react-query';
 import { Info } from 'lucide-react';
+import { toast } from 'sonner';
+import api, { type ApiError } from '@/lib/api';
+import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Input';
+import { Label } from '@/components/ui/Label';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/Dialog';
+import { useAuth } from '@/components/providers/AuthProvider';
+import { useRouter } from '@/navigation';
 
+/** v1 settings danger zone: self-service account closure (POST /auth/account/delete). */
 export function DangerZone() {
     const t = useTranslations('Settings');
+    const tc = useTranslations('Common');
+    const router = useRouter();
+    const { user, logout } = useAuth();
+
+    const [open, setOpen] = useState(false);
+    const [confirmUsername, setConfirmUsername] = useState('');
+    const [password, setPassword] = useState('');
+    const [error, setError] = useState<string | null>(null);
+
+    const username = user?.username ?? '';
+    // Typing the username is what turns a stray click into a decision; the
+    // server checks it again, this only gates the button.
+    const canSubmit = username !== '' && confirmUsername === username;
+
+    const close = () => {
+        setOpen(false);
+        setConfirmUsername('');
+        setPassword('');
+        setError(null);
+    };
+
+    const { mutate: deleteAccount, isPending } = useMutation({
+        mutationFn: async () => {
+            await api.post('/auth/account/delete', { password, confirm: confirmUsername });
+        },
+        onSuccess: async () => {
+            setOpen(false);
+            // The endpoint already revoked the refresh token and cleared the
+            // cookies; logout() is what drops the client's copy of the session.
+            await logout();
+            toast.success(t('deleteAccountSuccess'));
+            router.push('/');
+        },
+        onError: (err: unknown) => {
+            const status = (err as ApiError)?.response?.status;
+            if (status === 401) {
+                setError(t('deleteAccountWrongPassword'));
+            } else if (status === 403) {
+                setError(t('deleteAccountAdminBlocked'));
+            } else {
+                setError(t('deleteAccountError'));
+            }
+        },
+    });
+
+    const submit = (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!canSubmit || isPending) return;
+        setError(null);
+        deleteAccount();
+    };
 
     return (
         <section className="space-y-4">
@@ -16,9 +84,70 @@ export function DangerZone() {
             <p className="text-sm text-muted-foreground">
                 {t('deleteAccountWarning')}
             </p>
-            <button className="px-6 h-12 rounded-xl bg-destructive text-destructive-foreground font-bold hover:bg-destructive/90 transition-all flex items-center gap-2">
+            <button
+                type="button"
+                onClick={() => setOpen(true)}
+                className="px-6 h-12 rounded-xl bg-destructive text-destructive-foreground font-bold hover:bg-destructive/90 transition-all flex items-center gap-2"
+            >
                 {t('deleteAccount')}
             </button>
+
+            <Dialog open={open} onOpenChange={(next) => (next ? setOpen(true) : close())}>
+                <DialogContent>
+                    <form onSubmit={submit} className="space-y-4">
+                        <DialogHeader>
+                            <DialogTitle>{t('deleteAccount')}</DialogTitle>
+                            <DialogDescription>{t('deleteAccountWarning')}</DialogDescription>
+                        </DialogHeader>
+
+                        <div className="space-y-2">
+                            <Label htmlFor="delete-account-confirm">
+                                {t('deleteAccountConfirmLabel', { username })}
+                            </Label>
+                            <Input
+                                id="delete-account-confirm"
+                                autoComplete="off"
+                                value={confirmUsername}
+                                onChange={(e) => {
+                                    setConfirmUsername(e.target.value);
+                                    setError(null);
+                                }}
+                                placeholder={username}
+                            />
+                        </div>
+
+                        <div className="space-y-2">
+                            <Label htmlFor="delete-account-password">{t('passwordLabel')}</Label>
+                            <Input
+                                id="delete-account-password"
+                                type="password"
+                                autoComplete="current-password"
+                                value={password}
+                                onChange={(e) => {
+                                    setPassword(e.target.value);
+                                    setError(null);
+                                }}
+                                placeholder={t('confirmPasswordPlaceholder')}
+                            />
+                        </div>
+
+                        {error && (
+                            <p role="alert" className="text-sm text-destructive">
+                                {error}
+                            </p>
+                        )}
+
+                        <DialogFooter>
+                            <Button type="button" variant="outline" onClick={close}>
+                                {tc('cancel')}
+                            </Button>
+                            <Button type="submit" variant="destructive" disabled={!canSubmit} loading={isPending}>
+                                {tc('confirm')}
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                </DialogContent>
+            </Dialog>
         </section>
     );
 }

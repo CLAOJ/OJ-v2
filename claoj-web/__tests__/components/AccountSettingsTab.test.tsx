@@ -9,13 +9,22 @@ import AccountSettingsTab from '@/components/settings/AccountSettingsTab';
 
 // Mock the API client used by all four account settings sub-components
 // (PasswordChangeForm, EmailVerificationSection, TwoFactorSection, DangerZone).
-// None of the sub-components read auth context, so no AuthProvider mock is needed.
 jest.mock('@/lib/api', () => ({
     __esModule: true,
     default: {
         post: jest.fn(),
         get: jest.fn(),
     },
+}));
+
+// DangerZone reads the signed-in username (confirm field) and `logout` from the
+// auth context; the real provider is not mounted in these tests.
+jest.mock('@/components/providers/AuthProvider', () => ({
+    useAuth: () => ({
+        user: { id: 7, username: 'alice', is_admin: false, is_staff: false },
+        loading: false,
+        logout: jest.fn(),
+    }),
 }));
 
 import api from '@/lib/api';
