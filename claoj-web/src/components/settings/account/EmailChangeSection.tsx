@@ -75,7 +75,7 @@ export function EmailChangeSection() {
 
                 {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
                 {sentTo && (
-                    <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 text-sm flex items-center gap-3 font-medium">
+                    <div className="p-4 rounded-xl bg-success/10 border border-success/20 text-success text-sm flex items-center gap-3 font-medium">
                         <CheckCircle size={18} />
                         {t('emailChangeSent', { email: sentTo })}
                     </div>

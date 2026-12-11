@@ -65,8 +65,8 @@ export default function ForgotPasswordPage() {
                     animate={{ opacity: 1, y: 0 }}
                     className="w-full max-w-md space-y-4 p-5 rounded-md border bg-card text-center"
                 >
-                    <div className="mx-auto w-20 h-20 rounded-full bg-emerald-500/10 flex items-center justify-center">
-                        <CheckCircle size={40} className="text-emerald-500" />
+                    <div className="mx-auto w-20 h-20 rounded-full bg-success/10 flex items-center justify-center">
+                        <CheckCircle size={40} className="text-success" />
                     </div>
                     <h2 className="text-2xl font-semibold">{t('resetEmailSentTitle')}</h2>
                     <p className="text-muted-foreground">

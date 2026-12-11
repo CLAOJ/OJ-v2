@@ -409,7 +409,7 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
                                                 </div>
                                                 <div className="bg-muted/30 rounded-md p-4 border text-center">
                                                     <p className="text-xs font-medium text-muted-foreground">{t('bonusPoints')}</p>
-                                                    <p className="text-2xl font-semibold text-emerald-500">{ppBreakdown.bonus.bonus_points.toFixed(2)}</p>
+                                                    <p className="text-2xl font-semibold text-success">{ppBreakdown.bonus.bonus_points.toFixed(2)}</p>
                                                     <p className="text-xs text-muted-foreground mt-1">{t('problemsSolvedCount', { count: ppBreakdown.bonus.solved_count })}</p>
                                                 </div>
                                                 <div className="bg-primary/10 rounded-md p-4 border border-primary/20 text-center">
@@ -552,7 +552,7 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
                                         )}
                                     </h3>
                                     {claimedKeys.length > 0 && (
-                                        <p className="mb-4 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm font-medium text-amber-700 dark:text-amber-300">
+                                        <p className="mb-4 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm font-medium text-amber-700 dark:text-amber-300">
                                             {t('newAchievementsBanner', { n: claimedKeys.length })}
                                         </p>
                                     )}

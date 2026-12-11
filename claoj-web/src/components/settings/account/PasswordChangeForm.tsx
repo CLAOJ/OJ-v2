@@ -122,7 +122,7 @@ export function PasswordChangeForm() {
                 <motion.div
                     initial={{ opacity: 0, height: 0 }}
                     animate={{ opacity: 1, height: 'auto' }}
-                    className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-500 text-sm flex items-center gap-3 font-medium"
+                    className="p-4 rounded-xl bg-success/10 border border-success/20 text-success text-sm flex items-center gap-3 font-medium"
                 >
                     <CheckCircle size={18} />
                     {t('passwordChangeSuccess')}

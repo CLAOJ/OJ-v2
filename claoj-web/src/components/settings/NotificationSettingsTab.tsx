@@ -37,7 +37,7 @@ const ToggleSwitch = ({ label, description, checked, onChange }: {
         >
             <div
                 className={cn(
-                    "absolute top-1 w-4 h-4 rounded-full bg-white transition-transform",
+                    "absolute top-1 w-4 h-4 rounded-full bg-background transition-transform",
                     checked ? "left-7" : "left-1"
                 )}
             />

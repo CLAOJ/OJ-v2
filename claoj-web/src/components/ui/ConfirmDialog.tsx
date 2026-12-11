@@ -42,12 +42,12 @@ const variantConfig = {
     },
     warning: {
         icon: AlertTriangle,
-        iconColor: 'text-amber-500',
+        iconColor: 'text-warning',
         buttonVariant: 'default' as const,
     },
     info: {
         icon: AlertTriangle,
-        iconColor: 'text-blue-500',
+        iconColor: 'text-primary',
         buttonVariant: 'default' as const,
     },
 };

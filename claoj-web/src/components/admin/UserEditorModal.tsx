@@ -178,7 +178,7 @@ function UserEditorBody({ detail, viewer, onClose }: UserEditorBodyProps) {
             </div>
 
             {readOnly && (
-                <p role="status" className="mt-4 rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-600 dark:text-amber-400">
+                <p role="status" className="mt-4 rounded-md border border-warning/30 bg-warning/10 p-3 text-sm text-amber-600 dark:text-amber-400">
                     {t('users.editor.readOnlyNotice')}
                 </p>
             )}
@@ -614,7 +614,7 @@ function SecurityRow({ title, enabled, enabledText, disabledText, actionLabel, b
     return (
         <div className="flex items-center justify-between gap-3 rounded-md border p-3">
             <div className="flex items-center gap-2 text-sm">
-                {enabled ? <ShieldCheck size={16} className="text-emerald-500" /> : <ShieldOff size={16} className="text-muted-foreground" />}
+                {enabled ? <ShieldCheck size={16} className="text-success" /> : <ShieldOff size={16} className="text-muted-foreground" />}
                 <span className="font-medium">{title}</span>
                 <Badge variant={enabled ? 'success' : 'secondary'} className="text-xs py-0 px-1.5">
                     {enabled ? enabledText : disabledText}

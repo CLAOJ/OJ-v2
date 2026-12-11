@@ -244,7 +244,7 @@ export default function AdminSolutionEditorPage() {
                             onClick={async () => {
                                 if (await confirm(t('admin.confirm_delete'), { variant: 'danger' })) deleteMutation.mutate();
                             }}
-                            className="px-6 py-2 bg-destructive text-white rounded-lg hover:bg-destructive"
+                            className="px-6 py-2 bg-destructive text-destructive-foreground rounded-lg hover:bg-destructive/90"
                         >
                             {t('admin.delete')}
                         </button>

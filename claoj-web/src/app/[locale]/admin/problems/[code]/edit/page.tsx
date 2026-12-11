@@ -99,7 +99,7 @@ export default function EditProblemPage() {
                 </div>
                 <Link
                     href={`/admin/problems/${code}/data`}
-                    className="px-4 py-2 rounded-xl bg-primary text-white hover:bg-primary/90 transition-colors flex items-center gap-2 font-medium whitespace-nowrap text-sm"
+                    className="px-4 py-2 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 transition-colors flex items-center gap-2 font-medium whitespace-nowrap text-sm"
                 >
                     <Database size={18} />
                     {t('problems.manageDataLink')}

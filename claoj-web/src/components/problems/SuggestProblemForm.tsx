@@ -170,7 +170,7 @@ export default function SuggestProblemForm() {
                 <button
                     type="submit"
                     disabled={createMutation.isPending}
-                    className="px-6 py-2.5 rounded-lg bg-primary text-white font-medium hover:bg-primary/90 transition-colors disabled:opacity-50"
+                    className="px-6 py-2.5 rounded-lg bg-primary text-primary-foreground font-medium hover:bg-primary/90 transition-colors disabled:opacity-50"
                 >
                     {createMutation.isPending ? t('submitting') : t('submit')}
                 </button>

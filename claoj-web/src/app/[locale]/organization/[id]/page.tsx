@@ -475,7 +475,7 @@ export default function OrganizationDetailPage({ params }: { params: Promise<{ i
                                 </button>
                             )}
                             {!org.is_open && !isMember && requestPending && (
-                                <Badge className="px-4 py-2 text-xs font-medium bg-amber-500/10 text-amber-500 border border-amber-500/20 flex items-center gap-2">
+                                <Badge className="px-4 py-2 text-xs font-medium bg-warning/10 text-amber-500 border border-warning/20 flex items-center gap-2">
                                     <UserCheck size={14} />
                                     {t('requestPending')}
                                 </Badge>
@@ -574,7 +574,7 @@ export default function OrganizationDetailPage({ params }: { params: Promise<{ i
                                 <Shield size={16} />
                                 <span className="text-xs font-medium ">{tCommon('status')}</span>
                             </div>
-                            <div className="text-lg font-semibold text-emerald-500">{org.is_open ? 'Open' : 'Private'}</div>
+                            <div className="text-lg font-semibold text-success">{org.is_open ? 'Open' : 'Private'}</div>
                         </div>
                         <div className="bg-muted/30 rounded-md p-4 border border-dashed">
                             <div className="flex items-center gap-2 text-muted-foreground mb-2">
@@ -680,7 +680,7 @@ export default function OrganizationDetailPage({ params }: { params: Promise<{ i
                                                     <td className="px-6 py-4 text-center text-sm font-medium">{formatPts(p.points)}</td>
                                                     <td className="px-6 py-4 text-center text-sm">{p.user_count}</td>
                                                     <td className="px-6 py-4 text-center">
-                                                        <span className={cn('text-sm font-medium', p.is_solved && 'text-emerald-500')}>
+                                                        <span className={cn('text-sm font-medium', p.is_solved && 'text-success')}>
                                                             {formatPoints(p.ac_rate)}%
                                                         </span>
                                                     </td>

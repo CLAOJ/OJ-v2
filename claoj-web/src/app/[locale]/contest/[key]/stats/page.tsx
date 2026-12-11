@@ -62,7 +62,7 @@ export default function ContestStatsPage() {
     return (
       <div className="container mx-auto px-4 py-8">
         <div className="flex items-center justify-center h-64">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
         </div>
       </div>
     );
@@ -71,7 +71,7 @@ export default function ContestStatsPage() {
   if (!stats) {
     return (
       <div className="container mx-auto px-4 py-8">
-        <div className="text-center text-red-500">
+        <div className="text-center text-destructive">
           <h1 className="text-2xl font-bold mb-2">{t('Contest.notFound')}</h1>
           <p>{t('Contest.notFoundDesc')}</p>
         </div>
@@ -92,7 +92,7 @@ export default function ContestStatsPage() {
     <div className="container mx-auto px-4 py-8">
       <div className="mb-8">
         <h1 className="text-3xl font-bold mb-2">{stats.contest_name}</h1>
-        <p className="text-gray-600 dark:text-gray-400">
+        <p className="text-muted-foreground">
           {t('stats.title')}
         </p>
       </div>
@@ -119,7 +119,7 @@ export default function ContestStatsPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
         {/* Problem Statistics */}
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
+        <div className="bg-card rounded-lg shadow p-6">
           <h2 className="text-xl font-semibold mb-4">
             {t('stats.problem_statistics')}
           </h2>
@@ -127,20 +127,20 @@ export default function ContestStatsPage() {
             {stats.problems.map((problem) => (
               <div
                 key={problem.problem_label}
-                className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-700 rounded"
+                className="flex items-center justify-between p-3 bg-muted rounded"
               >
                 <div className="flex items-center gap-3">
-                  <span className="font-bold text-blue-600 w-8">{problem.problem_label}</span>
+                  <span className="font-bold text-primary w-8">{problem.problem_label}</span>
                   <div>
                     <div className="font-medium">{problem.problem_name}</div>
-                    <div className="text-sm text-gray-500">{problem.problem_code}</div>
+                    <div className="text-sm text-muted-foreground">{problem.problem_code}</div>
                   </div>
                 </div>
                 <div className="text-right">
                   <div className="font-semibold">
                     {problem.accepted} / {problem.total}
                   </div>
-                  <div className="text-sm text-gray-500">{t('Contest.acPercent', { rate: problem.ac_rate })}</div>
+                  <div className="text-sm text-muted-foreground">{t('Contest.acPercent', { rate: problem.ac_rate })}</div>
                 </div>
               </div>
             ))}
@@ -148,7 +148,7 @@ export default function ContestStatsPage() {
         </div>
 
         {/* Language Distribution */}
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
+        <div className="bg-card rounded-lg shadow p-6">
           <h2 className="text-xl font-semibold mb-4">
             {t('stats.language_distribution')}
           </h2>
@@ -156,13 +156,13 @@ export default function ContestStatsPage() {
             {stats.languages.map((lang) => (
               <div
                 key={lang.language}
-                className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-700 rounded"
+                className="flex items-center justify-between p-3 bg-muted rounded"
               >
                 <span className="font-medium">{lang.language}</span>
                 <div className="flex items-center gap-4">
-                  <div className="w-32 bg-gray-200 dark:bg-gray-600 rounded-full h-2">
+                  <div className="w-32 bg-foreground/10 rounded-full h-2">
                     <div
-                      className="bg-blue-600 h-2 rounded-full"
+                      className="bg-primary h-2 rounded-full"
                       style={{
                         width: `${(lang.count / Math.max(stats.total_submissions, 1)) * 100}%`,
                       }}
@@ -178,7 +178,7 @@ export default function ContestStatsPage() {
         </div>
 
         {/* Score Distribution */}
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
+        <div className="bg-card rounded-lg shadow p-6">
           <h2 className="text-xl font-semibold mb-4">
             {t('stats.score_distribution')}
           </h2>
@@ -186,13 +186,13 @@ export default function ContestStatsPage() {
             {stats.score_distribution.map((dist) => (
               <div
                 key={dist.score_range}
-                className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-700 rounded"
+                className="flex items-center justify-between p-3 bg-muted rounded"
               >
                 <span className="font-medium">{dist.score_range}</span>
                 <div className="flex items-center gap-4">
-                  <div className="w-32 bg-gray-200 dark:bg-gray-600 rounded-full h-2">
+                  <div className="w-32 bg-foreground/10 rounded-full h-2">
                     <div
-                      className="bg-green-600 h-2 rounded-full"
+                      className="bg-success h-2 rounded-full"
                       style={{
                         width: `${(dist.count / Math.max(stats.total_participants, 1)) * 100}%`,
                       }}
@@ -208,16 +208,16 @@ export default function ContestStatsPage() {
         </div>
 
         {/* Top Performers Placeholder */}
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
+        <div className="bg-card rounded-lg shadow p-6">
           <h2 className="text-xl font-semibold mb-4">
             {t('stats.top_performers')}
           </h2>
-          <p className="text-gray-500 text-center py-8">
+          <p className="text-muted-foreground text-center py-8">
             {t('stats.view_ranking')}
           </p>
           <a
             href={`/contest/${key}`}
-            className="block text-center mt-4 text-blue-600 hover:underline"
+            className="block text-center mt-4 text-primary hover:underline"
           >
             {t('Contest.scoreboard')} →
           </a>
@@ -229,9 +229,9 @@ export default function ContestStatsPage() {
 
 function StatCard({ label, value }: { label: string; value: string | number }) {
   return (
-    <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-4 text-center">
-      <div className="text-2xl font-bold text-blue-600 mb-1">{value}</div>
-      <div className="text-sm text-gray-600 dark:text-gray-400">{label}</div>
+    <div className="bg-card rounded-lg shadow p-4 text-center">
+      <div className="text-2xl font-bold text-primary mb-1">{value}</div>
+      <div className="text-sm text-muted-foreground">{label}</div>
     </div>
   );
 }

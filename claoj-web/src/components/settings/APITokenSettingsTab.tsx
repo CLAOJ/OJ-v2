@@ -97,14 +97,14 @@ export default function APITokenSettingsTab() {
     if (generatedToken) {
         return (
             <div className="p-6 rounded-md border bg-card space-y-4">
-                <div className="flex items-center gap-2 text-green-600">
+                <div className="flex items-center gap-2 text-success">
                     <CheckCircle size={20} />
                     <span className="font-medium text-sm">{t('apiTokenGeneratedTitle')}</span>
                 </div>
                 <div className="p-4 bg-muted rounded-xl">
                     <code className="text-xs break-all">{generatedToken}</code>
                 </div>
-                <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-700 text-sm">
+                <div className="p-4 rounded-xl bg-warning/10 border border-warning/20 text-amber-700 text-sm">
                     <p className="font-medium flex items-center gap-2">
                         <Info size={16} />
                         {t('apiTokenSaveNowTitle')}
@@ -146,7 +146,7 @@ export default function APITokenSettingsTab() {
                 </button>
             </div>
 
-            <div className="p-4 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-600 text-sm space-y-2">
+            <div className="p-4 rounded-xl bg-primary/10 border border-primary/20 text-primary text-sm space-y-2">
                 <p className="font-medium flex items-center gap-2">
                     <Shield size={16} />
                     {t('apiTokenHowToTitle')}

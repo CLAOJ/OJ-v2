@@ -122,7 +122,7 @@ export default function AdminContestTagsPage() {
                     </div>
                     <button
                         onClick={() => setShowCreateModal(true)}
-                        className="px-4 py-2 rounded-xl bg-primary text-white hover:bg-primary/90 transition-colors flex items-center gap-2 font-medium"
+                        className="px-4 py-2 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 transition-colors flex items-center gap-2 font-medium"
                     >
                         <Plus size={18} /> {t('contestTags.createButton')}
                     </button>
@@ -377,7 +377,7 @@ function CreateEditTagModal({ tag, onClose, onSubmit, isLoading }: CreateEditTag
                     <button
                         onClick={handleSubmit}
                         disabled={isLoading || !name.trim()}
-                        className="px-4 py-2 rounded-xl bg-primary text-white hover:bg-primary/90 transition-colors disabled:opacity-50"
+                        className="px-4 py-2 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-50"
                     >
                         {isLoading ? t('contestTags.savingButton') : (tag ? t('common.update') : t('common.create'))}
                     </button>

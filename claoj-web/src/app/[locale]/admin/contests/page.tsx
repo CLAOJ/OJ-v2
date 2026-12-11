@@ -115,7 +115,7 @@ export default function AdminContestPage() {
                         </Link>
                         <Link
                             href="/admin/contests/create"
-                            className="px-4 py-2 rounded-xl bg-primary text-white hover:bg-primary/90 transition-colors flex items-center gap-2 font-medium"
+                            className="px-4 py-2 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 transition-colors flex items-center gap-2 font-medium"
                         >
                             <Play size={18} />
                             {t('common.create')}

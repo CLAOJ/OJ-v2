@@ -11,11 +11,11 @@ const alertVariants = cva(
                 destructive:
                     "border-destructive/50 text-destructive dark:border-destructive [&>svg]:text-destructive",
                 success:
-                    "border-emerald-500/50 text-emerald-500 dark:border-emerald-500 [&>svg]:text-emerald-500",
+                    "border-success/50 text-success dark:border-success [&>svg]:text-success",
                 warning:
-                    "border-amber-500/50 text-amber-500 dark:border-amber-500 [&>svg]:text-amber-500",
+                    "border-warning/50 text-warning dark:border-warning [&>svg]:text-warning",
                 info:
-                    "border-blue-500/50 text-blue-500 dark:border-blue-500 [&>svg]:text-blue-500",
+                    "border-primary/50 text-primary dark:border-primary [&>svg]:text-primary",
             },
         },
         defaultVariants: {

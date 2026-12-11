@@ -138,7 +138,7 @@ export default function AdminProblemPage() {
                     </select>
                     <Link
                         href="/admin/problems/create"
-                        className="px-4 py-2 rounded-xl bg-primary text-white hover:bg-primary/90 transition-colors flex items-center gap-2 font-medium"
+                        className="px-4 py-2 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 transition-colors flex items-center gap-2 font-medium"
                     >
                         <Plus size={18} />
                         {t('common.create')}

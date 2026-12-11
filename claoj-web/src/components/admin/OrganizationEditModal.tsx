@@ -375,7 +375,7 @@ function OrganizationForm({ organizationId, detail, onClose }: OrganizationFormP
                         type="button"
                         onClick={() => saveMutation.mutate()}
                         disabled={saveMutation.isPending || !isValid}
-                        className="px-4 py-2 rounded-xl bg-primary text-white hover:bg-primary/90 transition-colors flex items-center gap-2 font-medium disabled:opacity-50"
+                        className="px-4 py-2 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 transition-colors flex items-center gap-2 font-medium disabled:opacity-50"
                     >
                         <Edit size={18} />
                         {saveMutation.isPending

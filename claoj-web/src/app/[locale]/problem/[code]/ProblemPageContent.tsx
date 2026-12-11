@@ -444,14 +444,14 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                 <div className={cn(
                     'min-h-0 overflow-auto rounded-md border shadow-sm lg:min-w-[256px]',
                     !layout.l && 'lg:hidden',
-                    problem.is_solved ? 'bg-emerald-50/50 border-emerald-200 dark:bg-emerald-900/20 dark:border-emerald-800' :
-                        problem.is_attempted ? 'bg-amber-50/50 border-amber-200 dark:bg-amber-900/20 dark:border-amber-800' : 'bg-card'
+                    problem.is_solved ? 'bg-success/10 border-success/30' :
+                        problem.is_attempted ? 'bg-warning/10 border-warning/30' : 'bg-card'
                 )}>
                     <div className="flex items-start justify-between gap-2 border-b py-3 pl-4 pr-2">
                         <div>
                             <p className={cn(
                                 'text-xs font-semibold',
-                                problem.is_solved ? 'text-emerald-700 dark:text-emerald-400' :
+                                problem.is_solved ? 'text-success' :
                                     problem.is_attempted ? 'text-amber-700 dark:text-amber-400' : 'text-muted-foreground'
                             )}>{statusLabel}</p>
                             <h2 className="mt-0.5 text-xl font-semibold tracking-tight">{problem.code}</h2>
@@ -642,7 +642,7 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                                     {formatPts(problem.points)} {t('points')}
                                 </Badge>
                                 {problem.partial && (
-                                    <Badge variant="outline" className="border-amber-500/30 bg-amber-500/5 text-amber-600 font-medium px-3 py-1">
+                                    <Badge variant="outline" className="border-warning/30 bg-warning/5 text-amber-600 font-medium px-3 py-1">
                                         {t('partialScoring')}
                                     </Badge>
                                 )}
@@ -835,7 +835,7 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                             </p>
                         </div>
                     ) : (
-                        <div className="flex-1 min-h-0 rounded-md border overflow-hidden shadow-inner bg-[#1e1e1e]">
+                        <div className="flex-1 min-h-0 rounded-md border overflow-hidden shadow-inner bg-code-bg">
                             <CodeEditor
                                 value={codeValue}
                                 onChange={(val) => setCodeValue(val || '')}

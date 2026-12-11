@@ -35,7 +35,7 @@ export default function LanguageSwitcher({ variant = 'default' }: LanguageSwitch
                         className={cn(
                             "px-3 py-2 rounded text-sm font-bold",
                             locale === 'en'
-                                ? "text-[#009688] bg-white/20"
+                                ? "text-primary bg-white/20"
                                 : "text-muted-foreground hover:text-foreground hover:bg-accent/10"
                         )}
                         aria-label={t('switchToEnglish')}
@@ -49,7 +49,7 @@ export default function LanguageSwitcher({ variant = 'default' }: LanguageSwitch
                         className={cn(
                             "px-3 py-2 rounded text-sm font-bold",
                             locale === 'vi'
-                                ? "text-[#009688] bg-white/20"
+                                ? "text-primary bg-white/20"
                                 : "text-muted-foreground hover:text-foreground hover:bg-accent/10"
                         )}
                         aria-label={t('switchToVietnamese')}
@@ -69,7 +69,7 @@ export default function LanguageSwitcher({ variant = 'default' }: LanguageSwitch
                 className={cn(
                     "flex items-center gap-1 px-2 py-1 rounded text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
                     locale === 'en'
-                        ? "bg-[#009688] text-white"
+                        ? "bg-primary text-primary-foreground"
                         : "text-muted-foreground hover:text-foreground hover:bg-accent/10"
                 )}
                 aria-label={t('switchToEnglish')}
@@ -83,7 +83,7 @@ export default function LanguageSwitcher({ variant = 'default' }: LanguageSwitch
                 className={cn(
                     "flex items-center gap-1 px-2 py-1 rounded text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
                     locale === 'vi'
-                        ? "bg-[#009688] text-white"
+                        ? "bg-primary text-primary-foreground"
                         : "text-muted-foreground hover:text-foreground hover:bg-accent/10"
                 )}
                 aria-label={t('switchToVietnamese')}

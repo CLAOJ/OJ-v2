@@ -42,10 +42,10 @@ describe('Button Component', () => {
         expect(screen.getByRole('button')).toHaveClass('underline-offset-4');
 
         rerender(<Button variant="success">Success</Button>);
-        expect(screen.getByRole('button')).toHaveClass('bg-emerald-700');
+        expect(screen.getByRole('button')).toHaveClass('bg-success');
 
         rerender(<Button variant="warning">Warning</Button>);
-        expect(screen.getByRole('button')).toHaveClass('bg-amber-700');
+        expect(screen.getByRole('button')).toHaveClass('bg-warning');
     });
 
     it('applies size variants', () => {

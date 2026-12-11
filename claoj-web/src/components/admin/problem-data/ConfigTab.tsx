@@ -120,7 +120,7 @@ function GradingForm({ code, data, onSaved }: ConfigTabProps & { onSaved: () => 
             </div>
 
             <button onClick={() => save.mutate()} disabled={save.isPending}
-                className="px-6 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors disabled:opacity-50 inline-flex items-center gap-2">
+                className="px-6 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors disabled:opacity-50 inline-flex items-center gap-2">
                 {save.isPending ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
                 {t('saveGrading')}
             </button>

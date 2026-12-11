@@ -244,7 +244,7 @@ export default function MobileMenu({ isOpen, onToggle, links }: MobileMenuProps)
                                             </Link>
                                             <button
                                                 onClick={() => { logout(); onToggle(); }}
-                                                className="flex items-center gap-3 p-4 rounded bg-red-500/10 text-red-400 font-medium text-left"
+                                                className="flex items-center gap-3 p-4 rounded bg-destructive/10 text-destructive font-medium text-left"
                                             >
                                                 <LogOut size={20} />
                                                 <span>{t('logout')}</span>

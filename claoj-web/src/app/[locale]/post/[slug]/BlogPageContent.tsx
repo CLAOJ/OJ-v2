@@ -95,22 +95,22 @@ export default function BlogPageContent({ params, initial }: { params: Promise<{
                                 <button
                                     onClick={() => handleVote(1)}
                                     disabled={voteMutation.isPending}
-                                    className="p-1.5 rounded-lg hover:bg-emerald-500/10 text-muted-foreground hover:text-emerald-500 transition-colors disabled:opacity-50"
+                                    className="p-1.5 rounded-lg hover:bg-success/10 text-muted-foreground hover:text-success transition-colors disabled:opacity-50"
                                     title={t('upvote')}
                                 >
                                     <ArrowBigUp size={20} />
                                 </button>
                                 <span className={cn(
                                     "font-medium min-w-[3ch] text-center transition-colors",
-                                    post.score > 0 ? "text-emerald-500" :
-                                    post.score < 0 ? "text-red-500" : "text-muted-foreground"
+                                    post.score > 0 ? "text-success" :
+                                    post.score < 0 ? "text-destructive" : "text-muted-foreground"
                                 )}>
                                     {post.score > 0 ? '+' : ''}{post.score}
                                 </span>
                                 <button
                                     onClick={() => handleVote(-1)}
                                     disabled={voteMutation.isPending}
-                                    className="p-1.5 rounded-lg hover:bg-red-500/10 text-muted-foreground hover:text-red-500 transition-colors disabled:opacity-50"
+                                    className="p-1.5 rounded-lg hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-colors disabled:opacity-50"
                                     title={t('downvote')}
                                 >
                                     <ArrowBigDown size={20} />

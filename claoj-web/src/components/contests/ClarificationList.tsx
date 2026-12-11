@@ -101,7 +101,7 @@ export function ContestClarificationList({ contestKey, canCreate, isAdmin, onCla
                 <div className="flex justify-end">
                     <button
                         onClick={() => setShowCreateForm(!showCreateForm)}
-                        className="px-4 py-2 rounded-xl bg-primary text-white hover:bg-primary/90 transition-colors flex items-center gap-2"
+                        className="px-4 py-2 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 transition-colors flex items-center gap-2"
                     >
                         <MessageSquarePlus size={18} />
                         {t('ask_clarification')}
@@ -132,7 +132,7 @@ export function ContestClarificationList({ contestKey, canCreate, isAdmin, onCla
                         <button
                             onClick={handleCreate}
                             disabled={!newQuestion.trim() || createMutation.isPending}
-                            className="px-4 py-2 rounded-xl bg-primary text-white hover:bg-primary/90 disabled:opacity-50 transition-colors"
+                            className="px-4 py-2 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition-colors"
                         >
                             {t('submit_question')}
                         </button>
@@ -219,7 +219,7 @@ export function ContestClarificationList({ contestKey, canCreate, isAdmin, onCla
                                                     <button
                                                         onClick={() => handleAnswer(clarification.id)}
                                                         disabled={!answerText.trim() || answerMutation.isPending}
-                                                        className="px-4 py-2 rounded-xl bg-primary text-white hover:bg-primary/90 disabled:opacity-50 transition-colors flex items-center gap-2"
+                                                        className="px-4 py-2 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition-colors flex items-center gap-2"
                                                     >
                                                         {answerMutation.isPending && <Loader2 size={16} className="animate-spin" />}
                                                         {t('submit_answer')}

@@ -107,7 +107,7 @@ export default function EditorialPageContent({ code, initial }: EditorialPageCon
                     {t('problem.editorial')}
                 </h1>
                 {solution.summary && (
-                    <p className="text-gray-600 dark:text-gray-400">
+                    <p className="text-muted-foreground">
                         {solution.summary}
                     </p>
                 )}
@@ -115,21 +115,21 @@ export default function EditorialPageContent({ code, initial }: EditorialPageCon
 
             {/* Authors */}
             {solution.authors && solution.authors.length > 0 && (
-                <div className="mb-6 p-4 bg-gray-100 dark:bg-gray-800 rounded-lg">
+                <div className="mb-6 p-4 bg-muted rounded-lg">
                     <span className="font-semibold mr-2">{t('problem.authors')}:</span>
                     {solution.authors.map((author, index) => (
                         <span key={author.id}>
                             {index > 0 && ', '}
                             <Link
                                 href={`/user/${author.username}`}
-                                className="text-blue-600 dark:text-blue-400 hover:underline"
+                                className="text-primary hover:underline"
                             >
                                 {author.username}
                             </Link>
                         </span>
                     ))}
                     {solution.is_official && (
-                        <span className="ml-4 px-2 py-1 bg-blue-100 dark:bg-blue-900 text-blue-800 dark:text-blue-200 text-sm rounded">
+                        <span className="ml-4 px-2 py-1 bg-primary/10 text-primary text-sm rounded">
                             {t('problem.official_solution')}
                         </span>
                     )}
@@ -142,9 +142,9 @@ export default function EditorialPageContent({ code, initial }: EditorialPageCon
             </div>
 
             {/* Footer */}
-            <div className="mt-8 pt-6 border-t border-gray-200 dark:border-gray-700">
+            <div className="mt-8 pt-6 border-t border-border">
                 {solution.publish_on && (
-                    <p className="text-sm text-gray-500 dark:text-gray-400">
+                    <p className="text-sm text-muted-foreground">
                         {t('problem.published_on')}: {dayjs(solution.publish_on).format('L')}
                     </p>
                 )}

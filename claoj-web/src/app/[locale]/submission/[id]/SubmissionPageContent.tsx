@@ -295,8 +295,8 @@ export default function SubmissionPageContent({ params, initial }: { params: Pro
                             )}
                             {/* Live indicator for grading submissions */}
                             {['QU', 'P', 'G'].includes(sub.status || '') && (
-                                <span className="flex items-center gap-2 px-3 py-1.5 rounded bg-emerald-500/10 text-emerald-500 text-xs font-medium animate-pulse">
-                                    <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                                <span className="flex items-center gap-2 px-3 py-1.5 rounded bg-success/10 text-success text-xs font-medium animate-pulse">
+                                    <span className="w-2 h-2 rounded-full bg-success" />
                                     {t('liveUpdates')}
                                 </span>
                             )}
@@ -389,7 +389,7 @@ export default function SubmissionPageContent({ params, initial }: { params: Pro
                         <button
                             onClick={handleRejudge}
                             disabled={isRejudging}
-                            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-500/10 text-amber-600 hover:bg-amber-500/20 font-medium text-sm transition-colors disabled:opacity-50"
+                            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-warning/10 text-amber-600 dark:text-amber-400 hover:bg-warning/20 font-medium text-sm transition-colors disabled:opacity-50"
                         >
                             {isRejudging ? (
                                 <Loader2 size={16} className="animate-spin" />
@@ -504,7 +504,7 @@ export default function SubmissionPageContent({ params, initial }: { params: Pro
                             'rounded-md border text-sm',
                             sub.status === 'CE'
                                 ? 'bg-destructive/10 border-destructive/20 text-destructive'
-                                : 'bg-amber-500/10 border-amber-500/20 text-amber-600 dark:text-amber-400'
+                                : 'bg-warning/10 border-warning/20 text-amber-600 dark:text-amber-400'
                         )}>
                             <div className="flex items-center gap-2 px-4 pt-3 font-semibold">
                                 <AlertCircle size={16} className="shrink-0" />

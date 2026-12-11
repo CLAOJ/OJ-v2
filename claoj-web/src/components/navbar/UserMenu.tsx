@@ -64,7 +64,7 @@ export default function UserMenu({
                 aria-label={newCount > 0 ? t('newAchievements', { n: newCount }) : undefined}
             >
                 {newCount > 0 && (
-                    <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-amber-500 ring-2 ring-background" aria-hidden />
+                    <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-warning ring-2 ring-background" aria-hidden />
                 )}
                 <User size={16} />
                 <span className="hidden 2xl:inline">{username}</span>
@@ -95,7 +95,7 @@ export default function UserMenu({
                         {newCount > 0 && (
                             <Link
                                 href={`/user/${username}?tab=achievements`}
-                                className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-amber-600 dark:text-amber-400 bg-amber-500/10 hover:bg-amber-500/20 transition-colors"
+                                className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-amber-600 dark:text-amber-400 bg-warning/10 hover:bg-warning/20 transition-colors"
                                 onClick={onClose}
                                 role="menuitem"
                             >
@@ -157,7 +157,7 @@ export default function UserMenu({
                         <hr className="my-1 border-border" />
                         <button
                             onClick={handleLogout}
-                            className="w-full flex items-center gap-2 px-4 py-2 text-sm text-red-400 hover:bg-red-500/10 transition-colors"
+                            className="w-full flex items-center gap-2 px-4 py-2 text-sm text-destructive hover:bg-destructive/10 transition-colors"
                             role="menuitem"
                         >
                             <LogOut size={16} />

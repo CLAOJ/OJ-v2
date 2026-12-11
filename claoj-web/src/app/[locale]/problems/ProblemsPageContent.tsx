@@ -389,7 +389,7 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
                                         <tr key={p.code} className="h-10 hover:bg-muted/40 transition-colors">
                                             <td className="px-3 text-center">
                                                 {p.is_solved && (
-                                                    <CheckCircle2 size={16} className="inline text-emerald-600 dark:text-emerald-400" aria-label={t('solved')} />
+                                                    <CheckCircle2 size={16} className="inline text-success" aria-label={t('solved')} />
                                                 )}
                                             </td>
                                             <td className="px-3 font-mono text-xs text-muted-foreground whitespace-nowrap">{p.code}</td>

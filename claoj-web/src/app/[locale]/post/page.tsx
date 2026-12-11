@@ -117,7 +117,7 @@ export default function BlogListPage() {
                                             {dayjs(post.publish_on).format('ll')}
                                         </span>
                                         <span className="flex items-center gap-2 bg-muted/50 px-3 py-1.5 rounded border">
-                                            <TrendingUp size={14} className="text-emerald-500" />
+                                            <TrendingUp size={14} className="text-success" />
                                             {t('scoreValue', { score: post.score })}
                                         </span>
                                     </div>

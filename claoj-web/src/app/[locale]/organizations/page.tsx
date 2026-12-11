@@ -150,7 +150,7 @@ export default function OrganizationsListPage() {
                                     )}
                                     <div className="flex gap-2">
                                         {org.is_open && (
-                                            <div className="px-3 py-1.5 rounded-xl bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
+                                            <div className="px-3 py-1.5 rounded-xl bg-success/10 text-success border border-success/20">
                                                 <span className="text-xs font-medium ">{t('open')}</span>
                                             </div>
                                         )}

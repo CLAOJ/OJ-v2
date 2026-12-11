@@ -415,7 +415,7 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                                                 >
                                                     <span className="w-6 font-mono text-sm text-muted-foreground">{String.fromCharCode(65 + idx)}</span>
                                                     <span className="flex-1 font-medium">{prob.name}</span>
-                                                    {prob.is_solved && <CheckCircle2 size={16} className="text-emerald-600" aria-label={t('solved')} />}
+                                                    {prob.is_solved && <CheckCircle2 size={16} className="text-success" aria-label={t('solved')} />}
                                                     <span className="text-sm tabular-nums text-muted-foreground">{formatPts(prob.points)}</span>
                                                 </Link>
                                             </li>
@@ -451,11 +451,11 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                                     <div className="pt-4 border-t space-y-4">
                                         <div className="flex items-center justify-between text-xs font-medium">
                                             <span className="text-muted-foreground">{t('scoreboard')}</span>
-                                            <span className="text-emerald-500">{tCommon('public')}</span>
+                                            <span className="text-success">{tCommon('public')}</span>
                                         </div>
                                         <div className="flex items-center justify-between text-xs font-medium">
                                             <span className="text-muted-foreground">{t('clars')}</span>
-                                            <span className="text-blue-500">{tCommon('enabled')}</span>
+                                            <span className="text-primary">{tCommon('enabled')}</span>
                                         </div>
                                     </div>
                                 </div>
@@ -522,7 +522,7 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                                                 </td>
                                                 <td className="px-6 py-6 text-center">
                                                     {prob.is_solved && (
-                                                        <div className="inline-flex items-center justify-center p-2 rounded-full bg-emerald-500/10 text-emerald-500">
+                                                        <div className="inline-flex items-center justify-center p-2 rounded-full bg-success/10 text-success">
                                                             <CheckCircle2 size={24} />
                                                         </div>
                                                     )}
@@ -610,8 +610,8 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                                     {t('exportCsv')}
                                 </button>
                                 {isRunning && status === 'connected' && (
-                                    <span className="flex items-center gap-2 px-3 py-1.5 rounded bg-emerald-500/10 text-emerald-500 text-xs font-medium animate-pulse">
-                                        <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                                    <span className="flex items-center gap-2 px-3 py-1.5 rounded bg-success/10 text-success text-xs font-medium animate-pulse">
+                                        <span className="w-2 h-2 rounded-full bg-success" />
                                         <Wifi size={14} />
                                         <span className="hidden sm:inline">{t('live')}</span>
                                     </span>
@@ -719,9 +719,9 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                                             const isFull = !!b && maxPoints > 0 && b.points >= maxPoints;
                                             const isPartial = !!b && b.points > 0 && !isFull;
                                             const scoreClass = cn(
-                                                "text-sm font-medium text-white px-2 py-1 rounded-lg inline-block min-w-[50px] shadow-sm",
-                                                isFull ? "bg-emerald-500 hover:bg-emerald-600"
-                                                    : isPartial ? "bg-amber-500 hover:bg-amber-600"
+                                                "text-sm font-medium px-2 py-1 rounded-lg inline-block min-w-[50px] shadow-sm",
+                                                isFull ? "bg-success hover:bg-success/90 text-success-foreground"
+                                                    : isPartial ? "bg-warning hover:bg-warning/90 text-warning-foreground"
                                                         : "bg-zinc-200 text-zinc-500 dark:bg-zinc-800"
                                             );
                                             return (

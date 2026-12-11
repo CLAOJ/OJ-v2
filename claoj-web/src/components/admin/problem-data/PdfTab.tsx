@@ -94,7 +94,7 @@ export function PdfTab({ code }: PdfTabProps) {
                                 href={`/api/problem/${code}/pdf`}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors inline-flex items-center gap-2"
+                                className="px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors inline-flex items-center gap-2"
                             >
                                 <Eye size={16} />
                                 {t('pdfView')}
@@ -127,7 +127,7 @@ export function PdfTab({ code }: PdfTabProps) {
                             <button
                                 onClick={handleUpload}
                                 disabled={!selectedFile || isUploading}
-                                className="px-6 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors disabled:opacity-50 inline-flex items-center gap-2"
+                                className="px-6 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors disabled:opacity-50 inline-flex items-center gap-2"
                             >
                                 {isUploading ? (
                                     <Loader2 size={16} className="animate-spin" />

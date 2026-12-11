@@ -220,7 +220,7 @@ export default function HomePageContent({ initial }: { initial?: HomeInitial }) 
                             className={cn(
                                 "flex-1 py-3 text-sm font-medium transition-colors flex items-center justify-center gap-2",
                                 activeTab === 'blog'
-                                    ? "bg-primary text-white"
+                                    ? "bg-primary text-primary-foreground"
                                     : "text-muted-foreground hover:bg-white/5"
                             )}
                         >
@@ -232,7 +232,7 @@ export default function HomePageContent({ initial }: { initial?: HomeInitial }) 
                             className={cn(
                                 "flex-1 py-3 text-sm font-medium transition-colors flex items-center justify-center gap-2",
                                 activeTab === 'events'
-                                    ? "bg-primary text-white"
+                                    ? "bg-primary text-primary-foreground"
                                     : "text-muted-foreground hover:bg-white/5"
                             )}
                         >
@@ -304,7 +304,7 @@ export default function HomePageContent({ initial }: { initial?: HomeInitial }) 
                                                 <div className="flex items-center gap-2 mb-2">
                                                     <h3 className="text-xl font-semibold hover:text-primary transition-colors">
                                                         <Link href={`/post/${post.id}-${post.slug}`} className="hover:underline">
-                                                            {post.visible === false && <Lock size={14} className="inline text-red-500 mr-1" />}
+                                                            {post.visible === false && <Lock size={14} className="inline text-destructive mr-1" />}
                                                             {post.title}
                                                         </Link>
                                                     </h3>
@@ -357,7 +357,7 @@ export default function HomePageContent({ initial }: { initial?: HomeInitial }) 
                                     </div>
                                 )}
                                 {!hasNextPage && posts.length > 0 && (
-                                    <div className="text-sm text-gray-500">
+                                    <div className="text-sm text-muted-foreground">
                                         {t('noMorePosts')}
                                     </div>
                                 )}
@@ -398,7 +398,7 @@ export default function HomePageContent({ initial }: { initial?: HomeInitial }) 
                                                 <Clock size={14} />
                                                 {t('startsRelative', { time: dayjs(contest.start_time).fromNow() })}
                                             </span>
-                                            <span className="text-gray-500">
+                                            <span className="text-muted-foreground">
                                                 {formatContestTime(contest.start_time, contest.end_time)}
                                             </span>
                                         </div>

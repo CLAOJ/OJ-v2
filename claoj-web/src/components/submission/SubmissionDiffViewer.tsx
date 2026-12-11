@@ -75,7 +75,7 @@ export default function SubmissionDiffViewer({
     if (error) {
         return (
             <div className="p-4 text-center space-y-4">
-                <AlertCircle size={48} className="mx-auto text-red-500" />
+                <AlertCircle size={48} className="mx-auto text-destructive" />
                 <h3 className="text-lg font-semibold">{t('diffLoadFailed')}</h3>
                 <p className="text-muted-foreground">
                     {(error as Error).message || t('diffCompareFailed')}
@@ -149,13 +149,13 @@ export default function SubmissionDiffViewer({
 
             {/* Diff stats */}
             <div className="flex gap-4 items-center">
-                <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-red-500/10 border border-red-500/20">
-                    <span className="text-sm font-medium text-red-500">
+                <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-destructive/10 border border-destructive/20">
+                    <span className="text-sm font-medium text-destructive">
                         {t('deletionsCount', { count: data.stats.deletions })}
                     </span>
                 </div>
-                <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
-                    <span className="text-sm font-medium text-emerald-500">
+                <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-success/10 border border-success/20">
+                    <span className="text-sm font-medium text-success">
                         {t('additionsCount', { count: data.stats.additions })}
                     </span>
                 </div>
