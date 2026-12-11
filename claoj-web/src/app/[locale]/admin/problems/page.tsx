@@ -95,14 +95,14 @@ export default function AdminProblemPage() {
                         <input
                             type="text"
                             placeholder={t('problems.searchPlaceholder')}
-                            className="w-full h-10 pl-10 pr-4 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none"
+                            className="w-full h-10 pl-10 pr-4 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
                             value={filters.search ?? ''}
                             onChange={(e) => setFilters({ search: e.target.value })}
                         />
                     </div>
                     <select
                         aria-label={t('problems.visibilityFilter')}
-                        className="h-10 px-3 rounded-xl bg-card border"
+                        className="h-10 px-3 rounded-xl bg-card border max-sm:text-base"
                         value={filters.is_public ?? ''}
                         onChange={(e) => setFilters({ is_public: e.target.value })}
                     >
@@ -112,7 +112,7 @@ export default function AdminProblemPage() {
                     </select>
                     <select
                         aria-label={t('problems.groupFilter')}
-                        className="h-10 px-3 rounded-xl bg-card border"
+                        className="h-10 px-3 rounded-xl bg-card border max-sm:text-base"
                         value={filters.group_id ?? ''}
                         onChange={(e) => setFilters({ group_id: e.target.value })}
                     >
@@ -123,13 +123,13 @@ export default function AdminProblemPage() {
                         type="text"
                         aria-label={t('problems.creatorFilter')}
                         placeholder={t('problems.creatorPlaceholder')}
-                        className="w-full md:w-44 h-10 px-3 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none"
+                        className="w-full md:w-44 h-10 px-3 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
                         value={filters.creator ?? ''}
                         onChange={(e) => setFilters({ creator: e.target.value })}
                     />
                     <select
                         aria-label={t('problems.yearFilter')}
-                        className="h-10 px-3 rounded-xl bg-card border"
+                        className="h-10 px-3 rounded-xl bg-card border max-sm:text-base"
                         value={filters.year ?? ''}
                         onChange={(e) => setFilters({ year: e.target.value })}
                     >

@@ -156,7 +156,7 @@ function CreateTicketForm() {
                             type="text"
                             placeholder={t('subjectPlaceholder')}
                             className={cn(
-                                "w-full h-14 bg-muted/30 border rounded-md px-4 text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:border-primary/30 transition-all outline-none",
+                                "w-full h-14 bg-muted/30 border rounded-md px-4 text-base sm:text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:border-primary/30 transition-all outline-none",
                                 errors.title ? "border-destructive" : "border-muted-foreground/10"
                             )}
                         />
@@ -173,7 +173,7 @@ function CreateTicketForm() {
                             <input
                                 type="text"
                                 placeholder={t('searchProblemPlaceholder')}
-                                className="w-full h-14 bg-muted/30 border border-muted-foreground/10 rounded-md px-4 text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:border-primary/30 transition-all outline-none"
+                                className="w-full h-14 bg-muted/30 border border-muted-foreground/10 rounded-md px-4 text-base sm:text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:border-primary/30 transition-all outline-none"
                                 value={relatedProblem ? `${relatedProblem.code} - ${relatedProblem.name}` : problemSearch}
                                 onChange={(e) => {
                                     setProblemSearch(e.target.value);
@@ -228,7 +228,7 @@ function CreateTicketForm() {
                             placeholder={t('messagePlaceholder')}
                             rows={8}
                             className={cn(
-                                "w-full bg-muted/30 border rounded-md px-4 py-3 text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:border-primary/30 transition-all outline-none resize-none",
+                                "w-full bg-muted/30 border rounded-md px-4 py-3 text-base sm:text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:border-primary/30 transition-all outline-none resize-none",
                                 errors.body ? "border-destructive" : "border-muted-foreground/10"
                             )}
                         />

@@ -56,7 +56,7 @@ export function TagSelect({ id, options, value, onChange, placeholder, removeLab
                 id={id}
                 value=""
                 onChange={(e) => { const n = Number(e.target.value); if (n) onChange([...value, n]); }}
-                className="w-full px-3 py-2 rounded-lg bg-card border focus:ring-2 focus:ring-primary/20 outline-none text-sm"
+                className="w-full px-3 py-2 rounded-lg bg-card border focus:ring-2 focus:ring-primary/20 outline-none text-base sm:text-sm"
             >
                 <option value="">{placeholder}</option>
                 {options.filter(o => !value.includes(o.id)).map(o => (

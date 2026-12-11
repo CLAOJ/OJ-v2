@@ -113,7 +113,7 @@ export function ContestClarificationList({ contestKey, canCreate, isAdmin, onCla
                 <div className="bg-card border rounded-xl p-4 space-y-3">
                     <h3 className="font-bold">{t('new_clarification_question')}</h3>
                     <textarea
-                        className="w-full p-3 rounded-xl bg-muted border min-h-[100px] focus:ring-2 focus:ring-primary/20 outline-none resize-none"
+                        className="w-full p-3 rounded-xl bg-muted border min-h-[100px] focus:ring-2 focus:ring-primary/20 outline-none resize-none max-sm:text-base"
                         placeholder={t('clarification_question_placeholder')}
                         value={newQuestion}
                         onChange={(e) => setNewQuestion(e.target.value)}
@@ -198,7 +198,7 @@ export function ContestClarificationList({ contestKey, canCreate, isAdmin, onCla
                                                     {t('answer_clarification')}
                                                 </h4>
                                                 <textarea
-                                                    className="w-full p-3 rounded-xl bg-background border min-h-[80px] focus:ring-2 focus:ring-primary/20 outline-none resize-none"
+                                                    className="w-full p-3 rounded-xl bg-background border min-h-[80px] focus:ring-2 focus:ring-primary/20 outline-none resize-none max-sm:text-base"
                                                     placeholder={t('clarification_answer_placeholder')}
                                                     value={answerText}
                                                     onChange={(e) => setAnswerText(e.target.value)}

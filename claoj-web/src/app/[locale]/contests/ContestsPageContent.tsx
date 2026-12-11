@@ -278,7 +278,7 @@ export default function ContestsPageContent({ initialTag = '' }: { initialTag?: 
                             <input
                                 type="text"
                                 placeholder={t('searchPlaceholder')}
-                                className="w-full h-12 bg-card border rounded-md pl-12 pr-4 text-sm font-medium focus:ring-2 focus:ring-primary/20 transition-all outline-none"
+                                className="w-full h-12 bg-card border rounded-md pl-12 pr-4 text-base sm:text-sm font-medium focus:ring-2 focus:ring-primary/20 transition-all outline-none"
                                 value={search}
                                 onChange={(e) => { setSearch(e.target.value); setPage(1); }}
                             />

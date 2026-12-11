@@ -128,7 +128,7 @@ export default function RatingsPageContent() {
                                 setSearch(e.target.value);
                                 setPage(1);
                             }}
-                            className="w-full pl-12 pr-4 py-4 rounded-md border bg-card focus:outline-none focus:ring-2 focus:ring-primary/50 font-medium"
+                            className="w-full pl-12 pr-4 py-4 rounded-md border bg-card focus:outline-none focus:ring-2 focus:ring-primary/50 font-medium max-sm:text-base"
                         />
                     </div>
                 </div>

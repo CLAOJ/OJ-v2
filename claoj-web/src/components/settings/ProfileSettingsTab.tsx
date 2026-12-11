@@ -178,7 +178,7 @@ export default function ProfileSettingsTab({ onSuccess }: ProfileSettingsTabProp
                         <label className="text-sm font-medium">{t('displayName')}</label>
                         <input
                             {...register('display_name')}
-                            className="flex h-12 w-full rounded-xl border border-input bg-background px-4 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 transition-all font-medium"
+                            className="flex h-12 w-full rounded-xl border border-input bg-background px-4 py-2 text-base sm:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 transition-all font-medium"
                         />
                         {errors.display_name && <p className="text-xs text-destructive">{errors.display_name.message}</p>}
                     </div>
@@ -188,7 +188,7 @@ export default function ProfileSettingsTab({ onSuccess }: ProfileSettingsTabProp
                         <textarea
                             {...register('about')}
                             placeholder={t('aboutPlaceholder')}
-                            className="flex min-h-[120px] w-full rounded-xl border border-input bg-background px-4 py-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 transition-all resize-none leading-relaxed"
+                            className="flex min-h-[120px] w-full rounded-xl border border-input bg-background px-4 py-3 text-base sm:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 transition-all resize-none leading-relaxed"
                         />
                         {errors.about && <p className="text-xs text-destructive">{errors.about.message}</p>}
                     </div>

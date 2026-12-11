@@ -223,7 +223,7 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
                                 <input
                                     type="text"
                                     placeholder={t('searchPlaceholder')}
-                                    className="w-full h-12 bg-muted/30 border border-muted-foreground/10 rounded-md pl-12 pr-4 text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:border-primary/30 transition-all outline-none"
+                                    className="w-full h-12 bg-muted/30 border border-muted-foreground/10 rounded-md pl-12 pr-4 text-base sm:text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:border-primary/30 transition-all outline-none"
                                     value={search}
                                     onChange={(e) => setSearch(e.target.value)}
                                 />
@@ -255,7 +255,7 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
                         <div className="space-y-2">
                             <label className="text-xs font-medium text-muted-foreground ml-1">{t('problemGroup')}</label>
                             <select
-                                className="w-full h-12 bg-muted/30 border border-transparent rounded-md px-4 text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:bg-background focus:border-muted-foreground/10 transition-all outline-none cursor-pointer"
+                                className="w-full h-12 bg-muted/30 border border-transparent rounded-md px-4 text-base sm:text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:bg-background focus:border-muted-foreground/10 transition-all outline-none cursor-pointer"
                                 value={group}
                                 onChange={(e) => { setGroup(e.target.value); setPage(1); }}
                             >
@@ -303,7 +303,7 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
                                         setProblemTypes(addProblemType(problemTypes, id));
                                         setPage(1);
                                     }}
-                                    className="w-full h-12 bg-muted/30 border border-transparent rounded-md px-4 text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:bg-background focus:border-muted-foreground/10 transition-all outline-none cursor-pointer"
+                                    className="w-full h-12 bg-muted/30 border border-transparent rounded-md px-4 text-base sm:text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:bg-background focus:border-muted-foreground/10 transition-all outline-none cursor-pointer"
                                 >
                                     <option value="">{t('addTypePlaceholder')}</option>
                                     {types.filter(pt => !problemTypes.includes(pt.id)).map(pt => (

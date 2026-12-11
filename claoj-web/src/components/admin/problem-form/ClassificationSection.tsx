@@ -43,7 +43,7 @@ export function ClassificationSection({
                 {/* Empty = the API puts the problem in the default group (Luyện tập). */}
                 <select
                     id="problem-group"
-                    className="w-full px-3 py-2 rounded-lg bg-card border focus:ring-2 focus:ring-primary/20 outline-none"
+                    className="w-full px-3 py-2 rounded-lg bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
                     value={selectedGroup || ''}
                     onChange={(e) => onGroupChange(e.target.value ? Number(e.target.value) : undefined)}
                 >

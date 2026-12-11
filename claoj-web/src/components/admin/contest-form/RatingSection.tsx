@@ -44,7 +44,7 @@ export function RatingSection({ register }: RatingSectionProps) {
                         type="number"
                         step="1"
                         inputMode="numeric"
-                        className="w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none"
+                        className="w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
                         placeholder={t('contestForm.ratingFloorPlaceholder')}
                         {...register('rating_floor', optionalInt)}
                     />
@@ -58,7 +58,7 @@ export function RatingSection({ register }: RatingSectionProps) {
                         type="number"
                         step="1"
                         inputMode="numeric"
-                        className="w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none"
+                        className="w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
                         placeholder={t('contestForm.ratingCeilingPlaceholder')}
                         {...register('rating_ceiling', optionalInt)}
                     />
@@ -72,7 +72,7 @@ export function RatingSection({ register }: RatingSectionProps) {
                         type="number"
                         step="1"
                         inputMode="numeric"
-                        className="w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none"
+                        className="w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
                         placeholder={t('contestForm.performanceCeilingOverridePlaceholder')}
                         {...register('performance_ceiling_override', optionalInt)}
                     />

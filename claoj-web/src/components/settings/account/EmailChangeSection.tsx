@@ -51,11 +51,12 @@ export function EmailChangeSection() {
                     <input
                         id="email-change-new"
                         type="email"
+                        autoComplete="email"
                         required
                         value={newEmail}
                         onChange={(e) => setNewEmail(e.target.value)}
                         placeholder="you@example.com"
-                        className="flex h-12 w-full rounded-xl border border-input bg-background px-4 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
+                        className="flex h-12 w-full rounded-xl border border-input bg-background px-4 py-2 text-base sm:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
                     />
                 </div>
                 <div className="space-y-2">
@@ -63,11 +64,12 @@ export function EmailChangeSection() {
                     <input
                         id="email-change-password"
                         type="password"
+                        autoComplete="current-password"
                         required
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         placeholder={t('enterYourPasswordPlaceholder')}
-                        className="flex h-12 w-full rounded-xl border border-input bg-background px-4 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
+                        className="flex h-12 w-full rounded-xl border border-input bg-background px-4 py-2 text-base sm:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
                     />
                 </div>
 

@@ -21,7 +21,7 @@ export function DetailsSection({ register }: DetailsSectionProps) {
                     </label>
                     <input
                         type="text"
-                        className="w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none"
+                        className="w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
                         placeholder={t('contestForm.ogImagePlaceholder')}
                         {...register('og_image')}
                     />
@@ -33,7 +33,7 @@ export function DetailsSection({ register }: DetailsSectionProps) {
                     </label>
                     <input
                         type="text"
-                        className="w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none"
+                        className="w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
                         placeholder={t('contestForm.logoOverridePlaceholder')}
                         {...register('logo_override_image')}
                     />
@@ -46,7 +46,7 @@ export function DetailsSection({ register }: DetailsSectionProps) {
                 </label>
                 <textarea
                     rows={4}
-                    className="w-full px-3 py-2 rounded-xl bg-card border font-mono text-sm focus:ring-2 focus:ring-primary/20 outline-none"
+                    className="w-full px-3 py-2 rounded-xl bg-card border font-mono text-base sm:text-sm focus:ring-2 focus:ring-primary/20 outline-none"
                     placeholder={t('contestForm.problemLabelScriptPlaceholder')}
                     {...register('problem_label_script')}
                 />

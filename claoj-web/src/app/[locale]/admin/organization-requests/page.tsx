@@ -61,14 +61,14 @@ export default function AdminOrganizationRequestsPage() {
                         onChange={(e) => setFilters({ search: e.target.value })}
                         placeholder={t('organizationRequests.searchPlaceholder')}
                         aria-label={t('organizationRequests.searchPlaceholder')}
-                        className="w-full h-10 pl-10 pr-4 rounded-md bg-card border focus:ring-2 focus:ring-primary/20 outline-none"
+                        className="w-full h-10 pl-10 pr-4 rounded-md bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
                     />
                 </div>
                 <select
                     value={state}
                     onChange={(e) => setFilters({ state: e.target.value })}
                     aria-label={t('organizationRequests.stateFilter')}
-                    className="h-10 px-3 rounded-md bg-card border text-sm focus:ring-2 focus:ring-primary/20 outline-none sm:w-56"
+                    className="h-10 px-3 rounded-md bg-card border text-base sm:text-sm focus:ring-2 focus:ring-primary/20 outline-none sm:w-56"
                 >
                     <option value="">{t('organizationRequests.stateAll')}</option>
                     <option value="P">{t('organizationRequests.stateP')}</option>

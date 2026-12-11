@@ -462,7 +462,7 @@ function EditOrganizationForm({ organization, onSuccess }: { organization: Organ
                         type="text"
                         value={formData.name}
                         onChange={(e) => setFormData(prev => ({ ...prev, name: e.target.value }))}
-                        className="w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none"
+                        className="w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
                         required
                     />
                 </div>
@@ -473,7 +473,7 @@ function EditOrganizationForm({ organization, onSuccess }: { organization: Organ
                         type="text"
                         value={formData.short_name}
                         onChange={(e) => setFormData(prev => ({ ...prev, short_name: e.target.value }))}
-                        className="w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none"
+                        className="w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
                         placeholder={t('shortNamePlaceholder')}
                     />
                 </div>
@@ -483,7 +483,7 @@ function EditOrganizationForm({ organization, onSuccess }: { organization: Organ
                     <textarea
                         value={formData.about}
                         onChange={(e) => setFormData(prev => ({ ...prev, about: e.target.value }))}
-                        className="w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none min-h-[150px]"
+                        className="w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none min-h-[150px] max-sm:text-base"
                         placeholder={t('aboutPlaceholder')}
                     />
                 </div>
@@ -521,7 +521,7 @@ function EditOrganizationForm({ organization, onSuccess }: { organization: Organ
                         min="0"
                         value={formData.slots}
                         onChange={(e) => setFormData(prev => ({ ...prev, slots: parseInt(e.target.value) || 0 }))}
-                        className="w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none"
+                        className="w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
                     />
                 </div>
             </div>

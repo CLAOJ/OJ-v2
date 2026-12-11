@@ -186,7 +186,7 @@ export default function AdminMossPage() {
                             onChange={e => setTerm(e.target.value)}
                             placeholder={t('moss.contestPlaceholder')}
                             autoComplete="off"
-                            className="w-full h-8 pl-8 pr-3 rounded-md border bg-card text-sm focus:outline-none focus:ring-2 focus:ring-ring/40"
+                            className="w-full h-11 sm:h-8 pl-8 pr-3 rounded-md border bg-card text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-ring/40"
                         />
                     </div>
                 </header>

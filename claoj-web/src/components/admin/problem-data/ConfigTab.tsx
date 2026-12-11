@@ -7,6 +7,8 @@ import { toast } from 'sonner';
 import { Loader2, Save } from 'lucide-react';
 import { adminProblemDataApi } from '@/lib/adminApi';
 import { apiErrorMessage } from '@/lib/apiError';
+import { Input } from '@/components/ui/Input';
+import { Select } from '@/components/ui/Select';
 
 export interface GradingData {
     checker?: string;
@@ -27,8 +29,7 @@ interface ConfigTabProps {
 const CHECKERS = ['standard', 'floats', 'floatsabs', 'floatsrel', 'rstripped', 'sorted', 'unordered', 'identical', 'linecount', 'easy', 'bridged'];
 const GRADERS = ['standard', 'interactive', 'signature', 'output_only', 'custom_judge'];
 
-const field = 'w-full px-3 py-2 rounded-lg border bg-background text-sm';
-const fileInput = 'block w-full text-sm text-muted-foreground file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-primary/10 file:text-primary hover:file:bg-primary/20';
+const fileInput = 'block w-full text-base sm:text-sm text-muted-foreground file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-primary/10 file:text-primary hover:file:bg-primary/20';
 const accept = '.cpp,.cc,.c,.h,.hpp,.py,.pas,.java';
 
 const argsOf = (s?: string) => (s && s !== '{}' ? s : '');
@@ -82,16 +83,16 @@ function GradingForm({ code, data, onSaved }: ConfigTabProps & { onSaved: () => 
             <div className="p-6 border rounded-xl space-y-4">
                 <h3 className="font-semibold text-lg">{t('checkerConfigTitle')}</h3>
                 <div>
-                    <label className="block text-sm font-medium mb-2">{t('checkerTypeLabel')}</label>
-                    <select className={field} value={checker} onChange={(e) => setChecker(e.target.value)}>
+                    <label htmlFor="checker-type" className="block text-sm font-medium mb-2">{t('checkerTypeLabel')}</label>
+                    <Select id="checker-type" value={checker} onChange={(e) => setChecker(e.target.value)}>
                         {CHECKERS.map((c) => <option key={c} value={c}>{c === 'bridged' ? t('customCheckerOption') : c}</option>)}
-                    </select>
+                    </Select>
                     <p className="text-xs text-muted-foreground mt-1">{t(`checkerHints.${checker}`)}</p>
                 </div>
                 {checker === 'bridged' && fileRow('custom_checker', t('checkerFileLabel'))}
                 <div>
-                    <label className="block text-sm font-medium mb-2">{t('checkerArgsLabel')}</label>
-                    <input className={`${field} font-mono`} value={checkerArgs} onChange={(e) => setCheckerArgs(e.target.value)}
+                    <label htmlFor="checker-args" className="block text-sm font-medium mb-2">{t('checkerArgsLabel')}</label>
+                    <Input id="checker-args" className="font-mono" value={checkerArgs} onChange={(e) => setCheckerArgs(e.target.value)}
                         placeholder={checker === 'bridged' ? '{"lang": "CPP17", "type": "testlib"}' : checker.startsWith('floats') ? '{"precision": 6}' : '{}'} />
                     <p className="text-xs text-muted-foreground mt-1">{t('checkerArgsHint')}</p>
                 </div>
@@ -100,10 +101,10 @@ function GradingForm({ code, data, onSaved }: ConfigTabProps & { onSaved: () => 
             <div className="p-6 border rounded-xl space-y-4">
                 <h3 className="font-semibold text-lg">{t('graderConfigTitle')}</h3>
                 <div>
-                    <label className="block text-sm font-medium mb-2">{t('graderTypeLabel')}</label>
-                    <select className={field} value={grader} onChange={(e) => setGrader(e.target.value)}>
+                    <label htmlFor="grader-type" className="block text-sm font-medium mb-2">{t('graderTypeLabel')}</label>
+                    <Select id="grader-type" value={grader} onChange={(e) => setGrader(e.target.value)}>
                         {GRADERS.map((g) => <option key={g} value={g}>{g}</option>)}
-                    </select>
+                    </Select>
                     <p className="text-xs text-muted-foreground mt-1">{t(`graderHints.${grader}`)}</p>
                 </div>
                 {grader === 'interactive' && fileRow('custom_grader', t('interactorFileLabel'))}
@@ -112,8 +113,8 @@ function GradingForm({ code, data, onSaved }: ConfigTabProps & { onSaved: () => 
                 {grader === 'signature' && fileRow('custom_header', t('headerFileLabel'))}
                 {grader === 'interactive' && (
                     <div>
-                        <label className="block text-sm font-medium mb-2">{t('graderArgsLabel')}</label>
-                        <input className={`${field} font-mono`} value={graderArgs} onChange={(e) => setGraderArgs(e.target.value)}
+                        <label htmlFor="grader-args" className="block text-sm font-medium mb-2">{t('graderArgsLabel')}</label>
+                        <Input id="grader-args" className="font-mono" value={graderArgs} onChange={(e) => setGraderArgs(e.target.value)}
                             placeholder='{"lang": "CPP17", "type": "testlib"}' />
                     </div>
                 )}

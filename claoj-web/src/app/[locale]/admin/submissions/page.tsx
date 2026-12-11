@@ -289,7 +289,7 @@ export default function AdminSubmissionPage() {
                         <input
                             type="text"
                             placeholder={t('submissions.searchUserPlaceholder')}
-                            className="w-full h-10 pl-10 rounded-xl bg-muted/30 border focus:ring-2 focus:ring-primary/20 outline-none"
+                            className="w-full h-10 pl-10 rounded-xl bg-muted/30 border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
                             value={userFilter}
                             onChange={(e) => setFilters({ user: e.target.value })}
                         />
@@ -303,7 +303,7 @@ export default function AdminSubmissionPage() {
                         <input
                             type="text"
                             placeholder={t('submissions.problemCodePlaceholder')}
-                            className="w-full h-10 pl-10 rounded-xl bg-muted/30 border focus:ring-2 focus:ring-primary/20 outline-none"
+                            className="w-full h-10 pl-10 rounded-xl bg-muted/30 border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
                             value={problemFilter}
                             onChange={(e) => setFilters({ problem: e.target.value })}
                         />
@@ -313,7 +313,7 @@ export default function AdminSubmissionPage() {
                 <div className="space-y-2">
                     <label className="text-xs font-medium text-muted-foreground ml-1">{t('submissions.statusLabel')}</label>
                     <select
-                        className="w-full h-10 px-3 rounded-xl bg-muted/30 border focus:ring-2 focus:ring-primary/20 outline-none"
+                        className="w-full h-10 px-3 rounded-xl bg-muted/30 border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
                         value={filters.status ?? ''}
                         onChange={(e) => setFilters({ status: e.target.value })}
                     >
@@ -325,7 +325,7 @@ export default function AdminSubmissionPage() {
                 <div className="space-y-2">
                     <label className="text-xs font-medium text-muted-foreground ml-1">{t('submissions.resultLabel')}</label>
                     <select
-                        className="w-full h-10 px-3 rounded-xl bg-muted/30 border focus:ring-2 focus:ring-primary/20 outline-none"
+                        className="w-full h-10 px-3 rounded-xl bg-muted/30 border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
                         value={filters.result ?? ''}
                         onChange={(e) => setFilters({ result: e.target.value })}
                     >
@@ -339,7 +339,7 @@ export default function AdminSubmissionPage() {
                     <input
                         type="text"
                         placeholder={t('submissions.languageFilterPlaceholder')}
-                        className="w-full h-10 px-3 rounded-xl bg-muted/30 border focus:ring-2 focus:ring-primary/20 outline-none"
+                        className="w-full h-10 px-3 rounded-xl bg-muted/30 border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
                         value={langFilter}
                         onChange={(e) => setFilters({ language: e.target.value })}
                     />

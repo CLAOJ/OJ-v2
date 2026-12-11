@@ -101,15 +101,17 @@ export default function ResendVerificationPage() {
                     )}
 
                     <div className="space-y-2">
-                        <label className="text-sm font-medium">{t('email')}</label>
+                        <label htmlFor="resend-verification-email" className="text-sm font-medium">{t('email')}</label>
                         <div className="relative">
                             <Mail className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
                             <input
                                 {...register('email')}
+                                id="resend-verification-email"
+                                autoComplete="email"
                                 type="email"
                                 placeholder={t('emailPlaceholder')}
                                 className={cn(
-                                    "flex h-12 w-full rounded-xl border border-input bg-background px-10 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 transition-all",
+                                    "flex h-12 w-full rounded-xl border border-input bg-background px-10 py-2 text-base sm:text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 transition-all",
                                     errors.email && "border-destructive focus-visible:ring-destructive/20"
                                 )}
                             />

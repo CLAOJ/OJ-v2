@@ -155,7 +155,7 @@ export function TwoFactorSection({ onStepChange }: TwoFactorSectionProps) {
                                 value={twoFactorPassword}
                                 onChange={(e) => setTwoFactorPassword(e.target.value)}
                                 placeholder={t('enterPasswordContinue')}
-                                className="flex h-12 w-full rounded-xl border border-input bg-background px-10 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 transition-all font-medium"
+                                className="flex h-12 w-full rounded-xl border border-input bg-background px-10 py-2 text-base sm:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 transition-all font-medium"
                             />
                         </div>
                     </div>
@@ -194,7 +194,7 @@ export function TwoFactorSection({ onStepChange }: TwoFactorSectionProps) {
                             value={twoFactorCode}
                             onChange={(e) => setTwoFactorCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                             placeholder={t('enterCodeFromApp')}
-                            className="flex h-12 w-full rounded-xl border border-input bg-background px-4 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 transition-all font-medium text-center "
+                            className="flex h-12 w-full rounded-xl border border-input bg-background px-4 py-2 text-base sm:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 transition-all font-medium text-center "
                             maxLength={6}
                         />
                     </div>
@@ -271,7 +271,7 @@ export function TwoFactorSection({ onStepChange }: TwoFactorSectionProps) {
                                     value={disableCode}
                                     onChange={(e) => setDisableCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                                     placeholder={t('enter6DigitCode')}
-                                    className="flex h-12 w-full rounded-xl border border-input bg-background px-10 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 transition-all font-medium"
+                                    className="flex h-12 w-full rounded-xl border border-input bg-background px-10 py-2 text-base sm:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 transition-all font-medium"
                                     maxLength={6}
                                 />
                             </div>
@@ -282,7 +282,7 @@ export function TwoFactorSection({ onStepChange }: TwoFactorSectionProps) {
                                     value={disablePassword}
                                     onChange={(e) => setDisablePassword(e.target.value)}
                                     placeholder={t('enterYourPasswordPlaceholder')}
-                                    className="flex h-12 w-full rounded-xl border border-input bg-background px-10 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 transition-all font-medium"
+                                    className="flex h-12 w-full rounded-xl border border-input bg-background px-10 py-2 text-base sm:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 transition-all font-medium"
                                 />
                             </div>
                         </div>

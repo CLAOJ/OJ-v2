@@ -122,7 +122,7 @@ export function PdfTab({ code }: PdfTabProps) {
                                 type="file"
                                 accept=".pdf"
                                 onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
-                                className="block w-full text-sm text-muted-foreground file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-primary/10 file:text-primary hover:file:bg-primary/20"
+                                className="block w-full text-base sm:text-sm text-muted-foreground file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-primary/10 file:text-primary hover:file:bg-primary/20"
                             />
                             <button
                                 onClick={handleUpload}

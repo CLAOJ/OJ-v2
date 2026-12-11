@@ -63,7 +63,7 @@ export function ScheduleSection({ formData, errors, register }: ScheduleSectionP
                     <input
                         type="datetime-local"
                         className={cn(
-                            "w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none",
+                            "w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base",
                             errors.start_time && "border-destructive"
                         )}
                         {...register('start_time', { required: t('contestForm.startTimeRequired') })}
@@ -81,7 +81,7 @@ export function ScheduleSection({ formData, errors, register }: ScheduleSectionP
                     <input
                         type="datetime-local"
                         className={cn(
-                            "w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none",
+                            "w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base",
                             errors.end_time && "border-destructive"
                         )}
                         {...register('end_time', { required: t('contestForm.endTimeRequired') })}
@@ -101,7 +101,7 @@ export function ScheduleSection({ formData, errors, register }: ScheduleSectionP
                     min="1"
                     step="1"
                     inputMode="numeric"
-                    className="w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none"
+                    className="w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
                     placeholder={t('contestForm.timeLimitPlaceholder')}
                     {...register('time_limit', { setValueAs: (v: string) => (v === '' || v == null ? undefined : Number(v)) })}
                 />

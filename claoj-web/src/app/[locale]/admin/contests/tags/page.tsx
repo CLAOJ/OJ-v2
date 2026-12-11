@@ -115,7 +115,7 @@ export default function AdminContestTagsPage() {
                         <input
                             type="text"
                             placeholder={t('contestTags.searchPlaceholder')}
-                            className="w-full h-10 pl-10 pr-4 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none"
+                            className="w-full h-10 pl-10 pr-4 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
                         />
@@ -283,7 +283,7 @@ function CreateEditTagModal({ tag, onClose, onSubmit, isLoading }: CreateEditTag
                         <label className="text-sm font-medium mb-2 block">{t('contestTags.nameLabel')}</label>
                         <input
                             type="text"
-                            className="w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none"
+                            className="w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
                             placeholder={t('contestTags.namePlaceholder')}
                             value={name}
                             onChange={(e) => setName(e.target.value)}
@@ -307,7 +307,7 @@ function CreateEditTagModal({ tag, onClose, onSubmit, isLoading }: CreateEditTag
                                 type="text"
                                 value={color}
                                 onChange={(e) => setColor(e.target.value)}
-                                className="flex-1 px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none font-mono"
+                                className="flex-1 px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none font-mono max-sm:text-base"
                                 placeholder={t('contestTags.colorPlaceholder')}
                             />
                         </div>
@@ -328,7 +328,7 @@ function CreateEditTagModal({ tag, onClose, onSubmit, isLoading }: CreateEditTag
                     <div>
                         <label className="text-sm font-medium mb-2 block">{t('contestTags.descriptionLabel')}</label>
                         <textarea
-                            className="w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none min-h-[80px]"
+                            className="w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none min-h-[80px] max-sm:text-base"
                             placeholder={t('contestTags.descriptionPlaceholder')}
                             value={description}
                             onChange={(e) => setDescription(e.target.value)}

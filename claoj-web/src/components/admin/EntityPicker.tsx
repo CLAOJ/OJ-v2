@@ -114,7 +114,7 @@ export function EntityPicker({ id, label, value, onChange, search, queryKey, ini
                             if (visible[0]) add(visible[0]);
                         }
                     }}
-                    className="w-full h-9 px-3 rounded-md border bg-card text-sm focus:outline-none focus:ring-2 focus:ring-ring/40"
+                    className="w-full h-11 sm:h-9 px-3 rounded-md border bg-card text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-ring/40"
                 />
                 {open && debounced.length > 0 && (
                     <ul

@@ -509,7 +509,7 @@ export default function OrganizationDetailPage({ params }: { params: Promise<{ i
                                 required
                                 rows={4}
                                 placeholder={t('requestReasonPlaceholder')}
-                                className="w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none"
+                                className="w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
                             />
                             <div className="flex justify-end gap-3">
                                 <button

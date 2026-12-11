@@ -116,7 +116,7 @@ function TicketDetailsForm({ ticket, onSaved }: { ticket: AdminTicketDetail; onS
                         id="ticket-linked-type"
                         value={linkedType}
                         onChange={(e) => setLinkedType(e.target.value as 'problem' | 'contest' | '')}
-                        className="w-full h-9 px-3 rounded-md border bg-card text-sm focus:outline-none focus:ring-2 focus:ring-ring/40"
+                        className="w-full h-11 sm:h-9 px-3 rounded-md border bg-card text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-ring/40"
                     >
                         <option value="">{t('linkedNoneOption')}</option>
                         <option value="problem">{t('linkedProblemOption')}</option>
@@ -263,7 +263,7 @@ function MessageBubble({ ticketId, message, isOP, onDelete, onChanged }: Message
                             value={draft}
                             onChange={(e) => setDraft(e.target.value)}
                             rows={4}
-                            className="w-full bg-background border border-muted-foreground/10 rounded-md px-4 py-3 text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary/30 transition-all outline-none resize-none"
+                            className="w-full bg-background border border-muted-foreground/10 rounded-md px-4 py-3 text-base sm:text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary/30 transition-all outline-none resize-none"
                         />
                         <div className="flex justify-end gap-2">
                             <button
@@ -561,7 +561,7 @@ export default function AdminTicketDetailPage() {
                     onBlur={handleNotesBlur}
                     placeholder={t('notesPlaceholder')}
                     rows={4}
-                    className="w-full bg-muted/30 border border-muted-foreground/10 rounded-md px-4 py-3 text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:border-primary/30 transition-all outline-none resize-none"
+                    className="w-full bg-muted/30 border border-muted-foreground/10 rounded-md px-4 py-3 text-base sm:text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:border-primary/30 transition-all outline-none resize-none"
                 />
                 {updateNotesMutation.isPending && (
                     <p className="text-xs text-muted-foreground mt-2">{t('savingIndicator')}</p>
@@ -602,7 +602,7 @@ export default function AdminTicketDetailPage() {
                             onChange={(e) => setReplyContent(e.target.value)}
                             placeholder={t('replyPlaceholder')}
                             rows={6}
-                            className="w-full bg-muted/30 border border-muted-foreground/10 rounded-md px-4 py-3 text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:border-primary/30 transition-all outline-none resize-none"
+                            className="w-full bg-muted/30 border border-muted-foreground/10 rounded-md px-4 py-3 text-base sm:text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:border-primary/30 transition-all outline-none resize-none"
                         />
                         <div className="flex justify-end">
                             <button
@@ -661,7 +661,7 @@ export default function AdminTicketDetailPage() {
                         <input
                             type="text"
                             placeholder={t('searchUsersPlaceholder')}
-                            className="w-full h-12 bg-muted/30 border border-muted-foreground/10 rounded-md px-4 text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:border-primary/30 transition-all outline-none mb-4"
+                            className="w-full h-12 bg-muted/30 border border-muted-foreground/10 rounded-md px-4 text-base sm:text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:border-primary/30 transition-all outline-none mb-4"
                             value={userSearch}
                             onChange={(e) => setUserSearch(e.target.value)}
                         />

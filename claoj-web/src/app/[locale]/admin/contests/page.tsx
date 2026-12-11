@@ -89,14 +89,14 @@ export default function AdminContestPage() {
                         <input
                             type="text"
                             placeholder={t('contests.searchPlaceholder')}
-                            className="w-full h-10 pl-10 pr-4 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none"
+                            className="w-full h-10 pl-10 pr-4 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
                             value={filters.search ?? ''}
                             onChange={(e) => setFilters({ search: e.target.value })}
                         />
                     </div>
                     <select
                         aria-label={t('contests.statusFilter')}
-                        className="h-10 px-3 rounded-xl bg-card border"
+                        className="h-10 px-3 rounded-xl bg-card border max-sm:text-base"
                         value={filters.status ?? ''}
                         onChange={(e) => setFilters({ status: e.target.value })}
                     >

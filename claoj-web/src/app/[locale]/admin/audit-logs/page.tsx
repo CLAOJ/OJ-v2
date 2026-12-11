@@ -12,7 +12,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { PaginationBar } from '@/components/ui/PaginationBar';
 
 const ACTIONS = ['CREATE', 'UPDATE', 'DELETE', 'VIEW'] as const;
-const field = 'h-9 px-3 rounded-md border bg-card text-sm focus:outline-none focus:ring-2 focus:ring-ring/40';
+const field = 'h-11 sm:h-9 px-3 rounded-md border bg-card text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-ring/40';
 
 function prettyDetails(raw: string): string {
     try {

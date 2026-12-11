@@ -361,7 +361,7 @@ export default function ProblemDataPage() {
                                     onChange={(e) => setViewingContent(prev =>
                                         prev ? { ...prev, data: e.target.value } : null
                                     )}
-                                    className="w-full h-[500px] p-4 border rounded-lg font-mono text-sm bg-background whitespace-pre-wrap break-all"
+                                    className="w-full h-[500px] p-4 border rounded-lg font-mono text-base sm:text-sm bg-background whitespace-pre-wrap break-all"
                                 />
                             </div>
                         </motion.div>
@@ -467,7 +467,7 @@ function TestCasesTab({
                             <textarea
                                 value={newTestCase.input}
                                 onChange={(e) => setNewTestCase({ ...newTestCase, input: e.target.value })}
-                                className="w-full min-h-[150px] p-3 border rounded-lg font-mono text-sm bg-background"
+                                className="w-full min-h-[150px] p-3 border rounded-lg font-mono text-base sm:text-sm bg-background"
                                 placeholder={t('problemData.inputDataPlaceholder')}
                             />
                         </div>
@@ -476,7 +476,7 @@ function TestCasesTab({
                             <textarea
                                 value={newTestCase.output}
                                 onChange={(e) => setNewTestCase({ ...newTestCase, output: e.target.value })}
-                                className="w-full min-h-[150px] p-3 border rounded-lg font-mono text-sm bg-background"
+                                className="w-full min-h-[150px] p-3 border rounded-lg font-mono text-base sm:text-sm bg-background"
                                 placeholder={t('problemData.outputDataPlaceholder')}
                             />
                         </div>
@@ -499,7 +499,7 @@ function TestCasesTab({
                                 min={1}
                                 value={subtaskPoints}
                                 onChange={(e) => setSubtaskPoints(e.target.value)}
-                                className="w-32 p-2 border rounded-lg text-sm bg-background"
+                                className="w-32 p-2 border rounded-lg text-base sm:text-sm bg-background"
                             />
                             <p className="text-xs text-muted-foreground mt-1">{t('problemData.subtaskPointsHint')}</p>
                         </div>

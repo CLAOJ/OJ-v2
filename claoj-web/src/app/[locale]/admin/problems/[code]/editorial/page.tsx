@@ -154,7 +154,7 @@ export default function AdminSolutionEditorPage() {
                     <textarea
                         value={summary}
                         onChange={(e) => setSummary(e.target.value)}
-                        className="w-full p-3 border rounded-lg bg-card"
+                        className="w-full p-3 border rounded-lg bg-card max-sm:text-base"
                         rows={2}
                         placeholder={t('admin.solution_summary_placeholder')}
                     />
@@ -205,7 +205,7 @@ export default function AdminSolutionEditorPage() {
                             type="datetime-local"
                             value={publishOn}
                             onChange={(e) => setPublishOn(e.target.value)}
-                            className="w-full p-2 border rounded-lg bg-card"
+                            className="w-full p-2 border rounded-lg bg-card max-sm:text-base"
                         />
                     </div>
                     <div>
@@ -214,7 +214,7 @@ export default function AdminSolutionEditorPage() {
                             type="datetime-local"
                             value={validUntil}
                             onChange={(e) => setValidUntil(e.target.value)}
-                            className="w-full p-2 border rounded-lg bg-card"
+                            className="w-full p-2 border rounded-lg bg-card max-sm:text-base"
                         />
                     </div>
                     <div>
@@ -222,7 +222,7 @@ export default function AdminSolutionEditorPage() {
                         <select
                             value={language}
                             onChange={(e) => setLanguage(e.target.value)}
-                            className="w-full p-2 border rounded-lg bg-card"
+                            className="w-full p-2 border rounded-lg bg-card max-sm:text-base"
                         >
                             <option value="en">English</option>
                             <option value="vi">Tiếng Việt</option>
