@@ -78,8 +78,11 @@ CREATE TABLE IF NOT EXISTS oauth_user_link (
   expiry DATETIME(6) NULL,
   created_at DATETIME(6) NOT NULL,
   PRIMARY KEY (id),
-  UNIQUE KEY idx_oauth_link (user_id, provider)
+  UNIQUE KEY idx_oauth_link (user_id, provider),
+  UNIQUE KEY idx_oauth_provider_account (provider, provider_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+-- Existing installs created the table without the provider-account index:
+-- ALTER TABLE oauth_user_link ADD UNIQUE KEY idx_oauth_provider_account (provider, provider_id);
 
 -- ---------------------------------------------------------------------
 -- MOSS plagiarism-check result cache (api/v2/moss.go)

@@ -17,13 +17,13 @@ import (
 	"gorm.io/gorm"
 )
 
-// OAuthCallbackRequest - POST /api/v2/auth/oauth/:provider/callback
+// OAuthCallbackRequest - POST /api/auth/oauth/:provider/callback
 type OAuthCallbackRequest struct {
 	Code  string `json:"code" binding:"required"`
 	State string `json:"state" binding:"required"`
 }
 
-// OAuthStart - GET /api/v2/auth/oauth/:provider[?mode=link]
+// OAuthStart - GET /api/auth/oauth/:provider[?mode=link]
 // Starts the OAuth flow: the browser is sent straight to the provider, so the
 // login page can simply navigate here. With mode=link the state carries the
 // signed-in user, so the callback can attach the provider account to it.
@@ -74,7 +74,7 @@ func siteLoginURL() string {
 	return strings.TrimRight(config.C.App.SiteFullURL, "/") + "/login"
 }
 
-// OAuthCallback - POST /api/v2/auth/oauth/:provider/callback
+// OAuthCallback - POST /api/auth/oauth/:provider/callback
 // Handles OAuth callback and returns JWT tokens
 func OAuthCallback(c *gin.Context) {
 	provider := c.Param("provider")
@@ -150,6 +150,11 @@ func OAuthCallback(c *gin.Context) {
 				"email": userInfo.Email,
 			})
 			return
+		case errProviderAccountInUse:
+			// The DB's (provider, provider_id) index caught a parallel
+			// callback that claimed the same provider account first.
+			c.JSON(http.StatusConflict, gin.H{"error": errProviderAccountInUse})
+			return
 		}
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
@@ -190,19 +195,19 @@ func OAuthCallback(c *gin.Context) {
 	})
 }
 
-// OAuthProviders - GET /api/v2/auth/oauth-providers: the enabled providers.
+// OAuthProviders - GET /api/auth/oauth-providers: the enabled providers.
 func OAuthProviders(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"providers": oauth.EnabledProviders()})
 }
 
-// oauthLinkResponse is one row of GET /api/v2/auth/oauth/links.
+// oauthLinkResponse is one row of GET /api/auth/oauth/links.
 type oauthLinkResponse struct {
 	Provider  string    `json:"provider"`
 	Email     string    `json:"email"`
 	CreatedAt time.Time `json:"created_at"`
 }
 
-// OAuthLinksList - GET /api/v2/auth/oauth/links: the providers linked to the
+// OAuthLinksList - GET /api/auth/oauth/links: the providers linked to the
 // signed-in account.
 func OAuthLinksList(c *gin.Context) {
 	userID, ok := middleware.GetUser(c)
@@ -229,7 +234,7 @@ func OAuthLinksList(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"links": links})
 }
 
-// OAuthUnlink - DELETE /api/v2/auth/oauth/links/:provider
+// OAuthUnlink - DELETE /api/auth/oauth/links/:provider
 // Removes the provider link of the signed-in account. An account with no
 // password would be left with no way in, so its last link is kept.
 func OAuthUnlink(c *gin.Context) {
@@ -332,8 +337,14 @@ func linkOAuthAccount(c *gin.Context, provider, code string, userID uint) {
 		CreatedAt:  time.Now(),
 	}
 	if err := db.DB.Create(&link).Error; err != nil {
-		// The unique index may have lost a race with a parallel link.
-		if db.DB.Where("user_id = ? AND provider = ?", userID, provider).First(&existing).Error == nil {
+		// The unique indexes may have lost a race with a parallel link: say
+		// which one instead of returning a bare 500.
+		if isDuplicateKeyError(err) {
+			if db.DB.Where("provider = ? AND provider_id = ?", provider, userInfo.ID).
+				First(&existing).Error == nil && existing.UserID != userID {
+				c.JSON(http.StatusConflict, gin.H{"error": "provider_account_in_use"})
+				return
+			}
 			c.JSON(http.StatusConflict, gin.H{"error": "already_linked"})
 			return
 		}

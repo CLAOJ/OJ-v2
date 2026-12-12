@@ -58,10 +58,29 @@ func DefaultConfig() Config {
 			"/api/auth/password/reset/confirm",
 			"/api/auth/verify-email",
 			"/api/auth/resend-verification",
-			"/api/auth/oauth/",
 			"/health",
 		},
 	}
+}
+
+const oauthPrefix = "/api/auth/oauth/"
+
+// oauthCallbackRequest reports whether the request is exactly
+// POST /api/auth/oauth/<provider>/callback, the only pre-session write under
+// the oauth prefix.
+//
+// It is exempt from the double-submit check on purpose and nothing else under
+// that prefix is: the callback is reached by a cross-site redirect from the
+// provider and the visitor may hold no csrf cookie yet, while its CSRF defence
+// is the state cookie (httpOnly, SameSite=Lax) plus the signed state. The
+// protected routes there - notably DELETE /api/auth/oauth/links/:provider -
+// are ordinary signed-in writes and stay checked.
+func oauthCallbackRequest(method, path string) bool {
+	if method != http.MethodPost || !strings.HasPrefix(path, oauthPrefix) {
+		return false
+	}
+	provider, ok := strings.CutSuffix(strings.TrimPrefix(path, oauthPrefix), "/callback")
+	return ok && provider != "" && !strings.Contains(provider, "/")
 }
 
 func safeMethod(m string) bool { return m == "GET" || m == "HEAD" || m == "OPTIONS" }
@@ -111,6 +130,13 @@ func Middleware(config Config) gin.HandlerFunc {
 				c.Next()
 				return
 			}
+		}
+
+		// The provider round-trip callback is the one oauth path that cannot
+		// carry the double-submit pair; its own state check covers the request.
+		if oauthCallbackRequest(c.Request.Method, c.Request.URL.Path) {
+			c.Next()
+			return
 		}
 
 		// Get token from cookie

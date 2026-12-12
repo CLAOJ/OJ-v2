@@ -3,6 +3,7 @@ package auth
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -498,5 +499,55 @@ func TestCallbackRejectsExpiredOrForgedState(t *testing.T) {
 			assert.Zero(t, countOAuthRows(t, database, &OAuthUserLink{}))
 			assert.Zero(t, countOAuthRows(t, database, &models.AuthUser{}))
 		})
+	}
+}
+
+// The (provider, provider_id) uniqueness must be enforced by the database, not
+// only by the read-then-write check in link mode: two interleaved callbacks
+// must not both insert. The GORM tag carries idx_oauth_provider_account, which
+// scripts/v2_runtime_tables.sql creates on real installs.
+func TestOAuthProviderAccountUniqueIndex(t *testing.T) {
+	database := setupOAuthFlow(t, discordUnverifiedUser)
+	alice := createFlowUser(t, database, "alice", "alice@example.com", "stored-hash")
+	bob := createFlowUser(t, database, "bob", "bob@example.com", "stored-hash")
+
+	require.NoError(t, database.Create(&OAuthUserLink{
+		UserID: alice.ID, Provider: "discord", ProviderID: "d1", Email: "d@example.com", CreatedAt: time.Now(),
+	}).Error)
+
+	err := database.Create(&OAuthUserLink{
+		UserID: bob.ID, Provider: "discord", ProviderID: "d1", Email: "d@example.com", CreatedAt: time.Now(),
+	}).Error
+	require.Error(t, err, "the DB must reject a second link for the same provider account")
+	assert.True(t, isDuplicateKeyError(err), "and the error must be recognizable as a duplicate key: %v", err)
+
+	var count int64
+	require.NoError(t, database.Model(&OAuthUserLink{}).Where("provider_id = ?", "d1").Count(&count).Error)
+	assert.EqualValues(t, 1, count)
+
+	// A different provider account for the same user is still allowed (one link
+	// per provider, enforced by idx_oauth_link).
+	require.NoError(t, database.Create(&OAuthUserLink{
+		UserID: alice.ID, Provider: "github", ProviderID: "g1", Email: "a@example.com", CreatedAt: time.Now(),
+	}).Error)
+}
+
+// isDuplicateKeyError is what turns a lost race into 409 provider_account_in_use
+// instead of a 500; match the driver texts, not a specific driver.
+func TestIsDuplicateKeyError(t *testing.T) {
+	cases := []struct {
+		err  error
+		want bool
+	}{
+		{errors.New("Error 1062 (23000): Duplicate entry 'discord-d1' for key 'idx_oauth_provider_account'"), true},
+		{errors.New("UNIQUE constraint failed: oauth_user_link.provider, oauth_user_link.provider_id"), true},
+		{errors.New(`duplicate key value violates unique constraint "idx_oauth_provider_account"`), true},
+		{errors.New("no such table: oauth_user_link"), false},
+		{errors.New("database is locked"), false},
+		{gorm.ErrRecordNotFound, false},
+		{nil, false},
+	}
+	for _, tc := range cases {
+		assert.Equal(t, tc.want, isDuplicateKeyError(tc.err), "%v", tc.err)
 	}
 }

@@ -13,12 +13,19 @@ import (
 	"gorm.io/gorm"
 )
 
-// OAuthUserLink maps OAuth accounts to local users
+// OAuthUserLink maps OAuth accounts to local users.
+//
+// Two unique indexes, matching scripts/v2_runtime_tables.sql:
+//   - idx_oauth_link (user_id, provider): one link per provider per user;
+//   - idx_oauth_provider_account (provider, provider_id): a provider account
+//     belongs to exactly one local account, enforced by the DB rather than by
+//     the read-then-write check in link mode (two interleaved callbacks must
+//     not both insert).
 type OAuthUserLink struct {
 	ID           uint      `gorm:"primaryKey;column:id"`
 	UserID       uint      `gorm:"column:user_id;not null;uniqueIndex:idx_oauth_link"`
-	Provider     string    `gorm:"column:provider;size:20;not null;uniqueIndex:idx_oauth_link"`
-	ProviderID   string    `gorm:"column:provider_id;size:100;not null"`
+	Provider     string    `gorm:"column:provider;size:20;not null;uniqueIndex:idx_oauth_link;uniqueIndex:idx_oauth_provider_account"`
+	ProviderID   string    `gorm:"column:provider_id;size:100;not null;uniqueIndex:idx_oauth_provider_account"`
 	Email        string    `gorm:"column:email;size:254;not null"`
 	AccessToken  string    `gorm:"column:access_token;type:longtext"`
 	RefreshToken string    `gorm:"column:refresh_token;type:longtext"`
@@ -28,10 +35,26 @@ type OAuthUserLink struct {
 
 func (OAuthUserLink) TableName() string { return "oauth_user_link" }
 
+// isDuplicateKeyError reports whether err is a unique-index violation. gorm
+// does not classify driver errors, so match the documented texts: MySQL 1062
+// "Duplicate entry", SQLite "UNIQUE constraint failed", PostgreSQL "duplicate
+// key value violates unique constraint".
+func isDuplicateKeyError(err error) bool {
+	if err == nil {
+		return false
+	}
+	msg := strings.ToLower(err.Error())
+	return strings.Contains(msg, "duplicate entry") ||
+		strings.Contains(msg, "error 1062") ||
+		strings.Contains(msg, "unique constraint") ||
+		strings.Contains(msg, "duplicate key value")
+}
+
 // Errors findOrCreateOAuthUser reports, mapped to responses by the callback.
 const (
-	errEmailNotVerified = "email_not_verified"
-	errAccountExists    = "account_exists"
+	errEmailNotVerified     = "email_not_verified"
+	errAccountExists        = "account_exists"
+	errProviderAccountInUse = "provider_account_in_use"
 )
 
 // findOrCreateOAuthUser finds existing user or creates new one from OAuth info.
@@ -78,6 +101,10 @@ func findOrCreateOAuthUser(userInfo *oauth.UserInfo) (uint, error) {
 			CreatedAt:  time.Now(),
 		}
 		if err := db.DB.Create(&link).Error; err != nil {
+			// The provider account is already linked to somebody else.
+			if isDuplicateKeyError(err) {
+				return 0, errors.New(errProviderAccountInUse)
+			}
 			return 0, err
 		}
 		return user.ID, nil
@@ -135,7 +162,16 @@ func findOrCreateOAuthUser(userInfo *oauth.UserInfo) (uint, error) {
 			Email:      userInfo.Email,
 			CreatedAt:  now,
 		}
-		return tx.Create(&link).Error
+		if err := tx.Create(&link).Error; err != nil {
+			// The provider account was claimed by a parallel callback: the
+			// unique index decides, and the transaction is rolled back so the
+			// half-created user does not survive.
+			if isDuplicateKeyError(err) {
+				return errors.New(errProviderAccountInUse)
+			}
+			return err
+		}
+		return nil
 	})
 
 	if err != nil {
