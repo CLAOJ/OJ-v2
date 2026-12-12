@@ -176,7 +176,8 @@ export default function AdminJudgeDetailPage() {
             <div className="flex flex-wrap items-center gap-4">
                 <button
                     onClick={() => router.back()}
-                    className="p-2 rounded-lg hover:bg-card border"
+                    aria-label={t('common.back')}
+                    className="p-2 rounded-lg hover:bg-card border max-sm:inline-flex max-sm:min-h-10 max-sm:min-w-10 max-sm:items-center max-sm:justify-center"
                 >
                     <ArrowLeft size={20} />
                 </button>

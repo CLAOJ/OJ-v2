@@ -270,7 +270,7 @@ export default function AdminSubmissionPage() {
                         type="button"
                         onClick={handleBatchPreview}
                         disabled={isExecutingBatch}
-                        className="h-10 px-4 rounded-xl bg-primary text-primary-foreground font-medium disabled:opacity-50 sm:flex-1"
+                        className="px-4 py-2 max-sm:min-h-10 rounded-xl bg-primary text-primary-foreground font-medium disabled:opacity-50 sm:flex-1"
                     >
                         {batchPreview ? t('submissions.refreshPreviewButton') : t('submissions.previewButton')}
                     </button>
@@ -279,7 +279,7 @@ export default function AdminSubmissionPage() {
                             type="button"
                             onClick={handleBatchExecute}
                             disabled={isExecutingBatch}
-                            className="h-10 px-4 rounded-xl bg-destructive text-destructive-foreground font-medium disabled:opacity-50 sm:flex-1"
+                            className="px-4 py-2 max-sm:min-h-10 rounded-xl bg-destructive text-destructive-foreground font-medium disabled:opacity-50 sm:flex-1"
                         >
                             {isExecutingBatch ? t('submissions.executingButton') : t('submissions.executeButton')}
                         </button>
@@ -290,7 +290,7 @@ export default function AdminSubmissionPage() {
                             setShowBatchModal(false);
                             setBatchPreview(null);
                         }}
-                        className="h-10 px-4 rounded-xl bg-muted font-medium"
+                        className="px-4 py-2 max-sm:min-h-10 rounded-xl bg-muted font-medium"
                     >
                         {t('common.cancel')}
                     </button>
@@ -307,6 +307,7 @@ export default function AdminSubmissionPage() {
                             id="admin-sub-user"
                             type="text"
                             placeholder={t('submissions.searchUserPlaceholder')}
+                            aria-label={t('submissions.searchUserPlaceholder')}
                             className="w-full h-10 pl-10 rounded-xl bg-muted/30 border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
                             value={userFilter}
                             onChange={(e) => setFilters({ user: e.target.value })}
@@ -375,13 +376,15 @@ export default function AdminSubmissionPage() {
                         <thead>
                             <tr className="bg-muted/30 border-b">
                                 <th className="px-3 py-2 w-10">
-                                    <input
-                                        type="checkbox"
-                                        aria-label={t('submissions.selectAll')}
-                                        checked={allSelected}
-                                        disabled={deletable.length === 0}
-                                        onChange={(e) => setSelected(e.target.checked ? deletable.map(s => s.id) : [])}
-                                    />
+                                    <label className="flex min-h-10 items-center justify-center sm:min-h-0">
+                                        <input
+                                            type="checkbox"
+                                            aria-label={t('submissions.selectAll')}
+                                            checked={allSelected}
+                                            disabled={deletable.length === 0}
+                                            onChange={(e) => setSelected(e.target.checked ? deletable.map(s => s.id) : [])}
+                                        />
+                                    </label>
                                 </th>
                                 <th className="px-3 py-2 text-xs font-medium text-muted-foreground w-20">{t('submissions.colId')}</th>
                                 <th className="px-3 py-2 text-xs font-medium text-muted-foreground w-40">{t('submissions.colUser')}</th>
@@ -405,13 +408,15 @@ export default function AdminSubmissionPage() {
                                 submissions.map((s) => (
                                     <tr key={s.id} className="h-10 hover:bg-muted/40 transition-colors">
                                         <td className="px-3 py-2">
-                                            <input
-                                                type="checkbox"
-                                                aria-label={t('submissions.selectRow', { id: s.id })}
-                                                checked={selected.includes(s.id)}
-                                                disabled={STATUS_CODES.includes(s.status)}
-                                                onChange={() => toggleSelected(s.id)}
-                                            />
+                                            <label className="flex min-h-10 items-center justify-center sm:min-h-0">
+                                                <input
+                                                    type="checkbox"
+                                                    aria-label={t('submissions.selectRow', { id: s.id })}
+                                                    checked={selected.includes(s.id)}
+                                                    disabled={STATUS_CODES.includes(s.status)}
+                                                    onChange={() => toggleSelected(s.id)}
+                                                />
+                                            </label>
                                         </td>
                                         <td className="px-3 py-2 font-mono text-xs text-muted-foreground">
                                             <Link href={`/admin/submissions/${s.id}`} className="hover:text-primary hover:underline outline-none">#{s.id}</Link>

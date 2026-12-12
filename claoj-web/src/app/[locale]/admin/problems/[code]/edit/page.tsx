@@ -94,7 +94,8 @@ export default function EditProblemPage() {
             <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
                 <Link
                     href="/admin/problems"
-                    className="p-2 hover:bg-muted rounded-xl transition-colors"
+                    aria-label={t('common.back')}
+                    className="p-2 hover:bg-muted rounded-xl transition-colors max-sm:inline-flex max-sm:min-h-10 max-sm:min-w-10 max-sm:items-center max-sm:justify-center"
                 >
                     <ArrowLeft size={20} />
                 </Link>

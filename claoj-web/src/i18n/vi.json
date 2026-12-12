@@ -1770,7 +1770,8 @@
       "close": "Đóng",
       "deleteConfirmDescription": "Thao tác này xóa vĩnh viễn {name} và không thể hoàn tác.",
       "typeToConfirm": "Gõ {phrase} để xác nhận",
-      "deleteUserTitle": "Xóa người dùng"
+      "deleteUserTitle": "Xóa người dùng",
+      "back": "Quay lại"
     },
     "nav": {
       "users": "Thành viên",

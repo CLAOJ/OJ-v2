@@ -111,16 +111,24 @@ function NameStylesEditor({ data }: { data: NameStylesData }) {
                                     </div>
                                 </td>
                                 <td className="p-3">
-                                    <input type="checkbox" checked={r.bold} aria-label={t('bold')} onChange={e => update(i, { bold: e.target.checked })} className="h-4 w-4" />
+                                    <label className="flex min-h-10 items-center justify-center sm:min-h-0">
+                                        <input type="checkbox" checked={r.bold} aria-label={t('bold')} onChange={e => update(i, { bold: e.target.checked })} className="h-4 w-4" />
+                                    </label>
                                 </td>
                                 <td className="p-3">
-                                    <input type="checkbox" checked={r.strike} aria-label={t('strike')} onChange={e => update(i, { strike: e.target.checked })} className="h-4 w-4" />
+                                    <label className="flex min-h-10 items-center justify-center sm:min-h-0">
+                                        <input type="checkbox" checked={r.strike} aria-label={t('strike')} onChange={e => update(i, { strike: e.target.checked })} className="h-4 w-4" />
+                                    </label>
                                 </td>
                                 <td className="p-3">
-                                    <input type="checkbox" checked={!!r.italic} aria-label={t('italic')} onChange={e => update(i, { italic: e.target.checked })} className="h-4 w-4" />
+                                    <label className="flex min-h-10 items-center justify-center sm:min-h-0">
+                                        <input type="checkbox" checked={!!r.italic} aria-label={t('italic')} onChange={e => update(i, { italic: e.target.checked })} className="h-4 w-4" />
+                                    </label>
                                 </td>
                                 <td className="p-3">
-                                    <input type="checkbox" checked={!!r.underline} aria-label={t('underline')} onChange={e => update(i, { underline: e.target.checked })} className="h-4 w-4" />
+                                    <label className="flex min-h-10 items-center justify-center sm:min-h-0">
+                                        <input type="checkbox" checked={!!r.underline} aria-label={t('underline')} onChange={e => update(i, { underline: e.target.checked })} className="h-4 w-4" />
+                                    </label>
                                 </td>
                                 <td className="p-3">
                                     <Input value={r.prefix} maxLength={8} aria-label={t('prefix')} onChange={e => update(i, { prefix: e.target.value })} className="sm:h-9 w-20" />

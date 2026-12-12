@@ -85,7 +85,7 @@ export function EntityPicker({ id, label, value, onChange, search, queryKey, ini
                                         type="button"
                                         aria-label={t('picker.remove', { label: text })}
                                         onClick={() => onChange(value.filter(x => x !== v))}
-                                        className="p-0.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground"
+                                        className="relative p-0.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground max-sm:p-2 max-sm:-m-2 max-sm:before:absolute max-sm:before:-inset-y-[5px] max-sm:before:content-['']"
                                     >
                                         <X size={14} />
                                     </button>

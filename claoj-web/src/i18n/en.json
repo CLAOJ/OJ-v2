@@ -1770,7 +1770,8 @@
       "close": "Close",
       "deleteConfirmDescription": "This permanently deletes {name}. It cannot be undone.",
       "typeToConfirm": "Type {phrase} to confirm",
-      "deleteUserTitle": "Delete user"
+      "deleteUserTitle": "Delete user",
+      "back": "Back"
     },
     "nav": {
       "users": "Users",

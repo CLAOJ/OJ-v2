@@ -58,6 +58,7 @@ export default function AdminOrganizationsPage() {
                         <input
                             type="text"
                             placeholder={t('organizations.searchPlaceholder')}
+                            aria-label={t('organizations.searchPlaceholder')}
                             className="w-full h-10 pl-10 pr-4 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
                             value={filters.search ?? ''}
                             onChange={(e) => setFilters({ search: e.target.value })}
@@ -121,14 +122,14 @@ export default function AdminOrganizationsPage() {
                                         )}
                                         <Link
                                             href={`/organization/${org.id}`}
-                                            className="p-2 hover:bg-primary/10 text-primary rounded-lg transition-colors"
+                                            className="p-1.5 min-h-10 min-w-10 sm:min-h-0 sm:min-w-0 max-sm:inline-flex max-sm:items-center max-sm:justify-center hover:bg-primary/10 text-primary rounded-lg transition-colors"
                                             title={t('organizations.viewTitle')}
                                         >
                                             <ExternalLink size={18} />
                                         </Link>
                                         <button
                                             onClick={() => setModalOrgId(org.id)}
-                                            className="p-2 hover:bg-primary/10 text-primary rounded-lg transition-colors"
+                                            className="p-1.5 min-h-10 min-w-10 sm:min-h-0 sm:min-w-0 max-sm:inline-flex max-sm:items-center max-sm:justify-center hover:bg-primary/10 text-primary rounded-lg transition-colors"
                                             title={t('organizations.editTitle')}
                                         >
                                             <Edit size={18} />

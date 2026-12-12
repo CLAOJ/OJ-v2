@@ -186,6 +186,7 @@ export default function MiscConfigsAdminPage() {
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
                     placeholder={t('miscConfigs.searchPlaceholder')}
+                    aria-label={t('miscConfigs.searchPlaceholder')}
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                     className="pl-10"
@@ -230,6 +231,7 @@ export default function MiscConfigsAdminPage() {
                                                 variant="ghost"
                                                 size="sm"
                                                 onClick={() => openEditDialog(config)}
+                                                aria-label={t('common.edit')}
                                             >
                                                 <Edit className="h-4 w-4" />
                                             </Button>
@@ -237,6 +239,7 @@ export default function MiscConfigsAdminPage() {
                                                 variant="ghost"
                                                 size="sm"
                                                 onClick={() => setDeleteConfirmId(config.id)}
+                                                aria-label={t('common.delete')}
                                                 className="text-destructive hover:text-destructive"
                                             >
                                                 <Trash2 className="h-4 w-4" />

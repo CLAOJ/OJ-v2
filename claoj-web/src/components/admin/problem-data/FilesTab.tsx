@@ -75,7 +75,7 @@ export function FilesTab({ code }: FilesTabProps) {
                                     }
                                 }}
                                 disabled={deleteFileMutation.isPending}
-                                className="p-2 hover:bg-destructive/10 rounded-lg transition-colors text-destructive"
+                                className="p-1.5 min-h-10 min-w-10 sm:min-h-0 sm:min-w-0 max-sm:inline-flex max-sm:items-center max-sm:justify-center hover:bg-destructive/10 rounded-lg transition-colors text-destructive"
                             >
                                 <Trash2 size={18} />
                             </button>

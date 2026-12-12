@@ -39,7 +39,8 @@ export default function ProblemDiffMatrixPage() {
             <div className="flex flex-wrap items-center gap-4">
                 <Link
                     href={`/admin/problems/${code}/data`}
-                    className="p-2 hover:bg-muted rounded-xl transition-colors"
+                    aria-label={t('common.back')}
+                    className="p-2 hover:bg-muted rounded-xl transition-colors max-sm:inline-flex max-sm:min-h-10 max-sm:min-w-10 max-sm:items-center max-sm:justify-center"
                     title={t('problems.manageDataLink')}
                 >
                     <ArrowLeft size={20} />
@@ -131,14 +132,16 @@ export default function ProblemDiffMatrixPage() {
                                         )}
                                     >
                                         <td className="px-3 py-2">
-                                            <input
-                                                type="checkbox"
-                                                checked={selected.includes(row.id)}
-                                                onChange={() => setSelected(prev => toggleDiffSelection(prev, row.id))}
-                                                onClick={(e) => e.stopPropagation()}
-                                                className="rounded border-muted-foreground/30"
-                                                aria-label={`${t('problems.diffCompare')} #${row.id}`}
-                                            />
+                                            <label className="flex min-h-10 items-center sm:min-h-0">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={selected.includes(row.id)}
+                                                    onChange={() => setSelected(prev => toggleDiffSelection(prev, row.id))}
+                                                    onClick={(e) => e.stopPropagation()}
+                                                    className="rounded border-muted-foreground/30"
+                                                    aria-label={`${t('problems.diffCompare')} #${row.id}`}
+                                                />
+                                            </label>
                                         </td>
                                         <td className="px-3 py-2 font-mono">
                                             <Link href={adminHref.submission(row.id)} className="hover:text-primary">

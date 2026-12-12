@@ -208,6 +208,7 @@ export default function CommentAdminPage() {
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input
                         placeholder={t('comments.searchPlaceholder')}
+                        aria-label={t('comments.searchPlaceholder')}
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
                         className="pl-10"
@@ -263,13 +264,15 @@ export default function CommentAdminPage() {
                     <TableHeader>
                         <TableRow>
                             <TableHead className="w-10">
-                                <input
-                                    type="checkbox"
-                                    className="h-4 w-4"
-                                    checked={comments.length > 0 && selectedIds.length === comments.length}
-                                    onChange={toggleAllOnPage}
-                                    aria-label={t('comments.selectAll')}
-                                />
+                                <label className="flex min-h-10 items-center justify-center sm:min-h-0">
+                                    <input
+                                        type="checkbox"
+                                        className="h-4 w-4"
+                                        checked={comments.length > 0 && selectedIds.length === comments.length}
+                                        onChange={toggleAllOnPage}
+                                        aria-label={t('comments.selectAll')}
+                                    />
+                                </label>
                             </TableHead>
                             <TableHead>{t('comments.colId')}</TableHead>
                             <TableHead>{t('comments.colAuthor')}</TableHead>
@@ -298,19 +301,21 @@ export default function CommentAdminPage() {
                             comments.map((comment) => (
                                 <TableRow key={comment.id}>
                                     <TableCell>
-                                        <input
-                                            type="checkbox"
-                                            className="h-4 w-4"
-                                            checked={selectedIds.includes(comment.id)}
-                                            onChange={() => toggleSelected(comment.id)}
-                                            aria-label={t('comments.selectRow', { id: comment.id })}
-                                        />
+                                        <label className="flex min-h-10 items-center justify-center sm:min-h-0">
+                                            <input
+                                                type="checkbox"
+                                                className="h-4 w-4"
+                                                checked={selectedIds.includes(comment.id)}
+                                                onChange={() => toggleSelected(comment.id)}
+                                                aria-label={t('comments.selectRow', { id: comment.id })}
+                                            />
+                                        </label>
                                     </TableCell>
                                     <TableCell className="font-mono text-sm">{comment.id}</TableCell>
                                     <TableCell>
                                         <Link
                                             href={adminHref.user(comment.username)}
-                                            className="text-primary hover:underline font-medium"
+                                            className="inline-flex min-h-10 items-center sm:min-h-0 text-primary hover:underline font-medium"
                                         >
                                             {comment.username}
                                         </Link>
@@ -491,7 +496,7 @@ export default function CommentAdminPage() {
                                 placeholder={t('comments.reasonPlaceholder')}
                             />
                         </div>
-                        <div className="flex items-center gap-2">
+                        <label className="flex min-h-10 items-center gap-2 cursor-pointer sm:min-h-0">
                             <input
                                 type="checkbox"
                                 id="hidden"
@@ -499,10 +504,8 @@ export default function CommentAdminPage() {
                                 onChange={(e) => setEditHidden(e.target.checked)}
                                 className="h-4 w-4"
                             />
-                            <Label htmlFor="hidden" className="cursor-pointer">
-                                {t('comments.hideCheckboxLabel')}
-                            </Label>
-                        </div>
+                            <span className="text-sm font-medium leading-none">{t('comments.hideCheckboxLabel')}</span>
+                        </label>
                     </div>
                     <DialogFooter>
                         <Button variant="outline" onClick={() => setIsEditDialogOpen(false)}>

@@ -178,6 +178,7 @@ export default function AdminUserPage() {
                         <input
                             type="text"
                             placeholder={t('users.searchPlaceholder')}
+                            aria-label={t('users.searchPlaceholder')}
                             className="w-full h-10 pl-10 pr-4 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
                             value={filters.search ?? ''}
                             onChange={(e) => setFilters({ search: e.target.value })}

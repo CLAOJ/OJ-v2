@@ -113,10 +113,10 @@ export default function AdminOrganizationRequestsPage() {
                         ) : requests.map((req) => (
                             <TableRow key={req.id}>
                                 <TableCell>
-                                    <Link href={adminHref.user(req.username)} className="hover:underline">{req.username}</Link>
+                                    <Link href={adminHref.user(req.username)} className="inline-flex min-h-10 items-center sm:min-h-0 hover:underline">{req.username}</Link>
                                 </TableCell>
                                 <TableCell>
-                                    <Link href={adminHref.organization(req.organization)} className="hover:underline">
+                                    <Link href={adminHref.organization(req.organization)} className="inline-flex min-h-10 items-center sm:min-h-0 hover:underline">
                                         {req.organization}
                                     </Link>
                                 </TableCell>

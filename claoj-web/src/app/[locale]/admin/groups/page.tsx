@@ -184,7 +184,7 @@ export default function AdminGroupsPage() {
                                             setSelectedGroupId(group.id);
                                             setModalMode('edit');
                                         }}
-                                        className="p-2 hover:bg-primary/10 text-primary rounded-lg transition-colors"
+                                        className="p-1.5 min-h-10 min-w-10 sm:min-h-0 sm:min-w-0 max-sm:inline-flex max-sm:items-center max-sm:justify-center hover:bg-primary/10 text-primary rounded-lg transition-colors"
                                         aria-label={t('editGroup')}
                                     >
                                         <Edit size={16} />
@@ -194,7 +194,7 @@ export default function AdminGroupsPage() {
                                             e.stopPropagation();
                                             setDeleteTarget(group);
                                         }}
-                                        className="p-2 hover:bg-destructive/10 text-destructive rounded-lg transition-colors"
+                                        className="p-1.5 min-h-10 min-w-10 sm:min-h-0 sm:min-w-0 max-sm:inline-flex max-sm:items-center max-sm:justify-center hover:bg-destructive/10 text-destructive rounded-lg transition-colors"
                                         aria-label={t('deleteGroup')}
                                     >
                                         <Trash2 size={16} />
@@ -228,7 +228,7 @@ export default function AdminGroupsPage() {
                                 <h2 className="text-xl font-semibold">{selectedGroup.name}</h2>
                                 <button
                                     onClick={() => setSelectedGroupId(null)}
-                                    className="p-2 hover:bg-muted rounded-lg transition-colors"
+                                    className="p-1.5 min-h-10 min-w-10 sm:min-h-0 sm:min-w-0 max-sm:inline-flex max-sm:items-center max-sm:justify-center hover:bg-muted rounded-lg transition-colors"
                                     aria-label={t('close')}
                                 >
                                     <X size={20} />
@@ -348,7 +348,7 @@ function PermissionPicker({ permissionsByAppModel, selectedIds, onToggle, emptyL
                                         <label
                                             key={perm.id}
                                             className={cn(
-                                                'flex items-center gap-2 p-2 rounded-lg border cursor-pointer transition-colors text-sm',
+                                                'flex min-h-10 items-center gap-2 p-2 rounded-lg border cursor-pointer transition-colors text-sm sm:min-h-0',
                                                 selected.has(perm.id) ? 'bg-primary/10 border-primary/30' : 'hover:bg-muted/30'
                                             )}
                                         >

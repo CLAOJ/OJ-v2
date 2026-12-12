@@ -195,6 +195,7 @@ export default function LicenseAdminPage() {
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
                     placeholder={t('licenses.searchPlaceholder')}
+                    aria-label={t('licenses.searchPlaceholder')}
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                     className="pl-10"

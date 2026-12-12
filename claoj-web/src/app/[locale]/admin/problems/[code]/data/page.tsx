@@ -237,7 +237,8 @@ export default function ProblemDataPage() {
             <div className="flex flex-wrap items-center gap-4">
                 <Link
                     href="/admin/problems"
-                    className="p-2 hover:bg-muted rounded-xl transition-colors"
+                    aria-label={t('common.back')}
+                    className="p-2 hover:bg-muted rounded-xl transition-colors max-sm:inline-flex max-sm:min-h-10 max-sm:min-w-10 max-sm:items-center max-sm:justify-center"
                 >
                     <ArrowLeft size={20} />
                 </Link>
@@ -365,7 +366,7 @@ export default function ProblemDataPage() {
                         <button
                             type="button"
                             onClick={() => setViewingContent(null)}
-                            className="h-10 px-4 rounded-xl hover:bg-muted transition-colors font-medium"
+                            className="px-4 py-2 max-sm:min-h-10 rounded-xl hover:bg-muted transition-colors font-medium"
                         >
                             {t('common.cancel')}
                         </button>
@@ -374,7 +375,7 @@ export default function ProblemDataPage() {
                             onClick={() => viewingContent.data !== null && handleSaveTestCaseContent(viewingContent.data)}
                             // A truncated preview is read-only: saving it would cut the file.
                             disabled={updateTestCaseMutation.isPending || viewingContent.data === null || !!selectedTestCaseContent.truncated}
-                            className="h-10 px-4 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors disabled:opacity-50 flex items-center justify-center gap-2 font-medium"
+                            className="px-4 py-2 max-sm:min-h-10 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors disabled:opacity-50 flex items-center justify-center gap-2 font-medium"
                         >
                             {updateTestCaseMutation.isPending ? (
                                 <Loader2 size={16} className="animate-spin" />

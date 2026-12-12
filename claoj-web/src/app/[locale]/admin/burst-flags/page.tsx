@@ -74,7 +74,7 @@ export default function BurstFlagsAdminPage() {
                         {data.data.map(row => (
                             <TableRow key={row.id}>
                                 <TableCell>
-                                    <Link href={`/admin/burst-flags/${row.id}`} className="text-accent hover:underline">
+                                    <Link href={`/admin/burst-flags/${row.id}`} className="inline-flex min-h-10 items-center sm:min-h-0 text-accent hover:underline">
                                         {row.username}
                                     </Link>
                                 </TableCell>

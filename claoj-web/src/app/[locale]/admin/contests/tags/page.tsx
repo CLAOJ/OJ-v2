@@ -116,6 +116,7 @@ export default function AdminContestTagsPage() {
                         <input
                             type="text"
                             placeholder={t('contestTags.searchPlaceholder')}
+                            aria-label={t('contestTags.searchPlaceholder')}
                             className="w-full h-10 pl-10 pr-4 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
@@ -177,7 +178,7 @@ export default function AdminContestTagsPage() {
                                         </span>
                                         <button
                                             onClick={() => openEditTag(tag)}
-                                            className="p-2 hover:bg-primary/10 text-primary rounded-lg transition-colors"
+                                            className="p-1.5 min-h-10 min-w-10 sm:min-h-0 sm:min-w-0 max-sm:inline-flex max-sm:items-center max-sm:justify-center hover:bg-primary/10 text-primary rounded-lg transition-colors"
                                             title={t('contestTags.editTitle')}
                                         >
                                             <Edit size={18} />
@@ -188,7 +189,7 @@ export default function AdminContestTagsPage() {
                                                     deleteMutation.mutate(tag.id);
                                                 }
                                             }}
-                                            className="p-2 hover:bg-destructive/10 text-destructive rounded-lg transition-colors"
+                                            className="p-1.5 min-h-10 min-w-10 sm:min-h-0 sm:min-w-0 max-sm:inline-flex max-sm:items-center max-sm:justify-center hover:bg-destructive/10 text-destructive rounded-lg transition-colors"
                                             title={t('contestTags.deleteTitle')}
                                         >
                                             <Trash2 size={18} />
@@ -382,7 +383,7 @@ function CreateEditTagModal({ tag, onClose, onSubmit, isLoading }: CreateEditTag
                 <button
                     type="button"
                     onClick={onClose}
-                    className="h-10 px-4 rounded-xl hover:bg-muted transition-colors"
+                    className="px-4 py-2 max-sm:min-h-10 rounded-xl hover:bg-muted transition-colors"
                 >
                     {t('common.cancel')}
                 </button>
@@ -390,7 +391,7 @@ function CreateEditTagModal({ tag, onClose, onSubmit, isLoading }: CreateEditTag
                     type="button"
                     onClick={handleSubmit}
                     disabled={isLoading || !name.trim()}
-                    className="h-10 px-4 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-50"
+                    className="px-4 py-2 max-sm:min-h-10 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-50"
                 >
                     {isLoading ? t('contestTags.savingButton') : (tag ? t('common.update') : t('common.create'))}
                 </button>

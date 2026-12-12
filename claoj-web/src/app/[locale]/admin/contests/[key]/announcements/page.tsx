@@ -118,16 +118,18 @@ export default function ContestAnnouncementsPage() {
                         </DialogHeader>
                         <div className="py-4 space-y-4">
                             <div className="space-y-2">
-                                <Label>{t('announcement_title')}</Label>
+                                <Label htmlFor="announcement-title">{t('announcement_title')}</Label>
                                 <Input
+                                    id="announcement-title"
                                     value={form.title}
                                     maxLength={100}
                                     onChange={(e) => setForm({ ...form, title: e.target.value })}
                                 />
                             </div>
                             <div className="space-y-2">
-                                <Label>{t('announcement_description')}</Label>
+                                <Label htmlFor="announcement-description">{t('announcement_description')}</Label>
                                 <Textarea
+                                    id="announcement-description"
                                     value={form.description}
                                     onChange={(e) => setForm({ ...form, description: e.target.value })}
                                     className="min-h-[150px]"

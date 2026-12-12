@@ -31,7 +31,8 @@ jest.mock('next-intl', () => {
 
 jest.mock('@/navigation', () => ({
     Link: ({ href, children, ...rest }: any) => createElement('a', { href, ...rest }, children),
-    usePathname: () => '/admin',
+    // Lets a test render a nested admin route so the breadcrumb appears.
+    usePathname: () => (globalThis as any).__mockAdminPathname ?? '/admin',
     useRouter: () => ({ push: jest.fn(), replace: jest.fn(), prefetch: jest.fn() }),
 }));
 
@@ -106,5 +107,26 @@ describe('AdminLayout drawer (phones)', () => {
         const drawer = document.getElementById('admin-drawer')!;
         expect(drawer.className).toContain('top-14');
         expect(drawer.querySelector('a')!.className).toContain('min-h-10');
+    });
+
+    it('gives the breadcrumb links a 40px phone target', () => {
+        (globalThis as any).__mockAdminPathname = '/admin/problems/create';
+        try {
+            renderShell();
+
+            const crumbs = screen.getByRole('navigation', { name: 'Breadcrumb' });
+            const links = crumbs.querySelectorAll('a');
+            // "Admin" and "Problems"; the third crumb is plain text.
+            expect(links).toHaveLength(2);
+            for (const link of links) {
+                expect(link.className).toContain('inline-flex');
+                expect(link.className).toContain('items-center');
+                expect(link.className).toContain('min-h-10');
+                // Desktop keeps the 16px crumb row.
+                expect(link.className).toContain('sm:min-h-0');
+            }
+        } finally {
+            delete (globalThis as any).__mockAdminPathname;
+        }
     });
 });

@@ -720,6 +720,7 @@ export default function AdminTicketDetailPage() {
                         data-dialog-initial-focus
                         type="text"
                         placeholder={t('searchUsersPlaceholder')}
+                        aria-label={t('searchUsersPlaceholder')}
                         className="w-full h-12 bg-muted/30 border border-muted-foreground/10 rounded-md px-4 text-base sm:text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:border-primary/30 transition-all outline-none"
                         value={userSearch}
                         onChange={(e) => setUserSearch(e.target.value)}
@@ -776,7 +777,7 @@ export default function AdminTicketDetailPage() {
                     <button
                         type="button"
                         onClick={() => setShowAssignModal(false)}
-                        className="h-10 px-6 rounded-xl bg-muted text-muted-foreground font-medium hover:bg-muted/80 transition-all"
+                        className="px-6 py-3 max-sm:min-h-10 rounded-xl bg-muted text-muted-foreground font-medium hover:bg-muted/80 transition-all"
                     >
                         {tc('common.cancel')}
                     </button>
@@ -784,7 +785,7 @@ export default function AdminTicketDetailPage() {
                         type="button"
                         onClick={handleAssign}
                         disabled={assignMutation.isPending}
-                        className="h-10 px-6 rounded-xl bg-primary text-primary-foreground font-medium hover:bg-primary/90 transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+                        className="px-6 py-3 max-sm:min-h-10 rounded-xl bg-primary text-primary-foreground font-medium hover:bg-primary/90 transition-all flex items-center justify-center gap-2 disabled:opacity-50"
                     >
                         {assignMutation.isPending && <Loader2 size={18} className="animate-spin" />}
                         {t('assignButton')}

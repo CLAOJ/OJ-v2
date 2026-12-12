@@ -286,6 +286,7 @@ export default function LanguageLimitsAdminPage() {
                         setSearchProblemCode(e.target.value);
                         setPage(1);
                     }}
+                    aria-label={t('languageLimits.allProblemsOption')}
                     className="pl-10"
                 >
                     <option value="">{t('languageLimits.allProblemsOption')}</option>
@@ -360,6 +361,7 @@ export default function LanguageLimitsAdminPage() {
                                                 variant="ghost"
                                                 size="sm"
                                                 onClick={() => openEditDialog(limit)}
+                                                aria-label={t('common.edit')}
                                             >
                                                 <Edit className="h-4 w-4" />
                                             </Button>
@@ -367,6 +369,7 @@ export default function LanguageLimitsAdminPage() {
                                                 variant="ghost"
                                                 size="sm"
                                                 onClick={() => setDeleteConfirmId(limit.id)}
+                                                aria-label={t('common.delete')}
                                                 className="text-destructive hover:text-destructive"
                                             >
                                                 <Trash2 className="h-4 w-4" />

@@ -143,7 +143,7 @@ export default function BurstFlagAdminPage() {
                             return (
                                 <TableRow key={s.id}>
                                     <TableCell>
-                                        <Link href={adminHref.submission(s.id)} className="text-accent hover:underline">
+                                        <Link href={adminHref.submission(s.id)} className="inline-flex min-h-10 items-center sm:min-h-0 text-accent hover:underline">
                                             {s.problem}
                                         </Link>
                                         <span className="ml-2 text-muted-foreground">{s.problem_name}</span>

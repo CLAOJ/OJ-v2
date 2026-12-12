@@ -285,8 +285,9 @@ export default function AchievementsAdminPage() {
                                         <button
                                             type="button"
                                             onClick={() => toggleFlag(row, 'hidden')}
-                                            className="text-sm px-2 py-1 rounded border hover:bg-muted"
+                                            className="text-sm px-2 py-1 rounded border hover:bg-muted max-sm:inline-flex max-sm:min-h-10 max-sm:min-w-10 max-sm:items-center max-sm:justify-center"
                                             aria-pressed={row.hidden}
+                                            aria-label={t('achievements.hiddenFlag')}
                                         >
                                             {row.hidden ? '✓' : '-'}
                                         </button>
@@ -295,8 +296,9 @@ export default function AchievementsAdminPage() {
                                         <button
                                             type="button"
                                             onClick={() => toggleFlag(row, 'active')}
-                                            className="text-sm px-2 py-1 rounded border hover:bg-muted"
+                                            className="text-sm px-2 py-1 rounded border hover:bg-muted max-sm:inline-flex max-sm:min-h-10 max-sm:min-w-10 max-sm:items-center max-sm:justify-center"
                                             aria-pressed={row.active}
+                                            aria-label={t('achievements.activeFlag')}
                                         >
                                             {row.active ? '✓' : '-'}
                                         </button>
@@ -382,11 +384,11 @@ export default function AchievementsAdminPage() {
                             </div>
                         )}
                         {paramField()}
-                        <label className="flex items-center gap-2 text-sm">
+                        <label className="flex min-h-10 items-center gap-2 text-sm sm:min-h-0">
                             <input type="checkbox" checked={form.hidden} onChange={(e) => set({ hidden: e.target.checked })} />
                             {t('achievements.hiddenFlag')}
                         </label>
-                        <label className="flex items-center gap-2 text-sm">
+                        <label className="flex min-h-10 items-center gap-2 text-sm sm:min-h-0">
                             <input type="checkbox" checked={form.active} onChange={(e) => set({ active: e.target.checked })} />
                             {t('achievements.activeFlag')}
                         </label>

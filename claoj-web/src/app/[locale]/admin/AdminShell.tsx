@@ -295,13 +295,19 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                             aria-label={t('layout.breadcrumb')}
                             className="mb-4 flex items-center gap-1.5 text-xs text-muted-foreground"
                         >
-                            <Link href="/admin" className="hover:text-foreground transition-colors">
+                            <Link
+                                href="/admin"
+                                className="inline-flex min-h-10 items-center sm:min-h-0 hover:text-foreground transition-colors"
+                            >
                                 {t('layout.adminLabel')}
                             </Link>
                             <ChevronRight size={12} aria-hidden="true" />
                             {actionKey ? (
                                 <>
-                                    <Link href={activeHref!} className="hover:text-foreground transition-colors">
+                                    <Link
+                                        href={activeHref!}
+                                        className="inline-flex min-h-10 items-center sm:min-h-0 hover:text-foreground transition-colors"
+                                    >
                                         {t(`nav.${activeLabel}`)}
                                     </Link>
                                     <ChevronRight size={12} aria-hidden="true" />

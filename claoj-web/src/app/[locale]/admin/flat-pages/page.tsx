@@ -180,6 +180,7 @@ export default function FlatPagesAdminPage() {
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
                     placeholder={t('flatPages.searchPlaceholder')}
+                    aria-label={t('flatPages.searchPlaceholder')}
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                     className="pl-10"
@@ -225,13 +226,14 @@ export default function FlatPagesAdminPage() {
                                         <div className="flex justify-end gap-2">
                                             {canWrite && (
                                                 <>
-                                                    <Button variant="ghost" size="sm" onClick={() => openEditDialog(flatPage)}>
+                                                    <Button variant="ghost" size="sm" onClick={() => openEditDialog(flatPage)} aria-label={t('common.edit')}>
                                                         <Edit className="h-4 w-4" />
                                                     </Button>
                                                     <Button
                                                         variant="ghost"
                                                         size="sm"
                                                         onClick={() => setDeleteConfirmId(flatPage.id)}
+                                                        aria-label={t('common.delete')}
                                                         className="text-destructive hover:text-destructive"
                                                     >
                                                         <Trash2 className="h-4 w-4" />

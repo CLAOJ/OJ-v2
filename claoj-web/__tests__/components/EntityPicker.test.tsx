@@ -42,7 +42,12 @@ describe('EntityPicker', () => {
 
     it('removes a chip', () => {
         const { onChange } = renderPicker();
-        fireEvent.click(screen.getByRole('button', { name: 'picker.remove' }));
+        const remove = screen.getByRole('button', { name: 'picker.remove' });
+        // Phones: padding + a matching negative margin, so the 40px hit area
+        // does not make the chip taller.
+        expect(remove.className).toContain('max-sm:p-2');
+        expect(remove.className).toContain('max-sm:-m-2');
+        fireEvent.click(remove);
         expect(onChange).toHaveBeenCalledWith([]);
     });
 

@@ -134,7 +134,8 @@ export default function EditContestPage() {
             <div className="flex flex-wrap items-center gap-4">
                 <Link
                     href="/admin/contests"
-                    className="p-2 hover:bg-muted rounded-xl transition-colors"
+                    aria-label={t('common.back')}
+                    className="p-2 hover:bg-muted rounded-xl transition-colors max-sm:inline-flex max-sm:min-h-10 max-sm:min-w-10 max-sm:items-center max-sm:justify-center"
                 >
                     <ArrowLeft size={20} />
                 </Link>
