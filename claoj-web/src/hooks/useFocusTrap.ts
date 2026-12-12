@@ -58,10 +58,17 @@ export function useFocusTrap({
         if (!container) return;
 
         const focusables = () => container.querySelectorAll<HTMLElement>(FOCUSABLE);
+        // A dialog whose first element is its close button (a header close
+        // control, for instance) can ask for a different field to start on, so
+        // the focus trap does not steal it from the field the caller wants.
+        const initialFocus = () => {
+            const els = Array.from(focusables());
+            return els.find((el) => el.hasAttribute('data-dialog-initial-focus')) ?? els[0];
+        };
 
         // Focus the first element once the DOM has settled
         const focusTimeout = setTimeout(() => {
-            const first = focusables()[0];
+            const first = initialFocus();
             (first ?? container).focus();
         }, 0);
 
@@ -74,7 +81,7 @@ export function useFocusTrap({
             if (e.key !== 'Tab') return;
             const els = focusables();
             if (els.length === 0) return;
-            const firstEl = els[0];
+            const firstEl = initialFocus() ?? els[0];
             const lastEl = els[els.length - 1];
 
             if (e.shiftKey && document.activeElement === firstEl) {

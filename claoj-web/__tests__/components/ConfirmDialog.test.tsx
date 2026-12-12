@@ -32,11 +32,16 @@ describe('ConfirmDialog', () => {
         expect(panel).toHaveClass('sm:max-w-md');
     });
 
-    it('closes through the cancel handler from the corner close button', () => {
+    it('closes through the cancel handler from the header close button', () => {
         const onClose = jest.fn();
         renderOpen(onClose);
 
-        fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+        const close = screen.getByRole('button', { name: 'Close' });
+        // The close control sits in the header, next to the title, so it stays
+        // put while a long body scrolls.
+        expect(close.parentElement).toContainElement(screen.getByText('Delete User'));
+
+        fireEvent.click(close);
 
         expect(onClose).toHaveBeenCalledTimes(1);
     });

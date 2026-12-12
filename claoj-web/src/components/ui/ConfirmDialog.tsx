@@ -97,8 +97,8 @@ export function ConfirmDialog({
     return (
         <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
             <DialogContent className="sm:max-w-md">
-                <DialogHeader className="flex-col items-start gap-3 pr-10">
-                    <div className="flex items-center gap-3">
+                <DialogHeader className="flex-col items-start gap-3">
+                    <div className="flex w-full items-center gap-3">
                         <div className={cn(
                             'p-2 rounded-full bg-muted',
                             config.iconColor
@@ -106,6 +106,9 @@ export function ConfirmDialog({
                             <Icon size={20} />
                         </div>
                         <DialogTitle>{title}</DialogTitle>
+                        {/* In the header, next to the title, so the close control
+                            stays where it is while a long body scrolls. */}
+                        <DialogClose className="ml-auto shrink-0" ariaLabel={t('close')} />
                     </div>
                     <DialogDescription className="mt-0 leading-relaxed">{description}</DialogDescription>
                 </DialogHeader>
@@ -127,6 +130,7 @@ export function ConfirmDialog({
                             autoComplete="off"
                             spellCheck={false}
                             className="h-10 rounded-md border bg-background px-3 font-mono text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-destructive/40"
+                            data-dialog-initial-focus
                         />
                     </label>
                 )}
@@ -150,11 +154,6 @@ export function ConfirmDialog({
                         {confirmText}
                     </Button>
                 </DialogFooter>
-
-                {/* Last in the DOM on purpose: the close button is positioned
-                    absolutely, and the focus trap focuses the first focusable
-                    element on open, which must stay the confirm-phrase field. */}
-                <DialogClose className="absolute right-2 top-2" ariaLabel={t('close')} />
             </DialogContent>
         </Dialog>
     );

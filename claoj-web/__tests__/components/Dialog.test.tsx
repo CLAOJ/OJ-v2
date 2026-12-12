@@ -104,7 +104,7 @@ describe('Dialog layout classes', () => {
     it('moves max-w-* from DialogContent to the panel and nothing else', () => {
         render(
             <Dialog open={true} onOpenChange={() => {}}>
-                <DialogContent className="sm:max-w-md p-4">
+                <DialogContent className="sm:max-w-md p-8">
                     <p>content</p>
                 </DialogContent>
             </Dialog>
@@ -112,7 +112,7 @@ describe('Dialog layout classes', () => {
 
         const panel = screen.getByRole('dialog');
         expect(panel).toHaveClass('sm:max-w-md');
-        expect(panel).not.toHaveClass('p-4');
+        expect(panel).not.toHaveClass('p-8');
     });
 
     it('moves unprefixed max-w-* to the panel', () => {
@@ -127,7 +127,7 @@ describe('Dialog layout classes', () => {
         expect(screen.getByRole('dialog')).toHaveClass('max-w-2xl');
     });
 
-    it('sizes the panel against the dynamic viewport and scrolls vertically', () => {
+    it('sizes the panel against the dynamic viewport and scrolls the body, not the panel', () => {
         render(
             <Dialog open={true} onOpenChange={() => {}}>
                 <DialogContent>
@@ -139,7 +139,34 @@ describe('Dialog layout classes', () => {
         const panel = screen.getByRole('dialog');
         expect(panel).toHaveClass('max-h-[calc(100dvh-2rem)]');
         expect(panel).not.toHaveClass('max-h-[90vh]');
-        expect(panel).toHaveClass('overflow-y-auto');
+        expect(panel).toHaveClass('flex-col', 'overflow-hidden', 'p-4', 'sm:p-6');
+        expect(panel).not.toHaveClass('overflow-y-auto');
+
+        const body = panel.querySelector('[data-dialog-body]');
+        expect(body).toHaveClass('min-h-0', 'flex-1', 'overflow-y-auto');
+    });
+
+    it('pins a header handed to the Dialog and scrolls everything below it', () => {
+        render(
+            <Dialog open={true} onOpenChange={() => {}}>
+                <DialogHeader>
+                    <DialogTitle>Pinned</DialogTitle>
+                </DialogHeader>
+                <DialogContent>
+                    <p>scrolls</p>
+                </DialogContent>
+                <DialogFooter>
+                    <button>Action</button>
+                </DialogFooter>
+            </Dialog>
+        );
+
+        const panel = screen.getByRole('dialog');
+        const body = panel.querySelector('[data-dialog-body]');
+        expect(body).toContainElement(screen.getByText('scrolls'));
+        expect(body).toContainElement(screen.getByRole('button', { name: 'Action' }));
+        expect(body).not.toContainElement(screen.getByText('Pinned'));
+        expect(screen.getByText('Pinned').parentElement).toHaveClass('shrink-0');
     });
 
     it('has a 40px close button', () => {

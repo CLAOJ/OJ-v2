@@ -5,7 +5,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { Copy } from 'lucide-react';
 import { adminProblemApi } from '@/lib/adminApi';
-import { Dialog } from '@/components/ui/Dialog';
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
 import { Button } from '@/components/ui/Button';
 import { useRouter } from '@/navigation';
 
@@ -21,6 +21,7 @@ interface CloneProblemModalProps {
 export function CloneProblemModal({ open, onOpenChange, problemCode, problemName, onSuccess }: CloneProblemModalProps) {
     const codeFieldId = useId();
     const nameFieldId = useId();
+    const titleId = useId();
     const t = useTranslations('Admin');
     const [newCode, setNewCode] = useState('');
     const [newName, setNewName] = useState('');
@@ -55,97 +56,98 @@ export function CloneProblemModal({ open, onOpenChange, problemCode, problemName
     };
 
     return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
-            <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" />
-            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none">
-                <div className="bg-card rounded-md border shadow-md w-full max-w-md pointer-events-auto">
-                    <form onSubmit={handleSubmit} className="space-y-6 p-6">
-                        <div>
-                            <h2 className="text-xl font-bold">{t('problems.cloneModalTitle')}</h2>
-                            <p className="text-sm text-muted-foreground mt-1">
-                                {t('problems.cloneModalSubtitle', { name: problemName })}
-                            </p>
-                        </div>
-
-                        <div className="space-y-4">
-                            <div>
-                                <label htmlFor={codeFieldId} className="block text-sm font-medium mb-2">{t('problems.newCodeLabel')}</label>
-                                <input
-                                    id={codeFieldId}
-                                    type="text"
-                                    value={newCode}
-                                    onChange={(e) => setNewCode(e.target.value)}
-                                    placeholder={t('problems.newCodePlaceholder')}
-                                    className="w-full px-4 py-2 rounded-lg bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
-                                    required
-                                />
-                            </div>
-
-                            <div>
-                                <label htmlFor={nameFieldId} className="block text-sm font-medium mb-2">{t('problems.newNameLabel')}</label>
-                                <input
-                                    id={nameFieldId}
-                                    type="text"
-                                    value={newName}
-                                    onChange={(e) => setNewName(e.target.value)}
-                                    placeholder={t('problems.newNamePlaceholder')}
-                                    className="w-full px-4 py-2 rounded-lg bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
-                                    required
-                                />
-                            </div>
-
-                            <div className="space-y-2">
-                                <label className="flex items-center gap-2 cursor-pointer">
-                                    <input
-                                        type="checkbox"
-                                        checked={copyAuthors}
-                                        onChange={(e) => setCopyAuthors(e.target.checked)}
-                                        className="rounded"
-                                    />
-                                    <span className="text-sm">{t('problems.copyAuthorsLabel')}</span>
-                                </label>
-
-                                <label className="flex items-center gap-2 cursor-pointer">
-                                    <input
-                                        type="checkbox"
-                                        checked={copySettings}
-                                        onChange={(e) => setCopySettings(e.target.checked)}
-                                        className="rounded"
-                                    />
-                                    <span className="text-sm">{t('problems.copySettingsLabel')}</span>
-                                </label>
-
-                                <label className="flex items-center gap-2 cursor-pointer">
-                                    <input
-                                        type="checkbox"
-                                        checked={copyData}
-                                        onChange={(e) => setCopyData(e.target.checked)}
-                                        className="rounded"
-                                    />
-                                    <span className="text-sm">{t('problems.copyDataLabel')}</span>
-                                </label>
-                            </div>
-                        </div>
-
-                        <div className="flex gap-3 pt-4">
-                            <button
-                                type="button"
-                                onClick={() => onOpenChange(false)}
-                                className="flex-1 px-4 py-2 rounded-lg bg-muted hover:bg-muted/80 transition-colors font-medium"
-                            >
-                                {t('common.cancel')}
-                            </button>
-                            <button
-                                type="submit"
-                                disabled={cloneMutation.isPending}
-                                className="flex-1 px-4 py-2 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors font-medium disabled:opacity-50"
-                            >
-                                {cloneMutation.isPending ? t('common.cloning') : t('problems.cloneModalTitle')}
-                            </button>
-                        </div>
-                    </form>
+        <Dialog open={open} onOpenChange={onOpenChange} className="max-w-md">
+            <DialogHeader>
+                <div>
+                    <DialogTitle id={titleId}>{t('problems.cloneModalTitle')}</DialogTitle>
+                    <DialogDescription>
+                        {t('problems.cloneModalSubtitle', { name: problemName })}
+                    </DialogDescription>
                 </div>
-            </div>
+                <DialogClose ariaLabel={t('common.close')} />
+            </DialogHeader>
+
+            <form onSubmit={handleSubmit}>
+                <DialogContent>
+                    <div className="space-y-4">
+                        <div>
+                            <label htmlFor={codeFieldId} className="block text-sm font-medium mb-2">{t('problems.newCodeLabel')}</label>
+                            <input
+                                id={codeFieldId}
+                                type="text"
+                                value={newCode}
+                                onChange={(e) => setNewCode(e.target.value)}
+                                placeholder={t('problems.newCodePlaceholder')}
+                                className="w-full px-4 py-2 rounded-lg bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
+                                data-dialog-initial-focus
+                                required
+                            />
+                        </div>
+
+                        <div>
+                            <label htmlFor={nameFieldId} className="block text-sm font-medium mb-2">{t('problems.newNameLabel')}</label>
+                            <input
+                                id={nameFieldId}
+                                type="text"
+                                value={newName}
+                                onChange={(e) => setNewName(e.target.value)}
+                                placeholder={t('problems.newNamePlaceholder')}
+                                className="w-full px-4 py-2 rounded-lg bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
+                                required
+                            />
+                        </div>
+
+                        <div className="space-y-2">
+                            <label className="flex items-center gap-2 cursor-pointer">
+                                <input
+                                    type="checkbox"
+                                    checked={copyAuthors}
+                                    onChange={(e) => setCopyAuthors(e.target.checked)}
+                                    className="rounded"
+                                />
+                                <span className="text-sm">{t('problems.copyAuthorsLabel')}</span>
+                            </label>
+
+                            <label className="flex items-center gap-2 cursor-pointer">
+                                <input
+                                    type="checkbox"
+                                    checked={copySettings}
+                                    onChange={(e) => setCopySettings(e.target.checked)}
+                                    className="rounded"
+                                />
+                                <span className="text-sm">{t('problems.copySettingsLabel')}</span>
+                            </label>
+
+                            <label className="flex items-center gap-2 cursor-pointer">
+                                <input
+                                    type="checkbox"
+                                    checked={copyData}
+                                    onChange={(e) => setCopyData(e.target.checked)}
+                                    className="rounded"
+                                />
+                                <span className="text-sm">{t('problems.copyDataLabel')}</span>
+                            </label>
+                        </div>
+                    </div>
+                </DialogContent>
+
+                <DialogFooter>
+                    <button
+                        type="button"
+                        onClick={() => onOpenChange(false)}
+                        className="h-10 flex-1 px-4 rounded-lg bg-muted hover:bg-muted/80 transition-colors font-medium"
+                    >
+                        {t('common.cancel')}
+                    </button>
+                    <button
+                        type="submit"
+                        disabled={cloneMutation.isPending}
+                        className="h-10 flex-1 px-4 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors font-medium disabled:opacity-50"
+                    >
+                        {cloneMutation.isPending ? t('common.cloning') : t('problems.cloneModalTitle')}
+                    </button>
+                </DialogFooter>
+            </form>
         </Dialog>
     );
 }
