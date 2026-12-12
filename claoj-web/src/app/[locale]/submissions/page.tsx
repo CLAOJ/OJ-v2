@@ -245,7 +245,7 @@ export default function SubmissionListPage() {
                                     aria-pressed={mine}
                                     onClick={() => { setUserFilter(mine ? '' : user.username); setPage(1); }}
                                     className={cn(
-                                        'h-9 inline-flex items-center gap-1.5 rounded-md border px-3 text-sm font-medium transition-colors',
+                                        'h-11 sm:h-9 inline-flex items-center gap-1.5 rounded-md border px-3 text-sm font-medium transition-colors',
                                         mine ? 'border-primary bg-primary text-primary-foreground' : 'bg-card'
                                     )}
                                 >
@@ -257,15 +257,15 @@ export default function SubmissionListPage() {
                                 onClick={() => setFiltersOpen(o => !o)}
                                 aria-expanded={filtersOpen}
                                 aria-controls="submission-filters"
-                                aria-label={tCommon('filters')}
                                 // Solid only while open; the count says filters are set
                                 // without making a closed panel look open.
                                 className={cn(
-                                    'h-9 inline-flex items-center gap-1.5 rounded-md border px-2.5 text-sm font-medium transition-colors',
+                                    'h-11 sm:h-9 inline-flex items-center gap-1.5 rounded-md border px-3 text-sm font-medium transition-colors',
                                     filtersOpen ? 'border-primary bg-primary text-primary-foreground' : 'bg-card'
                                 )}
                             >
                                 <SlidersHorizontal size={16} />
+                                {tCommon('filters')}
                                 {activeFilters > 0 && (
                                     <span className={cn('grid min-w-5 h-5 place-items-center rounded-full px-1 text-[11px] font-semibold', filtersOpen ? 'bg-primary-foreground text-primary' : 'bg-primary text-primary-foreground')}>{activeFilters}</span>
                                 )}
@@ -315,9 +315,12 @@ export default function SubmissionListPage() {
                 </header>
             </div>
 
-            {/* Filters, with the problem's overall verdict chart beside them. */}
-            <div className={cn(problemQuery && 'grid gap-4 lg:grid-cols-[minmax(0,1fr)_14rem]', !filtersOpen && 'max-lg:hidden')}>
-            <div id="submission-filters" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 lg:gap-4 p-4 lg:p-6 rounded-md bg-card border shadow-sm">
+            {/* Filters, with the problem's overall verdict chart beside them.
+                The folded-panel class sits on the panel, not on this wrapper:
+                a phone that filtered by problem must still see the chart with
+                the filters closed. */}
+            <div className={cn(problemQuery && 'grid gap-4 lg:grid-cols-[minmax(0,1fr)_14rem]')}>
+            <div id="submission-filters" className={cn('grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 lg:gap-4 p-4 lg:p-6 rounded-md bg-card border shadow-sm', !filtersOpen && 'max-lg:hidden')}>
                 <div className="col-span-full flex items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
                         <SlidersHorizontal size={20} className="text-muted-foreground" />
@@ -517,7 +520,7 @@ export default function SubmissionListPage() {
                                                     </span>
                                                 </Link>
                                             </td>
-                                            <td className="pl-2 pr-3 sm:px-3 max-sm:py-2 max-w-0 w-full">
+                                            <td className="max-lg:relative pl-2 pr-3 sm:px-3 max-sm:py-2 max-w-0 w-full">
                                                 {/* Phones drop the user, score, language, time and date
                                                     columns and show them in two lines laid out like an
                                                     inbox: the date pinned right of the problem, so it is
@@ -526,7 +529,7 @@ export default function SubmissionListPage() {
                                                     numbers open the submission, a bigger target than
                                                     the badge. */}
                                                 <div className="flex items-baseline gap-2">
-                                                    <Link href={`/problem/${s.problem}`} className="block min-w-0 flex-1 truncate font-medium hover:text-primary hover:underline underline-offset-4" title={s.problem}>
+                                                    <Link href={`/problem/${s.problem}`} className="max-lg:relative max-lg:z-10 block min-w-0 flex-1 truncate font-medium hover:text-primary hover:underline underline-offset-4" title={s.problem}>
                                                         {s.problem_name || s.problem}
                                                     </Link>
                                                     <time
@@ -538,8 +541,11 @@ export default function SubmissionListPage() {
                                                     </time>
                                                 </div>
                                                 <div className="sm:hidden mt-0.5 flex items-center gap-2 whitespace-nowrap text-xs text-muted-foreground">
-                                                    <Link href={`/user/${s.user}`} className="min-w-0 flex-1 truncate font-semibold">{s.user}</Link>
-                                                    <Link href={`/submission/${s.id}`} className="flex shrink-0 items-center gap-1.5 text-right tabular-nums">
+                                                    <Link href={`/user/${s.user}`} className="max-lg:relative max-lg:z-10 min-w-0 flex-1 truncate font-semibold">{s.user}</Link>
+                                                    {/* Phones: this link carries the whole row, so it
+                                                        opens the submission wherever the row is tapped.
+                                                        The problem and user links sit above it (z-10). */}
+                                                    <Link href={`/submission/${s.id}`} className="max-lg:after:absolute max-lg:after:inset-0 max-lg:after:content-[''] flex shrink-0 items-center gap-1.5 text-right tabular-nums">
                                                         <span className="min-w-8">{s.case_total ? `${formatScore(s.case_points)}/${formatScore(s.case_total)}` : ''}</span>
                                                         <span className="min-w-9" title={lang?.name}>{lang?.short_name || s.language}</span>
                                                         <span className="min-w-11">{submissionTime(s)}</span>
