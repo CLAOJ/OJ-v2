@@ -165,6 +165,16 @@
   --color-card: hsl(var(--card));
   --color-card-foreground: hsl(var(--card-foreground));
 
+  /* Opaque stand-ins for the `bg-muted/30|40|50` tints the admin tables paint
+     over `bg-card`. A frozen (sticky) cell has to paint one opaque layer: an
+     alpha utility there stacks with the row/thead tint underneath it, so the
+     columns scrolling beneath show through and the cell reads darker than its
+     own row. Pre-mixed over `--muted`/`--card` rather than a hex, so each theme
+     (and the `.site-nav` re-scope) gets its own shade automatically. */
+  --color-card-muted: color-mix(in oklab, hsl(var(--muted)) 30%, hsl(var(--card)));
+  --color-card-muted-40: color-mix(in oklab, hsl(var(--muted)) 40%, hsl(var(--card)));
+  --color-card-muted-50: color-mix(in oklab, hsl(var(--muted)) 50%, hsl(var(--card)));
+
   --radius-lg: var(--radius);
   --radius-md: calc(var(--radius) - 2px);
   --radius-sm: calc(var(--radius) - 4px);

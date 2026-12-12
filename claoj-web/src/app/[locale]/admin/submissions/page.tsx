@@ -394,7 +394,7 @@ export default function AdminSubmissionPage() {
                                 <th className="px-3 py-2 text-xs font-medium text-muted-foreground text-center">{t('submissions.colScore')}</th>
                                 <th className="px-3 py-2 text-xs font-medium text-muted-foreground text-center w-24">{t('submissions.colTime')}</th>
                                 <th className="px-3 py-2 text-xs font-medium text-muted-foreground text-center w-24">{t('submissions.colMemory')}</th>
-                                <th className="px-3 py-2 text-xs font-medium text-muted-foreground text-right sticky right-0 bg-muted/30 border-l">{t('common.actions')}</th>
+                                <th className="px-3 py-2 text-xs font-medium text-muted-foreground text-right sticky right-0 bg-card-muted border-l">{t('common.actions')}</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-muted/50">
@@ -448,7 +448,7 @@ export default function AdminSubmissionPage() {
                                         <td className="px-3 py-2 text-center text-xs font-mono">
                                             {formatMemoryMb(s.memory)}
                                         </td>
-                                        <td className="px-3 py-2 text-right sticky right-0 bg-card border-l group-hover:bg-muted/40 transition-colors">
+                                        <td className="px-3 py-2 text-right sticky right-0 bg-card border-l group-hover:bg-card-muted-40 transition-colors">
                                             <div className="flex gap-2">
                                                 <button
                                                     onClick={async () => {
