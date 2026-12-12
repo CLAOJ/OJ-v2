@@ -307,6 +307,9 @@ export default function AdminTicketDetailPage() {
     const [selectedAssignees, setSelectedAssignees] = useState<number[]>([]);
     const [userSearch, setUserSearch] = useState('');
     const debouncedUserSearch = useDebounce(userSearch.trim(), 250);
+    // Names learned from the ticket and from every search result set, so a
+    // chip keeps its username after the search that produced it is replaced.
+    const [pickedNames, setPickedNames] = useState<Map<number, string>>(new Map());
     const [showDelete, setShowDelete] = useState(false);
     const [messageToDelete, setMessageToDelete] = useState<TicketMessage | null>(null);
 
@@ -444,18 +447,26 @@ export default function AdminTicketDetailPage() {
         assignMutation.mutate(selectedAssignees);
     };
 
-    // Names for the seeded assignees (and for anything picked below) so the
-    // selection stays readable before any search has run.
-    const assigneeNames = new Map<number, string>(
-        (ticket.assignee_ids ?? []).map((profileId, i) => [profileId, ticket.assignees[i]] as const),
-    );
-    for (const user of users?.data ?? []) {
-        if (!assigneeNames.has(user.id)) assigneeNames.set(user.id, user.username);
-    }
-    const assigneeLabel = (profileId: number) => assigneeNames.get(profileId) ?? `#${profileId}`;
+    const toggleAssignee = (user: { id: number; username: string }, selected: boolean) => {
+        if (selected) {
+            setSelectedAssignees(prev => [...prev, user.id]);
+            setPickedNames(prev => new Map(prev).set(user.id, user.username));
+        } else {
+            setSelectedAssignees(prev => prev.filter(id => id !== user.id));
+        }
+    };
+
+    const assigneeLabel = (profileId: number) =>
+        pickedNames.get(profileId)
+        ?? users?.data?.find(u => u.id === profileId)?.username
+        ?? `#${profileId}`;
 
     const openAssignModal = () => {
         setSelectedAssignees(ticket.assignee_ids ?? []);
+        setPickedNames(new Map(
+            (ticket.assignee_ids ?? []).map((profileId, i) =>
+                [profileId, ticket.assignees[i] ?? `#${profileId}`] as const),
+        ));
         setUserSearch('');
         setShowAssignModal(true);
     };
@@ -692,7 +703,7 @@ export default function AdminTicketDetailPage() {
                                             type="button"
                                             aria-label={tc('picker.remove', { label: assigneeLabel(profileId) })}
                                             onClick={() => setSelectedAssignees(selectedAssignees.filter(id => id !== profileId))}
-                                            className="p-0.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground"
+                                            className="inline-flex items-center justify-center p-0.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground max-sm:min-h-10 max-sm:min-w-10"
                                         >
                                             <X size={14} />
                                         </button>
@@ -714,13 +725,7 @@ export default function AdminTicketDetailPage() {
                                     <input
                                         type="checkbox"
                                         checked={selectedAssignees.includes(user.id)}
-                                        onChange={(e) => {
-                                            if (e.target.checked) {
-                                                setSelectedAssignees([...selectedAssignees, user.id]);
-                                            } else {
-                                                setSelectedAssignees(selectedAssignees.filter(id => id !== user.id));
-                                            }
-                                        }}
+                                        onChange={(e) => toggleAssignee(user, e.target.checked)}
                                         className="w-4 h-4 rounded"
                                     />
                                     <span className="font-medium">{user.username}</span>

@@ -1,5 +1,5 @@
 import { createElement } from 'react';
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { render, screen, fireEvent, act } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import LanguagesPage from '@/app/[locale]/admin/languages/page';
 import LicensesPage from '@/app/[locale]/admin/licenses/page';
@@ -210,8 +210,12 @@ describe('admin search boxes', () => {
         fireEvent.click(await screen.findByRole('button', { name: /Manage Assignees/ }));
 
         // Seeded from assignee_ids, labelled with the ticket's assignee names.
-        expect(screen.getByRole('button', { name: 'Remove carol' })).toBeInTheDocument();
+        const removeCarol = screen.getByRole('button', { name: 'Remove carol' });
+        expect(removeCarol).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Remove dave' })).toBeInTheDocument();
+        // Phones get a >=40 px hit area (desktop keeps the compact chip).
+        expect(removeCarol).toHaveClass('max-sm:min-h-10', 'max-sm:min-w-10');
+        expect(removeCarol).not.toHaveClass('min-h-10');
 
         await typeInSearch('Search users...', 'dav');
         expect(userApi.list).toHaveBeenCalledWith(1, 20, { search: 'dav' });
@@ -222,5 +226,33 @@ describe('admin search boxes', () => {
         fireEvent.click(screen.getByRole('button', { name: /^Assign$/ }));
         await settle();
         expect(ticketApi.assign).toHaveBeenCalledWith(1, [7]);
+    });
+
+    it('keeps the name on a chip after the search that found it changes', async () => {
+        const resultsByTerm: Record<string, { id: number; username: string; is_staff: boolean }[]> = {
+            ali: [{ id: 9, username: 'alice', is_staff: false }],
+            bob: [{ id: 11, username: 'bob', is_staff: false }],
+        };
+        userApi.list.mockImplementation(async (_page, _pageSize, filters) => ({
+            data: { data: resultsByTerm[(filters as { search?: string })?.search ?? ''] ?? [], total: 1 },
+        }) as any);
+
+        renderWithClient(<TicketDetailPage />);
+        fireEvent.click(await screen.findByRole('button', { name: /Manage Assignees/ }));
+
+        await typeInSearch('Search users...', 'ali');
+        fireEvent.click(await screen.findByRole('checkbox', { name: /alice/ }));
+        expect(screen.getByRole('button', { name: 'Remove alice' })).toBeInTheDocument();
+
+        // alice drops out of the results, but her chip still names her.
+        await typeInSearch('Search users...', 'bob');
+        expect(await screen.findByRole('checkbox', { name: /bob/ })).toBeInTheDocument();
+        expect(screen.queryByRole('checkbox', { name: /alice/ })).not.toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Remove alice' })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /#9/ })).not.toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('button', { name: /^Assign$/ }));
+        await settle();
+        expect(ticketApi.assign).toHaveBeenCalledWith(1, [7, 8, 9]);
     });
 });
