@@ -76,6 +76,9 @@ jest.mock('@/lib/adminSearch', () => ({
     searchLanguages: jest.fn(async () => []),
 }));
 jest.mock('sonner', () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
+// The ticket detail page guards its assign dialog with useConfirm, which the app
+// supplies from the locale layout.
+jest.mock('@/components/providers/ConfirmProvider', () => ({ useConfirm: () => jest.fn(async () => false) }));
 
 const languageApi = adminLanguageApi as jest.Mocked<typeof adminLanguageApi>;
 const licenseApi = adminLicenseApi as jest.Mocked<typeof adminLicenseApi>;

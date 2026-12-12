@@ -1022,7 +1022,10 @@
     "perPage": "Per Page",
     "pageNotFoundDesc": "The page may have moved, or the link is mistyped. Problems, contests and submissions are all a click away.",
     "browseProblems": "Browse problems",
-    "skipToContent": "Skip to content"
+    "skipToContent": "Skip to content",
+    "discardTitle": "Discard changes?",
+    "discardMessage": "Your changes in this window have not been saved.",
+    "discardConfirm": "Discard"
   },
   "Ratings": {
     "title": "Rating Leaderboard",

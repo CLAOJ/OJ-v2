@@ -31,7 +31,9 @@ jest.mock('@/lib/adminApi', () => ({
 }));
 jest.mock('@/components/admin/problem-data', () => ({ FilesTab: () => null, ConfigTab: () => null, PdfTab: () => null }));
 jest.mock('@/components/admin/CloneProblemModal', () => ({ CloneProblemButton: () => null }));
-jest.mock('@/components/providers/ConfirmProvider', () => ({ useConfirm: () => jest.fn() }));
+// Each test sets what the discard confirmation answers.
+let mockConfirm: jest.Mock = jest.fn();
+jest.mock('@/components/providers/ConfirmProvider', () => ({ useConfirm: () => mockConfirm }));
 jest.mock('sonner', () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
 // jsdom never finishes the exit animation, so the dialog would stay in the tree.
 jest.mock('framer-motion', () => {
@@ -64,7 +66,10 @@ async function openInput() {
 }
 
 describe('admin test-case content editor', () => {
-    beforeEach(() => jest.clearAllMocks());
+    beforeEach(() => {
+        jest.clearAllMocks();
+        mockConfirm = jest.fn(async () => true);
+    });
 
     it('shows typed text and saves exactly that', async () => {
         renderPage({});
@@ -88,7 +93,8 @@ describe('admin test-case content editor', () => {
         expect(screen.getByRole('button', { name: /Save/ })).toBeDisabled();
     });
 
-    it('opens the editor as a named dialog and closes on Escape without saving', async () => {
+    it('opens the editor as a named dialog and keeps unsaved text on Escape when discarded is declined', async () => {
+        mockConfirm = jest.fn(async () => false);
         renderPage({});
         const box = await openInput();
 
@@ -98,7 +104,21 @@ describe('admin test-case content editor', () => {
         fireEvent.change(box, { target: { value: '4 5' } });
         fireEvent.keyDown(document, { key: 'Escape' });
 
+        await waitFor(() => expect(mockConfirm).toHaveBeenCalledTimes(1));
+        expect(screen.getByRole('dialog', { name: /Test Case #1/ })).toBeInTheDocument();
+        expect((screen.getByRole('textbox', { name: /Test Case #1/ }) as HTMLTextAreaElement).value).toBe('4 5');
+        expect(api.updateTestCase).not.toHaveBeenCalled();
+    });
+
+    it('closes on Escape without asking when nothing was typed', async () => {
+        renderPage({});
+        await openInput();
+        expect(screen.getByRole('dialog', { name: /Test Case #1/ })).toBeInTheDocument();
+
+        fireEvent.keyDown(document, { key: 'Escape' });
+
         await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+        expect(mockConfirm).not.toHaveBeenCalled();
         expect(api.updateTestCase).not.toHaveBeenCalled();
     });
 });

@@ -7,6 +7,7 @@ import api from '@/lib/api';
 import { adminTicketApi, adminUserApi, adminErrorMessage } from '@/lib/adminApi';
 import { searchProblems, searchContests, searchUsers } from '@/lib/adminSearch';
 import { EntityPicker } from '@/components/admin/EntityPicker';
+import { useGuardedClose } from '@/hooks/useGuardedClose';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
 import { AdminTicketDetail, AdminTicketMessageUpdateRequest, AdminTicketUpdateRequest, TicketMessage } from '@/types';
@@ -328,6 +329,11 @@ export default function AdminTicketDetailPage() {
     const notesDraft = useSeededDraft<string>(ticket ? id : null, ticket ? (ticket.notes || '') : undefined);
     const notesContent = notesDraft.value ?? '';
     const setNotesContent = notesDraft.setValue;
+
+    // Assignees are a set: order does not change what saving would store.
+    const sortedAssignees = (ids: number[]) => [...ids].sort((a, b) => a - b).join(',');
+    const assignDirty = sortedAssignees(selectedAssignees) !== sortedAssignees(ticket?.assignee_ids ?? []);
+    const guardedCloseAssign = useGuardedClose(assignDirty, () => setShowAssignModal(false));
 
     const { data: users } = useQuery({
         queryKey: ['admin-users-search', debouncedUserSearch],
@@ -706,7 +712,7 @@ export default function AdminTicketDetailPage() {
             {/* Assign Modal */}
             <Dialog
                 open={showAssignModal}
-                onOpenChange={(open) => { if (!open) setShowAssignModal(false); }}
+                onOpenChange={(open) => { if (!open) void guardedCloseAssign(); }}
                 className="max-w-lg"
             >
                 <DialogHeader>
@@ -778,7 +784,7 @@ export default function AdminTicketDetailPage() {
                 <DialogFooter>
                     <button
                         type="button"
-                        onClick={() => setShowAssignModal(false)}
+                        onClick={() => void guardedCloseAssign()}
                         className="px-6 py-3 max-sm:min-h-10 rounded-xl bg-muted text-muted-foreground font-medium hover:bg-muted/80 transition-all"
                     >
                         {tc('common.cancel')}

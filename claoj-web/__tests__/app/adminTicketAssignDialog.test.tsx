@@ -67,6 +67,10 @@ jest.mock('@/lib/adminSearch', () => ({
     searchContests: jest.fn(async () => []),
 }));
 jest.mock('sonner', () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
+// The page guards the assign dialog with useConfirm, which the app provides in
+// the locale layout; the closes here are all clean or post-save.
+const mockConfirm = jest.fn();
+jest.mock('@/components/providers/ConfirmProvider', () => ({ useConfirm: () => mockConfirm }));
 
 const ticketApi = adminTicketApi as jest.Mocked<typeof adminTicketApi>;
 
@@ -100,7 +104,10 @@ async function openAssignDialog() {
     return screen.findByRole('dialog', { name: 'Assign Ticket' });
 }
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => {
+    jest.clearAllMocks();
+    mockConfirm.mockResolvedValue(false);
+});
 
 describe('ticket assign modal is a real dialog', () => {
     it('is named by its heading, keeps the seeded assignees, and closes on Escape', async () => {
@@ -126,5 +133,19 @@ describe('ticket assign modal is a real dialog', () => {
 
         await waitFor(() => expect(ticketApi.assign).toHaveBeenCalledWith(1, [7]));
         await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    });
+
+    it('asks before discarding a changed assignee list', async () => {
+        mockConfirm.mockResolvedValue(false);
+        renderPage();
+        await openAssignDialog();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Remove dave' }));
+        fireEvent.keyDown(document, { key: 'Escape' });
+
+        await waitFor(() => expect(mockConfirm).toHaveBeenCalledTimes(1));
+        expect(screen.getByRole('dialog', { name: 'Assign Ticket' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Remove carol' })).toBeInTheDocument();
+        expect(ticketApi.assign).not.toHaveBeenCalled();
     });
 });

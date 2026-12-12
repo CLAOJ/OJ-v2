@@ -13,6 +13,7 @@ import { cn } from '@/lib/utils';
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
 import { FilesTab, ConfigTab, PdfTab } from '@/components/admin/problem-data';
 import { useConfirm } from '@/components/providers/ConfirmProvider';
+import { useGuardedClose } from '@/hooks/useGuardedClose';
 import { CloneProblemButton } from '@/components/admin/CloneProblemModal';
 
 interface TestCaseWithContent {
@@ -221,6 +222,13 @@ export default function ProblemDataPage() {
         });
     }, [selectedTestCase, viewingContent, updateTestCaseMutation]);
 
+    // The draft exists only after the admin typed, so a typed draft is what
+    // Escape/backdrop/Cancel would throw away.
+    const guardedCloseEditor = useGuardedClose(
+        viewingContent !== null && viewingContent.data !== null,
+        () => setViewingContent(null),
+    );
+
     if (isLoadingData) {
         return (
             <div className="flex items-center justify-center py-12">
@@ -328,7 +336,7 @@ export default function ProblemDataPage() {
             {viewingContent && selectedTestCaseContent && (
                 <Dialog
                     open
-                    onOpenChange={(open) => { if (!open) setViewingContent(null); }}
+                    onOpenChange={(open) => { if (!open) void guardedCloseEditor(); }}
                     className="max-w-4xl"
                 >
                     <DialogHeader>
@@ -365,7 +373,7 @@ export default function ProblemDataPage() {
                     <DialogFooter>
                         <button
                             type="button"
-                            onClick={() => setViewingContent(null)}
+                            onClick={() => void guardedCloseEditor()}
                             className="px-4 py-2 max-sm:min-h-10 rounded-xl hover:bg-muted transition-colors font-medium"
                         >
                             {t('common.cancel')}
