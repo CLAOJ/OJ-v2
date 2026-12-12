@@ -14,6 +14,7 @@ import (
 	"github.com/CLAOJ/claoj/config"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
+	"github.com/CLAOJ/claoj/oauth"
 	"github.com/gin-gonic/gin"
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
@@ -63,12 +64,18 @@ func setupOAuthGate(t *testing.T, active, totp bool) {
 }
 
 func oauthCallback(t *testing.T) (int, map[string]any) {
+	t.Helper()
+	// The callback verifies the state's signature, so it must be a real token.
+	state, err := oauth.GenerateStateToken(config.C.App.SecretKey, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
 	r := gin.New()
 	r.POST("/cb/:provider", OAuthCallback)
-	b, _ := json.Marshal(map[string]string{"code": "c", "state": "s"})
+	b, _ := json.Marshal(map[string]string{"code": "c", "state": state})
 	req := httptest.NewRequest(http.MethodPost, "/cb/google", bytes.NewReader(b))
 	req.Header.Set("Content-Type", "application/json")
-	req.AddCookie(&http.Cookie{Name: "oauth_state", Value: "s"})
+	req.AddCookie(&http.Cookie{Name: "oauth_state", Value: state})
 	w := httptest.NewRecorder()
 	r.ServeHTTP(w, req)
 	var out map[string]any

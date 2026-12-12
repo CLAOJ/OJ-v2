@@ -131,7 +131,9 @@ func DeleteAccount(c *gin.Context) {
 // hasUsablePassword reports whether the stored value can be verified as a
 // password: Django's unusable marker ("!" + 40 chars) and the empty value the
 // OAuth signup path writes cannot be, anything else has to be treated as a real
-// password and confirmed.
+// password and confirmed. Shared by the OAuth paths, which must decide the same
+// way: whether an account may be linked silently (oauth_helpers.go) and whether
+// its last provider link may be removed (oauth.go).
 func hasUsablePassword(stored string) bool {
 	return stored != "" && !strings.HasPrefix(stored, "!")
 }

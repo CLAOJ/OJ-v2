@@ -273,8 +273,8 @@ Links a Google/GitHub OAuth account to a local `auth_user`.
 |---|---|---|---|---|
 | id | BIGINT UNSIGNED | N | PK | |
 | user_id | BIGINT UNSIGNED | N | UQ `idx_oauth_link(user_id, provider)` | |
-| provider | VARCHAR(20) | N | UQ `idx_oauth_link(user_id, provider)` | |
-| provider_id | VARCHAR(100) | N | | provider's user id |
+| provider | VARCHAR(20) | N | UQ `idx_oauth_link(user_id, provider)`, UQ `idx_oauth_provider_account(provider, provider_id)` | |
+| provider_id | VARCHAR(100) | N | UQ `idx_oauth_provider_account(provider, provider_id)` | provider's user id; one local account per provider account |
 | email | VARCHAR(254) | N | | |
 | access_token | LONGTEXT | Y | | |
 | refresh_token | LONGTEXT | Y | | |

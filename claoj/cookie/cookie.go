@@ -95,34 +95,44 @@ func (h *CookieHelper) ClearAuthTokens(c *gin.Context) {
 	h.clearCookie(c, RefreshTokenName)
 }
 
-// SetOAuthState sets the OAuth state cookie
+// oauthStatePath is where the state cookie lives. "/api" covers both
+// /api/auth/... and /api/v2/auth/..., so the provider start endpoint and the
+// callback that receives the browser back see the same cookie.
+const oauthStatePath = "/api"
+
+// SetOAuthState sets the OAuth state cookie.
+//
+// SameSite=Lax, not Strict: the callback is a top-level navigation coming back
+// from discord.com / accounts.google.com / github.com, and Strict withholds the
+// cookie on cross-site navigations, which broke every OAuth sign-in.
 func (h *CookieHelper) SetOAuthState(c *gin.Context, state string) {
 	secure := h.isSecureCookie()
 	cookie := &http.Cookie{
 		Name:     OAuthStateName,
 		Value:    state,
 		MaxAge:   OAuthStateDuration,
-		Path:     "/api/v2/auth",
+		Path:     oauthStatePath,
 		Domain:   "",
 		Secure:   secure,
 		HttpOnly: true,
-		SameSite: http.SameSiteStrictMode,
+		SameSite: http.SameSiteLaxMode,
 	}
 	http.SetCookie(c.Writer, cookie)
 }
 
-// ClearOAuthState clears the OAuth state cookie
+// ClearOAuthState clears the OAuth state cookie. The path and SameSite must
+// match SetOAuthState or the browser keeps the old cookie.
 func (h *CookieHelper) ClearOAuthState(c *gin.Context) {
 	secure := h.isSecureCookie()
 	cookie := &http.Cookie{
 		Name:     OAuthStateName,
 		Value:    "",
 		MaxAge:   -1,
-		Path:     "/api/v2/auth",
+		Path:     oauthStatePath,
 		Domain:   "",
 		Secure:   secure,
 		HttpOnly: true,
-		SameSite: http.SameSiteStrictMode,
+		SameSite: http.SameSiteLaxMode,
 	}
 	http.SetCookie(c.Writer, cookie)
 }

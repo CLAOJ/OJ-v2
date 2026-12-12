@@ -32,6 +32,12 @@ type Config struct {
 	Email    EmailConfig    `mapstructure:"email"`
 	OAuth    OAuthConfig    `mapstructure:"oauth"`
 	R2       R2Config       `mapstructure:"r2"`
+	Notify   NotifyConfig   `mapstructure:"notify"`
+}
+
+// NotifyConfig: outbound notifications. Empty webhook = feature off.
+type NotifyConfig struct {
+	DiscordTicketWebhook string `mapstructure:"discord_ticket_webhook"`
 }
 
 // R2Config: Cloudflare R2 (S3 API). Empty = uploads stay on local disk.
@@ -79,8 +85,9 @@ type EmailConfig struct {
 }
 
 type OAuthConfig struct {
-	Google OAuthProviderConfig `mapstructure:"google"`
-	GitHub OAuthProviderConfig `mapstructure:"github"`
+	Google  OAuthProviderConfig `mapstructure:"google"`
+	GitHub  OAuthProviderConfig `mapstructure:"github"`
+	Discord OAuthProviderConfig `mapstructure:"discord"`
 }
 
 type OAuthProviderConfig struct {
@@ -89,6 +96,59 @@ type OAuthProviderConfig struct {
 	RedirectURL  string   `mapstructure:"redirect_url"`
 	Enabled      bool     `mapstructure:"enabled"`
 	Scopes       []string `mapstructure:"scopes"`
+}
+
+// DefaultOAuthScopes are used when a provider is configured without scopes.
+// They are the minimum each provider needs to return an id and an email.
+var DefaultOAuthScopes = map[string][]string{
+	"google":  {"openid", "email", "profile"},
+	"github":  {"read:user", "user:email"},
+	"discord": {"identify", "email"},
+}
+
+// DefaultOAuthRedirectURL is where the provider sends the browser back when no
+// redirect URL is configured: SITE_URL + /oauth/callback/<provider>.
+func DefaultOAuthRedirectURL(provider string) string {
+	return strings.TrimRight(C.App.SiteFullURL, "/") + "/oauth/callback/" + provider
+}
+
+// oauthRedirectWarnings lists the enabled providers whose redirect URL would be
+// built from an empty SITE_URL. DefaultOAuthRedirectURL then yields a relative
+// path (/oauth/callback/<provider>), which every provider rejects: the flow
+// fails at the provider with an error the user cannot act on, so say so at
+// startup instead. The provider is only reported, never disabled.
+func oauthRedirectWarnings() []string {
+	if strings.TrimSpace(C.App.SiteFullURL) != "" {
+		return nil
+	}
+
+	providers := []struct {
+		name string
+		cfg  OAuthProviderConfig
+	}{
+		{"google", C.OAuth.Google},
+		{"github", C.OAuth.GitHub},
+		{"discord", C.OAuth.Discord},
+	}
+
+	var warnings []string
+	for _, p := range providers {
+		if !p.cfg.Enabled || strings.TrimSpace(p.cfg.RedirectURL) != "" {
+			continue
+		}
+		warnings = append(warnings, fmt.Sprintf(
+			"oauth.%s is enabled but neither oauth.%s.redirect_url nor SITE_URL is set; "+
+				"the redirect URL will be relative (%q), which %s will reject",
+			p.name, p.name, DefaultOAuthRedirectURL(p.name), p.name))
+	}
+	return warnings
+}
+
+// WarnOAuthRedirectURLs logs oauthRedirectWarnings once at startup.
+func WarnOAuthRedirectURLs() {
+	for _, warning := range oauthRedirectWarnings() {
+		log.Printf("config: WARNING - %s", warning)
+	}
 }
 
 var C Config
@@ -152,6 +212,13 @@ func Load() {
 	v.SetDefault("oauth.github.client_secret", "")
 	v.SetDefault("oauth.github.redirect_url", "")
 	v.SetDefault("oauth.github.enabled", false)
+	v.SetDefault("oauth.discord.client_id", "")
+	v.SetDefault("oauth.discord.client_secret", "")
+	v.SetDefault("oauth.discord.redirect_url", "")
+	v.SetDefault("oauth.discord.enabled", false)
+
+	// Notify defaults
+	v.SetDefault("notify.discord_ticket_webhook", "")
 
 	// bind environment variables - support both plain names and CLAOJ_* prefix
 	v.SetEnvPrefix("CLAOJ")
@@ -194,6 +261,15 @@ func Load() {
 	v.BindEnv("oauth.github.client_secret", "OAUTH_GITHUB_CLIENT_SECRET", "GITHUB_CLIENT_SECRET", "CLAOJ_OAUTH_GITHUB_CLIENT_SECRET")
 	v.BindEnv("oauth.github.redirect_url", "OAUTH_GITHUB_REDIRECT_URL", "GITHUB_REDIRECT_URL", "CLAOJ_OAUTH_GITHUB_REDIRECT_URL")
 	v.BindEnv("oauth.github.enabled", "OAUTH_GITHUB_ENABLED", "CLAOJ_OAUTH_GITHUB_ENABLED")
+
+	// OAuth - Discord
+	v.BindEnv("oauth.discord.client_id", "OAUTH_DISCORD_CLIENT_ID", "DISCORD_CLIENT_ID", "CLAOJ_OAUTH_DISCORD_CLIENT_ID")
+	v.BindEnv("oauth.discord.client_secret", "OAUTH_DISCORD_CLIENT_SECRET", "DISCORD_CLIENT_SECRET", "CLAOJ_OAUTH_DISCORD_CLIENT_SECRET")
+	v.BindEnv("oauth.discord.redirect_url", "OAUTH_DISCORD_REDIRECT_URL", "DISCORD_REDIRECT_URL", "CLAOJ_OAUTH_DISCORD_REDIRECT_URL")
+	v.BindEnv("oauth.discord.enabled", "OAUTH_DISCORD_ENABLED", "CLAOJ_OAUTH_DISCORD_ENABLED")
+
+	// Notify
+	v.BindEnv("notify.discord_ticket_webhook", "DISCORD_TICKET_WEBHOOK_URL", "CLAOJ_DISCORD_TICKET_WEBHOOK_URL")
 
 	// Secret file paths (for Docker secrets)
 	v.BindEnv("app.secret_key_file", "SECRET_KEY_FILE", "CLAOJ_SECRET_KEY_FILE")
@@ -254,4 +330,6 @@ func Load() {
 	if C.Database.DSN == "" {
 		log.Println("config: WARNING - DATABASE_DSN is not set; DB will not connect")
 	}
+
+	WarnOAuthRedirectURLs()
 }

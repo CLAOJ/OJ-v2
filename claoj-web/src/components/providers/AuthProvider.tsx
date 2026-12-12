@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import api, { webauthnApi } from '@/lib/api';
 import { credentialJSON, requestOptions } from '@/lib/webauthn';
@@ -19,6 +19,13 @@ interface AuthContextType {
     login: (username: string, password: string, rememberMe?: boolean) => Promise<LoginResponse>;
     loginTotp: (username: string, code: string) => Promise<User>;
     loginWebAuthn: (username: string) => Promise<User>;
+    /** Re-read the session from the API. Needed by flows that obtain the
+     *  session cookies outside the password form (the OAuth callback), where
+     *  nothing else would tell the client it is signed in. */
+    refresh: () => Promise<User | null>;
+    /** Seed the TOTP step from a token minted by another flow (OAuth callback),
+     *  so `loginTotp` has something to prove the first step with. */
+    seedTotpToken: (token: string | null) => void;
     logout: () => Promise<void>;
     /** Drop the client's copy of a session that is already gone server-side —
      *  the signed-in state and the private query data that came with it —
@@ -126,55 +133,53 @@ export function AuthProvider({ children, hasSession = true }: { children: React.
         }
     };
 
+    // Re-read the signed-in user from the API. Used on mount, when another
+    // component/tab broadcasts a change, and by flows that receive the session
+    // cookies outside the password form (the OAuth callback).
+    const refresh = useCallback(async (): Promise<User | null> => {
+        if (typeof window === 'undefined') return null;
+
+        try {
+            // If the access token is invalid the API interceptor refreshes it
+            // and retries; only a surviving 401 means there is no session.
+            const res = await api.get('/user/me', { _skipAuthRedirect: true } as ApiRequestConfig);
+
+            if (res.status === 200 && res.data) {
+                const userData = res.data as User;
+                setUser(userData);
+                return userData;
+            }
+        } catch (err) {
+            if (axios.isAxiosError(err)) {
+                if (err.code === 'ERR_NETWORK' || !err.response) {
+                    // Offline: keep whatever the client already knows.
+                } else if (err.response.status === 401) {
+                    // No access token AND no refresh token, or both invalid/expired:
+                    // the interceptor already tried to refresh, so the visitor is out.
+                    setUser(null);
+                }
+                // Other HTTP errors (403, 500, ...) - don't clear auth state
+            }
+        }
+        return null;
+    }, []);
+
+    // The OAuth callback receives a `totp_token` from the API without a password
+    // step, so the ref /auth/totp/verify reads has to be seeded explicitly.
+    const seedTotpToken = (token: string | null) => {
+        totpToken.current = token;
+    };
+
     // Check auth status on mount and when auth-state-change event fires
     useEffect(() => {
         let isSubscribed = true;
 
         const checkAuth = async () => {
-            if (typeof window === 'undefined') {
-                setLoading(false);
-                return;
-            }
-
-            try {
-                // Try to get user info
-                // If access token is invalid, the API interceptor will try to refresh
-                // If refresh succeeds, the request will be retried automatically
-                // If refresh fails, we'll get a 401 error here
-                const res = await api.get('/user/me', { _skipAuthRedirect: true } as ApiRequestConfig);
-
-                if (res.status === 200 && res.data && isSubscribed) {
-                    // User is authenticated
-                    setUser(res.data as User);
-                }
-            } catch (err) {
-                // Handle different error scenarios
-                if (axios.isAxiosError(err)) {
-                    if (err.code === 'ERR_NETWORK' || !err.response) {
-                        // Network error - keep current user state, user might be offline
-                        // Don't clear user on network errors
-                    } else if (err.response?.status === 401) {
-                        // 401 means:
-                        // 1. No access token AND no refresh token, OR
-                        // 2. Access token invalid AND refresh token invalid/expired
-                        //
-                        // The API interceptor already tried to refresh if possible
-                        // If we still get 401, clear user state - user is not authenticated
-                        if (isSubscribed) {
-                            setUser(null);
-                        }
-                    }
-                    // Other HTTP errors (403, 500, etc.) - don't clear auth state
-                }
-                // Non-Axios errors - silently handled
-            } finally {
-                if (isSubscribed) {
-                    setLoading(false);
-                }
-            }
+            if (hasSession) await refresh();
+            if (isSubscribed) setLoading(false);
         };
 
-        if (hasSession) checkAuth();
+        checkAuth();
 
         // Listen for auth state changes from other components/tabs
         const handleAuthChange = () => {
@@ -186,7 +191,7 @@ export function AuthProvider({ children, hasSession = true }: { children: React.
             isSubscribed = false;
             window.removeEventListener('auth-state-change', handleAuthChange);
         };
-    }, [hasSession]);
+    }, [hasSession, refresh]);
 
     // NOTE: there is deliberately no periodic background refresh here.
     //
@@ -203,7 +208,7 @@ export function AuthProvider({ children, hasSession = true }: { children: React.
     // needed. Proactive refreshing bought nothing and caused the races.
 
     return (
-        <AuthContext.Provider value={{ user, loading, login, loginTotp, loginWebAuthn, logout, clearSession }}>
+        <AuthContext.Provider value={{ user, loading, login, loginTotp, loginWebAuthn, refresh, seedTotpToken, logout, clearSession }}>
             {children}
         </AuthContext.Provider>
     );

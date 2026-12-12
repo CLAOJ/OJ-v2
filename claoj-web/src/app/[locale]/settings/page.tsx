@@ -2,6 +2,7 @@
 
 import { useAuth } from '@/components/providers/AuthProvider';
 import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { User, Shield, Bell, Key, Globe, Download } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -18,11 +19,20 @@ import WebAuthnSettings from '@/components/settings/WebAuthnSettings';
 
 type ActiveTab = 'profile' | 'account' | 'oauth' | 'notifications' | 'api-token' | 'data-export' | 'webauthn';
 
+const ACTIVE_TABS: ActiveTab[] = ['profile', 'account', 'oauth', 'notifications', 'api-token', 'data-export', 'webauthn'];
+
 export default function SettingsPage() {
     const { user } = useAuth();
     const t = useTranslations('Settings');
-    const [activeTab, setActiveTab] = useState<ActiveTab>('profile');
     const oauthProviders = useOAuthProviders();
+    const searchParams = useSearchParams();
+    // The OAuth callback returns here with ?tab=oauth after an account is
+    // linked; an unknown value keeps the default tab. Read once, on the first
+    // render, so switching tabs is not undone by the address bar.
+    const [activeTab, setActiveTab] = useState<ActiveTab>(() => {
+        const tab = searchParams?.get('tab');
+        return tab && (ACTIVE_TABS as string[]).includes(tab) ? (tab as ActiveTab) : 'profile';
+    });
 
     return (
         <div className="max-w-4xl mx-auto space-y-8 ">

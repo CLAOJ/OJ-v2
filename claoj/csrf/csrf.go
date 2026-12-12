@@ -58,10 +58,34 @@ func DefaultConfig() Config {
 			"/api/auth/password/reset/confirm",
 			"/api/auth/verify-email",
 			"/api/auth/resend-verification",
-			"/api/auth/oauth/",
 			"/health",
 		},
 	}
+}
+
+const oauthPrefix = "/api/auth/oauth/"
+
+// oauthCallbackRequest reports whether the request is exactly
+// POST /api/auth/oauth/<provider>/callback, the only pre-session write under
+// the oauth prefix.
+//
+// Today this exemption does no work: the callback is registered on the
+// top-level /api group, which only gets csrf.Plant and never csrf.Middleware
+// (api/router.go), so the double-submit check it opts out of does not run there
+// anyway. It is kept as the explicit statement of intent that it is: the
+// callback is reached by a cross-site call from the provider, its visitor may
+// hold no csrf cookie yet, and its CSRF defence is the state cookie (httpOnly,
+// SameSite=Lax) plus the signed state that the handler compares and verifies.
+// Should the callback ever move under csrf.Middleware, this keeps it working.
+// Nothing else under the prefix is exempt: the protected routes there - notably
+// DELETE /api/auth/oauth/links/:provider - are ordinary signed-in writes and
+// stay checked.
+func oauthCallbackRequest(method, path string) bool {
+	if method != http.MethodPost || !strings.HasPrefix(path, oauthPrefix) {
+		return false
+	}
+	provider, ok := strings.CutSuffix(strings.TrimPrefix(path, oauthPrefix), "/callback")
+	return ok && provider != "" && !strings.Contains(provider, "/")
 }
 
 func safeMethod(m string) bool { return m == "GET" || m == "HEAD" || m == "OPTIONS" }
@@ -111,6 +135,15 @@ func Middleware(config Config) gin.HandlerFunc {
 				c.Next()
 				return
 			}
+		}
+
+		// The provider callback cannot carry the double-submit pair; its own
+		// state check covers the request. (It is on a group without this
+		// middleware today, so this branch normally never fires - see
+		// oauthCallbackRequest.)
+		if oauthCallbackRequest(c.Request.Method, c.Request.URL.Path) {
+			c.Next()
+			return
 		}
 
 		// Get token from cookie
