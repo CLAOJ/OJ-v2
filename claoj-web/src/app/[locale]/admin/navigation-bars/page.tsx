@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useTranslations } from 'next-intl';
 import { adminNavigationBarApi } from '@/lib/adminApi';
+import { useDebounce } from '@/hooks/useDebounce';
 import { navigationBarUpdatePayload } from '@/lib/adminForms';
 import { AdminNavigationBar, AdminNavigationBarCreateRequest, AdminNavigationBarDetail } from '@/types';
 import { Badge } from '@/components/ui/Badge';
@@ -37,6 +38,7 @@ export default function NavigationBarsAdminPage() {
     const [pageSize] = useState(50);
     const [loading, setLoading] = useState(false);
     const [search, setSearch] = useState('');
+    const debouncedSearch = useDebounce(search.trim(), 300);
 
     const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
     const [editingDetail, setEditingDetail] = useState<AdminNavigationBarDetail | null>(null);
@@ -55,7 +57,7 @@ export default function NavigationBarsAdminPage() {
     const loadNavBars = async () => {
         setLoading(true);
         try {
-            const response = await adminNavigationBarApi.list(page, pageSize);
+            const response = await adminNavigationBarApi.list(page, pageSize, debouncedSearch || undefined);
             setNavBars(response.data.data);
             setTotal(response.data.total);
         } catch (error) {
@@ -65,9 +67,17 @@ export default function NavigationBarsAdminPage() {
         }
     };
 
+    // Reset to page 1 in the same render a filter changes so the fetch below
+    // does not race a stale-page request (same pattern as flat pages).
+    const [appliedSearch, setAppliedSearch] = useState(debouncedSearch);
+    if (appliedSearch !== debouncedSearch) {
+        setAppliedSearch(debouncedSearch);
+        setPage(1);
+    }
+
     useEffect(() => {
         loadNavBars();
-    }, [page]);
+    }, [page, debouncedSearch]);
 
     const openCreateDialog = () => {
         setEditingDetail(null);

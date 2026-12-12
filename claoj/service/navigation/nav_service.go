@@ -4,6 +4,7 @@ package navigation
 import (
 	"fmt"
 	"regexp"
+	"strings"
 
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
@@ -35,6 +36,11 @@ func (s *NavigationService) ListNavigation(req ListNavigationRequest) (*ListNavi
 
 	if req.TreeID != nil {
 		query = query.Where("tree_id = ?", *req.TreeID)
+	}
+
+	if search := strings.TrimSpace(req.Search); search != "" {
+		pattern := db.ContainsPattern(search)
+		query = query.Where("`key` LIKE ? ESCAPE '!' OR label LIKE ? ESCAPE '!'", pattern, pattern)
 	}
 
 	// Get total count

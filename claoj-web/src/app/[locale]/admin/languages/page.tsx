@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useTranslations } from 'next-intl';
 import { adminLanguageApi } from '@/lib/adminApi';
+import { useDebounce } from '@/hooks/useDebounce';
 import { AdminLanguage, AdminLanguageCreateRequest, AdminLanguageUpdateRequest } from '@/types';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -48,6 +49,7 @@ export default function LanguageAdminPage() {
     const [pageSize] = useState(20);
     const [loading, setLoading] = useState(false);
     const [search, setSearch] = useState('');
+    const debouncedSearch = useDebounce(search.trim(), 300);
 
     const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
     const [editingLanguage, setEditingLanguage] = useState<AdminLanguage | null>(null);
@@ -74,7 +76,7 @@ export default function LanguageAdminPage() {
     const loadLanguages = async () => {
         setLoading(true);
         try {
-            const response = await adminLanguageApi.list(page, pageSize);
+            const response = await adminLanguageApi.list(page, pageSize, debouncedSearch || undefined);
             setLanguages(response.data.data);
             setTotal(response.data.total);
         } catch (error) {
@@ -84,9 +86,17 @@ export default function LanguageAdminPage() {
         }
     };
 
+    // Reset to page 1 in the same render a filter changes so the fetch below
+    // does not race a stale-page request (same pattern as flat pages).
+    const [appliedSearch, setAppliedSearch] = useState(debouncedSearch);
+    if (appliedSearch !== debouncedSearch) {
+        setAppliedSearch(debouncedSearch);
+        setPage(1);
+    }
+
     useEffect(() => {
         loadLanguages();
-    }, [page]);
+    }, [page, debouncedSearch]);
 
     const openCreateDialog = () => {
         setFormData({

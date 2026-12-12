@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strings"
 
 	"github.com/CLAOJ/claoj/service/navigation"
 	"github.com/gin-gonic/gin"
@@ -43,6 +44,7 @@ func AdminNavigationBarList(c *gin.Context) {
 	resp, err := getNavigationService().ListNavigation(navigation.ListNavigationRequest{
 		Page:     page,
 		PageSize: pageSize,
+		Search:   strings.TrimSpace(c.Query("search")),
 	})
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))

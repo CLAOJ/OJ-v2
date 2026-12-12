@@ -39,6 +39,7 @@ import {
     X
 } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { useDebounce } from '@/hooks/useDebounce';
 
 dayjs.extend(relativeTime);
 
@@ -305,6 +306,7 @@ export default function AdminTicketDetailPage() {
     const [showAssignModal, setShowAssignModal] = useState(false);
     const [selectedAssignees, setSelectedAssignees] = useState<number[]>([]);
     const [userSearch, setUserSearch] = useState('');
+    const debouncedUserSearch = useDebounce(userSearch.trim(), 250);
     const [showDelete, setShowDelete] = useState(false);
     const [messageToDelete, setMessageToDelete] = useState<TicketMessage | null>(null);
 
@@ -318,10 +320,10 @@ export default function AdminTicketDetailPage() {
     });
 
     const { data: users } = useQuery({
-        queryKey: ['admin-users-search', userSearch],
+        queryKey: ['admin-users-search', debouncedUserSearch],
         queryFn: async () => {
-            if (!userSearch) return { data: [], total: 0 };
-            const res = await adminUserApi.list(1, 20);
+            if (!debouncedUserSearch) return { data: [], total: 0 };
+            const res = await adminUserApi.list(1, 20, { search: debouncedUserSearch });
             return res.data;
         },
         enabled: showAssignModal
@@ -442,6 +444,22 @@ export default function AdminTicketDetailPage() {
         assignMutation.mutate(selectedAssignees);
     };
 
+    // Names for the seeded assignees (and for anything picked below) so the
+    // selection stays readable before any search has run.
+    const assigneeNames = new Map<number, string>(
+        (ticket.assignee_ids ?? []).map((profileId, i) => [profileId, ticket.assignees[i]] as const),
+    );
+    for (const user of users?.data ?? []) {
+        if (!assigneeNames.has(user.id)) assigneeNames.set(user.id, user.username);
+    }
+    const assigneeLabel = (profileId: number) => assigneeNames.get(profileId) ?? `#${profileId}`;
+
+    const openAssignModal = () => {
+        setSelectedAssignees(ticket.assignee_ids ?? []);
+        setUserSearch('');
+        setShowAssignModal(true);
+    };
+
     return (
         <div className="max-w-6xl mx-auto space-y-8 mt-4 pb-20">
             {/* Back Button */}
@@ -525,10 +543,7 @@ export default function AdminTicketDetailPage() {
                         <span className="text-xs font-medium text-muted-foreground/50">{t('unassigned')}</span>
                     )}
                     <button
-                        onClick={() => {
-                            setSelectedAssignees([]);
-                            setShowAssignModal(true);
-                        }}
+                        onClick={openAssignModal}
                         className="ml-auto px-4 py-2 rounded-xl bg-primary/10 text-primary font-medium text-sm hover:bg-primary/20 transition-all flex items-center gap-2"
                     >
                         <UserPlus size={14} />
@@ -665,6 +680,26 @@ export default function AdminTicketDetailPage() {
                             value={userSearch}
                             onChange={(e) => setUserSearch(e.target.value)}
                         />
+                        {selectedAssignees.length > 0 && (
+                            <ul className="flex flex-wrap gap-1.5 mb-4">
+                                {selectedAssignees.map((profileId) => (
+                                    <li
+                                        key={profileId}
+                                        className="inline-flex items-center gap-1 rounded-md border bg-muted/50 pl-2 pr-1 py-0.5 text-sm"
+                                    >
+                                        <span>{assigneeLabel(profileId)}</span>
+                                        <button
+                                            type="button"
+                                            aria-label={tc('picker.remove', { label: assigneeLabel(profileId) })}
+                                            onClick={() => setSelectedAssignees(selectedAssignees.filter(id => id !== profileId))}
+                                            className="p-0.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground"
+                                        >
+                                            <X size={14} />
+                                        </button>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
                         <div className="space-y-2 mb-6">
                             {users?.data?.map((user) => (
                                 <label

@@ -1396,6 +1396,8 @@ export interface AdminTicketDetail {
     notes: string;
     created: string;
     assignees: string[];
+    /** judge_profile.id per entry of `assignees` (same order), for the assign picker. */
+    assignee_ids: number[];
     messages: TicketMessage[];
     linked_type: 'problem' | 'contest' | '';
     linked_id: number;

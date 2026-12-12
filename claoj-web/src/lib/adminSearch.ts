@@ -29,13 +29,9 @@ export async function searchClasses(term: string): Promise<EntityOption[]> {
     return res.data.data.map(c => ({ id: c.id, label: c.name, detail: c.organization_name }));
 }
 
-// /admin/languages has no search filter and the table is small (a few dozen
-// rows), so one page covers it and the term is matched client-side.
+// /admin/languages now filters server-side, so the picker no longer depends
+// on the first page holding the match.
 export async function searchLanguages(term: string): Promise<EntityOption[]> {
-    const res = await adminLanguageApi.list(1, 100);
-    const needle = term.toLowerCase();
-    return res.data.data
-        .filter(l => `${l.key} ${l.name} ${l.common_name}`.toLowerCase().includes(needle))
-        .slice(0, LIMIT)
-        .map(l => ({ id: l.id, label: l.name, detail: l.key }));
+    const res = await adminLanguageApi.list(1, LIMIT, term);
+    return res.data.data.map(l => ({ id: l.id, label: l.name, detail: l.key }));
 }

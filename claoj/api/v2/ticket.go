@@ -551,8 +551,10 @@ func AdminTicketDetail(c *gin.Context) {
 	}
 
 	assigneeUsernames := make([]string, len(ticket.Assignees))
+	assigneeIDs := make([]uint, len(ticket.Assignees))
 	for i, a := range ticket.Assignees {
 		assigneeUsernames[i] = a.User.Username
+		assigneeIDs[i] = a.ID
 	}
 
 	linked := resolveTicketLinkedItem(c, ticket.ContentTypeID, ticket.ObjectID)
@@ -567,6 +569,7 @@ func AdminTicketDetail(c *gin.Context) {
 		"notes":           ticket.Notes,
 		"created":         ticket.Time,
 		"assignees":       assigneeUsernames,
+		"assignee_ids":    assigneeIDs,
 		"messages":        messages,
 		"linked_type":     linked.Type,
 		"linked_id":       linked.ID,

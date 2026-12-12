@@ -3,6 +3,7 @@ package v2
 import (
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/CLAOJ/claoj/auth"
 	"github.com/CLAOJ/claoj/service/language"
@@ -21,6 +22,7 @@ func AdminLanguageList(c *gin.Context) {
 	resp, err := getLanguageService().ListLanguages(language.ListLanguagesRequest{
 		Page:     page,
 		PageSize: pageSize,
+		Search:   strings.TrimSpace(c.Query("search")),
 	})
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))

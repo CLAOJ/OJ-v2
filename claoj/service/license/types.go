@@ -16,6 +16,9 @@ type License struct {
 type ListLicensesRequest struct {
 	Page     int
 	PageSize int
+	// Search is a case-insensitive substring matched against key and name.
+	// Empty means no filter.
+	Search string
 }
 
 // ListLicensesResponse holds the response for listing licenses.

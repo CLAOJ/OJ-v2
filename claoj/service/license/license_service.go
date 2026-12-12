@@ -2,6 +2,8 @@
 package license
 
 import (
+	"strings"
+
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
 	"gorm.io/gorm"
@@ -29,6 +31,10 @@ func (s *LicenseService) ListLicenses(req ListLicensesRequest) (*ListLicensesRes
 
 	var licenses []models.License
 	query := db.DB.Model(&models.License{})
+	if search := strings.TrimSpace(req.Search); search != "" {
+		pattern := db.ContainsPattern(search)
+		query = query.Where("`key` LIKE ? ESCAPE '!' OR name LIKE ? ESCAPE '!'", pattern, pattern)
+	}
 
 	// Get total count
 	var total int64

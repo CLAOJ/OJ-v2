@@ -9,6 +9,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { Badge } from '@/components/ui/Badge';
 import { Link } from '@/navigation';
 import { cn } from '@/lib/utils';
+import { useDebounce } from '@/hooks/useDebounce';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
 import {
@@ -35,11 +36,21 @@ export default function AdminTicketListPage() {
     const [statusFilter, setStatusFilter] = useState<'all' | 'open' | 'closed'>('all');
     const [assignedFilter, setAssignedFilter] = useState<'all' | 'assigned' | 'unassigned'>('all');
     const [contributiveFilter, setContributiveFilter] = useState<'all' | 'contributive' | 'non-contributive'>('all');
+    const debouncedSearch = useDebounce(search.trim(), 300);
+
+    // Reset to page 1 in the same render the term changes so the query below
+    // does not race a stale-page request (same pattern as flat pages).
+    const [appliedSearch, setAppliedSearch] = useState(debouncedSearch);
+    if (appliedSearch !== debouncedSearch) {
+        setAppliedSearch(debouncedSearch);
+        setPage(1);
+    }
 
     const { data, isLoading } = useQuery<AdminTicketListResponse>({
-        queryKey: ['admin-tickets', page, search, statusFilter, assignedFilter, contributiveFilter],
+        queryKey: ['admin-tickets', page, debouncedSearch, statusFilter, assignedFilter, contributiveFilter],
         queryFn: async () => {
             const filters: NonNullable<Parameters<typeof adminTicketApi.list>[2]> = {};
+            if (debouncedSearch) filters.search = debouncedSearch;
             if (statusFilter !== 'all') filters.status = statusFilter as 'open' | 'closed';
             if (assignedFilter === 'assigned') filters.assigned = 'true';
             if (assignedFilter === 'unassigned') filters.assigned = 'false';

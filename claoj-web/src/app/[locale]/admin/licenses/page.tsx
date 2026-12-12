@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useTranslations } from 'next-intl';
 import { adminLicenseApi } from '@/lib/adminApi';
+import { useDebounce } from '@/hooks/useDebounce';
 import { AdminLicense, AdminLicenseCreateRequest, AdminLicenseUpdateRequest } from '@/types';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -39,6 +40,7 @@ export default function LicenseAdminPage() {
     const [pageSize] = useState(20);
     const [loading, setLoading] = useState(false);
     const [search, setSearch] = useState('');
+    const debouncedSearch = useDebounce(search.trim(), 300);
 
     const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
     const [editingLicense, setEditingLicense] = useState<AdminLicense | null>(null);
@@ -57,7 +59,7 @@ export default function LicenseAdminPage() {
     const loadLicenses = async () => {
         setLoading(true);
         try {
-            const response = await adminLicenseApi.list(page, pageSize);
+            const response = await adminLicenseApi.list(page, pageSize, debouncedSearch || undefined);
             setLicenses(response.data.data);
             setTotal(response.data.total);
         } catch (error) {
@@ -67,9 +69,17 @@ export default function LicenseAdminPage() {
         }
     };
 
+    // Reset to page 1 in the same render a filter changes so the fetch below
+    // does not race a stale-page request (same pattern as flat pages).
+    const [appliedSearch, setAppliedSearch] = useState(debouncedSearch);
+    if (appliedSearch !== debouncedSearch) {
+        setAppliedSearch(debouncedSearch);
+        setPage(1);
+    }
+
     useEffect(() => {
         loadLicenses();
-    }, [page]);
+    }, [page, debouncedSearch]);
 
     const openCreateDialog = () => {
         setFormData({
