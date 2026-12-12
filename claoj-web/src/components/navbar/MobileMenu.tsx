@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect } from 'react';
 import { Link, usePathname } from '@/navigation';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { User, LogOut, Menu, X, Shuffle, Crown, Settings as SettingsIcon, Ticket } from 'lucide-react';
@@ -30,6 +31,20 @@ export default function MobileMenu({ isOpen, onToggle, links }: MobileMenuProps)
         onEscape: () => onToggle(),
         lockBodyScroll: true,
     });
+
+    // The menu and its toggle are `xl:hidden`. Widen the window past xl with the
+    // menu still open and the drawer vanishes while the body scroll lock stays
+    // on, with nothing left on screen that could close it. Close it as soon as
+    // the breakpoint that hides it starts matching.
+    useEffect(() => {
+        if (!isOpen) return;
+        const mql = window.matchMedia('(min-width: 80rem)');
+        const onChange = (e: MediaQueryListEvent) => {
+            if (e.matches) onToggle();
+        };
+        mql.addEventListener('change', onChange);
+        return () => mql.removeEventListener('change', onChange);
+    }, [isOpen, onToggle]);
 
     // Drawer slides in from the right; instant when the user prefers reduced motion.
     const drawerTransition = reduceMotion

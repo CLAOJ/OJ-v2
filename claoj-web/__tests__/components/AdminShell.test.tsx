@@ -1,5 +1,5 @@
 import { createElement } from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import AdminLayout from '@/app/[locale]/admin/AdminShell';
@@ -87,8 +87,17 @@ describe('AdminLayout desktop layout', () => {
 });
 
 describe('AdminLayout drawer (phones)', () => {
+    // setup.ts stubs matchMedia for every test; this file swaps in a stub that
+    // keeps its listeners so a breakpoint change can be fired by hand.
+    const matchMediaMock = window.matchMedia as jest.Mock;
+    const setupImpl = matchMediaMock.getMockImplementation()!;
+
     beforeEach(() => {
         document.body.style.overflow = '';
+    });
+
+    afterEach(() => {
+        matchMediaMock.mockImplementation(setupImpl);
     });
 
     it('closes on Escape and returns focus to the toggle', async () => {
@@ -161,5 +170,40 @@ describe('AdminLayout drawer (phones)', () => {
         } finally {
             delete (globalThis as any).__mockAdminPathname;
         }
+    });
+
+    it('closes the drawer and releases page scroll when the viewport passes lg', async () => {
+        const listeners: ((e: MediaQueryListEvent) => void)[] = [];
+        const removeListener = jest.fn();
+        matchMediaMock.mockImplementation((query: string) => ({
+            matches: false,
+            media: query,
+            onchange: null,
+            addEventListener: (_: string, cb: (e: MediaQueryListEvent) => void) => { listeners.push(cb); },
+            removeEventListener: (_: string, cb: (e: MediaQueryListEvent) => void) => { removeListener(cb); },
+            addListener: jest.fn(),
+            removeListener: jest.fn(),
+            dispatchEvent: jest.fn(),
+        }));
+
+        renderShell();
+        const toggle = screen.getByLabelText('Open admin menu');
+        await userEvent.click(toggle);
+        expect(document.body.style.overflow).toBe('hidden');
+
+        // The drawer is `lg:hidden`, i.e. Tailwind's 64rem.
+        expect(matchMediaMock).toHaveBeenCalledWith('(min-width: 64rem)');
+        expect(listeners).toHaveLength(1);
+
+        // Tablet rotated to landscape: the panel is gone but still "open", and
+        // the toggle that could close it is behind `lg:hidden` too.
+        await act(async () => {
+            listeners.forEach((listener) => listener({ matches: true } as MediaQueryListEvent));
+        });
+
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+        expect(document.body.style.overflow).toBe('');
+        // The listener goes away with the open state.
+        expect(removeListener).toHaveBeenCalledTimes(1);
     });
 });

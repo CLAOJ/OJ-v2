@@ -436,4 +436,56 @@ describe('useFocusTrap hidden container', () => {
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
         expect(onEscape).toHaveBeenCalledTimes(1);
     });
+
+    it('lets a painted layer answer when a later trap is hidden', () => {
+        jest.useFakeTimers();
+        jest.spyOn(document.body, 'getBoundingClientRect').mockReturnValue(
+            ({ width: 1024, height: 768 } as Partial<DOMRect>) as DOMRect
+        );
+
+        // The painted layer comes first in document order, the hidden one last:
+        // a phone menu left open past `xl` sits after the header, so it would
+        // read as the topmost layer and shadow a dialog mounted above it.
+        const painted = document.createElement('div');
+        painted.innerHTML = '<button id="p1">P1</button><button id="p2">P2</button>';
+        const hiddenPanel = document.createElement('div');
+        hiddenPanel.innerHTML = '<button id="h1">H1</button>';
+        host.append(painted, hiddenPanel);
+        jest.spyOn(painted, 'getClientRects').mockReturnValue(
+            ([{ width: 20, height: 20 }] as unknown) as DOMRectList
+        );
+        jest.spyOn(hiddenPanel, 'getClientRects').mockReturnValue(([] as unknown) as DOMRectList);
+
+        const onPainted = jest.fn();
+        const onHidden = jest.fn();
+        const mountPanel = (panel: HTMLElement, onEscape: () => void) => {
+            const { result, rerender } = renderHook(
+                ({ active }: { active: boolean }) => useFocusTrap({ isActive: active, onEscape }),
+                { initialProps: { active: false } }
+            );
+            (result.current as { current: HTMLDivElement | null }).current = panel as HTMLDivElement;
+            rerender({ active: true });
+        };
+        mountPanel(painted, onPainted);
+        mountPanel(hiddenPanel, onHidden);
+        act(() => { jest.runAllTimers(); });
+
+        // Escape belongs to the layer the user can actually see.
+        act(() => {
+            document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        });
+        expect(onPainted).toHaveBeenCalledTimes(1);
+        expect(onHidden).not.toHaveBeenCalled();
+
+        // And Tab still wraps inside it.
+        const first = painted.querySelector('#p1') as HTMLElement;
+        const last = painted.querySelector('#p2') as HTMLElement;
+        last.focus();
+        const tab = new KeyboardEvent('keydown', { key: 'Tab', cancelable: true, bubbles: true });
+        document.dispatchEvent(tab);
+        expect(tab.defaultPrevented).toBe(true);
+        expect(document.activeElement).toBe(first);
+
+        jest.useRealTimers();
+    });
 });

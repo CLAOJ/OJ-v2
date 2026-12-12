@@ -120,9 +120,16 @@ export function useFocusTrap({
 
         const layer = Symbol('focus-trap');
         activeTraps.push({ id: layer, container });
-        // The layer painted last in the document is the one on top.
+        // The layer painted last in the document is the one on top. Traps whose
+        // container is hidden by CSS are skipped: they keep their listener so
+        // they wake up again, but they own nothing, and a hidden layer later in
+        // the document (a phone menu left open past its breakpoint) must not
+        // shadow the dialog the user is looking at.
         const isTopmost = () => {
-            const live = activeTraps.filter((t) => t.container.isConnected);
+            const layoutAvailable = hasLayout(document.body);
+            const live = activeTraps.filter(
+                (t) => t.container.isConnected && isPainted(t.container, layoutAvailable)
+            );
             if (live.length === 0) return false;
             const top = live.reduce(
                 (a, b) =>
