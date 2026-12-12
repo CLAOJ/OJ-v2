@@ -1949,7 +1949,8 @@
       "staff": "Staff",
       "backToSite": "Back to site",
       "openMenu": "Open admin menu",
-      "closeMenu": "Close admin menu"
+      "closeMenu": "Close admin menu",
+      "drawerTitle": "Admin menu"
     },
     "dashboard": {
       "title": "Dashboard",

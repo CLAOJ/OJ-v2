@@ -1949,7 +1949,8 @@
       "staff": "Ban quản trị",
       "backToSite": "Về trang chính",
       "openMenu": "Mở menu quản trị",
-      "closeMenu": "Đóng menu quản trị"
+      "closeMenu": "Đóng menu quản trị",
+      "drawerTitle": "Menu quản trị"
     },
     "dashboard": {
       "title": "Tổng quan",
