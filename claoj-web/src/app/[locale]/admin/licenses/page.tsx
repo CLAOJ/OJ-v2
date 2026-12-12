@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { useTranslations } from 'next-intl';
 import { adminLicenseApi } from '@/lib/adminApi';
 import { useDebounce } from '@/hooks/useDebounce';
+import { useLatestRequest } from '@/hooks/useLatestRequest';
 import { AdminLicense, AdminLicenseCreateRequest, AdminLicenseUpdateRequest } from '@/types';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -41,6 +42,7 @@ export default function LicenseAdminPage() {
     const [loading, setLoading] = useState(false);
     const [search, setSearch] = useState('');
     const debouncedSearch = useDebounce(search.trim(), 300);
+    const beginRequest = useLatestRequest();
 
     const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
     const [editingLicense, setEditingLicense] = useState<AdminLicense | null>(null);
@@ -60,15 +62,20 @@ export default function LicenseAdminPage() {
     });
 
     const loadLicenses = async () => {
+        const isLatest = beginRequest();
         setLoading(true);
         try {
             const response = await adminLicenseApi.list(page, pageSize, debouncedSearch || undefined);
+            // Typing 'a' then 'ab' sends two requests; the older one can answer
+            // last, so only the newest generation may touch state.
+            if (!isLatest()) return;
             setLicenses(response.data.data);
             setTotal(response.data.total);
         } catch (error) {
+            if (!isLatest()) return;
             toast.error(apiErrorMessage(error, t('licenses.loadFailed')));
         } finally {
-            setLoading(false);
+            if (isLatest()) setLoading(false);
         }
     };
 

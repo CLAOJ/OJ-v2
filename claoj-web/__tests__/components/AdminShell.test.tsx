@@ -73,16 +73,18 @@ describe('AdminLayout desktop layout', () => {
         expect(document.querySelectorAll('main')).toHaveLength(1);
     });
 
-    it('centres the content column and caps it at 1400px', () => {
+    it('centres the content column without a width cap', () => {
         renderShell();
 
         const wrapper = screen.getByText('admin body').parentElement!;
         expect(wrapper.tagName).toBe('DIV');
-        // `container` emits no CSS in this project, so the shell owns the cap and
-        // must centre it: without mx-auto the block is pinned left above ~1664px.
+        // The shell must centre its column: without mx-auto the block is pinned
+        // left above the width the parent leaves free.
         expect(wrapper.className).toContain('mx-auto');
         expect(wrapper.className).toContain('w-full');
-        expect(wrapper.className).toContain('max-w-[1400px]');
+        // The parent <main> is `container` (1536px) and the sidebar takes its
+        // share, so the column never reaches a cap: no max-w- class here.
+        expect(wrapper.className).not.toContain('max-w-');
     });
 });
 

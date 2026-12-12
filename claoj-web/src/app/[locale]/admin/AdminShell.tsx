@@ -310,7 +310,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 {/* A <div>, not <main>: the [locale] layout already has the main
                     landmark (and the skip link targets it), and two of them make the
                     landmark ambiguous. */}
-                <div className="mx-auto w-full max-w-[1400px] p-4 lg:p-8">
+                <div className="mx-auto w-full p-4 lg:p-8">
                     {activeLabel && (
                         <nav
                             aria-label={t('layout.breadcrumb')}
