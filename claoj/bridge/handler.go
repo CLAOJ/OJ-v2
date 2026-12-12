@@ -257,6 +257,10 @@ func onGradingEnd(subID uint) error {
 	// (judge_handler.on_grading_end -> Profile.calculate_points).
 	recalcProfilePoints(&sub)
 
+	// v1 refreshes the problem's solver count and AC rate on every grading end
+	// (judge_handler.on_grading_end -> Problem.update_stats).
+	updateProblemStats(&sub)
+
 	if worstStatus == "AC" {
 		afterAccepted(&sub)
 	}
@@ -289,6 +293,15 @@ func onGradingEnd(subID uint) error {
 		PostEvent("contest_"+cSub.Participation.Contest.Key, map[string]interface{}{"type": "update"})
 	}
 	return nil
+}
+
+// updateProblemStats refreshes judge_problem.user_count and ac_rate after a
+// grading end, the way v1 does (Problem.update_stats). Failures are logged and
+// never returned - a stats problem must not fail grading.
+func updateProblemStats(sub *models.Submission) {
+	if err := scoring.UpdateProblemStats(db.DB, sub.ProblemID); err != nil {
+		log.Printf("bridge: sub %d: update problem %d stats: %v", sub.ID, sub.ProblemID, err)
+	}
 }
 
 // recalcProfilePoints refreshes the stored points columns after a grading end,
