@@ -2,6 +2,8 @@ package oauth
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -492,28 +494,57 @@ func getProviderConfig(provider Provider) *OAuthConfig {
 	}
 }
 
-// GenerateStateToken creates a JWT state token for CSRF protection
-func GenerateStateToken(secret string) (string, error) {
+// GenerateStateToken creates a signed state token for CSRF protection.
+//
+// The nonce keeps two tokens issued in the same second distinct (iat/exp alone
+// would make them byte-identical). linkUserID is carried as link_uid in link
+// mode, so the callback can prove the provider round-trip belongs to the
+// signed-in account; 0 marks an ordinary login flow.
+func GenerateStateToken(secret string, linkUserID uint) (string, error) {
+	nonce := make([]byte, 16)
+	if _, err := rand.Read(nonce); err != nil {
+		return "", err
+	}
+
+	now := time.Now()
 	claims := jwt.MapClaims{
-		"exp": time.Now().Add(10 * time.Minute).Unix(),
-		"iat": time.Now().Unix(),
+		"exp":   now.Add(10 * time.Minute).Unix(),
+		"iat":   now.Unix(),
+		"nonce": hex.EncodeToString(nonce),
+	}
+	if linkUserID != 0 {
+		claims["link_uid"] = linkUserID
 	}
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
 	return token.SignedString([]byte(secret))
 }
 
-// VerifyStateToken verifies the state token
-func VerifyStateToken(tokenString, secret string) error {
+// VerifyStateToken checks a state token's signature and expiry and returns the
+// link-mode user it names (0 for an ordinary login flow).
+func VerifyStateToken(tokenString, secret string) (uint, error) {
 	token, err := jwt.Parse(tokenString, func(token *jwt.Token) (interface{}, error) {
 		return []byte(secret), nil
-	})
+	}, jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}))
 	if err != nil {
-		return err
+		return 0, err
 	}
 	if !token.Valid {
-		return errors.New("invalid state token")
+		return 0, errors.New("invalid state token")
 	}
-	return nil
+
+	claims, ok := token.Claims.(jwt.MapClaims)
+	if !ok {
+		return 0, errors.New("invalid state claims")
+	}
+	raw, ok := claims["link_uid"]
+	if !ok {
+		return 0, nil
+	}
+	value, ok := raw.(float64)
+	if !ok || value < 0 {
+		return 0, errors.New("invalid link_uid claim")
+	}
+	return uint(value), nil
 }
 
 // EnabledProviders lists the providers that are configured, so the login page

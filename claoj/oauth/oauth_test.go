@@ -73,7 +73,7 @@ func TestGithubAuthURL_ContainsAllScopes(t *testing.T) {
 }
 
 func TestGenerateStateToken(t *testing.T) {
-	token, err := GenerateStateToken(config.C.App.JwtSecretKey)
+	token, err := GenerateStateToken(config.C.App.JwtSecretKey, 0)
 	assert.NoError(t, err)
 	assert.NotEmpty(t, token)
 
@@ -82,30 +82,72 @@ func TestGenerateStateToken(t *testing.T) {
 	assert.Equal(t, 3, len(parts))
 }
 
+// Two states issued in the same second must still differ: without a nonce the
+// claims (iat/exp only) would be byte-identical.
+func TestGenerateStateTokenUnique(t *testing.T) {
+	a, err := GenerateStateToken(config.C.App.JwtSecretKey, 0)
+	require.NoError(t, err)
+	b, err := GenerateStateToken(config.C.App.JwtSecretKey, 0)
+	require.NoError(t, err)
+	assert.NotEqual(t, a, b)
+
+	nonce, err := stateClaim(a, config.C.App.JwtSecretKey, "nonce")
+	require.NoError(t, err)
+	assert.Len(t, nonce, 32, "16 random bytes as hex")
+}
+
+// stateClaim reads one claim out of a state token for assertions.
+func stateClaim(token, secret, name string) (string, error) {
+	parsed, err := jwt.Parse(token, func(*jwt.Token) (interface{}, error) {
+		return []byte(secret), nil
+	})
+	if err != nil {
+		return "", err
+	}
+	claims, ok := parsed.Claims.(jwt.MapClaims)
+	if !ok {
+		return "", nil
+	}
+	value, _ := claims[name].(string)
+	return value, nil
+}
+
 func TestVerifyStateToken_Valid(t *testing.T) {
-	token, err := GenerateStateToken(config.C.App.JwtSecretKey)
+	token, err := GenerateStateToken(config.C.App.JwtSecretKey, 0)
 	assert.NoError(t, err)
 
-	err = VerifyStateToken(token, config.C.App.JwtSecretKey)
+	linkUserID, err := VerifyStateToken(token, config.C.App.JwtSecretKey)
 	assert.NoError(t, err)
+	assert.Zero(t, linkUserID)
+}
+
+// Link mode puts the signed-in user in the state so the callback can prove the
+// provider round-trip belongs to that account.
+func TestStateTokenCarriesLinkUser(t *testing.T) {
+	token, err := GenerateStateToken(config.C.App.JwtSecretKey, 42)
+	require.NoError(t, err)
+
+	linkUserID, err := VerifyStateToken(token, config.C.App.JwtSecretKey)
+	require.NoError(t, err)
+	assert.EqualValues(t, 42, linkUserID)
 }
 
 func TestVerifyStateToken_InvalidSecret(t *testing.T) {
-	token, err := GenerateStateToken(config.C.App.JwtSecretKey)
+	token, err := GenerateStateToken(config.C.App.JwtSecretKey, 0)
 	assert.NoError(t, err)
 
-	err = VerifyStateToken(token, "wrong-secret-key")
+	_, err = VerifyStateToken(token, "wrong-secret-key")
 	assert.Error(t, err)
 	assert.Contains(t, err.Error(), "signature is invalid")
 }
 
 func TestVerifyStateToken_MalformedToken(t *testing.T) {
-	err := VerifyStateToken("not.a.valid.jwt.token", config.C.App.JwtSecretKey)
+	_, err := VerifyStateToken("not.a.valid.jwt.token", config.C.App.JwtSecretKey)
 	assert.Error(t, err)
 }
 
 func TestVerifyStateToken_EmptyToken(t *testing.T) {
-	err := VerifyStateToken("", config.C.App.JwtSecretKey)
+	_, err := VerifyStateToken("", config.C.App.JwtSecretKey)
 	assert.Error(t, err)
 }
 
@@ -119,13 +161,13 @@ func TestVerifyStateToken_ExpiredToken(t *testing.T) {
 	tokenString, err := token.SignedString([]byte(config.C.App.JwtSecretKey))
 	assert.NoError(t, err)
 
-	err = VerifyStateToken(tokenString, config.C.App.JwtSecretKey)
+	_, err = VerifyStateToken(tokenString, config.C.App.JwtSecretKey)
 	assert.Error(t, err)
 	assert.Contains(t, err.Error(), "token is expired")
 }
 
 func TestStateToken_ContainsExpectedClaims(t *testing.T) {
-	token, err := GenerateStateToken(config.C.App.JwtSecretKey)
+	token, err := GenerateStateToken(config.C.App.JwtSecretKey, 0)
 	assert.NoError(t, err)
 
 	// Parse and verify claims

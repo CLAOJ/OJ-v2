@@ -101,10 +101,14 @@ func NewRouter() *gin.Engine {
 		apiv2.POST("/auth/webauthn/login/begin", v2.WebAuthnBeginLogin)
 		apiv2.POST("/auth/webauthn/login/finish", v2.WebAuthnFinishLogin)
 		// WebAuthn Credentials (Protected)
-		// OAuth
+		// OAuth. The start and callback routes must parse an optional session:
+		// mode=link binds the flow to the signed-in account, and the callback
+		// compares the session to the state's link_uid. They sit before
+		// apiv2.Use(auth.OptionalMiddleware()) below, so the middleware is
+		// attached per route.
 		apiv2.GET("/auth/oauth-providers", authHandlers.OAuthProviders)
-		apiv2.GET("/auth/oauth/:provider", authHandlers.OAuthStart)
-		apiv2.POST("/auth/oauth/:provider/callback", authHandlers.OAuthCallback)
+		apiv2.GET("/auth/oauth/:provider", auth.OptionalMiddleware(), authHandlers.OAuthStart)
+		apiv2.POST("/auth/oauth/:provider/callback", auth.OptionalMiddleware(), authHandlers.OAuthCallback)
 
 		// Optional Auth (for user-specific logic on public pages like problem solved status)
 		// We'll apply this globally to the main apiv2 group since it doesn't block unauthenticated requests.
@@ -558,6 +562,10 @@ func NewRouter() *gin.Engine {
 			// Deactivates and anonymizes the account; rows that rankings and
 			// problem stats depend on are kept.
 			protected.POST("/auth/account/delete", authHandlers.DeleteAccount)
+			// Connected provider accounts (Settings → OAuth): list and unlink.
+			// Linking starts at GET /auth/oauth/:provider?mode=link.
+			protected.GET("/auth/oauth/links", authHandlers.OAuthLinksList)
+			protected.DELETE("/auth/oauth/links/:provider", authHandlers.OAuthUnlink)
 			// Self-service email change (settings Account tab): start mails a
 			// one-time link, confirm redeems it for the logged-in account.
 			protected.POST("/auth/email/change", v2.EmailChangeStart)

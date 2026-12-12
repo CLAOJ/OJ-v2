@@ -9,12 +9,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/CLAOJ/claoj/auth"
 	"github.com/CLAOJ/claoj/auth/tokenstore"
 	"github.com/CLAOJ/claoj/config"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/CLAOJ/claoj/oauth"
 	"github.com/gin-gonic/gin"
+	"github.com/golang-jwt/jwt/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/driver/sqlite"
@@ -131,14 +133,34 @@ func TestOAuthStartUnsupportedProvider(t *testing.T) {
 	assert.Empty(t, w.Header().Get("Location"))
 }
 
+// oauthCallbackDiscord posts a callback whose state cookie and body match.
+// The state must be a real signed token now: the callback verifies its
+// signature, not only that it equals the cookie.
 func oauthCallbackDiscord(t *testing.T) (*httptest.ResponseRecorder, map[string]any) {
 	t.Helper()
 	r := gin.New()
 	r.POST("/cb/:provider", OAuthCallback)
-	body, _ := json.Marshal(map[string]string{"code": "test-code", "state": "test-state"})
-	req := httptest.NewRequest(http.MethodPost, "/cb/discord", bytes.NewReader(body))
+	state, stateCookie := oauthState(t, 0)
+	return postOAuthCallback(t, r, "/cb/discord", state, stateCookie)
+}
+
+// oauthState issues a state token and the cookie that carries it.
+func oauthState(t *testing.T, linkUserID uint) (string, *http.Cookie) {
+	t.Helper()
+	state, err := oauth.GenerateStateToken(config.C.App.SecretKey, linkUserID)
+	require.NoError(t, err)
+	return state, &http.Cookie{Name: "oauth_state", Value: state}
+}
+
+func postOAuthCallback(t *testing.T, r *gin.Engine, path, state string, cookies ...*http.Cookie) (*httptest.ResponseRecorder, map[string]any) {
+	t.Helper()
+	body, _ := json.Marshal(map[string]string{"code": "test-code", "state": state})
+	req := httptest.NewRequest(http.MethodPost, path, bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
-	req.AddCookie(&http.Cookie{Name: "oauth_state", Value: "test-state"})
+	req.AddCookie(&http.Cookie{Name: "oauth_state", Value: state})
+	for _, c := range cookies {
+		req.AddCookie(c)
+	}
 	w := httptest.NewRecorder()
 	r.ServeHTTP(w, req)
 
@@ -241,4 +263,240 @@ func TestCallbackOAuthOnlyAccountLinksAutomatically(t *testing.T) {
 	require.Equal(t, http.StatusOK, w.Code)
 	assert.NotEmpty(t, out["access_token"])
 	assert.EqualValues(t, 1, countOAuthRows(t, database, &OAuthUserLink{}))
+}
+
+// oauthLinkRouter mirrors api/router.go for the account-linking endpoints: the
+// start and callback routes read an optional session, the link list and unlink
+// routes require one.
+func oauthLinkRouter() *gin.Engine {
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	optional := auth.OptionalMiddleware()
+	r.GET("/auth/oauth/:provider", optional, OAuthStart)
+	r.POST("/auth/oauth/:provider/callback", optional, OAuthCallback)
+	required := auth.RequiredMiddleware()
+	r.GET("/auth/oauth/links", required, OAuthLinksList)
+	r.DELETE("/auth/oauth/links/:provider", required, OAuthUnlink)
+	return r
+}
+
+// sessionCookie signs a real access token for userID: the link endpoints read
+// the signed-in user from the session, exactly like the protected routes.
+func sessionCookie(t *testing.T, userID uint) *http.Cookie {
+	t.Helper()
+	token, _, _, err := auth.GenerateTokens(userID, "session@example.com", false, "", false)
+	require.NoError(t, err)
+	return &http.Cookie{Name: "access_token", Value: token}
+}
+
+func createFlowUser(t *testing.T, database *gorm.DB, username, email, password string) models.AuthUser {
+	t.Helper()
+	user := models.AuthUser{
+		Username: username, Email: email, Password: password,
+		IsActive: true, DateJoined: time.Now(),
+	}
+	require.NoError(t, database.Create(&user).Error)
+	require.NoError(t, database.Create(&models.Profile{
+		UserID: user.ID, Timezone: "UTC", LanguageID: 1, LastAccess: time.Now(), DisplayRank: "user",
+	}).Error)
+	return user
+}
+
+// In link mode the signed-in user is already proven, so the provider email is
+// used as metadata only: it need not be verified and need not match the
+// account's email.
+func TestLinkModeCreatesLinkForSessionUser(t *testing.T) {
+	database := setupOAuthFlow(t, discordUnverifiedUser) // verified:false, new@example.com
+	user := createFlowUser(t, database, "linker", "linker@example.com", "stored-hash")
+
+	state, stateCookie := oauthState(t, user.ID)
+	w, out := postOAuthCallback(t, oauthLinkRouter(), "/auth/oauth/discord/callback",
+		state, stateCookie, sessionCookie(t, user.ID))
+
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Equal(t, true, out["linked"])
+	assert.Equal(t, "discord", out["provider"])
+	// No session is minted for a link: the user is already signed in.
+	assert.Nil(t, out["access_token"])
+	assert.Nil(t, out["refresh_token"])
+	assertNoSessionCookies(t, w)
+
+	var link OAuthUserLink
+	require.NoError(t, database.Where("user_id = ?", user.ID).First(&link).Error)
+	assert.Equal(t, "discord", link.Provider)
+	assert.Equal(t, "d1", link.ProviderID)
+	assert.Equal(t, "new@example.com", link.Email)
+}
+
+func TestLinkModeProviderAccountInUse409(t *testing.T) {
+	database := setupOAuthFlow(t, discordUnverifiedUser)
+	owner := createFlowUser(t, database, "owner", "owner@example.com", "")
+	other := createFlowUser(t, database, "other", "other@example.com", "stored-hash")
+	require.NoError(t, database.Create(&OAuthUserLink{
+		UserID: owner.ID, Provider: "discord", ProviderID: "d1", Email: "new@example.com", CreatedAt: time.Now(),
+	}).Error)
+
+	state, stateCookie := oauthState(t, other.ID)
+	w, out := postOAuthCallback(t, oauthLinkRouter(), "/auth/oauth/discord/callback",
+		state, stateCookie, sessionCookie(t, other.ID))
+
+	assert.Equal(t, http.StatusConflict, w.Code)
+	assert.Equal(t, "provider_account_in_use", out["error"])
+	assert.EqualValues(t, 1, countOAuthRows(t, database, &OAuthUserLink{}))
+	var count int64
+	require.NoError(t, database.Model(&OAuthUserLink{}).Where("user_id = ?", other.ID).Count(&count).Error)
+	assert.Zero(t, count, "the second user must not get a link")
+}
+
+func TestLinkModeSessionMismatch403(t *testing.T) {
+	database := setupOAuthFlow(t, discordUnverifiedUser)
+	stateOwner := createFlowUser(t, database, "stateowner", "stateowner@example.com", "stored-hash")
+	attacker := createFlowUser(t, database, "attacker", "attacker@example.com", "stored-hash")
+
+	// State minted for stateOwner, replayed from attacker's session.
+	state, stateCookie := oauthState(t, stateOwner.ID)
+	w, out := postOAuthCallback(t, oauthLinkRouter(), "/auth/oauth/discord/callback",
+		state, stateCookie, sessionCookie(t, attacker.ID))
+
+	assert.Equal(t, http.StatusForbidden, w.Code)
+	assert.Equal(t, "link_session_mismatch", out["error"])
+	assert.Zero(t, countOAuthRows(t, database, &OAuthUserLink{}))
+}
+
+func TestListLinks(t *testing.T) {
+	database := setupOAuthFlow(t, discordUnverifiedUser)
+	user := createFlowUser(t, database, "lister", "lister@example.com", "stored-hash")
+	other := createFlowUser(t, database, "nolinks", "nolinks@example.com", "stored-hash")
+	require.NoError(t, database.Create(&OAuthUserLink{
+		UserID: user.ID, Provider: "discord", ProviderID: "d1", Email: "discord@example.com", CreatedAt: time.Now(),
+	}).Error)
+	require.NoError(t, database.Create(&OAuthUserLink{
+		UserID: user.ID, Provider: "github", ProviderID: "gh1", Email: "github@example.com", CreatedAt: time.Now(),
+	}).Error)
+
+	r := oauthLinkRouter()
+
+	req := httptest.NewRequest(http.MethodGet, "/auth/oauth/links", nil)
+	req.AddCookie(sessionCookie(t, user.ID))
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+
+	var body struct {
+		Links []struct {
+			Provider  string `json:"provider"`
+			Email     string `json:"email"`
+			CreatedAt string `json:"created_at"`
+		} `json:"links"`
+	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+	require.Len(t, body.Links, 2)
+	got := map[string]string{}
+	for _, l := range body.Links {
+		got[l.Provider] = l.Email
+		assert.NotEmpty(t, l.CreatedAt, "created_at must be serialized")
+	}
+	assert.Equal(t, map[string]string{"discord": "discord@example.com", "github": "github@example.com"}, got)
+
+	// A user with no links gets an empty (not null) list.
+	req = httptest.NewRequest(http.MethodGet, "/auth/oauth/links", nil)
+	req.AddCookie(sessionCookie(t, other.ID))
+	w = httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	require.Equal(t, http.StatusOK, w.Code)
+	assert.JSONEq(t, `{"links":[]}`, w.Body.String())
+}
+
+func TestUnlink204(t *testing.T) {
+	database := setupOAuthFlow(t, discordUnverifiedUser)
+	// A password login remains available, so unlinking is always allowed.
+	user := createFlowUser(t, database, "unlinker", "unlinker@example.com", "stored-hash")
+	require.NoError(t, database.Create(&OAuthUserLink{
+		UserID: user.ID, Provider: "discord", ProviderID: "d1", Email: "discord@example.com", CreatedAt: time.Now(),
+	}).Error)
+	require.NoError(t, database.Create(&OAuthUserLink{
+		UserID: user.ID, Provider: "github", ProviderID: "gh1", Email: "github@example.com", CreatedAt: time.Now(),
+	}).Error)
+
+	r := oauthLinkRouter()
+	do := func(provider string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodDelete, "/auth/oauth/links/"+provider, nil)
+		req.AddCookie(sessionCookie(t, user.ID))
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req)
+		return w
+	}
+
+	w := do("discord")
+	require.Equal(t, http.StatusNoContent, w.Code, w.Body.String())
+	assert.EqualValues(t, 1, countOAuthRows(t, database, &OAuthUserLink{}))
+
+	// Already gone: the second delete finds nothing.
+	assert.Equal(t, http.StatusNotFound, do("discord").Code)
+}
+
+// An account with no password has nothing else to sign in with, so its last
+// link is not removable (that would lock the user out).
+func TestUnlinkLastLoginMethod409(t *testing.T) {
+	database := setupOAuthFlow(t, discordUnverifiedUser)
+	user := createFlowUser(t, database, "oauthonly2", "oauthonly2@example.com", "") // no password
+	require.NoError(t, database.Create(&OAuthUserLink{
+		UserID: user.ID, Provider: "discord", ProviderID: "d1", Email: "oauthonly2@example.com", CreatedAt: time.Now(),
+	}).Error)
+
+	req := httptest.NewRequest(http.MethodDelete, "/auth/oauth/links/discord", nil)
+	req.AddCookie(sessionCookie(t, user.ID))
+	w := httptest.NewRecorder()
+	oauthLinkRouter().ServeHTTP(w, req)
+
+	require.Equal(t, http.StatusConflict, w.Code)
+	assert.JSONEq(t, `{"error":"last_login_method"}`, w.Body.String())
+	assert.EqualValues(t, 1, countOAuthRows(t, database, &OAuthUserLink{}), "the link must survive")
+}
+
+func TestLinkModeWithoutSessionRedirectsToLogin(t *testing.T) {
+	setupOAuthFlow(t, discordUnverifiedUser)
+
+	r := gin.New()
+	r.GET("/auth/oauth/:provider", auth.OptionalMiddleware(), OAuthStart)
+	req := httptest.NewRequest(http.MethodGet, "/auth/oauth/discord?mode=link", nil)
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+
+	require.Equal(t, http.StatusFound, w.Code)
+	assert.Equal(t, "https://claoj.test/login", w.Header().Get("Location"))
+	assert.Empty(t, w.Result().Cookies(), "no state cookie is set for a link nobody owns")
+}
+
+// The state token is signed and short-lived; the callback must verify it, not
+// only compare it to the cookie, or a forged/expired state is accepted.
+func TestCallbackRejectsExpiredOrForgedState(t *testing.T) {
+	signed := func(secret string, exp time.Time) string {
+		token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
+			"exp": exp.Unix(),
+			"iat": time.Now().Unix(),
+		})
+		s, err := token.SignedString([]byte(secret))
+		require.NoError(t, err)
+		return s
+	}
+
+	cases := map[string]string{
+		"expired": signed(config.C.App.SecretKey, time.Now().Add(-time.Minute)),
+		"forged":  signed("some-other-secret-key-entirely", time.Now().Add(time.Minute)),
+	}
+	for name, state := range cases {
+		t.Run(name, func(t *testing.T) {
+			database := setupOAuthFlow(t, discordUnverifiedUser)
+
+			w, out := postOAuthCallback(t, oauthLinkRouter(), "/auth/oauth/discord/callback",
+				state, &http.Cookie{Name: "oauth_state", Value: state})
+
+			assert.Equal(t, http.StatusBadRequest, w.Code)
+			assert.Equal(t, "invalid_state", out["error"])
+			assertNoSessionCookies(t, w)
+			assert.Zero(t, countOAuthRows(t, database, &OAuthUserLink{}))
+			assert.Zero(t, countOAuthRows(t, database, &models.AuthUser{}))
+		})
+	}
 }
