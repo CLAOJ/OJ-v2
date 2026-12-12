@@ -107,7 +107,12 @@ export function Dialog({ open, onOpenChange, children, className }: DialogProps)
                                     : h
                             )}
                             {scrollable.length > 0 && (
-                                <div data-dialog-body className="min-h-0 flex-1 overflow-y-auto">
+                                // `-mx-1 px-1` / `-mb-1 pb-1`: `overflow-y-auto` also
+                                // scrolls in x, so the scroller would cut the 4px focus
+                                // rings that stick out of every control. The negative
+                                // margins eat the padding again, so the layout is the
+                                // same as without them.
+                                <div data-dialog-body className="-mx-1 -mb-1 min-h-0 flex-1 overflow-y-auto px-1 pb-1">
                                     {scrollable}
                                 </div>
                             )}

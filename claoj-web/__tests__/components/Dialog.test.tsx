@@ -143,7 +143,9 @@ describe('Dialog layout classes', () => {
         expect(panel).not.toHaveClass('overflow-y-auto');
 
         const body = panel.querySelector('[data-dialog-body]');
-        expect(body).toHaveClass('min-h-0', 'flex-1', 'overflow-y-auto');
+        // `-mx-1 px-1` / `-mb-1 pb-1` give the focus rings room inside the scroller
+        // without moving the layout.
+        expect(body).toHaveClass('min-h-0', 'flex-1', 'overflow-y-auto', '-mx-1', 'px-1', '-mb-1', 'pb-1');
     });
 
     it('pins a header handed to the Dialog and scrolls everything below it', () => {

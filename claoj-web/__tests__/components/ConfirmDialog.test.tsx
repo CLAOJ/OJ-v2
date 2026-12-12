@@ -45,6 +45,14 @@ describe('ConfirmDialog', () => {
 
         expect(onClose).toHaveBeenCalledTimes(1);
     });
+
+    it('starts on Cancel when no phrase is required', async () => {
+        renderOpen();
+
+        await waitFor(() =>
+            expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancel' }))
+        );
+    });
 });
 
 describe('ConfirmDialog keyboard focus', () => {

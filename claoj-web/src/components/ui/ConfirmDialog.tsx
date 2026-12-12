@@ -142,6 +142,10 @@ export function ConfirmDialog({
                         variant="outline"
                         onClick={onClose}
                         disabled={isLoading}
+                        // Without a phrase this is where focus lands on open, as it
+                        // was before the close control moved into the header; with a
+                        // phrase the phrase field takes it instead.
+                        data-dialog-initial-focus={confirmPhrase ? undefined : true}
                     >
                         {cancelText}
                     </Button>
