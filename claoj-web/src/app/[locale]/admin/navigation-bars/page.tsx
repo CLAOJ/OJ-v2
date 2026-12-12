@@ -330,7 +330,7 @@ export default function NavigationBarsAdminPage() {
                         </DialogDescription>
                     </DialogHeader>
                     <div className="grid gap-4 py-4">
-                        <div className="grid grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div className="grid gap-2">
                                 <Label htmlFor="key">{t('navigationBars.keyLabel')}</Label>
                                 <Input
@@ -401,7 +401,7 @@ export default function NavigationBarsAdminPage() {
                             </div>
                         </div>
 
-                        <div className="grid grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div className="grid gap-2">
                                 <Label htmlFor="parent">{t('navigationBars.parentLabel')}</Label>
                                 <Select

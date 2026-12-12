@@ -121,10 +121,10 @@ export default function TicketDetailPage() {
                     : message.username[0]?.toUpperCase()}
             </div>
             <div className={cn(
-                "flex-1 bg-card border rounded-md p-6",
+                "flex-1 min-w-0 bg-card border rounded-md p-4 sm:p-6",
                 isOP ? "" : "bg-muted/30"
             )}>
-                <div className="flex items-center gap-3 mb-3">
+                <div className="flex items-center gap-3 mb-3 flex-wrap">
                     <span className="font-medium">{message.username}</span>
                     {isOP && (
                         <Badge className="text-xs font-medium bg-primary/10 text-primary border-primary/20">
@@ -136,7 +136,7 @@ export default function TicketDetailPage() {
                     </span>
                 </div>
                 <div className="prose prose-sm dark:prose-invert max-w-none text-muted-foreground">
-                    <p className="whitespace-pre-wrap leading-relaxed">{message.body}</p>
+                    <p className="whitespace-pre-wrap leading-relaxed [overflow-wrap:anywhere]">{message.body}</p>
                 </div>
             </div>
         </motion.div>
@@ -154,7 +154,7 @@ export default function TicketDetailPage() {
             </Link>
 
             {/* Header */}
-            <div className="bg-card border rounded-md p-8 shadow-sm">
+            <div className="bg-card border rounded-md p-4 sm:p-8 shadow-sm">
                 <div className="flex items-start justify-between gap-4 mb-6">
                     <div className="flex items-center gap-4 flex-1">
                         {!ticket.is_open ? (
@@ -230,7 +230,7 @@ export default function TicketDetailPage() {
 
             {/* Reply Form */}
             {ticket.is_open && (
-                <div className="bg-card border rounded-md p-8 shadow-sm">
+                <div className="bg-card border rounded-md p-4 sm:p-8 shadow-sm">
                     <h3 className="text-xl font-semibold mb-4 flex items-center gap-2">
                         <MessageSquare size={20} className="text-primary" />
                         {t('replyToTicket')}

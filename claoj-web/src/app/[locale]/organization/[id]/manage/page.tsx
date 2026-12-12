@@ -168,11 +168,11 @@ export default function OrganizationManagePage() {
             </div>
 
             {/* Tabs */}
-            <div className="flex gap-2 border-b">
+            <div className="flex gap-2 border-b overflow-x-auto no-scrollbar whitespace-nowrap">
                 <button
                     onClick={() => setActiveTab('requests')}
                     className={cn(
-                        "px-4 py-2 font-medium transition-colors border-b-2 flex items-center gap-2",
+                        "px-4 py-2 min-h-10 sm:min-h-0 shrink-0 font-medium transition-colors border-b-2 flex items-center gap-2",
                         activeTab === 'requests'
                             ? "border-primary text-primary"
                             : "border-transparent text-muted-foreground hover:text-foreground"
@@ -187,7 +187,7 @@ export default function OrganizationManagePage() {
                 <button
                     onClick={() => setActiveTab('members')}
                     className={cn(
-                        "px-4 py-2 font-medium transition-colors border-b-2 flex items-center gap-2",
+                        "px-4 py-2 min-h-10 sm:min-h-0 shrink-0 font-medium transition-colors border-b-2 flex items-center gap-2",
                         activeTab === 'members'
                             ? "border-primary text-primary"
                             : "border-transparent text-muted-foreground hover:text-foreground"
@@ -199,7 +199,7 @@ export default function OrganizationManagePage() {
                 <button
                     onClick={() => setActiveTab('edit')}
                     className={cn(
-                        "px-4 py-2 font-medium transition-colors border-b-2 flex items-center gap-2",
+                        "px-4 py-2 min-h-10 sm:min-h-0 shrink-0 font-medium transition-colors border-b-2 flex items-center gap-2",
                         activeTab === 'edit'
                             ? "border-primary text-primary"
                             : "border-transparent text-muted-foreground hover:text-foreground"

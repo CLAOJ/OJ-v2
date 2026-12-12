@@ -8,6 +8,7 @@ import { useAuth } from '@/components/providers/AuthProvider';
 import { adminBurstApi } from '@/lib/adminApi';
 import { cn } from '@/lib/utils';
 import { hasPerm } from '@/lib/permissions';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 import {
     LayoutDashboard,
     Users,
@@ -135,6 +136,16 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     const suggesterPage = suggester && pathname.startsWith('/admin/problems/') && pathname !== '/admin/problems/create';
     const allowed = isStaff || (problemSetter && onProblemPages) || suggesterPage || (contestEditor && onContestPages);
 
+    // On phones the drawer is the whole admin navigation, so it behaves like a
+    // dialog: named, closed by Escape, page scroll locked behind it, focus moved
+    // in on open and handed back to the toggle on close.
+    const drawerRef = useFocusTrap({
+        isActive: drawerOpen,
+        onEscape: () => setDrawerOpen(false),
+        lockBodyScroll: true,
+        restoreFocus: true,
+    });
+
     useEffect(() => {
         // Back links on the problem pages go to /admin/problems; send suggesters to their list instead.
         if (!loading && !allowed) router.push(suggester && onProblemPages ? '/problems/suggest' : '/');
@@ -169,7 +180,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             onClick={() => setDrawerOpen(false)}
             aria-current={activeHref === href ? 'page' : undefined}
             className={cn(
-                'flex items-center gap-2.5 px-2.5 py-1.5 rounded-md text-sm transition-colors',
+                // 40px touch target in the phone drawer; the desktop sidebar keeps
+                // its current density.
+                'flex min-h-10 lg:min-h-0 items-center gap-2.5 px-2.5 py-1.5 rounded-md text-sm transition-colors',
                 activeHref === href
                     ? 'bg-primary/10 text-primary font-semibold'
                     : 'text-muted-foreground hover:bg-muted hover:text-foreground'
@@ -214,7 +227,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 <Link
                     href="/"
                     onClick={() => setDrawerOpen(false)}
-                    className="mt-3 flex items-center gap-2 px-2.5 py-1.5 rounded-md text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+                    className="mt-3 flex min-h-10 lg:min-h-0 items-center gap-2 px-2.5 py-1.5 rounded-md text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
                 >
                     <ArrowLeft size={16} />
                     {t('layout.backToSite')}
@@ -234,13 +247,25 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
             {/* Mobile drawer */}
             {drawerOpen && (
-                <div className="lg:hidden fixed inset-0 z-40" role="dialog" aria-modal="true">
-                    <button
-                        aria-label={t('layout.closeMenu')}
+                <div
+                    ref={drawerRef}
+                    className="lg:hidden fixed inset-0 z-40"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label={t('layout.drawerTitle')}
+                >
+                    {/* Pointer-only backdrop, like the navbar drawer: a plain node keeps it
+                        out of the trap's focusable set, so the first focus stop is the
+                        first nav link. The keyboard paths are Escape and the toggle. */}
+                    <div
+                        aria-hidden="true"
                         className="absolute inset-0 bg-black/40"
                         onClick={() => setDrawerOpen(false)}
                     />
-                    <aside className="absolute left-0 top-16 bottom-0 w-72 max-w-[85vw] bg-card border-r overflow-y-auto shadow-xl">
+                    <aside
+                        id="admin-drawer"
+                        className="absolute left-0 top-14 bottom-0 w-72 max-w-[85vw] bg-card border-r overflow-y-auto shadow-xl"
+                    >
                         {sidebar}
                     </aside>
                 </div>
@@ -248,12 +273,13 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
             <div className="flex-1 min-w-0">
                 {/* Mobile section bar, sits under the site navbar */}
-                <div className="lg:hidden sticky top-16 z-30 flex items-center gap-2 h-12 px-4 border-b bg-card">
+                <div className="lg:hidden sticky top-14 z-30 flex items-center gap-2 h-12 px-4 border-b bg-card">
                     <button
                         onClick={() => setDrawerOpen(o => !o)}
                         aria-expanded={drawerOpen}
+                        aria-controls="admin-drawer"
                         aria-label={drawerOpen ? t('layout.closeMenu') : t('layout.openMenu')}
-                        className="p-1.5 -ml-1.5 rounded-md hover:bg-muted"
+                        className="flex min-h-10 min-w-10 -ml-1.5 items-center justify-center rounded-md hover:bg-muted"
                     >
                         {drawerOpen ? <X size={20} /> : <Menu size={20} />}
                     </button>

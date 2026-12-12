@@ -308,7 +308,7 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
                         <div className="flex items-center gap-2">
                             <button
                                 onClick={resetFilters}
-                                className="h-8 px-3 lg:px-4 rounded-md bg-muted/30 border hover:bg-muted font-medium text-xs whitespace-nowrap flex items-center gap-2 transition-colors"
+                                className="h-10 sm:h-8 px-3 lg:px-4 rounded-md bg-muted/30 border hover:bg-muted font-medium text-xs whitespace-nowrap flex items-center gap-2 transition-colors"
                             >
                                 <RefreshCw size={14} /> {t('resetFilters')}
                             </button>
@@ -317,7 +317,7 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
                                 type="button"
                                 onClick={() => setFiltersOpen(false)}
                                 aria-controls="problem-filters"
-                                className="lg:hidden h-8 px-3 rounded-md border bg-muted/30 hover:bg-muted font-medium text-xs flex items-center gap-1.5 transition-colors"
+                                className="lg:hidden h-10 sm:h-8 px-3 rounded-md border bg-muted/30 hover:bg-muted font-medium text-xs flex items-center gap-1.5 transition-colors"
                             >
                                 <X size={14} /> {tCommon('close')}
                             </button>
@@ -422,7 +422,7 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
 
                         {/* Editorial filter, and the types column toggle */}
                         <div className="flex flex-wrap items-center gap-x-6 gap-y-2 ml-1 min-h-10 lg:min-h-12 self-end">
-                            <label className="flex items-center gap-3 cursor-pointer">
+                            <label className="flex items-center gap-3 cursor-pointer min-h-11 sm:min-h-0">
                                 <input
                                     type="checkbox"
                                     className="h-4 w-4 accent-primary cursor-pointer"
@@ -431,7 +431,7 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
                                 />
                                 <span className="text-xs font-medium text-muted-foreground">{t('hasEditorial')}</span>
                             </label>
-                            <label className="flex items-center gap-3 cursor-pointer">
+                            <label className="flex items-center gap-3 cursor-pointer min-h-11 sm:min-h-0">
                                 <input
                                     type="checkbox"
                                     className="h-4 w-4 accent-primary cursor-pointer"
@@ -440,7 +440,7 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
                                 />
                                 <span className="text-xs font-medium text-muted-foreground">{t('showTypes')}</span>
                             </label>
-                            <label className="flex items-center gap-3 cursor-pointer">
+                            <label className="flex items-center gap-3 cursor-pointer min-h-11 sm:min-h-0">
                                 <input
                                     type="checkbox"
                                     className="h-4 w-4 accent-primary cursor-pointer"
@@ -466,7 +466,13 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
                                     step="1"
                                     value={pointsMax}
                                     onChange={(e) => setPointsMax(parseInt(e.target.value))}
-                                    className="w-full accent-primary h-1.5 bg-muted rounded-full cursor-pointer"
+                                    className={cn(
+                                        // Phones: a 40px tall box so the whole row is tappable,
+                                        // while the track pseudo-elements keep it as thin as today.
+                                        'w-full accent-primary cursor-pointer h-10 sm:h-1.5 sm:bg-muted sm:rounded-full',
+                                        '[&::-webkit-slider-runnable-track]:h-1.5 [&::-webkit-slider-runnable-track]:bg-muted [&::-webkit-slider-runnable-track]:rounded-full',
+                                        '[&::-moz-range-track]:h-1.5 [&::-moz-range-track]:bg-muted [&::-moz-range-track]:rounded-full',
+                                    )}
                                 />
                             </div>
                         </div>

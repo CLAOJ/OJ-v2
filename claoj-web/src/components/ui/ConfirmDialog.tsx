@@ -96,20 +96,25 @@ export function ConfirmDialog({
 
     return (
         <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-            <DialogContent className="sm:max-w-md">
-                <DialogHeader className="flex-col items-start gap-3 pr-10">
-                    <div className="flex items-center gap-3">
-                        <div className={cn(
-                            'p-2 rounded-full bg-muted',
-                            config.iconColor
-                        )}>
-                            <Icon size={20} />
-                        </div>
-                        <DialogTitle>{title}</DialogTitle>
+            {/* A direct child of the Dialog, so title + close stay pinned while
+                the body below them scrolls. */}
+            <DialogHeader className="flex-col items-start gap-3">
+                <div className="flex w-full items-center gap-3">
+                    <div className={cn(
+                        'p-2 rounded-full bg-muted',
+                        config.iconColor
+                    )}>
+                        <Icon size={20} />
                     </div>
-                    <DialogDescription className="mt-0 leading-relaxed">{description}</DialogDescription>
-                </DialogHeader>
+                    <DialogTitle>{title}</DialogTitle>
+                    {/* In the header, next to the title, so the close control
+                        stays where it is while a long body scrolls. */}
+                    <DialogClose className="ml-auto shrink-0" ariaLabel={t('close')} />
+                </div>
+                <DialogDescription className="mt-0 leading-relaxed">{description}</DialogDescription>
+            </DialogHeader>
 
+            <DialogContent className="sm:max-w-md">
                 {children && (
                     <div className="py-4">{children}</div>
                 )}
@@ -127,6 +132,7 @@ export function ConfirmDialog({
                             autoComplete="off"
                             spellCheck={false}
                             className="h-10 rounded-md border bg-background px-3 font-mono text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-destructive/40"
+                            data-dialog-initial-focus
                         />
                     </label>
                 )}
@@ -136,6 +142,10 @@ export function ConfirmDialog({
                         variant="outline"
                         onClick={onClose}
                         disabled={isLoading}
+                        // Without a phrase this is where focus lands on open, as it
+                        // was before the close control moved into the header; with a
+                        // phrase the phrase field takes it instead.
+                        data-dialog-initial-focus={confirmPhrase ? undefined : true}
                     >
                         {cancelText}
                     </Button>
@@ -150,11 +160,6 @@ export function ConfirmDialog({
                         {confirmText}
                     </Button>
                 </DialogFooter>
-
-                {/* Last in the DOM on purpose: the close button is positioned
-                    absolutely, and the focus trap focuses the first focusable
-                    element on open, which must stay the confirm-phrase field. */}
-                <DialogClose className="absolute right-2 top-2" ariaLabel={t('close')} />
             </DialogContent>
         </Dialog>
     );

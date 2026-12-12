@@ -64,14 +64,14 @@ export function AuthorsSection({
                 </div>
                 <div id="allowed-languages" className="grid grid-cols-2 md:grid-cols-3 gap-2" role="group" aria-labelledby="allowed-languages">
                     {languages?.data.map(lang => (
-                        <label key={lang.id} className="flex items-center gap-2 p-2 rounded-lg border cursor-pointer hover:bg-muted/30">
+                        <label key={lang.id} className="flex min-w-0 items-center gap-2 p-2 rounded-lg border cursor-pointer hover:bg-muted/30">
                             <input
                                 type="checkbox"
                                 checked={selectedLangs.includes(lang.id)}
                                 onChange={(e) => onLangToggle(lang.id, e.target.checked)}
                                 className="rounded"
                             />
-                            <span className="text-sm">{lang.name}</span>
+                            <span className="min-w-0 text-sm break-words">{lang.name}</span>
                         </label>
                     ))}
                 </div>

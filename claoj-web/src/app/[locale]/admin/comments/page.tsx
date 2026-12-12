@@ -418,7 +418,7 @@ export default function CommentAdminPage() {
                         </DialogDescription>
                     </DialogHeader>
                     <div className="space-y-4 py-4">
-                        <div className="grid grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <EntityPicker
                                 id="comment_author"
                                 label={t('comments.authorLabel')}

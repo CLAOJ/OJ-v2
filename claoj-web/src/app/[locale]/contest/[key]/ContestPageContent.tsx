@@ -321,7 +321,7 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                 </div>
 
                 {/* Navigation Tabs */}
-                <div className="px-4 md:px-6 border-t bg-muted/10">
+                <div className="relative px-4 md:px-6 border-t bg-muted/10">
                     <div className="flex gap-6 md:gap-10 overflow-x-auto no-scrollbar whitespace-nowrap">
                         {[
                             { id: 'dashboard', label: t('dashboard'), icon: LayoutDashboard, href: null },
@@ -347,6 +347,10 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                             </button>
                         ))}
                     </div>
+                    {/* Scroll cue: the strip overflows on phones (6 tabs), so the right
+                        edge fades below sm only. The fade is a sibling of the scrolling
+                        row so it stays pinned while the tabs slide under it. */}
+                    <div aria-hidden className="pointer-events-none hidden max-sm:block absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-muted/60 to-transparent" />
                 </div>
             </div>
 

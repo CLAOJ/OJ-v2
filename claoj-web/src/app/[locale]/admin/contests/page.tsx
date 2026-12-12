@@ -212,16 +212,18 @@ export default function AdminContestPage() {
                                                             setSelectedContest({ key: contest.key, name: contest.name });
                                                             setCloneModalOpen(true);
                                                         }}
-                                                        className="p-1.5 hover:bg-primary/10 text-primary rounded-lg transition-colors"
+                                                        className="p-1.5 min-h-10 min-w-10 sm:min-h-0 sm:min-w-0 max-sm:inline-flex max-sm:items-center max-sm:justify-center hover:bg-primary/10 text-primary rounded-lg transition-colors"
                                                         title={t('contests.cloneTitle')}
+                                                        aria-label={t('contests.cloneTitle')}
                                                     >
                                                         <CopyIcon size={16} />
                                                     </button>
                                                     <button
                                                         onClick={() => setDeleteTarget(contest.key)}
                                                         disabled={deleteMutation.isPending}
-                                                        className="p-1.5 hover:bg-destructive/10 text-destructive rounded-lg transition-colors"
+                                                        className="p-1.5 min-h-10 min-w-10 sm:min-h-0 sm:min-w-0 max-sm:inline-flex max-sm:items-center max-sm:justify-center hover:bg-destructive/10 text-destructive rounded-lg transition-colors"
                                                         title={t('contests.deleteTitle')}
+                                                        aria-label={t('contests.deleteTitle')}
                                                     >
                                                         <Trash2 size={16} />
                                                     </button>

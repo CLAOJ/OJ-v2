@@ -296,7 +296,7 @@ export default function LicenseAdminPage() {
                         </DialogDescription>
                     </DialogHeader>
                     <div className="grid gap-4 py-4">
-                        <div className="grid grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div className="grid gap-2">
                                 <Label htmlFor="key">{t('licenses.keyLabel')}</Label>
                                 <Input
@@ -318,7 +318,7 @@ export default function LicenseAdminPage() {
                             </div>
                         </div>
 
-                        <div className="grid grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div className="grid gap-2">
                                 <Label htmlFor="display">{t('licenses.displayLabel')}</Label>
                                 <Input

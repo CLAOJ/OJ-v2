@@ -308,7 +308,7 @@ export default function ContestCalendarPage() {
             <div className="flex items-center justify-between bg-card rounded-xl border p-4 shadow-sm">
                 <button
                     onClick={prevMonth}
-                    className="p-2 hover:bg-muted rounded-lg transition-colors"
+                    className="p-2 min-h-10 min-w-10 sm:min-h-0 sm:min-w-0 max-sm:grid max-sm:place-items-center hover:bg-muted rounded-lg transition-colors"
                     aria-label={t('previousMonth')}
                 >
                     <ChevronLeft size={24} />
@@ -320,7 +320,7 @@ export default function ContestCalendarPage() {
                     </h2>
                     <button
                         onClick={goToToday}
-                        className="px-4 py-2 text-sm font-medium bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors"
+                        className="px-4 py-2 min-h-10 sm:min-h-0 max-sm:flex max-sm:items-center max-sm:justify-center text-sm font-medium bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors"
                     >
                         {t('today')}
                     </button>
@@ -328,7 +328,7 @@ export default function ContestCalendarPage() {
 
                 <button
                     onClick={nextMonth}
-                    className="p-2 hover:bg-muted rounded-lg transition-colors"
+                    className="p-2 min-h-10 min-w-10 sm:min-h-0 sm:min-w-0 max-sm:grid max-sm:place-items-center hover:bg-muted rounded-lg transition-colors"
                     aria-label={t('nextMonth')}
                 >
                     <ChevronRight size={24} />

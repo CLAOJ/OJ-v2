@@ -51,6 +51,7 @@ import {
 import { cn, formatMemoryLimit, formatPts } from '@/lib/utils';
 import { useSearchParams } from 'next/navigation';
 import Comments from '@/components/common/Comments';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useRequireAuth } from '@/hooks/useRequireAuth';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { toast } from 'sonner';
@@ -87,8 +88,24 @@ const store = {
 // Which side columns are open on a wide screen, and the editor width once dragged.
 type Layout = { l: boolean; r: boolean; rw?: number };
 
-const rowCls = 'flex w-full items-center gap-2.5 -mx-2 px-2 py-1.5 rounded-md text-sm font-medium text-foreground hover:bg-primary/5 hover:text-primary transition-colors [&>svg]:text-muted-foreground hover:[&>svg]:text-primary';
-const ibCls = 'inline-grid place-items-center size-8 shrink-0 rounded-md text-muted-foreground hover:bg-muted hover:text-foreground transition-colors';
+// Sidebar rows and icon buttons are 40px on phones (a finger needs that much);
+// `sm:` puts back today's compact size. Every consumer is either the phone
+// sidebar or a lg-only rail/header control, so the wide layout is unchanged.
+const rowCls = 'flex w-full items-center gap-2.5 -mx-2 px-2 py-2.5 sm:py-1.5 rounded-md text-sm font-medium text-foreground hover:bg-primary/5 hover:text-primary transition-colors [&>svg]:text-muted-foreground hover:[&>svg]:text-primary';
+const ibCls = 'inline-grid place-items-center size-10 sm:size-8 shrink-0 rounded-md text-muted-foreground hover:bg-muted hover:text-foreground transition-colors';
+
+// The two-pane layout starts at 64rem; the phone tab strip and the panel
+// labelling below follow the same breakpoint.
+const WIDE_QUERY = '(min-width: 64rem)';
+
+// One colour per verdict state, so the details aside and the phone badge over
+// the statement can never disagree. `attempted` is raw amber, not the `warning`
+// token: `text-warning` in light mode (#ffa000) is 1.9:1 on its own /10 tint,
+// amber-700 is 4.7:1, and the amber-400 dark pair is 8:1.
+const verdictBox = (solved: boolean, attempted: boolean) =>
+    solved ? 'bg-success/10 border-success/30' : attempted ? 'bg-warning/10 border-warning/30' : 'bg-card';
+const verdictText = (solved: boolean, attempted: boolean) =>
+    solved ? 'text-success' : attempted ? 'text-amber-700 dark:text-amber-400' : 'text-muted-foreground';
 
 function Section({ label, children }: { label?: string; children: ReactNode }) {
     return (
@@ -170,7 +187,9 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
     // keep the editor beside the statement: no Code tab, no scrolling.
     const tabKey = `claoj-problem-tab:${code}`;
     const scrollMemo = useRef<Record<string, number>>({});
-    const isPhoneLayout = () => !window.matchMedia('(min-width: 64rem)').matches;
+    // null on the server and during hydration, which render the wide markup.
+    const isWide = useMediaQuery(WIDE_QUERY);
+    const isPhoneLayout = () => !window.matchMedia(WIDE_QUERY).matches;
     const setTab = (next: 'problem' | 'code' | 'comments') => {
         if (next === tab) return;
         if (!isPhoneLayout()) {
@@ -461,7 +480,7 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
         <button
             onClick={handleSubmitClick}
             disabled={isSubmitting}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-medium transition-all disabled:opacity-50"
+            className="flex min-h-10 sm:min-h-0 items-center gap-2 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-medium transition-all disabled:opacity-50"
         >
             {isSubmitting ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
             {t('submit')}
@@ -478,7 +497,9 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                 !dragging && 'lg:transition-[grid-template-columns] lg:duration-200 motion-reduce:transition-none'
             )}
         >
-            {/* Phones: statement, editor and comments are tabs pinned under the navbar. */}
+            {/* Phones: statement, editor and comments are tabs pinned under the navbar.
+                The tab ids are `m-tab-*` and the desktop ones `tab-*`, so a panel can be
+                labelled by whichever strip is actually on screen (see below). */}
             <div className="order-first lg:hidden sticky top-14 z-30 -mx-4 border-b bg-background/95 px-4 py-2 backdrop-blur">
                 <div role="tablist" aria-label={problem.code} className="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1">
                     {(['problem', 'code', 'comments'] as const).map(id => (
@@ -486,10 +507,12 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                             key={id}
                             type="button"
                             role="tab"
+                            id={`m-tab-${id}`}
                             aria-selected={tab === id}
+                            aria-controls={`panel-${id}`}
                             onClick={() => setTab(id)}
                             className={cn(
-                                'flex h-9 items-center justify-center gap-1.5 rounded-md text-sm font-medium transition-colors',
+                                'flex h-11 sm:h-9 items-center justify-center gap-1.5 rounded-md text-sm font-medium transition-colors',
                                 tab === id ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground'
                             )}
                         >
@@ -511,15 +534,13 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                 <div className={cn(
                     'min-h-0 overflow-auto rounded-md border shadow-sm lg:min-w-[256px]',
                     !layout.l && 'lg:hidden',
-                    problem.is_solved ? 'bg-success/10 border-success/30' :
-                        problem.is_attempted ? 'bg-warning/10 border-warning/30' : 'bg-card'
+                    verdictBox(problem.is_solved, problem.is_attempted)
                 )}>
                     <div className="flex items-start justify-between gap-2 border-b py-3 pl-4 pr-2">
                         <div>
                             <p className={cn(
                                 'text-xs font-semibold',
-                                problem.is_solved ? 'text-success' :
-                                    problem.is_attempted ? 'text-amber-700 dark:text-amber-400' : 'text-muted-foreground'
+                                verdictText(problem.is_solved, problem.is_attempted)
                             )}>{statusLabel}</p>
                             <h2 className="mt-0.5 text-xl font-semibold tracking-tight">{problem.code}</h2>
                             <span className="font-mono text-xs text-muted-foreground">{t('idLabel', { id: String(problem.id) })}</span>
@@ -547,7 +568,7 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                                     onClick={() => setPointsShown(shown => !shown)}
                                     aria-pressed={pointsShown}
                                     title={pointsShown ? t('hidePoints') : t('showPoints')}
-                                    className="inline-flex items-center gap-1.5 rounded px-1 -mx-1 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                    className="inline-flex min-h-10 sm:min-h-0 items-center gap-1.5 rounded px-2 sm:px-1 -mx-1 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                 >
                                     {pointsShown ? formatPts(problem.points) : (
                                         <span className="inline-flex items-center gap-1 text-[13px] font-normal text-muted-foreground"><Eye size={14} />{t('reveal')}</span>
@@ -729,7 +750,7 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                         </button>
                     </div>
 
-                    <div id="panel-problem" role="tabpanel" aria-labelledby="tab-problem" hidden={tab === 'comments'} className="space-y-4">
+                    <div id="panel-problem" role="tabpanel" aria-labelledby={isWide === false ? 'm-tab-problem' : 'tab-problem'} hidden={tab === 'comments'} className="space-y-4">
                         <header className="space-y-2 max-lg:pt-3">
                             <h1 className="text-2xl sm:text-3xl lg:text-4xl font-semibold tracking-tight leading-tight text-balance">
                                 {problem.name}
@@ -740,7 +761,8 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                                 {(problem.is_solved || problem.is_attempted) && (
                                     <Badge variant="outline" className={cn(
                                         'lg:hidden gap-1 font-medium',
-                                        problem.is_solved ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : 'border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400'
+                                        verdictBox(problem.is_solved, problem.is_attempted),
+                                        verdictText(problem.is_solved, problem.is_attempted)
                                     )}>
                                         {problem.is_solved && <Check size={12} />}{statusLabel}
                                     </Badge>
@@ -774,7 +796,7 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                         {problem.pdf_url && <PdfStatementViewer code={code} />}
 
                         {clarCount > 0 && (
-                            <section id="clarifications" className="space-y-4 scroll-mt-32">
+                            <section id="clarifications" className="space-y-4 scroll-mt-36">
                                 <h2 className="text-lg lg:text-2xl font-semibold flex items-center gap-2">
                                     <MessageSquare className="size-5 lg:size-6" />
                                     {t('problemClarifications')}
@@ -803,7 +825,7 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                         </button>
                     </div>
 
-                    <div id="panel-comments" role="tabpanel" aria-labelledby="tab-comments" hidden={tab !== 'comments'} className="max-lg:pt-3">
+                    <div id="panel-comments" role="tabpanel" aria-labelledby={isWide === false ? 'm-tab-comments' : 'tab-comments'} hidden={tab !== 'comments'} className="max-lg:pt-3">
                         <Comments page={`p:${problem.code}`} problemName={problem.name} contextType="problem" />
                     </div>
                 </div>
@@ -831,14 +853,22 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                 )} />
             </div>
 
-            {/* Right: editor. Folds to a rail whose button reopens it (no submit there). */}
+            {/* Right: editor. Folds to a rail whose button reopens it (no submit there).
+                On phones it is also the panel the Code tab controls, so it carries the
+                id the tab points at and is labelled by it; the wide layout keeps the
+                plain `aria-label`. */}
             <section
                 data-pw-right
-                aria-label={t('layout.editor')}
+                id="panel-code"
+                role={isWide === false ? 'tabpanel' : undefined}
+                aria-labelledby={isWide === false ? 'm-tab-code' : undefined}
+                // Only when nothing labels it: aria-labelledby wins over aria-label.
+                aria-label={isWide === false ? undefined : t('layout.editor')}
                 className={cn(
                     'order-2 lg:order-none min-w-0 flex flex-col lg:sticky lg:top-20',
-                    // A phone's Code tab fills the screen under the navbar and the tab row.
-                    'h-[calc(100dvh-9.5rem)] min-h-[360px] lg:h-[calc(100vh-96px)] lg:min-h-[460px]',
+                    // A phone's Code tab fills the screen under the navbar and the tab row
+                    // (the row is 44px on phones, hence 10rem not 9.5rem).
+                    'h-[calc(100dvh-10rem)] min-h-[360px] lg:h-[calc(100vh-96px)] lg:min-h-[460px]',
                     !layout.r && 'lg:h-auto lg:min-h-0',
                     tab !== 'code' && 'max-lg:hidden'
                 )}
@@ -857,7 +887,7 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                         />
                     )}
                     <div className="bg-card border rounded-md shadow-sm">
-                        <div className="flex justify-between items-center gap-2 p-1.5 lg:p-2">
+                        <div className="flex flex-wrap sm:flex-nowrap justify-between items-center gap-2 p-1.5 lg:p-2">
                             <div className="flex min-w-0 items-center gap-2 lg:pl-2">
                                 <Code2 size={16} className="hidden lg:block text-muted-foreground" />
                                 {/* Phones get the system picker: big rows, no tiny popover. */}
@@ -865,7 +895,7 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                                     value={language}
                                     onChange={(e) => pickLanguage(e.target.value)}
                                     aria-label={t('layout.language')}
-                                    className="lg:hidden h-9 min-w-0 max-w-[12rem] rounded-md border bg-background px-2 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                    className="lg:hidden h-11 sm:h-9 min-w-0 max-w-[12rem] rounded-md border bg-background px-2 text-base sm:text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                 >
                                     {problem.languages.map(l => (
                                         <option key={l.key} value={l.key}>{l.name}</option>
@@ -927,7 +957,7 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                                         disabled={isReadingFile}
                                         aria-label={t('loadFromFile')}
                                         title={t('loadFromFileHint', { size: MAX_TEXT_SOURCE_BYTES / 1024 })}
-                                        className={cn(ibCls, 'lg:hidden size-9 disabled:opacity-50')}
+                                        className={cn(ibCls, 'lg:hidden size-10 sm:size-9 disabled:opacity-50')}
                                     >
                                         {isReadingFile ? <Loader2 size={16} className="animate-spin" /> : <Upload size={16} />}
                                     </button>

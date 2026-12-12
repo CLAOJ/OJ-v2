@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect } from '@jest/globals';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 
@@ -32,12 +32,65 @@ describe('ConfirmDialog', () => {
         expect(panel).toHaveClass('sm:max-w-md');
     });
 
-    it('closes through the cancel handler from the corner close button', () => {
+    it('closes through the cancel handler from the header close button', () => {
         const onClose = jest.fn();
         renderOpen(onClose);
 
-        fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+        const close = screen.getByRole('button', { name: 'Close' });
+        // The close control sits in the header, next to the title, so it stays
+        // put while a long body scrolls.
+        expect(close.parentElement).toContainElement(screen.getByText('Delete User'));
+
+        fireEvent.click(close);
 
         expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it('starts on Cancel when no phrase is required', async () => {
+        renderOpen();
+
+        await waitFor(() =>
+            expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancel' }))
+        );
+    });
+});
+
+describe('ConfirmDialog keyboard focus', () => {
+    const renderWithPhrase = () =>
+        render(
+            <ConfirmDialog
+                isOpen
+                onClose={() => {}}
+                onConfirm={() => {}}
+                title="Delete User"
+                description="Are you sure?"
+                confirmPhrase="dct05"
+            />
+        );
+
+    it('starts on the phrase field and keeps every control in the Tab cycle', async () => {
+        renderWithPhrase();
+
+        const phrase = screen.getByRole('textbox');
+        const close = screen.getByRole('button', { name: 'Close' });
+        const confirm = screen.getByRole('button', { name: 'Confirm' });
+
+        // The close button is the first focusable now, but the phrase field must
+        // still get focus on open.
+        await waitFor(() => expect(document.activeElement).toBe(phrase));
+
+        // The confirm button only becomes focusable once the phrase matches.
+        fireEvent.change(phrase, { target: { value: 'dct05' } });
+
+        // Tab from the last control wraps to the first focusable element: the
+        // close button, not past it.
+        confirm.focus();
+        fireEvent.keyDown(confirm, { key: 'Tab' });
+        expect(document.activeElement).toBe(close);
+
+        // Shift+Tab from that first element wraps to the last control instead of
+        // escaping the modal.
+        fireEvent.keyDown(close, { key: 'Tab', shiftKey: true });
+        expect(document.activeElement).toBe(confirm);
     });
 });

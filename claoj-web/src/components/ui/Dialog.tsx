@@ -48,13 +48,21 @@ export function Dialog({ open, onOpenChange, children, className }: DialogProps)
     // else is the modal body.
     const all = React.Children.toArray(children);
     const triggers = all.filter((c) => React.isValidElement(c) && c.type === DialogTrigger);
-    const body = all.filter((c) => !(React.isValidElement(c) && c.type === DialogTrigger));
+    const rest = all.filter((c) => !(React.isValidElement(c) && c.type === DialogTrigger));
     // Callers size the dialog on DialogContent (`max-w-2xl`, `sm:max-w-md`);
     // the width limit has to sit on the panel, which is what the user sees.
-    const contentWidth = body.flatMap((c) =>
+    const contentWidth = rest.flatMap((c) =>
         React.isValidElement<{ className?: string }>(c) && c.type === DialogContent
             ? (c.props.className ?? '').split(/\s+/).filter((k) => /^(\w+:)?max-w-/.test(k))
             : []);
+
+    // The panel is a bounded flex column: a DialogHeader handed to <Dialog>
+    // directly stays pinned, and everything else (content, footer, and any
+    // wrapper a caller puts around them) scrolls below it. A header a caller
+    // nests inside its own content keeps scrolling with it, as before.
+    const isHeader = (c: React.ReactNode) => React.isValidElement(c) && c.type === DialogHeader;
+    const pinned = rest.filter(isHeader);
+    const scrollable = rest.filter((c) => !isHeader(c));
 
     return (
         <DialogContext.Provider value={{ open, onOpenChange, titleId, descriptionId, setTitleId, setDescriptionId }}>
@@ -83,13 +91,31 @@ export function Dialog({ open, onOpenChange, children, className }: DialogProps)
                             exit={{ opacity: 0 }}
                             transition={{ duration: reduceMotion ? 0 : 0.2 }}
                             className={cn(
-                                "fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[90vw] max-w-lg -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-lg bg-popover p-6 shadow-lg outline-none",
+                                "fixed left-1/2 top-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[90vw] max-w-lg -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-lg bg-popover p-4 shadow-lg outline-none sm:p-6",
                                 contentWidth,
                                 className
                             )}
                             onClick={(e) => e.stopPropagation()}
                         >
-                            {body}
+                            {pinned.map((h) =>
+                                // Pinned headers sit in a flex column, where margins do
+                                // not collapse: their `mb-4` would stack on top of the
+                                // body's `mt-4`. Headers nested in a caller's content
+                                // keep their own spacing.
+                                React.isValidElement<{ className?: string }>(h)
+                                    ? React.cloneElement(h, { className: cn(h.props.className, 'mb-0') })
+                                    : h
+                            )}
+                            {scrollable.length > 0 && (
+                                // `-mx-1 px-1` / `-mb-1 pb-1`: `overflow-y-auto` also
+                                // scrolls in x, so the scroller would cut the 4px focus
+                                // rings that stick out of every control. The negative
+                                // margins eat the padding again, so the layout is the
+                                // same as without them.
+                                <div data-dialog-body className="-mx-1 -mb-1 min-h-0 flex-1 overflow-y-auto px-1 pb-1">
+                                    {scrollable}
+                                </div>
+                            )}
                         </motion.div>
                     </>
                 )}
@@ -104,7 +130,8 @@ interface DialogHeaderProps {
 }
 
 export function DialogHeader({ children, className }: DialogHeaderProps) {
-    return <div className={cn("flex items-center justify-between mb-4", className)}>{children}</div>;
+    // `shrink-0` keeps the header at its own height when the panel is capped.
+    return <div className={cn("flex shrink-0 items-center justify-between mb-4", className)}>{children}</div>;
 }
 
 interface DialogTitleProps {

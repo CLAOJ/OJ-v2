@@ -1,0 +1,110 @@
+import { createElement } from 'react';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import AdminLayout from '@/app/[locale]/admin/AdminShell';
+
+// Resolve keys from the real en.json, so the tests check the words staff see.
+jest.mock('next-intl', () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- JSON, loaded lazily inside the mock factory
+    const messages = require('../../src/i18n/en.json');
+    const get = (path: string): string | undefined => {
+        let node: any = messages;
+        for (const k of path.split('.')) node = node?.[k];
+        return typeof node === 'string' ? node : undefined;
+    };
+    const useTranslations = (ns?: string) => {
+        const full = (key: string) => (ns ? `${ns}.${key}` : key);
+        const t = (key: string, values?: Record<string, string | number>) => {
+            const s = get(full(key)) ?? full(key);
+            return values ? s.replace(/\{(\w+)\}/g, (_, k) => String(values[k] ?? `{${k}}`)) : s;
+        };
+        t.has = (key: string) => get(full(key)) !== undefined;
+        return t;
+    };
+    return {
+        useTranslations,
+        useLocale: () => 'en',
+        NextIntlClientProvider: ({ children }: any) => children,
+    };
+});
+
+jest.mock('@/navigation', () => ({
+    Link: ({ href, children, ...rest }: any) => createElement('a', { href, ...rest }, children),
+    usePathname: () => '/admin',
+    useRouter: () => ({ push: jest.fn(), replace: jest.fn(), prefetch: jest.fn() }),
+}));
+
+// The real provider talks to /auth/me; the shell only needs an allowed session.
+// No permissions, so the burst-flags query stays disabled and no API is called.
+jest.mock('@/components/providers/AuthProvider', () => ({
+    useAuth: () => ({
+        user: { id: 1, username: 'alice', is_admin: true, is_staff: true, is_superuser: false },
+        loading: false,
+    }),
+}));
+
+function renderShell() {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    return render(<AdminLayout><div>admin body</div></AdminLayout>, {
+        wrapper: ({ children }: { children: React.ReactNode }) => (
+            <QueryClientProvider client={client}>{children}</QueryClientProvider>
+        ),
+    });
+}
+
+describe('AdminLayout drawer (phones)', () => {
+    beforeEach(() => {
+        document.body.style.overflow = '';
+    });
+
+    it('closes on Escape and returns focus to the toggle', async () => {
+        renderShell();
+        const toggle = screen.getByLabelText('Open admin menu');
+        // The user is on the toggle when they open the drawer; the trap records
+        // it so it can hand focus back on close.
+        toggle.focus();
+
+        await userEvent.click(toggle);
+
+        const dialog = screen.getByRole('dialog');
+        expect(dialog).toHaveAccessibleName('Admin menu');
+        expect(document.body.style.overflow).toBe('hidden');
+
+        // Focus moves into the drawer once the DOM has settled: the first stop is
+        // the first nav link inside the panel, not the backdrop.
+        await waitFor(() => expect(document.activeElement).toBe(dialog.querySelector('a')));
+        expect(document.getElementById('admin-drawer')!.contains(document.activeElement)).toBe(true);
+
+        // Shift+Tab from the first link wraps to the last one, not onto the backdrop.
+        await userEvent.keyboard('{Shift>}{Tab}{/Shift}');
+        const links = [...document.getElementById('admin-drawer')!.querySelectorAll('a')];
+        expect(document.activeElement).toBe(links[links.length - 1]);
+
+        await userEvent.keyboard('{Escape}');
+
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+        expect(toggle).toHaveFocus();
+        expect(document.body.style.overflow).toBe('');
+    });
+
+    it('sits under the phone navbar and gives 40px touch targets', async () => {
+        renderShell();
+
+        const toggle = screen.getByLabelText('Open admin menu');
+        // Navbar is h-14 on phones: both the drawer and the sticky section bar
+        // must start at 3.5rem, and the toggle must be >=40px.
+        expect(toggle.parentElement!.className).toContain('top-14');
+        expect(toggle.className).toContain('min-h-10');
+        expect(toggle.className).toContain('min-w-10');
+        // The desktop sidebar keeps its 4rem offset.
+        expect(screen.getByRole('navigation', { name: 'Admin Panel' }).parentElement!.className)
+            .toContain('top-16');
+
+        await userEvent.click(toggle);
+
+        const drawer = document.getElementById('admin-drawer')!;
+        expect(drawer.className).toContain('top-14');
+        expect(drawer.querySelector('a')!.className).toContain('min-h-10');
+    });
+});

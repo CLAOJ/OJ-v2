@@ -27,10 +27,10 @@ const COLORS: Record<'dark' | 'light', Record<TokenKind, string>> = {
 };
 
 // Both layers must lay text out identically or the caret drifts off the glyphs.
+// Font size and line height live in TEXT_CLS instead of here, so the textarea,
+// the highlight layer and the gutter can only ever share one set of metrics.
 const TEXT: CSSProperties = {
     fontFamily: 'var(--font-mono)',
-    fontSize: 14,
-    lineHeight: '21px',
     tabSize: 4,
     letterSpacing: 'normal',
     fontVariantLigatures: 'none',
@@ -39,6 +39,11 @@ const TEXT: CSSProperties = {
     wordBreak: 'normal',
     padding: '12px 16px 12px 8px',
 };
+
+// 16px/24px on phones — below 16px the browser zooms the page when the caret
+// enters the textarea — and Monaco's 14px/21px from `sm` up, the same metrics
+// the desktop editor uses.
+const TEXT_CLS = 'text-base leading-6 sm:text-[14px] sm:leading-[21px]';
 
 const KEYS: { label: string; text: string; aria?: string }[] = [
     { label: '⇥', text: INDENT, aria: 'Tab' },
@@ -162,28 +167,29 @@ export default function PhoneCodeEditor({ value, onChange, language = 'CPP17' }:
 
     // The symbol row must not take focus, or the keyboard would close.
     const keep = (e: React.PointerEvent | React.MouseEvent) => e.preventDefault();
-    const keyCls = 'inline-grid h-9 min-w-9 shrink-0 place-items-center rounded-md px-2 font-mono text-[15px] font-medium active:bg-primary active:text-primary-foreground';
+    const keyCls = 'inline-grid h-10 min-w-10 shrink-0 place-items-center rounded-md px-2 font-mono text-[15px] font-medium active:bg-primary active:text-primary-foreground sm:h-9 sm:min-w-9';
 
     // A trailing newline has no line box of its own in a <pre>; the space
     // gives it one so the last empty line is as tall as the textarea's.
     const tail = value === '' || value.endsWith('\n') ? ' ' : '';
 
     return (
-        <div className={cn('relative h-full', dark ? 'bg-[#1e1e1e] text-[#d4d4d4]' : 'bg-white text-[#1f1f1f]')}>
+        <div className={cn('relative h-full', dark ? 'bg-code-bg text-[#d4d4d4]' : 'bg-white text-[#1f1f1f]')}>
             <div className="h-full overflow-auto overscroll-contain">
                 <div className="relative flex min-h-full w-max min-w-full">
                     <div
                         aria-hidden
                         className={cn(
                             'sticky left-0 z-10 shrink-0 select-none text-right',
-                            dark ? 'bg-[#1e1e1e] text-[#6e7681]' : 'bg-white text-[#9aa4ad]'
+                            TEXT_CLS,
+                            dark ? 'bg-code-bg text-[#6e7681]' : 'bg-white text-[#9aa4ad]'
                         )}
                         style={{ ...TEXT, padding: '12px 4px 12px 10px', minWidth: `${String(lineCount).length + 2}ch` }}
                     >
                         {Array.from({ length: lineCount }, (_, i) => i + 1).join('\n')}
                     </div>
                     <div className="relative grow">
-                        <pre aria-hidden className="m-0 min-h-full bg-transparent" style={TEXT}>
+                        <pre aria-hidden className={cn('m-0 min-h-full bg-transparent', TEXT_CLS)} style={TEXT}>
                             {tokens.map((tok, i) => tok.kind
                                 ? <span key={i} style={{ color: palette[tok.kind], fontStyle: tok.kind === 'com' ? 'italic' : undefined }}>{tok.text}</span>
                                 : tok.text)}
@@ -205,6 +211,7 @@ export default function PhoneCodeEditor({ value, onChange, language = 'CPP17' }:
                             aria-label={t('label')}
                             className={cn(
                                 'absolute inset-0 h-full w-full resize-none overflow-hidden border-0 bg-transparent text-transparent outline-none',
+                                TEXT_CLS,
                                 dark ? 'caret-white selection:bg-[#264f78]' : 'caret-black selection:bg-[#add6ff]'
                             )}
                             style={{ ...TEXT, WebkitTextFillColor: 'transparent' }}
@@ -214,29 +221,34 @@ export default function PhoneCodeEditor({ value, onChange, language = 'CPP17' }:
             </div>
 
             {focused && (
-                <div
-                    role="toolbar"
-                    aria-label={t('symbols')}
-                    onPointerDown={keep}
-                    onMouseDown={keep}
-                    className="fixed inset-x-0 z-[60] flex items-center gap-0.5 overflow-x-auto border-t bg-card px-1 py-1 text-foreground shadow-[0_-2px_8px_rgb(0_0_0/0.15)] [scrollbar-width:none]"
-                    style={{ bottom: inset }}
-                >
-                    <button type="button" className={keyCls} aria-label={t('undo')} onClick={() => { ta.current?.focus(); document.execCommand('undo'); }}>
-                        <Undo2 size={16} />
-                    </button>
-                    <button type="button" className={keyCls} aria-label={t('left')} onClick={() => moveCaret(-1)}>
-                        <ChevronLeft size={18} />
-                    </button>
-                    <button type="button" className={keyCls} aria-label={t('right')} onClick={() => moveCaret(1)}>
-                        <ChevronRight size={18} />
-                    </button>
-                    <span className="mx-0.5 h-5 w-px shrink-0 bg-border" />
-                    {KEYS.map(k => (
-                        <button key={k.label} type="button" className={keyCls} aria-label={k.aria} onClick={() => typeSymbol(k.text)}>
-                            {k.label}
+                // The fade sits outside the scroll row, so it stays pinned to the
+                // right edge while the keys slide under it: the visible cue that
+                // the row carries more keys off-screen.
+                <div className="fixed inset-x-0 z-[60] border-t bg-card px-1 py-1 text-foreground shadow-[0_-2px_8px_rgb(0_0_0/0.15)]" style={{ bottom: inset }}>
+                    <div
+                        role="toolbar"
+                        aria-label={t('symbols')}
+                        onPointerDown={keep}
+                        onMouseDown={keep}
+                        className="flex items-center gap-1 overflow-x-auto [scrollbar-width:none] sm:gap-0.5"
+                    >
+                        <button type="button" className={keyCls} aria-label={t('undo')} onClick={() => { ta.current?.focus(); document.execCommand('undo'); }}>
+                            <Undo2 size={16} />
                         </button>
-                    ))}
+                        <button type="button" className={keyCls} aria-label={t('left')} onClick={() => moveCaret(-1)}>
+                            <ChevronLeft size={18} />
+                        </button>
+                        <button type="button" className={keyCls} aria-label={t('right')} onClick={() => moveCaret(1)}>
+                            <ChevronRight size={18} />
+                        </button>
+                        <span className="mx-0.5 h-5 w-px shrink-0 bg-border" />
+                        {KEYS.map(k => (
+                            <button key={k.label} type="button" className={keyCls} aria-label={k.aria} onClick={() => typeSymbol(k.text)}>
+                                {k.label}
+                            </button>
+                        ))}
+                    </div>
+                    <div aria-hidden className="pointer-events-none absolute inset-y-0 right-0 w-6 bg-gradient-to-l from-card to-transparent" />
                 </div>
             )}
         </div>

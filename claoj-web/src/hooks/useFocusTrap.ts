@@ -58,10 +58,18 @@ export function useFocusTrap({
         if (!container) return;
 
         const focusables = () => container.querySelectorAll<HTMLElement>(FOCUSABLE);
+        // Where focus lands once on open. A dialog whose first element is its
+        // close button (a header close control, for instance) can ask for a
+        // different field to start on; the Tab cycle below still uses the DOM
+        // ends, so every control stays reachable and nothing escapes the modal.
+        const initialFocus = () => {
+            const els = Array.from(focusables());
+            return els.find((el) => el.hasAttribute('data-dialog-initial-focus')) ?? els[0];
+        };
 
         // Focus the first element once the DOM has settled
         const focusTimeout = setTimeout(() => {
-            const first = focusables()[0];
+            const first = initialFocus();
             (first ?? container).focus();
         }, 0);
 

@@ -188,7 +188,7 @@ export default function LanguageAdminPage() {
 
     const renderFormFields = () => (
         <div className="grid gap-4 py-4">
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="grid gap-2">
                     <Label htmlFor="key">{t('languages.keyLabel')}</Label>
                     <Input
@@ -210,7 +210,7 @@ export default function LanguageAdminPage() {
                 </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="grid gap-2">
                     <Label htmlFor="short_name">{t('languages.shortNameLabel')}</Label>
                     <Input
@@ -231,7 +231,7 @@ export default function LanguageAdminPage() {
                 </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="grid gap-2">
                     <Label htmlFor="ace">{t('languages.aceLabel')}</Label>
                     <Input
