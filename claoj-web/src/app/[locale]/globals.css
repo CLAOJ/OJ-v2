@@ -374,6 +374,31 @@
   content: none;
 }
 
+/* A statement table or a display equation can be wider than a phone screen.
+   Give them their own scroll box instead of pushing the whole page sideways
+   (the container has no overflow rule of its own, so they used to escape it). */
+.prose table,
+.prose .katex-display {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+/* Print snapshots whatever is laid out: an overflow box paints only its visible
+   window, so a wide table would be clipped to the column. Hand them back to the
+   paper width on /problem/[code]/print. */
+@media print {
+  .prose table {
+    display: table;
+  }
+
+  .prose table,
+  .prose .katex-display {
+    max-width: none;
+    overflow: visible;
+  }
+}
+
 /* The problem page is a full-width workspace: drop the site container there. */
 main:has([data-problem-workspace]) {
   max-width: none;

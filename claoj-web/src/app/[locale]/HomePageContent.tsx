@@ -651,7 +651,7 @@ function OngoingContestsCard({ contests, now }: { contests: Contest[]; now: dayj
                                 countdown: getTimeRemaining(contest.end_time),
                                 // The countdown is in the SSR HTML too; its server
                                 // value is already a second stale.
-                                highlight: (chunks) => <span className="text-yellow-400 font-mono" suppressHydrationWarning>{chunks}</span>
+                                highlight: (chunks) => <span className="text-warning font-mono" suppressHydrationWarning>{chunks}</span>
                             })}
                         </div>
                     </div>
