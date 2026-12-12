@@ -166,7 +166,9 @@ describe('Dialog layout classes', () => {
         expect(body).toContainElement(screen.getByText('scrolls'));
         expect(body).toContainElement(screen.getByRole('button', { name: 'Action' }));
         expect(body).not.toContainElement(screen.getByText('Pinned'));
-        expect(screen.getByText('Pinned').parentElement).toHaveClass('shrink-0');
+        // Pinned header: shrink-0 keeps its height, mb-0 keeps the old 16px gap
+        // to the body (flex columns do not collapse margins).
+        expect(screen.getByText('Pinned').parentElement).toHaveClass('shrink-0', 'mb-0');
     });
 
     it('has a 40px close button', () => {

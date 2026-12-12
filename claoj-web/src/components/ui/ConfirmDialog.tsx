@@ -96,23 +96,25 @@ export function ConfirmDialog({
 
     return (
         <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-            <DialogContent className="sm:max-w-md">
-                <DialogHeader className="flex-col items-start gap-3">
-                    <div className="flex w-full items-center gap-3">
-                        <div className={cn(
-                            'p-2 rounded-full bg-muted',
-                            config.iconColor
-                        )}>
-                            <Icon size={20} />
-                        </div>
-                        <DialogTitle>{title}</DialogTitle>
-                        {/* In the header, next to the title, so the close control
-                            stays where it is while a long body scrolls. */}
-                        <DialogClose className="ml-auto shrink-0" ariaLabel={t('close')} />
+            {/* A direct child of the Dialog, so title + close stay pinned while
+                the body below them scrolls. */}
+            <DialogHeader className="flex-col items-start gap-3">
+                <div className="flex w-full items-center gap-3">
+                    <div className={cn(
+                        'p-2 rounded-full bg-muted',
+                        config.iconColor
+                    )}>
+                        <Icon size={20} />
                     </div>
-                    <DialogDescription className="mt-0 leading-relaxed">{description}</DialogDescription>
-                </DialogHeader>
+                    <DialogTitle>{title}</DialogTitle>
+                    {/* In the header, next to the title, so the close control
+                        stays where it is while a long body scrolls. */}
+                    <DialogClose className="ml-auto shrink-0" ariaLabel={t('close')} />
+                </div>
+                <DialogDescription className="mt-0 leading-relaxed">{description}</DialogDescription>
+            </DialogHeader>
 
+            <DialogContent className="sm:max-w-md">
                 {children && (
                     <div className="py-4">{children}</div>
                 )}

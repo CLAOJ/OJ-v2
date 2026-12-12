@@ -97,7 +97,15 @@ export function Dialog({ open, onOpenChange, children, className }: DialogProps)
                             )}
                             onClick={(e) => e.stopPropagation()}
                         >
-                            {pinned}
+                            {pinned.map((h) =>
+                                // Pinned headers sit in a flex column, where margins do
+                                // not collapse: their `mb-4` would stack on top of the
+                                // body's `mt-4`. Headers nested in a caller's content
+                                // keep their own spacing.
+                                React.isValidElement<{ className?: string }>(h)
+                                    ? React.cloneElement(h, { className: cn(h.props.className, 'mb-0') })
+                                    : h
+                            )}
                             {scrollable.length > 0 && (
                                 <div data-dialog-body className="min-h-0 flex-1 overflow-y-auto">
                                     {scrollable}
