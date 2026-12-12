@@ -1,5 +1,5 @@
 import { createElement } from 'react';
-import { render, screen, fireEvent, act } from '@testing-library/react';
+import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import LanguagesPage from '@/app/[locale]/admin/languages/page';
 import LicensesPage from '@/app/[locale]/admin/licenses/page';
@@ -245,6 +245,44 @@ describe('admin search boxes', () => {
         expect(screen.getByPlaceholderText('Add internal notes (only visible to staff)...'))
             .toHaveValue('draft the admin is typing');
         expect(ticketApi.updateNotes).not.toHaveBeenCalled();
+    });
+
+    it('does not write back an untouched draft that a refetch made stale', async () => {
+        ticketApi.toggleOpen.mockResolvedValue({ data: { message: 'ok', is_open: false } } as any);
+        ticketApi.detail
+            .mockResolvedValueOnce({ data: { ...ticketDetail, notes: 'old note' } } as any)
+            // Another admin saves new notes; the refetch carries them.
+            .mockResolvedValue({ data: { ...ticketDetail, notes: 'written by someone else' } } as any);
+
+        renderWithClient(<TicketDetailPage />);
+        const notes = await screen.findByPlaceholderText('Add internal notes (only visible to staff)...');
+        await waitFor(() => expect(notes).toHaveValue('old note'));
+
+        fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+        await settle();
+        expect(ticketApi.detail.mock.calls.length).toBeGreaterThan(1);
+
+        // Focus and leave without typing: the stale draft must not be saved
+        // over the other admin's notes.
+        fireEvent.blur(screen.getByPlaceholderText('Add internal notes (only visible to staff)...'));
+        await settle();
+        expect(ticketApi.updateNotes).not.toHaveBeenCalled();
+    });
+
+    it('saves a notes draft the admin edited, then treats it as clean', async () => {
+        ticketApi.updateNotes.mockResolvedValue({ data: { message: 'ok' } } as any);
+        renderWithClient(<TicketDetailPage />);
+
+        const notes = await screen.findByPlaceholderText('Add internal notes (only visible to staff)...');
+        fireEvent.change(notes, { target: { value: 'my own note' } });
+        fireEvent.blur(notes);
+
+        await waitFor(() => expect(ticketApi.updateNotes).toHaveBeenCalledWith(1, 'my own note'));
+
+        // Saved value is the new baseline: blurring again writes nothing.
+        fireEvent.blur(screen.getByPlaceholderText('Add internal notes (only visible to staff)...'));
+        await settle();
+        expect(ticketApi.updateNotes).toHaveBeenCalledTimes(1);
     });
 
     it('keeps the name on a chip after the search that found it changes', async () => {

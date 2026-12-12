@@ -1,5 +1,5 @@
 import { createElement } from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import EditorialPage from '@/app/[locale]/admin/problems/[code]/editorial/page';
 import api from '@/lib/api';
@@ -74,11 +74,12 @@ const solution = {
 
 function renderPage() {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    return render(
+    const utils = render(
         <QueryClientProvider client={qc}>
             <EditorialPage />
         </QueryClientProvider>,
     );
+    return { qc, ...utils };
 }
 
 beforeEach(() => {
@@ -118,6 +119,28 @@ describe('editorial editor read failures', () => {
 
         expect(await screen.findByText('Edit Solution')).toBeInTheDocument();
         expect(document.getElementById('editorial-summary')).not.toBeNull();
+    });
+});
+
+describe('editorial form draft', () => {
+    it('keeps what the admin typed when the editorial is refetched', async () => {
+        const { qc } = renderPage();
+
+        const summary = await screen.findByLabelText('Summary');
+        await waitFor(() => expect(summary).toHaveValue('Short'));
+        fireEvent.change(summary, { target: { value: 'my own summary' } });
+        fireEvent.change(screen.getByTestId('editorial-content'), { target: { value: 'my own content' } });
+
+        // A background refetch hands back a fresh object with other values.
+        solutionApi.detail.mockResolvedValue({
+            data: { ...solution, summary: 'changed elsewhere', content: 'changed elsewhere' },
+        } as any);
+        await act(async () => {
+            await qc.refetchQueries({ queryKey: ['admin-solution', 3] });
+        });
+
+        expect(screen.getByLabelText('Summary')).toHaveValue('my own summary');
+        expect(screen.getByTestId('editorial-content')).toHaveValue('my own content');
     });
 });
 

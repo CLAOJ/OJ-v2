@@ -61,6 +61,23 @@ describe('useSeededDraft', () => {
         expect(result.current.value).toBe('note 7');
     });
 
+    it('tracks the seeded baseline so an untouched draft stays recognisable', () => {
+        const { result, rerender } = renderDraft('7', 'note 7');
+        expect(result.current.seeded).toBe('note 7');
+
+        act(() => result.current.setValue('my edit'));
+        // Editing does not move the baseline: the draft is dirty.
+        expect(result.current.seeded).toBe('note 7');
+
+        rerender({ key: '7', server: 'note 7' });
+        expect(result.current.seeded).toBe('note 7');
+
+        // A saved value becomes the new baseline: the draft is clean again.
+        act(() => result.current.commit('my edit'));
+        expect(result.current.value).toBe('my edit');
+        expect(result.current.seeded).toBe('my edit');
+    });
+
     it('takes the saved value so a later refetch agrees with it', () => {
         const { result, rerender } = renderDraft('7', 'old');
         act(() => result.current.setValue('saved note'));

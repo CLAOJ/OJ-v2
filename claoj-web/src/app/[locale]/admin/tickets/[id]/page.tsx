@@ -373,8 +373,8 @@ export default function AdminTicketDetailPage() {
             return res.data;
         },
         onSuccess: (_data, notes) => {
-            // The draft now matches what the server holds.
-            notesDraft.setValue(notes);
+            // The draft now matches what the server holds: it is no longer dirty.
+            notesDraft.commit(notes);
             queryClient.invalidateQueries({ queryKey: ['admin-ticket', id] });
         }
     });
@@ -443,9 +443,11 @@ export default function AdminTicketDetailPage() {
     };
 
     const handleNotesBlur = () => {
-        if (notesContent !== (ticket.notes || '')) {
-            updateNotesMutation.mutate(notesContent);
-        }
+        // Only save a draft the admin actually edited. After someone else
+        // changes the notes, a refetch leaves an untouched draft stale; saving
+        // it would silently revert their change.
+        if (notesContent === (notesDraft.seeded ?? '')) return;
+        updateNotesMutation.mutate(notesContent);
     };
 
     const handleAssign = () => {
