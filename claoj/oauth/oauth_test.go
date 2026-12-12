@@ -446,3 +446,35 @@ func TestDefaultScopes(t *testing.T) {
 		})
 	}
 }
+
+// A provider that accepts the connection and then stalls must not pin the
+// unauthenticated callback goroutine: every provider call goes through one
+// client with a deadline.
+func TestProviderCallTimesOut(t *testing.T) {
+	setDiscordConfig(t, config.OAuthProviderConfig{Enabled: true, ClientID: "cid", ClientSecret: "secret"})
+
+	release := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-release:
+		case <-r.Context().Done():
+		}
+	}))
+
+	savedURL, savedTimeout := DiscordTokenURL, httpClient.Timeout
+	DiscordTokenURL = srv.URL + "/token"
+	httpClient.Timeout = 100 * time.Millisecond
+	t.Cleanup(func() {
+		httpClient.Timeout = savedTimeout
+		DiscordTokenURL = savedURL
+		close(release)
+		srv.Close()
+	})
+
+	start := time.Now()
+	_, err := ExchangeCode(context.Background(), ProviderDiscord, "test-code")
+	elapsed := time.Since(start)
+
+	require.Error(t, err)
+	assert.Less(t, elapsed, 2*time.Second, "a stalled provider must not block the caller")
+}

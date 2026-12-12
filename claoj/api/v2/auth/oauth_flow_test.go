@@ -131,7 +131,7 @@ func TestOAuthStartUnsupportedProvider(t *testing.T) {
 	assert.Empty(t, w.Header().Get("Location"))
 }
 
-func oauthCallbackDiscord(t *testing.T) (int, map[string]any) {
+func oauthCallbackDiscord(t *testing.T) (*httptest.ResponseRecorder, map[string]any) {
 	t.Helper()
 	r := gin.New()
 	r.POST("/cb/:provider", OAuthCallback)
@@ -144,17 +144,45 @@ func oauthCallbackDiscord(t *testing.T) (int, map[string]any) {
 
 	var out map[string]any
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &out))
-	return w.Code, out
+	return w, out
+}
+
+// assertNoSessionCookies fails when the response hands out a session.
+func assertNoSessionCookies(t *testing.T, w *httptest.ResponseRecorder) {
+	t.Helper()
+	for _, c := range w.Result().Cookies() {
+		assert.NotContains(t, []string{"access_token", "refresh_token"}, c.Name)
+	}
 }
 
 func TestCallbackUnverifiedEmailRefused(t *testing.T) {
 	database := setupOAuthFlow(t, discordUnverifiedUser)
 
-	code, out := oauthCallbackDiscord(t)
-	assert.Equal(t, http.StatusBadRequest, code)
+	w, out := oauthCallbackDiscord(t)
+	assert.Equal(t, http.StatusBadRequest, w.Code)
 	assert.Equal(t, "email_not_verified", out["error"])
 	assert.Zero(t, countOAuthRows(t, database, &OAuthUserLink{}), "no link may be created")
 	assert.Zero(t, countOAuthRows(t, database, &models.AuthUser{}), "no account may be created")
+}
+
+// The takeover path: the provider hands back an email that already belongs to a
+// password account, but without verifying it. The verified-email gate must run
+// before the account lookup, so the user is refused and never linked.
+func TestCallbackUnverifiedEmailExistingPasswordAccount(t *testing.T) {
+	database := setupOAuthFlow(t, discordUnverifiedUser) // email new@example.com, verified:false
+	existing := models.AuthUser{
+		Username: "existing", Email: "new@example.com", Password: "stored-hash",
+		IsActive: true, DateJoined: time.Now(),
+	}
+	require.NoError(t, database.Create(&existing).Error)
+
+	w, out := oauthCallbackDiscord(t)
+	assert.Equal(t, http.StatusBadRequest, w.Code)
+	assert.Equal(t, "email_not_verified", out["error"])
+	assert.Nil(t, out["access_token"])
+	assert.Nil(t, out["refresh_token"])
+	assertNoSessionCookies(t, w)
+	assert.Zero(t, countOAuthRows(t, database, &OAuthUserLink{}), "no link may be created")
 }
 
 func TestCallbackExistingPasswordAccount409(t *testing.T) {
@@ -167,8 +195,8 @@ func TestCallbackExistingPasswordAccount409(t *testing.T) {
 	}
 	require.NoError(t, database.Create(&existing).Error)
 
-	code, out := oauthCallbackDiscord(t)
-	assert.Equal(t, http.StatusConflict, code)
+	w, out := oauthCallbackDiscord(t)
+	assert.Equal(t, http.StatusConflict, w.Code)
 	assert.Equal(t, "account_exists", out["error"])
 	assert.Equal(t, "verified@example.com", out["email"])
 	assert.Zero(t, countOAuthRows(t, database, &OAuthUserLink{}), "no link may be created")
@@ -190,8 +218,8 @@ func TestCallbackLinkedLogsIn(t *testing.T) {
 		UserID: user.ID, Provider: "discord", ProviderID: "d1", Email: user.Email, CreatedAt: time.Now(),
 	}).Error)
 
-	code, out := oauthCallbackDiscord(t)
-	require.Equal(t, http.StatusOK, code)
+	w, out := oauthCallbackDiscord(t)
+	require.Equal(t, http.StatusOK, w.Code)
 	assert.NotEmpty(t, out["access_token"])
 	assert.NotEmpty(t, out["refresh_token"])
 }
@@ -209,8 +237,8 @@ func TestCallbackOAuthOnlyAccountLinksAutomatically(t *testing.T) {
 		UserID: user.ID, Timezone: "UTC", LanguageID: 1, LastAccess: time.Now(), DisplayRank: "user",
 	}).Error)
 
-	code, out := oauthCallbackDiscord(t)
-	require.Equal(t, http.StatusOK, code)
+	w, out := oauthCallbackDiscord(t)
+	require.Equal(t, http.StatusOK, w.Code)
 	assert.NotEmpty(t, out["access_token"])
 	assert.EqualValues(t, 1, countOAuthRows(t, database, &OAuthUserLink{}))
 }

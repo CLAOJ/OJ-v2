@@ -57,6 +57,23 @@ var (
 	DiscordAvatarBase = "https://cdn.discordapp.com/avatars"
 )
 
+// httpClient is the only client used for provider calls. The callback route is
+// unauthenticated, so a provider that accepts the connection and then stalls
+// would otherwise pin a goroutine and a socket per request for the whole
+// outage. The timeout is a variable so tests can shorten it.
+var httpClient = &http.Client{Timeout: 10 * time.Second}
+
+// providerPost sends a form POST to a provider endpoint with the caller's
+// context and the deadline-bounded client.
+func providerPost(ctx context.Context, endpoint string, data url.Values) (*http.Response, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, strings.NewReader(data.Encode()))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	return httpClient.Do(req)
+}
+
 // Token represents an OAuth token
 type Token struct {
 	AccessToken  string    `json:"access_token"`
@@ -159,7 +176,7 @@ func googleExchange(ctx context.Context, cfg *OAuthConfig, code string) (*Token,
 	data.Set("grant_type", "authorization_code")
 	data.Set("code", code)
 
-	resp, err := http.PostForm(GoogleTokenURL, data)
+	resp, err := providerPost(ctx, GoogleTokenURL, data)
 	if err != nil {
 		return nil, err
 	}
@@ -186,7 +203,7 @@ func githubExchange(ctx context.Context, cfg *OAuthConfig, code string) (*Token,
 	data.Set("code", code)
 	data.Set("redirect_uri", cfg.RedirectURL)
 
-	resp, err := http.PostForm(GitHubTokenURL, data)
+	resp, err := providerPost(ctx, GitHubTokenURL, data)
 	if err != nil {
 		return nil, err
 	}
@@ -228,7 +245,7 @@ func discordExchange(ctx context.Context, cfg *OAuthConfig, code string) (*Token
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Accept", "application/json")
 
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := httpClient.Do(req)
 	if err != nil {
 		return nil, err
 	}
@@ -253,24 +270,24 @@ func discordExchange(ctx context.Context, cfg *OAuthConfig, code string) (*Token
 func GetUserInfo(ctx context.Context, provider Provider, token *Token) (*UserInfo, error) {
 	switch provider {
 	case ProviderGoogle:
-		return googleUserInfo(token.AccessToken)
+		return googleUserInfo(ctx, token.AccessToken)
 	case ProviderGitHub:
-		return githubUserInfo(token.AccessToken)
+		return githubUserInfo(ctx, token.AccessToken)
 	case ProviderDiscord:
-		return discordUserInfo(token.AccessToken)
+		return discordUserInfo(ctx, token.AccessToken)
 	default:
 		return nil, errors.New("unsupported provider")
 	}
 }
 
-func googleUserInfo(accessToken string) (*UserInfo, error) {
-	req, err := http.NewRequest("GET", GoogleUserURL, nil)
+func googleUserInfo(ctx context.Context, accessToken string) (*UserInfo, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, GoogleUserURL, nil)
 	if err != nil {
 		return nil, err
 	}
 	req.Header.Set("Authorization", "Bearer "+accessToken)
 
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := httpClient.Do(req)
 	if err != nil {
 		return nil, err
 	}
@@ -302,15 +319,15 @@ func googleUserInfo(accessToken string) (*UserInfo, error) {
 	}, nil
 }
 
-func githubUserInfo(accessToken string) (*UserInfo, error) {
-	req, err := http.NewRequest("GET", GitHubUserURL, nil)
+func githubUserInfo(ctx context.Context, accessToken string) (*UserInfo, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, GitHubUserURL, nil)
 	if err != nil {
 		return nil, err
 	}
 	req.Header.Set("Authorization", "Bearer "+accessToken)
 	req.Header.Set("Accept", "application/vnd.github.v3+json")
 
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := httpClient.Do(req)
 	if err != nil {
 		return nil, err
 	}
@@ -342,7 +359,7 @@ func githubUserInfo(accessToken string) (*UserInfo, error) {
 
 	// The public profile email is not proof of ownership, so always ask for the
 	// verified addresses. Only a verified primary one may match a local account.
-	if email, ok := getPrimaryGitHubEmail(accessToken); ok {
+	if email, ok := getPrimaryGitHubEmail(ctx, accessToken); ok {
 		info.Email = email
 		info.EmailVerified = true
 	}
@@ -352,15 +369,15 @@ func githubUserInfo(accessToken string) (*UserInfo, error) {
 
 // getPrimaryGitHubEmail returns the primary verified address. ok is false when
 // GitHub lists none (the caller must then treat the email as unverified).
-func getPrimaryGitHubEmail(accessToken string) (string, bool) {
-	req, err := http.NewRequest("GET", GitHubEmailsURL, nil)
+func getPrimaryGitHubEmail(ctx context.Context, accessToken string) (string, bool) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, GitHubEmailsURL, nil)
 	if err != nil {
 		return "", false
 	}
 	req.Header.Set("Authorization", "Bearer "+accessToken)
 	req.Header.Set("Accept", "application/vnd.github.v3+json")
 
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := httpClient.Do(req)
 	if err != nil {
 		return "", false
 	}
@@ -391,15 +408,15 @@ func getPrimaryGitHubEmail(accessToken string) (string, bool) {
 
 // discordUserInfo reads Discord's /users/@me. global_name is the display name
 // and is empty for accounts that never set one, so fall back to username.
-func discordUserInfo(accessToken string) (*UserInfo, error) {
-	req, err := http.NewRequest("GET", DiscordUserURL, nil)
+func discordUserInfo(ctx context.Context, accessToken string) (*UserInfo, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, DiscordUserURL, nil)
 	if err != nil {
 		return nil, err
 	}
 	req.Header.Set("Authorization", "Bearer "+accessToken)
 	req.Header.Set("Accept", "application/json")
 
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := httpClient.Do(req)
 	if err != nil {
 		return nil, err
 	}
