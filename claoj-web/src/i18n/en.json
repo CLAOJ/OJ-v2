@@ -2294,6 +2294,8 @@
       "deleteAllFailed": "Could not delete the test cases",
       "deleteConfirm": "Are you sure you want to delete this test case? This action cannot be undone.",
       "missingInputOutputAlert": "Please provide both input and output data",
+      "saveFailed": "Could not save the test case",
+      "truncatedReadOnly": "This file is longer than the preview (256 KB), so it is shown cut short and cannot be edited here. Download the data or upload a replacement instead.",
       "testCaseContentTitle": "Test Case #{order} - {type} Data",
       "inputLabel": "Input",
       "outputLabel": "Output",

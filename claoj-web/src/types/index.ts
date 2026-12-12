@@ -1531,6 +1531,8 @@ export interface TestCaseContent {
     order: number;
     input_data: string;
     output_data: string;
+    /** Either file was longer than the preview limit and is cut short. */
+    truncated?: boolean;
     encoding: string;
 }
 
