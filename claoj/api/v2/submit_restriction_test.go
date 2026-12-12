@@ -134,3 +134,18 @@ func TestSubmit_SubmitRestrictionBlocksVirtual(t *testing.T) {
 
 	requireRestricted(t, submitJSONAt(t, fx.userID, "FILE1", "contest=c2", restrictionSubmitBody), restriction.KindSubmit)
 }
+// Ticket 140: a contest lock in the past (v1 "contest lock" = no rejudges)
+// must not refuse a live submit; the submission inherits the lock.
+func TestSubmit_ContestLockDoesNotBlockLiveSubmit(t *testing.T) {
+	fx := setupSubmitDB(t)
+	ct, _ := liveContestPart(t, fx, restrictionProfileOf(t, fx.userID))
+	locked := time.Now().Add(-2 * time.Hour)
+	require.NoError(t, db.DB.Model(&ct).Update("locked_after", locked).Error)
+
+	w := submitJSONAt(t, fx.userID, "FILE1", "contest=c1", restrictionSubmitBody)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	var sub models.Submission
+	require.NoError(t, db.DB.First(&sub).Error)
+	require.NotNil(t, sub.LockedAfter)
+	require.NotNil(t, sub.ContestObjectID)
+}

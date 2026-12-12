@@ -283,9 +283,8 @@ func Submit(c *gin.Context) {
 			return submitRejection("problem is not in this contest")
 		}
 		if inContestProblem {
-			if livePart.Virtual == 0 && liveContest.LockedAfter != nil && now.After(*liveContest.LockedAfter) {
-				return submitRejection("contest submissions are locked")
-			}
+			// contest.locked_after is v1's "contest lock": it only stops rejudges
+			// (copied onto the submission below), it never refuses a submit.
 			// v1 remaining_submission_count: submissions of this participation.
 			if cprob.MaxSubmissions != nil {
 				var problemSubmissionCount int64
@@ -313,6 +312,10 @@ func Submit(c *gin.Context) {
 			Time:        &zeroFloat,
 			Memory:      &zeroFloat,
 			Points:      &zeroFloat,
+		}
+		// v1 ProblemSubmit: a live contest submission inherits the contest lock.
+		if inContestProblem && livePart.Virtual == 0 {
+			sub.LockedAfter = liveContest.LockedAfter
 		}
 		if err := tx.Create(&sub).Error; err != nil {
 			return err
