@@ -9,10 +9,12 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -24,6 +26,10 @@ const (
 	// the description limit to keep previews readable.
 	maxTitleRunes       = 256
 	maxDescriptionRunes = 1000
+
+	// notifyTimeout caps a whole webhook round-trip (context and client both,
+	// so the goroutine can never outlive the budget).
+	notifyTimeout = 5 * time.Second
 
 	colorNew   = 0x5865F2 // blurple
 	colorReply = 0x57F287 // green
@@ -72,7 +78,7 @@ func NotifyTicket(ev TicketEvent) {
 	siteURL := config.C.App.SiteFullURL
 
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		ctx, cancel := context.WithTimeout(context.Background(), notifyTimeout)
 		defer cancel()
 		if err := postTicket(ctx, webhookURL, siteURL, ev); err != nil {
 			log.Printf("notify: discord ticket %s #%d: %v", ev.Kind, ev.TicketID, err)
@@ -81,6 +87,7 @@ func NotifyTicket(ev TicketEvent) {
 }
 
 // postTicket sends ev synchronously, so callers (and tests) can observe errors.
+// Errors must never mention webhookURL: its path is the webhook token.
 func postTicket(ctx context.Context, webhookURL, siteURL string, ev TicketEvent) error {
 	if webhookURL == "" {
 		return nil
@@ -88,18 +95,18 @@ func postTicket(ctx context.Context, webhookURL, siteURL string, ev TicketEvent)
 
 	body, err := json.Marshal(buildPayload(siteURL, ev))
 	if err != nil {
-		return fmt.Errorf("marshal payload: %w", err)
+		return fmt.Errorf("marshal payload: %w", redactURL(err))
 	}
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, webhookURL, bytes.NewReader(body))
 	if err != nil {
-		return fmt.Errorf("build request: %w", err)
+		return fmt.Errorf("build request: %w", redactURL(err))
 	}
 	req.Header.Set("Content-Type", "application/json")
 
-	resp, err := (&http.Client{Timeout: 15 * time.Second}).Do(req)
+	resp, err := (&http.Client{Timeout: notifyTimeout}).Do(req)
 	if err != nil {
-		return fmt.Errorf("post: %w", err)
+		return fmt.Errorf("post: %w", redactURL(err))
 	}
 	defer resp.Body.Close()
 	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4<<10))
@@ -108,6 +115,16 @@ func postTicket(ctx context.Context, webhookURL, siteURL string, ev TicketEvent)
 		return fmt.Errorf("webhook returned %s", resp.Status)
 	}
 	return nil
+}
+
+// redactURL unwraps *url.Error down to its cause, because url.Error's message
+// quotes the full URL and the webhook path carries the token.
+func redactURL(err error) error {
+	var urlErr *url.Error
+	if errors.As(err, &urlErr) {
+		return urlErr.Err
+	}
+	return err
 }
 
 // buildPayload renders one embed for ev. The title prefix survives truncation

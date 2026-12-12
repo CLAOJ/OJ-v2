@@ -237,6 +237,28 @@ func TestPostTicketTrimsSiteTrailingSlash(t *testing.T) {
 	}
 }
 
+// The webhook URL's path carries the token, so a Go *url.Error (whose message
+// embeds the full URL) must never reach the logs.
+func TestPostTicketErrorHidesURL(t *testing.T) {
+	const secret = "SECRETTOKEN"
+	webhook := "http://127.0.0.1:1/api/webhooks/123/" + secret
+
+	err := postTicket(context.Background(), webhook, "https://claoj.example",
+		TicketEvent{Kind: "new", TicketID: 11, Title: "t", Author: "gina", Body: "b"})
+	if err == nil {
+		t.Fatal("expected an error for an unreachable host, got nil")
+	}
+	if strings.Contains(err.Error(), secret) {
+		t.Errorf("error leaks the token: %q", err.Error())
+	}
+	if strings.Contains(err.Error(), webhook) {
+		t.Errorf("error leaks the webhook URL: %q", err.Error())
+	}
+	if err.Error() == "" {
+		t.Error("error message is empty")
+	}
+}
+
 func TestPostTicketServerError(t *testing.T) {
 	srv, _ := newRecorder(t, http.StatusInternalServerError)
 
