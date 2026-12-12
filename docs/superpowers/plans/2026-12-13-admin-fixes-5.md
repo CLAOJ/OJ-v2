@@ -61,7 +61,7 @@ In jsdom, mock `document.body.getBoundingClientRect` to return a 1024×768 rect 
 - Modify: `claoj-web/src/app/[locale]/admin/problems/[code]/data/page.tsx` (test-case editor, ~:328-380)
 - Modify: `claoj-web/src/app/[locale]/admin/tickets/[id]/page.tsx` (assign dialog, ~:700-760)
 - Modify: `claoj-web/src/i18n/en.json`, `claoj-web/src/i18n/vi.json`
-- Test: `claoj-web/__tests__/hooks/useGuardedClose.test.tsx`; extend `claoj-web/__tests__/components/ProblemDataTestCaseEditor.test.tsx`
+- Test: `claoj-web/__tests__/hooks/useGuardedClose.test.tsx`; keep `__tests__/app/adminContestTagsDialog.test.tsx` green; extend `claoj-web/__tests__/components/ProblemDataTestCaseEditor.test.tsx`
 
 **Interfaces:**
 - Produces: `useGuardedClose(dirty: boolean, close: () => void): () => Promise<void>`. When not dirty it calls `close()` at once. When dirty it awaits `useConfirm()` (`@/components/providers/ConfirmProvider`, signature `confirm(message, { variant, title, confirmText })`) with `variant: 'warning'`, and calls `close()` only on `true`.
@@ -98,7 +98,7 @@ In `ProblemDataTestCaseEditor.test.tsx`, change the existing Escape test: the `u
 **Files:**
 - Modify: `claoj-web/src/app/[locale]/admin/judges/[id]/page.tsx` (~:40-60 and the error branch)
 - Modify: `claoj-web/src/app/[locale]/admin/tickets/[id]/page.tsx` (query setup and the error branch ~:432)
-- Test: `claoj-web/__tests__/app/admin/AdminDetailBadId.test.tsx`
+- Test: `claoj-web/__tests__/app/adminDetailBadId.test.tsx`
 
 Today `/admin/judges/abc` calls the API, gets a 400, and shows a Retry that can never work. Compute `const validId = /^\d+$/.test(id);`, pass `enabled: validId` to the detail query (and to any other query on that page keyed by the id), and render the existing not-found view when `!validId`. Put the check before the loading and error branches.
 
@@ -121,7 +121,7 @@ Mock `useParams` → `{ id: 'abc' }` and the admin API modules as `jest.fn()`. F
 - Modify: `claoj-web/src/app/[locale]/admin/licenses/page.tsx` (`loadLicenses`, ~:62)
 - Modify: `claoj-web/src/app/[locale]/admin/navigation-bars/page.tsx` (load function, ~:58)
 - Modify: `claoj-web/src/app/[locale]/admin/AdminShell.tsx:298`
-- Test: `claoj-web/__tests__/app/admin/LicensesStaleSearch.test.tsx`; update `claoj-web/__tests__/components/AdminShell.test.tsx:76-86`
+- Test: `claoj-web/__tests__/app/adminLicensesStaleSearch.test.tsx`; update `claoj-web/__tests__/components/AdminShell.test.tsx:76-86`
 
 **Stale guard:** use the existing `useLatestRequest` (`@/hooks/useLatestRequest`), the same way as `admin/languages/page.tsx:54`. Call `const isLatest = beginRequest()` before the request. After `await`, return without touching state if `!isLatest()`. That covers rows, total, the error toast, and `setLoading(false)`.
 
@@ -129,7 +129,7 @@ Mock `useParams` → `{ id: 'abc' }` and the admin API modules as `jest.fn()`. F
 
 - [ ] **Step 1: Write failing tests**
 
-`LicensesStaleSearch.test.tsx`: `adminLicenseApi.list` returns two deferred promises in order. The first call (search `a`) resolves **after** the second (search `ab`). Expect the rows shown to be those for `ab`. Use jest fake timers for the 300 ms debounce, or mock `useDebounce` to return its input.
+`adminLicensesStaleSearch.test.tsx`: `adminLicenseApi.list` returns two deferred promises in order. The first call (search `a`) resolves **after** the second (search `ab`). Expect the rows shown to be those for `ab`. Use jest fake timers for the 300 ms debounce, or mock `useDebounce` to return its input.
 Update the AdminShell test as above.
 
 - [ ] **Step 2:** Run both → FAIL.
