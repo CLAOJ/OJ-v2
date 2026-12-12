@@ -51,7 +51,9 @@ export default function ProblemDataPage() {
 
     const [activeTab, setActiveTab] = useState<'testcases' | 'files' | 'pdf' | 'config'>('testcases');
     const [selectedTestCase, setSelectedTestCase] = useState<TestCaseWithContent | null>(null);
-    const [viewingContent, setViewingContent] = useState<{ type: 'input' | 'output'; data: string } | null>(null);
+    // data is the admin's draft: null until they type, so Save stays off and the
+    // textarea shows the fetched content.
+    const [viewingContent, setViewingContent] = useState<{ type: 'input' | 'output'; data: string | null } | null>(null);
     const [uploadMode, setUploadMode] = useState<'single' | 'batch'>('single');
     const [newTestCase, setNewTestCase] = useState<NewTestCase>({ input: '', output: '' });
 
@@ -127,8 +129,10 @@ export default function ProblemDataPage() {
             adminProblemDataApi.updateTestCase(code, testCaseId, data),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['problem-data', code] });
+            queryClient.invalidateQueries({ queryKey: ['test-case-content', code] });
             setViewingContent(null);
-        }
+        },
+        onError: (err: unknown) => toast.error(apiErrorMessage(err, t('problemData.saveFailed')))
     });
 
     const { data: selectedTestCaseContent } = useQuery({
@@ -292,7 +296,7 @@ export default function ProblemDataPage() {
                     isDownloading={downloadMutation.isPending}
                     onView={(testCase, type) => {
                         setSelectedTestCase(testCase);
-                        setViewingContent({ type, data: '' });
+                        setViewingContent({ type, data: null });
                     }}
                     isUploading={uploadMutation.isPending}
                     isDeleting={deleteMutation.isPending || deleteAllMutation.isPending}
@@ -334,8 +338,9 @@ export default function ProblemDataPage() {
                                 </h3>
                                 <div className="flex items-center gap-2">
                                     <button
-                                        onClick={() => handleSaveTestCaseContent(viewingContent.data)}
-                                        disabled={updateTestCaseMutation.isPending}
+                                        onClick={() => viewingContent.data !== null && handleSaveTestCaseContent(viewingContent.data)}
+                                        // A truncated preview is read-only: saving it would cut the file.
+                                        disabled={updateTestCaseMutation.isPending || viewingContent.data === null || !!selectedTestCaseContent.truncated}
                                         className="px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors disabled:opacity-50 flex items-center gap-2"
                                     >
                                         {updateTestCaseMutation.isPending ? (
@@ -354,10 +359,18 @@ export default function ProblemDataPage() {
                                 </div>
                             </div>
                             <div className="p-4 overflow-auto max-h-[60vh]">
+                                {selectedTestCaseContent.truncated && (
+                                    <p className="mb-3 text-sm text-warning">{t('problemData.truncatedReadOnly')}</p>
+                                )}
                                 <textarea
-                                    value={viewingContent.type === 'input'
+                                    aria-label={t('problemData.testCaseContentTitle', {
+                                        order: selectedTestCase?.order ?? '',
+                                        type: viewingContent.type === 'input' ? t('problemData.inputLabel') : t('problemData.outputLabel')
+                                    })}
+                                    readOnly={!!selectedTestCaseContent.truncated}
+                                    value={viewingContent.data ?? (viewingContent.type === 'input'
                                         ? selectedTestCaseContent.input_data
-                                        : selectedTestCaseContent.output_data}
+                                        : selectedTestCaseContent.output_data)}
                                     onChange={(e) => setViewingContent(prev =>
                                         prev ? { ...prev, data: e.target.value } : null
                                     )}

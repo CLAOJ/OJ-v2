@@ -2294,6 +2294,8 @@
       "deleteAllFailed": "Không thể xóa các test",
       "deleteConfirm": "Bạn có chắc chắn muốn xóa test này? Hành động này không thể hoàn tác.",
       "missingInputOutputAlert": "Vui lòng nhập cả dữ liệu vào và dữ liệu ra",
+      "saveFailed": "Không thể lưu test",
+      "truncatedReadOnly": "Tệp này dài hơn giới hạn xem trước (256 KB) nên chỉ hiện một phần và không sửa được ở đây. Hãy tải dữ liệu về hoặc tải lên tệp thay thế.",
       "testCaseContentTitle": "Test #{order} - Dữ liệu {type}",
       "inputLabel": "Dữ liệu vào",
       "outputLabel": "Dữ liệu ra",
