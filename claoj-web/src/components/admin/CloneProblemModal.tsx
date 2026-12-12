@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { Copy } from 'lucide-react';
@@ -19,6 +19,8 @@ interface CloneProblemModalProps {
 
 /** v1 CloneProblem: a copy of the problem under a new code. */
 export function CloneProblemModal({ open, onOpenChange, problemCode, problemName, onSuccess }: CloneProblemModalProps) {
+    const codeFieldId = useId();
+    const nameFieldId = useId();
     const t = useTranslations('Admin');
     const [newCode, setNewCode] = useState('');
     const [newName, setNewName] = useState('');
@@ -67,8 +69,9 @@ export function CloneProblemModal({ open, onOpenChange, problemCode, problemName
 
                         <div className="space-y-4">
                             <div>
-                                <label className="block text-sm font-medium mb-2">{t('problems.newCodeLabel')}</label>
+                                <label htmlFor={codeFieldId} className="block text-sm font-medium mb-2">{t('problems.newCodeLabel')}</label>
                                 <input
+                                    id={codeFieldId}
                                     type="text"
                                     value={newCode}
                                     onChange={(e) => setNewCode(e.target.value)}
@@ -79,8 +82,9 @@ export function CloneProblemModal({ open, onOpenChange, problemCode, problemName
                             </div>
 
                             <div>
-                                <label className="block text-sm font-medium mb-2">{t('problems.newNameLabel')}</label>
+                                <label htmlFor={nameFieldId} className="block text-sm font-medium mb-2">{t('problems.newNameLabel')}</label>
                                 <input
+                                    id={nameFieldId}
                                     type="text"
                                     value={newName}
                                     onChange={(e) => setNewName(e.target.value)}

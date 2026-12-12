@@ -258,10 +258,11 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
                         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
                             {/* Search */}
                             <div className="space-y-2">
-                                <label className="text-xs font-medium text-muted-foreground ml-1">{t('search')}</label>
+                                <label htmlFor="problems-search" className="text-xs font-medium text-muted-foreground ml-1">{t('search')}</label>
                                 <div className="relative">
                                     <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground/50" size={16} />
                                     <input
+                                        id="problems-search"
                                         type="text"
                                         placeholder={t('searchPlaceholder')}
                                         className="w-full h-12 bg-muted/30 border border-muted-foreground/10 rounded-md pl-12 pr-4 text-base sm:text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:border-primary/30 transition-all outline-none"
@@ -273,8 +274,8 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
 
                             {/* Status */}
                             <div className="space-y-2">
-                                <label className="text-xs font-medium text-muted-foreground ml-1">{t('solvedStatus')}</label>
-                                <div className="grid grid-cols-3 gap-2">
+                                <span id="problems-status-group" className="text-xs font-medium text-muted-foreground ml-1">{t('solvedStatus')}</span>
+                                <div role="group" aria-labelledby="problems-status-group" className="grid grid-cols-3 gap-2">
                                     {['all', 'unsolved', 'solved'].map((s) => (
                                         <button
                                             key={s}
@@ -294,8 +295,9 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
 
                             {/* Group */}
                             <div className="space-y-2">
-                                <label className="text-xs font-medium text-muted-foreground ml-1">{t('problemGroup')}</label>
+                                <label htmlFor="problems-group" className="text-xs font-medium text-muted-foreground ml-1">{t('problemGroup')}</label>
                                 <select
+                                    id="problems-group"
                                     className="w-full h-12 bg-muted/30 border border-transparent rounded-md px-4 text-base sm:text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:bg-background focus:border-muted-foreground/10 transition-all outline-none cursor-pointer"
                                     value={group}
                                     onChange={(e) => { setGroup(e.target.value); setPage(1); }}
@@ -368,11 +370,12 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
                             {/* Point Range */}
                             <div className="space-y-2">
                                 <div className="flex justify-between items-center ml-1">
-                                    <label className="text-xs font-medium text-muted-foreground">{t('points')}</label>
+                                    <label htmlFor="problems-points" className="text-xs font-medium text-muted-foreground">{t('points')}</label>
                                     <span className="text-xs font-medium text-primary">{pointsMin} - {pointsMax}</span>
                                 </div>
                                 <div className="h-12 flex items-center">
                                     <input
+                                        id="problems-points"
                                         type="range"
                                         min="0"
                                         max={POINTS_MAX}

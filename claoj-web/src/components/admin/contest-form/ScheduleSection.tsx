@@ -56,11 +56,12 @@ export function ScheduleSection({ formData, errors, register }: ScheduleSectionP
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                    <label className="text-sm font-medium text-muted-foreground block mb-2">
+                    <label htmlFor="contest-start-time" className="text-sm font-medium text-muted-foreground block mb-2">
                         <Calendar size={14} className="inline mr-1" />
                         {t('contestForm.startTimeLabel')}
                     </label>
                     <input
+                        id="contest-start-time"
                         type="datetime-local"
                         className={cn(
                             "w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base",
@@ -74,11 +75,12 @@ export function ScheduleSection({ formData, errors, register }: ScheduleSectionP
                 </div>
 
                 <div>
-                    <label className="text-sm font-medium text-muted-foreground block mb-2">
+                    <label htmlFor="contest-end-time" className="text-sm font-medium text-muted-foreground block mb-2">
                         <Calendar size={14} className="inline mr-1" />
                         {t('contestForm.endTimeLabel')}
                     </label>
                     <input
+                        id="contest-end-time"
                         type="datetime-local"
                         className={cn(
                             "w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base",
@@ -93,10 +95,11 @@ export function ScheduleSection({ formData, errors, register }: ScheduleSectionP
             </div>
 
             <div>
-                <label className="text-sm font-medium text-muted-foreground block mb-2">
+                <label htmlFor="contest-time-limit" className="text-sm font-medium text-muted-foreground block mb-2">
                     {t('contestForm.timeLimitLabel')}
                 </label>
                 <input
+                    id="contest-time-limit"
                     type="number"
                     min="1"
                     step="1"

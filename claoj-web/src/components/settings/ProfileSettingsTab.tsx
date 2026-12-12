@@ -175,8 +175,9 @@ export default function ProfileSettingsTab({ onSuccess }: ProfileSettingsTabProp
                     </div>
 
                     <div className="space-y-2">
-                        <label className="text-sm font-medium">{t('displayName')}</label>
+                        <label htmlFor="profile-display-name" className="text-sm font-medium">{t('displayName')}</label>
                         <input
+                            id="profile-display-name"
                             {...register('display_name')}
                             className="flex h-12 w-full rounded-xl border border-input bg-background px-4 py-2 text-base sm:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 transition-all font-medium"
                         />
@@ -184,8 +185,9 @@ export default function ProfileSettingsTab({ onSuccess }: ProfileSettingsTabProp
                     </div>
 
                     <div className="space-y-2">
-                        <label className="text-sm font-medium">{t('about')}</label>
+                        <label htmlFor="profile-about" className="text-sm font-medium">{t('about')}</label>
                         <textarea
+                            id="profile-about"
                             {...register('about')}
                             placeholder={t('aboutPlaceholder')}
                             className="flex min-h-[120px] w-full rounded-xl border border-input bg-background px-4 py-3 text-base sm:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 transition-all resize-none leading-relaxed"

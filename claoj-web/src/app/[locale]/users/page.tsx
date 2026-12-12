@@ -131,10 +131,11 @@ export default function UsersListPage({ initialRank = 'rating' }: { initialRank?
             {/* Search and Ranking Bar */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-6 rounded-md bg-card border shadow-sm">
                 <div className="space-y-2">
-                    <label className="text-xs font-medium text-muted-foreground ml-1">{tCommon('search')}</label>
+                    <label htmlFor="users-search" className="text-xs font-medium text-muted-foreground ml-1">{tCommon('search')}</label>
                     <div className="relative">
                         <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground/40" size={16} />
                         <input
+                            id="users-search"
                             type="text"
                             placeholder={t('searchPlaceholder')}
                             className="w-full h-11 sm:h-9 bg-muted/30 border border-transparent rounded-md pl-12 pr-4 text-base sm:text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:bg-background focus:border-muted-foreground/10 transition-all outline-none"
@@ -145,8 +146,8 @@ export default function UsersListPage({ initialRank = 'rating' }: { initialRank?
                 </div>
 
                 <div className="space-y-2">
-                    <label className="text-xs font-medium text-muted-foreground ml-1">{t('rankBy')}</label>
-                    <div className="flex gap-2">
+                    <span id="users-rank-group" className="text-xs font-medium text-muted-foreground ml-1">{t('rankBy')}</span>
+                    <div role="group" aria-labelledby="users-rank-group" className="flex gap-2">
                         {RANKINGS.map(({ key, icon: Icon, labelKey }) => (
                             <button
                                 key={key}

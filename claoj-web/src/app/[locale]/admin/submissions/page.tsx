@@ -283,10 +283,11 @@ export default function AdminSubmissionPage() {
             {/* Filters */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 p-6 rounded-md bg-card border">
                 <div className="space-y-2">
-                    <label className="text-xs font-medium text-muted-foreground ml-1">{t('submissions.usernameLabel')}</label>
+                    <label htmlFor="admin-sub-user" className="text-xs font-medium text-muted-foreground ml-1">{t('submissions.usernameLabel')}</label>
                     <div className="relative">
                         <User className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={16} />
                         <input
+                            id="admin-sub-user"
                             type="text"
                             placeholder={t('submissions.searchUserPlaceholder')}
                             className="w-full h-10 pl-10 rounded-xl bg-muted/30 border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
@@ -297,10 +298,11 @@ export default function AdminSubmissionPage() {
                 </div>
 
                 <div className="space-y-2">
-                    <label className="text-xs font-medium text-muted-foreground ml-1">{t('submissions.problemCodeLabel')}</label>
+                    <label htmlFor="admin-sub-problem" className="text-xs font-medium text-muted-foreground ml-1">{t('submissions.problemCodeLabel')}</label>
                     <div className="relative">
                         <Hash className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={16} />
                         <input
+                            id="admin-sub-problem"
                             type="text"
                             placeholder={t('submissions.problemCodePlaceholder')}
                             className="w-full h-10 pl-10 rounded-xl bg-muted/30 border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
@@ -311,8 +313,9 @@ export default function AdminSubmissionPage() {
                 </div>
 
                 <div className="space-y-2">
-                    <label className="text-xs font-medium text-muted-foreground ml-1">{t('submissions.statusLabel')}</label>
+                    <label htmlFor="admin-sub-status" className="text-xs font-medium text-muted-foreground ml-1">{t('submissions.statusLabel')}</label>
                     <select
+                        id="admin-sub-status"
                         className="w-full h-10 px-3 rounded-xl bg-muted/30 border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
                         value={filters.status ?? ''}
                         onChange={(e) => setFilters({ status: e.target.value })}
@@ -323,8 +326,9 @@ export default function AdminSubmissionPage() {
                 </div>
 
                 <div className="space-y-2">
-                    <label className="text-xs font-medium text-muted-foreground ml-1">{t('submissions.resultLabel')}</label>
+                    <label htmlFor="admin-sub-result" className="text-xs font-medium text-muted-foreground ml-1">{t('submissions.resultLabel')}</label>
                     <select
+                        id="admin-sub-result"
                         className="w-full h-10 px-3 rounded-xl bg-muted/30 border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
                         value={filters.result ?? ''}
                         onChange={(e) => setFilters({ result: e.target.value })}
@@ -335,8 +339,9 @@ export default function AdminSubmissionPage() {
                 </div>
 
                 <div className="space-y-2">
-                    <label className="text-xs font-medium text-muted-foreground ml-1">{t('submissions.languageLabel')}</label>
+                    <label htmlFor="admin-sub-language" className="text-xs font-medium text-muted-foreground ml-1">{t('submissions.languageLabel')}</label>
                     <input
+                        id="admin-sub-language"
                         type="text"
                         placeholder={t('submissions.languageFilterPlaceholder')}
                         className="w-full h-10 px-3 rounded-xl bg-muted/30 border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"

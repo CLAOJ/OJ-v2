@@ -37,10 +37,11 @@ export function RatingSection({ register }: RatingSectionProps) {
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
-                    <label className="text-sm font-medium text-muted-foreground block mb-2">
+                    <label htmlFor="contest-rating-floor" className="text-sm font-medium text-muted-foreground block mb-2">
                         {t('contestForm.ratingFloorLabel')}
                     </label>
                     <input
+                        id="contest-rating-floor"
                         type="number"
                         step="1"
                         inputMode="numeric"
@@ -51,10 +52,11 @@ export function RatingSection({ register }: RatingSectionProps) {
                 </div>
 
                 <div>
-                    <label className="text-sm font-medium text-muted-foreground block mb-2">
+                    <label htmlFor="contest-rating-ceiling" className="text-sm font-medium text-muted-foreground block mb-2">
                         {t('contestForm.ratingCeilingLabel')}
                     </label>
                     <input
+                        id="contest-rating-ceiling"
                         type="number"
                         step="1"
                         inputMode="numeric"
@@ -65,10 +67,11 @@ export function RatingSection({ register }: RatingSectionProps) {
                 </div>
 
                 <div>
-                    <label className="text-sm font-medium text-muted-foreground block mb-2">
+                    <label htmlFor="contest-perf-ceiling-override" className="text-sm font-medium text-muted-foreground block mb-2">
                         {t('contestForm.performanceCeilingOverrideLabel')}
                     </label>
                     <input
+                        id="contest-perf-ceiling-override"
                         type="number"
                         step="1"
                         inputMode="numeric"

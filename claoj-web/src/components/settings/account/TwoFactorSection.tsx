@@ -147,10 +147,11 @@ export function TwoFactorSection({ onStepChange }: TwoFactorSectionProps) {
                         {t('twoFactorDesc')}
                     </p>
                     <div className="space-y-2">
-                        <label className="text-sm font-medium">{t('passwordLabel')}</label>
+                        <label htmlFor="2fa-password" className="text-sm font-medium">{t('passwordLabel')}</label>
                         <div className="relative">
                             <Lock className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
                             <input
+                                id="2fa-password"
                                 type="password"
                                 value={twoFactorPassword}
                                 onChange={(e) => setTwoFactorPassword(e.target.value)}
@@ -188,8 +189,9 @@ export function TwoFactorSection({ onStepChange }: TwoFactorSectionProps) {
                         </button>
                     </div>
                     <div className="space-y-2">
-                        <label className="text-sm font-medium">{t('verificationCodeLabel')}</label>
+                        <label htmlFor="2fa-verification-code" className="text-sm font-medium">{t('verificationCodeLabel')}</label>
                         <input
+                            id="2fa-verification-code"
                             type="text"
                             value={twoFactorCode}
                             onChange={(e) => setTwoFactorCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
@@ -262,8 +264,8 @@ export function TwoFactorSection({ onStepChange }: TwoFactorSectionProps) {
                         </Badge>
                     </div>
                     <div className="space-y-2">
-                        <label className="text-sm font-medium">{t('disable2FA')}</label>
-                        <div className="space-y-2">
+                        <span id="2fa-disable-fields" className="text-sm font-medium">{t('disable2FA')}</span>
+                        <div role="group" aria-labelledby="2fa-disable-fields" className="space-y-2">
                             <div className="relative">
                                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
                                 <input
