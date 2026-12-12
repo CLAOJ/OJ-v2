@@ -171,7 +171,7 @@ func OAuthCallback(c *gin.Context) {
 	}
 
 	// Generate JWT tokens (OAuth logins don't have remember_me, use default 7 days)
-	accessToken, refreshToken, _, err := auth.GenerateTokens(userID, userInfo.Email, false, "", false)
+	accessToken, refreshToken, _, err := auth.GenerateTokens(user.ID, user.Username, user.IsSuperuser, "", false)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to generate tokens"})
 		return
