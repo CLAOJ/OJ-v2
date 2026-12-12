@@ -2,12 +2,18 @@ package oauth
 
 import (
 	"context"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/CLAOJ/claoj/config"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func init() {
@@ -237,4 +243,206 @@ func TestEnabledProviders(t *testing.T) {
 	config.C.OAuth.GitHub.ClientID = ""
 	defer func() { config.C.OAuth.GitHub.ClientID = saved }()
 	assert.Equal(t, []string{"google"}, EnabledProviders())
+}
+
+// The Discord endpoints are package vars, so these tests point the provider at
+// a local httptest server instead of the real Discord API.
+func setDiscordConfig(t *testing.T, cfg config.OAuthProviderConfig) {
+	t.Helper()
+	saved := config.C.OAuth.Discord
+	config.C.OAuth.Discord = cfg
+	t.Cleanup(func() { config.C.OAuth.Discord = saved })
+}
+
+func TestIsSupported(t *testing.T) {
+	assert.True(t, IsSupported("google"))
+	assert.True(t, IsSupported("github"))
+	assert.True(t, IsSupported("discord"))
+	assert.False(t, IsSupported("twitter"))
+	assert.False(t, IsSupported(""))
+}
+
+func TestDiscordAuthURL(t *testing.T) {
+	setDiscordConfig(t, config.OAuthProviderConfig{
+		Enabled:     true,
+		ClientID:    "discord-client-id",
+		RedirectURL: "https://claoj.test/oauth/callback/discord",
+	})
+
+	got, err := GetAuthURL(ProviderDiscord, "state-123")
+	require.NoError(t, err)
+	assert.True(t, strings.HasPrefix(got, DiscordAuthBase+"?"), got)
+
+	parsed, err := url.Parse(got)
+	require.NoError(t, err)
+	q := parsed.Query()
+	assert.Equal(t, "discord-client-id", q.Get("client_id"))
+	assert.Equal(t, "https://claoj.test/oauth/callback/discord", q.Get("redirect_uri"))
+	assert.Equal(t, "code", q.Get("response_type"))
+	assert.Equal(t, "identify email", q.Get("scope"))
+	assert.Equal(t, "state-123", q.Get("state"))
+	assert.Contains(t, got, "scope=identify+email")
+}
+
+// discordServer answers Discord's token and userinfo calls locally.
+func discordServer(t *testing.T, userJSON string) {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Path == "/token" {
+			if r.Method != http.MethodPost {
+				t.Errorf("token exchange must POST, got %s", r.Method)
+			}
+			if err := r.ParseForm(); err != nil {
+				t.Errorf("token exchange form: %v", err)
+			}
+			assert.Equal(t, "authorization_code", r.PostForm.Get("grant_type"))
+			assert.Equal(t, "test-code", r.PostForm.Get("code"))
+			io.WriteString(w, `{"access_token":"discord-token","token_type":"Bearer"}`)
+			return
+		}
+		assert.Equal(t, "Bearer discord-token", r.Header.Get("Authorization"))
+		io.WriteString(w, userJSON)
+	}))
+
+	savedToken, savedUser := DiscordTokenURL, DiscordUserURL
+	DiscordTokenURL = srv.URL + "/token"
+	DiscordUserURL = srv.URL + "/users/@me"
+	t.Cleanup(func() {
+		DiscordTokenURL, DiscordUserURL = savedToken, savedUser
+		srv.Close()
+	})
+}
+
+func fetchDiscordUserInfo(t *testing.T) *UserInfo {
+	t.Helper()
+	token, err := ExchangeCode(context.Background(), ProviderDiscord, "test-code")
+	require.NoError(t, err)
+	require.Equal(t, "discord-token", token.AccessToken)
+
+	info, err := GetUserInfo(context.Background(), ProviderDiscord, token)
+	require.NoError(t, err)
+	return info
+}
+
+func TestDiscordUserInfo(t *testing.T) {
+	setDiscordConfig(t, config.OAuthProviderConfig{Enabled: true, ClientID: "cid", ClientSecret: "secret"})
+	discordServer(t, `{"id":"42","username":"old_name","global_name":"","email":"d@example.com","verified":false,"avatar":"abc123"}`)
+
+	info := fetchDiscordUserInfo(t)
+	assert.Equal(t, "42", info.ID)
+	assert.Equal(t, "old_name", info.Name) // no global_name: fall back to username
+	assert.Equal(t, "d@example.com", info.Email)
+	assert.False(t, info.EmailVerified)
+	assert.Equal(t, "discord", info.Provider)
+	assert.Equal(t, "https://cdn.discordapp.com/avatars/42/abc123.png", info.AvatarURL)
+}
+
+func TestDiscordUserInfoVerifiedGlobalName(t *testing.T) {
+	setDiscordConfig(t, config.OAuthProviderConfig{Enabled: true, ClientID: "cid", ClientSecret: "secret"})
+	discordServer(t, `{"id":"7","username":"old_name","global_name":"New Name","email":"v@example.com","verified":true,"avatar":""}`)
+
+	info := fetchDiscordUserInfo(t)
+	assert.Equal(t, "New Name", info.Name)
+	assert.True(t, info.EmailVerified)
+	assert.Empty(t, info.AvatarURL)
+}
+
+// githubServer answers GitHub's /user and /user/emails calls locally.
+func githubServer(t *testing.T, userJSON, emailsJSON string) {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/user":
+			io.WriteString(w, userJSON)
+		case "/user/emails":
+			io.WriteString(w, emailsJSON)
+		default:
+			t.Errorf("unexpected GitHub path %s", r.URL.Path)
+		}
+	}))
+
+	savedUser, savedEmails := GitHubUserURL, GitHubEmailsURL
+	GitHubUserURL = srv.URL + "/user"
+	GitHubEmailsURL = srv.URL + "/user/emails"
+	t.Cleanup(func() {
+		GitHubUserURL, GitHubEmailsURL = savedUser, savedEmails
+		srv.Close()
+	})
+}
+
+func TestGitHubUserInfoUsesVerifiedPrimaryEmail(t *testing.T) {
+	githubServer(t,
+		`{"id":11,"login":"octocat","name":"Octo Cat","email":"public@example.com","avatar_url":"https://example.com/a.png"}`,
+		`[{"email":"other@example.com","primary":false,"verified":true},{"email":"verified@example.com","primary":true,"verified":true}]`)
+
+	info, err := GetUserInfo(context.Background(), ProviderGitHub, &Token{AccessToken: "gh-token"})
+	require.NoError(t, err)
+	assert.Equal(t, "verified@example.com", info.Email)
+	assert.True(t, info.EmailVerified)
+}
+
+func TestGitHubUserInfoWithoutVerifiedEmail(t *testing.T) {
+	githubServer(t,
+		`{"id":11,"login":"octocat","name":"","email":"public@example.com"}`,
+		`[{"email":"unverified@example.com","primary":true,"verified":false}]`)
+
+	info, err := GetUserInfo(context.Background(), ProviderGitHub, &Token{AccessToken: "gh-token"})
+	require.NoError(t, err)
+	assert.Equal(t, "public@example.com", info.Email)
+	assert.False(t, info.EmailVerified)
+}
+
+func TestRedirectURLFallback(t *testing.T) {
+	savedSite := config.C.App.SiteFullURL
+	config.C.App.SiteFullURL = "https://x.test/"
+	t.Cleanup(func() { config.C.App.SiteFullURL = savedSite })
+	setDiscordConfig(t, config.OAuthProviderConfig{Enabled: true, ClientID: "cid"}) // no redirect URL
+
+	got, err := GetAuthURL(ProviderDiscord, "state")
+	require.NoError(t, err)
+	parsed, err := url.Parse(got)
+	require.NoError(t, err)
+	assert.Equal(t, "https://x.test/oauth/callback/discord", parsed.Query().Get("redirect_uri"))
+}
+
+func clearProviderScopes(t *testing.T, p Provider) {
+	t.Helper()
+	switch p {
+	case ProviderGoogle:
+		saved := config.C.OAuth.Google.Scopes
+		config.C.OAuth.Google.Scopes = nil
+		t.Cleanup(func() { config.C.OAuth.Google.Scopes = saved })
+	case ProviderGitHub:
+		saved := config.C.OAuth.GitHub.Scopes
+		config.C.OAuth.GitHub.Scopes = nil
+		t.Cleanup(func() { config.C.OAuth.GitHub.Scopes = saved })
+	case ProviderDiscord:
+		saved := config.C.OAuth.Discord.Scopes
+		config.C.OAuth.Discord.Scopes = nil
+		t.Cleanup(func() { config.C.OAuth.Discord.Scopes = saved })
+	}
+}
+
+func TestDefaultScopes(t *testing.T) {
+	setDiscordConfig(t, config.OAuthProviderConfig{Enabled: true, ClientID: "cid", RedirectURL: "https://claoj.test/oauth/callback/discord"})
+	cases := []struct {
+		provider Provider
+		want     string
+	}{
+		{ProviderGoogle, "openid email profile"},
+		{ProviderGitHub, "read:user user:email"},
+		{ProviderDiscord, "identify email"},
+	}
+	for _, tc := range cases {
+		t.Run(string(tc.provider), func(t *testing.T) {
+			clearProviderScopes(t, tc.provider)
+			got, err := GetAuthURL(tc.provider, "state")
+			require.NoError(t, err)
+			parsed, err := url.Parse(got)
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, parsed.Query().Get("scope"))
+		})
+	}
 }

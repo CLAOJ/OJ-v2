@@ -85,8 +85,9 @@ type EmailConfig struct {
 }
 
 type OAuthConfig struct {
-	Google OAuthProviderConfig `mapstructure:"google"`
-	GitHub OAuthProviderConfig `mapstructure:"github"`
+	Google  OAuthProviderConfig `mapstructure:"google"`
+	GitHub  OAuthProviderConfig `mapstructure:"github"`
+	Discord OAuthProviderConfig `mapstructure:"discord"`
 }
 
 type OAuthProviderConfig struct {
@@ -95,6 +96,20 @@ type OAuthProviderConfig struct {
 	RedirectURL  string   `mapstructure:"redirect_url"`
 	Enabled      bool     `mapstructure:"enabled"`
 	Scopes       []string `mapstructure:"scopes"`
+}
+
+// DefaultOAuthScopes are used when a provider is configured without scopes.
+// They are the minimum each provider needs to return an id and an email.
+var DefaultOAuthScopes = map[string][]string{
+	"google":  {"openid", "email", "profile"},
+	"github":  {"read:user", "user:email"},
+	"discord": {"identify", "email"},
+}
+
+// DefaultOAuthRedirectURL is where the provider sends the browser back when no
+// redirect URL is configured: SITE_URL + /oauth/callback/<provider>.
+func DefaultOAuthRedirectURL(provider string) string {
+	return strings.TrimRight(C.App.SiteFullURL, "/") + "/oauth/callback/" + provider
 }
 
 var C Config
@@ -158,6 +173,10 @@ func Load() {
 	v.SetDefault("oauth.github.client_secret", "")
 	v.SetDefault("oauth.github.redirect_url", "")
 	v.SetDefault("oauth.github.enabled", false)
+	v.SetDefault("oauth.discord.client_id", "")
+	v.SetDefault("oauth.discord.client_secret", "")
+	v.SetDefault("oauth.discord.redirect_url", "")
+	v.SetDefault("oauth.discord.enabled", false)
 
 	// Notify defaults
 	v.SetDefault("notify.discord_ticket_webhook", "")
@@ -203,6 +222,12 @@ func Load() {
 	v.BindEnv("oauth.github.client_secret", "OAUTH_GITHUB_CLIENT_SECRET", "GITHUB_CLIENT_SECRET", "CLAOJ_OAUTH_GITHUB_CLIENT_SECRET")
 	v.BindEnv("oauth.github.redirect_url", "OAUTH_GITHUB_REDIRECT_URL", "GITHUB_REDIRECT_URL", "CLAOJ_OAUTH_GITHUB_REDIRECT_URL")
 	v.BindEnv("oauth.github.enabled", "OAUTH_GITHUB_ENABLED", "CLAOJ_OAUTH_GITHUB_ENABLED")
+
+	// OAuth - Discord
+	v.BindEnv("oauth.discord.client_id", "OAUTH_DISCORD_CLIENT_ID", "DISCORD_CLIENT_ID", "CLAOJ_OAUTH_DISCORD_CLIENT_ID")
+	v.BindEnv("oauth.discord.client_secret", "OAUTH_DISCORD_CLIENT_SECRET", "DISCORD_CLIENT_SECRET", "CLAOJ_OAUTH_DISCORD_CLIENT_SECRET")
+	v.BindEnv("oauth.discord.redirect_url", "OAUTH_DISCORD_REDIRECT_URL", "DISCORD_REDIRECT_URL", "CLAOJ_OAUTH_DISCORD_REDIRECT_URL")
+	v.BindEnv("oauth.discord.enabled", "OAUTH_DISCORD_ENABLED", "CLAOJ_OAUTH_DISCORD_ENABLED")
 
 	// Notify
 	v.BindEnv("notify.discord_ticket_webhook", "DISCORD_TICKET_WEBHOOK_URL", "CLAOJ_DISCORD_TICKET_WEBHOOK_URL")

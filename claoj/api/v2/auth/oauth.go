@@ -14,17 +14,17 @@ import (
 
 // OAuthCallbackRequest - POST /api/v2/auth/oauth/:provider/callback
 type OAuthCallbackRequest struct {
-	Code     string `json:"code" binding:"required"`
-	State    string `json:"state" binding:"required"`
-	Password string `json:"password,omitempty"` // For linking to existing account
+	Code  string `json:"code" binding:"required"`
+	State string `json:"state" binding:"required"`
 }
 
 // OAuthStart - GET /api/v2/auth/oauth/:provider
-// Starts OAuth flow by redirecting to provider
+// Starts the OAuth flow: the browser is sent straight to the provider, so the
+// login page can simply navigate here.
 func OAuthStart(c *gin.Context) {
 	provider := c.Param("provider")
 
-	if provider != "google" && provider != "github" {
+	if !oauth.IsSupported(provider) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "unsupported provider"})
 		return
 	}
@@ -47,7 +47,7 @@ func OAuthStart(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{"auth_url": authURL})
+	c.Redirect(http.StatusFound, authURL)
 }
 
 // OAuthCallback - POST /api/v2/auth/oauth/:provider/callback
@@ -55,7 +55,7 @@ func OAuthStart(c *gin.Context) {
 func OAuthCallback(c *gin.Context) {
 	provider := c.Param("provider")
 
-	if provider != "google" && provider != "github" {
+	if !oauth.IsSupported(provider) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "unsupported provider"})
 		return
 	}
@@ -92,21 +92,20 @@ func OAuthCallback(c *gin.Context) {
 		return
 	}
 
-	// Find or create user - may require password confirmation
-	userID, requiresLinking, err := findOrCreateOAuthUser(userInfo, req.Password)
+	// Find or create the local user. Only a verified provider email may match
+	// or create an account, and an existing password account is never linked
+	// silently: the user signs in normally and connects the provider from
+	// Settings (which can prove ownership of the signed-in account).
+	userID, err := findOrCreateOAuthUser(userInfo)
 	if err != nil {
-		if err.Error() == "password_required_for_linking" {
-			c.JSON(http.StatusConflict, gin.H{
-				"error":   "account_linking_required",
-				"message": "An account with this email already exists. Please provide your password to link accounts.",
-				"email":   userInfo.Email,
-			})
+		switch err.Error() {
+		case errEmailNotVerified:
+			c.JSON(http.StatusBadRequest, gin.H{"error": errEmailNotVerified})
 			return
-		}
-		if err.Error() == "invalid_password_for_linking" {
-			c.JSON(http.StatusUnauthorized, gin.H{
-				"error":   "invalid_password",
-				"message": "Invalid password. Please try again or use a different email.",
+		case errAccountExists:
+			c.JSON(http.StatusConflict, gin.H{
+				"error": errAccountExists,
+				"email": userInfo.Email,
 			})
 			return
 		}
@@ -144,7 +143,7 @@ func OAuthCallback(c *gin.Context) {
 			"name":     userInfo.Name,
 			"avatar":   userInfo.AvatarURL,
 			"provider": userInfo.Provider,
-			"linked":   !requiresLinking,
+			"linked":   true,
 		},
 	})
 }

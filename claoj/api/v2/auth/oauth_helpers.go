@@ -28,21 +28,36 @@ type OAuthUserLink struct {
 
 func (OAuthUserLink) TableName() string { return "oauth_user_link" }
 
-// findOrCreateOAuthUser finds existing user or creates new one from OAuth info
-// Returns: userID, requiresLinking (false if new account was created), error
-// Special errors: "password_required_for_linking", "invalid_password_for_linking"
-func findOrCreateOAuthUser(userInfo *oauth.UserInfo, password string) (uint, bool, error) {
+// Errors findOrCreateOAuthUser reports, mapped to responses by the callback.
+const (
+	errEmailNotVerified = "email_not_verified"
+	errAccountExists    = "account_exists"
+)
+
+// findOrCreateOAuthUser finds existing user or creates new one from OAuth info.
+//
+// An email identifies an account only when the provider says it is verified.
+// A verified email that already belongs to an account with a password is not
+// linked here: the provider's code is single-use, so the callback cannot ask
+// for that password. The user signs in normally and connects the provider from
+// Settings instead. Accounts created by OAuth (empty password) keep linking
+// automatically.
+func findOrCreateOAuthUser(userInfo *oauth.UserInfo) (uint, error) {
 	// Check if OAuth account is already linked
 	var link OAuthUserLink
 	err := db.DB.Where("provider = ? AND provider_id = ?", userInfo.Provider, userInfo.ID).First(&link).Error
 
 	if err == nil {
 		// OAuth account linked, return user ID
-		return link.UserID, false, nil
+		return link.UserID, nil
 	}
 
 	if !errors.Is(err, gorm.ErrRecordNotFound) {
-		return 0, false, err
+		return 0, err
+	}
+
+	if !userInfo.EmailVerified || userInfo.Email == "" {
+		return 0, errors.New(errEmailNotVerified)
 	}
 
 	// Check if user with this email exists
@@ -50,19 +65,11 @@ func findOrCreateOAuthUser(userInfo *oauth.UserInfo, password string) (uint, boo
 	err = db.DB.Where("email = ?", userInfo.Email).First(&user).Error
 
 	if err == nil {
-		// User exists - require password confirmation to link accounts
-		// Skip password check if user has no password (OAuth-only account)
+		// Never link silently to an account protected by a password.
 		if user.Password != "" {
-			if password == "" {
-				return 0, true, errors.New("password_required_for_linking")
-			}
-			// Verify password
-			match, pwdErr := auth.CheckPassword(password, user.Password)
-			if pwdErr != nil || !match {
-				return 0, true, errors.New("invalid_password_for_linking")
-			}
+			return 0, errors.New(errAccountExists)
 		}
-		// Password verified, link OAuth account
+		// OAuth-only account: link the provider to it.
 		link = OAuthUserLink{
 			UserID:     user.ID,
 			Provider:   userInfo.Provider,
@@ -71,14 +78,14 @@ func findOrCreateOAuthUser(userInfo *oauth.UserInfo, password string) (uint, boo
 			CreatedAt:  time.Now(),
 		}
 		if err := db.DB.Create(&link).Error; err != nil {
-			return 0, false, err
+			return 0, err
 		}
-		return user.ID, false, nil
+		return user.ID, nil
 	}
 
 	// Create new user
 	if !errors.Is(err, gorm.ErrRecordNotFound) {
-		return 0, false, err
+		return 0, err
 	}
 
 	// Generate unique username from email
@@ -132,11 +139,10 @@ func findOrCreateOAuthUser(userInfo *oauth.UserInfo, password string) (uint, boo
 	})
 
 	if err != nil {
-		return 0, false, err
+		return 0, err
 	}
 
-	// New user created, no prior account linking was needed
-	return user.ID, true, nil
+	return user.ID, nil
 }
 
 func generateUsernameFromEmail(email string) string {
