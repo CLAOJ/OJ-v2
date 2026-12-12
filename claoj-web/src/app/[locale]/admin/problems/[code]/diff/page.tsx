@@ -13,6 +13,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { Link } from '@/navigation';
 import { adminHref } from '@/lib/adminLinks';
 import { cn, getStatusVariant, formatPts } from '@/lib/utils';
+import { statusKey } from '@/lib/submissionStatus';
 
 /**
  * Setter diff matrix (v1 ProblemSubmissionDiff): rows are the problem's
@@ -21,6 +22,7 @@ import { cn, getStatusVariant, formatPts } from '@/lib/utils';
  */
 export default function ProblemDiffMatrixPage() {
     const t = useTranslations('Admin');
+    const tSub = useTranslations('Submissions');
     const params = useParams();
     const code = params.code as string;
     const [userFilter, setUserFilter] = useState('');
@@ -39,7 +41,8 @@ export default function ProblemDiffMatrixPage() {
             <div className="flex flex-wrap items-center gap-4">
                 <Link
                     href={`/admin/problems/${code}/data`}
-                    className="p-2 hover:bg-muted rounded-xl transition-colors"
+                    aria-label={t('common.back')}
+                    className="p-2 hover:bg-muted rounded-xl transition-colors max-sm:inline-flex max-sm:min-h-10 max-sm:min-w-10 max-sm:items-center max-sm:justify-center"
                     title={t('problems.manageDataLink')}
                 >
                     <ArrowLeft size={20} />
@@ -60,6 +63,7 @@ export default function ProblemDiffMatrixPage() {
                         value={userFilter}
                         onChange={(e) => { setUserFilter(e.target.value); setSelected([]); }}
                         placeholder={t('problems.diffUserPlaceholder')}
+                        aria-label={t('problems.diffUserPlaceholder')}
                         className="h-10 w-56 rounded-xl border bg-background pl-9 pr-3 text-base sm:text-sm outline-none focus:ring-2 focus:ring-primary/20"
                     />
                 </div>
@@ -131,14 +135,20 @@ export default function ProblemDiffMatrixPage() {
                                         )}
                                     >
                                         <td className="px-3 py-2">
-                                            <input
-                                                type="checkbox"
-                                                checked={selected.includes(row.id)}
-                                                onChange={() => setSelected(prev => toggleDiffSelection(prev, row.id))}
+                                            {/* The row itself toggles; the label must not forward a second click. */}
+                                            <label
+                                                className="flex min-h-10 items-center sm:min-h-0"
                                                 onClick={(e) => e.stopPropagation()}
-                                                className="rounded border-muted-foreground/30"
-                                                aria-label={`${t('problems.diffCompare')} #${row.id}`}
-                                            />
+                                            >
+                                                <input
+                                                    type="checkbox"
+                                                    checked={selected.includes(row.id)}
+                                                    onChange={() => setSelected(prev => toggleDiffSelection(prev, row.id))}
+                                                    onClick={(e) => e.stopPropagation()}
+                                                    className="rounded border-muted-foreground/30"
+                                                    aria-label={`${t('problems.diffCompare')} #${row.id}`}
+                                                />
+                                            </label>
                                         </td>
                                         <td className="px-3 py-2 font-mono">
                                             <Link href={adminHref.submission(row.id)} className="hover:text-primary">
@@ -152,9 +162,16 @@ export default function ProblemDiffMatrixPage() {
                                         </td>
                                         <td className="px-3 py-2">
                                             {row.result ? (
-                                                <Badge variant={getStatusVariant(row.result)}>{row.result}</Badge>
+                                                <Badge
+                                                    variant={getStatusVariant(row.result)}
+                                                    title={tSub(`status.${statusKey(row.result)}`)}
+                                                >
+                                                    {tSub(`status.${statusKey(row.result)}`)}
+                                                </Badge>
                                             ) : (
-                                                <span className="text-xs text-muted-foreground">{row.status}</span>
+                                                <span className="text-xs text-muted-foreground">
+                                                    {row.status ? tSub(`status.${statusKey(row.status)}`) : '-'}
+                                                </span>
                                             )}
                                         </td>
                                         <td className="px-3 py-2 text-center font-mono">
@@ -170,7 +187,11 @@ export default function ProblemDiffMatrixPage() {
                                                 <td key={c} className="px-2 py-2 text-center">
                                                     {cell ? (
                                                         <div className="flex flex-col items-center gap-0.5">
-                                                            <Badge variant={getStatusVariant(cell.status)} className="text-xs">
+                                                            <Badge
+                                                                variant={getStatusVariant(cell.status)}
+                                                                className="text-xs"
+                                                                title={tSub(`status.${statusKey(cell.status)}`)}
+                                                            >
                                                                 {cell.status}
                                                             </Badge>
                                                             {cell.points !== null && cell.total !== null && (

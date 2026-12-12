@@ -14,7 +14,8 @@ import { Button } from '@/components/ui/Button';
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import dayjs from 'dayjs';
-import { apiErrorMessage } from '@/lib/api';
+import { apiErrorMessage } from '@/lib/apiError';
+import { ErrorState } from '@/components/ui/ErrorState';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { searchPublicOrganizations, searchPublicUsers } from '@/lib/publicSearch';
 
@@ -27,7 +28,7 @@ export default function EditContestPage() {
     const { user } = useAuth();
     const isStaff = !!(user?.is_staff || user?.is_admin);
 
-    const { data: contestData, isLoading: isLoadingContest } = useQuery({
+    const { data: contestData, isLoading: isLoadingContest, error: contestErrorObj, refetch: refetchContest } = useQuery({
         queryKey: ['admin-contest-detail', key],
         queryFn: async () => {
             const res = await adminContestApi.detail(key);
@@ -96,11 +97,20 @@ export default function EditContestPage() {
     const isLocked = contestData?.locked_after != null;
     const lockedAfter = contestData?.locked_after ? new Date(contestData.locked_after) : null;
 
-    if (isLoadingContest || !contestData) {
+    if (isLoadingContest) {
         return (
             <div className="flex items-center justify-center py-12">
                 <div className="text-muted-foreground">{t('contests.loadingContest')}</div>
             </div>
+        );
+    }
+
+    if (!contestData) {
+        return (
+            <ErrorState
+                message={apiErrorMessage(contestErrorObj, t('contests.loadFailed'))}
+                onRetry={() => refetchContest()}
+            />
         );
     }
 
@@ -124,7 +134,8 @@ export default function EditContestPage() {
             <div className="flex flex-wrap items-center gap-4">
                 <Link
                     href="/admin/contests"
-                    className="p-2 hover:bg-muted rounded-xl transition-colors"
+                    aria-label={t('common.back')}
+                    className="p-2 hover:bg-muted rounded-xl transition-colors max-sm:inline-flex max-sm:min-h-10 max-sm:min-w-10 max-sm:items-center max-sm:justify-center"
                 >
                     <ArrowLeft size={20} />
                 </Link>

@@ -34,6 +34,7 @@ import { toLocalInput, fromLocalInput } from '@/lib/adminForms';
 import { MarkdownImageButton } from '@/components/admin/MarkdownImageButton';
 import { searchUsers } from '@/lib/adminSearch';
 import { useDebounce } from '@/hooks/useDebounce';
+import { useLatestRequest } from '@/hooks/useLatestRequest';
 import { toast } from 'sonner';
 import { Plus, Edit, Trash2, Search, Eye, EyeOff, Pin } from 'lucide-react';
 import { formatDateTime } from '@/lib/date';
@@ -66,12 +67,16 @@ export default function BlogPostAdminPage() {
     const [search, setSearch] = useState(() => searchParams.get('search') ?? '');
     const [visibleFilter, setVisibleFilter] = useState<'' | 'true' | 'false'>('');
     const debouncedSearch = useDebounce(search.trim(), 300);
+    const beginRequest = useLatestRequest();
 
     const { user } = useAuth();
     const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
     const [editingPost, setEditingPost] = useState<AdminBlogPost | null>(null);
     const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
     const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
+    // One request at a time per handler: Save/Create/Delete disable while in flight.
+    const [saving, setSaving] = useState(false);
+    const [deleting, setDeleting] = useState(false);
     const [authorOptions, setAuthorOptions] = useState<EntityOption[]>([]);
     const [organizations, setOrganizations] = useState<AdminOrganization[]>([]);
     // The post's current org may not be in the first 100, so keep it aside.
@@ -84,18 +89,21 @@ export default function BlogPostAdminPage() {
     }, []);
 
     const loadPosts = async () => {
+        const isLatest = beginRequest();
         setLoading(true);
         try {
             const response = await adminBlogPostApi.list(page, pageSize, {
                 search: debouncedSearch || undefined,
                 visible: visibleFilter || undefined,
             });
+            if (!isLatest()) return;
             setPosts(response.data.data);
             setTotal(response.data.total);
         } catch (error) {
+            if (!isLatest()) return;
             toast.error(apiErrorMessage(error, t('blogPosts.loadFailed')));
         } finally {
-            setLoading(false);
+            if (isLatest()) setLoading(false);
         }
     };
 
@@ -151,6 +159,8 @@ export default function BlogPostAdminPage() {
     };
 
     const handleCreate = async () => {
+        if (saving) return;
+        setSaving(true);
         try {
             await adminBlogPostApi.create(formData);
             toast.success(t('blogPosts.createSuccess'));
@@ -159,12 +169,15 @@ export default function BlogPostAdminPage() {
         } catch (caught) {
             const error = caught as ApiError;
             toast.error(error.response?.data?.error || t('blogPosts.createError'));
+        } finally {
+            setSaving(false);
         }
     };
 
     const handleUpdate = async () => {
-        if (!editingPost) return;
+        if (!editingPost || saving) return;
 
+        setSaving(true);
         try {
             const updateData: AdminBlogPostUpdateRequest = {
                 title: formData.title,
@@ -186,10 +199,14 @@ export default function BlogPostAdminPage() {
         } catch (caught) {
             const error = caught as ApiError;
             toast.error(error.response?.data?.error || t('blogPosts.updateError'));
+        } finally {
+            setSaving(false);
         }
     };
 
     const handleDelete = async (id: number) => {
+        if (deleting) return;
+        setDeleting(true);
         try {
             await adminBlogPostApi.delete(id);
             toast.success(t('blogPosts.deleteSuccess'));
@@ -198,6 +215,8 @@ export default function BlogPostAdminPage() {
         } catch (caught) {
             const error = caught as ApiError;
             toast.error(error.response?.data?.error || t('blogPosts.deleteError'));
+        } finally {
+            setDeleting(false);
         }
     };
 
@@ -244,6 +263,7 @@ export default function BlogPostAdminPage() {
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input
                         placeholder={t('blogPosts.searchPlaceholder')}
+                        aria-label={t('blogPosts.searchPlaceholder')}
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
                         className="pl-10"
@@ -568,7 +588,7 @@ export default function BlogPostAdminPage() {
                         }}>
                             {t('common.cancel')}
                         </Button>
-                        <Button onClick={editingPost ? handleUpdate : handleCreate}>
+                        <Button onClick={editingPost ? handleUpdate : handleCreate} loading={saving} disabled={saving}>
                             {editingPost ? t('common.saveChanges') : t('common.create')}
                         </Button>
                     </DialogFooter>
@@ -591,6 +611,8 @@ export default function BlogPostAdminPage() {
                         <Button
                             variant="destructive"
                             onClick={() => deleteConfirmId && handleDelete(deleteConfirmId)}
+                            loading={deleting}
+                            disabled={deleting}
                         >
                             {t('common.delete')}
                         </Button>

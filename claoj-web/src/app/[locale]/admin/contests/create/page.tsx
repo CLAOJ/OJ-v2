@@ -3,7 +3,8 @@
 import { useRouter } from 'next/navigation';
 import { useMutation } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
-import { adminContestApi } from '@/lib/adminApi';
+import { toast } from 'sonner';
+import { adminContestApi, adminErrorMessage } from '@/lib/adminApi';
 import { contestFormToCreate } from '@/lib/adminForms';
 import { type ContestFormData } from '@/components/admin/ContestForm';
 import ContestForm from '@/components/admin/ContestForm';
@@ -20,7 +21,8 @@ export default function CreateContestPage() {
             if (response.data.contest?.key) {
                 router.push(`/admin/contests`);
             }
-        }
+        },
+        onError: (error) => toast.error(adminErrorMessage(error, t('contests.createFailed'))),
     });
 
     const handleSubmit = async (data: ContestFormData) => {
@@ -33,7 +35,8 @@ export default function CreateContestPage() {
             <div className="flex flex-wrap items-center gap-4">
                 <Link
                     href="/admin/contests"
-                    className="p-2 hover:bg-muted rounded-xl transition-colors"
+                    aria-label={t('common.back')}
+                    className="p-2 hover:bg-muted rounded-xl transition-colors max-sm:inline-flex max-sm:min-h-10 max-sm:min-w-10 max-sm:items-center max-sm:justify-center"
                 >
                     <ArrowLeft size={20} />
                 </Link>

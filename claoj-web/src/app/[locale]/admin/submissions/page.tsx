@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import { useConfirm } from '@/components/providers/ConfirmProvider';
 import { adminSubmissionApi, adminErrorMessage } from '@/lib/adminApi';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
 import { Badge } from '@/components/ui/Badge';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Link } from '@/navigation';
@@ -59,14 +60,16 @@ export default function AdminSubmissionPage() {
         mutationFn: (id: number) => adminSubmissionApi.rejudge(id),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['admin-submissions'] });
-        }
+        },
+        onError: (err) => toast.error(adminErrorMessage(err, t('submissions.rejudgeError'))),
     });
 
     const abortMutation = useMutation({
         mutationFn: (id: number) => adminSubmissionApi.abort(id),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['admin-submissions'] });
-        }
+        },
+        onError: (err) => toast.error(adminErrorMessage(err, t('submissions.abortError'))),
     });
 
     const deleteMutation = useMutation({
@@ -225,63 +228,77 @@ export default function AdminSubmissionPage() {
             </div>
 
             {/* Batch Rejudge Modal */}
-            {showBatchModal && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 ">
-                    <div className="bg-card rounded-md p-6 w-full max-w-md border shadow-lg">
-                        <h2 className="text-xl font-semibold mb-4 flex items-center gap-2">
-                            <RefreshCw className={cn(isExecutingBatch ? 'animate-spin' : '')} size={24} />
-                            {t('submissions.batchRejudgeButton')}
-                        </h2>
-                        <p className="text-muted-foreground text-sm mb-4">
-                            {t('submissions.batchRejudgeDesc')}
-                        </p>
+            <Dialog
+                open={showBatchModal}
+                onOpenChange={(open) => {
+                    if (!open) {
+                        setShowBatchModal(false);
+                        setBatchPreview(null);
+                    }
+                }}
+                className="max-w-md"
+            >
+                <DialogHeader>
+                    <DialogTitle className="flex items-center gap-2">
+                        <RefreshCw className={cn(isExecutingBatch ? 'animate-spin' : '')} size={24} />
+                        {t('submissions.batchRejudgeButton')}
+                    </DialogTitle>
+                    <DialogClose ariaLabel={t('common.close')} />
+                </DialogHeader>
 
-                        {batchPreview && (
-                            <div className={cn(
-                                "p-4 rounded-xl mb-4 flex items-center gap-3",
-                                batchPreview.count > 0 ? "bg-warning/10 text-warning" : "bg-muted"
-                            )}>
-                                <AlertTriangle size={20} />
-                                <div>
-                                    <div className="font-medium">{t('submissions.countSubmissions', { count: batchPreview.count })}</div>
-                                    <div className="text-sm opacity-75">{batchPreview.message}</div>
-                                </div>
+                <DialogContent className="space-y-4">
+                    <p className="text-muted-foreground text-sm">
+                        {t('submissions.batchRejudgeDesc')}
+                    </p>
+
+                    {batchPreview && (
+                        <div className={cn(
+                            "p-4 rounded-xl flex items-center gap-3",
+                            batchPreview.count > 0 ? "bg-warning/10 text-warning" : "bg-muted"
+                        )}>
+                            <AlertTriangle size={20} />
+                            <div>
+                                <div className="font-medium">{t('submissions.countSubmissions', { count: batchPreview.count })}</div>
+                                <div className="text-sm opacity-75">{batchPreview.message}</div>
                             </div>
-                        )}
-
-                        <div className="flex gap-2 mt-6">
-                            <button
-                                onClick={handleBatchPreview}
-                                disabled={isExecutingBatch}
-                                className="flex-1 px-4 py-2 rounded-xl bg-primary text-primary-foreground font-medium disabled:opacity-50"
-                            >
-                                {batchPreview ? t('submissions.refreshPreviewButton') : t('submissions.previewButton')}
-                            </button>
-                            {batchPreview && batchPreview.count > 0 && (
-                                <button
-                                    onClick={handleBatchExecute}
-                                    disabled={isExecutingBatch}
-                                    className="flex-1 px-4 py-2 rounded-xl bg-destructive text-destructive-foreground font-medium disabled:opacity-50"
-                                >
-                                    {isExecutingBatch ? t('submissions.executingButton') : t('submissions.executeButton')}
-                                </button>
-                            )}
-                            <button
-                                onClick={() => {
-                                    setShowBatchModal(false);
-                                    setBatchPreview(null);
-                                }}
-                                className="px-4 py-2 rounded-xl bg-muted font-medium"
-                            >
-                                {t('common.cancel')}
-                            </button>
                         </div>
-                    </div>
-                </div>
-            )}
+                    )}
+                </DialogContent>
+
+                <DialogFooter>
+                    <button
+                        type="button"
+                        onClick={handleBatchPreview}
+                        disabled={isExecutingBatch}
+                        className="px-4 py-2 max-sm:min-h-10 rounded-xl bg-primary text-primary-foreground font-medium disabled:opacity-50 sm:flex-1"
+                    >
+                        {batchPreview ? t('submissions.refreshPreviewButton') : t('submissions.previewButton')}
+                    </button>
+                    {batchPreview && batchPreview.count > 0 && (
+                        <button
+                            type="button"
+                            onClick={handleBatchExecute}
+                            disabled={isExecutingBatch}
+                            className="px-4 py-2 max-sm:min-h-10 rounded-xl bg-destructive text-destructive-foreground font-medium disabled:opacity-50 sm:flex-1"
+                        >
+                            {isExecutingBatch ? t('submissions.executingButton') : t('submissions.executeButton')}
+                        </button>
+                    )}
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setShowBatchModal(false);
+                            setBatchPreview(null);
+                        }}
+                        className="px-4 py-2 max-sm:min-h-10 rounded-xl bg-muted font-medium"
+                    >
+                        {t('common.cancel')}
+                    </button>
+                </DialogFooter>
+            </Dialog>
 
             {/* Filters */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 p-6 rounded-md bg-card border">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4 p-6 rounded-md bg-card border">
                 <div className="space-y-2">
                     <label htmlFor="admin-sub-user" className="text-xs font-medium text-muted-foreground ml-1">{t('submissions.usernameLabel')}</label>
                     <div className="relative">
@@ -290,6 +307,7 @@ export default function AdminSubmissionPage() {
                             id="admin-sub-user"
                             type="text"
                             placeholder={t('submissions.searchUserPlaceholder')}
+                            aria-label={t('submissions.searchUserPlaceholder')}
                             className="w-full h-10 pl-10 rounded-xl bg-muted/30 border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
                             value={userFilter}
                             onChange={(e) => setFilters({ user: e.target.value })}
@@ -358,13 +376,15 @@ export default function AdminSubmissionPage() {
                         <thead>
                             <tr className="bg-muted/30 border-b">
                                 <th className="px-3 py-2 w-10">
-                                    <input
-                                        type="checkbox"
-                                        aria-label={t('submissions.selectAll')}
-                                        checked={allSelected}
-                                        disabled={deletable.length === 0}
-                                        onChange={(e) => setSelected(e.target.checked ? deletable.map(s => s.id) : [])}
-                                    />
+                                    <label className="flex min-h-10 items-center justify-center sm:min-h-0">
+                                        <input
+                                            type="checkbox"
+                                            aria-label={t('submissions.selectAll')}
+                                            checked={allSelected}
+                                            disabled={deletable.length === 0}
+                                            onChange={(e) => setSelected(e.target.checked ? deletable.map(s => s.id) : [])}
+                                        />
+                                    </label>
                                 </th>
                                 <th className="px-3 py-2 text-xs font-medium text-muted-foreground w-20">{t('submissions.colId')}</th>
                                 <th className="px-3 py-2 text-xs font-medium text-muted-foreground w-40">{t('submissions.colUser')}</th>
@@ -374,7 +394,7 @@ export default function AdminSubmissionPage() {
                                 <th className="px-3 py-2 text-xs font-medium text-muted-foreground text-center">{t('submissions.colScore')}</th>
                                 <th className="px-3 py-2 text-xs font-medium text-muted-foreground text-center w-24">{t('submissions.colTime')}</th>
                                 <th className="px-3 py-2 text-xs font-medium text-muted-foreground text-center w-24">{t('submissions.colMemory')}</th>
-                                <th className="px-3 py-2 text-xs font-medium text-muted-foreground text-right sticky right-0 bg-muted">{t('common.actions')}</th>
+                                <th className="px-3 py-2 text-xs font-medium text-muted-foreground text-right sticky right-0 bg-card-muted border-l">{t('common.actions')}</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-muted/50">
@@ -386,15 +406,17 @@ export default function AdminSubmissionPage() {
                                 ))
                             ) : (
                                 submissions.map((s) => (
-                                    <tr key={s.id} className="h-10 hover:bg-muted/40 transition-colors">
+                                    <tr key={s.id} className="group h-10 hover:bg-muted/40 transition-colors">
                                         <td className="px-3 py-2">
-                                            <input
-                                                type="checkbox"
-                                                aria-label={t('submissions.selectRow', { id: s.id })}
-                                                checked={selected.includes(s.id)}
-                                                disabled={STATUS_CODES.includes(s.status)}
-                                                onChange={() => toggleSelected(s.id)}
-                                            />
+                                            <label className="flex min-h-10 items-center justify-center sm:min-h-0">
+                                                <input
+                                                    type="checkbox"
+                                                    aria-label={t('submissions.selectRow', { id: s.id })}
+                                                    checked={selected.includes(s.id)}
+                                                    disabled={STATUS_CODES.includes(s.status)}
+                                                    onChange={() => toggleSelected(s.id)}
+                                                />
+                                            </label>
                                         </td>
                                         <td className="px-3 py-2 font-mono text-xs text-muted-foreground">
                                             <Link href={`/admin/submissions/${s.id}`} className="hover:text-primary hover:underline outline-none">#{s.id}</Link>
@@ -426,7 +448,7 @@ export default function AdminSubmissionPage() {
                                         <td className="px-3 py-2 text-center text-xs font-mono">
                                             {formatMemoryMb(s.memory)}
                                         </td>
-                                        <td className="px-3 py-2 text-right sticky right-0 bg-card">
+                                        <td className="px-3 py-2 text-right sticky right-0 bg-card border-l group-hover:bg-card-muted-40 transition-colors">
                                             <div className="flex gap-2">
                                                 <button
                                                     onClick={async () => {
@@ -441,7 +463,11 @@ export default function AdminSubmissionPage() {
                                                     {t('submissions.rejudgeButton')}
                                                 </button>
                                                 <button
-                                                    onClick={() => rescoreMutation.mutate(s.id)}
+                                                    onClick={async () => {
+                                                        if (await confirm(t('submissions.rescoreConfirm'))) {
+                                                            rescoreMutation.mutate(s.id);
+                                                        }
+                                                    }}
                                                     disabled={rescoreMutation.isPending && rescoreMutation.variables === s.id}
                                                     title={t('submissions.rescoreHint')}
                                                     className="px-3 py-1.5 rounded-lg border hover:bg-muted transition-colors text-xs font-medium flex items-center gap-1 disabled:opacity-50"

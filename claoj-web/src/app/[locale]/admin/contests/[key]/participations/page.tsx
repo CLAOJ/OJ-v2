@@ -9,7 +9,9 @@ import { RankingResponse } from '@/types';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { ErrorState } from '@/components/ui/ErrorState';
 import { Link } from '@/navigation';
+import { useConfirm } from '@/components/providers/ConfirmProvider';
 import { adminHref } from '@/lib/adminLinks';
 import {
     Trophy,
@@ -21,14 +23,16 @@ import {
 } from 'lucide-react';
 import { cn, formatPts } from '@/lib/utils';
 import type { ApiError } from '@/lib/api';
+import { apiErrorMessage } from '@/lib/apiError';
 
 export default function ContestParticipationsPage() {
     const t = useTranslations('Admin');
+    const confirm = useConfirm();
     const params = useParams();
     const key = params.key as string;
     const queryClient = useQueryClient();
 
-    const { data: ranking, isLoading } = useQuery({
+    const { data: ranking, isLoading, isError, error, refetch } = useQuery({
         queryKey: ['contest-ranking', key],
         queryFn: async () => {
             const res = await api.get<RankingResponse>(`/contest/${key}/ranking`);
@@ -64,7 +68,8 @@ export default function ContestParticipationsPage() {
                 <div className="flex flex-wrap items-center gap-4">
                     <Link
                         href={`/admin/contests/${key}/edit`}
-                        className="p-2 hover:bg-muted rounded-xl transition-colors"
+                        aria-label={t('common.back')}
+                        className="p-2 hover:bg-muted rounded-xl transition-colors max-sm:inline-flex max-sm:min-h-10 max-sm:min-w-10 max-sm:items-center max-sm:justify-center"
                     >
                         <ArrowLeft size={20} />
                     </Link>
@@ -80,7 +85,12 @@ export default function ContestParticipationsPage() {
                 </div>
             </div>
 
-            {isLoading ? (
+            {isError && !ranking ? (
+                <ErrorState
+                    message={apiErrorMessage(error, t('contests.participationsLoadFailed'))}
+                    onRetry={() => refetch()}
+                />
+            ) : isLoading ? (
                 <div className="space-y-4">
                     {[1, 2, 3, 4, 5].map((i) => (
                         <Skeleton key={i} className="h-16 rounded-xl" />
@@ -167,7 +177,11 @@ export default function ContestParticipationsPage() {
                                             <Button
                                                 size="sm"
                                                 variant="outline"
-                                                onClick={() => undisqualifyMutation.mutate(row.participation_id!)}
+                                                onClick={async () => {
+                                                    if (await confirm(t('contests.confirmUndisqualify', { username: row.username }), { variant: 'danger' })) {
+                                                        undisqualifyMutation.mutate(row.participation_id!);
+                                                    }
+                                                }}
                                                 disabled={undisqualifyMutation.isPending}
                                             >
                                                 <CheckCircle size={16} className="mr-1" />
@@ -177,7 +191,11 @@ export default function ContestParticipationsPage() {
                                             <Button
                                                 size="sm"
                                                 variant="destructive"
-                                                onClick={() => disqualifyMutation.mutate(row.participation_id!)}
+                                                onClick={async () => {
+                                                    if (await confirm(t('contests.confirmDisqualify', { username: row.username }), { variant: 'danger' })) {
+                                                        disqualifyMutation.mutate(row.participation_id!);
+                                                    }
+                                                }}
                                                 disabled={disqualifyMutation.isPending}
                                             >
                                                 <ShieldAlert size={16} className="mr-1" />

@@ -11,6 +11,7 @@ import { contestPhase } from '@/lib/contestPhase';
 import { useListParams } from '@/hooks/useListParams';
 import { useDebounce } from '@/hooks/useDebounce';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { Button } from '@/components/ui/Button';
 import { Link } from '@/navigation';
 import { adminHref } from '@/lib/adminLinks';
 import dayjs from 'dayjs';
@@ -208,7 +209,7 @@ export default function AdminMossPage() {
                                         type="button"
                                         onClick={() => setFilters({ contest: c.key })}
                                         aria-pressed={selected}
-                                        className={`w-full flex items-center gap-3 px-4 py-2 text-left text-sm hover:bg-muted/50 ${selected ? 'bg-primary/10' : ''}`}
+                                        className={`w-full flex items-center gap-3 px-4 py-2 max-sm:min-h-10 text-left text-sm hover:bg-muted/50 ${selected ? 'bg-primary/10' : ''}`}
                                     >
                                         <span className={`truncate ${selected ? 'font-semibold text-primary' : 'font-medium'}`}>{c.name}</span>
                                         <span className="shrink-0 font-mono text-xs text-muted-foreground">{c.key}</span>
@@ -236,20 +237,21 @@ export default function AdminMossPage() {
                             {data?.running && <span className="ml-2 text-xs font-normal text-warning">{t('moss.running')}</span>}
                         </h2>
                         <div className="flex gap-2">
-                            <button
+                            <Button
+                                size="sm"
                                 onClick={() => run.mutate()}
                                 disabled={run.isPending || data?.running}
-                                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 disabled:opacity-50"
                             >
                                 <Play size={14} /> {t('moss.run')}
-                            </button>
-                            <button
+                            </Button>
+                            <Button
+                                variant="outline"
+                                size="sm"
                                 onClick={async () => { if (await confirm(t('moss.clearConfirm'), { variant: 'danger' })) clear.mutate(); }}
                                 disabled={clear.isPending || !data?.results.length}
-                                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md border text-sm hover:bg-muted disabled:opacity-50"
                             >
                                 <Trash2 size={14} /> {t('moss.clear')}
-                            </button>
+                            </Button>
                         </div>
                     </header>
 

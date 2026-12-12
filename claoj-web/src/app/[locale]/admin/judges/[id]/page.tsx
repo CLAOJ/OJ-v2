@@ -5,11 +5,15 @@ import { useParams, useRouter } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { adminJudgeApi, adminErrorMessage } from '@/lib/adminApi';
+import { apiErrorMessage } from '@/lib/apiError';
+import type { ApiError } from '@/lib/api';
 import { JudgeRoutingFields, JudgeRouting, judgeRoutingPayload } from '@/components/admin/JudgeRoutingFields';
 import { Link } from '@/navigation';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/Badge';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { ErrorState } from '@/components/ui/ErrorState';
+import { useConfirm } from '@/components/providers/ConfirmProvider';
 import {
     Server,
     Wifi,
@@ -30,12 +34,13 @@ import dayjs from 'dayjs';
 
 export default function AdminJudgeDetailPage() {
     const t = useTranslations('Admin');
+    const confirm = useConfirm();
     const params = useParams();
     const router = useRouter();
     const id = params.id as string;
     const queryClient = useQueryClient();
 
-    const { data: judgeResponse, isLoading } = useQuery({
+    const { data: judgeResponse, isLoading, isError, error, refetch } = useQuery({
         queryKey: ['admin-judge', id],
         queryFn: () => adminJudgeApi.detail(parseInt(id)),
     });
@@ -144,6 +149,18 @@ export default function AdminJudgeDetailPage() {
         );
     }
 
+    // Cached details survive a failed background refetch (React Query v5):
+    // only a read with nothing to show becomes the error panel, and a 404
+    // stays "not found".
+    if (isError && !judge && (error as ApiError)?.response?.status !== 404) {
+        return (
+            <ErrorState
+                message={apiErrorMessage(error, t('judgeDetail.loadFailed'))}
+                onRetry={() => refetch()}
+            />
+        );
+    }
+
     if (!judge) {
         return (
             <div className="text-center py-12">
@@ -162,7 +179,8 @@ export default function AdminJudgeDetailPage() {
             <div className="flex flex-wrap items-center gap-4">
                 <button
                     onClick={() => router.back()}
-                    className="p-2 rounded-lg hover:bg-card border"
+                    aria-label={t('common.back')}
+                    className="p-2 rounded-lg hover:bg-card border max-sm:inline-flex max-sm:min-h-10 max-sm:min-w-10 max-sm:items-center max-sm:justify-center"
                 >
                     <ArrowLeft size={20} />
                 </button>
@@ -372,7 +390,11 @@ export default function AdminJudgeDetailPage() {
                     </button>
                 ) : (
                     <button
-                        onClick={() => blockMutation.mutate(judge.id)}
+                        onClick={async () => {
+                            if (await confirm(t('judges.confirmBlock', { name: judge.name }), { variant: 'danger' })) {
+                                blockMutation.mutate(judge.id);
+                            }
+                        }}
                         disabled={blockMutation.isPending}
                         className="px-4 py-2 rounded-xl bg-destructive/10 text-destructive hover:bg-destructive/20 flex items-center gap-2 font-medium disabled:opacity-50"
                     >
@@ -389,7 +411,11 @@ export default function AdminJudgeDetailPage() {
                     </button>
                 ) : (
                     <button
-                        onClick={() => disableMutation.mutate(judge.id)}
+                        onClick={async () => {
+                            if (await confirm(t('judges.confirmDisable', { name: judge.name }), { variant: 'danger' })) {
+                                disableMutation.mutate(judge.id);
+                            }
+                        }}
                         disabled={disableMutation.isPending}
                         className="px-4 py-2 rounded-xl bg-warning/10 text-warning hover:bg-warning/20 flex items-center gap-2 font-medium disabled:opacity-50"
                     >

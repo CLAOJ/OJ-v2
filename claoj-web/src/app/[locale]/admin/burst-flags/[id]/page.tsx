@@ -11,12 +11,14 @@ import { adminHref } from '@/lib/adminLinks';
 import { adminBurstApi, adminErrorMessage } from '@/lib/adminApi';
 import { noteText } from '@/lib/reviewNote';
 import { formatScore, reportError, reviewReport, signalRows, type BurstFlagDetail, type BurstReviewReport } from '@/lib/burstFlag';
+import { statusKey } from '@/lib/submissionStatus';
 import { EvidenceList, InlineMarkdown, ProblemMark, VerdictBadge } from '@/components/admin/ReviewEvidence';
 import { RestrictionsSection } from '@/components/admin/UserEditorModal';
 import { useConfirm } from '@/components/providers/ConfirmProvider';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { ErrorState } from '@/components/ui/ErrorState';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/Table';
 
 type ApiError = { response?: { data?: { error?: string } } };
@@ -28,6 +30,7 @@ export default function BurstFlagAdminPage() {
     const params = useParams<{ id: string }>();
     const id = Number(params.id);
     const t = useTranslations('Admin.burst');
+    const tSub = useTranslations('Submissions');
     const tr = useTranslations('Restriction');
     const locale = useLocale();
     const confirm = useConfirm();
@@ -36,7 +39,7 @@ export default function BurstFlagAdminPage() {
     const [picked, setPicked] = useState<Set<number>>(new Set());
     const [noLLM, setNoLLM] = useState(false);
 
-    const { data: flag, isLoading } = useQuery({
+    const { data: flag, isLoading, error, refetch } = useQuery({
         queryKey: ['admin-burst-flag', id],
         queryFn: async () => (await adminBurstApi.detail(id)).data,
     });
@@ -75,7 +78,17 @@ export default function BurstFlagAdminPage() {
         },
     });
 
-    if (isLoading || !flag) return <Skeleton className="h-60 w-full" />;
+    if (isLoading) return <Skeleton className="h-60 w-full" />;
+    // A failed background refetch keeps the cached flag (React Query v5), so
+    // only a read with nothing to show becomes the error panel.
+    if (!flag) {
+        return (
+            <ErrorState
+                message={adminErrorMessage(error, t('loadFailed'))}
+                onRetry={() => refetch()}
+            />
+        );
+    }
 
     const fmt = (iso: string) =>
         new Date(iso).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' });
@@ -134,19 +147,19 @@ export default function BurstFlagAdminPage() {
                             return (
                                 <TableRow key={s.id}>
                                     <TableCell>
-                                        <Link href={adminHref.submission(s.id)} className="text-accent hover:underline">
+                                        <Link href={adminHref.submission(s.id)} className="inline-flex min-h-10 items-center sm:min-h-0 text-accent hover:underline">
                                             {s.problem}
                                         </Link>
                                         <span className="ml-2 text-muted-foreground">{s.problem_name}</span>
                                         {s.source && (
                                             <details className="mt-1">
                                                 <summary className="cursor-pointer text-xs text-muted-foreground">{t('source')}</summary>
-                                                <pre className="mt-1 max-h-80 overflow-auto rounded bg-muted p-2 text-xs">{s.source}</pre>
+                                                <pre className="mt-1 max-h-80 overflow-auto rounded bg-muted p-2 text-xs whitespace-pre-wrap break-all">{s.source}</pre>
                                             </details>
                                         )}
                                     </TableCell>
                                     <TableCell className="whitespace-nowrap text-muted-foreground">{fmt(s.time)}</TableCell>
-                                    <TableCell>{s.verdict || '-'}</TableCell>
+                                    <TableCell>{s.verdict ? tSub(`status.${statusKey(s.verdict)}`) : '-'}</TableCell>
                                     <TableCell>{s.language || '-'}</TableCell>
                                     <TableCell>{mark ? <ProblemMark verdict={mark} /> : <span className="text-muted-foreground">-</span>}</TableCell>
                                 </TableRow>

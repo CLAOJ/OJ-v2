@@ -23,6 +23,9 @@ type Language struct {
 type ListLanguagesRequest struct {
 	Page     int
 	PageSize int
+	// Search is a case-insensitive substring matched against key and name.
+	// Empty means no filter.
+	Search string
 }
 
 // ListLanguagesResponse holds the response for listing languages.

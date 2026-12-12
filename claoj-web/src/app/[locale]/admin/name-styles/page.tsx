@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import api, { type ApiError } from '@/lib/api';
 import { useNameStyles, type NameStyle, type NameStylesData } from '@/components/providers/NameStyles';
 import { Button } from '@/components/ui/Button';
+import { ErrorState } from '@/components/ui/ErrorState';
 import { Input } from '@/components/ui/Input';
 import { Plus, Save, Trash2 } from 'lucide-react';
 
@@ -18,7 +19,17 @@ const blank: Row = { rank: '', color: '', bold: false, strike: false, italic: fa
 // ranks.scss). Rank keys are judge_profile.display_rank values.
 export default function NameStylesAdminPage() {
     const t = useTranslations('Admin.nameStyles');
-    const { data } = useNameStyles();
+    const { data, isError, error, refetch } = useNameStyles();
+    // The editor owns unsaved rows, so a failed background refetch keeps them:
+    // only a read that never produced data becomes the error panel.
+    if (isError && !data) {
+        return (
+            <ErrorState
+                message={(error as ApiError)?.response?.data?.error || t('loadFailed')}
+                onRetry={() => refetch()}
+            />
+        );
+    }
     if (!data) return <p className="text-sm text-muted-foreground">{t('loading')}</p>;
     return <NameStylesEditor data={data} />;
 }
@@ -102,16 +113,24 @@ function NameStylesEditor({ data }: { data: NameStylesData }) {
                                     </div>
                                 </td>
                                 <td className="p-3">
-                                    <input type="checkbox" checked={r.bold} aria-label={t('bold')} onChange={e => update(i, { bold: e.target.checked })} className="h-4 w-4" />
+                                    <label className="flex min-h-10 items-center sm:min-h-0">
+                                        <input type="checkbox" checked={r.bold} aria-label={t('bold')} onChange={e => update(i, { bold: e.target.checked })} className="h-4 w-4" />
+                                    </label>
                                 </td>
                                 <td className="p-3">
-                                    <input type="checkbox" checked={r.strike} aria-label={t('strike')} onChange={e => update(i, { strike: e.target.checked })} className="h-4 w-4" />
+                                    <label className="flex min-h-10 items-center sm:min-h-0">
+                                        <input type="checkbox" checked={r.strike} aria-label={t('strike')} onChange={e => update(i, { strike: e.target.checked })} className="h-4 w-4" />
+                                    </label>
                                 </td>
                                 <td className="p-3">
-                                    <input type="checkbox" checked={!!r.italic} aria-label={t('italic')} onChange={e => update(i, { italic: e.target.checked })} className="h-4 w-4" />
+                                    <label className="flex min-h-10 items-center sm:min-h-0">
+                                        <input type="checkbox" checked={!!r.italic} aria-label={t('italic')} onChange={e => update(i, { italic: e.target.checked })} className="h-4 w-4" />
+                                    </label>
                                 </td>
                                 <td className="p-3">
-                                    <input type="checkbox" checked={!!r.underline} aria-label={t('underline')} onChange={e => update(i, { underline: e.target.checked })} className="h-4 w-4" />
+                                    <label className="flex min-h-10 items-center sm:min-h-0">
+                                        <input type="checkbox" checked={!!r.underline} aria-label={t('underline')} onChange={e => update(i, { underline: e.target.checked })} className="h-4 w-4" />
+                                    </label>
                                 </td>
                                 <td className="p-3">
                                     <Input value={r.prefix} maxLength={8} aria-label={t('prefix')} onChange={e => update(i, { prefix: e.target.value })} className="sm:h-9 w-20" />

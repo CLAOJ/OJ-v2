@@ -10,6 +10,7 @@ import { EntityPicker } from '@/components/admin/EntityPicker';
 import { AdminContestTag, AdminContestTagCreateRequest, AdminContestTagUpdateRequest } from '@/types';
 import { Badge } from '@/components/ui/Badge';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
 import {
     Search,
     Tag,
@@ -115,6 +116,7 @@ export default function AdminContestTagsPage() {
                         <input
                             type="text"
                             placeholder={t('contestTags.searchPlaceholder')}
+                            aria-label={t('contestTags.searchPlaceholder')}
                             className="w-full h-10 pl-10 pr-4 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
@@ -176,7 +178,7 @@ export default function AdminContestTagsPage() {
                                         </span>
                                         <button
                                             onClick={() => openEditTag(tag)}
-                                            className="p-2 hover:bg-primary/10 text-primary rounded-lg transition-colors"
+                                            className="p-1.5 min-h-10 min-w-10 sm:min-h-0 sm:min-w-0 max-sm:inline-flex max-sm:items-center max-sm:justify-center hover:bg-primary/10 text-primary rounded-lg transition-colors"
                                             title={t('contestTags.editTitle')}
                                         >
                                             <Edit size={18} />
@@ -187,7 +189,7 @@ export default function AdminContestTagsPage() {
                                                     deleteMutation.mutate(tag.id);
                                                 }
                                             }}
-                                            className="p-2 hover:bg-destructive/10 text-destructive rounded-lg transition-colors"
+                                            className="p-1.5 min-h-10 min-w-10 sm:min-h-0 sm:min-w-0 max-sm:inline-flex max-sm:items-center max-sm:justify-center hover:bg-destructive/10 text-destructive rounded-lg transition-colors"
                                             title={t('contestTags.deleteTitle')}
                                         >
                                             <Trash2 size={18} />
@@ -272,119 +274,128 @@ function CreateEditTagModal({ tag, onClose, onSubmit, isLoading }: CreateEditTag
     };
 
     return (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-            <div className="bg-card rounded-md w-full max-w-md p-6">
-                <h2 className="text-xl font-semibold mb-4">
+        <Dialog
+            open
+            onOpenChange={(open) => { if (!open) onClose(); }}
+            className="max-w-md"
+        >
+            <DialogHeader>
+                <DialogTitle>
                     {tag ? t('contestTags.editModalTitle') : t('contestTags.createModalTitle')}
-                </h2>
+                </DialogTitle>
+                <DialogClose ariaLabel={t('common.close')} />
+            </DialogHeader>
 
-                <div className="space-y-4">
-                    <div>
-                        <label htmlFor="contest-tag-name" className="text-sm font-medium mb-2 block">{t('contestTags.nameLabel')}</label>
-                        <input
-                            id="contest-tag-name"
-                            type="text"
-                            className="w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
-                            placeholder={t('contestTags.namePlaceholder')}
-                            value={name}
-                            onChange={(e) => setName(e.target.value)}
-                            maxLength={20}
-                        />
-                        <p className="text-xs text-muted-foreground mt-1">
-                            {t('contestTags.nameHint')}
-                        </p>
-                    </div>
-
-                    <div role="group" aria-labelledby="contest-tag-color">
-                        <span id="contest-tag-color" className="text-sm font-medium mb-2 block">{t('contestTags.colorLabel')}</span>
-                        <div className="flex items-center gap-3 mb-3">
-                            <input
-                                type="color"
-                                value={color}
-                                onChange={(e) => setColor(e.target.value)}
-                                className="w-12 h-10 rounded-lg border cursor-pointer"
-                            />
-                            <input
-                                type="text"
-                                value={color}
-                                onChange={(e) => setColor(e.target.value)}
-                                className="flex-1 px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none font-mono max-sm:text-base"
-                                placeholder={t('contestTags.colorPlaceholder')}
-                            />
-                        </div>
-                        <div className="flex flex-wrap gap-2">
-                            {PRESET_COLORS.map((c) => (
-                                <button
-                                    key={c}
-                                    onClick={() => setColor(c)}
-                                    className={`w-8 h-8 rounded-lg border-2 transition-transform ${
-                                        color === c ? 'border-primary scale-110' : 'border-transparent'
-                                    }`}
-                                    style={{ backgroundColor: c }}
-                                />
-                            ))}
-                        </div>
-                    </div>
-
-                    <div>
-                        <label htmlFor="contest-tag-description" className="text-sm font-medium mb-2 block">{t('contestTags.descriptionLabel')}</label>
-                        <textarea
-                            id="contest-tag-description"
-                            className="w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none min-h-[80px] max-sm:text-base"
-                            placeholder={t('contestTags.descriptionPlaceholder')}
-                            value={description}
-                            onChange={(e) => setDescription(e.target.value)}
-                        />
-                    </div>
-
-                    <EntityPicker
-                        id="tag_contests"
-                        label={t('contestTags.includedContests')}
-                        value={contestIds}
-                        onChange={setContestIds}
-                        search={searchContests}
-                        queryKey="contests"
-                        initialOptions={contestOptions}
+            <DialogContent className="space-y-4">
+                <div>
+                    <label htmlFor="contest-tag-name" className="text-sm font-medium mb-2 block">{t('contestTags.nameLabel')}</label>
+                    <input
+                        id="contest-tag-name"
+                        type="text"
+                        className="w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
+                        placeholder={t('contestTags.namePlaceholder')}
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        maxLength={20}
                     />
+                    <p className="text-xs text-muted-foreground mt-1">
+                        {t('contestTags.nameHint')}
+                    </p>
+                </div>
 
-                    {/* Preview */}
-                    <div className="pt-2">
-                        <span className="text-sm font-medium mb-2 block">{t('contestTags.previewLabel')}</span>
-                        <div className="flex items-center gap-3 p-3 rounded-xl border bg-muted/30">
-                            <div
-                                className="w-10 h-10 rounded-lg flex items-center justify-center"
-                                style={{ backgroundColor: color + '20' }}
-                            >
-                                <Hash size={20} style={{ color: color }} />
+                <div role="group" aria-labelledby="contest-tag-color">
+                    <span id="contest-tag-color" className="text-sm font-medium mb-2 block">{t('contestTags.colorLabel')}</span>
+                    <div className="flex items-center gap-3 mb-3">
+                        <input
+                            type="color"
+                            value={color}
+                            onChange={(e) => setColor(e.target.value)}
+                            className="w-12 h-10 rounded-lg border cursor-pointer"
+                        />
+                        <input
+                            type="text"
+                            value={color}
+                            onChange={(e) => setColor(e.target.value)}
+                            className="flex-1 px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none font-mono max-sm:text-base"
+                            placeholder={t('contestTags.colorPlaceholder')}
+                        />
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                        {PRESET_COLORS.map((c) => (
+                            <button
+                                key={c}
+                                type="button"
+                                aria-label={c}
+                                onClick={() => setColor(c)}
+                                className={`w-8 h-8 max-sm:h-10 max-sm:w-10 rounded-lg border-2 transition-transform ${
+                                    color === c ? 'border-primary scale-110' : 'border-transparent'
+                                }`}
+                                style={{ backgroundColor: c }}
+                            />
+                        ))}
+                    </div>
+                </div>
+
+                <div>
+                    <label htmlFor="contest-tag-description" className="text-sm font-medium mb-2 block">{t('contestTags.descriptionLabel')}</label>
+                    <textarea
+                        id="contest-tag-description"
+                        className="w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none min-h-[80px] max-sm:text-base"
+                        placeholder={t('contestTags.descriptionPlaceholder')}
+                        value={description}
+                        onChange={(e) => setDescription(e.target.value)}
+                    />
+                </div>
+
+                <EntityPicker
+                    id="tag_contests"
+                    label={t('contestTags.includedContests')}
+                    value={contestIds}
+                    onChange={setContestIds}
+                    search={searchContests}
+                    queryKey="contests"
+                    initialOptions={contestOptions}
+                />
+
+                {/* Preview */}
+                <div className="pt-2">
+                    <span className="text-sm font-medium mb-2 block">{t('contestTags.previewLabel')}</span>
+                    <div className="flex items-center gap-3 p-3 rounded-xl border bg-muted/30">
+                        <div
+                            className="w-10 h-10 rounded-lg flex items-center justify-center"
+                            style={{ backgroundColor: color + '20' }}
+                        >
+                            <Hash size={20} style={{ color: color }} />
+                        </div>
+                        <div>
+                            <div className="font-medium" style={{ color: color }}>
+                                #{name || t('contestTags.previewNameFallback')}
                             </div>
-                            <div>
-                                <div className="font-medium" style={{ color: color }}>
-                                    #{name || t('contestTags.previewNameFallback')}
-                                </div>
-                                <div className="text-xs text-muted-foreground">
-                                    {description || t('contestTags.previewDescFallback')}
-                                </div>
+                            <div className="text-xs text-muted-foreground">
+                                {description || t('contestTags.previewDescFallback')}
                             </div>
                         </div>
                     </div>
                 </div>
+            </DialogContent>
 
-                <div className="flex justify-end gap-3 mt-6">
-                    <button
-                        onClick={onClose}
-                        className="px-4 py-2 rounded-xl hover:bg-muted transition-colors"
-                    >
-                        {t('common.cancel')}
-                    </button>
-                    <button
-                        onClick={handleSubmit}
-                        disabled={isLoading || !name.trim()}
-                        className="px-4 py-2 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-50"
-                    >
-                        {isLoading ? t('contestTags.savingButton') : (tag ? t('common.update') : t('common.create'))}
-                    </button>
-                </div>
-            </div>
-        </div>
+            <DialogFooter>
+                <button
+                    type="button"
+                    onClick={onClose}
+                    className="px-4 py-2 max-sm:min-h-10 rounded-xl hover:bg-muted transition-colors"
+                >
+                    {t('common.cancel')}
+                </button>
+                <button
+                    type="button"
+                    onClick={handleSubmit}
+                    disabled={isLoading || !name.trim()}
+                    className="px-4 py-2 max-sm:min-h-10 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-50"
+                >
+                    {isLoading ? t('contestTags.savingButton') : (tag ? t('common.update') : t('common.create'))}
+                </button>
+            </DialogFooter>
+        </Dialog>
     );
 }

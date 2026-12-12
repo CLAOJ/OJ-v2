@@ -278,7 +278,7 @@ export default function AiTab({ contestKey, languages, problems }: { contestKey:
                                         <ul className="space-y-1">
                                             {mine.map(r => (
                                                 <li key={r.id} className="flex items-center gap-2 text-xs">
-                                                    <span className="px-1.5 py-0.5 rounded bg-muted text-muted-foreground">{r.origin}</span>
+                                                    <span className="px-1.5 py-0.5 rounded bg-muted text-muted-foreground">{t(`moss.origin.${r.origin}`)}</span>
                                                     <button
                                                         type="button"
                                                         onClick={() => setViewing(r)}
@@ -354,7 +354,7 @@ export default function AiTab({ contestKey, languages, problems }: { contestKey:
                 <DialogContent className="max-w-3xl">
                     <DialogHeader>
                         <DialogTitle>
-                            {viewing && `${viewing.problem_code} · ${viewing.language} · ${viewing.origin}${viewing.model ? ` · ${viewing.model}` : ''}`}
+                            {viewing && `${viewing.problem_code} · ${viewing.language} · ${t(`moss.origin.${viewing.origin}`)}${viewing.model ? ` · ${viewing.model}` : ''}`}
                         </DialogTitle>
                     </DialogHeader>
                     <pre className="max-h-[65vh] overflow-auto rounded-md border bg-muted/40 p-3 text-xs font-mono whitespace-pre">{viewing?.source}</pre>

@@ -5,6 +5,8 @@ import { useParams, useRouter } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { adminLanguageApi, adminSubmissionApi, adminErrorMessage } from '@/lib/adminApi';
+import { apiErrorMessage } from '@/lib/apiError';
+import type { ApiError } from '@/lib/api';
 import { Link } from '@/navigation';
 import { adminHref } from '@/lib/adminLinks';
 import { useAuth } from '@/components/providers/AuthProvider';
@@ -18,6 +20,7 @@ import { formatDate } from '@/lib/date';
 import { hasPerm } from '@/lib/permissions';
 import { Badge } from '@/components/ui/Badge';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { ErrorState } from '@/components/ui/ErrorState';
 import { toast } from 'sonner';
 import { getStatusVariant, formatPts } from '@/lib/utils';
 import { VERDICT_CODES } from '@/lib/submissionStatus';
@@ -48,7 +51,7 @@ export default function AdminSubmissionDetailPage() {
     const canLock = hasPerm(user, 'judge.lock_submission');
     const canArchive = hasPerm(user, 'judge.archive_submission');
 
-    const { data: sub, isLoading } = useQuery({
+    const { data: sub, isLoading, isError, error, refetch } = useQuery({
         queryKey: ['admin-submission', id],
         queryFn: async () => (await adminSubmissionApi.detail(id)).data,
         enabled: Number.isFinite(id),
@@ -88,6 +91,17 @@ export default function AdminSubmissionDetailPage() {
         );
     }
 
+    // Cached details survive a failed background refetch (React Query v5):
+    // only a read with nothing to show becomes the error panel.
+    if (isError && !sub && (error as ApiError)?.response?.status !== 404) {
+        return (
+            <ErrorState
+                message={apiErrorMessage(error, t('submissionDetail.loadFailed'))}
+                onRetry={() => refetch()}
+            />
+        );
+    }
+
     if (!sub || !values) {
         return (
             <div className="text-center py-12">
@@ -107,7 +121,7 @@ export default function AdminSubmissionDetailPage() {
     return (
         <div className="space-y-6">
             <div className="flex flex-wrap items-center gap-4">
-                <button onClick={() => router.back()} className="p-2 rounded-lg hover:bg-card border" aria-label={t('submissionDetail.back')}>
+                <button onClick={() => router.back()} className="p-2 rounded-lg hover:bg-card border max-sm:inline-flex max-sm:min-h-10 max-sm:min-w-10 max-sm:items-center max-sm:justify-center" aria-label={t('submissionDetail.back')}>
                     <ArrowLeft size={20} />
                 </button>
                 <div className="flex-1">

@@ -16,7 +16,8 @@ import { EntityPicker } from '@/components/admin/EntityPicker';
 import { useAuth } from '@/components/providers/AuthProvider';
 import type { AdminOrganizationDetail } from '@/types';
 import { Link } from '@/navigation';
-import { X, Edit, Trash2, RefreshCw, ExternalLink } from 'lucide-react';
+import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
+import { Edit, Trash2, RefreshCw, ExternalLink } from 'lucide-react';
 import dayjs from 'dayjs';
 import { formatPts } from '@/lib/utils';
 
@@ -64,26 +65,30 @@ export default function OrganizationEditModal({ organizationId, onClose }: Organ
     });
 
     return (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-            <div className="bg-card rounded-md w-full max-w-2xl p-6 max-h-[90vh] overflow-y-auto">
-                <div className="flex items-center justify-between mb-6">
-                    <h2 className="text-xl font-semibold">
-                        {isEdit ? t('organizations.editModalTitle') : t('organizations.createModalTitle')}
-                    </h2>
-                    <button onClick={onClose} className="p-2 hover:bg-muted rounded-lg transition-colors">
-                        <X size={20} />
-                    </button>
-                </div>
+        <Dialog
+            open
+            onOpenChange={(open) => { if (!open) onClose(); }}
+            className="max-w-2xl"
+        >
+            <DialogHeader>
+                <DialogTitle>
+                    {isEdit ? t('organizations.editModalTitle') : t('organizations.createModalTitle')}
+                </DialogTitle>
+                <DialogClose ariaLabel={t('common.close')} />
+            </DialogHeader>
 
-                {isEdit && isLoading ? (
-                    <p className="text-muted-foreground py-8 text-center">{t('common.loading')}</p>
-                ) : isEdit && isError ? (
-                    <p className="text-destructive py-8 text-center">{t('organizations.loadFailed')}</p>
-                ) : (
-                    <OrganizationForm organizationId={organizationId} detail={detail} onClose={onClose} />
-                )}
-            </div>
-        </div>
+            {isEdit && isLoading ? (
+                <DialogContent>
+                    <p role="status" className="text-muted-foreground py-8 text-center">{t('common.loading')}</p>
+                </DialogContent>
+            ) : isEdit && isError ? (
+                <DialogContent>
+                    <p role="alert" className="text-destructive py-8 text-center">{t('organizations.loadFailed')}</p>
+                </DialogContent>
+            ) : (
+                <OrganizationForm organizationId={organizationId} detail={detail} onClose={onClose} />
+            )}
+        </Dialog>
     );
 }
 
@@ -190,7 +195,7 @@ function OrganizationForm({ organizationId, detail, onClose }: OrganizationFormP
 
     return (
         <>
-            <div className="space-y-4">
+            <DialogContent className="space-y-4">
                 <div>
                     <label htmlFor="org-edit-name" className="text-sm font-medium text-muted-foreground block mb-2">
                         {t('organizations.nameLabel')}
@@ -245,7 +250,7 @@ function OrganizationForm({ organizationId, detail, onClose }: OrganizationFormP
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="flex items-center gap-4">
-                        <label className="flex items-center gap-2 cursor-pointer">
+                        <label className="flex items-center gap-2 cursor-pointer max-sm:min-h-10">
                             <input
                                 type="checkbox"
                                 className="rounded w-5 h-5"
@@ -255,7 +260,7 @@ function OrganizationForm({ organizationId, detail, onClose }: OrganizationFormP
                             />
                             <span className="text-sm font-medium">{t('organizations.openLabel')}</span>
                         </label>
-                        <label className="flex items-center gap-2 cursor-pointer">
+                        <label className="flex items-center gap-2 cursor-pointer max-sm:min-h-10">
                             <input
                                 type="checkbox"
                                 className="rounded w-5 h-5"
@@ -359,30 +364,30 @@ function OrganizationForm({ organizationId, detail, onClose }: OrganizationFormP
                         </Link>
                     </div>
                 )}
-            </div>
+            </DialogContent>
 
-            <div className="flex justify-between items-center mt-6 pt-6 border-t">
+            <DialogFooter className="sm:items-center sm:justify-between">
                 {isEdit ? (
                     <button
                         type="button"
                         onClick={handleDelete}
                         disabled={deleteMutation.isPending}
-                        className="px-4 py-2 rounded-xl bg-destructive/10 text-destructive hover:bg-destructive/20 flex items-center gap-2 font-medium disabled:opacity-50"
+                        className="px-4 py-2 max-sm:min-h-10 rounded-xl bg-destructive/10 text-destructive hover:bg-destructive/20 flex items-center gap-2 font-medium disabled:opacity-50"
                     >
                         <Trash2 size={18} />
                         {t('common.delete')}
                     </button>
                 ) : <span />}
 
-                <div className="flex gap-3">
-                    <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl hover:bg-muted transition-colors">
+                <div className="flex gap-2">
+                    <button type="button" onClick={onClose} className="px-4 py-2 max-sm:min-h-10 rounded-xl hover:bg-muted transition-colors">
                         {t('common.cancel')}
                     </button>
                     <button
                         type="button"
                         onClick={() => saveMutation.mutate()}
                         disabled={saveMutation.isPending || !isValid}
-                        className="px-4 py-2 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 transition-colors flex items-center gap-2 font-medium disabled:opacity-50"
+                        className="px-4 py-2 max-sm:min-h-10 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 transition-colors flex items-center gap-2 font-medium disabled:opacity-50"
                     >
                         <Edit size={18} />
                         {saveMutation.isPending
@@ -390,7 +395,7 @@ function OrganizationForm({ organizationId, detail, onClose }: OrganizationFormP
                             : isEdit ? t('common.saveChanges') : t('common.create')}
                     </button>
                 </div>
-            </div>
+            </DialogFooter>
         </>
     );
 }

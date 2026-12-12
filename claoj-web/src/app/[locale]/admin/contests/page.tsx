@@ -7,7 +7,8 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { adminContestApi } from '@/lib/adminApi';
+import { toast } from 'sonner';
+import { adminContestApi, adminErrorMessage } from '@/lib/adminApi';
 import { Badge } from '@/components/ui/Badge';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Link } from '@/navigation';
@@ -66,7 +67,8 @@ export default function AdminContestPage() {
         onSuccess: () => {
             setDeleteTarget(null);
             queryClient.invalidateQueries({ queryKey: ['admin-contests'] });
-        }
+        },
+        onError: (error) => toast.error(adminErrorMessage(error, t('contests.deleteFailed'))),
     });
 
     const contests = data?.data || [];
@@ -89,6 +91,7 @@ export default function AdminContestPage() {
                         <input
                             type="text"
                             placeholder={t('contests.searchPlaceholder')}
+                            aria-label={t('contests.searchPlaceholder')}
                             className="w-full h-10 pl-10 pr-4 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
                             value={filters.search ?? ''}
                             onChange={(e) => setFilters({ search: e.target.value })}
@@ -160,7 +163,7 @@ export default function AdminContestPage() {
                                         className="text-right"
                                     />
                                     <th className="px-4 py-2.5 text-xs font-bold uppercase text-muted-foreground">{t('contests.colSettings')}</th>
-                                    <th className="px-4 py-2.5 text-xs font-bold uppercase text-muted-foreground text-right sticky right-0 bg-muted">{t('common.actions')}</th>
+                                    <th className="px-4 py-2.5 text-xs font-bold uppercase text-muted-foreground text-right sticky right-0 bg-card-muted-50 border-l">{t('common.actions')}</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y">
@@ -172,7 +175,7 @@ export default function AdminContestPage() {
                                     </tr>
                                 ) : (
                                     contests.map((contest) => (
-                                        <tr key={contest.key} className="hover:bg-muted/30 transition-colors">
+                                        <tr key={contest.key} className="group hover:bg-muted/30 transition-colors">
                                             <td className="px-4 py-2">
                                                 <div className="flex items-center gap-2">
                                                     <Link
@@ -205,7 +208,7 @@ export default function AdminContestPage() {
                                                     <Badge variant="destructive" className="text-xs py-0 px-1.5">{t('contests.hidden')}</Badge>
                                                 )}
                                             </td>
-                                            <td className="px-4 py-2 text-right sticky right-0 bg-card">
+                                            <td className="px-4 py-2 text-right sticky right-0 bg-card border-l group-hover:bg-card-muted transition-colors">
                                                 <div className="flex justify-end gap-1">
                                                     <button
                                                         onClick={() => {

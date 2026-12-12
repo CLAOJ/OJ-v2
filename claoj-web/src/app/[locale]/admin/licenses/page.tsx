@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useTranslations } from 'next-intl';
 import { adminLicenseApi } from '@/lib/adminApi';
+import { useDebounce } from '@/hooks/useDebounce';
 import { AdminLicense, AdminLicenseCreateRequest, AdminLicenseUpdateRequest } from '@/types';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -39,11 +40,15 @@ export default function LicenseAdminPage() {
     const [pageSize] = useState(20);
     const [loading, setLoading] = useState(false);
     const [search, setSearch] = useState('');
+    const debouncedSearch = useDebounce(search.trim(), 300);
 
     const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
     const [editingLicense, setEditingLicense] = useState<AdminLicense | null>(null);
     const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
     const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
+    // One request at a time per handler: Save/Create/Delete disable while in flight.
+    const [saving, setSaving] = useState(false);
+    const [deleting, setDeleting] = useState(false);
 
     const [formData, setFormData] = useState<AdminLicenseCreateRequest>({
         key: '',
@@ -57,7 +62,7 @@ export default function LicenseAdminPage() {
     const loadLicenses = async () => {
         setLoading(true);
         try {
-            const response = await adminLicenseApi.list(page, pageSize);
+            const response = await adminLicenseApi.list(page, pageSize, debouncedSearch || undefined);
             setLicenses(response.data.data);
             setTotal(response.data.total);
         } catch (error) {
@@ -67,9 +72,17 @@ export default function LicenseAdminPage() {
         }
     };
 
+    // Reset to page 1 in the same render a filter changes so the fetch below
+    // does not race a stale-page request (same pattern as flat pages).
+    const [appliedSearch, setAppliedSearch] = useState(debouncedSearch);
+    if (appliedSearch !== debouncedSearch) {
+        setAppliedSearch(debouncedSearch);
+        setPage(1);
+    }
+
     useEffect(() => {
         loadLicenses();
-    }, [page]);
+    }, [page, debouncedSearch]);
 
     const openCreateDialog = () => {
         setFormData({
@@ -103,6 +116,8 @@ export default function LicenseAdminPage() {
     };
 
     const handleCreate = async () => {
+        if (saving) return;
+        setSaving(true);
         try {
             await adminLicenseApi.create(formData);
             toast.success(t('licenses.createSuccess'));
@@ -111,12 +126,15 @@ export default function LicenseAdminPage() {
         } catch (caught) {
             const error = caught as ApiError;
             toast.error(error.response?.data?.error || t('licenses.createError'));
+        } finally {
+            setSaving(false);
         }
     };
 
     const handleUpdate = async () => {
-        if (!editingLicense) return;
+        if (!editingLicense || saving) return;
 
+        setSaving(true);
         try {
             const updateData: AdminLicenseUpdateRequest = {
                 link: formData.link,
@@ -132,18 +150,26 @@ export default function LicenseAdminPage() {
         } catch (caught) {
             const error = caught as ApiError;
             toast.error(error.response?.data?.error || t('licenses.updateError'));
+        } finally {
+            setSaving(false);
         }
     };
 
     const handleDelete = async (id: number) => {
+        if (deleting) return;
+        setDeleting(true);
         try {
             await adminLicenseApi.delete(id);
             toast.success(t('licenses.deleteSuccess'));
             setDeleteConfirmId(null);
-            loadLicenses();
+            // Removing the only row on a page would leave it empty: step back.
+            if (licenses.length === 1 && page > 1) setPage(page - 1);
+            else loadLicenses();
         } catch (caught) {
             const error = caught as ApiError;
             toast.error(error.response?.data?.error || t('licenses.deleteError'));
+        } finally {
+            setDeleting(false);
         }
     };
 
@@ -169,6 +195,7 @@ export default function LicenseAdminPage() {
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
                     placeholder={t('licenses.searchPlaceholder')}
+                    aria-label={t('licenses.searchPlaceholder')}
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                     className="pl-10"
@@ -375,7 +402,7 @@ export default function LicenseAdminPage() {
                         }}>
                             {t('common.cancel')}
                         </Button>
-                        <Button onClick={editingLicense ? handleUpdate : handleCreate}>
+                        <Button onClick={editingLicense ? handleUpdate : handleCreate} loading={saving} disabled={saving}>
                             {editingLicense ? t('common.saveChanges') : t('common.create')}
                         </Button>
                     </DialogFooter>
@@ -398,6 +425,8 @@ export default function LicenseAdminPage() {
                         <Button
                             variant="destructive"
                             onClick={() => deleteConfirmId && handleDelete(deleteConfirmId)}
+                            loading={deleting}
+                            disabled={deleting}
                         >
                             {t('common.delete')}
                         </Button>

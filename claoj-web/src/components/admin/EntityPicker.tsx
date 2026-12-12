@@ -60,6 +60,7 @@ export function EntityPicker({ id, label, value, onChange, search, queryKey, ini
         staleTime: 30_000,
     });
     const visible = results.filter(o => !value.includes(o.id));
+    const popupOpen = open && debounced.length > 0;
 
     const add = (o: EntityOption) => {
         setLearned(prev => ({ ...prev, [o.id]: o }));
@@ -84,7 +85,7 @@ export function EntityPicker({ id, label, value, onChange, search, queryKey, ini
                                         type="button"
                                         aria-label={t('picker.remove', { label: text })}
                                         onClick={() => onChange(value.filter(x => x !== v))}
-                                        className="p-0.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground"
+                                        className="relative p-0.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground max-sm:p-2 max-sm:-m-2 max-sm:before:absolute max-sm:before:-inset-y-[5px] max-sm:before:content-['']"
                                     >
                                         <X size={14} />
                                     </button>
@@ -98,7 +99,7 @@ export function EntityPicker({ id, label, value, onChange, search, queryKey, ini
                 <input
                     id={id}
                     role="combobox"
-                    aria-expanded={open && debounced.length > 0}
+                    aria-expanded={popupOpen}
                     aria-controls={`${id}-listbox`}
                     aria-autocomplete="list"
                     autoComplete="off"
@@ -108,7 +109,18 @@ export function EntityPicker({ id, label, value, onChange, search, queryKey, ini
                     onChange={e => { setTerm(e.target.value); setOpen(true); }}
                     onFocus={() => setOpen(true)}
                     onKeyDown={e => {
-                        if (e.key === 'Escape') setOpen(false);
+                        if (e.key === 'Escape') {
+                            setOpen(false);
+                            // With a popup on screen the picker consumed the key.
+                            // preventDefault is what the dialog's focus trap
+                            // checks: React's root is the document here, so a
+                            // stopPropagation from a synthetic handler cannot
+                            // hide the event from the trap's native listener.
+                            if (popupOpen) {
+                                e.preventDefault();
+                                e.stopPropagation();
+                            }
+                        }
                         if (e.key === 'Enter') {
                             e.preventDefault();
                             if (visible[0]) add(visible[0]);
@@ -116,7 +128,7 @@ export function EntityPicker({ id, label, value, onChange, search, queryKey, ini
                     }}
                     className="w-full h-11 sm:h-9 px-3 rounded-md border bg-card text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-ring/40"
                 />
-                {open && debounced.length > 0 && (
+                {popupOpen && (
                     <ul
                         id={`${id}-listbox`}
                         role="listbox"

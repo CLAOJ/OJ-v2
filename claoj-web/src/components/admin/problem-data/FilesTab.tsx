@@ -3,8 +3,9 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { useConfirm } from '@/components/providers/ConfirmProvider';
-import { adminProblemDataApi } from '@/lib/adminApi';
+import { adminProblemDataApi, adminErrorMessage } from '@/lib/adminApi';
 import { FolderOpen, FileText, Trash2, Loader2 } from 'lucide-react';
+import { toast } from 'sonner';
 
 interface FilesTabProps {
     code: string;
@@ -34,7 +35,8 @@ export function FilesTab({ code }: FilesTabProps) {
             adminProblemDataApi.deleteFile(code, path),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['problem-data-files', code] });
-        }
+        },
+        onError: (error) => toast.error(adminErrorMessage(error, t('problemData.fileDeleteFailed'))),
     });
 
     if (isLoading) {
@@ -73,7 +75,7 @@ export function FilesTab({ code }: FilesTabProps) {
                                     }
                                 }}
                                 disabled={deleteFileMutation.isPending}
-                                className="p-2 hover:bg-destructive/10 rounded-lg transition-colors text-destructive"
+                                className="p-1.5 min-h-10 min-w-10 sm:min-h-0 sm:min-w-0 max-sm:inline-flex max-sm:items-center max-sm:justify-center hover:bg-destructive/10 rounded-lg transition-colors text-destructive"
                             >
                                 <Trash2 size={18} />
                             </button>

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, it, expect, jest, beforeEach } from '@jest/globals';
 import {
     Dialog,
@@ -11,6 +12,7 @@ import {
     DialogClose,
     DialogTrigger
 } from '@/components/ui/Dialog';
+import { EntityPicker } from '@/components/admin/EntityPicker';
 
 // Mock framer-motion for simpler testing
 jest.mock('framer-motion', () => ({
@@ -19,6 +21,14 @@ jest.mock('framer-motion', () => ({
     },
     AnimatePresence: ({ children }: any) => <>{children}</>,
     useReducedMotion: () => false,
+}));
+
+// The shared defaults are translated now; give this file real labels so the
+// accessible names stay readable.
+jest.mock('next-intl', () => ({
+    useTranslations: () => (key: string) =>
+        ({ close: 'Close', closeDialog: 'Close dialog' })[key] ?? key,
+    NextIntlClientProvider: ({ children }: { children: React.ReactNode }) => children,
 }));
 
 describe('Dialog Component', () => {
@@ -237,6 +247,191 @@ describe('DialogTrigger Component', () => {
         const { container } = render(<DialogWithAsChild />);
         expect(container.querySelector('[data-testid="custom-trigger"]')).toBeInTheDocument();
     });
+
+    it('asChild opens the dialog on click and still runs the child handler', () => {
+        const childClick = jest.fn();
+        const setOpen = jest.fn();
+        const Trigger = () => (
+            <Dialog open={false} onOpenChange={setOpen}>
+                <DialogTrigger asChild>
+                    <button data-testid="open" onClick={childClick}>Add</button>
+                </DialogTrigger>
+                <DialogContent><DialogTitle>Title</DialogTitle></DialogContent>
+            </Dialog>
+        );
+
+        render(<Trigger />);
+        fireEvent.click(screen.getByTestId('open'));
+
+        expect(childClick).toHaveBeenCalledTimes(1);
+        expect(setOpen).toHaveBeenCalledWith(true);
+    });
+
+    it('asChild leaves a cancelled click alone', () => {
+        const childClick = jest.fn((e: React.MouseEvent) => e.preventDefault());
+        const setOpen = jest.fn();
+        render(
+            <Dialog open={false} onOpenChange={setOpen}>
+                <DialogTrigger asChild>
+                    <button data-testid="open" onClick={childClick}>Add</button>
+                </DialogTrigger>
+            </Dialog>
+        );
+
+        fireEvent.click(screen.getByTestId('open'));
+
+        expect(childClick).toHaveBeenCalledTimes(1);
+        expect(setOpen).not.toHaveBeenCalled();
+    });
+});
+
+describe('Dialog focus handling', () => {
+    it('traps Tab inside a dialog whose last control is disabled', async () => {
+        render(
+            <Dialog open={true} onOpenChange={() => {}}>
+                <DialogHeader><DialogTitle>Form</DialogTitle></DialogHeader>
+                <DialogFooter>
+                    <input data-testid="first" aria-label="first" />
+                    <button data-testid="middle">Middle</button>
+                    <button data-testid="last" disabled>Create</button>
+                </DialogFooter>
+            </Dialog>
+        );
+
+        const first = screen.getByTestId('first');
+        const middle = screen.getByTestId('middle');
+        const last = screen.getByTestId('last');
+
+        await waitFor(() => expect(document.activeElement).toBe(first));
+
+        // The disabled Create button is the DOM end, so Tab must wrap from the
+        // last *enabled* control instead of escaping the modal.
+        middle.focus();
+        fireEvent.keyDown(middle, { key: 'Tab' });
+        expect(document.activeElement).toBe(first);
+
+        // Shift+Tab from the first enabled control lands on the last one that
+        // can actually be focused.
+        first.focus();
+        fireEvent.keyDown(first, { key: 'Tab', shiftKey: true });
+        expect(document.activeElement).toBe(middle);
+
+        // Focusing the disabled control directly and pressing Tab still stays
+        // inside the modal instead of escaping it.
+        last.focus();
+        fireEvent.keyDown(last, { key: 'Tab' });
+        expect(document.activeElement).toBe(first);
+    });
+
+    it('returns focus to the opener when the dialog unmounts while open', async () => {
+        const opener = document.createElement('button');
+        opener.textContent = 'opener';
+        document.body.appendChild(opener);
+        opener.focus();
+
+        const Wrapper = ({ show }: { show: boolean }) => (
+            <>
+                {show && (
+                    <Dialog open={true} onOpenChange={() => {}}>
+                        <DialogHeader><DialogTitle>Title</DialogTitle></DialogHeader>
+                    </Dialog>
+                )}
+            </>
+        );
+
+        const { rerender } = render(<Wrapper show={true} />);
+        await waitFor(() => expect(screen.getByRole('dialog')).toBeInTheDocument());
+
+        rerender(<Wrapper show={false} />);
+
+        expect(document.activeElement).toBe(opener);
+        document.body.removeChild(opener);
+    });
+
+    it('lets only the topmost of two stacked dialogs answer Escape', async () => {
+        const onOuter = jest.fn();
+        const onInner = jest.fn();
+
+        render(
+            <Dialog open={true} onOpenChange={onOuter}>
+                <DialogHeader><DialogTitle>Outer</DialogTitle></DialogHeader>
+                <Dialog open={true} onOpenChange={onInner}>
+                    <DialogHeader><DialogTitle>Inner</DialogTitle></DialogHeader>
+                </Dialog>
+            </Dialog>
+        );
+
+        await waitFor(() => expect(screen.getAllByRole('dialog')).toHaveLength(2));
+
+        fireEvent.keyDown(document, { key: 'Escape' });
+
+        expect(onInner).toHaveBeenCalledTimes(1);
+        expect(onOuter).not.toHaveBeenCalled();
+    });
+
+    it('contains Escape in the picker popup and still closes on the next Escape', async () => {
+        // The real thing: a real Dialog and the real useFocusTrap around the real
+        // EntityPicker, so this covers the production path where the dialog closes
+        // because the trap's native document listener saw an unconsumed Escape.
+        const search = jest.fn(async (term: string) => [{ id: 7, label: `${term}-match` }]);
+        const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+        const ContestForm = () => {
+            const [open, setOpen] = useState(true);
+            return (
+                <QueryClientProvider client={client}>
+                    <Dialog open={open} onOpenChange={setOpen}>
+                        <DialogHeader><DialogTitle>New contest</DialogTitle></DialogHeader>
+                        <EntityPicker
+                            id="authors"
+                            label="Authors"
+                            value={[]}
+                            onChange={() => {}}
+                            search={search}
+                            queryKey="users"
+                        />
+                    </Dialog>
+                </QueryClientProvider>
+            );
+        };
+
+        render(<ContestForm />);
+        const input = screen.getByRole('combobox');
+
+        fireEvent.change(input, { target: { value: 'an' } });
+        await screen.findByRole('option', { name: /an-match/ });
+
+        // Escape dismisses the suggestion list and is consumed by the picker.
+        fireEvent.keyDown(input, { key: 'Escape' });
+        expect(screen.queryByRole('option')).not.toBeInTheDocument();
+        expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+        // Nothing is left to dismiss, so the next Escape reaches the dialog.
+        fireEvent.keyDown(input, { key: 'Escape' });
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    });
+
+    it('ignores an Escape another layer already consumed', async () => {
+        const onOpenChange = jest.fn();
+        render(
+            <Dialog open={true} onOpenChange={onOpenChange}>
+                <DialogHeader><DialogTitle>Outer</DialogTitle></DialogHeader>
+            </Dialog>
+        );
+        await waitFor(() => expect(screen.getByRole('dialog')).toBeInTheDocument());
+
+        // React's root is the document in this app, so a popup's synthetic
+        // stopPropagation cannot keep the key from the trap; only preventDefault
+        // can. Dispatch straight at the document, as the shared node sees it.
+        const consumed = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+        consumed.preventDefault();
+        document.dispatchEvent(consumed);
+
+        expect(onOpenChange).not.toHaveBeenCalled();
+
+        fireEvent.keyDown(document, { key: 'Escape' });
+        expect(onOpenChange).toHaveBeenCalledWith(false);
+    });
 });
 
 describe('DialogTitle Component', () => {
@@ -255,6 +450,29 @@ describe('DialogTitle Component', () => {
         const title = screen.getByText('Custom Title');
         expect(title).toHaveAttribute('id', 'custom-title');
         expect(title.tagName).toBe('H2');
+    });
+
+    it('names the dialog even when the caller supplies no id', async () => {
+        render(
+            <Dialog open={true} onOpenChange={() => {}}>
+                <DialogHeader>
+                    <DialogTitle>Edit language</DialogTitle>
+                </DialogHeader>
+                <DialogDescription>No id passed by the caller.</DialogDescription>
+                <DialogContent>Content</DialogContent>
+            </Dialog>
+        );
+
+        const title = screen.getByText('Edit language');
+        expect(title).toHaveAttribute('id');
+        expect(title.id).not.toBe('');
+
+        const dialog = screen.getByRole('dialog');
+        expect(dialog).toHaveAttribute('aria-labelledby', title.id);
+        expect(dialog).toHaveAccessibleName('Edit language');
+
+        const desc = screen.getByText('No id passed by the caller.');
+        expect(dialog).toHaveAttribute('aria-describedby', desc.id);
     });
 });
 

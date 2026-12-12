@@ -35,7 +35,7 @@ export function JudgeRoutingFields({ idPrefix, value, onChange, initialContests 
     return (
         <fieldset className="space-y-3">
             <legend className="text-sm font-medium text-muted-foreground mb-2">{t('judgeDetail.routingTitle')}</legend>
-            <label htmlFor={`${idPrefix}-normal`} className="flex items-start gap-2 text-sm">
+            <label htmlFor={`${idPrefix}-normal`} className="flex min-h-10 items-start gap-2 text-sm sm:min-h-0">
                 <input id={`${idPrefix}-normal`} type="checkbox" className={box}
                     checked={value.normal} onChange={e => set({ normal: e.target.checked })} />
                 <span>
@@ -43,7 +43,7 @@ export function JudgeRoutingFields({ idPrefix, value, onChange, initialContests 
                     <span className="block text-xs text-muted-foreground">{t('judgeDetail.routingNormalHint')}</span>
                 </span>
             </label>
-            <label htmlFor={`${idPrefix}-contest`} className="flex items-start gap-2 text-sm">
+            <label htmlFor={`${idPrefix}-contest`} className="flex min-h-10 items-start gap-2 text-sm sm:min-h-0">
                 <input id={`${idPrefix}-contest`} type="checkbox" className={box}
                     checked={value.contest} onChange={e => set({ contest: e.target.checked })} />
                 <span>
@@ -63,7 +63,7 @@ export function JudgeRoutingFields({ idPrefix, value, onChange, initialContests 
                         initialOptions={initialContests}
                         placeholder={t('judgeDetail.routingContestsPlaceholder')}
                     />
-                    <label htmlFor={`${idPrefix}-new-contests`} className="flex items-start gap-2 text-sm">
+                    <label htmlFor={`${idPrefix}-new-contests`} className="flex min-h-10 items-start gap-2 text-sm sm:min-h-0">
                         <input id={`${idPrefix}-new-contests`} type="checkbox" className={box}
                             checked={value.new_contests} onChange={e => set({ new_contests: e.target.checked })} />
                         <span className="font-medium">{t('judgeDetail.routingNewContests')}</span>

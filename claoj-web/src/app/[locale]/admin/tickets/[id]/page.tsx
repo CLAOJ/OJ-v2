@@ -8,8 +8,10 @@ import { adminTicketApi, adminUserApi, adminErrorMessage } from '@/lib/adminApi'
 import { searchProblems, searchContests, searchUsers } from '@/lib/adminSearch';
 import { EntityPicker } from '@/components/admin/EntityPicker';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
 import { AdminTicketDetail, AdminTicketMessageUpdateRequest, AdminTicketUpdateRequest, TicketMessage } from '@/types';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { ErrorState } from '@/components/ui/ErrorState';
 import { Badge } from '@/components/ui/Badge';
 import { Link, useRouter } from '@/navigation';
 import { useParams } from 'next/navigation';
@@ -39,6 +41,10 @@ import {
     X
 } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { useDebounce } from '@/hooks/useDebounce';
+import { useSeededDraft } from '@/hooks/useSeededDraft';
+import { apiErrorMessage } from '@/lib/apiError';
+import type { ApiError } from '@/lib/api';
 
 dayjs.extend(relativeTime);
 
@@ -301,27 +307,33 @@ export default function AdminTicketDetailPage() {
     const id = params?.id as string;
     const queryClient = useQueryClient();
     const [replyContent, setReplyContent] = useState('');
-    const [notesContent, setNotesContent] = useState('');
     const [showAssignModal, setShowAssignModal] = useState(false);
     const [selectedAssignees, setSelectedAssignees] = useState<number[]>([]);
     const [userSearch, setUserSearch] = useState('');
+    const debouncedUserSearch = useDebounce(userSearch.trim(), 250);
+    // Names learned from the ticket and from every search result set, so a
+    // chip keeps its username after the search that produced it is replaced.
+    const [pickedNames, setPickedNames] = useState<Map<number, string>>(new Map());
     const [showDelete, setShowDelete] = useState(false);
     const [messageToDelete, setMessageToDelete] = useState<TicketMessage | null>(null);
 
-    const { data: ticket, isLoading } = useQuery({
+    const { data: ticket, isLoading, isError, error, refetch } = useQuery({
         queryKey: ['admin-ticket', id],
-        queryFn: async () => {
-            const res = await adminTicketApi.detail(parseInt(id));
-            setNotesContent(res.data.notes || '');
-            return res.data;
-        }
+        queryFn: async () => (await adminTicketApi.detail(parseInt(id))).data,
     });
 
+    // The notes box is a draft owned by the admin. It is seeded once per
+    // ticket; replying, toggling status or assigning invalidates this same
+    // query, and a refetch must not revert what is being typed.
+    const notesDraft = useSeededDraft<string>(ticket ? id : null, ticket ? (ticket.notes || '') : undefined);
+    const notesContent = notesDraft.value ?? '';
+    const setNotesContent = notesDraft.setValue;
+
     const { data: users } = useQuery({
-        queryKey: ['admin-users-search', userSearch],
+        queryKey: ['admin-users-search', debouncedUserSearch],
         queryFn: async () => {
-            if (!userSearch) return { data: [], total: 0 };
-            const res = await adminUserApi.list(1, 20);
+            if (!debouncedUserSearch) return { data: [], total: 0 };
+            const res = await adminUserApi.list(1, 20, { search: debouncedUserSearch });
             return res.data;
         },
         enabled: showAssignModal
@@ -346,7 +358,8 @@ export default function AdminTicketDetailPage() {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['admin-ticket', id] });
-        }
+        },
+        onError: (error) => toast.error(adminErrorMessage(error, t('statusChangeFailed'))),
     });
 
     const setContributiveMutation = useMutation({
@@ -356,7 +369,8 @@ export default function AdminTicketDetailPage() {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['admin-ticket', id] });
-        }
+        },
+        onError: (error) => toast.error(adminErrorMessage(error, t('contributiveFailed'))),
     });
 
     const updateNotesMutation = useMutation({
@@ -364,9 +378,12 @@ export default function AdminTicketDetailPage() {
             const res = await adminTicketApi.updateNotes(parseInt(id), notes);
             return res.data;
         },
-        onSuccess: () => {
+        onSuccess: (_data, notes) => {
+            // The draft now matches what the server holds: it is no longer dirty.
+            notesDraft.commit(notes);
             queryClient.invalidateQueries({ queryKey: ['admin-ticket', id] });
-        }
+        },
+        onError: (error) => toast.error(adminErrorMessage(error, t('notesSaveFailed'))),
     });
 
     const deleteMessageMutation = useMutation({
@@ -388,7 +405,8 @@ export default function AdminTicketDetailPage() {
             queryClient.invalidateQueries({ queryKey: ['admin-ticket', id] });
             setShowAssignModal(false);
             setSelectedAssignees([]);
-        }
+        },
+        onError: (error) => toast.error(adminErrorMessage(error, t('assignFailed'))),
     });
 
     const deleteMutation = useMutation({
@@ -398,6 +416,7 @@ export default function AdminTicketDetailPage() {
             queryClient.invalidateQueries({ queryKey: ['admin-tickets'] });
             router.push('/admin/tickets');
         },
+        onError: (error) => toast.error(adminErrorMessage(error, t('deleteTicketError'))),
     });
 
     if (isLoading) {
@@ -407,6 +426,17 @@ export default function AdminTicketDetailPage() {
                 <Skeleton className="h-64 rounded-md" />
                 <Skeleton className="h-96 rounded-md" />
             </div>
+        );
+    }
+
+    // Cached details survive a failed background refetch (React Query v5), so
+    // an unsaved title/creator/link edit or a message being edited stays.
+    if (isError && !ticket && (error as ApiError)?.response?.status !== 404) {
+        return (
+            <ErrorState
+                message={apiErrorMessage(error, t('loadFailed'))}
+                onRetry={() => refetch()}
+            />
         );
     }
 
@@ -433,13 +463,39 @@ export default function AdminTicketDetailPage() {
     };
 
     const handleNotesBlur = () => {
-        if (notesContent !== (ticket.notes || '')) {
-            updateNotesMutation.mutate(notesContent);
-        }
+        // Only save a draft the admin actually edited. After someone else
+        // changes the notes, a refetch leaves an untouched draft stale; saving
+        // it would silently revert their change.
+        if (notesContent === (notesDraft.seeded ?? '')) return;
+        updateNotesMutation.mutate(notesContent);
     };
 
     const handleAssign = () => {
         assignMutation.mutate(selectedAssignees);
+    };
+
+    const toggleAssignee = (user: { id: number; username: string }, selected: boolean) => {
+        if (selected) {
+            setSelectedAssignees(prev => [...prev, user.id]);
+            setPickedNames(prev => new Map(prev).set(user.id, user.username));
+        } else {
+            setSelectedAssignees(prev => prev.filter(id => id !== user.id));
+        }
+    };
+
+    const assigneeLabel = (profileId: number) =>
+        pickedNames.get(profileId)
+        ?? users?.data?.find(u => u.id === profileId)?.username
+        ?? `#${profileId}`;
+
+    const openAssignModal = () => {
+        setSelectedAssignees(ticket.assignee_ids ?? []);
+        setPickedNames(new Map(
+            (ticket.assignee_ids ?? []).map((profileId, i) =>
+                [profileId, ticket.assignees[i] ?? `#${profileId}`] as const),
+        ));
+        setUserSearch('');
+        setShowAssignModal(true);
     };
 
     return (
@@ -525,10 +581,7 @@ export default function AdminTicketDetailPage() {
                         <span className="text-xs font-medium text-muted-foreground/50">{t('unassigned')}</span>
                     )}
                     <button
-                        onClick={() => {
-                            setSelectedAssignees([]);
-                            setShowAssignModal(true);
-                        }}
+                        onClick={openAssignModal}
                         className="ml-auto px-4 py-2 rounded-xl bg-primary/10 text-primary font-medium text-sm hover:bg-primary/20 transition-all flex items-center gap-2"
                     >
                         <UserPlus size={14} />
@@ -651,71 +704,96 @@ export default function AdminTicketDetailPage() {
             />
 
             {/* Assign Modal */}
-            {showAssignModal && (
-                <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-                    <div className="bg-card border rounded-md p-8 max-w-lg w-full mx-4 max-h-[80vh] overflow-y-auto">
-                        <h3 className="text-xl font-semibold mb-4 flex items-center gap-2">
-                            <Users size={20} className="text-primary" />
-                            {t('assignModalTitle')}
-                        </h3>
-                        <input
-                            type="text"
-                            placeholder={t('searchUsersPlaceholder')}
-                            className="w-full h-12 bg-muted/30 border border-muted-foreground/10 rounded-md px-4 text-base sm:text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:border-primary/30 transition-all outline-none mb-4"
-                            value={userSearch}
-                            onChange={(e) => setUserSearch(e.target.value)}
-                        />
-                        <div className="space-y-2 mb-6">
-                            {users?.data?.map((user) => (
-                                <label
-                                    key={user.id}
-                                    className={cn(
-                                        "flex items-center gap-3 p-4 rounded-md border cursor-pointer transition-all",
-                                        selectedAssignees.includes(user.id)
-                                            ? "bg-primary/10 border-primary"
-                                            : "bg-muted/30 border-transparent hover:bg-muted"
-                                    )}
+            <Dialog
+                open={showAssignModal}
+                onOpenChange={(open) => { if (!open) setShowAssignModal(false); }}
+                className="max-w-lg"
+            >
+                <DialogHeader>
+                    <DialogTitle className="flex items-center gap-2">
+                        <Users size={20} className="text-primary" />
+                        {t('assignModalTitle')}
+                    </DialogTitle>
+                    <DialogClose ariaLabel={tc('common.close')} />
+                </DialogHeader>
+
+                <DialogContent className="space-y-4">
+                    <input
+                        data-dialog-initial-focus
+                        type="text"
+                        placeholder={t('searchUsersPlaceholder')}
+                        aria-label={t('searchUsersPlaceholder')}
+                        className="w-full h-12 bg-muted/30 border border-muted-foreground/10 rounded-md px-4 text-base sm:text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:border-primary/30 transition-all outline-none"
+                        value={userSearch}
+                        onChange={(e) => setUserSearch(e.target.value)}
+                    />
+                    {selectedAssignees.length > 0 && (
+                        <ul className="flex flex-wrap gap-1.5">
+                            {selectedAssignees.map((profileId) => (
+                                <li
+                                    key={profileId}
+                                    className="inline-flex items-center gap-1 rounded-md border bg-muted/50 pl-2 pr-1 py-0.5 text-sm"
                                 >
-                                    <input
-                                        type="checkbox"
-                                        checked={selectedAssignees.includes(user.id)}
-                                        onChange={(e) => {
-                                            if (e.target.checked) {
-                                                setSelectedAssignees([...selectedAssignees, user.id]);
-                                            } else {
-                                                setSelectedAssignees(selectedAssignees.filter(id => id !== user.id));
-                                            }
-                                        }}
-                                        className="w-4 h-4 rounded"
-                                    />
-                                    <span className="font-medium">{user.username}</span>
-                                    {user.is_staff && (
-                                        <Badge variant="secondary" className="text-xs font-medium ">
-                                            {t('staffBadge')}
-                                        </Badge>
-                                    )}
-                                </label>
+                                    <span>{assigneeLabel(profileId)}</span>
+                                    <button
+                                        type="button"
+                                        aria-label={tc('picker.remove', { label: assigneeLabel(profileId) })}
+                                        onClick={() => setSelectedAssignees(selectedAssignees.filter(id => id !== profileId))}
+                                        className="inline-flex items-center justify-center p-0.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground max-sm:min-h-10 max-sm:min-w-10"
+                                    >
+                                        <X size={14} />
+                                    </button>
+                                </li>
                             ))}
-                        </div>
-                        <div className="flex justify-end gap-4">
-                            <button
-                                onClick={() => setShowAssignModal(false)}
-                                className="px-6 py-3 rounded-xl bg-muted text-muted-foreground font-medium hover:bg-muted/80 transition-all"
+                        </ul>
+                    )}
+                    <div className="space-y-2">
+                        {users?.data?.map((user) => (
+                            <label
+                                key={user.id}
+                                className={cn(
+                                    "flex items-center gap-3 p-4 rounded-md border cursor-pointer transition-all",
+                                    selectedAssignees.includes(user.id)
+                                        ? "bg-primary/10 border-primary"
+                                        : "bg-muted/30 border-transparent hover:bg-muted"
+                                )}
                             >
-                                {tc('common.cancel')}
-                            </button>
-                            <button
-                                onClick={handleAssign}
-                                disabled={assignMutation.isPending}
-                                className="px-6 py-3 rounded-xl bg-primary text-primary-foreground font-medium hover:bg-primary/90 transition-all flex items-center gap-2 disabled:opacity-50"
-                            >
-                                {assignMutation.isPending && <Loader2 size={18} className="animate-spin" />}
-                                {t('assignButton')}
-                            </button>
-                        </div>
+                                <input
+                                    type="checkbox"
+                                    checked={selectedAssignees.includes(user.id)}
+                                    onChange={(e) => toggleAssignee(user, e.target.checked)}
+                                    className="w-4 h-4 rounded"
+                                />
+                                <span className="font-medium">{user.username}</span>
+                                {user.is_staff && (
+                                    <Badge variant="secondary" className="text-xs font-medium ">
+                                        {t('staffBadge')}
+                                    </Badge>
+                                )}
+                            </label>
+                        ))}
                     </div>
-                </div>
-            )}
+                </DialogContent>
+
+                <DialogFooter>
+                    <button
+                        type="button"
+                        onClick={() => setShowAssignModal(false)}
+                        className="px-6 py-3 max-sm:min-h-10 rounded-xl bg-muted text-muted-foreground font-medium hover:bg-muted/80 transition-all"
+                    >
+                        {tc('common.cancel')}
+                    </button>
+                    <button
+                        type="button"
+                        onClick={handleAssign}
+                        disabled={assignMutation.isPending}
+                        className="px-6 py-3 max-sm:min-h-10 rounded-xl bg-primary text-primary-foreground font-medium hover:bg-primary/90 transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+                    >
+                        {assignMutation.isPending && <Loader2 size={18} className="animate-spin" />}
+                        {t('assignButton')}
+                    </button>
+                </DialogFooter>
+            </Dialog>
         </div>
     );
 }

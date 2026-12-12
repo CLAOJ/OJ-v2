@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import api from '@/lib/api';
+import { apiErrorMessage } from '@/lib/apiError';
+import { toast } from 'sonner';
 import { Badge } from '@/components/ui/Badge';
 import { MessageSquare, MessageSquarePlus, ChevronDown, ChevronUp, Send, Loader2 } from 'lucide-react';
 import dayjs from 'dayjs';
@@ -26,15 +28,29 @@ interface ContestClarificationListProps {
     onClarificationCreated?: () => void;
 }
 
+interface AnswerDraft {
+    text: string;
+    isPublic: boolean;
+}
+
+const emptyDraft: AnswerDraft = { text: '', isPublic: true };
+
 export function ContestClarificationList({ contestKey, canCreate, isAdmin, onClarificationCreated }: ContestClarificationListProps) {
     const t = useTranslations('admin');
     const tc = useTranslations('Common');
     const [showCreateForm, setShowCreateForm] = useState(false);
     const [expandedId, setExpandedId] = useState<number | null>(null);
     const [newQuestion, setNewQuestion] = useState('');
-    const [answerText, setAnswerText] = useState('');
-    const [isPublic, setIsPublic] = useState(true);
+    // One draft per clarification: an answer written for one contestant's
+    // question must never surface under another question.
+    const [drafts, setDrafts] = useState<Record<number, AnswerDraft>>({});
     const queryClient = useQueryClient();
+
+    const draftFor = (id: number): AnswerDraft => drafts[id] ?? emptyDraft;
+
+    const updateDraft = (id: number, patch: Partial<AnswerDraft>) => {
+        setDrafts(prev => ({ ...prev, [id]: { ...(prev[id] ?? emptyDraft), ...patch } }));
+    };
 
     const { data: clarifications, isLoading } = useQuery({
         queryKey: ['contest-clarifications', contestKey],
@@ -56,7 +72,8 @@ export function ContestClarificationList({ contestKey, canCreate, isAdmin, onCla
             setShowCreateForm(false);
             setNewQuestion('');
             onClarificationCreated?.();
-        }
+        },
+        onError: (error) => toast.error(apiErrorMessage(error, t('clarification_create_failed'))),
     });
 
     const answerMutation = useMutation({
@@ -66,11 +83,12 @@ export function ContestClarificationList({ contestKey, canCreate, isAdmin, onCla
                 is_public: isPublic
             });
         },
-        onSuccess: () => {
+        onSuccess: (_data, variables) => {
             queryClient.invalidateQueries({ queryKey: ['contest-clarifications', contestKey] });
-            setAnswerText('');
-            setIsPublic(true);
-        }
+            // Only the answered clarification loses its draft.
+            setDrafts(prev => ({ ...prev, [variables.id]: emptyDraft }));
+        },
+        onError: (error) => toast.error(apiErrorMessage(error, t('clarification_answer_failed'))),
     });
 
     const handleCreate = () => {
@@ -80,8 +98,9 @@ export function ContestClarificationList({ contestKey, canCreate, isAdmin, onCla
     };
 
     const handleAnswer = (id: number) => {
-        if (answerText.trim()) {
-            answerMutation.mutate({ id, answer: answerText.trim(), isPublic });
+        const draft = draftFor(id);
+        if (draft.text.trim()) {
+            answerMutation.mutate({ id, answer: draft.text.trim(), isPublic: draft.isPublic });
         }
     };
 
@@ -154,6 +173,7 @@ export function ContestClarificationList({ contestKey, canCreate, isAdmin, onCla
                         >
                             <button
                                 onClick={() => setExpandedId(expandedId === clarification.id ? null : clarification.id)}
+                                aria-expanded={expandedId === clarification.id}
                                 className="w-full p-4 flex items-center justify-between hover:bg-muted/30 transition-colors"
                             >
                                 <div className="flex items-center gap-3">
@@ -200,17 +220,19 @@ export function ContestClarificationList({ contestKey, canCreate, isAdmin, onCla
                                                 <textarea
                                                     className="w-full p-3 rounded-xl bg-background border min-h-[80px] focus:ring-2 focus:ring-primary/20 outline-none resize-none max-sm:text-base"
                                                     placeholder={t('clarification_answer_placeholder')}
-                                                    value={answerText}
-                                                    onChange={(e) => setAnswerText(e.target.value)}
+                                                    value={draftFor(clarification.id).text}
+                                                    onChange={(e) => updateDraft(clarification.id, { text: e.target.value })}
                                                     disabled={answerMutation.isPending}
+                                                    aria-label={t('answer_clarification')}
                                                 />
                                                 <div className="flex items-center gap-2">
                                                     <label className="flex items-center gap-2 text-sm">
                                                         <input
                                                             type="checkbox"
-                                                            checked={isPublic}
-                                                            onChange={(e) => setIsPublic(e.target.checked)}
+                                                            checked={draftFor(clarification.id).isPublic}
+                                                            onChange={(e) => updateDraft(clarification.id, { isPublic: e.target.checked })}
                                                             className="rounded"
+                                                            aria-label={t('make_public')}
                                                         />
                                                         {t('make_public')}
                                                     </label>
@@ -218,7 +240,7 @@ export function ContestClarificationList({ contestKey, canCreate, isAdmin, onCla
                                                 <div className="flex justify-end">
                                                     <button
                                                         onClick={() => handleAnswer(clarification.id)}
-                                                        disabled={!answerText.trim() || answerMutation.isPending}
+                                                        disabled={!draftFor(clarification.id).text.trim() || answerMutation.isPending}
                                                         className="px-4 py-2 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition-colors flex items-center gap-2"
                                                     >
                                                         {answerMutation.isPending && <Loader2 size={16} className="animate-spin" />}

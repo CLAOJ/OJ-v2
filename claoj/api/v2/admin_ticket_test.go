@@ -1,9 +1,9 @@
 package v2
 
 import (
-	"strconv"
 	"encoding/json"
 	"net/http"
+	"strconv"
 	"testing"
 	"time"
 
@@ -472,4 +472,34 @@ func TestTicketSetContributive_V1Points(t *testing.T) {
 	require.Equal(t, ticketContributionPoints, points())
 	require.Equal(t, http.StatusOK, set(f.root.ID, false))
 	require.Equal(t, 0, points())
+}
+
+// The assign dialog opens with the current assignees checked, so the detail
+// must expose their judge_profile ids next to the usernames it renders.
+func TestAdminTicketDetailExposesAssigneeIDs(t *testing.T) {
+	f := setupAdminTickets(t)
+	tk := f.ticket(t, "assigned ticket", 0, 0)
+	rootProfileID := f.rootProfileID(t)
+	require.NoError(t, db.DB.Model(&tk).Association("Assignees").Replace([]models.Profile{
+		{ID: rootProfileID}, {ID: f.plainProfile.ID},
+	}))
+
+	router := authedRouter(f.root.ID, http.MethodGet, "/admin/ticket/:id", AdminTicketDetail)
+	w := doRequest(router, http.MethodGet, "/admin/ticket/"+itoa(tk.ID), "")
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+
+	var body struct {
+		Assignees   []string `json:"assignees"`
+		AssigneeIDs []uint   `json:"assignee_ids"`
+	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+	require.ElementsMatch(t, []uint{rootProfileID, f.plainProfile.ID}, body.AssigneeIDs)
+	require.Len(t, body.Assignees, 2, "usernames stay in the payload for the badge list")
+
+	// No assignees is an empty list, not null: the picker seeds from it.
+	w = doRequest(router, http.MethodGet, "/admin/ticket/"+itoa(f.ticket(t, "unassigned", 0, 0).ID), "")
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+	require.Empty(t, body.AssigneeIDs)
+	require.NotContains(t, w.Body.String(), `"assignee_ids":null`)
 }

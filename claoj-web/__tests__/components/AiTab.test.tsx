@@ -176,6 +176,26 @@ describe('AiTab with a review-format ai.json', () => {
     });
 });
 
+describe('AiTab reference origins', () => {
+    it('labels a reference with its translated origin, not the raw enum', async () => {
+        (adminMossApi.references as jest.Mock).mockResolvedValue({
+            data: {
+                references: [
+                    { id: 3, problem_code: 'MOONCAKE', language: 'cpp', origin: 'generated', model: 'sample-model', source: 'int main(){}' },
+                ],
+            },
+        });
+        renderTab();
+
+        // The badge and the viewer title read "Generated", never "generated".
+        expect(await screen.findByText('Generated')).toBeInTheDocument();
+        expect(screen.queryByText('generated')).not.toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('button', { name: /sample-model/ }));
+        expect(await screen.findByText('MOONCAKE · cpp · Generated · sample-model')).toBeInTheDocument();
+    });
+});
+
 describe('AiTab with an old-format ai.json', () => {
     it('shows the old-format notice instead of the table', async () => {
         (adminMossApi.aiReport as jest.Mock).mockResolvedValue({

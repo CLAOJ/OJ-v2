@@ -4,10 +4,11 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useLocale, useTranslations } from 'next-intl';
 import { Link } from '@/navigation';
-import { adminBurstApi } from '@/lib/adminApi';
+import { adminBurstApi, adminErrorMessage } from '@/lib/adminApi';
 import { formatScore, type BurstFlagStatus } from '@/lib/burstFlag';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/Table';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { ErrorState } from '@/components/ui/ErrorState';
 import { cn } from '@/lib/utils';
 
 const STATUSES: BurstFlagStatus[] = ['open', 'dismissed', 'actioned'];
@@ -16,7 +17,7 @@ export default function BurstFlagsAdminPage() {
     const t = useTranslations('Admin.burst');
     const locale = useLocale();
     const [status, setStatus] = useState<BurstFlagStatus>('open');
-    const { data, isLoading } = useQuery({
+    const { data, isLoading, isError, error, refetch } = useQuery({
         queryKey: ['admin-burst-flags', status],
         queryFn: async () => (await adminBurstApi.list(status)).data,
     });
@@ -49,7 +50,12 @@ export default function BurstFlagsAdminPage() {
                 ))}
             </div>
 
-            {isLoading ? (
+            {isError && !data ? (
+                <ErrorState
+                    message={adminErrorMessage(error, t('loadFailed'))}
+                    onRetry={() => refetch()}
+                />
+            ) : isLoading ? (
                 <Skeleton className="h-40 w-full" />
             ) : !data?.data.length ? (
                 <p className="text-sm text-muted-foreground">{t('empty')}</p>
@@ -68,7 +74,7 @@ export default function BurstFlagsAdminPage() {
                         {data.data.map(row => (
                             <TableRow key={row.id}>
                                 <TableCell>
-                                    <Link href={`/admin/burst-flags/${row.id}`} className="text-accent hover:underline">
+                                    <Link href={`/admin/burst-flags/${row.id}`} className="inline-flex min-h-10 items-center sm:min-h-0 text-accent hover:underline">
                                         {row.username}
                                     </Link>
                                 </TableCell>

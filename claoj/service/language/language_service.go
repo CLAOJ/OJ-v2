@@ -2,6 +2,8 @@
 package language
 
 import (
+	"strings"
+
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
 	"gorm.io/gorm"
@@ -30,6 +32,10 @@ func (s *LanguageService) ListLanguages(req ListLanguagesRequest) (*ListLanguage
 
 	var languages []models.Language
 	query := db.DB.Model(&models.Language{})
+	if search := strings.TrimSpace(req.Search); search != "" {
+		pattern := db.ContainsPattern(search)
+		query = query.Where("`key` LIKE ? ESCAPE '!' OR name LIKE ? ESCAPE '!'", pattern, pattern)
+	}
 
 	// Get total count
 	var total int64

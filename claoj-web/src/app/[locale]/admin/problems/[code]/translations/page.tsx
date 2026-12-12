@@ -124,8 +124,9 @@ export default function ProblemTranslationsPage() {
                         </DialogHeader>
                         <div className="py-4 space-y-4">
                             <div className="space-y-2">
-                                <Label>{t('translation_language')}</Label>
+                                <Label htmlFor="translation-language">{t('translation_language')}</Label>
                                 <Select
+                                    id="translation-language"
                                     value={form.language}
                                     onChange={(e) => setForm({ ...form, language: e.target.value })}
                                 >
@@ -137,8 +138,9 @@ export default function ProblemTranslationsPage() {
                                 </Select>
                             </div>
                             <div className="space-y-2">
-                                <Label>{t('translation_name')}</Label>
+                                <Label htmlFor="translation-name">{t('translation_name')}</Label>
                                 <Input
+                                    id="translation-name"
                                     value={form.name}
                                     maxLength={100}
                                     placeholder={t('translation_name_placeholder')}
@@ -146,8 +148,9 @@ export default function ProblemTranslationsPage() {
                                 />
                             </div>
                             <div className="space-y-2">
-                                <Label>{t('translation_description')}</Label>
+                                <Label htmlFor="translation-description">{t('translation_description')}</Label>
                                 <Textarea
+                                    id="translation-description"
                                     value={form.description}
                                     placeholder={t('translation_description_placeholder')}
                                     onChange={(e) => setForm({ ...form, description: e.target.value })}

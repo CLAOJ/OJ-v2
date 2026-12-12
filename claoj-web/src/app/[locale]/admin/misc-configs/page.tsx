@@ -3,6 +3,8 @@
 import { useState, useEffect } from 'react';
 import { useTranslations } from 'next-intl';
 import { adminMiscConfigApi } from '@/lib/adminApi';
+import { useDebounce } from '@/hooks/useDebounce';
+import { useLatestRequest } from '@/hooks/useLatestRequest';
 import { AdminMiscConfig, AdminMiscConfigUpdateRequest } from '@/types';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -34,10 +36,15 @@ export default function MiscConfigsAdminPage() {
     const [pageSize] = useState(50);
     const [loading, setLoading] = useState(false);
     const [search, setSearch] = useState('');
+    const debouncedSearch = useDebounce(search.trim(), 300);
+    const beginRequest = useLatestRequest();
 
     const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
     const [editingConfig, setEditingConfig] = useState<AdminMiscConfig | null>(null);
     const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
+    // One request at a time per handler: Save/Create/Delete disable while in flight.
+    const [saving, setSaving] = useState(false);
+    const [deleting, setDeleting] = useState(false);
 
     const [formData, setFormData] = useState<FormData>({
         key: '',
@@ -45,27 +52,46 @@ export default function MiscConfigsAdminPage() {
     });
 
     const loadMiscConfigs = async () => {
+        const isLatest = beginRequest();
         setLoading(true);
         try {
-            const response = await adminMiscConfigApi.list(page, pageSize, search || undefined);
+            const response = await adminMiscConfigApi.list(page, pageSize, debouncedSearch || undefined);
+            if (!isLatest()) return;
             setMiscConfigs(response.data.data);
             setTotal(response.data.total);
         } catch (error) {
+            if (!isLatest()) return;
             toast.error(apiErrorMessage(error, t('miscConfigs.loadFailed')));
         } finally {
-            setLoading(false);
+            if (isLatest()) setLoading(false);
         }
     };
 
+    // Reset to page 1 in the same render the filter changes so the fetch below
+    // never runs with a stale page (same pattern as languages/redirects).
+    const [appliedSearch, setAppliedSearch] = useState(debouncedSearch);
+    if (appliedSearch !== debouncedSearch) {
+        setAppliedSearch(debouncedSearch);
+        setPage(1);
+    }
+
     useEffect(() => {
         loadMiscConfigs();
-    }, [page]);
+    }, [page, appliedSearch]);
+
+    // "Add" must never inherit an edit target: the dialog would keep the
+    // previous config's disabled key field and save over it.
+    const closeFormDialog = () => {
+        setIsCreateDialogOpen(false);
+        setEditingConfig(null);
+    };
 
     const openCreateDialog = () => {
         setFormData({
             key: '',
             value: '',
         });
+        setEditingConfig(null);
         setIsCreateDialogOpen(true);
     };
 
@@ -84,35 +110,44 @@ export default function MiscConfigsAdminPage() {
     };
 
     const handleCreate = async () => {
+        if (saving) return;
+        setSaving(true);
         try {
             await adminMiscConfigApi.create(formData);
             toast.success(t('miscConfigs.createSuccess'));
-            setIsCreateDialogOpen(false);
+            closeFormDialog();
             loadMiscConfigs();
         } catch (caught) {
             const error = caught as ApiError;
             toast.error(error.response?.data?.error || t('miscConfigs.createError'));
+        } finally {
+            setSaving(false);
         }
     };
 
     const handleUpdate = async () => {
-        if (!editingConfig) return;
+        if (!editingConfig || saving) return;
 
+        setSaving(true);
         try {
             const updateData: AdminMiscConfigUpdateRequest = {
                 value: formData.value || '',
             };
             await adminMiscConfigApi.update(editingConfig.id, updateData);
             toast.success(t('miscConfigs.updateSuccess'));
-            setIsCreateDialogOpen(false);
+            closeFormDialog();
             loadMiscConfigs();
         } catch (caught) {
             const error = caught as ApiError;
             toast.error(error.response?.data?.error || t('miscConfigs.updateError'));
+        } finally {
+            setSaving(false);
         }
     };
 
     const handleDelete = async (id: number) => {
+        if (deleting) return;
+        setDeleting(true);
         try {
             await adminMiscConfigApi.delete(id);
             toast.success(t('miscConfigs.deleteSuccess'));
@@ -121,6 +156,8 @@ export default function MiscConfigsAdminPage() {
         } catch (caught) {
             const error = caught as ApiError;
             toast.error(error.response?.data?.error || t('miscConfigs.deleteError'));
+        } finally {
+            setDeleting(false);
         }
     };
 
@@ -149,15 +186,10 @@ export default function MiscConfigsAdminPage() {
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
                     placeholder={t('miscConfigs.searchPlaceholder')}
+                    aria-label={t('miscConfigs.searchPlaceholder')}
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                     className="pl-10"
-                    onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                            setPage(1);
-                            loadMiscConfigs();
-                        }
-                    }}
                 />
             </div>
 
@@ -199,6 +231,7 @@ export default function MiscConfigsAdminPage() {
                                                 variant="ghost"
                                                 size="sm"
                                                 onClick={() => openEditDialog(config)}
+                                                aria-label={t('common.edit')}
                                             >
                                                 <Edit className="h-4 w-4" />
                                             </Button>
@@ -206,6 +239,7 @@ export default function MiscConfigsAdminPage() {
                                                 variant="ghost"
                                                 size="sm"
                                                 onClick={() => setDeleteConfirmId(config.id)}
+                                                aria-label={t('common.delete')}
                                                 className="text-destructive hover:text-destructive"
                                             >
                                                 <Trash2 className="h-4 w-4" />
@@ -282,13 +316,10 @@ export default function MiscConfigsAdminPage() {
                         </div>
                     </div>
                     <DialogFooter>
-                        <Button variant="outline" onClick={() => {
-                            setIsCreateDialogOpen(false);
-                            setEditingConfig(null);
-                        }}>
+                        <Button variant="outline" onClick={closeFormDialog}>
                             {t('common.cancel')}
                         </Button>
-                        <Button onClick={editingConfig ? handleUpdate : handleCreate}>
+                        <Button onClick={editingConfig ? handleUpdate : handleCreate} loading={saving} disabled={saving}>
                             {editingConfig ? t('common.saveChanges') : t('common.create')}
                         </Button>
                     </DialogFooter>
@@ -311,6 +342,8 @@ export default function MiscConfigsAdminPage() {
                         <Button
                             variant="destructive"
                             onClick={() => deleteConfirmId !== null && handleDelete(deleteConfirmId)}
+                            loading={deleting}
+                            disabled={deleting}
                         >
                             {t('common.delete')}
                         </Button>

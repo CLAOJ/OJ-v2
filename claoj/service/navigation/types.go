@@ -31,6 +31,9 @@ type ListNavigationRequest struct {
 	Page     int
 	PageSize int
 	TreeID   *int // Optional filter by tree ID
+	// Search is a case-insensitive substring matched against key and label.
+	// Empty means no filter.
+	Search string
 }
 
 // ListNavigationResponse holds the response for listing navigation entries.

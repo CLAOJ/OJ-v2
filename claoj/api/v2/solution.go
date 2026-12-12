@@ -1,6 +1,8 @@
 package v2
 
 import (
+	"bytes"
+	"encoding/json"
 	"net/http"
 	"strconv"
 	"time"
@@ -12,6 +14,26 @@ import (
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
+
+// optionalTimestamp distinguishes an absent field (leave the stored value),
+// an explicit null or "" (clear it), and an RFC3339 string (set it). A plain
+// *string cannot express "clear": encoding/json turns both an absent field and
+// null into a nil pointer, and the update used to drop the column from the
+// map, so a cleared publication/expiry date never reached the database.
+type optionalTimestamp struct {
+	Set   bool
+	Value string
+}
+
+func (o *optionalTimestamp) UnmarshalJSON(data []byte) error {
+	o.Set = true
+	trimmed := bytes.TrimSpace(data)
+	if string(trimmed) == "null" {
+		o.Value = ""
+		return nil
+	}
+	return json.Unmarshal(trimmed, &o.Value)
+}
 
 // ============================================================
 // ADMIN SOLUTION MANAGEMENT
@@ -247,14 +269,14 @@ func AdminSolutionUpdate(c *gin.Context) {
 	}
 
 	var input struct {
-		Content    *string `json:"content"`
-		Summary    *string `json:"summary"`
-		AuthorIDs  []uint  `json:"author_ids"`
-		IsPublic   *bool   `json:"is_public"`
-		IsOfficial *bool   `json:"is_official"`
-		PublishOn  *string `json:"publish_on"`
-		ValidUntil *string `json:"valid_until"`
-		Language   *string `json:"language"`
+		Content    *string           `json:"content"`
+		Summary    *string           `json:"summary"`
+		AuthorIDs  []uint            `json:"author_ids"`
+		IsPublic   *bool             `json:"is_public"`
+		IsOfficial *bool             `json:"is_official"`
+		PublishOn  optionalTimestamp `json:"publish_on"`
+		ValidUntil optionalTimestamp `json:"valid_until"`
+		Language   *string           `json:"language"`
 	}
 
 	if err := c.ShouldBindJSON(&input); err != nil {
@@ -280,12 +302,12 @@ func AdminSolutionUpdate(c *gin.Context) {
 		updates["language"] = *input.Language
 	}
 
-	// Parse publish_on if provided
-	if input.PublishOn != nil {
-		if *input.PublishOn == "" {
+	// Parse publish_on if provided: null or "" clears the timestamp.
+	if input.PublishOn.Set {
+		if input.PublishOn.Value == "" {
 			updates["publish_on"] = (*time.Time)(nil)
 		} else {
-			t, err := time.Parse(time.RFC3339, *input.PublishOn)
+			t, err := time.Parse(time.RFC3339, input.PublishOn.Value)
 			if err != nil {
 				c.JSON(http.StatusBadRequest, apiUserError("invalid publish_on format, use RFC3339"))
 				return
@@ -294,12 +316,12 @@ func AdminSolutionUpdate(c *gin.Context) {
 		}
 	}
 
-	// Parse valid_until if provided
-	if input.ValidUntil != nil {
-		if *input.ValidUntil == "" {
+	// Parse valid_until if provided: null or "" clears the timestamp.
+	if input.ValidUntil.Set {
+		if input.ValidUntil.Value == "" {
 			updates["valid_until"] = (*time.Time)(nil)
 		} else {
-			t, err := time.Parse(time.RFC3339, *input.ValidUntil)
+			t, err := time.Parse(time.RFC3339, input.ValidUntil.Value)
 			if err != nil {
 				c.JSON(http.StatusBadRequest, apiUserError("invalid valid_until format, use RFC3339"))
 				return

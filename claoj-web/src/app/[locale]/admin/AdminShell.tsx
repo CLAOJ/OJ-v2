@@ -240,7 +240,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         <div className="flex min-h-[calc(100vh-4rem)] bg-background">
             {/* Desktop sidebar */}
             <aside className="hidden lg:block w-60 shrink-0 border-r bg-secondary/40">
-                <div className="sticky top-16 max-h-[calc(100vh-4rem)] overflow-y-auto">
+                {/* The site navbar is 4rem and the layout's <main> adds lg:py-8, so the
+                    sidebar rests 6rem from the viewport top. Sticking at top-16 made it
+                    jump up 2rem on the first scroll; match the resting offset instead. */}
+                <div className="sticky top-24 max-h-[calc(100vh-6rem)] overflow-y-auto">
                     {sidebar}
                 </div>
             </aside>
@@ -289,19 +292,28 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                     )}
                 </div>
 
-                <main className="p-4 lg:p-8 max-w-[1400px]">
+                {/* A <div>, not <main>: the [locale] layout already has the main
+                    landmark (and the skip link targets it), and two of them make the
+                    landmark ambiguous. */}
+                <div className="mx-auto w-full max-w-[1400px] p-4 lg:p-8">
                     {activeLabel && (
                         <nav
                             aria-label={t('layout.breadcrumb')}
                             className="mb-4 flex items-center gap-1.5 text-xs text-muted-foreground"
                         >
-                            <Link href="/admin" className="hover:text-foreground transition-colors">
+                            <Link
+                                href="/admin"
+                                className="inline-flex min-h-10 items-center sm:min-h-0 hover:text-foreground transition-colors"
+                            >
                                 {t('layout.adminLabel')}
                             </Link>
                             <ChevronRight size={12} aria-hidden="true" />
                             {actionKey ? (
                                 <>
-                                    <Link href={activeHref!} className="hover:text-foreground transition-colors">
+                                    <Link
+                                        href={activeHref!}
+                                        className="inline-flex min-h-10 items-center sm:min-h-0 hover:text-foreground transition-colors"
+                                    >
                                         {t(`nav.${activeLabel}`)}
                                     </Link>
                                     <ChevronRight size={12} aria-hidden="true" />
@@ -317,7 +329,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                         </nav>
                     )}
                     <Suspense fallback={null}>{children}</Suspense>
-                </main>
+                </div>
             </div>
         </div>
     );

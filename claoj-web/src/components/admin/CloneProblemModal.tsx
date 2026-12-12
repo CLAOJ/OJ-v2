@@ -98,7 +98,7 @@ export function CloneProblemModal({ open, onOpenChange, problemCode, problemName
                         </div>
 
                         <div className="space-y-2">
-                            <label className="flex items-center gap-2 cursor-pointer">
+                            <label className="flex min-h-10 items-center gap-2 cursor-pointer sm:min-h-0">
                                 <input
                                     type="checkbox"
                                     checked={copyAuthors}
@@ -108,7 +108,7 @@ export function CloneProblemModal({ open, onOpenChange, problemCode, problemName
                                 <span className="text-sm">{t('problems.copyAuthorsLabel')}</span>
                             </label>
 
-                            <label className="flex items-center gap-2 cursor-pointer">
+                            <label className="flex min-h-10 items-center gap-2 cursor-pointer sm:min-h-0">
                                 <input
                                     type="checkbox"
                                     checked={copySettings}
@@ -118,7 +118,7 @@ export function CloneProblemModal({ open, onOpenChange, problemCode, problemName
                                 <span className="text-sm">{t('problems.copySettingsLabel')}</span>
                             </label>
 
-                            <label className="flex items-center gap-2 cursor-pointer">
+                            <label className="flex min-h-10 items-center gap-2 cursor-pointer sm:min-h-0">
                                 <input
                                     type="checkbox"
                                     checked={copyData}
@@ -135,14 +135,14 @@ export function CloneProblemModal({ open, onOpenChange, problemCode, problemName
                     <button
                         type="button"
                         onClick={() => onOpenChange(false)}
-                        className="h-10 flex-1 px-4 rounded-lg bg-muted hover:bg-muted/80 transition-colors font-medium"
+                        className="min-h-10 flex-none px-4 rounded-lg bg-muted hover:bg-muted/80 transition-colors font-medium inline-flex items-center justify-center sm:h-10 sm:flex-1"
                     >
                         {t('common.cancel')}
                     </button>
                     <button
                         type="submit"
                         disabled={cloneMutation.isPending}
-                        className="h-10 flex-1 px-4 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors font-medium disabled:opacity-50"
+                        className="min-h-10 flex-none px-4 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors font-medium disabled:opacity-50 inline-flex items-center justify-center sm:h-10 sm:flex-1"
                     >
                         {cloneMutation.isPending ? t('common.cloning') : t('problems.cloneModalTitle')}
                     </button>

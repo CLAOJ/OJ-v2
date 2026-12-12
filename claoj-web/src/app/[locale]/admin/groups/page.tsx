@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Label } from '@/components/ui/Label';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { ErrorState } from '@/components/ui/ErrorState';
 import {
     Dialog,
     DialogContent,
@@ -22,7 +23,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { useDebounce } from '@/hooks/useDebounce';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { cn } from '@/lib/utils';
-import { Shield, Plus, Edit, Trash2, Users, Key, X, UserPlus, AlertCircle } from 'lucide-react';
+import { Shield, Plus, Edit, Trash2, Users, Key, X, UserPlus } from 'lucide-react';
 import { apiErrorMessage } from '@/lib/api';
 
 type Translate = (key: string, values?: Record<string, string | number>) => string;
@@ -46,12 +47,12 @@ export default function AdminGroupsPage() {
     const [modalMode, setModalMode] = useState<'create' | 'edit' | null>(null);
     const [deleteTarget, setDeleteTarget] = useState<Group | null>(null);
 
-    const { data: groupsData, isLoading: groupsLoading, isError: groupsError } = useQuery({
+    const { data: groupsData, isLoading: groupsLoading, isError: groupsError, refetch: refetchGroups } = useQuery({
         queryKey: ['admin-groups'],
         queryFn: async () => (await adminGroupsApi.list()).data,
     });
 
-    const { data: permissionsData, isError: permissionsError } = useQuery({
+    const { data: permissionsData, isError: permissionsError, refetch: refetchPermissions } = useQuery({
         queryKey: ['admin-permissions'],
         queryFn: async () => (await adminGroupsApi.permissions()).data,
     });
@@ -138,12 +139,16 @@ export default function AdminGroupsPage() {
                 </Button>
             </div>
 
-            {/* Error State */}
-            {(groupsError || permissionsError) && (
-                <div className="flex items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">
-                    <AlertCircle size={18} />
-                    {t('loadFailed')}
-                </div>
+            {/* Error State: only a read with nothing to show, so a failed
+                background refetch keeps the pane that is already rendered. */}
+            {((groupsError && !groupsData) || (permissionsError && !permissionsData)) && (
+                <ErrorState
+                    message={t('loadFailed')}
+                    onRetry={() => {
+                        if (groupsError) refetchGroups();
+                        if (permissionsError) refetchPermissions();
+                    }}
+                />
             )}
 
             {/* Groups Grid */}
@@ -153,7 +158,7 @@ export default function AdminGroupsPage() {
                         <Skeleton key={i} className="h-32 rounded-md" />
                     ))}
                 </div>
-            ) : groupsError ? null : groups.length === 0 ? (
+            ) : groupsError && !groupsData ? null : groups.length === 0 ? (
                 <div className="text-center py-12 text-muted-foreground">{t('noGroups')}</div>
             ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -180,7 +185,7 @@ export default function AdminGroupsPage() {
                                             setSelectedGroupId(group.id);
                                             setModalMode('edit');
                                         }}
-                                        className="p-2 hover:bg-primary/10 text-primary rounded-lg transition-colors"
+                                        className="p-1.5 min-h-10 min-w-10 sm:min-h-0 sm:min-w-0 max-sm:inline-flex max-sm:items-center max-sm:justify-center hover:bg-primary/10 text-primary rounded-lg transition-colors"
                                         aria-label={t('editGroup')}
                                     >
                                         <Edit size={16} />
@@ -190,7 +195,7 @@ export default function AdminGroupsPage() {
                                             e.stopPropagation();
                                             setDeleteTarget(group);
                                         }}
-                                        className="p-2 hover:bg-destructive/10 text-destructive rounded-lg transition-colors"
+                                        className="p-1.5 min-h-10 min-w-10 sm:min-h-0 sm:min-w-0 max-sm:inline-flex max-sm:items-center max-sm:justify-center hover:bg-destructive/10 text-destructive rounded-lg transition-colors"
                                         aria-label={t('deleteGroup')}
                                     >
                                         <Trash2 size={16} />
@@ -224,7 +229,7 @@ export default function AdminGroupsPage() {
                                 <h2 className="text-xl font-semibold">{selectedGroup.name}</h2>
                                 <button
                                     onClick={() => setSelectedGroupId(null)}
-                                    className="p-2 hover:bg-muted rounded-lg transition-colors"
+                                    className="p-1.5 min-h-10 min-w-10 sm:min-h-0 sm:min-w-0 max-sm:inline-flex max-sm:items-center max-sm:justify-center hover:bg-muted rounded-lg transition-colors"
                                     aria-label={t('close')}
                                 >
                                     <X size={20} />
@@ -344,7 +349,7 @@ function PermissionPicker({ permissionsByAppModel, selectedIds, onToggle, emptyL
                                         <label
                                             key={perm.id}
                                             className={cn(
-                                                'flex items-center gap-2 p-2 rounded-lg border cursor-pointer transition-colors text-sm',
+                                                'flex min-h-10 items-center gap-2 p-2 rounded-lg border cursor-pointer transition-colors text-sm sm:min-h-0',
                                                 selected.has(perm.id) ? 'bg-primary/10 border-primary/30' : 'hover:bg-muted/30'
                                             )}
                                         >

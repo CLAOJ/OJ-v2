@@ -3,6 +3,8 @@
 import { useState, useEffect } from 'react';
 import { useTranslations } from 'next-intl';
 import { adminLanguageApi } from '@/lib/adminApi';
+import { useDebounce } from '@/hooks/useDebounce';
+import { useLatestRequest } from '@/hooks/useLatestRequest';
 import { AdminLanguage, AdminLanguageCreateRequest, AdminLanguageUpdateRequest } from '@/types';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -48,11 +50,16 @@ export default function LanguageAdminPage() {
     const [pageSize] = useState(20);
     const [loading, setLoading] = useState(false);
     const [search, setSearch] = useState('');
+    const debouncedSearch = useDebounce(search.trim(), 300);
+    const beginRequest = useLatestRequest();
 
     const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
     const [editingLanguage, setEditingLanguage] = useState<AdminLanguage | null>(null);
     const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
     const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
+    // One request at a time per handler: Save/Create/Delete disable while in flight.
+    const [saving, setSaving] = useState(false);
+    const [deleting, setDeleting] = useState(false);
 
     // Form state
     const [formData, setFormData] = useState<AdminLanguageCreateRequest>({
@@ -72,21 +79,32 @@ export default function LanguageAdminPage() {
     });
 
     const loadLanguages = async () => {
+        const isLatest = beginRequest();
         setLoading(true);
         try {
-            const response = await adminLanguageApi.list(page, pageSize);
+            const response = await adminLanguageApi.list(page, pageSize, debouncedSearch || undefined);
+            if (!isLatest()) return;
             setLanguages(response.data.data);
             setTotal(response.data.total);
         } catch (error) {
+            if (!isLatest()) return;
             toast.error(apiErrorMessage(error, t('languages.loadFailed')));
         } finally {
-            setLoading(false);
+            if (isLatest()) setLoading(false);
         }
     };
 
+    // Reset to page 1 in the same render a filter changes so the fetch below
+    // does not race a stale-page request (same pattern as flat pages).
+    const [appliedSearch, setAppliedSearch] = useState(debouncedSearch);
+    if (appliedSearch !== debouncedSearch) {
+        setAppliedSearch(debouncedSearch);
+        setPage(1);
+    }
+
     useEffect(() => {
         loadLanguages();
-    }, [page]);
+    }, [page, debouncedSearch]);
 
     const openCreateDialog = () => {
         setFormData({
@@ -104,7 +122,20 @@ export default function LanguageAdminPage() {
             template: '',
             description: '',
         });
+        // "Add" must never inherit an edit target: the shared form disables the
+        // key field whenever one is set.
+        setEditingLanguage(null);
         setIsCreateDialogOpen(true);
+    };
+
+    const closeCreateDialog = () => {
+        setIsCreateDialogOpen(false);
+        setEditingLanguage(null);
+    };
+
+    const closeEditDialog = () => {
+        setIsEditDialogOpen(false);
+        setEditingLanguage(null);
     };
 
     const openEditDialog = async (lang: AdminLanguage) => {
@@ -133,20 +164,25 @@ export default function LanguageAdminPage() {
     };
 
     const handleCreate = async () => {
+        if (saving) return;
+        setSaving(true);
         try {
             await adminLanguageApi.create(formData);
             toast.success(t('languages.createSuccess'));
-            setIsCreateDialogOpen(false);
+            closeCreateDialog();
             loadLanguages();
         } catch (caught) {
             const error = caught as ApiError;
             toast.error(error.response?.data?.error || t('languages.createError'));
+        } finally {
+            setSaving(false);
         }
     };
 
     const handleUpdate = async () => {
-        if (!editingLanguage) return;
+        if (!editingLanguage || saving) return;
 
+        setSaving(true);
         try {
             const updateData: AdminLanguageUpdateRequest = {
                 name: formData.name,
@@ -164,23 +200,32 @@ export default function LanguageAdminPage() {
             };
             await adminLanguageApi.update(editingLanguage.id, updateData);
             toast.success(t('languages.updateSuccess'));
-            setIsEditDialogOpen(false);
+            closeEditDialog();
             loadLanguages();
         } catch (caught) {
             const error = caught as ApiError;
             toast.error(error.response?.data?.error || t('languages.updateError'));
+        } finally {
+            setSaving(false);
         }
     };
 
     const handleDelete = async (id: number) => {
+        if (deleting) return;
+        setDeleting(true);
         try {
             await adminLanguageApi.delete(id);
             toast.success(t('languages.deleteSuccess'));
             setDeleteConfirmId(null);
-            loadLanguages();
+            // Removing the only row on a page would leave it empty: step back
+            // and let the page state refetch the previous page.
+            if (languages.length === 1 && page > 1) setPage(page - 1);
+            else loadLanguages();
         } catch (caught) {
             const error = caught as ApiError;
             toast.error(error.response?.data?.error || t('languages.deleteError'));
+        } finally {
+            setDeleting(false);
         }
     };
 
@@ -355,6 +400,7 @@ export default function LanguageAdminPage() {
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
                     placeholder={t('languages.searchPlaceholder')}
+                    aria-label={t('languages.searchPlaceholder')}
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                     className="pl-10"
@@ -474,7 +520,10 @@ export default function LanguageAdminPage() {
             </div>
 
             {/* Create Dialog */}
-            <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
+            <Dialog open={isCreateDialogOpen} onOpenChange={(open) => {
+                setIsCreateDialogOpen(open);
+                if (!open) setEditingLanguage(null);
+            }}>
                 <DialogContent className="max-w-2xl">
                     <DialogHeader>
                         <DialogTitle>{t('languages.createDialogTitle')}</DialogTitle>
@@ -484,10 +533,10 @@ export default function LanguageAdminPage() {
                     </DialogHeader>
                     {renderFormFields()}
                     <DialogFooter>
-                        <Button variant="outline" onClick={() => setIsCreateDialogOpen(false)}>
+                        <Button variant="outline" onClick={closeCreateDialog}>
                             {t('common.cancel')}
                         </Button>
-                        <Button onClick={handleCreate}>
+                        <Button onClick={handleCreate} loading={saving} disabled={saving}>
                             {t('common.create')}
                         </Button>
                     </DialogFooter>
@@ -495,7 +544,10 @@ export default function LanguageAdminPage() {
             </Dialog>
 
             {/* Edit Dialog */}
-            <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
+            <Dialog open={isEditDialogOpen} onOpenChange={(open) => {
+                setIsEditDialogOpen(open);
+                if (!open) setEditingLanguage(null);
+            }}>
                 <DialogContent className="max-w-2xl">
                     <DialogHeader>
                         <DialogTitle>{t('languages.editDialogTitle')}</DialogTitle>
@@ -505,10 +557,10 @@ export default function LanguageAdminPage() {
                     </DialogHeader>
                     {renderFormFields()}
                     <DialogFooter>
-                        <Button variant="outline" onClick={() => setIsEditDialogOpen(false)}>
+                        <Button variant="outline" onClick={closeEditDialog}>
                             {t('common.cancel')}
                         </Button>
-                        <Button onClick={handleUpdate}>
+                        <Button onClick={handleUpdate} loading={saving} disabled={saving}>
                             {t('common.saveChanges')}
                         </Button>
                     </DialogFooter>
@@ -531,6 +583,8 @@ export default function LanguageAdminPage() {
                         <Button
                             variant="destructive"
                             onClick={() => deleteConfirmId && handleDelete(deleteConfirmId)}
+                            loading={deleting}
+                            disabled={deleting}
                         >
                             {t('common.delete')}
                         </Button>

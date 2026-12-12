@@ -832,8 +832,8 @@ export const adminCommentApi = {
 
 
 export const adminLanguageApi = {
-    list: (page: number = 1, pageSize: number = 50) =>
-        api.get<AdminLanguageListResponse>(`/admin/languages?page=${page}&page_size=${pageSize}`),
+    list: (page: number = 1, pageSize: number = 50, search?: string) =>
+        api.get<AdminLanguageListResponse>(`/admin/languages?${qs({ page, page_size: pageSize, search })}`),
 
     detail: (id: number) =>
         api.get<AdminLanguageDetail>(`/admin/language/${id}`),
@@ -896,8 +896,8 @@ export const adminMediaApi = {
 
 
 export const adminLicenseApi = {
-    list: (page: number = 1, pageSize: number = 50) =>
-        api.get<AdminLicenseListResponse>(`/admin/licenses?page=${page}&page_size=${pageSize}`),
+    list: (page: number = 1, pageSize: number = 50, search?: string) =>
+        api.get<AdminLicenseListResponse>(`/admin/licenses?${qs({ page, page_size: pageSize, search })}`),
 
     detail: (id: number) =>
         api.get<AdminLicenseDetail>(`/admin/license/${id}`),
@@ -957,8 +957,8 @@ export const adminProblemTypeApi = {
 // ============================================================
 
 export const adminNavigationBarApi = {
-    list: (page: number = 1, pageSize: number = 50) =>
-        api.get<AdminNavigationBarListResponse>(`/admin/navigation-bars?page=${page}&page_size=${pageSize}`),
+    list: (page: number = 1, pageSize: number = 50, search?: string) =>
+        api.get<AdminNavigationBarListResponse>(`/admin/navigation-bars?${qs({ page, page_size: pageSize, search })}`),
 
     detail: (id: number) =>
         api.get<AdminNavigationBarDetail>(`/admin/navigation-bar/${id}`),

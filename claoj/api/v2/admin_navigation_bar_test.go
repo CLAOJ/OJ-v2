@@ -308,3 +308,66 @@ func TestAdminNavigationBarListAndDetail_IncludeRegexAndParent(t *testing.T) {
 	require.Equal(t, "a", detail.ParentLabel)
 	require.Less(t, detail.Lft, detail.Rght)
 }
+
+// The admin search box sends `search`; it narrows the page and the total is
+// counted on the same filtered query.
+func TestAdminNavigationBarList_SearchFiltersListAndTotal(t *testing.T) {
+	setupNavigationDB(t)
+	create := authedRouter(1, http.MethodPost, "/admin/navigation-bars", AdminNavigationBarCreate)
+	for _, nb := range []struct{ key, label string }{
+		{"problems", "Problems"},
+		{"contests", "Contests"},
+		{"home", "Home"},
+		{"blog_posts", "Blog Posts"},
+		{"blogxposts", "Blog X Posts"},
+	} {
+		payload := fmt.Sprintf(`{"key":%q,"label":%q,"path":"/%s"}`, nb.key, nb.label, nb.key)
+		require.Equal(t, http.StatusCreated, doRequest(create, http.MethodPost, "/admin/navigation-bars", payload).Code)
+	}
+
+	router := authedRouter(1, http.MethodGet, "/admin/navigation-bars", AdminNavigationBarList)
+	type body struct {
+		Data  []map[string]any `json:"data"`
+		Total int64            `json:"total"`
+	}
+	list := func(query string) body {
+		t.Helper()
+		w := doRequest(router, http.MethodGet, "/admin/navigation-bars"+query, "")
+		require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+		var b body
+		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &b))
+		return b
+	}
+
+	t.Run("matches key", func(t *testing.T) {
+		b := list("?search=home")
+		require.Equal(t, int64(1), b.Total)
+		require.Equal(t, "home", b.Data[0]["key"])
+	})
+
+	t.Run("matches label", func(t *testing.T) {
+		b := list("?search=Contests")
+		require.Equal(t, int64(1), b.Total)
+		require.Equal(t, "contests", b.Data[0]["key"])
+	})
+
+	t.Run("no match is empty", func(t *testing.T) {
+		b := list("?search=nowhere")
+		require.Equal(t, int64(0), b.Total)
+		require.Empty(t, b.Data)
+	})
+
+	t.Run("blank search does not filter", func(t *testing.T) {
+		require.Equal(t, int64(5), list("?search=").Total)
+	})
+
+	t.Run("total counts the filter, not the page", func(t *testing.T) {
+		b := list("?search=blog&page_size=1")
+		require.Equal(t, int64(2), b.Total)
+		require.Len(t, b.Data, 1)
+	})
+
+	t.Run("LIKE wildcards are literal", func(t *testing.T) {
+		require.Equal(t, int64(1), list("?search=blog_posts").Total, "'_' must not act as a wildcard")
+	})
+}

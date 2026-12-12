@@ -161,6 +161,14 @@ describe('burst flag review panel', () => {
         expect(screen.queryByText('Likely cheating')).not.toBeInTheDocument();
     });
 
+    it('names each submission verdict instead of showing the judge code', async () => {
+        renderPage(flag({}));
+
+        // Both submissions are AC: the column reads "Accepted", not the enum.
+        expect(await screen.findAllByText('Accepted')).toHaveLength(2);
+        expect(screen.queryByText('AC')).not.toBeInTheDocument();
+    });
+
     it('shows the running state while the review is in progress', async () => {
         renderPage(flag({ reference_status: 'running', reference_report: null }));
 

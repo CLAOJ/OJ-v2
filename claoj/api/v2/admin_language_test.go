@@ -217,3 +217,68 @@ func TestAdminLanguageUpdate_ReturnsLanguageKey(t *testing.T) {
 	require.NoError(t, db.DB.First(&got, 1).Error)
 	require.Equal(t, "print(1)", got.Template)
 }
+
+// The admin search box sends `search`; it narrows the page and the total is
+// counted on the same filtered query.
+func TestAdminLanguageList_SearchFiltersListAndTotal(t *testing.T) {
+	setupLanguageDB(t)
+	for _, l := range []models.Language{
+		{Key: "PY3", Name: "Python 3", CommonName: "Python", Ace: "python", Pygments: "python", Template: "//", Description: ""},
+		{Key: "PY2", Name: "Python 2", CommonName: "Python", Ace: "python", Pygments: "python", Template: "//", Description: ""},
+		{Key: "CPP17", Name: "C++17", CommonName: "C++", Ace: "c_cpp", Pygments: "cpp", Template: "//", Description: ""},
+	} {
+		require.NoError(t, db.DB.Create(&l).Error)
+	}
+	router := authedRouter(1, http.MethodGet, "/admin/languages", AdminLanguageList)
+
+	type body struct {
+		Data  []map[string]any `json:"data"`
+		Total int64            `json:"total"`
+	}
+	list := func(query string) body {
+		t.Helper()
+		w := doRequest(router, http.MethodGet, "/admin/languages"+query, "")
+		require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+		var b body
+		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &b))
+		return b
+	}
+
+	t.Run("matches key", func(t *testing.T) {
+		b := list("?search=CPP")
+		require.Equal(t, int64(1), b.Total)
+		require.Equal(t, "CPP17", b.Data[0]["key"])
+	})
+
+	t.Run("matches name", func(t *testing.T) {
+		b := list("?search=Python")
+		require.Equal(t, int64(2), b.Total)
+	})
+
+	t.Run("no match is empty", func(t *testing.T) {
+		b := list("?search=rust")
+		require.Equal(t, int64(0), b.Total)
+		require.Empty(t, b.Data)
+	})
+
+	t.Run("blank search does not filter", func(t *testing.T) {
+		require.Equal(t, int64(3), list("?search=%20%20").Total)
+	})
+
+	t.Run("total counts the filter, not the page", func(t *testing.T) {
+		b := list("?search=Python&page_size=1")
+		require.Equal(t, int64(2), b.Total)
+		require.Len(t, b.Data, 1)
+	})
+
+	t.Run("LIKE wildcards are literal", func(t *testing.T) {
+		for _, l := range []models.Language{
+			{Key: "UND_1", Name: "under_score", CommonName: "U", Ace: "u", Pygments: "u", Template: "//"},
+			{Key: "UNDX1", Name: "underXscore", CommonName: "U", Ace: "u", Pygments: "u", Template: "//"},
+		} {
+			require.NoError(t, db.DB.Create(&l).Error)
+		}
+		require.Equal(t, int64(1), list("?search=under_score").Total, "'_' must not act as a wildcard")
+		require.Equal(t, int64(2), list("?search=under").Total)
+	})
+}

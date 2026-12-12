@@ -61,6 +61,9 @@ export default function FlatPagesAdminPage() {
     const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
     const [editingPage, setEditingPage] = useState<AdminFlatPageDetail | null>(null);
     const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
+    // One request at a time per handler: Save/Create/Delete disable while in flight.
+    const [saving, setSaving] = useState(false);
+    const [deleting, setDeleting] = useState(false);
     const [formData, setFormData] = useState<AdminFlatPageCreateRequest>(emptyForm);
 
     const loadPages = async () => {
@@ -111,6 +114,8 @@ export default function FlatPagesAdminPage() {
     };
 
     const handleCreate = async () => {
+        if (saving) return;
+        setSaving(true);
         try {
             await adminFlatPageApi.create(formData);
             toast.success(t('flatPages.createSuccess'));
@@ -118,11 +123,14 @@ export default function FlatPagesAdminPage() {
             loadPages();
         } catch (error) {
             toast.error(adminErrorMessage(error, t('flatPages.createError')));
+        } finally {
+            setSaving(false);
         }
     };
 
     const handleUpdate = async () => {
-        if (!editingPage) return;
+        if (!editingPage || saving) return;
+        setSaving(true);
         try {
             await adminFlatPageApi.update(editingPage.id, formData);
             toast.success(t('flatPages.updateSuccess'));
@@ -130,10 +138,14 @@ export default function FlatPagesAdminPage() {
             loadPages();
         } catch (error) {
             toast.error(adminErrorMessage(error, t('flatPages.updateError')));
+        } finally {
+            setSaving(false);
         }
     };
 
     const handleDelete = async (id: number) => {
+        if (deleting) return;
+        setDeleting(true);
         try {
             await adminFlatPageApi.delete(id);
             toast.success(t('flatPages.deleteSuccess'));
@@ -141,6 +153,8 @@ export default function FlatPagesAdminPage() {
             loadPages();
         } catch (error) {
             toast.error(adminErrorMessage(error, t('flatPages.deleteError')));
+        } finally {
+            setDeleting(false);
         }
     };
 
@@ -166,6 +180,7 @@ export default function FlatPagesAdminPage() {
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
                     placeholder={t('flatPages.searchPlaceholder')}
+                    aria-label={t('flatPages.searchPlaceholder')}
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                     className="pl-10"
@@ -211,13 +226,14 @@ export default function FlatPagesAdminPage() {
                                         <div className="flex justify-end gap-2">
                                             {canWrite && (
                                                 <>
-                                                    <Button variant="ghost" size="sm" onClick={() => openEditDialog(flatPage)}>
+                                                    <Button variant="ghost" size="sm" onClick={() => openEditDialog(flatPage)} aria-label={t('common.edit')}>
                                                         <Edit className="h-4 w-4" />
                                                     </Button>
                                                     <Button
                                                         variant="ghost"
                                                         size="sm"
                                                         onClick={() => setDeleteConfirmId(flatPage.id)}
+                                                        aria-label={t('common.delete')}
                                                         className="text-destructive hover:text-destructive"
                                                     >
                                                         <Trash2 className="h-4 w-4" />
@@ -323,7 +339,7 @@ export default function FlatPagesAdminPage() {
                         <Button variant="outline" onClick={() => setIsCreateDialogOpen(false)}>
                             {t('common.cancel')}
                         </Button>
-                        <Button onClick={editingPage ? handleUpdate : handleCreate}>
+                        <Button onClick={editingPage ? handleUpdate : handleCreate} loading={saving} disabled={saving}>
                             {editingPage ? t('common.saveChanges') : t('common.create')}
                         </Button>
                     </DialogFooter>
@@ -343,6 +359,8 @@ export default function FlatPagesAdminPage() {
                         <Button
                             variant="destructive"
                             onClick={() => deleteConfirmId && handleDelete(deleteConfirmId)}
+                            loading={deleting}
+                            disabled={deleting}
                         >
                             {t('common.delete')}
                         </Button>

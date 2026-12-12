@@ -11,14 +11,15 @@ import ProblemForm from '@/components/admin/ProblemForm';
 import { CloneProblemButton } from '@/components/admin/CloneProblemModal';
 import { Code2, ArrowLeft, Database, MessageSquare, BookOpen, SlidersHorizontal, Languages } from 'lucide-react';
 import { Link } from '@/navigation';
-import { apiErrorMessage } from '@/lib/api';
+import { apiErrorMessage } from '@/lib/apiError';
+import { ErrorState } from '@/components/ui/ErrorState';
 
 export default function EditProblemPage() {
     const t = useTranslations('Admin');
     const params = useParams();
     const code = params.code as string;
 
-    const { data: problemData, isLoading: isLoadingProblem } = useQuery({
+    const { data: problemData, isLoading: isLoadingProblem, error: problemErrorObj, refetch: refetchProblem } = useQuery({
         queryKey: ['admin-problem-detail', code],
         queryFn: async () => {
             const res = await adminProblemApi.detail(code);
@@ -58,11 +59,23 @@ export default function EditProblemPage() {
         await updateMutation.mutateAsync({ code, data });
     };
 
-    if (isLoadingProblem || !problemData) {
+    if (isLoadingProblem) {
         return (
             <div className="flex items-center justify-center py-12">
                 <div className="text-muted-foreground">{t('problems.loadingProblem')}</div>
             </div>
+        );
+    }
+
+    // The form owns unsaved edits, so a failed background refetch must not
+    // replace it: React Query keeps the cached problem, and only a read with
+    // nothing to show becomes the error panel.
+    if (!problemData) {
+        return (
+            <ErrorState
+                message={apiErrorMessage(problemErrorObj, t('problems.loadFailed'))}
+                onRetry={() => refetchProblem()}
+            />
         );
     }
 
@@ -84,7 +97,8 @@ export default function EditProblemPage() {
             <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
                 <Link
                     href="/admin/problems"
-                    className="p-2 hover:bg-muted rounded-xl transition-colors"
+                    aria-label={t('common.back')}
+                    className="p-2 hover:bg-muted rounded-xl transition-colors max-sm:inline-flex max-sm:min-h-10 max-sm:min-w-10 max-sm:items-center max-sm:justify-center"
                 >
                     <ArrowLeft size={20} />
                 </Link>
