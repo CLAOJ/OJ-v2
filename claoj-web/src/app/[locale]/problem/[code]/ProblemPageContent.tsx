@@ -98,6 +98,15 @@ const ibCls = 'inline-grid place-items-center size-10 sm:size-8 shrink-0 rounded
 // labelling below follow the same breakpoint.
 const WIDE_QUERY = '(min-width: 64rem)';
 
+// One colour per verdict state, so the details aside and the phone badge over
+// the statement can never disagree. `attempted` is raw amber, not the `warning`
+// token: `text-warning` in light mode (#ffa000) is 1.9:1 on its own /10 tint,
+// amber-700 is 4.7:1, and the amber-400 dark pair is 8:1.
+const verdictBox = (solved: boolean, attempted: boolean) =>
+    solved ? 'bg-success/10 border-success/30' : attempted ? 'bg-warning/10 border-warning/30' : 'bg-card';
+const verdictText = (solved: boolean, attempted: boolean) =>
+    solved ? 'text-success' : attempted ? 'text-amber-700 dark:text-amber-400' : 'text-muted-foreground';
+
 function Section({ label, children }: { label?: string; children: ReactNode }) {
     return (
         <div className="px-4 py-3.5 border-b last:border-b-0">
@@ -525,15 +534,13 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                 <div className={cn(
                     'min-h-0 overflow-auto rounded-md border shadow-sm lg:min-w-[256px]',
                     !layout.l && 'lg:hidden',
-                    problem.is_solved ? 'bg-success/10 border-success/30' :
-                        problem.is_attempted ? 'bg-warning/10 border-warning/30' : 'bg-card'
+                    verdictBox(problem.is_solved, problem.is_attempted)
                 )}>
                     <div className="flex items-start justify-between gap-2 border-b py-3 pl-4 pr-2">
                         <div>
                             <p className={cn(
                                 'text-xs font-semibold',
-                                problem.is_solved ? 'text-success' :
-                                    problem.is_attempted ? 'text-amber-700 dark:text-amber-400' : 'text-muted-foreground'
+                                verdictText(problem.is_solved, problem.is_attempted)
                             )}>{statusLabel}</p>
                             <h2 className="mt-0.5 text-xl font-semibold tracking-tight">{problem.code}</h2>
                             <span className="font-mono text-xs text-muted-foreground">{t('idLabel', { id: String(problem.id) })}</span>
@@ -754,7 +761,8 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                                 {(problem.is_solved || problem.is_attempted) && (
                                     <Badge variant="outline" className={cn(
                                         'lg:hidden gap-1 font-medium',
-                                        problem.is_solved ? 'border-success/40 bg-success/10 text-success' : 'border-warning/40 bg-warning/10 text-warning'
+                                        verdictBox(problem.is_solved, problem.is_attempted),
+                                        verdictText(problem.is_solved, problem.is_attempted)
                                     )}>
                                         {problem.is_solved && <Check size={12} />}{statusLabel}
                                     </Badge>
@@ -788,7 +796,7 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                         {problem.pdf_url && <PdfStatementViewer code={code} />}
 
                         {clarCount > 0 && (
-                            <section id="clarifications" className="space-y-4 scroll-mt-32">
+                            <section id="clarifications" className="space-y-4 scroll-mt-36">
                                 <h2 className="text-lg lg:text-2xl font-semibold flex items-center gap-2">
                                     <MessageSquare className="size-5 lg:size-6" />
                                     {t('problemClarifications')}
@@ -854,7 +862,8 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                 id="panel-code"
                 role={isWide === false ? 'tabpanel' : undefined}
                 aria-labelledby={isWide === false ? 'm-tab-code' : undefined}
-                aria-label={t('layout.editor')}
+                // Only when nothing labels it: aria-labelledby wins over aria-label.
+                aria-label={isWide === false ? undefined : t('layout.editor')}
                 className={cn(
                     'order-2 lg:order-none min-w-0 flex flex-col lg:sticky lg:top-20',
                     // A phone's Code tab fills the screen under the navbar and the tab row
