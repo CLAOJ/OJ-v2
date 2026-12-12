@@ -3412,7 +3412,7 @@
       "tabCode": "Sao chép code",
       "tabAi": "Bài nộp do AI",
       "origin": {
-        "generated": "AI sinh",
+        "generated": "Do AI tạo",
         "admin": "Quản trị viên thêm"
       },
       "ai": {

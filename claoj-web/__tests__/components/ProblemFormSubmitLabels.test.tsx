@@ -2,10 +2,10 @@ import { render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import ProblemForm from '@/components/admin/ProblemForm';
 
-// Resolve keys from the real catalog, so the test reads the words the admin sees.
+// The vi catalog, so the assertions fail if the submit row goes back to English literals.
 jest.mock('next-intl', () => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports -- JSON, loaded lazily inside the mock factory
-    const messages = require('../../src/i18n/en.json');
+    const messages = require('../../src/i18n/vi.json');
     const get = (path: string): string | undefined => {
         let node: any = messages;
         for (const k of path.split('.')) node = node?.[k];
@@ -20,7 +20,7 @@ jest.mock('next-intl', () => {
         t.has = (key: string) => get(full(key)) !== undefined;
         return t;
     };
-    return { useTranslations, useLocale: () => 'en', NextIntlClientProvider: ({ children }: any) => children };
+    return { useTranslations, useLocale: () => 'vi', NextIntlClientProvider: ({ children }: any) => children };
 });
 
 // The form's sections are exercised by their own tests; only the submit row matters here.
@@ -61,19 +61,19 @@ describe('problem form submit button', () => {
     it('offers a create label on a new problem', async () => {
         renderForm();
 
-        expect(await screen.findByRole('button', { name: 'Create Problem' })).toBeInTheDocument();
+        expect(await screen.findByRole('button', { name: 'Tạo bài tập' })).toBeInTheDocument();
     });
 
     it('offers an update label when editing an existing problem', async () => {
         renderForm({ initialData: existing });
 
-        expect(await screen.findByRole('button', { name: 'Update Problem' })).toBeInTheDocument();
+        expect(await screen.findByRole('button', { name: 'Cập nhật bài tập' })).toBeInTheDocument();
     });
 
     it('shows the saving state while the request is in flight', async () => {
         renderForm({ initialData: existing, isLoading: true });
 
-        const button = await screen.findByRole('button', { name: 'Saving...' });
+        const button = await screen.findByRole('button', { name: 'Đang lưu...' });
         expect(button).toBeDisabled();
     });
 });
