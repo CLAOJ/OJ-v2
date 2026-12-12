@@ -83,7 +83,7 @@ export default function TicketListContent({ problem }: { problem?: string } = {}
 
     return (
         <div className="max-w-5xl mx-auto space-y-8 mt-4 pb-20">
-            <div className="flex flex-col md:flex-row justify-between items-end gap-6">
+            <div className="flex flex-col md:flex-row justify-between md:items-end gap-3 md:gap-6">
                 <header className="space-y-2">
                     {problem && (
                         <Link
@@ -94,8 +94,8 @@ export default function TicketListContent({ problem }: { problem?: string } = {}
                             {t('backToProblem')}
                         </Link>
                     )}
-                    <h1 className="text-4xl md:text-5xl font-semibold tracking-tighter flex items-center gap-4">
-                        <TicketIcon className="text-primary" size={48} />
+                    <h1 className="text-2xl md:text-5xl font-semibold tracking-tight md:tracking-tighter flex items-center gap-2.5 md:gap-4">
+                        <TicketIcon className="text-primary size-7 md:size-12" />
                         {problem ? t('problemTicketsTitle', { code: problem }) : (t('title') || 'Support Tickets')}
                     </h1>
                     <p className="text-muted-foreground font-medium opacity-80">{t('subtitle')}</p>

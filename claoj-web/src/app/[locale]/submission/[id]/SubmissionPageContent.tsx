@@ -230,7 +230,7 @@ export default function SubmissionPageContent({ params, initial }: { params: Pro
 
     if (isLoading) {
         return (
-            <div className="max-w-7xl mx-auto space-y-4 p-4">
+            <div className="max-w-7xl mx-auto space-y-4 lg:p-4">
                 <Skeleton className="h-32 w-full" />
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
                     <Skeleton className="h-[60vh] lg:col-span-2" />
@@ -259,7 +259,7 @@ export default function SubmissionPageContent({ params, initial }: { params: Pro
     );
 
     return (
-        <div className="max-w-7xl mx-auto space-y-4 pb-20 p-4">
+        <div className="max-w-7xl mx-auto space-y-4 pb-20 lg:p-4">
             {/* Breadcrumb */}
             <nav className="flex items-center gap-2 text-sm text-muted-foreground">
                 <Link href="/submissions" className="hover:text-foreground transition-colors">
@@ -273,19 +273,19 @@ export default function SubmissionPageContent({ params, initial }: { params: Pro
             <motion.header
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="bg-card border rounded-md p-6 shadow-sm"
+                className="bg-card border rounded-md p-4 lg:p-6 shadow-sm"
             >
-                <div className="flex flex-col lg:flex-row justify-between gap-6">
+                <div className="flex flex-col lg:flex-row justify-between gap-4 lg:gap-6">
                     {/* Left: Title & Info */}
-                    <div className="space-y-4 min-w-0">
-                        <div className="flex items-center gap-3 flex-wrap">
-                            <h1 className="text-3xl md:text-4xl font-semibold tracking-tight">
+                    <div className="space-y-3 lg:space-y-4 min-w-0">
+                        <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
+                            <h1 className="text-xl sm:text-3xl md:text-4xl font-semibold tracking-tight">
                                 {t('submissionNumber')}{id}
                             </h1>
                             {sub.result && (
                                 <Badge
                                     variant={getStatusVariant(sub.result)}
-                                    className="text-sm px-4 py-1.5 font-medium"
+                                    className="text-sm px-2.5 py-1 sm:px-4 sm:py-1.5 font-medium"
                                 >
                                     <span className="flex items-center gap-1.5">
                                         {resultInfo?.icon}
@@ -302,7 +302,7 @@ export default function SubmissionPageContent({ params, initial }: { params: Pro
                             )}
                         </div>
 
-                        <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+                        <div className="flex flex-wrap gap-x-4 sm:gap-x-6 gap-y-1.5 sm:gap-y-2 text-sm">
                             <Link
                                 href={`/user/${sub.user}`}
                                 className="flex items-center gap-1.5 text-muted-foreground hover:text-primary transition-colors"
@@ -347,14 +347,14 @@ export default function SubmissionPageContent({ params, initial }: { params: Pro
                         )}
                     </div>
 
-                    {/* Right: Stats */}
-                    <div className="flex gap-3 flex-wrap">
-                        <div className="px-6 py-4 rounded-md bg-primary/5 border border-primary/10 text-center min-w-[140px]">
+                    {/* Right: Stats. Phones keep the three side by side. */}
+                    <div className="grid grid-cols-3 gap-2 lg:flex lg:gap-3 lg:flex-wrap">
+                        <div className="px-2 py-3 lg:px-6 lg:py-4 rounded-md bg-primary/5 border border-primary/10 text-center min-w-0 lg:min-w-[140px]">
                             <span className="text-xs text-muted-foreground block mb-1">{t('score')}</span>
-                            <div className="text-2xl font-semibold text-primary">
+                            <div className="text-xl lg:text-2xl font-semibold text-primary">
                                 {testScore ? `${testScore.passed}/${testScore.total}` : (sub.points !== null ? +sub.points.toFixed(2) : '-')}
                                 {testScore ? (
-                                    <span className="text-sm text-muted-foreground font-medium block tabular-nums">
+                                    <span className="text-xs lg:text-sm text-muted-foreground font-medium block tabular-nums">
                                         {/* Problem points (1.5/1.5) as in v1; test-case point sums only when the API predates problem_points. */}
                                         {sub.points !== null && sub.problem_points != null
                                             ? `${+sub.points.toFixed(2)}/${+sub.problem_points.toFixed(2)}`
@@ -367,15 +367,15 @@ export default function SubmissionPageContent({ params, initial }: { params: Pro
                                 )}
                             </div>
                         </div>
-                        <div className="px-6 py-4 rounded-md bg-card border text-center min-w-[100px]">
+                        <div className="px-2 py-3 lg:px-6 lg:py-4 rounded-md bg-card border text-center min-w-0 lg:min-w-[100px]">
                             <span className="text-xs text-muted-foreground block mb-1">{t('time')}</span>
-                            <span className="text-2xl font-semibold">
+                            <span className="text-xl lg:text-2xl font-semibold">
                                 {sub.time !== null ? `${sub.time.toFixed(2)}s` : '-'}
                             </span>
                         </div>
-                        <div className="px-6 py-4 rounded-md bg-card border text-center min-w-[100px]">
+                        <div className="px-2 py-3 lg:px-6 lg:py-4 rounded-md bg-card border text-center min-w-0 lg:min-w-[100px]">
                             <span className="text-xs text-muted-foreground block mb-1">{t('memory')}</span>
-                            <span className="text-2xl font-semibold">
+                            <span className="text-xl lg:text-2xl font-semibold whitespace-nowrap">
                                 {formatMemoryMb(sub.memory)}
                             </span>
                         </div>
@@ -384,7 +384,7 @@ export default function SubmissionPageContent({ params, initial }: { params: Pro
 
                 {/* Admin Actions */}
                 {isAdmin && (
-                    <div className="mt-6 pt-6 border-t flex items-center gap-3 flex-wrap">
+                    <div className="mt-4 pt-4 lg:mt-6 lg:pt-6 border-t flex items-center gap-3 flex-wrap">
                         <span className="text-sm text-muted-foreground font-medium">{t('adminActions')}:</span>
                         <button
                             onClick={handleRejudge}
@@ -404,7 +404,7 @@ export default function SubmissionPageContent({ params, initial }: { params: Pro
                 {/* Abort: the submitter can stop their own queued/running submission (v1
                     /submission/<id>/abort). */}
                 {canAbort && (
-                    <div className="mt-6 pt-6 border-t flex items-center gap-3 flex-wrap">
+                    <div className="mt-4 pt-4 lg:mt-6 lg:pt-6 border-t flex items-center gap-3 flex-wrap">
                         <span className="text-sm text-muted-foreground font-medium">{t('submissionActions')}:</span>
                         <button
                             onClick={handleAbort}
@@ -420,7 +420,7 @@ export default function SubmissionPageContent({ params, initial }: { params: Pro
                 {/* Resubmit: refills the submit form on the problem page
                     (v1 /problem/<p>/resubmit/<submission>). */}
                 {canResubmit && (
-                    <div className="mt-6 pt-6 border-t flex items-center gap-3 flex-wrap">
+                    <div className="mt-4 pt-4 lg:mt-6 lg:pt-6 border-t flex items-center gap-3 flex-wrap">
                         <span className="text-sm text-muted-foreground font-medium">{t('submissionActions')}:</span>
                         <Link
                             href={problemResubmitPath(sub.problem, sub.id)}
@@ -433,7 +433,7 @@ export default function SubmissionPageContent({ params, initial }: { params: Pro
                 )}
 
                 {/* Compare Actions */}
-                <div className="mt-6 pt-6 border-t flex items-center gap-3 flex-wrap">
+                <div className="mt-4 pt-4 lg:mt-6 lg:pt-6 border-t flex items-center gap-3 flex-wrap">
                     <span className="text-sm text-muted-foreground font-medium">{t('compare')}:</span>
                     <div className="flex items-center gap-2">
                         <input
@@ -466,10 +466,10 @@ export default function SubmissionPageContent({ params, initial }: { params: Pro
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: 0.1 }}
-                    className="xl:col-span-3 space-y-4"
+                    className="xl:col-span-3 space-y-3 lg:space-y-4"
                 >
                     <div className="flex items-center justify-between">
-                        <h2 className="text-xl font-semibold flex items-center gap-2">
+                        <h2 className="text-lg lg:text-xl font-semibold flex items-center gap-2">
                             <FileCode size={20} className="text-muted-foreground" />
                             {t('sourceCode')}
                         </h2>
@@ -485,10 +485,12 @@ export default function SubmissionPageContent({ params, initial }: { params: Pro
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: 0.2 }}
-                    className="xl:col-span-2 space-y-4"
+                    // The verdict per test is what a phone user came for: it goes
+                    // above the source there. Desktop keeps the source first.
+                    className="max-lg:order-first xl:col-span-2 space-y-3 lg:space-y-4"
                 >
                     <div className="flex items-center justify-between">
-                        <h2 className="text-xl font-semibold flex items-center gap-2">
+                        <h2 className="text-lg lg:text-xl font-semibold flex items-center gap-2">
                             <Cpu size={20} className="text-muted-foreground" />
                             {t('testCaseResults')}
                         </h2>

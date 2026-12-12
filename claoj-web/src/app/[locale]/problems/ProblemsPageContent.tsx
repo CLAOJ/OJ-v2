@@ -96,6 +96,11 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
     // Types hint at how to solve a problem, so the column starts hidden on
     // every visit and the choice is never saved.
     const [showTypes, setShowTypes] = useState(false);
+    // Points hint at difficulty the same way types hint at the solution:
+    // hidden until asked for, on every visit. Never saved.
+    const [showPoints, setShowPoints] = useState(false);
+    // Phones fold the filters behind a button so the list starts on screen one.
+    const [filtersOpen, setFiltersOpen] = useState(false);
     // Typing and slider drags fire per step; query once the input settles.
     const debouncedSearch = useDebounce(search, 300);
     const debouncedPointsMax = useDebounce(pointsMax, 300);
@@ -169,6 +174,25 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
         setPage(1);
     };
 
+    const activeFilters = (status !== 'all' ? 1 : 0) + (group ? 1 : 0) + problemTypes.length
+        + (hasEditorial ? 1 : 0) + (pointsMax < POINTS_MAX ? 1 : 0);
+
+    const searchInput = (
+        <div className="relative">
+            <Search className="absolute left-3 lg:left-4 top-1/2 -translate-y-1/2 text-muted-foreground/50" size={16} />
+            <input
+                type="text"
+                enterKeyHint="search"
+                placeholder={t('searchPlaceholder')}
+                aria-label={t('search')}
+                className="w-full h-10 lg:h-12 bg-muted/30 border border-muted-foreground/10 rounded-md pl-9 lg:pl-12 pr-3 lg:pr-4 text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:border-primary/30 transition-all outline-none"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+            />
+        </div>
+    );
+    const fieldCls = 'w-full h-10 lg:h-12 bg-muted/30 border border-transparent rounded-md px-3 lg:px-4 text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:bg-background focus:border-muted-foreground/10 transition-all outline-none cursor-pointer';
+
     const toggleSort = (field: string) => {
         if (sort === field) {
             setOrder(order === 'asc' ? 'desc' : 'asc');
@@ -179,10 +203,11 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
     };
 
     return (
-        <div className="flex flex-col lg:flex-row gap-4 min-h-[calc(100vh-12rem)] mt-4">
+        <div className="flex flex-col lg:flex-row gap-4 min-h-[calc(100vh-12rem)] lg:mt-4">
             {/* Sidebar: calendar, actions, trending. Follows the scroll below the
                 sticky navbar (h-16); scrolls inside itself on short viewports. */}
-            <aside className="w-full lg:w-80 flex flex-col gap-4 shrink-0 lg:sticky lg:top-20 lg:self-start lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto">
+            {/* On a phone the sidebar goes under the list: the list is why people came. */}
+            <aside className="order-last lg:order-none w-full lg:w-80 flex flex-col gap-4 shrink-0 lg:sticky lg:top-20 lg:self-start lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto">
                 {user && <StreakCalendar username={user.username} />}
 
                 {/* Random Problem Action */}
@@ -239,36 +264,71 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
             </aside>
 
             {/* Main Content: Problems Table */}
-            <div className="flex-grow flex flex-col gap-6 min-w-0">
+            <div className="flex-grow flex flex-col gap-3 lg:gap-6 min-w-0">
+                {/* Phones: search, a filter toggle and the random pick on one row. */}
+                <div className="flex gap-2 lg:hidden">
+                    <div className="flex-1 min-w-0">{searchInput}</div>
+                    <button
+                        type="button"
+                        onClick={() => setFiltersOpen(o => !o)}
+                        aria-expanded={filtersOpen}
+                        aria-controls="problem-filters"
+                        // Solid only while open; the count says filters are set
+                        // without making a closed panel look open.
+                        className={cn(
+                            'h-10 shrink-0 inline-flex items-center gap-1.5 rounded-md border px-3 text-sm font-medium transition-colors',
+                            filtersOpen ? 'border-primary bg-primary text-primary-foreground' : 'bg-card'
+                        )}
+                    >
+                        <SlidersHorizontal size={16} />
+                        {tCommon('filters')}
+                        {activeFilters > 0 && (
+                            <span className={cn('grid min-w-5 h-5 place-items-center rounded-full px-1 text-[11px] font-semibold', filtersOpen ? 'bg-primary-foreground text-primary' : 'bg-primary text-primary-foreground')}>{activeFilters}</span>
+                        )}
+                        <ChevronDown size={14} className={cn('transition-transform', filtersOpen && 'rotate-180')} />
+                    </button>
+                    <Link
+                        href="/problems/random"
+                        aria-label={t('surpriseMe')}
+                        title={t('surpriseMe')}
+                        className="size-10 shrink-0 grid place-items-center rounded-md border bg-card text-muted-foreground"
+                    >
+                        <Gamepad2 size={18} />
+                    </Link>
+                </div>
+
                 {/* Advanced Filter Card */}
-                <div className="p-4 rounded-md bg-card border shadow-sm space-y-4">
-                    <div className="flex items-center justify-between gap-3">
-                        <div className="flex items-center gap-3">
+                <div id="problem-filters" className={cn('p-4 rounded-md bg-card border shadow-sm space-y-4', !filtersOpen && 'max-lg:hidden')}>
+                    {/* On phones the Filters button above already names this panel. */}
+                    <div className="flex items-center justify-end lg:justify-between gap-3">
+                        <div className="hidden lg:flex items-center gap-3">
                             <SlidersHorizontal size={20} className="text-muted-foreground" />
-                            <h3 className="text-xs font-semibold text-primary">{t('advancedFilters')}</h3>
+                            <h3 className="text-xs font-semibold text-primary whitespace-nowrap">{t('advancedFilters')}</h3>
                         </div>
-                        <button
-                            onClick={resetFilters}
-                            className="h-8 px-4 rounded-md bg-muted/30 border hover:bg-muted font-medium text-xs flex items-center gap-2 transition-colors"
-                        >
-                            <RefreshCw size={14} /> {t('resetFilters')}
-                        </button>
+                        <div className="flex items-center gap-2">
+                            <button
+                                onClick={resetFilters}
+                                className="h-8 px-3 lg:px-4 rounded-md bg-muted/30 border hover:bg-muted font-medium text-xs whitespace-nowrap flex items-center gap-2 transition-colors"
+                            >
+                                <RefreshCw size={14} /> {t('resetFilters')}
+                            </button>
+                            {/* Phones: close from here too, without scrolling back to the toggle. */}
+                            <button
+                                type="button"
+                                onClick={() => setFiltersOpen(false)}
+                                aria-controls="problem-filters"
+                                className="lg:hidden h-8 px-3 rounded-md border bg-muted/30 hover:bg-muted font-medium text-xs flex items-center gap-1.5 transition-colors"
+                            >
+                                <X size={14} /> {tCommon('close')}
+                            </button>
+                        </div>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-                        {/* Search */}
-                        <div className="space-y-2">
+                        {/* Search (phones keep it above the panel) */}
+                        <div className="hidden lg:block space-y-2">
                             <label className="text-xs font-medium text-muted-foreground ml-1">{t('search')}</label>
-                            <div className="relative">
-                                <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground/50" size={16} />
-                                <input
-                                    type="text"
-                                    placeholder={t('searchPlaceholder')}
-                                    className="w-full h-12 bg-muted/30 border border-muted-foreground/10 rounded-md pl-12 pr-4 text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:border-primary/30 transition-all outline-none"
-                                    value={search}
-                                    onChange={(e) => setSearch(e.target.value)}
-                                />
-                            </div>
+                            {searchInput}
                         </div>
 
                         {/* Status */}
@@ -280,7 +340,7 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
                                         key={s}
                                         onClick={() => setStatus(s)}
                                         className={cn(
-                                            "h-12 text-xs font-medium rounded-md border transition-all",
+                                            "h-10 lg:h-12 text-xs font-medium rounded-md border transition-all",
                                             status === s
                                                 ? "bg-primary text-primary-foreground border-primary"
                                                 : "bg-muted/30 hover:bg-muted/50 border-transparent text-muted-foreground"
@@ -296,7 +356,7 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
                         <div className="space-y-2">
                             <label className="text-xs font-medium text-muted-foreground ml-1">{t('problemGroup')}</label>
                             <select
-                                className="w-full h-12 bg-muted/30 border border-transparent rounded-md px-4 text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:bg-background focus:border-muted-foreground/10 transition-all outline-none cursor-pointer"
+                                className={fieldCls}
                                 value={group}
                                 onChange={(e) => { setGroup(e.target.value); setPage(1); }}
                             >
@@ -345,7 +405,7 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
                                         setProblemTypes(addProblemType(problemTypes, id));
                                         setPage(1);
                                     }}
-                                    className="w-full h-12 bg-muted/30 border border-transparent rounded-md px-4 text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:bg-background focus:border-muted-foreground/10 transition-all outline-none cursor-pointer"
+                                    className={fieldCls}
                                 >
                                     <option value="">{t('addTypePlaceholder')}</option>
                                     {types
@@ -360,7 +420,7 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
                         )}
 
                         {/* Editorial filter, and the types column toggle */}
-                        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 ml-1 min-h-12 self-end">
+                        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 ml-1 min-h-10 lg:min-h-12 self-end">
                             <label className="flex items-center gap-3 cursor-pointer">
                                 <input
                                     type="checkbox"
@@ -379,6 +439,15 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
                                 />
                                 <span className="text-xs font-medium text-muted-foreground">{t('showTypes')}</span>
                             </label>
+                            <label className="flex items-center gap-3 cursor-pointer">
+                                <input
+                                    type="checkbox"
+                                    className="h-4 w-4 accent-primary cursor-pointer"
+                                    checked={showPoints}
+                                    onChange={(e) => setShowPoints(e.target.checked)}
+                                />
+                                <span className="text-xs font-medium text-muted-foreground">{t('showPoints')}</span>
+                            </label>
                         </div>
 
                         {/* Point Range */}
@@ -387,7 +456,7 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
                                 <label className="text-xs font-medium text-muted-foreground">{t('points')}</label>
                                 <span className="text-xs font-medium text-primary">{pointsMin} - {pointsMax}</span>
                             </div>
-                            <div className="h-12 flex items-center">
+                            <div className="h-10 lg:h-12 flex items-center">
                                 <input
                                     type="range"
                                     min="0"
@@ -409,7 +478,7 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
                                 <tr className="bg-muted/30 border-b text-xs font-medium text-muted-foreground">
                                     {/* Solved column: sorts the viewer's solved problems first, then last. */}
                                     <th
-                                        className={cn('w-10 px-3 py-2 text-center', user && 'cursor-pointer')}
+                                        className={cn('w-7 pl-2 pr-0 sm:w-10 sm:px-3 py-2 text-center', user && 'cursor-pointer')}
                                         onClick={user ? () => toggleSort('solved') : undefined}
                                         title={user ? t('sortSolvedFirst') : undefined}
                                         aria-sort={sort === 'solved' ? (order === 'asc' ? 'ascending' : 'descending') : undefined}
@@ -424,17 +493,18 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
                                     </th>
                                     {showTypes && <th className="px-3 py-2 whitespace-nowrap">{t('problemTypes')}</th>}
                                     <th className="hidden md:table-cell px-3 py-2">{t('problemGroup')}</th>
-                                    <th className="px-3 py-2 text-right cursor-pointer whitespace-nowrap" onClick={() => toggleSort('points')}>
+                                    {showPoints && <th className="px-3 py-2 text-right cursor-pointer whitespace-nowrap" onClick={() => toggleSort('points')}>
                                         <span className="inline-flex items-center gap-1">
                                             {t('points')} {sort === 'points' && (order === 'asc' ? <ChevronUp size={14} /> : <ChevronDown size={14} />)}
                                         </span>
-                                    </th>
+                                    </th>}
                                     <th className="hidden sm:table-cell px-3 py-2 text-right cursor-pointer whitespace-nowrap" onClick={() => toggleSort('ac_rate')}>
                                         <span className="inline-flex items-center gap-1">
                                             {t('acRate')} {sort === 'ac_rate' && (order === 'asc' ? <ChevronUp size={14} /> : <ChevronDown size={14} />)}
                                         </span>
                                     </th>
-                                    <th className="hidden sm:table-cell px-3 py-2 text-right cursor-pointer whitespace-nowrap" onClick={() => toggleSort('user_count')}>
+                                    {/* Kept on phones too: name and solver count is the phone row. */}
+                                    <th className="px-3 py-2 text-right cursor-pointer whitespace-nowrap" onClick={() => toggleSort('user_count')}>
                                         <span className="inline-flex items-center gap-1">
                                             {t('acCount')} {sort === 'user_count' && (order === 'asc' ? <ChevronUp size={14} /> : <ChevronDown size={14} />)}
                                         </span>
@@ -444,12 +514,12 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
                             <tbody className="divide-y divide-border">
                                 {isLoading ? (
                                     Array.from({ length: Math.min(pageSize, 10) }).map((_, i) => (
-                                        <tr key={i}><td colSpan={showTypes ? 7 : 6} className="px-3 py-2"><Skeleton className="h-5 w-full rounded" /></td></tr>
+                                        <tr key={i}><td colSpan={5 + (showTypes ? 1 : 0) + (showPoints ? 1 : 0)} className="px-3 py-2"><Skeleton className="h-5 w-full rounded" /></td></tr>
                                     ))
                                 ) : (
                                     problemData?.data.map(p => (
                                         <tr key={p.code} className="h-10 hover:bg-muted/40 transition-colors">
-                                            <td className="px-3 text-center">
+                                            <td className="pl-2 pr-0 sm:px-3 text-center">
                                                 {p.is_solved && (
                                                     <CheckCircle2 size={16} className="inline text-emerald-600 dark:text-emerald-400" aria-label={t('solved')} />
                                                 )}
@@ -468,9 +538,9 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
                                                 </td>
                                             )}
                                             <td className="hidden md:table-cell px-3 text-xs text-muted-foreground whitespace-nowrap">{p.group}</td>
-                                            <td className="px-3 text-right font-medium">{formatPts(p.points)}</td>
+                                            {showPoints && <td className="px-3 text-right font-medium">{formatPts(p.points)}</td>}
                                             <td className="hidden sm:table-cell px-3 text-right text-muted-foreground">{Math.round(p.ac_rate)}%</td>
-                                            <td className="hidden sm:table-cell px-3 text-right text-muted-foreground">{p.user_count}</td>
+                                            <td className="px-3 text-right font-medium sm:font-normal sm:text-muted-foreground">{p.user_count}</td>
                                         </tr>
                                     ))
                                 )}

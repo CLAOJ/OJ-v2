@@ -39,7 +39,7 @@ export default function ContestProblemRankPage() {
 
     if (isLoading) {
         return (
-            <div className="max-w-7xl mx-auto space-y-4 mt-4 pb-20">
+            <div className="max-w-7xl mx-auto space-y-4 lg:mt-4 pb-20">
                 <Skeleton className="h-28 w-full rounded-md" />
                 <Skeleton className="h-[50vh] w-full rounded-md" />
             </div>
@@ -53,7 +53,7 @@ export default function ContestProblemRankPage() {
     const problemName = data.problem.name || `${t('problem')} ${data.problem.label}`;
 
     return (
-        <div className="max-w-7xl mx-auto space-y-4 mt-4 pb-20">
+        <div className="max-w-7xl mx-auto space-y-4 lg:mt-4 pb-20">
             <Link
                 href={`/contest/${key}?tab=scoreboard`}
                 className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-primary transition-colors"
@@ -64,8 +64,8 @@ export default function ContestProblemRankPage() {
 
             <header className="flex flex-wrap items-end justify-between gap-4">
                 <div className="space-y-2">
-                    <h1 className="text-3xl md:text-4xl font-semibold tracking-tighter flex items-center gap-3">
-                        <Trophy className="text-muted-foreground" size={36} />
+                    <h1 className="text-2xl md:text-4xl font-semibold tracking-tight md:tracking-tighter flex items-center gap-2.5 md:gap-3">
+                        <Trophy className="text-muted-foreground size-7 md:size-9" />
                         {t('bestSolutionsTitle', { problem: problemName, contest: data.contest_name || key })}
                     </h1>
                     <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">

@@ -45,12 +45,12 @@ export default function Footer() {
 
     return (
         <>
-            <footer className="border-t bg-card pt-12 pb-6 print:hidden">
+            <footer className="border-t bg-card pt-8 md:pt-12 pb-6 print:hidden">
                 <div className="container mx-auto px-4">
-                    <div className="grid grid-cols-1 md:grid-cols-4 gap-8 mb-8">
-                        <div className="col-span-1 md:col-span-2">
-                            <h3 className="text-xl font-semibold mb-4">CLAOJ</h3>
-                            <p className="text-muted-foreground max-w-sm mb-4">
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-6 md:gap-8 mb-6 md:mb-8">
+                        <div className="col-span-2">
+                            <h3 className="text-lg md:text-xl font-semibold mb-2 md:mb-4">CLAOJ</h3>
+                            <p className="text-muted-foreground max-w-sm mb-2 md:mb-4">
                                 {t('description')}
                             </p>
                             <p className="text-sm text-muted-foreground">
@@ -61,7 +61,7 @@ export default function Footer() {
                             </p>
                         </div>
                         <div>
-                            <h4 className="font-semibold mb-4">{t('platform')}</h4>
+                            <h4 className="font-semibold mb-2 md:mb-4">{t('platform')}</h4>
                             <ul className="space-y-2 text-sm text-muted-foreground">
                                 <li><Link href="/problems" prefetch={false} className="hover:text-primary transition-colors">{t('problems')}</Link></li>
                                 <li><Link href="/contests" prefetch={false} className="hover:text-primary transition-colors">{t('contests')}</Link></li>
@@ -70,7 +70,7 @@ export default function Footer() {
                             </ul>
                         </div>
                         <div>
-                            <h4 className="font-semibold mb-4">{t('support')}</h4>
+                            <h4 className="font-semibold mb-2 md:mb-4">{t('support')}</h4>
                             <ul className="space-y-2 text-sm text-muted-foreground">
                                 <li><Link href="/tickets" prefetch={false} className="hover:text-primary transition-colors">{t('helpTickets')}</Link></li>
                                 {/* Flat pages served by the [...] slug catch-all. prefetch is
@@ -83,7 +83,7 @@ export default function Footer() {
                         </div>
                     </div>
 
-                    <div className="pt-8 border-t flex flex-col md:flex-row justify-between items-center gap-4 text-sm text-muted-foreground">
+                    <div className="pt-6 md:pt-8 border-t flex flex-col md:flex-row justify-between items-center gap-3 md:gap-4 text-sm text-muted-foreground">
                         <div className="flex items-center gap-1 flex-wrap justify-center">
                             <span>&copy; {currentYear} {t('copyright')}</span>
                             <Heart size={14} className="text-destructive fill-destructive" />

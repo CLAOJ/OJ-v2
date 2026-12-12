@@ -162,3 +162,24 @@ export function formatDuration(ms: number, parts = 2): string {
     const start = first < 0 ? units.length - 1 : first;
     return units.slice(start, start + parts).map(([n, u]) => formatUnit(n, u)).join(' ');
 }
+
+const AGO_UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
+    ['year', 365 * 86400],
+    ['month', 30 * 86400],
+    ['day', 86400],
+    ['hour', 3600],
+    ['minute', 60],
+    ['second', 1],
+];
+
+/**
+ * How long ago, as short as the language allows: "10d ago", "3h ago" in
+ * English, "10 ngày trước" in Vietnamese. For narrow rows that must always
+ * show the date. Uses the app-wide dayjs locale.
+ */
+export function formatAgoShort(date: string | Date, now: number = Date.now()): string {
+    const seconds = Math.max(1, Math.floor((now - new Date(date).getTime()) / 1000));
+    const [unit, size] = AGO_UNITS.find(([, s]) => seconds >= s) ?? AGO_UNITS[AGO_UNITS.length - 1];
+    return new Intl.RelativeTimeFormat(dayjs.locale(), { style: 'narrow', numeric: 'always' })
+        .format(-Math.floor(seconds / size), unit);
+}

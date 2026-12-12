@@ -359,3 +359,10 @@ main:has([data-problem-workspace]) {
   max-width: none;
   padding: 16px 16px 40px;
 }
+
+/* On a phone its tab row sits flush under the navbar. */
+@media (width < 64rem) {
+  main:has([data-problem-workspace]) {
+    padding: 0 16px 24px;
+  }
+}

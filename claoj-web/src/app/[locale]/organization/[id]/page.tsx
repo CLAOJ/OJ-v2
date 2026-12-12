@@ -327,7 +327,7 @@ export default function OrganizationDetailPage({ params }: { params: Promise<{ i
 
     if (orgLoading) {
         return (
-            <div className="max-w-7xl mx-auto space-y-4 mt-4 pb-20">
+            <div className="max-w-7xl mx-auto space-y-4 lg:mt-4 pb-20">
                 <Skeleton className="h-64 rounded-md" />
                 <Skeleton className="h-96 rounded-md" />
             </div>
@@ -388,17 +388,17 @@ export default function OrganizationDetailPage({ params }: { params: Promise<{ i
                 </div>
 
                 <div className="relative z-10">
-                    <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6 mb-8">
-                        <div className="flex items-center gap-6">
+                    <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 md:gap-6 mb-4 md:mb-8">
+                        <div className="flex items-center gap-4 md:gap-6">
                             {org.logo_override_image ? (
-                                <img src={org.logo_override_image} alt="" className="w-24 h-24 rounded-md object-cover bg-muted" />
+                                <img src={org.logo_override_image} alt="" className="size-16 md:size-24 shrink-0 rounded-md object-cover bg-muted" />
                             ) : (
-                                <div className="w-24 h-24 rounded-md bg-muted flex items-center justify-center text-primary font-semibold text-5xl">
+                                <div className="size-16 md:size-24 shrink-0 rounded-md bg-muted flex items-center justify-center text-primary font-semibold text-3xl md:text-5xl">
                                     {org.name[0]?.toUpperCase()}
                                 </div>
                             )}
                             <div>
-                                <h1 className="text-4xl md:text-5xl font-semibold tracking-tighter mb-2">{org.name}</h1>
+                                <h1 className="text-2xl md:text-5xl font-semibold tracking-tight md:tracking-tighter mb-1 md:mb-2">{org.name}</h1>
                                 {org.short_name && (
                                     <p className="text-xs font-mono text-muted-foreground ">
                                         {org.short_name}
@@ -531,7 +531,7 @@ export default function OrganizationDetailPage({ params }: { params: Promise<{ i
                     )}
 
                     {org.about && (
-                        <div className="prose prose-sm dark:prose-invert max-w-none bg-muted/30 rounded-md p-6 border border-dashed">
+                        <div className="prose prose-sm dark:prose-invert max-w-none bg-muted/30 rounded-md p-4 md:p-6 border border-dashed">
                             <p className="whitespace-pre-wrap text-muted-foreground">{org.about}</p>
                         </div>
                     )}
@@ -546,21 +546,21 @@ export default function OrganizationDetailPage({ params }: { params: Promise<{ i
                                 <FileText size={16} />
                                 <span className="text-xs font-medium ">{t('blog')}</span>
                             </div>
-                            <div className="text-3xl font-semibold group-hover:text-primary transition-colors">{tCommon('view')}</div>
+                            <div className="text-2xl md:text-3xl font-semibold group-hover:text-primary transition-colors">{tCommon('view')}</div>
                         </Link>
                         <div className="bg-muted/30 rounded-md p-4 border border-dashed">
                             <div className="flex items-center gap-2 text-muted-foreground mb-2">
                                 <Users size={16} />
                                 <span className="text-xs font-medium ">{t('members')}</span>
                             </div>
-                            <div className="text-3xl font-semibold">{org.member_count}</div>
+                            <div className="text-2xl md:text-3xl font-semibold">{org.member_count}</div>
                         </div>
                         <div className="bg-muted/30 rounded-md p-4 border border-dashed">
                             <div className="flex items-center gap-2 text-muted-foreground mb-2">
                                 <Crown size={16} />
                                 <span className="text-xs font-medium ">{t('admins')}</span>
                             </div>
-                            <div className="text-3xl font-semibold">{org.admins?.length || 0}</div>
+                            <div className="text-2xl md:text-3xl font-semibold">{org.admins?.length || 0}</div>
                         </div>
                         <div className="bg-muted/30 rounded-md p-4 border border-dashed">
                             <div className="flex items-center gap-2 text-muted-foreground mb-2">

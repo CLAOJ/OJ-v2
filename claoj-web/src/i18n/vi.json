@@ -320,6 +320,9 @@
     "allGroups": "Tất cả nhóm",
     "hasEditorial": "Có lời giải",
     "showTypes": "Hiện dạng bài",
+    "showPoints": "Hiện điểm",
+    "hidePoints": "Ẩn điểm",
+    "reveal": "Hiện",
     "acCount": "# AC",
     "license": "Giấy phép",
     "suggestions": "Bài tập đề xuất",
@@ -365,7 +368,17 @@
       "writeCode": "Viết code",
       "editor": "Trình soạn thảo mã",
       "resize": "Đổi kích thước đề bài và trình soạn thảo",
-      "languagesAllowed": "{count} ngôn ngữ được phép"
+      "languagesAllowed": "{count} ngôn ngữ được phép",
+      "tabCode": "Code",
+      "writeSolution": "Viết lời giải",
+      "language": "Ngôn ngữ"
+    },
+    "phoneEditor": {
+      "label": "Mã nguồn",
+      "symbols": "Ký hiệu",
+      "undo": "Hoàn tác",
+      "left": "Lùi con trỏ",
+      "right": "Tiến con trỏ"
     }
   },
   "License": {
@@ -512,6 +525,7 @@
   },
   "Submissions": {
     "title": "Bài nộp",
+    "mine": "Của tôi",
     "user": "Thành viên",
     "problem": "Bài tập",
     "result": "Kết quả",

@@ -116,11 +116,11 @@ export default function Comments({ page, problemName, contextType }: CommentsPro
     const tree = buildCommentTree(comments || []);
 
     return (
-        <div className="space-y-10">
-            <div className="flex items-center justify-between gap-4 border-b pb-6">
+        <div className="space-y-6 md:space-y-10">
+            <div className="flex items-center justify-between gap-4 border-b pb-4 md:pb-6">
                 <div className="space-y-1">
-                    <h3 className="text-2xl font-semibold tracking-tighter flex items-center gap-3">
-                        <MessageSquare className="text-primary" size={28} />
+                    <h3 className="text-xl md:text-2xl font-semibold tracking-tight md:tracking-tighter flex items-center gap-2.5 md:gap-3">
+                        <MessageSquare className="text-primary size-6 md:size-7" />
                         {t('title')}
                     </h3>
                     {/* Empty thread: say so up top, next to the composer, rather

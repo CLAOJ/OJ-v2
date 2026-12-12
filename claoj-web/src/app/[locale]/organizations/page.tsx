@@ -59,11 +59,11 @@ export default function OrganizationsListPage() {
     const organizations = data?.data || [];
 
     return (
-        <div className="max-w-7xl mx-auto space-y-4 mt-4 pb-20">
-            <div className="flex flex-col md:flex-row justify-between items-end gap-6">
+        <div className="max-w-7xl mx-auto space-y-4 lg:mt-4 pb-20">
+            <div className="flex flex-col md:flex-row justify-between md:items-end gap-3 md:gap-6">
                 <header className="space-y-2">
-                    <h1 className="text-4xl md:text-5xl font-semibold tracking-tighter flex items-center gap-4">
-                        <Building2 className="text-primary" size={48} />
+                    <h1 className="text-2xl md:text-5xl font-semibold tracking-tight md:tracking-tighter flex items-center gap-2.5 md:gap-4">
+                        <Building2 className="text-primary size-7 md:size-12" />
                         {t('title') || 'Organizations'}
                     </h1>
                     <p className="text-muted-foreground font-medium opacity-80">{t('subtitle')}</p>

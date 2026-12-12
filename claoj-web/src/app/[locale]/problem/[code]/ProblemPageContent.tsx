@@ -24,6 +24,7 @@ import {
     Activity,
     ArrowUpRight,
     Award,
+    Eye,
     Trophy,
     Monitor,
     Code2,
@@ -121,6 +122,8 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
     // Types hint at the solution, so they stay folded until asked for, on
     // every visit (v1 problem.html folds them too). Never saved.
     const [typesOpen, setTypesOpen] = useState(false);
+    // Points give away how hard a problem is, so they stay hidden the same way.
+    const [pointsShown, setPointsShown] = useState(false);
     // Empty until the problem's allowed languages arrive - see the effect below.
     // This used to default to the literal 'cpp', which is not a language key the
     // backend knows (the keys are C, CPP17, PY3, ...). No <option> matched it, so
@@ -132,7 +135,9 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
     const [showPdfViewer, setShowPdfViewer] = useState(false);
     const [submissionFile, setSubmissionFile] = useState<File | null>(null);
     const [isReadingFile, setIsReadingFile] = useState(false);
-    const [tab, setTab] = useState<'problem' | 'comments'>('problem');
+    // 'code' is a tab on phones only; wide screens show the editor beside the
+    // statement and treat it as 'problem'.
+    const [tab, setTabState] = useState<'problem' | 'code' | 'comments'>('problem');
     const [layout, setLayout] = useState<Layout>({ l: true, r: true });
     const [dragging, setDragging] = useState(false);
     const preFocus = useRef<{ l: boolean; r: boolean } | null>(null);
@@ -158,6 +163,32 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
         try { saved = JSON.parse(store.get(LAYOUT_KEY) || 'null'); } catch { /* bad JSON */ }
         setLayout(saved ?? { l: window.innerWidth >= 1400, r: true });
     }, []);
+
+    // On a phone the statement and the editor are separate tabs. Coming back
+    // from a submission (browser Back) reopens the editor, and switching tabs
+    // returns to where the statement was scrolled. Wide screens (lg, 64rem)
+    // keep the editor beside the statement: no Code tab, no scrolling.
+    const tabKey = `claoj-problem-tab:${code}`;
+    const scrollMemo = useRef<Record<string, number>>({});
+    const isPhoneLayout = () => !window.matchMedia('(min-width: 64rem)').matches;
+    const setTab = (next: 'problem' | 'code' | 'comments') => {
+        if (next === tab) return;
+        if (!isPhoneLayout()) {
+            if (next !== 'code') setTabState(next);
+            return;
+        }
+        scrollMemo.current[tab] = window.scrollY;
+        setTabState(next);
+        try { sessionStorage.setItem(tabKey, next); } catch { /* storage blocked */ }
+        requestAnimationFrame(() => window.scrollTo(0, next === 'code' ? 0 : scrollMemo.current[next] ?? 0));
+    };
+    useEffect(() => {
+        if (!isPhoneLayout()) return;
+        let saved: string | null = null;
+        try { saved = sessionStorage.getItem(tabKey); } catch { /* storage blocked */ }
+        if (saved === 'code' || searchParams.get('resubmit')) setTabState('code');
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [tabKey]);
 
     const saveLayout = (next: Layout) => {
         setLayout(next);
@@ -374,6 +405,7 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
         if (isFileOnly && !submissionFile) {
             // The file picker lives in the editor column; open it if folded.
             if (!layout.r) toggleSide('r');
+            setTab('code');
             toast.error(t('fileSubmit.errors.missing'));
             return;
         }
@@ -381,6 +413,7 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
         // attempt (e.g. a stray click on Submit); don't spend a submission on it.
         if (!isFileOnly && isStockSource(codeValue)) {
             if (!layout.r) toggleSide('r');
+            setTab('code');
             toast.error(t('emptySource'));
             return;
         }
@@ -408,6 +441,8 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
 
     const showMine = !!user && problem.is_attempted;
     const clarCount = clarificationsData?.length ?? 0;
+    // Wide screens have no Code tab; the editor is always on show there.
+    const wideTab = tab === 'code' ? 'problem' : tab;
     const statusLabel = problem.is_solved ? t('solved') : problem.is_attempted ? t('attempted') : t('unsolved');
     const langName = selectedLanguage?.name ?? '';
     const lw = layout.l ? 272 : 44;
@@ -443,10 +478,35 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                 !dragging && 'lg:transition-[grid-template-columns] lg:duration-200 motion-reduce:transition-none'
             )}
         >
+            {/* Phones: statement, editor and comments are tabs pinned under the navbar. */}
+            <div className="order-first lg:hidden sticky top-14 z-30 -mx-4 border-b bg-background/95 px-4 py-2 backdrop-blur">
+                <div role="tablist" aria-label={problem.code} className="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1">
+                    {(['problem', 'code', 'comments'] as const).map(id => (
+                        <button
+                            key={id}
+                            type="button"
+                            role="tab"
+                            aria-selected={tab === id}
+                            onClick={() => setTab(id)}
+                            className={cn(
+                                'flex h-9 items-center justify-center gap-1.5 rounded-md text-sm font-medium transition-colors',
+                                tab === id ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground'
+                            )}
+                        >
+                            {id === 'problem' ? <FileText size={15} /> : id === 'code' ? <Code2 size={15} /> : <MessageSquare size={15} />}
+                            {id === 'problem' ? t('layout.tabProblem') : id === 'code' ? t('layout.tabCode') : t('layout.tabComments')}
+                        </button>
+                    ))}
+                </div>
+            </div>
+
             {/* Left: problem details. Folds to a rail of icon links. */}
             <aside
                 aria-label={t('details')}
-                className="order-3 lg:order-none lg:sticky lg:top-20 lg:mr-4 lg:max-h-[calc(100vh-96px)] min-w-0 flex flex-col"
+                className={cn(
+                    'order-3 lg:order-none lg:sticky lg:top-20 lg:mr-4 lg:max-h-[calc(100vh-96px)] min-w-0 flex flex-col',
+                    tab !== 'problem' && 'max-lg:hidden'
+                )}
             >
                 <div className={cn(
                     'min-h-0 overflow-auto rounded-md border shadow-sm lg:min-w-[256px]',
@@ -481,7 +541,19 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                             </Fact>
                             <Fact icon={<Clock size={15} />} label={t('timeLimit')}>{problem.time_limit}s</Fact>
                             <Fact icon={<HardDrive size={15} />} label={t('memoryLimit')}>{formatMemoryLimit(problem.memory_limit)}</Fact>
-                            <Fact icon={<Award size={15} />} label={t('points')}>{formatPts(problem.points)}</Fact>
+                            <Fact icon={<Award size={15} />} label={t('points')}>
+                                <button
+                                    type="button"
+                                    onClick={() => setPointsShown(shown => !shown)}
+                                    aria-pressed={pointsShown}
+                                    title={pointsShown ? t('hidePoints') : t('showPoints')}
+                                    className="inline-flex items-center gap-1.5 rounded px-1 -mx-1 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                >
+                                    {pointsShown ? formatPts(problem.points) : (
+                                        <span className="inline-flex items-center gap-1 text-[13px] font-normal text-muted-foreground"><Eye size={14} />{t('reveal')}</span>
+                                    )}
+                                </button>
+                            </Fact>
                         </dl>
                         <div className="mt-3">
                             <div className="mb-1.5 flex justify-between text-[13px] text-muted-foreground">
@@ -619,9 +691,9 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
             </aside>
 
             {/* Middle: statement and comments. */}
-            <section className="order-1 lg:order-none min-w-0">
+            <section className={cn('order-1 lg:order-none min-w-0', tab === 'code' && 'max-lg:hidden')}>
                 <div className="mx-auto max-w-[940px]">
-                    <div className="sticky top-16 z-20 -mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 bg-background py-3">
+                    <div className="sticky top-16 z-20 -mt-3 hidden lg:flex flex-wrap items-center gap-x-3 gap-y-2 bg-background py-3">
                         <div role="tablist" aria-label={problem.code} className="flex gap-1 rounded-md bg-muted p-0.5">
                             {(['problem', 'comments'] as const).map(id => (
                                 <button
@@ -629,12 +701,12 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                                     type="button"
                                     role="tab"
                                     id={`tab-${id}`}
-                                    aria-selected={tab === id}
+                                    aria-selected={wideTab === id}
                                     aria-controls={`panel-${id}`}
                                     onClick={() => setTab(id)}
                                     className={cn(
                                         'h-8 rounded px-3 text-sm font-medium transition-colors',
-                                        tab === id ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
+                                        wideTab === id ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
                                     )}
                                 >
                                     {id === 'problem' ? t('layout.tabProblem') : t('layout.tabComments')}
@@ -657,25 +729,45 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                         </button>
                     </div>
 
-                    <div id="panel-problem" role="tabpanel" aria-labelledby="tab-problem" hidden={tab !== 'problem'} className="space-y-4">
-                        <header className="space-y-2">
-                            <h1 className="text-3xl lg:text-4xl font-semibold tracking-tight leading-tight text-balance">
+                    <div id="panel-problem" role="tabpanel" aria-labelledby="tab-problem" hidden={tab === 'comments'} className="space-y-4">
+                        <header className="space-y-2 max-lg:pt-3">
+                            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-semibold tracking-tight leading-tight text-balance">
                                 {problem.name}
                             </h1>
-                            <div className="flex flex-wrap gap-2 pt-2">
-                                <Badge variant="outline" className="border-primary/20 bg-primary/5 text-primary font-medium px-3 py-1">
-                                    {formatPts(problem.points)} {t('points')}
+                            {/* On a phone the details column sits below the statement,
+                                so the limits that matter while reading come up here. */}
+                            <div className="flex flex-wrap gap-1.5 lg:gap-2 lg:pt-2">
+                                {(problem.is_solved || problem.is_attempted) && (
+                                    <Badge variant="outline" className={cn(
+                                        'lg:hidden gap-1 font-medium',
+                                        problem.is_solved ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : 'border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400'
+                                    )}>
+                                        {problem.is_solved && <Check size={12} />}{statusLabel}
+                                    </Badge>
+                                )}
+                                <Badge variant="outline" className="lg:hidden gap-1 font-medium text-muted-foreground" title={t('timeLimit')}>
+                                    <Clock size={12} />{problem.time_limit}s
                                 </Badge>
+                                <Badge variant="outline" className="lg:hidden gap-1 font-medium text-muted-foreground" title={t('memoryLimit')}>
+                                    <HardDrive size={12} />{formatMemoryLimit(problem.memory_limit)}
+                                </Badge>
+                                {problem.file_io && (
+                                    <Badge variant="outline" className="lg:hidden gap-1 font-mono font-medium text-muted-foreground" title={t('ioMethod')}>
+                                        <Monitor size={12} />{problem.file_io.input} {problem.file_io.output}
+                                    </Badge>
+                                )}
                                 {problem.partial && (
-                                    <Badge variant="outline" className="border-amber-500/30 bg-amber-500/5 text-amber-600 font-medium px-3 py-1">
+                                    <Badge variant="outline" className="border-amber-500/30 bg-amber-500/5 text-amber-600 font-medium lg:px-3 lg:py-1">
                                         {t('partialScoring')}
                                     </Badge>
                                 )}
                             </div>
                         </header>
 
+                        {/* Phones read the statement edge to edge: a card inside
+                            the page padding costs two margins on a narrow screen. */}
                         {(problem.description?.trim() || !problem.pdf_url) && (
-                            <div className="prose prose-sm dark:prose-invert max-w-none bg-card border rounded-md p-4 shadow-sm leading-relaxed">
+                            <div className="prose prose-sm dark:prose-invert max-w-none leading-relaxed lg:bg-card lg:border lg:rounded-md lg:p-4 lg:shadow-sm">
                                 <MathRenderer content={problem.description} copyable />
                             </div>
                         )}
@@ -683,13 +775,13 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
 
                         {clarCount > 0 && (
                             <section id="clarifications" className="space-y-4 scroll-mt-32">
-                                <h2 className="text-2xl font-semibold flex items-center gap-2">
-                                    <MessageSquare className="w-6 h-6" />
+                                <h2 className="text-lg lg:text-2xl font-semibold flex items-center gap-2">
+                                    <MessageSquare className="size-5 lg:size-6" />
                                     {t('problemClarifications')}
                                 </h2>
                                 <div className="space-y-3">
                                     {clarificationsData!.map((clar) => (
-                                        <div key={clar.id} className="bg-card border rounded-md p-6">
+                                        <div key={clar.id} className="bg-card border rounded-md p-4 lg:p-6">
                                             <div className="flex items-center gap-2 text-sm text-muted-foreground mb-3">
                                                 <Clock className="w-4 h-4" />
                                                 {dayjs(clar.date).format('L HH:mm')}
@@ -700,9 +792,18 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                                 </div>
                             </section>
                         )}
+
+                        {/* Phones: done reading, go write. */}
+                        <button
+                            type="button"
+                            onClick={() => setTab('code')}
+                            className="lg:hidden flex h-11 w-full items-center justify-center gap-2 rounded-md bg-primary text-sm font-semibold text-primary-foreground shadow-sm active:brightness-110"
+                        >
+                            <Code2 size={16} />{t('layout.writeSolution')}
+                        </button>
                     </div>
 
-                    <div id="panel-comments" role="tabpanel" aria-labelledby="tab-comments" hidden={tab !== 'comments'}>
+                    <div id="panel-comments" role="tabpanel" aria-labelledby="tab-comments" hidden={tab !== 'comments'} className="max-lg:pt-3">
                         <Comments page={`p:${problem.code}`} problemName={problem.name} contextType="problem" />
                     </div>
                 </div>
@@ -736,17 +837,42 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                 aria-label={t('layout.editor')}
                 className={cn(
                     'order-2 lg:order-none min-w-0 flex flex-col lg:sticky lg:top-20',
-                    'h-[72vh] min-h-[420px] lg:h-[calc(100vh-96px)] lg:min-h-[460px]',
-                    !layout.r && 'lg:h-auto lg:min-h-0'
+                    // A phone's Code tab fills the screen under the navbar and the tab row.
+                    'h-[calc(100dvh-9.5rem)] min-h-[360px] lg:h-[calc(100vh-96px)] lg:min-h-[460px]',
+                    !layout.r && 'lg:h-auto lg:min-h-0',
+                    tab !== 'code' && 'max-lg:hidden'
                 )}
             >
-                <div className={cn('flex flex-1 min-h-0 flex-col gap-3 lg:min-w-[400px]', !layout.r && 'lg:hidden')}>
+                <div className={cn('flex flex-1 min-h-0 flex-col gap-2 lg:gap-3 lg:min-w-[400px]', !layout.r && 'lg:hidden')}>
+                    {!isFileOnly && (
+                        <input
+                            ref={textFileInput}
+                            type="file"
+                            className="sr-only"
+                            tabIndex={-1}
+                            onChange={(e) => {
+                                void loadTextFile(e.target.files?.[0]);
+                                e.target.value = '';
+                            }}
+                        />
+                    )}
                     <div className="bg-card border rounded-md shadow-sm">
-                        <div className="flex justify-between items-center p-2">
-                            <div className="flex items-center gap-2 pl-2">
-                                <Code2 size={16} className="text-muted-foreground" />
+                        <div className="flex justify-between items-center gap-2 p-1.5 lg:p-2">
+                            <div className="flex min-w-0 items-center gap-2 lg:pl-2">
+                                <Code2 size={16} className="hidden lg:block text-muted-foreground" />
+                                {/* Phones get the system picker: big rows, no tiny popover. */}
+                                <select
+                                    value={language}
+                                    onChange={(e) => pickLanguage(e.target.value)}
+                                    aria-label={t('layout.language')}
+                                    className="lg:hidden h-9 min-w-0 max-w-[12rem] rounded-md border bg-background px-2 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                >
+                                    {problem.languages.map(l => (
+                                        <option key={l.key} value={l.key}>{l.name}</option>
+                                    ))}
+                                </select>
                                 <div
-                                    className="relative"
+                                    className="relative hidden lg:block"
                                     onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setLangOpen(false); }}
                                     onKeyDown={(e) => { if (e.key === 'Escape') setLangOpen(false); }}
                                 >
@@ -793,7 +919,19 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                             {/* Collapse sits at the far right, the same spot as the
                                 rail's expand button, so a double-click there only
                                 opens and closes the editor and never lands on Submit. */}
-                            <div className="flex items-center gap-2">
+                            <div className="flex shrink-0 items-center gap-1.5 lg:gap-2">
+                                {!isFileOnly && (
+                                    <button
+                                        type="button"
+                                        onClick={() => textFileInput.current?.click()}
+                                        disabled={isReadingFile}
+                                        aria-label={t('loadFromFile')}
+                                        title={t('loadFromFileHint', { size: MAX_TEXT_SOURCE_BYTES / 1024 })}
+                                        className={cn(ibCls, 'lg:hidden size-9 disabled:opacity-50')}
+                                    >
+                                        {isReadingFile ? <Loader2 size={16} className="animate-spin" /> : <Upload size={16} />}
+                                    </button>
+                                )}
                                 {submitButton}
                                 <button type="button" className={cn(ibCls, 'hidden lg:inline-grid')} onClick={() => toggleSide('r')}
                                     title={`${t('layout.hideEditor')}  ]`} aria-label={t('layout.hideEditor')} aria-expanded>
@@ -803,20 +941,10 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                         </div>
                     </div>
 
-                    <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                    <div className="hidden lg:flex items-center justify-between gap-2 text-xs text-muted-foreground">
                         <span>{t('layout.languagesAllowed', { count: problem.languages.length })}</span>
                         {!isFileOnly && (
                             <>
-                                <input
-                                    ref={textFileInput}
-                                    type="file"
-                                    className="sr-only"
-                                    tabIndex={-1}
-                                    onChange={(e) => {
-                                        void loadTextFile(e.target.files?.[0]);
-                                        e.target.value = '';
-                                    }}
-                                />
                                 <button
                                     type="button"
                                     onClick={() => textFileInput.current?.click()}

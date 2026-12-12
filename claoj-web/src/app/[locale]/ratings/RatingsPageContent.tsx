@@ -61,29 +61,29 @@ export default function RatingsPageContent() {
     );
 
     return (
-        <div className="max-w-7xl mx-auto space-y-4 pb-20 mt-4">
+        <div className="max-w-7xl mx-auto space-y-4 pb-20 lg:mt-4">
             {/* Header */}
             <div className="relative overflow-hidden rounded-md border bg-card">
                 <div className="absolute top-0 right-0 p-16 opacity-5 pointer-events-none rotate-12">
                     <Trophy size={240} className="text-primary" />
                 </div>
 
-                <div className="p-4 md:p-6 space-y-6 relative">
-                    <div className="space-y-4">
-                        <h1 className="text-4xl md:text-6xl font-semibold tracking-tighter leading-none">
+                <div className="p-4 md:p-6 space-y-3 md:space-y-6 relative">
+                    <div className="space-y-2 md:space-y-4">
+                        <h1 className="text-2xl sm:text-4xl md:text-6xl font-semibold tracking-tight md:tracking-tighter leading-tight md:leading-none">
                             {t('title')}
                         </h1>
-                        <p className="text-lg font-medium text-muted-foreground max-w-2xl">
+                        <p className="text-sm md:text-lg font-medium text-muted-foreground max-w-2xl">
                             {t('description')}
                         </p>
-                        <p className="text-sm text-muted-foreground max-w-2xl">
+                        <p className="text-xs md:text-sm text-muted-foreground max-w-2xl">
                             {t('decayExplainer')}
                         </p>
                     </div>
 
                     {/* Stats */}
-                    <div className="flex flex-wrap gap-4 pt-4">
-                        <div className="flex items-center gap-3 px-6 py-3 rounded-md bg-primary/5 border border-primary/20">
+                    <div className="flex flex-wrap gap-4 md:pt-4">
+                        <div className="flex items-center gap-3 px-3 py-2 md:px-6 md:py-3 rounded-md bg-primary/5 border border-primary/20">
                             <Users size={20} className="text-primary" />
                             <span className="text-sm font-medium">
                                 {tab === 'rating' ? data?.total ?? 0 : streakData?.total ?? 0}{' '}
@@ -128,7 +128,7 @@ export default function RatingsPageContent() {
                                 setSearch(e.target.value);
                                 setPage(1);
                             }}
-                            className="w-full pl-12 pr-4 py-4 rounded-md border bg-card focus:outline-none focus:ring-2 focus:ring-primary/50 font-medium"
+                            className="w-full pl-12 pr-4 py-2.5 md:py-4 rounded-md border bg-card focus:outline-none focus:ring-2 focus:ring-primary/50 font-medium"
                         />
                     </div>
                 </div>
@@ -141,19 +141,19 @@ export default function RatingsPageContent() {
                         <table className="w-full text-left border-collapse">
                             <thead>
                                 <tr className="bg-muted/30 border-b">
-                                    <th className="px-10 py-6 text-xs font-medium text-muted-foreground w-20 text-center">
+                                    <th className="px-2 py-2.5 md:px-10 md:py-6 text-xs font-medium text-muted-foreground w-20 text-center">
                                         {t('rank')}
                                     </th>
-                                    <th className="px-8 py-6 text-xs font-medium text-muted-foreground">
+                                    <th className="px-2 py-2.5 md:px-8 md:py-6 text-xs font-medium text-muted-foreground">
                                         {t('user')}
                                     </th>
-                                    <th className="px-8 py-6 text-xs font-medium text-muted-foreground text-center">
+                                    <th className="px-2 py-2.5 md:px-8 md:py-6 text-xs font-medium text-muted-foreground text-center">
                                         {t('rating')}
                                     </th>
-                                    <th className="px-8 py-6 text-xs font-medium text-muted-foreground text-center w-32">
+                                    <th className="hidden sm:table-cell px-2 py-2.5 md:px-8 md:py-6 text-xs font-medium text-muted-foreground text-center w-32">
                                         {t('contests')}
                                     </th>
-                                    <th className="px-8 py-6 text-xs font-medium text-muted-foreground text-center w-32">
+                                    <th className="hidden sm:table-cell px-2 py-2.5 md:px-8 md:py-6 text-xs font-medium text-muted-foreground text-center w-32">
                                         {t('highest')}
                                     </th>
                                 </tr>
@@ -161,20 +161,20 @@ export default function RatingsPageContent() {
                             <tbody className="divide-y divide-muted/50">
                                 {data?.data.map((entry) => (
                                     <tr key={entry.username} className="hover:bg-muted/5 transition-colors">
-                                        <td className="px-10 py-6 text-center">{rankBadge(entry.rank)}</td>
-                                        <td className="px-8 py-6">
+                                        <td className="px-2 py-2.5 md:px-10 md:py-6 text-center">{rankBadge(entry.rank)}</td>
+                                        <td className="px-2 py-2.5 md:px-8 md:py-6">
                                             <Link href={`/user/${entry.username}`} className="flex items-center gap-3">
                                                 <img
                                                     src={entry.avatar_url}
                                                     alt={entry.username}
-                                                    className="w-10 h-10 rounded-full border-2 border-muted"
+                                                    className="size-8 md:size-10 rounded-full border-2 border-muted"
                                                 />
-                                                <span data-name className="font-medium text-base hover:text-primary transition-colors">
+                                                <span data-name className="font-medium text-sm md:text-base hover:text-primary transition-colors">
                                                     {entry.username}
                                                 </span>
                                             </Link>
                                         </td>
-                                        <td className="px-8 py-6 text-center">
+                                        <td className="px-2 py-2.5 md:px-8 md:py-6 text-center">
                                             <div className="flex flex-col items-center gap-1">
                                                 <span className={cn(
                                                     "text-xs font-medium px-3 py-1 rounded-md",
@@ -188,13 +188,13 @@ export default function RatingsPageContent() {
                                                 </span>
                                             </div>
                                         </td>
-                                        <td className="px-8 py-6 text-center">
+                                        <td className="hidden sm:table-cell px-2 py-2.5 md:px-8 md:py-6 text-center">
                                             <div className="flex items-center justify-center gap-2 text-sm font-medium">
                                                 <TrendingUp size={14} className="text-muted-foreground" />
                                                 {entry.contests_attended}
                                             </div>
                                         </td>
-                                        <td className="px-8 py-6 text-center">
+                                        <td className="hidden sm:table-cell px-2 py-2.5 md:px-8 md:py-6 text-center">
                                             <span className={cn(
                                                 "text-xs font-medium px-2 py-0.5 rounded-md",
                                                 getRankBadgeColor(entry.highest_rating),
@@ -213,16 +213,16 @@ export default function RatingsPageContent() {
                         <table className="w-full text-left border-collapse">
                             <thead>
                                 <tr className="bg-muted/30 border-b">
-                                    <th className="px-10 py-6 text-xs font-medium text-muted-foreground w-20 text-center">
+                                    <th className="px-2 py-2.5 md:px-10 md:py-6 text-xs font-medium text-muted-foreground w-20 text-center">
                                         {t('rank')}
                                     </th>
-                                    <th className="px-8 py-6 text-xs font-medium text-muted-foreground">
+                                    <th className="px-2 py-2.5 md:px-8 md:py-6 text-xs font-medium text-muted-foreground">
                                         {t('user')}
                                     </th>
-                                    <th className="px-8 py-6 text-xs font-medium text-muted-foreground text-center w-32">
+                                    <th className="px-2 py-2.5 md:px-8 md:py-6 text-xs font-medium text-muted-foreground text-center w-32">
                                         {t('currentStreak')}
                                     </th>
-                                    <th className="px-8 py-6 text-xs font-medium text-muted-foreground text-center w-32">
+                                    <th className="px-2 py-2.5 md:px-8 md:py-6 text-xs font-medium text-muted-foreground text-center w-32">
                                         {t('bestStreak')}
                                     </th>
                                 </tr>
@@ -230,14 +230,14 @@ export default function RatingsPageContent() {
                             <tbody className="divide-y divide-muted/50">
                                 {streakData?.data.map((entry) => (
                                     <tr key={entry.username} className="hover:bg-muted/5 transition-colors">
-                                        <td className="px-10 py-6 text-center">{rankBadge(entry.rank)}</td>
-                                        <td className="px-8 py-6">
+                                        <td className="px-2 py-2.5 md:px-10 md:py-6 text-center">{rankBadge(entry.rank)}</td>
+                                        <td className="px-2 py-2.5 md:px-8 md:py-6">
                                             <Link href={`/user/${entry.username}`} data-name className="font-medium text-base hover:text-primary transition-colors">
                                                 {entry.username}
                                             </Link>
                                         </td>
-                                        <td className="px-8 py-6 text-center font-medium">🔥 {entry.current}</td>
-                                        <td className="px-8 py-6 text-center font-medium">{entry.longest}</td>
+                                        <td className="px-2 py-2.5 md:px-8 md:py-6 text-center font-medium">🔥 {entry.current}</td>
+                                        <td className="px-2 py-2.5 md:px-8 md:py-6 text-center font-medium">{entry.longest}</td>
                                     </tr>
                                 ))}
                             </tbody>

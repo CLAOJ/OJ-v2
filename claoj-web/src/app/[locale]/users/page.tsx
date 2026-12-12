@@ -98,11 +98,11 @@ export default function UsersListPage({ initialRank = 'rating' }: { initialRank?
     };
 
     return (
-        <div className="max-w-7xl mx-auto space-y-4 mt-4 pb-20">
-            <div className="flex flex-col md:flex-row justify-between items-end gap-6">
+        <div className="max-w-7xl mx-auto space-y-4 lg:mt-4 pb-20">
+            <div className="flex flex-col md:flex-row justify-between md:items-end gap-3 md:gap-6">
                 <header className="space-y-2">
-                    <h1 className="text-4xl md:text-5xl font-semibold tracking-tighter flex items-center gap-4">
-                        <Users className="text-primary" size={48} />
+                    <h1 className="text-2xl md:text-5xl font-semibold tracking-tight md:tracking-tighter flex items-center gap-2.5 md:gap-4">
+                        <Users className="text-primary size-7 md:size-12" />
                         {initialRank === 'contribution' ? t('contributors') : (t('title') || 'Users')}
                     </h1>
                 </header>
@@ -119,7 +119,7 @@ export default function UsersListPage({ initialRank = 'rating' }: { initialRank?
             </div>
 
             {/* Search and Ranking Bar */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-6 rounded-md bg-card border shadow-sm">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 md:gap-4 p-4 md:p-6 rounded-md bg-card border shadow-sm">
                 <div className="col-span-full flex items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
                         <SlidersHorizontal size={20} className="text-muted-foreground" />
@@ -177,10 +177,10 @@ export default function UsersListPage({ initialRank = 'rating' }: { initialRank?
                     <table className="w-full text-left border-collapse">
                         <thead>
                             <tr className="bg-muted/30 border-b">
-                                <th className="px-10 py-6 text-xs font-medium text-muted-foreground w-20 text-center">{t('rank')}</th>
-                                <th className="px-6 py-6 text-xs font-medium text-muted-foreground">{t('user')}</th>
-                                <th className="px-6 py-6 text-xs font-medium text-muted-foreground text-center w-28">{t('solved')}</th>
-                                <th className="px-10 py-6 text-xs font-medium text-muted-foreground text-center">
+                                <th className="px-2 py-2.5 md:px-10 md:py-6 text-xs font-medium text-muted-foreground w-12 md:w-20 text-center">{t('rank')}</th>
+                                <th className="px-2 py-2.5 md:px-6 md:py-6 text-xs font-medium text-muted-foreground">{t('user')}</th>
+                                <th className="hidden sm:table-cell px-6 py-2.5 md:py-6 text-xs font-medium text-muted-foreground text-center w-28">{t('solved')}</th>
+                                <th className="px-3 py-2.5 md:px-10 md:py-6 text-xs font-medium text-muted-foreground text-right md:text-center">
                                     {rankBy === 'points' ? t('points') : rankBy === 'rating' ? t('rating') : t('contribution')}
                                 </th>
                             </tr>
@@ -189,33 +189,33 @@ export default function UsersListPage({ initialRank = 'rating' }: { initialRank?
                             {isLoading ? (
                                 Array.from({ length: 15 }).map((_, i) => (
                                     <tr key={i}>
-                                        <td colSpan={4} className="px-10 py-6"><Skeleton className="h-16 w-full rounded-md" /></td>
+                                        <td colSpan={4} className="px-3 py-2 md:px-10 md:py-6"><Skeleton className="h-10 md:h-16 w-full rounded-md" /></td>
                                     </tr>
                                 ))
                             ) : (
                                 users.map(({ user, rank }) => (
                                     <tr key={user.username} className="hover:bg-muted/10 transition-colors group">
-                                        <td className="px-10 py-8 text-center">
-                                            <div className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-muted font-medium text-sm text-muted-foreground">
+                                        <td className="px-2 py-2.5 md:px-10 md:py-8 text-center">
+                                            <div className="inline-flex items-center justify-center size-8 md:size-10 rounded-lg md:rounded-xl bg-muted font-medium text-xs md:text-sm text-muted-foreground">
                                                 {debouncedSearch ? '-' : rank}
                                             </div>
                                         </td>
-                                        <td className="px-6 py-8">
-                                            <Link href={`/user/${user.username}`} className="flex items-center gap-3 group/user outline-none">
+                                        <td className="px-2 py-2.5 md:px-6 md:py-8 max-md:max-w-0 max-md:w-full">
+                                            <Link href={`/user/${user.username}`} className="flex items-center gap-2.5 md:gap-3 group/user outline-none">
                                                 {user.avatar_url ? (
-                                                    <img src={user.avatar_url} alt="" className="w-12 h-12 rounded-xl bg-muted object-cover shrink-0" />
+                                                    <img src={user.avatar_url} alt="" className="size-9 md:size-12 rounded-lg md:rounded-xl bg-muted object-cover shrink-0" />
                                                 ) : (
-                                                    <div className="w-12 h-12 rounded-xl bg-muted flex items-center justify-center text-primary font-semibold text-lg shrink-0">
+                                                    <div className="size-9 md:size-12 rounded-lg md:rounded-xl bg-muted flex items-center justify-center text-primary font-semibold md:text-lg shrink-0">
                                                         {user.display_name?.[0]?.toUpperCase() || user.username[0]?.toUpperCase()}
                                                     </div>
                                                 )}
-                                                <div className="flex flex-col gap-1">
-                                                    <span data-name className={cn("font-semibold text-lg group-hover/user:underline", getRankColor(user.rating))}>
+                                                <div className="flex min-w-0 flex-col md:gap-1">
+                                                    <span data-name className={cn("max-md:truncate font-semibold text-[15px] md:text-lg group-hover/user:underline", getRankColor(user.rating))}>
                                                         {user.display_name || user.username}
                                                     </span>
-                                                    <span className="text-xs font-mono text-muted-foreground">@{user.username}</span>
+                                                    <span className="max-md:truncate text-xs font-mono text-muted-foreground">@{user.username}</span>
                                                     {user.organizations && user.organizations.length > 0 && (
-                                                        <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                                                        <span className="hidden sm:inline-flex items-center gap-1 text-xs text-muted-foreground">
                                                             <Building2 size={12} />
                                                             {user.organizations.map(o => o.short_name).join(', ')}
                                                         </span>
@@ -223,12 +223,12 @@ export default function UsersListPage({ initialRank = 'rating' }: { initialRank?
                                                 </div>
                                             </Link>
                                         </td>
-                                        <td className="px-6 py-8 text-center">
+                                        <td className="hidden sm:table-cell px-6 py-2.5 md:py-8 text-center">
                                             <span className="font-medium text-sm text-muted-foreground">{user.problem_count}</span>
                                         </td>
-                                        <td className="px-10 py-8 text-center">
+                                        <td className="px-3 py-2.5 md:px-10 md:py-8 text-right md:text-center whitespace-nowrap">
                                             {rankBy === 'points' && (
-                                                <div className="inline-flex items-center justify-center px-4 py-2 rounded-xl bg-amber-500/10 text-amber-500 border border-amber-500/20 shadow-sm">
+                                                <div className="inline-flex items-center justify-center px-2 py-1 md:px-4 md:py-2 text-sm md:text-base rounded-lg md:rounded-xl bg-amber-500/10 text-amber-500 border border-amber-500/20 shadow-sm">
                                                     <Trophy size={14} className="mr-2" />
                                                     <span className="font-medium">{formatPoints(user.performance_points)}</span>
                                                 </div>
@@ -244,7 +244,7 @@ export default function UsersListPage({ initialRank = 'rating' }: { initialRank?
                                                 )
                                             )}
                                             {rankBy === 'contribution' && (
-                                                <div className="inline-flex items-center gap-2 justify-center px-4 py-2 rounded-xl bg-primary/5 text-primary border border-primary/10">
+                                                <div className="inline-flex items-center gap-2 justify-center px-2 py-1 md:px-4 md:py-2 rounded-lg md:rounded-xl bg-primary/5 text-primary border border-primary/10">
                                                     <ThumbsUp size={14} />
                                                     <span className="font-medium">{user.contribution_points}</span>
                                                 </div>

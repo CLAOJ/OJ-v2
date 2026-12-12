@@ -54,6 +54,10 @@ function hasCaseDetails(tc: TestCase) {
     return Boolean(tc.feedback || tc.extended_feedback || tc.input !== undefined || tc.output);
 }
 
+// Phones get fixed narrow columns and the verdict code (AC, TLE) instead of
+// its name; twelve equal columns there squeezed "Accepted" over the time.
+const ROW_GRID = 'grid grid-cols-[1.75rem_minmax(0,1fr)_3.5rem_3.75rem_3.25rem_0.75rem] gap-2 px-3 sm:grid-cols-12 sm:px-4';
+
 function TestCaseRow({ tc, isExpanded, onToggle, t }: { tc: TestCase; isExpanded: boolean; onToggle: () => void; t: ReturnType<typeof useTranslations> }) {
     const hasDetails = hasCaseDetails(tc);
     const hasData = tc.input !== undefined;
@@ -67,41 +71,42 @@ function TestCaseRow({ tc, isExpanded, onToggle, t }: { tc: TestCase; isExpanded
                 aria-expanded={hasDetails ? isExpanded : undefined}
                 aria-label={t('toggleCase', { n: tc.case })}
                 className={cn(
-                    "grid w-full grid-cols-12 gap-2 px-4 py-3 items-center text-left text-sm transition-colors",
+                    ROW_GRID, "w-full py-2.5 sm:py-3 items-center text-left text-xs sm:text-sm transition-colors",
                     hasDetails ? "cursor-pointer hover:bg-muted/50" : "cursor-default"
                 )}
             >
                 {/* Case Number */}
-                <div className="col-span-1 text-center">
-                    <span className="font-mono text-muted-foreground">#{tc.case}</span>
+                <div className="sm:col-span-1 text-center">
+                    <span className="font-mono text-muted-foreground"><span className="max-sm:hidden">#</span>{tc.case}</span>
                 </div>
 
                 {/* Status */}
-                <div className="col-span-3 flex items-center gap-2">
+                <div className="sm:col-span-3 flex min-w-0 items-center gap-1.5 sm:gap-2">
                     {STATUS_ICONS[tc.status] || <AlertCircle size={16} className="text-zinc-500" />}
-                    <span className={cn("font-medium", getStatusColor(tc.status))} title={tc.status}>
+                    <span className={cn("font-semibold sm:hidden", getStatusColor(tc.status))}>{tc.status}</span>
+                    <span className={cn("hidden sm:inline font-medium", getStatusColor(tc.status))} title={tc.status}>
                         {t(`status.${statusKey(tc.status)}`)}
                     </span>
                 </div>
 
                 {/* Time */}
-                <div className="col-span-2 text-right font-mono text-muted-foreground">
+                <div className="sm:col-span-2 text-right font-mono text-muted-foreground">
                     {tc.time !== null ? `${tc.time.toFixed(3)}s` : '-'}
                 </div>
 
                 {/* Memory */}
-                <div className="col-span-2 text-right font-mono text-muted-foreground">
+                <div className="sm:col-span-2 whitespace-nowrap text-right font-mono text-muted-foreground">
                     {tc.memory !== null ? `${(tc.memory / 1024).toFixed(2)} MB` : '-'}
                 </div>
 
                 {/* Score */}
-                <div className="col-span-3 text-right">
+                <div className="sm:col-span-3 whitespace-nowrap text-right">
                     {tc.points !== null && tc.total !== null ? (
                         <span className="font-mono font-medium">
                             <span className={tc.points > 0 ? "text-emerald-500" : "text-destructive"}>
                                 {formatPts(tc.points)}
                             </span>
-                            <span className="text-muted-foreground"> / {tc.total}</span>
+                            <span className="text-muted-foreground"><span className="hidden sm:inline"> / </span><span className="sm:hidden">/</span>{tc.total}</span>
                         </span>
                     ) : (
                         <span className="font-mono text-muted-foreground">-</span>
@@ -109,7 +114,7 @@ function TestCaseRow({ tc, isExpanded, onToggle, t }: { tc: TestCase; isExpanded
                 </div>
 
                 {/* Expand Icon */}
-                <div className="col-span-1 text-center">
+                <div className="sm:col-span-1 grid place-items-center">
                     {hasDetails && (
                         isExpanded ? <ChevronUp size={16} className="text-muted-foreground" /> : <ChevronDown size={16} className="text-muted-foreground" />
                     )}
@@ -118,7 +123,7 @@ function TestCaseRow({ tc, isExpanded, onToggle, t }: { tc: TestCase; isExpanded
 
             {/* Expanded Details */}
             {isExpanded && hasDetails && (
-                <div className="px-4 py-4 bg-muted/30 border-t">
+                <div className="px-3 py-3 sm:px-4 sm:py-4 bg-muted/30 border-t">
                     <div className="space-y-3">
                         {tc.feedback && (
                             <div>
@@ -180,19 +185,19 @@ export default function TestCaseResults({ testCases, className }: TestCaseResult
     return (
         <div className={cn("border rounded-md bg-card overflow-hidden", className)}>
             {/* Summary Header */}
-            <div className="px-4 py-3 bg-muted/50 border-b">
-                <div className="flex flex-wrap items-center gap-4 text-sm">
+            <div className="px-3 py-2.5 sm:px-4 sm:py-3 bg-muted/50 border-b">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs sm:text-sm">
                     <span className="font-medium">
                         {t('testCases')}:{' '}
                         <span className={passedCount === totalCount ? "text-emerald-500" : "text-amber-500"}>
                             {passedCount}/{totalCount} {t('passed')}
                         </span>
                     </span>
-                    <span className="text-muted-foreground">|</span>
+                    <span className="hidden sm:inline text-muted-foreground">|</span>
                     <span className="text-muted-foreground">
                         {t('totalTime')}: <span className="font-mono font-medium text-foreground">{totalTime.toFixed(3)}s</span>
                     </span>
-                    <span className="text-muted-foreground">|</span>
+                    <span className="hidden sm:inline text-muted-foreground">|</span>
                     <span className="text-muted-foreground">
                         {t('maxMemory')}: <span className="font-mono font-medium text-foreground">{(maxMemory / 1024).toFixed(2)} MB</span>
                     </span>
@@ -200,13 +205,13 @@ export default function TestCaseResults({ testCases, className }: TestCaseResult
             </div>
 
             {/* Table Header */}
-            <div className="grid grid-cols-12 gap-2 px-4 py-3 bg-muted/30 border-b text-xs font-medium text-muted-foreground">
-                <div className="col-span-1 text-center">#</div>
-                <div className="col-span-3">{t('resultHeader')}</div>
-                <div className="col-span-2 text-right">{t('timeHeader')}</div>
-                <div className="col-span-2 text-right">{t('memoryHeader')}</div>
-                <div className="col-span-3 text-right">{t('scoreHeader')}</div>
-                <div className="col-span-1"></div>
+            <div className={cn(ROW_GRID, "py-2 sm:py-3 bg-muted/30 border-b text-xs font-medium text-muted-foreground")}>
+                <div className="sm:col-span-1 text-center">#</div>
+                <div className="sm:col-span-3">{t('resultHeader')}</div>
+                <div className="sm:col-span-2 text-right">{t('timeHeader')}</div>
+                <div className="sm:col-span-2 text-right">{t('memoryHeader')}</div>
+                <div className="sm:col-span-3 text-right">{t('scoreHeader')}</div>
+                <div className="sm:col-span-1"></div>
             </div>
 
             {testCases.some(tc => tc.input !== undefined) && (

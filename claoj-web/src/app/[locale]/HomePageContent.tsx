@@ -193,7 +193,7 @@ export default function HomePageContent({ initial }: { initial?: HomeInitial }) 
                         <button
                             onClick={() => setActiveTab('blog')}
                             className={cn(
-                                "flex-1 py-3 text-sm font-medium transition-colors flex items-center justify-center gap-2",
+                                "flex-1 py-2.5 text-sm font-medium transition-colors flex items-center justify-center gap-2",
                                 activeTab === 'blog'
                                     ? "bg-primary text-white"
                                     : "text-muted-foreground hover:bg-white/5"
@@ -205,7 +205,7 @@ export default function HomePageContent({ initial }: { initial?: HomeInitial }) 
                         <button
                             onClick={() => setActiveTab('events')}
                             className={cn(
-                                "flex-1 py-3 text-sm font-medium transition-colors flex items-center justify-center gap-2",
+                                "flex-1 py-2.5 text-sm font-medium transition-colors flex items-center justify-center gap-2",
                                 activeTab === 'events'
                                     ? "bg-primary text-white"
                                     : "text-muted-foreground hover:bg-white/5"
@@ -220,8 +220,8 @@ export default function HomePageContent({ initial }: { initial?: HomeInitial }) 
                 {/* Blog Posts */}
                 <div className={cn("space-y-4", activeTab !== 'blog' && "hidden md:block")}>
                     <div className="flex items-center justify-between mb-4">
-                        <h2 className="text-xl font-semibold tracking-tight flex items-center gap-2">
-                            <BookOpen className="text-muted-foreground" size={24} />
+                        <h2 className="text-lg md:text-xl font-semibold tracking-tight flex items-center gap-2">
+                            <BookOpen className="text-muted-foreground size-5 md:size-6" />
                             {t('latestPosts')}
                         </h2>
                         <Link href="/post" className="text-sm font-medium text-primary hover:underline flex items-center gap-1">
@@ -277,7 +277,7 @@ export default function HomePageContent({ initial }: { initial?: HomeInitial }) 
                                             {/* Content Section */}
                                             <div className="flex-grow min-w-0">
                                                 <div className="flex items-center gap-2 mb-2">
-                                                    <h3 className="text-xl font-semibold hover:text-primary transition-colors">
+                                                    <h3 className="text-lg md:text-xl font-semibold max-md:leading-snug hover:text-primary transition-colors">
                                                         <Link href={`/post/${post.id}-${post.slug}`} className="hover:underline">
                                                             {post.visible === false && <Lock size={14} className="inline text-red-500 mr-1" />}
                                                             {post.title}

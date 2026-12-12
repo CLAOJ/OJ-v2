@@ -56,7 +56,7 @@ export default function OrganizationBlogPage() {
 
     if (orgLoading) {
         return (
-            <div className="max-w-4xl mx-auto space-y-4 mt-4 pb-20">
+            <div className="max-w-4xl mx-auto space-y-4 lg:mt-4 pb-20">
                 <Skeleton className="h-64 rounded-md" />
                 <Skeleton className="h-96 rounded-md" />
             </div>

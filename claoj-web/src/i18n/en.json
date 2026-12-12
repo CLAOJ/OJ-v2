@@ -320,6 +320,9 @@
     "allGroups": "All groups",
     "hasEditorial": "Has editorial",
     "showTypes": "Show problem types",
+    "showPoints": "Show points",
+    "hidePoints": "Hide points",
+    "reveal": "Show",
     "acCount": "# AC",
     "license": "License",
     "suggestions": "Propose a problem",
@@ -365,7 +368,17 @@
       "writeCode": "Write code",
       "editor": "Code editor",
       "resize": "Resize statement and editor",
-      "languagesAllowed": "{count, plural, one {# language allowed} other {# languages allowed}}"
+      "languagesAllowed": "{count, plural, one {# language allowed} other {# languages allowed}}",
+      "tabCode": "Code",
+      "writeSolution": "Write a solution",
+      "language": "Language"
+    },
+    "phoneEditor": {
+      "label": "Source code",
+      "symbols": "Symbols",
+      "undo": "Undo",
+      "left": "Move cursor left",
+      "right": "Move cursor right"
     }
   },
   "License": {
@@ -512,6 +525,7 @@
   },
   "Submissions": {
     "title": "Submissions",
+    "mine": "Mine",
     "user": "User",
     "problem": "Problem",
     "result": "Result",

@@ -20,6 +20,7 @@ import {
     RotateCcw,
     Shield,
     SlidersHorizontal,
+    ChevronDown,
     X
 } from 'lucide-react';
 import { cn, getStatusVariant } from '@/lib/utils';
@@ -28,6 +29,7 @@ import { buildSubmissionListParams, addFilterValue, removeFilterValue } from '@/
 import { VERDICT_CODES, statusKey } from '@/lib/submissionStatus';
 import ResultChart from '@/components/submissions/ResultChart';
 import { formatMemoryMb } from '@/lib/submissionDetail';
+import { formatAgoShort } from '@/lib/date';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { useConfirm } from '@/components/providers/ConfirmProvider';
 import { toast } from 'sonner';
@@ -209,6 +211,12 @@ export default function SubmissionListPage() {
 
     const submissions = data?.data || [];
 
+    // Phones fold the filter panel; the toggle shows how many are set.
+    const [filtersOpen, setFiltersOpen] = useState(false);
+    const activeFilters = (userFilter ? 1 : 0) + (problemFilter ? 1 : 0) + (orgFilter ? 1 : 0)
+        + resultFilters.length + langFilters.length;
+    const mine = !!user && userFilter === user.username;
+
     const resetFilters = () => {
         setUserFilter('');
         setProblemFilter('');
@@ -218,16 +226,53 @@ export default function SubmissionListPage() {
         setPage(1);
     };
 
-        const filterSelectClass = 'w-full h-12 bg-muted/30 border border-transparent rounded-md px-4 text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:bg-background focus:border-muted-foreground/10 transition-all outline-none cursor-pointer';
+    const filterSelectClass = 'w-full h-10 lg:h-12 bg-muted/30 border border-transparent rounded-md px-4 text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:bg-background focus:border-muted-foreground/10 transition-all outline-none cursor-pointer';
 
     return (
-        <div className="max-w-7xl mx-auto space-y-4 mt-4 pb-20">
-            <div className="flex flex-col md:flex-row justify-between items-end gap-6">
-                <header className="space-y-2">
-                    <h1 className="text-4xl md:text-5xl font-semibold tracking-tighter flex items-center gap-4">
-                        <BrainCircuit className="text-muted-foreground" size={48} />
-                        {t('title')}
-                    </h1>
+        <div className="max-w-7xl mx-auto space-y-3 lg:space-y-4 lg:mt-4 pb-20">
+            <div className="flex flex-col md:flex-row justify-between md:items-end gap-3 md:gap-6">
+                <header className="space-y-2 min-w-0">
+                    <div className="flex items-center justify-between gap-3">
+                        <h1 className="text-2xl md:text-5xl font-semibold tracking-tight md:tracking-tighter flex items-center gap-2.5 md:gap-4">
+                            <BrainCircuit className="text-muted-foreground size-7 md:size-12" />
+                            {t('title')}
+                        </h1>
+                        {/* Phones: the two things people do here most, one tap each. */}
+                        <div className="flex shrink-0 items-center gap-2 lg:hidden">
+                            {user && (
+                                <button
+                                    type="button"
+                                    aria-pressed={mine}
+                                    onClick={() => { setUserFilter(mine ? '' : user.username); setPage(1); }}
+                                    className={cn(
+                                        'h-9 inline-flex items-center gap-1.5 rounded-md border px-3 text-sm font-medium transition-colors',
+                                        mine ? 'border-primary bg-primary text-primary-foreground' : 'bg-card'
+                                    )}
+                                >
+                                    <User size={15} />{t('mine')}
+                                </button>
+                            )}
+                            <button
+                                type="button"
+                                onClick={() => setFiltersOpen(o => !o)}
+                                aria-expanded={filtersOpen}
+                                aria-controls="submission-filters"
+                                aria-label={tCommon('filters')}
+                                // Solid only while open; the count says filters are set
+                                // without making a closed panel look open.
+                                className={cn(
+                                    'h-9 inline-flex items-center gap-1.5 rounded-md border px-2.5 text-sm font-medium transition-colors',
+                                    filtersOpen ? 'border-primary bg-primary text-primary-foreground' : 'bg-card'
+                                )}
+                            >
+                                <SlidersHorizontal size={16} />
+                                {activeFilters > 0 && (
+                                    <span className={cn('grid min-w-5 h-5 place-items-center rounded-full px-1 text-[11px] font-semibold', filtersOpen ? 'bg-primary-foreground text-primary' : 'bg-primary text-primary-foreground')}>{activeFilters}</span>
+                                )}
+                                <ChevronDown size={14} className={cn('transition-transform', filtersOpen && 'rotate-180')} />
+                            </button>
+                        </div>
+                    </div>
                     {bestOnly && (
                         <div className="flex flex-wrap items-center gap-2">
                             <Badge variant="warning" title={showSize ? t('sizeHint') : t('bestModeHint')} className="h-7">
@@ -271,20 +316,31 @@ export default function SubmissionListPage() {
             </div>
 
             {/* Filters, with the problem's overall verdict chart beside them. */}
-            <div className={cn(problemQuery && 'grid gap-4 lg:grid-cols-[minmax(0,1fr)_14rem]')}>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 p-6 rounded-md bg-card border shadow-sm">
+            <div className={cn(problemQuery && 'grid gap-4 lg:grid-cols-[minmax(0,1fr)_14rem]', !filtersOpen && 'max-lg:hidden')}>
+            <div id="submission-filters" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 lg:gap-4 p-4 lg:p-6 rounded-md bg-card border shadow-sm">
                 <div className="col-span-full flex items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
                         <SlidersHorizontal size={20} className="text-muted-foreground" />
                         <h2 className="text-xs font-semibold text-primary">{tCommon('filters')}</h2>
                     </div>
-                    <button
-                        type="button"
-                        onClick={resetFilters}
-                        className="h-8 px-4 rounded-md bg-muted/30 border hover:bg-muted font-medium text-xs flex items-center gap-2 transition-colors"
-                    >
-                        <RotateCcw size={14} /> {tCommon('reset')}
-                    </button>
+                    <div className="flex items-center gap-2">
+                        <button
+                            type="button"
+                            onClick={resetFilters}
+                            className="h-8 px-3 lg:px-4 rounded-md bg-muted/30 border hover:bg-muted font-medium text-xs flex items-center gap-2 transition-colors"
+                        >
+                            <RotateCcw size={14} /> {tCommon('reset')}
+                        </button>
+                        {/* Phones: close from here too, without scrolling back to the toggle. */}
+                        <button
+                            type="button"
+                            onClick={() => setFiltersOpen(false)}
+                            aria-controls="submission-filters"
+                            className="lg:hidden h-8 px-3 rounded-md border bg-muted/30 hover:bg-muted font-medium text-xs flex items-center gap-1.5 transition-colors"
+                        >
+                            <X size={14} /> {tCommon('close')}
+                        </button>
+                    </div>
                 </div>
                 <div className="space-y-2">
                     <label className="text-xs font-medium text-muted-foreground ml-1">{t('usernameLabel')}</label>
@@ -293,7 +349,7 @@ export default function SubmissionListPage() {
                         <input
                             type="text"
                             placeholder={t('searchUserPlaceholder')}
-                            className="w-full h-12 bg-muted/30 border border-transparent rounded-md pl-12 pr-4 text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:bg-background focus:border-muted-foreground/10 transition-all outline-none"
+                            className="w-full h-10 lg:h-12 bg-muted/30 border border-transparent rounded-md pl-11 lg:pl-12 pr-4 text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:bg-background focus:border-muted-foreground/10 transition-all outline-none"
                             value={userFilter}
                             onChange={(e) => { setUserFilter(e.target.value); setPage(1); }}
                         />
@@ -307,7 +363,7 @@ export default function SubmissionListPage() {
                         <input
                             type="text"
                             placeholder={t('problemCodePlaceholder')}
-                            className="w-full h-12 bg-muted/30 border border-transparent rounded-md pl-12 pr-4 text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:bg-background focus:border-muted-foreground/10 transition-all outline-none"
+                            className="w-full h-10 lg:h-12 bg-muted/30 border border-transparent rounded-md pl-11 lg:pl-12 pr-4 text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:bg-background focus:border-muted-foreground/10 transition-all outline-none"
                             value={problemFilter}
                             onChange={(e) => { setProblemFilter(e.target.value); setPage(1); }}
                         />
@@ -319,7 +375,7 @@ export default function SubmissionListPage() {
                     <div className="relative">
                         <Building2 className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground/40" size={16} />
                         <select
-                            className="w-full h-12 bg-muted/30 border border-transparent rounded-md pl-12 pr-4 text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:bg-background focus:border-muted-foreground/10 transition-all outline-none cursor-pointer"
+                            className="w-full h-10 lg:h-12 bg-muted/30 border border-transparent rounded-md pl-11 lg:pl-12 pr-4 text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:bg-background focus:border-muted-foreground/10 transition-all outline-none cursor-pointer"
                             value={orgFilter}
                             onChange={(e) => { setOrgFilter(e.target.value); setPage(1); }}
                         >
@@ -421,9 +477,11 @@ export default function SubmissionListPage() {
                     <table className="w-full text-left border-collapse text-sm tabular-nums">
                         <thead>
                             <tr className="bg-muted/30 border-b text-xs font-medium text-muted-foreground">
-                                <th className="px-3 py-2">{tCommon('status')}</th>
-                                <th className="px-3 py-2">{t('problem')}</th>
-                                <th className="px-3 py-2">{t('user')}</th>
+                                {/* Phones: the verdict badges speak for themselves, and the
+                                    label ("Trạng thái") would widen the column on every row. */}
+                                <th className="pl-3 pr-1 sm:px-3 py-2 whitespace-nowrap"><span className="max-sm:sr-only">{tCommon('status')}</span></th>
+                                <th className="pl-2 pr-3 sm:px-3 py-2">{t('problem')}</th>
+                                <th className="hidden sm:table-cell px-3 py-2">{t('user')}</th>
                                 <th className="hidden sm:table-cell px-3 py-2 text-right">{t('time')}</th>
                                 <th className="hidden md:table-cell px-3 py-2 text-right">{t('memory')}</th>
                                 {showSize && <th className="px-3 py-2 text-right" title={t('sizeHint')}>{t('size')}</th>}
@@ -445,7 +503,7 @@ export default function SubmissionListPage() {
                                     return (
                                         <tr key={s.id} className="h-10 hover:bg-muted/40 transition-colors">
                                             {/* v1 row: verdict, case score and language read as one unit. */}
-                                            <td className="px-3 whitespace-nowrap">
+                                            <td className="pl-3 pr-1 sm:px-3 whitespace-nowrap">
                                                 <Link href={`/submission/${s.id}`} className="inline-flex items-center gap-2 hover:underline underline-offset-4">
                                                     <Badge variant={getStatusVariant(verdict)} title={t(`status.${statusKey(verdict)}`)} className="min-w-10 justify-center px-1.5 py-0.5 rounded text-xs font-semibold">
                                                         {verdict}
@@ -456,13 +514,37 @@ export default function SubmissionListPage() {
                                                     </span>
                                                 </Link>
                                             </td>
-                                            <td className="px-3 max-w-0 w-full">
-                                                <Link href={`/problem/${s.problem}`} className="block truncate font-medium hover:text-primary hover:underline underline-offset-4" title={s.problem}>
-                                                    {s.problem_name || s.problem}
-                                                </Link>
+                                            <td className="pl-2 pr-3 sm:px-3 max-sm:py-2 max-w-0 w-full">
+                                                {/* Phones drop the user, score, language, time and date
+                                                    columns and show them in two lines laid out like an
+                                                    inbox: the date pinned right of the problem, so it is
+                                                    never the part cut off, then the user on the left and
+                                                    the numbers in fixed columns under the date. The
+                                                    numbers open the submission, a bigger target than
+                                                    the badge. */}
+                                                <div className="flex items-baseline gap-2">
+                                                    <Link href={`/problem/${s.problem}`} className="block min-w-0 flex-1 truncate font-medium hover:text-primary hover:underline underline-offset-4" title={s.problem}>
+                                                        {s.problem_name || s.problem}
+                                                    </Link>
+                                                    <time
+                                                        dateTime={s.date}
+                                                        title={dayjs(s.date).format('L HH:mm:ss')}
+                                                        className="sm:hidden shrink-0 text-xs text-muted-foreground whitespace-nowrap"
+                                                    >
+                                                        {formatAgoShort(s.date)}
+                                                    </time>
+                                                </div>
+                                                <div className="sm:hidden mt-0.5 flex items-center gap-2 whitespace-nowrap text-xs text-muted-foreground">
+                                                    <Link href={`/user/${s.user}`} className="min-w-0 flex-1 truncate font-semibold">{s.user}</Link>
+                                                    <Link href={`/submission/${s.id}`} className="flex shrink-0 items-center gap-1.5 text-right tabular-nums">
+                                                        <span className="min-w-8">{s.case_total ? `${formatScore(s.case_points)}/${formatScore(s.case_total)}` : ''}</span>
+                                                        <span className="min-w-9" title={lang?.name}>{lang?.short_name || s.language}</span>
+                                                        <span className="min-w-11">{submissionTime(s)}</span>
+                                                    </Link>
+                                                </div>
                                             </td>
-                                            <td className="px-3 whitespace-nowrap">
-                                                <Link href={`/user/${s.user}`} title={s.user} className="block max-w-[7rem] sm:max-w-none truncate font-medium hover:text-primary hover:underline underline-offset-4">{s.user}</Link>
+                                            <td className="hidden sm:table-cell px-3 whitespace-nowrap">
+                                                <Link href={`/user/${s.user}`} title={s.user} className="block truncate font-medium hover:text-primary hover:underline underline-offset-4">{s.user}</Link>
                                             </td>
                                             <td className="hidden sm:table-cell px-3 text-right text-xs text-muted-foreground whitespace-nowrap">{submissionTime(s)}</td>
                                             <td className="hidden md:table-cell px-3 text-right text-xs text-muted-foreground whitespace-nowrap">{submissionMemory(s)}</td>

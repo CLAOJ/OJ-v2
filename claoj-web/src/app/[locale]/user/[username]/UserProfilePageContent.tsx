@@ -276,7 +276,7 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
                             // Gravatar for "undefined", so every profile got the same image.
                             src={user.avatar_url.replace(/([?&])s=\d+/, '$1s=200')}
                             alt={user.username}
-                            className="w-40 h-40 rounded-md border"
+                            className="size-28 md:size-40 rounded-md border"
                         />
                     </div>
 
@@ -327,7 +327,7 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
                 </div>
 
                 {/* Points Card */}
-                <div className="bg-card border rounded-md p-6 shadow-sm space-y-6">
+                <div className="bg-card border rounded-md p-4 md:p-6 shadow-sm space-y-4 md:space-y-6">
                     <div className="grid grid-cols-2 gap-4">
                         {stats.map((s) => (
                             <div key={s.label} className="space-y-1 group">
@@ -360,7 +360,7 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
                 </div>
 
                 {/* Additional Info */}
-                <div className="bg-muted/30 border border-dashed rounded-md p-6 space-y-4 text-sm">
+                <div className="bg-muted/30 border border-dashed rounded-md p-4 md:p-6 space-y-4 text-sm">
                     <div className="flex items-center gap-3 text-muted-foreground">
                         <Calendar size={16} />
                         <span>{t('joinedOn', { date: dayjs(user.date_joined).format('L') })}</span>
@@ -417,7 +417,7 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
                 </div>
 
                 {/* PP Breakdown Section */}
-                <div className="bg-card border rounded-md p-6 shadow-sm">
+                <div className="bg-card border rounded-md p-4 md:p-6 shadow-sm">
                     <button
                         onClick={() => setPpBreakdownOpen(!ppBreakdownOpen)}
                         className="w-full flex items-center justify-between"
@@ -865,7 +865,7 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
                                 className="grid grid-cols-1 md:grid-cols-2 gap-4"
                             >
                                 {user.organizations.map((org) => (
-                                    <div key={org.id} className="bg-card border rounded-md p-6 flex justify-between items-center group hover:border-primary/50 transition-colors shadow-sm">
+                                    <div key={org.id} className="bg-card border rounded-md p-4 md:p-6 flex justify-between items-center group hover:border-primary/50 transition-colors shadow-sm">
                                         <div className="flex items-center gap-4">
                                             <div className="w-12 h-12 rounded-md bg-muted flex items-center justify-center font-semibold text-lg">
                                                 {org.name[0]}
