@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, it, expect, jest, beforeEach } from '@jest/globals';
 import {
     Dialog,
@@ -11,6 +12,7 @@ import {
     DialogClose,
     DialogTrigger
 } from '@/components/ui/Dialog';
+import { EntityPicker } from '@/components/admin/EntityPicker';
 
 // Mock framer-motion for simpler testing
 jest.mock('framer-motion', () => ({
@@ -367,32 +369,68 @@ describe('Dialog focus handling', () => {
         expect(onOuter).not.toHaveBeenCalled();
     });
 
-    it('keeps the parent dialog open when the inner layer is dismissed', async () => {
-        const onOuter = jest.fn();
+    it('contains Escape in the picker popup and still closes on the next Escape', async () => {
+        // The real thing: a real Dialog and the real useFocusTrap around the real
+        // EntityPicker, so this covers the production path where the dialog closes
+        // because the trap's native document listener saw an unconsumed Escape.
+        const search = jest.fn(async (term: string) => [{ id: 7, label: `${term}-match` }]);
+        const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+        const ContestForm = () => {
+            const [open, setOpen] = useState(true);
+            return (
+                <QueryClientProvider client={client}>
+                    <Dialog open={open} onOpenChange={setOpen}>
+                        <DialogHeader><DialogTitle>New contest</DialogTitle></DialogHeader>
+                        <EntityPicker
+                            id="authors"
+                            label="Authors"
+                            value={[]}
+                            onChange={() => {}}
+                            search={search}
+                            queryKey="users"
+                        />
+                    </Dialog>
+                </QueryClientProvider>
+            );
+        };
+
+        render(<ContestForm />);
+        const input = screen.getByRole('combobox');
+
+        fireEvent.change(input, { target: { value: 'an' } });
+        await screen.findByRole('option', { name: /an-match/ });
+
+        // Escape dismisses the suggestion list and is consumed by the picker.
+        fireEvent.keyDown(input, { key: 'Escape' });
+        expect(screen.queryByRole('option')).not.toBeInTheDocument();
+        expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+        // Nothing is left to dismiss, so the next Escape reaches the dialog.
+        fireEvent.keyDown(input, { key: 'Escape' });
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    });
+
+    it('ignores an Escape another layer already consumed', async () => {
+        const onOpenChange = jest.fn();
         render(
-            <Dialog open={true} onOpenChange={onOuter}>
+            <Dialog open={true} onOpenChange={onOpenChange}>
                 <DialogHeader><DialogTitle>Outer</DialogTitle></DialogHeader>
-                <div>
-                    {/* The inner layer stops the key at itself, exactly as the
-                        EntityPicker popup does. */}
-                    <button
-                        data-testid="inner"
-                        onKeyDown={(e) => {
-                            if (e.key === 'Escape') {
-                                e.preventDefault();
-                                e.stopPropagation();
-                            }
-                        }}
-                    >
-                        inner
-                    </button>
-                </div>
             </Dialog>
         );
+        await waitFor(() => expect(screen.getByRole('dialog')).toBeInTheDocument());
 
-        fireEvent.keyDown(screen.getByTestId('inner'), { key: 'Escape' });
+        // React's root is the document in this app, so a popup's synthetic
+        // stopPropagation cannot keep the key from the trap; only preventDefault
+        // can. Dispatch straight at the document, as the shared node sees it.
+        const consumed = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+        consumed.preventDefault();
+        document.dispatchEvent(consumed);
 
-        expect(onOuter).not.toHaveBeenCalled();
+        expect(onOpenChange).not.toHaveBeenCalled();
+
+        fireEvent.keyDown(document, { key: 'Escape' });
+        expect(onOpenChange).toHaveBeenCalledWith(false);
     });
 });
 

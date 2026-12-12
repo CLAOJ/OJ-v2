@@ -157,13 +157,18 @@ export function useFocusTrap({
         }, 0);
 
         const handleEscape = (e: KeyboardEvent) => {
-            if (e.key !== 'Escape' || !isTopmost()) return;
+            // A layer that already consumed the key (the EntityPicker popup, a
+            // combobox, a nested menu) has called preventDefault. React's root is
+            // the document in this app, so its synthetic handler and this native
+            // listener both sit on `document`, where stopPropagation cannot hide
+            // the event: defaultPrevented is the only signal that works.
+            if (e.key !== 'Escape' || e.defaultPrevented || !isTopmost()) return;
             onEscapeRef.current?.();
         };
 
         // Content can change while open, so look the ends up on each Tab.
         const handleTabKey = (e: KeyboardEvent) => {
-            if (e.key !== 'Tab' || !isTopmost()) return;
+            if (e.key !== 'Tab' || e.defaultPrevented || !isTopmost()) return;
             const els = focusables();
             if (els.length === 0) {
                 // No control to move to: hold focus inside the dialog.
@@ -176,8 +181,11 @@ export function useFocusTrap({
             const outside = active === null || active === container || !container.contains(active);
 
             if (outside) {
-                // Focus drifted to the opener or the panel itself; pull it back
-                // into the enabled set instead of letting Tab escape the modal.
+                // Focus drifted to the opener, the page behind, or the panel
+                // itself; pull it back into the enabled set instead of letting
+                // Tab walk the controls behind the modal. This is why the
+                // listener below sits on the document: a keydown coming from the
+                // opener never bubbles through the panel.
                 e.preventDefault();
                 (e.shiftKey ? lastEl : firstEl).focus();
                 return;
@@ -191,15 +199,15 @@ export function useFocusTrap({
             }
         };
 
-        // Use document for escape to catch it anywhere
+        // Both on the document: Escape has to be caught wherever it is pressed,
+        // and Tab has to be caught even when focus is outside the panel.
         document.addEventListener('keydown', handleEscape);
-        // Use container for tab to trap focus within
-        container.addEventListener('keydown', handleTabKey);
+        document.addEventListener('keydown', handleTabKey);
 
         return () => {
             clearTimeout(focusTimeout);
             document.removeEventListener('keydown', handleEscape);
-            container.removeEventListener('keydown', handleTabKey);
+            document.removeEventListener('keydown', handleTabKey);
             const index = activeTraps.findIndex((t) => t.id === layer);
             if (index !== -1) activeTraps.splice(index, 1);
             // A conditionally mounted dialog disappears with the trap still

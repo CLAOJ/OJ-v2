@@ -111,9 +111,11 @@ export function EntityPicker({ id, label, value, onChange, search, queryKey, ini
                     onKeyDown={e => {
                         if (e.key === 'Escape') {
                             setOpen(false);
-                            // With a popup on screen the picker consumed the key,
-                            // so let it stop here: otherwise the same Escape also
-                            // closes the dialog that owns the picker.
+                            // With a popup on screen the picker consumed the key.
+                            // preventDefault is what the dialog's focus trap
+                            // checks: React's root is the document here, so a
+                            // stopPropagation from a synthetic handler cannot
+                            // hide the event from the trap's native listener.
                             if (popupOpen) {
                                 e.preventDefault();
                                 e.stopPropagation();

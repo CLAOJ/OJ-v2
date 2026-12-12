@@ -209,25 +209,39 @@ describe('useFocusTrap focusable set', () => {
             '<button id="a">A</button><button id="b">B</button><button id="c" disabled>C</button>'
         );
 
+        // Keydowns come from the focused control, as in a browser: the trap hears
+        // them on the document.
         el(panel, 'b').focus();
-        fireEvent.keyDown(panel, { key: 'Tab' });
+        fireEvent.keyDown(el(panel, 'b'), { key: 'Tab' });
         expect(document.activeElement).toBe(el(panel, 'a'));
 
         el(panel, 'a').focus();
-        fireEvent.keyDown(panel, { key: 'Tab', shiftKey: true });
+        fireEvent.keyDown(el(panel, 'a'), { key: 'Tab', shiftKey: true });
         expect(document.activeElement).toBe(el(panel, 'b'));
     });
 
-    it('pulls focus back into the panel when it drifted to the opener', () => {
+    it('pulls focus back into the panel when Tab is pressed on the opener', () => {
         const panel = activate('<button id="a">A</button>');
         const opener = document.createElement('button');
         host.appendChild(opener);
         opener.focus();
 
+        // A real browser dispatches Tab on the focused element, i.e. the opener
+        // outside the panel — the event never bubbles through the panel, which
+        // is why the trap listens on the document.
         const event = new KeyboardEvent('keydown', { key: 'Tab', cancelable: true, bubbles: true });
-        panel.dispatchEvent(event);
+        opener.dispatchEvent(event);
 
         expect(event.defaultPrevented).toBe(true);
+        expect(document.activeElement).toBe(el(panel, 'a'));
+
+        // Shift+Tab from the page behind lands on the last enabled control.
+        el(panel, 'a').focus();
+        const second = document.createElement('button');
+        host.appendChild(second);
+        second.focus();
+        const back = new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, cancelable: true, bubbles: true });
+        second.dispatchEvent(back);
         expect(document.activeElement).toBe(el(panel, 'a'));
     });
 
@@ -237,11 +251,43 @@ describe('useFocusTrap focusable set', () => {
         expect(document.activeElement).toBe(panel);
         expect(panel.getAttribute('tabindex')).toBe('-1');
 
+        // The panel owns focus, so the keydown really comes from it.
         const event = new KeyboardEvent('keydown', { key: 'Tab', cancelable: true, bubbles: true });
         panel.dispatchEvent(event);
 
         expect(event.defaultPrevented).toBe(true);
         expect(document.activeElement).toBe(panel);
+    });
+
+    it('ignores an Escape that another layer already consumed', () => {
+        const onEscape = jest.fn();
+        jest.useFakeTimers();
+        const panel = document.createElement('div');
+        panel.innerHTML = '<input id="picker" />';
+        host.appendChild(panel);
+        const { result, rerender } = renderHook(
+            ({ active }: { active: boolean }) => useFocusTrap({ isActive: active, onEscape }),
+            { initialProps: { active: false } }
+        );
+        (result.current as { current: HTMLDivElement | null }).current = panel;
+        rerender({ active: true });
+        act(() => { jest.runAllTimers(); });
+        jest.useRealTimers();
+
+        const input = panel.querySelector('#picker') as HTMLInputElement;
+        input.focus();
+
+        // React's root is the document in this app, so a synthetic handler's
+        // stopPropagation does not keep the key from the trap's native listener;
+        // preventDefault is the only signal that the popup took the Escape.
+        const consumed = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+        consumed.preventDefault();
+        input.dispatchEvent(consumed);
+        expect(onEscape).not.toHaveBeenCalled();
+
+        // A plain Escape still closes the layer.
+        fireEvent.keyDown(input, { key: 'Escape' });
+        expect(onEscape).toHaveBeenCalledTimes(1);
     });
 
     it('lets only the topmost active trap answer Escape', () => {
