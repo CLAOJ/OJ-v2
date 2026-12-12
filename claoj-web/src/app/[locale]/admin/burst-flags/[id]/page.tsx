@@ -152,7 +152,7 @@ export default function BurstFlagAdminPage() {
                                         {s.source && (
                                             <details className="mt-1">
                                                 <summary className="cursor-pointer text-xs text-muted-foreground">{t('source')}</summary>
-                                                <pre className="mt-1 max-h-80 overflow-auto rounded bg-muted p-2 text-xs">{s.source}</pre>
+                                                <pre className="mt-1 max-h-80 overflow-auto rounded bg-muted p-2 text-xs whitespace-pre-wrap break-all">{s.source}</pre>
                                             </details>
                                         )}
                                     </TableCell>

@@ -261,7 +261,7 @@ export default function AdminUserPage() {
                                     />
                                     <th className="px-4 py-2.5 text-xs font-bold uppercase text-muted-foreground">{t('users.colStatus')}</th>
                                     <th className="px-4 py-2.5 text-xs font-bold uppercase text-muted-foreground">{t('users.colRole')}</th>
-                                    <th className="px-4 py-2.5 text-xs font-bold uppercase text-muted-foreground text-right sticky right-0 bg-muted">{t('common.actions')}</th>
+                                    <th className="px-4 py-2.5 text-xs font-bold uppercase text-muted-foreground text-right sticky right-0 bg-muted/50 border-l">{t('common.actions')}</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y">
@@ -273,7 +273,7 @@ export default function AdminUserPage() {
                                     </tr>
                                 ) : (
                                     users.map((user) => (
-                                        <tr key={user.id} className="hover:bg-muted/30 transition-colors">
+                                        <tr key={user.id} className="group hover:bg-muted/30 transition-colors">
                                             <td className="px-4 py-2">
                                                 <div className="flex items-center gap-2">
                                                     <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center text-primary text-sm font-medium shrink-0">
@@ -335,7 +335,7 @@ export default function AdminUserPage() {
                                                     ))}
                                                 </div>
                                             </td>
-                                            <td className="px-4 py-2 text-right sticky right-0 bg-card">
+                                            <td className="px-4 py-2 text-right sticky right-0 bg-card border-l group-hover:bg-muted/30 transition-colors">
                                                 <div className="flex justify-end gap-1">
                                                     <button
                                                         onClick={() => setEditorUserId(user.id)}

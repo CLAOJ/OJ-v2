@@ -298,7 +298,7 @@ export default function AdminSubmissionPage() {
             </Dialog>
 
             {/* Filters */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 p-6 rounded-md bg-card border">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4 p-6 rounded-md bg-card border">
                 <div className="space-y-2">
                     <label htmlFor="admin-sub-user" className="text-xs font-medium text-muted-foreground ml-1">{t('submissions.usernameLabel')}</label>
                     <div className="relative">
@@ -394,7 +394,7 @@ export default function AdminSubmissionPage() {
                                 <th className="px-3 py-2 text-xs font-medium text-muted-foreground text-center">{t('submissions.colScore')}</th>
                                 <th className="px-3 py-2 text-xs font-medium text-muted-foreground text-center w-24">{t('submissions.colTime')}</th>
                                 <th className="px-3 py-2 text-xs font-medium text-muted-foreground text-center w-24">{t('submissions.colMemory')}</th>
-                                <th className="px-3 py-2 text-xs font-medium text-muted-foreground text-right sticky right-0 bg-muted">{t('common.actions')}</th>
+                                <th className="px-3 py-2 text-xs font-medium text-muted-foreground text-right sticky right-0 bg-muted/30 border-l">{t('common.actions')}</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-muted/50">
@@ -406,7 +406,7 @@ export default function AdminSubmissionPage() {
                                 ))
                             ) : (
                                 submissions.map((s) => (
-                                    <tr key={s.id} className="h-10 hover:bg-muted/40 transition-colors">
+                                    <tr key={s.id} className="group h-10 hover:bg-muted/40 transition-colors">
                                         <td className="px-3 py-2">
                                             <label className="flex min-h-10 items-center justify-center sm:min-h-0">
                                                 <input
@@ -448,7 +448,7 @@ export default function AdminSubmissionPage() {
                                         <td className="px-3 py-2 text-center text-xs font-mono">
                                             {formatMemoryMb(s.memory)}
                                         </td>
-                                        <td className="px-3 py-2 text-right sticky right-0 bg-card">
+                                        <td className="px-3 py-2 text-right sticky right-0 bg-card border-l group-hover:bg-muted/40 transition-colors">
                                             <div className="flex gap-2">
                                                 <button
                                                     onClick={async () => {

@@ -54,6 +54,38 @@ function renderShell() {
     });
 }
 
+describe('AdminLayout desktop layout', () => {
+    it('leaves the layout as the only main landmark', () => {
+        // The [locale] layout renders <main id="main-content"> and the skip link
+        // targets it; a second <main> in the shell makes the landmark ambiguous.
+        const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+        render(
+            <main id="main-content">
+                <AdminLayout><div>admin body</div></AdminLayout>
+            </main>,
+            { wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> },
+        );
+
+        const mains = screen.getAllByRole('main');
+        expect(mains).toHaveLength(1);
+        expect(mains[0].id).toBe('main-content');
+        // Nothing inside the shell claims the landmark either.
+        expect(document.querySelectorAll('main')).toHaveLength(1);
+    });
+
+    it('centres the content column and caps it at 1400px', () => {
+        renderShell();
+
+        const wrapper = screen.getByText('admin body').parentElement!;
+        expect(wrapper.tagName).toBe('DIV');
+        // `container` emits no CSS in this project, so the shell owns the cap and
+        // must centre it: without mx-auto the block is pinned left above ~1664px.
+        expect(wrapper.className).toContain('mx-auto');
+        expect(wrapper.className).toContain('w-full');
+        expect(wrapper.className).toContain('max-w-[1400px]');
+    });
+});
+
 describe('AdminLayout drawer (phones)', () => {
     beforeEach(() => {
         document.body.style.overflow = '';
@@ -98,9 +130,10 @@ describe('AdminLayout drawer (phones)', () => {
         expect(toggle.parentElement!.className).toContain('top-14');
         expect(toggle.className).toContain('min-h-10');
         expect(toggle.className).toContain('min-w-10');
-        // The desktop sidebar keeps its 4rem offset.
+        // The desktop sidebar rests 6rem down (4rem navbar + the layout's lg:py-8)
+        // and sticks at that same offset, so it no longer jumps on first scroll.
         expect(screen.getByRole('navigation', { name: 'Admin Panel' }).parentElement!.className)
-            .toContain('top-16');
+            .toContain('top-24');
 
         await userEvent.click(toggle);
 

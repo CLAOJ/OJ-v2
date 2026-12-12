@@ -203,7 +203,7 @@ export default function AdminProblemPage() {
                                     />
                                     <th className="px-4 py-2.5 text-xs font-bold uppercase text-muted-foreground">{t('problems.colAuthors')}</th>
                                     <th className="px-4 py-2.5 text-xs font-bold uppercase text-muted-foreground">{t('problems.colGroup')}</th>
-                                    <th className="px-4 py-2.5 text-xs font-bold uppercase text-muted-foreground text-right sticky right-0 bg-muted">{t('common.actions')}</th>
+                                    <th className="px-4 py-2.5 text-xs font-bold uppercase text-muted-foreground text-right sticky right-0 bg-muted/50 border-l">{t('common.actions')}</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y">
@@ -215,7 +215,7 @@ export default function AdminProblemPage() {
                                     </tr>
                                 ) : (
                                     problems.map((problem) => (
-                                        <tr key={problem.code} className="hover:bg-muted/30 transition-colors">
+                                        <tr key={problem.code} className="group hover:bg-muted/30 transition-colors">
                                             <td className="px-4 py-2">
                                                 <div className="flex items-center gap-2">
                                                     <Link
@@ -251,7 +251,7 @@ export default function AdminProblemPage() {
                                             <td className="px-4 py-2 text-xs text-muted-foreground whitespace-nowrap">
                                                 {problem.group_name || t('problems.uncategorized')} · {problem.is_manually_managed ? t('problems.manuallyManaged') : t('problems.autoManaged')}
                                             </td>
-                                            <td className="px-4 py-2 text-right sticky right-0 bg-card">
+                                            <td className="px-4 py-2 text-right sticky right-0 bg-card border-l group-hover:bg-muted/30 transition-colors">
                                                 <div className="flex justify-end gap-1">
                                                     <Link
                                                         href={`/problem/${problem.code}`}
