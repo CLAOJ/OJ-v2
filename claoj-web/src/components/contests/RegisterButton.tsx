@@ -45,7 +45,7 @@ export function RegisterButton({ contestKey, registered, size = 'md' }: {
             title={registered ? t('cancelRegistration') : t('registerHint')}
             className={cn(
                 'flex items-center font-medium transition-all disabled:opacity-50',
-                sm ? 'gap-1 px-4 py-1.5 rounded-lg text-xs' : 'gap-3 px-4 h-10 rounded-md',
+                sm ? 'gap-1 px-4 py-1.5 min-h-10 sm:min-h-0 rounded-lg text-xs' : 'gap-3 px-4 h-10 rounded-md',
                 registered
                     ? 'border border-success/40 text-success hover:bg-success/10'
                     : 'bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm'

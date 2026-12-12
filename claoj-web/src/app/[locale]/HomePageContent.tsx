@@ -256,7 +256,7 @@ export default function HomePageContent({ initial }: { initial?: HomeInitial }) 
                                                     disabled={voteMutation.isPending}
                                                     aria-label={tBlog('upvote')}
                                                     title={tBlog('upvote')}
-                                                    className="p-1 rounded text-muted-foreground hover:text-primary hover:bg-muted transition-colors disabled:opacity-50"
+                                                    className="p-1 min-h-10 min-w-10 sm:min-h-0 sm:min-w-0 rounded text-muted-foreground hover:text-primary hover:bg-muted transition-colors disabled:opacity-50"
                                                 >
                                                     <ThumbsUp size={18} />
                                                 </button>
@@ -267,7 +267,7 @@ export default function HomePageContent({ initial }: { initial?: HomeInitial }) 
                                                     disabled={voteMutation.isPending}
                                                     aria-label={tBlog('downvote')}
                                                     title={tBlog('downvote')}
-                                                    className="p-1 rounded text-muted-foreground hover:text-destructive hover:bg-muted transition-colors disabled:opacity-50"
+                                                    className="p-1 min-h-10 min-w-10 sm:min-h-0 sm:min-w-0 rounded text-muted-foreground hover:text-destructive hover:bg-muted transition-colors disabled:opacity-50"
                                                 >
                                                     <ThumbsDown size={18} />
                                                 </button>

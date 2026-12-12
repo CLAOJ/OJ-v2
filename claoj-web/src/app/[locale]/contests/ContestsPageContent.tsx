@@ -205,7 +205,7 @@ export default function ContestsPageContent({ initialTag = '' }: { initialTag?: 
                                                     {!c.is_joined && isRunning && (
                                                         <button
                                                             onClick={() => requireAuth(() => joinMutation.mutate(c.key), tAuth('loginToJoinContest'))}
-                                                            className="bg-success hover:bg-success/90 text-success-foreground px-4 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1 shadow-sm"
+                                                            className="bg-success hover:bg-success/90 text-success-foreground px-4 py-1.5 min-h-10 sm:min-h-0 rounded-lg text-xs font-medium transition-all flex items-center gap-1 shadow-sm"
                                                         >
                                                             <Play size={14} fill="currentColor" /> {t('join')}
                                                         </button>
@@ -213,7 +213,7 @@ export default function ContestsPageContent({ initialTag = '' }: { initialTag?: 
                                                     {c.is_joined && isRunning && (
                                                         <Link
                                                             href={`/contest/${c.key}`}
-                                                            className="bg-primary hover:bg-primary/90 text-primary-foreground px-4 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1 shadow-sm "
+                                                            className="bg-primary hover:bg-primary/90 text-primary-foreground px-4 py-1.5 min-h-10 sm:min-h-0 rounded-lg text-xs font-medium transition-all flex items-center gap-1 shadow-sm "
                                                         >
                                                             <Trophy size={14} /> {t('enter')}
                                                         </Link>
@@ -224,7 +224,7 @@ export default function ContestsPageContent({ initialTag = '' }: { initialTag?: 
                                                     {!isRunning && !now.isAfter(dayjs(c.end_time)) && (
                                                         <Link
                                                             href={`/contest/${c.key}`}
-                                                            className="border border-muted-foreground/20 hover:bg-muted px-4 py-1.5 rounded-lg text-xs font-medium transition-all"
+                                                            className="border border-muted-foreground/20 hover:bg-muted px-4 py-1.5 min-h-10 sm:min-h-0 max-sm:flex max-sm:items-center max-sm:justify-center rounded-lg text-xs font-medium transition-all"
                                                         >
                                                             {t('details')}
                                                         </Link>
@@ -234,11 +234,11 @@ export default function ContestsPageContent({ initialTag = '' }: { initialTag?: 
                                                             <button
                                                                 onClick={() => requireAuth(() => joinMutation.mutate(c.key), tAuth('loginToJoinContest'))}
                                                                 disabled={joinMutation.isPending}
-                                                                className="text-primary hover:text-primary/80 px-2 py-1 text-xs font-medium transition-colors border rounded-md disabled:opacity-50"
+                                                                className="text-primary hover:text-primary/80 px-2 py-1 min-h-10 sm:min-h-0 max-sm:flex max-sm:items-center max-sm:justify-center text-xs font-medium transition-colors border rounded-md disabled:opacity-50"
                                                             >
                                                                 {t('virtualJoin')}
                                                             </button>
-                                                            <Link href={`/contest/${c.key}`} className="p-1.5 hover:bg-muted rounded-md transition-colors">
+                                                            <Link href={`/contest/${c.key}`} className="p-1.5 min-h-10 min-w-10 sm:min-h-0 sm:min-w-0 max-sm:grid max-sm:place-items-center hover:bg-muted rounded-md transition-colors">
                                                                 <ChevronRight size={18} />
                                                             </Link>
                                                         </>
