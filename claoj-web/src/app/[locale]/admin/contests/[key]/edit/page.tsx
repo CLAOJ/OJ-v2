@@ -14,7 +14,7 @@ import { Button } from '@/components/ui/Button';
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import dayjs from 'dayjs';
-import { apiErrorMessage } from '@/lib/api';
+import { apiErrorMessage } from '@/lib/apiError';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { searchPublicOrganizations, searchPublicUsers } from '@/lib/publicSearch';

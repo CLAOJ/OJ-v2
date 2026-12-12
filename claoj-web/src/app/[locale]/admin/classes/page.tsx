@@ -206,7 +206,7 @@ export default function AdminClassesPage() {
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {isError ? (
+                        {isError && !data ? (
                             <TableRow>
                                 <TableCell colSpan={7} className="p-0">
                                     <ErrorState

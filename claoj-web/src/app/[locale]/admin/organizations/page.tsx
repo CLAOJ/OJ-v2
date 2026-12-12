@@ -72,7 +72,7 @@ export default function AdminOrganizationsPage() {
                 </div>
             </div>
 
-            {isError ? (
+            {isError && !data ? (
                 <ErrorState
                     message={apiErrorMessage(error, t('organizations.loadListFailed'))}
                     onRetry={() => refetch()}

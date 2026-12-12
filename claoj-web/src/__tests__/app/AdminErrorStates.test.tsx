@@ -1,9 +1,10 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import api from '@/lib/api';
-import { adminCommentLockApi } from '@/lib/adminApi';
+import { adminClassApi, adminCommentLockApi } from '@/lib/adminApi';
 import NameStylesAdminPage from '../../app/[locale]/admin/name-styles/page';
 import AdminCommentLocksPage from '../../app/[locale]/admin/comment-locks/page';
+import AdminClassesPage from '../../app/[locale]/admin/classes/page';
 
 jest.mock('next-intl', () => ({
     useTranslations: () => {
@@ -14,6 +15,10 @@ jest.mock('next-intl', () => ({
 jest.mock('@/lib/api', () => ({ __esModule: true, default: { get: jest.fn(), put: jest.fn() } }));
 jest.mock('@/lib/adminApi', () => ({
     adminCommentLockApi: { list: jest.fn(), create: jest.fn(), update: jest.fn(), delete: jest.fn() },
+    adminClassApi: { list: jest.fn() },
+}));
+jest.mock('@/components/providers/AuthProvider', () => ({
+    useAuth: () => ({ user: { id: 1, is_staff: true, is_superuser: true, permissions: [] } }),
 }));
 jest.mock('@/hooks/useListParams', () => ({
     useListParams: () => ({ page: 1, filters: {}, setFilters: jest.fn(), setPage: jest.fn(), reset: jest.fn() }),
@@ -21,12 +26,13 @@ jest.mock('@/hooks/useListParams', () => ({
 
 const apiGet = api.get as jest.Mock;
 const lockApi = adminCommentLockApi as unknown as Record<'list' | 'create' | 'update' | 'delete', jest.Mock>;
+const classApi = adminClassApi as unknown as Record<'list', jest.Mock>;
 
 const renderWithQuery = (ui: React.ReactElement) => {
     const client = new QueryClient({
         defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
-    return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+    return { client, ...render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>) };
 };
 
 beforeEach(() => {
@@ -60,6 +66,39 @@ describe('a failed list query', () => {
 
         expect(await screen.findByText('loadFailed')).toBeInTheDocument();
         expect(screen.getByRole('button', { name: /retry/ })).toBeInTheDocument();
+    });
+});
+
+describe('a background refetch that fails', () => {
+    it('keeps the rows already rendered instead of replacing them with the error panel', async () => {
+        classApi.list
+            .mockResolvedValueOnce({
+                data: {
+                    data: [{
+                        id: 7,
+                        name: 'Lớp 10A',
+                        slug: 'lop-10a',
+                        organization_id: 1,
+                        organization_name: 'Trường A',
+                        is_active: true,
+                        access_code: null,
+                        admin_count: 1,
+                        member_count: 3,
+                    }],
+                    total: 1,
+                },
+            })
+            .mockRejectedValueOnce(new Error('502 from a restart'));
+
+        const { client } = renderWithQuery(<AdminClassesPage />);
+        expect(await screen.findByText('Lớp 10A')).toBeInTheDocument();
+
+        // Refocus/deploy invalidates the query: the refetch fails, the data stays.
+        await client.invalidateQueries({ queryKey: ['admin-classes'] });
+        await waitFor(() => expect(classApi.list).toHaveBeenCalledTimes(2));
+
+        expect(screen.getByText('Lớp 10A')).toBeInTheDocument();
+        expect(screen.queryByText('classes.loadFailed')).not.toBeInTheDocument();
     });
 });
 

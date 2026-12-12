@@ -84,7 +84,7 @@ export default function ContestParticipationsPage() {
                 </div>
             </div>
 
-            {isError ? (
+            {isError && !ranking ? (
                 <ErrorState
                     message={apiErrorMessage(error, t('contests.participationsLoadFailed'))}
                     onRetry={() => refetch()}

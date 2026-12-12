@@ -11,7 +11,7 @@ import ProblemForm from '@/components/admin/ProblemForm';
 import { CloneProblemButton } from '@/components/admin/CloneProblemModal';
 import { Code2, ArrowLeft, Database, MessageSquare, BookOpen, SlidersHorizontal, Languages } from 'lucide-react';
 import { Link } from '@/navigation';
-import { apiErrorMessage } from '@/lib/api';
+import { apiErrorMessage } from '@/lib/apiError';
 import { ErrorState } from '@/components/ui/ErrorState';
 
 export default function EditProblemPage() {

@@ -50,7 +50,7 @@ export default function BurstFlagsAdminPage() {
                 ))}
             </div>
 
-            {isError ? (
+            {isError && !data ? (
                 <ErrorState
                     message={adminErrorMessage(error, t('loadFailed'))}
                     onRetry={() => refetch()}

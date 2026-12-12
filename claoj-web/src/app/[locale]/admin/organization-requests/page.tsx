@@ -91,7 +91,7 @@ export default function AdminOrganizationRequestsPage() {
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {isError ? (
+                        {isError && !data ? (
                             <TableRow>
                                 <TableCell colSpan={5} className="p-0">
                                     <ErrorState
