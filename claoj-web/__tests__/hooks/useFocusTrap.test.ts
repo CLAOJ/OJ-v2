@@ -331,3 +331,109 @@ describe('useFocusTrap focusable set', () => {
         jest.useRealTimers();
     });
 });
+
+describe('useFocusTrap hidden container', () => {
+    let host: HTMLDivElement;
+
+    beforeEach(() => {
+        host = document.createElement('div');
+        document.body.appendChild(host);
+    });
+
+    afterEach(() => {
+        host.remove();
+        jest.restoreAllMocks();
+        document.body.style.overflow = '';
+    });
+
+    /**
+     * Mount a trap whose panel is `hidden` (no client rects, as `lg:hidden`
+     * gives a drawer on a wide screen) or `painted`. The document is given a
+     * real size so the geometry inside the trap means something: without it
+     * jsdom's own empty layout is indistinguishable from a hidden container.
+     */
+    const mount = (hidden: boolean, onEscape: () => void = () => {}) => {
+        jest.useFakeTimers();
+        jest.spyOn(document.body, 'getBoundingClientRect').mockReturnValue(
+            ({ width: 1024, height: 768 } as Partial<DOMRect>) as DOMRect
+        );
+
+        const panel = document.createElement('div');
+        panel.innerHTML = '<button id="a">A</button><button id="b">B</button>';
+        host.appendChild(panel);
+        jest.spyOn(panel, 'getClientRects').mockReturnValue(
+            (hidden ? [] : [{ width: 20, height: 20 }]) as unknown as DOMRectList
+        );
+
+        const { result, rerender } = renderHook(
+            ({ active }: { active: boolean }) => useFocusTrap({ isActive: active, onEscape }),
+            { initialProps: { active: false } }
+        );
+        (result.current as { current: HTMLDivElement | null }).current = panel;
+        rerender({ active: true });
+
+        act(() => { jest.runAllTimers(); });
+        jest.useRealTimers();
+        return panel;
+    };
+
+    const keydown = (key: string, shiftKey = false) => {
+        const event = new KeyboardEvent('keydown', { key, shiftKey, cancelable: true, bubbles: true });
+        document.dispatchEvent(event);
+        return event;
+    };
+
+    it('lets Tab through when the trap container is hidden', () => {
+        const panel = mount(true);
+        // The last enabled control: the trap would normally wrap it to the first.
+        const last = panel.querySelector('#b') as HTMLElement;
+        last.focus();
+
+        const event = keydown('Tab');
+
+        expect(event.defaultPrevented).toBe(false);
+        // Nothing was stolen back into the hidden panel.
+        expect(document.activeElement).toBe(last);
+    });
+
+    it('lets Tab leave a hidden container when focus drifted outside it', () => {
+        mount(true);
+        const opener = document.createElement('button');
+        host.appendChild(opener);
+        opener.focus();
+
+        // The trap listens on the document, so this press reaches it.
+        expect(keydown('Tab').defaultPrevented).toBe(false);
+        expect(document.activeElement).toBe(opener);
+    });
+
+    it('lets Shift+Tab through as well', () => {
+        mount(true);
+        expect(keydown('Tab', true).defaultPrevented).toBe(false);
+    });
+
+    it('ignores Escape when the trap container is hidden', () => {
+        const onEscape = jest.fn();
+        mount(true, onEscape);
+
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+
+        expect(onEscape).not.toHaveBeenCalled();
+    });
+
+    it('still traps when the container is painted', () => {
+        const panel = mount(false);
+        const first = panel.querySelector('#a') as HTMLElement;
+        const last = panel.querySelector('#b') as HTMLElement;
+
+        last.focus();
+        expect(keydown('Tab').defaultPrevented).toBe(true);
+        expect(document.activeElement).toBe(first);
+
+        // And Escape still closes a painted layer.
+        const onEscape = jest.fn();
+        mount(false, onEscape);
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        expect(onEscape).toHaveBeenCalledTimes(1);
+    });
+});

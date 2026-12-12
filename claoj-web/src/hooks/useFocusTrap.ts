@@ -133,6 +133,15 @@ export function useFocusTrap({
             return top.container === container;
         };
 
+        // A trap outlives its container's visibility: the drawer stays mounted
+        // behind `lg:hidden` on a wide screen, the phone menu behind the
+        // breakpoint it no longer fits. Both listeners sit on `document`, so an
+        // invisible layer would otherwise eat every Tab and swallow the Escape
+        // meant for what is actually on screen. Same question as the focusable
+        // set: ask for the document's layout first, since jsdom and SSR report
+        // none anywhere.
+        const hidden = () => !isPainted(container, hasLayout(document.body));
+
         const focusables = () => tabbable(container);
         // Where focus lands once on open. A dialog whose first element is its
         // close button (a header close control, for instance) can ask for a
@@ -162,13 +171,13 @@ export function useFocusTrap({
             // the document in this app, so its synthetic handler and this native
             // listener both sit on `document`, where stopPropagation cannot hide
             // the event: defaultPrevented is the only signal that works.
-            if (e.key !== 'Escape' || e.defaultPrevented || !isTopmost()) return;
+            if (e.key !== 'Escape' || e.defaultPrevented || !isTopmost() || hidden()) return;
             onEscapeRef.current?.();
         };
 
         // Content can change while open, so look the ends up on each Tab.
         const handleTabKey = (e: KeyboardEvent) => {
-            if (e.key !== 'Tab' || e.defaultPrevented || !isTopmost()) return;
+            if (e.key !== 'Tab' || e.defaultPrevented || !isTopmost() || hidden()) return;
             const els = focusables();
             if (els.length === 0) {
                 // No control to move to: hold focus inside the dialog.
