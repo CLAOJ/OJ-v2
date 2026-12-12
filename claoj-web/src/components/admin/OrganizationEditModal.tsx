@@ -204,7 +204,7 @@ function OrganizationForm({ organizationId, detail, onClose }: OrganizationFormP
                     />
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                         <label htmlFor="org-edit-slug" className="text-sm font-medium text-muted-foreground block mb-2">
                             {t('organizations.slugLabel')}
@@ -243,7 +243,7 @@ function OrganizationForm({ organizationId, detail, onClose }: OrganizationFormP
                     />
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="flex items-center gap-4">
                         <label className="flex items-center gap-2 cursor-pointer">
                             <input
@@ -284,7 +284,7 @@ function OrganizationForm({ organizationId, detail, onClose }: OrganizationFormP
                     <p className="text-xs text-muted-foreground">{t('organizations.fieldGateHint')}</p>
                 )}
 
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                         <label htmlFor="org-edit-access-code" className="text-sm font-medium text-muted-foreground block mb-2">
                             {t('organizations.accessCodeLabel')}
