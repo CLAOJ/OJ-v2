@@ -1,4 +1,4 @@
-import { renderHook, act } from '@testing-library/react';
+import { renderHook, act, fireEvent } from '@testing-library/react';
 import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 
@@ -145,6 +145,143 @@ describe('useFocusTrap', () => {
         rerender({ active: true, onEscape: () => {} });
         act(() => { jest.runAllTimers(); });
         expect(document.activeElement?.id).toBe('input1');
+        jest.useRealTimers();
+    });
+});
+
+describe('useFocusTrap focusable set', () => {
+    let host: HTMLDivElement;
+
+    beforeEach(() => {
+        host = document.createElement('div');
+        document.body.appendChild(host);
+    });
+
+    afterEach(() => {
+        host.remove();
+        document.body.style.overflow = '';
+    });
+
+    /** Mount a trap around `html` and let its deferred initial focus run. */
+    const activate = (html: string): HTMLDivElement => {
+        jest.useFakeTimers();
+        const panel = document.createElement('div');
+        panel.innerHTML = html;
+        host.appendChild(panel);
+
+        const { result, rerender } = renderHook(
+            ({ active }: { active: boolean }) => useFocusTrap({ isActive: active }),
+            { initialProps: { active: false } }
+        );
+        (result.current as { current: HTMLDivElement | null }).current = panel;
+        rerender({ active: true });
+
+        act(() => { jest.runAllTimers(); });
+        jest.useRealTimers();
+        return panel;
+    };
+
+    const el = (panel: HTMLElement, id: string) => panel.querySelector(`#${id}`) as HTMLElement;
+
+    it('skips disabled controls when it picks the initial focus', () => {
+        const panel = activate('<input id="locked" disabled /><button id="ok">Ok</button>');
+        expect(document.activeElement).toBe(el(panel, 'ok'));
+    });
+
+    it('skips controls inside a disabled fieldset', () => {
+        const panel = activate(
+            '<fieldset disabled><button id="locked">Locked</button></fieldset><button id="ok">Ok</button>'
+        );
+        expect(document.activeElement).toBe(el(panel, 'ok'));
+    });
+
+    it('skips hidden and aria-hidden subtrees', () => {
+        const panel = activate(
+            '<button id="gone" hidden>Gone</button>'
+            + '<div aria-hidden="true"><button id="ghost">Ghost</button></div>'
+            + '<button id="ok">Ok</button>'
+        );
+        expect(document.activeElement).toBe(el(panel, 'ok'));
+    });
+
+    it('wraps between the enabled ends when the last control is disabled', () => {
+        const panel = activate(
+            '<button id="a">A</button><button id="b">B</button><button id="c" disabled>C</button>'
+        );
+
+        el(panel, 'b').focus();
+        fireEvent.keyDown(panel, { key: 'Tab' });
+        expect(document.activeElement).toBe(el(panel, 'a'));
+
+        el(panel, 'a').focus();
+        fireEvent.keyDown(panel, { key: 'Tab', shiftKey: true });
+        expect(document.activeElement).toBe(el(panel, 'b'));
+    });
+
+    it('pulls focus back into the panel when it drifted to the opener', () => {
+        const panel = activate('<button id="a">A</button>');
+        const opener = document.createElement('button');
+        host.appendChild(opener);
+        opener.focus();
+
+        const event = new KeyboardEvent('keydown', { key: 'Tab', cancelable: true, bubbles: true });
+        panel.dispatchEvent(event);
+
+        expect(event.defaultPrevented).toBe(true);
+        expect(document.activeElement).toBe(el(panel, 'a'));
+    });
+
+    it('holds the panel itself when nothing is tabbable', () => {
+        const panel = activate('<button id="a" disabled>A</button>');
+
+        expect(document.activeElement).toBe(panel);
+        expect(panel.getAttribute('tabindex')).toBe('-1');
+
+        const event = new KeyboardEvent('keydown', { key: 'Tab', cancelable: true, bubbles: true });
+        panel.dispatchEvent(event);
+
+        expect(event.defaultPrevented).toBe(true);
+        expect(document.activeElement).toBe(panel);
+    });
+
+    it('lets only the topmost active trap answer Escape', () => {
+        jest.useFakeTimers();
+
+        const outer = document.createElement('div');
+        outer.innerHTML = '<button>A</button>';
+        const inner = document.createElement('div');
+        inner.innerHTML = '<button>B</button>';
+        // Later in the document is painted on top.
+        host.append(outer, inner);
+
+        const onOuter = jest.fn();
+        const onInner = jest.fn();
+
+        const mount = (element: HTMLDivElement, onEscape: () => void) => {
+            const { result, rerender } = renderHook(
+                ({ active }: { active: boolean }) => useFocusTrap({ isActive: active, onEscape }),
+                { initialProps: { active: false } }
+            );
+            (result.current as { current: HTMLDivElement | null }).current = element;
+            rerender({ active: true });
+            return { result, rerender };
+        };
+
+        const outerTrap = mount(outer, onOuter);
+        const innerTrap = mount(inner, onInner);
+
+        act(() => { jest.runAllTimers(); });
+        act(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
+
+        expect(onInner).toHaveBeenCalledTimes(1);
+        expect(onOuter).not.toHaveBeenCalled();
+
+        // Dismissing the top layer hands Escape back to the one below it.
+        act(() => { innerTrap.rerender({ active: false }); });
+        act(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
+        expect(onOuter).toHaveBeenCalledTimes(1);
+
+        act(() => { outerTrap.rerender({ active: false }); });
         jest.useRealTimers();
     });
 });

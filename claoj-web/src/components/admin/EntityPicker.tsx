@@ -60,6 +60,7 @@ export function EntityPicker({ id, label, value, onChange, search, queryKey, ini
         staleTime: 30_000,
     });
     const visible = results.filter(o => !value.includes(o.id));
+    const popupOpen = open && debounced.length > 0;
 
     const add = (o: EntityOption) => {
         setLearned(prev => ({ ...prev, [o.id]: o }));
@@ -98,7 +99,7 @@ export function EntityPicker({ id, label, value, onChange, search, queryKey, ini
                 <input
                     id={id}
                     role="combobox"
-                    aria-expanded={open && debounced.length > 0}
+                    aria-expanded={popupOpen}
                     aria-controls={`${id}-listbox`}
                     aria-autocomplete="list"
                     autoComplete="off"
@@ -108,7 +109,16 @@ export function EntityPicker({ id, label, value, onChange, search, queryKey, ini
                     onChange={e => { setTerm(e.target.value); setOpen(true); }}
                     onFocus={() => setOpen(true)}
                     onKeyDown={e => {
-                        if (e.key === 'Escape') setOpen(false);
+                        if (e.key === 'Escape') {
+                            setOpen(false);
+                            // With a popup on screen the picker consumed the key,
+                            // so let it stop here: otherwise the same Escape also
+                            // closes the dialog that owns the picker.
+                            if (popupOpen) {
+                                e.preventDefault();
+                                e.stopPropagation();
+                            }
+                        }
                         if (e.key === 'Enter') {
                             e.preventDefault();
                             if (visible[0]) add(visible[0]);
@@ -116,7 +126,7 @@ export function EntityPicker({ id, label, value, onChange, search, queryKey, ini
                     }}
                     className="w-full h-11 sm:h-9 px-3 rounded-md border bg-card text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-ring/40"
                 />
-                {open && debounced.length > 0 && (
+                {popupOpen && (
                     <ul
                         id={`${id}-listbox`}
                         role="listbox"

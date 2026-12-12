@@ -2,6 +2,7 @@
 
 import React, { useCallback } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
+import { useTranslations } from 'next-intl';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
@@ -142,14 +143,19 @@ interface DialogTitleProps {
 
 export function DialogTitle({ children, className, id }: DialogTitleProps) {
     const context = React.useContext(DialogContext);
+    const setTitleId = context?.setTitleId;
+    // Most callers render a visible heading with no id, which left the modal
+    // unnamed (`aria-labelledby` undefined). Generate one so every dialog is
+    // named by its heading; an explicit id still wins.
+    const autoId = React.useId();
+    const effectiveId = id ?? autoId;
 
     React.useEffect(() => {
-        if (id) {
-            context?.setTitleId(id);
-        }
-    }, [id, context]);
+        setTitleId?.(effectiveId);
+        return () => setTitleId?.(undefined);
+    }, [effectiveId, setTitleId]);
 
-    return <h2 id={id} className={cn("text-xl font-semibold", className)}>{children}</h2>;
+    return <h2 id={effectiveId} className={cn("text-xl font-semibold", className)}>{children}</h2>;
 }
 
 interface DialogDescriptionProps {
@@ -160,14 +166,16 @@ interface DialogDescriptionProps {
 
 export function DialogDescription({ children, className, id }: DialogDescriptionProps) {
     const context = React.useContext(DialogContext);
+    const setDescriptionId = context?.setDescriptionId;
+    const autoId = React.useId();
+    const effectiveId = id ?? autoId;
 
     React.useEffect(() => {
-        if (id) {
-            context?.setDescriptionId(id);
-        }
-    }, [id, context]);
+        setDescriptionId?.(effectiveId);
+        return () => setDescriptionId?.(undefined);
+    }, [effectiveId, setDescriptionId]);
 
-    return <p id={id} className={cn("text-sm text-muted-foreground mt-1", className)}>{children}</p>;
+    return <p id={effectiveId} className={cn("text-sm text-muted-foreground mt-1", className)}>{children}</p>;
 }
 
 interface DialogContentProps {
@@ -198,6 +206,7 @@ interface DialogCloseProps {
 }
 
 export function DialogClose({ className, ariaLabel }: DialogCloseProps) {
+    const t = useTranslations('Common');
     return (
         <button
             onClick={(e) => {
@@ -205,7 +214,7 @@ export function DialogClose({ className, ariaLabel }: DialogCloseProps) {
                 e.currentTarget.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
             }}
             className={cn("h-10 w-10 inline-flex items-center justify-center rounded-lg hover:bg-muted transition-colors", className)}
-            aria-label={ariaLabel || 'Close dialog'}
+            aria-label={ariaLabel ?? t('closeDialog')}
         >
             <X size={20} />
         </button>
@@ -222,7 +231,21 @@ export function DialogTrigger({ children, className, asChild }: DialogTriggerPro
     const { onOpenChange } = React.useContext(DialogContext) || {};
 
     if (asChild) {
-        // Return children directly to be handled by parent
+        // Compose the child's own handler with opening: returning the child as
+        // it is left callers with a trigger button that does nothing.
+        const all = React.Children.toArray(children);
+        const child = all.length === 1 ? all[0] : null;
+        if (
+            React.isValidElement<{ onClick?: React.MouseEventHandler }>(child) &&
+            child.type !== React.Fragment
+        ) {
+            return React.cloneElement(child, {
+                onClick: (e: React.MouseEvent) => {
+                    child.props.onClick?.(e);
+                    if (!e.defaultPrevented) onOpenChange?.(true);
+                },
+            });
+        }
         return <>{children}</>;
     }
 

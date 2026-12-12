@@ -13,7 +13,7 @@ import { Button } from './Button';
 import { Loader2, AlertTriangle, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { cn } from '@/lib/utils';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 export type ConfirmVariant = 'danger' | 'warning' | 'info';
 
@@ -73,8 +73,8 @@ export function ConfirmDialog({
     onConfirm,
     title,
     description,
-    confirmText = 'Confirm',
-    cancelText = 'Cancel',
+    confirmText,
+    cancelText,
     variant = 'danger',
     isLoading = false,
     children,
@@ -84,6 +84,10 @@ export function ConfirmDialog({
     const config = variantConfig[variant];
     const Icon = config.icon;
     const t = useTranslations('Common');
+    // The defaults used to be hardcoded English strings, which shipped English
+    // buttons in the Vietnamese UI.
+    const resolvedConfirmText = confirmText ?? t('confirm');
+    const resolvedCancelText = cancelText ?? t('cancel');
     const [typed, setTyped] = useState('');
     // A fresh dialog (or a new target) starts empty (adjusted during render).
     const typedKey = `${isOpen}|${confirmPhrase ?? ''}`;
@@ -128,10 +132,12 @@ export function ConfirmDialog({
                             value={typed}
                             onChange={e => setTyped(e.target.value)}
                             onKeyDown={e => { if (e.key === 'Enter' && phraseOk && !isLoading) onConfirm(); }}
-                            autoFocus
                             autoComplete="off"
                             spellCheck={false}
                             className="h-10 rounded-md border bg-background px-3 font-mono text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-destructive/40"
+                            // Native autoFocus would move focus before the trap
+                            // captured the opener, so the opener was lost; the
+                            // trap picks this up instead.
                             data-dialog-initial-focus
                         />
                     </label>
@@ -147,7 +153,7 @@ export function ConfirmDialog({
                         // phrase the phrase field takes it instead.
                         data-dialog-initial-focus={confirmPhrase ? undefined : true}
                     >
-                        {cancelText}
+                        {resolvedCancelText}
                     </Button>
                     <Button
                         variant={config.buttonVariant}
@@ -157,49 +163,10 @@ export function ConfirmDialog({
                         {isLoading && (
                             <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                         )}
-                        {confirmText}
+                        {resolvedConfirmText}
                     </Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>
-    );
-}
-
-interface DeleteConfirmDialogProps extends Omit<ConfirmDialogProps, 'variant' | 'confirmText'> {
-    itemName?: string;
-    itemType?: string;
-}
-
-/**
- * Specialized delete confirmation dialog
- *
- * @example
- * <DeleteConfirmDialog
- *   isOpen={deleteConfirmId !== null}
- *   onClose={() => setDeleteConfirmId(null)}
- *   onConfirm={handleDelete}
- *   itemType="user"
- *   itemName={selectedUser?.username}
- *   isLoading={deleteMutation.isPending}
- * />
- */
-export function DeleteConfirmDialog({
-    itemName,
-    itemType = 'item',
-    description,
-    ...props
-}: DeleteConfirmDialogProps) {
-    const defaultDescription = itemName
-        ? `Are you sure you want to delete "${itemName}"? This action cannot be undone.`
-        : `Are you sure you want to delete this ${itemType}? This action cannot be undone.`;
-
-    return (
-        <ConfirmDialog
-            {...props}
-            title={`Delete ${itemType.charAt(0).toUpperCase() + itemType.slice(1)}`}
-            description={description || defaultDescription}
-            confirmText="Delete"
-            variant="danger"
-        />
     );
 }

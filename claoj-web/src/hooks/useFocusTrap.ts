@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 
 interface UseFocusTrapOptions {
     isActive: boolean;
@@ -9,6 +9,59 @@ interface UseFocusTrapOptions {
 
 const FOCUSABLE =
     'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"]), [role="button"], [role="menuitem"]';
+
+/**
+ * Every active trap. Only one of them owns Escape and Tab, so a dialog opened
+ * from inside another answers a keypress on its own and the one underneath stays
+ * open. Module-level because the traps are independent React components with no
+ * shared state; the topmost layer is picked by document order, since React runs
+ * child effects before parent effects and effect order alone cannot tell two
+ * dialogs mounted in the same commit apart.
+ */
+const activeTraps: { id: symbol; container: HTMLElement }[] = [];
+
+const FORM_CONTROLS = new Set(['BUTTON', 'INPUT', 'SELECT', 'TEXTAREA']);
+
+/**
+ * Enabled and painted: `disabled` controls, controls inside a disabled
+ * `fieldset`, and `[hidden]`/`aria-hidden` subtrees are all unreachable by Tab.
+ */
+function isTabbable(el: HTMLElement): boolean {
+    if ((el as HTMLButtonElement).disabled) return false;
+    // A disabled fieldset switches its form controls off too, which the
+    // selector above cannot see.
+    if (FORM_CONTROLS.has(el.tagName) && el.closest('fieldset[disabled]')) return false;
+    if (el.hasAttribute('hidden') || el.getAttribute('aria-hidden') === 'true') return false;
+    if (el.closest('[hidden], [aria-hidden="true"]')) return false;
+    return true;
+}
+
+/**
+ * jsdom (and SSR) has no layout, so every element reports zero client rects and
+ * `offsetParent === null`; reading that as "hidden" would leave every dialog
+ * with an empty focusable set. Ask the container whether there is layout at all
+ * and only then read the geometry.
+ */
+function hasLayout(el: HTMLElement | null): boolean {
+    if (!el) return false;
+    const rect = el.getBoundingClientRect();
+    return rect.width > 0 || rect.height > 0;
+}
+
+function isPainted(el: HTMLElement, layoutAvailable: boolean): boolean {
+    if (el === document.activeElement) return true; // focused ⇒ on screen
+    if (el.getClientRects().length > 0) return true;
+    // `position: fixed`/`absolute` inside a positioned ancestor has no offsetParent.
+    if (el.offsetParent !== null) return true;
+    return !layoutAvailable;
+}
+
+function tabbable(container: HTMLElement): HTMLElement[] {
+    const layoutAvailable = hasLayout(container);
+    return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
+        (el) => isTabbable(el) && isPainted(el, layoutAvailable)
+    );
+}
 
 export function useFocusTrap({
     isActive,
@@ -24,19 +77,27 @@ export function useFocusTrap({
     const onEscapeRef = useRef(onEscape);
     useEffect(() => { onEscapeRef.current = onEscape; });
 
-    // Store the previously focused element when trap activates
-    useEffect(() => {
+    const restoreFocusToOpener = useCallback(() => {
+        const target = previousActiveElement.current;
+        // A conditional parent may have removed the opener with the dialog; then
+        // there is nothing to return to and focusing a dead node does nothing.
+        if (target && target.isConnected) target.focus();
+    }, []);
+
+    // Capture the opener before anything moves focus. A layout effect runs in
+    // the same commit as the opening render, i.e. before the deferred focus
+    // below and before any native `autoFocus`, which is what made the phrase
+    // dialog capture its own input instead of the row action that opened it.
+    useLayoutEffect(() => {
         if (isActive && restoreFocus) {
-            previousActiveElement.current = document.activeElement as HTMLElement;
+            previousActiveElement.current = document.activeElement as HTMLElement | null;
         }
     }, [isActive, restoreFocus]);
 
-    // Restore focus when trap deactivates
+    // Restore focus when the trap deactivates (the dialog stays mounted).
     useEffect(() => {
-        if (!isActive && restoreFocus && previousActiveElement.current) {
-            previousActiveElement.current.focus();
-        }
-    }, [isActive, restoreFocus]);
+        if (!isActive && restoreFocus) restoreFocusToOpener();
+    }, [isActive, restoreFocus, restoreFocusToOpener]);
 
     // Handle body scroll lock
     useEffect(() => {
@@ -57,38 +118,74 @@ export function useFocusTrap({
         const container = containerRef.current;
         if (!container) return;
 
-        const focusables = () => container.querySelectorAll<HTMLElement>(FOCUSABLE);
+        const layer = Symbol('focus-trap');
+        activeTraps.push({ id: layer, container });
+        // The layer painted last in the document is the one on top.
+        const isTopmost = () => {
+            const live = activeTraps.filter((t) => t.container.isConnected);
+            if (live.length === 0) return false;
+            const top = live.reduce(
+                (a, b) =>
+                    a.container.compareDocumentPosition(b.container) & Node.DOCUMENT_POSITION_FOLLOWING
+                        ? b
+                        : a
+            );
+            return top.container === container;
+        };
+
+        const focusables = () => tabbable(container);
         // Where focus lands once on open. A dialog whose first element is its
         // close button (a header close control, for instance) can ask for a
-        // different field to start on; the Tab cycle below still uses the DOM
-        // ends, so every control stays reachable and nothing escapes the modal.
+        // different field to start on; the Tab cycle below still uses the ends
+        // of the enabled set, so every control stays reachable.
         const initialFocus = () => {
-            const els = Array.from(focusables());
-            return els.find((el) => el.hasAttribute('data-dialog-initial-focus')) ?? els[0];
+            const els = focusables();
+            return els.find((el) => el.hasAttribute('data-dialog-initial-focus')) ?? els[0] ?? null;
         };
 
         // Focus the first element once the DOM has settled
         const focusTimeout = setTimeout(() => {
             const first = initialFocus();
-            (first ?? container).focus();
+            if (first) {
+                first.focus();
+                return;
+            }
+            // Nothing is tabbable (a form still loading, every field disabled):
+            // keep focus on the panel so the layer still owns the keyboard.
+            if (!container.hasAttribute('tabindex')) container.setAttribute('tabindex', '-1');
+            container.focus();
         }, 0);
 
         const handleEscape = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') onEscapeRef.current?.();
+            if (e.key !== 'Escape' || !isTopmost()) return;
+            onEscapeRef.current?.();
         };
 
         // Content can change while open, so look the ends up on each Tab.
         const handleTabKey = (e: KeyboardEvent) => {
-            if (e.key !== 'Tab') return;
+            if (e.key !== 'Tab' || !isTopmost()) return;
             const els = focusables();
-            if (els.length === 0) return;
+            if (els.length === 0) {
+                // No control to move to: hold focus inside the dialog.
+                e.preventDefault();
+                return;
+            }
             const firstEl = els[0];
             const lastEl = els[els.length - 1];
+            const active = document.activeElement;
+            const outside = active === null || active === container || !container.contains(active);
 
-            if (e.shiftKey && document.activeElement === firstEl) {
+            if (outside) {
+                // Focus drifted to the opener or the panel itself; pull it back
+                // into the enabled set instead of letting Tab escape the modal.
+                e.preventDefault();
+                (e.shiftKey ? lastEl : firstEl).focus();
+                return;
+            }
+            if (e.shiftKey && active === firstEl) {
                 e.preventDefault();
                 lastEl.focus();
-            } else if (!e.shiftKey && document.activeElement === lastEl) {
+            } else if (!e.shiftKey && active === lastEl) {
                 e.preventDefault();
                 firstEl.focus();
             }
@@ -103,8 +200,13 @@ export function useFocusTrap({
             clearTimeout(focusTimeout);
             document.removeEventListener('keydown', handleEscape);
             container.removeEventListener('keydown', handleTabKey);
+            const index = activeTraps.findIndex((t) => t.id === layer);
+            if (index !== -1) activeTraps.splice(index, 1);
+            // A conditionally mounted dialog disappears with the trap still
+            // active, so the deactivation effect above never runs for it.
+            if (restoreFocus) restoreFocusToOpener();
         };
-    }, [isActive]);
+    }, [isActive, restoreFocus, restoreFocusToOpener]);
 
     return containerRef;
 }
