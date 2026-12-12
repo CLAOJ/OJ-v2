@@ -176,7 +176,7 @@ function UserEditorBody({ detail, viewer, onClose }: UserEditorBodyProps) {
                         aria-controls={`user-panel-${item.id}`}
                         onClick={() => setTab(item.id)}
                         className={cn(
-                            '-mb-px border-b-2 px-4 min-h-10 text-sm font-medium whitespace-nowrap transition-colors inline-flex items-center',
+                            '-mb-px border-b-2 px-4 min-h-10 text-sm font-medium whitespace-nowrap transition-colors inline-flex items-center sm:min-h-0',
                             activeTab === item.id
                                 ? 'border-primary text-primary'
                                 : 'border-transparent text-muted-foreground hover:text-foreground'

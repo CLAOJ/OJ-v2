@@ -138,4 +138,17 @@ describe('UserEditorModal load states', () => {
         expect(await screen.findByRole('tab', { name: 'Identity' })).toBeInTheDocument();
         await waitFor(() => expect(userApi.detail).toHaveBeenCalledTimes(2));
     });
+
+    it('keeps the tab strip at its desktop height while giving phones 40px', async () => {
+        userApi.detail.mockResolvedValue({ data: detail } as any);
+        renderModal();
+
+        const tabs = await screen.findAllByRole('tab');
+        expect(tabs.length).toBeGreaterThan(0);
+        for (const tab of tabs) {
+            // 40px floor on phones, no change to the 36px desktop strip.
+            expect(tab.className).toContain('min-h-10');
+            expect(tab.className).toContain('sm:min-h-0');
+        }
+    });
 });
