@@ -11,6 +11,7 @@ import { adminHref } from '@/lib/adminLinks';
 import { adminBurstApi, adminErrorMessage } from '@/lib/adminApi';
 import { noteText } from '@/lib/reviewNote';
 import { formatScore, reportError, reviewReport, signalRows, type BurstFlagDetail, type BurstReviewReport } from '@/lib/burstFlag';
+import { statusKey } from '@/lib/submissionStatus';
 import { EvidenceList, InlineMarkdown, ProblemMark, VerdictBadge } from '@/components/admin/ReviewEvidence';
 import { RestrictionsSection } from '@/components/admin/UserEditorModal';
 import { useConfirm } from '@/components/providers/ConfirmProvider';
@@ -29,6 +30,7 @@ export default function BurstFlagAdminPage() {
     const params = useParams<{ id: string }>();
     const id = Number(params.id);
     const t = useTranslations('Admin.burst');
+    const tSub = useTranslations('Submissions');
     const tr = useTranslations('Restriction');
     const locale = useLocale();
     const confirm = useConfirm();
@@ -155,7 +157,7 @@ export default function BurstFlagAdminPage() {
                                         )}
                                     </TableCell>
                                     <TableCell className="whitespace-nowrap text-muted-foreground">{fmt(s.time)}</TableCell>
-                                    <TableCell>{s.verdict || '-'}</TableCell>
+                                    <TableCell>{s.verdict ? tSub(`status.${statusKey(s.verdict)}`) : '-'}</TableCell>
                                     <TableCell>{s.language || '-'}</TableCell>
                                     <TableCell>{mark ? <ProblemMark verdict={mark} /> : <span className="text-muted-foreground">-</span>}</TableCell>
                                 </TableRow>

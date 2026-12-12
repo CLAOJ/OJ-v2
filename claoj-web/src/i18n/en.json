@@ -1118,6 +1118,10 @@
     "clarification_answer_placeholder": "Enter your answer...",
     "clarification_create_failed": "Could not post the clarification.",
     "clarification_answer_failed": "Could not post the answer.",
+    "clarification_delete_failed": "Could not delete the clarification.",
+    "clarification_delete_confirm": "Delete clarification #{id}?",
+    "clarification_delete_button": "Delete clarification #{id}",
+    "clarification_description_required": "Please enter a description.",
     "new_clarification_question": "New Clarification Question",
     "submit_question": "Submit Question",
     "authored_by": "by {username}",
@@ -3296,7 +3300,10 @@
       "writeTab": "Write",
       "previewTab": "Preview",
       "previewEmpty": "Nothing to preview yet.",
-      "markdownHint": "Markdown. Math: ~x^2~ or $x^2$ inline, $$...$$ for a block. Code: ``` fences."
+      "markdownHint": "Markdown. Math: ~x^2~ or $x^2$ inline, $$...$$ for a block. Code: ``` fences.",
+      "submitSave": "Saving...",
+      "submitUpdate": "Update Problem",
+      "submitCreate": "Create Problem"
     },
     "burst": {
       "title": "Burst flags",
@@ -3404,6 +3411,10 @@
       },
       "tabCode": "Code copy",
       "tabAi": "AI submissions",
+      "origin": {
+        "generated": "Generated",
+        "admin": "Admin"
+      },
       "ai": {
         "suspects": "Suspects - for review, not proof",
         "disclaimer": "These rows are signals for a human to review, not proof of AI use or copying. The reviewer can be wrong; admins decide, so check each submission before acting.",

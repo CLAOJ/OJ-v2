@@ -13,6 +13,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { Link } from '@/navigation';
 import { adminHref } from '@/lib/adminLinks';
 import { cn, getStatusVariant, formatPts } from '@/lib/utils';
+import { statusKey } from '@/lib/submissionStatus';
 
 /**
  * Setter diff matrix (v1 ProblemSubmissionDiff): rows are the problem's
@@ -21,6 +22,7 @@ import { cn, getStatusVariant, formatPts } from '@/lib/utils';
  */
 export default function ProblemDiffMatrixPage() {
     const t = useTranslations('Admin');
+    const tSub = useTranslations('Submissions');
     const params = useParams();
     const code = params.code as string;
     const [userFilter, setUserFilter] = useState('');
@@ -160,9 +162,16 @@ export default function ProblemDiffMatrixPage() {
                                         </td>
                                         <td className="px-3 py-2">
                                             {row.result ? (
-                                                <Badge variant={getStatusVariant(row.result)}>{row.result}</Badge>
+                                                <Badge
+                                                    variant={getStatusVariant(row.result)}
+                                                    title={tSub(`status.${statusKey(row.result)}`)}
+                                                >
+                                                    {tSub(`status.${statusKey(row.result)}`)}
+                                                </Badge>
                                             ) : (
-                                                <span className="text-xs text-muted-foreground">{row.status}</span>
+                                                <span className="text-xs text-muted-foreground">
+                                                    {row.status ? tSub(`status.${statusKey(row.status)}`) : '-'}
+                                                </span>
                                             )}
                                         </td>
                                         <td className="px-3 py-2 text-center font-mono">
@@ -178,7 +187,11 @@ export default function ProblemDiffMatrixPage() {
                                                 <td key={c} className="px-2 py-2 text-center">
                                                     {cell ? (
                                                         <div className="flex flex-col items-center gap-0.5">
-                                                            <Badge variant={getStatusVariant(cell.status)} className="text-xs">
+                                                            <Badge
+                                                                variant={getStatusVariant(cell.status)}
+                                                                className="text-xs"
+                                                                title={tSub(`status.${statusKey(cell.status)}`)}
+                                                            >
                                                                 {cell.status}
                                                             </Badge>
                                                             {cell.points !== null && cell.total !== null && (

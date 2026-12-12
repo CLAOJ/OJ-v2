@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
+import { useTranslations } from 'next-intl';
 import { useQuery } from '@tanstack/react-query';
 import api from '@/lib/api';
 import { fetchPublicLicenses } from '@/lib/publicSearch';
@@ -80,6 +81,7 @@ interface Language {
 }
 
 export default function ProblemForm({ initialData, initialAuthors, initialOptions, onSubmit, isLoading }: ProblemFormProps) {
+    const t = useTranslations('Admin.problemForm');
     const { register, handleSubmit, formState: { errors }, setValue, watch } = useForm<ProblemFormData>({
         defaultValues: {
             code: initialData?.code || '',
@@ -269,7 +271,11 @@ export default function ProblemForm({ initialData, initialAuthors, initialOption
                     disabled={isLoading}
                     className="px-6 py-2.5 rounded-lg bg-primary text-primary-foreground font-medium hover:bg-primary/90 transition-colors disabled:opacity-50"
                 >
-                    {isLoading ? 'Saving...' : (initialData?.code ? 'Update Problem' : 'Create Problem')}
+                    {isLoading
+                        ? t('submitSave')
+                        : initialData?.code
+                            ? t('submitUpdate')
+                            : t('submitCreate')}
                 </button>
             </div>
         </form>

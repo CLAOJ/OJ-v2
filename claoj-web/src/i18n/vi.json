@@ -1118,6 +1118,10 @@
     "clarification_answer_placeholder": "Nhập câu trả lời của bạn...",
     "clarification_create_failed": "Không gửi được câu hỏi giải đáp.",
     "clarification_answer_failed": "Không gửi được câu trả lời.",
+    "clarification_delete_failed": "Không xóa được câu hỏi giải đáp.",
+    "clarification_delete_confirm": "Xóa câu hỏi giải đáp #{id}?",
+    "clarification_delete_button": "Xóa câu hỏi giải đáp #{id}",
+    "clarification_description_required": "Vui lòng nhập nội dung.",
     "new_clarification_question": "Câu hỏi mới",
     "submit_question": "Gửi câu hỏi",
     "authored_by": "bởi {username}",
@@ -3296,7 +3300,10 @@
       "writeTab": "Soạn",
       "previewTab": "Xem trước",
       "previewEmpty": "Chưa có nội dung để xem trước.",
-      "markdownHint": "Markdown. Công thức: ~x^2~ hoặc $x^2$ trong dòng, $$...$$ cho cả khối. Code: dùng khối ```."
+      "markdownHint": "Markdown. Công thức: ~x^2~ hoặc $x^2$ trong dòng, $$...$$ cho cả khối. Code: dùng khối ```.",
+      "submitSave": "Đang lưu...",
+      "submitUpdate": "Cập nhật bài tập",
+      "submitCreate": "Tạo bài tập"
     },
     "burst": {
       "title": "Dấu hiệu gian lận",
@@ -3404,6 +3411,10 @@
       },
       "tabCode": "Sao chép code",
       "tabAi": "Bài nộp do AI",
+      "origin": {
+        "generated": "AI sinh",
+        "admin": "Quản trị viên thêm"
+      },
       "ai": {
         "suspects": "Nghi vấn - để xem xét, không phải bằng chứng",
         "disclaimer": "Các dòng này chỉ là tín hiệu để người kiểm tra xem xét, không phải bằng chứng dùng AI hay sao chép. Trình đánh giá có thể sai; quản trị viên quyết định, hãy kiểm tra từng bài nộp trước khi xử lý.",

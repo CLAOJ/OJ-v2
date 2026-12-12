@@ -1,5 +1,5 @@
 import { createElement } from 'react';
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import EditorialPage from '@/app/[locale]/admin/problems/[code]/editorial/page';
 import api from '@/lib/api';
@@ -119,6 +119,15 @@ describe('editorial editor read failures', () => {
 
         expect(await screen.findByText('Edit Solution')).toBeInTheDocument();
         expect(document.getElementById('editorial-summary')).not.toBeNull();
+    });
+});
+
+describe('editorial language field', () => {
+    it('labels the language options from the catalog instead of hardcoding them', async () => {
+        renderPage();
+
+        const select = await screen.findByLabelText('Language');
+        expect(within(select).getAllByRole('option').map(o => o.textContent)).toEqual(['English', 'Vietnamese']);
     });
 });
 

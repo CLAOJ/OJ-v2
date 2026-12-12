@@ -107,6 +107,38 @@ describe('problem diff matrix (phones)', () => {
         await waitFor(() => expect(box).not.toBeChecked());
     });
 
+    it('names the verdicts and statuses instead of showing the judge codes', async () => {
+        problemApi.diff.mockResolvedValue({
+            data: {
+                ...data,
+                submissions: [
+                    ...data.submissions,
+                    // A submission with no result yet shows its status, translated.
+                    {
+                        id: 3,
+                        user: 'carol',
+                        date: '2025-01-03T00:00:00Z',
+                        language: 'PY3',
+                        status: 'QU',
+                        result: null,
+                        points: null,
+                        time: null,
+                        cases: [],
+                    },
+                ],
+            },
+        } as never);
+        renderPage();
+
+        // Row results read as verdict names.
+        expect(await screen.findByText('Accepted')).toBeInTheDocument();
+        expect(screen.getByText('Wrong Answer')).toBeInTheDocument();
+        expect(screen.getByText('Queued')).toBeInTheDocument();
+        // Case cells stay short (AC) but carry the readable name as their title.
+        const titled = screen.getAllByTitle('Accepted');
+        expect(titled.some(el => el.textContent === 'AC')).toBe(true);
+    });
+
     it('keeps the row itself clickable', async () => {
         renderPage();
 

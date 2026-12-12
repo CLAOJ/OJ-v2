@@ -299,8 +299,8 @@ export default function AdminSolutionEditorPage() {
                             onChange={(e) => setField({ language: e.target.value })}
                             className="w-full p-2 border rounded-lg bg-card max-sm:text-base"
                         >
-                            <option value="en">English</option>
-                            <option value="vi">Tiếng Việt</option>
+                            <option value="en">{t('admin.translation_language_en')}</option>
+                            <option value="vi">{t('admin.translation_language_vi')}</option>
                         </select>
                     </div>
                 </div>

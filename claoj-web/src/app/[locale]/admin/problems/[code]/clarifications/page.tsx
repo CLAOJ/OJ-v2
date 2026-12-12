@@ -27,14 +27,17 @@ import {
     AlertCircle,
     CheckCircle
 } from 'lucide-react';
-import { formatDistanceToNow } from 'date-fns';
-import type { ApiError } from '@/lib/api';
+import { toast } from 'sonner';
+import { apiErrorMessage } from '@/lib/apiError';
+import { formatDate } from '@/lib/date';
+import { useConfirm } from '@/components/providers/ConfirmProvider';
 
 export default function ProblemClarificationsPage() {
     const params = useParams();
     const router = useRouter();
     const t = useTranslations('admin');
     const tCommon = useTranslations('Common');
+    const confirm = useConfirm();
     const code = params.code as string;
     const [isCreateOpen, setIsCreateOpen] = useState(false);
     const [description, setDescription] = useState('');
@@ -57,8 +60,8 @@ export default function ProblemClarificationsPage() {
             setIsCreateOpen(false);
             setDescription('');
         },
-        onError: (err: ApiError) => {
-            alert(err.response?.data?.error || 'Failed to create clarification');
+        onError: (err) => {
+            toast.error(apiErrorMessage(err, t('clarification_create_failed')));
         }
     });
 
@@ -69,17 +72,22 @@ export default function ProblemClarificationsPage() {
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['problem-clarifications', code] });
         },
-        onError: (err: ApiError) => {
-            alert(err.response?.data?.error || 'Failed to delete clarification');
+        onError: (err) => {
+            toast.error(apiErrorMessage(err, t('clarification_delete_failed')));
         }
     });
 
     const handleSubmit = () => {
         if (!description.trim()) {
-            alert('Please enter a description');
+            toast.error(t('clarification_description_required'));
             return;
         }
         createClarification();
+    };
+
+    const handleDelete = async (clar: ProblemClarification) => {
+        const ok = await confirm(t('clarification_delete_confirm', { id: clar.id }), { variant: 'danger' });
+        if (ok) deleteClarification(clar.id);
     };
 
     return (
@@ -161,7 +169,8 @@ export default function ProblemClarificationsPage() {
                                     <Button
                                         variant="ghost"
                                         size="sm"
-                                        onClick={() => deleteClarification(clar.id)}
+                                        onClick={() => handleDelete(clar)}
+                                        aria-label={t('clarification_delete_button', { id: clar.id })}
                                     >
                                         <Trash2 className="w-4 h-4" />
                                     </Button>
@@ -173,7 +182,7 @@ export default function ProblemClarificationsPage() {
                                 </p>
                                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
                                     <Clock className="w-4 h-4" />
-                                    {formatDistanceToNow(new Date(clar.date), { addSuffix: true })}
+                                    {formatDate(clar.date, 'relative')}
                                 </div>
                             </CardContent>
                         </Card>
