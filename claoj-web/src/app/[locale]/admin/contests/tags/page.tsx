@@ -280,8 +280,9 @@ function CreateEditTagModal({ tag, onClose, onSubmit, isLoading }: CreateEditTag
 
                 <div className="space-y-4">
                     <div>
-                        <label className="text-sm font-medium mb-2 block">{t('contestTags.nameLabel')}</label>
+                        <label htmlFor="contest-tag-name" className="text-sm font-medium mb-2 block">{t('contestTags.nameLabel')}</label>
                         <input
+                            id="contest-tag-name"
                             type="text"
                             className="w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
                             placeholder={t('contestTags.namePlaceholder')}
@@ -294,8 +295,8 @@ function CreateEditTagModal({ tag, onClose, onSubmit, isLoading }: CreateEditTag
                         </p>
                     </div>
 
-                    <div>
-                        <label className="text-sm font-medium mb-2 block">{t('contestTags.colorLabel')}</label>
+                    <div role="group" aria-labelledby="contest-tag-color">
+                        <span id="contest-tag-color" className="text-sm font-medium mb-2 block">{t('contestTags.colorLabel')}</span>
                         <div className="flex items-center gap-3 mb-3">
                             <input
                                 type="color"
@@ -326,8 +327,9 @@ function CreateEditTagModal({ tag, onClose, onSubmit, isLoading }: CreateEditTag
                     </div>
 
                     <div>
-                        <label className="text-sm font-medium mb-2 block">{t('contestTags.descriptionLabel')}</label>
+                        <label htmlFor="contest-tag-description" className="text-sm font-medium mb-2 block">{t('contestTags.descriptionLabel')}</label>
                         <textarea
+                            id="contest-tag-description"
                             className="w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none min-h-[80px] max-sm:text-base"
                             placeholder={t('contestTags.descriptionPlaceholder')}
                             value={description}
@@ -347,7 +349,7 @@ function CreateEditTagModal({ tag, onClose, onSubmit, isLoading }: CreateEditTag
 
                     {/* Preview */}
                     <div className="pt-2">
-                        <label className="text-sm font-medium mb-2 block">{t('contestTags.previewLabel')}</label>
+                        <span className="text-sm font-medium mb-2 block">{t('contestTags.previewLabel')}</span>
                         <div className="flex items-center gap-3 p-3 rounded-xl border bg-muted/30">
                             <div
                                 className="w-10 h-10 rounded-lg flex items-center justify-center"

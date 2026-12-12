@@ -66,10 +66,11 @@ export function BasicInfoSection({
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                    <label className="text-sm font-medium text-muted-foreground block mb-2">
+                    <label htmlFor="contest-key" className="text-sm font-medium text-muted-foreground block mb-2">
                         {t('contestForm.keyLabel')}
                     </label>
                     <input
+                        id="contest-key"
                         type="text"
                         className={cn(
                             "w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none font-mono max-sm:text-base",
@@ -85,10 +86,11 @@ export function BasicInfoSection({
                 </div>
 
                 <div>
-                    <label className="text-sm font-medium text-muted-foreground block mb-2">
+                    <label htmlFor="contest-name" className="text-sm font-medium text-muted-foreground block mb-2">
                         {t('contestForm.nameLabel')}
                     </label>
                     <input
+                        id="contest-name"
                         type="text"
                         className={cn(
                             "w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base",
@@ -104,10 +106,11 @@ export function BasicInfoSection({
             </div>
 
             <div>
-                <label className="text-sm font-medium text-muted-foreground block mb-2">
+                <label htmlFor="contest-description" className="text-sm font-medium text-muted-foreground block mb-2">
                     {t('contestForm.descriptionLabel')}
                 </label>
                 <textarea
+                    id="contest-description"
                     className={cn(
                         "w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none min-h-[200px] font-mono text-base sm:text-sm",
                         errors.description && "border-destructive"
@@ -123,10 +126,11 @@ export function BasicInfoSection({
             </div>
 
             <div>
-                <label className="text-sm font-medium text-muted-foreground block mb-2">
+                <label htmlFor="contest-summary" className="text-sm font-medium text-muted-foreground block mb-2">
                     {t('contestForm.summaryLabel')}
                 </label>
                 <textarea
+                    id="contest-summary"
                     className="w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none min-h-[100px] text-base sm:text-sm"
                     placeholder={t('contestForm.summaryPlaceholder')}
                     {...register('summary')}

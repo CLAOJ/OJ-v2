@@ -457,8 +457,9 @@ function EditOrganizationForm({ organization, onSuccess }: { organization: Organ
                 <h3 className="text-lg font-semibold">{t('basicInformation')}</h3>
 
                 <div>
-                    <label className="block text-sm font-medium mb-2">{t('name')}</label>
+                    <label htmlFor="org-manage-name" className="block text-sm font-medium mb-2">{t('name')}</label>
                     <input
+                        id="org-manage-name"
                         type="text"
                         value={formData.name}
                         onChange={(e) => setFormData(prev => ({ ...prev, name: e.target.value }))}
@@ -468,8 +469,9 @@ function EditOrganizationForm({ organization, onSuccess }: { organization: Organ
                 </div>
 
                 <div>
-                    <label className="block text-sm font-medium mb-2">{t('shortName')}</label>
+                    <label htmlFor="org-manage-short-name" className="block text-sm font-medium mb-2">{t('shortName')}</label>
                     <input
+                        id="org-manage-short-name"
                         type="text"
                         value={formData.short_name}
                         onChange={(e) => setFormData(prev => ({ ...prev, short_name: e.target.value }))}
@@ -479,8 +481,9 @@ function EditOrganizationForm({ organization, onSuccess }: { organization: Organ
                 </div>
 
                 <div>
-                    <label className="block text-sm font-medium mb-2">{t('about')}</label>
+                    <label htmlFor="org-manage-about" className="block text-sm font-medium mb-2">{t('about')}</label>
                     <textarea
+                        id="org-manage-about"
                         value={formData.about}
                         onChange={(e) => setFormData(prev => ({ ...prev, about: e.target.value }))}
                         className="w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none min-h-[150px] max-sm:text-base"
@@ -515,8 +518,9 @@ function EditOrganizationForm({ organization, onSuccess }: { organization: Organ
                 </div>
 
                 <div>
-                    <label className="block text-sm font-medium mb-2">{t('memberSlots')}</label>
+                    <label htmlFor="org-manage-slots" className="block text-sm font-medium mb-2">{t('memberSlots')}</label>
                     <input
+                        id="org-manage-slots"
                         type="number"
                         min="0"
                         value={formData.slots}

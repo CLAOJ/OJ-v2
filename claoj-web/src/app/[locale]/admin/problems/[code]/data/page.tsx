@@ -463,8 +463,9 @@ function TestCasesTab({
                 {uploadMode === 'single' ? (
                     <div className="space-y-4">
                         <div>
-                            <label className="block text-sm font-medium mb-2">{t('problemData.inputDataLabel')}</label>
+                            <label htmlFor="problem-data-input" className="block text-sm font-medium mb-2">{t('problemData.inputDataLabel')}</label>
                             <textarea
+                                id="problem-data-input"
                                 value={newTestCase.input}
                                 onChange={(e) => setNewTestCase({ ...newTestCase, input: e.target.value })}
                                 className="w-full min-h-[150px] p-3 border rounded-lg font-mono text-base sm:text-sm bg-background"
@@ -472,8 +473,9 @@ function TestCasesTab({
                             />
                         </div>
                         <div>
-                            <label className="block text-sm font-medium mb-2">{t('problemData.outputDataLabel')}</label>
+                            <label htmlFor="problem-data-output" className="block text-sm font-medium mb-2">{t('problemData.outputDataLabel')}</label>
                             <textarea
+                                id="problem-data-output"
                                 value={newTestCase.output}
                                 onChange={(e) => setNewTestCase({ ...newTestCase, output: e.target.value })}
                                 className="w-full min-h-[150px] p-3 border rounded-lg font-mono text-base sm:text-sm bg-background"

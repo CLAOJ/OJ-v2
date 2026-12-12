@@ -237,10 +237,11 @@ export default function SubmissionListPage() {
             {/* Advanced Filters Bar */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 p-6 rounded-md bg-card border shadow-sm">
                 <div className="space-y-2">
-                    <label className="text-xs font-medium text-muted-foreground ml-1">{t('usernameLabel')}</label>
+                    <label htmlFor="submissions-user" className="text-xs font-medium text-muted-foreground ml-1">{t('usernameLabel')}</label>
                     <div className="relative">
                         <User className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground/40" size={16} />
                         <input
+                            id="submissions-user"
                             type="text"
                             placeholder={t('searchUserPlaceholder')}
                             className="w-full h-12 bg-muted/30 border border-transparent rounded-md pl-12 pr-4 text-base sm:text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:bg-background focus:border-muted-foreground/10 transition-all outline-none"
@@ -251,10 +252,11 @@ export default function SubmissionListPage() {
                 </div>
 
                 <div className="space-y-2">
-                    <label className="text-xs font-medium text-muted-foreground ml-1">{t('problemCodeLabel')}</label>
+                    <label htmlFor="submissions-problem" className="text-xs font-medium text-muted-foreground ml-1">{t('problemCodeLabel')}</label>
                     <div className="relative">
                         <Hash className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground/40" size={16} />
                         <input
+                            id="submissions-problem"
                             type="text"
                             placeholder={t('problemCodePlaceholder')}
                             className="w-full h-12 bg-muted/30 border border-transparent rounded-md pl-12 pr-4 text-base sm:text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:bg-background focus:border-muted-foreground/10 transition-all outline-none"
@@ -265,10 +267,11 @@ export default function SubmissionListPage() {
                 </div>
 
                 <div className="space-y-2">
-                    <label className="text-xs font-medium text-muted-foreground ml-1">{t('organizationLabel')}</label>
+                    <label htmlFor="submissions-organization" className="text-xs font-medium text-muted-foreground ml-1">{t('organizationLabel')}</label>
                     <div className="relative">
                         <Building2 className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground/40" size={16} />
                         <select
+                            id="submissions-organization"
                             className="w-full h-12 bg-muted/30 border border-transparent rounded-md pl-12 pr-4 text-base sm:text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:bg-background focus:border-muted-foreground/10 transition-all outline-none cursor-pointer"
                             value={orgFilter}
                             onChange={(e) => { setOrgFilter(e.target.value); setPage(1); }}

@@ -69,10 +69,11 @@ export default function AdminTicketListPage() {
             {/* Filters */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 p-6 rounded-md bg-card border shadow-sm">
                 <div className="space-y-2 lg:col-span-2">
-                    <label className="text-xs font-medium text-muted-foreground ml-1">{t('searchLabel')}</label>
+                    <label htmlFor="admin-tickets-search" className="text-xs font-medium text-muted-foreground ml-1">{t('searchLabel')}</label>
                     <div className="relative">
                         <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground/40" size={16} />
                         <input
+                            id="admin-tickets-search"
                             type="text"
                             placeholder={t('searchPlaceholder')}
                             className="w-full h-12 bg-muted/30 border border-transparent rounded-md pl-12 pr-4 text-base sm:text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:bg-background focus:border-muted-foreground/10 transition-all outline-none"
@@ -83,8 +84,8 @@ export default function AdminTicketListPage() {
                 </div>
 
                 <div className="space-y-2">
-                    <label className="text-xs font-medium text-muted-foreground ml-1">{t('statusLabel')}</label>
-                    <div className="flex gap-2">
+                    <span id="admin-tickets-status-group" className="text-xs font-medium text-muted-foreground ml-1">{t('statusLabel')}</span>
+                    <div role="group" aria-labelledby="admin-tickets-status-group" className="flex gap-2">
                         <button
                             onClick={() => { setStatusFilter('all'); setPage(1); }}
                             className={cn(
@@ -122,8 +123,8 @@ export default function AdminTicketListPage() {
                 </div>
 
                 <div className="space-y-2">
-                    <label className="text-xs font-medium text-muted-foreground ml-1">{t('assignmentLabel')}</label>
-                    <div className="flex gap-2">
+                    <span id="admin-tickets-assignment-group" className="text-xs font-medium text-muted-foreground ml-1">{t('assignmentLabel')}</span>
+                    <div role="group" aria-labelledby="admin-tickets-assignment-group" className="flex gap-2">
                         <button
                             onClick={() => { setAssignedFilter('all'); setPage(1); }}
                             className={cn(
@@ -161,8 +162,8 @@ export default function AdminTicketListPage() {
                 </div>
 
                 <div className="space-y-2">
-                    <label className="text-xs font-medium text-muted-foreground ml-1">{t('contributiveLabel')}</label>
-                    <div className="flex gap-2">
+                    <span id="admin-tickets-contributive-group" className="text-xs font-medium text-muted-foreground ml-1">{t('contributiveLabel')}</span>
+                    <div role="group" aria-labelledby="admin-tickets-contributive-group" className="flex gap-2">
                         <button
                             onClick={() => { setContributiveFilter('all'); setPage(1); }}
                             className={cn(

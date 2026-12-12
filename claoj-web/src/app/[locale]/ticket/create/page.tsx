@@ -147,11 +147,12 @@ function CreateTicketForm() {
                 <div className="bg-card border rounded-md p-8 shadow-sm space-y-6">
                     {/* Title */}
                     <div className="space-y-2">
-                        <label className="text-sm font-medium ml-1 flex items-center gap-2">
+                        <label htmlFor="ticket-title" className="text-sm font-medium ml-1 flex items-center gap-2">
                             <MessageSquare size={16} className="text-primary" />
                             {t('titleLabel')}
                         </label>
                         <input
+                            id="ticket-title"
                             {...register('title')}
                             type="text"
                             placeholder={t('subjectPlaceholder')}
@@ -165,12 +166,13 @@ function CreateTicketForm() {
 
                     {/* Problem Selection */}
                     <div className="space-y-2">
-                        <label className="text-sm font-medium ml-1 flex items-center gap-2">
+                        <label htmlFor="ticket-problem-search" className="text-sm font-medium ml-1 flex items-center gap-2">
                             <AlertCircle size={16} className="text-primary" />
                             {t('relatedProblemOptional')}
                         </label>
                         <div className="relative">
                             <input
+                                id="ticket-problem-search"
                                 type="text"
                                 placeholder={t('searchProblemPlaceholder')}
                                 className="w-full h-14 bg-muted/30 border border-muted-foreground/10 rounded-md px-4 text-base sm:text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:border-primary/30 transition-all outline-none"
@@ -219,11 +221,12 @@ function CreateTicketForm() {
 
                     {/* Description */}
                     <div className="space-y-2">
-                        <label className="text-sm font-medium ml-1 flex items-center gap-2">
+                        <label htmlFor="ticket-body" className="text-sm font-medium ml-1 flex items-center gap-2">
                             <FileText size={16} className="text-primary" />
                             {t('descriptionLabel')}
                         </label>
                         <textarea
+                            id="ticket-body"
                             {...register('body')}
                             placeholder={t('messagePlaceholder')}
                             rows={8}

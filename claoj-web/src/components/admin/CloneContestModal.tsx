@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { Copy } from 'lucide-react';
@@ -19,6 +19,8 @@ interface CloneContestModalProps {
 
 /** v1 CloneContest: a copy of the contest under a new key. */
 export function CloneContestModal({ open, onOpenChange, contestKey, contestName, onSuccess }: CloneContestModalProps) {
+    const keyFieldId = useId();
+    const nameFieldId = useId();
     const t = useTranslations('Admin');
     const [newKey, setNewKey] = useState('');
     const [newName, setNewName] = useState('');
@@ -65,8 +67,9 @@ export function CloneContestModal({ open, onOpenChange, contestKey, contestName,
 
                         <div className="space-y-4">
                             <div>
-                                <label className="block text-sm font-medium mb-2">{t('contests.newKeyLabel')}</label>
+                                <label htmlFor={keyFieldId} className="block text-sm font-medium mb-2">{t('contests.newKeyLabel')}</label>
                                 <input
+                                    id={keyFieldId}
                                     type="text"
                                     value={newKey}
                                     onChange={(e) => setNewKey(e.target.value)}
@@ -77,8 +80,9 @@ export function CloneContestModal({ open, onOpenChange, contestKey, contestName,
                             </div>
 
                             <div>
-                                <label className="block text-sm font-medium mb-2">{t('contests.newNameLabel')}</label>
+                                <label htmlFor={nameFieldId} className="block text-sm font-medium mb-2">{t('contests.newNameLabel')}</label>
                                 <input
+                                    id={nameFieldId}
                                     type="text"
                                     value={newName}
                                     onChange={(e) => setNewName(e.target.value)}

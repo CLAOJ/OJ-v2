@@ -208,10 +208,11 @@ export default function LoginPage() {
 
                         <div className="space-y-4">
                             <div className="space-y-2">
-                                <label className="text-sm font-medium leading-none">{t('username')}</label>
+                                <label htmlFor="login-webauthn-username" className="text-sm font-medium leading-none">{t('username')}</label>
                                 <div className="relative">
                                     <UserIcon className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
                                     <Input
+                                        id="login-webauthn-username"
                                         value={webAuthnUsername}
                                         onChange={(e) => setWebAuthnUsername(e.target.value)}
                                         placeholder={t('usernamePlaceholder')}
@@ -427,11 +428,12 @@ function TotpForm({ username, onSubmit, onCancel, error, isLoading }: TotpFormPr
             </div>
 
             <div className="space-y-2">
-                <label className="text-sm font-medium leading-none">
+                <label htmlFor="login-totp-code" className="text-sm font-medium leading-none">
                     {t('totpCodeLabel')}
                 </label>
                 <div className="relative">
                     <input
+                        id="login-totp-code"
                         type="text"
                         value={code}
                         onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}

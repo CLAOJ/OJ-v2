@@ -25,10 +25,11 @@ export function ScoreboardSection({ register }: ScoreboardSectionProps) {
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
-                    <label className="text-sm font-medium text-muted-foreground block mb-2">
+                    <label htmlFor="contest-scoreboard-visibility" className="text-sm font-medium text-muted-foreground block mb-2">
                         {t('contestForm.scoreboardVisibilityLabel')}
                     </label>
                     <select
+                        id="contest-scoreboard-visibility"
                         className="w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
                         {...register('scoreboard_visibility')}
                     >
@@ -39,10 +40,11 @@ export function ScoreboardSection({ register }: ScoreboardSectionProps) {
                 </div>
 
                 <div>
-                    <label className="text-sm font-medium text-muted-foreground block mb-2">
+                    <label htmlFor="contest-scoreboard-cache-timeout" className="text-sm font-medium text-muted-foreground block mb-2">
                         {t('contestForm.scoreboardCacheTimeoutLabel')}
                     </label>
                     <input
+                        id="contest-scoreboard-cache-timeout"
                         type="number"
                         min="0"
                         step="1"
@@ -57,10 +59,11 @@ export function ScoreboardSection({ register }: ScoreboardSectionProps) {
                 </div>
 
                 <div>
-                    <label className="text-sm font-medium text-muted-foreground block mb-2">
+                    <label htmlFor="contest-points-precision" className="text-sm font-medium text-muted-foreground block mb-2">
                         {t('contestForm.pointsPrecisionLabel')}
                     </label>
                     <input
+                        id="contest-points-precision"
                         type="number"
                         min="0"
                         max="10"

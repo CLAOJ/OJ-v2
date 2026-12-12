@@ -150,8 +150,9 @@ export default function AdminSolutionEditorPage() {
 
                 {/* Summary */}
                 <div>
-                    <label className="block text-sm font-medium mb-2">{t('admin.summary')}</label>
+                    <label htmlFor="editorial-summary" className="block text-sm font-medium mb-2">{t('admin.summary')}</label>
                     <textarea
+                        id="editorial-summary"
                         value={summary}
                         onChange={(e) => setSummary(e.target.value)}
                         className="w-full p-3 border rounded-lg bg-card max-sm:text-base"
@@ -200,8 +201,9 @@ export default function AdminSolutionEditorPage() {
                         </label>
                     </div>
                     <div>
-                        <label className="block text-sm font-medium mb-1">{t('admin.publish_on')}</label>
+                        <label htmlFor="editorial-publish-on" className="block text-sm font-medium mb-1">{t('admin.publish_on')}</label>
                         <input
+                            id="editorial-publish-on"
                             type="datetime-local"
                             value={publishOn}
                             onChange={(e) => setPublishOn(e.target.value)}
@@ -209,8 +211,9 @@ export default function AdminSolutionEditorPage() {
                         />
                     </div>
                     <div>
-                        <label className="block text-sm font-medium mb-1">{t('admin.valid_until')}</label>
+                        <label htmlFor="editorial-valid-until" className="block text-sm font-medium mb-1">{t('admin.valid_until')}</label>
                         <input
+                            id="editorial-valid-until"
                             type="datetime-local"
                             value={validUntil}
                             onChange={(e) => setValidUntil(e.target.value)}
@@ -218,8 +221,9 @@ export default function AdminSolutionEditorPage() {
                         />
                     </div>
                     <div>
-                        <label className="block text-sm font-medium mb-1">{t('admin.language')}</label>
+                        <label htmlFor="editorial-language" className="block text-sm font-medium mb-1">{t('admin.language')}</label>
                         <select
+                            id="editorial-language"
                             value={language}
                             onChange={(e) => setLanguage(e.target.value)}
                             className="w-full p-2 border rounded-lg bg-card max-sm:text-base"

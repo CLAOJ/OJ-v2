@@ -113,10 +113,11 @@ export default function TicketListContent({ problem }: { problem?: string } = {}
             {/* Filters */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 p-6 rounded-md bg-card border shadow-sm">
                 <div className="space-y-2">
-                    <label className="text-xs font-medium text-muted-foreground ml-1">{t('search')}</label>
+                    <label htmlFor="ticket-list-search" className="text-xs font-medium text-muted-foreground ml-1">{t('search')}</label>
                     <div className="relative">
                         <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground/40" size={16} />
                         <input
+                            id="ticket-list-search"
                             type="text"
                             placeholder={t('searchPlaceholder')}
                             className="w-full h-12 bg-muted/30 border border-transparent rounded-md pl-12 pr-4 text-base sm:text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:bg-background focus:border-muted-foreground/10 transition-all outline-none"
@@ -127,8 +128,8 @@ export default function TicketListContent({ problem }: { problem?: string } = {}
                 </div>
 
                 <div className="space-y-2">
-                    <label className="text-xs font-medium text-muted-foreground ml-1">{t('status')}</label>
-                    <div className="flex gap-2">
+                    <span id="ticket-list-status-group" className="text-xs font-medium text-muted-foreground ml-1">{t('status')}</span>
+                    <div role="group" aria-labelledby="ticket-list-status-group" className="flex gap-2">
                         <button
                             onClick={() => setStatusFilter('all')}
                             className={cn(

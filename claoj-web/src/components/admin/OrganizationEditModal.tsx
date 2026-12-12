@@ -192,10 +192,11 @@ function OrganizationForm({ organizationId, detail, onClose }: OrganizationFormP
         <>
             <div className="space-y-4">
                 <div>
-                    <label className="text-sm font-medium text-muted-foreground block mb-2">
+                    <label htmlFor="org-edit-name" className="text-sm font-medium text-muted-foreground block mb-2">
                         {t('organizations.nameLabel')}
                     </label>
                     <input
+                        id="org-edit-name"
                         type="text"
                         className={inputClass}
                         value={form.name}
@@ -205,10 +206,11 @@ function OrganizationForm({ organizationId, detail, onClose }: OrganizationFormP
 
                 <div className="grid grid-cols-2 gap-4">
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground block mb-2">
+                        <label htmlFor="org-edit-slug" className="text-sm font-medium text-muted-foreground block mb-2">
                             {t('organizations.slugLabel')}
                         </label>
                         <input
+                            id="org-edit-slug"
                             type="text"
                             className={inputClass}
                             value={form.slug}
@@ -216,10 +218,11 @@ function OrganizationForm({ organizationId, detail, onClose }: OrganizationFormP
                         />
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground block mb-2">
+                        <label htmlFor="org-edit-short-name" className="text-sm font-medium text-muted-foreground block mb-2">
                             {t('organizations.shortNameLabel')}
                         </label>
                         <input
+                            id="org-edit-short-name"
                             type="text"
                             className={inputClass}
                             value={form.short_name}
@@ -229,10 +232,11 @@ function OrganizationForm({ organizationId, detail, onClose }: OrganizationFormP
                 </div>
 
                 <div>
-                    <label className="text-sm font-medium text-muted-foreground block mb-2">
+                    <label htmlFor="org-edit-about" className="text-sm font-medium text-muted-foreground block mb-2">
                         {t('organizations.aboutLabel')}
                     </label>
                     <textarea
+                        id="org-edit-about"
                         className={`${inputClass} min-h-[100px] text-base sm:text-sm`}
                         value={form.about}
                         onChange={(e) => setForm({ ...form, about: e.target.value })}
@@ -262,10 +266,11 @@ function OrganizationForm({ organizationId, detail, onClose }: OrganizationFormP
                         </label>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground block mb-2">
+                        <label htmlFor="org-edit-slots" className="text-sm font-medium text-muted-foreground block mb-2">
                             {t('organizations.slotsLabel')}
                         </label>
                         <input
+                            id="org-edit-slots"
                             type="number"
                             min={0}
                             className={inputClass}
@@ -281,10 +286,11 @@ function OrganizationForm({ organizationId, detail, onClose }: OrganizationFormP
 
                 <div className="grid grid-cols-2 gap-4">
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground block mb-2">
+                        <label htmlFor="org-edit-access-code" className="text-sm font-medium text-muted-foreground block mb-2">
                             {t('organizations.accessCodeLabel')}
                         </label>
                         <input
+                            id="org-edit-access-code"
                             type="text"
                             maxLength={7}
                             className={inputClass}
@@ -293,10 +299,11 @@ function OrganizationForm({ organizationId, detail, onClose }: OrganizationFormP
                         />
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground block mb-2">
+                        <label htmlFor="org-edit-logo" className="text-sm font-medium text-muted-foreground block mb-2">
                             {t('organizations.logoLabel')}
                         </label>
                         <input
+                            id="org-edit-logo"
                             type="text"
                             placeholder={t('organizations.logoPlaceholder')}
                             className={inputClass}

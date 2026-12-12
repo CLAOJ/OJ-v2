@@ -70,9 +70,9 @@ function GradingForm({ code, data, onSaved }: ConfigTabProps & { onSaved: () => 
 
     const fileRow = (key: 'custom_checker' | 'custom_grader' | 'custom_header', label: string) => (
         <div>
-            <label className="block text-sm font-medium mb-2">{label}</label>
+            <label htmlFor={`config-file-${key}`} className="block text-sm font-medium mb-2">{label}</label>
             {data?.[key] && <div className="text-xs text-muted-foreground mb-2">{t('currentFile')}: <code>{data[key]!.split('/').pop()}</code></div>}
-            <input type="file" accept={accept} className={fileInput}
+            <input id={`config-file-${key}`} type="file" accept={accept} className={fileInput}
                 onChange={(e) => setFiles((f) => ({ ...f, [key]: e.target.files?.[0] || null }))} />
         </div>
     );

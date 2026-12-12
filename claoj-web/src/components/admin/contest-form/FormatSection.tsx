@@ -63,10 +63,11 @@ export function FormatSection({ formData, selectedFormat, register, setValue, fo
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                    <label className="text-sm font-medium text-muted-foreground block mb-2">
+                    <label htmlFor="contest-format" className="text-sm font-medium text-muted-foreground block mb-2">
                         {t('contestForm.formatLabel')}
                     </label>
                     <select
+                        id="contest-format"
                         className="w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
                         value={selectedFormat || 'default'}
                         onChange={(e) => setValue('format_name', e.target.value)}
@@ -81,10 +82,11 @@ export function FormatSection({ formData, selectedFormat, register, setValue, fo
                 </div>
 
                 <div>
-                    <label className="text-sm font-medium text-muted-foreground block mb-2">
+                    <label htmlFor="contest-access-code" className="text-sm font-medium text-muted-foreground block mb-2">
                         {t('contestForm.accessCodeLabel')}
                     </label>
                     <input
+                        id="contest-access-code"
                         type="text"
                         className="w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
                         placeholder={t('contestForm.accessCodePlaceholder')}
@@ -94,10 +96,11 @@ export function FormatSection({ formData, selectedFormat, register, setValue, fo
             </div>
 
             <div>
-                <label className="text-sm font-medium text-muted-foreground block mb-2">
+                <label htmlFor="contest-format-config" className="text-sm font-medium text-muted-foreground block mb-2">
                     {t('contestForm.formatConfigLabel')}
                 </label>
                 <textarea
+                    id="contest-format-config"
                     rows={5}
                     className="w-full px-3 py-2 rounded-xl bg-card border font-mono text-base sm:text-sm focus:ring-2 focus:ring-primary/20 outline-none"
                     placeholder={t('contestForm.formatConfigPlaceholder')}
