@@ -2215,6 +2215,8 @@
       "manageDataTitle": "Manage data",
       "cloneTitle": "Clone problem",
       "deleteTitle": "Delete problem",
+      "deleted": "Problem deleted",
+      "deleteFailed": "Could not delete the problem",
       "cloneModalTitle": "Clone Problem",
       "cloneModalSubtitle": "Creating a copy of \"{name}\"",
       "newCodeLabel": "New Problem Code",

@@ -399,12 +399,18 @@ func AdminProblemDelete(c *gin.Context) {
 			c.JSON(http.StatusNotFound, apiUserError("problem not found"))
 			return
 		}
+		// Submissions or contests still point at it: 409, nothing changed.
+		var inUse *problem.ProblemInUseError
+		if errors.As(err, &inUse) {
+			c.JSON(http.StatusConflict, apiUserError(inUse.Error()))
+			return
+		}
 		c.JSON(http.StatusBadRequest, apiClientError(err))
 		return
 	}
 
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
-		"message": "Problem hidden (soft deleted)",
+		"message": "problem deleted",
 	})
 }
