@@ -64,8 +64,11 @@ export function WebAuthnRegistrationForm({ onSuccess, showNotice = true }: WebAu
                         </AlertDescription>
                     </Alert>
                 )}
-                <Button onClick={() => setIsRegistering(true)}>
-                    <Key className="h-4 w-4 mr-2" />
+                <Button
+                    onClick={() => setIsRegistering(true)}
+                    className="w-full sm:w-auto h-auto sm:h-9 min-h-11 sm:min-h-0 whitespace-normal"
+                >
+                    <Key className="h-4 w-4 mr-2 shrink-0" />
                     {t('registerWebauthnCredential')}
                 </Button>
             </div>
