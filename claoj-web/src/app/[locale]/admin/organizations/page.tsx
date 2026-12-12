@@ -4,8 +4,10 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { adminOrganizationApi } from '@/lib/adminApi';
+import { apiErrorMessage } from '@/lib/apiError';
 import { Badge } from '@/components/ui/Badge';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { ErrorState } from '@/components/ui/ErrorState';
 import { Link } from '@/navigation';
 import { useListParams } from '@/hooks/useListParams';
 import { useDebounce } from '@/hooks/useDebounce';
@@ -32,7 +34,7 @@ export default function AdminOrganizationsPage() {
     const { page, filters, setFilters, setPage } = useListParams(FILTER_KEYS);
     const search = useDebounce(filters.search ?? '', 300);
 
-    const { data, isLoading } = useQuery({
+    const { data, isLoading, isError, error, refetch } = useQuery({
         queryKey: ['admin-organizations', page, search],
         queryFn: async () => (await adminOrganizationApi.list(page, PAGE_SIZE, search)).data,
     });
@@ -70,7 +72,12 @@ export default function AdminOrganizationsPage() {
                 </div>
             </div>
 
-            {isLoading ? (
+            {isError ? (
+                <ErrorState
+                    message={apiErrorMessage(error, t('organizations.loadListFailed'))}
+                    onRetry={() => refetch()}
+                />
+            ) : isLoading ? (
                 <div className="space-y-4">
                     {[1, 2, 3].map(i => <Skeleton key={i} className="h-20 rounded-md" />)}
                 </div>

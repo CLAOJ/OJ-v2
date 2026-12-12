@@ -17,6 +17,7 @@ import { useConfirm } from '@/components/providers/ConfirmProvider';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { ErrorState } from '@/components/ui/ErrorState';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/Table';
 
 type ApiError = { response?: { data?: { error?: string } } };
@@ -36,7 +37,7 @@ export default function BurstFlagAdminPage() {
     const [picked, setPicked] = useState<Set<number>>(new Set());
     const [noLLM, setNoLLM] = useState(false);
 
-    const { data: flag, isLoading } = useQuery({
+    const { data: flag, isLoading, isError, error, refetch } = useQuery({
         queryKey: ['admin-burst-flag', id],
         queryFn: async () => (await adminBurstApi.detail(id)).data,
     });
@@ -75,7 +76,15 @@ export default function BurstFlagAdminPage() {
         },
     });
 
-    if (isLoading || !flag) return <Skeleton className="h-60 w-full" />;
+    if (isLoading) return <Skeleton className="h-60 w-full" />;
+    if (isError || !flag) {
+        return (
+            <ErrorState
+                message={adminErrorMessage(error, t('loadFailed'))}
+                onRetry={() => refetch()}
+            />
+        );
+    }
 
     const fmt = (iso: string) =>
         new Date(iso).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' });

@@ -78,7 +78,8 @@ export default function ProblemDataPage() {
             adminProblemDataApi.deleteTestCase(code, testCaseId),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['problem-data', code] });
-        }
+        },
+        onError: (err: unknown) => toast.error(apiErrorMessage(err, t('problemData.deleteCaseFailed'))),
     });
 
     const deleteAllMutation = useMutation({

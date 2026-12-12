@@ -50,6 +50,9 @@ export default function RedirectsAdminPage() {
     const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
     const [editing, setEditing] = useState<AdminRedirect | null>(null);
     const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
+    // One request at a time per handler: Save/Create/Delete disable while in flight.
+    const [saving, setSaving] = useState(false);
+    const [deleting, setDeleting] = useState(false);
     const [formData, setFormData] = useState<AdminRedirectCreateRequest>(emptyForm);
 
     const loadRedirects = async () => {
@@ -96,6 +99,8 @@ export default function RedirectsAdminPage() {
     };
 
     const handleCreate = async () => {
+        if (saving) return;
+        setSaving(true);
         try {
             await adminRedirectApi.create(formData);
             toast.success(t('redirects.createSuccess'));
@@ -103,11 +108,14 @@ export default function RedirectsAdminPage() {
             loadRedirects();
         } catch (error) {
             toast.error(adminErrorMessage(error, t('redirects.createError')));
+        } finally {
+            setSaving(false);
         }
     };
 
     const handleUpdate = async () => {
-        if (!editing) return;
+        if (!editing || saving) return;
+        setSaving(true);
         try {
             await adminRedirectApi.update(editing.id, formData);
             toast.success(t('redirects.updateSuccess'));
@@ -115,17 +123,25 @@ export default function RedirectsAdminPage() {
             loadRedirects();
         } catch (error) {
             toast.error(adminErrorMessage(error, t('redirects.updateError')));
+        } finally {
+            setSaving(false);
         }
     };
 
     const handleDelete = async (id: number) => {
+        if (deleting) return;
+        setDeleting(true);
         try {
             await adminRedirectApi.delete(id);
             toast.success(t('redirects.deleteSuccess'));
             setDeleteConfirmId(null);
-            loadRedirects();
+            // Removing the only row on a page would leave it empty: step back.
+            if (redirects.length === 1 && page > 1) setPage(page - 1);
+            else loadRedirects();
         } catch (error) {
             toast.error(adminErrorMessage(error, t('redirects.deleteError')));
+        } finally {
+            setDeleting(false);
         }
     };
 
@@ -273,7 +289,7 @@ export default function RedirectsAdminPage() {
                         <Button variant="outline" onClick={() => setIsCreateDialogOpen(false)}>
                             {t('common.cancel')}
                         </Button>
-                        <Button onClick={editing ? handleUpdate : handleCreate}>
+                        <Button onClick={editing ? handleUpdate : handleCreate} loading={saving} disabled={saving}>
                             {editing ? t('common.saveChanges') : t('common.create')}
                         </Button>
                     </DialogFooter>
@@ -293,6 +309,8 @@ export default function RedirectsAdminPage() {
                         <Button
                             variant="destructive"
                             onClick={() => deleteConfirmId && handleDelete(deleteConfirmId)}
+                            loading={deleting}
+                            disabled={deleting}
                         >
                             {t('common.delete')}
                         </Button>

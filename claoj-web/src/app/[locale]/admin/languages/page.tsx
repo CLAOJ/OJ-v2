@@ -57,6 +57,9 @@ export default function LanguageAdminPage() {
     const [editingLanguage, setEditingLanguage] = useState<AdminLanguage | null>(null);
     const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
     const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
+    // One request at a time per handler: Save/Create/Delete disable while in flight.
+    const [saving, setSaving] = useState(false);
+    const [deleting, setDeleting] = useState(false);
 
     // Form state
     const [formData, setFormData] = useState<AdminLanguageCreateRequest>({
@@ -161,6 +164,8 @@ export default function LanguageAdminPage() {
     };
 
     const handleCreate = async () => {
+        if (saving) return;
+        setSaving(true);
         try {
             await adminLanguageApi.create(formData);
             toast.success(t('languages.createSuccess'));
@@ -169,12 +174,15 @@ export default function LanguageAdminPage() {
         } catch (caught) {
             const error = caught as ApiError;
             toast.error(error.response?.data?.error || t('languages.createError'));
+        } finally {
+            setSaving(false);
         }
     };
 
     const handleUpdate = async () => {
-        if (!editingLanguage) return;
+        if (!editingLanguage || saving) return;
 
+        setSaving(true);
         try {
             const updateData: AdminLanguageUpdateRequest = {
                 name: formData.name,
@@ -197,18 +205,27 @@ export default function LanguageAdminPage() {
         } catch (caught) {
             const error = caught as ApiError;
             toast.error(error.response?.data?.error || t('languages.updateError'));
+        } finally {
+            setSaving(false);
         }
     };
 
     const handleDelete = async (id: number) => {
+        if (deleting) return;
+        setDeleting(true);
         try {
             await adminLanguageApi.delete(id);
             toast.success(t('languages.deleteSuccess'));
             setDeleteConfirmId(null);
-            loadLanguages();
+            // Removing the only row on a page would leave it empty: step back
+            // and let the page state refetch the previous page.
+            if (languages.length === 1 && page > 1) setPage(page - 1);
+            else loadLanguages();
         } catch (caught) {
             const error = caught as ApiError;
             toast.error(error.response?.data?.error || t('languages.deleteError'));
+        } finally {
+            setDeleting(false);
         }
     };
 
@@ -518,7 +535,7 @@ export default function LanguageAdminPage() {
                         <Button variant="outline" onClick={closeCreateDialog}>
                             {t('common.cancel')}
                         </Button>
-                        <Button onClick={handleCreate}>
+                        <Button onClick={handleCreate} loading={saving} disabled={saving}>
                             {t('common.create')}
                         </Button>
                     </DialogFooter>
@@ -542,7 +559,7 @@ export default function LanguageAdminPage() {
                         <Button variant="outline" onClick={closeEditDialog}>
                             {t('common.cancel')}
                         </Button>
-                        <Button onClick={handleUpdate}>
+                        <Button onClick={handleUpdate} loading={saving} disabled={saving}>
                             {t('common.saveChanges')}
                         </Button>
                     </DialogFooter>
@@ -565,6 +582,8 @@ export default function LanguageAdminPage() {
                         <Button
                             variant="destructive"
                             onClick={() => deleteConfirmId && handleDelete(deleteConfirmId)}
+                            loading={deleting}
+                            disabled={deleting}
                         >
                             {t('common.delete')}
                         </Button>

@@ -5,11 +5,14 @@ import { useParams, useRouter } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { adminJudgeApi, adminErrorMessage } from '@/lib/adminApi';
+import { apiErrorMessage } from '@/lib/apiError';
+import type { ApiError } from '@/lib/api';
 import { JudgeRoutingFields, JudgeRouting, judgeRoutingPayload } from '@/components/admin/JudgeRoutingFields';
 import { Link } from '@/navigation';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/Badge';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { ErrorState } from '@/components/ui/ErrorState';
 import { useConfirm } from '@/components/providers/ConfirmProvider';
 import {
     Server,
@@ -37,7 +40,7 @@ export default function AdminJudgeDetailPage() {
     const id = params.id as string;
     const queryClient = useQueryClient();
 
-    const { data: judgeResponse, isLoading } = useQuery({
+    const { data: judgeResponse, isLoading, isError, error, refetch } = useQuery({
         queryKey: ['admin-judge', id],
         queryFn: () => adminJudgeApi.detail(parseInt(id)),
     });
@@ -143,6 +146,15 @@ export default function AdminJudgeDetailPage() {
                 <Skeleton className="h-64 rounded-md" />
                 <Skeleton className="h-64 rounded-md" />
             </div>
+        );
+    }
+
+    if (isError && (error as ApiError)?.response?.status !== 404) {
+        return (
+            <ErrorState
+                message={apiErrorMessage(error, t('judgeDetail.loadFailed'))}
+                onRetry={() => refetch()}
+            />
         );
     }
 

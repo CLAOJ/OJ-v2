@@ -68,6 +68,9 @@ export default function LanguageLimitsAdminPage() {
     const [editingLimit, setEditingLimit] = useState<AdminLanguageLimit | null>(null);
     const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
     const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
+    // One request at a time per handler: Save/Create/Delete disable while in flight.
+    const [saving, setSaving] = useState(false);
+    const [deleting, setDeleting] = useState(false);
 
     const [formData, setFormData] = useState<AdminLanguageLimitCreateRequest>({
         problem_id: 0,
@@ -196,6 +199,8 @@ export default function LanguageLimitsAdminPage() {
             toast.error(t('languageLimits.selectBothError'));
             return;
         }
+        if (saving) return;
+        setSaving(true);
         try {
             // Form is in MB; storage/judge expect KB.
             await adminLanguageLimitApi.create({
@@ -208,12 +213,15 @@ export default function LanguageLimitsAdminPage() {
         } catch (caught) {
             const error = caught as ApiError;
             toast.error(error.response?.data?.error || t('languageLimits.createError'));
+        } finally {
+            setSaving(false);
         }
     };
 
     const handleUpdate = async () => {
-        if (!editingLimit) return;
+        if (!editingLimit || saving) return;
 
+        setSaving(true);
         try {
             const updateData: AdminLanguageLimitUpdateRequest = {
                 time_limit: formData.time_limit,
@@ -227,10 +235,14 @@ export default function LanguageLimitsAdminPage() {
         } catch (caught) {
             const error = caught as ApiError;
             toast.error(error.response?.data?.error || t('languageLimits.updateError'));
+        } finally {
+            setSaving(false);
         }
     };
 
     const handleDelete = async (id: number) => {
+        if (deleting) return;
+        setDeleting(true);
         try {
             await adminLanguageLimitApi.delete(id);
             toast.success(t('languageLimits.deleteSuccess'));
@@ -239,6 +251,8 @@ export default function LanguageLimitsAdminPage() {
         } catch (caught) {
             const error = caught as ApiError;
             toast.error(error.response?.data?.error || t('languageLimits.deleteError'));
+        } finally {
+            setDeleting(false);
         }
     };
 
@@ -464,7 +478,7 @@ export default function LanguageLimitsAdminPage() {
                         <Button variant="outline" onClick={() => setIsCreateDialogOpen(false)}>
                             {t('common.cancel')}
                         </Button>
-                        <Button onClick={handleCreate}>
+                        <Button onClick={handleCreate} loading={saving} disabled={saving}>
                             {t('common.create')}
                         </Button>
                     </DialogFooter>
@@ -509,7 +523,7 @@ export default function LanguageLimitsAdminPage() {
                         <Button variant="outline" onClick={() => setIsEditDialogOpen(false)}>
                             {t('common.cancel')}
                         </Button>
-                        <Button onClick={handleUpdate}>
+                        <Button onClick={handleUpdate} loading={saving} disabled={saving}>
                             {t('common.saveChanges')}
                         </Button>
                     </DialogFooter>
@@ -532,6 +546,8 @@ export default function LanguageLimitsAdminPage() {
                         <Button
                             variant="destructive"
                             onClick={() => deleteConfirmId && handleDelete(deleteConfirmId)}
+                            loading={deleting}
+                            disabled={deleting}
                         >
                             {t('common.delete')}
                         </Button>

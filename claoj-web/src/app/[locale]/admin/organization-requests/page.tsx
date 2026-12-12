@@ -3,12 +3,14 @@
 import { useQuery } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { adminOrganizationRequestApi } from '@/lib/adminApi';
+import { apiErrorMessage } from '@/lib/apiError';
 import { formatDate } from '@/lib/date';
 import { Link } from '@/navigation';
 import { adminHref } from '@/lib/adminLinks';
 import { useListParams } from '@/hooks/useListParams';
 import { useDebounce } from '@/hooks/useDebounce';
 import { PaginationBar } from '@/components/ui/PaginationBar';
+import { ErrorState } from '@/components/ui/ErrorState';
 import { Badge } from '@/components/ui/Badge';
 import {
     Table,
@@ -35,7 +37,7 @@ export default function AdminOrganizationRequestsPage() {
     const search = useDebounce(filters.search ?? '', 300);
     const state = filters.state ?? '';
 
-    const { data, isLoading } = useQuery({
+    const { data, isLoading, isError, error, refetch } = useQuery({
         queryKey: ['admin-org-requests', page, search, state],
         queryFn: async () => (await adminOrganizationRequestApi.list(page, PAGE_SIZE, { search, state })).data,
     });
@@ -89,7 +91,16 @@ export default function AdminOrganizationRequestsPage() {
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {isLoading ? (
+                        {isError ? (
+                            <TableRow>
+                                <TableCell colSpan={5} className="p-0">
+                                    <ErrorState
+                                        message={apiErrorMessage(error, t('organizationRequests.loadFailed'))}
+                                        onRetry={() => refetch()}
+                                    />
+                                </TableCell>
+                            </TableRow>
+                        ) : isLoading ? (
                             <TableRow>
                                 <TableCell colSpan={5} className="text-center py-8">{t('common.loading')}</TableCell>
                             </TableRow>

@@ -60,14 +60,16 @@ export default function AdminSubmissionPage() {
         mutationFn: (id: number) => adminSubmissionApi.rejudge(id),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['admin-submissions'] });
-        }
+        },
+        onError: (err) => toast.error(adminErrorMessage(err, t('submissions.rejudgeError'))),
     });
 
     const abortMutation = useMutation({
         mutationFn: (id: number) => adminSubmissionApi.abort(id),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['admin-submissions'] });
-        }
+        },
+        onError: (err) => toast.error(adminErrorMessage(err, t('submissions.abortError'))),
     });
 
     const deleteMutation = useMutation({

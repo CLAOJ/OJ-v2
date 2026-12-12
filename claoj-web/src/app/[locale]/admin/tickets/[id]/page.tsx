@@ -11,6 +11,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
 import { AdminTicketDetail, AdminTicketMessageUpdateRequest, AdminTicketUpdateRequest, TicketMessage } from '@/types';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { ErrorState } from '@/components/ui/ErrorState';
 import { Badge } from '@/components/ui/Badge';
 import { Link, useRouter } from '@/navigation';
 import { useParams } from 'next/navigation';
@@ -42,6 +43,8 @@ import {
 import { motion } from 'framer-motion';
 import { useDebounce } from '@/hooks/useDebounce';
 import { useSeededDraft } from '@/hooks/useSeededDraft';
+import { apiErrorMessage } from '@/lib/apiError';
+import type { ApiError } from '@/lib/api';
 
 dayjs.extend(relativeTime);
 
@@ -314,7 +317,7 @@ export default function AdminTicketDetailPage() {
     const [showDelete, setShowDelete] = useState(false);
     const [messageToDelete, setMessageToDelete] = useState<TicketMessage | null>(null);
 
-    const { data: ticket, isLoading } = useQuery({
+    const { data: ticket, isLoading, isError, error, refetch } = useQuery({
         queryKey: ['admin-ticket', id],
         queryFn: async () => (await adminTicketApi.detail(parseInt(id))).data,
     });
@@ -355,7 +358,8 @@ export default function AdminTicketDetailPage() {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['admin-ticket', id] });
-        }
+        },
+        onError: (error) => toast.error(adminErrorMessage(error, t('statusChangeFailed'))),
     });
 
     const setContributiveMutation = useMutation({
@@ -365,7 +369,8 @@ export default function AdminTicketDetailPage() {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['admin-ticket', id] });
-        }
+        },
+        onError: (error) => toast.error(adminErrorMessage(error, t('contributiveFailed'))),
     });
 
     const updateNotesMutation = useMutation({
@@ -377,7 +382,8 @@ export default function AdminTicketDetailPage() {
             // The draft now matches what the server holds: it is no longer dirty.
             notesDraft.commit(notes);
             queryClient.invalidateQueries({ queryKey: ['admin-ticket', id] });
-        }
+        },
+        onError: (error) => toast.error(adminErrorMessage(error, t('notesSaveFailed'))),
     });
 
     const deleteMessageMutation = useMutation({
@@ -399,7 +405,8 @@ export default function AdminTicketDetailPage() {
             queryClient.invalidateQueries({ queryKey: ['admin-ticket', id] });
             setShowAssignModal(false);
             setSelectedAssignees([]);
-        }
+        },
+        onError: (error) => toast.error(adminErrorMessage(error, t('assignFailed'))),
     });
 
     const deleteMutation = useMutation({
@@ -409,6 +416,7 @@ export default function AdminTicketDetailPage() {
             queryClient.invalidateQueries({ queryKey: ['admin-tickets'] });
             router.push('/admin/tickets');
         },
+        onError: (error) => toast.error(adminErrorMessage(error, t('deleteTicketError'))),
     });
 
     if (isLoading) {
@@ -418,6 +426,15 @@ export default function AdminTicketDetailPage() {
                 <Skeleton className="h-64 rounded-md" />
                 <Skeleton className="h-96 rounded-md" />
             </div>
+        );
+    }
+
+    if (isError && (error as ApiError)?.response?.status !== 404) {
+        return (
+            <ErrorState
+                message={apiErrorMessage(error, t('loadFailed'))}
+                onRetry={() => refetch()}
+            />
         );
     }
 

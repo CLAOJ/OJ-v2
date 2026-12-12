@@ -12,6 +12,7 @@ import { useAuth } from '@/components/providers/AuthProvider';
 import { hasPerm } from '@/lib/permissions';
 import { EntityPicker, EntityOption } from '@/components/admin/EntityPicker';
 import { PaginationBar } from '@/components/ui/PaginationBar';
+import { ErrorState } from '@/components/ui/ErrorState';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -82,7 +83,7 @@ export default function AdminClassesPage() {
     const [memberOptions, setMemberOptions] = useState<EntityOption[]>([]);
     const [saving, setSaving] = useState(false);
 
-    const { data, isLoading, refetch } = useQuery({
+    const { data, isLoading, isError, error, refetch } = useQuery({
         queryKey: ['admin-classes', page, search],
         queryFn: async () => (await adminClassApi.list(page, PAGE_SIZE, search)).data,
     });
@@ -205,7 +206,16 @@ export default function AdminClassesPage() {
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {isLoading ? (
+                        {isError ? (
+                            <TableRow>
+                                <TableCell colSpan={7} className="p-0">
+                                    <ErrorState
+                                        message={apiErrorMessage(error, t('classes.loadFailed'))}
+                                        onRetry={() => refetch()}
+                                    />
+                                </TableCell>
+                            </TableRow>
+                        ) : isLoading ? (
                             <TableRow>
                                 <TableCell colSpan={7} className="text-center py-8">{t('common.loading')}</TableCell>
                             </TableRow>

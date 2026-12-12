@@ -42,6 +42,9 @@ export default function AdminCommentLocksPage() {
     const [editing, setEditing] = useState<{ id: number; page: string } | null>(null);
     const [deletingId, setDeletingId] = useState<number | null>(null);
     const [formPage, setFormPage] = useState('');
+    // One request at a time per handler: Save/Create/Delete disable while in flight.
+    const [saving, setSaving] = useState(false);
+    const [deleting, setDeleting] = useState(false);
 
     const { data, isLoading, refetch } = useQuery({
         queryKey: ['admin-comment-locks', page, search],
@@ -56,6 +59,8 @@ export default function AdminCommentLocksPage() {
     };
 
     const handleCreate = async () => {
+        if (saving) return;
+        setSaving(true);
         try {
             await adminCommentLockApi.create(formPage.trim());
             toast.success(t('commentLocks.createSuccess'));
@@ -63,11 +68,14 @@ export default function AdminCommentLocksPage() {
             refetch();
         } catch (error) {
             toast.error(apiErrorMessage(error, t('commentLocks.createError')));
+        } finally {
+            setSaving(false);
         }
     };
 
     const handleUpdate = async () => {
-        if (!editing) return;
+        if (!editing || saving) return;
+        setSaving(true);
         try {
             await adminCommentLockApi.update(editing.id, formPage.trim());
             toast.success(t('commentLocks.updateSuccess'));
@@ -75,10 +83,14 @@ export default function AdminCommentLocksPage() {
             refetch();
         } catch (error) {
             toast.error(apiErrorMessage(error, t('commentLocks.updateError')));
+        } finally {
+            setSaving(false);
         }
     };
 
     const handleDelete = async (id: number) => {
+        if (deleting) return;
+        setDeleting(true);
         try {
             await adminCommentLockApi.delete(id);
             toast.success(t('commentLocks.deleteSuccess'));
@@ -86,6 +98,8 @@ export default function AdminCommentLocksPage() {
             refetch();
         } catch (error) {
             toast.error(apiErrorMessage(error, t('commentLocks.deleteError')));
+        } finally {
+            setDeleting(false);
         }
     };
 
@@ -192,7 +206,7 @@ export default function AdminCommentLocksPage() {
                         <Button variant="outline" onClick={() => setIsCreateOpen(false)}>
                             {t('common.cancel')}
                         </Button>
-                        <Button onClick={handleCreate}>{t('common.create')}</Button>
+                        <Button onClick={handleCreate} loading={saving} disabled={saving}>{t('common.create')}</Button>
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
@@ -217,7 +231,7 @@ export default function AdminCommentLocksPage() {
                         <Button variant="outline" onClick={() => setEditing(null)}>
                             {t('common.cancel')}
                         </Button>
-                        <Button onClick={handleUpdate}>{t('common.saveChanges')}</Button>
+                        <Button onClick={handleUpdate} loading={saving} disabled={saving}>{t('common.saveChanges')}</Button>
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
@@ -232,7 +246,7 @@ export default function AdminCommentLocksPage() {
                         <Button variant="outline" onClick={() => setDeletingId(null)}>
                             {t('common.cancel')}
                         </Button>
-                        <Button variant="destructive" onClick={() => deletingId && handleDelete(deletingId)}>
+                        <Button variant="destructive" onClick={() => deletingId && handleDelete(deletingId)} loading={deleting} disabled={deleting}>
                             {t('common.delete')}
                         </Button>
                     </DialogFooter>

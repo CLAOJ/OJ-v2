@@ -3,7 +3,8 @@
 import { useRouter } from 'next/navigation';
 import { useMutation } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
-import { adminContestApi } from '@/lib/adminApi';
+import { toast } from 'sonner';
+import { adminContestApi, adminErrorMessage } from '@/lib/adminApi';
 import { contestFormToCreate } from '@/lib/adminForms';
 import { type ContestFormData } from '@/components/admin/ContestForm';
 import ContestForm from '@/components/admin/ContestForm';
@@ -20,7 +21,8 @@ export default function CreateContestPage() {
             if (response.data.contest?.key) {
                 router.push(`/admin/contests`);
             }
-        }
+        },
+        onError: (error) => toast.error(adminErrorMessage(error, t('contests.createFailed'))),
     });
 
     const handleSubmit = async (data: ContestFormData) => {

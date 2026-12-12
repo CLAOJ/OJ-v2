@@ -12,13 +12,14 @@ import { CloneProblemButton } from '@/components/admin/CloneProblemModal';
 import { Code2, ArrowLeft, Database, MessageSquare, BookOpen, SlidersHorizontal, Languages } from 'lucide-react';
 import { Link } from '@/navigation';
 import { apiErrorMessage } from '@/lib/api';
+import { ErrorState } from '@/components/ui/ErrorState';
 
 export default function EditProblemPage() {
     const t = useTranslations('Admin');
     const params = useParams();
     const code = params.code as string;
 
-    const { data: problemData, isLoading: isLoadingProblem } = useQuery({
+    const { data: problemData, isLoading: isLoadingProblem, isError: problemError, error: problemErrorObj, refetch: refetchProblem } = useQuery({
         queryKey: ['admin-problem-detail', code],
         queryFn: async () => {
             const res = await adminProblemApi.detail(code);
@@ -58,11 +59,20 @@ export default function EditProblemPage() {
         await updateMutation.mutateAsync({ code, data });
     };
 
-    if (isLoadingProblem || !problemData) {
+    if (isLoadingProblem) {
         return (
             <div className="flex items-center justify-center py-12">
                 <div className="text-muted-foreground">{t('problems.loadingProblem')}</div>
             </div>
+        );
+    }
+
+    if (problemError || !problemData) {
+        return (
+            <ErrorState
+                message={apiErrorMessage(problemErrorObj, t('problems.loadFailed'))}
+                onRetry={() => refetchProblem()}
+            />
         );
     }
 

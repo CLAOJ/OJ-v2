@@ -15,6 +15,7 @@ import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import dayjs from 'dayjs';
 import { apiErrorMessage } from '@/lib/api';
+import { ErrorState } from '@/components/ui/ErrorState';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { searchPublicOrganizations, searchPublicUsers } from '@/lib/publicSearch';
 
@@ -27,7 +28,7 @@ export default function EditContestPage() {
     const { user } = useAuth();
     const isStaff = !!(user?.is_staff || user?.is_admin);
 
-    const { data: contestData, isLoading: isLoadingContest } = useQuery({
+    const { data: contestData, isLoading: isLoadingContest, isError: contestError, error: contestErrorObj, refetch: refetchContest } = useQuery({
         queryKey: ['admin-contest-detail', key],
         queryFn: async () => {
             const res = await adminContestApi.detail(key);
@@ -96,11 +97,20 @@ export default function EditContestPage() {
     const isLocked = contestData?.locked_after != null;
     const lockedAfter = contestData?.locked_after ? new Date(contestData.locked_after) : null;
 
-    if (isLoadingContest || !contestData) {
+    if (isLoadingContest) {
         return (
             <div className="flex items-center justify-center py-12">
                 <div className="text-muted-foreground">{t('contests.loadingContest')}</div>
             </div>
+        );
+    }
+
+    if (contestError || !contestData) {
+        return (
+            <ErrorState
+                message={apiErrorMessage(contestErrorObj, t('contests.loadFailed'))}
+                onRetry={() => refetchContest()}
+            />
         );
     }
 

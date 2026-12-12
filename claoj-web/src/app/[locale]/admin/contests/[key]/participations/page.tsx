@@ -9,6 +9,7 @@ import { RankingResponse } from '@/types';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { ErrorState } from '@/components/ui/ErrorState';
 import { Link } from '@/navigation';
 import { useConfirm } from '@/components/providers/ConfirmProvider';
 import { adminHref } from '@/lib/adminLinks';
@@ -22,6 +23,7 @@ import {
 } from 'lucide-react';
 import { cn, formatPts } from '@/lib/utils';
 import type { ApiError } from '@/lib/api';
+import { apiErrorMessage } from '@/lib/apiError';
 
 export default function ContestParticipationsPage() {
     const t = useTranslations('Admin');
@@ -30,7 +32,7 @@ export default function ContestParticipationsPage() {
     const key = params.key as string;
     const queryClient = useQueryClient();
 
-    const { data: ranking, isLoading } = useQuery({
+    const { data: ranking, isLoading, isError, error, refetch } = useQuery({
         queryKey: ['contest-ranking', key],
         queryFn: async () => {
             const res = await api.get<RankingResponse>(`/contest/${key}/ranking`);
@@ -82,7 +84,12 @@ export default function ContestParticipationsPage() {
                 </div>
             </div>
 
-            {isLoading ? (
+            {isError ? (
+                <ErrorState
+                    message={apiErrorMessage(error, t('contests.participationsLoadFailed'))}
+                    onRetry={() => refetch()}
+                />
+            ) : isLoading ? (
                 <div className="space-y-4">
                     {[1, 2, 3, 4, 5].map((i) => (
                         <Skeleton key={i} className="h-16 rounded-xl" />

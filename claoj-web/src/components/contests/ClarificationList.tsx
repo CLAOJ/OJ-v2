@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import api from '@/lib/api';
+import { apiErrorMessage } from '@/lib/apiError';
+import { toast } from 'sonner';
 import { Badge } from '@/components/ui/Badge';
 import { MessageSquare, MessageSquarePlus, ChevronDown, ChevronUp, Send, Loader2 } from 'lucide-react';
 import dayjs from 'dayjs';
@@ -70,7 +72,8 @@ export function ContestClarificationList({ contestKey, canCreate, isAdmin, onCla
             setShowCreateForm(false);
             setNewQuestion('');
             onClarificationCreated?.();
-        }
+        },
+        onError: (error) => toast.error(apiErrorMessage(error, t('clarification_create_failed'))),
     });
 
     const answerMutation = useMutation({
@@ -84,7 +87,8 @@ export function ContestClarificationList({ contestKey, canCreate, isAdmin, onCla
             queryClient.invalidateQueries({ queryKey: ['contest-clarifications', contestKey] });
             // Only the answered clarification loses its draft.
             setDrafts(prev => ({ ...prev, [variables.id]: emptyDraft }));
-        }
+        },
+        onError: (error) => toast.error(apiErrorMessage(error, t('clarification_answer_failed'))),
     });
 
     const handleCreate = () => {

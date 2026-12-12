@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import api, { type ApiError } from '@/lib/api';
 import { useNameStyles, type NameStyle, type NameStylesData } from '@/components/providers/NameStyles';
 import { Button } from '@/components/ui/Button';
+import { ErrorState } from '@/components/ui/ErrorState';
 import { Input } from '@/components/ui/Input';
 import { Plus, Save, Trash2 } from 'lucide-react';
 
@@ -18,7 +19,15 @@ const blank: Row = { rank: '', color: '', bold: false, strike: false, italic: fa
 // ranks.scss). Rank keys are judge_profile.display_rank values.
 export default function NameStylesAdminPage() {
     const t = useTranslations('Admin.nameStyles');
-    const { data } = useNameStyles();
+    const { data, isError, error, refetch } = useNameStyles();
+    if (isError) {
+        return (
+            <ErrorState
+                message={(error as ApiError)?.response?.data?.error || t('loadFailed')}
+                onRetry={() => refetch()}
+            />
+        );
+    }
     if (!data) return <p className="text-sm text-muted-foreground">{t('loading')}</p>;
     return <NameStylesEditor data={data} />;
 }

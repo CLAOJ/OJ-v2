@@ -7,7 +7,8 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { adminContestApi } from '@/lib/adminApi';
+import { toast } from 'sonner';
+import { adminContestApi, adminErrorMessage } from '@/lib/adminApi';
 import { Badge } from '@/components/ui/Badge';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Link } from '@/navigation';
@@ -66,7 +67,8 @@ export default function AdminContestPage() {
         onSuccess: () => {
             setDeleteTarget(null);
             queryClient.invalidateQueries({ queryKey: ['admin-contests'] });
-        }
+        },
+        onError: (error) => toast.error(adminErrorMessage(error, t('contests.deleteFailed'))),
     });
 
     const contests = data?.data || [];

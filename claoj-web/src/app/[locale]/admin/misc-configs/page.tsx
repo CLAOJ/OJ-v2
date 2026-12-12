@@ -42,6 +42,9 @@ export default function MiscConfigsAdminPage() {
     const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
     const [editingConfig, setEditingConfig] = useState<AdminMiscConfig | null>(null);
     const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
+    // One request at a time per handler: Save/Create/Delete disable while in flight.
+    const [saving, setSaving] = useState(false);
+    const [deleting, setDeleting] = useState(false);
 
     const [formData, setFormData] = useState<FormData>({
         key: '',
@@ -107,6 +110,8 @@ export default function MiscConfigsAdminPage() {
     };
 
     const handleCreate = async () => {
+        if (saving) return;
+        setSaving(true);
         try {
             await adminMiscConfigApi.create(formData);
             toast.success(t('miscConfigs.createSuccess'));
@@ -115,12 +120,15 @@ export default function MiscConfigsAdminPage() {
         } catch (caught) {
             const error = caught as ApiError;
             toast.error(error.response?.data?.error || t('miscConfigs.createError'));
+        } finally {
+            setSaving(false);
         }
     };
 
     const handleUpdate = async () => {
-        if (!editingConfig) return;
+        if (!editingConfig || saving) return;
 
+        setSaving(true);
         try {
             const updateData: AdminMiscConfigUpdateRequest = {
                 value: formData.value || '',
@@ -132,10 +140,14 @@ export default function MiscConfigsAdminPage() {
         } catch (caught) {
             const error = caught as ApiError;
             toast.error(error.response?.data?.error || t('miscConfigs.updateError'));
+        } finally {
+            setSaving(false);
         }
     };
 
     const handleDelete = async (id: number) => {
+        if (deleting) return;
+        setDeleting(true);
         try {
             await adminMiscConfigApi.delete(id);
             toast.success(t('miscConfigs.deleteSuccess'));
@@ -144,6 +156,8 @@ export default function MiscConfigsAdminPage() {
         } catch (caught) {
             const error = caught as ApiError;
             toast.error(error.response?.data?.error || t('miscConfigs.deleteError'));
+        } finally {
+            setDeleting(false);
         }
     };
 
@@ -302,7 +316,7 @@ export default function MiscConfigsAdminPage() {
                         <Button variant="outline" onClick={closeFormDialog}>
                             {t('common.cancel')}
                         </Button>
-                        <Button onClick={editingConfig ? handleUpdate : handleCreate}>
+                        <Button onClick={editingConfig ? handleUpdate : handleCreate} loading={saving} disabled={saving}>
                             {editingConfig ? t('common.saveChanges') : t('common.create')}
                         </Button>
                     </DialogFooter>
@@ -325,6 +339,8 @@ export default function MiscConfigsAdminPage() {
                         <Button
                             variant="destructive"
                             onClick={() => deleteConfirmId !== null && handleDelete(deleteConfirmId)}
+                            loading={deleting}
+                            disabled={deleting}
                         >
                             {t('common.delete')}
                         </Button>

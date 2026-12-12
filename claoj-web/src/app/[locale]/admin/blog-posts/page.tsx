@@ -74,6 +74,9 @@ export default function BlogPostAdminPage() {
     const [editingPost, setEditingPost] = useState<AdminBlogPost | null>(null);
     const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
     const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
+    // One request at a time per handler: Save/Create/Delete disable while in flight.
+    const [saving, setSaving] = useState(false);
+    const [deleting, setDeleting] = useState(false);
     const [authorOptions, setAuthorOptions] = useState<EntityOption[]>([]);
     const [organizations, setOrganizations] = useState<AdminOrganization[]>([]);
     // The post's current org may not be in the first 100, so keep it aside.
@@ -156,6 +159,8 @@ export default function BlogPostAdminPage() {
     };
 
     const handleCreate = async () => {
+        if (saving) return;
+        setSaving(true);
         try {
             await adminBlogPostApi.create(formData);
             toast.success(t('blogPosts.createSuccess'));
@@ -164,12 +169,15 @@ export default function BlogPostAdminPage() {
         } catch (caught) {
             const error = caught as ApiError;
             toast.error(error.response?.data?.error || t('blogPosts.createError'));
+        } finally {
+            setSaving(false);
         }
     };
 
     const handleUpdate = async () => {
-        if (!editingPost) return;
+        if (!editingPost || saving) return;
 
+        setSaving(true);
         try {
             const updateData: AdminBlogPostUpdateRequest = {
                 title: formData.title,
@@ -191,10 +199,14 @@ export default function BlogPostAdminPage() {
         } catch (caught) {
             const error = caught as ApiError;
             toast.error(error.response?.data?.error || t('blogPosts.updateError'));
+        } finally {
+            setSaving(false);
         }
     };
 
     const handleDelete = async (id: number) => {
+        if (deleting) return;
+        setDeleting(true);
         try {
             await adminBlogPostApi.delete(id);
             toast.success(t('blogPosts.deleteSuccess'));
@@ -203,6 +215,8 @@ export default function BlogPostAdminPage() {
         } catch (caught) {
             const error = caught as ApiError;
             toast.error(error.response?.data?.error || t('blogPosts.deleteError'));
+        } finally {
+            setDeleting(false);
         }
     };
 
@@ -573,7 +587,7 @@ export default function BlogPostAdminPage() {
                         }}>
                             {t('common.cancel')}
                         </Button>
-                        <Button onClick={editingPost ? handleUpdate : handleCreate}>
+                        <Button onClick={editingPost ? handleUpdate : handleCreate} loading={saving} disabled={saving}>
                             {editingPost ? t('common.saveChanges') : t('common.create')}
                         </Button>
                     </DialogFooter>
@@ -596,6 +610,8 @@ export default function BlogPostAdminPage() {
                         <Button
                             variant="destructive"
                             onClick={() => deleteConfirmId && handleDelete(deleteConfirmId)}
+                            loading={deleting}
+                            disabled={deleting}
                         >
                             {t('common.delete')}
                         </Button>

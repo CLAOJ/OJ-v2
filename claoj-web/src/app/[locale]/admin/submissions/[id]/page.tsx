@@ -5,6 +5,8 @@ import { useParams, useRouter } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { adminLanguageApi, adminSubmissionApi, adminErrorMessage } from '@/lib/adminApi';
+import { apiErrorMessage } from '@/lib/apiError';
+import type { ApiError } from '@/lib/api';
 import { Link } from '@/navigation';
 import { adminHref } from '@/lib/adminLinks';
 import { useAuth } from '@/components/providers/AuthProvider';
@@ -18,6 +20,7 @@ import { formatDate } from '@/lib/date';
 import { hasPerm } from '@/lib/permissions';
 import { Badge } from '@/components/ui/Badge';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { ErrorState } from '@/components/ui/ErrorState';
 import { toast } from 'sonner';
 import { getStatusVariant, formatPts } from '@/lib/utils';
 import { VERDICT_CODES } from '@/lib/submissionStatus';
@@ -48,7 +51,7 @@ export default function AdminSubmissionDetailPage() {
     const canLock = hasPerm(user, 'judge.lock_submission');
     const canArchive = hasPerm(user, 'judge.archive_submission');
 
-    const { data: sub, isLoading } = useQuery({
+    const { data: sub, isLoading, isError, error, refetch } = useQuery({
         queryKey: ['admin-submission', id],
         queryFn: async () => (await adminSubmissionApi.detail(id)).data,
         enabled: Number.isFinite(id),
@@ -85,6 +88,15 @@ export default function AdminSubmissionDetailPage() {
                 <Skeleton className="h-64 rounded-md" />
                 <Skeleton className="h-96 rounded-md" />
             </div>
+        );
+    }
+
+    if (isError && (error as ApiError)?.response?.status !== 404) {
+        return (
+            <ErrorState
+                message={apiErrorMessage(error, t('submissionDetail.loadFailed'))}
+                onRetry={() => refetch()}
+            />
         );
     }
 

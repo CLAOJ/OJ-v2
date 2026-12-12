@@ -51,6 +51,9 @@ export default function ProblemTaxonomyAdminPage() {
     const [editingGroupProblemCount, setEditingGroupProblemCount] = useState<number | null>(null);
     const [isEditGroupDialogOpen, setIsEditGroupDialogOpen] = useState(false);
     const [deleteGroupConfirmId, setDeleteGroupConfirmId] = useState<number | null>(null);
+    // One request at a time per handler: Save/Create/Delete disable while in flight.
+    const [groupSaving, setGroupSaving] = useState(false);
+    const [groupDeleting, setGroupDeleting] = useState(false);
     const [groupFormData, setGroupFormData] = useState<AdminProblemGroupCreateRequest>({
         name: '',
         full_name: '',
@@ -67,6 +70,8 @@ export default function ProblemTaxonomyAdminPage() {
     const [typeProblemOptions, setTypeProblemOptions] = useState<EntityOption[]>([]);
     const [isEditTypeDialogOpen, setIsEditTypeDialogOpen] = useState(false);
     const [deleteTypeConfirmId, setDeleteTypeConfirmId] = useState<number | null>(null);
+    const [typeSaving, setTypeSaving] = useState(false);
+    const [typeDeleting, setTypeDeleting] = useState(false);
     const [typeFormData, setTypeFormData] = useState<AdminProblemTypeCreateRequest>({
         name: '',
         full_name: '',
@@ -154,6 +159,8 @@ export default function ProblemTaxonomyAdminPage() {
     };
 
     const handleCreateGroup = async () => {
+        if (groupSaving) return;
+        setGroupSaving(true);
         try {
             await adminProblemGroupApi.create(groupFormData);
             toast.success(t('taxonomy.groupCreated'));
@@ -162,11 +169,14 @@ export default function ProblemTaxonomyAdminPage() {
         } catch (caught) {
             const error = caught as ApiError;
             toast.error(error.response?.data?.error || t('taxonomy.groupCreateFailed'));
+        } finally {
+            setGroupSaving(false);
         }
     };
 
     const handleUpdateGroup = async () => {
-        if (!editingGroup) return;
+        if (!editingGroup || groupSaving) return;
+        setGroupSaving(true);
         try {
             await adminProblemGroupApi.update(editingGroup.id, { full_name: groupFormData.full_name });
             toast.success(t('taxonomy.groupUpdated'));
@@ -175,10 +185,14 @@ export default function ProblemTaxonomyAdminPage() {
         } catch (caught) {
             const error = caught as ApiError;
             toast.error(error.response?.data?.error || t('taxonomy.groupUpdateFailed'));
+        } finally {
+            setGroupSaving(false);
         }
     };
 
     const handleDeleteGroup = async (id: number) => {
+        if (groupDeleting) return;
+        setGroupDeleting(true);
         try {
             await adminProblemGroupApi.delete(id);
             toast.success(t('taxonomy.groupDeleted'));
@@ -187,6 +201,8 @@ export default function ProblemTaxonomyAdminPage() {
         } catch (caught) {
             const error = caught as ApiError;
             toast.error(error.response?.data?.error || t('taxonomy.groupDeleteFailed'));
+        } finally {
+            setGroupDeleting(false);
         }
     };
 
@@ -216,6 +232,8 @@ export default function ProblemTaxonomyAdminPage() {
     };
 
     const handleCreateType = async () => {
+        if (typeSaving) return;
+        setTypeSaving(true);
         try {
             await adminProblemTypeApi.create(typeFormData);
             toast.success(t('taxonomy.typeCreated'));
@@ -224,11 +242,14 @@ export default function ProblemTaxonomyAdminPage() {
         } catch (caught) {
             const error = caught as ApiError;
             toast.error(error.response?.data?.error || t('taxonomy.typeCreateFailed'));
+        } finally {
+            setTypeSaving(false);
         }
     };
 
     const handleUpdateType = async () => {
-        if (!editingType) return;
+        if (!editingType || typeSaving) return;
+        setTypeSaving(true);
         try {
             await adminProblemTypeApi.update(editingType.id, {
                 full_name: typeFormData.full_name,
@@ -240,10 +261,14 @@ export default function ProblemTaxonomyAdminPage() {
         } catch (caught) {
             const error = caught as ApiError;
             toast.error(error.response?.data?.error || t('taxonomy.typeUpdateFailed'));
+        } finally {
+            setTypeSaving(false);
         }
     };
 
     const handleDeleteType = async (id: number) => {
+        if (typeDeleting) return;
+        setTypeDeleting(true);
         try {
             await adminProblemTypeApi.delete(id);
             toast.success(t('taxonomy.typeDeleted'));
@@ -252,6 +277,8 @@ export default function ProblemTaxonomyAdminPage() {
         } catch (caught) {
             const error = caught as ApiError;
             toast.error(error.response?.data?.error || t('taxonomy.typeDeleteFailed'));
+        } finally {
+            setTypeDeleting(false);
         }
     };
 
@@ -560,7 +587,7 @@ export default function ProblemTaxonomyAdminPage() {
                         }}>
                             {t('common.cancel')}
                         </Button>
-                        <Button onClick={editingGroup ? handleUpdateGroup : handleCreateGroup}>
+                        <Button onClick={editingGroup ? handleUpdateGroup : handleCreateGroup} loading={groupSaving} disabled={groupSaving}>
                             {editingGroup ? t('common.saveChanges') : t('common.create')}
                         </Button>
                     </DialogFooter>
@@ -618,7 +645,7 @@ export default function ProblemTaxonomyAdminPage() {
                         }}>
                             {t('common.cancel')}
                         </Button>
-                        <Button onClick={editingType ? handleUpdateType : handleCreateType}>
+                        <Button onClick={editingType ? handleUpdateType : handleCreateType} loading={typeSaving} disabled={typeSaving}>
                             {editingType ? t('common.saveChanges') : t('common.create')}
                         </Button>
                     </DialogFooter>
@@ -641,6 +668,8 @@ export default function ProblemTaxonomyAdminPage() {
                         <Button
                             variant="destructive"
                             onClick={() => deleteGroupConfirmId && handleDeleteGroup(deleteGroupConfirmId)}
+                            loading={groupDeleting}
+                            disabled={groupDeleting}
                         >
                             {t('common.delete')}
                         </Button>
@@ -663,6 +692,8 @@ export default function ProblemTaxonomyAdminPage() {
                         <Button
                             variant="destructive"
                             onClick={() => deleteTypeConfirmId && handleDeleteType(deleteTypeConfirmId)}
+                            loading={typeDeleting}
+                            disabled={typeDeleting}
                         >
                             {t('common.delete')}
                         </Button>

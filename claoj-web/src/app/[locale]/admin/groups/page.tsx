@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Label } from '@/components/ui/Label';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { ErrorState } from '@/components/ui/ErrorState';
 import {
     Dialog,
     DialogContent,
@@ -22,7 +23,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { useDebounce } from '@/hooks/useDebounce';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { cn } from '@/lib/utils';
-import { Shield, Plus, Edit, Trash2, Users, Key, X, UserPlus, AlertCircle } from 'lucide-react';
+import { Shield, Plus, Edit, Trash2, Users, Key, X, UserPlus } from 'lucide-react';
 import { apiErrorMessage } from '@/lib/api';
 
 type Translate = (key: string, values?: Record<string, string | number>) => string;
@@ -46,12 +47,12 @@ export default function AdminGroupsPage() {
     const [modalMode, setModalMode] = useState<'create' | 'edit' | null>(null);
     const [deleteTarget, setDeleteTarget] = useState<Group | null>(null);
 
-    const { data: groupsData, isLoading: groupsLoading, isError: groupsError } = useQuery({
+    const { data: groupsData, isLoading: groupsLoading, isError: groupsError, refetch: refetchGroups } = useQuery({
         queryKey: ['admin-groups'],
         queryFn: async () => (await adminGroupsApi.list()).data,
     });
 
-    const { data: permissionsData, isError: permissionsError } = useQuery({
+    const { data: permissionsData, isError: permissionsError, refetch: refetchPermissions } = useQuery({
         queryKey: ['admin-permissions'],
         queryFn: async () => (await adminGroupsApi.permissions()).data,
     });
@@ -140,10 +141,13 @@ export default function AdminGroupsPage() {
 
             {/* Error State */}
             {(groupsError || permissionsError) && (
-                <div className="flex items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">
-                    <AlertCircle size={18} />
-                    {t('loadFailed')}
-                </div>
+                <ErrorState
+                    message={t('loadFailed')}
+                    onRetry={() => {
+                        if (groupsError) refetchGroups();
+                        if (permissionsError) refetchPermissions();
+                    }}
+                />
             )}
 
             {/* Groups Grid */}
