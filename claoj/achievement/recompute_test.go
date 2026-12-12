@@ -103,8 +103,8 @@ func TestRecheckFirstSolvers_MovesPioneer(t *testing.T) {
 	problem := mkProblem(t, database, true, false, 50, 100)
 	first := mkUser(t, database, false, false)
 	second := mkUser(t, database, false, false)
-	firstAC := addResult(t, database, first.ID, problem.ID, "AC", time.Now().Add(-time.Hour))
-	addResult(t, database, second.ID, problem.ID, "AC", time.Now())
+	firstAC := addResult(t, database, first.ID, problem.ID, "AC", daytime.Add(-time.Hour))
+	addResult(t, database, second.ID, problem.ID, "AC", daytime)
 
 	require.NoError(t, Check(database, first.ID, EventAC{ProfileID: first.ID, ProblemID: problem.ID}, false))
 	require.True(t, unlocked(t, database, first.ID, "pioneer"))

@@ -104,8 +104,8 @@ func TestCheck_NotifiesOnRaiseOnly(t *testing.T) {
 	profile := mkUser(t, database, false, false)
 	problem := mkProblem(t, database, true, false, 50, 100)
 	early := mkUser(t, database, false, false)
-	addResult(t, database, early.ID, problem.ID, "AC", time.Now().Add(-time.Hour))
-	ac := addResult(t, database, profile.ID, problem.ID, "AC", time.Now())
+	addResult(t, database, early.ID, problem.ID, "AC", daytime.Add(-time.Hour))
+	ac := addResult(t, database, profile.ID, problem.ID, "AC", daytime)
 
 	require.NoError(t, Check(database, profile.ID, EventAC{ProfileID: profile.ID, ProblemID: ac.ProblemID}, true))
 	var n int64
@@ -119,7 +119,7 @@ func TestCheck_NotifiesOnRaiseOnly(t *testing.T) {
 	require.Equal(t, int64(1), n, "a second check at the same level notifies nothing")
 
 	quiet := mkUser(t, database, false, false)
-	addResult(t, database, quiet.ID, problem.ID, "AC", time.Now())
+	addResult(t, database, quiet.ID, problem.ID, "AC", daytime)
 	require.NoError(t, Check(database, quiet.ID, EventAC{ProfileID: quiet.ID, ProblemID: problem.ID}, false))
 	var quietN int64
 	require.NoError(t, database.Model(&models.Notification{}).
@@ -148,3 +148,7 @@ func TestCheck_NeverLowers(t *testing.T) {
 		First(&ua).Error)
 	require.Equal(t, 1, ua.Level, "a rejudge never lowers a stored level")
 }
+
+// daytime is a fixed 19:00 ICT timestamp: time.Now() between 02:00 and 03:59
+// ICT also unlocks night_owl and adds a notification the tests don't expect.
+var daytime = time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC)
