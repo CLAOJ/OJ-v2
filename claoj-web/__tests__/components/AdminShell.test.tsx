@@ -71,8 +71,15 @@ describe('AdminLayout drawer (phones)', () => {
         expect(dialog).toHaveAccessibleName('Admin menu');
         expect(document.body.style.overflow).toBe('hidden');
 
-        // Focus moves into the drawer once the DOM has settled.
-        await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+        // Focus moves into the drawer once the DOM has settled: the first stop is
+        // the first nav link inside the panel, not the backdrop.
+        await waitFor(() => expect(document.activeElement).toBe(dialog.querySelector('a')));
+        expect(document.getElementById('admin-drawer')!.contains(document.activeElement)).toBe(true);
+
+        // Shift+Tab from the first link wraps to the last one, not onto the backdrop.
+        await userEvent.keyboard('{Shift>}{Tab}{/Shift}');
+        const links = [...document.getElementById('admin-drawer')!.querySelectorAll('a')];
+        expect(document.activeElement).toBe(links[links.length - 1]);
 
         await userEvent.keyboard('{Escape}');
 

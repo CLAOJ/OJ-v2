@@ -254,12 +254,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                     aria-modal="true"
                     aria-label={t('layout.drawerTitle')}
                 >
-                    <button
-                        // Pointer-only: the keyboard paths are Escape and the toggle
-                        // button. tabIndex -1 also keeps the trap's first stop on the
-                        // nav links instead of the backdrop.
-                        tabIndex={-1}
-                        aria-label={t('layout.closeMenu')}
+                    {/* Pointer-only backdrop, like the navbar drawer: a plain node keeps it
+                        out of the trap's focusable set, so the first focus stop is the
+                        first nav link. The keyboard paths are Escape and the toggle. */}
+                    <div
+                        aria-hidden="true"
                         className="absolute inset-0 bg-black/40"
                         onClick={() => setDrawerOpen(false)}
                     />
