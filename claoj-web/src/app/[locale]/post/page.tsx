@@ -59,11 +59,11 @@ export default function BlogListPage() {
     });
 
     return (
-        <div className="max-w-7xl mx-auto space-y-12 pb-20 mt-4">
+        <div className="max-w-7xl mx-auto space-y-6 md:space-y-12 pb-20 lg:mt-4">
             <header className="space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-4">
-                    <h1 className="text-5xl md:text-6xl font-semibold tracking-tighter flex items-center gap-6">
-                        <Newspaper className="text-primary" size={60} />
+                    <h1 className="text-2xl md:text-6xl font-semibold tracking-tight md:tracking-tighter flex items-center gap-2.5 md:gap-6">
+                        <Newspaper className="text-primary size-8 md:size-[60px]" />
                         {t('title')}
                     </h1>
                     {user && (
@@ -76,12 +76,12 @@ export default function BlogListPage() {
                         </Link>
                     )}
                 </div>
-                <p className="text-xl text-muted-foreground font-semibold opacity-80 max-w-2xl">
+                <p className="text-sm md:text-xl text-muted-foreground font-semibold opacity-80 max-w-2xl">
                     {t('subtitle')}
                 </p>
             </header>
 
-            <div className="flex flex-col lg:flex-row gap-12">
+            <div className="flex flex-col lg:flex-row gap-8 lg:gap-12">
                 {/* Main Content: Blog Posts */}
                 <div className="flex-grow space-y-10 min-w-0">
                     {isBlogsLoading ? (
@@ -110,8 +110,8 @@ export default function BlogListPage() {
                                     </div>
                                 )}
 
-                                <div className="space-y-4">
-                                    <div className="flex items-center gap-6 text-xs font-medium text-muted-foreground ">
+                                <div className="space-y-3 md:space-y-4">
+                                    <div className="flex items-center gap-2 md:gap-6 text-xs font-medium text-muted-foreground ">
                                         <span className="flex items-center gap-2 bg-muted/50 px-3 py-1.5 rounded border">
                                             <Calendar size={14} className="text-primary" />
                                             {dayjs(post.publish_on).format('ll')}
@@ -122,15 +122,15 @@ export default function BlogListPage() {
                                         </span>
                                     </div>
 
-                                    <h2 className="text-3xl md:text-4xl font-semibold tracking-tight group-hover:text-primary transition-colors leading-tight">
+                                    <h2 className="text-xl md:text-4xl font-semibold tracking-tight group-hover:text-primary transition-colors leading-tight">
                                         {post.title}
                                     </h2>
 
-                                    <p className="text-muted-foreground line-clamp-3 text-lg leading-relaxed font-medium opacity-80">
+                                    <p className="text-muted-foreground line-clamp-3 text-sm md:text-lg leading-relaxed font-medium opacity-80">
                                         {post.summary}
                                     </p>
 
-                                    <div className="flex items-center justify-between pt-6 border-t mt-4">
+                                    <div className="flex items-center justify-between pt-4 md:pt-6 border-t mt-2 md:mt-4">
                                         <div className="flex items-center gap-3">
                                             {post.authors[0]?.avatar_url ? (
                                                 <img

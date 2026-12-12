@@ -33,10 +33,10 @@ func TestProblemDetailDTOsMarshalWithLowercaseKeys(t *testing.T) {
 		assert.JSONEq(t, `{"key":"ZIP","name":"ZIP","extension":"zip","file_only":true,"file_size_limit":20}`, string(b))
 	})
 
-	t.Run("type items expose name", func(t *testing.T) {
-		b, err := json.Marshal(problemTypeItem{Name: "Graph Theory"})
+	t.Run("type items expose slug and name", func(t *testing.T) {
+		b, err := json.Marshal(problemTypeItem{Slug: "graph", Name: "Graph Theory"})
 		require.NoError(t, err)
-		assert.JSONEq(t, `{"name":"Graph Theory"}`, string(b))
+		assert.JSONEq(t, `{"slug":"graph","name":"Graph Theory"}`, string(b))
 	})
 
 	t.Run("author items expose username", func(t *testing.T) {

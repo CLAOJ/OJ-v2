@@ -138,7 +138,7 @@ function CreateTicketForm() {
             {/* Header */}
             <div className="text-center space-y-2">
                 <TicketIcon className="mx-auto text-primary" size={48} />
-                <h1 className="text-4xl font-semibold tracking-tighter">{t('createTitle')}</h1>
+                <h1 className="text-2xl md:text-4xl font-semibold tracking-tight md:tracking-tighter">{t('createTitle')}</h1>
                 <p className="text-muted-foreground font-medium opacity-80">{t('createDescription')}</p>
             </div>
 

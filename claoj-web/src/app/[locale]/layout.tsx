@@ -13,6 +13,7 @@ import { ThemeProvider } from "@/components/providers/ThemeProvider";
 import { WebSocketProvider } from "@/contexts/WebSocketContext";
 import { ConfirmProvider } from "@/components/providers/ConfirmProvider";
 import { DayjsLocale } from "@/components/providers/DayjsLocale";
+import { IosInputZoomFix } from "@/components/providers/IosInputZoomFix";
 import Navbar from "@/components/layout/Navbar";
 import { NameStyles } from "@/components/providers/NameStyles";
 import { ImpersonationBanner } from "@/components/admin/ImpersonationBanner";
@@ -151,6 +152,7 @@ export default async function RootLayout({
       <body className={`${beVietnamPro.variable} font-sans antialiased min-h-screen flex flex-col`}>
         <NextIntlClientProvider locale={locale} messages={messages}>
           <DayjsLocale locale={locale} />
+          <IosInputZoomFix />
           <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
             <QueryProvider>
               <AuthProvider hasSession={hasSession}>
@@ -166,7 +168,7 @@ export default async function RootLayout({
                   <Navbar initialNavigation={navigation} hasSession={hasSession} />
                   <ImpersonationBanner />
                   <RestrictionBanner />
-                  <main id="main-content" tabIndex={-1} className="flex-grow container mx-auto px-4 py-8 focus:outline-none">
+                  <main id="main-content" tabIndex={-1} className="flex-grow container mx-auto px-4 py-5 lg:py-8 focus:outline-none">
                     {children}
                   </main>
                   <Footer />

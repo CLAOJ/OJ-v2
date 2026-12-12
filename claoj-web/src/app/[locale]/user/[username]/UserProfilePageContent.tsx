@@ -3,15 +3,16 @@
 import { useQuery } from '@tanstack/react-query';
 import { useLocale, useTranslations } from 'next-intl';
 import api, { ppBreakdownApi } from '@/lib/api';
-import { UserDetail, SolvedProblem, RatingHistoryEntry, APIResponse, PPBreakdown, BlogPost, PaginatedList, UserAnalytics, UserStreak, UserAchievementsResponse } from '@/types';
+import { UserDetail, SolvedProblem, RatingHistoryEntry, APIResponse, PPBreakdown, BlogPost, PaginatedList, UserAnalytics, UserStreak, UserSolvedStats, UserAchievementsResponse } from '@/types';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { AchievementGrid } from '@/components/achievements/AchievementGrid';
 import { FeaturedBadges } from '@/components/achievements/FeaturedBadges';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { Badge } from '@/components/ui/Badge';
 import { PaginationBar } from '@/components/ui/PaginationBar';
+import SolvedBreakdown, { TopicStrengths } from '@/components/profile/SolvedBreakdown';
 import { buildHeatmapWeeks } from '@/lib/heatmap';
-import { use, useEffect, useMemo, useState } from 'react';
+import { Fragment, use, useEffect, useMemo, useState } from 'react';
 import { useMarkAchievementsSeen, useNewAchievements } from '@/hooks/useNewAchievements';
 import { useSearchParams } from 'next/navigation';
 import {
@@ -97,6 +98,16 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
         }
     });
 
+    // Topic and difficulty counts: the sidebar's strongest topics need them on
+    // every tab, the Solved tab draws them.
+    const { data: solvedStats } = useQuery({
+        queryKey: ['user', username, 'solved-stats'],
+        queryFn: async () => {
+            const res = await api.get<UserSolvedStats>(`/user/${username}/solved-stats`);
+            return res.data;
+        },
+    });
+
     const { data: solvedData, isLoading: solvedLoading } = useQuery({
         queryKey: ['user', username, 'solved'],
         queryFn: async () => {
@@ -104,6 +115,38 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
             return res.data.data;
         }
     });
+
+    // The API sends every solved problem at once, newest first. Show the most
+    // valuable first; the Points and Date headers re-sort it. Ties go to the
+    // most recent solve, then the problem code.
+    const [solvedSort, setSolvedSort] = useState<{ key: 'points' | 'date'; dir: 'asc' | 'desc' }>({ key: 'points', dir: 'desc' });
+    const sortedSolved = useMemo(() => {
+        const sign = solvedSort.dir === 'asc' ? 1 : -1;
+        return [...(solvedData ?? [])].sort((a, b) => {
+            const primary = solvedSort.key === 'points'
+                ? a.points - b.points
+                : Date.parse(a.date) - Date.parse(b.date);
+            return sign * primary || Date.parse(b.date) - Date.parse(a.date) || a.code.localeCompare(b.code);
+        });
+    }, [solvedData, solvedSort]);
+    // A new column starts highest/newest first; the active one flips.
+    const toggleSolvedSort = (key: 'points' | 'date') =>
+        setSolvedSort(s => (s.key === key ? { key, dir: s.dir === 'desc' ? 'asc' : 'desc' } : { key, dir: 'desc' }));
+    const solvedSortHeader = (key: 'points' | 'date', label: string, alignRight = false) => (
+        <th
+            className={cn('px-4 py-3 text-xs font-medium text-muted-foreground', alignRight && 'text-right')}
+            aria-sort={solvedSort.key === key ? (solvedSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+        >
+            <button
+                type="button"
+                onClick={() => toggleSolvedSort(key)}
+                className="inline-flex items-center gap-1 hover:text-foreground transition-colors"
+            >
+                {label}
+                {solvedSort.key === key && (solvedSort.dir === 'asc' ? <ChevronUp size={14} /> : <ChevronDown size={14} />)}
+            </button>
+        </th>
+    );
 
     const { data: analytics, isLoading: analyticsLoading, isError: analyticsError } = useQuery({
         queryKey: ['user', username, 'analytics'],
@@ -235,7 +278,7 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
                             // Gravatar for "undefined", so every profile got the same image.
                             src={user.avatar_url.replace(/([?&])s=\d+/, '$1s=200')}
                             alt={user.username}
-                            className="w-40 h-40 rounded-md border"
+                            className="size-28 md:size-40 rounded-md border"
                         />
                     </div>
 
@@ -271,6 +314,7 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
                                 )}
                             </div>
                         )}
+                        {solvedStats && <TopicStrengths topics={solvedStats.topics} />}
                         {achievements && (
                             <div className="pt-2">
                                 <FeaturedBadges
@@ -285,7 +329,7 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
                 </div>
 
                 {/* Points Card */}
-                <div className="bg-card border rounded-md p-6 shadow-sm space-y-6 max-lg:order-2">
+                <div className="bg-card border rounded-md p-4 md:p-6 shadow-sm space-y-4 md:space-y-6 max-lg:order-2">
                     <div className="grid grid-cols-2 gap-4">
                         {stats.map((s) => (
                             <div key={s.label} className="space-y-1 group">
@@ -318,7 +362,7 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
                 </div>
 
                 {/* Additional Info */}
-                <div className="bg-muted/30 border border-dashed rounded-md p-6 space-y-4 text-sm max-lg:order-4">
+                <div className="bg-muted/30 border border-dashed rounded-md p-4 md:p-6 space-y-4 text-sm max-lg:order-4">
                     <div className="flex items-center gap-3 text-muted-foreground">
                         <Calendar size={16} />
                         <span>{t('joinedOn', { date: dayjs(user.date_joined).format('L') })}</span>
@@ -328,9 +372,19 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
                         <span>{t('seenAt', { time: dayjs(user.last_access).fromNow() })}</span>
                     </div>
                     {user.organizations.length > 0 && (
-                        <div className="flex items-center gap-3 text-muted-foreground">
-                            <MapPin size={16} />
-                            <span>{user.organizations[0].name}</span>
+                        // Every organization, by name (v1's "From A, B").
+                        <div className="flex items-start gap-3 text-muted-foreground">
+                            <MapPin size={16} className="mt-0.5 shrink-0" />
+                            <span>
+                                {user.organizations.map((org, i) => (
+                                    <Fragment key={org.id}>
+                                        {i > 0 && ', '}
+                                        <Link href={`/organization/${org.id}`} className="hover:text-primary hover:underline">
+                                            {org.name}
+                                        </Link>
+                                    </Fragment>
+                                ))}
+                            </span>
                         </div>
                     )}
                 </div>
@@ -370,7 +424,7 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
                 </div>
 
                 {/* PP Breakdown Section */}
-                <div className="bg-card border rounded-md p-6 shadow-sm">
+                <div className="bg-card border rounded-md p-4 md:p-6 shadow-sm">
                     <button
                         onClick={() => setPpBreakdownOpen(!ppBreakdownOpen)}
                         className="w-full flex items-center justify-between"
@@ -491,6 +545,7 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
                                 exit={{ opacity: 0, y: -10 }}
                                 className="space-y-6"
                             >
+                                {solvedStats && solvedStats.difficulty.length > 0 && <SolvedBreakdown stats={solvedStats} />}
                                 <div className="bg-card border rounded-md p-4 shadow-sm">
                                     <h3 className="text-xl font-semibold tracking-tight mb-6 flex items-center gap-2">
                                         {t('solvedProblems')}
@@ -506,14 +561,14 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
                                                 <thead>
                                                     <tr className="bg-muted/30 border-b">
                                                         <th className="px-4 py-3 text-xs font-medium text-muted-foreground">{t('problem')}</th>
-                                                        <th className="px-4 py-3 text-xs font-medium text-muted-foreground">{t('date')}</th>
+                                                        {solvedSortHeader('date', t('date'))}
                                                         <th className="px-4 py-3 text-xs font-medium text-muted-foreground">{t('language')}</th>
                                                         <th className="px-4 py-3 text-xs font-medium text-muted-foreground text-right">{t('tests')}</th>
-                                                        <th className="px-4 py-3 text-xs font-medium text-muted-foreground text-right">{t('points')}</th>
+                                                        {solvedSortHeader('points', t('points'), true)}
                                                     </tr>
                                                 </thead>
                                                 <tbody className="divide-y divide-muted/50">
-                                                    {solvedData.map((p) => (
+                                                    {sortedSolved.map((p) => (
                                                         <tr key={p.code} className="hover:bg-muted/5 transition-colors">
                                                             <td className="px-4 py-3">
                                                                 <Link href={`/problem/${p.code}`} className="text-sm font-medium hover:text-primary transition-colors">
@@ -817,7 +872,7 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
                                 className="grid grid-cols-1 md:grid-cols-2 gap-4"
                             >
                                 {user.organizations.map((org) => (
-                                    <div key={org.id} className="bg-card border rounded-md p-6 flex justify-between items-center group hover:border-primary/50 transition-colors shadow-sm">
+                                    <div key={org.id} className="bg-card border rounded-md p-4 md:p-6 flex justify-between items-center group hover:border-primary/50 transition-colors shadow-sm">
                                         <div className="flex items-center gap-4">
                                             <div className="w-12 h-12 rounded-md bg-muted flex items-center justify-center font-semibold text-lg">
                                                 {org.name[0]}
@@ -865,12 +920,16 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
                                             {t('noActivity')}
                                         </p>
                                     ) : (
-                                        <div className="overflow-x-auto custom-scrollbar">
+                                        // Scrolls sideways on narrow screens only. The grid is a block
+                                        // (w-max), not inline-flex: an inline box sits on a text line
+                                        // whose descender space made it taller than this box, and with
+                                        // overflow-x set that showed a vertical scrollbar.
+                                        <div className="overflow-x-auto overflow-y-hidden custom-scrollbar">
                                             {/* One summary label for the grid; the 365 cells are
                                                 decorative and would only add noise to a screen
                                                 reader (the title attribute still serves hover). */}
                                             <div
-                                                className="inline-flex gap-2"
+                                                className="flex w-max gap-2"
                                                 role="img"
                                                 aria-label={t('activitySummary', { count: activityTotal })}
                                             >

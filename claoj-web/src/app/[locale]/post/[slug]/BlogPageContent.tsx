@@ -120,7 +120,7 @@ export default function BlogPageContent({ params, initial }: { params: Promise<{
                         </span>
                     </div>
 
-                    <h1 className="text-4xl md:text-6xl font-semibold tracking-tighter leading-none">
+                    <h1 className="text-2xl sm:text-4xl md:text-6xl font-semibold tracking-tight md:tracking-tighter leading-tight md:leading-none">
                         {post.title}
                     </h1>
 

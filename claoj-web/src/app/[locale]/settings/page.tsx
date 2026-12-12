@@ -74,7 +74,7 @@ function TabButton({ icon: Icon, label, active, onClick }: { icon: React.Compone
     // view. `inline: 'nearest'` is a no-op when it already is, and matching
     // `block: 'nearest'` keeps the page itself from jumping.
     useEffect(() => {
-        if (!active || isWide) return;
+        if (!active || isWide !== false) return;
         ref.current?.scrollIntoView?.({ inline: 'nearest', block: 'nearest' });
     }, [active, isWide]);
 

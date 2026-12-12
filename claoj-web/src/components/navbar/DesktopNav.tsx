@@ -2,7 +2,7 @@
 
 import { Link, usePathname } from '@/navigation';
 import { useTranslations } from 'next-intl';
-import { ChevronDown, RefreshCw } from 'lucide-react';
+import { ChevronDown, Shuffle } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { findActiveKeys, type NavLink } from '@/lib/navbar';
@@ -130,7 +130,7 @@ export default function DesktopNav({ links }: DesktopNavProps) {
                 )}
                 title={t('randomProblem')}
             >
-                <RefreshCw size={14} />
+                <Shuffle size={14} />
             </Link>
         </nav>
     );

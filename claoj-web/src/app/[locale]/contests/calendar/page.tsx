@@ -293,8 +293,8 @@ export default function ContestCalendarPage() {
             <header className="space-y-4">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div>
-                        <h1 className="text-4xl font-semibold tracking-tight flex items-center gap-3">
-                            <Calendar className="text-primary" size={36} />
+                        <h1 className="text-2xl md:text-4xl font-semibold tracking-tight flex items-center gap-2.5 md:gap-3">
+                            <Calendar className="text-primary size-7 md:size-9" />
                             {t('calendarTitle')}
                         </h1>
                         <p className="text-muted-foreground mt-1">

@@ -42,11 +42,6 @@ export function buildProblemListParams(q: ProblemListQuery): URLSearchParams {
 export const DEFAULT_PROBLEM_PAGE_SIZE = 50;
 export const TRENDING_LIMIT = 5;
 
-// Slider ceiling, and the points value at which the upper bound is not sent at
-// all: problems are authored with at most 100 points, and a hard `points_max`
-// must never hide anything above the slider range.
-export const POINTS_MAX = 100;
-
 export function defaultProblemListParams(): URLSearchParams {
     return buildProblemListParams({ pointsMin: 0, sort: 'date', order: 'desc', page: 1, pageSize: DEFAULT_PROBLEM_PAGE_SIZE });
 }
@@ -59,41 +54,4 @@ export function addProblemType(ids: number[], id: number): number[] {
 /** Removes a problem type from the filter list. */
 export function removeProblemType(ids: number[], id: number): number[] {
     return ids.filter(x => x !== id);
-}
-
-/** The filter panel's state, as the problems page keeps it. */
-export interface ProblemFilterState {
-    search: string;
-    /** 'all' | 'solved' | 'unsolved'. */
-    status: string;
-    group: string;
-    types: number[];
-    hasEditorial: boolean;
-    pointsMin: number;
-    pointsMax: number;
-}
-
-/**
- * How many filters differ from the default view. Drives the count beside the
- * phone-only "Filters" summary; the whole point range counts as one filter.
- */
-export function countActiveProblemFilters(f: ProblemFilterState): number {
-    const active = [
-        f.search.trim() !== '',
-        f.status !== 'all',
-        f.group !== '',
-        f.types.length > 0,
-        f.hasEditorial,
-        f.pointsMin > 0 || f.pointsMax < POINTS_MAX,
-    ];
-    return active.filter(Boolean).length;
-}
-
-/**
- * Phones fold the filter panel on the default view and pop it open as soon as a
- * filter narrows the list; the desktop layout always shows it. Paging and
- * sorting are not filters, so they leave the panel alone.
- */
-export function shouldOpenFilterPanel(isWide: boolean, hasActiveFilters: boolean): boolean {
-    return isWide || hasActiveFilters;
 }

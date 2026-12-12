@@ -227,6 +227,17 @@
   body {
     @apply bg-background text-foreground;
   }
+
+  /* The open list of a native <select> is drawn by the browser from the
+     select's own colours. Many selects here have a see-through background
+     (bg-muted/30, bg-transparent), which the browser lays over white, so in
+     dark mode the light text sat on a light list. Give the options solid
+     theme colours of their own. */
+  option,
+  optgroup {
+    background-color: hsl(var(--popover));
+    color: hsl(var(--popover-foreground));
+  }
 }
 
 /* Reduced motion support - respects user preferences */
@@ -367,4 +378,11 @@
 main:has([data-problem-workspace]) {
   max-width: none;
   padding: 16px 16px 40px;
+}
+
+/* On a phone its tab row sits flush under the navbar. */
+@media (width < 64rem) {
+  main:has([data-problem-workspace]) {
+    padding: 0 16px 24px;
+  }
 }

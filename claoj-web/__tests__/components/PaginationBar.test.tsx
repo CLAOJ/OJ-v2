@@ -17,7 +17,7 @@ const HIDDEN_ON_PHONE = 'max-sm:hidden';
 
 /**
  * The page-number buttons in the middle navigation row. Scoped to that row so
- * the rows-per-page buttons (10 / 20 / 50) are not mistaken for page numbers.
+ * nothing else on the bar is mistaken for a page number.
  */
 function pageNumberButtons(): HTMLButtonElement[] {
     const nav = screen.getByRole('button', { name: 'previous' }).parentElement as HTMLElement;
@@ -92,25 +92,23 @@ describe('PaginationBar on phones', () => {
         expect(buttons.filter(hiddenOnPhone)).toHaveLength(0);
     });
 
-    it('raises the rows-per-page buttons and the range summary off 11px text', () => {
+    it('keeps the rows-per-page select and the range summary off 11px text', () => {
         const { container } = renderBar(1, 150);
 
-        const sizeButton = screen.getByRole('button', { name: '10' });
-        expect(sizeButton).toHaveClass('text-xs');
-        expect(sizeButton).not.toHaveClass('text-[11px]');
+        // 16px on phones so iOS does not zoom in; the shared Select's sm:text-sm on desktop.
+        const sizeSelect = screen.getByRole('combobox');
+        expect(sizeSelect).toHaveClass('text-base');
+        expect(sizeSelect).toHaveClass('sm:text-sm');
 
         const summary = screen.getByText('paginationShowing');
         expect(summary).toHaveClass('text-xs');
-        expect(summary).not.toHaveClass('text-[11px]');
         expect(container.innerHTML).not.toContain('text-[11px]');
     });
 
-    it('gives the rows-per-page buttons a phone-size touch target', () => {
+    it('gives the rows-per-page select a phone-size touch target', () => {
         renderBar(1, 150);
 
-        const sizeButton = screen.getByRole('button', { name: '10' });
-        expect(sizeButton).toHaveClass('h-10');
-        expect(sizeButton).toHaveClass('sm:h-9');
+        expect(screen.getByRole('combobox')).toHaveClass('h-11');
     });
 
     it('still navigates to a page number on tap', () => {

@@ -1,8 +1,10 @@
 'use client';
 
+import { useId } from 'react';
 import { useTranslations } from 'next-intl';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { Select, SelectOption } from '@/components/ui/Select';
 
 export const PAGE_SIZE_OPTIONS = [10, 20, 50];
 
@@ -49,6 +51,7 @@ export function PaginationBar({
     className,
 }: PaginationBarProps) {
     const t = useTranslations('Common');
+    const pageSizeSelectId = useId();
 
     const knowsTotal = typeof total === 'number';
     const totalPages = knowsTotal ? Math.max(1, Math.ceil(total / pageSize)) : 0;
@@ -77,6 +80,11 @@ export function PaginationBar({
     const firstItem = total === 0 ? 0 : (page - 1) * pageSize + 1;
     const lastItem = knowsTotal ? Math.min(page * pageSize, total) : page * pageSize;
 
+    // A size outside the options would make the dropdown show the wrong value.
+    const sizeChoices = pageSizeOptions.includes(pageSize)
+        ? pageSizeOptions
+        : [...pageSizeOptions, pageSize].sort((a, b) => a - b);
+
     return (
         <div
             className={cn(
@@ -86,25 +94,24 @@ export function PaginationBar({
         >
             {onPageSizeChange ? (
                 <div className="flex items-center gap-3">
-                    <span className="text-xs font-medium text-muted-foreground">
+                    <label
+                        htmlFor={pageSizeSelectId}
+                        className="text-xs font-medium text-muted-foreground"
+                    >
                         {t('perPage')}
-                    </span>
-                    <div className="flex gap-1 p-1 rounded-md bg-muted/30 border">
-                        {pageSizeOptions.map(size => (
-                            <button
-                                key={size}
-                                onClick={() => onPageSizeChange(size)}
-                                className={cn(
-                                    'h-10 sm:h-9 w-12 rounded-xl text-xs font-medium transition-all',
-                                    pageSize === size
-                                        ? 'bg-primary text-primary-foreground'
-                                        : 'text-muted-foreground hover:bg-muted'
-                                )}
-                            >
+                    </label>
+                    <Select
+                        id={pageSizeSelectId}
+                        value={pageSize}
+                        onChange={e => onPageSizeChange(Number(e.target.value))}
+                        className="w-20 pr-8 bg-muted/30 font-medium cursor-pointer"
+                    >
+                        {sizeChoices.map(size => (
+                            <SelectOption key={size} value={size}>
                                 {size}
-                            </button>
+                            </SelectOption>
                         ))}
-                    </div>
+                    </Select>
                 </div>
             ) : (
                 <div className="hidden sm:block" />

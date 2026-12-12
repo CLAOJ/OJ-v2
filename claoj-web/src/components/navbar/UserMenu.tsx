@@ -6,11 +6,13 @@ import { useNewAchievements } from '@/hooks/useNewAchievements';
 import { User, LogOut, ChevronDown, Crown, Settings, Award } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useRef, useEffect } from 'react';
+import { useRef, useEffect, useState } from 'react';
 import { useReducedMotion } from 'framer-motion';
 
 interface UserMenuProps {
     username: string;
+    /** Shown in the toggle; the person icon stands in until it loads or if it fails. */
+    avatarUrl?: string;
     isStaff: boolean;
     /** v1 /problems/create needs only judge.add_problem, not is_staff. */
     canAddProblem?: boolean;
@@ -23,6 +25,7 @@ interface UserMenuProps {
 
 export default function UserMenu({
     username,
+    avatarUrl,
     isStaff,
     canAddProblem,
     isOpen,
@@ -34,6 +37,9 @@ export default function UserMenu({
     const userMenuRef = useRef<HTMLDivElement>(null);
     const reduceMotion = useReducedMotion();
     const newCount = useNewAchievements().data?.count ?? 0;
+    // The URL that failed to load, so a new avatar gets its own try.
+    const [failedAvatar, setFailedAvatar] = useState<string | null>(null);
+    const showAvatar = !!avatarUrl && avatarUrl !== failedAvatar;
 
     // Click outside to close user menu
     useEffect(() => {
@@ -55,7 +61,9 @@ export default function UserMenu({
     };
 
     return (
-        <div className="relative flex items-center gap-2">
+        // The ref covers the toggle too: a click on it is not "outside", so it
+        // closes the menu instead of closing on mousedown and reopening on click.
+        <div ref={userMenuRef} className="relative flex items-center gap-2">
             <button
                 onClick={onToggle}
                 className="relative flex items-center gap-2 px-3 py-1.5 rounded-full bg-primary/10 text-primary hover:bg-primary/20 transition-all text-sm font-medium"
@@ -66,7 +74,19 @@ export default function UserMenu({
                 {newCount > 0 && (
                     <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-warning ring-2 ring-background" aria-hidden />
                 )}
-                <User size={16} />
+                {showAvatar ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- remote avatar (Gravatar or upload), 20px
+                    <img
+                        src={avatarUrl}
+                        alt=""
+                        width={20}
+                        height={20}
+                        className="size-5 rounded-full bg-muted object-cover"
+                        onError={() => setFailedAvatar(avatarUrl)}
+                    />
+                ) : (
+                    <User size={16} />
+                )}
                 <span className="hidden 2xl:inline">{username}</span>
                 <ChevronDown size={14} className={cn("transition-transform", isOpen && "rotate-180")} />
             </button>
@@ -74,7 +94,6 @@ export default function UserMenu({
             <AnimatePresence>
                 {isOpen && (
                     <motion.div
-                        ref={userMenuRef}
                         initial={{ opacity: 0, y: 10 }}
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: 10 }}

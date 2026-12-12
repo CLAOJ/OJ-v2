@@ -45,7 +45,7 @@ export default function UserBlogPage() {
             </Link>
 
             <header className="space-y-2">
-                <h1 className="text-4xl md:text-5xl font-semibold tracking-tighter flex items-center gap-4">
+                <h1 className="text-2xl md:text-5xl font-semibold tracking-tight md:tracking-tighter flex items-center gap-2.5 md:gap-4">
                     <FileText className="text-primary" size={40} />
                     {t('userBlogTitle')}
                 </h1>

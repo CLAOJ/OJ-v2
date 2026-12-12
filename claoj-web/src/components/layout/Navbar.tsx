@@ -65,7 +65,7 @@ export default function Navbar({
         <>
             <header className="site-nav sticky top-0 z-50 w-full border-b bg-card text-foreground shadow-md print:hidden">
                 <div className="container mx-auto px-4">
-                    <div className="flex h-16 items-center justify-between">
+                    <div className="flex h-14 lg:h-16 items-center justify-between">
                         {/* Logo and Nav Links */}
                         <div className="flex items-center gap-6">
                             {/* Logo */}
@@ -109,6 +109,7 @@ export default function Navbar({
                                 <>
                                     <UserMenu
                                         username={user.username}
+                                        avatarUrl={user.avatar_url}
                                         isStaff={user.is_staff || user.is_admin}
                                         canAddProblem={hasPerm(user, 'judge.add_problem')}
                                         isOpen={userMenuOpen}

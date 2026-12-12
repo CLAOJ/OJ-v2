@@ -1,17 +1,20 @@
-import { useCallback, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
+
+/** A phone or tablet: the main pointer is a finger and nothing can hover. */
+export const TOUCH_QUERY = '(hover: none) and (pointer: coarse)';
 
 /**
- * Live result of a CSS media query. `assumeMatches` is what the server render
- * and the hydration render report, while the browser has not answered yet; the
- * real value lands in the same commit that follows hydration, so a caller that
- * must not move between the two can answer as wide until it knows otherwise.
+ * Whether `query` matches, kept current as it changes. null on the server and
+ * during hydration, when the answer is not known yet.
  */
-export function useMediaQuery(query: string, assumeMatches = false): boolean {
-    const subscribe = useCallback((onChange: () => void) => {
-        const mql = window.matchMedia(query);
-        mql.addEventListener('change', onChange);
-        return () => mql.removeEventListener('change', onChange);
-    }, [query]);
-    const getSnapshot = useCallback(() => window.matchMedia(query).matches, [query]);
-    return useSyncExternalStore(subscribe, getSnapshot, () => assumeMatches);
+export function useMediaQuery(query: string): boolean | null {
+    return useSyncExternalStore(
+        (onChange) => {
+            const mql = window.matchMedia(query);
+            mql.addEventListener('change', onChange);
+            return () => mql.removeEventListener('change', onChange);
+        },
+        () => window.matchMedia(query).matches,
+        () => null
+    );
 }

@@ -19155,7 +19155,8 @@ paths:
       - name: sort
         in: query
         required: false
-        description: Sort field.
+        description: Sort field. `solved` puts the caller's fully solved problems first (`order=asc`) or last (`order=desc`),
+          each block by points then id, ascending; for an anonymous caller it is points order.
         schema:
           type: string
           enum:
@@ -19165,6 +19166,7 @@ paths:
           - ac_rate
           - user_count
           - date
+          - solved
           default: code
       - name: order
         in: query
@@ -20441,6 +20443,92 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/submissions/stats:
+    get:
+      tags:
+      - Submissions
+      summary: Verdict counts for a submission list (v1's statistics chart).
+      operationId: submissionResultStats
+      description: 'Handler `api/v2/submission.go SubmissionResultStats`, v1''s `get_result_data`. Takes the same `user`,
+        `problem`, `language`, `organization` and `contest` filters as `GET /api/submissions` and applies the same visibility
+        rules (shared `submissionListQuery`), but ignores `result`, `best` and `sort`: it counts every graded submission of
+        the list, grouped by `result`. Ungraded submissions (null result) are left out. Scoped lists only: without a user,
+        problem, contest (a live participation counts) or organization filter it answers 400, since a GROUP BY over every
+        submission is too slow to run per request (v1 cached its global chart for an hour).'
+      security:
+      - {}
+      - AccessTokenCookie: []
+      - BearerToken: []
+      parameters:
+      - name: user
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: problem
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: language
+        in: query
+        required: false
+        description: Language keys, repeated or comma-separated.
+        schema:
+          type: string
+      - name: organization
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: contest
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        '200':
+          description: One row per result value, most frequent first, and their sum.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - total
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - result
+                      - count
+                      properties:
+                        result:
+                          type: string
+                          description: Result code, e.g. `AC`, `WA`, `TLE`, `RTE`.
+                        count:
+                          type: integer
+                  total:
+                    type: integer
+                    description: Sum of `count` over `data`.
+        '400':
+          description: No scoping filter, or a malformed organization id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: a user, problem, contest or organization filter is required
+        '404':
+          description: The `contest` filter names a contest the caller may not see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: contest not found
   /api/submissions:
     get:
       tags:
@@ -20534,6 +20622,17 @@ paths:
           type: string
           enum:
           - '1'
+      - name: sort
+        in: query
+        required: false
+        description: 'Only with `best=1` and `problem`; ignored otherwise. `size` ranks shortest solutions instead (Kattis-style): full
+          `AC` submissions only, file-only languages left out, each user''s smallest source, ordered `LENGTH(source) ASC,
+          date ASC, id ASC`. Size is bytes as submitted, computed in the query, and each row carries it as `source_size`.
+          Combine with `language` to rank one language.'
+        schema:
+          type: string
+          enum:
+          - size
       responses:
         '200':
           description: Two envelopes. Scoped queries (a user/problem/contest/organization filter or `best=1`) answer `{data,
@@ -21876,6 +21975,80 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: The solved-problems query failed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/user/{user}/solved-stats:
+    get:
+      tags:
+      - Users
+      summary: Topics and difficulty of the problems one user solved.
+      operationId: userSolvedStats
+      description: Feeds the profile's Solved tab charts and its strongest-topics line. Solved follows `problem_count`
+        (scoring.CalculatePP) - fully accepted (`AC` with `case_points >= case_total`), unarchived, on public problems that
+        are not organization-private. `topics` has one row per problem type with at least one such visible problem
+        (`uncategorized` is left out), most solved first, then biggest, then by name. `total` counts the type's visible problems
+        and `solved` how many of them the user solved; a problem with several types counts in each. `difficulty` has one
+        row per problem point value the user solved, lowest first. The counts are public and the same for every caller.
+      security:
+      - {}
+      - AccessTokenCookie: []
+      - BearerToken: []
+      parameters:
+      - name: user
+        in: path
+        required: true
+        description: '`auth_user.username`.'
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The counts.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [topics, difficulty]
+                properties:
+                  topics:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, slug, name, solved, total]
+                      properties:
+                        id:
+                          type: integer
+                          description: '`judge_problemtype.id`, the problems list''s `type` filter value.'
+                        slug:
+                          type: string
+                          description: '`judge_problemtype.name`.'
+                        name:
+                          type: string
+                          description: '`judge_problemtype.full_name`.'
+                        solved:
+                          type: integer
+                        total:
+                          type: integer
+                  difficulty:
+                    type: array
+                    items:
+                      type: object
+                      required: [points, solved]
+                      properties:
+                        points:
+                          type: number
+                          description: The problems' point value.
+                        solved:
+                          type: integer
+        '404':
+          description: No user with that username.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: One of the queries failed.
           content:
             application/json:
               schema:
@@ -27503,7 +27676,7 @@ components:
             $ref: '#/components/schemas/ProblemPublicLanguage'
         types:
           type: array
-          description: Problem types (names only).
+          description: Problem types (slug and full name).
           items:
             $ref: '#/components/schemas/ProblemTypeItem'
         authors:
@@ -27583,10 +27756,14 @@ components:
           description: Maximum upload size in bytes.
     ProblemTypeItem:
       type: object
-      description: Problem type name (Go struct `problemTypeItem`); also the row shape of `/api/problem-types`.
+      description: Problem type (Go struct `problemTypeItem`) on problem detail and list rows.
       required:
+      - slug
       - name
       properties:
+        slug:
+          type: string
+          description: '`judge_problemtype.name`; the web app keys its English topic names on it.'
         name:
           type: string
           description: '`judge_problemtype.full_name`.'
@@ -28811,6 +28988,9 @@ components:
         case_total:
           type: number
           description: Total points available from the test cases.
+        source_size:
+          type: integer
+          description: Source size in bytes as submitted. Only present with `problem`, `best=1` and `sort=size`.
     SubmissionListUncountedResponse:
       type: object
       description: 'Envelope for the unscoped global page: no COUNT is run, so only `has_more` is reported. One extra row
@@ -30566,6 +30746,7 @@ components:
       - user_count
       - ac_rate
       - group
+      - types
       - is_solved
       properties:
         id:
@@ -30588,6 +30769,11 @@ components:
         group:
           type: string
           description: Problem group full name.
+        types:
+          type: array
+          description: The problem's types, sorted by full name; empty when it has none.
+          items:
+            $ref: '#/components/schemas/ProblemTypeItem'
         is_solved:
           type: boolean
           description: True when the logged-in profile fully solved it; always false for anonymous callers.
@@ -30940,6 +31126,9 @@ components:
         date_joined:
           type: string
           format: date-time
+        avatar_url:
+          type: string
+          description: The caller's uploaded avatar, else their Gravatar identicon. Shown in the navbar.
         profile:
           $ref: '#/components/schemas/CurrentUserProfile'
         can_organization_admin:

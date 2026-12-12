@@ -34,7 +34,7 @@ export default function NewBlogPostPage() {
     return (
         <div className="max-w-4xl mx-auto space-y-8 mt-4 pb-20">
             <header className="space-y-2">
-                <h1 className="text-4xl md:text-5xl font-semibold tracking-tighter flex items-center gap-4">
+                <h1 className="text-2xl md:text-5xl font-semibold tracking-tight md:tracking-tighter flex items-center gap-2.5 md:gap-4">
                     <FilePlus2 className="text-primary" size={40} />
                     {t('newPost')}
                 </h1>

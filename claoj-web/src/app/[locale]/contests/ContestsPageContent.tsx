@@ -112,7 +112,7 @@ export default function ContestsPageContent({ initialTag = '' }: { initialTag?: 
         <div className="space-y-4">
             <div className="flex items-center gap-2 border-b pb-2">
                 <Icon size={20} className="text-primary" />
-                <h2 className="text-xl font-semibold tracking-tight">{title}</h2>
+                <h2 className="text-lg md:text-xl font-semibold tracking-tight">{title}</h2>
                 <span className="ml-auto text-xs font-medium px-2 py-0.5 bg-muted rounded">
                     {contests.length}
                 </span>
@@ -125,8 +125,11 @@ export default function ContestsPageContent({ initialTag = '' }: { initialTag?: 
             ) : (
                 <div className="border rounded-xl bg-card overflow-hidden shadow-sm">
                     <div className="overflow-x-auto">
-                        <table className="w-full text-left border-collapse text-sm">
-                            <thead className="bg-muted/50 border-b text-xs font-medium text-muted-foreground">
+                        {/* Phones: each row becomes a card (name, then time and
+                            players, then the actions) instead of a table four
+                            columns wide that scrolls sideways. */}
+                        <table className="block md:table w-full text-left border-collapse text-sm">
+                            <thead className="hidden md:table-header-group bg-muted/50 border-b text-xs font-medium text-muted-foreground">
                                 <tr>
                                     <th className="px-6 py-3">{t('title')}</th>
                                     <th className="px-6 py-3">{t('duration')}</th>
@@ -134,7 +137,7 @@ export default function ContestsPageContent({ initialTag = '' }: { initialTag?: 
                                     <th className="px-6 py-3 text-right"></th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y">
+                            <tbody className="block md:table-row-group divide-y">
                                 {contests.map((c) => {
                                     const isRunning = now.isAfter(dayjs(c.start_time)) && now.isBefore(dayjs(c.end_time));
                                     const startsAt = dayjs(c.start_time);
@@ -149,10 +152,10 @@ export default function ContestsPageContent({ initialTag = '' }: { initialTag?: 
                                             : null;
 
                                     return (
-                                        <tr key={c.key} className="hover:bg-muted/30 transition-colors group">
-                                            <td className="px-6 py-4">
+                                        <tr key={c.key} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-2 px-4 py-3 md:table-row md:p-0 hover:bg-muted/30 transition-colors group">
+                                            <td className="col-span-2 block md:table-cell md:px-6 md:py-4">
                                                 <div className="flex flex-col gap-1">
-                                                    <Link href={`/contest/${c.key}`} className="font-medium text-base hover:text-primary transition-colors">
+                                                    <Link href={`/contest/${c.key}`} className="font-medium text-[15px] md:text-base hover:text-primary transition-colors">
                                                         {c.name}
                                                     </Link>
                                                     <div className="flex items-center gap-2 flex-wrap">
@@ -173,32 +176,32 @@ export default function ContestsPageContent({ initialTag = '' }: { initialTag?: 
                                                     </div>
                                                 </div>
                                             </td>
-                                            <td className="px-6 py-4">
-                                                <div className="flex flex-col">
+                                            <td className="block md:table-cell md:px-6 md:py-4">
+                                                <div className="flex flex-wrap items-baseline gap-x-2 md:flex-col md:items-start">
                                                     <span className="font-medium whitespace-nowrap">
                                                         {formatDuration(c.start_time, c.end_time)}
                                                     </span>
-                                                    <span className="text-xs text-muted-foreground">
+                                                    <span className="text-xs text-muted-foreground whitespace-nowrap">
                                                         {dayjs(c.start_time).format('D MMM, HH:mm')}
                                                     </span>
                                                     {countdown && (
-                                                        <span className="mt-1 flex items-center gap-1 text-xs font-medium text-primary">
+                                                        <span className="md:mt-1 flex items-center gap-1 text-xs font-medium text-primary whitespace-nowrap">
                                                             <Clock size={12} />
                                                             {countdown.label} {formatCountdown(countdown.ms)}
                                                         </span>
                                                     )}
                                                 </div>
                                             </td>
-                                            <td className="px-6 py-4 text-center text-muted-foreground font-medium">
-                                                <div className="flex items-center justify-center gap-1">
+                                            <td className="block md:table-cell md:px-6 md:py-4 text-right md:text-center text-muted-foreground font-medium">
+                                                <div className="flex items-center justify-end md:justify-center gap-1">
                                                     <Users size={14} /> {c.user_count}
                                                 </div>
                                                 {now.isBefore(dayjs(c.start_time)) && !!c.registered_count && (
                                                     <div className="text-xs mt-0.5">{t('registeredCount', { count: c.registered_count })}</div>
                                                 )}
                                             </td>
-                                            <td className="px-6 py-4 text-right">
-                                                <div className="flex justify-end gap-2">
+                                            <td className="col-span-2 block md:table-cell md:px-6 md:py-4 md:text-right max-md:has-[>div:empty]:hidden">
+                                                <div className="flex flex-wrap md:flex-nowrap md:justify-end gap-2">
                                                     {!c.is_joined && isRunning && (
                                                         <button
                                                             onClick={() => requireAuth(() => joinMutation.mutate(c.key), tAuth('loginToJoinContest'))}
@@ -254,31 +257,31 @@ export default function ContestsPageContent({ initialTag = '' }: { initialTag?: 
     );
 
     return (
-        <div className="max-w-6xl mx-auto space-y-12 pb-20 ">
+        <div className="max-w-6xl mx-auto space-y-6 md:space-y-12 pb-20">
             <header className="space-y-4">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div>
-                        <h1 className="text-4xl font-semibold tracking-tight flex items-center gap-3">
-                            <Trophy className="text-primary" size={36} />
+                        <h1 className="text-2xl md:text-4xl font-semibold tracking-tight flex items-center gap-2.5 md:gap-3">
+                            <Trophy className="text-primary size-7 md:size-9" />
                             {t('title')}
                         </h1>
-                        <p className="text-muted-foreground mt-1">{t('pageSubtitle')}</p>
+                        <p className="text-sm md:text-base text-muted-foreground mt-1">{t('pageSubtitle')}</p>
                     </div>
 
                     <div className="flex items-center gap-3">
                         <Link
                             href="/contests/calendar"
-                            className="flex items-center gap-2 px-4 py-2.5 bg-primary/10 text-primary hover:bg-primary/20 rounded-xl text-sm font-medium transition-all border border-primary/20"
+                            className="flex max-md:shrink-0 items-center gap-2 h-10 px-3 max-md:whitespace-nowrap md:h-auto md:px-4 md:py-2.5 bg-primary/10 text-primary hover:bg-primary/20 rounded-xl text-sm font-medium transition-all border border-primary/20"
                         >
                             <Calendar size={18} />
                             <span>{t('viewCalendar')}</span>
                         </Link>
                         <div className="relative w-full md:w-64">
-                            <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground/50" size={18} />
+                            <Search className="absolute left-3 md:left-4 top-1/2 -translate-y-1/2 text-muted-foreground/50" size={18} />
                             <input
                                 type="text"
                                 placeholder={t('searchPlaceholder')}
-                                className="w-full h-12 bg-card border rounded-md pl-12 pr-4 text-base sm:text-sm font-medium focus:ring-2 focus:ring-primary/20 transition-all outline-none"
+                                className="w-full h-10 md:h-12 bg-card border rounded-md pl-10 md:pl-12 pr-4 text-base sm:text-sm font-medium focus:ring-2 focus:ring-primary/20 transition-all outline-none"
                                 value={search}
                                 onChange={(e) => { setSearch(e.target.value); setPage(1); }}
                             />
@@ -309,7 +312,7 @@ export default function ContestsPageContent({ initialTag = '' }: { initialTag?: 
                     ))}
                 </div>
             ) : (
-                <div className="space-y-12">
+                <div className="space-y-8 md:space-y-12">
                     {active.length > 0 && renderContestTable({ contests: active, title: t('active'), icon: Timer, emptyMsg: "" })}
 
                     {renderContestTable({ contests: ongoing, title: t('ongoing'), icon: Play, emptyMsg: t('noScheduled') })}

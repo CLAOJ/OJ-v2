@@ -20,6 +20,10 @@ export interface Problem {
     ac_rate: number;
     date?: string;
     group: string;
+    /** Type full names, sorted; empty when the problem has none. Missing from
+     *  servers (and cached pages) older than the types column. */
+    /** slug: judge_problemtype.name, keys the English name (lib/topicName). */
+    types?: { slug?: string; name: string }[];
     is_solved: boolean;
 }
 
@@ -55,7 +59,7 @@ export interface ProblemDetail extends Problem {
         /** Max upload size in MB; 0 means file submissions are disabled. */
         file_size_limit?: number;
     }[];
-    types: { name: string }[];
+    types: { slug?: string; name: string }[];
     authors: { username: string }[];
     is_solved: boolean;
     is_attempted: boolean;
@@ -106,6 +110,8 @@ export interface Submission {
     // v1 row score: test-case points earned / available.
     case_points: number;
     case_total: number;
+    // Source size in bytes as submitted; only in the shortest-solutions list.
+    source_size?: number;
 }
 
 export interface SubmissionDetail {
@@ -157,6 +163,8 @@ export interface User {
     impersonator_username?: string;
     rating?: number | null;
     performance_points?: number;
+    /** GET /user/me: uploaded avatar, else Gravatar. Absent on login responses. */
+    avatar_url?: string;
     /** GET /user/me: the caller's own profile stats (blog gate, etc.). */
     profile?: {
         /** judge_profile id (author/curator pickers use these, not user.id). */
@@ -420,6 +428,14 @@ export interface UserAnalytics {
     active_days: number;
     performance_points: number;
     contribution_points: number;
+}
+
+/** GET /user/:username/solved-stats: solved problems by topic and point value. */
+export interface UserSolvedStats {
+    /** Most solved first; "uncategorized" is left out. */
+    topics: { id: number; slug: string; name: string; solved: number; total: number }[];
+    /** One row per problem point value the user solved. */
+    difficulty: { points: number; solved: number }[];
 }
 
 /** GET /user/:username/streak */

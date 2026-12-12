@@ -2,7 +2,7 @@
 
 import { Link, usePathname } from '@/navigation';
 import { useAuth } from '@/components/providers/AuthProvider';
-import { User, LogOut, Menu, X, RefreshCw, Crown, Settings as SettingsIcon, Ticket } from 'lucide-react';
+import { User, LogOut, Menu, X, Shuffle, Crown, Settings as SettingsIcon, Ticket } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
@@ -77,7 +77,7 @@ export default function MobileMenu({ isOpen, onToggle, links }: MobileMenuProps)
                         >
                             {/* Drawer header with its own close control (the navbar toggle
                                 sits under the backdrop while the drawer is open). */}
-                            <div className="flex h-16 shrink-0 items-center justify-between border-b border-border px-4">
+                            <div className="flex h-14 shrink-0 items-center justify-between border-b border-border px-4">
                                 <span className="text-lg font-semibold tracking-tight">{t('menu')}</span>
                                 <button
                                     onClick={onToggle}
@@ -88,23 +88,23 @@ export default function MobileMenu({ isOpen, onToggle, links }: MobileMenuProps)
                                 </button>
                             </div>
 
-                            <div className="flex flex-col gap-6 px-4 py-6">
+                            <div className="flex flex-col gap-0.5 px-3 py-3">
                                 {/* Nav Links: same hierarchy as the DB/v1 tree, children indented */}
                                 {links.map((link) => (
-                                    <div key={link.href} className="flex flex-col gap-3">
+                                    <div key={link.href} className="flex flex-col">
                                         <Link prefetch={false}
                                             href={link.href}
                                             onClick={onToggle}
                                             aria-current={activeKeys.has(link.key) ? 'page' : undefined}
                                             className={cn(
-                                                "text-xl font-semibold tracking-tight",
-                                                activeKeys.has(link.key) ? "text-primary" : "text-muted-foreground"
+                                                "flex h-11 items-center rounded-md px-3 text-base font-semibold transition-colors",
+                                                activeKeys.has(link.key) ? "bg-primary/10 text-primary" : "text-foreground hover:bg-muted"
                                             )}
                                         >
                                             {link.label ?? t(link.tKey ?? link.key)}
                                         </Link>
                                         {link.children?.length ? (
-                                            <div className="ml-2 flex flex-col gap-3 border-l border-border pl-4">
+                                            <div className="ml-5 mb-1 flex flex-col border-l border-border pl-2">
                                                 {link.children.map((child) => (
                                                     <Link prefetch={false}
                                                         key={child.href}
@@ -112,10 +112,10 @@ export default function MobileMenu({ isOpen, onToggle, links }: MobileMenuProps)
                                                         onClick={onToggle}
                                                         aria-current={activeKeys.has(child.key) ? 'page' : undefined}
                                                         className={cn(
-                                                            "text-base font-medium tracking-tight",
+                                                            "flex h-9 items-center rounded-md px-3 text-sm font-medium transition-colors",
                                                             activeKeys.has(child.key)
-                                                                ? "text-primary"
-                                                                : "text-muted-foreground hover:text-foreground"
+                                                                ? "bg-primary/10 text-primary"
+                                                                : "text-muted-foreground hover:bg-muted hover:text-foreground"
                                                         )}
                                                     >
                                                         {child.label ?? t(child.tKey ?? child.key)}
@@ -129,11 +129,11 @@ export default function MobileMenu({ isOpen, onToggle, links }: MobileMenuProps)
                                     href="/problems/random"
                                     onClick={onToggle}
                                     className={cn(
-                                        "text-xl font-semibold tracking-tight flex items-center gap-2",
-                                        pathname === '/problems/random' ? "text-primary" : "text-muted-foreground"
+                                        "flex h-11 items-center gap-2.5 rounded-md px-3 text-base font-semibold transition-colors",
+                                        pathname === '/problems/random' ? "bg-primary/10 text-primary" : "text-foreground hover:bg-muted"
                                     )}
                                 >
-                                    <RefreshCw size={20} />
+                                    <Shuffle size={18} />
                                     <span>{t('randomProblem')}</span>
                                 </Link>
 
@@ -143,14 +143,14 @@ export default function MobileMenu({ isOpen, onToggle, links }: MobileMenuProps)
                                     <Link prefetch={false}
                                         href="/ticket/create"
                                         onClick={onToggle}
-                                        className="text-xl font-semibold tracking-tight flex items-center gap-2 text-warning"
+                                        className="flex h-11 items-center gap-2.5 rounded-md px-3 text-base font-semibold text-warning transition-colors hover:bg-muted"
                                     >
-                                        <Ticket size={20} />
+                                        <Ticket size={18} />
                                         <span>{t('report')}</span>
                                     </Link>
                                 )}
 
-                                <div className="flex flex-col gap-4 pt-6 border-t border-border">
+                                <div className="mt-3 flex flex-col gap-3 px-1 pt-4 border-t border-border">
                                     {/* Language Switcher */}
                                     <LanguageSwitcher variant="mobile" />
 
@@ -160,10 +160,10 @@ export default function MobileMenu({ isOpen, onToggle, links }: MobileMenuProps)
                                     {/* Nothing until the session check settles, so a signed-in
                                         visitor never sees Login flash in the drawer. */}
                                     {loading ? null : !user ? (
-                                        <div className="grid grid-cols-2 gap-4 mt-2">
+                                        <div className="grid grid-cols-2 gap-3 mt-1">
                                             <Link prefetch={false}
                                                 href="/login"
-                                                className="flex items-center justify-center h-12 rounded border border-border font-medium text-muted-foreground hover:bg-muted transition-colors"
+                                                className="flex items-center justify-center h-11 rounded border border-border font-medium text-muted-foreground hover:bg-muted transition-colors"
                                                 onClick={() => {
                                                     rememberLoginRedirect(window.location.pathname);
                                                     onToggle();
@@ -173,17 +173,17 @@ export default function MobileMenu({ isOpen, onToggle, links }: MobileMenuProps)
                                             </Link>
                                             <Link prefetch={false}
                                                 href="/register"
-                                                className="flex items-center justify-center h-12 rounded bg-primary text-primary-foreground font-medium hover:bg-primary/90 transition-all"
+                                                className="flex items-center justify-center h-11 rounded bg-primary text-primary-foreground font-medium hover:bg-primary/90 transition-all"
                                                 onClick={onToggle}
                                             >
                                                 {t('signup')}
                                             </Link>
                                         </div>
                                     ) : (
-                                        <div className="flex flex-col gap-4 mt-2">
+                                        <div className="flex flex-col gap-2 mt-1">
                                             <Link prefetch={false}
                                                 href={`/user/${user.username}`}
-                                                className="flex items-center gap-3 p-4 rounded bg-primary/10 text-primary font-medium"
+                                                className="flex items-center gap-3 px-4 py-3 rounded bg-primary/10 text-primary font-medium"
                                                 onClick={onToggle}
                                             >
                                                 <User size={20} />
@@ -195,7 +195,7 @@ export default function MobileMenu({ isOpen, onToggle, links }: MobileMenuProps)
                                                 <div className="space-y-2">
                                                     <Link prefetch={false}
                                                         href="/admin"
-                                                        className="flex items-center gap-3 p-4 rounded bg-warning/15 text-warning font-medium border border-warning/30"
+                                                        className="flex items-center gap-3 px-4 py-3 rounded bg-warning/15 text-warning font-medium border border-warning/30"
                                                         onClick={onToggle}
                                                     >
                                                         <Crown size={20} />
@@ -236,7 +236,7 @@ export default function MobileMenu({ isOpen, onToggle, links }: MobileMenuProps)
 
                                             <Link prefetch={false}
                                                 href="/settings"
-                                                className="flex items-center gap-3 p-4 rounded bg-muted font-medium"
+                                                className="flex items-center gap-3 px-4 py-3 rounded bg-muted font-medium"
                                                 onClick={onToggle}
                                             >
                                                 <SettingsIcon size={20} />
@@ -244,7 +244,7 @@ export default function MobileMenu({ isOpen, onToggle, links }: MobileMenuProps)
                                             </Link>
                                             <button
                                                 onClick={() => { logout(); onToggle(); }}
-                                                className="flex items-center gap-3 p-4 rounded bg-red-500/10 text-red-400 font-medium text-left"
+                                                className="flex items-center gap-3 px-4 py-3 rounded bg-red-500/10 text-red-400 font-medium text-left"
                                             >
                                                 <LogOut size={20} />
                                                 <span>{t('logout')}</span>

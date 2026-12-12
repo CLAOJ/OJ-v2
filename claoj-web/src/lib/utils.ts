@@ -64,7 +64,7 @@ export function getStatusColor(status: string): string {
     }
 }
 
-export function getStatusVariant(status: string): 'success' | 'destructive' | 'warning' | 'caution' | 'verdictError' | 'default' | 'outline' {
+export function getStatusVariant(status: string): 'success' | 'destructive' | 'warning' | 'caution' | 'verdictError' | 'verdictNeutral' | 'default' | 'outline' {
     switch (status) {
         case 'AC': return 'success';
         case 'WA': return 'destructive';
@@ -72,8 +72,8 @@ export function getStatusVariant(status: string): 'success' | 'destructive' | 'w
         case 'MLE':
         case 'OLE': return 'warning';
         case 'RE':
-        case 'RTE':
-        case 'CE': return 'verdictError';
+        case 'RTE': return 'verdictError';
+        case 'CE': return 'verdictNeutral';
         default: return 'outline';
     }
 }

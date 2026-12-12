@@ -62,6 +62,21 @@ func mkProblem(t *testing.T, database *gorm.DB, public, orgPrivate bool, acRate 
 	return p
 }
 
+// daytime is the most recent noon in Vietnam time (UTC+7, no DST). Tests
+// that count achievements or notifications date their submissions from it
+// rather than time.Now(): an AC from 02:00 to 03:59 Vietnam time also
+// unlocks Night Owl, so those counts came out one too high on any run from
+// 19:00 to 20:59 UTC.
+func daytime() time.Time {
+	vn := time.FixedZone("ICT", 7*60*60)
+	now := time.Now().In(vn)
+	noon := time.Date(now.Year(), now.Month(), now.Day(), 12, 0, 0, 0, vn)
+	if noon.After(now) {
+		noon = noon.AddDate(0, 0, -1)
+	}
+	return noon
+}
+
 func addResult(t *testing.T, database *gorm.DB, profileID, problemID uint, result string, at time.Time) models.Submission {
 	t.Helper()
 	s := models.Submission{
@@ -104,8 +119,9 @@ func TestCheck_NotifiesOnRaiseOnly(t *testing.T) {
 	profile := mkUser(t, database, false, false)
 	problem := mkProblem(t, database, true, false, 50, 100)
 	early := mkUser(t, database, false, false)
-	addResult(t, database, early.ID, problem.ID, "AC", daytime.Add(-time.Hour))
-	ac := addResult(t, database, profile.ID, problem.ID, "AC", daytime)
+	at := daytime()
+	addResult(t, database, early.ID, problem.ID, "AC", at.Add(-time.Hour))
+	ac := addResult(t, database, profile.ID, problem.ID, "AC", at)
 
 	require.NoError(t, Check(database, profile.ID, EventAC{ProfileID: profile.ID, ProblemID: ac.ProblemID}, true))
 	var n int64
@@ -119,7 +135,7 @@ func TestCheck_NotifiesOnRaiseOnly(t *testing.T) {
 	require.Equal(t, int64(1), n, "a second check at the same level notifies nothing")
 
 	quiet := mkUser(t, database, false, false)
-	addResult(t, database, quiet.ID, problem.ID, "AC", daytime)
+	addResult(t, database, quiet.ID, problem.ID, "AC", at)
 	require.NoError(t, Check(database, quiet.ID, EventAC{ProfileID: quiet.ID, ProblemID: problem.ID}, false))
 	var quietN int64
 	require.NoError(t, database.Model(&models.Notification{}).
@@ -148,7 +164,3 @@ func TestCheck_NeverLowers(t *testing.T) {
 		First(&ua).Error)
 	require.Equal(t, 1, ua.Level, "a rejudge never lowers a stored level")
 }
-
-// daytime is a fixed 19:00 ICT timestamp: time.Now() between 02:00 and 03:59
-// ICT also unlocks night_owl and adds a notification the tests don't expect.
-var daytime = time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC)

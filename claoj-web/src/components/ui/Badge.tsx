@@ -17,9 +17,10 @@ const badgeVariants = cva(
                 outline: "text-foreground",
                 success: "border-transparent bg-success text-success-foreground hover:bg-success/90",
                 warning: "border-transparent bg-warning text-warning-foreground hover:bg-warning/90",
-                // Verdicts: TLE yellow (apart from WA red), RTE/CE purple (apart from AC green).
+                // Verdicts: TLE yellow (apart from WA red), RTE orange, CE grey (as DMOJ).
                 caution: "border-transparent bg-yellow-400 text-black hover:bg-yellow-400/90",
-                verdictError: "border-transparent bg-purple-700 text-white hover:bg-purple-700/90",
+                verdictError: "border-transparent bg-orange-500 text-black hover:bg-orange-500/90",
+                verdictNeutral: "border-transparent bg-zinc-500 text-white hover:bg-zinc-500/90",
             },
         },
         defaultVariants: {

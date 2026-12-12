@@ -3,6 +3,8 @@
 import Editor from '@monaco-editor/react';
 import { useTheme } from 'next-themes';
 import { resolveLanguage } from '@/lib/codeLanguage';
+import { TOUCH_QUERY, useMediaQuery } from '@/hooks/useMediaQuery';
+import PhoneCodeEditor from '@/components/ui/PhoneCodeEditor';
 
 interface CodeEditorProps {
     value: string;
@@ -16,9 +18,16 @@ export default function CodeEditor({ value, onChange, language = 'cpp' }: CodeEd
     // over a dark page until the user toggles.
     const { resolvedTheme } = useTheme();
     const resolved = resolveLanguage(language);
+    // Monaco does not support mobile browsers: on a touch screen it drops and
+    // doubles what the phone keyboard types. Touch screens get a textarea-based
+    // editor instead. Until the device is known, show an empty editor surface.
+    const touch = useMediaQuery(TOUCH_QUERY);
+
+    if (touch === null) return <div className="h-full bg-card" />;
+    if (touch) return <PhoneCodeEditor value={value} onChange={onChange} language={language} />;
 
     return (
-        <div className="h-full border rounded-xl overflow-hidden bg-card">
+        <div className="h-full bg-card">
             <Editor
                 height="100%"
                 // Controlled `language`, not `defaultLanguage` (which only applies

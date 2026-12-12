@@ -157,7 +157,9 @@ func UserDetail(c *gin.Context) {
 
 	if err := db.DB.
 		Preload("User").
-		Preload("Organizations").
+		Preload("Organizations", func(tx *gorm.DB) *gorm.DB {
+			return tx.Order("judge_organization.name ASC")
+		}).
 		Joins("JOIN auth_user au ON au.id = judge_profile.user_id").
 		Where("au.username = ?", username).
 		First(&profile).Error; err != nil {
@@ -181,9 +183,16 @@ func UserDetail(c *gin.Context) {
 		ID   uint   `json:"id"`
 		Name string `json:"name"`
 	}
-	orgs := make([]OrgItem, len(profile.Organizations))
-	for i, o := range profile.Organizations {
-		orgs[i] = OrgItem{o.ID, o.Name}
+	// v1 user-about.html lists every organization, by name, except unlisted
+	// ones. The owner still gets theirs: "Your organizations" on
+	// /organizations reads this endpoint.
+	viewerID, _ := auth.CurrentProfileID(c)
+	orgs := make([]OrgItem, 0, len(profile.Organizations))
+	for _, o := range profile.Organizations {
+		if o.IsUnlisted && viewerID != profile.ID {
+			continue
+		}
+		orgs = append(orgs, OrgItem{o.ID, o.Name})
 	}
 
 	c.JSON(http.StatusOK, gin.H{
