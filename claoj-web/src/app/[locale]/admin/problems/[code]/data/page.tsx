@@ -4,13 +4,13 @@ import { useParams, useRouter } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { adminProblemDataApi, adminProblemApi } from '@/lib/adminApi';
-import { ArrowLeft, Database, Upload, Trash2, Edit2, FileText, Check, X, Loader2, Eye, GitCompare, Download } from 'lucide-react';
+import { ArrowLeft, Database, Upload, Trash2, Edit2, FileText, Check, Loader2, Eye, GitCompare, Download } from 'lucide-react';
 import { Link } from '@/navigation';
 import { useState, useCallback } from 'react';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '@/lib/apiError';
 import { cn } from '@/lib/utils';
-import { motion, AnimatePresence } from 'framer-motion';
+import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
 import { FilesTab, ConfigTab, PdfTab } from '@/components/admin/problem-data';
 import { useConfirm } from '@/components/providers/ConfirmProvider';
 import { CloneProblemButton } from '@/components/admin/CloneProblemModal';
@@ -323,74 +323,68 @@ export default function ProblemDataPage() {
             {activeTab === 'pdf' && <PdfTab code={code} />}
 
             {/* View/Edit Content Modal */}
-            <AnimatePresence>
-                {viewingContent && selectedTestCaseContent && (
-                    <motion.div
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={{ opacity: 0 }}
-                        className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"
-                        onClick={() => setViewingContent(null)}
-                    >
-                        <motion.div
-                            initial={{ scale: 0.95, y: 20 }}
-                            animate={{ scale: 1, y: 0 }}
-                            exit={{ scale: 0.95, y: 20 }}
-                            onClick={(e) => e.stopPropagation()}
-                            className="bg-card rounded-md shadow-lg w-full max-w-4xl max-h-[80vh] overflow-hidden"
+            {viewingContent && selectedTestCaseContent && (
+                <Dialog
+                    open
+                    onOpenChange={(open) => { if (!open) setViewingContent(null); }}
+                    className="max-w-4xl"
+                >
+                    <DialogHeader>
+                        <DialogTitle>
+                            {t('problemData.testCaseContentTitle', {
+                                order: selectedTestCase?.order ?? '',
+                                type: viewingContent.type === 'input' ? t('problemData.inputLabel') : t('problemData.outputLabel')
+                            })}
+                        </DialogTitle>
+                        <DialogClose ariaLabel={t('common.close')} />
+                    </DialogHeader>
+
+                    <DialogContent className="space-y-3">
+                        {selectedTestCaseContent.truncated && (
+                            <p className="text-sm text-warning">{t('problemData.truncatedReadOnly')}</p>
+                        )}
+                        <textarea
+                            data-dialog-initial-focus
+                            aria-label={t('problemData.testCaseContentTitle', {
+                                order: selectedTestCase?.order ?? '',
+                                type: viewingContent.type === 'input' ? t('problemData.inputLabel') : t('problemData.outputLabel')
+                            })}
+                            readOnly={!!selectedTestCaseContent.truncated}
+                            value={viewingContent.data ?? (viewingContent.type === 'input'
+                                ? selectedTestCaseContent.input_data
+                                : selectedTestCaseContent.output_data)}
+                            onChange={(e) => setViewingContent(prev =>
+                                prev ? { ...prev, data: e.target.value } : null
+                            )}
+                            className="w-full h-[500px] p-4 border rounded-lg font-mono text-base sm:text-sm bg-background whitespace-pre-wrap break-all"
+                        />
+                    </DialogContent>
+
+                    <DialogFooter>
+                        <button
+                            type="button"
+                            onClick={() => setViewingContent(null)}
+                            className="h-10 px-4 rounded-xl hover:bg-muted transition-colors font-medium"
                         >
-                            <div className="flex items-center justify-between p-4 border-b">
-                                <h3 className="font-semibold text-lg">
-                                    {t('problemData.testCaseContentTitle', {
-                                        order: selectedTestCase?.order ?? '',
-                                        type: viewingContent.type === 'input' ? t('problemData.inputLabel') : t('problemData.outputLabel')
-                                    })}
-                                </h3>
-                                <div className="flex items-center gap-2">
-                                    <button
-                                        onClick={() => viewingContent.data !== null && handleSaveTestCaseContent(viewingContent.data)}
-                                        // A truncated preview is read-only: saving it would cut the file.
-                                        disabled={updateTestCaseMutation.isPending || viewingContent.data === null || !!selectedTestCaseContent.truncated}
-                                        className="px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors disabled:opacity-50 flex items-center gap-2"
-                                    >
-                                        {updateTestCaseMutation.isPending ? (
-                                            <Loader2 size={16} className="animate-spin" />
-                                        ) : (
-                                            <Check size={16} />
-                                        )}
-                                        {t('common.saveChanges')}
-                                    </button>
-                                    <button
-                                        onClick={() => setViewingContent(null)}
-                                        className="p-2 hover:bg-muted rounded-lg transition-colors"
-                                    >
-                                        <X size={20} />
-                                    </button>
-                                </div>
-                            </div>
-                            <div className="p-4 overflow-auto max-h-[60vh]">
-                                {selectedTestCaseContent.truncated && (
-                                    <p className="mb-3 text-sm text-warning">{t('problemData.truncatedReadOnly')}</p>
-                                )}
-                                <textarea
-                                    aria-label={t('problemData.testCaseContentTitle', {
-                                        order: selectedTestCase?.order ?? '',
-                                        type: viewingContent.type === 'input' ? t('problemData.inputLabel') : t('problemData.outputLabel')
-                                    })}
-                                    readOnly={!!selectedTestCaseContent.truncated}
-                                    value={viewingContent.data ?? (viewingContent.type === 'input'
-                                        ? selectedTestCaseContent.input_data
-                                        : selectedTestCaseContent.output_data)}
-                                    onChange={(e) => setViewingContent(prev =>
-                                        prev ? { ...prev, data: e.target.value } : null
-                                    )}
-                                    className="w-full h-[500px] p-4 border rounded-lg font-mono text-base sm:text-sm bg-background whitespace-pre-wrap break-all"
-                                />
-                            </div>
-                        </motion.div>
-                    </motion.div>
-                )}
-            </AnimatePresence>
+                            {t('common.cancel')}
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => viewingContent.data !== null && handleSaveTestCaseContent(viewingContent.data)}
+                            // A truncated preview is read-only: saving it would cut the file.
+                            disabled={updateTestCaseMutation.isPending || viewingContent.data === null || !!selectedTestCaseContent.truncated}
+                            className="h-10 px-4 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors disabled:opacity-50 flex items-center justify-center gap-2 font-medium"
+                        >
+                            {updateTestCaseMutation.isPending ? (
+                                <Loader2 size={16} className="animate-spin" />
+                            ) : (
+                                <Check size={16} />
+                            )}
+                            {t('common.saveChanges')}
+                        </button>
+                    </DialogFooter>
+                </Dialog>
+            )}
         </div>
     );
 }

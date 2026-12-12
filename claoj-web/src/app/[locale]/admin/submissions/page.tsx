@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import { useConfirm } from '@/components/providers/ConfirmProvider';
 import { adminSubmissionApi, adminErrorMessage } from '@/lib/adminApi';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
 import { Badge } from '@/components/ui/Badge';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Link } from '@/navigation';
@@ -225,60 +226,74 @@ export default function AdminSubmissionPage() {
             </div>
 
             {/* Batch Rejudge Modal */}
-            {showBatchModal && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 ">
-                    <div className="bg-card rounded-md p-6 w-full max-w-md border shadow-lg">
-                        <h2 className="text-xl font-semibold mb-4 flex items-center gap-2">
-                            <RefreshCw className={cn(isExecutingBatch ? 'animate-spin' : '')} size={24} />
-                            {t('submissions.batchRejudgeButton')}
-                        </h2>
-                        <p className="text-muted-foreground text-sm mb-4">
-                            {t('submissions.batchRejudgeDesc')}
-                        </p>
+            <Dialog
+                open={showBatchModal}
+                onOpenChange={(open) => {
+                    if (!open) {
+                        setShowBatchModal(false);
+                        setBatchPreview(null);
+                    }
+                }}
+                className="max-w-md"
+            >
+                <DialogHeader>
+                    <DialogTitle className="flex items-center gap-2">
+                        <RefreshCw className={cn(isExecutingBatch ? 'animate-spin' : '')} size={24} />
+                        {t('submissions.batchRejudgeButton')}
+                    </DialogTitle>
+                    <DialogClose ariaLabel={t('common.close')} />
+                </DialogHeader>
 
-                        {batchPreview && (
-                            <div className={cn(
-                                "p-4 rounded-xl mb-4 flex items-center gap-3",
-                                batchPreview.count > 0 ? "bg-warning/10 text-warning" : "bg-muted"
-                            )}>
-                                <AlertTriangle size={20} />
-                                <div>
-                                    <div className="font-medium">{t('submissions.countSubmissions', { count: batchPreview.count })}</div>
-                                    <div className="text-sm opacity-75">{batchPreview.message}</div>
-                                </div>
+                <DialogContent className="space-y-4">
+                    <p className="text-muted-foreground text-sm">
+                        {t('submissions.batchRejudgeDesc')}
+                    </p>
+
+                    {batchPreview && (
+                        <div className={cn(
+                            "p-4 rounded-xl flex items-center gap-3",
+                            batchPreview.count > 0 ? "bg-warning/10 text-warning" : "bg-muted"
+                        )}>
+                            <AlertTriangle size={20} />
+                            <div>
+                                <div className="font-medium">{t('submissions.countSubmissions', { count: batchPreview.count })}</div>
+                                <div className="text-sm opacity-75">{batchPreview.message}</div>
                             </div>
-                        )}
-
-                        <div className="flex gap-2 mt-6">
-                            <button
-                                onClick={handleBatchPreview}
-                                disabled={isExecutingBatch}
-                                className="flex-1 px-4 py-2 rounded-xl bg-primary text-primary-foreground font-medium disabled:opacity-50"
-                            >
-                                {batchPreview ? t('submissions.refreshPreviewButton') : t('submissions.previewButton')}
-                            </button>
-                            {batchPreview && batchPreview.count > 0 && (
-                                <button
-                                    onClick={handleBatchExecute}
-                                    disabled={isExecutingBatch}
-                                    className="flex-1 px-4 py-2 rounded-xl bg-destructive text-destructive-foreground font-medium disabled:opacity-50"
-                                >
-                                    {isExecutingBatch ? t('submissions.executingButton') : t('submissions.executeButton')}
-                                </button>
-                            )}
-                            <button
-                                onClick={() => {
-                                    setShowBatchModal(false);
-                                    setBatchPreview(null);
-                                }}
-                                className="px-4 py-2 rounded-xl bg-muted font-medium"
-                            >
-                                {t('common.cancel')}
-                            </button>
                         </div>
-                    </div>
-                </div>
-            )}
+                    )}
+                </DialogContent>
+
+                <DialogFooter>
+                    <button
+                        type="button"
+                        onClick={handleBatchPreview}
+                        disabled={isExecutingBatch}
+                        className="h-10 px-4 rounded-xl bg-primary text-primary-foreground font-medium disabled:opacity-50 sm:flex-1"
+                    >
+                        {batchPreview ? t('submissions.refreshPreviewButton') : t('submissions.previewButton')}
+                    </button>
+                    {batchPreview && batchPreview.count > 0 && (
+                        <button
+                            type="button"
+                            onClick={handleBatchExecute}
+                            disabled={isExecutingBatch}
+                            className="h-10 px-4 rounded-xl bg-destructive text-destructive-foreground font-medium disabled:opacity-50 sm:flex-1"
+                        >
+                            {isExecutingBatch ? t('submissions.executingButton') : t('submissions.executeButton')}
+                        </button>
+                    )}
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setShowBatchModal(false);
+                            setBatchPreview(null);
+                        }}
+                        className="h-10 px-4 rounded-xl bg-muted font-medium"
+                    >
+                        {t('common.cancel')}
+                    </button>
+                </DialogFooter>
+            </Dialog>
 
             {/* Filters */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 p-6 rounded-md bg-card border">

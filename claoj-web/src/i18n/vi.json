@@ -2039,6 +2039,7 @@
         "selfGuardHint": "Bạn không thể tự vô hiệu hóa hoặc tự hạ quyền, nên các điều khiển này bị khóa.",
         "superuserGuardHint": "Chỉ quản trị viên cấp cao mới có thể đổi trạng thái tài khoản hoặc vai trò quản trị.",
         "readOnlyNotice": "Chỉ quản trị viên cấp cao mới có thể sửa tài khoản này. Các trường ở chế độ chỉ đọc.",
+        "loadError": "Không tải được người dùng này. Vui lòng thử lại.",
         "groupsLabel": "Nhóm",
         "noGroups": "Chưa có nhóm nào.",
         "permissionsLabel": "Quyền trực tiếp ({count})",

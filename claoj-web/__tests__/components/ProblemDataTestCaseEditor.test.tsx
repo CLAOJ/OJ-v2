@@ -33,6 +33,19 @@ jest.mock('@/components/admin/problem-data', () => ({ FilesTab: () => null, Conf
 jest.mock('@/components/admin/CloneProblemModal', () => ({ CloneProblemButton: () => null }));
 jest.mock('@/components/providers/ConfirmProvider', () => ({ useConfirm: () => jest.fn() }));
 jest.mock('sonner', () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
+// jsdom never finishes the exit animation, so the dialog would stay in the tree.
+jest.mock('framer-motion', () => {
+    const ANIMATION_PROPS = new Set(['initial', 'animate', 'exit', 'transition', 'variants', 'whileHover', 'whileTap']);
+    const htmlProps = (props: Record<string, unknown>) =>
+        Object.fromEntries(Object.entries(props).filter(([key]) => !ANIMATION_PROPS.has(key)));
+    return {
+        motion: {
+            div: ({ children, ...props }: any) => createElement('div', htmlProps(props), children),
+        },
+        AnimatePresence: ({ children }: any) => children,
+        useReducedMotion: () => false,
+    };
+});
 
 const api = adminProblemDataApi as jest.Mocked<typeof adminProblemDataApi>;
 
@@ -73,5 +86,19 @@ describe('admin test-case content editor', () => {
         expect(box).toHaveAttribute('readonly');
         expect(screen.getByText(/longer than the preview/)).toBeInTheDocument();
         expect(screen.getByRole('button', { name: /Save/ })).toBeDisabled();
+    });
+
+    it('opens the editor as a named dialog and closes on Escape without saving', async () => {
+        renderPage({});
+        const box = await openInput();
+
+        // The heading names the dialog, so the modal is announced with its test case.
+        expect(await screen.findByRole('dialog', { name: /Test Case #1/ })).toContainElement(box);
+
+        fireEvent.change(box, { target: { value: '4 5' } });
+        fireEvent.keyDown(document, { key: 'Escape' });
+
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+        expect(api.updateTestCase).not.toHaveBeenCalled();
     });
 });

@@ -31,7 +31,7 @@ import { Select } from '@/components/ui/Select';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Switch } from '@/components/ui/Switch';
 import { Textarea } from '@/components/ui/Textarea';
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
+import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
 import { cn } from '@/lib/utils';
 import { useNameStyles } from '@/components/providers/NameStyles';
 import { useConfirm } from '@/components/providers/ConfirmProvider';
@@ -51,7 +51,7 @@ interface UserEditorModalProps {
 
 export function UserEditorModal({ userId, viewer, onClose }: UserEditorModalProps) {
     const t = useTranslations('Admin');
-    const { data: detail, isLoading, isError } = useQuery({
+    const { data: detail, isLoading, isError, isFetching, refetch } = useQuery({
         queryKey: ['admin-user-detail', userId],
         queryFn: async () => (await adminUserApi.detail(userId)).data,
     });
@@ -62,11 +62,19 @@ export function UserEditorModal({ userId, viewer, onClose }: UserEditorModalProp
                 <DialogTitle id="user-editor-title">
                     {t('users.editor.title', { username: detail?.username ?? '' })}
                 </DialogTitle>
+                <DialogClose ariaLabel={t('common.close')} />
             </DialogHeader>
             {isLoading ? (
-                <Skeleton className="h-96 rounded-md" />
+                <DialogContent>
+                    <Skeleton className="h-96 rounded-md" />
+                </DialogContent>
             ) : isError || !detail ? (
-                <p role="alert" className="text-sm text-destructive py-6">{t('users.saveError')}</p>
+                <DialogContent className="space-y-4">
+                    <p role="alert" className="text-sm text-destructive">{t('users.editor.loadError')}</p>
+                    <Button variant="outline" onClick={() => refetch()} disabled={isFetching}>
+                        {t('common.retry')}
+                    </Button>
+                </DialogContent>
             ) : (
                 <UserEditorBody key={detail.id} detail={detail} viewer={viewer} onClose={onClose} />
             )}
