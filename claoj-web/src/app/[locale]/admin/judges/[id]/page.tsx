@@ -10,6 +10,7 @@ import { Link } from '@/navigation';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/Badge';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { useConfirm } from '@/components/providers/ConfirmProvider';
 import {
     Server,
     Wifi,
@@ -30,6 +31,7 @@ import dayjs from 'dayjs';
 
 export default function AdminJudgeDetailPage() {
     const t = useTranslations('Admin');
+    const confirm = useConfirm();
     const params = useParams();
     const router = useRouter();
     const id = params.id as string;
@@ -372,7 +374,11 @@ export default function AdminJudgeDetailPage() {
                     </button>
                 ) : (
                     <button
-                        onClick={() => blockMutation.mutate(judge.id)}
+                        onClick={async () => {
+                            if (await confirm(t('judges.confirmBlock', { name: judge.name }), { variant: 'danger' })) {
+                                blockMutation.mutate(judge.id);
+                            }
+                        }}
                         disabled={blockMutation.isPending}
                         className="px-4 py-2 rounded-xl bg-destructive/10 text-destructive hover:bg-destructive/20 flex items-center gap-2 font-medium disabled:opacity-50"
                     >
@@ -389,7 +395,11 @@ export default function AdminJudgeDetailPage() {
                     </button>
                 ) : (
                     <button
-                        onClick={() => disableMutation.mutate(judge.id)}
+                        onClick={async () => {
+                            if (await confirm(t('judges.confirmDisable', { name: judge.name }), { variant: 'danger' })) {
+                                disableMutation.mutate(judge.id);
+                            }
+                        }}
                         disabled={disableMutation.isPending}
                         className="px-4 py-2 rounded-xl bg-warning/10 text-warning hover:bg-warning/20 flex items-center gap-2 font-medium disabled:opacity-50"
                     >

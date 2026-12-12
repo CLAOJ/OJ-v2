@@ -10,6 +10,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Link } from '@/navigation';
+import { useConfirm } from '@/components/providers/ConfirmProvider';
 import { adminHref } from '@/lib/adminLinks';
 import {
     Trophy,
@@ -24,6 +25,7 @@ import type { ApiError } from '@/lib/api';
 
 export default function ContestParticipationsPage() {
     const t = useTranslations('Admin');
+    const confirm = useConfirm();
     const params = useParams();
     const key = params.key as string;
     const queryClient = useQueryClient();
@@ -167,7 +169,11 @@ export default function ContestParticipationsPage() {
                                             <Button
                                                 size="sm"
                                                 variant="outline"
-                                                onClick={() => undisqualifyMutation.mutate(row.participation_id!)}
+                                                onClick={async () => {
+                                                    if (await confirm(t('contests.confirmUndisqualify', { username: row.username }), { variant: 'danger' })) {
+                                                        undisqualifyMutation.mutate(row.participation_id!);
+                                                    }
+                                                }}
                                                 disabled={undisqualifyMutation.isPending}
                                             >
                                                 <CheckCircle size={16} className="mr-1" />
@@ -177,7 +183,11 @@ export default function ContestParticipationsPage() {
                                             <Button
                                                 size="sm"
                                                 variant="destructive"
-                                                onClick={() => disqualifyMutation.mutate(row.participation_id!)}
+                                                onClick={async () => {
+                                                    if (await confirm(t('contests.confirmDisqualify', { username: row.username }), { variant: 'danger' })) {
+                                                        disqualifyMutation.mutate(row.participation_id!);
+                                                    }
+                                                }}
                                                 disabled={disqualifyMutation.isPending}
                                             >
                                                 <ShieldAlert size={16} className="mr-1" />

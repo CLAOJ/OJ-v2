@@ -34,6 +34,7 @@ import { Textarea } from '@/components/ui/Textarea';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
 import { cn } from '@/lib/utils';
 import { useNameStyles } from '@/components/providers/NameStyles';
+import { useConfirm } from '@/components/providers/ConfirmProvider';
 import { TagSelect } from '@/components/ui/TagSelect';
 import { EntityPicker, type EntityOption } from '@/components/admin/EntityPicker';
 import { ACE_THEMES, SITE_THEMES, timezones, withCurrent } from '@/lib/profileChoices';
@@ -81,6 +82,7 @@ interface UserEditorBodyProps {
 
 function UserEditorBody({ detail, viewer, onClose }: UserEditorBodyProps) {
     const t = useTranslations('Admin');
+    const confirm = useConfirm();
     const queryClient = useQueryClient();
     const [tab, setTab] = useState<UserEditorTab>('identity');
     const [form, setForm] = useState<UserEditorForm>(() => userDetailToForm(detail));
@@ -413,7 +415,11 @@ function UserEditorBody({ detail, viewer, onClose }: UserEditorBodyProps) {
                                 disabledText={t('users.editor.disabled')}
                                 actionLabel={t('users.editor.disable2fa')}
                                 busy={securityMutation.isPending}
-                                onDisable={() => securityMutation.mutate({ totp_enabled: false })}
+                                onDisable={async () => {
+                                    if (await confirm(t('users.editor.confirmDisableTotp', { username: detail.username }), { variant: 'danger' })) {
+                                        securityMutation.mutate({ totp_enabled: false });
+                                    }
+                                }}
                             />
                             <SecurityRow
                                 title={t('users.editor.webauthnLabel', { count: detail.webauthn_credential_count })}
@@ -422,7 +428,11 @@ function UserEditorBody({ detail, viewer, onClose }: UserEditorBodyProps) {
                                 disabledText={t('users.editor.disabled')}
                                 actionLabel={t('users.editor.disable2fa')}
                                 busy={securityMutation.isPending}
-                                onDisable={() => securityMutation.mutate({ webauthn_enabled: false })}
+                                onDisable={async () => {
+                                    if (await confirm(t('users.editor.confirmDisableWebauthn', { username: detail.username }), { variant: 'danger' })) {
+                                        securityMutation.mutate({ webauthn_enabled: false });
+                                    }
+                                }}
                             />
                             <p className="text-xs text-muted-foreground">{t('users.editor.securityHint')}</p>
                         </div>
@@ -609,7 +619,7 @@ function SecurityRow({ title, enabled, enabledText, disabledText, actionLabel, b
     disabledText: string;
     actionLabel: string;
     busy: boolean;
-    onDisable: () => void;
+    onDisable: () => void | Promise<void>;
 }) {
     return (
         <div className="flex items-center justify-between gap-3 rounded-md border p-3">

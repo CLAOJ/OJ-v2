@@ -441,7 +441,11 @@ export default function AdminSubmissionPage() {
                                                     {t('submissions.rejudgeButton')}
                                                 </button>
                                                 <button
-                                                    onClick={() => rescoreMutation.mutate(s.id)}
+                                                    onClick={async () => {
+                                                        if (await confirm(t('submissions.rescoreConfirm'))) {
+                                                            rescoreMutation.mutate(s.id);
+                                                        }
+                                                    }}
                                                     disabled={rescoreMutation.isPending && rescoreMutation.variables === s.id}
                                                     title={t('submissions.rescoreHint')}
                                                     className="px-3 py-1.5 rounded-lg border hover:bg-muted transition-colors text-xs font-medium flex items-center gap-1 disabled:opacity-50"

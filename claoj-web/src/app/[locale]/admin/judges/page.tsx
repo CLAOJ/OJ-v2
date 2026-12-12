@@ -11,6 +11,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { useConfirm } from '@/components/providers/ConfirmProvider';
 import { Dialog, DialogHeader, DialogTitle, DialogContent, DialogFooter } from '@/components/ui/Dialog';
 import { JudgeRoutingFields, JudgeRouting, judgeRoutingPayload } from '@/components/admin/JudgeRoutingFields';
 import Link from 'next/link';
@@ -33,6 +34,7 @@ import {
 
 export default function AdminJudgesPage() {
     const t = useTranslations('Admin');
+    const confirm = useConfirm();
     const [search, setSearch] = useState('');
 
     const queryClient = useQueryClient();
@@ -283,7 +285,11 @@ export default function AdminJudgesPage() {
                                                 </button>
                                             ) : (
                                                 <button
-                                                    onClick={() => blockMutation.mutate(judge.id)}
+                                                    onClick={async () => {
+                                                        if (await confirm(t('judges.confirmBlock', { name: judge.name }), { variant: 'danger' })) {
+                                                            blockMutation.mutate(judge.id);
+                                                        }
+                                                    }}
                                                     disabled={blockMutation.isPending}
                                                     className="px-3 py-2 rounded-lg bg-destructive/10 text-destructive hover:bg-destructive/20 flex items-center gap-1.5 font-medium text-sm"
                                                     title={t('judges.blockTitle')}
@@ -302,7 +308,11 @@ export default function AdminJudgesPage() {
                                                 </button>
                                             ) : (
                                                 <button
-                                                    onClick={() => disableMutation.mutate(judge.id)}
+                                                    onClick={async () => {
+                                                        if (await confirm(t('judges.confirmDisable', { name: judge.name }), { variant: 'danger' })) {
+                                                            disableMutation.mutate(judge.id);
+                                                        }
+                                                    }}
                                                     disabled={disableMutation.isPending}
                                                     className="px-3 py-2 rounded-lg bg-warning/10 text-warning hover:bg-warning/20 flex items-center gap-1.5 font-medium text-sm"
                                                     title={t('judges.disableTitle')}

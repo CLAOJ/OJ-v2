@@ -182,9 +182,19 @@ export default function ProblemDataPage() {
         uploadMutation.mutate(formData);
     }, [newTestCase, uploadMutation, t]);
 
-    const handleBatchUpload = useCallback((e: React.ChangeEvent<HTMLInputElement>, subtaskPoints: string) => {
-        const files = e.target.files;
+    const handleBatchUpload = useCallback(async (e: React.ChangeEvent<HTMLInputElement>, subtaskPoints: string) => {
+        const input = e.target;
+        const files = input.files;
         if (!files || files.length === 0) return;
+
+        // Empty subtask points means replace-all: the existing test cases are deleted.
+        if (!subtaskPoints) {
+            const count = problemData?.test_cases?.length ?? 0;
+            if (!(await confirm(t('problemData.batchReplaceConfirm', { code, count }), { variant: 'danger' }))) {
+                input.value = ''; // let the same files be picked again
+                return;
+            }
+        }
 
         const formData = new FormData();
         formData.append('type', 'batch');
@@ -196,8 +206,8 @@ export default function ProblemDataPage() {
         }
 
         uploadMutation.mutate(formData);
-        e.target.value = ''; // let the same files be picked again
-    }, [uploadMutation]);
+        input.value = ''; // let the same files be picked again
+    }, [confirm, code, problemData?.test_cases?.length, t, uploadMutation]);
 
     const handleSaveTestCaseContent = useCallback((data: string) => {
         if (!selectedTestCase) return;
