@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/suite"
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 type ProblemServiceTestSuite struct {
@@ -40,8 +41,30 @@ func (s *ProblemServiceTestSuite) SetupTest() {
 		&models.Organization{},
 		&models.License{},
 		&models.ProblemClarification{},
+		// DeleteProblem walks every table that holds a problem reference.
+		// Contest comes before ContestProblem so GORM's many2many join table
+		// (judge_contestproblem) is widened to the full ContestProblem model.
+		&models.Contest{},
+		&models.ContestProblem{},
+		&models.ContestMoss{},
+		&models.Submission{},
+		&models.Solution{},
+		&models.LanguageLimit{},
+		&models.ProblemData{},
+		&models.ProblemTestCase{},
+		&models.ProblemTranslation{},
+		&models.PlagiarismResult{},
+		&models.PlagiarismAIReference{},
+		&models.Comment{},
+		&models.CommentVote{},
+		&models.CommentRevision{},
+		&models.CommentLock{},
 	)
 	s.Require().NoError(err)
+	// v1's point-vote table has no model, so AutoMigrate skips it.
+	s.Require().NoError(database.Exec(
+		"CREATE TABLE judge_problempointsvote (id integer PRIMARY KEY AUTOINCREMENT, problem_id int NOT NULL, voter_id int NOT NULL, points int NOT NULL)",
+	).Error)
 
 	s.service = NewProblemService()
 }
@@ -260,17 +283,48 @@ func (s *ProblemServiceTestSuite) TestUpdateProblem_NotFound() {
 
 func (s *ProblemServiceTestSuite) TestDeleteProblem() {
 	group := s.createTestGroup("Test Group")
-	s.createTestProblem("DELETE001", "To Delete", group.ID)
+	problem := s.createTestProblem("DELETE001", "To Delete", group.ID)
 
-	req := DeleteProblemRequest{ProblemCode: "DELETE001"}
-	err := s.service.DeleteProblem(req)
+	err := s.service.DeleteProblem(DeleteProblemRequest{ProblemCode: "DELETE001"})
 	s.NoError(err)
 
-	// Verify it was soft deleted (marked as not public)
-	var problem models.Problem
-	err = s.database.Where("code = ?", "DELETE001").First(&problem).Error
-	s.NoError(err)
-	s.False(problem.IsPublic)
+	// A real delete now, not a hide: the row is gone.
+	var count int64
+	s.NoError(s.database.Model(&models.Problem{}).Where("id = ?", problem.ID).Count(&count).Error)
+	s.Zero(count)
+}
+
+func (s *ProblemServiceTestSuite) TestDeleteProblem_WithSubmissionRefused() {
+	group := s.createTestGroup("Test Group")
+	problem := s.createTestProblem("DELETE002", "Submitted", group.ID)
+	s.Require().NoError(s.database.Omit(clause.Associations).Create(&models.Submission{
+		UserID: 1, ProblemID: problem.ID, LanguageID: 1, Date: time.Now(), Status: "AC",
+	}).Error)
+
+	err := s.service.DeleteProblem(DeleteProblemRequest{ProblemCode: "DELETE002"})
+	var inUse *ProblemInUseError
+	s.Require().ErrorAs(err, &inUse)
+	s.Equal(int64(1), inUse.Submissions)
+	s.Equal(int64(0), inUse.Contests)
+	s.Contains(err.Error(), "hide it instead")
+
+	// Refusal changes nothing.
+	var count int64
+	s.NoError(s.database.Model(&models.Problem{}).Where("id = ?", problem.ID).Count(&count).Error)
+	s.Equal(int64(1), count)
+}
+
+func (s *ProblemServiceTestSuite) TestDeleteProblem_InContestRefused() {
+	group := s.createTestGroup("Test Group")
+	problem := s.createTestProblem("DELETE003", "Contested", group.ID)
+	s.Require().NoError(s.database.Omit(clause.Associations).Create(&models.ContestProblem{
+		ProblemID: problem.ID, ContestID: 1, Points: 100, Partial: true, Order: 1,
+	}).Error)
+
+	err := s.service.DeleteProblem(DeleteProblemRequest{ProblemCode: "DELETE003"})
+	var inUse *ProblemInUseError
+	s.Require().ErrorAs(err, &inUse)
+	s.Equal(int64(1), inUse.Contests)
 }
 
 func (s *ProblemServiceTestSuite) TestDeleteProblem_NotFound() {
@@ -960,4 +1014,21 @@ func (s *ProblemServiceTestSuite) TestUpdateProblem_ClearNullableFields() {
 	s.Nil(got.Date)
 	s.Nil(got.LicenseID)
 	s.Nil(got.SuggesterID)
+}
+
+// TestProblemInUseError_Message covers the 409 text the admin sees: both
+// counts when both apply, singular nouns otherwise.
+func TestProblemInUseError_Message(t *testing.T) {
+	cases := []struct {
+		err  *ProblemInUseError
+		want string
+	}{
+		{&ProblemInUseError{Submissions: 1}, "problem has 1 submission — hide it instead"},
+		{&ProblemInUseError{Submissions: 3}, "problem has 3 submissions — hide it instead"},
+		{&ProblemInUseError{Contests: 1}, "problem is used in 1 contest — hide it instead"},
+		{&ProblemInUseError{Submissions: 2, Contests: 4}, "problem has 2 submissions and is used in 4 contests — hide it instead"},
+	}
+	for _, tc := range cases {
+		assert.Equal(t, tc.want, tc.err.Error())
+	}
 }

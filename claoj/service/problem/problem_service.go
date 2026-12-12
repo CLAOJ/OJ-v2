@@ -2,6 +2,7 @@
 package problem
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -570,17 +571,114 @@ func (s *ProblemService) UpdateProblem(req UpdateProblemRequest) (*ProblemProfil
 	return s.GetProblem(GetProblemRequest{ProblemCode: problem.Code})
 }
 
-// DeleteProblem performs a soft delete by hiding the problem.
+// problemM2MTables are the join tables GORM creates for Problem's
+// many2many fields (see models.Problem). They hold a problem_id column and
+// are cleared before the problem row itself.
+var problemM2MTables = []string{
+	"judge_problem_allowed_languages",
+	"judge_problem_authors",
+	"judge_problem_banned_users",
+	"judge_problem_curators",
+	"judge_problem_organizations",
+	"judge_problem_testers",
+	"judge_problem_types",
+	"judge_judge_problems",
+}
+
+// DeleteProblem hard-deletes a problem and everything that only exists for
+// it. A problem with submissions or with contest membership is refused with
+// *ProblemInUseError: those rows are RESTRICT foreign keys, and hiding the
+// problem is what the admin wants in that case anyway.
 func (s *ProblemService) DeleteProblem(req DeleteProblemRequest) error {
 	var problem models.Problem
 	if err := db.DB.Where("code = ?", req.ProblemCode).First(&problem).Error; err != nil {
-		if err == gorm.ErrRecordNotFound {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return ErrProblemNotFound
 		}
 		return err
 	}
 
-	return db.DB.Model(&problem).Update("is_public", false).Error
+	// Count first, outside the transaction: a refusal must change nothing.
+	var submissions, contests int64
+	if err := db.DB.Model(&models.Submission{}).Where("problem_id = ?", problem.ID).Count(&submissions).Error; err != nil {
+		return err
+	}
+	if err := db.DB.Model(&models.ContestProblem{}).Where("problem_id = ?", problem.ID).Count(&contests).Error; err != nil {
+		return err
+	}
+	if submissions > 0 || contests > 0 {
+		return &ProblemInUseError{Submissions: submissions, Contests: contests}
+	}
+
+	return db.DB.Transaction(func(tx *gorm.DB) error {
+		id, code := problem.ID, problem.Code
+
+		// Test cases hang off judge_problemdata (dataset_id), so they go
+		// before it. ponytail: the test-data zip and case files are left in
+		// storage; v2 does not own judge-local paths and orphans are harmless.
+		if err := tx.Where("dataset_id = ?", id).Delete(&models.ProblemTestCase{}).Error; err != nil {
+			return err
+		}
+
+		// judge_solution_authors points at the solutions cleared below.
+		if err := tx.Exec("DELETE FROM judge_solution_authors WHERE solution_id IN (SELECT id FROM judge_solution WHERE problem_id = ?)", id).Error; err != nil {
+			return err
+		}
+		for _, model := range []any{
+			&models.ProblemTranslation{},
+			&models.ProblemClarification{},
+			&models.LanguageLimit{},
+			&models.ContestMoss{},
+			&models.PlagiarismResult{},
+			&models.PlagiarismAIReference{},
+			&models.Solution{},
+			&models.ProblemData{},
+		} {
+			if err := tx.Where("problem_id = ?", id).Delete(model).Error; err != nil {
+				return err
+			}
+		}
+
+		// judge_problempointsvote is v1's point-vote table; it has no model
+		// (v2 never had voting), so it needs raw SQL.
+		if err := tx.Exec("DELETE FROM judge_problempointsvote WHERE problem_id = ?", id).Error; err != nil {
+			return err
+		}
+		for _, table := range problemM2MTables {
+			if err := tx.Exec("DELETE FROM "+table+" WHERE problem_id = ?", id).Error; err != nil {
+				return err
+			}
+		}
+
+		// Comments and their locks are keyed by page, not by foreign key:
+		// "p:<code>" for the problem page, "s:<code>" for its editorial.
+		pages := []string{"p:" + code, "s:" + code}
+		var commentIDs []uint
+		if err := tx.Model(&models.Comment{}).Where("page IN ?", pages).Pluck("id", &commentIDs).Error; err != nil {
+			return err
+		}
+		if len(commentIDs) > 0 {
+			if err := tx.Where("comment_id IN ?", commentIDs).Delete(&models.CommentRevision{}).Error; err != nil {
+				return err
+			}
+			if err := tx.Where("comment_id IN ?", commentIDs).Delete(&models.CommentVote{}).Error; err != nil {
+				return err
+			}
+			// Replies point at their parent (django-mptt tree); clearing the
+			// self-reference inside the set keeps it from blocking the delete.
+			if err := tx.Model(&models.Comment{}).Where("id IN ?", commentIDs).Update("parent_id", nil).Error; err != nil {
+				return err
+			}
+			if err := tx.Where("id IN ?", commentIDs).Delete(&models.Comment{}).Error; err != nil {
+				return err
+			}
+		}
+		if err := tx.Where("page IN ?", pages).Delete(&models.CommentLock{}).Error; err != nil {
+			return err
+		}
+
+		return tx.Where("id = ?", id).Delete(&models.Problem{}).Error
+	})
 }
 
 // CloneProblem creates a copy of an existing problem.

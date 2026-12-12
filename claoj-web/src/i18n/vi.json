@@ -2215,6 +2215,8 @@
       "manageDataTitle": "Quản lý dữ liệu",
       "cloneTitle": "Nhân bản bài tập",
       "deleteTitle": "Xóa bài tập",
+      "deleted": "Đã xóa bài tập",
+      "deleteFailed": "Không xóa được bài tập",
       "cloneModalTitle": "Nhân bản bài tập",
       "cloneModalSubtitle": "Đang tạo bản sao của \"{name}\"",
       "newCodeLabel": "Mã bài tập mới",

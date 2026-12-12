@@ -3,7 +3,8 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
-import { adminProblemApi, adminProblemGroupApi } from '@/lib/adminApi';
+import { toast } from 'sonner';
+import { adminErrorMessage, adminProblemApi, adminProblemGroupApi } from '@/lib/adminApi';
 import { Badge } from '@/components/ui/Badge';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Link } from '@/navigation';
@@ -72,8 +73,12 @@ export default function AdminProblemPage() {
         mutationFn: (code: string) => adminProblemApi.delete(code),
         onSuccess: () => {
             setDeleteTarget(null);
+            toast.success(t('problems.deleted'));
             queryClient.invalidateQueries({ queryKey: ['admin-problems'] });
-        }
+        },
+        // 409 explains what still points at the problem (submissions or
+        // contests); anything else falls back to the generic message.
+        onError: (error) => toast.error(adminErrorMessage(error, t('problems.deleteFailed'))),
     });
 
     const problems = data?.data || [];

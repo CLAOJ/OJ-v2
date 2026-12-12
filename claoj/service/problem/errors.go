@@ -1,7 +1,37 @@
 // Package problem provides problem management services.
 package problem
 
-import "errors"
+import (
+	"errors"
+	"fmt"
+	"strings"
+)
+
+// ProblemInUseError reports that a problem still has rows that make a hard
+// delete impossible: submissions, or membership in a contest. Handlers map it
+// to 409 and tell the admin to hide the problem instead.
+type ProblemInUseError struct {
+	Submissions int64
+	Contests    int64
+}
+
+func countNoun(n int64, noun string) string {
+	if n == 1 {
+		return "1 " + noun
+	}
+	return fmt.Sprintf("%d %ss", n, noun)
+}
+
+func (e *ProblemInUseError) Error() string {
+	parts := make([]string, 0, 2)
+	if e.Submissions > 0 {
+		parts = append(parts, "has "+countNoun(e.Submissions, "submission"))
+	}
+	if e.Contests > 0 {
+		parts = append(parts, "is used in "+countNoun(e.Contests, "contest"))
+	}
+	return "problem " + strings.Join(parts, " and ") + " — hide it instead"
+}
 
 // Service errors
 var (

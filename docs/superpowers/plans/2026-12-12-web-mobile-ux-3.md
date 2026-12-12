@@ -108,3 +108,48 @@
 - [ ] WebAuthn register button (`RegistrationForm.tsx:67-70`): `w-full sm:w-auto h-auto min-h-11 whitespace-normal`, so the long vi label wraps.
 - [ ] Ticket bubbles (`:111-140`): `min-w-0` and `[overflow-wrap:anywhere]` on the message body; `p-4 sm:p-6` on the bubble and `p-4 sm:p-8` on the cards.
 - [ ] Verify and commit `fix(web): stop sideways page scroll on org manage, passkeys and tickets`.
+
+---
+
+## Bugs reported during the run (run these right after Task 1)
+
+Go verification (in `claoj/`): `go build ./... && go vet ./... && go test ./...`. The database is the v1 Django schema: never AutoMigrate a Django table, and make no schema changes.
+
+### Task 10: Problem stats (#AC, AC rate) are never updated
+
+**Evidence (prod, 2026-12-12):** `judge_problem.user_count` / `ac_rate` are stale on 948 of 1543 public problems. For example, `RESTORE` shows 0 but 4 users have an AC; `salary` shows 0 against 16. v1 recomputed them after every judged submission (DMOJ `Problem.update_stats`). The v2 judge path (`claoj/bridge/handler.go` `onGradingEnd`) never does. `api/v2/admin_burst.go:387` already notes the staleness and works around it.
+
+**Files:** `claoj/scoring/` (new func + test), `claoj/bridge/handler.go`, a one-off backfill command.
+
+- [ ] `scoring.UpdateProblemStats(db *gorm.DB, problemID uint) error`, using DMOJ semantics:
+  - `acQ` = submissions of the problem with `result='AC' AND points >= problem.points`, excluding unlisted users (`judge_profile.is_unlisted = 1`) and archived submissions (`is_archived = 1`).
+  - `user_count` = distinct users in `acQ`.
+  - `ac_rate` = `100.0 * count(acQ) / count(all non-archived submissions of the problem)`, or 0 when there are none.
+  - Write both columns with one `UPDATE judge_problem … WHERE id = ?`. Do not touch other columns, and do not use `Save`.
+- [ ] Call it in `onGradingEnd` for every graded submission, after the submission row is updated, next to `recalcProfilePoints`. Log failures, never return them (same style as `recalcProfilePoints`).
+- [ ] Backfill: add a small command (follow the existing pattern in `claoj/cmd/`, e.g. `cmd/recompute-problem-stats`) that runs `UpdateProblemStats` for every problem and prints how many rows changed. Do NOT run it against prod; the controller will.
+- [ ] Tests (sqlite, existing helpers): AC by 2 users + 1 WA → user_count 2, ac_rate 66.67. An unlisted user's AC is not counted. A partial AC below full points is not counted. No submissions → 0/0.
+- [ ] Verify and commit `fix(judge): keep problem solver count and AC rate up to date`.
+
+### Task 11: Admin "Delete problem" does nothing
+
+**Evidence:** `DELETE /api/v2/admin/problem/:code` (`claoj/api/v2/admin_problem.go:392`) calls `ProblemService.DeleteProblem` (`claoj/service/problem/problem_service.go:574`), which only sets `is_public=false` and returns 200. Deleting an already hidden problem (prod: `test2`, 2026-12-12 07:46, two 200s) changes nothing, and the problem stays in the admin list. The UI makes the admin type the code to confirm, so admins expect a real delete. The frontend mutation (`claoj-web/src/app/[locale]/admin/problems/page.tsx:71`) has no `onError`, so failures are silent too.
+
+**Foreign keys to `judge_problem` (all `ON DELETE RESTRICT`):**
+- `judge_contestmoss`, `judge_contestproblem`, `judge_judge_problems`, `judge_languagelimit`;
+- `judge_problemclarification`, `judge_problemdata`, `judge_problempointsvote`, `judge_problemtranslation`;
+- `judge_problemtestcase.dataset_id`;
+- M2M tables `judge_problem_{allowed_languages,authors,banned_users,curators,organizations,testers,types}`;
+- `judge_solution`, `judge_submission`.
+
+**Without a foreign key:** `plagiarism_ai_reference.problem_id`, `plagiarism_result.problem_id`, and comments by `judge_comment.page = 'p:<code>'`. Check the page format in the code, and check `judge_commentlock`.
+
+- [ ] `DeleteProblem` becomes a real delete:
+  - If the problem has any submission or is used in any contest (`judge_contestproblem`), refuse with a typed error. The handler maps it to 409 with a clear message, e.g. "problem has N submissions / is used in M contests — hide it instead". Nothing is changed.
+  - Otherwise, in ONE transaction: delete the rows of every table listed above (test cases before problem data), the problem's comments (their `judge_commentvote` rows first; clear `parent_id` inside the set before deleting, so the self-reference cannot block the delete) and comment lock, then the `judge_problem` row.
+  - Clear any problem cache the codebase keeps (search for how problem edits invalidate caches). Write an audit-log entry if the `auditlog` package has a helper used by other admin problem actions.
+  - Leave the test-data files in storage. Add a `ponytail:` comment naming that.
+- [ ] Response 200 `{ "success": true, "message": "problem deleted" }`.
+- [ ] Frontend `admin/problems/page.tsx`: add `onError` that shows the API error with the app's toast (as other admin pages do), and a success toast. Add any new i18n keys to en.json and vi.json.
+- [ ] Tests (sqlite): a problem with no submissions is deleted, along with its M2M rows, translation and data. A problem with a submission gives 409 and is unchanged. A problem in a contest gives 409. Unknown code gives 404.
+- [ ] Verify Go and web, then commit `fix(admin): really delete problems that have no submissions`.
