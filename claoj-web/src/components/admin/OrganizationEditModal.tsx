@@ -1,9 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { useConfirm } from '@/components/providers/ConfirmProvider';
+import { useGuardedClose } from '@/hooks/useGuardedClose';
 import { toast } from 'sonner';
 import {
     adminOrganizationApi,
@@ -57,6 +58,9 @@ const inputClass = 'w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focu
 
 export default function OrganizationEditModal({ organizationId, onClose }: OrganizationEditModalProps) {
     const t = useTranslations('Admin');
+    // The form owns the draft, so it reports back whether closing would drop edits.
+    const [dirty, setDirty] = useState(false);
+    const guardedClose = useGuardedClose(dirty, onClose);
     const isEdit = organizationId !== null;
     const { data: detail, isLoading, isError } = useQuery({
         queryKey: ['admin-organization', organizationId],
@@ -67,7 +71,7 @@ export default function OrganizationEditModal({ organizationId, onClose }: Organ
     return (
         <Dialog
             open
-            onOpenChange={(open) => { if (!open) onClose(); }}
+            onOpenChange={(open) => { if (!open) void guardedClose(); }}
             className="max-w-2xl"
         >
             <DialogHeader>
@@ -86,7 +90,13 @@ export default function OrganizationEditModal({ organizationId, onClose }: Organ
                     <p role="alert" className="text-destructive py-8 text-center">{t('organizations.loadFailed')}</p>
                 </DialogContent>
             ) : (
-                <OrganizationForm organizationId={organizationId} detail={detail} onClose={onClose} />
+                <OrganizationForm
+                    organizationId={organizationId}
+                    detail={detail}
+                    onClose={guardedClose}
+                    onSaved={onClose}
+                    onDirtyChange={setDirty}
+                />
             )}
         </Dialog>
     );
@@ -95,10 +105,14 @@ export default function OrganizationEditModal({ organizationId, onClose }: Organ
 interface OrganizationFormProps {
     organizationId: number | null;
     detail?: AdminOrganizationDetail;
+    /** Cancel: asks before dropping edits. */
     onClose: () => void;
+    /** The save/delete already happened, so close without asking. */
+    onSaved: () => void;
+    onDirtyChange?: (dirty: boolean) => void;
 }
 
-function OrganizationForm({ organizationId, detail, onClose }: OrganizationFormProps) {
+function OrganizationForm({ organizationId, detail, onClose, onSaved, onDirtyChange }: OrganizationFormProps) {
     const t = useTranslations('Admin');
     const confirm = useConfirm();
     const queryClient = useQueryClient();
@@ -108,7 +122,7 @@ function OrganizationForm({ organizationId, detail, onClose }: OrganizationFormP
     const canManage = useAuth().user?.can_organization_admin === true;
 
     // Mounted once with the loaded detail, so initial state needs no effect.
-    const [form, setForm] = useState<OrgForm>(() => detail ? {
+    const [seeded] = useState<OrgForm>(() => detail ? {
         name: detail.name,
         slug: detail.slug,
         short_name: detail.short_name,
@@ -120,6 +134,11 @@ function OrganizationForm({ organizationId, detail, onClose }: OrganizationFormP
         logo_override_image: detail.logo_override_image ?? '',
         admins: (detail.admins ?? []).map(a => a.id),
     } : EMPTY_FORM);
+    const [form, setForm] = useState<OrgForm>(seeded);
+
+    // The parent guards the Dialog, so it has to know whether there is a draft.
+    const dirty = JSON.stringify(form) !== JSON.stringify(seeded);
+    useEffect(() => { onDirtyChange?.(dirty); }, [dirty, onDirtyChange]);
 
     const invalidate = () => {
         queryClient.invalidateQueries({ queryKey: ['admin-organizations'] });
@@ -162,7 +181,7 @@ function OrganizationForm({ organizationId, detail, onClose }: OrganizationFormP
         onSuccess: () => {
             invalidate();
             toast.success(t('organizations.saved'));
-            onClose();
+            onSaved();
         },
         onError: (error) => toast.error(adminErrorMessage(error, t('organizations.saveFailed'))),
     });
@@ -180,7 +199,7 @@ function OrganizationForm({ organizationId, detail, onClose }: OrganizationFormP
         mutationFn: () => adminOrganizationApi.delete(organizationId as number),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['admin-organizations'] });
-            onClose();
+            onSaved();
         },
         onError: (error) => toast.error(adminErrorMessage(error, t('organizations.deleteFailed'))),
     });

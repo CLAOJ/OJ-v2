@@ -20,6 +20,29 @@ const FOCUSABLE =
  */
 const activeTraps: { id: symbol; container: HTMLElement }[] = [];
 
+/**
+ * Body scroll locks, counted rather than saved per trap. Two layers closing in
+ * the same commit (a pop-up and the confirm stacked on it, after "Discard") run
+ * their cleanups in tree order, so a per-trap save/restore would write the
+ * second layer's `hidden` back last and leave the page unscrollable until a
+ * reload. Only the first lock saves the page's own value, and only the last
+ * one restores it.
+ */
+const scrollLock = { count: 0, originalOverflow: '' };
+
+function acquireScrollLock() {
+    if (scrollLock.count === 0) {
+        scrollLock.originalOverflow = document.body.style.overflow;
+        document.body.style.overflow = 'hidden';
+    }
+    scrollLock.count += 1;
+}
+
+function releaseScrollLock() {
+    scrollLock.count = Math.max(0, scrollLock.count - 1);
+    if (scrollLock.count === 0) document.body.style.overflow = scrollLock.originalOverflow;
+}
+
 const FORM_CONTROLS = new Set(['BUTTON', 'INPUT', 'SELECT', 'TEXTAREA']);
 
 /**
@@ -103,12 +126,8 @@ export function useFocusTrap({
     useEffect(() => {
         if (!isActive || !lockBodyScroll) return;
 
-        const originalOverflow = document.body.style.overflow;
-        document.body.style.overflow = 'hidden';
-
-        return () => {
-            document.body.style.overflow = originalOverflow;
-        };
+        acquireScrollLock();
+        return releaseScrollLock;
     }, [isActive, lockBodyScroll]);
 
     // Runs once per activation: focus the first field, trap Tab, handle Escape.
@@ -120,9 +139,16 @@ export function useFocusTrap({
 
         const layer = Symbol('focus-trap');
         activeTraps.push({ id: layer, container });
-        // The layer painted last in the document is the one on top.
+        // The layer painted last in the document is the one on top. Traps whose
+        // container is hidden by CSS are skipped: they keep their listener so
+        // they wake up again, but they own nothing, and a hidden layer later in
+        // the document (a phone menu left open past its breakpoint) must not
+        // shadow the dialog the user is looking at.
         const isTopmost = () => {
-            const live = activeTraps.filter((t) => t.container.isConnected);
+            const layoutAvailable = hasLayout(document.body);
+            const live = activeTraps.filter(
+                (t) => t.container.isConnected && isPainted(t.container, layoutAvailable)
+            );
             if (live.length === 0) return false;
             const top = live.reduce(
                 (a, b) =>
@@ -132,6 +158,15 @@ export function useFocusTrap({
             );
             return top.container === container;
         };
+
+        // A trap outlives its container's visibility: the drawer stays mounted
+        // behind `lg:hidden` on a wide screen, the phone menu behind the
+        // breakpoint it no longer fits. Both listeners sit on `document`, so an
+        // invisible layer would otherwise eat every Tab and swallow the Escape
+        // meant for what is actually on screen. Same question as the focusable
+        // set: ask for the document's layout first, since jsdom and SSR report
+        // none anywhere.
+        const hidden = () => !isPainted(container, hasLayout(document.body));
 
         const focusables = () => tabbable(container);
         // Where focus lands once on open. A dialog whose first element is its
@@ -162,13 +197,13 @@ export function useFocusTrap({
             // the document in this app, so its synthetic handler and this native
             // listener both sit on `document`, where stopPropagation cannot hide
             // the event: defaultPrevented is the only signal that works.
-            if (e.key !== 'Escape' || e.defaultPrevented || !isTopmost()) return;
+            if (e.key !== 'Escape' || e.defaultPrevented || !isTopmost() || hidden()) return;
             onEscapeRef.current?.();
         };
 
         // Content can change while open, so look the ends up on each Tab.
         const handleTabKey = (e: KeyboardEvent) => {
-            if (e.key !== 'Tab' || e.defaultPrevented || !isTopmost()) return;
+            if (e.key !== 'Tab' || e.defaultPrevented || !isTopmost() || hidden()) return;
             const els = focusables();
             if (els.length === 0) {
                 // No control to move to: hold focus inside the dialog.

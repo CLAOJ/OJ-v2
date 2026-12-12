@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { useConfirm } from '@/components/providers/ConfirmProvider';
+import { useGuardedClose } from '@/hooks/useGuardedClose';
 import api from '@/lib/api';
 import { searchContests } from '@/lib/adminSearch';
 import { EntityPicker } from '@/components/admin/EntityPicker';
@@ -252,13 +253,27 @@ const PRESET_COLORS = [
 
 function CreateEditTagModal({ tag, onClose, onSubmit, isLoading }: CreateEditTagModalProps) {
     const t = useTranslations('Admin');
-    const [name, setName] = useState(tag?.name || '');
-    const [color, setColor] = useState(tag?.color || '#3b82f6');
-    const [description, setDescription] = useState(tag?.description || '');
-    const [contestIds, setContestIds] = useState<number[]>(tag?.contest_ids ?? []);
+    // The values the form opened with, so closing can tell an untouched form
+    // from one with unsaved edits.
+    const [seeded] = useState(() => ({
+        name: tag?.name || '',
+        color: tag?.color || '#3b82f6',
+        description: tag?.description || '',
+        contestIds: tag?.contest_ids ?? [],
+    }));
+    const [name, setName] = useState(seeded.name);
+    const [color, setColor] = useState(seeded.color);
+    const [description, setDescription] = useState(seeded.description);
+    const [contestIds, setContestIds] = useState<number[]>(seeded.contestIds);
     const [contestOptions] = useState(
         () => (tag?.contests ?? []).map((c) => ({ id: c.id, label: c.key, detail: c.name })),
     );
+
+    const dirty = name !== seeded.name
+        || color !== seeded.color
+        || description !== seeded.description
+        || JSON.stringify(contestIds) !== JSON.stringify(seeded.contestIds);
+    const guardedClose = useGuardedClose(dirty, onClose);
 
     const handleSubmit = () => {
         if (!name.trim()) {
@@ -276,7 +291,7 @@ function CreateEditTagModal({ tag, onClose, onSubmit, isLoading }: CreateEditTag
     return (
         <Dialog
             open
-            onOpenChange={(open) => { if (!open) onClose(); }}
+            onOpenChange={(open) => { if (!open) void guardedClose(); }}
             className="max-w-md"
         >
             <DialogHeader>
@@ -382,7 +397,7 @@ function CreateEditTagModal({ tag, onClose, onSubmit, isLoading }: CreateEditTag
             <DialogFooter>
                 <button
                     type="button"
-                    onClick={onClose}
+                    onClick={() => void guardedClose()}
                     className="px-4 py-2 max-sm:min-h-10 rounded-xl hover:bg-muted transition-colors"
                 >
                     {t('common.cancel')}

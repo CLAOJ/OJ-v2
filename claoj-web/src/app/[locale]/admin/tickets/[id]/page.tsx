@@ -7,6 +7,7 @@ import api from '@/lib/api';
 import { adminTicketApi, adminUserApi, adminErrorMessage } from '@/lib/adminApi';
 import { searchProblems, searchContests, searchUsers } from '@/lib/adminSearch';
 import { EntityPicker } from '@/components/admin/EntityPicker';
+import { useGuardedClose } from '@/hooks/useGuardedClose';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
 import { AdminTicketDetail, AdminTicketMessageUpdateRequest, AdminTicketUpdateRequest, TicketMessage } from '@/types';
@@ -306,6 +307,10 @@ export default function AdminTicketDetailPage() {
     const params = useParams();
     const id = params?.id as string;
     const queryClient = useQueryClient();
+    // A hand-typed or stale link can carry anything in the id slot; parseInt of
+    // that is NaN and the API answers 400, so the page would offer a Retry that
+    // can never succeed. Ask only for a numeric id, otherwise show not found.
+    const validId = /^\d+$/.test(id ?? '');
     const [replyContent, setReplyContent] = useState('');
     const [showAssignModal, setShowAssignModal] = useState(false);
     const [selectedAssignees, setSelectedAssignees] = useState<number[]>([]);
@@ -320,6 +325,7 @@ export default function AdminTicketDetailPage() {
     const { data: ticket, isLoading, isError, error, refetch } = useQuery({
         queryKey: ['admin-ticket', id],
         queryFn: async () => (await adminTicketApi.detail(parseInt(id))).data,
+        enabled: validId,
     });
 
     // The notes box is a draft owned by the admin. It is seeded once per
@@ -328,6 +334,11 @@ export default function AdminTicketDetailPage() {
     const notesDraft = useSeededDraft<string>(ticket ? id : null, ticket ? (ticket.notes || '') : undefined);
     const notesContent = notesDraft.value ?? '';
     const setNotesContent = notesDraft.setValue;
+
+    // Assignees are a set: order does not change what saving would store.
+    const sortedAssignees = (ids: number[]) => [...ids].sort((a, b) => a - b).join(',');
+    const assignDirty = sortedAssignees(selectedAssignees) !== sortedAssignees(ticket?.assignee_ids ?? []);
+    const guardedCloseAssign = useGuardedClose(assignDirty, () => setShowAssignModal(false));
 
     const { data: users } = useQuery({
         queryKey: ['admin-users-search', debouncedUserSearch],
@@ -418,6 +429,23 @@ export default function AdminTicketDetailPage() {
         },
         onError: (error) => toast.error(adminErrorMessage(error, t('deleteTicketError'))),
     });
+
+    if (!validId) {
+        return (
+            <div className="max-w-2xl mx-auto text-center py-20">
+                <TicketIcon size={64} className="mx-auto text-muted-foreground opacity-20 mb-4" />
+                <h2 className="text-2xl font-semibold mb-2">{t('notFoundTitle')}</h2>
+                <p className="text-muted-foreground mb-6">{t('notFoundDesc')}</p>
+                <Link
+                    href="/admin/tickets"
+                    className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-primary text-primary-foreground font-medium hover:bg-primary/90 transition-colors"
+                >
+                    <ArrowLeft size={18} />
+                    {t('backToTickets')}
+                </Link>
+            </div>
+        );
+    }
 
     if (isLoading) {
         return (
@@ -703,97 +731,101 @@ export default function AdminTicketDetailPage() {
                 isLoading={deleteMessageMutation.isPending}
             />
 
-            {/* Assign Modal */}
-            <Dialog
-                open={showAssignModal}
-                onOpenChange={(open) => { if (!open) setShowAssignModal(false); }}
-                className="max-w-lg"
-            >
-                <DialogHeader>
-                    <DialogTitle className="flex items-center gap-2">
-                        <Users size={20} className="text-primary" />
-                        {t('assignModalTitle')}
-                    </DialogTitle>
-                    <DialogClose ariaLabel={tc('common.close')} />
-                </DialogHeader>
+            {/* Assign Modal: mounted only while open, like the other pop-ups, so
+                a close that lands in the same commit as the discard confirm's
+                teardown restores focus to the opener instead of the dying panel. */}
+            {showAssignModal && (
+                <Dialog
+                    open
+                    onOpenChange={(open) => { if (!open) void guardedCloseAssign(); }}
+                    className="max-w-lg"
+                >
+                    <DialogHeader>
+                        <DialogTitle className="flex items-center gap-2">
+                            <Users size={20} className="text-primary" />
+                            {t('assignModalTitle')}
+                        </DialogTitle>
+                        <DialogClose ariaLabel={tc('common.close')} />
+                    </DialogHeader>
 
-                <DialogContent className="space-y-4">
-                    <input
-                        data-dialog-initial-focus
-                        type="text"
-                        placeholder={t('searchUsersPlaceholder')}
-                        aria-label={t('searchUsersPlaceholder')}
-                        className="w-full h-12 bg-muted/30 border border-muted-foreground/10 rounded-md px-4 text-base sm:text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:border-primary/30 transition-all outline-none"
-                        value={userSearch}
-                        onChange={(e) => setUserSearch(e.target.value)}
-                    />
-                    {selectedAssignees.length > 0 && (
-                        <ul className="flex flex-wrap gap-1.5">
-                            {selectedAssignees.map((profileId) => (
-                                <li
-                                    key={profileId}
-                                    className="inline-flex items-center gap-1 rounded-md border bg-muted/50 pl-2 pr-1 py-0.5 text-sm"
-                                >
-                                    <span>{assigneeLabel(profileId)}</span>
-                                    <button
-                                        type="button"
-                                        aria-label={tc('picker.remove', { label: assigneeLabel(profileId) })}
-                                        onClick={() => setSelectedAssignees(selectedAssignees.filter(id => id !== profileId))}
-                                        className="inline-flex items-center justify-center p-0.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground max-sm:min-h-10 max-sm:min-w-10"
+                    <DialogContent className="space-y-4">
+                        <input
+                            data-dialog-initial-focus
+                            type="text"
+                            placeholder={t('searchUsersPlaceholder')}
+                            aria-label={t('searchUsersPlaceholder')}
+                            className="w-full h-12 bg-muted/30 border border-muted-foreground/10 rounded-md px-4 text-base sm:text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:border-primary/30 transition-all outline-none"
+                            value={userSearch}
+                            onChange={(e) => setUserSearch(e.target.value)}
+                        />
+                        {selectedAssignees.length > 0 && (
+                            <ul className="flex flex-wrap gap-1.5">
+                                {selectedAssignees.map((profileId) => (
+                                    <li
+                                        key={profileId}
+                                        className="inline-flex items-center gap-1 rounded-md border bg-muted/50 pl-2 pr-1 py-0.5 text-sm"
                                     >
-                                        <X size={14} />
-                                    </button>
-                                </li>
+                                        <span>{assigneeLabel(profileId)}</span>
+                                        <button
+                                            type="button"
+                                            aria-label={tc('picker.remove', { label: assigneeLabel(profileId) })}
+                                            onClick={() => setSelectedAssignees(selectedAssignees.filter(id => id !== profileId))}
+                                            className="inline-flex items-center justify-center p-0.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground max-sm:min-h-10 max-sm:min-w-10"
+                                        >
+                                            <X size={14} />
+                                        </button>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                        <div className="space-y-2">
+                            {users?.data?.map((user) => (
+                                <label
+                                    key={user.id}
+                                    className={cn(
+                                        "flex items-center gap-3 p-4 rounded-md border cursor-pointer transition-all",
+                                        selectedAssignees.includes(user.id)
+                                            ? "bg-primary/10 border-primary"
+                                            : "bg-muted/30 border-transparent hover:bg-muted"
+                                    )}
+                                >
+                                    <input
+                                        type="checkbox"
+                                        checked={selectedAssignees.includes(user.id)}
+                                        onChange={(e) => toggleAssignee(user, e.target.checked)}
+                                        className="w-4 h-4 rounded"
+                                    />
+                                    <span className="font-medium">{user.username}</span>
+                                    {user.is_staff && (
+                                        <Badge variant="secondary" className="text-xs font-medium ">
+                                            {t('staffBadge')}
+                                        </Badge>
+                                    )}
+                                </label>
                             ))}
-                        </ul>
-                    )}
-                    <div className="space-y-2">
-                        {users?.data?.map((user) => (
-                            <label
-                                key={user.id}
-                                className={cn(
-                                    "flex items-center gap-3 p-4 rounded-md border cursor-pointer transition-all",
-                                    selectedAssignees.includes(user.id)
-                                        ? "bg-primary/10 border-primary"
-                                        : "bg-muted/30 border-transparent hover:bg-muted"
-                                )}
-                            >
-                                <input
-                                    type="checkbox"
-                                    checked={selectedAssignees.includes(user.id)}
-                                    onChange={(e) => toggleAssignee(user, e.target.checked)}
-                                    className="w-4 h-4 rounded"
-                                />
-                                <span className="font-medium">{user.username}</span>
-                                {user.is_staff && (
-                                    <Badge variant="secondary" className="text-xs font-medium ">
-                                        {t('staffBadge')}
-                                    </Badge>
-                                )}
-                            </label>
-                        ))}
-                    </div>
-                </DialogContent>
+                        </div>
+                    </DialogContent>
 
-                <DialogFooter>
-                    <button
-                        type="button"
-                        onClick={() => setShowAssignModal(false)}
-                        className="px-6 py-3 max-sm:min-h-10 rounded-xl bg-muted text-muted-foreground font-medium hover:bg-muted/80 transition-all"
-                    >
-                        {tc('common.cancel')}
-                    </button>
-                    <button
-                        type="button"
-                        onClick={handleAssign}
-                        disabled={assignMutation.isPending}
-                        className="px-6 py-3 max-sm:min-h-10 rounded-xl bg-primary text-primary-foreground font-medium hover:bg-primary/90 transition-all flex items-center justify-center gap-2 disabled:opacity-50"
-                    >
-                        {assignMutation.isPending && <Loader2 size={18} className="animate-spin" />}
-                        {t('assignButton')}
-                    </button>
-                </DialogFooter>
-            </Dialog>
+                    <DialogFooter>
+                        <button
+                            type="button"
+                            onClick={() => void guardedCloseAssign()}
+                            className="px-6 py-3 max-sm:min-h-10 rounded-xl bg-muted text-muted-foreground font-medium hover:bg-muted/80 transition-all"
+                        >
+                            {tc('common.cancel')}
+                        </button>
+                        <button
+                            type="button"
+                            onClick={handleAssign}
+                            disabled={assignMutation.isPending}
+                            className="px-6 py-3 max-sm:min-h-10 rounded-xl bg-primary text-primary-foreground font-medium hover:bg-primary/90 transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+                        >
+                            {assignMutation.isPending && <Loader2 size={18} className="animate-spin" />}
+                            {t('assignButton')}
+                        </button>
+                    </DialogFooter>
+                </Dialog>
+            )}
         </div>
     );
 }

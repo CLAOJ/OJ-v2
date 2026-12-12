@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { useTranslations } from 'next-intl';
 import { adminNavigationBarApi } from '@/lib/adminApi';
 import { useDebounce } from '@/hooks/useDebounce';
+import { useLatestRequest } from '@/hooks/useLatestRequest';
 import { navigationBarUpdatePayload } from '@/lib/adminForms';
 import { AdminNavigationBar, AdminNavigationBarCreateRequest, AdminNavigationBarDetail } from '@/types';
 import { Badge } from '@/components/ui/Badge';
@@ -39,6 +40,7 @@ export default function NavigationBarsAdminPage() {
     const [loading, setLoading] = useState(false);
     const [search, setSearch] = useState('');
     const debouncedSearch = useDebounce(search.trim(), 300);
+    const beginRequest = useLatestRequest();
 
     const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
     const [editingDetail, setEditingDetail] = useState<AdminNavigationBarDetail | null>(null);
@@ -55,15 +57,20 @@ export default function NavigationBarsAdminPage() {
     const [samplePath, setSamplePath] = useState('/problems');
 
     const loadNavBars = async () => {
+        const isLatest = beginRequest();
         setLoading(true);
         try {
             const response = await adminNavigationBarApi.list(page, pageSize, debouncedSearch || undefined);
+            // Typing 'a' then 'ab' sends two requests; the older one can answer
+            // last, so only the newest generation may touch state.
+            if (!isLatest()) return;
             setNavBars(response.data.data);
             setTotal(response.data.total);
         } catch (error) {
+            if (!isLatest()) return;
             toast.error(apiErrorMessage(error, t('navigationBars.loadFailed')));
         } finally {
-            setLoading(false);
+            if (isLatest()) setLoading(false);
         }
     };
 

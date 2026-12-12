@@ -146,6 +146,21 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         restoreFocus: true,
     });
 
+    // The drawer is `lg:hidden`, and so is the section bar holding its toggle.
+    // Widen the window past lg (an iPad rotated to landscape) and the panel
+    // disappears while it is still "open": the body scroll lock stays on with
+    // no control left to release it. Close it as soon as the breakpoint that
+    // hides it starts matching.
+    useEffect(() => {
+        if (!drawerOpen) return;
+        const mql = window.matchMedia('(min-width: 64rem)');
+        const onChange = (e: MediaQueryListEvent) => {
+            if (e.matches) setDrawerOpen(false);
+        };
+        mql.addEventListener('change', onChange);
+        return () => mql.removeEventListener('change', onChange);
+    }, [drawerOpen]);
+
     useEffect(() => {
         // Back links on the problem pages go to /admin/problems; send suggesters to their list instead.
         if (!loading && !allowed) router.push(suggester && onProblemPages ? '/problems/suggest' : '/');
@@ -295,7 +310,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 {/* A <div>, not <main>: the [locale] layout already has the main
                     landmark (and the skip link targets it), and two of them make the
                     landmark ambiguous. */}
-                <div className="mx-auto w-full max-w-[1400px] p-4 lg:p-8">
+                <div className="mx-auto w-full p-4 lg:p-8">
                     {activeLabel && (
                         <nav
                             aria-label={t('layout.breadcrumb')}

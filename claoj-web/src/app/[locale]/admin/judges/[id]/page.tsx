@@ -39,10 +39,15 @@ export default function AdminJudgeDetailPage() {
     const router = useRouter();
     const id = params.id as string;
     const queryClient = useQueryClient();
+    // A hand-typed or stale link can carry anything in the id slot; parseInt of
+    // that is NaN and the API answers 400, so the page would offer a Retry that
+    // can never succeed. Ask only for a numeric id, otherwise show not found.
+    const validId = /^\d+$/.test(id);
 
     const { data: judgeResponse, isLoading, isError, error, refetch } = useQuery({
         queryKey: ['admin-judge', id],
         queryFn: () => adminJudgeApi.detail(parseInt(id)),
+        enabled: validId,
     });
 
     const judge = judgeResponse?.data;
@@ -138,6 +143,18 @@ export default function AdminJudgeDetailPage() {
             queryClient.invalidateQueries({ queryKey: ['admin-judge', id] });
         }
     });
+
+    if (!validId) {
+        return (
+            <div className="text-center py-12">
+                <Server size={48} className="mx-auto text-muted-foreground opacity-20" />
+                <h2 className="text-xl font-semibold mt-4">{t('judgeDetail.notFoundTitle')}</h2>
+                <Link href="/admin/judges" className="text-accent hover:underline mt-2 inline-block">
+                    {t('judgeDetail.backToJudges')}
+                </Link>
+            </div>
+        );
+    }
 
     if (isLoading) {
         return (

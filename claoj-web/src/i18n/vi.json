@@ -1022,7 +1022,10 @@
     "perPage": "Mỗi trang",
     "pageNotFoundDesc": "Trang có thể đã được chuyển đi hoặc đường dẫn bị gõ sai. Bài tập, kỳ thi và bài nộp vẫn ở ngay đây.",
     "browseProblems": "Xem bài tập",
-    "skipToContent": "Bỏ qua đến nội dung"
+    "skipToContent": "Bỏ qua đến nội dung",
+    "discardTitle": "Bỏ thay đổi?",
+    "discardMessage": "Các thay đổi trong cửa sổ này chưa được lưu.",
+    "discardConfirm": "Bỏ thay đổi"
   },
   "Ratings": {
     "title": "Bảng xếp hạng Rating",

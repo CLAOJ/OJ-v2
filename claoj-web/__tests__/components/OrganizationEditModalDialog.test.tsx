@@ -136,4 +136,21 @@ describe('organization edit modal is a real dialog', () => {
         expect(await screen.findByLabelText('Short Name')).toHaveValue('FC');
         expect(orgApi.get).toHaveBeenCalledWith(4);
     });
+
+    it('asks before discarding a typed name when Escape closes the form', async () => {
+        // "Keep editing": the draft must survive the Escape.
+        mockConfirm.mockResolvedValue(false);
+        const onClose = renderModal(4);
+
+        const name = await screen.findByLabelText('Name');
+        await waitFor(() => expect(name).toHaveValue('Free Contest'));
+        fireEvent.change(name, { target: { value: 'Free Contest 2' } });
+
+        fireEvent.keyDown(document, { key: 'Escape' });
+
+        await waitFor(() => expect(mockConfirm).toHaveBeenCalledTimes(1));
+        expect(onClose).not.toHaveBeenCalled();
+        expect(screen.getByRole('dialog', { name: 'Edit Organization' })).toBeInTheDocument();
+        expect(screen.getByLabelText('Name')).toHaveValue('Free Contest 2');
+    });
 });
