@@ -146,9 +146,15 @@ describe('UserEditorModal load states', () => {
         const tabs = await screen.findAllByRole('tab');
         expect(tabs.length).toBeGreaterThan(0);
         for (const tab of tabs) {
-            // 40px floor on phones, no change to the 36px desktop strip.
-            expect(tab.className).toContain('min-h-10');
-            expect(tab.className).toContain('sm:min-h-0');
+            // Desktop: the original py-2 + text-sm padding is still there, so the
+            // strip is as tall as before this task.
+            expect(tab.className).toContain('py-2');
+            // Phones: a 40px floor on top of that padding.
+            expect(tab.className).toContain('max-sm:min-h-10');
+            // ...and no unconditional floor, which would grow the desktop strip.
+            const classes = tab.className.split(/\s+/);
+            expect(classes).not.toContain('min-h-10');
+            expect(classes).not.toContain('sm:min-h-0');
         }
     });
 });
