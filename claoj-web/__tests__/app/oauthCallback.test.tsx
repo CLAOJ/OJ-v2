@@ -1,0 +1,178 @@
+/**
+ * The OAuth callback page: it exchanges the provider's `code`/`state` for a
+ * session, and every answer the API can give has to end somewhere sensible
+ * (redirect, TOTP step, or a translated explanation with a way out).
+ */
+import { StrictMode, createElement } from 'react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { describe, it, expect, beforeEach, jest } from '@jest/globals';
+
+// jest.Mock from @jest/globals defaults to UnknownFunction, whose arguments are `unknown`.
+type AnyMock = jest.Mock<(...args: any[]) => any>;
+
+// The English copy is what the assertions below look for, so this file reads the
+// real messages instead of the key-echoing mock in __tests__/setup.ts.
+jest.mock('next-intl', () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- JSON, loaded lazily inside the mock factory
+    const messages = require('../../src/i18n/en.json');
+    const get = (path: string): string | undefined => {
+        let node: any = messages;
+        for (const k of path.split('.')) node = node?.[k];
+        return typeof node === 'string' ? node : undefined;
+    };
+    const useTranslations = (ns?: string) => {
+        const full = (key: string) => (ns ? `${ns}.${key}` : key);
+        const t = (key: string, values?: Record<string, string | number>) => {
+            const s = get(full(key)) ?? full(key);
+            return values ? s.replace(/\{(\w+)\}/g, (_, k) => String(values[k] ?? `{${k}}`)) : s;
+        };
+        t.has = (key: string) => get(full(key)) !== undefined;
+        return t;
+    };
+    return { useTranslations, useLocale: () => 'en', NextIntlClientProvider: ({ children }: any) => children };
+});
+
+const mockReplace = jest.fn<(href: string) => void>();
+jest.mock('@/navigation', () => ({
+    Link: ({ href, children, ...rest }: any) => createElement('a', { href, ...rest }, children),
+    useRouter: () => ({ push: jest.fn(), replace: mockReplace, prefetch: jest.fn() }),
+}));
+jest.mock('next/navigation', () => ({ useParams: () => ({ provider: 'discord' }) }));
+jest.mock('@/lib/api', () => ({
+    __esModule: true,
+    default: { get: jest.fn(), post: jest.fn(), delete: jest.fn() },
+}));
+
+type AuthUser = { id: number; username: string; is_staff: boolean; is_admin: boolean };
+
+const mockRefresh = jest.fn<(...args: any[]) => Promise<AuthUser | null>>();
+const mockSeedTotpToken = jest.fn<(token: string | null) => void>();
+const mockLoginTotp = jest.fn<(...args: any[]) => Promise<AuthUser>>();
+jest.mock('@/components/providers/AuthProvider', () => ({
+    useAuth: () => ({
+        user: null,
+        loading: false,
+        refresh: mockRefresh,
+        seedTotpToken: mockSeedTotpToken,
+        loginTotp: mockLoginTotp,
+    }),
+}));
+jest.mock('sonner', () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
+
+import api from '@/lib/api';
+import OAuthCallbackPage from '@/app/[locale]/oauth/callback/[provider]/page';
+
+const post = api.post as unknown as AnyMock;
+
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- JSON fixture for the expected copy
+const en = require('../../src/i18n/en.json') as {
+    Auth: Record<string, string>;
+};
+
+const USER: AuthUser = { id: 7, username: 'alice', is_staff: false, is_admin: false };
+
+function setUrl(search: string) {
+    window.history.replaceState({}, '', `/oauth/callback/discord${search}`);
+}
+
+function failure(status: number, data: Record<string, unknown>) {
+    // Shape of an axios rejection: the page reads response.status/.data.error
+    return { response: { status, data } };
+}
+
+beforeEach(() => {
+    jest.clearAllMocks();
+    mockRefresh.mockResolvedValue(USER);
+    setUrl('?code=abc&state=st');
+});
+
+describe('OAuth callback page', () => {
+    it('exchanges the code once, reloads the session and redirects', async () => {
+        post.mockResolvedValue({ data: { access_token: 'a', refresh_token: 'r', user: USER } });
+
+        render(<OAuthCallbackPage />);
+
+        await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/'));
+        expect(post).toHaveBeenCalledTimes(1);
+        expect(post).toHaveBeenCalledWith('/auth/oauth/discord/callback', { code: 'abc', state: 'st' });
+        expect(mockRefresh).toHaveBeenCalled();
+        expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('sends staff to the admin area', async () => {
+        const staff = { ...USER, is_staff: true };
+        post.mockResolvedValue({ data: { access_token: 'a', refresh_token: 'r', user: staff } });
+        mockRefresh.mockResolvedValue(staff);
+
+        render(<OAuthCallbackPage />);
+
+        await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/admin'));
+    });
+
+    it('returns to the connected-accounts tab after linking', async () => {
+        post.mockResolvedValue({ data: { linked: true, provider: 'discord' } });
+
+        render(<OAuthCallbackPage />);
+
+        await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/settings?tab=oauth'));
+    });
+
+    it('carries a 2FA challenge into the shared TOTP step', async () => {
+        post.mockResolvedValue({
+            data: { requires_totp: true, totp_token: 'tt', username: 'alice', message: 'Please enter your TOTP code' },
+        });
+        mockLoginTotp.mockResolvedValue(USER);
+
+        render(<OAuthCallbackPage />);
+
+        // The exchange replaces the password step, so its token has to be
+        // handed to the provider before loginTotp can post it.
+        await waitFor(() => expect(mockSeedTotpToken).toHaveBeenCalledWith('tt'));
+
+        fireEvent.change(screen.getByPlaceholderText('000000'), { target: { value: '123456' } });
+        fireEvent.click(screen.getByRole('button', { name: en.Auth.verify }));
+
+        await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/'));
+        expect(mockLoginTotp).toHaveBeenCalledWith('alice', '123456');
+    });
+
+    it('explains a conflicting email and points at the password login', async () => {
+        post.mockRejectedValue(failure(409, { error: 'account_exists', email: 'alice@example.com' }));
+
+        render(<OAuthCallbackPage />);
+
+        expect(await screen.findByText(en.Auth.oauthCallbackAccountExists)).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: en.Auth.oauthCallbackBackToLogin })).toHaveAttribute('href', '/login');
+        expect(mockReplace).not.toHaveBeenCalled();
+    });
+
+    it('shows the unverified-email message', async () => {
+        post.mockRejectedValue(failure(400, { error: 'email_not_verified' }));
+
+        render(<OAuthCallbackPage />);
+
+        expect(await screen.findByText(en.Auth.oauthCallbackEmailNotVerified)).toBeInTheDocument();
+    });
+
+    it('reports a cancelled provider sign-in without calling the API', async () => {
+        setUrl('?error=access_denied');
+
+        render(<OAuthCallbackPage />);
+
+        expect(await screen.findByText(en.Auth.oauthCallbackAccessDenied)).toBeInTheDocument();
+        expect(post).not.toHaveBeenCalled();
+    });
+
+    it('posts exactly once under React strict mode', async () => {
+        post.mockResolvedValue({ data: { access_token: 'a', refresh_token: 'r', user: USER } });
+
+        render(
+            <StrictMode>
+                <OAuthCallbackPage />
+            </StrictMode>
+        );
+
+        await waitFor(() => expect(mockReplace).toHaveBeenCalled());
+        expect(post).toHaveBeenCalledTimes(1);
+    });
+});

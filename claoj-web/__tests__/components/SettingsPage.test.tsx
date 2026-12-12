@@ -49,6 +49,13 @@ jest.mock('@/hooks/useOAuthProviders', () => ({
     useOAuthProviders: () => providers,
 }));
 
+// The page opens the connected-accounts pane when it is sent back from the
+// OAuth callback with ?tab=oauth.
+let mockSearch = '';
+jest.mock('next/navigation', () => ({
+    useSearchParams: () => new URLSearchParams(mockSearch),
+}));
+
 import SettingsPage from '@/app/[locale]/settings/page';
 
 // The mobile strip scrolls sideways, so the active tab has to be brought into
@@ -58,6 +65,7 @@ const scrollIntoView = jest.fn();
 beforeEach(() => {
     jest.clearAllMocks();
     providers.length = 0;
+    mockSearch = '';
     // `any` because jsdom omits the method; the cast keeps the assignment typed.
     (Element.prototype as any).scrollIntoView = scrollIntoView;
 });
@@ -74,6 +82,16 @@ describe('SettingsPage tab strip', () => {
         renderWithProviders(<SettingsPage />);
         expect(screen.getAllByRole('button')).toHaveLength(7);
         expect(screen.getByRole('button', { name: /oauth/ })).toBeInTheDocument();
+    });
+
+    it('opens the tab named by ?tab= when the OAuth callback sends the user back', () => {
+        mockSearch = 'tab=oauth';
+        providers.push('google');
+
+        renderWithProviders(<SettingsPage />);
+
+        expect(screen.getByTestId('pane-oauth')).toBeInTheDocument();
+        expect(screen.queryByTestId('pane-profile')).toBeNull();
     });
 
     it('scrolls the active tab into view on mount', () => {

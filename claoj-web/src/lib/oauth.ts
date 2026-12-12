@@ -1,0 +1,44 @@
+/** Absolute URL of the API's OAuth start endpoint, which 302s to the provider. */
+export function oauthStartUrl(provider: string, mode?: 'link'): string {
+    const base = process.env.NEXT_PUBLIC_API_URL || `${window.location.origin}/api`;
+    return `${base}/auth/oauth/${provider}${mode === 'link' ? '?mode=link' : ''}`;
+}
+
+export function startOAuthLink(provider: string): void {
+    rememberOAuthLinkMode();
+    window.location.href = oauthStartUrl(provider, 'link');
+}
+
+/**
+ * The provider redirects back to the callback without saying whether the user
+ * started from Settings or from the sign-in page, so the Connect button leaves
+ * a one-shot marker that the callback consumes.
+ */
+const LINK_MODE_KEY = 'oauthLinkMode';
+
+export function rememberOAuthLinkMode(): void {
+    try {
+        sessionStorage.setItem(LINK_MODE_KEY, '1');
+    } catch {
+        // Private mode / storage disabled: the callback falls back to sign-in mode.
+    }
+}
+
+export function consumeOAuthLinkMode(): boolean {
+    try {
+        const marked = sessionStorage.getItem(LINK_MODE_KEY) === '1';
+        sessionStorage.removeItem(LINK_MODE_KEY);
+        return marked;
+    } catch {
+        return false;
+    }
+}
+
+/**
+ * Column count for the OAuth button grid on the credential pages: one button
+ * needs no grid at all, and three providers still have to fit a narrow card.
+ */
+export function oauthGridClass(providerCount: number): string {
+    if (providerCount <= 1) return '';
+    return providerCount === 2 ? 'grid-cols-2' : 'grid-cols-3';
+}
