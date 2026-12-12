@@ -307,6 +307,10 @@ export default function AdminTicketDetailPage() {
     const params = useParams();
     const id = params?.id as string;
     const queryClient = useQueryClient();
+    // A hand-typed or stale link can carry anything in the id slot; parseInt of
+    // that is NaN and the API answers 400, so the page would offer a Retry that
+    // can never succeed. Ask only for a numeric id, otherwise show not found.
+    const validId = /^\d+$/.test(id ?? '');
     const [replyContent, setReplyContent] = useState('');
     const [showAssignModal, setShowAssignModal] = useState(false);
     const [selectedAssignees, setSelectedAssignees] = useState<number[]>([]);
@@ -321,6 +325,7 @@ export default function AdminTicketDetailPage() {
     const { data: ticket, isLoading, isError, error, refetch } = useQuery({
         queryKey: ['admin-ticket', id],
         queryFn: async () => (await adminTicketApi.detail(parseInt(id))).data,
+        enabled: validId,
     });
 
     // The notes box is a draft owned by the admin. It is seeded once per
@@ -424,6 +429,23 @@ export default function AdminTicketDetailPage() {
         },
         onError: (error) => toast.error(adminErrorMessage(error, t('deleteTicketError'))),
     });
+
+    if (!validId) {
+        return (
+            <div className="max-w-2xl mx-auto text-center py-20">
+                <TicketIcon size={64} className="mx-auto text-muted-foreground opacity-20 mb-4" />
+                <h2 className="text-2xl font-semibold mb-2">{t('notFoundTitle')}</h2>
+                <p className="text-muted-foreground mb-6">{t('notFoundDesc')}</p>
+                <Link
+                    href="/admin/tickets"
+                    className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-primary text-primary-foreground font-medium hover:bg-primary/90 transition-colors"
+                >
+                    <ArrowLeft size={18} />
+                    {t('backToTickets')}
+                </Link>
+            </div>
+        );
+    }
 
     if (isLoading) {
         return (
