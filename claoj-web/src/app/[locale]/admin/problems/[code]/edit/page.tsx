@@ -19,7 +19,7 @@ export default function EditProblemPage() {
     const params = useParams();
     const code = params.code as string;
 
-    const { data: problemData, isLoading: isLoadingProblem, isError: problemError, error: problemErrorObj, refetch: refetchProblem } = useQuery({
+    const { data: problemData, isLoading: isLoadingProblem, error: problemErrorObj, refetch: refetchProblem } = useQuery({
         queryKey: ['admin-problem-detail', code],
         queryFn: async () => {
             const res = await adminProblemApi.detail(code);
@@ -67,7 +67,10 @@ export default function EditProblemPage() {
         );
     }
 
-    if (problemError || !problemData) {
+    // The form owns unsaved edits, so a failed background refetch must not
+    // replace it: React Query keeps the cached problem, and only a read with
+    // nothing to show becomes the error panel.
+    if (!problemData) {
         return (
             <ErrorState
                 message={apiErrorMessage(problemErrorObj, t('problems.loadFailed'))}

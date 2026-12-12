@@ -28,7 +28,7 @@ export default function EditContestPage() {
     const { user } = useAuth();
     const isStaff = !!(user?.is_staff || user?.is_admin);
 
-    const { data: contestData, isLoading: isLoadingContest, isError: contestError, error: contestErrorObj, refetch: refetchContest } = useQuery({
+    const { data: contestData, isLoading: isLoadingContest, error: contestErrorObj, refetch: refetchContest } = useQuery({
         queryKey: ['admin-contest-detail', key],
         queryFn: async () => {
             const res = await adminContestApi.detail(key);
@@ -105,7 +105,7 @@ export default function EditContestPage() {
         );
     }
 
-    if (contestError || !contestData) {
+    if (!contestData) {
         return (
             <ErrorState
                 message={apiErrorMessage(contestErrorObj, t('contests.loadFailed'))}

@@ -139,8 +139,9 @@ export default function AdminGroupsPage() {
                 </Button>
             </div>
 
-            {/* Error State */}
-            {(groupsError || permissionsError) && (
+            {/* Error State: only a read with nothing to show, so a failed
+                background refetch keeps the pane that is already rendered. */}
+            {((groupsError && !groupsData) || (permissionsError && !permissionsData)) && (
                 <ErrorState
                     message={t('loadFailed')}
                     onRetry={() => {
@@ -157,7 +158,7 @@ export default function AdminGroupsPage() {
                         <Skeleton key={i} className="h-32 rounded-md" />
                     ))}
                 </div>
-            ) : groupsError ? null : groups.length === 0 ? (
+            ) : groupsError && !groupsData ? null : groups.length === 0 ? (
                 <div className="text-center py-12 text-muted-foreground">{t('noGroups')}</div>
             ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">

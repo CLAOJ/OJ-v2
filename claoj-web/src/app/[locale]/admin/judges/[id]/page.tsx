@@ -149,7 +149,10 @@ export default function AdminJudgeDetailPage() {
         );
     }
 
-    if (isError && (error as ApiError)?.response?.status !== 404) {
+    // Cached details survive a failed background refetch (React Query v5):
+    // only a read with nothing to show becomes the error panel, and a 404
+    // stays "not found".
+    if (isError && !judge && (error as ApiError)?.response?.status !== 404) {
         return (
             <ErrorState
                 message={apiErrorMessage(error, t('judgeDetail.loadFailed'))}

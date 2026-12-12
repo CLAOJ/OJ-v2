@@ -91,7 +91,9 @@ export default function AdminSubmissionDetailPage() {
         );
     }
 
-    if (isError && (error as ApiError)?.response?.status !== 404) {
+    // Cached details survive a failed background refetch (React Query v5):
+    // only a read with nothing to show becomes the error panel.
+    if (isError && !sub && (error as ApiError)?.response?.status !== 404) {
         return (
             <ErrorState
                 message={apiErrorMessage(error, t('submissionDetail.loadFailed'))}

@@ -13,7 +13,8 @@ import { useState } from 'react';
  *
  * `seeded` is the value the draft started from, so a caller can tell a draft
  * the admin actually edited from a stale, untouched one. `commit(value)` marks
- * a saved value as the new baseline (call it after a successful save).
+ * a saved value as the new baseline (call it after a successful save) without
+ * touching the draft: keystrokes typed while the request was in flight stay.
  */
 export function useSeededDraft<T>(key: string | number | null | undefined, serverValue: T | null | undefined) {
     const [value, setValue] = useState<T | null>(null);
@@ -27,9 +28,8 @@ export function useSeededDraft<T>(key: string | number | null | undefined, serve
         setSeeded(serverValue);
     }
 
-    /** The draft now matches what the server holds. */
+    /** The saved value is the new baseline; the draft keeps any newer typing. */
     const commit = (next: T) => {
-        setValue(next);
         setSeeded(next);
     };
 

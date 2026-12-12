@@ -20,7 +20,9 @@ const blank: Row = { rank: '', color: '', bold: false, strike: false, italic: fa
 export default function NameStylesAdminPage() {
     const t = useTranslations('Admin.nameStyles');
     const { data, isError, error, refetch } = useNameStyles();
-    if (isError) {
+    // The editor owns unsaved rows, so a failed background refetch keeps them:
+    // only a read that never produced data becomes the error panel.
+    if (isError && !data) {
         return (
             <ErrorState
                 message={(error as ApiError)?.response?.data?.error || t('loadFailed')}

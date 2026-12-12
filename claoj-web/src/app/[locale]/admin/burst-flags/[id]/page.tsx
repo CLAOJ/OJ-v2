@@ -39,7 +39,7 @@ export default function BurstFlagAdminPage() {
     const [picked, setPicked] = useState<Set<number>>(new Set());
     const [noLLM, setNoLLM] = useState(false);
 
-    const { data: flag, isLoading, isError, error, refetch } = useQuery({
+    const { data: flag, isLoading, error, refetch } = useQuery({
         queryKey: ['admin-burst-flag', id],
         queryFn: async () => (await adminBurstApi.detail(id)).data,
     });
@@ -79,7 +79,9 @@ export default function BurstFlagAdminPage() {
     });
 
     if (isLoading) return <Skeleton className="h-60 w-full" />;
-    if (isError || !flag) {
+    // A failed background refetch keeps the cached flag (React Query v5), so
+    // only a read with nothing to show becomes the error panel.
+    if (!flag) {
         return (
             <ErrorState
                 message={adminErrorMessage(error, t('loadFailed'))}

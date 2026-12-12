@@ -148,9 +148,10 @@ export default function AdminSolutionEditorPage() {
         };
 
         if (isEdit) {
-            // After a successful save the form matches the server: mark it
-            // pristine so the next refetch may re-seed it.
-            updateMutation.mutate(data, { onSuccess: () => draft.commit(form) });
+            // The draft is not re-seeded from later refetches (one seed per
+            // editorial), so nothing here needs to mark it pristine; any typing
+            // that happened during the save simply stays in the form.
+            updateMutation.mutate(data);
         } else {
             // Creating has nothing to clear, so empty dates stay omitted.
             createMutation.mutate({

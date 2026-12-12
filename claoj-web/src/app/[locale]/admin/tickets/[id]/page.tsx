@@ -429,7 +429,9 @@ export default function AdminTicketDetailPage() {
         );
     }
 
-    if (isError && (error as ApiError)?.response?.status !== 404) {
+    // Cached details survive a failed background refetch (React Query v5), so
+    // an unsaved title/creator/link edit or a message being edited stays.
+    if (isError && !ticket && (error as ApiError)?.response?.status !== 404) {
         return (
             <ErrorState
                 message={apiErrorMessage(error, t('loadFailed'))}
