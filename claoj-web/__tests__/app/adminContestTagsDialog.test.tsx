@@ -76,8 +76,7 @@ beforeEach(() => {
     window.alert = jest.fn();
 });
 
-describe('contest tag modal is a real dialog', () => {
-    it('opens the create form as a named dialog and closes on Escape', async () => {
+describe('contest tag modal is a real dialog', () => {    it('opens the create form as a named dialog and closes on Escape', async () => {
         renderPage();
 
         fireEvent.click(await screen.findByRole('button', { name: 'Create Tag' }));
@@ -104,5 +103,22 @@ describe('contest tag modal is a real dialog', () => {
         fireEvent.keyDown(document, { key: 'Escape' });
 
         await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    });
+
+    it('asks before discarding a typed name when Escape closes the edit form', async () => {
+        // "Keep editing": the draft must survive the Escape.
+        mockConfirm.mockResolvedValue(false);
+        renderPage();
+
+        fireEvent.click(await screen.findByRole('button', { name: 'Edit tag' }));
+        const name = await screen.findByLabelText(/Tag Name/);
+        await waitFor(() => expect(name).toHaveValue('icpc'));
+        fireEvent.change(name, { target: { value: 'icpc-open' } });
+
+        fireEvent.keyDown(document, { key: 'Escape' });
+
+        await waitFor(() => expect(mockConfirm).toHaveBeenCalledTimes(1));
+        expect(screen.getByRole('dialog', { name: 'Edit Tag' })).toBeInTheDocument();
+        expect(screen.getByLabelText(/Tag Name/)).toHaveValue('icpc-open');
     });
 });

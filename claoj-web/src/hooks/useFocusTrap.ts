@@ -20,6 +20,29 @@ const FOCUSABLE =
  */
 const activeTraps: { id: symbol; container: HTMLElement }[] = [];
 
+/**
+ * Body scroll locks, counted rather than saved per trap. Two layers closing in
+ * the same commit (a pop-up and the confirm stacked on it, after "Discard") run
+ * their cleanups in tree order, so a per-trap save/restore would write the
+ * second layer's `hidden` back last and leave the page unscrollable until a
+ * reload. Only the first lock saves the page's own value, and only the last
+ * one restores it.
+ */
+const scrollLock = { count: 0, originalOverflow: '' };
+
+function acquireScrollLock() {
+    if (scrollLock.count === 0) {
+        scrollLock.originalOverflow = document.body.style.overflow;
+        document.body.style.overflow = 'hidden';
+    }
+    scrollLock.count += 1;
+}
+
+function releaseScrollLock() {
+    scrollLock.count = Math.max(0, scrollLock.count - 1);
+    if (scrollLock.count === 0) document.body.style.overflow = scrollLock.originalOverflow;
+}
+
 const FORM_CONTROLS = new Set(['BUTTON', 'INPUT', 'SELECT', 'TEXTAREA']);
 
 /**
@@ -103,12 +126,8 @@ export function useFocusTrap({
     useEffect(() => {
         if (!isActive || !lockBodyScroll) return;
 
-        const originalOverflow = document.body.style.overflow;
-        document.body.style.overflow = 'hidden';
-
-        return () => {
-            document.body.style.overflow = originalOverflow;
-        };
+        acquireScrollLock();
+        return releaseScrollLock;
     }, [isActive, lockBodyScroll]);
 
     // Runs once per activation: focus the first field, trap Tab, handle Escape.

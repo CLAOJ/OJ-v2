@@ -1,4 +1,5 @@
-import { renderHook, act, fireEvent } from '@testing-library/react';
+import { createElement } from 'react';
+import { render, renderHook, act, fireEvent } from '@testing-library/react';
 import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 
@@ -329,6 +330,65 @@ describe('useFocusTrap focusable set', () => {
 
         act(() => { outerTrap.rerender({ active: false }); });
         jest.useRealTimers();
+    });
+});
+
+describe('useFocusTrap body scroll lock', () => {
+    // A trap that locks the body without a container: the lock is what is under
+    // test here, so the panel and its focus handling would only add noise.
+    const Locked = () => {
+        useFocusTrap({ isActive: true, lockBodyScroll: true });
+        return null;
+    };
+
+    /** `count` stacked locking traps, so closing them lands in one commit. */
+    const stack = (count: number) =>
+        createElement(
+            'div',
+            null,
+            ...Array.from({ length: count }, (_, i) => createElement(Locked, { key: i }))
+        );
+
+    beforeEach(() => {
+        document.body.style.overflow = '';
+    });
+
+    afterEach(() => {
+        document.body.style.overflow = '';
+    });
+
+    it('restores page scroll when two stacked locks close in one commit', () => {
+        const { rerender } = render(stack(2));
+        expect(document.body.style.overflow).toBe('hidden');
+
+        // A pop-up and the confirm stacked on it, closed together ("Discard"):
+        // each trap restoring its own saved value would leave the last-saved
+        // 'hidden' behind and the page unscrollable.
+        rerender(stack(0));
+
+        expect(document.body.style.overflow).toBe('');
+    });
+
+    it('keeps the page locked while one of two stacked locks is still open', () => {
+        const { rerender } = render(stack(2));
+        expect(document.body.style.overflow).toBe('hidden');
+
+        // Closing only the top layer must not unlock the page under it.
+        rerender(stack(1));
+        expect(document.body.style.overflow).toBe('hidden');
+
+        rerender(stack(0));
+        expect(document.body.style.overflow).toBe('');
+    });
+
+    it('restores the overflow the page had before the first lock', () => {
+        document.body.style.overflow = 'scroll';
+
+        const { rerender } = render(stack(2));
+        expect(document.body.style.overflow).toBe('hidden');
+
+        rerender(stack(0));
+        expect(document.body.style.overflow).toBe('scroll');
     });
 });
 
