@@ -254,7 +254,7 @@ export default function AdminProblemPage() {
                                                 <div className="flex justify-end gap-1">
                                                     <Link
                                                         href={`/problem/${problem.code}`}
-                                                        className="p-2.5 sm:p-1.5 hover:bg-primary/10 text-primary rounded-lg transition-colors"
+                                                        className="p-1.5 min-h-10 min-w-10 sm:min-h-0 sm:min-w-0 max-sm:inline-flex max-sm:items-center max-sm:justify-center hover:bg-primary/10 text-primary rounded-lg transition-colors"
                                                         title={t('problems.viewTitle')}
                                                         aria-label={t('problems.viewTitle')}
                                                     >
@@ -262,7 +262,7 @@ export default function AdminProblemPage() {
                                                     </Link>
                                                     <Link
                                                         href={`/admin/problems/${problem.code}/data`}
-                                                        className="p-2.5 sm:p-1.5 hover:bg-primary/10 text-primary rounded-lg transition-colors"
+                                                        className="p-1.5 min-h-10 min-w-10 sm:min-h-0 sm:min-w-0 max-sm:inline-flex max-sm:items-center max-sm:justify-center hover:bg-primary/10 text-primary rounded-lg transition-colors"
                                                         title={t('problems.manageDataTitle')}
                                                         aria-label={t('problems.manageDataTitle')}
                                                     >
@@ -273,7 +273,7 @@ export default function AdminProblemPage() {
                                                             setProblemToClone({ code: problem.code, name: problem.name });
                                                             setCloneModalOpen(true);
                                                         }}
-                                                        className="p-2.5 sm:p-1.5 hover:bg-primary/10 text-primary rounded-lg transition-colors"
+                                                        className="p-1.5 min-h-10 min-w-10 sm:min-h-0 sm:min-w-0 max-sm:inline-flex max-sm:items-center max-sm:justify-center hover:bg-primary/10 text-primary rounded-lg transition-colors"
                                                         title={t('problems.cloneTitle')}
                                                         aria-label={t('problems.cloneTitle')}
                                                     >
@@ -282,7 +282,7 @@ export default function AdminProblemPage() {
                                                     <button
                                                         onClick={() => setDeleteTarget(problem.code)}
                                                         disabled={deleteMutation.isPending}
-                                                        className="p-2.5 sm:p-1.5 hover:bg-destructive/10 text-destructive rounded-lg transition-colors"
+                                                        className="p-1.5 min-h-10 min-w-10 sm:min-h-0 sm:min-w-0 max-sm:inline-flex max-sm:items-center max-sm:justify-center hover:bg-destructive/10 text-destructive rounded-lg transition-colors"
                                                         title={t('problems.deleteTitle')}
                                                         aria-label={t('problems.deleteTitle')}
                                                     >

@@ -206,7 +206,7 @@ export default function AdminRegistrationsPage() {
                                                             <button
                                                                 onClick={() => openAction('activate', row)}
                                                                 disabled={!isSuperuser}
-                                                                className="p-2.5 sm:p-1.5 hover:bg-success/10 text-success rounded-lg transition-colors disabled:opacity-40 disabled:hover:bg-transparent"
+                                                                className="p-1.5 min-h-10 min-w-10 sm:min-h-0 sm:min-w-0 max-sm:inline-flex max-sm:items-center max-sm:justify-center hover:bg-success/10 text-success rounded-lg transition-colors disabled:opacity-40 disabled:hover:bg-transparent"
                                                                 title={isSuperuser ? t('registrations.activateButton') : t('registrations.superuserOnly')}
                                                                 aria-label={t('registrations.activateButton')}
                                                             >
@@ -215,7 +215,7 @@ export default function AdminRegistrationsPage() {
                                                             <button
                                                                 onClick={() => openAction('resend', row)}
                                                                 disabled={!isSuperuser}
-                                                                className="p-2.5 sm:p-1.5 hover:bg-primary/10 text-primary rounded-lg transition-colors disabled:opacity-40 disabled:hover:bg-transparent"
+                                                                className="p-1.5 min-h-10 min-w-10 sm:min-h-0 sm:min-w-0 max-sm:inline-flex max-sm:items-center max-sm:justify-center hover:bg-primary/10 text-primary rounded-lg transition-colors disabled:opacity-40 disabled:hover:bg-transparent"
                                                                 title={isSuperuser ? t('registrations.resendButton') : t('registrations.superuserOnly')}
                                                                 aria-label={t('registrations.resendButton')}
                                                             >

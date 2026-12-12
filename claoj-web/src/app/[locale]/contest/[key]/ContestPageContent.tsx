@@ -350,7 +350,7 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                     {/* Scroll cue: the strip overflows on phones (6 tabs), so the right
                         edge fades below sm only. The fade is a sibling of the scrolling
                         row so it stays pinned while the tabs slide under it. */}
-                    <div aria-hidden className="pointer-events-none hidden max-sm:block absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-muted/10 to-transparent" />
+                    <div aria-hidden className="pointer-events-none hidden max-sm:block absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-muted/60 to-transparent" />
                 </div>
             </div>
 

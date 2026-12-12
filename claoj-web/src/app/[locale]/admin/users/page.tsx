@@ -338,7 +338,7 @@ export default function AdminUserPage() {
                                                 <div className="flex justify-end gap-1">
                                                     <button
                                                         onClick={() => setEditorUserId(user.id)}
-                                                        className="p-2.5 sm:p-1.5 hover:bg-primary/10 text-primary rounded-lg transition-colors"
+                                                        className="p-1.5 min-h-10 min-w-10 sm:min-h-0 sm:min-w-0 max-sm:inline-flex max-sm:items-center max-sm:justify-center hover:bg-primary/10 text-primary rounded-lg transition-colors"
                                                         title={t('common.edit')}
                                                         aria-label={t('common.edit')}
                                                     >
@@ -347,7 +347,7 @@ export default function AdminUserPage() {
                                                     {isSuperuser && !viewer?.is_impersonating && !user.is_super_user && user.is_active && (
                                                         <button
                                                             onClick={() => { impersonateMutation.reset(); setLoginAsTarget(user); }}
-                                                            className="p-2.5 sm:p-1.5 hover:bg-warning/10 text-warning rounded-lg transition-colors"
+                                                            className="p-1.5 min-h-10 min-w-10 sm:min-h-0 sm:min-w-0 max-sm:inline-flex max-sm:items-center max-sm:justify-center hover:bg-warning/10 text-warning rounded-lg transition-colors"
                                                             title={t('users.loginAsButton')}
                                                             aria-label={t('users.loginAsButton')}
                                                         >
@@ -357,7 +357,7 @@ export default function AdminUserPage() {
                                                     {canManageAccount(user) && (
                                                         <button
                                                             onClick={() => { passwordMutation.reset(); setNewPassword(''); setPasswordTarget(user); }}
-                                                            className="p-2.5 sm:p-1.5 hover:bg-primary/10 text-primary rounded-lg transition-colors"
+                                                            className="p-1.5 min-h-10 min-w-10 sm:min-h-0 sm:min-w-0 max-sm:inline-flex max-sm:items-center max-sm:justify-center hover:bg-primary/10 text-primary rounded-lg transition-colors"
                                                             title={t('users.setPasswordButton')}
                                                             aria-label={t('users.setPasswordButton')}
                                                         >
@@ -368,7 +368,7 @@ export default function AdminUserPage() {
                                                         <button
                                                             onClick={() => unbanMutation.mutate(user.id)}
                                                             disabled={unbanMutation.isPending}
-                                                            className="p-2.5 sm:p-1.5 hover:bg-success/10 text-success rounded-lg transition-colors"
+                                                            className="p-1.5 min-h-10 min-w-10 sm:min-h-0 sm:min-w-0 max-sm:inline-flex max-sm:items-center max-sm:justify-center hover:bg-success/10 text-success rounded-lg transition-colors"
                                                             title={t('users.unbanButton')}
                                                             aria-label={t('users.unbanButton')}
                                                         >
@@ -378,7 +378,7 @@ export default function AdminUserPage() {
                                                     {(canRestrict || (canManageAccount(user) && user.is_active)) && (
                                                         <button
                                                             onClick={() => { banMutation.reset(); setBanReason(''); setBanTarget(user); }}
-                                                            className="p-2.5 sm:p-1.5 hover:bg-destructive/10 text-destructive rounded-lg transition-colors"
+                                                            className="p-1.5 min-h-10 min-w-10 sm:min-h-0 sm:min-w-0 max-sm:inline-flex max-sm:items-center max-sm:justify-center hover:bg-destructive/10 text-destructive rounded-lg transition-colors"
                                                             title={t('users.banUserButton')}
                                                             aria-label={t('users.banUserButton')}
                                                         >
@@ -389,7 +389,7 @@ export default function AdminUserPage() {
                                                         <button
                                                             onClick={() => setDeleteTarget(user)}
                                                             disabled={deleteMutation.isPending}
-                                                            className="p-2.5 sm:p-1.5 hover:bg-destructive/10 text-destructive rounded-lg transition-colors"
+                                                            className="p-1.5 min-h-10 min-w-10 sm:min-h-0 sm:min-w-0 max-sm:inline-flex max-sm:items-center max-sm:justify-center hover:bg-destructive/10 text-destructive rounded-lg transition-colors"
                                                             title={t('common.delete')}
                                                             aria-label={t('common.delete')}
                                                         >
