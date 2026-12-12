@@ -11,6 +11,7 @@ import (
 	"github.com/CLAOJ/claoj/auth"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
+	"github.com/CLAOJ/claoj/notify"
 	"github.com/CLAOJ/claoj/restriction"
 	"github.com/CLAOJ/claoj/sanitization"
 	"github.com/gin-gonic/gin"
@@ -145,7 +146,7 @@ type TicketCreateRequest struct {
 // TicketCreate - POST /api/v2/tickets
 // Creates a new ticket
 func TicketCreate(c *gin.Context) {
-	_, profile, ok := resolveUserProfile(c)
+	user, profile, ok := resolveUserProfile(c)
 	if !ok {
 		return
 	}
@@ -204,6 +205,7 @@ func TicketCreate(c *gin.Context) {
 	}
 
 	var ticketID uint
+	var createdTitle, createdBody string
 	err := db.DB.Transaction(func(tx *gorm.DB) error {
 		now := time.Now()
 
@@ -221,11 +223,13 @@ func TicketCreate(c *gin.Context) {
 			return err
 		}
 		ticketID = ticket.ID
+		createdTitle = ticket.Title
 
+		createdBody = sanitization.SanitizeTicketBody(req.Body)
 		message := models.TicketMessage{
 			TicketID: ticket.ID,
 			UserID:   profile.ID,
-			Body:     sanitization.SanitizeTicketBody(req.Body),
+			Body:     createdBody,
 			Time:     now,
 		}
 
@@ -248,6 +252,15 @@ func TicketCreate(c *gin.Context) {
 	}
 
 	// The web form redirects straight to the created ticket, so return its id.
+	// The Discord ping is best-effort and must not delay the response.
+	notify.NotifyTicket(notify.TicketEvent{
+		Kind:     "new",
+		TicketID: ticketID,
+		Title:    createdTitle,
+		Author:   user.Username,
+		Body:     createdBody,
+	})
+
 	c.JSON(http.StatusCreated, gin.H{"message": "ticket created successfully", "id": ticketID})
 }
 

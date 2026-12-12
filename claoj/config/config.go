@@ -32,6 +32,12 @@ type Config struct {
 	Email    EmailConfig    `mapstructure:"email"`
 	OAuth    OAuthConfig    `mapstructure:"oauth"`
 	R2       R2Config       `mapstructure:"r2"`
+	Notify   NotifyConfig   `mapstructure:"notify"`
+}
+
+// NotifyConfig: outbound notifications. Empty webhook = feature off.
+type NotifyConfig struct {
+	DiscordTicketWebhook string `mapstructure:"discord_ticket_webhook"`
 }
 
 // R2Config: Cloudflare R2 (S3 API). Empty = uploads stay on local disk.
@@ -153,6 +159,9 @@ func Load() {
 	v.SetDefault("oauth.github.redirect_url", "")
 	v.SetDefault("oauth.github.enabled", false)
 
+	// Notify defaults
+	v.SetDefault("notify.discord_ticket_webhook", "")
+
 	// bind environment variables - support both plain names and CLAOJ_* prefix
 	v.SetEnvPrefix("CLAOJ")
 	v.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))
@@ -194,6 +203,9 @@ func Load() {
 	v.BindEnv("oauth.github.client_secret", "OAUTH_GITHUB_CLIENT_SECRET", "GITHUB_CLIENT_SECRET", "CLAOJ_OAUTH_GITHUB_CLIENT_SECRET")
 	v.BindEnv("oauth.github.redirect_url", "OAUTH_GITHUB_REDIRECT_URL", "GITHUB_REDIRECT_URL", "CLAOJ_OAUTH_GITHUB_REDIRECT_URL")
 	v.BindEnv("oauth.github.enabled", "OAUTH_GITHUB_ENABLED", "CLAOJ_OAUTH_GITHUB_ENABLED")
+
+	// Notify
+	v.BindEnv("notify.discord_ticket_webhook", "DISCORD_TICKET_WEBHOOK_URL", "CLAOJ_DISCORD_TICKET_WEBHOOK_URL")
 
 	// Secret file paths (for Docker secrets)
 	v.BindEnv("app.secret_key_file", "SECRET_KEY_FILE", "CLAOJ_SECRET_KEY_FILE")

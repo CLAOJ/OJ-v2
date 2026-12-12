@@ -7,6 +7,7 @@ import (
 
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
+	"github.com/CLAOJ/claoj/notify"
 	"github.com/CLAOJ/claoj/sanitization"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -23,7 +24,7 @@ func TicketReply(c *gin.Context) {
 	if !ok {
 		return
 	}
-	_, profile, ok := resolveUserProfile(c)
+	user, profile, ok := resolveUserProfile(c)
 	if !ok {
 		return
 	}
@@ -63,6 +64,18 @@ func TicketReply(c *gin.Context) {
 	if err := db.DB.Create(&message).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to post message"})
 		return
+	}
+
+	// Discord only hears about the creator replying to their own ticket, not
+	// about staff/assignee answers (those would be noise for the team channel).
+	if ticket.UserID == profile.ID {
+		notify.NotifyTicket(notify.TicketEvent{
+			Kind:     "reply",
+			TicketID: ticket.ID,
+			Title:    ticket.Title,
+			Author:   user.Username,
+			Body:     message.Body,
+		})
 	}
 
 	notifyTicketReply(&ticket, profile.ID)

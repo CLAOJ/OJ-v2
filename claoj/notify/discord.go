@@ -1,0 +1,148 @@
+// Package notify posts short administrative notifications to external chats
+// (currently a Discord webhook for new tickets and creator replies).
+//
+// Everything here is best-effort: a notification failure must never fail the
+// request that triggered it, so errors are logged instead of returned.
+package notify
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"log"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/CLAOJ/claoj/config"
+)
+
+const (
+	// Discord embed limits (title 256, description 4096); we stay well under
+	// the description limit to keep previews readable.
+	maxTitleRunes       = 256
+	maxDescriptionRunes = 1000
+
+	colorNew   = 0x5865F2 // blurple
+	colorReply = 0x57F287 // green
+)
+
+// TicketEvent is one ticket notification: Kind is "new" or "reply".
+type TicketEvent struct {
+	Kind     string
+	TicketID uint
+	Title    string
+	Author   string
+	Body     string
+}
+
+// discordPayload is the subset of the Discord webhook body we send.
+type discordPayload struct {
+	Embeds          []discordEmbed  `json:"embeds"`
+	AllowedMentions discordMentions `json:"allowed_mentions"`
+}
+
+type discordEmbed struct {
+	Title       string        `json:"title"`
+	URL         string        `json:"url"`
+	Author      discordAuthor `json:"author"`
+	Description string        `json:"description"`
+	Color       int           `json:"color"`
+}
+
+type discordAuthor struct {
+	Name string `json:"name"`
+}
+
+// discordMentions suppresses every mention so a ticket body containing
+// @everyone cannot ping the channel.
+type discordMentions struct {
+	Parse []string `json:"parse"`
+}
+
+// NotifyTicket posts ev to the configured Discord webhook. It returns
+// immediately; the request runs in the background and failures are logged.
+func NotifyTicket(ev TicketEvent) {
+	webhookURL := strings.TrimSpace(config.C.Notify.DiscordTicketWebhook)
+	if webhookURL == "" {
+		return
+	}
+	siteURL := config.C.App.SiteFullURL
+
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if err := postTicket(ctx, webhookURL, siteURL, ev); err != nil {
+			log.Printf("notify: discord ticket %s #%d: %v", ev.Kind, ev.TicketID, err)
+		}
+	}()
+}
+
+// postTicket sends ev synchronously, so callers (and tests) can observe errors.
+func postTicket(ctx context.Context, webhookURL, siteURL string, ev TicketEvent) error {
+	if webhookURL == "" {
+		return nil
+	}
+
+	body, err := json.Marshal(buildPayload(siteURL, ev))
+	if err != nil {
+		return fmt.Errorf("marshal payload: %w", err)
+	}
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, webhookURL, bytes.NewReader(body))
+	if err != nil {
+		return fmt.Errorf("build request: %w", err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+
+	resp, err := (&http.Client{Timeout: 15 * time.Second}).Do(req)
+	if err != nil {
+		return fmt.Errorf("post: %w", err)
+	}
+	defer resp.Body.Close()
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4<<10))
+
+	if resp.StatusCode < 200 || resp.StatusCode > 299 {
+		return fmt.Errorf("webhook returned %s", resp.Status)
+	}
+	return nil
+}
+
+// buildPayload renders one embed for ev. The title prefix survives truncation
+// because it is prepended after the ticket title is cut.
+func buildPayload(siteURL string, ev TicketEvent) discordPayload {
+	prefix, color := "New ticket", colorNew
+	if ev.Kind == "reply" {
+		prefix, color = "Reply on ticket", colorReply
+	}
+
+	// The prefix is at the front, so truncating the whole string keeps
+	// "New ticket #12: …" readable.
+	title := truncate(fmt.Sprintf("%s #%d: %s", prefix, ev.TicketID, ev.Title), maxTitleRunes)
+
+	return discordPayload{
+		Embeds: []discordEmbed{{
+			Title:       title,
+			URL:         strings.TrimRight(siteURL, "/") + fmt.Sprintf("/admin/tickets/%d", ev.TicketID),
+			Author:      discordAuthor{Name: ev.Author},
+			Description: truncate(ev.Body, maxDescriptionRunes),
+			Color:       color,
+		}},
+		AllowedMentions: discordMentions{Parse: []string{}},
+	}
+}
+
+// truncate cuts s to at most n runes, marking a cut with an ellipsis (so the
+// result is at most n runes long, including the ellipsis).
+func truncate(s string, n int) string {
+	if n <= 0 {
+		return s
+	}
+	runes := []rune(s)
+	if len(runes) <= n {
+		return s
+	}
+	return string(runes[:n-1]) + "…"
+}
