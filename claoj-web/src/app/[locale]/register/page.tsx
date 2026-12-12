@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils';
 import type { ApiError } from '@/lib/api';
 import BrandLogo from '@/components/common/BrandLogo';
 import { DiscordMark } from '@/components/common/DiscordMark';
-import { oauthGridClass, oauthStartUrl } from '@/lib/oauth';
+import { oauthGridClass, startOAuthSignIn } from '@/lib/oauth';
 import { useOAuthProviders } from '@/hooks/useOAuthProviders';
 
 type RegisterFormValues = {
@@ -72,7 +72,7 @@ export default function RegisterPage() {
     const oauthProviders = useOAuthProviders();
 
     const handleOAuthLogin = (provider: string) => {
-        window.location.href = oauthStartUrl(provider);
+        startOAuthSignIn(provider);
     };
 
     return (

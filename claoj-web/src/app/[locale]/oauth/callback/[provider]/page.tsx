@@ -23,6 +23,8 @@ type FailureKind =
     | 'already_linked'
     | 'link_session_mismatch'
     | 'admin_needs_totp'
+    | 'account_banned'
+    | 'account_email_not_verified'
     | 'access_denied'
     | 'generic';
 
@@ -34,10 +36,13 @@ const MESSAGE_KEY: Record<FailureKind, string> = {
     already_linked: 'oauthCallbackAlreadyLinked',
     link_session_mismatch: 'oauthCallbackLinkSessionMismatch',
     admin_needs_totp: 'oauthCallbackAdminNeedsTotp',
+    account_banned: 'oauthCallbackAccountBanned',
+    account_email_not_verified: 'oauthCallbackAccountEmailNotVerified',
     access_denied: 'oauthCallbackAccessDenied',
     generic: 'oauthCallbackGeneric',
 };
 
+/** Codes that double as the failure kind, straight from the API. */
 const KNOWN_ERRORS: FailureKind[] = [
     'account_exists',
     'email_not_verified',
@@ -47,12 +52,40 @@ const KNOWN_ERRORS: FailureKind[] = [
     'link_session_mismatch',
 ];
 
-function failureKind(status: number | undefined, code: string | undefined): FailureKind {
+// The 403s RejectInactive/SecondFactorGate send (api/v2/auth/login_gates.go).
+// They all share the status, so the message must come from the body: a banned
+// account and an unverified CLAOJ email are neither a link problem nor a 2FA one.
+const BANNED_ERROR = 'account_banned';
+const UNVERIFIED_ACCOUNT_ERROR = 'email not verified';
+const ADMIN_TOTP_ERROR = 'TOTP required for admin accounts';
+
+type OAuthErrorBody = {
+    error?: string;
+    message?: string;
+    requires_email_verification?: boolean;
+};
+
+function failureKind(body: OAuthErrorBody | undefined): FailureKind {
+    const code = body?.error;
     if (code && (KNOWN_ERRORS as string[]).includes(code)) return code as FailureKind;
-    // A 403 that is not one of the codes above is the admin TOTP requirement,
-    // which the API sends with its own message.
-    if (status === 403) return 'admin_needs_totp';
+    if (code === BANNED_ERROR) return 'account_banned';
+    if (code === UNVERIFIED_ACCOUNT_ERROR || body?.requires_email_verification) {
+        return 'account_email_not_verified';
+    }
+    // Only this specific gate gets the "admins must enable 2FA" text; any other
+    // 403 (or a rewritten message) falls through to the generic one.
+    if (code === ADMIN_TOTP_ERROR) return 'admin_needs_totp';
     return 'generic';
+}
+
+/**
+ * Drop `?code=&state=` from the address bar once the exchange has been issued.
+ * The code is single-use and must not be replayed by a reload, a bookmark or a
+ * back navigation, and it should not linger in the URL people copy around.
+ */
+function scrubCallbackQuery(): void {
+    if (typeof window === 'undefined') return;
+    window.history.replaceState({}, '', window.location.pathname);
 }
 
 export default function OAuthCallbackPage() {
@@ -93,6 +126,7 @@ export default function OAuthCallbackPage() {
         // The provider itself can refuse: no code and nothing to exchange.
         const providerError = query.get('error');
         if (providerError) {
+            scrubCallbackQuery();
             setFailure(providerError === 'access_denied' ? 'access_denied' : 'generic');
             setPhase('error');
             return;
@@ -101,6 +135,7 @@ export default function OAuthCallbackPage() {
         const code = query.get('code');
         const state = query.get('state');
         if (!code || !state) {
+            scrubCallbackQuery();
             setFailure('invalid_state');
             setPhase('error');
             return;
@@ -108,7 +143,11 @@ export default function OAuthCallbackPage() {
 
         void (async () => {
             try {
-                const res = await api.post(`/auth/oauth/${provider}/callback`, { code, state });
+                // Issue first, then scrub: the code is spent either way, and a
+                // failure screen must not leave it in the URL either.
+                const exchange = api.post(`/auth/oauth/${provider}/callback`, { code, state });
+                scrubCallbackQuery();
+                const res = await exchange;
                 const data = (res.data ?? {}) as {
                     linked?: boolean;
                     requires_totp?: boolean;
@@ -143,8 +182,8 @@ export default function OAuthCallbackPage() {
                 setFailure('generic');
                 setPhase('error');
             } catch (caught) {
-                const err = caught as ApiError;
-                setFailure(failureKind(err.response?.status, err.response?.data?.error));
+                const response = (caught as { response?: { data?: OAuthErrorBody } }).response;
+                setFailure(failureKind(response?.data));
                 setPhase('error');
             }
         })();

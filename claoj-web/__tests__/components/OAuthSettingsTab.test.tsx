@@ -44,10 +44,12 @@ jest.mock('@/components/providers/ConfirmProvider', () => ({ useConfirm: () => m
 jest.mock('sonner', () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
 
 import api from '@/lib/api';
+import { toast } from 'sonner';
 import OAuthSettingsTab from '@/components/settings/OAuthSettingsTab';
 
 const get = api.get as unknown as AnyMock;
 const del = api.delete as unknown as AnyMock;
+const toastSuccess = toast.success as unknown as AnyMock;
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- JSON fixture for the expected copy
 const en = require('../../src/i18n/en.json') as {
@@ -92,6 +94,9 @@ describe('OAuthSettingsTab', () => {
 
         await waitFor(() => expect(del).toHaveBeenCalledWith('/auth/oauth/links/google'));
         expect(mockConfirm).toHaveBeenCalled();
+        // Literal, not en.Settings.unlinkSuccess: the value once shipped as the
+        // key itself, and comparing against the same JSON would not notice.
+        await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('Unlinked Google.'));
     });
 
     it('does not unlink when the confirmation is dismissed', async () => {

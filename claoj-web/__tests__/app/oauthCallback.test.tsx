@@ -95,6 +95,7 @@ describe('OAuth callback page', () => {
         await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/'));
         expect(post).toHaveBeenCalledTimes(1);
         expect(post).toHaveBeenCalledWith('/auth/oauth/discord/callback', { code: 'abc', state: 'st' });
+        expect(window.location.search).toBe('');
         expect(mockRefresh).toHaveBeenCalled();
         expect(screen.queryByRole('alert')).toBeNull();
     });
@@ -152,6 +153,88 @@ describe('OAuth callback page', () => {
         render(<OAuthCallbackPage />);
 
         expect(await screen.findByText(en.Auth.oauthCallbackEmailNotVerified)).toBeInTheDocument();
+    });
+
+    it('explains a provider account that belongs to another CLAOJ account', async () => {
+        post.mockRejectedValue(failure(409, { error: 'provider_account_in_use' }));
+
+        render(<OAuthCallbackPage />);
+
+        expect(await screen.findByText(en.Auth.oauthCallbackProviderAccountInUse)).toBeInTheDocument();
+    });
+
+    it('explains that the provider account is already linked', async () => {
+        post.mockRejectedValue(failure(409, { error: 'already_linked' }));
+
+        render(<OAuthCallbackPage />);
+
+        expect(await screen.findByText(en.Auth.oauthCallbackAlreadyLinked)).toBeInTheDocument();
+    });
+
+    it('explains a link that was started as a different account', async () => {
+        post.mockRejectedValue(failure(403, { error: 'link_session_mismatch' }));
+
+        render(<OAuthCallbackPage />);
+
+        expect(await screen.findByText(en.Auth.oauthCallbackLinkSessionMismatch)).toBeInTheDocument();
+    });
+
+    it('explains a banned account instead of blaming two-factor authentication', async () => {
+        // RejectInactive sends 403 for bans too, with this body.
+        post.mockRejectedValue(failure(403, {
+            error: 'account_banned',
+            message: 'Your account has been banned.',
+            ban_reason: 'spam',
+            ban_ends_at: null,
+        }));
+
+        render(<OAuthCallbackPage />);
+
+        expect(await screen.findByText(en.Auth.oauthCallbackAccountBanned)).toBeInTheDocument();
+        expect(screen.queryByText(en.Auth.oauthCallbackAdminNeedsTotp)).toBeNull();
+    });
+
+    it('explains an unverified CLAOJ email instead of blaming two-factor authentication', async () => {
+        post.mockRejectedValue(failure(403, {
+            error: 'email not verified',
+            message: 'Please verify your email address before logging in.',
+            requires_email_verification: true,
+        }));
+
+        render(<OAuthCallbackPage />);
+
+        expect(await screen.findByText(en.Auth.oauthCallbackAccountEmailNotVerified)).toBeInTheDocument();
+        expect(screen.queryByText(en.Auth.oauthCallbackAdminNeedsTotp)).toBeNull();
+    });
+
+    it('tells an admin to enable two-factor authentication', async () => {
+        post.mockRejectedValue(failure(403, {
+            error: 'TOTP required for admin accounts',
+            message: 'Administrator accounts must enable two-factor authentication.',
+        }));
+
+        render(<OAuthCallbackPage />);
+
+        expect(await screen.findByText(en.Auth.oauthCallbackAdminNeedsTotp)).toBeInTheDocument();
+    });
+
+    it('falls back to the generic message for an unrecognised 403', async () => {
+        post.mockRejectedValue(failure(403, { error: 'something_new' }));
+
+        render(<OAuthCallbackPage />);
+
+        expect(await screen.findByText(en.Auth.oauthCallbackGeneric)).toBeInTheDocument();
+        expect(screen.queryByText(en.Auth.oauthCallbackAdminNeedsTotp)).toBeNull();
+    });
+
+    it('strips the spent code and state from the URL after a failure', async () => {
+        post.mockRejectedValue(failure(400, { error: 'email_not_verified' }));
+
+        render(<OAuthCallbackPage />);
+
+        await screen.findByText(en.Auth.oauthCallbackEmailNotVerified);
+        expect(window.location.pathname).toBe('/oauth/callback/discord');
+        expect(window.location.search).toBe('');
     });
 
     it('reports a cancelled provider sign-in without calling the API', async () => {

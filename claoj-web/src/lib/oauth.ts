@@ -9,6 +9,13 @@ export function startOAuthLink(provider: string): void {
     window.location.href = oauthStartUrl(provider, 'link');
 }
 
+/** Sign-in, not link: a marker left by an abandoned Connect attempt would
+ *  otherwise make this sign-in look like a link when it comes back. */
+export function startOAuthSignIn(provider: string): void {
+    forgetOAuthLinkMode();
+    window.location.href = oauthStartUrl(provider);
+}
+
 /**
  * The provider redirects back to the callback without saying whether the user
  * started from Settings or from the sign-in page, so the Connect button leaves
@@ -21,6 +28,14 @@ export function rememberOAuthLinkMode(): void {
         sessionStorage.setItem(LINK_MODE_KEY, '1');
     } catch {
         // Private mode / storage disabled: the callback falls back to sign-in mode.
+    }
+}
+
+export function forgetOAuthLinkMode(): void {
+    try {
+        sessionStorage.removeItem(LINK_MODE_KEY);
+    } catch {
+        // Private mode / storage disabled: nothing was stored to begin with.
     }
 }
 
