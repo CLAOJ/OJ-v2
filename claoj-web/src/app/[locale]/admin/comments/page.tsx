@@ -3,6 +3,8 @@
 import { useState, useEffect } from 'react';
 import { useTranslations } from 'next-intl';
 import { adminCommentApi } from '@/lib/adminApi';
+import { useDebounce } from '@/hooks/useDebounce';
+import { useLatestRequest } from '@/hooks/useLatestRequest';
 import { AdminComment } from '@/types';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -43,6 +45,8 @@ export default function CommentAdminPage() {
     const [pageSize] = useState(20);
     const [loading, setLoading] = useState(false);
     const [search, setSearch] = useState('');
+    const debouncedSearch = useDebounce(search.trim(), 300);
+    const beginRequest = useLatestRequest();
     const [hiddenFilter, setHiddenFilter] = useState<'all' | 'true' | 'false'>('all');
     const [editingComment, setEditingComment] = useState<AdminComment | null>(null);
     const [editBody, setEditBody] = useState('');
@@ -59,32 +63,50 @@ export default function CommentAdminPage() {
     const [expandedIds, setExpandedIds] = useState<number[]>([]);
 
     const loadComments = async () => {
+        const isLatest = beginRequest();
         setLoading(true);
         setSelectedIds([]);
         try {
             const filters: { search?: string; hidden?: 'true' | 'false'; page_type?: 'problem' | 'editorial' | 'contest' | 'blog' } = {};
-            if (search) filters.search = search;
+            if (debouncedSearch) filters.search = debouncedSearch;
             if (hiddenFilter !== 'all') filters.hidden = hiddenFilter;
             if (pageTypeFilter !== 'all') filters.page_type = pageTypeFilter;
 
             const response = await adminCommentApi.list(page, pageSize, filters);
+            if (!isLatest()) return;
             setComments(response.data.data);
             setTotal(response.data.total);
         } catch (error) {
+            if (!isLatest()) return;
             toast.error(apiErrorMessage(error, t('comments.loadFailed')));
         } finally {
-            setLoading(false);
+            if (isLatest()) setLoading(false);
         }
     };
 
+    // Page 1 in the same render a filter changes, so no request goes out with
+    // the old page; the effect below is the only fetch trigger.
+    const [appliedFilters, setAppliedFilters] = useState({
+        search: debouncedSearch,
+        hidden: hiddenFilter,
+        pageType: pageTypeFilter,
+    });
+    if (
+        appliedFilters.search !== debouncedSearch
+        || appliedFilters.hidden !== hiddenFilter
+        || appliedFilters.pageType !== pageTypeFilter
+    ) {
+        setAppliedFilters({ search: debouncedSearch, hidden: hiddenFilter, pageType: pageTypeFilter });
+        setPage(1);
+    }
+
     useEffect(() => {
         loadComments();
-    }, [page, search, hiddenFilter, pageTypeFilter]);
+    }, [page, appliedFilters]);
 
     const handleSearch = (e: React.FormEvent) => {
         e.preventDefault();
         setPage(1);
-        loadComments();
     };
 
     const openEditDialog = (comment: AdminComment) => {
@@ -193,10 +215,7 @@ export default function CommentAdminPage() {
                 </div>
                 <select
                     value={pageTypeFilter}
-                    onChange={(e) => {
-                        setPageTypeFilter(e.target.value as typeof pageTypeFilter);
-                        setPage(1);
-                    }}
+                    onChange={(e) => setPageTypeFilter(e.target.value as typeof pageTypeFilter)}
                     className="px-4 py-2 border rounded-lg bg-background max-sm:text-base"
                 >
                     <option value="all">{t('comments.allTypesOption')}</option>
@@ -207,10 +226,7 @@ export default function CommentAdminPage() {
                 </select>
                 <select
                     value={hiddenFilter}
-                    onChange={(e) => {
-                        setHiddenFilter(e.target.value as typeof hiddenFilter);
-                        setPage(1);
-                    }}
+                    onChange={(e) => setHiddenFilter(e.target.value as typeof hiddenFilter)}
                     className="px-4 py-2 border rounded-lg bg-background max-sm:text-base"
                 >
                     <option value="all">{t('comments.allCommentsOption')}</option>

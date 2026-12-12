@@ -1603,8 +1603,9 @@ export interface SolutionUpdateRequest {
     author_ids?: number[];
     is_public?: boolean;
     is_official?: boolean;
-    publish_on?: string;
-    valid_until?: string;
+    /** null clears the stored timestamp (the Go handler accepts null and ""). */
+    publish_on?: string | null;
+    valid_until?: string | null;
     language?: string;
 }
 

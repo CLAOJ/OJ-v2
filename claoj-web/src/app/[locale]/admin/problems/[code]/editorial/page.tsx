@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useConfirm } from '@/components/providers/ConfirmProvider';
@@ -32,22 +32,41 @@ export default function AdminSolutionEditorPage() {
     const [validUntil, setValidUntil] = useState('');
     const [language, setLanguage] = useState('en');
 
-    const { data: problem, isLoading: loadingProblem } = useQuery({
+    const {
+        data: problem,
+        isLoading: loadingProblem,
+        isError: problemFailed,
+        refetch: refetchProblem,
+    } = useQuery({
         queryKey: ['admin-problem', code],
         queryFn: async () => (await api.get<AdminProblemDetail>(`/admin/problem/${code}`)).data,
     });
-    const { data: existingId, isLoading: loadingLookup } = useQuery({
+    const {
+        data: existingId,
+        isLoading: loadingLookup,
+        isError: lookupFailed,
+        refetch: refetchLookup,
+    } = useQuery({
         queryKey: ['admin-solution-for', code],
         queryFn: async () => (await adminSolutionApi.forProblem(code)).data.data[0]?.id ?? null,
     });
     const id = existingId ?? null;
     const isEdit = id !== null;
-    const { data: solution, isLoading: loadingDetail } = useQuery({
+    const {
+        data: solution,
+        isLoading: loadingDetail,
+        isError: detailFailed,
+        refetch: refetchDetail,
+    } = useQuery({
         queryKey: ['admin-solution', id],
         queryFn: () => adminSolutionApi.detail(id as number),
         enabled: isEdit,
     });
     const loadingSolution = loadingProblem || loadingLookup || (isEdit && loadingDetail);
+    // Until the problem and the editorial lookup (and the editorial itself,
+    // when one exists) resolved, the form would be a blank create form. A
+    // failed read is an error, not "this problem has no editorial yet".
+    const loadFailed = problemFailed || lookupFailed || (isEdit && detailFailed);
 
     // Load the fetched editorial into the form once per fetch (adjusted during render).
     const [loadedSolution, setLoadedSolution] = useState<typeof solution>(undefined);
@@ -101,22 +120,57 @@ export default function AdminSolutionEditorPage() {
             return;
         }
 
-        const data = {
+        // PATCH: an emptied date field must mean "clear it", which only an
+        // explicit null can express; omitting the key keeps the stored value.
+        const data: SolutionUpdateRequest = {
             content,
             summary,
             is_public: isPublic,
             is_official: isOfficial,
-            publish_on: publishOn ? new Date(publishOn).toISOString() : undefined,
-            valid_until: validUntil ? new Date(validUntil).toISOString() : undefined,
+            publish_on: publishOn ? new Date(publishOn).toISOString() : null,
+            valid_until: validUntil ? new Date(validUntil).toISOString() : null,
             language
         };
 
         if (isEdit) {
             updateMutation.mutate(data);
         } else {
-            createMutation.mutate({ ...data, problem_id: problemId } as SolutionCreateRequest);
+            // Creating has nothing to clear, so empty dates stay omitted.
+            createMutation.mutate({
+                problem_id: problemId,
+                content,
+                summary,
+                is_public: isPublic,
+                is_official: isOfficial,
+                publish_on: publishOn ? new Date(publishOn).toISOString() : undefined,
+                valid_until: validUntil ? new Date(validUntil).toISOString() : undefined,
+                language,
+            });
         }
     };
+
+    if (loadFailed) {
+        return (
+            <div className="container mx-auto py-8 max-w-2xl">
+                <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-6 space-y-3">
+                    <h1 className="text-xl font-bold">{t('admin.editorial_load_failed_title')}</h1>
+                    <p className="text-sm text-muted-foreground">
+                        {t('admin.editorial_load_failed', { code })}
+                    </p>
+                    <button
+                        onClick={() => {
+                            refetchProblem();
+                            refetchLookup();
+                            if (isEdit) refetchDetail();
+                        }}
+                        className="px-4 py-2 min-h-10 max-sm:min-h-11 max-sm:text-base border rounded-lg bg-card hover:bg-muted transition-colors"
+                    >
+                        {t('Common.retry')}
+                    </button>
+                </div>
+            </div>
+        );
+    }
 
     if (loadingSolution) {
         return (

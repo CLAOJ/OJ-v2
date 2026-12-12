@@ -40,6 +40,7 @@ import {
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useDebounce } from '@/hooks/useDebounce';
+import { useSeededDraft } from '@/hooks/useSeededDraft';
 
 dayjs.extend(relativeTime);
 
@@ -302,7 +303,6 @@ export default function AdminTicketDetailPage() {
     const id = params?.id as string;
     const queryClient = useQueryClient();
     const [replyContent, setReplyContent] = useState('');
-    const [notesContent, setNotesContent] = useState('');
     const [showAssignModal, setShowAssignModal] = useState(false);
     const [selectedAssignees, setSelectedAssignees] = useState<number[]>([]);
     const [userSearch, setUserSearch] = useState('');
@@ -315,12 +315,15 @@ export default function AdminTicketDetailPage() {
 
     const { data: ticket, isLoading } = useQuery({
         queryKey: ['admin-ticket', id],
-        queryFn: async () => {
-            const res = await adminTicketApi.detail(parseInt(id));
-            setNotesContent(res.data.notes || '');
-            return res.data;
-        }
+        queryFn: async () => (await adminTicketApi.detail(parseInt(id))).data,
     });
+
+    // The notes box is a draft owned by the admin. It is seeded once per
+    // ticket; replying, toggling status or assigning invalidates this same
+    // query, and a refetch must not revert what is being typed.
+    const notesDraft = useSeededDraft<string>(ticket ? id : null, ticket ? (ticket.notes || '') : undefined);
+    const notesContent = notesDraft.value ?? '';
+    const setNotesContent = notesDraft.setValue;
 
     const { data: users } = useQuery({
         queryKey: ['admin-users-search', debouncedUserSearch],
@@ -369,7 +372,9 @@ export default function AdminTicketDetailPage() {
             const res = await adminTicketApi.updateNotes(parseInt(id), notes);
             return res.data;
         },
-        onSuccess: () => {
+        onSuccess: (_data, notes) => {
+            // The draft now matches what the server holds.
+            notesDraft.setValue(notes);
             queryClient.invalidateQueries({ queryKey: ['admin-ticket', id] });
         }
     });

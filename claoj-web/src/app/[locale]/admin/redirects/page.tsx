@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { useTranslations } from 'next-intl';
 import { adminRedirectApi, adminErrorMessage } from '@/lib/adminApi';
 import { useDebounce } from '@/hooks/useDebounce';
+import { useLatestRequest } from '@/hooks/useLatestRequest';
 import { AdminRedirect, AdminRedirectCreateRequest } from '@/types';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -44,6 +45,7 @@ export default function RedirectsAdminPage() {
     const [loading, setLoading] = useState(false);
     const [search, setSearch] = useState('');
     const debouncedSearch = useDebounce(search.trim(), 300);
+    const beginRequest = useLatestRequest();
 
     const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
     const [editing, setEditing] = useState<AdminRedirect | null>(null);
@@ -51,15 +53,18 @@ export default function RedirectsAdminPage() {
     const [formData, setFormData] = useState<AdminRedirectCreateRequest>(emptyForm);
 
     const loadRedirects = async () => {
+        const isLatest = beginRequest();
         setLoading(true);
         try {
             const response = await adminRedirectApi.list(page, pageSize, debouncedSearch || undefined);
+            if (!isLatest()) return;
             setRedirects(response.data.data);
             setTotal(response.data.total);
         } catch (err) {
+            if (!isLatest()) return;
             toast.error(apiErrorMessage(err, t('redirects.loadFailed')));
         } finally {
-            setLoading(false);
+            if (isLatest()) setLoading(false);
         }
     };
 

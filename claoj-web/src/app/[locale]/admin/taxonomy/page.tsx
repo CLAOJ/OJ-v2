@@ -8,6 +8,7 @@ import { EntityPicker, EntityOption } from '@/components/admin/EntityPicker';
 import { AdminProblemGroup, AdminProblemType, AdminProblemGroupCreateRequest, AdminProblemTypeCreateRequest } from '@/types';
 import { Link } from '@/navigation';
 import { useDebounce } from '@/hooks/useDebounce';
+import { useLatestRequest } from '@/hooks/useLatestRequest';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -74,32 +75,52 @@ export default function ProblemTaxonomyAdminPage() {
 
     const groupSearchDebounced = useDebounce(groupSearch.trim(), 300);
     const typeSearchDebounced = useDebounce(typeSearch.trim(), 300);
+    const beginGroupsRequest = useLatestRequest();
+    const beginTypesRequest = useLatestRequest();
 
     const loadGroups = async () => {
+        const isLatest = beginGroupsRequest();
         setGroupLoading(true);
         try {
             const response = await adminProblemGroupApi.list(groupPage, 20, groupSearchDebounced);
+            if (!isLatest()) return;
             setGroups(response.data.data);
             setGroupTotal(response.data.total);
         } catch (error) {
+            if (!isLatest()) return;
             toast.error(apiErrorMessage(error, t('taxonomy.loadGroupsFailed')));
         } finally {
-            setGroupLoading(false);
+            if (isLatest()) setGroupLoading(false);
         }
     };
 
     const loadTypes = async () => {
+        const isLatest = beginTypesRequest();
         setTypeLoading(true);
         try {
             const response = await adminProblemTypeApi.list(typePage, 20, typeSearchDebounced);
+            if (!isLatest()) return;
             setTypes(response.data.data);
             setTypeTotal(response.data.total);
         } catch (error) {
+            if (!isLatest()) return;
             toast.error(apiErrorMessage(error, t('taxonomy.loadTypesFailed')));
         } finally {
-            setTypeLoading(false);
+            if (isLatest()) setTypeLoading(false);
         }
     };
+
+    // Each tab's filter resets its own page to 1 in the same render, so the
+    // fetch below never goes out with the previous page.
+    const [appliedSearches, setAppliedSearches] = useState({
+        groups: groupSearchDebounced,
+        types: typeSearchDebounced,
+    });
+    if (appliedSearches.groups !== groupSearchDebounced || appliedSearches.types !== typeSearchDebounced) {
+        setAppliedSearches({ groups: groupSearchDebounced, types: typeSearchDebounced });
+        setGroupPage(1);
+        setTypePage(1);
+    }
 
     useEffect(() => {
         if (activeTab === 'groups') {
@@ -107,7 +128,7 @@ export default function ProblemTaxonomyAdminPage() {
         } else {
             loadTypes();
         }
-    }, [activeTab, groupPage, typePage, groupSearchDebounced, typeSearchDebounced]);
+    }, [activeTab, groupPage, typePage, appliedSearches]);
 
     // Group handlers
     const openCreateGroupDialog = () => {

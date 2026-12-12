@@ -34,6 +34,7 @@ import { toLocalInput, fromLocalInput } from '@/lib/adminForms';
 import { MarkdownImageButton } from '@/components/admin/MarkdownImageButton';
 import { searchUsers } from '@/lib/adminSearch';
 import { useDebounce } from '@/hooks/useDebounce';
+import { useLatestRequest } from '@/hooks/useLatestRequest';
 import { toast } from 'sonner';
 import { Plus, Edit, Trash2, Search, Eye, EyeOff, Pin } from 'lucide-react';
 import { formatDateTime } from '@/lib/date';
@@ -66,6 +67,7 @@ export default function BlogPostAdminPage() {
     const [search, setSearch] = useState(() => searchParams.get('search') ?? '');
     const [visibleFilter, setVisibleFilter] = useState<'' | 'true' | 'false'>('');
     const debouncedSearch = useDebounce(search.trim(), 300);
+    const beginRequest = useLatestRequest();
 
     const { user } = useAuth();
     const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
@@ -84,18 +86,21 @@ export default function BlogPostAdminPage() {
     }, []);
 
     const loadPosts = async () => {
+        const isLatest = beginRequest();
         setLoading(true);
         try {
             const response = await adminBlogPostApi.list(page, pageSize, {
                 search: debouncedSearch || undefined,
                 visible: visibleFilter || undefined,
             });
+            if (!isLatest()) return;
             setPosts(response.data.data);
             setTotal(response.data.total);
         } catch (error) {
+            if (!isLatest()) return;
             toast.error(apiErrorMessage(error, t('blogPosts.loadFailed')));
         } finally {
-            setLoading(false);
+            if (isLatest()) setLoading(false);
         }
     };
 

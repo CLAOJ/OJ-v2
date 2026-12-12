@@ -3,6 +3,8 @@
 import { useState, useEffect } from 'react';
 import { useTranslations } from 'next-intl';
 import { adminMiscConfigApi } from '@/lib/adminApi';
+import { useDebounce } from '@/hooks/useDebounce';
+import { useLatestRequest } from '@/hooks/useLatestRequest';
 import { AdminMiscConfig, AdminMiscConfigUpdateRequest } from '@/types';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -34,6 +36,8 @@ export default function MiscConfigsAdminPage() {
     const [pageSize] = useState(50);
     const [loading, setLoading] = useState(false);
     const [search, setSearch] = useState('');
+    const debouncedSearch = useDebounce(search.trim(), 300);
+    const beginRequest = useLatestRequest();
 
     const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
     const [editingConfig, setEditingConfig] = useState<AdminMiscConfig | null>(null);
@@ -45,27 +49,46 @@ export default function MiscConfigsAdminPage() {
     });
 
     const loadMiscConfigs = async () => {
+        const isLatest = beginRequest();
         setLoading(true);
         try {
-            const response = await adminMiscConfigApi.list(page, pageSize, search || undefined);
+            const response = await adminMiscConfigApi.list(page, pageSize, debouncedSearch || undefined);
+            if (!isLatest()) return;
             setMiscConfigs(response.data.data);
             setTotal(response.data.total);
         } catch (error) {
+            if (!isLatest()) return;
             toast.error(apiErrorMessage(error, t('miscConfigs.loadFailed')));
         } finally {
-            setLoading(false);
+            if (isLatest()) setLoading(false);
         }
     };
 
+    // Reset to page 1 in the same render the filter changes so the fetch below
+    // never runs with a stale page (same pattern as languages/redirects).
+    const [appliedSearch, setAppliedSearch] = useState(debouncedSearch);
+    if (appliedSearch !== debouncedSearch) {
+        setAppliedSearch(debouncedSearch);
+        setPage(1);
+    }
+
     useEffect(() => {
         loadMiscConfigs();
-    }, [page]);
+    }, [page, appliedSearch]);
+
+    // "Add" must never inherit an edit target: the dialog would keep the
+    // previous config's disabled key field and save over it.
+    const closeFormDialog = () => {
+        setIsCreateDialogOpen(false);
+        setEditingConfig(null);
+    };
 
     const openCreateDialog = () => {
         setFormData({
             key: '',
             value: '',
         });
+        setEditingConfig(null);
         setIsCreateDialogOpen(true);
     };
 
@@ -87,7 +110,7 @@ export default function MiscConfigsAdminPage() {
         try {
             await adminMiscConfigApi.create(formData);
             toast.success(t('miscConfigs.createSuccess'));
-            setIsCreateDialogOpen(false);
+            closeFormDialog();
             loadMiscConfigs();
         } catch (caught) {
             const error = caught as ApiError;
@@ -104,7 +127,7 @@ export default function MiscConfigsAdminPage() {
             };
             await adminMiscConfigApi.update(editingConfig.id, updateData);
             toast.success(t('miscConfigs.updateSuccess'));
-            setIsCreateDialogOpen(false);
+            closeFormDialog();
             loadMiscConfigs();
         } catch (caught) {
             const error = caught as ApiError;
@@ -152,12 +175,6 @@ export default function MiscConfigsAdminPage() {
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                     className="pl-10"
-                    onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                            setPage(1);
-                            loadMiscConfigs();
-                        }
-                    }}
                 />
             </div>
 
@@ -282,10 +299,7 @@ export default function MiscConfigsAdminPage() {
                         </div>
                     </div>
                     <DialogFooter>
-                        <Button variant="outline" onClick={() => {
-                            setIsCreateDialogOpen(false);
-                            setEditingConfig(null);
-                        }}>
+                        <Button variant="outline" onClick={closeFormDialog}>
                             {t('common.cancel')}
                         </Button>
                         <Button onClick={editingConfig ? handleUpdate : handleCreate}>

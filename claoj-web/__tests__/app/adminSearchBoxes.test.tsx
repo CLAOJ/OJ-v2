@@ -228,6 +228,25 @@ describe('admin search boxes', () => {
         expect(ticketApi.assign).toHaveBeenCalledWith(1, [7]);
     });
 
+    it('keeps an unsaved notes draft when the ticket is refetched', async () => {
+        ticketApi.toggleOpen.mockResolvedValue({ data: { message: 'ok', is_open: false } } as any);
+        renderWithClient(<TicketDetailPage />);
+
+        const notes = await screen.findByPlaceholderText('Add internal notes (only visible to staff)...');
+        fireEvent.change(notes, { target: { value: 'draft the admin is typing' } });
+
+        // Closing the ticket invalidates the ticket query; the refetch returns
+        // the stored (empty) notes and used to wipe the draft.
+        fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+        await settle();
+
+        expect(ticketApi.toggleOpen).toHaveBeenCalledWith(1);
+        expect(ticketApi.detail.mock.calls.length).toBeGreaterThan(1);
+        expect(screen.getByPlaceholderText('Add internal notes (only visible to staff)...'))
+            .toHaveValue('draft the admin is typing');
+        expect(ticketApi.updateNotes).not.toHaveBeenCalled();
+    });
+
     it('keeps the name on a chip after the search that found it changes', async () => {
         const resultsByTerm: Record<string, { id: number; username: string; is_staff: boolean }[]> = {
             ali: [{ id: 9, username: 'alice', is_staff: false }],

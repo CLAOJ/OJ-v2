@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useTranslations } from 'next-intl';
 import { adminLanguageLimitApi, adminProblemApi, adminLanguageApi } from '@/lib/adminApi';
+import { useLatestRequest } from '@/hooks/useLatestRequest';
 import { AdminLanguageLimit, AdminLanguageLimitCreateRequest, AdminLanguageLimitUpdateRequest } from '@/types';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -50,6 +51,15 @@ export default function LanguageLimitsAdminPage() {
     const [pageSize] = useState(20);
     const [loading, setLoading] = useState(false);
     const [searchProblemCode, setSearchProblemCode] = useState('');
+    // The selected code, resolved to a problem id by a direct lookup: a page of
+    // problems is not enough, a deep-linked code may not be on it.
+    const [problemId, setProblemId] = useState<number | null>(null);
+    const [lookupFailed, setLookupFailed] = useState(false);
+    const [lookupAttempt, setLookupAttempt] = useState(0);
+    // False until the deep-linked filter is read, so the first list request
+    // never goes out as "all problems" just before the filter applies.
+    const [filterReady, setFilterReady] = useState(false);
+    const beginRequest = useLatestRequest();
 
     const [problems, setProblems] = useState<ProblemOption[]>([]);
     const [languages, setLanguages] = useState<LanguageOption[]>([]);
@@ -85,16 +95,21 @@ export default function LanguageLimitsAdminPage() {
     };
 
     const loadLimits = async () => {
+        // Never fall back to "all problems" while the code is unresolved: that
+        // silently shows rows for other problems, or an empty later page.
+        if (searchProblemCode && problemId === null) return;
+        const isLatest = beginRequest();
         setLoading(true);
         try {
-            const problem = problems.find(p => p.code === searchProblemCode);
-            const response = await adminLanguageLimitApi.list(page, pageSize, problem?.id);
+            const response = await adminLanguageLimitApi.list(page, pageSize, problemId ?? undefined);
+            if (!isLatest()) return;
             setLimits(response.data.data);
             setTotal(response.data.total);
         } catch (error) {
+            if (!isLatest()) return;
             toast.error(apiErrorMessage(error, t('languageLimits.loadFailed')));
         } finally {
-            setLoading(false);
+            if (isLatest()) setLoading(false);
         }
     };
 
@@ -104,11 +119,55 @@ export default function LanguageLimitsAdminPage() {
         // Deep link from the problem edit page: /admin/language-limits?problem=CODE
         const preset = new URLSearchParams(window.location.search).get('problem');
         if (preset) setSearchProblemCode(preset);
+        setFilterReady(true);
     }, []);
 
+    // Resolve the filter code to an id, directly when the loaded page of
+    // problems does not contain it.
     useEffect(() => {
+        if (!searchProblemCode) {
+            setProblemId(null);
+            setLookupFailed(false);
+            return;
+        }
+        const known = problems.find(p => p.code === searchProblemCode);
+        if (known) {
+            setProblemId(known.id);
+            setLookupFailed(false);
+            return;
+        }
+        let cancelled = false;
+        setProblemId(null);
+        setLookupFailed(false);
+        adminProblemApi.detail(searchProblemCode)
+            .then(response => {
+                if (cancelled) return;
+                const problem = response.data;
+                setProblems(prev => prev.some(p => p.code === problem.code)
+                    ? prev
+                    : [...prev, { id: problem.id, code: problem.code, name: problem.name }]);
+                setProblemId(problem.id);
+            })
+            .catch(() => {
+                if (cancelled) return;
+                // Reported inline, next to the filter: a toast would vanish
+                // while the unresolved filter keeps listing the wrong rows.
+                setLookupFailed(true);
+            });
+        return () => { cancelled = true; };
+    }, [searchProblemCode, problems, lookupAttempt]);
+
+    useEffect(() => {
+        if (!filterReady) return;
+        if (searchProblemCode && problemId === null) {
+            // Unresolved filter: clear the previous problem's rows instead of
+            // presenting them as this problem's limits.
+            setLimits(prev => (prev.length ? [] : prev));
+            setTotal(0);
+            return;
+        }
         loadLimits();
-    }, [page, searchProblemCode, problems]);
+    }, [page, problemId, searchProblemCode, filterReady]);
 
     const openCreateDialog = () => {
         setFormData({
@@ -184,6 +243,10 @@ export default function LanguageLimitsAdminPage() {
     };
 
     const totalPages = Math.ceil(total / pageSize);
+    // The code is selected but its problem id is not known: either still being
+    // looked up (show the loading row) or not resolvable (show the error only).
+    const filterUnresolved = !!searchProblemCode && problemId === null;
+    const awaitingLookup = filterUnresolved && !lookupFailed;
 
     return (
         <div className="space-y-6">
@@ -205,7 +268,10 @@ export default function LanguageLimitsAdminPage() {
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Select
                     value={searchProblemCode}
-                    onChange={(e) => setSearchProblemCode(e.target.value)}
+                    onChange={(e) => {
+                        setSearchProblemCode(e.target.value);
+                        setPage(1);
+                    }}
                     className="pl-10"
                 >
                     <option value="">{t('languageLimits.allProblemsOption')}</option>
@@ -217,7 +283,26 @@ export default function LanguageLimitsAdminPage() {
                 </Select>
             </div>
 
-            {/* Language Limits Table */}
+            {lookupFailed && searchProblemCode && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3">
+                    <p className="text-sm text-destructive">
+                        {t('languageLimits.problemLookupFailed', { code: searchProblemCode })}
+                    </p>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setLookupAttempt(n => n + 1)}
+                        className="max-sm:h-11 max-sm:text-base"
+                    >
+                        {t('common.retry')}
+                    </Button>
+                </div>
+            )}
+
+            {/* Language Limits Table. A failed lookup hides the table: the error
+                above says why, so an empty table is not mistaken for "no
+                limits", and the previous problem's rows are never shown. */}
+            {(filterUnresolved && lookupFailed) ? null : (
             <div className="border rounded-lg overflow-hidden">
                 <Table>
                     <TableHeader>
@@ -230,7 +315,7 @@ export default function LanguageLimitsAdminPage() {
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {loading ? (
+                        {(loading || awaitingLookup) ? (
                             <TableRow>
                                 <TableCell colSpan={5} className="text-center py-8">
                                     {t('common.loading')}
@@ -280,8 +365,10 @@ export default function LanguageLimitsAdminPage() {
                     </TableBody>
                 </Table>
             </div>
+            )}
 
             {/* Pagination */}
+            {(filterUnresolved && lookupFailed) ? null : (
             <div className="flex items-center justify-between">
                 <div className="text-sm text-muted-foreground">
                     {t('common.showingRange', { from: (page - 1) * pageSize + 1, to: Math.min(page * pageSize, total), total })}
@@ -305,6 +392,7 @@ export default function LanguageLimitsAdminPage() {
                     </Button>
                 </div>
             </div>
+            )}
 
             {/* Create Dialog */}
             <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
