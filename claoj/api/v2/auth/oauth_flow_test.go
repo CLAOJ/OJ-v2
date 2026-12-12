@@ -34,6 +34,20 @@ const (
 // Discord provider at a local httptest server (never the real API).
 func setupOAuthFlow(t *testing.T, userJSON string) *gorm.DB {
 	t.Helper()
+	return setupOAuthFlowServer(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Path == "/token" {
+			io.WriteString(w, `{"access_token":"discord-token","token_type":"Bearer"}`)
+			return
+		}
+		io.WriteString(w, userJSON)
+	})
+}
+
+// setupOAuthFlowServer is setupOAuthFlow with the provider responses chosen by
+// the caller, for tests about failed exchanges.
+func setupOAuthFlowServer(t *testing.T, handler http.HandlerFunc) *gorm.DB {
+	t.Helper()
 	gin.SetMode(gin.TestMode)
 	config.C.App.JwtSecretKey = "test-secret-key-for-jwt-tokens-generation-minimum-32-characters"
 	config.C.App.SecretKey = "test-secret-key-for-encryption-32-characters"
@@ -65,14 +79,7 @@ func setupOAuthFlow(t *testing.T, userJSON string) *gorm.DB {
 	RefreshStore = tokenstore.NewMemoryStore()
 	OneTimeTokens = tokenstore.NewMemoryOneTime()
 
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		if r.URL.Path == "/token" {
-			io.WriteString(w, `{"access_token":"discord-token","token_type":"Bearer"}`)
-			return
-		}
-		io.WriteString(w, userJSON)
-	}))
+	srv := httptest.NewServer(handler)
 	savedToken, savedUser, savedAuth := oauth.DiscordTokenURL, oauth.DiscordUserURL, oauth.DiscordAuthBase
 	oauth.DiscordTokenURL = srv.URL + "/token"
 	oauth.DiscordUserURL = srv.URL + "/users/@me"

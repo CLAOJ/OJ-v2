@@ -185,7 +185,7 @@ func OAuthCallback(c *gin.Context) {
 		"refresh_token": refreshToken,
 		"user": gin.H{
 			"id":       userID,
-			"username": userInfo.Email,
+			"username": user.Username,
 			"email":    userInfo.Email,
 			"name":     userInfo.Name,
 			"avatar":   userInfo.AvatarURL,
@@ -262,7 +262,9 @@ func OAuthUnlink(c *gin.Context) {
 		return
 	}
 
-	if user.Password == "" {
+	// Only a usable password is another way in: Django's unusable marker ("!"
+	// + 40 chars) is not, so an account carrying it still depends on its links.
+	if !hasUsablePassword(user.Password) {
 		var count int64
 		if err := db.DB.Model(&OAuthUserLink{}).Where("user_id = ?", userID).Count(&count).Error; err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to load links"})

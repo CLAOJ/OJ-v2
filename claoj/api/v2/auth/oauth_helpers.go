@@ -88,8 +88,11 @@ func findOrCreateOAuthUser(userInfo *oauth.UserInfo) (uint, error) {
 	err = db.DB.Where("email = ?", userInfo.Email).First(&user).Error
 
 	if err == nil {
-		// Never link silently to an account protected by a password.
-		if user.Password != "" {
+		// Never link silently to an account protected by a real password.
+		// Django's unusable marker (and the empty value the OAuth signup path
+		// writes) cannot be verified, so those accounts have no password login
+		// and are linked like any other OAuth-only account.
+		if hasUsablePassword(user.Password) {
 			return 0, errors.New(errAccountExists)
 		}
 		// OAuth-only account: link the provider to it.

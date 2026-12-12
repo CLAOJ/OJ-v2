@@ -76,6 +76,41 @@ func providerPost(ctx context.Context, endpoint string, data url.Values) (*http.
 	return httpClient.Do(req)
 }
 
+// providerResponseFailed reports whether a provider response is outside 2xx.
+// It must be checked before the body is believed: GitHub answers a rejected
+// code with 200 and error=bad_verification_code, and a userinfo endpoint that
+// refuses the token answers 401 with a body that parses into an empty user.
+func providerResponseFailed(resp *http.Response) bool {
+	return resp.StatusCode < 200 || resp.StatusCode > 299
+}
+
+// maxProviderErrorBody caps how much of a failed provider response is quoted in
+// an error. The callback is unauthenticated, so the body is attacker-influenced
+// and can be arbitrarily large; the prefix is enough to diagnose an outage.
+const maxProviderErrorBody = 200
+
+// providerError builds the error for a failed provider call, quoting a capped
+// prefix of the body.
+func providerError(what string, resp *http.Response, body []byte) error {
+	snippet := strings.TrimSpace(string(body))
+	if len(snippet) > maxProviderErrorBody {
+		snippet = snippet[:maxProviderErrorBody] + "..."
+	}
+	if snippet == "" {
+		return fmt.Errorf("%s failed: %s", what, resp.Status)
+	}
+	return fmt.Errorf("%s failed: %s: %s", what, resp.Status, snippet)
+}
+
+// requireAccessToken rejects a token response with no access token: an empty
+// one would go on to produce a userinfo call that identifies nobody.
+func requireAccessToken(what, accessToken string) error {
+	if accessToken == "" {
+		return fmt.Errorf("%s: provider returned no access token", what)
+	}
+	return nil
+}
+
 // Token represents an OAuth token
 type Token struct {
 	AccessToken  string    `json:"access_token"`
@@ -188,9 +223,24 @@ func googleExchange(ctx context.Context, cfg *OAuthConfig, code string) (*Token,
 	if err != nil {
 		return nil, err
 	}
+	if providerResponseFailed(resp) {
+		return nil, providerError("google token exchange", resp, body)
+	}
 
-	var token Token
-	if err := json.Unmarshal(body, &token); err != nil {
+	// An error field on a 200 is also a refusal.
+	var googleResp struct {
+		Token
+		Error            string `json:"error"`
+		ErrorDescription string `json:"error_description"`
+	}
+	if err := json.Unmarshal(body, &googleResp); err != nil {
+		return nil, err
+	}
+	if googleResp.Error != "" {
+		return nil, providerError("google token exchange", resp, body)
+	}
+	token := googleResp.Token
+	if err := requireAccessToken("google token exchange", token.AccessToken); err != nil {
 		return nil, err
 	}
 
@@ -215,16 +265,26 @@ func githubExchange(ctx context.Context, cfg *OAuthConfig, code string) (*Token,
 	if err != nil {
 		return nil, err
 	}
+	if providerResponseFailed(resp) {
+		return nil, providerError("github token exchange", resp, body)
+	}
 
 	// GitHub returns URL-encoded response
 	values, err := url.ParseQuery(string(body))
 	if err != nil {
 		return nil, err
 	}
+	// 200 with error=bad_verification_code is how GitHub rejects the code.
+	if values.Get("error") != "" {
+		return nil, providerError("github token exchange", resp, body)
+	}
 
 	token := &Token{
 		AccessToken: values.Get("access_token"),
 		TokenType:   values.Get("token_type"),
+	}
+	if err := requireAccessToken("github token exchange", token.AccessToken); err != nil {
+		return nil, err
 	}
 
 	return token, nil
@@ -257,29 +317,53 @@ func discordExchange(ctx context.Context, cfg *OAuthConfig, code string) (*Token
 	if err != nil {
 		return nil, err
 	}
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("discord token exchange failed: %s: %s", resp.Status, strings.TrimSpace(string(body)))
+	if providerResponseFailed(resp) {
+		return nil, providerError("discord token exchange", resp, body)
 	}
 
-	var token Token
+	var token struct {
+		Token
+		Error            string `json:"error"`
+		ErrorDescription string `json:"error_description"`
+	}
 	if err := json.Unmarshal(body, &token); err != nil {
 		return nil, err
 	}
-	return &token, nil
+	if token.Error != "" {
+		return nil, providerError("discord token exchange", resp, body)
+	}
+	if err := requireAccessToken("discord token exchange", token.AccessToken); err != nil {
+		return nil, err
+	}
+	return &token.Token, nil
 }
 
-// GetUserInfo fetches user info from the provider
+// GetUserInfo fetches user info from the provider. Every provider returns
+// through here, so the id is validated once: an empty or "0" id would become
+// the link key, and findOrCreateOAuthUser matches the link before any other
+// gate, so such a link would sign its owner in to anyone the provider could not
+// identify.
 func GetUserInfo(ctx context.Context, provider Provider, token *Token) (*UserInfo, error) {
+	var info *UserInfo
+	var err error
+
 	switch provider {
 	case ProviderGoogle:
-		return googleUserInfo(ctx, token.AccessToken)
+		info, err = googleUserInfo(ctx, token.AccessToken)
 	case ProviderGitHub:
-		return githubUserInfo(ctx, token.AccessToken)
+		info, err = githubUserInfo(ctx, token.AccessToken)
 	case ProviderDiscord:
-		return discordUserInfo(ctx, token.AccessToken)
+		info, err = discordUserInfo(ctx, token.AccessToken)
 	default:
 		return nil, errors.New("unsupported provider")
 	}
+	if err != nil {
+		return nil, err
+	}
+	if info == nil || info.ID == "" || info.ID == "0" {
+		return nil, fmt.Errorf("%s user info: provider returned no usable account id", provider)
+	}
+	return info, nil
 }
 
 func googleUserInfo(ctx context.Context, accessToken string) (*UserInfo, error) {
@@ -298,6 +382,9 @@ func googleUserInfo(ctx context.Context, accessToken string) (*UserInfo, error) 
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
 		return nil, err
+	}
+	if providerResponseFailed(resp) {
+		return nil, providerError("google user info", resp, body)
 	}
 
 	var googleUser struct {
@@ -338,6 +425,9 @@ func githubUserInfo(ctx context.Context, accessToken string) (*UserInfo, error) 
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
 		return nil, err
+	}
+	if providerResponseFailed(resp) {
+		return nil, providerError("github user info", resp, body)
 	}
 
 	var githubUser struct {
@@ -389,6 +479,10 @@ func getPrimaryGitHubEmail(ctx context.Context, accessToken string) (string, boo
 	if err != nil {
 		return "", false
 	}
+	// A refused token (401) means no verified address, not "keep parsing".
+	if providerResponseFailed(resp) {
+		return "", false
+	}
 
 	var emails []struct {
 		Email    string `json:"email"`
@@ -427,6 +521,9 @@ func discordUserInfo(ctx context.Context, accessToken string) (*UserInfo, error)
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
 		return nil, err
+	}
+	if providerResponseFailed(resp) {
+		return nil, providerError("discord user info", resp, body)
 	}
 
 	var discordUser struct {

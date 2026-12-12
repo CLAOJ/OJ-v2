@@ -112,6 +112,45 @@ func DefaultOAuthRedirectURL(provider string) string {
 	return strings.TrimRight(C.App.SiteFullURL, "/") + "/oauth/callback/" + provider
 }
 
+// oauthRedirectWarnings lists the enabled providers whose redirect URL would be
+// built from an empty SITE_URL. DefaultOAuthRedirectURL then yields a relative
+// path (/oauth/callback/<provider>), which every provider rejects: the flow
+// fails at the provider with an error the user cannot act on, so say so at
+// startup instead. The provider is only reported, never disabled.
+func oauthRedirectWarnings() []string {
+	if strings.TrimSpace(C.App.SiteFullURL) != "" {
+		return nil
+	}
+
+	providers := []struct {
+		name string
+		cfg  OAuthProviderConfig
+	}{
+		{"google", C.OAuth.Google},
+		{"github", C.OAuth.GitHub},
+		{"discord", C.OAuth.Discord},
+	}
+
+	var warnings []string
+	for _, p := range providers {
+		if !p.cfg.Enabled || strings.TrimSpace(p.cfg.RedirectURL) != "" {
+			continue
+		}
+		warnings = append(warnings, fmt.Sprintf(
+			"oauth.%s is enabled but neither oauth.%s.redirect_url nor SITE_URL is set; "+
+				"the redirect URL will be relative (%q), which %s will reject",
+			p.name, p.name, DefaultOAuthRedirectURL(p.name), p.name))
+	}
+	return warnings
+}
+
+// WarnOAuthRedirectURLs logs oauthRedirectWarnings once at startup.
+func WarnOAuthRedirectURLs() {
+	for _, warning := range oauthRedirectWarnings() {
+		log.Printf("config: WARNING - %s", warning)
+	}
+}
+
 var C Config
 
 // Load reads configuration from environment variables.
@@ -291,4 +330,6 @@ func Load() {
 	if C.Database.DSN == "" {
 		log.Println("config: WARNING - DATABASE_DSN is not set; DB will not connect")
 	}
+
+	WarnOAuthRedirectURLs()
 }
