@@ -113,6 +113,44 @@ func TestBugHunter_BackfillOnceReachesNonSolvers(t *testing.T) {
 	require.False(t, held)
 }
 
+// A profile whose badge insert fails must not stop the ones after it, and must
+// not leave the guard key unwritten (that would rerun the whole list on every
+// start). A sqlite trigger aborts only the broken profile's insert.
+func TestBugHunter_BackfillOnceSurvivesAFailingProfile(t *testing.T) {
+	database := setupAchDB(t)
+	broken := mkUser(t, database, false, false)
+	var others []uint
+	for i := 0; i < 2; i++ {
+		p := mkUser(t, database, false, false)
+		others = append(others, p.ID)
+	}
+	for _, id := range append(others, broken.ID) {
+		mkTicket(t, database, id, false, true)
+	}
+	require.NoError(t, database.Exec(fmt.Sprintf(
+		`CREATE TRIGGER bug_hunter_fail BEFORE INSERT ON user_achievement FOR EACH ROW
+		 WHEN NEW.user_id = %d BEGIN SELECT RAISE(ABORT, 'trigger boom'); END`, broken.ID)).Error)
+
+	require.NoError(t, BackfillBugHunterOnce(database),
+		"one failing profile is logged, not returned as an error")
+
+	var cfg models.MiscConfig
+	require.NoError(t, database.Where("`key` = ?", bugHunterBackfillKey).First(&cfg).Error)
+	require.Equal(t, "1", cfg.Value, "the guard key is written even with failures")
+
+	a := achievementByKey(t, database, BugHunterKey)
+	for _, id := range others {
+		var n int64
+		require.NoError(t, database.Model(&models.UserAchievement{}).
+			Where("user_id = ? AND achievement_id = ?", id, a.ID).Count(&n).Error)
+		require.Equal(t, int64(1), n, "the profiles after the broken one still ran")
+	}
+	var n int64
+	require.NoError(t, database.Model(&models.UserAchievement{}).
+		Where("user_id = ? AND achievement_id = ?", broken.ID, a.ID).Count(&n).Error)
+	require.Zero(t, n)
+}
+
 // judge_miscconfig.key is varchar(30) in prod; SQLite would not catch a longer one.
 func TestBugHunter_KeysFitMiscConfig(t *testing.T) {
 	for _, k := range []string{backfillDoneKey, recomputeOnceKey, bugHunterBackfillKey} {

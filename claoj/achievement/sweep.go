@@ -2,6 +2,7 @@ package achievement
 
 import (
 	"encoding/json"
+	"log"
 	"sync/atomic"
 	"time"
 
@@ -103,6 +104,11 @@ const bugHunterBackfillKey = "ach_bug_hunter_backfill"
 // resolved ticket, once. The ordinary backfill only walks profiles with an AC
 // or a rating, so a reporter who never solved anything would otherwise wait
 // for their next ticket to flip. Silent: this is a correction, not a gain.
+//
+// One failing profile is logged and skipped so the rest still run, and the
+// guard key is written even then: as in RecomputeAllOnce, re-running the whole
+// list on every start is the worse failure (Check never lowers a level and
+// notifies nothing, so a partial retry costs nothing).
 func BackfillBugHunterOnce(db *gorm.DB) error {
 	var cfg models.MiscConfig
 	if err := db.Where("`key` = ?", bugHunterBackfillKey).Limit(1).Find(&cfg).Error; err != nil {
@@ -118,10 +124,15 @@ func BackfillBugHunterOnce(db *gorm.DB) error {
 		Distinct().Pluck("user_id", &ids).Error; err != nil {
 		return err
 	}
+	failed := 0
 	for _, id := range ids {
 		if err := Check(db, id, EventTicket{ProfileID: id}, false); err != nil {
-			return err
+			log.Printf("achievement: bug_hunter backfill for profile %d: %v", id, err)
+			failed++
 		}
+	}
+	if failed > 0 {
+		log.Printf("achievement: bug_hunter backfill failed for %d of %d profiles", failed, len(ids))
 	}
 	return db.Where(models.MiscConfig{Key: bugHunterBackfillKey}).
 		Assign(models.MiscConfig{Value: "1"}).FirstOrCreate(&models.MiscConfig{}).Error
