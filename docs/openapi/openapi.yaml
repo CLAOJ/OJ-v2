@@ -11233,6 +11233,85 @@ paths:
       x-required-permission-note: 'judge.change_ticket is only one accepted identity: v2.RequireTicketAccess() also passes
         for the ticket owner, an assignee row in judge_ticket_assignees, or an editor of a problem-linked ticket (auth.CanEditProblem),
         and answers 404 otherwise rather than 403.'
+  /api/admin/ticket/{id}/status:
+    post:
+      tags:
+      - Tickets
+      summary: Set a ticket to open, closed or resolved
+      operationId: adminTicketSetStatus
+      description: 'v2.RequireTicketAccess() allows judge.change_ticket, the ticket''s owner, an assignee, or a problem editor
+        of a problem-linked ticket (404 otherwise). Handler-level check: a ticket creator may not move their own ticket
+        unless they hold judge.change_ticket (400 "you cannot vote your own ticket"). "resolved" means is_open=false and
+        is_contributive=true, i.e. a confirmed bug report: the creator''s contribution_points move by +10 (v1 CLAOJ_CP_TICKET)
+        when the flag flips, and the ticket achievement rules run afterwards, which can unlock bug_hunter.
+
+        '
+      security:
+      - BearerToken: []
+        CSRFToken: []
+      - AccessTokenCookie: []
+        CSRFToken: []
+      x-required-permission:
+      - judge.change_ticket
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Ticket id (c.Param, 32-bit unsigned).
+        schema:
+          type: integer
+          format: int32
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminTicketSetStatusRequest'
+      responses:
+        '200':
+          description: Updated, with the new state.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  status:
+                    type: string
+                    enum:
+                    - open
+                    - closed
+                    - resolved
+                  is_open:
+                    type: boolean
+                  is_contributive:
+                    type: boolean
+        '400':
+          description: Invalid ticket id, bind error, unknown status, or the creator voting their own ticket.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ticket not found or not accessible by the caller.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Transaction (points + save) failed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ForbiddenWrite'
+      x-required-permission-note: 'judge.change_ticket is only one accepted identity: v2.RequireTicketAccess() also passes
+        for the ticket owner, an assignee row in judge_ticket_assignees, or an editor of a problem-linked ticket (auth.CanEditProblem),
+        and answers 404 otherwise rather than 403.'
   /api/admin/ticket/{id}/toggle:
     post:
       tags:
@@ -11240,7 +11319,9 @@ paths:
       summary: Toggle a ticket's open state
       operationId: adminTicketToggleOpen
       description: 'v2.RequireTicketAccess() loads the ticket by :id and allows judge.change_ticket, the ticket''s owner,
-        an assignee, or a problem editor of a problem-linked ticket; otherwise 404. The handler then flips IsOpen.
+        an assignee, or a problem editor of a problem-linked ticket; otherwise 404. The handler then flips IsOpen (leaving
+        is_contributive alone), awards/takes back the 10 contribution points if that flag flips, and re-runs the ticket
+        achievement rules.
 
         '
       security:
@@ -23893,6 +23974,19 @@ components:
         is_contributive:
           type: boolean
           description: A real change moves the creator's contribution_points by +/-10.
+    AdminTicketSetStatusRequest:
+      type: object
+      required:
+      - status
+      properties:
+        status:
+          type: string
+          enum:
+          - open
+          - closed
+          - resolved
+          description: open = (is_open=1, is_contributive=0), closed = (0, 0), resolved = (0, 1);
+            a resolved ticket is a confirmed bug report and counts towards the bug_hunter achievement.
     AdminTicketUpdateNotesRequest:
       type: object
       properties:
