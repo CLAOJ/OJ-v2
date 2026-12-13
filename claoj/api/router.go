@@ -183,6 +183,7 @@ func NewRouter() *gin.Engine {
 			editor.POST("/admin/markdown/image/commit", auth.RequireImageUpload(), v2.AdminMarkdownImageCommit)
 			editor.POST("/admin/ticket/:id/toggle", v2.RequireTicketAccess(), v2.AdminTicketToggleOpen)
 			editor.POST("/admin/ticket/:id/set-contributive", v2.RequireTicketAccess(), v2.AdminTicketSetContributive)
+			editor.POST("/admin/ticket/:id/status", v2.RequireTicketAccess(), v2.AdminTicketSetStatus)
 			editor.PATCH("/admin/ticket/:id/notes", v2.RequireTicketAccess(), v2.AdminTicketUpdateNotes)
 			// v1 EditContest is a site view gated on Contest.is_editable_by, not
 			// is_staff; field-level perms are enforced in the handlers.

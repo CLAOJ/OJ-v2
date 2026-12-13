@@ -17,10 +17,12 @@ let cached: { map: Map<string, string>; expires: number } | null = null;
 // request's origin while NEXT_PUBLIC_API_URL is unset, fine for one origin.
 let pending: Promise<Map<string, string> | null> | null = null;
 
-// Same base URL rule as src/lib/api.ts: NEXT_PUBLIC_API_URL when configured,
-// otherwise /api on the public origin (nginx forwards it to the backend).
+// Server-side, like src/lib/api.ts: API_URL_INTERNAL reaches the backend
+// directly. The request origin is the web container itself in prod, where
+// /api/* falls into the catch-all page route, never the backend.
 function redirectsMapURL(request: NextRequest): string {
-    const base = process.env.NEXT_PUBLIC_API_URL || `${request.nextUrl.origin}/api`;
+    const base =
+        process.env.API_URL_INTERNAL || process.env.NEXT_PUBLIC_API_URL || `${request.nextUrl.origin}/api`;
     return `${base}/redirects-map`;
 }
 

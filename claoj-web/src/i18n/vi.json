@@ -3134,6 +3134,7 @@
       "hasNotesLabel": "Có ghi chú",
       "openBadge": "Đang mở",
       "closedBadge": "Đã đóng",
+      "resolvedBadge": "Đã giải quyết",
       "noTicketsFound": "Không tìm thấy báo cáo nào",
       "noTicketsFoundDesc": "Hãy thử điều chỉnh bộ lọc của bạn.",
       "pageLabel": "Trang {page}",

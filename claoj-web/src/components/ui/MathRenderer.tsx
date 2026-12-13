@@ -78,7 +78,7 @@ export default function MathRenderer({ content, className, copyable = false }: M
                 // inside raw HTML is processed. Content is authored by trusted problem
                 // setters/admins, but rehype-sanitize still strips scripts/handlers
                 // (the API stores markdown unsanitized).
-                rehypePlugins={[rehypeRaw, [rehypeSanitize, markdownSanitizeSchema], rehypeKatex]}
+                rehypePlugins={[rehypeRaw, [rehypeSanitize, markdownSanitizeSchema], [rehypeKatex, { strict: false }]]}
                 components={copyable
                     ? { img: MarkdownImage, pre: ({ children }) => <CopyablePre>{children}</CopyablePre> }
                     : { img: MarkdownImage }}

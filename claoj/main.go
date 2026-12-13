@@ -48,6 +48,11 @@ func main() {
 			if err := achievement.RecomputeAllOnce(db.DB); err != nil {
 				log.Printf("achievement: one-time recompute: %v", err)
 			}
+			// One-off, guarded by a misc key: grant bug_hunter to reporters
+			// whose tickets were already confirmed before the badge existed.
+			if err := achievement.BackfillBugHunterOnce(db.DB); err != nil {
+				log.Printf("achievement: one-time bug_hunter backfill: %v", err)
+			}
 		}()
 	}
 	cache.Connect() // exits if Redis is unreachable

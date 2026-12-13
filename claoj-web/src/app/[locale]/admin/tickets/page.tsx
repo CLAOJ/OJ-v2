@@ -9,6 +9,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { Badge } from '@/components/ui/Badge';
 import { Link } from '@/navigation';
 import { cn } from '@/lib/utils';
+import { TicketStatusBadge, TicketStatusIcon } from '@/components/tickets/TicketStatus';
 import { useDebounce } from '@/hooks/useDebounce';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
@@ -16,8 +17,6 @@ import {
     Ticket as TicketIcon,
     Search,
     RefreshCw,
-    CheckCircle2,
-    AlertCircle,
     UserPlus,
     Star,
     FileText,
@@ -247,11 +246,10 @@ export default function AdminTicketListPage() {
                             <div className="flex items-start justify-between gap-4">
                                 <div className="flex-1">
                                     <div className="flex items-center gap-3 mb-2">
-                                        {ticket.is_open ? (
-                                            <AlertCircle size={20} className="text-warning flex-shrink-0" />
-                                        ) : (
-                                            <CheckCircle2 size={20} className="text-muted-foreground flex-shrink-0" />
-                                        )}
+                                        <TicketStatusIcon
+                                            is_open={ticket.is_open}
+                                            is_contributive={ticket.is_contributive}
+                                        />
                                         <h3 className="text-xl font-semibold tracking-tight group-hover:text-primary transition-colors">
                                             {ticket.title}
                                         </h3>
@@ -300,15 +298,16 @@ export default function AdminTicketListPage() {
                                     </div>
                                 </div>
                                 <div className="flex-shrink-0">
-                                    {ticket.is_open ? (
-                                        <Badge className="text-xs font-medium bg-warning/10 text-warning border-warning/20">
-                                            {t('openBadge')}
-                                        </Badge>
-                                    ) : (
-                                        <Badge variant="secondary" className="text-xs font-medium ">
-                                            {t('closedBadge')}
-                                        </Badge>
-                                    )}
+                                    <TicketStatusBadge
+                                        is_open={ticket.is_open}
+                                        is_contributive={ticket.is_contributive}
+                                        palette="admin"
+                                        labels={{
+                                            open: t('openBadge'),
+                                            closed: t('closedBadge'),
+                                            resolved: t('resolvedBadge'),
+                                        }}
+                                    />
                                 </div>
                             </div>
                         </Link>

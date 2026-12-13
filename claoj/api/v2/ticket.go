@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/CLAOJ/claoj/achievement"
 	"github.com/CLAOJ/claoj/auth"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
@@ -626,6 +627,40 @@ func AdminTicketAssign(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "ticket assigned successfully"})
 }
 
+// applyTicketState writes a ticket's open/contributive state in one
+// transaction, moving the creator's contribution points when is_contributive
+// flips, then re-runs the ticket achievement rules (a resolved ticket counts
+// towards bug_hunter). An achievement failure is logged, never returned: the
+// state change is already committed.
+func applyTicketState(ticket *models.Ticket, isOpen, isContributive bool) error {
+	delta := 0
+	if isContributive != ticket.IsContributive {
+		delta = ticketContributionPoints
+		if !isContributive {
+			delta = -delta
+		}
+	}
+	ticket.IsOpen = isOpen
+	ticket.IsContributive = isContributive
+	if err := db.DB.Transaction(func(tx *gorm.DB) error {
+		if delta != 0 {
+			if err := tx.Model(&models.Profile{}).Where("id = ?", ticket.UserID).
+				Update("contribution_points", gorm.Expr("contribution_points + ?", delta)).Error; err != nil {
+				return err
+			}
+		}
+		return tx.Save(ticket).Error
+	}); err != nil {
+		return err
+	}
+
+	if err := achievement.Check(db.DB, ticket.UserID,
+		achievement.EventTicket{ProfileID: ticket.UserID}, true); err != nil {
+		log.Printf("ticket: achievements for profile %d after state change: %v", ticket.UserID, err)
+	}
+	return nil
+}
+
 // AdminTicketToggleOpen - POST /admin/ticket/:id/toggle
 // Toggles the open/closed status of a ticket (admin only)
 func AdminTicketToggleOpen(c *gin.Context) {
@@ -642,13 +677,69 @@ func AdminTicketToggleOpen(c *gin.Context) {
 		return
 	}
 
-	ticket.IsOpen = !ticket.IsOpen
-	if err := db.DB.Save(&ticket).Error; err != nil {
+	if err := applyTicketState(&ticket, !ticket.IsOpen, ticket.IsContributive); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update ticket"})
 		return
 	}
 
 	c.JSON(http.StatusOK, gin.H{"message": "ticket status updated", "is_open": ticket.IsOpen})
+}
+
+// AdminTicketSetStatus - POST /admin/ticket/:id/status
+// Sets the ticket to open, closed or resolved. Resolved means closed and
+// contributive, i.e. a confirmed bug report (v1 TicketStatusChange).
+func AdminTicketSetStatus(c *gin.Context) {
+	ticketIDStr := c.Param("id")
+	ticketID, err := strconv.ParseUint(ticketIDStr, 10, 32)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid ticket ID"})
+		return
+	}
+
+	var req struct {
+		Status string `json:"status"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	var isOpen, isContributive bool
+	switch req.Status {
+	case "open":
+		isOpen = true
+	case "closed":
+		// closed, not resolved: no flags beyond is_open
+	case "resolved":
+		isContributive = true
+	default:
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid status"})
+		return
+	}
+
+	var ticket models.Ticket
+	if err := db.DB.First(&ticket, ticketID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "ticket not found"})
+		return
+	}
+
+	// v1 TicketStatusChange: the creator cannot vote on their own ticket.
+	if profileID, _ := auth.CurrentProfileID(c); ticket.UserID == profileID && !auth.HasPerm(c, "judge.change_ticket") {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "you cannot vote your own ticket"})
+		return
+	}
+
+	if err := applyTicketState(&ticket, isOpen, isContributive); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update ticket"})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"message":         "ticket status updated",
+		"status":          req.Status,
+		"is_open":         ticket.IsOpen,
+		"is_contributive": ticket.IsContributive,
+	})
 }
 
 // AdminTicketSetContributive - POST /admin/ticket/:id/set-contributive
@@ -681,24 +772,9 @@ func AdminTicketSetContributive(c *gin.Context) {
 		return
 	}
 	// v1 TicketStatusChange: a contributive ticket is worth CLAOJ_CP_TICKET
-	// contribution points to its creator, taken back when unmarked.
-	delta := 0
-	if req.IsContributive != ticket.IsContributive {
-		delta = ticketContributionPoints
-		if !req.IsContributive {
-			delta = -delta
-		}
-	}
-	ticket.IsContributive = req.IsContributive
-	if err := db.DB.Transaction(func(tx *gorm.DB) error {
-		if delta != 0 {
-			if err := tx.Model(&models.Profile{}).Where("id = ?", ticket.UserID).
-				Update("contribution_points", gorm.Expr("contribution_points + ?", delta)).Error; err != nil {
-				return err
-			}
-		}
-		return tx.Save(&ticket).Error
-	}); err != nil {
+	// contribution points to its creator, taken back when unmarked; the
+	// transition itself lives in applyTicketState.
+	if err := applyTicketState(&ticket, ticket.IsOpen, req.IsContributive); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update ticket"})
 		return
 	}

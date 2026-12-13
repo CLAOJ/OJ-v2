@@ -60,6 +60,7 @@ jest.mock('@/lib/adminApi', () => ({
         assign: jest.fn(),
         toggleOpen: jest.fn(),
         setContributive: jest.fn(),
+        setStatus: jest.fn(),
         updateNotes: jest.fn(),
         update: jest.fn(),
         updateMessage: jest.fn(),
@@ -232,7 +233,7 @@ describe('admin search boxes', () => {
     });
 
     it('keeps an unsaved notes draft when the ticket is refetched', async () => {
-        ticketApi.toggleOpen.mockResolvedValue({ data: { message: 'ok', is_open: false } } as any);
+        ticketApi.setStatus.mockResolvedValue({ data: { message: 'ticket status updated', status: 'closed', is_open: false, is_contributive: false } } as any);
         renderWithClient(<TicketDetailPage />);
 
         const notes = await screen.findByPlaceholderText('Add internal notes (only visible to staff)...');
@@ -240,10 +241,10 @@ describe('admin search boxes', () => {
 
         // Closing the ticket invalidates the ticket query; the refetch returns
         // the stored (empty) notes and used to wipe the draft.
-        fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Closed' }));
         await settle();
 
-        expect(ticketApi.toggleOpen).toHaveBeenCalledWith(1);
+        expect(ticketApi.setStatus).toHaveBeenCalledWith(1, 'closed');
         expect(ticketApi.detail.mock.calls.length).toBeGreaterThan(1);
         expect(screen.getByPlaceholderText('Add internal notes (only visible to staff)...'))
             .toHaveValue('draft the admin is typing');
@@ -251,7 +252,7 @@ describe('admin search boxes', () => {
     });
 
     it('does not write back an untouched draft that a refetch made stale', async () => {
-        ticketApi.toggleOpen.mockResolvedValue({ data: { message: 'ok', is_open: false } } as any);
+        ticketApi.setStatus.mockResolvedValue({ data: { message: 'ticket status updated', status: 'closed', is_open: false, is_contributive: false } } as any);
         ticketApi.detail
             .mockResolvedValueOnce({ data: { ...ticketDetail, notes: 'old note' } } as any)
             // Another admin saves new notes; the refetch carries them.
@@ -261,7 +262,7 @@ describe('admin search boxes', () => {
         const notes = await screen.findByPlaceholderText('Add internal notes (only visible to staff)...');
         await waitFor(() => expect(notes).toHaveValue('old note'));
 
-        fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Closed' }));
         await settle();
         expect(ticketApi.detail.mock.calls.length).toBeGreaterThan(1);
 

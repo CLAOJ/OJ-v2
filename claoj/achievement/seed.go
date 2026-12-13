@@ -83,6 +83,9 @@ func catalogue(db *gorm.DB) ([]builtin, error) {
 		{"anniversary", "Mừng tuổi", "Anniversary",
 			"Số lần AC vào ngày kỷ niệm tham gia CLAOJ", "Join anniversaries celebrated with an accepted solution",
 			"Gift", "#aa00aa", true, levels(1, 2, 3, 4, 5, 6, 7, 8, 9, 10)},
+		{"bug_hunter", "Thợ săn lỗi", "Bug Hunter",
+			"Số báo lỗi của bạn được xác nhận là đúng", "Your bug reports confirmed as real",
+			"Bug", "#d10000", false, levels(1, 5, 15, 30)},
 		// Hidden: an account made later can never earn it (see LegacyKey).
 		{LegacyKey, "Di sản", "Legacy",
 			"Đồng hành cùng CLAOJ từ phiên bản đầu tiên (tạo tài khoản trước 02/12/2026)", "With CLAOJ since the first version days (joined before 2 Dec 2026)",

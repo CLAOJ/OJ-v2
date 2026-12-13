@@ -68,7 +68,21 @@ var builtinRules = []*rule{
 	{key: "first_to_solve", events: []string{"rated", "backfill"}, value: firstToSolveValue},
 	{key: "dark_horse", events: []string{"rated", "backfill"}, value: darkHorseValue},
 	{key: "reverse_sweep", events: []string{"rated", "backfill"}, value: reverseSweepValue},
+	{key: BugHunterKey, events: []string{"ticket", "backfill"}, value: bugHunterValue},
 	{key: LegacyKey, events: []string{"backfill"}, value: legacyValue},
+}
+
+// BugHunterKey is the badge for bug reports staff confirmed: the ticket was
+// marked contributive and is closed. A closed ticket nobody called
+// contributive was not a real bug, and an open one is not confirmed yet.
+const BugHunterKey = "bug_hunter"
+
+func bugHunterValue(db *gorm.DB, profileID uint, a models.Achievement, _ bool) (int, error) {
+	// judge_ticket.user_id is a judge_profile id, the same namespace as
+	// profileID.
+	return scanInt(db, db.Table("judge_ticket").
+		Select("COUNT(*)").
+		Where("user_id = ? AND is_contributive = 1 AND is_open = 0", profileID))
 }
 
 // LegacyKey is the badge for accounts from the CLAOJ v1 days: made before v2

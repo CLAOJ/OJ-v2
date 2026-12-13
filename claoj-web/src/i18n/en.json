@@ -3134,6 +3134,7 @@
       "hasNotesLabel": "Has notes",
       "openBadge": "Open",
       "closedBadge": "Closed",
+      "resolvedBadge": "Resolved",
       "noTicketsFound": "No tickets found",
       "noTicketsFoundDesc": "Try adjusting your filters.",
       "pageLabel": "Page {page}",
