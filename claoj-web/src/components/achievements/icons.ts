@@ -1,7 +1,7 @@
 import {
     Trophy, Flame, Swords, Languages, Flag, Droplet, Undo2, Medal, Sparkles, Crown,
     Puzzle, Star, Award, Target, Rocket, Zap, Gem, Heart, Clock, Globe, BookOpen,
-    Code2, Brain, Compass, Mountain, Sun, Moon, Shield, Gift, ThumbsUp,
+    Code2, Brain, Compass, Mountain, Sun, Moon, Shield, Gift, ThumbsUp, Bug,
     type LucideIcon,
 } from 'lucide-react';
 
@@ -9,7 +9,7 @@ import {
 export const ACHIEVEMENT_ICONS: Record<string, LucideIcon> = {
     Trophy, Flame, Swords, Languages, Flag, Droplet, Undo2, Medal, Sparkles, Crown,
     Puzzle, Star, Award, Target, Rocket, Zap, Gem, Heart, Clock, Globe, BookOpen,
-    Code2, Brain, Compass, Mountain, Sun, Moon, Shield, Gift, ThumbsUp,
+    Code2, Brain, Compass, Mountain, Sun, Moon, Shield, Gift, ThumbsUp, Bug,
 };
 
 export const ACHIEVEMENT_ICON_NAMES = Object.keys(ACHIEVEMENT_ICONS);

@@ -92,6 +92,41 @@ func Backfill(db *gorm.DB) error {
 	return nil
 }
 
+// bugHunterBackfillKey guards the one-off bug_hunter backfill. The brief's
+// name, achievement_bug_hunter_backfill, is 31 chars and judge_miscconfig.key
+// is varchar(30) in prod (MySQL strict mode would reject the guard row and the
+// backfill would rerun on every start), so it keeps the ach_ prefix of
+// recomputeOnceKey. 23 chars.
+const bugHunterBackfillKey = "ach_bug_hunter_backfill"
+
+// BackfillBugHunterOnce grants bug_hunter to everyone who already has a
+// resolved ticket, once. The ordinary backfill only walks profiles with an AC
+// or a rating, so a reporter who never solved anything would otherwise wait
+// for their next ticket to flip. Silent: this is a correction, not a gain.
+func BackfillBugHunterOnce(db *gorm.DB) error {
+	var cfg models.MiscConfig
+	if err := db.Where("`key` = ?", bugHunterBackfillKey).Limit(1).Find(&cfg).Error; err != nil {
+		return err
+	}
+	if cfg.Key != "" {
+		return nil
+	}
+
+	var ids []uint
+	if err := db.Table("judge_ticket").
+		Where("is_contributive = 1 AND is_open = 0").
+		Distinct().Pluck("user_id", &ids).Error; err != nil {
+		return err
+	}
+	for _, id := range ids {
+		if err := Check(db, id, EventTicket{ProfileID: id}, false); err != nil {
+			return err
+		}
+	}
+	return db.Where(models.MiscConfig{Key: bugHunterBackfillKey}).
+		Assign(models.MiscConfig{Value: "1"}).FirstOrCreate(&models.MiscConfig{}).Error
+}
+
 // BackfillAchievement evaluates one achievement (used after an admin saves a
 // template), silently.
 func BackfillAchievement(db *gorm.DB, achievementID uint) error {
