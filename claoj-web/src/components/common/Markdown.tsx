@@ -48,7 +48,7 @@ export default function Markdown({ content, safe, className }: MarkdownProps) {
                 // problem setters (same trust tier as full-markup statements).
                 // safe: anyone can write it, so HTML stays text (react-markdown
                 // drops raw HTML without rehype-raw and filters unsafe URLs).
-                rehypePlugins={safe ? [rehypeKatex] : [rehypeRaw, [rehypeSanitize, markdownSanitizeSchema], rehypeKatex]}
+                rehypePlugins={safe ? [[rehypeKatex, { strict: false }]] : [rehypeRaw, [rehypeSanitize, markdownSanitizeSchema], [rehypeKatex, { strict: false }]]}
                 components={components}
             >
                 {normalizeDmojMarkdown(content)}
