@@ -5,7 +5,6 @@ import { useTranslations } from 'next-intl';
 import api from '@/lib/api';
 import { Ticket } from '@/types';
 import { Skeleton } from '@/components/ui/Skeleton';
-import { Badge } from '@/components/ui/Badge';
 import { Link } from '@/navigation';
 import { useEffect, useState } from 'react';
 import {
@@ -14,13 +13,10 @@ import {
     Search,
     Clock,
     RefreshCw,
-    AlertCircle,
-    CheckCircle2,
-    XCircle,
     ArrowLeft
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { ticketStatus } from '@/lib/ticketStatus';
+import { TicketStatusBadge, TicketStatusIcon } from '@/components/tickets/TicketStatus';
 import { PaginationBar, PAGE_SIZE_OPTIONS } from '@/components/ui/PaginationBar';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
@@ -189,9 +185,7 @@ export default function TicketListContent({ problem }: { problem?: string } = {}
                         <Skeleton key={i} className="h-32 rounded-md" />
                     ))
                 ) : (
-                    tickets.map((ticket) => {
-                        const status = ticketStatus(ticket);
-                        return (
+                    tickets.map((ticket) => (
                         <Link
                             key={ticket.id}
                             href={`/ticket/${ticket.id}`}
@@ -200,13 +194,10 @@ export default function TicketListContent({ problem }: { problem?: string } = {}
                             <div className="flex items-start justify-between gap-4">
                                 <div className="flex-1">
                                     <div className="flex items-center gap-3 mb-2">
-                                        {status === 'open' ? (
-                                            <AlertCircle size={20} className="text-warning flex-shrink-0" />
-                                        ) : status === 'resolved' ? (
-                                            <CheckCircle2 size={20} className="text-success flex-shrink-0" />
-                                        ) : (
-                                            <XCircle size={20} className="text-muted-foreground flex-shrink-0" />
-                                        )}
+                                        <TicketStatusIcon
+                                            is_open={ticket.is_open}
+                                            is_contributive={ticket.is_contributive}
+                                        />
                                         <h3 className="text-xl font-semibold tracking-tight group-hover:text-primary transition-colors">
                                             {ticket.title}
                                         </h3>
@@ -219,24 +210,15 @@ export default function TicketListContent({ problem }: { problem?: string } = {}
                                     </div>
                                 </div>
                                 <div className="flex-shrink-0">
-                                    {status === 'resolved' ? (
-                                        <Badge className="text-xs font-medium bg-success/10 text-success border-success/20">
-                                            <CheckCircle2 size={12} className="inline mr-1" /> {t('resolved')}
-                                        </Badge>
-                                    ) : status === 'open' ? (
-                                        <Badge className="text-xs font-medium bg-warning/10 text-amber-500 border-warning/20">
-                                            {t('open')}
-                                        </Badge>
-                                    ) : (
-                                        <Badge variant="secondary" className="text-xs font-medium ">
-                                            {t('closed')}
-                                        </Badge>
-                                    )}
+                                    <TicketStatusBadge
+                                        is_open={ticket.is_open}
+                                        is_contributive={ticket.is_contributive}
+                                        labels={{ open: t('open'), closed: t('closed'), resolved: t('resolved') }}
+                                    />
                                 </div>
                             </div>
                         </Link>
-                        );
-                    })
+                    ))
                 )}
             </div>
 

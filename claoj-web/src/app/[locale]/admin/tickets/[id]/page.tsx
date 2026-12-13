@@ -19,6 +19,7 @@ import { useParams } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { adminHref } from '@/lib/adminLinks';
 import { ticketStatus, type TicketStatus } from '@/lib/ticketStatus';
+import { TicketStatusIcon } from '@/components/tickets/TicketStatus';
 import { toast } from 'sonner';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
@@ -532,13 +533,11 @@ export default function AdminTicketDetailPage() {
             <div className="bg-card border rounded-md p-8 shadow-sm">
                 <div className="flex items-start justify-between gap-4 mb-6">
                     <div className="flex items-center gap-4 flex-wrap">
-                        {currentStatus === 'open' ? (
-                            <AlertCircle size={32} className="text-warning flex-shrink-0" />
-                        ) : currentStatus === 'resolved' ? (
-                            <CheckCircle2 size={32} className="text-success flex-shrink-0" />
-                        ) : (
-                            <XCircle size={32} className="text-muted-foreground flex-shrink-0" />
-                        )}
+                        <TicketStatusIcon
+                            is_open={ticket.is_open}
+                            is_contributive={ticket.is_contributive}
+                            size={32}
+                        />
                         <div className="flex flex-wrap items-center gap-4 text-muted-foreground">
                             <div className="flex items-center gap-2">
                                 <Clock size={14} />
