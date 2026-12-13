@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - No schema change; `judge_ticket` keeps `is_open` / `is_contributive` exactly as v1 meant them.
-- Achievement key `bug_hunter`; vi name "Thợ săn lỗi", en name "Bug Hunter"; levels `1, 5, 15, 30`; icon `Bug`.
+- Achievement key `bug_hunter`; vi name "Thợ săn bug", en name "Bug Hunter"; levels `1, 5, 15, 30`; icon `Bug`.
 - Value = count of the profile's tickets with `is_contributive = 1 AND is_open = 0`.
 - Same permission as today's set-contributive (editor group + `RequireTicketAccess`); the creator may not resolve their own ticket unless they have `judge.change_ticket` (existing rule, keep its error text "you cannot vote your own ticket").
 - Old endpoints `/admin/ticket/:id/toggle` and `/admin/ticket/:id/set-contributive` keep their request/response shapes.
@@ -66,7 +66,7 @@ func TestBugHunter_BackfillOnceReachesNonSolvers(t *testing.T)
 - [ ] **Step 3: Implement**
   - `EventTicket` + `isEvent()` + `"ticket"` in `eventKind`.
   - Rule row `{key: BugHunterKey, events: []string{"ticket", "backfill"}, value: bugHunterValue}`; `bugHunterValue` = `COUNT(*) FROM judge_ticket WHERE user_id = ? AND is_contributive = 1 AND is_open = 0` via `scanInt`.
-  - Catalogue row: `{"bug_hunter", "Thợ săn lỗi", "Bug Hunter", "Số báo lỗi của bạn được xác nhận là đúng", "Your bug reports confirmed as real", "Bug", "#d10000", false, levels(1, 5, 15, 30)}`.
+  - Catalogue row: `{"bug_hunter", "Thợ săn bug", "Bug Hunter", "Số báo lỗi của bạn được xác nhận là đúng", "Your bug reports confirmed as real", "Bug", "#d10000", false, levels(1, 5, 15, 30)}`.
   - `BackfillBugHunterOnce`: return if misc key exists; for each `DISTINCT user_id FROM judge_ticket WHERE is_contributive=1 AND is_open=0` call `Check(db, id, EventTicket{ProfileID: id}, false)`; then set the key (same `FirstOrCreate` pattern as `Sweep`).
   - `main.go`: inside the existing goroutine after `RecomputeAllOnce`, call `BackfillBugHunterOnce`, logging errors the same way.
   - `icons.ts`: add `Bug`.

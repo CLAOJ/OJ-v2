@@ -67,7 +67,7 @@ func TestBugHunter_LevelTwoAtFive(t *testing.T) {
 	database := setupAchDB(t)
 	a := achievementByKey(t, database, BugHunterKey)
 	require.Equal(t, []int{1, 5, 15, 30}, a.Thresholds())
-	require.Equal(t, "Thợ săn lỗi", a.NameVi)
+	require.Equal(t, "Thợ săn bug", a.NameVi)
 	require.Equal(t, "Bug Hunter", a.NameEn)
 	require.Equal(t, "Bug", a.Icon)
 	require.Equal(t, "#d10000", a.Colour)

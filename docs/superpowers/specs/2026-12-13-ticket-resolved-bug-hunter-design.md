@@ -45,7 +45,7 @@ behaviour the derived state can't express).
 - API: ticket list/detail responses expose a derived `status`
   (`open`/`closed`/`resolved`) next to the existing fields; user-facing ticket
   pages show it as a badge.
-- Achievement `bug_hunter` (vi "Thợ săn lỗi", en "Bug Hunter"): value = count
+- Achievement `bug_hunter` (vi "Thợ săn bug", en "Bug Hunter"): value = count
   of the profile's tickets with `is_contributive=1 AND is_open=0`; levels
   1 / 5 / 15 / 30. Re-evaluated for the ticket's creator whenever a ticket's
   state changes, and included in the existing backfill so the 11 users get it
