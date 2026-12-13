@@ -1,6 +1,7 @@
 import api from './api';
 import { uploadDirect } from './directUpload';
 import type { ContestSort, ProblemSort, SortOrder, UserSort } from './listSort';
+import type { TicketStatus } from './ticketStatus';
 import type {
     AdminUserDetail,
     AdminUserUpdateRequest,
@@ -777,6 +778,12 @@ export const adminTicketApi = {
 
     toggleOpen: (id: number) =>
         api.post<{ message: string; is_open: boolean }>(`/admin/ticket/${id}/toggle`),
+
+    setStatus: (id: number, status: TicketStatus) =>
+        api.post<{ message: string; status: TicketStatus; is_open: boolean; is_contributive: boolean }>(
+            `/admin/ticket/${id}/status`,
+            { status },
+        ),
 
     setContributive: (id: number, isContributive: boolean) =>
         api.post<{ message: string; is_contributive: boolean }>(`/admin/ticket/${id}/set-contributive`, { is_contributive: isContributive }),

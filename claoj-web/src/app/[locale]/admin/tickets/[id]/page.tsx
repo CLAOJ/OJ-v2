@@ -18,6 +18,7 @@ import { Link, useRouter } from '@/navigation';
 import { useParams } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { adminHref } from '@/lib/adminLinks';
+import { ticketStatus, type TicketStatus } from '@/lib/ticketStatus';
 import { toast } from 'sonner';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
@@ -31,10 +32,9 @@ import {
     User,
     Send,
     Loader2,
-    Star,
     UserPlus,
     FileText,
-    ToggleLeft,
+    XCircle,
     Trash2,
     Users,
     Pencil,
@@ -362,26 +362,15 @@ export default function AdminTicketDetailPage() {
         onError: (error) => toast.error(adminErrorMessage(error, t('messageSaveFailed'))),
     });
 
-    const toggleOpenMutation = useMutation({
-        mutationFn: async () => {
-            const res = await adminTicketApi.toggleOpen(parseInt(id));
+    const statusMutation = useMutation({
+        mutationFn: async (status: TicketStatus) => {
+            const res = await adminTicketApi.setStatus(parseInt(id), status);
             return res.data;
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['admin-ticket', id] });
         },
         onError: (error) => toast.error(adminErrorMessage(error, t('statusChangeFailed'))),
-    });
-
-    const setContributiveMutation = useMutation({
-        mutationFn: async (isContributive: boolean) => {
-            const res = await adminTicketApi.setContributive(parseInt(id), isContributive);
-            return res.data;
-        },
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['admin-ticket', id] });
-        },
-        onError: (error) => toast.error(adminErrorMessage(error, t('contributiveFailed'))),
     });
 
     const updateNotesMutation = useMutation({
@@ -526,6 +515,8 @@ export default function AdminTicketDetailPage() {
         setShowAssignModal(true);
     };
 
+    const currentStatus = ticketStatus(ticket);
+
     return (
         <div className="max-w-6xl mx-auto space-y-8 mt-4 pb-20">
             {/* Back Button */}
@@ -541,10 +532,12 @@ export default function AdminTicketDetailPage() {
             <div className="bg-card border rounded-md p-8 shadow-sm">
                 <div className="flex items-start justify-between gap-4 mb-6">
                     <div className="flex items-center gap-4 flex-wrap">
-                        {ticket.is_open ? (
+                        {currentStatus === 'open' ? (
                             <AlertCircle size={32} className="text-warning flex-shrink-0" />
+                        ) : currentStatus === 'resolved' ? (
+                            <CheckCircle2 size={32} className="text-success flex-shrink-0" />
                         ) : (
-                            <CheckCircle2 size={32} className="text-muted-foreground flex-shrink-0" />
+                            <XCircle size={32} className="text-muted-foreground flex-shrink-0" />
                         )}
                         <div className="flex flex-wrap items-center gap-4 text-muted-foreground">
                             <div className="flex items-center gap-2">
@@ -557,31 +550,33 @@ export default function AdminTicketDetailPage() {
                             </div>
                         </div>
                     </div>
-                    <div className="flex gap-2">
-                        <button
-                            onClick={() => toggleOpenMutation.mutate()}
-                            className={cn(
-                                "px-4 py-2 rounded-xl font-medium text-sm flex items-center gap-2 transition-all",
-                                ticket.is_open
-                                    ? "bg-muted text-muted-foreground hover:bg-muted/80"
-                                    : "bg-primary text-primary-foreground hover:bg-primary/90"
-                            )}
-                        >
-                            <ToggleLeft size={16} />
-                            {ticket.is_open ? t('closeButton') : t('reopenButton')}
-                        </button>
-                        <button
-                            onClick={() => setContributiveMutation.mutate(!ticket.is_contributive)}
-                            className={cn(
-                                "px-4 py-2 rounded-xl font-medium text-sm flex items-center gap-2 transition-all",
-                                ticket.is_contributive
-                                    ? "bg-primary text-primary-foreground hover:bg-primary/90"
-                                    : "bg-muted text-muted-foreground hover:bg-muted/80"
-                            )}
-                        >
-                            <Star size={16} />
-                            {t('contributiveButton')}
-                        </button>
+                    <div className="flex items-center gap-1 rounded-xl border bg-muted/40 p-1">
+                        {([
+                            { status: 'open' as const, label: t('openBadge'), Icon: AlertCircle },
+                            { status: 'closed' as const, label: t('closedBadge'), Icon: XCircle },
+                            { status: 'resolved' as const, label: t('resolvedBadge'), Icon: CheckCircle2 },
+                        ]).map(({ status, label, Icon }) => (
+                            <button
+                                key={status}
+                                type="button"
+                                onClick={() => statusMutation.mutate(status)}
+                                disabled={statusMutation.isPending || currentStatus === status}
+                                aria-pressed={currentStatus === status}
+                                className={cn(
+                                    "px-3 py-2 rounded-lg font-medium text-sm flex items-center gap-2 transition-all",
+                                    currentStatus === status
+                                        ? status === 'resolved'
+                                            ? "bg-success/15 text-success"
+                                            : status === 'open'
+                                                ? "bg-warning/15 text-warning"
+                                                : "bg-background text-foreground shadow-sm"
+                                        : "text-muted-foreground hover:text-foreground hover:bg-muted"
+                                )}
+                            >
+                                <Icon size={16} />
+                                {label}
+                            </button>
+                        ))}
                     </div>
                 </div>
 

@@ -9,6 +9,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { Badge } from '@/components/ui/Badge';
 import { Link } from '@/navigation';
 import { cn } from '@/lib/utils';
+import { ticketStatus } from '@/lib/ticketStatus';
 import { useDebounce } from '@/hooks/useDebounce';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
@@ -18,6 +19,7 @@ import {
     RefreshCw,
     CheckCircle2,
     AlertCircle,
+    XCircle,
     UserPlus,
     Star,
     FileText,
@@ -238,7 +240,9 @@ export default function AdminTicketListPage() {
                         <Skeleton key={i} className="h-32 rounded-md" />
                     ))
                 ) : (
-                    tickets.map((ticket) => (
+                    tickets.map((ticket) => {
+                        const status = ticketStatus(ticket);
+                        return (
                         <Link
                             key={ticket.id}
                             href={`/admin/tickets/${ticket.id}`}
@@ -247,10 +251,12 @@ export default function AdminTicketListPage() {
                             <div className="flex items-start justify-between gap-4">
                                 <div className="flex-1">
                                     <div className="flex items-center gap-3 mb-2">
-                                        {ticket.is_open ? (
+                                        {status === 'open' ? (
                                             <AlertCircle size={20} className="text-warning flex-shrink-0" />
+                                        ) : status === 'resolved' ? (
+                                            <CheckCircle2 size={20} className="text-success flex-shrink-0" />
                                         ) : (
-                                            <CheckCircle2 size={20} className="text-muted-foreground flex-shrink-0" />
+                                            <XCircle size={20} className="text-muted-foreground flex-shrink-0" />
                                         )}
                                         <h3 className="text-xl font-semibold tracking-tight group-hover:text-primary transition-colors">
                                             {ticket.title}
@@ -300,7 +306,11 @@ export default function AdminTicketListPage() {
                                     </div>
                                 </div>
                                 <div className="flex-shrink-0">
-                                    {ticket.is_open ? (
+                                    {status === 'resolved' ? (
+                                        <Badge className="text-xs font-medium bg-success/10 text-success border-success/20">
+                                            <CheckCircle2 size={12} className="inline mr-1" /> {t('resolvedBadge')}
+                                        </Badge>
+                                    ) : status === 'open' ? (
                                         <Badge className="text-xs font-medium bg-warning/10 text-warning border-warning/20">
                                             {t('openBadge')}
                                         </Badge>
@@ -312,7 +322,8 @@ export default function AdminTicketListPage() {
                                 </div>
                             </div>
                         </Link>
-                    ))
+                        );
+                    })
                 )}
             </div>
 

@@ -14,6 +14,7 @@ import {
     ArrowLeft,
     AlertCircle,
     CheckCircle2,
+    XCircle,
     MessageSquare,
     Clock,
     User,
@@ -21,6 +22,7 @@ import {
     Loader2
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { ticketStatus } from '@/lib/ticketStatus';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
 import { useAuth } from '@/components/providers/AuthProvider';
@@ -96,6 +98,7 @@ export default function TicketDetailPage() {
     }
 
     const isTicketOwner = ticket.creator === user?.username;
+    const status = ticketStatus(ticket);
     const isStaff = user?.is_staff || user?.is_admin;
 
     const handleReply = () => {
@@ -157,10 +160,12 @@ export default function TicketDetailPage() {
             <div className="bg-card border rounded-md p-4 sm:p-8 shadow-sm">
                 <div className="flex items-start justify-between gap-4 mb-6">
                     <div className="flex items-center gap-4 flex-1">
-                        {!ticket.is_open ? (
-                            <CheckCircle2 size={32} className="text-muted-foreground flex-shrink-0" />
-                        ) : (
+                        {status === 'open' ? (
                             <AlertCircle size={32} className="text-warning flex-shrink-0" />
+                        ) : status === 'resolved' ? (
+                            <CheckCircle2 size={32} className="text-success flex-shrink-0" />
+                        ) : (
+                            <XCircle size={32} className="text-muted-foreground flex-shrink-0" />
                         )}
                         <div>
                             <h1 className="text-3xl font-semibold tracking-tight mb-2">{ticket.title}</h1>
@@ -187,13 +192,17 @@ export default function TicketDetailPage() {
                         </div>
                     </div>
                     <div className="flex-shrink-0">
-                        {!ticket.is_open ? (
-                            <Badge variant="secondary" className="text-xs font-medium px-4 py-2">
-                                {t('closed')}
+                        {status === 'resolved' ? (
+                            <Badge className="text-xs font-medium px-4 py-2 bg-success/10 text-success border-success/20">
+                                <CheckCircle2 size={12} className="inline mr-1" /> {t('resolved')}
                             </Badge>
-                        ) : (
+                        ) : status === 'open' ? (
                             <Badge className="text-xs font-medium px-4 py-2 bg-warning/10 text-amber-500 border-warning/20">
                                 {t('open')}
+                            </Badge>
+                        ) : (
+                            <Badge variant="secondary" className="text-xs font-medium px-4 py-2">
+                                {t('closed')}
                             </Badge>
                         )}
                     </div>
