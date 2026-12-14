@@ -23,7 +23,7 @@ func setupAdminBurstDB(t *testing.T) (admin, target models.Profile) {
 	t.Helper()
 	setupAdminSubmissionDB(t)
 	require.NoError(t, db.DB.AutoMigrate(
-		&models.Notification{}, &models.ProblemType{}, &models.UserStreak{}, &models.MiscConfig{},
+		&models.Notification{}, &models.ProblemType{}, &models.UserStreak{}, &models.StreakFreezeGrant{}, &models.MiscConfig{},
 		&models.Achievement{}, &models.UserAchievement{}, &models.FeaturedAchievement{},
 		&models.BurstFlag{}, &models.PlagiarismAIReference{},
 		&models.Ticket{}, // the bug_hunter rule reads judge_ticket

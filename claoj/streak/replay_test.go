@@ -141,3 +141,16 @@ func TestDayOf_Timezone(t *testing.T) {
 		t.Errorf("17:30Z local: got %d, want %d", got, dec1+1)
 	}
 }
+func TestReplay_GrantCoversOutage(t *testing.T) {
+	out := Day(20435)
+	ps := append(solvedEvery(int32(out)-3, int32(out)-1), // 3-day streak, no freeze earned
+		ProblemDays{Published: 0, FirstSolve: pd(int32(out) + 2)},
+		ProblemDays{Published: 0}) // unsolved, so the streak never pauses
+	got := Replay(Input{Problems: ps, Today: out + 2, Grants: map[Day]int{out: 2}})
+	if got.Current != 4 || got.Freezes != 0 || len(got.FrozenDays) != 2 || got.FrozenDays[0] != out || got.FrozenDays[1] != out+1 {
+		t.Fatalf("got %+v, want current 4, 0 freezes, frozen [%d %d]", got, out, out+1)
+	}
+	if got := Replay(Input{Problems: ps, Today: out + 2}); got.Current != 1 {
+		t.Fatalf("without grant: got current %d, want 1 (reset)", got.Current)
+	}
+}

@@ -24,7 +24,7 @@ func setupAchDB(t *testing.T) *gorm.DB {
 	require.NoError(t, database.AutoMigrate(
 		&models.AuthUser{}, &models.Profile{}, &models.ProblemGroup{}, &models.ProblemType{},
 		&models.Problem{}, &models.Submission{}, &models.Contest{}, &models.ContestParticipation{},
-		&models.Rating{}, &models.UserStreak{}, &models.Notification{},
+		&models.Rating{}, &models.UserStreak{}, &models.StreakFreezeGrant{}, &models.Notification{},
 		&models.Organization{}, &models.DjangoContentType{}, &models.AuthPermission{},
 		&models.Achievement{}, &models.UserAchievement{}, &models.FeaturedAchievement{}, &models.MiscConfig{}, &models.Language{},
 		&models.ContestProblem{}, &models.ContestSubmission{}, &models.Ticket{},

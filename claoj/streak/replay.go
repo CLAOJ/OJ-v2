@@ -43,6 +43,9 @@ type ProblemDays struct {
 type Input struct {
 	Problems []ProblemDays
 	Today    Day
+	// Grants are site-wide freeze giveaways: extra freezes added at the start
+	// of that day, above FreezeCap.
+	Grants map[Day]int
 }
 
 // State is the streak's mode.
@@ -89,6 +92,7 @@ func Replay(in Input) Result {
 	state := Normal
 	var pausedSince Day
 	for day := *first; day <= in.Today; day++ {
+		res.Freezes += in.Grants[day]
 		if state == Paused {
 			if pub, ok := firstNewUnsolved(in.Problems, pausedSince, day); ok {
 				state = Grace

@@ -56,7 +56,7 @@ func NewRouter() *gin.Engine {
 
 	// CORS middleware - only allow configured origins
 	corsConfig := cors.DefaultConfig()
-	corsConfig.AllowOrigins = []string{config.C.App.SiteFullURL}
+	corsConfig.AllowOrigins = config.SiteOrigins()
 	corsConfig.AllowCredentials = true
 	corsConfig.AllowHeaders = []string{"Authorization", "Content-Type", "X-Requested-With", "X-CSRFToken", "X-CSRF-Token"}
 	corsConfig.AllowMethods = []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"}

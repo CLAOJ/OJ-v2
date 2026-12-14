@@ -70,7 +70,8 @@ type AppConfig struct {
 	JwtSecretKey         string `mapstructure:"jwt_secret_key"`
 	RequireTotpForAdmins bool   `mapstructure:"require_totp_for_admins"`
 	SiteFullURL          string `mapstructure:"site_full_url"`
-	DefaultLanguage      string `mapstructure:"default_language"`
+	AltSiteURLs          string `mapstructure:"alt_site_urls"` // comma-separated fallback origins (e.g. https://claoj.dev) also accepted by CORS and websockets
+	DefaultLanguage     string `mapstructure:"default_language"`
 	ProblemDataRoot      string `mapstructure:"problem_data_root"` // read-only mount of the judges' problem data (<code>/init.yml + archive); feeds the submission test-case view
 }
 
@@ -110,6 +111,18 @@ var DefaultOAuthScopes = map[string][]string{
 // redirect URL is configured: SITE_URL + /oauth/callback/<provider>.
 func DefaultOAuthRedirectURL(provider string) string {
 	return strings.TrimRight(C.App.SiteFullURL, "/") + "/oauth/callback/" + provider
+}
+
+// SiteOrigins returns SITE_URL plus ALT_SITE_URLS as browser origins (no
+// trailing slash). SITE_URL stays the canonical site; the others are fallbacks.
+func SiteOrigins() []string {
+	out := []string{strings.TrimRight(C.App.SiteFullURL, "/")}
+	for _, u := range strings.Split(C.App.AltSiteURLs, ",") {
+		if u = strings.TrimRight(strings.TrimSpace(u), "/"); u != "" {
+			out = append(out, u)
+		}
+	}
+	return out
 }
 
 // oauthRedirectWarnings lists the enabled providers whose redirect URL would be
@@ -235,6 +248,7 @@ func Load() {
 	v.BindEnv("app.jwt_secret_key", "JWT_SECRET_KEY", "CLAOJ_JWT_SECRET_KEY")
 	v.BindEnv("app.require_totp_for_admins", "REQUIRE_TOTP_FOR_ADMINS", "CLAOJ_REQUIRE_TOTP_FOR_ADMINS")
 	v.BindEnv("app.site_full_url", "SITE_URL", "SITE_FULL_URL", "CLAOJ_SITE_FULL_URL")
+	v.BindEnv("app.alt_site_urls", "ALT_SITE_URLS", "CLAOJ_ALT_SITE_URLS")
 	v.BindEnv("app.default_language", "DEFAULT_LANG", "DEFAULT_LANGUAGE", "CLAOJ_DEFAULT_LANGUAGE")
 	v.BindEnv("app.problem_data_root", "PROBLEM_DATA_ROOT", "CLAOJ_APP_PROBLEM_DATA_ROOT")
 	for _, k := range []string{"account_id", "access_key_id", "secret_access_key", "bucket", "public_url", "pdf_bucket"} {

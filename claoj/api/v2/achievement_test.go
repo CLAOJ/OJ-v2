@@ -25,7 +25,7 @@ func setupAchievementAPI(t *testing.T) {
 	require.NoError(t, db.DB.AutoMigrate(
 		&models.ProblemGroup{}, &models.Problem{}, &models.Submission{}, &models.ProblemType{},
 		&models.Contest{}, &models.JudgeRole{}, &models.ContestJudge{}, &models.ContestParticipation{}, &models.Rating{},
-		&models.UserStreak{}, &models.Notification{},
+		&models.UserStreak{}, &models.StreakFreezeGrant{}, &models.Notification{},
 		&models.Achievement{}, &models.UserAchievement{}, &models.FeaturedAchievement{}, &models.MiscConfig{},
 		&models.Ticket{}, // the bug_hunter rule reads judge_ticket
 	))

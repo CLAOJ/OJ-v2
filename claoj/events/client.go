@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -35,7 +36,7 @@ var upgrader = websocket.Upgrader{
 	// ambient cookies to ride.
 	CheckOrigin: func(r *http.Request) bool {
 		origin := r.Header.Get("Origin")
-		return origin == "" || origin == strings.TrimRight(config.C.App.SiteFullURL, "/")
+		return origin == "" || slices.Contains(config.SiteOrigins(), origin)
 	},
 }
 

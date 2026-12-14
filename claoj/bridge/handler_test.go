@@ -39,7 +39,7 @@ func setupEventDB(t *testing.T) *models.Judge {
 	require.NoError(t, database.AutoMigrate(
 		&models.Judge{}, &models.Problem{}, &models.Profile{},
 		&models.Submission{}, &models.SubmissionTestCase{},
-		&models.Language{}, &models.RuntimeVersion{}, &models.UserStreak{},
+		&models.Language{}, &models.RuntimeVersion{}, &models.UserStreak{}, &models.StreakFreezeGrant{},
 	))
 	db.DB = database
 

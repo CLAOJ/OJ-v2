@@ -20,7 +20,7 @@ func dateOf(t *testing.T, s string) *time.Time {
 
 func TestUserStreak_Returns(t *testing.T) {
 	setupAdminUserCreateDB(t)
-	require.NoError(t, db.DB.AutoMigrate(&models.UserStreak{}, &models.Problem{}, &models.Submission{}))
+	require.NoError(t, db.DB.AutoMigrate(&models.UserStreak{}, &models.StreakFreezeGrant{}, &models.Problem{}, &models.Submission{}))
 	_, profile := seedAccount(t, "solver", false, false)
 	require.NoError(t, db.DB.Create(&models.UserStreak{
 		UserID: profile.ID, Current: 5, Longest: 9, Freezes: 1, State: "normal",
@@ -41,7 +41,7 @@ func TestUserStreak_Returns(t *testing.T) {
 
 func TestUserStreak_NoRow(t *testing.T) {
 	setupAdminUserCreateDB(t)
-	require.NoError(t, db.DB.AutoMigrate(&models.UserStreak{}, &models.Problem{}, &models.Submission{}))
+	require.NoError(t, db.DB.AutoMigrate(&models.UserStreak{}, &models.StreakFreezeGrant{}, &models.Problem{}, &models.Submission{}))
 	seedAccount(t, "newbie", false, false)
 
 	w, body := profileGet(t, 0, "/user/newbie/streak", "/user/:user/streak", UserStreak)
@@ -56,14 +56,14 @@ func TestUserStreak_NoRow(t *testing.T) {
 
 func TestUserStreak_UnknownUser(t *testing.T) {
 	setupAdminUserCreateDB(t)
-	require.NoError(t, db.DB.AutoMigrate(&models.UserStreak{}, &models.Problem{}, &models.Submission{}))
+	require.NoError(t, db.DB.AutoMigrate(&models.UserStreak{}, &models.StreakFreezeGrant{}, &models.Problem{}, &models.Submission{}))
 	w, _ := profileGet(t, 0, "/user/ghost/streak", "/user/:user/streak", UserStreak)
 	require.Equal(t, http.StatusNotFound, w.Code)
 }
 
 func TestStreakLeaderboard_OrderAndFilter(t *testing.T) {
 	setupAdminUserCreateDB(t)
-	require.NoError(t, db.DB.AutoMigrate(&models.UserStreak{}, &models.Problem{}, &models.Submission{}))
+	require.NoError(t, db.DB.AutoMigrate(&models.UserStreak{}, &models.StreakFreezeGrant{}, &models.Problem{}, &models.Submission{}))
 	streak := func(username string, current, longest int, unlisted bool) {
 		_, p := seedAccount(t, username, false, false)
 		require.NoError(t, db.DB.Create(&models.UserStreak{
@@ -132,7 +132,7 @@ func TestNotificationPrefs_StreakToggle(t *testing.T) {
 }
 func TestUserStreak_CalendarFields(t *testing.T) {
 	setupAdminUserCreateDB(t)
-	require.NoError(t, db.DB.AutoMigrate(&models.UserStreak{}, &models.Problem{}, &models.Submission{}))
+	require.NoError(t, db.DB.AutoMigrate(&models.UserStreak{}, &models.StreakFreezeGrant{}, &models.Problem{}, &models.Submission{}))
 	seedAccount(t, "fresh", false, false)
 
 	w, body := profileGet(t, 0, "/user/fresh/streak", "/user/:user/streak", UserStreak)

@@ -6,7 +6,7 @@ import "gorm.io/gorm"
 // tables are never in this list - except notification_preference, which v2
 // owns (the spec's call) so its new columns live here rather than in scripts/.
 var V2OwnedModels = []any{
-	&RatingDecay{}, &UserStreak{}, &NotificationPreference{},
+	&RatingDecay{}, &UserStreak{}, &StreakFreezeGrant{}, &NotificationPreference{},
 	&Achievement{}, &UserAchievement{}, &FeaturedAchievement{},
 	&ContestRegistration{}, &JudgeRole{}, &ContestJudge{},
 	&UserRestriction{}, &UserRestrictionBaseline{},

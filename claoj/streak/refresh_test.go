@@ -21,7 +21,7 @@ func setupStreakDB(t *testing.T) *gorm.DB {
 	sqlDB.SetMaxOpenConns(1)
 	require.NoError(t, database.AutoMigrate(
 		&models.AuthUser{}, &models.Profile{}, &models.Problem{},
-		&models.Submission{}, &models.UserStreak{}, &models.NotificationPreference{},
+		&models.Submission{}, &models.UserStreak{}, &models.StreakFreezeGrant{}, &models.NotificationPreference{},
 		&models.Notification{},
 	))
 	return database
@@ -192,4 +192,23 @@ func TestRefresh_PreservesRemindedOn(t *testing.T) {
 	require.NotNil(t, row.RemindedOn)
 	require.Equal(t, "2026-11-30", row.RemindedOn.Format("2006-01-02"))
 	require.Equal(t, 1, row.Current)
+}
+func TestRefresh_FreezeGrantFromDB(t *testing.T) {
+	database := setupStreakDB(t)
+	profile := mkProfile(t, database, "Asia/Ho_Chi_Minh")
+	loc, _ := time.LoadLocation("Asia/Ho_Chi_Minh")
+	at := func(d int) time.Time { return time.Date(2026, 12, d, 12, 0, 0, 0, loc) }
+	mkProblem(t, database, true, false, at(1)) // never solved, so no pause
+	for _, d := range []int{10, 11, 12, 15} {
+		p := mkProblem(t, database, true, false, at(1))
+		ac(t, database, profile.ID, p.ID, at(d))
+	}
+	require.NoError(t, database.Create(&models.StreakFreezeGrant{
+		Day: time.Date(2026, 12, 13, 0, 0, 0, 0, time.UTC), Quantity: 2, Reason: "claoj.edu.vn DNS outage",
+	}).Error)
+
+	res, err := Refresh(database, profile.ID, at(15))
+	require.NoError(t, err)
+	require.Equal(t, 4, res.Current, "the granted freezes cover 13 and 14")
+	require.Equal(t, `["2026-12-13","2026-12-14"]`, loadStreak(t, database, profile.ID).FrozenDays)
 }

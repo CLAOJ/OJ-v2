@@ -28,7 +28,11 @@ func Refresh(db *gorm.DB, profileID uint, now time.Time) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	res := Replay(Input{Problems: problems, Today: DayOf(now, loc)})
+	grants, err := loadGrants(db)
+	if err != nil {
+		return Result{}, err
+	}
+	res := Replay(Input{Problems: problems, Today: DayOf(now, loc), Grants: grants})
 
 	frozen := make([]string, len(res.FrozenDays))
 	for i, day := range res.FrozenDays {
@@ -120,6 +124,25 @@ func (v *dateValue) parse(s string) error {
 		}
 	}
 	return fmt.Errorf("streak: cannot parse date %q", s)
+}
+
+// loadGrants sums streak_freeze_grant quantities per calendar day. The DATE is
+// a plain calendar day, so it is read in its own location, not the user's.
+func loadGrants(db *gorm.DB) (map[Day]int, error) {
+	var rows []struct {
+		Day      dateValue
+		Quantity int
+	}
+	if err := db.Model(&models.StreakFreezeGrant{}).Select("day, quantity").Scan(&rows).Error; err != nil {
+		return nil, err
+	}
+	grants := map[Day]int{}
+	for _, r := range rows {
+		if r.Day.Valid {
+			grants[DayOf(r.Day.Time, r.Day.Time.Location())] += r.Quantity
+		}
+	}
+	return grants, nil
 }
 
 // loadProblemDays returns every currently public problem with the user's first

@@ -28,7 +28,7 @@ Two ownership classes, and the difference matters:
 2. **v2-owned tables**. AutoMigrated on API start by `models.MigrateV2Owned(db)`,
    scoped to `models.V2OwnedModels` (`claoj/models/v2_owned.go`):
 
-   `rating_decay`, `user_streak`, `notification_preference`, `achievement`,
+   `rating_decay`, `user_streak`, `streak_freeze_grant`, `notification_preference`, `achievement`,
    `user_achievement`, `profile_featured_achievement`, `contest_registration`,
    `judge_role`, `contest_judge`, `user_restriction`,
    `user_restriction_baseline`, `burst_flag`.
@@ -1127,6 +1127,18 @@ Cached daily-solving streak per profile. AutoMigrated.
 | reminded_on | DATE | Y | | |
 | frozen_days | TEXT | N | | |
 | updated_at | DATETIME(6) | N | | |
+
+#### `streak_freeze_grant` — `models.StreakFreezeGrant` · `claoj/models/user_streak.go`
+
+Site-wide streak freeze giveaways (e.g. after an outage): every user whose streak history covers `day` gets `quantity` extra freezes at the start of that day, above the earned cap of 2. Insert a row by SQL; the streak replay reads them on every refresh. AutoMigrated.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| day | DATE | N | IDX | calendar day, in each user's timezone |
+| quantity | BIGINT | N | | |
+| reason | VARCHAR(255) | N | | |
+| created_at | DATETIME(6) | N | | |
 
 #### `contest_registration` — `models.ContestRegistration` · `claoj/models/contest_registration.go`
 

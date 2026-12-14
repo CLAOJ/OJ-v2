@@ -18,3 +18,15 @@ type UserStreak struct {
 }
 
 func (UserStreak) TableName() string { return "user_streak" }
+// StreakFreezeGrant gives every user Quantity extra streak freezes on Day
+// (e.g. after an outage). Grants are not capped by the earned-freeze cap and
+// only apply to users whose streak history covers Day.
+type StreakFreezeGrant struct {
+	ID        uint      `gorm:"primaryKey;column:id"`
+	Day       time.Time `gorm:"column:day;type:date;not null;index"`
+	Quantity  int       `gorm:"column:quantity;not null"`
+	Reason    string    `gorm:"column:reason;size:255;not null"`
+	CreatedAt time.Time `gorm:"column:created_at;not null"`
+}
+
+func (StreakFreezeGrant) TableName() string { return "streak_freeze_grant" }
