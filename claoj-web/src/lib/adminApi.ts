@@ -603,13 +603,14 @@ export interface AdminStreakFreeze {
     day: string;
     quantity: number;
     reason: string;
+    user: { id: number; username: string } | null;
     created_at: string;
 }
 
 export const adminStreakFreezeApi = {
     list: () => api.get<{ data: AdminStreakFreeze[] }>('/admin/streak-freezes'),
 
-    create: (body: { day: string; quantity: number; reason: string }) =>
+    create: (body: { day: string; quantity: number; reason: string; username?: string }) =>
         api.post<{ message: string; grant: AdminStreakFreeze }>('/admin/streak-freezes', body),
 
     delete: (id: number) =>
