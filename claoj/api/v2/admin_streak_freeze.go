@@ -98,7 +98,11 @@ func AdminStreakFreezeCreate(c *gin.Context) {
 	if username != "" {
 		profile, err := profileByUsername(username)
 		if err != nil {
-			c.JSON(http.StatusBadRequest, apiUserError("user not found"))
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				c.JSON(http.StatusBadRequest, apiUserError("user not found"))
+			} else {
+				c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+			}
 			return
 		}
 		// StreakFreezeGrant.UserID is a judge_profile id, not an auth_user id.
