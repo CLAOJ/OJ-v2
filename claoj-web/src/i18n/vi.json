@@ -1934,7 +1934,7 @@
     },
     "streakFreezes": {
       "title": "Tặng đóng băng chuỗi",
-      "subtitle": "Mọi người dùng nhận số đóng băng vào đầu ngày, vượt giới hạn tự kiếm; ngày bỏ lỡ sẽ dùng chúng như đóng băng thường.",
+      "subtitle": "Mọi người dùng, hoặc một người được chọn, nhận số đóng băng vào đầu ngày, vượt giới hạn tự kiếm; ngày bỏ lỡ sẽ dùng chúng như đóng băng thường.",
       "addButton": "Tặng đóng băng",
       "colDay": "Ngày",
       "colUser": "Người dùng",

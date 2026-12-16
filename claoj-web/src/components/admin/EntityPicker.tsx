@@ -18,7 +18,8 @@ interface EntityPickerProps {
     id: string;
     label: string;
     value: number[];
-    onChange: (ids: number[]) => void;
+    /** `picked` is the option just added (absent on removal). */
+    onChange: (ids: number[], picked?: EntityOption) => void;
     search: (term: string) => Promise<EntityOption[]>;
     /** Cache namespace for results, e.g. "users". */
     queryKey: string;
@@ -64,7 +65,7 @@ export function EntityPicker({ id, label, value, onChange, search, queryKey, ini
 
     const add = (o: EntityOption) => {
         setLearned(prev => ({ ...prev, [o.id]: o }));
-        onChange(single ? [o.id] : [...value, o.id]);
+        onChange(single ? [o.id] : [...value, o.id], o);
         setTerm('');
     };
 

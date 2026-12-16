@@ -1934,7 +1934,7 @@
     },
     "streakFreezes": {
       "title": "Streak freeze giveaways",
-      "subtitle": "Every user gets the freezes at the start of the day, above the earned cap; missed days spend them like earned ones.",
+      "subtitle": "Everyone, or one chosen user, gets the freezes at the start of the day, above the earned cap; missed days spend them like earned ones.",
       "addButton": "Give freezes",
       "colDay": "Day",
       "colUser": "User",

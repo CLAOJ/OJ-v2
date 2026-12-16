@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { adminStreakFreezeApi } from '@/lib/adminApi';
@@ -42,16 +42,10 @@ export default function AdminStreakFreezesPage() {
     const [pickedUser, setPickedUser] = useState<EntityOption | null>(null);
     const [saving, setSaving] = useState(false);
 
-    // EntityPicker only hands back ids; remember the labels the search returned
-    // so the picked id can be sent as a username.
-    const userOptions = useRef<Record<number, EntityOption>>({});
-    const searchUserOptions = useCallback(async (term: string) => {
-        const options = await searchUsers(term);
-        for (const o of options) userOptions.current[o.id] = o;
-        return options;
-    }, []);
-    const pickUser = (ids: number[]) => {
-        setPickedUser(ids.length > 0 ? userOptions.current[ids[0]] ?? null : null);
+    // EntityPicker passes the picked option, so its label (the username) is
+    // known even when the search came from its shared cache.
+    const pickUser = (ids: number[], picked?: EntityOption) => {
+        setPickedUser(ids.length > 0 ? picked ?? null : null);
     };
 
     const { data, isLoading, refetch } = useQuery({
@@ -186,7 +180,7 @@ export default function AdminStreakFreezesPage() {
                         <fieldset className="space-y-2">
                             <legend className="text-sm font-medium">{t('streakFreezes.targetLabel')}</legend>
                             <div className="flex flex-wrap gap-x-6">
-                                <label htmlFor="freeze-target-everyone" className="flex min-h-10 items-center gap-2 text-sm sm:min-h-0">
+                                <label className="flex min-h-10 items-center gap-2 text-sm sm:min-h-0">
                                     <input
                                         id="freeze-target-everyone"
                                         type="radio"
@@ -197,7 +191,7 @@ export default function AdminStreakFreezesPage() {
                                     />
                                     <span>{t('streakFreezes.targetEveryone')}</span>
                                 </label>
-                                <label htmlFor="freeze-target-user" className="flex min-h-10 items-center gap-2 text-sm sm:min-h-0">
+                                <label className="flex min-h-10 items-center gap-2 text-sm sm:min-h-0">
                                     <input
                                         id="freeze-target-user"
                                         type="radio"
@@ -215,7 +209,7 @@ export default function AdminStreakFreezesPage() {
                                     label={t('streakFreezes.userLabel')}
                                     value={pickedUser ? [pickedUser.id] : []}
                                     onChange={pickUser}
-                                    search={searchUserOptions}
+                                    search={searchUsers}
                                     queryKey="users"
                                     single
                                 />
