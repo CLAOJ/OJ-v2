@@ -37,7 +37,7 @@ describe('EntityPicker', () => {
         const option = await screen.findByRole('option', { name: /bo-match/ });
         expect(search).toHaveBeenCalledWith('bo');
         fireEvent.click(option);
-        expect(onChange).toHaveBeenCalledWith([4, 7]);
+        expect(onChange).toHaveBeenCalledWith([4, 7], { id: 7, label: 'bo-match', detail: 'Seven' });
     });
 
     it('removes a chip', () => {
