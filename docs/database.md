@@ -1130,7 +1130,7 @@ Cached daily-solving streak per profile. AutoMigrated.
 
 #### `streak_freeze_grant` — `models.StreakFreezeGrant` · `claoj/models/user_streak.go`
 
-Site-wide streak freeze giveaways (e.g. after an outage): every user whose streak history covers `day` gets `quantity` extra freezes at the start of that day, above the earned cap of 2. Insert a row by SQL; the streak replay reads them on every refresh. AutoMigrated.
+Streak freeze giveaways (e.g. after an outage): every user whose streak history covers `day` gets `quantity` extra freezes at the start of that day, above the earned cap of 2. `user_id` NULL grants to every user; otherwise only that profile (a `judge_profile.id`, never an `auth_user.id`) gets it. Insert a row by SQL or the admin page; the streak replay reads them on every refresh. AutoMigrated.
 
 | Column | Type | Null | Key/FK -> target | Notes |
 |---|---|---|---|---|
@@ -1138,6 +1138,7 @@ Site-wide streak freeze giveaways (e.g. after an outage): every user whose strea
 | day | DATE | N | IDX | calendar day, in each user's timezone |
 | quantity | BIGINT | N | | |
 | reason | VARCHAR(255) | N | | |
+| user_id | BIGINT UNSIGNED | Y | IDX | `NULL` = every user; else that profile |
 | created_at | DATETIME(6) | N | | |
 
 #### `contest_registration` — `models.ContestRegistration` · `claoj/models/contest_registration.go`

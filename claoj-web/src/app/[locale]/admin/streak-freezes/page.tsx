@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { adminStreakFreezeApi } from '@/lib/adminApi';
+import { EntityPicker, EntityOption } from '@/components/admin/EntityPicker';
+import { searchUsers } from '@/lib/adminSearch';
 import { apiErrorMessage } from '@/lib/apiError';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -36,7 +38,15 @@ export default function AdminStreakFreezesPage() {
     const [day, setDay] = useState(today);
     const [quantity, setQuantity] = useState(1);
     const [reason, setReason] = useState('');
+    const [target, setTarget] = useState<'everyone' | 'user'>('everyone');
+    const [pickedUser, setPickedUser] = useState<EntityOption | null>(null);
     const [saving, setSaving] = useState(false);
+
+    // EntityPicker passes the picked option, so its label (the username) is
+    // known even when the search came from its shared cache.
+    const pickUser = (ids: number[], picked?: EntityOption) => {
+        setPickedUser(ids.length > 0 ? picked ?? null : null);
+    };
 
     const { data, isLoading, refetch } = useQuery({
         queryKey: ['admin-streak-freezes'],
@@ -48,6 +58,8 @@ export default function AdminStreakFreezesPage() {
         setDay(today());
         setQuantity(1);
         setReason('');
+        setTarget('everyone');
+        setPickedUser(null);
         setIsCreateOpen(true);
     };
 
@@ -55,7 +67,12 @@ export default function AdminStreakFreezesPage() {
         if (saving) return;
         setSaving(true);
         try {
-            await adminStreakFreezeApi.create({ day, quantity, reason: reason.trim() });
+            await adminStreakFreezeApi.create({
+                day,
+                quantity,
+                reason: reason.trim(),
+                ...(target === 'user' && pickedUser ? { username: pickedUser.label } : {}),
+            });
             toast.success(t('streakFreezes.createSuccess'));
             setIsCreateOpen(false);
             refetch();
@@ -102,6 +119,7 @@ export default function AdminStreakFreezesPage() {
                     <TableHeader>
                         <TableRow>
                             <TableHead>{t('streakFreezes.colDay')}</TableHead>
+                            <TableHead>{t('streakFreezes.colUser')}</TableHead>
                             <TableHead>{t('streakFreezes.colQuantity')}</TableHead>
                             <TableHead>{t('streakFreezes.colReason')}</TableHead>
                             <TableHead>{t('streakFreezes.colCreated')}</TableHead>
@@ -111,17 +129,20 @@ export default function AdminStreakFreezesPage() {
                     <TableBody>
                         {isLoading ? (
                             <TableRow>
-                                <TableCell colSpan={5} className="text-center py-8">{t('common.loading')}</TableCell>
+                                <TableCell colSpan={6} className="text-center py-8">{t('common.loading')}</TableCell>
                             </TableRow>
                         ) : grants.length === 0 ? (
                             <TableRow>
-                                <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
+                                <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
                                     {t('streakFreezes.empty')}
                                 </TableCell>
                             </TableRow>
                         ) : grants.map((g) => (
                             <TableRow key={g.id}>
                                 <TableCell className="font-mono text-sm">{g.day}</TableCell>
+                                <TableCell>
+                                    {g.user ? (g.user.username || '#' + g.user.id) : t('streakFreezes.everyone')}
+                                </TableCell>
                                 <TableCell>❄ {g.quantity}</TableCell>
                                 <TableCell>{g.reason}</TableCell>
                                 <TableCell className="text-sm text-muted-foreground">
@@ -156,6 +177,44 @@ export default function AdminStreakFreezesPage() {
                             <Label htmlFor="freeze-day">{t('streakFreezes.dayLabel')}</Label>
                             <Input id="freeze-day" type="date" value={day} onChange={(e) => setDay(e.target.value)} />
                         </div>
+                        <fieldset className="space-y-2">
+                            <legend className="text-sm font-medium">{t('streakFreezes.targetLabel')}</legend>
+                            <div className="flex flex-wrap gap-x-6">
+                                <label className="flex min-h-10 items-center gap-2 text-sm sm:min-h-0">
+                                    <input
+                                        id="freeze-target-everyone"
+                                        type="radio"
+                                        name="freeze-target"
+                                        className="h-4 w-4 border-input accent-primary"
+                                        checked={target === 'everyone'}
+                                        onChange={() => setTarget('everyone')}
+                                    />
+                                    <span>{t('streakFreezes.targetEveryone')}</span>
+                                </label>
+                                <label className="flex min-h-10 items-center gap-2 text-sm sm:min-h-0">
+                                    <input
+                                        id="freeze-target-user"
+                                        type="radio"
+                                        name="freeze-target"
+                                        className="h-4 w-4 border-input accent-primary"
+                                        checked={target === 'user'}
+                                        onChange={() => setTarget('user')}
+                                    />
+                                    <span>{t('streakFreezes.targetUser')}</span>
+                                </label>
+                            </div>
+                            {target === 'user' && (
+                                <EntityPicker
+                                    id="freeze-user"
+                                    label={t('streakFreezes.userLabel')}
+                                    value={pickedUser ? [pickedUser.id] : []}
+                                    onChange={pickUser}
+                                    search={searchUsers}
+                                    queryKey="users"
+                                    single
+                                />
+                            )}
+                        </fieldset>
                         <div className="grid gap-2">
                             <Label htmlFor="freeze-quantity">{t('streakFreezes.quantityLabel')}</Label>
                             <Input
@@ -182,7 +241,11 @@ export default function AdminStreakFreezesPage() {
                         <Button variant="outline" onClick={() => setIsCreateOpen(false)}>
                             {t('common.cancel')}
                         </Button>
-                        <Button onClick={handleCreate} loading={saving} disabled={saving || !day || !reason.trim()}>
+                        <Button
+                            onClick={handleCreate}
+                            loading={saving}
+                            disabled={saving || !day || !reason.trim() || (target === 'user' && !pickedUser)}
+                        >
                             {t('common.create')}
                         </Button>
                     </DialogFooter>
