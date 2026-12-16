@@ -41,9 +41,12 @@ func mkProblem(t *testing.T, database *gorm.DB, public, orgPrivate bool, date ti
 	return p
 }
 
+var profileSeq uint
+
 func mkProfile(t *testing.T, database *gorm.DB, timezone string) models.Profile {
 	t.Helper()
-	p := models.Profile{UserID: 1, Timezone: timezone}
+	profileSeq++
+	p := models.Profile{UserID: profileSeq, Timezone: timezone}
 	require.NoError(t, database.Omit(clause.Associations).Create(&p).Error)
 	return p
 }
@@ -211,4 +214,29 @@ func TestRefresh_FreezeGrantFromDB(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, 4, res.Current, "the granted freezes cover 13 and 14")
 	require.Equal(t, `["2026-12-13","2026-12-14"]`, loadStreak(t, database, profile.ID).FrozenDays)
+}
+
+func TestRefresh_UserFreezeGrantOnlyForThatUser(t *testing.T) {
+	database := setupStreakDB(t)
+	a := mkProfile(t, database, "Asia/Ho_Chi_Minh")
+	b := mkProfile(t, database, "Asia/Ho_Chi_Minh")
+	loc, _ := time.LoadLocation("Asia/Ho_Chi_Minh")
+	at := func(d int) time.Time { return time.Date(2026, 12, d, 12, 0, 0, 0, loc) }
+	mkProblem(t, database, true, false, at(1)) // never solved, so no pause
+	for _, profile := range []models.Profile{a, b} {
+		for _, d := range []int{10, 11, 12, 15} {
+			p := mkProblem(t, database, true, false, at(1))
+			ac(t, database, profile.ID, p.ID, at(d))
+		}
+	}
+	require.NoError(t, database.Create(&models.StreakFreezeGrant{
+		Day: time.Date(2026, 12, 13, 0, 0, 0, 0, time.UTC), Quantity: 2, Reason: "judge bug", UserID: &a.ID,
+	}).Error)
+
+	resA, err := Refresh(database, a.ID, at(15))
+	require.NoError(t, err)
+	require.Equal(t, 4, resA.Current)
+	resB, err := Refresh(database, b.ID, at(15))
+	require.NoError(t, err)
+	require.Equal(t, 1, resB.Current, "another user's grant does not cover b")
 }

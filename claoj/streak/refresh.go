@@ -28,7 +28,7 @@ func Refresh(db *gorm.DB, profileID uint, now time.Time) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	grants, err := loadGrants(db)
+	grants, err := loadGrants(db, profileID)
 	if err != nil {
 		return Result{}, err
 	}
@@ -126,14 +126,17 @@ func (v *dateValue) parse(s string) error {
 	return fmt.Errorf("streak: cannot parse date %q", s)
 }
 
-// loadGrants sums streak_freeze_grant quantities per calendar day. The DATE is
-// a plain calendar day, so it is read in its own location, not the user's.
-func loadGrants(db *gorm.DB) (map[Day]int, error) {
+// loadGrants sums streak_freeze_grant quantities per calendar day for
+// profileID: site-wide grants (user_id NULL) plus grants targeting that user.
+// The DATE is a plain calendar day, so it is read in its own location, not the
+// user's.
+func loadGrants(db *gorm.DB, profileID uint) (map[Day]int, error) {
 	var rows []struct {
 		Day      dateValue
 		Quantity int
 	}
-	if err := db.Model(&models.StreakFreezeGrant{}).Select("day, quantity").Scan(&rows).Error; err != nil {
+	if err := db.Model(&models.StreakFreezeGrant{}).Select("day, quantity").
+		Where("user_id IS NULL OR user_id = ?", profileID).Scan(&rows).Error; err != nil {
 		return nil, err
 	}
 	grants := map[Day]int{}
