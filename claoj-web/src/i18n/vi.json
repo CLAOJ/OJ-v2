@@ -1834,6 +1834,7 @@
       "classes": "Lớp học",
       "organizationRequests": "Yêu cầu vào tổ chức",
       "commentLocks": "Khóa bình luận",
+      "streakFreezes": "Đóng băng chuỗi",
       "nameStylesNav": "Kiểu tên",
       "achievements": "Thành tựu"
     },
@@ -1930,6 +1931,28 @@
       "colTime": "Thời gian",
       "colReason": "Lý do",
       "empty": "Không có yêu cầu nào khớp bộ lọc."
+    },
+    "streakFreezes": {
+      "title": "Tặng đóng băng chuỗi",
+      "subtitle": "Mọi người dùng nhận số đóng băng vào đầu ngày, vượt giới hạn tự kiếm; ngày bỏ lỡ sẽ dùng chúng như đóng băng thường.",
+      "addButton": "Tặng đóng băng",
+      "colDay": "Ngày",
+      "colQuantity": "Số đóng băng",
+      "colReason": "Lý do",
+      "colCreated": "Tạo lúc",
+      "empty": "Chưa tặng đóng băng nào.",
+      "dayLabel": "Ngày",
+      "quantityLabel": "Số đóng băng mỗi người (1-10)",
+      "reasonLabel": "Lý do",
+      "reasonPlaceholder": "VD: judge lỗi ngày 14/12",
+      "createTitle": "Tặng đóng băng chuỗi cho mọi người dùng",
+      "createDesc": "Người có chuỗi bao gồm ngày này sẽ nhận đóng băng; chọn ngày đã qua để cứu chuỗi bị đứt do sự cố.",
+      "createSuccess": "Đã tặng đóng băng. Chuỗi đang được tính lại.",
+      "createError": "Không thể tặng đóng băng.",
+      "deleteTitle": "Xóa lượt tặng",
+      "deleteDesc": "Người dùng mất số đóng băng này và chuỗi được tính lại.",
+      "deleteSuccess": "Đã xóa lượt tặng.",
+      "deleteError": "Không thể xóa lượt tặng."
     },
     "commentLocks": {
       "title": "Khóa bình luận",

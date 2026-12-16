@@ -415,6 +415,10 @@ func NewRouter() *gin.Engine {
 			admin.GET("/admin/rating-decay", auth.RequireAnyPerm("judge.view_miscconfig", "judge.change_miscconfig"), v2.AdminRatingDecayGet)
 			admin.PUT("/admin/rating-decay", auth.RequirePerm("judge.change_miscconfig"), v2.AdminRatingDecayUpdate)
 			admin.PUT("/admin/name-styles", auth.RequirePerm("judge.change_miscconfig"), v2.AdminNameStylesUpdate)
+			// Streak freeze giveaways (streak_freeze_grant)
+			admin.GET("/admin/streak-freezes", auth.RequireAnyPerm("judge.view_miscconfig", "judge.change_miscconfig"), v2.AdminStreakFreezeList)
+			admin.POST("/admin/streak-freezes", auth.RequirePerm("judge.change_miscconfig"), v2.AdminStreakFreezeCreate)
+			admin.DELETE("/admin/streak-freeze/:id", auth.RequirePerm("judge.change_miscconfig"), v2.AdminStreakFreezeDelete)
 
 			// Audit Logs
 			admin.GET("/audit-logs", auth.RequireAnyPerm("admin.view_logentry"), v2.AdminAuditLogList)

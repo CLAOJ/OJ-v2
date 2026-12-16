@@ -598,6 +598,24 @@ export const adminCommentLockApi = {
         api.delete<{ message: string }>(`/admin/comment-lock/${id}`),
 };
 
+export interface AdminStreakFreeze {
+    id: number;
+    day: string;
+    quantity: number;
+    reason: string;
+    created_at: string;
+}
+
+export const adminStreakFreezeApi = {
+    list: () => api.get<{ data: AdminStreakFreeze[] }>('/admin/streak-freezes'),
+
+    create: (body: { day: string; quantity: number; reason: string }) =>
+        api.post<{ message: string; grant: AdminStreakFreeze }>('/admin/streak-freezes', body),
+
+    delete: (id: number) =>
+        api.delete<{ message: string }>(`/admin/streak-freeze/${id}`),
+};
+
 // ============================================================
 // ADMIN SUBMISSION API
 // ============================================================

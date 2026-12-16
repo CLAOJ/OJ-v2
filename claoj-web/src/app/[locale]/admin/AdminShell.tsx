@@ -44,6 +44,7 @@ import {
     Palette,
     Award,
     Zap,
+    Snowflake,
 } from 'lucide-react';
 
 type NavItem = { href: string; key: string; icon: LucideIcon; perm?: string };
@@ -76,6 +77,7 @@ const NAV_GROUPS: { key: string; items: NavItem[] }[] = [
             { href: '/admin/comments', key: 'comments', icon: MessageSquare },
             { href: '/admin/comment-locks', key: 'commentLocks', icon: Lock },
             { href: '/admin/achievements', key: 'achievements', icon: Award },
+            { href: '/admin/streak-freezes', key: 'streakFreezes', icon: Snowflake, perm: 'judge.change_miscconfig' },
         ],
     },
     {

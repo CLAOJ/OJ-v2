@@ -1834,6 +1834,7 @@
       "classes": "Classes",
       "organizationRequests": "Organization Requests",
       "commentLocks": "Comment Locks",
+      "streakFreezes": "Streak Freezes",
       "nameStylesNav": "Name styles",
       "achievements": "Achievements"
     },
@@ -1930,6 +1931,28 @@
       "colTime": "Time",
       "colReason": "Reason",
       "empty": "No requests match these filters."
+    },
+    "streakFreezes": {
+      "title": "Streak freeze giveaways",
+      "subtitle": "Every user gets the freezes at the start of the day, above the earned cap; missed days spend them like earned ones.",
+      "addButton": "Give freezes",
+      "colDay": "Day",
+      "colQuantity": "Freezes",
+      "colReason": "Reason",
+      "colCreated": "Created",
+      "empty": "No freeze has been given yet.",
+      "dayLabel": "Day",
+      "quantityLabel": "Freezes per user (1-10)",
+      "reasonLabel": "Reason",
+      "reasonPlaceholder": "e.g. judge outage on 12/14",
+      "createTitle": "Give streak freezes to every user",
+      "createDesc": "Users whose streak covers this day get the freezes; a past day can repair streaks broken by an outage.",
+      "createSuccess": "Freezes given. Streaks are recalculating.",
+      "createError": "Could not give the freezes.",
+      "deleteTitle": "Remove giveaway",
+      "deleteDesc": "Users lose these freezes and any streak they saved is recalculated.",
+      "deleteSuccess": "Giveaway removed.",
+      "deleteError": "Could not remove the giveaway."
     },
     "commentLocks": {
       "title": "Comment locks",
