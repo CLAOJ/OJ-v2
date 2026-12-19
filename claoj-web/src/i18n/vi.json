@@ -323,6 +323,10 @@
     "showPoints": "Hiện điểm",
     "hidePoints": "Ẩn điểm",
     "reveal": "Hiện",
+    "editorTheme": "Giao diện trình soạn code",
+    "editorThemeAuto": "Theo giao diện trang",
+    "editorThemesLight": "Sáng",
+    "editorThemesDark": "Tối",
     "acCount": "# AC",
     "license": "Giấy phép",
     "suggestions": "Bài tập đề xuất",
@@ -1615,7 +1619,8 @@
     "aceThemeAuto": "Theo giao diện trang",
     "siteThemeAuto": "Theo hệ thống",
     "siteThemeLight": "Sáng",
-    "siteThemeDark": "Tối"
+    "siteThemeDark": "Tối",
+    "themeLocalHint": "Hai giao diện được áp dụng ngay và chỉ lưu trên trình duyệt này."
   },
   "Restriction": {
     "banner": "{kind}: {reason} ({when})",

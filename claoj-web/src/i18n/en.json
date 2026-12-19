@@ -323,6 +323,10 @@
     "showPoints": "Show points",
     "hidePoints": "Hide points",
     "reveal": "Show",
+    "editorTheme": "Code editor theme",
+    "editorThemeAuto": "Follow site theme",
+    "editorThemesLight": "Light",
+    "editorThemesDark": "Dark",
     "acCount": "# AC",
     "license": "License",
     "suggestions": "Propose a problem",
@@ -1615,7 +1619,8 @@
     "aceThemeAuto": "Follow site theme",
     "siteThemeAuto": "Follow system default",
     "siteThemeLight": "Light",
-    "siteThemeDark": "Dark"
+    "siteThemeDark": "Dark",
+    "themeLocalHint": "The two themes apply right away and are saved in this browser only."
   },
   "Restriction": {
     "banner": "{kind}: {reason} ({when})",

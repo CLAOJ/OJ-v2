@@ -8,7 +8,8 @@
 // top of the keyboard.
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { useTheme } from 'next-themes';
+import { useEditorTheme } from '@/hooks/useEditorTheme';
+import { EDITOR_PALETTES } from '@/lib/editorThemes';
 import { useTranslations } from 'next-intl';
 import { ChevronLeft, ChevronRight, Undo2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -71,9 +72,14 @@ function useKeyboardInset(active: boolean) {
 
 export default function PhoneCodeEditor({ value, onChange, language = 'CPP17' }: PhoneCodeEditorProps) {
     const t = useTranslations('Problems.phoneEditor');
-    const { resolvedTheme } = useTheme();
-    const dark = resolvedTheme !== 'light';
-    const palette = COLORS[dark ? 'dark' : 'light'];
+    // The profile's editor theme, drawn from the same colours as Monaco's;
+    // "auto" keeps VS Code's colours for the site theme.
+    const { theme, dark } = useEditorTheme();
+    const named = theme === 'auto' ? null : EDITOR_PALETTES[theme];
+    const palette: Record<TokenKind, string> = named
+        ? { kw: `#${named.kw}`, ctl: `#${named.kw}`, ty: `#${named.ty}`, str: `#${named.str}`, num: `#${named.num}`, com: `#${named.com}`, pre: `#${named.kw}`, fn: `#${named.fn}` }
+        : COLORS[dark ? 'dark' : 'light'];
+    const surface: CSSProperties | undefined = named ? { background: `#${named.bg}`, color: `#${named.fg}` } : undefined;
     const ta = useRef<HTMLTextAreaElement>(null);
     const ownEdit = useRef(false);
     const [focused, setFocused] = useState(false);
@@ -174,7 +180,7 @@ export default function PhoneCodeEditor({ value, onChange, language = 'CPP17' }:
     const tail = value === '' || value.endsWith('\n') ? ' ' : '';
 
     return (
-        <div className={cn('relative h-full', dark ? 'bg-code-bg text-[#d4d4d4]' : 'bg-white text-[#1f1f1f]')}>
+        <div className={cn('relative h-full', dark ? 'bg-code-bg text-[#d4d4d4]' : 'bg-white text-[#1f1f1f]')} style={surface}>
             <div className="h-full overflow-auto overscroll-contain">
                 <div className="relative flex min-h-full w-max min-w-full">
                     <div
@@ -184,7 +190,7 @@ export default function PhoneCodeEditor({ value, onChange, language = 'CPP17' }:
                             TEXT_CLS,
                             dark ? 'bg-code-bg text-[#6e7681]' : 'bg-white text-[#9aa4ad]'
                         )}
-                        style={{ ...TEXT, padding: '12px 4px 12px 10px', minWidth: `${String(lineCount).length + 2}ch` }}
+                        style={{ ...TEXT, padding: '12px 4px 12px 10px', minWidth: `${String(lineCount).length + 2}ch`, ...(named && { background: `#${named.bg}`, color: `#${named.com}` }) }}
                     >
                         {Array.from({ length: lineCount }, (_, i) => i + 1).join('\n')}
                     </div>
@@ -214,7 +220,7 @@ export default function PhoneCodeEditor({ value, onChange, language = 'CPP17' }:
                                 TEXT_CLS,
                                 dark ? 'caret-white selection:bg-[#264f78]' : 'caret-black selection:bg-[#add6ff]'
                             )}
-                            style={{ ...TEXT, WebkitTextFillColor: 'transparent' }}
+                            style={{ ...TEXT, WebkitTextFillColor: 'transparent', ...(named && { caretColor: `#${named.fg}` }) }}
                         />
                     </div>
                 </div>

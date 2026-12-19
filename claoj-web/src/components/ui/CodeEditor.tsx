@@ -1,10 +1,19 @@
 'use client';
 
-import Editor from '@monaco-editor/react';
-import { useTheme } from 'next-themes';
+import Editor, { type Monaco } from '@monaco-editor/react';
+import { useEditorTheme } from '@/hooks/useEditorTheme';
+import { EDITOR_PALETTES, monacoThemeData, monacoThemeName } from '@/lib/editorThemes';
 import { resolveLanguage } from '@/lib/codeLanguage';
 import { TOUCH_QUERY, useMediaQuery } from '@/hooks/useMediaQuery';
 import PhoneCodeEditor from '@/components/ui/PhoneCodeEditor';
+
+// Monaco has one theme registry per page; registering the same names again on
+// the next editor's mount just overwrites them.
+function defineThemes(monaco: Monaco) {
+    for (const [key, pal] of Object.entries(EDITOR_PALETTES)) {
+        monaco.editor.defineTheme(monacoThemeName(key), monacoThemeData(pal));
+    }
+}
 
 interface CodeEditorProps {
     value: string;
@@ -13,10 +22,8 @@ interface CodeEditorProps {
 }
 
 export default function CodeEditor({ value, onChange, language = 'cpp' }: CodeEditorProps) {
-    // Use `resolvedTheme`, not `theme`: on first load with defaultTheme="system"
-    // `theme` is "system", which would leave the editor on the light Monaco theme
-    // over a dark page until the user toggles.
-    const { resolvedTheme } = useTheme();
+    // The profile's editor theme; "auto" follows the site theme.
+    const { theme, dark } = useEditorTheme();
     const resolved = resolveLanguage(language);
     // Monaco does not support mobile browsers: on a touch screen it drops and
     // doubles what the phone keyboard types. Touch screens get a textarea-based
@@ -33,7 +40,8 @@ export default function CodeEditor({ value, onChange, language = 'cpp' }: CodeEd
                 // Controlled `language`, not `defaultLanguage` (which only applies
                 // on mount); the prop is a DMOJ key like CPP17, so map it first.
                 language={resolved === 'text' ? 'plaintext' : resolved}
-                theme={resolvedTheme === 'dark' ? 'vs-dark' : 'light'}
+                beforeMount={defineThemes}
+                theme={theme === 'auto' ? (dark ? 'vs-dark' : 'light') : monacoThemeName(theme)}
                 value={value}
                 onChange={onChange}
                 options={{

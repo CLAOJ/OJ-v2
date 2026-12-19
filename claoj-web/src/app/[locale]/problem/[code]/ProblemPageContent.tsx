@@ -8,6 +8,7 @@ import api, { problemClarificationApi, problemPdfApi, problemSubmitApi } from '@
 import { ProblemDetail } from '@/types';
 import MathRenderer from '@/components/ui/MathRenderer';
 import CodeEditor from '@/components/ui/CodeEditor';
+import EditorThemeSelect from '@/components/ui/EditorThemeSelect';
 import { isStockSource, templateFor } from '@/lib/codeLanguage';
 import { Badge } from '@/components/ui/Badge';
 import { useTopicName } from '@/lib/topicName';
@@ -974,7 +975,8 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                     <div className="hidden lg:flex items-center justify-between gap-2 text-xs text-muted-foreground">
                         <span>{t('layout.languagesAllowed', { count: problem.languages.length })}</span>
                         {!isFileOnly && (
-                            <>
+                            <div className="flex items-center gap-3">
+                                <EditorThemeSelect />
                                 <button
                                     type="button"
                                     onClick={() => textFileInput.current?.click()}
@@ -985,7 +987,7 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                                     {isReadingFile ? <Loader2 size={14} className="animate-spin" /> : <FileText size={14} />}
                                     {t('loadFromFile')}
                                 </button>
-                            </>
+                            </div>
                         )}
                     </div>
 
