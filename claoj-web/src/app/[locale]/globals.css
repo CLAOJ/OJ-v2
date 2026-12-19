@@ -1,6 +1,12 @@
 @import "tailwindcss";
 @plugin "@tailwindcss/typography";
 
+/* Tailwind scans every project file for class names, Markdown included. The
+   UI review notes quote made-up arbitrary-value classes (a padding with
+   "left/right" inside env()), which become CSS that fails to parse and break
+   the build, so keep them out of the scan. */
+@source not "../../../.ui-design";
+
 /* Class-based dark mode. next-themes sets `class="dark"` / `class="light"` on
    <html> (see ThemeProvider). By default Tailwind v4's `dark:` variant follows
    the OS `prefers-color-scheme`, which does NOT track the in-app theme toggle —
