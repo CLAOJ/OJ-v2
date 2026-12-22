@@ -99,6 +99,9 @@ func RequiredMiddleware() gin.HandlerFunc {
 			c.Set("user_id", authUser.ID)
 			c.Set("username", authUser.Username)
 			c.Set("is_admin", authUser.IsSuperuser)
+			// A token request is not a browser session: handlers gate what an API
+			// token may do (a live-contest submit) on this flag.
+			c.Set("via_api_token", true)
 			touchLastAccess(authUser.ID)
 			c.Next()
 			return
@@ -156,6 +159,7 @@ func OptionalMiddleware() gin.HandlerFunc {
 					c.Set("user_id", authUser.ID)
 					c.Set("username", authUser.Username)
 					c.Set("is_admin", authUser.IsSuperuser)
+					c.Set("via_api_token", true)
 					touchLastAccess(authUser.ID)
 				}
 			}

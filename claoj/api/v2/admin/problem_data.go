@@ -29,6 +29,9 @@ type TestCaseItem struct {
 	IsPretest  bool   `json:"is_pretest"`
 	InputFile  string `json:"input_file"`
 	OutputFile string `json:"output_file"`
+	// BatchDependencies is the raw v1 column (e.g. "1,2"): the batches whose
+	// output this batch consumes. The web client only echoes it.
+	BatchDependencies string `json:"batch_dependencies"`
 }
 
 // AdminProblemData - GET /api/v2/admin/problem/:code/data
@@ -67,6 +70,7 @@ func AdminProblemData(c *gin.Context) {
 			IsPretest:  tc.IsPretest,
 			InputFile:  tc.InputFile,
 			OutputFile: tc.OutputFile,
+			BatchDependencies: tc.BatchDependencies,
 		}
 	}
 
