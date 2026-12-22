@@ -1054,3 +1054,61 @@ func jsonOf(payload map[string]any) []byte {
 	}
 	return data
 }
+
+// An AC case whose points are below its total is partial, and a submission with a
+// partial case is never a match for AC.
+func TestCheckSolutionsTreatsPartialPointsAsNotAC(t *testing.T) {
+	fixture := newFixture(t, solutionRows())
+	fixture.site.submissions = []fakeSubmission{
+		{status: "D", result: ptrString("AC"), finishOnPoll: 1, cases: []fakeCase{
+			{Number: 1, Status: "AC", Time: ptrFloat(0.01), Points: ptrFloat(0.5), Total: ptrFloat(1)},
+			{Number: 2, Status: "AC", Time: ptrFloat(0.01), Points: ptrFloat(1), Total: ptrFloat(1)},
+			{Number: 3, Status: "AC", Time: ptrFloat(0.01), Points: ptrFloat(1), Total: ptrFloat(1)},
+		}},
+	}
+	path := fixture.solution(t, "partial.go", "package main\n")
+
+	text, isError := fixture.run(t, "A", []solutionInput{{Path: path, Language: "GO", Expect: "AC"}})
+	require.False(t, isError)
+	assert.Contains(t, text, "AC with partial points 2.5/3")
+	assert.Contains(t, text, "does not match")
+	assert.NotContains(t, text, "— matches")
+	assert.NotContains(t, text, "Not caught by any test", "an AC with partial points is not a catch")
+	// The partial case is listed.
+	assert.Contains(t, text, "partial: 1 test")
+	assert.Contains(t, text, "0.5/1 points")
+}
+
+// Full points still match, and a total of 0 is not partial.
+func TestCheckSolutionsMatchesWhenEveryCaseIsFull(t *testing.T) {
+	fixture := newFixture(t, solutionRows())
+	fixture.site.submissions = []fakeSubmission{
+		{status: "D", result: ptrString("AC"), finishOnPoll: 1, cases: []fakeCase{
+			{Number: 1, Status: "AC", Time: ptrFloat(0.01), Points: ptrFloat(1), Total: ptrFloat(1)},
+			{Number: 2, Status: "AC", Time: ptrFloat(0.01), Points: ptrFloat(0), Total: ptrFloat(0)},
+		}},
+	}
+	path := fixture.solution(t, "full.go", "package main\n")
+
+	text, isError := fixture.run(t, "A", []solutionInput{{Path: path, Language: "GO", Expect: "AC"}})
+	require.False(t, isError)
+	assert.Contains(t, text, "AC — matches")
+	assert.NotContains(t, text, "partial")
+}
+
+// An AC with partial points is not a catch for another expected verdict either.
+func TestCheckSolutionsPartialACIsNotACatch(t *testing.T) {
+	fixture := newFixture(t, solutionRows())
+	fixture.site.submissions = []fakeSubmission{
+		{status: "D", result: ptrString("AC"), finishOnPoll: 1, cases: []fakeCase{
+			{Number: 1, Status: "AC", Time: ptrFloat(0.01), Points: ptrFloat(0.5), Total: ptrFloat(1)},
+			{Number: 2, Status: "WA", Time: ptrFloat(0.01), Points: ptrFloat(0), Total: ptrFloat(1), Feedback: "wrong"},
+		}},
+	}
+	path := fixture.solution(t, "mixed.go", "package main\n")
+
+	text, isError := fixture.run(t, "A", []solutionInput{{Path: path, Language: "GO", Expect: "WA"}})
+	require.False(t, isError)
+	assert.NotContains(t, text, "Not caught by any test")
+	assert.Contains(t, text, "AC with partial points 0.5/2")
+}

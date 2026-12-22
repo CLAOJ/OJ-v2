@@ -146,6 +146,10 @@ type solutionReport struct {
 	passed     []judgedTest
 	skipped    []judgedTest
 	failed     []judgedTest
+	partial    []judgedTest // AC cases scored below their total
+	partially  bool         // at least one of them is there
+	pointsSum  float64      // the points of every case, as the report says them
+	totalSum   float64      // the totals of every case
 	slowest    float64
 	timed      bool
 	emptyTests bool // CLAOJ judged it with no test cases
@@ -592,7 +596,16 @@ func (b *solutionReport) classify(plan *solutionPlan, detail submissionDetail) {
 			b.reason = fmt.Sprintf("CLAOJ reported the result %s, which is not one of %s", result, strings.Join(verdicts, " "))
 		}
 	case result == b.solution.expect:
-		b.matched = true
+		// An AC with a case scored below its total is not an AC, so it is not a
+		// match for a solution that expected AC.
+		b.matched = result != "AC" || !b.partially
+		if result == "AC" && b.partially {
+			b.reason = b.partialSummary()
+		}
+	case result == "AC" && b.partially:
+		// The AC caught nothing: a partial score is not the verdict that was
+		// expected, and it is not a clean AC either.
+		b.reason = b.partialSummary()
 	default:
 		b.uncaught = result == "AC" && b.solution.expect != "AC"
 		b.reason = b.mismatchReason()
@@ -604,6 +617,24 @@ func (b *solutionReport) classify(plan *solutionPlan, detail submissionDetail) {
 		b.outcome, b.matched, b.uncaught = outcomeNotJudged, false, false
 		b.reason = "CLAOJ judged it with no test cases, so AC proves nothing"
 	}
+}
+
+// partialSummary is the reason an AC with a partial score is not a match.
+func (b solutionReport) partialSummary() string {
+	return fmt.Sprintf("AC with partial points %s/%s", seconds(b.pointsSum), seconds(b.totalSum))
+}
+
+// partialTolerance keeps float points out of a false "partial": a value a billionth
+// below its total is the same value.
+const partialTolerance = 1e-9
+
+// isPartialPoints reports an AC case scored below its total, which is a partial
+// score. A total of 0 has nothing to be partial about.
+func isPartialPoints(points, total *float64) bool {
+	if points == nil || total == nil || *total <= 0 {
+		return false
+	}
+	return *points < *total-partialTolerance
 }
 
 // mismatchReason says why an expected verdict was not the one CLAOJ has.
@@ -620,6 +651,15 @@ func (b *solutionReport) collectTests(plan *solutionPlan, detail submissionDetai
 	for _, testCase := range detail.TestCases {
 		test := judgedTest{name: plan.namer.name(testCase.Case), status: testCase.Status,
 			points: testCase.Points, total: testCase.Total, feedback: testCase.Feedback}
+		if testCase.Points != nil {
+			b.pointsSum += *testCase.Points
+		}
+		if testCase.Total != nil {
+			b.totalSum += *testCase.Total
+		}
+		if testCase.Status == "AC" && isPartialPoints(testCase.Points, testCase.Total) {
+			b.partial, b.partially = append(b.partial, test), true
+		}
 		switch testCase.Status {
 		case "AC":
 			b.passed = append(b.passed, test)
@@ -794,6 +834,7 @@ func (b solutionReport) details(w *strings.Builder, plan *solutionPlan) {
 	if len(b.passed) > 0 {
 		fmt.Fprintf(w, "       passed: %d of %d tests\n", len(b.passed), total)
 	}
+	b.listTests(w, "partial", b.partial)
 	b.listTests(w, "failed", b.failed)
 	b.listTests(w, "skipped", b.skipped)
 	if line := b.slowestLine(plan); line != "" {
