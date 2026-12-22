@@ -55,8 +55,8 @@ The recipe is `gen.json` in a folder of programs:
 }
 ```
 
-Only `solution` and `subtasks` are required. `gen` is `gen.cpp` or `gen.py` in the recipe folder; its
-standard output is the input. For each test: make the input, validate it, run the solution for the
+Only `solution` and `subtasks` are required. The first word of `cmd` names any
+program in the recipe folder (`gen` is `gen.cpp` or `gen.py`); its standard output is the input. For each test: make the input, validate it, run the solution for the
 answer, and in subtasks with `"brute": true` run the slow solution and compare, with the testlib
 checker when one is given and token by token otherwise.
 

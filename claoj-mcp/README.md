@@ -27,6 +27,8 @@ do not, so for those the only protection is your client's own **ask** setting
 9. [What is blocked, and why](#9-what-is-blocked-and-why)
 10. [Limits, and things to know](#10-limits-and-things-to-know)
 11. [Running it from source](#11-running-it-from-source)
+12. [Generating tests](#12-generating-tests)
+13. [Importing from Polygon](#13-importing-from-polygon)
 
 ---
 
@@ -208,7 +210,7 @@ setting is the only guard for those two, and it matters most there.
 
 ## 4. What the tools are
 
-The server has seven tools:
+The server has nine tools:
 
 | Tool | What it does | Changes anything? |
 |---|---|---|
@@ -219,6 +221,8 @@ The server has seven tools:
 | `delete` | Runs one DELETE, in two steps with a confirmation code. | Yes |
 | `upload_tests` | Puts a problem's tests in place, with a preview and a backup. | Yes |
 | `check_solutions` | Submits your local solution files and compares the verdicts. | Yes |
+| `generate_tests` | Makes a test folder by running your own generator and solution **on your computer**. | Only new files in `CLAOJ_DIR` |
+| `import_polygon` | Turns a Codeforces Polygon package into tests and the calls that set the problem up. | Only new files in `CLAOJ_DIR` |
 
 Two habits that make this safe:
 
@@ -679,3 +683,120 @@ It reads the three settings from the environment and waits on `stdin`, so a clie
 starts it, not a person; `openapi.yaml` in this folder is the copy carried inside
 the binary, from
 [`docs/openapi/openapi.yaml`](../docs/openapi/openapi.yaml).
+
+## 12. Generating tests
+
+`generate_tests` makes a whole test folder from your programs, ready for
+`upload_tests`. Put the programs and a recipe called `gen.json` in one folder:
+
+```
+claoj-work/
+  sum/
+    gen.json
+    gen.py      # prints one input
+    val.py      # optional: exits with an error on a bad input
+    ok.py       # the right solution
+    slow.py     # optional: a slow solution that is surely right
+    hand1.in    # an input written by hand
+```
+
+```json
+{
+  "validator": "val.py",
+  "solution": "ok.py",
+  "brute": "slow.py",
+  "subtasks": [
+    { "points": 30, "brute": true, "tests": [
+      { "file": "hand1.in" },
+      { "cmd": "gen 10 {i}", "from": 1, "to": 5 } ] },
+    { "points": 70, "tests": [
+      { "cmd": "gen 1000000 {i}", "from": 1, "to": 10 } ] }
+  ]
+}
+```
+
+```python
+# gen.py: the numbers after "gen" in cmd are sys.argv[1], sys.argv[2], ...
+import random, sys
+limit, seed = int(sys.argv[1]), int(sys.argv[2])
+random.seed(seed)
+print(random.randint(1, limit), random.randint(1, limit))
+```
+
+```python
+# val.py
+import sys
+a, b = map(int, sys.stdin.read().split())
+assert 1 <= a <= 10**6 and 1 <= b <= 10**6
+```
+
+```python
+# ok.py
+a, b = map(int, input().split())
+print(a + b)
+```
+
+```python
+# slow.py
+a, b = map(int, input().split())
+for _ in range(b):
+    a += 1
+print(a)
+```
+
+with `3 4` in `hand1.in`. Then say:
+
+> *Generate the tests of the folder `sum` into `sum-tests`.*
+
+- **The first call runs nothing.** It lists the programs and the tests and gives
+  a confirmation code, which covers the contents of every program and file.
+  **The programs then run on your computer with your own access**, so confirm
+  only programs you trust.
+- For every test: the input is made or read, the validator checks it, and the
+  solution's output becomes the answer. In a subtask with `"brute": true` the
+  slow solution must agree, compared word by word, or with your testlib
+  `"checker"` (C++) when there is one.
+- `cmd` starts with the name of a program in the folder: `gen` is `gen.cpp` or
+  `gen.py`. You can have several, with any names. `{i}` counts from `from` to `to`.
+- `"time_limit_seconds"` (default 10, at most 60) is how long one program may run.
+- If anything fails, no folder is made. The message names the test, and its
+  input is kept in `<out>.failed.in`.
+- One call makes at most 2000 tests and 1 GiB.
+
+**What has to be installed.** Python programs need Python 3. C++ programs need
+`g++` or `clang++`: on Windows install MSYS2 or WinLibs, on macOS run
+`xcode-select --install`. If the compiler is somewhere unusual, set `CLAOJ_CXX`
+to its full path in the client's `env` block. C++ that includes `testlib.h` needs
+that file in the same folder.
+
+## 13. Importing from Polygon
+
+1. On Polygon open the problem → **Packages** → create one and wait until it is
+   ready. Take the **full** package (offered as *Windows* or *Linux*), not the
+   *Standard* one: a full package holds every test file, so nothing has to run.
+2. Put the zip in `CLAOJ_DIR` and say:
+
+   > *Import the Polygon package `sum-7.zip` into the folder `sum` as problem SUM.*
+
+3. You get a folder with `tests/` (ready for `upload_tests`), `package/` (the
+   unpacked zip) and `next-steps.md`: the exact calls that create a **hidden**
+   problem, set its checker, upload the tests and check its solutions. The import
+   itself sends nothing to CLAOJ.
+
+With a standard package the missing files are made with the package's own
+generators and main solution, after a confirmation code, as in section 12. **Those
+programs were written by whoever made the package.**
+
+What to know:
+
+- An all-or-nothing group (`complete-group`) becomes one subtask; a group with
+  points for each test becomes one subtask per test; a problem without points
+  becomes one subtask of 100.
+- Tests worth 0 points, usually the samples, are left out, and the answer says which.
+- **Dependencies between groups are not carried over.** CLAOJ's API cannot set
+  them, so every subtask is judged on its own.
+- Points must be whole numbers. Nothing is rounded: the import stops.
+- The assistant converts the LaTeX statement. Read it before you publish.
+- Interactive problems, and tests one script line makes several of, need the full package.
+- Solutions tagged with more than one possible verdict, and languages other than
+  C++ and Python 3, are listed for you to check by hand.
