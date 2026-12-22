@@ -11,6 +11,7 @@ var V2OwnedModels = []any{
 	&ContestRegistration{}, &JudgeRole{}, &ContestJudge{},
 	&UserRestriction{}, &UserRestrictionBaseline{},
 	&BurstFlag{},
+	&OAuthClient{}, &OAuthGrant{}, &OAuthToken{}, &OAuthKey{},
 }
 
 // MigrateV2Owned creates or updates the v2-owned tables.

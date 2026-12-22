@@ -61,6 +61,7 @@ Objects created (see `docs/schema-audit.md` §3 for the decision record):
 | `notification`, `notification_preference` | in-app notifications |
 | `totp_device`, `backup_code` | TOTP 2FA |
 | `oauth_user_link` | OAuth login linking |
+| `oauth_client`, `oauth_grant`, `oauth_token`, `oauth_key` | "Sign in with CLAOJ" (created by the API at startup) |
 | `moss_result` | MOSS plagiarism-check cache |
 | `plagiarism_result` | Compare50 code-copy check results |
 | `plagiarism_ai_reference` | AI submission detection reference solutions |
