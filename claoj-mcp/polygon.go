@@ -19,6 +19,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 const (
@@ -26,6 +28,9 @@ const (
 	policyEachTest      = "each-test"
 	// noPointsTotal is what a problem without any points is worth.
 	noPointsTotal = 100
+	// maxEntryName (bytes) and maxEntryDepth (folders) limit one path in the zip.
+	maxEntryName  = 1024
+	maxEntryDepth = 32
 	// needFullPackage ends every error about a file the package leaves out.
 	needFullPackage = "download the full package from Polygon, which holds every test file"
 )
@@ -148,11 +153,20 @@ var deviceNameRe = regexp.MustCompile(`(?i)^(con|prn|aux|nul|conin\$|conout\$|(c
 // could be written outside the folder on any system.
 func entryName(raw string) (string, error) {
 	name := strings.TrimSuffix(strings.ReplaceAll(raw, `\`, "/"), "/")
-	for _, part := range strings.Split(name, "/") {
+	// Names are shown in the preview the user approves, so none may hold a line
+	// break or a character that hides or reorders text.
+	if strings.ContainsFunc(name, func(r rune) bool { return !unicode.IsPrint(r) || r == utf8.RuneError }) {
+		return "", errors.New("the name holds a character that cannot be printed")
+	}
+	parts := strings.Split(name, "/")
+	if len(name) > maxEntryName || len(parts) > maxEntryDepth {
+		return "", errors.New("the path is too long or too deep")
+	}
+	for _, part := range parts {
 		switch {
 		case part == "" || part == "." || part == "..":
 			return "", errors.New("the path is absolute or leaves the package")
-		case strings.ContainsAny(part, ":\x00"):
+		case strings.Contains(part, ":"):
 			return "", errors.New("the path names a drive or a stream")
 		case strings.HasSuffix(part, ".") || strings.HasSuffix(part, " "):
 			return "", errors.New("a name ends in a dot or a space, which Windows drops")

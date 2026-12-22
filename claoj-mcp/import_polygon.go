@@ -179,7 +179,7 @@ func (app *App) nextSteps(code, out string, pkg *PolygonPackage, recipe Recipe, 
 		for _, st := range pkg.Statements {
 			files = append(files, inPackage(st.Path))
 		}
-		statement = "Replace the description with the statement, converted from LaTeX and reviewed by the user: " + strings.Join(files, ", ") + "."
+		statement = "Replace the description with the statement, converted from LaTeX and reviewed by the user: " + quoted(files) + "."
 	}
 	create := map[string]any{"action": "adminProblemCreate", "body": map[string]any{
 		"code": code, "name": pkg.name(code), "description": "TODO: the statement", "points": 1,

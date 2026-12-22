@@ -17,6 +17,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -199,7 +200,7 @@ func programList(r Recipe) string {
 	var answer strings.Builder
 	line := func(role, path string) {
 		if path != "" {
-			fmt.Fprintf(&answer, "  %-9s %s\n", role, filepath.Base(path))
+			fmt.Fprintf(&answer, "  %-9s %s\n", role, shownName(filepath.Base(path)))
 		}
 	}
 	line("validator", r.ValidatorPath)
@@ -220,6 +221,16 @@ func programList(r Recipe) string {
 		line("generator", path)
 	}
 	return answer.String()
+}
+
+var plainNameRe = regexp.MustCompile(`^[\pL\pN_.+-]+$`)
+
+// shownName quotes a file name that could be read as more than one name.
+func shownName(name string) string {
+	if plainNameRe.MatchString(name) {
+		return name
+	}
+	return strconv.Quote(short(name))
 }
 
 // testList lists the tests of every subtask.

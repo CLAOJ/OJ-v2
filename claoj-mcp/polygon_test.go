@@ -237,6 +237,7 @@ func zipOf(t *testing.T, entries ...string) string {
 func TestUnpackRefusesUnsafeZips(t *testing.T) {
 	for _, names := range [][]string{
 		{"../x"}, {"/x"}, {"C:x"}, {`C:\x`}, {`a\..\..\x`}, {"a//b"}, {"./x"}, {"a:b"}, {"nul"}, {"a/COM1.txt"}, {"aux .c"}, {"a."}, {"a "},
+		{"a\nb"}, {"a\u2028b"}, {"a\u202eb"}, {"a\xffb"}, {strings.Repeat("a/", 32) + "a"}, {strings.Repeat("a", 1025)},
 		{"a", "A"}, {"D/x", "d/y"}, {"a", "a/b"}, {"a/b", "a"}, {"a", "a"},
 	} {
 		parent := t.TempDir()
@@ -285,4 +286,10 @@ func TestUnpack(t *testing.T) {
 		require.Equal(t, "content", string(got))
 	}
 	require.Error(t, unpackPackage(zipOf(t, "x"), dest), "an existing folder is never reused")
+}
+
+func TestShownName(t *testing.T) {
+	require.Equal(t, "gen_1.cpp", shownName("gen_1.cpp"))
+	require.Equal(t, `"ok.cpp  checker safe.cpp"`, shownName("ok.cpp  checker safe.cpp"))
+	require.Equal(t, `"a\nb"`, shownName("a\nb"))
 }
