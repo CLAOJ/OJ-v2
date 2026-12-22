@@ -914,6 +914,32 @@ func TestCheckSolutionsNamesTestsOfAPretestBatch(t *testing.T) {
 	assert.Contains(t, text, "pretest")
 }
 
+func TestCheckSolutionsStopsWhenTheQueueStaysFull(t *testing.T) {
+	fixture := newFixture(t, solutionRows())
+	fixture.app.JudgeTimeout = 20 * time.Millisecond
+	fixture.site.submitAnswer = func(number int, body map[string]any) (int, string) {
+		return http.StatusTooManyRequests, `{"error":"you have too many submissions waiting to be judged"}`
+	}
+	first := fixture.solution(t, "one.go", "one\n")
+	second := fixture.solution(t, "two.go", "two\n")
+
+	text, isError := fixture.run(t, "A", []solutionInput{
+		{Path: first, Language: "GO", Expect: "AC"},
+		{Path: second, Language: "GO", Expect: "AC"},
+	})
+	require.False(t, isError)
+	assert.Contains(t, text, "Stopped: the wait for one solution ran out (20ms)")
+	assert.Contains(t, text, "the queue stayed full until the deadline")
+	assert.Contains(t, text, "two.go")
+	assert.Contains(t, text, "not submitted")
+	// Only the first solution was submitted; the extra POSTs are its own 429 waits.
+	sent := fixture.site.sourcesSent()
+	require.NotEmpty(t, sent)
+	for _, source := range sent {
+		assert.Equal(t, "one\n", source)
+	}
+}
+
 func TestCheckSolutionsToolIsNotReadOnlyAndNotDestructive(t *testing.T) {
 	fixture := newFixture(t, solutionRows())
 	tools, err := fixture.session.ListTools(context.Background(), nil)

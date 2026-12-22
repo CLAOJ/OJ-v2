@@ -524,7 +524,7 @@ func (app *App) judgeSolution(ctx context.Context, plan *solutionPlan, sol solut
 		case answer.unclear:
 			report.outcome, report.reason = outcomeUnclear, answer.reason
 		case answer.timedOut:
-			report.outcome, report.reason = outcomeRefused, answer.reason
+			report.outcome, report.reason, report.halt = outcomeRefused, answer.reason, "timeout"
 		default:
 			report.outcome, report.reason = outcomeRefused, answer.reason
 			if answer.stopped {
