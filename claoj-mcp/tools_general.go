@@ -66,7 +66,7 @@ type App struct {
 	Confirm *Confirmer
 }
 
-// NewServer builds the MCP server with the five general tools. A middleware on
+// NewServer builds the MCP server with the six tools. A middleware on
 // every result keeps the API token out of the answers, including the SDK's own
 // error text.
 func NewServer(app *App) *mcp.Server {
@@ -110,6 +110,13 @@ func NewServer(app *App) *mcp.Server {
 		Description: "Run one DELETE action in two steps. The first call sends no DELETE: it shows what the API has at that path, when it has a GET there, and returns a one-time confirm code. Calling again with that code sends one DELETE. The code covers this exact request and lasts 10 minutes.",
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: boolPtr(true)},
 	}, app.delete)
+
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        toolUploadTests,
+		Title:       "Upload test data",
+		Description: "Replace or append a problem's test data in two steps. The first call sends nothing: it shows the tests CLAOJ has and the tests in the folder (subtasks, cases and points), whether the problem is public and what would be lost, and returns a one-time confirm code. Calling again with that code backs the tests up to claoj-backups/ and uploads them, subtask by subtask, then reads the result back. mode is replace or append and has no default. The code covers the test files' contents and lasts 10 minutes.",
+		Annotations: &mcp.ToolAnnotations{DestructiveHint: boolPtr(true)},
+	}, app.uploadTests)
 
 	return server
 }

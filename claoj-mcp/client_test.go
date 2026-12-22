@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -66,8 +67,10 @@ func TestClientRetriesGETOn502(t *testing.T) {
 }
 
 func TestClientPostsOnceOnGatewayErrors(t *testing.T) {
-	for _, status := range []int{http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout} {
-		t.Run(http.StatusText(status), func(t *testing.T) {
+	// 520 to 524 are Cloudflare's own timeouts, so a write answered with one
+	// may have gone through just like one answered 502 to 504.
+	for _, status := range []int{http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout, 520, 521, 524} {
+		t.Run(strconv.Itoa(status), func(t *testing.T) {
 			calls := 0
 			client := startServer(t, func(w http.ResponseWriter, r *http.Request) {
 				calls++
@@ -77,12 +80,30 @@ func TestClientPostsOnceOnGatewayErrors(t *testing.T) {
 			_, err := client.JSON(context.Background(), http.MethodPost, "/api/problem/A/data", nil, nil)
 			require.Error(t, err)
 			require.Contains(t, err.Error(), "may have gone through")
+			require.True(t, mayHaveApplied(err), "the write may have gone through")
 			var apiErr *APIError
 			require.ErrorAs(t, err, &apiErr)
 			require.Equal(t, status, apiErr.Status)
 			require.Equal(t, 1, calls)
 		})
 	}
+}
+
+func TestClientRetriesGETOnCloudflareTimeout(t *testing.T) {
+	calls := 0
+	client := startServer(t, func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		if calls == 1 {
+			w.WriteHeader(522)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+		w.Write([]byte(`{}`))
+	})
+	resp, err := client.JSON(context.Background(), http.MethodGet, "/api/problem/A", nil, nil)
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, resp.Status)
+	require.Equal(t, 2, calls, "a read is retried on a Cloudflare timeout")
 }
 
 func TestClientDroppedWriteMayHaveGoneThrough(t *testing.T) {

@@ -146,12 +146,12 @@ func (f *fakeCLAOJ) bodiesSent() []string {
 }
 
 // connectTools puts a server over a fake CLAOJ and returns a connected session.
-func connectTools(t *testing.T, description []byte, fake *fakeCLAOJ) (*mcp.ClientSession, *App) {
+func connectTools(t *testing.T, description []byte, api http.Handler) (*mcp.ClientSession, *App) {
 	t.Helper()
-	api := httptest.NewServer(fake.handler())
-	t.Cleanup(api.Close)
+	fakeAPI := httptest.NewServer(api)
+	t.Cleanup(fakeAPI.Close)
 
-	cfg := Config{Token: testToken, BaseURL: api.URL, Dir: t.TempDir()}
+	cfg := Config{Token: testToken, BaseURL: fakeAPI.URL, Dir: t.TempDir()}
 	catalog, err := LoadCatalog(description)
 	require.NoError(t, err)
 	files, err := NewSandbox(cfg.Dir)
@@ -194,7 +194,7 @@ func confirmCode(t *testing.T, text string) string {
 }
 
 func TestToolList(t *testing.T) {
-	session, _ := connectTools(t, []byte(testDescription), &fakeCLAOJ{})
+	session, _ := connectTools(t, []byte(testDescription), (&fakeCLAOJ{}).handler())
 
 	tools, err := session.ListTools(context.Background(), nil)
 	require.NoError(t, err)
@@ -204,15 +204,17 @@ func TestToolList(t *testing.T) {
 		byName[tool.Name] = tool
 		names = append(names, tool.Name)
 	}
-	assert.ElementsMatch(t, []string{"change", "delete", "describe_action", "find_actions", "read"}, names)
+	assert.ElementsMatch(t, []string{"change", "delete", "describe_action", "find_actions", "read", toolUploadTests}, names)
 
 	for _, name := range []string{toolRead, toolFindActions, toolDescribeAction} {
 		require.NotNil(t, byName[name].Annotations, name)
 		assert.True(t, byName[name].Annotations.ReadOnlyHint, "%s is read-only", name)
 	}
-	require.NotNil(t, byName[toolDelete].Annotations)
-	require.NotNil(t, byName[toolDelete].Annotations.DestructiveHint)
-	assert.True(t, *byName[toolDelete].Annotations.DestructiveHint)
+	for _, name := range []string{toolDelete, toolUploadTests} {
+		require.NotNil(t, byName[name].Annotations, name)
+		require.NotNil(t, byName[name].Annotations.DestructiveHint, name)
+		assert.True(t, *byName[name].Annotations.DestructiveHint, "%s is destructive", name)
+	}
 	require.NotNil(t, byName[toolChange].Annotations)
 	assert.False(t, byName[toolChange].Annotations.ReadOnlyHint)
 
@@ -221,7 +223,7 @@ func TestToolList(t *testing.T) {
 
 func TestReadRefusesWrites(t *testing.T) {
 	fake := &fakeCLAOJ{}
-	session, _ := connectTools(t, []byte(testDescription), fake)
+	session, _ := connectTools(t, []byte(testDescription), fake.handler())
 
 	text, isError := call(t, session, toolRead, map[string]any{"action": "adminProblemUpdate"})
 	assert.True(t, isError)
@@ -232,7 +234,7 @@ func TestReadRefusesWrites(t *testing.T) {
 
 func TestChangeRefusesReadsAndDeletes(t *testing.T) {
 	fake := &fakeCLAOJ{}
-	session, _ := connectTools(t, []byte(testDescription), fake)
+	session, _ := connectTools(t, []byte(testDescription), fake.handler())
 
 	for _, action := range []string{"adminProblem", "adminProblemGroupDelete"} {
 		text, isError := call(t, session, toolChange, map[string]any{"action": action})
@@ -244,7 +246,7 @@ func TestChangeRefusesReadsAndDeletes(t *testing.T) {
 
 func TestDeleteRefusesOthers(t *testing.T) {
 	fake := &fakeCLAOJ{}
-	session, _ := connectTools(t, []byte(testDescription), fake)
+	session, _ := connectTools(t, []byte(testDescription), fake.handler())
 
 	for _, action := range []string{"adminProblem", "adminProblemUpdate"} {
 		text, isError := call(t, session, toolDelete, map[string]any{"action": action})
@@ -275,7 +277,7 @@ func TestEveryActionHasOneTool(t *testing.T) {
 
 func TestRawTestUploadRefused(t *testing.T) {
 	fake := &fakeCLAOJ{}
-	session, _ := connectTools(t, []byte(testDescription), fake)
+	session, _ := connectTools(t, []byte(testDescription), fake.handler())
 
 	for _, arguments := range []map[string]any{
 		{"action": actionDataChunk, "path_params": map[string]string{"code": "A"}},
@@ -299,7 +301,7 @@ func TestRawTestUploadRefused(t *testing.T) {
 
 func TestChangeBlockedField(t *testing.T) {
 	fake := &fakeCLAOJ{}
-	session, _ := connectTools(t, []byte(testDescription), fake)
+	session, _ := connectTools(t, []byte(testDescription), fake.handler())
 	user := func(arguments map[string]any) map[string]any {
 		arguments["action"] = "adminUserUpdate"
 		arguments["path_params"] = map[string]string{"id": "7"}
@@ -329,7 +331,7 @@ func TestDeleteTwoSteps(t *testing.T) {
 	fake := &fakeCLAOJ{answer: func(req *http.Request, number int) (int, string, string) {
 		return http.StatusOK, "application/json", `{"id":7,"name":"group"}`
 	}}
-	session, _ := connectTools(t, []byte(testDescription), fake)
+	session, _ := connectTools(t, []byte(testDescription), fake.handler())
 	remove := map[string]any{"action": "adminProblemGroupDelete", "path_params": map[string]string{"id": "7"}}
 
 	preview, isError := call(t, session, toolDelete, remove)
@@ -363,7 +365,7 @@ func TestDeleteWithoutPreview(t *testing.T) {
 		}
 		return http.StatusOK, "application/json", `{"ok":true}`
 	}}
-	session, _ := connectTools(t, []byte(testDescription), fake)
+	session, _ := connectTools(t, []byte(testDescription), fake.handler())
 
 	// No GET action on this path at all.
 	preview, isError := call(t, session, toolDelete, map[string]any{"action": "contestDelete", "path_params": map[string]string{"id": "3"}})
@@ -394,7 +396,7 @@ func TestReadLargeResponse(t *testing.T) {
 	fake := &fakeCLAOJ{answer: func(req *http.Request, number int) (int, string, string) {
 		return http.StatusOK, "text/plain; charset=utf-8", big
 	}}
-	session, app := connectTools(t, []byte(testDescription), fake)
+	session, app := connectTools(t, []byte(testDescription), fake.handler())
 	read := map[string]any{"action": "adminProblem", "path_params": map[string]string{"code": "A"}}
 
 	text, isError := call(t, session, toolRead, read)
@@ -434,7 +436,7 @@ func TestTokenNeverReturned(t *testing.T) {
 		}
 		return http.StatusBadRequest, "application/json", `{"error":"bad request from ` + testToken + `"}`
 	}}
-	session, _ := connectTools(t, []byte(testDescription), fake)
+	session, _ := connectTools(t, []byte(testDescription), fake.handler())
 	remove := map[string]any{"action": "adminProblemGroupDelete", "path_params": map[string]string{"id": "7"}}
 
 	calls := []struct {
@@ -465,7 +467,7 @@ func TestTokenNeverReturned(t *testing.T) {
 
 func TestQueryValues(t *testing.T) {
 	fake := &fakeCLAOJ{}
-	session, _ := connectTools(t, []byte(testDescription), fake)
+	session, _ := connectTools(t, []byte(testDescription), fake.handler())
 	list := map[string]any{"action": "adminSubmissionList"}
 
 	missing, isError := call(t, session, toolRead, list)
@@ -489,7 +491,7 @@ func TestQueryValues(t *testing.T) {
 
 func TestFilesStayInsideSandbox(t *testing.T) {
 	fake := &fakeCLAOJ{}
-	session, app := connectTools(t, []byte(testDescription), fake)
+	session, app := connectTools(t, []byte(testDescription), fake.handler())
 	require.NoError(t, os.WriteFile(filepath.Join(app.Cfg.Dir, "checker.cpp"), []byte("int main(){}"), 0o644))
 	require.NoError(t, os.MkdirAll(filepath.Join(app.Cfg.Dir, "deep"), 0o755))
 
@@ -518,7 +520,7 @@ func TestFilesStayInsideSandbox(t *testing.T) {
 
 func TestUploadFileAboveTheSizeLimit(t *testing.T) {
 	fake := &fakeCLAOJ{}
-	session, app := connectTools(t, []byte(testDescription), fake)
+	session, app := connectTools(t, []byte(testDescription), fake.handler())
 	require.NoError(t, os.MkdirAll(filepath.Join(app.Cfg.Dir, "big"), 0o755))
 	huge := filepath.Join(app.Cfg.Dir, "big", "huge.zip")
 	require.NoError(t, writeFileOfSize(huge, maxUploadBytes+1))
@@ -548,7 +550,7 @@ func writeFileOfSize(path string, n int64) error {
 
 func TestDescribeActionListsTheToolAndTheSchema(t *testing.T) {
 	fake := &fakeCLAOJ{}
-	session, _ := connectTools(t, []byte(testDescription), fake)
+	session, _ := connectTools(t, []byte(testDescription), fake.handler())
 
 	text, isError := call(t, session, toolDescribeAction, map[string]any{"action": "adminProblemUpdate"})
 	require.False(t, isError, text)
@@ -589,7 +591,7 @@ func TestDeletePreviewKeepsTheCode(t *testing.T) {
 		}
 		return http.StatusOK, "application/json", `{"deleted":true}`
 	}}
-	session, _ := connectTools(t, []byte(testDescription), fake)
+	session, _ := connectTools(t, []byte(testDescription), fake.handler())
 	remove := map[string]any{"action": "adminProblemGroupDelete", "path_params": map[string]string{"id": "7"}}
 
 	preview, isError := call(t, session, toolDelete, remove)
@@ -612,7 +614,7 @@ func TestReadRefusesAnswersThatAreNotText(t *testing.T) {
 		}
 		return http.StatusOK, "text/plain; charset=utf-8", string(binary)
 	}}
-	session, _ := connectTools(t, []byte(testDescription), fake)
+	session, _ := connectTools(t, []byte(testDescription), fake.handler())
 
 	textual, isError := call(t, session, toolRead, map[string]any{"action": "adminProblem", "path_params": map[string]string{"code": "A"}})
 	assert.True(t, isError, "0xff 0xfe is not valid UTF-8")
@@ -645,7 +647,7 @@ func TestTokenIsRedactedBeforeTheCut(t *testing.T) {
 	fake := &fakeCLAOJ{answer: func(req *http.Request, number int) (int, string, string) {
 		return http.StatusOK, "text/plain", strings.Repeat(testToken, 8000+40*number)
 	}}
-	session, _ := connectTools(t, []byte(testDescription), fake)
+	session, _ := connectTools(t, []byte(testDescription), fake.handler())
 
 	straddled := 0
 	for range 26 {
@@ -668,7 +670,7 @@ func TestTokenIsRedactedBeforeTheCut(t *testing.T) {
 
 func TestChangeRefusesBodyWithMultipart(t *testing.T) {
 	fake := &fakeCLAOJ{}
-	session, _ := connectTools(t, []byte(testDescription), fake)
+	session, _ := connectTools(t, []byte(testDescription), fake.handler())
 	edit := map[string]any{"action": "adminProblemUpdate", "path_params": map[string]string{"code": "A"}}
 
 	withForm, isError := call(t, session, toolChange, arguments(edit, map[string]any{
@@ -688,7 +690,7 @@ func TestChangeRefusesBodyWithMultipart(t *testing.T) {
 
 func TestFindActionsReportsMatchesAndShown(t *testing.T) {
 	fake := &fakeCLAOJ{}
-	session, app := connectTools(t, bundledSpec, fake)
+	session, app := connectTools(t, bundledSpec, fake.handler())
 	query := "problem"
 	matches := len(app.Catalog.Search(query, 0))
 	require.Greater(t, matches, maxFindLimit)
@@ -699,7 +701,7 @@ func TestFindActionsReportsMatchesAndShown(t *testing.T) {
 	assert.Contains(t, text, "showing the first 3")
 	assert.Equal(t, 3, listingLines(text))
 
-	smallSession, smallApp := connectTools(t, []byte(testDescription), &fakeCLAOJ{})
+	smallSession, smallApp := connectTools(t, []byte(testDescription), (&fakeCLAOJ{}).handler())
 	all, isError := call(t, smallSession, toolFindActions, map[string]any{"query": "problem"})
 	require.False(t, isError, all)
 	total := len(smallApp.Catalog.Search("problem", 0))
@@ -725,7 +727,7 @@ func TestChangeReportsBytesLeftOut(t *testing.T) {
 	fake := &fakeCLAOJ{answer: func(req *http.Request, number int) (int, string, string) {
 		return http.StatusOK, "application/zip", string(binary)
 	}}
-	session, _ := connectTools(t, []byte(testDescription), fake)
+	session, _ := connectTools(t, []byte(testDescription), fake.handler())
 
 	text, isError := call(t, session, toolChange, map[string]any{
 		"action":      actionDataUpload,

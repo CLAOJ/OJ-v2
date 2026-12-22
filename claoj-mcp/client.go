@@ -168,15 +168,18 @@ func (c *Client) Download(ctx context.Context, path, dest string) (int64, error)
 		}
 		lastErr = err
 		var apiErr *APIError
-		if errors.As(err, &apiErr) && !retryableStatus(apiErr.Status) {
+		if errors.As(err, &apiErr) && !uncertainStatus(apiErr.Status) {
 			return 0, err
 		}
 	}
 	return 0, lastErr
 }
 
-func retryableStatus(status int) bool {
-	return status == http.StatusBadGateway || status == http.StatusServiceUnavailable || status == http.StatusGatewayTimeout
+// uncertainStatus reports a server answer whose request may have been carried out:
+// the connection died before the answer, or a proxy timed out waiting for it. 520
+// to 524 are Cloudflare's own timeouts, so they mean the same as 502 to 504.
+func uncertainStatus(status int) bool {
+	return (status >= 502 && status <= 504) || (status >= 520 && status <= 524)
 }
 
 func isRedirect(status int) bool {
@@ -210,6 +213,26 @@ func waitBetweenAttempts(ctx context.Context) error {
 	}
 }
 
+// maybeApplied is a failed write that may have gone through: the answer never
+// arrived, or a proxy answered with a status that means the request reached the
+// server. Nothing is sent again on top of one.
+type maybeApplied struct {
+	detail string
+	err    error
+}
+
+func (e maybeApplied) Error() string        { return e.detail + ": " + e.err.Error() }
+func (e maybeApplied) Unwrap() error        { return e.err }
+func (e maybeApplied) mayHaveApplied() bool { return true }
+
+// mayHaveApplied reports whether a failed write may have gone through.
+func mayHaveApplied(err error) bool {
+	var unsure interface{ mayHaveApplied() bool }
+	return errors.As(err, &unsure)
+}
+
+// send runs one request. A write is sent once, because a failed write may have
+// gone through; GETs and HEADs are retried.
 func (c *Client) send(ctx context.Context, method, path string, query url.Values, makeBody func() (io.Reader, string), isRead bool) (*Response, error) {
 	attempts := 1
 	if isRead {
@@ -230,18 +253,18 @@ func (c *Client) send(ctx context.Context, method, path string, query url.Values
 			}
 			lastErr = err
 			if !isRead {
-				return nil, fmt.Errorf("%s %s may have gone through: %w", method, path, err)
+				return nil, maybeApplied{detail: fmt.Sprintf("%s %s may have gone through", method, path), err: err}
 			}
 			continue
 		}
-		if isRead && attempt < attempts && retryableStatus(resp.Status) {
+		if isRead && attempt < attempts && uncertainStatus(resp.Status) {
 			lastErr = &APIError{Status: resp.Status, Message: c.redact(apiErrorMessage(resp.Body))}
 			continue
 		}
 		if resp.Status >= 400 {
 			apiErr := &APIError{Status: resp.Status, Message: c.redact(apiErrorMessage(resp.Body))}
-			if !isRead && retryableStatus(resp.Status) {
-				return nil, fmt.Errorf("%s %s may have gone through: %w", method, path, apiErr)
+			if !isRead && uncertainStatus(resp.Status) {
+				return nil, maybeApplied{detail: fmt.Sprintf("%s %s may have gone through", method, path), err: apiErr}
 			}
 			return nil, apiErr
 		}
