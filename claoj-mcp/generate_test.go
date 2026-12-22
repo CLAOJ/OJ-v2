@@ -30,14 +30,15 @@ func requirePython(t *testing.T) {
 
 // --- the programs the tests run ---
 
-// genPy prints the number {i} stands for.
-// A Python program sees the command's own words from sys.argv[1] on, because
-// sys.argv[0] is the program itself: "gen 5 {i}" runs with three of them.
+// genPy prints the number it is given.
+// A Python program is run with the words of the command after the program's own
+// name: "gen 5 1" gives sys.argv[1] == "5" and sys.argv[2] == "1", because
+// sys.argv[0] is the program itself.
 
-const genPy = "import sys\nsys.stdout.buffer.write((str(int(sys.argv[-1])) + '\\n').encode())\n"
+const genPy = "import sys\nsys.stdout.buffer.write((str(int(sys.argv[1])) + '\\n').encode())\n"
 
 // genEcho prints its first argument, whatever it is.
-const genEcho = "import sys\nsys.stdout.buffer.write((sys.argv[-1] + '\\n').encode())\n"
+const genEcho = "import sys\nsys.stdout.buffer.write((sys.argv[1] + '\\n').encode())\n"
 
 // sumPy adds every number on standard input.
 const sumPy = "import sys\nnumbers = [int(word) for word in sys.stdin.buffer.read().decode().split()]\n" +
@@ -534,7 +535,7 @@ func TestGenerateUsesTheChecker(t *testing.T) {
 	f.recipe(t, "rec", map[string]any{
 		"solution": "sol.py", "brute": "brute.py", "checker": "check.cpp",
 		"subtasks": []any{map[string]any{"points": 10, "brute": true, "tests": []any{
-			map[string]any{"cmd": "gen 2 {i}", "from": 1, "to": 2},
+			map[string]any{"cmd": "gen {i}", "from": 1, "to": 2},
 		}}},
 	})
 
@@ -565,7 +566,7 @@ func TestGenerateStopsWhenTheCheckerCallsItWrong(t *testing.T) {
 	f.recipe(t, "rec", map[string]any{
 		"solution": "sol.py", "brute": "brute.py", "checker": "check.cpp",
 		"subtasks": []any{map[string]any{"points": 10, "brute": true, "tests": []any{
-			map[string]any{"cmd": "gen 2 {i}", "from": 1, "to": 1},
+			map[string]any{"cmd": "gen {i}", "from": 1, "to": 1},
 		}}},
 	})
 
@@ -715,12 +716,12 @@ func TestGenerateUsesSeveralGenerators(t *testing.T) {
 	f, _ := connectGenerate(t)
 
 	f.write(t, "rec/gen_small.py", genPy)
-	f.write(t, "rec/tree.py", "import sys\nsys.stdout.buffer.write((sys.argv[-1] + '\\n').encode())\n")
+	f.write(t, "rec/tree.py", "import sys\nsys.stdout.buffer.write((sys.argv[1] + '\\n').encode())\n")
 	f.write(t, "rec/sol.py", sumPy)
 	f.recipe(t, "rec", map[string]any{
 		"solution": "sol.py",
 		"subtasks": []any{map[string]any{"points": 10, "tests": []any{
-			map[string]any{"cmd": "gen_small 5 {i}", "from": 1, "to": 3},
+			map[string]any{"cmd": "gen_small {i}", "from": 1, "to": 3},
 			map[string]any{"cmd": "tree.py 7"},
 		}}},
 	})
@@ -1049,4 +1050,175 @@ func TestGenerateRemovesTheKeptInputAfterASuccess(t *testing.T) {
 	require.False(t, isError, done)
 	require.NoFileExists(t, filepath.Join(f.root, "tests"+failedInputSuffix))
 	require.Equal(t, "1\n", folderFiles(t, f.root, "tests")["01-01.in"])
+}
+
+// --- fix round 2 ---
+
+// echoPy writes back exactly what it was given, so an input need not be numbers.
+const echoPy = "import sys\nsys.stdout.buffer.write(sys.stdin.buffer.read())\n"
+
+// printArgsPy writes every argument it was given, one per line apart, with bars.
+const printArgsPy = "import sys\nsys.stdout.buffer.write(('|'.join(sys.argv[1:]) + '\\n').encode())\n"
+
+// printArgsCpp does the same in C++, and counts the arguments too.
+const printArgsCpp = "#include <iostream>\n" +
+	"int main(int argc, char** argv) {\n" +
+	"  std::cout << argc;\n" +
+	"  for (int i = 1; i < argc; i++) { std::cout << '|' << argv[i]; }\n" +
+	"  std::cout << \"\\n\";\n}\n"
+
+// TestGenerateRunsAGeneratorWithItsOwnArguments covers what a program really
+// receives: the words of the command after the program's name, and nothing else.
+func TestGenerateRunsAGeneratorWithItsOwnArguments(t *testing.T) {
+	requirePython(t)
+	f, _ := connectGenerate(t)
+
+	f.write(t, "rec/gen.py", printArgsPy)
+	f.write(t, "rec/sol.py", echoPy)
+	f.recipe(t, "rec", map[string]any{
+		"solution": "sol.py",
+		"subtasks": []any{map[string]any{"points": 10, "tests": []any{
+			map[string]any{"cmd": `gen 5 {i} "a b"`, "from": 1, "to": 1},
+		}}},
+	})
+
+	done, isError := f.run(t, map[string]any{"folder": "rec", "out": "tests"})
+	require.False(t, isError, done)
+	require.Equal(t, "5|1|a b\n", folderFiles(t, f.root, "tests")["01-01.in"],
+		"the program is not among the arguments, and the quoted argument is one")
+}
+
+// TestGenerateRunsACppGeneratorWithItsOwnArguments is the same run in C++, where
+// the arguments are read as ints and strings by position.
+func TestGenerateRunsACppGeneratorWithItsOwnArguments(t *testing.T) {
+	requireCpp(t)
+	requirePython(t)
+	f, _ := connectGenerate(t)
+
+	f.write(t, "rec/gen.cpp", printArgsCpp)
+	f.write(t, "rec/sol.py", echoPy)
+	f.recipe(t, "rec", map[string]any{
+		"solution": "sol.py",
+		"subtasks": []any{map[string]any{"points": 10, "tests": []any{
+			map[string]any{"cmd": `gen 5 {i} "a b"`, "from": 1, "to": 1},
+		}}},
+	})
+
+	done, isError := f.run(t, map[string]any{"folder": "rec", "out": "tests"})
+	require.False(t, isError, done)
+	require.Equal(t, "4|5|1|a b\n", folderFiles(t, f.root, "tests")["01-01.in"],
+		"argc counts the program, and argv[1] is the first word of the command")
+}
+
+// TestGenerateRunsAQuotedProgramName covers a program name that is one quoted
+// word, taken apart the same way everywhere.
+func TestGenerateRunsAQuotedProgramName(t *testing.T) {
+	requirePython(t)
+	f, _ := connectGenerate(t)
+
+	f.write(t, "rec/gen two.py", genPy)
+	f.write(t, "rec/sol.py", sumPy)
+	f.recipe(t, "rec", map[string]any{
+		"solution": "sol.py",
+		"subtasks": []any{map[string]any{"points": 10, "tests": []any{
+			map[string]any{"cmd": `"gen two" 5`},
+		}}},
+	})
+
+	done, isError := f.run(t, map[string]any{"folder": "rec", "out": "tests"})
+	require.False(t, isError, done)
+	require.Equal(t, "5\n", folderFiles(t, f.root, "tests")["01-01.in"])
+}
+
+// TestGenerateListsEachProgramOnce covers two command words that name the same
+// file: it is listed once in the preview.
+func TestGenerateListsEachProgramOnce(t *testing.T) {
+	requirePython(t)
+	f, _ := connectGenerate(t)
+
+	f.write(t, "rec/tree.py", "import sys\nsys.stdout.buffer.write((sys.argv[1] + '\\n').encode())\n")
+	f.write(t, "rec/sol.py", sumPy)
+	f.recipe(t, "rec", map[string]any{
+		"solution": "sol.py",
+		"subtasks": []any{map[string]any{"points": 10, "tests": []any{
+			map[string]any{"cmd": "tree 5"},
+			map[string]any{"cmd": "tree.py 7"},
+		}}},
+	})
+
+	preview := f.preview(t, map[string]any{"folder": "rec", "out": "tests"})
+	require.Equal(t, 1, strings.Count(preview, "generator tree.py"), "the same file is listed once")
+
+	done, isError := f.run(t, map[string]any{"folder": "rec", "out": "tests"})
+	require.False(t, isError, done)
+	files := folderFiles(t, f.root, "tests")
+	require.Equal(t, "5\n", files["01-01.in"])
+	require.Equal(t, "7\n", files["01-02.in"])
+}
+
+// TestGenerateRefusesARangeOfTheWholeType covers a range spanning every int64:
+// the count cannot overflow, so it is refused instead of expanding.
+func TestGenerateRefusesARangeOfTheWholeType(t *testing.T) {
+	requirePython(t)
+	f, _ := connectGenerate(t)
+
+	f.write(t, "rec/gen.py", genPy)
+	f.write(t, "rec/sol.py", sumPy)
+	f.recipe(t, "rec", map[string]any{
+		"solution": "sol.py",
+		"subtasks": []any{map[string]any{"points": 1, "tests": []any{
+			map[string]any{"cmd": "gen {i}", "from": -9223372036854775808, "to": 9223372036854775807},
+		}}},
+	})
+
+	start := time.Now()
+	text, isError := call(t, f.session, toolGenerateTests, map[string]any{"folder": "rec", "out": "tests"})
+	require.True(t, isError)
+	require.Contains(t, text, "2000")
+	require.Less(t, time.Since(start), 10*time.Second)
+	require.NoDirExists(t, filepath.Join(f.root, "tests"))
+}
+
+// TestGenerateAllowsANegativeRange covers a small range that starts below zero.
+func TestGenerateAllowsANegativeRange(t *testing.T) {
+	requirePython(t)
+	f, _ := connectGenerate(t)
+
+	f.write(t, "rec/gen.py", "import sys\nsys.stdout.buffer.write((sys.argv[1] + '\\n').encode())\n")
+	f.write(t, "rec/sol.py", sumPy)
+	f.recipe(t, "rec", map[string]any{
+		"solution": "sol.py",
+		"subtasks": []any{map[string]any{"points": 10, "tests": []any{
+			map[string]any{"cmd": "gen {i}", "from": -1, "to": 1},
+		}}},
+	})
+
+	done, isError := f.run(t, map[string]any{"folder": "rec", "out": "tests"})
+	require.False(t, isError, done)
+	files := folderFiles(t, f.root, "tests")
+	require.Equal(t, "-1\n", files["01-01.in"])
+	require.Equal(t, "0\n", files["01-02.in"])
+	require.Equal(t, "1\n", files["01-03.in"])
+}
+
+// TestGenerateRefusesAProgramTheRunnerCannotRun covers a generator whose extension
+// the runner does not know, refused before any confirmation.
+func TestGenerateRefusesAProgramTheRunnerCannotRun(t *testing.T) {
+	requirePython(t)
+	f, _ := connectGenerate(t)
+
+	f.write(t, "rec/gen.txt", genPy)
+	f.write(t, "rec/sol.py", sumPy)
+	f.recipe(t, "rec", map[string]any{
+		"solution": "sol.py",
+		"subtasks": []any{map[string]any{"points": 10, "tests": []any{
+			map[string]any{"cmd": "gen.txt 5"},
+		}}},
+	})
+
+	text, isError := call(t, f.session, toolGenerateTests, map[string]any{"folder": "rec", "out": "tests"})
+	require.True(t, isError)
+	require.Contains(t, text, "gen.txt")
+	require.NotContains(t, text, "confirm \"")
+	require.NoDirExists(t, filepath.Join(f.root, "tests"))
 }

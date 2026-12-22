@@ -195,7 +195,7 @@ func (r *Recipe) countTests() error {
 	var total int64
 	for i, subtask := range r.Subtasks {
 		for j, test := range subtask.Tests {
-			total += int64(testCount(test))
+			total += testCount(test)
 			if total > maxGeneratedTests {
 				return fmt.Errorf("subtask %d test %d: the recipe asks for %d tests in all, and %s makes at most %d: split it",
 					i+1, j+1, total, toolGenerateTests, maxGeneratedTests)
@@ -206,10 +206,16 @@ func (r *Recipe) countTests() error {
 }
 
 // testCount is how many tests one recipe entry becomes: every index of a range a
-// command uses, and one for everything else.
-func testCount(test RecipeTest) int {
+// command uses, and one for everything else. It is counted so that it cannot
+// overflow: a range wider than the limit reports the limit plus one, and any
+// range crossing the ends of int64 counts as wider than the limit.
+func testCount(test RecipeTest) int64 {
 	if hasIndex(strings.TrimSpace(test.Cmd), test) {
-		return test.To - test.From + 1
+		steps := uint64(test.To) - uint64(test.From)
+		if steps >= uint64(maxGeneratedTests) {
+			return int64(maxGeneratedTests) + 1
+		}
+		return int64(steps) + 1
 	}
 	return 1
 }
@@ -322,6 +328,9 @@ func (r *Recipe) resolveGenerators() error {
 			return fmt.Errorf("the generator folder %s holds no %s: keep one of them there",
 				filepath.ToSlash(folder), strings.Join(generatorNames(word), ", "))
 		case 1:
+			if languageOf(found[0]) == langOther {
+				return fmt.Errorf("the program %q is not a program the runner can use: keep it as .cpp, .cc, .cxx or .py", word)
+			}
 			r.GeneratorPaths[word] = found[0]
 		default:
 			return fmt.Errorf("the generator folder holds both %s: keep one of them",
@@ -364,10 +373,13 @@ func generatorWords(r Recipe) []string {
 			if cmd == "" {
 				continue
 			}
-			word := strings.Fields(cmd)[0]
-			if !seen[word] {
-				seen[word] = true
-				words = append(words, word)
+			parsed, err := splitCmd(cmd)
+			if err != nil {
+				continue // checkCommand names a command that cannot be split
+			}
+			if !seen[parsed.Word] {
+				seen[parsed.Word] = true
+				words = append(words, parsed.Word)
 			}
 		}
 	}
@@ -439,17 +451,37 @@ func checkTest(subtask, position int, test RecipeTest) error {
 	return checkCommand(subtask, position, cmd, test)
 }
 
+// command is one cmd command taken apart: the program it names and the arguments
+// that follow. The runner puts the program itself first, so a call passes Args and
+// not the whole command.
+type command struct {
+	Word string
+	Args []string
+}
+
+// splitCmd takes one command apart the only way the tool does: through
+// splitCommand, so a quoted word is one word and the program name is never
+// counted twice. Every reader of a command, the checks and the run included, uses
+// this.
+func splitCmd(cmd string) (command, error) {
+	args, err := splitCommand(cmd)
+	if err != nil {
+		return command{}, err
+	}
+	if len(args) == 0 {
+		return command{}, errors.New("the command runs no program")
+	}
+	return command{Word: args[0], Args: args[1:]}, nil
+}
+
 // checkCommand checks the command that makes one input: its first word names one
 // program in the generator folder, and {i} only with a range that goes up.
 func checkCommand(subtask, position int, cmd string, test RecipeTest) error {
-	args, err := splitCommand(cmd)
+	parsed, err := splitCmd(cmd)
 	if err != nil {
 		return fmt.Errorf("subtask %d test %d: %w", subtask, position, err)
 	}
-	if len(args) == 0 {
-		return fmt.Errorf("subtask %d test %d: the command %q runs no program", subtask, position, cmd)
-	}
-	name := args[0]
+	name := parsed.Word
 	if strings.ContainsRune(name, '/') || strings.ContainsRune(name, '\\') {
 		return fmt.Errorf("subtask %d test %d: %q names a program in the generator folder, so it holds no path: use the program's file name", subtask, position, name)
 	}

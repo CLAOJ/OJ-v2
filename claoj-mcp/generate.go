@@ -210,8 +210,14 @@ func programList(r Recipe) string {
 		line("brute", r.BrutePath)
 		line("checker", r.CheckerPath)
 	}
+	seen := map[string]bool{}
 	for _, word := range generatorWords(r) {
-		line("generator", r.GeneratorPaths[word])
+		path := r.GeneratorPaths[word]
+		if path == "" || seen[path] {
+			continue
+		}
+		seen[path] = true
+		line("generator", path)
 	}
 	return answer.String()
 }
@@ -469,16 +475,17 @@ func (g *generator) input(ctx context.Context, generators map[string]*Program, l
 		return lf, nil
 	}
 
-	word := strings.Fields(strings.TrimSpace(test.Cmd))[0]
-	generator := generators[word]
-	if generator == nil {
-		return nil, fmt.Errorf("no program was built for %q", word)
-	}
-	args, err := splitCommand(strings.TrimSpace(test.Cmd))
+	// The program is the first word and the arguments are what follows it: the
+	// runner puts the program itself first, so only the rest is passed on.
+	parsed, err := splitCmd(strings.TrimSpace(test.Cmd))
 	if err != nil {
 		return nil, err
 	}
-	out, err := g.runner.Run(ctx, generator, replaceIndex(args, index), nil)
+	generator := generators[parsed.Word]
+	if generator == nil {
+		return nil, fmt.Errorf("no program was built for %q", parsed.Word)
+	}
+	out, err := g.runner.Run(ctx, generator, replaceIndex(parsed.Args, index), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -493,6 +500,11 @@ func replaceIndex(args []string, index int) []string {
 		out[n] = strings.ReplaceAll(arg, "{i}", strconv.Itoa(index))
 	}
 	return out
+}
+
+// replaceIndexIn puts one index into every {i} of a command, as written.
+func replaceIndexIn(command string, index int) string {
+	return strings.ReplaceAll(command, "{i}", strconv.Itoa(index))
 }
 
 // validate runs the validator on the input. It takes no arguments and reads the
@@ -697,8 +709,7 @@ func containsInts(numbers []int, number int) bool {
 // runs: the index of the test filled into {i}.
 func testLabel(subtask, position int, test RecipeTest, index int) string {
 	if cmd := strings.TrimSpace(test.Cmd); cmd != "" {
-		return fmt.Sprintf("subtask %d test %d (%s)", subtask, position,
-			strings.Join(replaceIndex(strings.Fields(cmd), index), " "))
+		return fmt.Sprintf("subtask %d test %d (%s)", subtask, position, replaceIndexIn(cmd, index))
 	}
 	if file := strings.TrimSpace(test.File); file != "" {
 		return fmt.Sprintf("subtask %d test %d (the file %s)", subtask, position, filepath.ToSlash(file))
