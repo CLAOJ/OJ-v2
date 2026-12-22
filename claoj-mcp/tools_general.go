@@ -126,7 +126,7 @@ func NewServer(app *App) *mcp.Server {
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        toolCheckSolutions,
 		Title:       "Check solutions against the tests",
-		Description: "Submit local solution files to a problem and compare the verdicts with what each one expected. These are real submissions under the user's name, and they count in the problem's statistics, so this is not a read: it is refused during a live contest the user takes part in that has this problem. Each solution is submitted one after another, polled until it is judged, and reported as matching or not, with the slowest time against the limit, the failed and skipped tests, and the wrong solutions no test caught.",
+		Description: "Submit local solution files to a problem and compare the verdicts with what each one expected. These are real submissions under the user's name, and they count in the problem's statistics, so this is not a read: CLAOJ refuses them during a live contest the user takes part in that has this problem. Each solution is submitted one after another, polled until it is judged, and reported as matching or not, with the slowest time against the limit, the failed and skipped tests, and the wrong solutions no test caught.",
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: boolPtr(false)},
 	}, app.checkSolutions)
 

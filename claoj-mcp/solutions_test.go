@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -698,7 +699,13 @@ func TestCheckSolutionsWarnsOnNoTestCases(t *testing.T) {
 
 	text, isError := fixture.run(t, "A", []solutionInput{{Path: path, Language: "GO", Expect: "AC"}})
 	require.False(t, isError)
+	// AC on no tests proves nothing, so it is not a match and not counted as one.
+	assert.Contains(t, text, "0 matched")
+	assert.Contains(t, text, "1 not judged")
+	assert.Contains(t, text, "not judged: CLAOJ judged it with no test cases")
 	assert.Contains(t, text, "AC proves nothing")
+	assert.NotContains(t, text, "matches")
+	assert.NotContains(t, text, "Not caught by any test")
 }
 
 func TestCheckSolutionsNamesTestsOfAPretestProblem(t *testing.T) {
@@ -771,6 +778,140 @@ func TestCheckSolutionsReportsProgress(t *testing.T) {
 	require.NoError(t, err)
 	require.False(t, result.IsError)
 	assert.Equal(t, []float64{1, 2}, progress, "one notification per finished solution")
+}
+
+func TestCheckSolutionsNeverResubmitsAGatewayError(t *testing.T) {
+	for _, status := range []int{http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout, 524} {
+		t.Run(strconv.Itoa(status), func(t *testing.T) {
+			fixture := newFixture(t, solutionRows())
+			fixture.site.submissions = []fakeSubmission{
+				{status: "D", result: ptrString("AC"), finishOnPoll: 1, cases: acceptedCases(0.01)},
+			}
+			fixture.site.submitAnswer = func(number int, body map[string]any) (int, string) {
+				// The POST may have reached the server; the answer is the proxy's own.
+				return status, `{"error":"upstream response timed out"}`
+			}
+			first := fixture.solution(t, "one.go", "package main\n")
+			second := fixture.solution(t, "two.go", "package main\n")
+
+			text, isError := fixture.run(t, "A", []solutionInput{
+				{Path: first, Language: "GO", Expect: "AC"},
+				{Path: second, Language: "GO", Expect: "AC"},
+			})
+			require.False(t, isError)
+			assert.Contains(t, text, "unclear")
+			assert.Contains(t, text, "look at your submissions")
+			assert.NotContains(t, text, "not submitted: CLAOJ answered")
+			assert.Equal(t, 2, fixture.site.submits(), "one POST per solution: nothing was sent again")
+		})
+	}
+}
+
+func TestCheckSolutionsStopsWhenCancelledDuringASubmit(t *testing.T) {
+	fixture := newFixture(t, solutionRows())
+	fixture.site.submissions = []fakeSubmission{
+		{status: "D", result: ptrString("AC"), finishOnPoll: 1, cases: acceptedCases(0.01)},
+		{status: "D", result: ptrString("AC"), finishOnPoll: 1, cases: acceptedCases(0.01)},
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	fixture.site.hook = func(method, path string) {
+		if strings.HasPrefix(path, "/api/problem/") {
+			cancel()
+		}
+	}
+	first := fixture.solution(t, "one.go", "package main\n")
+	second := fixture.solution(t, "two.go", "package main\n")
+
+	result, _, err := fixture.app.checkSolutions(ctx, &mcp.CallToolRequest{}, checkSolutionsInput{
+		Problem: "A",
+		Solutions: []solutionInput{
+			{Path: first, Language: "GO", Expect: "AC"},
+			{Path: second, Language: "GO", Expect: "AC"},
+		},
+	})
+	require.NoError(t, err)
+	text := result.Content[0].(*mcp.TextContent).Text
+	assert.Contains(t, text, "cancelled")
+	assert.Contains(t, text, "not submitted")
+	assert.Contains(t, text, "two.go")
+	assert.Equal(t, 1, fixture.site.submits())
+}
+
+func TestCheckSolutionsStopsWhenCancelledWhileWaitingForTheQueue(t *testing.T) {
+	fixture := newFixture(t, solutionRows())
+	fixture.site.submissions = []fakeSubmission{
+		{status: "D", result: ptrString("AC"), finishOnPoll: 1, cases: acceptedCases(0.01)},
+		{status: "D", result: ptrString("AC"), finishOnPoll: 1, cases: acceptedCases(0.01)},
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	fixture.site.submitAnswer = func(number int, body map[string]any) (int, string) {
+		cancel() // the queue is full, and the call ends while it is waited out
+		return http.StatusTooManyRequests, `{"error":"you have too many submissions waiting to be judged"}`
+	}
+	first := fixture.solution(t, "one.go", "package main\n")
+	second := fixture.solution(t, "two.go", "package main\n")
+
+	result, _, err := fixture.app.checkSolutions(ctx, &mcp.CallToolRequest{}, checkSolutionsInput{
+		Problem: "A",
+		Solutions: []solutionInput{
+			{Path: first, Language: "GO", Expect: "AC"},
+			{Path: second, Language: "GO", Expect: "AC"},
+		},
+	})
+	require.NoError(t, err)
+	text := result.Content[0].(*mcp.TextContent).Text
+	assert.Contains(t, text, "cancelled")
+	assert.NotContains(t, text, "still waiting after")
+	assert.Contains(t, text, "two.go")
+	assert.Equal(t, 1, fixture.site.submits())
+}
+
+func TestCheckSolutionsStopsOnUnauthorizedWhilePolling(t *testing.T) {
+	fixture := newFixture(t, solutionRows())
+	fixture.site.submissions = []fakeSubmission{
+		{status: "D", result: ptrString("AC"), finishOnPoll: 1, cases: acceptedCases(0.01)},
+		{status: "D", result: ptrString("AC"), finishOnPoll: 1, cases: acceptedCases(0.01)},
+	}
+	fixture.site.pollAnswer = func(id uint, attempt int) (int, string) {
+		return http.StatusUnauthorized, `{"error":"unauthorized"}`
+	}
+	first := fixture.solution(t, "one.go", "package main\n")
+	second := fixture.solution(t, "two.go", "package main\n")
+
+	text, isError := fixture.run(t, "A", []solutionInput{
+		{Path: first, Language: "GO", Expect: "AC"},
+		{Path: second, Language: "GO", Expect: "AC"},
+	})
+	require.False(t, isError)
+	assert.Contains(t, text, "submission 1 — not read: CLAOJ answered 401")
+	assert.Contains(t, text, "not submitted")
+	assert.Contains(t, text, "two.go")
+	assert.Equal(t, 1, fixture.site.polls(), "the waiting stops at once")
+	assert.Equal(t, 1, fixture.site.submits())
+}
+
+func TestCheckSolutionsNamesTestsOfAPretestBatch(t *testing.T) {
+	rows := []Row{
+		{ID: 1, Order: 1, Type: "C", InputFile: "1.in", OutputFile: "1.out"},
+		{ID: 2, Order: 2, Type: "S", Points: ptrInt(10), IsPretest: true},
+		{ID: 3, Order: 3, Type: "C", InputFile: "2.in", OutputFile: "2.out"},
+		{ID: 4, Order: 4, Type: "C", InputFile: "3.in", OutputFile: "3.out"},
+		{ID: 5, Order: 5, Type: "E"},
+	}
+	fixture := newFixture(t, rows)
+	fixture.site.submissions = []fakeSubmission{
+		{status: "D", result: ptrString("WA"), finishOnPoll: 1, cases: []fakeCase{
+			{Number: 1, Status: "AC", Time: ptrFloat(0.01), Points: ptrFloat(1), Total: ptrFloat(1)},
+			{Number: 2, Status: "WA", Time: ptrFloat(0.01), Points: ptrFloat(0), Total: ptrFloat(10)},
+		}},
+	}
+	path := fixture.solution(t, "wrong.go", "package main\n")
+
+	text, isError := fixture.run(t, "A", []solutionInput{{Path: path, Language: "GO", Expect: "WA"}})
+	require.False(t, isError)
+	assert.Contains(t, text, "test 2")
+	assert.NotContains(t, text, "subtask 2, case 1")
+	assert.Contains(t, text, "pretest")
 }
 
 func TestCheckSolutionsToolIsNotReadOnlyAndNotDestructive(t *testing.T) {

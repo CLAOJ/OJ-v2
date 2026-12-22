@@ -176,22 +176,29 @@ func submissionID(body []byte) (uint, bool) {
 
 // submitAnswer is what one submit produced.
 type submitAnswer struct {
-	id       uint   // the submission CLAOJ created, 0 when none is known
-	note     string // something to say about a submission that was created anyway
-	unclear  bool   // a write that may have gone through, with no id
-	stopped  bool   // every later submit would fail too
-	timedOut bool   // the deadline came while waiting for a free queue slot
-	reason   string // why the submit produced no submission
+	id        uint   // the submission CLAOJ created, 0 when none is known
+	note      string // something to say about a submission that was created anyway
+	unclear   bool   // a write that may have gone through, with no id
+	stopped   bool   // every later submit would fail too
+	timedOut  bool   // the deadline came while waiting for a free queue slot
+	cancelled bool   // the call ended while the submit or the wait was running
+	reason    string // why the submit produced no submission
 }
 
 // pollAnswer is what waiting for one submission produced.
 type pollAnswer struct {
-	detail    submissionDetail // the readable answer
-	read      bool             // the submission finished and its answer was read
-	stopped   bool             // 403 or 404: the id will not answer again
-	timedOut  bool             // the deadline came
-	cancelled bool             // the context was cancelled
-	reason    string
+	detail       submissionDetail // the readable answer
+	read         bool             // the submission finished and its answer was read
+	stopped      bool             // 403 or 404: the id will not answer again
+	unauthorised bool             // 401: every later read would fail too
+	timedOut     bool             // the deadline came
+	cancelled    bool             // the context was cancelled
+	reason       string
+}
+
+// wasCancelled reports an error that came from the context ending.
+func wasCancelled(err error) bool {
+	return errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)
 }
 
 // checkSolutions submits every solution, one after another, and reports the
@@ -336,11 +343,13 @@ type judgedCase struct {
 	input    string
 }
 
-// newCaseNamer builds the namer from the problem's rows. Without pretest rows
-// the judges run the tests in the order of the rows, so a submission's case
-// number is the n-th C row. With pretests the pretests go first and the order
-// they land in is the judge's own, so the position is not certain and the case
-// is named by its number instead.
+// newCaseNamer builds the namer from the problem's rows. Without pretests the
+// judges run the tests in the order of the rows, so a submission's case number
+// is the n-th C row. With pretests the pretests go first and the order they land
+// in is the judge's own, so the position is not certain and the case is named by
+// its number instead. The pretest flag is read from the manifest, because a
+// batch carries it on its S row and its C rows do not (judgeCases in
+// claoj/api/v2/admin/problem_data.go).
 func newCaseNamer(info ProblemInfo, groups grouping, rowsErr error) caseNamer {
 	namer := caseNamer{}
 	switch {
@@ -349,8 +358,8 @@ func newCaseNamer(info ProblemInfo, groups grouping, rowsErr error) caseNamer {
 	case rowsErr != nil:
 		namer.reason = fmt.Sprintf("the test rows could not be read as subtasks (%v)", rowsErr)
 	default:
-		for _, row := range info.Rows {
-			if row.Type == "C" && row.IsPretest {
+		for _, subtask := range groups.Manifest.Subtasks {
+			if subtask.Pretest {
 				namer.reason = "the problem has pretests, which are judged before the other tests, so a case number does not line up with the test rows"
 				return namer
 			}
@@ -387,7 +396,8 @@ func (n caseNamer) name(number int) string {
 
 // submitSolution sends one solution, waiting for a free queue slot. Only a 429
 // is retried, because then nothing was created; every wait counts towards the
-// deadline of this solution.
+// deadline of this solution. A submission_id outranks every other reading of the
+// answer, and a write whose answer never arrived is never sent again.
 func (app *App) submitSolution(ctx context.Context, code string, sol solution, deadline time.Time) submitAnswer {
 	for {
 		id, err := app.sendSubmit(ctx, code, sol)
@@ -399,24 +409,30 @@ func (app *App) submitSolution(ctx context.Context, code string, sol solution, d
 		}
 
 		var apiErr *APIError
-		if errors.As(err, &apiErr) {
+		errors.As(err, &apiErr)
+		if apiErr != nil {
 			if id, ok := submissionID(apiErr.rawBody()); ok {
 				// The submission was created, so it is reported and polled.
 				return submitAnswer{id: id, note: "CLAOJ answered " + apiErr.Error() + " although the submission was created"}
 			}
+		}
+		// A 502, 503, 504 or a Cloudflare timeout arrives as an answer that wraps
+		// an APIError, and the submit may have gone through: never send it again.
+		if mayHaveApplied(err) {
+			return submitAnswer{unclear: true, cancelled: wasCancelled(err), reason: err.Error()}
+		}
+
+		if apiErr != nil {
 			if apiErr.Status == http.StatusTooManyRequests {
 				if waitErr := app.waitBefore(ctx, deadline); waitErr != nil {
 					if errors.Is(waitErr, errWaitDeadline) {
 						return submitAnswer{timedOut: true, reason: "the queue stayed full until the deadline: " + apiErr.Error()}
 					}
-					return submitAnswer{timedOut: true, reason: waitErr.Error()}
+					return submitAnswer{timedOut: true, cancelled: wasCancelled(waitErr), reason: waitErr.Error()}
 				}
 				continue
 			}
 			return submitAnswer{reason: apiErr.Error(), stopped: apiErr.Status == http.StatusUnauthorized}
-		}
-		if mayHaveApplied(err) {
-			return submitAnswer{unclear: true, reason: err.Error()}
 		}
 		return submitAnswer{reason: err.Error()}
 	}
@@ -435,7 +451,8 @@ func (app *App) sendSubmit(ctx context.Context, code string, sol solution) (uint
 }
 
 // pollSubmission waits for one submission to finish, up to the deadline. A
-// failed read keeps the id: only a 403 or a 404 stops the waiting.
+// failed read keeps the id: a 403 or a 404 stops the waiting, and so does a 401,
+// because every later read would fail too.
 func (app *App) pollSubmission(ctx context.Context, id uint, deadline time.Time) pollAnswer {
 	for {
 		detail, err := app.readSubmission(ctx, id)
@@ -445,15 +462,20 @@ func (app *App) pollSubmission(ctx context.Context, id uint, deadline time.Time)
 			}
 		} else {
 			var apiErr *APIError
-			if errors.As(err, &apiErr) && (apiErr.Status == http.StatusForbidden || apiErr.Status == http.StatusNotFound) {
-				return pollAnswer{stopped: true, reason: apiErr.Error()}
+			if errors.As(err, &apiErr) {
+				switch apiErr.Status {
+				case http.StatusForbidden, http.StatusNotFound:
+					return pollAnswer{stopped: true, reason: apiErr.Error()}
+				case http.StatusUnauthorized:
+					return pollAnswer{unauthorised: true, reason: apiErr.Error()}
+				}
 			}
 		}
 		if err := app.waitBefore(ctx, deadline); err != nil {
 			switch {
 			case errors.Is(err, errWaitDeadline):
 				return pollAnswer{timedOut: true}
-			case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
+			case wasCancelled(err):
 				return pollAnswer{timedOut: true, cancelled: true}
 			default:
 				return pollAnswer{timedOut: true, reason: err.Error()}
@@ -502,12 +524,16 @@ func (app *App) judgeSolution(ctx context.Context, plan *solutionPlan, sol solut
 		case answer.unclear:
 			report.outcome, report.reason = outcomeUnclear, answer.reason
 		case answer.timedOut:
-			report.outcome, report.reason, report.halt = outcomeRefused, answer.reason, "timeout"
+			report.outcome, report.reason = outcomeRefused, answer.reason
 		default:
 			report.outcome, report.reason = outcomeRefused, answer.reason
 			if answer.stopped {
 				report.halt = "unauthorised"
 			}
+		}
+		// A cancelled call stops the whole run: nothing may be submitted after it.
+		if answer.cancelled {
+			report.halt = "cancelled"
 		}
 		return report
 	}
@@ -521,6 +547,8 @@ func (app *App) judgeSolution(ctx context.Context, plan *solutionPlan, sol solut
 		report.outcome, report.reason, report.halt = outcomeWaiting, "the call was cancelled", "cancelled"
 	case poll.timedOut:
 		report.outcome, report.reason, report.halt = outcomeWaiting, "the judging did not finish in time", "timeout"
+	case poll.unauthorised:
+		report.outcome, report.reason, report.halt = outcomeUnread, poll.reason, "unauthorised"
 	default:
 		report.outcome, report.reason = outcomeUnread, poll.reason
 	}
@@ -568,6 +596,13 @@ func (b *solutionReport) classify(plan *solutionPlan, detail submissionDetail) {
 	default:
 		b.uncaught = result == "AC" && b.solution.expect != "AC"
 		b.reason = b.mismatchReason()
+	}
+
+	// AC on no tests proves nothing: it is not a match, and it is not counted as
+	// one, even though the answer says AC.
+	if b.emptyTests {
+		b.outcome, b.matched, b.uncaught = outcomeNotJudged, false, false
+		b.reason = "CLAOJ judged it with no test cases, so AC proves nothing"
 	}
 }
 
@@ -693,11 +728,17 @@ func (b solutionReport) summaryLine() string {
 	case outcomeRefused:
 		return head + ": not submitted: " + b.reason
 	case outcomeWaiting:
+		if b.halt == "cancelled" {
+			return head + fmt.Sprintf(": submission %d — still waiting, the call was cancelled", b.id)
+		}
 		return head + fmt.Sprintf(": submission %d — still waiting after %s", b.id, b.limit)
 	case outcomeUnread:
 		return head + fmt.Sprintf(": submission %d — not read: %s", b.id, b.reason)
 	case outcomeNotJudged:
-		return head + fmt.Sprintf(": submission %d — %s — not judged", b.id, b.verdict)
+		if b.reason == "" {
+			return head + fmt.Sprintf(": submission %d — %s — not judged", b.id, b.verdict)
+		}
+		return head + fmt.Sprintf(": submission %d — %s — not judged: %s", b.id, b.verdict, b.reason)
 	case outcomeChecked:
 		if b.matched {
 			return head + fmt.Sprintf(": submission %d — %s — matches", b.id, b.verdict)
@@ -743,10 +784,10 @@ func (b solutionReport) details(w *strings.Builder, plan *solutionPlan) {
 		return
 	case outcomeNotJudged:
 		w.WriteString("       " + b.reason + "\n")
+		if b.emptyTests {
+			w.WriteString("       Check the tests of " + plan.info.Code + ": this submission was judged against nothing.\n")
+		}
 		return
-	}
-	if b.emptyTests {
-		w.WriteString("       CLAOJ judged it with no test cases, so AC proves nothing: check the tests of the problem.\n")
 	}
 
 	total := len(b.passed) + len(b.skipped) + len(b.failed)
