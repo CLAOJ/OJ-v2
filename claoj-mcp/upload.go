@@ -7,6 +7,7 @@ package main
 // docs/superpowers/specs/2026-12-22-claoj-mcp-design.md.
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -78,6 +79,7 @@ type grouping struct {
 	Manifest Manifest
 	Sources  [][]source
 	Notes    []string
+	noPoints []int // the rows whose points were missing or not above zero
 }
 
 // rowsToManifest groups rows the way the judges do (admin.judgeCases in
@@ -101,7 +103,7 @@ func groupRows(rows []Row) (grouping, error) {
 		result.Manifest.Subtasks = append(result.Manifest.Subtasks, Subtask{Points: rowPoints(row), Pretest: row.IsPretest})
 		result.Sources = append(result.Sources, nil)
 		if row.Points == nil || *row.Points <= 0 {
-			result.Notes = append(result.Notes, noPoints(position))
+			result.noPoints = append(result.noPoints, position)
 		}
 		return index
 	}
@@ -146,6 +148,9 @@ func groupRows(rows []Row) (grouping, error) {
 	if inBatch && len(result.Manifest.Subtasks[open].Cases) == 0 {
 		return grouping{}, empty(opened)
 	}
+	if len(result.noPoints) > 0 {
+		result.Notes = append(result.Notes, noPointsNote(result.noPoints))
+	}
 	return result, nil
 }
 
@@ -158,10 +163,19 @@ func rowPoints(row Row) int {
 	return *row.Points
 }
 
-// noPoints is the preview line that says a point value was missing.
-func noPoints(row int) string {
-	return fmt.Sprintf("  row %d has no points; it counts as 1", row)
+// noPointsNote is the one preview line that says how many rows were missing a
+// point value. A thousand of them would push the totals past the 50 KB cut.
+func noPointsNote(rows []int) string {
+	shown := min(len(rows), maxNamedRows)
+	line := fmt.Sprintf("  %d rows have no points and count as 1: rows %s", len(rows), listNumbers(rows[:shown]))
+	if len(rows) > shown {
+		line += fmt.Sprintf(", and %d more", len(rows)-shown)
+	}
+	return line
 }
+
+// maxNamedRows is how many row numbers one preview line names.
+const maxNamedRows = 5
 
 // uploadInput is one call of upload_tests.
 type uploadInput struct {
@@ -178,21 +192,32 @@ type uploadPlan struct {
 	pkg         *Package
 	old         grouping
 	folder      string
+	folderPath  string // the resolved folder, so it can be told apart from a backup
 	mode        string
 	fingerprint string
-	note        string // a state the preview has to say
-	existing    string // a finished backup that is already there for this problem
+	note        string      // a state the preview has to say
+	existing    string      // a finished backup that is already there for this problem
+	marked      []backupRef // marked backups of this problem, oldest first
 }
 
-// uploadTests previews an upload, or runs it with a confirmation code.
-func (app *App) uploadTests(ctx context.Context, req *mcp.CallToolRequest, in uploadInput) (*mcp.CallToolResult, any, error) {
-	plan, err := app.uploadPlan(ctx, in)
-	if err != nil {
-		return nil, nil, err
-	}
+// uploadingMarked reports whether the folder being uploaded is the marked backup
+// itself. In that case the original tests are already safe here, so a failed
+// backup of the half-finished state on the site may be gone through.
+func (p *uploadPlan) uploadingMarked() bool {
+	return len(p.marked) > 0 && p.folderPath != "" && p.folderPath == p.marked[0].dir
+}
 
+// uploadTests previews an upload, or runs it with a confirmation code. One
+// mutex is held over the whole confirmed call, planning included, so a second
+// confirmed call cannot run into the first: it sees the changed rows and its code
+// no longer fits.
+func (app *App) uploadTests(ctx context.Context, req *mcp.CallToolRequest, in uploadInput) (*mcp.CallToolResult, any, error) {
 	code := strings.TrimSpace(in.Confirm)
 	if code == "" {
+		plan, err := app.uploadPlan(ctx, in)
+		if err != nil {
+			return nil, nil, err
+		}
 		// The action, the code and the instructions come before the details, so
 		// a long preview is the only part the cut can reach.
 		preamble := fmt.Sprintf("%s of %s from %s, mode %s, is ready to run.\n"+
@@ -201,11 +226,19 @@ func (app *App) uploadTests(ctx context.Context, req *mcp.CallToolRequest, in up
 			toolUploadTests, plan.info.Code, plan.folder, plan.mode, app.Confirm.Issue(plan.fingerprint), confirmationLifetime)
 		return app.text(preamble + "\n" + plan.preview()), nil, nil
 	}
+
+	app.UploadMu.Lock()
+	defer app.UploadMu.Unlock()
+
+	plan, err := app.uploadPlan(ctx, in)
+	if err != nil {
+		return nil, nil, err
+	}
 	if err := app.Confirm.Use(code, plan.fingerprint); err != nil {
 		return nil, nil, err
 	}
 
-	state := &uploadState{code: plan.info.Code, mode: plan.mode}
+	state := &uploadState{code: plan.info.Code, mode: plan.mode, marked: plan.marked}
 	answer, err := app.runUpload(ctx, plan, state)
 	if err != nil {
 		return nil, nil, state.stopped(err)
@@ -229,6 +262,10 @@ func (app *App) uploadPlan(ctx context.Context, in uploadInput) (*uploadPlan, er
 	if folder == "" {
 		return nil, fmt.Errorf("%s needs the folder that holds tests.json and the test files", toolUploadTests)
 	}
+	folderPath, err := app.Files.Resolve(folder)
+	if err != nil {
+		return nil, fmt.Errorf("test folder %q: %w", folder, err)
+	}
 	pkg, err := LoadPackage(app.Files, folder)
 	if err != nil {
 		return nil, err
@@ -250,10 +287,12 @@ func (app *App) uploadPlan(ctx context.Context, in uploadInput) (*uploadPlan, er
 		pkg:         pkg,
 		old:         old,
 		folder:      folder,
+		folderPath:  folderPath,
 		mode:        mode,
 		fingerprint: fingerprint(code, folder, mode, pkg.Hash, info.Rows),
 		note:        site.note,
 		existing:    site.backup,
+		marked:      site.marked,
 	}, nil
 }
 
@@ -301,6 +340,7 @@ func (app *App) problemInfo(ctx context.Context, code string) (ProblemInfo, erro
 		return ProblemInfo{}, fmt.Errorf("loading problem %s: %w", code, err)
 	}
 	var profile struct {
+		Code              *string `json:"code"`
 		IsPublic          *bool   `json:"is_public"`
 		IsManuallyManaged *bool   `json:"is_manually_managed"`
 		TimeLimit         float64 `json:"time_limit"`
@@ -322,6 +362,20 @@ func (app *App) problemInfo(ctx context.Context, code string) (ProblemInfo, erro
 	}
 	info.IsPublic, info.ManuallyManaged, info.TimeLimit = *profile.IsPublic, *profile.IsManuallyManaged, profile.TimeLimit
 
+	// Every later path uses the code the server returned: the database ignores
+	// letter case, but the chunk folder and the backup folder do not.
+	returned := ""
+	if profile.Code != nil {
+		returned = strings.TrimSpace(*profile.Code)
+	}
+	if returned == "" {
+		return ProblemInfo{}, fmt.Errorf("loading problem %s: the answer had no code, so the name of a chunk folder cannot be checked", code)
+	}
+	if _, err := checkedCode("the problem read", returned); err != nil {
+		return ProblemInfo{}, fmt.Errorf("loading problem %s: CLAOJ answered the code %q, which is not usable: %w", code, returned, err)
+	}
+	info.Code = returned
+
 	data, err := app.Client.JSON(ctx, http.MethodGet, path+"/data", nil, nil)
 	if err != nil {
 		return ProblemInfo{}, fmt.Errorf("loading the tests of %s: %w", code, err)
@@ -340,23 +394,32 @@ func (app *App) problemInfo(ctx context.Context, code string) (ProblemInfo, erro
 }
 
 // siteState is what the check of the site found: the note a preview has to make,
-// and a finished backup that is already there for this problem.
+// a finished backup that is already there, and the marked backups.
 type siteState struct {
 	note   string
 	backup string
+	marked []backupRef
 }
 
 // checkSite refuses what an upload may not touch and returns what a preview has
 // to make. Deleting every row leaves the old archive on the server, so rows with
 // an archive behind them are refused, unless a finished backup of exactly this
 // problem is already there: that state means a replace failed, and the backup
-// that is there is the one to name.
+// that is there is the one to name. A marked backup is one whose replace did not
+// finish, so it is named in every preview and report.
 func (app *App) checkSite(ctx context.Context, info ProblemInfo) (siteState, error) {
 	if info.ManuallyManaged {
 		return siteState{}, fmt.Errorf("%s is marked is_manually_managed: its tests were set up by hand, so a preview and a backup would be incomplete; set them on the site", info.Code)
 	}
+	marked, err := markedBackups(app.Files, info.Code)
+	if err != nil {
+		return siteState{}, err
+	}
 	if len(info.Rows) > 0 {
-		return siteState{}, nil
+		if len(marked) == 0 {
+			return siteState{}, nil
+		}
+		return siteState{marked: marked, note: markedNote(info.Code, marked)}, nil
 	}
 	hasArchive, err := app.hasArchive(ctx, info.Code)
 	if err != nil {
@@ -365,6 +428,9 @@ func (app *App) checkSite(ctx context.Context, info ProblemInfo) (siteState, err
 	if !hasArchive {
 		return siteState{}, nil // a new problem: nothing is there to lose
 	}
+	if len(marked) > 0 {
+		return siteState{marked: marked, note: markedNote(info.Code, marked)}, nil
+	}
 	if backup, ok := newestBackup(app.Files, info.Code); ok {
 		return siteState{
 			backup: backup,
@@ -372,6 +438,19 @@ func (app *App) checkSite(ctx context.Context, info ProblemInfo) (siteState, err
 		}, nil
 	}
 	return siteState{}, fmt.Errorf("%s has no test rows, but CLAOJ still has a test archive: its tests were set up by hand, or a replace failed and left the archive behind. Nothing is deleted before that is settled", info.Code)
+}
+
+// markedNote says that an earlier replace did not finish and names the backup that
+// holds the original tests: the oldest marked one, never a backup made of the
+// half-finished state.
+func markedNote(code string, marked []backupRef) string {
+	var answer strings.Builder
+	fmt.Fprintf(&answer, "An earlier replace of %s did not finish, so the tests CLAOJ has may be half-updated. ", code)
+	fmt.Fprintf(&answer, "The original tests are in %s, and every report names that folder.", marked[0].path)
+	for _, other := range marked[1:] {
+		fmt.Fprintf(&answer, " %s is marked too, and was made of that half-finished state.", other.path)
+	}
+	return answer.String()
 }
 
 // hasArchive reports whether CLAOJ has a test archive for a problem. It
@@ -408,6 +487,9 @@ func (p *uploadPlan) preview() string {
 	if p.note != "" {
 		answer.WriteString(p.note + "\n")
 	}
+	if p.uploadingMarked() {
+		answer.WriteString("  Restoring that folder goes on even when the half-finished tests on the site cannot be backed up.\n")
+	}
 	for _, note := range p.old.Notes {
 		answer.WriteString(note + "\n")
 	}
@@ -433,8 +515,10 @@ func (p *uploadPlan) preview() string {
 	}
 	if p.mode == uploadModeAppend {
 		answer.WriteString("  Append keeps the rows above and adds these after them.\n")
+	} else if len(p.info.Rows) > 0 {
+		answer.WriteString("  Replace deletes every row above first, and the rows are backed up to claoj-backups/ before that.\n")
 	} else {
-		answer.WriteString("  Replace deletes every row above first, and a backup is written before that.\n")
+		answer.WriteString("  There are no rows to back up.\n")
 	}
 	return answer.String()
 }
@@ -503,47 +587,106 @@ func (p *uploadPlan) expectedManifest() []Subtask {
 // exactly what is on the site now.
 type uploadState struct {
 	code, mode string
-	backup     string
-	deleted    string // "", "yes", "no" or "unclear"
+	backup     string      // the backup this run made
+	marked     []backupRef // the marked backups that were there, oldest first
+	marker     string      // the folder this run marked, "" when it marked none
+	note       string      // something the report has to say
+	deleted    string      // "", "yes", "no" or "unclear"
 	uploaded   []int
 	unclear    []int
 	saved      []int // saved on the site, but the judges did not get them
 	checking   bool  // the final read-back is what failed
 }
 
-// runUpload backs up, deletes and uploads, then reads the result back.
+// runUpload sends the tests, and for a replace backs the old ones up first.
+// Everything that makes no row comes before the first change, so a failure there
+// says plainly that nothing on the site changed:
+//
+//	a. every chunk of every subtask, each with its own upload id
+//	b. the backup, for a replace of a problem with rows
+//	c. the rows are read again, and the run stops when they are not the plan's
+//	d. the run stops when the call was cancelled
+//	e. the marker, then the delete, for a replace
+//	f. the type=batch call of every subtask, in order — the only call that makes
+//	   rows, so it is the only one whose failure may be unclear
+//	g. the result is read back and compared
+//
+// From (e) on a cancelled call may not stop the run midway, so those requests run
+// on a context that keeps its own time limit.
 func (app *App) runUpload(ctx context.Context, plan *uploadPlan, state *uploadState) (string, error) {
-	// The backup that is already there is named in every report, whether a new
-	// one is made or not.
+	code := plan.info.Code
+	replacing := plan.mode == uploadModeReplace
+	backing := replacing && len(plan.info.Rows) > 0
+	// The backup that is already there is named in every report, whether a new one
+	// is made or not.
 	state.backup = plan.existing
-	if plan.mode == uploadModeReplace {
-		// A problem with no rows has nothing to back up: the state a failed
-		// replace leaves keeps the backup that is already there.
-		if len(plan.info.Rows) > 0 {
-			folder, err := app.backup(ctx, plan.info)
-			if err != nil {
-				return "", fmt.Errorf("the backup failed: %w", err)
-			}
-			state.backup = folder
+
+	// (a) every chunk of every subtask. A chunk fills the server's temporary
+	// folder and makes no row, so a failed chunk changes nothing.
+	ids := make([]string, len(plan.pkg.Subtasks))
+	counts := make([]int, len(plan.pkg.Subtasks))
+	for i, packed := range plan.pkg.Subtasks {
+		id, chunks, err := app.sendChunks(ctx, code, i+1, packed)
+		if err != nil {
+			return "", fmt.Errorf("subtask %d did not go through: %w", i+1, err)
 		}
-		if err := app.deleteRows(ctx, plan.info.Code); err != nil {
+		ids[i], counts[i] = id, chunks
+	}
+
+	// (b) the backup of the tests that are there now.
+	if backing {
+		folder, note, err := app.backupForReplace(ctx, plan)
+		if err != nil {
+			return "", err
+		}
+		state.backup, state.note = folder, note
+	}
+
+	// (c) the rows are read again, so nothing is deleted behind a plan made
+	// minutes ago while the site moved on.
+	if err := app.rowsStillMatch(ctx, plan); err != nil {
+		return "", err
+	}
+	// (d) a cancelled call stops before the first change.
+	if err := ctx.Err(); err != nil {
+		return "", fmt.Errorf("the call stopped before the first change: %w; nothing on the site changed, so run it again", err)
+	}
+	live := context.WithoutCancel(ctx)
+
+	// (e) the marker says the replace did not finish, and only the type=batch call
+	// of (f) may create rows, so it is written before the delete goes out. A
+	// second marker must not hide a marked backup that is already there.
+	if backing && len(plan.marked) == 0 {
+		if err := markUnfinished(app.Files, state.backup); err != nil {
+			return "", err
+		}
+		state.marker = state.backup
+	}
+	if replacing {
+		if err := app.deleteRows(live, code); err != nil {
 			if mayHaveApplied(err) {
 				state.deleted = "unclear"
 			} else {
 				state.deleted = "no"
+				if state.marker != "" {
+					unmark(app.Files, state.marker) // the delete was certainly refused
+					state.marker, state.marked = "", nil
+				}
 			}
 			return "", fmt.Errorf("deleting the old tests went wrong: %w", err)
 		}
 		state.deleted = "yes"
 	}
 
+	// (f) the batch call of every subtask, in order.
 	for i, packed := range plan.pkg.Subtasks {
 		number := i + 1
-		if err := app.sendSubtask(ctx, plan.info.Code, number, packed); err != nil {
+		if err := app.sendBatch(live, code, number, packed, ids[i], counts[i]); err != nil {
 			var notSynced *notSyncedError
-			if errors.As(err, &notSynced) {
+			switch {
+			case errors.As(err, &notSynced):
 				state.saved = append(state.saved, number)
-			} else if mayHaveApplied(err) {
+			case mayHaveApplied(err):
 				state.unclear = append(state.unclear, number)
 			}
 			return "", fmt.Errorf("subtask %d did not go through: %w", number, err)
@@ -551,11 +694,65 @@ func (app *App) runUpload(ctx context.Context, plan *uploadPlan, state *uploadSt
 		state.uploaded = append(state.uploaded, number)
 	}
 
+	// (g) read the result back, and only then take the markers away.
 	state.checking = true
-	if err := app.compareAfterUpload(ctx, plan); err != nil {
+	if err := app.compareAfterUpload(live, plan); err != nil {
 		return "", err
 	}
+	if err := clearMarkers(app.Files, code); err != nil {
+		state.marker = ""
+		return doneText(state, plan), fmt.Errorf("the tests are up: %w", err)
+	}
+	// The folders stay named in the report even once their markers are gone: they
+	// are still the backups to restore from.
 	return doneText(state, plan), nil
+}
+
+// backupForReplace makes the backup of the tests that are there now. A marked
+// backup means an earlier replace did not finish, so the state on the site is the
+// half-finished one and the marked folder holds the original tests.
+func (app *App) backupForReplace(ctx context.Context, plan *uploadPlan) (folder, note string, err error) {
+	made, err := app.backup(ctx, plan.info)
+	switch {
+	case err == nil:
+		return made, "", nil
+	case len(plan.marked) == 0:
+		return "", "", fmt.Errorf("the backup failed: %w", err)
+	case !plan.uploadingMarked():
+		// A stale marker must not allow an unbacked delete of the site.
+		return "", "", fmt.Errorf("the backup failed: %w; the tests on the site are a half-finished state and %s holds the original tests, so restore that folder first", err, plan.marked[0].path)
+	default:
+		// The folder being uploaded is the marked backup, so the original tests are
+		// already safe here: the half-finished tests may go without a backup.
+		return "", "The half-finished tests on the site could not be backed up: " + err.Error(), nil
+	}
+}
+
+// rowsStillMatch reads the rows again and reports whether they are still the rows
+// the plan covered.
+func (app *App) rowsStillMatch(ctx context.Context, plan *uploadPlan) error {
+	info, err := app.problemInfo(ctx, plan.info.Code)
+	if err != nil {
+		return fmt.Errorf("reading the tests again: %w", err)
+	}
+	if !sameRows(plan.info.Rows, info.Rows) {
+		return fmt.Errorf("the tests of %s changed while the upload was prepared: nothing on the site changed, so ask for a new preview", plan.info.Code)
+	}
+	return nil
+}
+
+// sameRows compares two lists of rows by their JSON, which keeps the point values
+// and the file names it has to compare.
+func sameRows(want, got []Row) bool {
+	if len(want) != len(got) {
+		return false
+	}
+	left, err := json.Marshal(want)
+	if err != nil {
+		return false
+	}
+	right, err := json.Marshal(got)
+	return err == nil && bytes.Equal(left, right)
 }
 
 // deleteRows removes every test row. The answer's judge_synced is ignored: after
@@ -565,25 +762,33 @@ func (app *App) deleteRows(ctx context.Context, code string) error {
 	return err
 }
 
-// sendSubtask uploads one subtask: its zip in 8 MiB slices, then the batch that
-// names the upload id, the points and the pretest flag.
-func (app *App) sendSubtask(ctx context.Context, code string, number int, packed Packed) error {
+// sendChunks sends one subtask's zip in 8 MiB slices, before anything on the site
+// changes, and returns the upload id the batch call has to name. A chunk makes no
+// row, so a chunk that died on the way is certain, not "may have gone through".
+func (app *App) sendChunks(ctx context.Context, code string, number int, packed Packed) (string, int, error) {
 	uploadID, err := newUploadID()
 	if err != nil {
-		return err
+		return "", 0, err
 	}
 	chunks := splitBytes(packed.Zip, zipChunkSize)
 	for index, chunk := range chunks {
 		if _, err := app.Client.Multipart(ctx, http.MethodPost, problemPath(code)+"/data/chunk",
 			map[string]string{"upload_id": uploadID, "index": strconv.Itoa(index)},
 			map[string]File{"chunk": {Name: "chunk", Data: chunk}}); err != nil {
-			return fmt.Errorf("chunk %d of subtask %d: %w", index, number, err)
+			return "", 0, fmt.Errorf("chunk %d of subtask %d: %w", index, number,
+				certainError(http.MethodPost, problemPath(code)+"/data/chunk", err))
 		}
 	}
+	return uploadID, len(chunks), nil
+}
+
+// sendBatch is the type=batch call of one subtask. It is the only call that makes
+// rows, so it is the only upload whose failure can be unclear.
+func (app *App) sendBatch(ctx context.Context, code string, number int, packed Packed, uploadID string, chunks int) error {
 	fields := map[string]string{
 		"type":           "batch",
 		"upload_id":      uploadID,
-		"chunks":         strconv.Itoa(len(chunks)),
+		"chunks":         strconv.Itoa(chunks),
 		"filename":       archiveName,
 		"subtask_points": strconv.Itoa(packed.Points),
 		"pretest":        strconv.FormatBool(packed.Pretest),
@@ -680,10 +885,14 @@ func (app *App) compareAfterUpload(ctx context.Context, plan *uploadPlan) error 
 
 // stopped builds the report of an upload that did not finish: whether the old
 // tests were deleted, which subtasks are up, where the backup is and how to
-// restore it.
+// restore it. The folder it names is the original tests: the oldest marked backup
+// when one is there, and never a backup made of a half-finished state.
 func (s *uploadState) stopped(cause error) error {
 	var answer strings.Builder
 	fmt.Fprintf(&answer, "%s of %s, mode %s, stopped: %v\n", toolUploadTests, s.code, s.mode, cause)
+	if s.deleted == "" && len(s.uploaded) == 0 && len(s.saved) == 0 && len(s.unclear) == 0 {
+		answer.WriteString("  Nothing on the site changed: no test row was made.\n")
+	}
 	switch s.deleted {
 	case "yes":
 		answer.WriteString("  Old tests: deleted.\n")
@@ -702,11 +911,39 @@ func (s *uploadState) stopped(cause error) error {
 	if s.checking {
 		fmt.Fprintf(&answer, "  Every subtask was accepted; only the final check failed.\n")
 	}
-	if s.backup != "" {
-		fmt.Fprintf(&answer, "  Backup: %s\n", s.backup)
-		fmt.Fprintf(&answer, "  Restore it with: %s problem %s, folder %s, mode replace.\n", toolUploadTests, s.code, s.backup)
+	if s.note != "" {
+		answer.WriteString("  " + s.note + "\n")
+	}
+	for _, line := range s.restoreLines("  ") {
+		answer.WriteString(line + "\n")
 	}
 	return errors.New(answer.String())
+}
+
+// restoreLines names the folder a report tells the setter to restore from: the
+// oldest marked backup, which holds the original tests, and a backup made of a
+// half-finished state is named separately as such. indent is the report's indent.
+func (s *uploadState) restoreLines(indent string) []string {
+	restore := fmt.Sprintf("%sRestore it with: %s problem %s, folder %s, mode replace.", indent, toolUploadTests, s.code, s.originalBackup())
+	if len(s.marked) > 0 {
+		lines := []string{restore}
+		if s.backup != "" {
+			lines = append(lines, fmt.Sprintf("%s%s was made of the half-finished state, so it is not the original: it holds the tests CLAOJ had while that replace ran.", indent, s.backup))
+		}
+		return lines
+	}
+	if s.backup == "" {
+		return nil
+	}
+	return []string{indent + "Backup: " + s.backup, restore}
+}
+
+// originalBackup is the folder the reports name for a restore.
+func (s *uploadState) originalBackup() string {
+	if len(s.marked) > 0 {
+		return s.marked[0].path
+	}
+	return s.backup
 }
 
 // doneText is the answer of an upload that finished.
@@ -717,9 +954,11 @@ func doneText(state *uploadState, plan *uploadPlan) string {
 	if plan.pkg.FixedCRLF > 0 {
 		fmt.Fprintf(&answer, "%s had CRLF line endings and went up as LF, in the upload only.\n", filesWord(plan.pkg.FixedCRLF))
 	}
-	if state.backup != "" {
-		fmt.Fprintf(&answer, "Backup: %s\n", state.backup)
-		fmt.Fprintf(&answer, "Restore it with: %s problem %s, folder %s, mode replace.\n", toolUploadTests, state.code, state.backup)
+	if state.note != "" {
+		answer.WriteString(state.note + "\n")
+	}
+	for _, line := range state.restoreLines("") {
+		answer.WriteString(line + "\n")
 	}
 	if plan.info.IsPublic {
 		answer.WriteString("The problem is public, so submissions judged midway may have been scored on partial tests.\n")

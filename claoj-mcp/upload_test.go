@@ -3,6 +3,7 @@ package main
 import (
 	"archive/zip"
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -58,6 +59,15 @@ type problemSite struct {
 	// answer returns the status and JSON body of one batch upload. A nil answer
 	// is the normal one: 200 with judge_synced true.
 	answer func(number int, fields map[string]string) (int, string)
+
+	// chunkStatus answers every chunk request with this status, 0 being the
+	// normal one.
+	chunkStatus int
+
+	// hook runs before every request and after runs once its answer is out, both
+	// with the request number, so a test can stop the call at a chosen point.
+	hook  func(number int)
+	after func(number int)
 }
 
 // oldRows is what a problem has before an upload: a batch of two cases worth 10
@@ -151,7 +161,19 @@ func archiveOf(entries map[string]string) []byte {
 func (s *problemSite) handler() http.HandlerFunc {
 	return func(w http.ResponseWriter, req *http.Request) {
 		fields, uploads := readForm(req)
-		rest := strings.TrimPrefix(req.URL.Path, "/api/admin/problem/A")
+		number := len(s.requests) + 1
+		if s.hook != nil {
+			s.hook(number)
+		}
+		if s.after != nil {
+			defer s.after(number)
+		}
+		// The problem code may come back in another letter case, so the problem
+		// segment is matched without case.
+		rest := ""
+		if segments := strings.SplitN(strings.TrimPrefix(req.URL.Path, "/api/admin/problem/"), "/", 2); len(segments) > 1 {
+			rest = "/" + segments[1]
+		}
 
 		s.mu.Lock()
 		s.requests = append(s.requests, logEntry(req.Method, req.URL.RequestURI(), fields))
@@ -182,6 +204,10 @@ func (s *problemSite) handler() http.HandlerFunc {
 			w.WriteHeader(http.StatusOK)
 			w.Write(archive)
 		case req.Method == http.MethodPost && rest == "/data/chunk":
+			if s.chunkStatus != 0 {
+				respond(w, s.chunkStatus, "application/json", `{"error":"the proxy timed out waiting for the answer"}`)
+				return
+			}
 			s.chunk(fields, uploads, w)
 		case req.Method == http.MethodPost && rest == "/data":
 			s.batch(fields, w)
@@ -656,7 +682,7 @@ func TestUploadPreview(t *testing.T) {
 	assert.Contains(t, preview, "subtask 3: 1 case, 1 point")
 	assert.Contains(t, preview, "subtask 1: 1 case, 30 points")
 	assert.Contains(t, preview, "subtask 2: 2 cases, 70 points, pretest")
-	assert.Contains(t, preview, "row 8 has no points; it counts as 1")
+	assert.Contains(t, preview, "1 rows have no points and count as 1: rows 8")
 	assert.Contains(t, preview, "row 5 depends on batch 1")
 	assert.Contains(t, preview, "restored backup does not bring it back")
 	assert.Contains(t, preview, "public")
@@ -719,21 +745,23 @@ func TestUploadReplace(t *testing.T) {
 	done, isError := call(t, session, toolUploadTests, arguments(run, map[string]any{"confirm": confirmCode(t, preview)}))
 	require.False(t, isError, done)
 
-	log := site.logFrom(2) // the confirmed call only
-	require.Len(t, log, 10, "the confirmed call reads, downloads, deletes, uploads two subtasks and reads back")
-	assert.Equal(t, "GET /api/admin/problem/A", log[0])
+	log := site.logFrom(2) // the confirmed call only: its own plan read, then the run
+	require.Len(t, log, 12, "the plan reads, two chunk uploads, the backup download, the rows read again, the delete, two batch uploads and the read-back")
+	assert.Equal(t, "GET /api/admin/problem/A", log[0], "the confirmed call checks the plan again")
 	assert.Equal(t, "GET /api/admin/problem/A/data", log[1])
-	assert.Equal(t, "GET /api/admin/problem/A/data/download", log[2], "the backup downloads the archive first")
-	assert.Equal(t, "DELETE /api/admin/problem/A/data/testcases", log[3])
-	assert.True(t, chunkLogRe.MatchString(log[4]), log[4])
-	assert.True(t, batchLogRe.MatchString(log[5]), log[5])
-	assert.True(t, chunkLogRe.MatchString(log[6]), log[6])
-	assert.True(t, batchLogRe.MatchString(log[7]), log[7])
-	assert.Equal(t, "GET /api/admin/problem/A", log[8], "the upload reads its result back")
-	assert.Equal(t, "GET /api/admin/problem/A/data", log[9])
+	assert.True(t, chunkLogRe.MatchString(log[2]), log[2])
+	assert.True(t, chunkLogRe.MatchString(log[3]), log[3])
+	assert.Equal(t, "GET /api/admin/problem/A/data/download", log[4], "the backup downloads the archive after the chunks")
+	assert.Equal(t, "GET /api/admin/problem/A", log[5])
+	assert.Equal(t, "GET /api/admin/problem/A/data", log[6], "the rows are read again before anything is deleted")
+	assert.Equal(t, "DELETE /api/admin/problem/A/data/testcases", log[7])
+	assert.True(t, batchLogRe.MatchString(log[8]), log[8])
+	assert.True(t, batchLogRe.MatchString(log[9]), log[9])
+	assert.Equal(t, "GET /api/admin/problem/A", log[10], "the upload reads its result back")
+	assert.Equal(t, "GET /api/admin/problem/A/data", log[11])
 
-	first := batchLogRe.FindStringSubmatch(log[5])
-	second := batchLogRe.FindStringSubmatch(log[7])
+	first := batchLogRe.FindStringSubmatch(log[8])
+	second := batchLogRe.FindStringSubmatch(log[9])
 	require.NotNil(t, first)
 	require.NotNil(t, second)
 	assert.Equal(t, "1", first[1], "one chunk per subtask here")
@@ -766,7 +794,15 @@ func TestUploadAppend(t *testing.T) {
 	require.False(t, isError, done)
 
 	log := site.logFrom(2)
-	require.Len(t, log, 8, "two reads, two chunk uploads and two batch uploads, then the result is read back")
+	require.Len(t, log, 10, "the plan reads, two chunk uploads, the rows read again, two batch uploads and the read-back")
+	assert.True(t, chunkLogRe.MatchString(log[2]), log[2])
+	assert.True(t, chunkLogRe.MatchString(log[3]), log[3])
+	assert.Equal(t, "GET /api/admin/problem/A", log[4])
+	assert.Equal(t, "GET /api/admin/problem/A/data", log[5])
+	assert.True(t, batchLogRe.MatchString(log[6]), log[6])
+	assert.True(t, batchLogRe.MatchString(log[7]), log[7])
+	assert.Equal(t, "GET /api/admin/problem/A", log[8])
+	assert.Equal(t, "GET /api/admin/problem/A/data", log[9])
 	for _, entry := range log {
 		assert.NotContains(t, entry, "DELETE", "append deletes nothing: "+entry)
 		assert.NotContains(t, entry, "download", "append makes no backup: "+entry)
@@ -1360,3 +1396,474 @@ func writesSomething(entry string) bool {
 }
 
 func ptrInt(n int) *int { return &n }
+
+// markerFolders lists the backup folders that carry the unfinished marker.
+func markerFolders(t *testing.T, app *App) []string {
+	t.Helper()
+	root := filepath.Join(sandboxRoot(app), backupFolder)
+	entries, err := os.ReadDir(root)
+	if os.IsNotExist(err) {
+		return nil
+	}
+	require.NoError(t, err)
+	var found []string
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			continue
+		}
+		if _, err := os.Lstat(filepath.Join(root, entry.Name(), unfinishedMarker)); err == nil {
+			found = append(found, filepath.ToSlash(filepath.Join(backupFolder, entry.Name())))
+		}
+	}
+	sort.Strings(found)
+	return found
+}
+
+// writeMarkedBackup makes a finished-looking backup folder that carries the
+// unfinished marker, as a stopped replace leaves it.
+func writeMarkedBackup(root, name, code string) error {
+	if err := writeBackupFolder(root, name, code, twoSubtasks); err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(root, backupFolder, name, unfinishedMarker), []byte(unfinishedText), 0o644)
+}
+
+// planFor prepares one upload, as the confirmed call does.
+func planFor(t *testing.T, app *App, folder, mode string) *uploadPlan {
+	t.Helper()
+	plan, err := app.uploadPlan(context.Background(), uploadInput{Problem: "A", Folder: folder, Mode: mode})
+	require.NoError(t, err)
+	return plan
+}
+
+// The chunks go up before anything else, so a failure there changes nothing.
+func TestUploadSendsEveryChunkBeforeTheDelete(t *testing.T) {
+	site := &problemSite{rows: oldRows(), archive: oldArchive()}
+	session, app := connectTools(t, []byte(testDescription), site.handler())
+	writeTestFolder(t, sandboxRoot(app), "tests", twoSubtasks, uploadFolderFiles)
+	run := map[string]any{"problem": "A", "folder": "tests", "mode": "replace"}
+
+	preview, isError := call(t, session, toolUploadTests, run)
+	require.False(t, isError, preview)
+	done, isError := call(t, session, toolUploadTests, arguments(run, map[string]any{"confirm": confirmCode(t, preview)}))
+	require.False(t, isError, done)
+
+	// The two subtasks are on the site with their own upload ids, and both chunks
+	// were sent before the delete.
+	log := site.logFrom(2)
+	require.Len(t, log, 12)
+	first := batchLogRe.FindStringSubmatch(log[8])
+	second := batchLogRe.FindStringSubmatch(log[9])
+	require.NotNil(t, first)
+	require.NotNil(t, second)
+	assert.NotEqual(t, first[2], second[2], "every subtask has its own upload id")
+}
+
+// A failed chunk makes no row, so it is never "may have gone through".
+func TestFailedChunkIsNotReportedAsUncertain(t *testing.T) {
+	site := &problemSite{rows: oldRows(), archive: oldArchive(), chunkStatus: http.StatusBadGateway}
+	session, app := connectTools(t, []byte(testDescription), site.handler())
+	writeTestFolder(t, sandboxRoot(app), "tests", twoSubtasks, uploadFolderFiles)
+	run := map[string]any{"problem": "A", "folder": "tests", "mode": "replace"}
+
+	preview, isError := call(t, session, toolUploadTests, run)
+	require.False(t, isError, preview)
+	failed, isError := call(t, session, toolUploadTests, arguments(run, map[string]any{"confirm": confirmCode(t, preview)}))
+	require.True(t, isError)
+	assert.Contains(t, failed, "502", "the answer's status is kept")
+	assert.NotContains(t, failed, "may have gone through", "a chunk creates no row")
+	assert.Contains(t, failed, "Nothing on the site changed")
+	assert.Contains(t, failed, "Old tests: not deleted")
+	assert.Equal(t, oldRows(), site.rows, "the rows are untouched")
+}
+
+// The rows are read again before the delete, so a site that moved on stops the run.
+func TestRowsThatChangedAfterTheChunksStopTheRun(t *testing.T) {
+	site := &problemSite{rows: oldRows(), archive: oldArchive()}
+	// The rows change while the chunks are on the way.
+	site.hook = func(number int) {
+		if number == 5 { // during the chunks of the confirmed call
+			site.mu.Lock()
+			site.rows = append(site.rows, Row{ID: 99, Order: 99, Type: "C", InputFile: "9.in", OutputFile: "9.out"})
+			site.mu.Unlock()
+		}
+	}
+	session, app := connectTools(t, []byte(testDescription), site.handler())
+	writeTestFolder(t, sandboxRoot(app), "tests", twoSubtasks, uploadFolderFiles)
+	run := map[string]any{"problem": "A", "folder": "tests", "mode": "replace"}
+
+	preview, isError := call(t, session, toolUploadTests, run)
+	require.False(t, isError, preview)
+	failed, isError := call(t, session, toolUploadTests, arguments(run, map[string]any{"confirm": confirmCode(t, preview)}))
+	require.True(t, isError)
+	assert.Contains(t, failed, "changed while the upload was prepared")
+	assert.Contains(t, failed, "Nothing on the site changed")
+	for _, entry := range site.logFrom(2) {
+		assert.False(t, writesSomething(entry) && strings.Contains(entry, "testcases"), "nothing was deleted: "+entry)
+	}
+}
+
+// A cancelled call stops before the first change, and nothing on the site moves.
+func TestCancelledCallStopsBeforeTheFirstChange(t *testing.T) {
+	t.Run("cancelled during the last read of the plan", func(t *testing.T) {
+		site := &problemSite{rows: oldRows(), archive: oldArchive()}
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		site.after = func(number int) {
+			if number == 7 { // the rows read again is answered
+				cancel()
+			}
+		}
+		_, app := connectTools(t, []byte(testDescription), site.handler())
+		writeTestFolder(t, sandboxRoot(app), "tests", twoSubtasks, uploadFolderFiles)
+
+		plan := planFor(t, app, "tests", uploadModeReplace)
+		state := &uploadState{code: plan.info.Code, mode: plan.mode, marked: plan.marked}
+		_, err := app.runUpload(ctx, plan, state)
+		require.Error(t, err)
+		assertStopped(t, state, site)
+	})
+
+	t.Run("already cancelled", func(t *testing.T) {
+		site := &problemSite{rows: oldRows(), archive: oldArchive()}
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+		_, app := connectTools(t, []byte(testDescription), site.handler())
+		writeTestFolder(t, sandboxRoot(app), "tests", twoSubtasks, uploadFolderFiles)
+
+		plan := planFor(t, app, "tests", uploadModeReplace)
+		state := &uploadState{code: plan.info.Code, mode: plan.mode, marked: plan.marked}
+		_, err := app.runUpload(ctx, plan, state)
+		require.Error(t, err)
+		assertStopped(t, state, site)
+	})
+}
+
+// assertStopped says what a run that stopped before the first change left behind.
+func assertStopped(t *testing.T, state *uploadState, site *problemSite) {
+	assert.Empty(t, state.uploaded, "no subtask was sent")
+	assert.Empty(t, state.saved)
+	assert.Empty(t, state.unclear)
+	assert.Equal(t, "", state.deleted, "the delete was never sent")
+	assert.Equal(t, oldRows(), site.rows, "the rows are untouched")
+	for _, entry := range site.log() {
+		assert.NotContains(t, entry, "DELETE", "nothing was deleted: "+entry)
+	}
+}
+
+// From the delete on, a cancelled call may not stop the run midway.
+func TestCancelledCallDoesNotStopTheRunAfterTheDelete(t *testing.T) {
+	site := &problemSite{rows: oldRows(), archive: oldArchive()}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	site.hook = func(number int) {
+		if number == 9 { // before the first batch call
+			cancel()
+		}
+	}
+	_, app := connectTools(t, []byte(testDescription), site.handler())
+	writeTestFolder(t, sandboxRoot(app), "tests", twoSubtasks, uploadFolderFiles)
+
+	plan := planFor(t, app, "tests", uploadModeReplace)
+	state := &uploadState{code: plan.info.Code, mode: plan.mode, marked: plan.marked}
+	answer, err := app.runUpload(ctx, plan, state)
+	require.NoError(t, err, "a cancelled call may not stop the run after the delete")
+	assert.Len(t, state.uploaded, 2, "both subtasks were sent")
+	assert.Contains(t, answer, "2 subtasks uploaded")
+	snapshot := site.snapshot(t)
+	assert.Contains(t, snapshot, "subtask 1: 30 points")
+	assert.Contains(t, snapshot, "subtask 2: 70 points", "the second subtask is on the site")
+}
+
+// Two confirmed calls run one at a time, so the second sees the changed rows.
+func TestTwoConfirmedAppendsRunOneAtATime(t *testing.T) {
+	site := &problemSite{rows: oldRows(), archive: oldArchive()}
+	session, app := connectTools(t, []byte(testDescription), site.handler())
+	writeTestFolder(t, sandboxRoot(app), "tests", twoSubtasks, uploadFolderFiles)
+	run := map[string]any{"problem": "A", "folder": "tests", "mode": "append"}
+
+	preview, isError := call(t, session, toolUploadTests, run)
+	require.False(t, isError, preview)
+	code := confirmCode(t, preview)
+	second, isError := call(t, session, toolUploadTests, run)
+	require.False(t, isError, second)
+
+	type result struct {
+		text   string
+		failed bool
+	}
+	first, rest := make(chan result, 2), make(chan result, 2)
+	go func() {
+		text, failed := call(t, session, toolUploadTests, arguments(run, map[string]any{"confirm": code}))
+		first <- result{text, failed}
+	}()
+	go func() {
+		text, failed := call(t, session, toolUploadTests, arguments(run, map[string]any{"confirm": confirmCode(t, second)}))
+		rest <- result{text, failed}
+	}()
+	one, two := <-first, <-rest
+
+	assert.True(t, one.failed != two.failed, "one of them ran: %q / %q", one.text, two.text)
+	refused := one
+	if !one.failed {
+		refused = two
+	}
+	assert.Contains(t, refused.text, "new preview", "the other call's code no longer fits")
+
+	snapshot := site.snapshot(t)
+	assert.Contains(t, snapshot, "subtask 3: 1 points", "the old rows are there once")
+	assert.Contains(t, snapshot, "subtask 4: 30 points")
+	assert.Contains(t, snapshot, "subtask 5: 70 points")
+	assert.NotContains(t, snapshot, "subtask 6:", "the second call uploaded nothing")
+}
+
+// Every code the server returns is used, because the database ignores letter
+// case and the chunk folder does not.
+func TestTheCodeTheServerReturnsIsUsedEverywhere(t *testing.T) {
+	site := &problemSite{rows: oldRows(), archive: oldArchive()}
+	site.profileJSON = `{"code":"a","is_public":false,"is_manually_managed":false,"time_limit":1}`
+	session, app := connectTools(t, []byte(testDescription), site.handler())
+	writeTestFolder(t, sandboxRoot(app), "tests", twoSubtasks, uploadFolderFiles)
+	run := map[string]any{"problem": "A", "folder": "tests", "mode": "replace"}
+
+	preview, isError := call(t, session, toolUploadTests, run)
+	require.False(t, isError, preview)
+	done, isError := call(t, session, toolUploadTests, arguments(run, map[string]any{"confirm": confirmCode(t, preview)}))
+	require.False(t, isError, done)
+
+	folders := backupFolders(t, app)
+	require.Len(t, folders, 1)
+	marker, err := os.ReadFile(filepath.Join(sandboxRoot(app), folders[0], problemMarker))
+	require.NoError(t, err)
+	assert.Equal(t, "a\n", string(marker), "the backup is named by the code the site has")
+
+	for _, entry := range site.log() {
+		if entry == "GET /api/admin/problem/A" || entry == "GET /api/admin/problem/A/data" {
+			continue // the two plan reads use the code the caller typed
+		}
+		assert.Contains(t, entry, "/api/admin/problem/a", "every later path uses the code the site returned: "+entry)
+	}
+}
+
+// A code the server returns that is not usable is refused.
+func TestAReturnedCodeThatIsNotUsableIsRefused(t *testing.T) {
+	site := &problemSite{rows: oldRows(), archive: oldArchive()}
+	site.profileJSON = `{"code":"a b","is_public":false,"is_manually_managed":false,"time_limit":1}`
+	session, app := connectTools(t, []byte(testDescription), site.handler())
+	writeTestFolder(t, sandboxRoot(app), "tests", twoSubtasks, uploadFolderFiles)
+
+	text, isError := call(t, session, toolUploadTests, map[string]any{"problem": "A", "folder": "tests", "mode": "replace"})
+	require.True(t, isError)
+	assert.Contains(t, text, "not usable")
+	for _, entry := range site.log() {
+		assert.False(t, writesSomething(entry), "nothing was sent: "+entry)
+	}
+	assert.Empty(t, backupFolders(t, app), "no backup is made")
+}
+
+// A preview promises a backup only when the problem has rows.
+func TestPreviewPromisesABackupOnlyWhenThereAreRows(t *testing.T) {
+	empty := &problemSite{rows: nil, archive: nil}
+	session, app := connectTools(t, []byte(testDescription), empty.handler())
+	writeTestFolder(t, sandboxRoot(app), "tests", twoSubtasks, uploadFolderFiles)
+
+	preview, isError := call(t, session, toolUploadTests, map[string]any{"problem": "A", "folder": "tests", "mode": "replace"})
+	require.False(t, isError, preview)
+	assert.Contains(t, preview, "There are no rows to back up.")
+	assert.NotContains(t, preview, "are backed up")
+	assert.Empty(t, backupFolders(t, app))
+
+	full := &problemSite{rows: oldRows(), archive: oldArchive()}
+	session, app = connectTools(t, []byte(testDescription), full.handler())
+	writeTestFolder(t, sandboxRoot(app), "tests", twoSubtasks, uploadFolderFiles)
+	preview, isError = call(t, session, toolUploadTests, map[string]any{"problem": "A", "folder": "tests", "mode": "replace"})
+	require.False(t, isError, preview)
+	assert.Contains(t, preview, "the rows are backed up to claoj-backups/")
+}
+
+// The rows without points are one line, with a count and the first row numbers.
+func TestPointsNotesAreOneLine(t *testing.T) {
+	rows := []Row{}
+	for i := range 30 {
+		rows = append(rows,
+			Row{Order: len(rows) + 1, Type: "S"},
+			Row{Order: len(rows) + 2, Type: "C", InputFile: fmt.Sprintf("%d.in", i), OutputFile: fmt.Sprintf("%d.out", i)},
+			Row{Order: len(rows) + 3, Type: "E"})
+	}
+	site := &problemSite{rows: rows, archive: oldArchive()}
+	session, app := connectTools(t, []byte(testDescription), site.handler())
+	writeTestFolder(t, sandboxRoot(app), "tests", twoSubtasks, uploadFolderFiles)
+
+	preview, isError := call(t, session, toolUploadTests, map[string]any{"problem": "A", "folder": "tests", "mode": "replace"})
+	require.False(t, isError, preview)
+	assert.Contains(t, preview, "30 rows have no points and count as 1: rows 1, 4, 7, 10, 13, and 25 more")
+	assert.Equal(t, 1, strings.Count(preview, "no points"), "one line only")
+}
+
+// The marker is written before the delete and taken away only after a check.
+func TestUnfinishedMarkerIsWrittenAndRemoved(t *testing.T) {
+	site := &problemSite{rows: oldRows(), archive: oldArchive()}
+	site.withFileContents(oldFiles())
+	unsynced := func(number int, fields map[string]string) (int, string) {
+		if fields["subtask_points"] == "70" {
+			return http.StatusOK, `{"judge_synced":false,"judge_sync_error":"the data root is full"}`
+		}
+		return http.StatusOK, `{"judge_synced":true}`
+	}
+	site.answer = unsynced
+	session, app := connectTools(t, []byte(testDescription), site.handler())
+	writeTestFolder(t, sandboxRoot(app), "tests", twoSubtasks, uploadFolderFiles)
+	run := map[string]any{"problem": "A", "folder": "tests", "mode": "replace"}
+
+	preview, isError := call(t, session, toolUploadTests, run)
+	require.False(t, isError, preview)
+	failed, isError := call(t, session, toolUploadTests, arguments(run, map[string]any{"confirm": confirmCode(t, preview)}))
+	require.True(t, isError)
+
+	marked := markerFolders(t, app)
+	require.Len(t, marked, 1, "a stopped replace leaves the marker")
+	body, err := os.ReadFile(filepath.Join(sandboxRoot(app), marked[0], unfinishedMarker))
+	require.NoError(t, err)
+	assert.Contains(t, string(body), "did not finish", "the marker says what it means")
+	assert.Contains(t, failed, "Restore it with: "+toolUploadTests+" problem A, folder "+marked[0]+", mode replace")
+
+	// The marker is gone once a replace finishes and its check passes.
+	site.answer = nil
+	folders := backupFolders(t, app)
+	require.Len(t, folders, 1)
+	restore := map[string]any{"problem": "A", "folder": folders[0], "mode": "replace"}
+	preview, isError = call(t, session, toolUploadTests, restore)
+	require.False(t, isError, preview)
+	done, isError := call(t, session, toolUploadTests, arguments(restore, map[string]any{"confirm": confirmCode(t, preview)}))
+	require.False(t, isError, done)
+	assert.Empty(t, markerFolders(t, app), "a replace that finished leaves no marker")
+	assert.Contains(t, site.snapshot(t), "subtask 1: 10 points", "the original tests are back")
+}
+
+// A marked backup must not be hidden by a second marker: the backup made of a
+// half-finished state is not marked, and the report names the original.
+func TestTheRestoreNamesTheOriginalWhenAHalfFinishedBackupIsMade(t *testing.T) {
+	site := &problemSite{rows: oldRows(), archive: oldArchive()}
+	site.withFileContents(oldFiles())
+	site.answer = func(number int, fields map[string]string) (int, string) {
+		if fields["subtask_points"] == "70" {
+			return http.StatusOK, `{"judge_synced":false,"judge_sync_error":"the data root is full"}`
+		}
+		return http.StatusOK, `{"judge_synced":true}`
+	}
+	session, app := connectTools(t, []byte(testDescription), site.handler())
+	writeTestFolder(t, sandboxRoot(app), "tests", twoSubtasks, uploadFolderFiles)
+	run := map[string]any{"problem": "A", "folder": "tests", "mode": "replace"}
+
+	preview, isError := call(t, session, toolUploadTests, run)
+	require.False(t, isError, preview)
+	_, isError = call(t, session, toolUploadTests, arguments(run, map[string]any{"confirm": confirmCode(t, preview)}))
+	require.True(t, isError)
+	marked := markerFolders(t, app)
+	require.Len(t, marked, 1)
+
+	// The names the half-finished state uses are also in the archive, so the
+	// backup of that state succeeds. The original is still what a report names.
+	site.answer = func(number int, fields map[string]string) (int, string) {
+		if fields["subtask_points"] == "5" { // the second subtask of the old rows
+			return http.StatusOK, `{"judge_synced":false,"judge_sync_error":"the data root is full"}`
+		}
+		return http.StatusOK, `{"judge_synced":true}`
+	}
+	restore := map[string]any{"problem": "A", "folder": marked[0], "mode": "replace"}
+	preview, isError = call(t, session, toolUploadTests, restore)
+	require.False(t, isError, preview)
+	stopped, isError := call(t, session, toolUploadTests, arguments(restore, map[string]any{"confirm": confirmCode(t, preview)}))
+	require.True(t, isError)
+	assert.Contains(t, stopped, "Restore it with: "+toolUploadTests+" problem A, folder "+marked[0]+", mode replace")
+	assert.Contains(t, stopped, "was made of the half-finished state")
+	assert.Len(t, markerFolders(t, app), 1, "the second backup is not marked")
+	assert.Equal(t, marked, markerFolders(t, app))
+}
+
+// Restoring the marked backup itself goes on when the half-finished tests on the
+// site cannot be backed up.
+func TestRestoreOfTheMarkedBackupGoesOnWhenTheBackupFails(t *testing.T) {
+	site := &problemSite{rows: oldRows(), archive: oldArchive()}
+	site.withFileContents(oldFiles())
+	site.answer = func(number int, fields map[string]string) (int, string) {
+		if fields["subtask_points"] == "70" {
+			return http.StatusOK, `{"judge_synced":false,"judge_sync_error":"the data root is full"}`
+		}
+		return http.StatusOK, `{"judge_synced":true}`
+	}
+	session, app := connectTools(t, []byte(testDescription), site.handler())
+	writeTestFolder(t, sandboxRoot(app), "tests", twoSubtasks, uploadFolderFiles)
+	run := map[string]any{"problem": "A", "folder": "tests", "mode": "replace"}
+
+	preview, isError := call(t, session, toolUploadTests, run)
+	require.False(t, isError, preview)
+	stopped, isError := call(t, session, toolUploadTests, arguments(run, map[string]any{"confirm": confirmCode(t, preview)}))
+	require.True(t, isError)
+	assert.Contains(t, stopped, "Restore it with: "+toolUploadTests+" problem A, folder ")
+	marked := markerFolders(t, app)
+	require.Len(t, marked, 1)
+
+	// The archive no longer holds the names of the half-finished state.
+	site.mu.Lock()
+	site.archive = archiveOf(map[string]string{"9.in": "9\n", "9.out": "9\n"})
+	site.answer = nil
+	site.mu.Unlock()
+
+	restore := map[string]any{"problem": "A", "folder": marked[0], "mode": "replace"}
+	preview, isError = call(t, session, toolUploadTests, restore)
+	require.False(t, isError, preview)
+	assert.Contains(t, preview, "Restoring that folder goes on even when the half-finished tests on the site cannot be backed up")
+	done, isError := call(t, session, toolUploadTests, arguments(restore, map[string]any{"confirm": confirmCode(t, preview)}))
+	require.False(t, isError, done)
+	assert.Contains(t, done, "The half-finished tests on the site could not be backed up")
+	assert.Empty(t, markerFolders(t, app), "the replace finished, so the marker is gone")
+	snapshot := site.snapshot(t)
+	assert.Contains(t, snapshot, "subtask 1: 10 points, pretest false, 2 cases", "the original tests are back")
+	assert.Contains(t, snapshot, "subtask 3: 1 points, pretest false, 1 cases")
+	assert.Contains(t, snapshot, `1.in="1\n"`, "the original file contents are back")
+}
+
+// A stale marker with another folder and a failing backup refuses the replace.
+func TestMarkedBackupMustBeRestoredFirstWhenTheBackupFails(t *testing.T) {
+	site := &problemSite{rows: oldRows(), archive: archiveOf(map[string]string{
+		"1.in": "1\n", "1.out": "one\n", "2.in": "2\n", "2.out": "two\n",
+		"3.in": "3\n", "3.out": "three\n", // 4.in and 4.out are missing
+	})}
+	session, app := connectTools(t, []byte(testDescription), site.handler())
+	writeTestFolder(t, sandboxRoot(app), "tests", twoSubtasks, uploadFolderFiles)
+	require.NoError(t, writeMarkedBackup(sandboxRoot(app), "A-20260101-120000", "A"))
+	run := map[string]any{"problem": "A", "folder": "tests", "mode": "replace"}
+
+	preview, isError := call(t, session, toolUploadTests, run)
+	require.False(t, isError, preview)
+	assert.Contains(t, preview, "did not finish")
+	assert.Contains(t, preview, "claoj-backups/A-20260101-120000")
+
+	failed, isError := call(t, session, toolUploadTests, arguments(run, map[string]any{"confirm": confirmCode(t, preview)}))
+	require.True(t, isError)
+	assert.Contains(t, failed, "restore that folder first")
+	assert.Contains(t, failed, "claoj-backups/A-20260101-120000")
+	assert.Contains(t, failed, "Old tests: not deleted")
+	assert.Equal(t, oldRows(), site.rows, "nothing was deleted")
+	for _, entry := range site.logFrom(2) {
+		assert.NotEqual(t, "DELETE /api/admin/problem/A/data/testcases", entry, "nothing was deleted")
+	}
+}
+
+// The preview names the OLDEST marked backup as the original tests.
+func TestPreviewNamesTheOldestMarkedBackup(t *testing.T) {
+	site := &problemSite{rows: oldRows(), archive: oldArchive()}
+	session, app := connectTools(t, []byte(testDescription), site.handler())
+	writeTestFolder(t, sandboxRoot(app), "tests", twoSubtasks, uploadFolderFiles)
+	require.NoError(t, writeMarkedBackup(sandboxRoot(app), "A-20260102-120000", "A"))
+	require.NoError(t, writeMarkedBackup(sandboxRoot(app), "A-20260101-120000", "A"))
+
+	preview, isError := call(t, session, toolUploadTests, map[string]any{"problem": "A", "folder": "tests", "mode": "replace"})
+	require.False(t, isError, preview)
+	assert.Contains(t, preview, "An earlier replace of A did not finish")
+	assert.Contains(t, preview, "The original tests are in claoj-backups/A-20260101-120000")
+	assert.Contains(t, preview, "claoj-backups/A-20260102-120000 is marked too, and was made of that half-finished state")
+	assert.Less(t, strings.Index(preview, "A-20260101-120000"), strings.Index(preview, "A-20260102-120000 is marked too"))
+	assert.Len(t, backupFolders(t, app), 2, "the preview writes no backup")
+}

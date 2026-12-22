@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -60,13 +61,15 @@ const serverInstructions = "Tools for CLAOJ, an online judge. Look up unfamiliar
 // App holds what the tools share: the settings, the API client, the action
 // catalogue, the file folder and the confirmation codes. Poll and JudgeTimeout
 // are how long check_solutions waits between two polls and for one solution;
-// zero means 2 seconds and 5 minutes.
+// zero means 2 seconds and 5 minutes. UploadMu is held over a whole confirmed
+// upload, planning included, so two confirmed calls cannot run into each other.
 type App struct {
 	Cfg          Config
 	Client       *Client
 	Catalog      *Catalog
 	Files        *Sandbox
 	Confirm      *Confirmer
+	UploadMu     sync.Mutex
 	Poll         time.Duration
 	JudgeTimeout time.Duration
 }

@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"syscall"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -17,7 +18,8 @@ func main() {
 }
 
 // run loads the settings and serves until the connection ends or the process is
-// interrupted. It returns the exit code: 1 when something is wrong.
+// interrupted. A client that shuts down sends SIGTERM on Unix, so it ends the run
+// too. It returns the exit code: 1 when something is wrong.
 func run(getenv func(string) string, problems io.Writer) int {
 	cfg, err := LoadConfig(getenv)
 	if err != nil {
@@ -44,7 +46,7 @@ func run(getenv func(string) string, problems io.Writer) int {
 	}
 	server := NewServer(app)
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if err := server.Run(ctx, &mcp.StdioTransport{}); err != nil {
 		report(problems, err)

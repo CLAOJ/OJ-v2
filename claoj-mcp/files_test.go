@@ -73,3 +73,25 @@ func TestSandbox(t *testing.T) {
 		require.Error(t, err)
 	})
 }
+
+// A UNC or device path is refused before the file system is touched, because the
+// sandbox root is a local folder.
+func TestSandboxRefusesRemotePaths(t *testing.T) {
+	base := t.TempDir()
+	sandbox, err := NewSandbox(base)
+	require.NoError(t, err)
+
+	for _, path := range []string{`\\server\share\tests`, `\\?\C:\tests`, `//server/share/tests`} {
+		_, err := sandbox.Resolve(path)
+		require.Error(t, err, path)
+		require.Contains(t, err.Error(), "UNC or device path")
+	}
+
+	_, err = NewSandbox(`\\server\share`)
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "UNC or device path")
+
+	// An absolute path inside the folder still works.
+	_, err = sandbox.Resolve(filepath.Join(base, "inside.txt"))
+	require.NoError(t, err)
+}

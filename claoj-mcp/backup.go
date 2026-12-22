@@ -9,6 +9,7 @@ import (
 	"archive/zip"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -21,6 +22,10 @@ import (
 const (
 	// backupFolder is where backups live, inside CLAOJ_DIR.
 	backupFolder = "claoj-backups"
+	// unfinishedMarker is written into a backup folder just before its replace
+	// deletes the old rows, so a backup left behind by a run that did not finish
+	// says so.
+	unfinishedMarker = "UNFINISHED.txt"
 	// problemMarker names the problem inside a finished backup folder, so a
 	// backup can be matched to exactly one problem code.
 	problemMarker = "problem.txt"
@@ -278,6 +283,106 @@ func backupName(root, code string) (string, error) {
 		}
 	}
 	return "", fmt.Errorf("%d folders are already named %s; remove one and try again", backupNameAttempts, base)
+}
+
+// backupRef is one backup folder of a problem: the path a tool argument takes,
+// and the resolved folder behind it.
+type backupRef struct {
+	path string // inside CLAOJ_DIR
+	dir  string
+}
+
+// markedBackups lists the backup folders of exactly one code that carry the
+// unfinished marker, oldest first. The oldest one holds the tests the problem had
+// before the replace that did not finished, so it is the one every report names.
+func markedBackups(files *Sandbox, code string) ([]backupRef, error) {
+	folders, err := finishedBackups(files, code)
+	if err != nil {
+		return nil, err
+	}
+	var marked []backupRef
+	for _, folder := range folders {
+		if _, err := os.Lstat(filepath.Join(folder.dir, unfinishedMarker)); err == nil {
+			marked = append(marked, folder)
+		}
+	}
+	return marked, nil
+}
+
+// finishedBackups lists every finished backup folder of exactly one code, oldest
+// first: a folder with a tests.json and the code in problem.txt. The name holds
+// the timestamp, so the oldest is the first in sorted order.
+func finishedBackups(files *Sandbox, code string) ([]backupRef, error) {
+	root, err := files.Resolve(backupFolder)
+	if err != nil {
+		return nil, nil // no backups folder yet, so none of them
+	}
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		return nil, nil
+	}
+	var folders []backupRef
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			continue
+		}
+		folder := filepath.Join(root, entry.Name())
+		if _, err := os.Stat(filepath.Join(folder, "tests.json")); err != nil {
+			continue // not a finished backup
+		}
+		marker, err := os.ReadFile(filepath.Join(folder, problemMarker))
+		if err != nil || strings.TrimSpace(string(marker)) != code {
+			continue
+		}
+		folders = append(folders, backupRef{path: filepath.ToSlash(filepath.Join(backupFolder, entry.Name())), dir: folder})
+	}
+	sort.Slice(folders, func(i, j int) bool { return folders[i].path < folders[j].path })
+	return folders, nil
+}
+
+// markUnfinished writes the unfinished marker into one backup folder, so the
+// folder says that the replace which made it did not finish.
+func markUnfinished(files *Sandbox, path string) error {
+	dir, err := files.Resolve(path)
+	if err != nil {
+		return err
+	}
+	if err := os.WriteFile(filepath.Join(dir, unfinishedMarker), []byte(unfinishedText), 0o600); err != nil {
+		return fmt.Errorf("the unfinished marker of %s could not be written: %w", path, err)
+	}
+	return nil
+}
+
+// unfinishedText is the one sentence the marker holds.
+const unfinishedText = "An earlier upload_tests of this problem did not finish: the tests on CLAOJ may be half-updated, " +
+	"and the tests in this folder are the ones CLAOJ had before that upload.\n"
+
+// unmark removes the marker of one backup folder, when the delete was certainly
+// refused and so nothing is half-finished.
+func unmark(files *Sandbox, path string) {
+	if dir, err := files.Resolve(path); err == nil {
+		os.Remove(filepath.Join(dir, unfinishedMarker))
+	}
+}
+
+// clearMarkers removes the unfinished marker of every backup folder of one
+// problem. It is called only after a replace finished and its final check passed,
+// so no marked folder is left behind by a run that did finish.
+func clearMarkers(files *Sandbox, code string) error {
+	folders, err := finishedBackups(files, code)
+	if err != nil {
+		return err
+	}
+	var failed []string
+	for _, folder := range folders {
+		if err := os.Remove(filepath.Join(folder.dir, unfinishedMarker)); err != nil && !errors.Is(err, os.ErrNotExist) {
+			failed = append(failed, folder.path)
+		}
+	}
+	if len(failed) > 0 {
+		return fmt.Errorf("the unfinished marker stayed in %s, and the tests are up: remove it once you have checked them", strings.Join(failed, ", "))
+	}
+	return nil
 }
 
 // newestBackup finds the newest finished backup of exactly one problem code, and

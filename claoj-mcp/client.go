@@ -238,6 +238,27 @@ func mayHaveApplied(err error) bool {
 	return errors.As(err, &unsure)
 }
 
+// certain marks a failed request as one that certainly changed nothing, so it is
+// not reported as "may have gone through". A chunk upload only fills the server's
+// temporary folder and makes no row, so a chunk that died on the way is certain:
+// only the type=batch call creates rows.
+type certain struct{ err error }
+
+func (e certain) Error() string        { return e.err.Error() }
+func (e certain) Unwrap() error        { return e.err }
+func (e certain) mayHaveApplied() bool { return false }
+
+// certainError reports a failed request that made no row. The client's wording is
+// only true of a call that creates rows, so it is dropped and the failure stays
+// certain, with the answer's own message kept.
+func certainError(method, path string, err error) error {
+	var unsure maybeApplied
+	if errors.As(err, &unsure) {
+		return certain{fmt.Errorf("%s %s went wrong: %w", method, path, unsure.err)}
+	}
+	return certain{err}
+}
+
 // send runs one request. A write is sent once, because a failed write may have
 // gone through; GETs and HEADs are retried.
 func (c *Client) send(ctx context.Context, method, path string, query url.Values, makeBody func() (io.Reader, string), isRead bool) (*Response, error) {

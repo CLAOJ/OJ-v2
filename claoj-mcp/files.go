@@ -12,6 +12,9 @@ type Sandbox struct{ root string }
 
 // NewSandbox resolves dir to a real, absolute folder and roots the sandbox there.
 func NewSandbox(dir string) (*Sandbox, error) {
+	if isRemotePath(dir) {
+		return nil, fmt.Errorf("CLAOJ_DIR %q is a UNC or device path: point it at a local folder", dir)
+	}
 	abs, err := filepath.Abs(dir)
 	if err != nil {
 		return nil, fmt.Errorf("CLAOJ_DIR %q: %w", dir, err)
@@ -24,8 +27,13 @@ func NewSandbox(dir string) (*Sandbox, error) {
 }
 
 // Resolve joins a relative path with the sandbox root, resolves symlinks and
-// refuses anything outside the root. Files that do not exist yet are allowed.
+// refuses anything outside the root. Files that do not exist yet are allowed. A
+// UNC or device path is refused before the file system is touched, because the
+// root is a local folder and a network path would leave it.
 func (s *Sandbox) Resolve(path string) (string, error) {
+	if isRemotePath(path) {
+		return "", fmt.Errorf("%s is a UNC or device path: give a path inside CLAOJ_DIR", path)
+	}
 	candidate := filepath.Clean(path)
 	if !filepath.IsAbs(candidate) {
 		candidate = filepath.Join(s.root, candidate)
@@ -38,6 +46,12 @@ func (s *Sandbox) Resolve(path string) (string, error) {
 		return "", fmt.Errorf("%s is outside CLAOJ_DIR (%s)", path, s.root)
 	}
 	return resolved, nil
+}
+
+// isRemotePath reports a path that starts with two separators: a Windows UNC
+// path (\\server\share) or a device path (\\.\C:).
+func isRemotePath(path string) bool {
+	return strings.HasPrefix(path, `\\`) || strings.HasPrefix(path, "//")
 }
 
 // inside compares whole path elements, so a sibling folder that shares the
