@@ -80,6 +80,42 @@ func TestAdminProblemDataFile_ReadsAndDeletes(t *testing.T) {
 	require.True(t, os.IsNotExist(err), "the file is gone: %v", err)
 }
 
+// The testcase guard has to see the path the file system will use, not the raw
+// one: "." and an empty segment clean away and still name the testcase folder.
+func TestAdminProblemDataFileDelete_GuardRunsOnTheCleanedPath(t *testing.T) {
+	r := dataTestRouter(t)
+
+	dir := filepath.Join("data", "problems", "P1", "testcase")
+	require.NoError(t, os.MkdirAll(dir, 0o755))
+	for _, name := range []string{"1.in", "2.in"} {
+		require.NoError(t, os.WriteFile(filepath.Join(dir, name), []byte(name), 0o644))
+	}
+
+	for _, target := range []string{
+		"/api/admin/problem/P1/data/file/testcase/1.in",
+		"/api/admin/problem/P1/data/file/testcase",
+		"/api/admin/problem/P1/data/file/./testcase/1.in",
+		"/api/admin/problem/P1/data/file//testcase/1.in",
+		"/api/admin/problem/P1/data/file/./testcase",
+	} {
+		w := doDataRequest(r, http.MethodDelete, target)
+		require.Equal(t, http.StatusBadRequest, w.Code, "the testcase folder is guarded: %s", target)
+	}
+	for _, name := range []string{"1.in", "2.in"} {
+		if _, err := os.Stat(filepath.Join(dir, name)); err != nil {
+			require.NoError(t, err, "%s is still there", name)
+		}
+	}
+
+	// A normal file inside the problem folder is still deleted.
+	require.NoError(t, os.WriteFile(filepath.Join("data", "problems", "P1", "checker.cpp"), []byte("x"), 0o644))
+	w := doDataRequest(r, http.MethodDelete, "/api/admin/problem/P1/data/file/checker.cpp")
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	if _, err := os.Stat(filepath.Join("data", "problems", "P1", "checker.cpp")); err != nil {
+		require.True(t, os.IsNotExist(err), "the file is gone: %v", err)
+	}
+}
+
 func TestAdminProblemData_ReturnsBatchDependencies(t *testing.T) {
 	r := dataTestRouter(t)
 

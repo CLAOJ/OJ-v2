@@ -154,7 +154,10 @@ func AdminProblemDataFileContent(c *gin.Context) {
 // AdminProblemDataFileDelete - DELETE /api/admin/problem/:code/data/file/*path
 func AdminProblemDataFileDelete(c *gin.Context) {
 	problemCode := c.Param("code")
-	fullPath := strings.TrimPrefix(c.Param("path"), "/")
+	// The path is cleaned before anything looks at it, because the file system
+	// uses the cleaned path: "/./testcase/1.in" and "//testcase/1.in" still name
+	// the testcase folder, and the raw path lets them past a prefix check.
+	fullPath := filepath.Clean(strings.TrimLeft(c.Param("path"), "/"))
 
 	_, err := GetProblemByCode(problemCode)
 	if err != nil {
@@ -168,13 +171,15 @@ func AdminProblemDataFileDelete(c *gin.Context) {
 		return
 	}
 
+	cleaned := fullPath
+
 	// Don't allow deleting testcase directory
-	if strings.HasPrefix(fullPath, "testcase/") || fullPath == "testcase" {
+	if strings.HasPrefix(cleaned, "testcase"+string(os.PathSeparator)) || cleaned == "testcase" {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "cannot delete testcase directory via this endpoint"})
 		return
 	}
 
-	absPath := filepath.Join("data", "problems", problemCode, fullPath)
+	absPath := filepath.Join("data", "problems", problemCode, cleaned)
 
 	// Verify the path is within the problem directory, separator included so a
 	// sibling directory whose code starts with this one (P10 vs P1) is outside.
