@@ -81,7 +81,10 @@ func TestSandboxRefusesRemotePaths(t *testing.T) {
 	sandbox, err := NewSandbox(base)
 	require.NoError(t, err)
 
-	for _, path := range []string{`\\server\share\tests`, `\\?\C:\tests`, `//server/share/tests`} {
+	// Any two leading characters out of \ and / are a UNC or device path:
+	// filepath.Clean turns a mixed pair into one too.
+	for _, path := range []string{`\\server\share\tests`, `\\?\C:\tests`, `//server/share/tests`,
+		`/\\server`, `\\/server`, `/\server`} {
 		_, err := sandbox.Resolve(path)
 		require.Error(t, err, path)
 		require.Contains(t, err.Error(), "UNC or device path")

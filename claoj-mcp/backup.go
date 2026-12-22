@@ -81,7 +81,7 @@ func (app *App) backup(ctx context.Context, p ProblemInfo) (folder string, err e
 	// inputs, so a test with a blank input blocks the replace here, before
 	// anything on the site changes.
 	if _, err := LoadPackage(app.Files, relPath(app.Files.root, temp)); err != nil {
-		return "", fmt.Errorf("the backup of %s is not usable: %w", p.Code, rowHint(err.Error(), groups))
+		return "", fmt.Errorf("the backup of %s is not usable: %w", p.Code, rowHint(err, groups))
 	}
 
 	// The archive is a temporary file inside the backup folder: it is removed
@@ -210,13 +210,13 @@ func writeBackup(dir, code string, groups grouping, entries map[string][]byte) e
 			}
 			input, ok := entries[src.Input]
 			if !ok {
-				return fmt.Errorf("row %d: %q is not in the test archive", src.Row, src.Input)
+				return missingFromArchive{row: src.Row, name: src.Input}
 			}
 			output := []byte{}
 			if src.Output != "" {
 				found, ok := entries[src.Output]
 				if !ok {
-					return fmt.Errorf("row %d: %q is not in the test archive", src.Row, src.Output)
+					return missingFromArchive{row: src.Row, name: src.Output}
 				}
 				output = found
 			}
@@ -252,17 +252,39 @@ func positionalName(subtask, caseNumber int, ext string) string {
 }
 
 // rowHint names the test a failed backup was about, when loading the folder
-// failed on one of its files and the message names that file.
-func rowHint(message string, groups grouping) error {
+// failed on one of its files and the message names that file. The error itself is
+// wrapped, so a caller can still tell what kind of failure it was.
+func rowHint(err error, groups grouping) error {
 	for i, cases := range groups.Sources {
 		for j, src := range cases {
 			name := positionalName(i+1, j+1, "in")
-			if strings.Contains(message, name) {
-				return fmt.Errorf("%s (row %d, %q in the archive)", message, src.Row, src.Input)
+			if strings.Contains(err.Error(), name) {
+				return fmt.Errorf("%w (row %d, %q in the archive)", err, src.Row, src.Input)
 			}
 		}
 	}
-	return fmt.Errorf("%s", message)
+	return err
+}
+
+// missingFromArchive is one row's file that CLAOJ's test archive does not hold. It
+// is the failure a half-finished state really produces: the tests on the site were
+// changed and the archive behind them no longer holds their files.
+type missingFromArchive struct {
+	row  int
+	name string
+}
+
+func (e missingFromArchive) Error() string {
+	return fmt.Sprintf("row %d: %q is not in the test archive", e.row, e.name)
+}
+
+func (e missingFromArchive) Unwrap() error { return os.ErrNotExist }
+
+// isMissingFromArchive reports a failure that is only a row's file missing from the
+// archive, however far it was wrapped on the way.
+func isMissingFromArchive(err error) bool {
+	var missing missingFromArchive
+	return errors.As(err, &missing)
 }
 
 // backupName is the folder a backup gets: the problem code and the time, with a

@@ -64,6 +64,10 @@ type problemSite struct {
 	// normal one.
 	chunkStatus int
 
+	// downloadStatus answers the archive download with this status, 0 being the
+	// normal one.
+	downloadStatus int
+
 	// hook runs before every request and after runs once its answer is out, both
 	// with the request number, so a test can stop the call at a chosen point.
 	hook  func(number int)
@@ -196,6 +200,10 @@ func (s *problemSite) handler() http.HandlerFunc {
 			s.mu.Lock()
 			archive := s.archive
 			s.mu.Unlock()
+			if s.downloadStatus != 0 {
+				respond(w, s.downloadStatus, "application/json", `{"error":"the site is busy"}`)
+				return
+			}
 			if len(archive) == 0 {
 				respond(w, http.StatusNotFound, "application/json", `{"error":"no test data"}`)
 				return
@@ -1422,10 +1430,22 @@ func markerFolders(t *testing.T, app *App) []string {
 // writeMarkedBackup makes a finished-looking backup folder that carries the
 // unfinished marker, as a stopped replace leaves it.
 func writeMarkedBackup(root, name, code string) error {
+	return writeMarkedBackupWithFiles(root, name, code)
+}
+
+// writeMarkedBackupWithFiles makes such a folder with the files its tests.json
+// names, so it can be uploaded again.
+func writeMarkedBackupWithFiles(root, name, code string) error {
+	dir := filepath.Join(root, backupFolder, name)
 	if err := writeBackupFolder(root, name, code, twoSubtasks); err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(root, backupFolder, name, unfinishedMarker), []byte(unfinishedText), 0o644)
+	for file, content := range backupFiles {
+		if err := os.WriteFile(filepath.Join(dir, file), []byte(content), 0o644); err != nil {
+			return err
+		}
+	}
+	return os.WriteFile(filepath.Join(dir, unfinishedMarker), []byte(unfinishedText), 0o644)
 }
 
 // planFor prepares one upload, as the confirmed call does.
@@ -1776,7 +1796,8 @@ func TestTheRestoreNamesTheOriginalWhenAHalfFinishedBackupIsMade(t *testing.T) {
 	stopped, isError := call(t, session, toolUploadTests, arguments(restore, map[string]any{"confirm": confirmCode(t, preview)}))
 	require.True(t, isError)
 	assert.Contains(t, stopped, "Restore it with: "+toolUploadTests+" problem A, folder "+marked[0]+", mode replace")
-	assert.Contains(t, stopped, "was made of the half-finished state")
+	assert.Contains(t, stopped, "the tests that were on CLAOJ just before this run")
+	assert.Contains(t, stopped, "To undo this run, restore the second.")
 	assert.Len(t, markerFolders(t, app), 1, "the second backup is not marked")
 	assert.Equal(t, marked, markerFolders(t, app))
 }
@@ -1813,10 +1834,10 @@ func TestRestoreOfTheMarkedBackupGoesOnWhenTheBackupFails(t *testing.T) {
 	restore := map[string]any{"problem": "A", "folder": marked[0], "mode": "replace"}
 	preview, isError = call(t, session, toolUploadTests, restore)
 	require.False(t, isError, preview)
-	assert.Contains(t, preview, "Restoring that folder goes on even when the half-finished tests on the site cannot be backed up")
+	assert.Contains(t, preview, "Tests whose files are missing from CLAOJ's archive will be deleted without a backup")
 	done, isError := call(t, session, toolUploadTests, arguments(restore, map[string]any{"confirm": confirmCode(t, preview)}))
 	require.False(t, isError, done)
-	assert.Contains(t, done, "The half-finished tests on the site could not be backed up")
+	assert.Contains(t, done, "The tests that were on CLAOJ just before this run were not saved")
 	assert.Empty(t, markerFolders(t, app), "the replace finished, so the marker is gone")
 	snapshot := site.snapshot(t)
 	assert.Contains(t, snapshot, "subtask 1: 10 points, pretest false, 2 cases", "the original tests are back")
@@ -1862,8 +1883,8 @@ func TestPreviewNamesTheOldestMarkedBackup(t *testing.T) {
 	preview, isError := call(t, session, toolUploadTests, map[string]any{"problem": "A", "folder": "tests", "mode": "replace"})
 	require.False(t, isError, preview)
 	assert.Contains(t, preview, "An earlier replace of A did not finish")
-	assert.Contains(t, preview, "The original tests are in claoj-backups/A-20260101-120000")
-	assert.Contains(t, preview, "claoj-backups/A-20260102-120000 is marked too, and was made of that half-finished state")
+	assert.Contains(t, preview, "The tests from before that replace are in claoj-backups/A-20260101-120000")
+	assert.Contains(t, preview, "claoj-backups/A-20260102-120000 is marked too")
 	assert.Less(t, strings.Index(preview, "A-20260101-120000"), strings.Index(preview, "A-20260102-120000 is marked too"))
 	assert.Len(t, backupFolders(t, app), 2, "the preview writes no backup")
 }
@@ -1888,7 +1909,7 @@ func TestAppendLeavesTheUnfinishedMarker(t *testing.T) {
 		"an append finished, but the earlier replace did not")
 	next, isError := call(t, session, toolUploadTests, run)
 	require.False(t, isError, next)
-	assert.Contains(t, next, "The original tests are in claoj-backups/A-20260101-120000")
+	assert.Contains(t, next, "The tests from before that replace are in claoj-backups/A-20260101-120000")
 	assert.Contains(t, site.snapshot(t), "subtask 4: 30 points", "the append ran")
 }
 
@@ -1914,4 +1935,131 @@ func TestMarkerThatStaysBehindIsReportedAsFinished(t *testing.T) {
 	assert.NotContains(t, done, "only the final check failed")
 	assert.Contains(t, done, "claoj-backups/A-20260101-120000", "the marker that stayed is named")
 	assert.Contains(t, done, "Old tests: deleted")
+}
+
+// backupFiles is what a marked backup folder holds, so it can be uploaded again.
+var backupFiles = map[string]string{
+	"s1-01.in": "1\n", "s1-01.out": "one\n",
+	"s2-01.in": "2\n", "s2-01.out": "two\n",
+	"s2-02.in": "3\n", "s2-02.out": "three\n",
+}
+
+// A 503 on the archive download is not what a half-finished state produces, so even
+// a restore of the marked backup stops before the marker and the delete.
+func TestStaleMarkerWithAFailedDownloadDeletesNothing(t *testing.T) {
+	site := &problemSite{rows: oldRows(), archive: oldArchive(), downloadStatus: http.StatusServiceUnavailable}
+	session, app := connectTools(t, []byte(testDescription), site.handler())
+	writeTestFolder(t, sandboxRoot(app), "tests", twoSubtasks, backupFiles)
+	require.NoError(t, writeMarkedBackupWithFiles(sandboxRoot(app), "A-20260101-120000", "A"))
+	run := map[string]any{"problem": "A", "folder": "claoj-backups/A-20260101-120000", "mode": "replace"}
+
+	preview, isError := call(t, session, toolUploadTests, run)
+	require.False(t, isError, preview)
+	failed, isError := call(t, session, toolUploadTests, arguments(run, map[string]any{"confirm": confirmCode(t, preview)}))
+	require.True(t, isError)
+
+	assert.Contains(t, failed, "Nothing on the site changed")
+	assert.Contains(t, failed, "Old tests: not deleted")
+	for _, entry := range site.logFrom(2) {
+		assert.NotContains(t, entry, "DELETE", "nothing was deleted: "+entry)
+		assert.NotContains(t, entry, "type=batch", "nothing was uploaded: "+entry)
+	}
+	assert.Equal(t, oldRows(), site.rows, "the rows are untouched")
+	assert.Equal(t, []string{"claoj-backups/A-20260101-120000"}, markerFolders(t, app), "the marker stays")
+}
+
+// A row with no input file is not a half-finished state either: the run stops.
+func TestStaleMarkerWithARowWithNoInputFileStops(t *testing.T) {
+	rows := append(oldRows(), Row{ID: 9, Order: 9, Type: "C", InputFile: "", OutputFile: "9.out"})
+	site := &problemSite{rows: rows, archive: oldArchive()}
+	session, app := connectTools(t, []byte(testDescription), site.handler())
+	writeTestFolder(t, sandboxRoot(app), "tests", twoSubtasks, backupFiles)
+	require.NoError(t, writeMarkedBackupWithFiles(sandboxRoot(app), "A-20260101-120000", "A"))
+	run := map[string]any{"problem": "A", "folder": "claoj-backups/A-20260101-120000", "mode": "replace"}
+
+	preview, isError := call(t, session, toolUploadTests, run)
+	require.False(t, isError, preview)
+	failed, isError := call(t, session, toolUploadTests, arguments(run, map[string]any{"confirm": confirmCode(t, preview)}))
+	require.True(t, isError)
+
+	assert.Contains(t, failed, "no input file")
+	assert.Contains(t, failed, "Nothing on the site changed")
+	assert.Equal(t, rows, site.rows, "the rows are untouched")
+	assert.Equal(t, []string{"claoj-backups/A-20260101-120000"}, markerFolders(t, app))
+}
+
+// A missing file in the archive is what a half-finished state really produces, so a
+// restore of the marked folder goes on.
+func TestRestoreOfTheMarkedBackupGoesOnWhenAFileIsMissing(t *testing.T) {
+	site := &problemSite{rows: oldRows(), archive: archiveOf(map[string]string{"9.in": "9\n", "9.out": "9\n"})}
+	session, app := connectTools(t, []byte(testDescription), site.handler())
+	writeTestFolder(t, sandboxRoot(app), "tests", twoSubtasks, backupFiles)
+	require.NoError(t, writeMarkedBackupWithFiles(sandboxRoot(app), "A-20260101-120000", "A"))
+	run := map[string]any{"problem": "A", "folder": "claoj-backups/A-20260101-120000", "mode": "replace"}
+
+	preview, isError := call(t, session, toolUploadTests, run)
+	require.False(t, isError, preview)
+	done, isError := call(t, session, toolUploadTests, arguments(run, map[string]any{"confirm": confirmCode(t, preview)}))
+	require.False(t, isError, done)
+	assert.Contains(t, done, "were not saved", "the report says the tests were not saved")
+	assert.Contains(t, site.snapshot(t), "subtask 1: 30 points", "the marked tests are back")
+}
+
+// Both reports name both folders: the marked one and the one this run made.
+func TestReportsNameBothFoldersWhenAMarkerIsStale(t *testing.T) {
+	tests := []struct {
+		name string
+		fail bool
+	}{{"succeeds", false}, {"fails", true}}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			site := &problemSite{rows: oldRows(), archive: oldArchive()}
+			site.withFileContents(oldFiles())
+			if tc.fail {
+				site.answer = func(number int, fields map[string]string) (int, string) {
+					if fields["subtask_points"] == "70" {
+						return http.StatusOK, `{"judge_synced":false,"judge_sync_error":"the data root is full"}`
+					}
+					return http.StatusOK, `{"judge_synced":true}`
+				}
+			}
+			session, app := connectTools(t, []byte(testDescription), site.handler())
+			writeTestFolder(t, sandboxRoot(app), "tests", twoSubtasks, backupFiles)
+			require.NoError(t, writeMarkedBackupWithFiles(sandboxRoot(app), "A-20260101-120000", "A"))
+			run := map[string]any{"problem": "A", "folder": "tests", "mode": "replace"}
+
+			preview, isError := call(t, session, toolUploadTests, run)
+			require.False(t, isError, preview)
+			answer, isError := call(t, session, toolUploadTests, arguments(run, map[string]any{"confirm": confirmCode(t, preview)}))
+
+			folders := backupFolders(t, app)
+			require.Len(t, folders, 2, "the marked folder and the one this run made")
+			require.NotEqual(t, "claoj-backups/A-20260101-120000", folders[1])
+
+			assert.Contains(t, answer, "claoj-backups/A-20260101-120000: the tests from before the replace that did not finish.")
+			assert.Contains(t, answer, folders[1]+": the tests that were on CLAOJ just before this run.")
+			assert.NotContains(t, answer, "half-finished state")
+			if tc.fail {
+				assert.True(t, isError)
+			} else {
+				assert.False(t, isError, answer)
+			}
+			assert.Contains(t, answer, "Restore it with: "+toolUploadTests+" problem A, folder claoj-backups/A-20260101-120000, mode replace.")
+			assert.Contains(t, answer, "Restore it with: "+toolUploadTests+" problem A, folder "+folders[1]+", mode replace.")
+		})
+	}
+}
+
+// The preview says what a stale marker means and what a restore of it will do.
+func TestPreviewOfAMarkedFolderWarns(t *testing.T) {
+	site := &problemSite{rows: oldRows(), archive: oldArchive()}
+	session, app := connectTools(t, []byte(testDescription), site.handler())
+	writeTestFolder(t, sandboxRoot(app), "tests", twoSubtasks, backupFiles)
+	require.NoError(t, writeMarkedBackupWithFiles(sandboxRoot(app), "A-20260101-120000", "A"))
+
+	preview, isError := call(t, session, toolUploadTests, map[string]any{"problem": "A", "folder": "claoj-backups/A-20260101-120000", "mode": "replace"})
+	require.False(t, isError, preview)
+	assert.Contains(t, preview, "An earlier replace of A did not finish")
+	assert.Contains(t, preview, "delete UNFINISHED.txt from that folder first")
+	assert.Contains(t, preview, "Tests whose files are missing from CLAOJ's archive will be deleted without a backup")
 }

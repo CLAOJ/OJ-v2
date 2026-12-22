@@ -359,13 +359,18 @@ finish**, so the tests on CLAOJ may be half-updated, and the tests inside that
 folder are the ones CLAOJ had before it.
 
 It is taken away again only when a later replace finishes and is checked. While it
-is still there, the preview and every answer name that folder as the tests to put
-back — the oldest such folder, never one made of the half-updated tests. Restore
-it the way any backup is restored: name that folder and choose `replace`.
+is still there, every answer says what each backup holds: the marked folder is the
+tests from before the replace that did not finish, and a folder the run just made
+is the tests that were on CLAOJ before it. Restore the one you want: name it and
+choose `replace`. The program does not assume the tests on CLAOJ are still the
+half-finished ones — if you fixed them on the site yourself, delete
+`UNFINISHED.txt` from that folder first.
 
 A replace still backs up whatever is on the site first. If that backup fails,
-nothing changes and you are told to restore the marked folder first — unless the
-folder you upload *is* the marked one, and then the run goes on and says so.
+nothing changes and you are told to restore the marked folder first. The one
+exception: when the folder you upload *is* the marked one and the only thing
+missing is a test file CLAOJ's archive no longer holds, the run goes on, and says
+that the tests on CLAOJ were not saved.
 
 If an upload stops half way (the network drops, CLAOJ answers slowly), the report
 says what is on the site now: whether the old tests were deleted, which subtasks

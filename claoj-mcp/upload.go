@@ -440,15 +440,17 @@ func (app *App) checkSite(ctx context.Context, info ProblemInfo) (siteState, err
 	return siteState{}, fmt.Errorf("%s has no test rows, but CLAOJ still has a test archive: its tests were set up by hand, or a replace failed and left the archive behind. Nothing is deleted before that is settled", info.Code)
 }
 
-// markedNote says that an earlier replace did not finish and names the backup that
-// holds the original tests: the oldest marked one, never a backup made of the
-// half-finished state.
+// markedNote says that an earlier replace did not finish, names the folder that
+// holds the tests from before it (the oldest marked one) and says what a setter who
+// has fixed the tests since then has to do. The marker can be stale, so nothing here
+// claims what the site holds now.
 func markedNote(code string, marked []backupRef) string {
 	var answer strings.Builder
-	fmt.Fprintf(&answer, "An earlier replace of %s did not finish, so the tests CLAOJ has may be half-updated. ", code)
-	fmt.Fprintf(&answer, "The original tests are in %s, and every report names that folder.", marked[0].path)
+	fmt.Fprintf(&answer, "An earlier replace of %s did not finish, so the tests CLAOJ has may not be the ones you expect. ", code)
+	fmt.Fprintf(&answer, "The tests from before that replace are in %s. ", marked[0].path)
+	answer.WriteString("If you have fixed the tests on the site since then, delete UNFINISHED.txt from that folder first.")
 	for _, other := range marked[1:] {
-		fmt.Fprintf(&answer, " %s is marked too, and was made of that half-finished state.", other.path)
+		fmt.Fprintf(&answer, " %s is marked too, and holds the tests from before a later unfinished replace.", other.path)
 	}
 	return answer.String()
 }
@@ -488,7 +490,7 @@ func (p *uploadPlan) preview() string {
 		answer.WriteString(p.note + "\n")
 	}
 	if p.uploadingMarked() {
-		answer.WriteString("  Restoring that folder goes on even when the half-finished tests on the site cannot be backed up.\n")
+		answer.WriteString("  Tests whose files are missing from CLAOJ's archive will be deleted without a backup.\n")
 	}
 	for _, note := range p.old.Notes {
 		answer.WriteString(note + "\n")
@@ -725,11 +727,16 @@ func (app *App) backupForReplace(ctx context.Context, plan *uploadPlan) (folder,
 		return "", "", fmt.Errorf("the backup failed: %w", err)
 	case !plan.uploadingMarked():
 		// A stale marker must not allow an unbacked delete of the site.
-		return "", "", fmt.Errorf("the backup failed: %w; the tests on the site are a half-finished state and %s holds the original tests, so restore that folder first", err, plan.marked[0].path)
+		return "", "", fmt.Errorf("the backup failed: %w; the tests from before the unfinished replace are in %s, so restore that folder first", err, plan.marked[0].path)
+	case isMissingFromArchive(err):
+		// The folder being uploaded is the marked backup and the only thing missing
+		// is a test file CLAOJ's archive does not hold, so the tests in that folder
+		// are safe here: the state on the site may go without a backup of its own.
+		return "", "The tests that were on CLAOJ just before this run were not saved: " + err.Error(), nil
 	default:
-		// The folder being uploaded is the marked backup, so the original tests are
-		// already safe here: the half-finished tests may go without a backup.
-		return "", "The half-finished tests on the site could not be backed up: " + err.Error(), nil
+		// A 503, a full disk or anything else is not a half-finished state: the tests
+		// on the site may exist nowhere else, so nothing is deleted.
+		return "", "", fmt.Errorf("the backup failed: %w; only a test file missing from CLAOJ's archive is gone through, so nothing changed", err)
 	}
 }
 
@@ -925,30 +932,33 @@ func (s *uploadState) stopped(cause error) error {
 	return errors.New(answer.String())
 }
 
-// restoreLines names the folder a report tells the setter to restore from: the
-// oldest marked backup, which holds the original tests, and a backup made of a
-// half-finished state is named separately as such. indent is the report's indent.
+// restoreLines names the backup folders a report has to explain, and says what each
+// one holds as a fact: the oldest marked folder holds the tests from before the
+// replace that did not finish, and a folder this run made holds the tests that were
+// on CLAOJ just before it. Both get a way back. indent is the report's indent.
 func (s *uploadState) restoreLines(indent string) []string {
-	restore := fmt.Sprintf("%sRestore it with: %s problem %s, folder %s, mode replace.", indent, toolUploadTests, s.code, s.originalBackup())
-	if len(s.marked) > 0 {
-		lines := []string{restore}
-		if s.backup != "" {
-			lines = append(lines, fmt.Sprintf("%s%s was made of the half-finished state, so it is not the original: it holds the tests CLAOJ had while that replace ran.", indent, s.backup))
+	restore := func(folder string) string {
+		return fmt.Sprintf("%sRestore it with: %s problem %s, folder %s, mode replace.", indent, toolUploadTests, s.code, folder)
+	}
+	if len(s.marked) == 0 {
+		if s.backup == "" {
+			return nil
 		}
-		return lines
+		return []string{indent + "Backup: " + s.backup, restore(s.backup)}
 	}
-	if s.backup == "" {
-		return nil
-	}
-	return []string{indent + "Backup: " + s.backup, restore}
-}
 
-// originalBackup is the folder the reports name for a restore.
-func (s *uploadState) originalBackup() string {
-	if len(s.marked) > 0 {
-		return s.marked[0].path
+	marked := s.marked[0].path
+	lines := []string{fmt.Sprintf("%s%s: the tests from before the replace that did not finish.", indent, marked)}
+	fresh := s.backup != "" && s.backup != marked
+	if fresh {
+		lines = append(lines, fmt.Sprintf("%s%s: the tests that were on CLAOJ just before this run.", indent, s.backup))
+		lines = append(lines, indent+"To undo this run, restore the second. To go back to before the unfinished replace, restore the first.")
 	}
-	return s.backup
+	lines = append(lines, restore(marked))
+	if fresh {
+		lines = append(lines, restore(s.backup))
+	}
+	return lines
 }
 
 // doneText is the answer of an upload that finished.

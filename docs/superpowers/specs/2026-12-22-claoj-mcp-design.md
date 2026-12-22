@@ -115,8 +115,9 @@ test files and a `tests.json`:
    chunk makes no row, so a failed chunk — 502-504 included — changes nothing. Rename files in the zip
    to `1.in`/`1.out`, `2.in`/`2.out` and so on, because the server pairs files by the first number in
    the name.
-5. For `replace` of a problem with rows, save a backup (below). If it fails, stop — unless the folder
-   being uploaded is the marked backup of this problem, when the run goes on and says so.
+5. For `replace` of a problem with rows, save a backup (below). If it fails, stop and nothing changed —
+   unless the folder being uploaded is the marked backup of this problem *and* the failure is one row's
+   file missing from the test archive, when the run goes on and says the tests were not saved.
 6. Read the rows again and stop if they are not the rows of the plan; stop if the call was cancelled.
    Steps 4 to 6 change no test, so a failure there says nothing on the site changed.
 7. Write `UNFINISHED.txt` into the backup folder just made, then call `DELETE .../data/testcases`, and
@@ -133,10 +134,12 @@ needs its own points is a subtask with one case.
 **Backup.** Download the current archive and test list, and save them under
 `CLAOJ_DIR/claoj-backups/<problem>-<time>/` in the same format `upload_tests` reads. Restoring is
 then another `upload_tests`. Cases outside a subtask come back as one-case subtasks, which score
-the same. A folder that still holds `UNFINISHED.txt` means its replace did not finish: the preview and
-every report name the **oldest** marked folder as the original tests, a backup made of a half-finished
-state is not marked and is not offered as the original, and a failed backup goes on only when the folder
-being uploaded is that marked one.
+the same. A folder that still holds `UNFINISHED.txt` means its replace did not finish, and may be stale:
+the preview names the **oldest** marked folder and tells the setter to delete the marker if the tests were
+fixed on the site since. Every report says what each folder holds — the marked one is the tests from before
+that replace, one this run made is the tests that were on CLAOJ just before it — and gives a way back to
+each. A backup made while a marker exists is not marked, and a failed backup goes on only when the folder
+being uploaded is the marked one and the failure is a missing test file.
 
 **Known limits, stated in the preview when they apply:**
 
