@@ -4,7 +4,7 @@ import { useAuth } from '@/components/providers/AuthProvider';
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { User, Shield, Bell, Key, Globe, Download } from 'lucide-react';
+import { User, Shield, Bell, Key, Globe, Download, AppWindow } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import ProfileSettingsTab from '@/components/settings/ProfileSettingsTab';
 import { PreferencesSection } from '@/components/settings/PreferencesSection';
@@ -15,11 +15,12 @@ import { useMediaQuery } from '@/hooks/useMediaQuery';
 import NotificationSettingsTab from '@/components/settings/NotificationSettingsTab';
 import APITokenSettingsTab from '@/components/settings/APITokenSettingsTab';
 import DataExportSettingsTab from '@/components/settings/DataExportSettingsTab';
+import ConnectedAppsSettingsTab from '@/components/settings/ConnectedAppsSettingsTab';
 import WebAuthnSettings from '@/components/settings/WebAuthnSettings';
 
-type ActiveTab = 'profile' | 'account' | 'oauth' | 'notifications' | 'api-token' | 'data-export' | 'webauthn';
+type ActiveTab = 'profile' | 'account' | 'oauth' | 'notifications' | 'api-token' | 'connected-apps' | 'data-export' | 'webauthn';
 
-const ACTIVE_TABS: ActiveTab[] = ['profile', 'account', 'oauth', 'notifications', 'api-token', 'data-export', 'webauthn'];
+const ACTIVE_TABS: ActiveTab[] = ['profile', 'account', 'oauth', 'notifications', 'api-token', 'connected-apps', 'data-export', 'webauthn'];
 
 export default function SettingsPage() {
     const { user } = useAuth();
@@ -42,7 +43,7 @@ export default function SettingsPage() {
             </header>
 
             <div className="flex flex-col md:flex-row gap-8">
-                {/* Sidebar Tabs. On phones the seven tabs become one horizontally
+                {/* Sidebar Tabs. On phones the tabs become one horizontally
                     scrolling strip that bleeds to the edge of the page's px-4 gutter;
                     from `md` up it is today's vertical list. */}
                 <aside className="w-full md:w-64 flex md:block gap-2 overflow-x-auto md:overflow-visible no-scrollbar -mx-4 px-4 md:mx-0 md:px-0 md:space-y-1">
@@ -51,6 +52,7 @@ export default function SettingsPage() {
                     {oauthProviders.length > 0 && <TabButton icon={Globe} label={t('oauth')} active={activeTab === 'oauth'} onClick={() => setActiveTab('oauth')} />}
                     <TabButton icon={Bell} label={t('notifications')} active={activeTab === 'notifications'} onClick={() => setActiveTab('notifications')} />
                     <TabButton icon={Key} label={t('apiToken')} active={activeTab === 'api-token'} onClick={() => setActiveTab('api-token')} />
+                    <TabButton icon={AppWindow} label={t('connectedApps')} active={activeTab === 'connected-apps'} onClick={() => setActiveTab('connected-apps')} />
                     <TabButton icon={Download} label={t('dataExport')} active={activeTab === 'data-export'} onClick={() => setActiveTab('data-export')} />
                     <TabButton icon={Shield} label={t('passkey')} active={activeTab === 'webauthn'} onClick={() => setActiveTab('webauthn')} />
                 </aside>
@@ -67,6 +69,7 @@ export default function SettingsPage() {
                     {activeTab === 'oauth' && <OAuthSettingsTab />}
                     {activeTab === 'notifications' && <NotificationSettingsTab />}
                     {activeTab === 'api-token' && <APITokenSettingsTab />}
+                    {activeTab === 'connected-apps' && <ConnectedAppsSettingsTab />}
                     {activeTab === 'data-export' && <DataExportSettingsTab />}
                     {activeTab === 'webauthn' && <WebAuthnSettings />}
                 </div>
