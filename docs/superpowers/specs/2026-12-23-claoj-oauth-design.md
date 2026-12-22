@@ -1,6 +1,6 @@
 # Sign in with CLAOJ (OAuth) — design
 
-Date: 2026-12-23. Status: waiting for approval.
+Date: 2026-12-23. Status: approved 2026-12-23.
 
 ## Why
 
