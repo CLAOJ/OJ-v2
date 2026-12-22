@@ -50,14 +50,19 @@ func (s *Sandbox) Resolve(path string) (string, error) {
 
 // isRemotePath reports a path whose first two characters are separators: a Windows
 // UNC path (\\server\share) or a device path (\\.\C:). A mixed pair counts too,
-// because filepath.Clean turns one into a UNC path as well.
+// because filepath.Clean turns one into a UNC path as well. A separator followed
+// by ?? is the extended form (\\?\C:, \\??\UNC\host\share), where the rest is
+// taken as written, so it counts as remote too.
 func isRemotePath(path string) bool {
 	if len(path) < 2 {
 		return false
 	}
 	first, second := path[0], path[1]
 	isSeparator := func(c byte) bool { return c == '\\' || c == '/' }
-	return isSeparator(first) && isSeparator(second)
+	if !isSeparator(first) {
+		return false
+	}
+	return isSeparator(second) || strings.HasPrefix(path[1:], "??")
 }
 
 // inside compares whole path elements, so a sibling folder that shares the

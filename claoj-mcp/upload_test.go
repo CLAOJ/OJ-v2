@@ -1834,7 +1834,7 @@ func TestRestoreOfTheMarkedBackupGoesOnWhenTheBackupFails(t *testing.T) {
 	restore := map[string]any{"problem": "A", "folder": marked[0], "mode": "replace"}
 	preview, isError = call(t, session, toolUploadTests, restore)
 	require.False(t, isError, preview)
-	assert.Contains(t, preview, "Tests whose files are missing from CLAOJ's archive will be deleted without a backup")
+	assert.Contains(t, preview, "ALL tests now on CLAOJ are deleted without a backup")
 	done, isError := call(t, session, toolUploadTests, arguments(restore, map[string]any{"confirm": confirmCode(t, preview)}))
 	require.False(t, isError, done)
 	assert.Contains(t, done, "The tests that were on CLAOJ just before this run were not saved")
@@ -2061,5 +2061,61 @@ func TestPreviewOfAMarkedFolderWarns(t *testing.T) {
 	require.False(t, isError, preview)
 	assert.Contains(t, preview, "An earlier replace of A did not finish")
 	assert.Contains(t, preview, "delete UNFINISHED.txt from that folder first")
-	assert.Contains(t, preview, "Tests whose files are missing from CLAOJ's archive will be deleted without a backup")
+	assert.Contains(t, preview, "ALL tests now on CLAOJ are deleted without a backup")
+}
+
+// A row later in the list can fail in a way that is not a missing file, so the run
+// stops even though an earlier row's file is already missing from the archive.
+func TestStaleMarkerStopsOnAnotherFailureAfterAMissingFile(t *testing.T) {
+	rows := append(oldRows(), Row{ID: 9, Order: 9, Type: "C", InputFile: "", OutputFile: "9.out"})
+	site := &problemSite{rows: rows, archive: archiveOf(map[string]string{
+		"1.in": "1\n", "2.in": "2\n", "2.out": "two\n",
+		"3.in": "3\n", "3.out": "three\n", "4.in": "4\n", "4.out": "four\n",
+	})} // 1.out is missing, so the first failure found is a missing file
+	session, app := connectTools(t, []byte(testDescription), site.handler())
+	writeTestFolder(t, sandboxRoot(app), "tests", twoSubtasks, backupFiles)
+	require.NoError(t, writeMarkedBackupWithFiles(sandboxRoot(app), "A-20260101-120000", "A"))
+	run := map[string]any{"problem": "A", "folder": "claoj-backups/A-20260101-120000", "mode": "replace"}
+
+	preview, isError := call(t, session, toolUploadTests, run)
+	require.False(t, isError, preview)
+	failed, isError := call(t, session, toolUploadTests, arguments(run, map[string]any{"confirm": confirmCode(t, preview)}))
+	require.True(t, isError)
+
+	assert.Contains(t, failed, "no input file")
+	assert.Contains(t, failed, "Nothing on the site changed")
+	assert.Contains(t, failed, "Old tests: not deleted")
+	for _, entry := range site.logFrom(2) {
+		assert.NotContains(t, entry, "DELETE", "nothing was deleted: "+entry)
+		assert.NotContains(t, entry, "type=batch", "nothing was uploaded: "+entry)
+	}
+	assert.Equal(t, rows, site.rows, "the rows are untouched")
+	assert.Equal(t, []string{"claoj-backups/A-20260101-120000"}, markerFolders(t, app), "the marker stays")
+}
+
+// The preview of a stale marker says every test may go without a backup, instead
+// of promising a backup the run may then skip.
+func TestStaleMarkerPreviewSaysAllTestsMayBeLost(t *testing.T) {
+	site := &problemSite{rows: oldRows(), archive: oldArchive()}
+	session, app := connectTools(t, []byte(testDescription), site.handler())
+	writeTestFolder(t, sandboxRoot(app), "tests", twoSubtasks, backupFiles)
+	require.NoError(t, writeMarkedBackupWithFiles(sandboxRoot(app), "A-20260101-120000", "A"))
+
+	preview, isError := call(t, session, toolUploadTests, map[string]any{"problem": "A", "folder": "claoj-backups/A-20260101-120000", "mode": "replace"})
+	require.False(t, isError, preview)
+	assert.Contains(t, preview, "ALL tests now on CLAOJ are deleted without a backup")
+	assert.NotContains(t, preview, "the rows are backed up to claoj-backups/ before that")
+}
+
+// An append deletes nothing, so a stale marker brings no warning of a delete.
+func TestAppendingTheMarkedFolderHasNoDeleteWarning(t *testing.T) {
+	site := &problemSite{rows: oldRows(), archive: oldArchive()}
+	session, app := connectTools(t, []byte(testDescription), site.handler())
+	writeTestFolder(t, sandboxRoot(app), "tests", twoSubtasks, backupFiles)
+	require.NoError(t, writeMarkedBackupWithFiles(sandboxRoot(app), "A-20260101-120000", "A"))
+
+	preview, isError := call(t, session, toolUploadTests, map[string]any{"problem": "A", "folder": "claoj-backups/A-20260101-120000", "mode": "append"})
+	require.False(t, isError, preview)
+	assert.Contains(t, preview, "An earlier replace of A did not finish")
+	assert.NotContains(t, preview, "without a backup")
 }

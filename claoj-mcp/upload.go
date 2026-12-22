@@ -489,9 +489,6 @@ func (p *uploadPlan) preview() string {
 	if p.note != "" {
 		answer.WriteString(p.note + "\n")
 	}
-	if p.uploadingMarked() {
-		answer.WriteString("  Tests whose files are missing from CLAOJ's archive will be deleted without a backup.\n")
-	}
 	for _, note := range p.old.Notes {
 		answer.WriteString(note + "\n")
 	}
@@ -517,10 +514,15 @@ func (p *uploadPlan) preview() string {
 	}
 	if p.mode == uploadModeAppend {
 		answer.WriteString("  Append keeps the rows above and adds these after them.\n")
-	} else if len(p.info.Rows) > 0 {
-		answer.WriteString("  Replace deletes every row above first, and the rows are backed up to claoj-backups/ before that.\n")
-	} else {
+	} else if len(p.info.Rows) == 0 {
 		answer.WriteString("  There are no rows to back up.\n")
+	} else if p.uploadingMarked() {
+		// The backup of the half-finished state may itself fail on a missing file,
+		// and then it is gone through, so the delete is not promised a backup.
+		answer.WriteString("  Replace deletes every row above first.\n")
+		answer.WriteString("  If any test file is missing from CLAOJ's archive, ALL tests now on CLAOJ are deleted without a backup.\n")
+	} else {
+		answer.WriteString("  Replace deletes every row above first, and the rows are backed up to claoj-backups/ before that.\n")
 	}
 	return answer.String()
 }
