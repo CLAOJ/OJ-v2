@@ -53,7 +53,9 @@ sys.stdout.buffer.write(out.encode())
 }
 
 func TestRunStopsALoop(t *testing.T) {
-	r := NewRunner(t.TempDir(), 300*time.Millisecond)
+	// A slow computer can take longer than 300 ms to reach the stderr write, so
+	// the limit is a second: the point is that the run stops and is named.
+	r := NewRunner(t.TempDir(), time.Second)
 	prog := buildPython(t, r, "loop.py", "import sys\nsys.stderr.write('still going\\n')\nwhile True:\n    pass\n")
 
 	start := time.Now()
