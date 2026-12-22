@@ -111,13 +111,21 @@ test files and a `tests.json`:
    generators write CRLF and the judges expect LF.
 3. Return a preview: current tests and points, new tests and points, and whether the problem is
    public. Wait for confirmation.
-4. For `replace`, save a backup first (below). If the backup fails, stop.
-5. For `replace`, call `DELETE .../data/testcases`.
-6. For each subtask, build a zip and send it with the chunked upload, then `type=batch` with
-   `subtask_points` and `pretest`. Rename files in the zip to `1.in`/`1.out`, `2.in`/`2.out` and so
-   on, because the server pairs files by the first number in the name.
-7. Read the data back and compare counts and points. Report `judge_synced: false` as a failure,
-   with `judge_sync_error`.
+4. Send every chunk of every subtask with the chunked upload, each subtask with its own upload id. A
+   chunk makes no row, so a failed chunk — 502-504 included — changes nothing. Rename files in the zip
+   to `1.in`/`1.out`, `2.in`/`2.out` and so on, because the server pairs files by the first number in
+   the name.
+5. For `replace` of a problem with rows, save a backup (below). If it fails, stop — unless the folder
+   being uploaded is the marked backup of this problem, when the run goes on and says so.
+6. Read the rows again and stop if they are not the rows of the plan; stop if the call was cancelled.
+   Steps 4 to 6 change no test, so a failure there says nothing on the site changed.
+7. Write `UNFINISHED.txt` into the backup folder just made, then call `DELETE .../data/testcases`, and
+   remove the marker again when the delete was certainly refused. From here on the run keeps a context
+   of its own, so a cancelled call cannot stop it midway.
+8. Send `type=batch` with `subtask_points` and `pretest`, one per subtask, in order: the only call that
+   makes rows, so the only one whose failure may be unclear.
+9. Read the data back and compare counts and points. Report `judge_synced: false` as a failure, with
+   `judge_sync_error`. Every marker of this problem is taken away only after this check passed.
 
 Do not use a plain zip `replace`: it gives every case 1 point and leaves no subtasks. A case that
 needs its own points is a subtask with one case.
@@ -125,7 +133,10 @@ needs its own points is a subtask with one case.
 **Backup.** Download the current archive and test list, and save them under
 `CLAOJ_DIR/claoj-backups/<problem>-<time>/` in the same format `upload_tests` reads. Restoring is
 then another `upload_tests`. Cases outside a subtask come back as one-case subtasks, which score
-the same.
+the same. A folder that still holds `UNFINISHED.txt` means its replace did not finish: the preview and
+every report name the **oldest** marked folder as the original tests, a backup made of a half-finished
+state is not marked and is not offered as the original, and a failed backup goes on only when the folder
+being uploaded is that marked one.
 
 **Known limits, stated in the preview when they apply:**
 

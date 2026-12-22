@@ -9,7 +9,10 @@ need an MCP client to talk to it. The program itself is a single file: nothing
 else to install, no database, no account on your machine.
 
 Everything it does happens on CLAOJ (`CLAOJ_URL`, <https://claoj.edu.vn> by
-default) with **your** account. A tool that changes something asks you first.
+default) with **your** account. `upload_tests` and `delete` ask for a
+confirmation code before they change anything; `change` and `check_solutions`
+do not, so for those the only protection is your client's own **ask** setting
+(see *Let the client ask before writing* below).
 
 ## Contents
 
@@ -180,7 +183,9 @@ On macOS and Linux, `"command": "/Users/you/bin/claoj-mcp"`.
 solution files, backups — must be inside it, and a symlink may not lead out of
 it. Point it at one folder you own, for example
 `C:\Users\you\claoj-work`, and keep the tests, the generator and the solutions
-in it.
+in it. Give it a folder of its own, and not a folder you also work in: `read`
+can save files into it, and a backup is written into `claoj-backups/` inside
+it.
 
 ### Let the client ask before writing
 
@@ -195,6 +200,11 @@ Your client decides which tools may run without asking you. Leave these four on
 `find_actions`, `describe_action` and `read` only look things up, so they can
 run without asking. In Claude Code the tool names are
 `mcp__claoj__read`, `mcp__claoj__change`, and so on.
+
+The confirmation code inside the program is not the same thing: `upload_tests`
+and `delete` return a code before they change anything, while `change` and
+`check_solutions` change something as soon as the call runs. So the **ask**
+setting is the only guard for those two, and it matters most there.
 
 ## 4. What the tools are
 
@@ -286,8 +296,16 @@ The rules the server checks:
    `append`, no default). The assistant shows what the tests on the site are and
    what the tests in your folder are, whether the problem is public or hidden, the
    time limit, what would be lost, and returns a one-time confirmation **code**.
-2. **Confirm.** The same call again, with that code. It uploads subtask by
-   subtask, then reads the result back from CLAOJ and reports it.
+2. **Confirm.** The same call again, with that code. It sends every chunk of
+   every subtask, makes the backup (a `replace` of a problem with rows), reads
+   the test rows again and stops if they changed, deletes the old rows, then
+   sends one `type=batch` call per subtask and reads the result back.
+
+   Only that last call makes test rows, so a chunk that fails — a 502 or a
+   timeout included — changes nothing and is never reported as "may have gone
+   through". Once the delete has gone out, a cancelled call no longer stops the
+   run midway, so **do not close the client during a replace**: the run finishes
+   on its own.
 
 Type it in plain words, for example:
 
@@ -315,16 +333,19 @@ The tool takes these arguments, in case you ever need to see them:
 - `replace` deletes CLAOJ's current test rows and puts your subtasks there.
 - `append` adds your subtasks after the ones already there.
 
-`replace` is the one to be careful with: the old tests are deleted **before** the
-new ones are uploaded, so a submission judged in that gap can be scored on
-incomplete tests. A hidden problem is judged the same way, so this is not only
-about public ones. **Avoid replacing tests during a contest.**
+`replace` is the one to be careful with: the old rows are deleted **before** the
+new subtasks are made, so a submission judged in that gap can be scored on
+incomplete tests. The archives go up before that, so the bytes are already on the
+server. A hidden problem is judged the same way, so this is not only about public
+ones. **Avoid replacing tests during a contest.**
 
 ### The backup
 
-A `replace` makes a backup first, but **only when the problem has test rows** —
-there is nothing to back up on a problem that has none, and an `append` adds rows
-without removing any, so it makes no backup. A backup is a plain test folder in
+A `replace` makes a backup, but **only when the problem has test rows** — a
+problem with none has nothing to back up, and an `append` adds rows without
+removing any, so it makes no backup. The backup is made after the chunks are up
+and **before the old rows are deleted**, which is the moment the old tests can
+still be lost. A backup is a plain test folder in
 `claoj-backups/<CODE>-<timestamp>/`, in the same format as `tests.json`, with a
 `tests.json`, the files and a `problem.txt`. It **stays on your own computer**
 inside `CLAOJ_DIR`; nothing is uploaded, and nothing there is trimmed for you.
@@ -334,6 +355,24 @@ The finished answer names the backup and how to use it. Restoring is another
 
 > *Put the tests of `claoj-backups/KADANE-20260101-120000` back on KADANE,
 > replacing the current ones.*
+
+Right before the delete is sent, a file `UNFINISHED.txt` is written into the
+backup folder just made. It says one thing: the replace that made this backup did
+not finish, so the tests on CLAOJ may be half-updated and the tests in that folder
+are the ones CLAOJ had before. It is taken away again when the delete is refused,
+and only after a `replace` that finished and passed its final check. It is kept
+after every other end — a failed or unclear batch, `judge_synced` not true, a
+failed check, or the program being closed.
+
+While such a marked backup exists, the preview says that an earlier replace did
+not finish and names that folder (the **oldest** marked one) as the original tests,
+and every report gives it under *Restore it with*. A backup made of the
+half-finished state is never marked and never offered as the original: it may be
+listed next to it, as what it is. A `replace` still backs up the state that is
+there first. If that backup fails: when the folder you upload **is** the marked
+backup itself, the run goes on and says so in the preview and in the report; in
+every other case nothing changes and you are told to restore the marked backup
+first.
 
 If an upload stops half way (the network drops, CLAOJ answers slowly), the report
 says what is on the site now: whether the old tests were deleted, which subtasks
@@ -369,6 +408,10 @@ expected, the slowest time against the limit, and the failed and skipped tests.
 It also lists the solutions under **“Not caught by any test”** — the ones that
 expected something other than `AC` and got `AC`. That list is the one to act on:
 it means your tests are weak.
+
+`AC` with a case scored below its total is **not** `AC`: a solution whose cases
+add up to less than their totals is reported as *“AC with partial points x/y”*,
+listed as partial, and never as a match or as a catch.
 
 Things to know:
 
@@ -547,16 +590,17 @@ Upload the same folder again, replacing:
 
 The preview now reads `Old tests: 1 subtask, 3 cases, 10 points.` and `New tests:
 2 subtasks, 8 cases, 30 points.` KADANE has test rows this time, so **a backup is
-made first**, into `claoj-backups/KADANE-<timestamp>/`, and the finished answer
-names it and how to put it back.
+made**, into `claoj-backups/KADANE-<timestamp>/`, and the finished answer names it
+and how to put it back. The chunks of both subtasks go up before that, and the old
+rows are deleted after it.
 
 Check again, with the same sentence as step 4. `kadane.py` is `AC`. `kadane-slow.py`
 is `TLE` on the big cases — a match this time, with its slowest time against the
 time limit — and nothing is listed under "Not caught by any test".
 
 One thing to watch in step 5: the problem now has tests, so a replace deletes
-them before the new ones go up. Do it while nobody is submitting, and not during
-a contest.
+those rows before the new subtasks are made. Do it while nobody is submitting, and
+not during a contest. Do not close the client while it runs.
 
 ## 9. What is blocked, and why
 
@@ -611,7 +655,10 @@ More things worth knowing:
 
 - **Only reads are retried**, and one exception: a `429` from a submission, where
   nothing was created. A write that may have gone through is reported as
-  *"may have happened"* and never sent again.
+  *"may have gone through"* and never sent again.
+- **Only the `type=batch` call makes test rows.** A chunk upload only fills the
+  server's temporary folder, so a failed chunk is reported as a failure, not as
+  something that may have gone through.
 - **Backups stay on your computer**, in `claoj-backups/` inside `CLAOJ_DIR`.
 - **`save_to` never overwrites** a file, and the folder must already exist.
 - **The token is taken out of the server's own answers**, errors and logs. It
