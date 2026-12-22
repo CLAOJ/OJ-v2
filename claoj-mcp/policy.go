@@ -15,6 +15,8 @@ import (
 var blockedRules = []blockedRule{
 	{segments: [][]string{{"api"}, {"auth"}}},                // own account: password, e-mail, sessions, two-factor
 	{segments: [][]string{{"api"}, {"user"}, {"api-token"}}}, // the token itself
+	{segments: [][]string{{"api"}, {"oauth"}}},               // giving another app access
+	{segments: [][]string{{"api"}, {"admin"}, {"oauth-apps"}}},
 	{segments: [][]string{{"api"}, {"admin"}, {"impersonate"}}},
 	{segments: [][]string{{"api"}, {"admin"}, {"user"}, nil, {"password"}}},
 	{segments: [][]string{{"api"}, {"admin"}, {"user"}, nil, {"security"}}},

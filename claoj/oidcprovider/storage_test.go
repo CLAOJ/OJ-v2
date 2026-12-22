@@ -75,7 +75,7 @@ func (f *fixture) code(t *testing.T, client string, scopes ...string) string {
 	require.NoError(t, err)
 	require.True(t, approved.Done())
 	code := "code-" + req.GetID()
-	require.NoError(t, f.SaveAuthCode(ctx, req.GetID(), code))
+	require.NoError(t, f.SaveAuthCode(withApproved(ctx, approved), req.GetID(), code))
 	return code
 }
 
@@ -204,31 +204,46 @@ func TestExpiredCodeEndsNothing(t *testing.T) {
 func TestRequestIsAnsweredOnce(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
+	open := func() string {
+		req, err := f.CreateAuthRequest(ctx, ask(quizID), "")
+		require.NoError(t, err)
+		return req.GetID()
+	}
+	id := open()
+	require.Error(t, f.SaveAuthCode(ctx, id, "x"), "nobody allowed it yet")
+	_, err := f.Approve(ctx, id, f.user.ID)
+	require.NoError(t, err)
+	_, err = f.Approve(ctx, id, f.user.ID)
+	require.Error(t, err)
+
+	id = open()
+	_, err = f.Take(ctx, id)
+	require.NoError(t, err)
+	_, err = f.Approve(ctx, id, f.user.ID)
+	require.Error(t, err)
+
+	id = open()
+	f.pass(16 * time.Minute)
+	_, err = f.Approve(ctx, id, f.user.ID)
+	require.Error(t, err)
+}
+
+// Two users answer the same sign-in at once: one wins, and the code is theirs.
+func TestTwoUsersCannotShareASignIn(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	bob := models.AuthUser{Username: "bob", Email: "bob@example.com", IsActive: true}
+	require.NoError(t, f.db.Create(&bob).Error)
 	req, err := f.CreateAuthRequest(ctx, ask(quizID), "")
 	require.NoError(t, err)
-	require.Error(t, f.SaveAuthCode(ctx, req.GetID(), "x"), "nobody allowed it yet")
-
-	req, err = f.CreateAuthRequest(ctx, ask(quizID), "")
+	alices, err := f.Approve(ctx, req.GetID(), f.user.ID)
 	require.NoError(t, err)
-	_, err = f.Approve(ctx, req.GetID(), f.user.ID)
-	require.NoError(t, err)
-	require.NoError(t, f.SaveAuthCode(ctx, req.GetID(), "one"))
-	require.Error(t, f.SaveAuthCode(ctx, req.GetID(), "two"))
-	_, err = f.Approve(ctx, req.GetID(), f.user.ID)
+	_, err = f.Approve(ctx, req.GetID(), bob.ID)
 	require.Error(t, err)
-
-	req, err = f.CreateAuthRequest(ctx, ask(quizID), "")
+	require.NoError(t, f.SaveAuthCode(withApproved(ctx, alices), req.GetID(), "code"))
+	got, err := f.AuthRequestByCode(ctx, "code")
 	require.NoError(t, err)
-	_, err = f.Take(ctx, req.GetID())
-	require.NoError(t, err)
-	_, err = f.Approve(ctx, req.GetID(), f.user.ID)
-	require.Error(t, err)
-
-	req, err = f.CreateAuthRequest(ctx, ask(quizID), "")
-	require.NoError(t, err)
-	f.pass(16 * time.Minute)
-	_, err = f.Approve(ctx, req.GetID(), f.user.ID)
-	require.Error(t, err)
+	require.Equal(t, subjectOf(f.user.ID), got.GetSubject())
 }
 
 func TestApproveAddsScopesToOneGrant(t *testing.T) {
@@ -356,7 +371,7 @@ func TestUserinfoFollowsTheScopes(t *testing.T) {
 	require.Equal(t, &oidc.UserInfo{Subject: sub, UserInfoProfile: oidc.UserInfoProfile{PreferredUsername: "alice", Name: "Alice A."}}, read("profile"))
 	info := read("email")
 	require.Equal(t, "alice@example.com", info.Email)
-	require.True(t, bool(info.EmailVerified))
+	require.False(t, bool(info.EmailVerified), "CLAOJ does not know it")
 	require.Empty(t, info.PreferredUsername)
 
 	require.NoError(t, f.db.Model(&models.Profile{}).Where("user_id = ?", f.user.ID).Update("username_display_override", "").Error)

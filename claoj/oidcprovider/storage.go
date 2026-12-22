@@ -132,9 +132,11 @@ func (s *Storage) AuthRequestByID(ctx context.Context, id string) (op.AuthReques
 	return req, nil
 }
 
-// Approve records the user's permission and marks the sign-in allowed.
+// Approve takes the sign-in and records the user's permission. The allowed
+// sign-in is never stored under its id again, because others know the id: a
+// second user answering it at the same moment could put themselves in it.
 func (s *Storage) Approve(ctx context.Context, id string, userID uint) (*authRequest, error) {
-	req, err := s.request(ctx, id)
+	req, err := s.Take(ctx, id)
 	if err != nil {
 		return nil, err
 	}
@@ -160,25 +162,21 @@ func (s *Storage) Approve(ctx context.Context, id string, userID uint) (*authReq
 	if err != nil {
 		return nil, err
 	}
-	// XX: a sign-in that was answered meanwhile does not come back.
-	saved, err := s.redis.SetXX(ctx, requestKey(id), encode(req), requestLifetime).Result()
-	if err != nil {
-		return nil, err
-	}
-	if !saved {
-		return nil, errRequestGone
-	}
 	return req, nil
 }
 
-// SaveAuthCode turns an allowed sign-in into a code. It takes the request, so a
-// second Allow has nothing left to answer.
+type approvedKey struct{}
+
+// withApproved hands an allowed sign-in to SaveAuthCode, which the library calls
+// with only the id.
+func withApproved(ctx context.Context, req *authRequest) context.Context {
+	return context.WithValue(ctx, approvedKey{}, req)
+}
+
+// SaveAuthCode stores the code of the sign-in in the context.
 func (s *Storage) SaveAuthCode(ctx context.Context, id, code string) error {
-	req, err := s.Take(ctx, id)
-	if err != nil {
-		return err
-	}
-	if !req.Done() {
+	req, _ := ctx.Value(approvedKey{}).(*authRequest)
+	if req == nil || req.ID != id || !req.Done() {
 		return errRequestGone
 	}
 	return s.redis.Set(ctx, codeKey(code), encode(req), codeLifetime).Err()
@@ -248,9 +246,10 @@ func (s *Storage) AuthorizeClientIDSecret(ctx context.Context, id, secret string
 	return nil
 }
 
-// SetUserinfoFromScopes adds nothing to the ID token: the profile is read from
-// the userinfo address.
-func (s *Storage) SetUserinfoFromScopes(context.Context, *oidc.UserInfo, string, string, []string) error {
+// SetUserinfoFromScopes puts only the user's number in the ID token: the library
+// overwrites it with what is set here. The profile is read from userinfo.
+func (s *Storage) SetUserinfoFromScopes(_ context.Context, info *oidc.UserInfo, userID, _ string, _ []string) error {
+	info.Subject = userID
 	return nil
 }
 
@@ -271,8 +270,10 @@ func (s *Storage) SetUserinfoFromToken(ctx context.Context, info *oidc.UserInfo,
 			info.Name = profile.UsernameDisplayOverride
 		}
 	}
-	if slices.Contains(token.Scopes, oidc.ScopeEmail) && token.AllowEmail && token.Email != "" {
-		info.Email, info.EmailVerified = token.Email, true
+	// email_verified is left out: an admin can set an address, and CLAOJ does not
+	// record which ones were proven.
+	if slices.Contains(token.Scopes, oidc.ScopeEmail) && token.AllowEmail {
+		info.Email = token.Email
 	}
 	return nil
 }

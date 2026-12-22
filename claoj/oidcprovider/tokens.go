@@ -110,7 +110,7 @@ func (s *Storage) issue(ctx context.Context, req op.TokenRequest, withRefresh bo
 		if current != "" {
 			// Read again under the lock: the sign-in may have ended meanwhile.
 			var old models.OAuthToken
-			if err := tx.First(&old, "hash = ?", hashText(current)).Error; err != nil {
+			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&old, "hash = ?", hashText(current)).Error; err != nil {
 				return err
 			}
 			if old.RotatedAt == nil {
@@ -144,7 +144,7 @@ func (s *Storage) TokenRequestByRefreshToken(ctx context.Context, token string) 
 		return nil, err
 	}
 	if found.RotatedAt != nil && s.now().Sub(*found.RotatedAt) > refreshGrace {
-		if err := s.endFamily(ctx, found.Family); err != nil {
+		if err := s.endFamily(ctx, found.GrantID, found.Family); err != nil {
 			return nil, err
 		}
 		return nil, errBadToken
@@ -152,8 +152,16 @@ func (s *Storage) TokenRequestByRefreshToken(ctx context.Context, token string) 
 	return &refreshRequest{liveToken: *found, scopes: found.Scopes}, nil
 }
 
-func (s *Storage) endFamily(ctx context.Context, family string) error {
-	return s.db.WithContext(ctx).Where("family = ?", family).Delete(&models.OAuthToken{}).Error
+// endFamily ends one sign-in. It takes the grant's row first, as issue does, so
+// a refresh under way cannot add a token afterwards.
+func (s *Storage) endFamily(ctx context.Context, grantID uint, family string) error {
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var grants []models.OAuthGrant
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ?", grantID).Find(&grants).Error; err != nil {
+			return err
+		}
+		return tx.Where("family = ?", family).Delete(&models.OAuthToken{}).Error
+	})
 }
 
 func (s *Storage) GetRefreshTokenInfo(ctx context.Context, clientID, token string) (string, string, error) {
@@ -184,7 +192,7 @@ func (s *Storage) RevokeToken(ctx context.Context, token, _, clientID string) *o
 	if grant.ClientID != clientID {
 		return oidc.ErrInvalidClient().WithDescription("the token belongs to another app")
 	}
-	if err := s.endFamily(ctx, row.Family); err != nil {
+	if err := s.endFamily(ctx, row.GrantID, row.Family); err != nil {
 		return oidc.ErrServerError().WithDescription("internal error").WithParent(err)
 	}
 	return nil

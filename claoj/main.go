@@ -18,6 +18,7 @@ import (
 	"github.com/CLAOJ/claoj/events"
 	"github.com/CLAOJ/claoj/jobs"
 	"github.com/CLAOJ/claoj/models"
+	"github.com/CLAOJ/claoj/oidcprovider"
 	"github.com/CLAOJ/claoj/restriction"
 	"github.com/gin-gonic/gin"
 )
@@ -70,6 +71,9 @@ func main() {
 		if err := authHandlers.RefreshStore.RevokeAllForUser(authUserID); err != nil {
 			log.Printf("restriction: revoke sessions of user %d: %v", authUserID, err)
 		}
+	}
+	if err := oidcprovider.Init(db.DB, cache.Client); err != nil {
+		log.Printf("warning: sign in with CLAOJ disabled: %v", err)
 	}
 	// NewRedisStore falls back to the in-memory store (with a warning) when
 	// cache.Client is nil, so a missing Redis client cannot panic on write.

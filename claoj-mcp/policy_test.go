@@ -29,6 +29,11 @@ func TestBlocked(t *testing.T) {
 		{"user password", "POST", "/api/admin/user/5/password", true},
 		{"user security", "POST", "/api/admin/user/5/security", true},
 		{"user password template", "POST", "/api/admin/user/{id}/password", true},
+		// Giving other apps access.
+		{"oauth allow", "POST", "/api/oauth/requests/abc", true},
+		{"oauth token", "POST", "/api/oauth/token", true},
+		{"oauth apps", "GET", "/api/admin/oauth-apps", true},
+		{"oauth app secret", "POST", "/api/admin/oauth-apps/{id}/secret", true},
 		// Granting power.
 		{"group patch", "PATCH", "/api/admin/group/2", true},
 		{"groups create", "POST", "/api/admin/groups", true},
