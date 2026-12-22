@@ -172,6 +172,11 @@ func AdminProblemDataFileDelete(c *gin.Context) {
 	}
 
 	cleaned := fullPath
+	if cleaned == "." {
+		// The path cleans down to the problem folder itself, which is not a file.
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid path"})
+		return
+	}
 
 	// Don't allow deleting testcase directory
 	if strings.HasPrefix(cleaned, "testcase"+string(os.PathSeparator)) || cleaned == "testcase" {

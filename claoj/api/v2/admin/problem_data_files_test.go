@@ -140,3 +140,23 @@ func TestAdminProblemData_ReturnsBatchDependencies(t *testing.T) {
 	require.Len(t, body.TestCases, 1)
 	require.Equal(t, "1", body.TestCases[0].BatchDependencies)
 }
+// The problem folder itself is not a file: deleting it through this endpoint is
+// refused, whatever the path cleans down to.
+func TestAdminProblemDataFileDelete_RefusesTheProblemFolder(t *testing.T) {
+	r := dataTestRouter(t)
+
+	dir := filepath.Join("data", "problems", "P1")
+	require.NoError(t, os.MkdirAll(dir, 0o755))
+
+	for _, target := range []string{
+		"/api/admin/problem/P1/data/file/",
+		"/api/admin/problem/P1/data/file/.",
+		"/api/admin/problem/P1/data/file/x/..",
+	} {
+		w := doDataRequest(r, http.MethodDelete, target)
+		require.Equal(t, http.StatusBadRequest, w.Code, "the problem folder is not a file: %s", target)
+	}
+	info, err := os.Stat(dir)
+	require.NoError(t, err, "the folder is still there")
+	require.True(t, info.IsDir())
+}
