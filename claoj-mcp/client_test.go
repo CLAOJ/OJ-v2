@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -63,19 +65,24 @@ func TestClientRetriesGETOn502(t *testing.T) {
 	require.Equal(t, 2, calls)
 }
 
-func TestClientPostsOnceOn502(t *testing.T) {
-	calls := 0
-	client := startServer(t, func(w http.ResponseWriter, r *http.Request) {
-		calls++
-		w.WriteHeader(http.StatusBadGateway)
-		w.Write([]byte(`upstream is down`))
-	})
-	_, err := client.JSON(context.Background(), http.MethodPost, "/api/problem/A/data", nil, nil)
-	require.Error(t, err)
-	var apiErr *APIError
-	require.ErrorAs(t, err, &apiErr)
-	require.Equal(t, http.StatusBadGateway, apiErr.Status)
-	require.Equal(t, 1, calls)
+func TestClientPostsOnceOnGatewayErrors(t *testing.T) {
+	for _, status := range []int{http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout} {
+		t.Run(http.StatusText(status), func(t *testing.T) {
+			calls := 0
+			client := startServer(t, func(w http.ResponseWriter, r *http.Request) {
+				calls++
+				w.WriteHeader(status)
+				w.Write([]byte(`upstream is down`))
+			})
+			_, err := client.JSON(context.Background(), http.MethodPost, "/api/problem/A/data", nil, nil)
+			require.Error(t, err)
+			require.Contains(t, err.Error(), "may have gone through")
+			var apiErr *APIError
+			require.ErrorAs(t, err, &apiErr)
+			require.Equal(t, status, apiErr.Status)
+			require.Equal(t, 1, calls)
+		})
+	}
 }
 
 func TestClientDroppedWriteMayHaveGoneThrough(t *testing.T) {
@@ -105,10 +112,114 @@ func TestClientDoesNotFollowRedirectToAnotherHost(t *testing.T) {
 		firstCalls++
 		http.Redirect(w, r, otherSrv.URL+"/api/problem/A", http.StatusFound)
 	})
+	_, err := client.JSON(context.Background(), http.MethodGet, "/api/problem/A", nil, nil)
+	require.Error(t, err)
+	var apiErr *APIError
+	require.ErrorAs(t, err, &apiErr)
+	require.Equal(t, http.StatusFound, apiErr.Status)
+	require.Contains(t, apiErr.Message, "redirected")
+	require.Equal(t, 1, firstCalls)
+	require.Equal(t, 0, otherCalls)
+}
+
+func TestClientRedirectSameHostWriteIsRefused(t *testing.T) {
+	targetCalls := 0
+	client := startServer(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/submit" {
+			http.Redirect(w, r, "/api/submitted", http.StatusFound)
+			return
+		}
+		targetCalls++
+		w.WriteHeader(http.StatusOK)
+	})
+	_, err := client.JSON(context.Background(), http.MethodPost, "/api/submit", nil, nil)
+	require.Error(t, err)
+	var apiErr *APIError
+	require.ErrorAs(t, err, &apiErr)
+	require.Contains(t, apiErr.Message, "redirected")
+	require.Equal(t, 0, targetCalls)
+}
+
+func TestClientRedirectSameHostGetIsFollowed(t *testing.T) {
+	finalCalls := 0
+	client := startServer(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/problem/A" {
+			http.Redirect(w, r, "/api/problem/A/view", http.StatusFound)
+			return
+		}
+		finalCalls++
+		w.WriteHeader(http.StatusOK)
+		w.Write([]byte(`{}`))
+	})
 	resp, err := client.JSON(context.Background(), http.MethodGet, "/api/problem/A", nil, nil)
 	require.NoError(t, err)
-	require.Equal(t, http.StatusFound, resp.Status)
-	require.Equal(t, 1, firstCalls)
+	require.Equal(t, http.StatusOK, resp.Status)
+	require.Equal(t, 1, finalCalls)
+}
+
+func TestCheckRedirectRules(t *testing.T) {
+	client := NewClient(Config{Token: "t", BaseURL: "https://claoj.edu.vn"})
+	check := client.http.CheckRedirect
+
+	request := func(method, target string) *http.Request {
+		r, err := http.NewRequest(method, target, nil)
+		require.NoError(t, err)
+		return r
+	}
+	get := func(target string) *http.Request { return request(http.MethodGet, target) }
+
+	// GET, same scheme and host: followed.
+	require.NoError(t, check(get("https://claoj.edu.vn/api/x"), []*http.Request{get("https://claoj.edu.vn/api/first")}))
+
+	// A write: never followed, even on the same host.
+	require.ErrorIs(t, check(get("https://claoj.edu.vn/api/x"), []*http.Request{request(http.MethodPost, "https://claoj.edu.vn/api/first")}), http.ErrUseLastResponse)
+
+	// Same host, dropped scheme: refused, so the token stays encrypted.
+	require.ErrorIs(t, check(get("http://claoj.edu.vn/api/x"), []*http.Request{get("https://claoj.edu.vn/api/first")}), http.ErrUseLastResponse)
+
+	// Another host: refused.
+	require.ErrorIs(t, check(get("https://other.example/api/x"), []*http.Request{get("https://claoj.edu.vn/api/first")}), http.ErrUseLastResponse)
+
+	// Go's normal ten-redirect limit is kept.
+	var via []*http.Request
+	for i := 0; i < 10; i++ {
+		via = append(via, get("https://claoj.edu.vn/api/first"))
+	}
+	require.ErrorIs(t, check(get("https://claoj.edu.vn/api/x"), via), http.ErrUseLastResponse)
+}
+
+func TestClientSendsEscapedPathExactly(t *testing.T) {
+	client := startServer(t, func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, "/api/f/a%20b", r.RequestURI)
+		w.WriteHeader(http.StatusOK)
+	})
+	_, err := client.JSON(context.Background(), http.MethodGet, "/api/f/a%20b", nil, nil)
+	require.NoError(t, err)
+}
+
+func TestClientDownloadRedirectIsNotSaved(t *testing.T) {
+	otherCalls := 0
+	otherSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		otherCalls++
+		w.Write([]byte("zip bytes"))
+	}))
+	defer otherSrv.Close()
+
+	client := startServer(t, func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, otherSrv.URL+"/api/problem/A/download", http.StatusFound)
+	})
+	dir := t.TempDir()
+	dest := filepath.Join(dir, "tests.zip")
+	_, err := client.Download(context.Background(), "/api/problem/A/download", dest)
+	require.Error(t, err)
+	var apiErr *APIError
+	require.ErrorAs(t, err, &apiErr)
+	require.Contains(t, apiErr.Message, "redirected")
+	_, statErr := os.Stat(dest)
+	require.True(t, os.IsNotExist(statErr))
+	entries, readErr := os.ReadDir(dir)
+	require.NoError(t, readErr)
+	require.Empty(t, entries)
 	require.Equal(t, 0, otherCalls)
 }
 

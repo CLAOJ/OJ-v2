@@ -49,7 +49,9 @@ func inside(root, resolved string) bool {
 }
 
 // resolveSymlinksDeep resolves the deepest existing part of path, so a file
-// that does not exist yet still gets checked against the resolved root.
+// that does not exist yet still gets checked against the resolved root. An
+// element that exists but does not resolve (a dangling symlink) is an error:
+// a later write through it would create the file outside the folder.
 func resolveSymlinksDeep(path string) (string, error) {
 	if resolved, err := filepath.EvalSymlinks(path); err == nil {
 		return filepath.Clean(resolved), nil
@@ -57,15 +59,18 @@ func resolveSymlinksDeep(path string) (string, error) {
 	var missing []string
 	current := filepath.Clean(path)
 	for {
+		if _, err := os.Lstat(current); err == nil {
+			resolved, err := filepath.EvalSymlinks(current)
+			if err != nil {
+				return "", fmt.Errorf("%s cannot be resolved (a symlink points at a file that does not exist): %w", current, err)
+			}
+			return filepath.Clean(filepath.Join(append([]string{resolved}, missing...)...)), nil
+		}
 		parent := filepath.Dir(current)
 		if parent == current {
-			break
+			return "", fmt.Errorf("%s cannot be resolved: %w", path, os.ErrNotExist)
 		}
 		missing = append([]string{filepath.Base(current)}, missing...)
 		current = parent
-		if resolved, err := filepath.EvalSymlinks(current); err == nil {
-			return filepath.Clean(filepath.Join(append([]string{resolved}, missing...)...)), nil
-		}
 	}
-	return "", fmt.Errorf("%s cannot be resolved: %w", path, os.ErrNotExist)
 }

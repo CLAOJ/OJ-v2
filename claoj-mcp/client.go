@@ -66,8 +66,15 @@ func NewClient(cfg Config) *Client {
 		base:  mustParse(cfg.BaseURL),
 		http: &http.Client{
 			CheckRedirect: func(req *http.Request, via []*http.Request) error {
-				if req.URL.Host != via[0].URL.Host {
-					return http.ErrUseLastResponse // never follow to another host
+				if len(via) >= 10 {
+					return http.ErrUseLastResponse // Go's normal redirect limit
+				}
+				original := via[0]
+				if original.Method != http.MethodGet && original.Method != http.MethodHead {
+					return http.ErrUseLastResponse // a redirect may turn a write into a read
+				}
+				if req.URL.Scheme != original.URL.Scheme || req.URL.Host != original.URL.Host {
+					return http.ErrUseLastResponse // keep the scheme and the host; the token stays encrypted
 				}
 				return nil
 			},
@@ -172,6 +179,17 @@ func retryableStatus(status int) bool {
 	return status == http.StatusBadGateway || status == http.StatusServiceUnavailable || status == http.StatusGatewayTimeout
 }
 
+func isRedirect(status int) bool {
+	return status >= 300 && status < 400
+}
+
+func redirectMessage(location string) string {
+	if location == "" {
+		return "CLAOJ redirected the request"
+	}
+	return "CLAOJ redirected the request to " + location
+}
+
 func sortedKeys[V any](m map[string]V) []string {
 	keys := make([]string, 0, len(m))
 	for key := range m {
@@ -206,6 +224,10 @@ func (c *Client) send(ctx context.Context, method, path string, query url.Values
 		}
 		resp, err := c.attempt(ctx, method, path, query, makeBody)
 		if err != nil {
+			var apiErr *APIError
+			if errors.As(err, &apiErr) {
+				return nil, err // the server answered; nothing to retry
+			}
 			lastErr = err
 			if !isRead {
 				return nil, fmt.Errorf("%s %s may have gone through: %w", method, path, err)
@@ -217,7 +239,11 @@ func (c *Client) send(ctx context.Context, method, path string, query url.Values
 			continue
 		}
 		if resp.Status >= 400 {
-			return nil, &APIError{Status: resp.Status, Message: c.redact(apiErrorMessage(resp.Body))}
+			apiErr := &APIError{Status: resp.Status, Message: c.redact(apiErrorMessage(resp.Body))}
+			if !isRead && retryableStatus(resp.Status) {
+				return nil, fmt.Errorf("%s %s may have gone through: %w", method, path, apiErr)
+			}
+			return nil, apiErr
 		}
 		return resp, nil
 	}
@@ -240,6 +266,9 @@ func (c *Client) attempt(ctx context.Context, method, path string, query url.Val
 		return nil, err
 	}
 	defer res.Body.Close()
+	if isRedirect(res.StatusCode) {
+		return nil, &APIError{Status: res.StatusCode, Message: c.redact(redirectMessage(res.Header.Get("Location")))}
+	}
 	data, err := io.ReadAll(res.Body)
 	if err != nil {
 		return nil, err
@@ -258,6 +287,9 @@ func (c *Client) downloadOnce(ctx context.Context, path, dest string) (int64, er
 		return 0, err
 	}
 	defer res.Body.Close()
+	if isRedirect(res.StatusCode) {
+		return 0, &APIError{Status: res.StatusCode, Message: c.redact(redirectMessage(res.Header.Get("Location")))}
+	}
 	if res.StatusCode >= 400 {
 		data, _ := io.ReadAll(io.LimitReader(res.Body, 1<<20))
 		return 0, &APIError{Status: res.StatusCode, Message: c.redact(apiErrorMessage(data))}
@@ -283,10 +315,12 @@ func (c *Client) downloadOnce(ctx context.Context, path, dest string) (int64, er
 }
 
 func (c *Client) target(path string, query url.Values) string {
-	u := *c.base
-	u.Path = strings.TrimSuffix(c.base.Path, "/") + path
-	u.RawQuery = query.Encode()
-	return u.String()
+	// Callers pass an already escaped path; send it exactly as given.
+	target := strings.TrimSuffix(c.base.String(), "/") + path
+	if encoded := query.Encode(); encoded != "" {
+		target += "?" + encoded
+	}
+	return target
 }
 
 func (c *Client) decorate(req *http.Request, contentType string) {

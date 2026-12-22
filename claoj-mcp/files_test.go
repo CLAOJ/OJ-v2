@@ -63,4 +63,13 @@ func TestSandbox(t *testing.T) {
 		_, err := sandbox.Resolve("out-link")
 		require.Error(t, err)
 	})
+
+	t.Run("dangling symlink", func(t *testing.T) {
+		link := filepath.Join(work, "dangle")
+		if err := os.Symlink(filepath.Join(sibling, "gone.txt"), link); err != nil {
+			t.Skipf("symlinks unavailable here: %v", err)
+		}
+		_, err := sandbox.Resolve("dangle")
+		require.Error(t, err)
+	})
 }
