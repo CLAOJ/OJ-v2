@@ -535,9 +535,6 @@ func (r Recipe) digest(folder string) (string, error) {
 			return err
 		}
 		if entry.IsDir() {
-			if entry.Name() == "__pycache__" {
-				return filepath.SkipDir
-			}
 			return nil
 		}
 		shown, err := filepath.Rel(folder, name)

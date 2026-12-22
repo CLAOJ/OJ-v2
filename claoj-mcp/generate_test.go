@@ -1254,7 +1254,7 @@ func TestGenerateRefusesASolutionThatPrintsNothing(t *testing.T) {
 }
 
 func TestGenerateCodeCoversEveryFile(t *testing.T) {
-	for _, name := range []string{"rec/impl.cpp", "rec/lib/impl.py", "rec/data", "rec/x.tpp"} {
+	for _, name := range []string{"rec/impl.cpp", "rec/lib/impl.py", "rec/data", "rec/x.tpp", "rec/__pycache__/impl.cpython-313.pyc"} {
 		f, _ := connectGenerate(t)
 		in := f.simple(t, "print(1)\n")
 		f.write(t, name, "old")
