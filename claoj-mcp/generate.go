@@ -68,10 +68,11 @@ func (app *App) generateTests(ctx context.Context, req *mcp.CallToolRequest, in 
 			// issued and the answer is an error, not a preview.
 			return nil, nil, errors.New(missingText(plan.missing))
 		}
-		return app.text(previewText(plan) + "\n" + fmt.Sprintf(
-			"Run generate_tests again with confirm %q to make the tests. The code works once, for this exact request, and lasts %s. "+
-				"It also covers the contents of every file: edit one and ask for a new preview.",
-			app.Confirm.Issue(plan.fingerprint), confirmationLifetime)), nil, nil
+		// The code comes first: a very long list is cut at the end.
+		return app.text(fmt.Sprintf(
+			"Nothing has run yet. After the user agrees, run generate_tests again with confirm %q to make the tests. The code works once, for this exact request, and lasts %s. "+
+				"It covers the contents of every file in the recipe folder: edit one and ask for a new preview.\n\n",
+			app.Confirm.Issue(plan.fingerprint), confirmationLifetime) + previewText(plan)), nil, nil
 	}
 
 	app.GenerateMu.Lock()
@@ -141,15 +142,11 @@ func (app *App) generatePlan(in generateInput) (*generatePlan, error) {
 	if err := checkOutput(outPath, folderPath); err != nil {
 		return nil, err
 	}
-	sources, err := recipe.sources(folderPath)
+	digest, err := recipe.digest(folderPath)
 	if err != nil {
 		return nil, err
 	}
-
-	digest, err := recipe.digest(folderPath, sources)
-	if err != nil {
-		return nil, err
-	}
+	recipe.approved = digest
 	return &generatePlan{
 		folder:      folder,
 		folderPath:  folderPath,
@@ -184,8 +181,7 @@ func checkOutput(outPath, folderPath string) error {
 }
 
 // previewText is what the first call shows: the programs, the tests and what the
-// machine lacks. The code is added after it, so a long preview is the only part
-// the cut can reach.
+// machine lacks.
 func previewText(plan *generatePlan) string {
 	var answer strings.Builder
 	fmt.Fprintf(&answer, "%s would make %s from the recipe in %s.\n", toolGenerateTests, plan.out, plan.folder)
@@ -328,13 +324,12 @@ func (e *TestFailure) Unwrap() error { return e.Cause }
 
 // run makes every subtask, loads the folder back and moves it into place.
 func (g *generator) run(ctx context.Context) (string, error) {
-	sources, err := g.recipe.sources(g.folderPath)
-	if err != nil {
+	var err error
+	if g.firstDigest, err = g.recipe.digest(g.folderPath); err != nil {
 		return "", err
 	}
-	g.firstDigest, err = g.recipe.digest(g.folderPath, sources)
-	if err != nil {
-		return "", err
+	if g.recipe.approved != "" && g.recipe.approved != g.firstDigest {
+		return "", errors.New("a file changed after the preview: ask for a new one")
 	}
 
 	programs, generators, err := g.programs(ctx)
@@ -359,7 +354,7 @@ func (g *generator) run(ctx context.Context) (string, error) {
 	if _, err := LoadPackage(newSandboxAt(g.staging), g.staging); err != nil {
 		return "", fmt.Errorf("the tests that were made are not usable: %w", err)
 	}
-	if err := g.checkUnchanged(sources); err != nil {
+	if err := g.checkUnchanged(); err != nil {
 		return "", err
 	}
 	if _, err := os.Lstat(g.outPath); err == nil {
@@ -559,6 +554,9 @@ func (g *generator) answer(ctx context.Context, programs map[string]*Program, te
 	if err != nil {
 		return nil, err
 	}
+	if len(bytes.TrimSpace(out)) == 0 {
+		return nil, fmt.Errorf("%s printed nothing: it has to write the answer to standard output, not to a file", filepath.Base(solution.Source))
+	}
 	return out, nil
 }
 
@@ -658,8 +656,8 @@ func writeFailedInput(outPath string, input []byte) (string, error) {
 
 // checkUnchanged hashes every file again after the last program ran, so the code
 // covers the bytes that were actually used.
-func (g *generator) checkUnchanged(sources []string) error {
-	now, err := g.recipe.digest(g.folderPath, sources)
+func (g *generator) checkUnchanged() error {
+	now, err := g.recipe.digest(g.folderPath)
 	if err != nil {
 		return err
 	}

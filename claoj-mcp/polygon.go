@@ -263,6 +263,12 @@ type xmlProblem struct {
 		OutputFile string       `xml:"output-file,attr"`
 		Testsets   []xmlTestset `xml:"testset"`
 	} `xml:"judging"`
+	Resources []struct {
+		Path   string `xml:"path,attr"`
+		Assets []struct {
+			Name string `xml:"name,attr"`
+		} `xml:"assets>asset"`
+	} `xml:"files>resources>file"`
 	Checker    *xmlProgram  `xml:"assets>checker"`
 	Interactor *xmlProgram  `xml:"assets>interactor"`
 	Validators []xmlProgram `xml:"assets>validators>validator"`
@@ -321,6 +327,13 @@ func readPolygon(dir string) (*PolygonPackage, error) {
 	if p.InputFile != "" || p.OutputFile != "" {
 		p.Unknown = append(p.Unknown, fmt.Sprintf("the problem reads %q and writes %q: on CLAOJ solutions use standard input and output",
 			short(p.InputFile), short(p.OutputFile)))
+	}
+	for _, file := range doc.Resources {
+		for _, asset := range file.Assets {
+			if strings.EqualFold(asset.Name, "solution") {
+				p.Unknown = append(p.Unknown, fmt.Sprintf("solutions are compiled together with %q: set up a signature grader on CLAOJ by hand", short(file.Path)))
+			}
+		}
 	}
 	return p, nil
 }
@@ -547,6 +560,9 @@ func (p *PolygonPackage) recipe() (Recipe, []string, error) {
 	if run {
 		if p.MainSolution == "" {
 			return Recipe{}, nil, errors.New("some tests have no answer in the package and problem.xml names no main solution: " + needFullPackage)
+		}
+		if p.InputFile != "" || p.OutputFile != "" {
+			return Recipe{}, nil, errors.New("the problem's solutions read or write files instead of standard input and output, so the missing answers cannot be made here: " + needFullPackage)
 		}
 		r.Validator, r.Solution = p.Validator, p.MainSolution
 	}

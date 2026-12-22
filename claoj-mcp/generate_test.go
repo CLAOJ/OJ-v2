@@ -1222,3 +1222,59 @@ func TestGenerateRefusesAProgramTheRunnerCannotRun(t *testing.T) {
 	require.NotContains(t, text, "confirm \"")
 	require.NoDirExists(t, filepath.Join(f.root, "tests"))
 }
+
+// simple is a recipe of one hand input and one generated one.
+func (f *generateFixture) simple(t *testing.T, solution string) map[string]any {
+	t.Helper()
+	f.write(t, "rec/hand.in", "Việt é\n")
+	f.write(t, "rec/gen.py", "print('café')\n")
+	f.write(t, "rec/ok.py", solution)
+	f.recipe(t, "rec", map[string]any{"solution": "ok.py", "subtasks": []any{map[string]any{"points": 1, "tests": []any{
+		map[string]any{"file": "hand.in"}, map[string]any{"cmd": "gen"}}}}})
+	return map[string]any{"folder": "rec", "out": "tests"}
+}
+
+func TestGeneratePythonSpeaksUTF8(t *testing.T) {
+	t.Setenv("PYTHONUTF8", "0")
+	t.Setenv("PYTHONIOENCODING", "cp1252")
+	f, _ := connectGenerate(t)
+	f.write(t, "rec/lib/impl.py", "def f(s): return s[::-1]\n")
+	text, isError := f.run(t, f.simple(t, "import os, sys\nsys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lib'))\nfrom impl import f\ns = input()\nprint(len(s), f(s))\n"))
+	require.False(t, isError, text)
+	require.Equal(t, map[string]string{"01-01.in": "Việt é\n", "01-01.out": "6 é tệiV\n", "01-02.in": "café\n", "01-02.out": "4 éfac\n"}, f.made(t, "tests"))
+	require.NoDirExists(t, filepath.Join(f.root, "rec", "lib", "__pycache__"))
+}
+
+func TestGenerateRefusesASolutionThatPrintsNothing(t *testing.T) {
+	f, _ := connectGenerate(t)
+	text, isError := f.run(t, f.simple(t, "open('sum.out', 'w').write('1')\n"))
+	require.True(t, isError)
+	require.Contains(t, text, "ok.py printed nothing")
+	require.NoDirExists(t, filepath.Join(f.root, "tests"))
+}
+
+func TestGenerateCodeCoversEveryFile(t *testing.T) {
+	for _, name := range []string{"rec/impl.cpp", "rec/lib/impl.py", "rec/data", "rec/x.tpp"} {
+		f, _ := connectGenerate(t)
+		in := f.simple(t, "print(1)\n")
+		f.write(t, name, "old")
+		code := confirmCode(t, f.preview(t, in))
+		f.write(t, name, "new")
+		text, isError := f.confirm(t, code, in)
+		require.True(t, isError, name)
+		require.Contains(t, text, "different request", name)
+	}
+}
+
+func TestGenerateKeepsTheCodeOfALongPreview(t *testing.T) {
+	f, _ := connectGenerate(t)
+	in := f.simple(t, "print(1)\n")
+	subtasks := make([]any, 1900)
+	for i := range subtasks {
+		subtasks[i] = map[string]any{"points": 1, "tests": []any{map[string]any{"file": "hand.in"}}}
+	}
+	f.recipe(t, "rec", map[string]any{"solution": "ok.py", "subtasks": subtasks})
+	text := f.preview(t, in)
+	require.Contains(t, text, "[cut:")
+	require.NotEmpty(t, confirmCode(t, text))
+}

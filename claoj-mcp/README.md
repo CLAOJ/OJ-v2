@@ -749,11 +749,13 @@ with `3 4` in `hand1.in`. Then say:
 > *Generate the tests of the folder `sum` into `sum-tests`.*
 
 - **The first call runs nothing.** It lists the programs and the tests and gives
-  a confirmation code, which covers the contents of every program and file.
+  a confirmation code, which covers the contents of every file in the folder
+  (not of files outside it).
   **The programs then run on your computer with your own access**, so confirm
   only programs you trust.
 - For every test: the input is made or read, the validator checks it, and the
-  solution's output becomes the answer. In a subtask with `"brute": true` the
+  solution's output becomes the answer (a solution that prints nothing is an
+  error). In a subtask with `"brute": true` the
   slow solution must agree, compared word by word, or with your testlib
   `"checker"` (C++) when there is one.
 - `cmd` starts with the name of a program in the folder: `gen` is `gen.cpp` or
@@ -783,6 +785,9 @@ that file in the same folder.
    problem, set its checker, upload the tests and check its solutions. The import
    itself sends nothing to CLAOJ.
 
+Before you upload, choose the languages the problem accepts (the first two calls
+in `next-steps.md`): CLAOJ refuses every submission to a problem without any.
+
 With a standard package the missing files are made with the package's own
 generators and main solution, after a confirmation code, as in section 12. **Those
 programs were written by whoever made the package.**
@@ -797,6 +802,7 @@ What to know:
   them, so every subtask is judged on its own.
 - Points must be whole numbers. Nothing is rounded: the import stops.
 - The assistant converts the LaTeX statement. Read it before you publish.
-- Interactive problems, and tests one script line makes several of, need the full package.
+- Interactive problems, problems that use input or output files, and tests one
+  script line makes several of, need the full package.
 - Solutions tagged with more than one possible verdict, and languages other than
   C++ and Python 3, are listed for you to check by hand.

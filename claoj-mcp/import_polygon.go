@@ -15,6 +15,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 
@@ -103,11 +104,11 @@ func (app *App) runImport(ctx context.Context, in importInput) (string, error) {
 		}
 		print := fingerprint(toolImportPolygon, zipPath, zipHash, out, code)
 		if strings.TrimSpace(in.Confirm) == "" {
-			return fmt.Sprintf("Some test files are not in the package, so %s would run its programs to make them.\nPrograms:\n%sTests:\n%s%s"+
-				"These programs come from the package and run on this computer with your own access. Nothing was written yet.\n\n"+
-				"Run %s again with confirm %q to run them. The code works once, for this exact package, and lasts %s.",
-				toolImportPolygon, programList(recipe), testList(recipe), notesText(notes),
-				toolImportPolygon, app.Confirm.Issue(print), confirmationLifetime), nil
+			// The code comes first: a very long list is cut at the end.
+			return fmt.Sprintf("Nothing has run yet. Some test files are not in the package, so its programs have to run to make them. "+
+				"They come from the package and run on this computer with your own access. After the user agrees, run %s again with confirm %q. "+
+				"The code works once, for this exact package, and lasts %s.\n\nPrograms:\n%sTests:\n%s%s",
+				toolImportPolygon, app.Confirm.Issue(print), confirmationLifetime, programList(recipe), testList(recipe), notesText(notes)), nil
 		}
 		if err := app.Confirm.Use(strings.TrimSpace(in.Confirm), print); err != nil {
 			return "", err
@@ -182,7 +183,7 @@ func (app *App) nextSteps(code, out string, pkg *PolygonPackage, recipe Recipe, 
 		statement = "Replace the description with the statement, converted from LaTeX and reviewed by the user: " + quoted(files) + "."
 	}
 	create := map[string]any{"action": "adminProblemCreate", "body": map[string]any{
-		"code": code, "name": pkg.name(code), "description": "TODO: the statement", "points": 1,
+		"code": code, "name": pkg.name(code), "description": "TODO: the statement", "points": 1, "allowed_lang_ids": []int{},
 		"partial": len(recipe.Subtasks) > 1, "is_public": false,
 		"time_limit": float64(pkg.TimeLimitMS) / 1000, "memory_limit": (pkg.MemoryLimitBytes + 1023) / 1024,
 	}}
@@ -229,7 +230,9 @@ func (app *App) nextSteps(code, out string, pkg *PolygonPackage, recipe Recipe, 
 		encoder.Encode(arguments) // maps, strings and numbers always encode
 		fmt.Fprintf(&answer, "\n%d. %s %s\n\n```json\n%s```\n", step, tool, note, data.String())
 	}
-	add("makes the hidden problem. "+statement+" Ask the user for the points: 1 is only a placeholder.", toolChange, create)
+	add("lists the languages and their ids.", toolRead, map[string]any{"action": "languageList"})
+	add("makes the hidden problem. Put the ids of the languages the user wants in allowed_lang_ids: with none, CLAOJ refuses every submission. "+
+		statement+" Ask the user for the points: 1 is only a placeholder.", toolChange, create)
 	add("sets the checker.", toolChange, config)
 	add("uploads the tests, with its own preview.", toolUploadTests, map[string]any{"problem": code, "folder": folder + "/tests", "mode": "replace"})
 	for len(solutions) > 0 {
@@ -258,6 +261,8 @@ func (p *PolygonPackage) name(code string) string {
 	return code
 }
 
+var newerCppRe = regexp.MustCompile(`\+\+2[0-9]`)
+
 var polygonVerdicts = map[string]string{
 	"main": "AC", "accepted": "AC", "wrong-answer": "WA",
 	"time-limit-exceeded": "TLE", "memory-limit-exceeded": "MLE",
@@ -279,7 +284,7 @@ func (p *PolygonPackage) solutionChecks(inPackage func(string) string) (checks [
 			skipped = append(skipped, fmt.Sprintf("%q (tag %q, type %q)", short(inPackage(solution.Path)), short(solution.Tag), short(solution.Type)))
 			continue
 		}
-		if strings.Contains(solution.Type, "20") || strings.Contains(solution.Type, "23") {
+		if newerCppRe.MatchString(solution.Type) {
 			newer = append(newer, inPackage(solution.Path))
 		}
 		checks = append(checks, solutionInput{Path: inPackage(solution.Path), Language: language, Expect: expect})

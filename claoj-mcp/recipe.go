@@ -8,12 +8,11 @@ package main
 
 import (
 	"bytes"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
@@ -44,10 +43,6 @@ var generatorExts = []string{".cpp", ".cc", ".cxx", ".py"}
 // a test can shrink it, the way the manifest limits are.
 var maxGeneratedBytes = int64(1) << 30
 
-// helperExts are the local files a C++ or Python program can include beside it.
-// They are covered by the confirm code but are not programs to run.
-var helperExts = []string{".h", ".hpp", ".hh", ".inc", ".py"}
-
 // Recipe is gen.json: the programs to run and the subtasks to make. It is read
 // strictly, so an unknown field is an error instead of a silent guess. The fields
 // without a json tag are filled in by prepare.
@@ -71,8 +66,8 @@ type Recipe struct {
 	NeedSolution   bool              `json:"-"`
 	NeedBrute      bool              `json:"-"`
 
-	prepared bool // prepare ran, so every path below is resolved
-	fromFile bool // the recipe came from gen.json on disk, so gen.json is part of it
+	approved string `json:"-"` // the digest a confirm code covered, or ""
+	prepared bool   // prepare ran, so every path below is resolved
 }
 
 // RecipeSubtask is one scored part of the recipe.
@@ -113,7 +108,6 @@ func loadRecipe(folder string) (Recipe, error) {
 	if err := dec.Decode(&trailing); !errors.Is(err, io.EOF) {
 		return Recipe{}, fmt.Errorf("%s: data after the recipe", recipeName)
 	}
-	recipe.fromFile = true
 
 	// A recipe on disk always answers with a program of its own; only an import
 	// may leave tests with ready answer files and no solution.
@@ -145,6 +139,11 @@ func (r *Recipe) prepare(folder string) error {
 	}
 	if err := r.countTests(); err != nil {
 		return err
+	}
+	for _, program := range r.programs() {
+		if languageOf(program) == langOther {
+			return fmt.Errorf("%s is not a C++ or Python program, and only those can run here", shownName(filepath.Base(program)))
+		}
 	}
 	r.prepared = true
 	return nil
@@ -525,72 +524,46 @@ func (r Recipe) programs() []string {
 	return sortedUnique(programs)
 }
 
-// sources lists every file the run reads: the programs it runs, and every local
-// file a program can include beside them. One code covers the bytes of all of
-// them, and the run hashes them again before it moves the folder into place.
-func (r Recipe) sources(folder string) ([]string, error) {
-	folders := map[string]bool{filepath.Clean(folder): true}
-	if r.GeneratorPath != "" {
-		folders[r.GeneratorPath] = true
-	}
-	for _, program := range r.programs() {
-		folders[filepath.Dir(program)] = true
-	}
-
-	var files []string
-	for _, folder := range sortedFolders(folders) {
-		helper, err := helperFiles(folder)
-		if err != nil {
-			return nil, err
-		}
-		files = append(files, helper...)
-	}
-	return append(sortedUnique(files), r.programs()...), nil
-}
-
-// helperFiles lists the files a program can include, directly in one folder.
-func helperFiles(folder string) ([]string, error) {
-	entries, err := os.ReadDir(folder)
-	if err != nil {
-		return nil, err
-	}
-	var found []string
-	for _, entry := range entries {
-		if entry.IsDir() {
-			continue
-		}
-		if containsString(helperExts, strings.ToLower(filepath.Ext(entry.Name()))) {
-			found = append(found, filepath.Join(folder, entry.Name()))
-		}
-	}
-	return found, nil
-}
-
-// fileDigest is one file's name and SHA-256, so a code covers its bytes. A file
-// that cannot be read is named by its error, so losing one also changes the code.
-func fileDigest(name, path string) any {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return map[string]string{"name": name, "error": err.Error()}
-	}
-	sum := sha256.Sum256(data)
-	return map[string]string{"name": name, "sha256": hex.EncodeToString(sum[:])}
-}
-
-// digest is the fingerprint of every file the run reads: the recipe itself, its
-// gen.json when it came from one, the programs, the local files beside them and
-// every hand file, with their bytes. A recipe built in memory has no gen.json, so
-// the fingerprint does not ask for one.
-func (r Recipe) digest(folder string, sources []string) (string, error) {
+// digest is the fingerprint of the recipe and of every file in its folder and the
+// folders below, with their bytes: a program can include or import any of them.
+// Files outside the folder are not covered.
+func (r Recipe) digest(folder string) (string, error) {
 	parts := []any{r.recipeParts()}
-	if r.fromFile {
-		parts = append(parts, fileDigest(recipeName, filepath.Join(folder, recipeName)))
-	}
-	for _, source := range sources {
-		parts = append(parts, fileDigest(source, source))
-	}
-	for _, hand := range r.handFiles() {
-		parts = append(parts, fileDigest(hand.Name, filepath.Join(folder, hand.Name)))
+	files, left := 0, maxPackageBytes
+	err := filepath.WalkDir(folder, func(name string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if entry.IsDir() {
+			if entry.Name() == "__pycache__" {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		shown, err := filepath.Rel(folder, name)
+		if err != nil {
+			return err
+		}
+		info, err := os.Stat(name)
+		if err != nil {
+			return err
+		}
+		if !info.Mode().IsRegular() {
+			return fmt.Errorf("%s is a link to a folder or a special file, which a confirm code cannot cover: take it out of the recipe folder", filepath.ToSlash(shown))
+		}
+		files, left = files+1, left-info.Size()
+		if files > maxPackageEntries || left < 0 {
+			return fmt.Errorf("the recipe folder holds more than %d files or %d bytes: keep only the problem's own files in it", maxPackageEntries, maxPackageBytes)
+		}
+		hash, err := hashFile(name)
+		if err != nil {
+			return err
+		}
+		parts = append(parts, []string{filepath.ToSlash(shown), hash})
+		return nil
+	})
+	if err != nil {
+		return "", err
 	}
 	return fingerprint(parts...), nil
 }
@@ -620,14 +593,4 @@ func sortedUnique(names []string) []string {
 		}
 	}
 	return unique
-}
-
-// sortedFolders returns the folder names in order.
-func sortedFolders(folders map[string]bool) []string {
-	names := make([]string, 0, len(folders))
-	for name := range folders {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-	return names
 }

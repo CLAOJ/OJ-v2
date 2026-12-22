@@ -377,17 +377,20 @@ func findCXX() (string, error) {
 }
 
 // childEnv is os.Environ() without CLAOJ_TOKEN. The name is matched without
-// regard to case, because Windows variable names ignore case.
+// regard to case, because Windows variable names ignore case. Python on Windows
+// reads and writes the system code page unless told to use UTF-8, which would
+// silently spoil tests with accents; and it must leave no __pycache__ behind.
 func childEnv() []string {
 	env := os.Environ()
 	out := make([]string, 0, len(env))
 	for _, entry := range env {
-		if name, _, _ := strings.Cut(entry, "="); strings.EqualFold(name, "CLAOJ_TOKEN") {
+		if name, _, _ := strings.Cut(entry, "="); strings.EqualFold(name, "CLAOJ_TOKEN") ||
+			strings.EqualFold(name, "PYTHONUTF8") || strings.EqualFold(name, "PYTHONIOENCODING") {
 			continue
 		}
 		out = append(out, entry)
 	}
-	return out
+	return append(out, "PYTHONUTF8=1", "PYTHONDONTWRITEBYTECODE=1")
 }
 
 // toCRLF gives every line a \r\n ending, leaving endings already there alone,
