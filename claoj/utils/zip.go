@@ -4,12 +4,13 @@ package utils
 import (
 	"archive/zip"
 	"bytes"
+	"errors"
 	"fmt"
 	"io"
+	"path"
 	"path/filepath"
 	"regexp"
 	"sort"
-	"strconv"
 	"strings"
 )
 
@@ -45,7 +46,8 @@ var (
 )
 
 // ExtractZIP extracts test cases and problem data from a ZIP file.
-// It supports standard DMOJ format and common variants.
+// It supports standard DMOJ format and common variants. An archive without
+// complete input/answer pairs is an error: callers replace the current tests.
 func ExtractZIP(zipData []byte) (*ProblemDataArchive, error) {
 	reader, err := zip.NewReader(bytes.NewReader(zipData), int64(len(zipData)))
 	if err != nil {
@@ -75,23 +77,27 @@ func ExtractZIP(zipData []byte) (*ProblemDataArchive, error) {
 			return nil, fmt.Errorf("zip expands beyond the %d byte limit", maxZipUncompressed)
 		}
 
+		// Some Windows tools store backslashes.
+		normalizedPath := strings.ReplaceAll(f.Name, "\\", "/")
+		if strings.HasPrefix(path.Base(normalizedPath), "._") {
+			continue // macOS metadata (__MACOSX/._1.in), not a test
+		}
+
 		rc, err := f.Open()
 		if err != nil {
-			continue
+			return nil, fmt.Errorf("cannot read %s in the zip: %w", f.Name, err)
 		}
 
 		// Read at most remaining+1 bytes so an understated header is caught too.
 		data, err := io.ReadAll(io.LimitReader(rc, remaining+1))
 		rc.Close()
 		if err != nil {
-			continue
+			return nil, fmt.Errorf("cannot read %s in the zip: %w", f.Name, err)
 		}
 		if remaining -= int64(len(data)); remaining < 0 {
 			return nil, fmt.Errorf("zip expands beyond the %d byte limit", maxZipUncompressed)
 		}
 
-		// Normalize path separators
-		normalizedPath := filepath.ToSlash(f.Name)
 		files = append(files, fileEntry{path: normalizedPath, data: data})
 	}
 
@@ -101,6 +107,8 @@ func ExtractZIP(zipData []byte) (*ProblemDataArchive, error) {
 
 		// Special files
 		switch {
+		case base == "problem.xml":
+			return nil, errors.New("this looks like a Codeforces Polygon package: use Import from Polygon to make a new problem from it, or upload a zip with only the tests, named like 01.in and 01.out")
 		case base == "init.yml":
 			result.InitYML = f.data
 		case base == "checker.cpp" || base == "checker.cc":
@@ -125,7 +133,10 @@ func ExtractZIP(zipData []byte) (*ProblemDataArchive, error) {
 	}
 
 	// Third pass: pair test cases
-	result.TestCases = PairTestCases(result.OtherFiles)
+	result.TestCases, err = PairTestCases(result.OtherFiles)
+	if err != nil {
+		return nil, err
+	}
 
 	return result, nil
 }
@@ -142,71 +153,103 @@ func IsTestOutput(name string) bool {
 	return strings.HasSuffix(name, ".out") || strings.HasSuffix(name, ".ans") || strings.HasSuffix(name, ".expect")
 }
 
-// PairTestCases matches input and output files into test case pairs.
-func PairTestCases(files map[string][]byte) []TestCaseFile {
-	type candidate struct {
-		path    string
-		data    []byte
-		order   int
-		isInput bool
+var (
+	digitsRe = regexp.MustCompile(`\d+`)
+	// ioWordRe finds the word that tells an input's name from its answer's.
+	ioWordRe = regexp.MustCompile(`(^|[^a-z])(input|inp|in|output|out|answer|ans)([^a-z]|$)`)
+)
+
+// numbersIn returns the numbers in s without leading zeros: "s1/in02" is "1 2".
+func numbersIn(s string) string {
+	nums := digitsRe.FindAllString(s, -1)
+	for i, n := range nums {
+		nums[i] = strings.TrimLeft(n, "0")
+	}
+	return strings.Join(nums, " ")
+}
+
+// pairKeys are the ways an answer can be named after its input, most exact
+// first. Each takes the lower-case path without its extension.
+var pairKeys = []func(stem string) string{
+	func(stem string) string { return stem }, // a/1.in, a/1.out
+	path.Base,                                // input/x.in, output/x.out
+	func(stem string) string { // sample_1_input.in, sample_1_output.out
+		return path.Dir(stem) + "|" + ioWordRe.ReplaceAllString(path.Base(stem), "$1$3")
+	},
+	func(stem string) string { // s1/input01.in, s1/output1.out
+		return path.Dir(stem) + "|" + numbersIn(path.Base(stem))
+	},
+	func(stem string) string { return numbersIn(path.Base(stem)) }, // in/input1.in, out/output1.out
+}
+
+// PairTestCases matches each input file with its own answer file. One naming
+// scheme must match every file one to one; anything else is an error, because
+// guessing would judge against the wrong answers.
+func PairTestCases(files map[string][]byte) ([]TestCaseFile, error) {
+	var names []string
+	for name := range files {
+		if IsTestInput(name) || IsTestOutput(name) {
+			names = append(names, name)
+		}
+	}
+	if len(names) == 0 {
+		return nil, errors.New("no test files found: tests need names like 1.in and 1.out (.inp and .ans also work)")
 	}
 
-	var inputs []candidate
-	var outputs []candidate
+	// Test order: the first number in the file name, then the path with its
+	// numbers compared as numbers.
+	order := func(name string) string {
+		pad := func(s string) string {
+			return digitsRe.ReplaceAllStringFunc(s, func(n string) string { return fmt.Sprintf("%020s", n) })
+		}
+		return pad(digitsRe.FindString(path.Base(name))) + "|" + pad(strings.ToLower(name)) + "|" + name
+	}
+	sort.Slice(names, func(i, j int) bool { return order(names[i]) < order(names[j]) })
 
-	// Regex patterns for common test case naming conventions
-	// e.g., 1.in, 01.in, test1.in, sample1.in, testcase1.in
-	orderRegex := regexp.MustCompile(`(\d+)`)
-
-	for path, data := range files {
-		base := strings.ToLower(filepath.Base(path))
-		isInput := IsTestInput(base)
-		isOutput := IsTestOutput(base)
-
-		if !isInput && !isOutput {
-			continue
+	var unmatched []string
+	for _, key := range pairKeys {
+		inputs, outputs := map[string][]string{}, map[string][]string{}
+		keyOf := func(name string) string {
+			return key(strings.ToLower(strings.TrimSuffix(name, path.Ext(name))))
+		}
+		for _, name := range names {
+			side := outputs
+			if IsTestInput(name) {
+				side = inputs
+			}
+			side[keyOf(name)] = append(side[keyOf(name)], name)
 		}
 
-		// Extract order number from filename
-		matches := orderRegex.FindStringSubmatch(base)
-		order := 0
-		if len(matches) > 1 {
-			order, _ = strconv.Atoi(matches[1])
+		var cases []TestCaseFile
+		var left []string
+		for _, name := range names {
+			k := keyOf(name)
+			if len(inputs[k]) != 1 || len(outputs[k]) != 1 {
+				left = append(left, name)
+				continue
+			}
+			if IsTestInput(name) {
+				out := outputs[k][0]
+				cases = append(cases, TestCaseFile{
+					Order: len(cases), InputName: path.Base(name), OutputName: path.Base(out),
+					InputData: files[name], OutputData: files[out],
+				})
+			}
 		}
-
-		entry := candidate{path: path, data: data, order: order, isInput: isInput}
-		if isInput {
-			inputs = append(inputs, entry)
-		} else {
-			outputs = append(outputs, entry)
+		if len(left) == 0 {
+			return cases, nil
+		}
+		if unmatched == nil || len(left) < len(unmatched) {
+			unmatched = left
 		}
 	}
 
-	// Sort by order
-	sort.Slice(inputs, func(i, j int) bool { return inputs[i].order < inputs[j].order })
-	sort.Slice(outputs, func(i, j int) bool { return outputs[i].order < outputs[j].order })
-
-	// Pair test cases
-	var testCases []TestCaseFile
-	maxLen := len(inputs)
-	if len(outputs) < maxLen {
-		maxLen = len(outputs)
+	more := ""
+	if n := len(unmatched) - 5; n > 0 {
+		unmatched, more = unmatched[:5], fmt.Sprintf(" and %d more", n)
 	}
-
-	for i := 0; i < maxLen; i++ {
-		inputPath := inputs[i].path
-		outputPath := outputs[i].path
-
-		testCases = append(testCases, TestCaseFile{
-			Order:      i,
-			InputName:  filepath.Base(inputPath),
-			OutputName: filepath.Base(outputPath),
-			InputData:  inputs[i].data,
-			OutputData: outputs[i].data,
-		})
-	}
-
-	return testCases
+	return nil, fmt.Errorf("every input needs exactly one answer file with the same name, like 1.in and 1.out; no clear match for: %s%s",
+		strings.Join(unmatched, ", "), more)
 }
 
 // GenerateInitYML generates an init.yml file for the judge.
