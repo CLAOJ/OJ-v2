@@ -216,6 +216,8 @@ func TestGenerateTestsEndToEnd(t *testing.T) {
 	require.Contains(t, preview, "subtask 1: 4 tests, 30 points, pretest")
 	require.Contains(t, preview, "subtask 2: 2 tests, 70 points")
 	require.Contains(t, preview, "5s")
+	require.Contains(t, preview, "a program that prints more than 256 MiB is stopped")
+	require.NotContains(t, preview, "cut at")
 	require.NoDirExists(t, filepath.Join(f.root, "tests"))
 
 	done, isError := f.run(t, in)
@@ -248,9 +250,9 @@ func TestGenerateTestsEndToEnd(t *testing.T) {
 		require.NotContains(t, content, "\r", "%s holds CRLF line endings", name)
 	}
 
-	require.Contains(t, done, "subtask 1: 4 tests, 30 points, pretest, largest input 3 bytes")
+	require.Contains(t, done, "subtask 1: 4 tests, 30 points, pretest, largest input 2 bytes")
 	require.Contains(t, done, "subtask 2: 2 tests, 70 points, largest input 2 bytes")
-	require.Contains(t, done, "Subtasks 1, 2 have no brute solution")
+	require.Contains(t, done, "Subtasks 1, 2 are not marked brute, so their answers were compared once.")
 	require.Contains(t, done, filepath.ToSlash(filepath.Join(f.root, "tests")))
 	require.Contains(t, done, toolUploadTests)
 	require.Empty(t, hiddenFolders(t, f.root))
@@ -328,7 +330,7 @@ func TestGenerateStopsWhenTheSolutionCrashes(t *testing.T) {
 
 	failed, isError := f.run(t, map[string]any{"folder": "rec", "out": "tests"})
 	require.True(t, isError)
-	require.Contains(t, failed, "subtask 1 test 1 (gen {i})")
+	require.Contains(t, failed, "subtask 1 test 1 (gen 1)")
 	require.Contains(t, failed, "sol.py")
 	require.Contains(t, failed, "boom")
 	require.NoDirExists(t, filepath.Join(f.root, "tests"))
@@ -350,7 +352,7 @@ func TestGenerateStopsOnAnEmptyInput(t *testing.T) {
 
 	failed, isError := f.run(t, map[string]any{"folder": "rec", "out": "tests"})
 	require.True(t, isError)
-	require.Contains(t, failed, "subtask 1 test 1 (gen {i})")
+	require.Contains(t, failed, "subtask 1 test 1 (gen 1)")
 	require.Contains(t, failed, "empty")
 	require.NoDirExists(t, filepath.Join(f.root, "tests"))
 	require.Empty(t, hiddenFolders(t, f.root))
@@ -488,6 +490,14 @@ func TestRecipeErrors(t *testing.T) {
 		{name: "a generator that has two files",
 			body: `{"solution":"sol.py","subtasks":[{"points":1,"tests":[{"cmd":"gen"}]}]}`, want: []string{"gen.cpp", "gen.py"},
 			writes: []string{"rec/gen.cpp"}},
+		{name: "a generator that is not there",
+			body: `{"solution":"sol.py","subtasks":[{"points":1,"tests":[{"cmd":"none 5"}]}]}`,
+			want: []string{"none.cpp", "none.cc", "none.cxx", "none.py"}},
+		{name: "a generator named with an extension that is not there",
+			body: `{"solution":"sol.py","subtasks":[{"points":1,"tests":[{"cmd":"none.py 5"}]}]}`, want: []string{"none.py"}},
+		{name: "a generator name that has two files",
+			body: `{"solution":"sol.py","subtasks":[{"points":1,"tests":[{"cmd":"tree 5"}]}]}`,
+			want: []string{"tree.cpp and tree.py"}, writes: []string{"rec/tree.cpp", "rec/tree.py"}},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
 			requirePython(t)
@@ -574,10 +584,15 @@ func TestGenerateNamesTheMissingTool(t *testing.T) {
 	f, _ := connectGenerate(t)
 
 	f.write(t, "rec/sol.py", "import sys\nsys.stdout.buffer.write(b'1\\n')\n")
+	// The C++ checker is needed only because the subtask is marked brute, so a
+	// machine without a compiler is a problem for exactly the programs this run
+	// builds.
+	f.write(t, "rec/brute.py", "import sys\nsys.stdout.buffer.write(b'1\n')\n")
 	f.write(t, "rec/check.cpp", checkCpp)
+	f.write(t, "rec/hand/1.in", "1\n")
 	f.recipe(t, "rec", map[string]any{
-		"solution": "sol.py", "checker": "check.cpp",
-		"subtasks": []any{map[string]any{"points": 10, "tests": []any{
+		"solution": "sol.py", "brute": "brute.py", "checker": "check.cpp",
+		"subtasks": []any{map[string]any{"points": 10, "brute": true, "tests": []any{
 			map[string]any{"file": "hand/1.in"},
 		}}},
 	})
@@ -689,4 +704,349 @@ func TestGeneratorOutputIsCutOnARuneBoundary(t *testing.T) {
 	require.Contains(t, failed, strings.Repeat("é", maxProgramOutputRunes))
 	require.NotContains(t, failed, strings.Repeat("é", maxProgramOutputRunes+1))
 	require.Contains(t, failed, "the answers differ")
+}
+
+// --- fix round 1 ---
+
+// TestGenerateUsesSeveralGenerators covers a recipe with any number of programs:
+// one named without its extension, one named with it, and both run.
+func TestGenerateUsesSeveralGenerators(t *testing.T) {
+	requirePython(t)
+	f, _ := connectGenerate(t)
+
+	f.write(t, "rec/gen_small.py", genPy)
+	f.write(t, "rec/tree.py", "import sys\nsys.stdout.buffer.write((sys.argv[-1] + '\\n').encode())\n")
+	f.write(t, "rec/sol.py", sumPy)
+	f.recipe(t, "rec", map[string]any{
+		"solution": "sol.py",
+		"subtasks": []any{map[string]any{"points": 10, "tests": []any{
+			map[string]any{"cmd": "gen_small 5 {i}", "from": 1, "to": 3},
+			map[string]any{"cmd": "tree.py 7"},
+		}}},
+	})
+
+	preview := f.preview(t, map[string]any{"folder": "rec", "out": "tests"})
+	require.Contains(t, preview, "generator gen_small.py")
+	require.Contains(t, preview, "generator tree.py")
+
+	done, isError := f.run(t, map[string]any{"folder": "rec", "out": "tests"})
+	require.False(t, isError, done)
+
+	files := folderFiles(t, f.root, "tests")
+	require.ElementsMatch(t, []string{
+		"tests.json",
+		"01-01.in", "01-01.out", "01-02.in", "01-02.out", "01-03.in", "01-03.out",
+		"01-04.in", "01-04.out",
+	}, sortedNames(files))
+	require.Equal(t, "1\n", files["01-01.in"])
+	require.Equal(t, "3\n", files["01-03.in"])
+	require.Equal(t, "7\n", files["01-04.in"], "a program named with its own extension runs too")
+}
+
+// TestGenerateStopsWhenTheHandFileIsNotThere covers a hand file that does not
+// exist, refused in the first call, so no code is issued for it.
+func TestGenerateStopsWhenTheHandFileIsNotThere(t *testing.T) {
+	requirePython(t)
+	f, _ := connectGenerate(t)
+
+	f.write(t, "rec/sol.py", sumPy)
+	require.NoError(t, os.MkdirAll(filepath.Join(f.root, "rec", "hand"), 0o755)) // a folder where a file was named
+	f.recipe(t, "rec", map[string]any{
+		"solution": "sol.py",
+		"subtasks": []any{map[string]any{"points": 10, "tests": []any{
+			map[string]any{"file": "hand/2.in"},
+			map[string]any{"file": "hand"},
+		}}},
+	})
+
+	text, isError := call(t, f.session, toolGenerateTests, map[string]any{"folder": "rec", "out": "tests"})
+	require.True(t, isError)
+	require.Contains(t, text, "subtask 1 test 1")
+	require.Contains(t, text, "hand/2.in")
+	require.Contains(t, text, "is not in the recipe folder")
+
+	f.recipe(t, "rec", map[string]any{
+		"solution": "sol.py",
+		"subtasks": []any{map[string]any{"points": 10, "tests": []any{
+			map[string]any{"file": "hand"},
+		}}},
+	})
+	text, isError = call(t, f.session, toolGenerateTests, map[string]any{"folder": "rec", "out": "tests"})
+	require.True(t, isError)
+	require.Contains(t, text, "subtask 1 test 1")
+	require.Contains(t, text, "is a folder, not a file")
+	require.NotContains(t, text, "confirm \"")
+	require.NoDirExists(t, filepath.Join(f.root, "tests"))
+}
+
+// TestGenerateRefusesAnEditedHelper covers a helper the programs import: its bytes
+// belong to the code, so editing one is a different request.
+func TestGenerateRefusesAnEditedHelper(t *testing.T) {
+	requirePython(t)
+	f, _ := connectGenerate(t)
+
+	f.write(t, "rec/helper.py", "SCALE = 1\n")
+	f.write(t, "rec/gen.py", "import helper, sys\nsys.stdout.buffer.write((str(helper.SCALE) + '\\n').encode())\n")
+	f.write(t, "rec/sol.py", sumPy)
+	f.recipe(t, "rec", map[string]any{
+		"solution": "sol.py",
+		"subtasks": []any{map[string]any{"points": 10, "tests": []any{
+			map[string]any{"cmd": "gen 1 {i}", "from": 1, "to": 1},
+		}}},
+	})
+
+	in := map[string]any{"folder": "rec", "out": "tests"}
+	code := confirmCode(t, f.preview(t, in))
+
+	f.write(t, "rec/helper.py", "SCALE = 2\n")
+	edited, isError := f.confirm(t, code, in)
+	require.True(t, isError)
+	require.Contains(t, edited, "a different request")
+	require.NoDirExists(t, filepath.Join(f.root, "tests"))
+	require.Empty(t, hiddenFolders(t, f.root))
+}
+
+// TestGenerateComparesAReadyAnswerWithTheBruteSolution covers a subtask marked
+// brute whose answer is a ready file: the comparison still happens.
+func TestGenerateComparesAReadyAnswerWithTheBruteSolution(t *testing.T) {
+	requirePython(t)
+	f, _ := connectGenerate(t)
+
+	f.write(t, "rec/hand/1.in", "5\n")
+	f.write(t, "rec/answer/1.out", "5\n")
+	f.write(t, "rec/brute.py", "import sys\nsys.stdout.buffer.write(b'5\\n')\n")
+
+	// An import builds the recipe in Go: no gen.json, no solution, and the answer
+	// is set before the recipe is prepared.
+	recipe := Recipe{
+		Brute: "brute.py",
+		Subtasks: []RecipeSubtask{{Points: 10, Brute: true, Tests: []RecipeTest{
+			{File: "hand/1.in", Answer: "answer/1.out"},
+			{File: "hand/1.in", Answer: "answer/1.out"},
+		}}},
+	}
+	require.NoError(t, recipe.prepare(filepath.Join(f.root, "rec")))
+	require.NoFileExists(t, filepath.Join(f.root, "rec", "gen.json"))
+	require.False(t, recipe.NeedSolution)
+
+	summary, err := generate(context.Background(), f.app.Files, "rec", recipe, "tests")
+	require.NoError(t, err)
+	require.Contains(t, summary, "confirmed 2 tests.")
+	require.NotContains(t, summary, "compared once")
+
+	files := folderFiles(t, f.root, "tests")
+	require.Equal(t, "5\n", files["01-01.in"])
+	require.Equal(t, "5\n", files["01-02.out"])
+	require.Empty(t, hiddenFolders(t, f.root))
+}
+
+// TestGenerateComparesAReadyAnswerThatDisagrees covers the same subtask when the
+// brute answer is wrong: the run stops and names both answers.
+func TestGenerateComparesAReadyAnswerThatDisagrees(t *testing.T) {
+	requirePython(t)
+	f, _ := connectGenerate(t)
+
+	f.write(t, "rec/hand/1.in", "5\n")
+	f.write(t, "rec/answer/1.out", "5\n")
+	f.write(t, "rec/brute.py", "import sys\nsys.stdout.buffer.write(b'6\\n')\n")
+
+	recipe := Recipe{
+		Brute: "brute.py",
+		Subtasks: []RecipeSubtask{{Points: 10, Brute: true, Tests: []RecipeTest{
+			{File: "hand/1.in", Answer: "answer/1.out"},
+		}}},
+	}
+	require.NoError(t, recipe.prepare(filepath.Join(f.root, "rec")))
+
+	failed, err := generate(context.Background(), f.app.Files, "rec", recipe, "tests")
+	require.Empty(t, failed)
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "the answers differ")
+	require.Contains(t, err.Error(), "brute.py")
+	require.Contains(t, err.Error(), "the ready answer file")
+	require.NoDirExists(t, filepath.Join(f.root, "tests"))
+}
+
+// TestGenerateRefusesAnUnpreparedRecipe covers an import that forgets prepare.
+func TestGenerateRefusesAnUnpreparedRecipe(t *testing.T) {
+	requirePython(t)
+	f, _ := connectGenerate(t)
+
+	f.write(t, "rec/hand/1.in", "5\n")
+	f.write(t, "rec/answer/1.out", "5\n")
+
+	failed, err := generate(context.Background(), f.app.Files, "rec", Recipe{
+		Subtasks: []RecipeSubtask{{Points: 10, Tests: []RecipeTest{{File: "hand/1.in", Answer: "answer/1.out"}}}},
+	}, "tests")
+	require.Empty(t, failed)
+	require.Contains(t, err.Error(), "not prepared")
+	require.NoDirExists(t, filepath.Join(f.root, "tests"))
+}
+
+// TestGenerateRefusesAHugeRange covers a range far too large: the count is
+// arithmetic, so it is refused at once instead of being expanded.
+func TestGenerateRefusesAHugeRange(t *testing.T) {
+	requirePython(t)
+	f, _ := connectGenerate(t)
+
+	f.write(t, "rec/gen.py", genPy)
+	f.write(t, "rec/sol.py", sumPy)
+	f.recipe(t, "rec", map[string]any{
+		"solution": "sol.py",
+		"subtasks": []any{map[string]any{"points": 1, "tests": []any{
+			map[string]any{"cmd": "gen {i}", "from": 1, "to": 2000000000},
+		}}},
+	})
+
+	start := time.Now()
+	text, isError := call(t, f.session, toolGenerateTests, map[string]any{"folder": "rec", "out": "tests"})
+	require.True(t, isError)
+	require.Contains(t, text, "2000")
+	require.Less(t, time.Since(start), 10*time.Second, "a huge range must be counted, not expanded")
+	require.NoDirExists(t, filepath.Join(f.root, "tests"))
+}
+
+// TestGenerateRefusesATinyTimeLimit covers a limit so small that the Duration it
+// becomes would read as no limit at all.
+func TestGenerateRefusesATinyTimeLimit(t *testing.T) {
+	requirePython(t)
+	f, _ := connectGenerate(t)
+
+	f.write(t, "rec/gen.py", genPy)
+	f.write(t, "rec/sol.py", sumPy)
+	f.recipe(t, "rec", json.RawMessage(`{"solution":"sol.py","time_limit_seconds":1e-12,
+		"subtasks":[{"points":1,"tests":[{"cmd":"gen {i}","from":1,"to":1}]}]}`))
+
+	text, isError := call(t, f.session, toolGenerateTests, map[string]any{"folder": "rec", "out": "tests"})
+	require.True(t, isError)
+	require.Contains(t, text, "time limit")
+	require.NotContains(t, text, "confirm \"")
+	require.NoDirExists(t, filepath.Join(f.root, "tests"))
+}
+
+// TestGenerateAcceptsAByteOrderMark covers a gen.json written with a BOM, the way
+// tests.json is read.
+func TestGenerateAcceptsAByteOrderMark(t *testing.T) {
+	requirePython(t)
+	f, _ := connectGenerate(t)
+
+	f.write(t, "rec/gen.py", genPy)
+	f.write(t, "rec/sol.py", sumPy)
+	body := `{"solution":"sol.py","subtasks":[{"points":10,"tests":[{"cmd":"gen {i}","from":1,"to":1}]}]}`
+	f.write(t, "rec/gen.json", string(utf8BOM)+body)
+
+	done, isError := f.run(t, map[string]any{"folder": "rec", "out": "tests"})
+	require.False(t, isError, done)
+	require.Equal(t, "1\n", folderFiles(t, f.root, "tests")["01-01.in"])
+}
+
+// TestGenerateNamesTheIndexOfAFailingTest covers the command as the test runs it,
+// with the index filled in.
+func TestGenerateNamesTheIndexOfAFailingTest(t *testing.T) {
+	requirePython(t)
+	f, _ := connectGenerate(t)
+
+	f.write(t, "rec/gen.py", genPy)
+	f.write(t, "rec/val.py", "import sys\nsys.stdin.buffer.read()\nsys.stderr.write('nope\\n')\nsys.exit(1)\n")
+	f.write(t, "rec/sol.py", sumPy)
+	f.recipe(t, "rec", map[string]any{
+		"validator": "val.py", "solution": "sol.py",
+		"subtasks": []any{map[string]any{"points": 10, "tests": []any{
+			map[string]any{"cmd": "gen 5 {i}", "from": 5, "to": 7},
+		}}},
+	})
+
+	failed, isError := f.run(t, map[string]any{"folder": "rec", "out": "tests"})
+	require.True(t, isError)
+	require.Contains(t, failed, "subtask 1 test 1 (gen 5 5)")
+	require.NotContains(t, failed, "{i}")
+}
+
+// TestGenerateValidatesTheStoredBytes covers an input converted to LF before it is
+// validated: the validator sees the bytes that are stored.
+func TestGenerateValidatesTheStoredBytes(t *testing.T) {
+	requirePython(t)
+	f, _ := connectGenerate(t)
+
+	f.write(t, "rec/sol.py", sumPy)
+	f.write(t, "rec/val.py", "import sys\ndata = sys.stdin.buffer.read()\n"+
+		"if b'\\r' in data:\n    sys.stderr.write('the input has CRLF\\n')\n    sys.exit(1)\n"+
+		"if not data.strip():\n    sys.stderr.write('the input is empty\\n')\n    sys.exit(1)\n")
+	f.write(t, "rec/hand/1.in", "7\r\n")
+	f.recipe(t, "rec", map[string]any{
+		"validator": "val.py", "solution": "sol.py",
+		"subtasks": []any{map[string]any{"points": 10, "tests": []any{
+			map[string]any{"file": "hand/1.in"},
+		}}},
+	})
+
+	done, isError := f.run(t, map[string]any{"folder": "rec", "out": "tests"})
+	require.False(t, isError, done)
+	require.Equal(t, "7\n", folderFiles(t, f.root, "tests")["01-01.in"])
+}
+
+// TestGenerateKeepsTheStoppedInputAsItsOwnFile covers a link left at
+// <out>.failed.in: the kept input is a new file of its own, not written through
+// the link.
+func TestGenerateKeepsTheStoppedInputAsItsOwnFile(t *testing.T) {
+	requirePython(t)
+	f, _ := connectGenerate(t)
+
+	root, err := filepath.EvalSymlinks(f.root)
+	require.NoError(t, err)
+	target := filepath.Join(root, "outside.txt")
+	require.NoError(t, os.WriteFile(target, []byte("keep me\n"), 0o644))
+	link := filepath.Join(root, "tests"+failedInputSuffix)
+	if err := os.Symlink(target, link); err != nil {
+		t.Skip("symlinks are not allowed here: " + err.Error())
+	}
+
+	f.write(t, "rec/gen.py", genPy)
+	f.write(t, "rec/val.py", "import sys\nsys.stdin.buffer.read()\nsys.stderr.write('nope\\n')\nsys.exit(1)\n")
+	f.write(t, "rec/sol.py", sumPy)
+	f.recipe(t, "rec", map[string]any{
+		"validator": "val.py", "solution": "sol.py",
+		"subtasks": []any{map[string]any{"points": 10, "tests": []any{
+			map[string]any{"cmd": "gen {i}", "from": 1, "to": 1},
+		}}},
+	})
+
+	failed, isError := f.run(t, map[string]any{"folder": "rec", "out": "tests"})
+	require.True(t, isError)
+	require.Contains(t, failed, "the input is in")
+
+	require.Equal(t, "keep me\n", readBytes(t, target), "the file the link pointed at is left alone")
+	info, err := os.Lstat(link)
+	require.NoError(t, err)
+	require.False(t, info.Mode()&os.ModeSymlink != 0, "the kept input is a file of its own")
+	require.Equal(t, "1\n", readBytes(t, link))
+	require.NoDirExists(t, filepath.Join(f.root, "tests"))
+}
+
+// TestGenerateRemovesTheKeptInputAfterASuccess covers a stopped run followed by a
+// successful one in the same folder.
+func TestGenerateRemovesTheKeptInputAfterASuccess(t *testing.T) {
+	requirePython(t)
+	f, _ := connectGenerate(t)
+
+	f.write(t, "rec/gen.py", genPy)
+	f.write(t, "rec/val.py", "import sys\nsys.stdin.buffer.read()\nsys.stderr.write('nope\\n')\nsys.exit(1)\n")
+	f.write(t, "rec/sol.py", sumPy)
+	f.recipe(t, "rec", map[string]any{
+		"validator": "val.py", "solution": "sol.py",
+		"subtasks": []any{map[string]any{"points": 10, "tests": []any{
+			map[string]any{"cmd": "gen {i}", "from": 1, "to": 1},
+		}}},
+	})
+
+	_, isError := f.run(t, map[string]any{"folder": "rec", "out": "tests"})
+	require.True(t, isError)
+	require.FileExists(t, filepath.Join(f.root, "tests"+failedInputSuffix))
+
+	// The validator is gone now, so the same folder can be made.
+	f.write(t, "rec/gen.json", `{"solution":"sol.py","subtasks":[{"points":10,"tests":[{"cmd":"gen {i}","from":1,"to":1}]}]}`)
+	done, isError := f.run(t, map[string]any{"folder": "rec", "out": "tests"})
+	require.False(t, isError, done)
+	require.NoFileExists(t, filepath.Join(f.root, "tests"+failedInputSuffix))
+	require.Equal(t, "1\n", folderFiles(t, f.root, "tests")["01-01.in"])
 }
