@@ -1,8 +1,10 @@
 package api
 
 import (
+	"fmt"
 	"os"
 	"regexp"
+	"sort"
 	"strings"
 	"testing"
 
@@ -78,6 +80,58 @@ func TestOpenAPIMatchesRoutes(t *testing.T) {
 	}
 	require.Empty(t, missing, "mounted /api routes with no openapi entry")
 	require.Empty(t, extra, "openapi entries with no mounted /api route")
+}
+
+// A 'quote that is never closed still parses: the YAML scalar runs on to the
+// next ' and swallows the content:/$ref: lines below it, leaving the response
+// with no schema and a garbled description. Walk the whole document and look
+// inside every description for that swallowed block.
+func TestOpenAPIDescriptionsAreClosed(t *testing.T) {
+	raw, err := os.ReadFile("../../docs/openapi/openapi.yaml")
+	require.NoError(t, err, "read docs/openapi/openapi.yaml")
+
+	var doc any
+	require.NoError(t, yaml.Unmarshal(raw, &doc), "parse docs/openapi/openapi.yaml")
+
+	var broken []string
+	check := func(path, key string, value any) {
+		if key != "description" {
+			return
+		}
+		text, ok := value.(string)
+		if !ok {
+			return
+		}
+		if strings.Contains(text, "$ref:") || strings.Contains(text, "content: application/json") {
+			broken = append(broken, path)
+		}
+	}
+	var walk func(node any, path string)
+	walk = func(node any, path string) {
+		switch value := node.(type) {
+		case map[string]any:
+			for key, child := range value {
+				childPath := path + "." + key
+				check(childPath, key, child)
+				walk(child, childPath)
+			}
+		case map[any]any:
+			for key, child := range value {
+				name := fmt.Sprint(key)
+				childPath := path + "." + name
+				check(childPath, name, child)
+				walk(child, childPath)
+			}
+		case []any:
+			for index, child := range value {
+				walk(child, fmt.Sprintf("%s[%d]", path, index))
+			}
+		}
+	}
+	walk(doc, "$")
+
+	sort.Strings(broken)
+	require.Empty(t, broken, "descriptions that swallowed the block below them; close the quote")
 }
 
 // loadDocumentedActions reads the spec and returns path -> method -> operation.

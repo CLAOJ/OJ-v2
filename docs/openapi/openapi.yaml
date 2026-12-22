@@ -8486,7 +8486,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
-          description: '"problem not found" / "no test data" - unknown code, no archive in init.yml, or a missing file.
+          description: '"problem not found" / "no test data" - unknown code, no archive in init.yml, or a missing file.'
           content:
             application/json:
               schema:
@@ -9924,7 +9924,7 @@ paths:
         '403':
           $ref: '#/components/responses/ForbiddenWrite'
         '404':
-          description: '"freeze grant not found" - no such grant row.
+          description: '"freeze grant not found" - no such grant row.'
           content:
             application/json:
               schema:
@@ -12811,20 +12811,21 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
-          description: '"user_id" missing or not a uint, no such auth_user, or "current password is incorrect".
+          description: '"user_id" missing or not a uint, no such auth_user, or "current password is incorrect".'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: '"admin accounts cannot be deleted" - the account is staff or a superuser; another administrator
-            must demote it first.
+          description: '"admin accounts cannot be deleted" - the account is staff or a superuser; another
+            administrator must demote it first.'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
-          description: '"failed to delete account" - the transaction, or a constraint violation on the anonymised username.
+          description: '"failed to delete account" - the transaction, or a constraint violation on the
+            anonymised username.'
           content:
             application/json:
               schema:
@@ -13317,13 +13318,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/OAuthLinksResponse'
         '401':
-          description: '"authorization required" - no user in the gin context.
+          description: '"authorization required" - no user in the gin context.'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
-          description: '"failed to load links".
+          description: '"failed to load links".'
           content:
             application/json:
               schema:
@@ -13354,11 +13355,12 @@ paths:
           enum:
           - google
           - github
+          - discord
       responses:
         '204':
           description: Link removed; no body.
         '401':
-          description: '"authorization required" - no user in the gin context.
+          description: '"authorization required" - no user in the gin context.'
           content:
             application/json:
               schema:
@@ -13366,19 +13368,20 @@ paths:
         '403':
           $ref: '#/components/responses/ForbiddenWrite'
         '404':
-          description: '"not_found" - the account has no link for that provider.
+          description: '"not_found" - the account has no link for that provider.'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '409':
-          description: '"last_login_method" - this is the account''s only way in, so the link is kept.
+          description: '"last_login_method" - this is the account''s only way in, so the link is kept.'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
-          description: '"failed to load link" / "user lookup failed" / "failed to load links" / "failed to unlink".
+          description: '"failed to load link" / "user lookup failed" / "failed to load links" / "failed
+            to unlink".'
           content:
             application/json:
               schema:
@@ -22846,6 +22849,7 @@ components:
           enum:
           - google
           - github
+          - discord
         email:
           type: string
           format: email
