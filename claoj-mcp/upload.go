@@ -694,14 +694,19 @@ func (app *App) runUpload(ctx context.Context, plan *uploadPlan, state *uploadSt
 		state.uploaded = append(state.uploaded, number)
 	}
 
-	// (g) read the result back, and only then take the markers away.
+	// (g) read the result back, and only then take the markers away. An append
+	// leaves them alone: the marked backup still holds the original tests.
 	state.checking = true
 	if err := app.compareAfterUpload(live, plan); err != nil {
 		return "", err
 	}
-	if err := clearMarkers(app.Files, code); err != nil {
-		state.marker = ""
-		return doneText(state, plan), fmt.Errorf("the tests are up: %w", err)
+	state.checking = false
+	if replacing {
+		if err := clearMarkers(app.Files, code); err != nil {
+			state.marker = ""
+			state.note = "The upload finished and passed its final check; only the marker file is left to remove by hand."
+			return doneText(state, plan), fmt.Errorf("the upload finished: %w", err)
+		}
 	}
 	// The folders stay named in the report even once their markers are gone: they
 	// are still the backups to restore from.

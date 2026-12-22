@@ -232,10 +232,12 @@ func (e maybeApplied) Error() string        { return e.detail + ": " + e.err.Err
 func (e maybeApplied) Unwrap() error        { return e.err }
 func (e maybeApplied) mayHaveApplied() bool { return true }
 
-// mayHaveApplied reports whether a failed write may have gone through.
+// mayHaveApplied reports whether a failed write may have gone through. The error
+// in the chain answers for itself, so a request that made no row is not counted as
+// an unclear one.
 func mayHaveApplied(err error) bool {
 	var unsure interface{ mayHaveApplied() bool }
-	return errors.As(err, &unsure)
+	return errors.As(err, &unsure) && unsure.mayHaveApplied()
 }
 
 // certain marks a failed request as one that certainly changed nothing, so it is

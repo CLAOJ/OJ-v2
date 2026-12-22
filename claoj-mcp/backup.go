@@ -380,7 +380,7 @@ func clearMarkers(files *Sandbox, code string) error {
 		}
 	}
 	if len(failed) > 0 {
-		return fmt.Errorf("the unfinished marker stayed in %s, and the tests are up: remove it once you have checked them", strings.Join(failed, ", "))
+		return fmt.Errorf("the unfinished marker stayed in %s; remove it once you have checked the tests", strings.Join(failed, ", "))
 	}
 	return nil
 }

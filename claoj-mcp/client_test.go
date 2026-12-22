@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -263,4 +265,17 @@ func TestAPIErrorMessage(t *testing.T) {
 	require.Equal(t, "boom", apiErrorMessage([]byte(`boom`)))
 	require.Len(t, []rune(apiErrorMessage([]byte(strings.Repeat("x", 600)))), 500)
 	require.Equal(t, "CLAOJ answered 403: nope", (&APIError{Status: 403, Message: "nope"}).Error())
+}
+
+// mayHaveApplied has to ask the error, not only look for one in its chain: a
+// request that made no row is certain, and the next caller reads it too.
+func TestMayHaveAppliedReadsTheAnswer(t *testing.T) {
+	dropped := maybeApplied{detail: "POST /api/admin/problem/A/data may have gone through", err: errors.New("the connection dropped")}
+	assert.True(t, mayHaveApplied(dropped), "a write that never answered is unclear")
+	assert.True(t, mayHaveApplied(fmt.Errorf("subtask 2: %w", dropped)), "still unclear under a wrapper")
+
+	certain := certainError(http.MethodPost, "/api/admin/problem/A/data/chunk", dropped)
+	assert.False(t, mayHaveApplied(certain), "a request that made no row is certain")
+	assert.False(t, mayHaveApplied(fmt.Errorf("chunk 0: %w", certain)), "still certain under a wrapper")
+	assert.False(t, mayHaveApplied(errors.New("the server answered 400")), "an answer is not unclear")
 }

@@ -1867,3 +1867,51 @@ func TestPreviewNamesTheOldestMarkedBackup(t *testing.T) {
 	assert.Less(t, strings.Index(preview, "A-20260101-120000"), strings.Index(preview, "A-20260102-120000 is marked too"))
 	assert.Len(t, backupFolders(t, app), 2, "the preview writes no backup")
 }
+
+// An append leaves the markers alone: the marked backup still holds the original
+// tests, and the next preview still names it.
+func TestAppendLeavesTheUnfinishedMarker(t *testing.T) {
+	site := &problemSite{rows: oldRows(), archive: oldArchive()}
+	site.withFileContents(oldFiles())
+	session, app := connectTools(t, []byte(testDescription), site.handler())
+	writeTestFolder(t, sandboxRoot(app), "tests", twoSubtasks, uploadFolderFiles)
+	require.NoError(t, writeMarkedBackup(sandboxRoot(app), "A-20260101-120000", "A"))
+	run := map[string]any{"problem": "A", "folder": "tests", "mode": "append"}
+
+	preview, isError := call(t, session, toolUploadTests, run)
+	require.False(t, isError, preview)
+	assert.Contains(t, preview, "An earlier replace of A did not finish")
+	done, isError := call(t, session, toolUploadTests, arguments(run, map[string]any{"confirm": confirmCode(t, preview)}))
+	require.False(t, isError, done)
+
+	assert.Equal(t, []string{"claoj-backups/A-20260101-120000"}, markerFolders(t, app),
+		"an append finished, but the earlier replace did not")
+	next, isError := call(t, session, toolUploadTests, run)
+	require.False(t, isError, next)
+	assert.Contains(t, next, "The original tests are in claoj-backups/A-20260101-120000")
+	assert.Contains(t, site.snapshot(t), "subtask 4: 30 points", "the append ran")
+}
+
+// A marker that cannot be removed after a good upload is reported as finished:
+// the tests are up and passed their check, and only the file is left.
+func TestMarkerThatStaysBehindIsReportedAsFinished(t *testing.T) {
+	site := &problemSite{rows: oldRows(), archive: oldArchive()}
+	site.withFileContents(oldFiles())
+	session, app := connectTools(t, []byte(testDescription), site.handler())
+	writeTestFolder(t, sandboxRoot(app), "tests", twoSubtasks, uploadFolderFiles)
+	// A marker that is a folder holding a file cannot be removed.
+	require.NoError(t, writeBackupFolder(sandboxRoot(app), "A-20260101-120000", "A", twoSubtasks))
+	require.NoError(t, os.MkdirAll(filepath.Join(sandboxRoot(app), backupFolder, "A-20260101-120000", unfinishedMarker, "inside"), 0o755))
+	run := map[string]any{"problem": "A", "folder": "tests", "mode": "replace"}
+
+	preview, isError := call(t, session, toolUploadTests, run)
+	require.False(t, isError, preview)
+	done, isError := call(t, session, toolUploadTests, arguments(run, map[string]any{"confirm": confirmCode(t, preview)}))
+	require.True(t, isError)
+
+	assert.Contains(t, done, "Subtasks uploaded: 1, 2", "the upload ran")
+	assert.Contains(t, done, "passed its final check")
+	assert.NotContains(t, done, "only the final check failed")
+	assert.Contains(t, done, "claoj-backups/A-20260101-120000", "the marker that stayed is named")
+	assert.Contains(t, done, "Old tests: deleted")
+}
