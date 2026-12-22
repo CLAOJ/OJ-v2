@@ -92,6 +92,8 @@ tags:
     no active timed full restriction) and are audit-logged; non-GET routes also require the CSRF double-submit token.'
 - name: Auth
   description: Public authentication, e-mail verification, TOTP/WebAuthn login steps and OAuth.
+- name: Streaks
+  description: Daily streaks, the streak leaderboard and the admin streak-freeze grants that spare a streak on a given day.
 - name: Blog
 - name: Blogs
   description: Public blog post authoring and voting.
@@ -8446,6 +8448,54 @@ paths:
         CSRFToken: []
       - AccessTokenCookie: []
         CSRFToken: []
+  /api/admin/problem/{code}/data/download:
+    get:
+      tags:
+      - Editor-Problems
+      summary: Download a problem's test data archive
+      operationId: adminProblemDataDownload
+      description: 'Permission: judge.edit_own_problem, plus judge.edit_all_problem, or judge.edit_public_problem when the
+        problem is public, or author/curator of the problem; superuser always allowed. Streams the archive named by the
+        problem''s `init.yml` (`archive` key) from the problem data root, with a Content-Disposition attachment named
+        `<code>.zip`. The archive must stay inside the problem directory; anything else answers 404.
+
+        '
+      x-required-permission:
+      - judge.edit_own_problem
+      - judge.edit_all_problem
+      - judge.edit_public_problem
+      parameters:
+      - name: code
+        in: path
+        required: true
+        description: Problem code.
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ZIP archive of the problem's test data.
+          content:
+            application/zip:
+              schema:
+                type: string
+                format: binary
+        '403':
+          description: The caller may not edit this problem.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: '"problem not found" / "no test data" - unknown code, no archive in init.yml, or a missing file.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      security:
+      - BearerToken: []
+      - AccessTokenCookie: []
   /api/admin/problem/{code}/diff:
     get:
       tags:
@@ -9826,6 +9876,144 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '500':
           description: Count or page query failed ("database error").
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/admin/streak-freeze/{id}:
+    delete:
+      tags:
+      - Streaks
+      summary: Delete a streak freeze grant
+      operationId: adminStreakFreezeDelete
+      description: 'v2.AdminStreakFreezeDelete (api/v2/admin_streak_freeze.go). Removes one streak_freeze_grant row and
+        replays the affected user''s streaks so the removal shows up immediately. The grant''s `user_id` is a
+        judge_profile.id; a nil user_id grant covers every user.
+
+        '
+      x-required-permission:
+      - judge.change_miscconfig
+      security:
+      - AccessTokenCookie: []
+        CSRFToken: []
+      - BearerToken: []
+        CSRFToken: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: streak_freeze_grant.id
+        schema:
+          type: integer
+          format: uint64
+      responses:
+        '200':
+          description: Grant deleted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '400':
+          description: Non-numeric id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ForbiddenWrite'
+        '404':
+          description: '"freeze grant not found" - no such grant row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Loading or deleting the grant failed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/admin/streak-freezes:
+    get:
+      tags:
+      - Streaks
+      summary: List streak freeze grants
+      operationId: adminStreakFreezeList
+      description: 'v2.AdminStreakFreezeList (api/v2/admin_streak_freeze.go). Every streak_freeze_grant row, newest day
+        first (day DESC, id DESC), unpaginated. Each row names the profile it was granted to; `user: null` means the grant
+        covers every user. Usernames are joined in one query and are absent (null) for profiles with no matching auth_user.
+
+        '
+      x-required-permission:
+      - judge.view_miscconfig
+      - judge.change_miscconfig
+      security:
+      - AccessTokenCookie: []
+      - BearerToken: []
+      parameters: []
+      responses:
+        '200':
+          description: All grants.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminStreakFreezeListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          description: Loading the grants failed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      tags:
+      - Streaks
+      summary: Grant streak freezes
+      operationId: adminStreakFreezeCreate
+      description: 'v2.AdminStreakFreezeCreate (api/v2/admin_streak_freeze.go). Writes one streak_freeze_grant row and
+        replays the affected streaks so the giveaway applies now. The day is `YYYY-MM-DD`; a quantity of 1-10 and a
+        non-empty reason of at most 255 characters are required. An empty `username` grants the freezes to every user.
+
+        '
+      x-required-permission:
+      - judge.change_miscconfig
+      security:
+      - AccessTokenCookie: []
+        CSRFToken: []
+      - BearerToken: []
+        CSRFToken: []
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminStreakFreezeRequest'
+      responses:
+        '201':
+          description: Grant created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminStreakFreezeCreateResponse'
+        '400':
+          description: Bind failure, a day that is not `YYYY-MM-DD`, a quantity outside 1-10, an empty or over-long reason,
+            or an unknown username ("user not found").
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ForbiddenWrite'
+        '500':
+          description: The username lookup, the insert, or the streak replay failed.
           content:
             application/json:
               schema:
@@ -12583,6 +12771,64 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/auth/account/delete:
+    post:
+      tags:
+      - Account
+      summary: Close the signed-in account (deactivate and anonymise it)
+      operationId: deleteAccount
+      description: 'v2/auth.DeleteAccount (api/v2/auth/account_delete.go). The account row is not removed: submissions,
+        contest participations, ratings and organization memberships stay, so rankings and problem stats do not shift - it
+        is deactivated and anonymised instead (username becomes `deleted_<id>`). Three things authorise the request: the
+        session, the confirm field matching the username exactly, and the current password when the account has a usable
+        one. A staff or superuser account is refused (403). On success the avatar row is dropped, every refresh session is
+        revoked, the auth cookies are cleared, and an audit entry recording the old identity is written before replying.
+
+        '
+      security:
+      - AccessTokenCookie: []
+        CSRFToken: []
+      - BearerToken: []
+        CSRFToken: []
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountDeleteRequest'
+      responses:
+        '200':
+          description: Account deleted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '400':
+          description: Bind failure, or `confirm must match your username exactly`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: '"user_id" missing or not a uint, no such auth_user, or "current password is incorrect".
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: '"admin accounts cannot be deleted" - the account is staff or a superuser; another administrator
+            must demote it first.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: '"failed to delete account" - the transaction, or a constraint violation on the anonymised username.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/auth/email/change:
     post:
       tags:
@@ -13045,6 +13291,94 @@ paths:
                     type: string
         '500':
           description: Code exchange, user-info fetch, user lookup or token generation failed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/auth/oauth/links:
+    get:
+      tags:
+      - Auth
+      summary: List the providers linked to the signed-in account
+      operationId: oauthLinksList
+      description: 'auth.OAuthLinksList (api/v2/auth/oauth.go). The account''s oauth_userlink rows ordered by provider.
+        The array is never null: an account with nothing linked gets an empty list.
+
+        '
+      security:
+      - AccessTokenCookie: []
+      - BearerToken: []
+      parameters: []
+      responses:
+        '200':
+          description: Linked provider accounts.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OAuthLinksResponse'
+        '401':
+          description: '"authorization required" - no user in the gin context.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: '"failed to load links".
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/auth/oauth/links/{provider}:
+    delete:
+      tags:
+      - Auth
+      summary: Unlink a provider from the signed-in account
+      operationId: oauthUnlink
+      description: 'auth.OAuthUnlink (api/v2/auth/oauth.go). Removes the account''s link for that provider. An account
+        with no usable password would be left with no way in, so its last link is kept and the request answers 409
+        (`last_login_method`); the unusable-password marker Django writes is not counted as usable.
+
+        '
+      security:
+      - AccessTokenCookie: []
+        CSRFToken: []
+      - BearerToken: []
+        CSRFToken: []
+      parameters:
+      - name: provider
+        in: path
+        required: true
+        description: OAuth provider, as returned by GET /api/auth/oauth-providers.
+        schema:
+          type: string
+          enum:
+          - google
+          - github
+      responses:
+        '204':
+          description: Link removed; no body.
+        '401':
+          description: '"authorization required" - no user in the gin context.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/ForbiddenWrite'
+        '404':
+          description: '"not_found" - the account has no link for that provider.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: '"last_login_method" - this is the account''s only way in, so the link is kept.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: '"failed to load link" / "user lookup failed" / "failed to load links" / "failed to unlink".
           content:
             application/json:
               schema:
@@ -19053,7 +19387,9 @@ paths:
         code answers the same 403 as a hidden one so private codes cannot be probed), the caller must not be on the problem''s
         ban list (`judge_problem_banned_users`, superusers exempt), the caller must not already have `maxPendingSubmissions`
         (2) submissions waiting on the judge unless they hold `judge.spam_submission` (429), and the language must be in the
-        problem''s `judge_problem_allowed_languages` (403). A restriction then decides the refusal: `contest` for a live non-virtual
+        problem''s `judge_problem_allowed_languages` (403). A submit made with an API token is a script rather than a
+        contestant at the keyboard, so while a live contest holds the problem it is refused (403 "submissions with an API
+        token are not allowed during a live contest"). A restriction then decides the refusal: `contest` for a live non-virtual
         participation whose contest holds the problem, `submit` otherwise - answered by `auth.RestrictedJSON`. The row is
         inserted in one transaction (submission `QU`, its source - inline text or the stored file''s public path - and, when
         linked, a `judge_contestsubmission` row); contest rejections ("problem is not in this contest", "contest submissions
@@ -19119,9 +19455,11 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
-          description: '`csrf.Middleware` denied the double-submit token, `auth.BlockTimedFull` found an active timed `full`
-            restriction, the caller holds an active `submit`/`contest` restriction, or the problem is not accessible / the
-            caller is on its ban list / the language is not allowed for it.'
+          description: '`csrf.Middleware` denied the double-submit token, `auth.BlockTimedFull` found an active timed
+            `full` restriction, the caller holds an active `submit`/`contest` restriction, the problem is not accessible /
+            the caller is on its ban list / the language is not allowed for it, or the submit is made with an API token
+            while a live contest holds the problem ("submissions with an API token are not allowed during a live
+            contest").'
           content:
             application/json:
               schema:
@@ -22489,6 +22827,32 @@ components:
 
             '
           additionalProperties: true
+    OAuthLinksResponse:
+      type: object
+      description: Body of auth.OAuthLinksList. `links` is always an array, never null.
+      required:
+      - links
+      properties:
+        links:
+          type: array
+          items:
+            $ref: '#/components/schemas/OAuthLinkItem'
+    OAuthLinkItem:
+      type: object
+      description: One linked provider account (api/v2/auth/oauth.go oauthLinkResponse).
+      properties:
+        provider:
+          type: string
+          enum:
+          - google
+          - github
+        email:
+          type: string
+          format: email
+          description: The address the provider reported; metadata only.
+        created_at:
+          type: string
+          format: date-time
     OAuthCallbackRequest:
       type: object
       required:
@@ -22980,6 +23344,10 @@ components:
           type: string
         output_file:
           type: string
+        batch_dependencies:
+          type: string
+          description: 'Raw v1 `batch_dependencies` column (e.g. `"1"`): the batches whose
+            output this batch consumes. Echoed verbatim; the web client only displays it.'
     ProblemDataFileItem:
       type: object
       properties:
@@ -24390,6 +24758,98 @@ components:
           type: string
           format: password
           description: Must pass the site's password-strength rules; all sessions of the account are revoked afterwards.
+    AccountDeleteRequest:
+      type: object
+      description: Inline body struct in v2/auth.DeleteAccount.
+      required:
+      - confirm
+      properties:
+        confirm:
+          type: string
+          description: 'Must equal the caller''s username exactly; this is what makes the
+            deletion a deliberate act rather than a stray click.'
+        password:
+          type: string
+          format: password
+          description: 'Current password. Only accounts with a usable password are checked;
+            OAuth-only accounts sign in through their links and need no password.'
+    AdminStreakFreezeRequest:
+      type: object
+      description: Inline body struct in v2.AdminStreakFreezeCreate.
+      required:
+      - day
+      - quantity
+      - reason
+      properties:
+        day:
+          type: string
+          format: date
+          description: '`YYYY-MM-DD`; anything else is 400.'
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 10
+          description: 'Freezes granted. `binding:"required"`, so 0 is rejected.'
+        reason:
+          type: string
+          maxLength: 255
+          description: Why the giveaway is made. Trimmed; empty or over 255 characters is 400.
+        username:
+          type: string
+          description: 'Optional. An empty value grants the freezes to every user; otherwise
+            the account must exist (400 "user not found").'
+    AdminStreakFreezeItem:
+      type: object
+      description: Row of the admin streak-freeze list and the body of a created grant (v2.streakFreezeJSON).
+      properties:
+        id:
+          type: integer
+          format: uint64
+        day:
+          type: string
+          format: date
+          description: The day the freezes cover, `YYYY-MM-DD`.
+        quantity:
+          type: integer
+        reason:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        user:
+          type: object
+          nullable: true
+          description: 'null when the grant covers every user; otherwise the profile it was
+            granted to. `username` is null for profiles with no matching auth_user.'
+          properties:
+            id:
+              type: integer
+              format: uint64
+              description: judge_profile.id, not an auth_user id.
+            username:
+              type: string
+              nullable: true
+    AdminStreakFreezeListResponse:
+      type: object
+      required:
+      - data
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminStreakFreezeItem'
+    AdminStreakFreezeCreateResponse:
+      type: object
+      required:
+      - message
+      - grant
+      properties:
+        message:
+          type: string
+          example: freeze grant created
+        grant:
+          allOf:
+          - $ref: '#/components/schemas/AdminStreakFreezeItem'
     AdminSuccessResponse:
       type: object
       description: Minimal success envelope used by the restriction-lift, burst-decision/archive/reference-check and password
