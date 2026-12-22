@@ -49,6 +49,11 @@ export function consumeOAuthLinkMode(): boolean {
     }
 }
 
+/** Hands the browser to another site, leaving no page to come back to. */
+export function leaveTo(url: string): void {
+    window.location.replace(url);
+}
+
 /**
  * Column count for the OAuth button grid on the credential pages: one button
  * needs no grid at all, and three providers still have to fit a narrow card.

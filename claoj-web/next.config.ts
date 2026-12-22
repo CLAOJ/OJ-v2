@@ -5,6 +5,19 @@ const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts');
 
 const nextConfig: NextConfig = {
   reactCompiler: false,
+  async headers() {
+    // The Allow page gives an app access with one click: no other site may
+    // frame it, and its address must not travel on.
+    const headers = [
+      { key: 'Content-Security-Policy', value: "frame-ancestors 'none'" },
+      { key: 'X-Frame-Options', value: 'DENY' },
+      { key: 'Referrer-Policy', value: 'no-referrer' },
+    ];
+    return [
+      { source: '/oauth/authorize', headers },
+      { source: '/:locale(en|vi)/oauth/authorize', headers },
+    ];
+  },
   async redirects() {
     // The plagiarism page used to live at /admin/moss; keep old bookmarks working.
     return [

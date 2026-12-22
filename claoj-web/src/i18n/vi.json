@@ -1439,7 +1439,37 @@
     "problemTicketsTitle": "Báo cáo của bài {code}",
     "backToProblem": "Quay lại bài tập"
   },
+  "OAuthConsent": {
+    "title": "{app} muốn dùng tài khoản CLAOJ của bạn",
+    "returnsTo": "Bạn sẽ quay lại {host}",
+    "willSee": "Ứng dụng sẽ thấy",
+    "sees": {
+      "openid": "Việc bạn có tài khoản CLAOJ",
+      "profile": "Tên đăng nhập và tên hiển thị của bạn",
+      "email": "Địa chỉ email của bạn",
+      "full": "Mọi thứ: làm được tất cả những gì bạn làm được trên CLAOJ"
+    },
+    "seesEmail": "Địa chỉ email của bạn, {email}",
+    "willNotGet": "Ứng dụng sẽ không có",
+    "notGiven": "Mật khẩu của bạn, hay quyền thay đổi bất cứ thứ gì",
+    "fullWarning": "Chương trình này làm được mọi thứ bạn làm được trên CLAOJ. Chỉ cho phép nếu chính bạn vừa mở nó.",
+    "allow": "Cho phép",
+    "cancel": "Hủy",
+    "signedInAs": "Đang đăng nhập với tên {username}",
+    "expired": "Liên kết đăng nhập này không còn dùng được. Hãy quay lại ứng dụng và thử lại.",
+    "failed": "Đã có lỗi xảy ra. Vui lòng thử lại.",
+    "loading": "Đang tải"
+  },
   "Settings": {
+    "connectedApps": "Ứng dụng đã kết nối",
+    "connectedAppsDesc": "Các trang web và chương trình bạn cho phép dùng tài khoản CLAOJ của mình.",
+    "connectedAppsEmpty": "Không có ứng dụng nào dùng tài khoản CLAOJ của bạn.",
+    "connectedAppsDates": "Cho phép {allowed}, dùng lần cuối {used}",
+    "connectedAppsRemove": "Gỡ",
+    "connectedAppsRemoveConfirm": "{app} sẽ mất quyền truy cập tài khoản của bạn ngay lập tức. Bạn có thể cho phép lại sau.",
+    "connectedAppsRemoved": "Đã gỡ quyền truy cập",
+    "connectedAppsRemoveFailed": "Không gỡ được ứng dụng",
+    "connectedAppsLoadFailed": "Không tải được danh sách ứng dụng đã kết nối",
     "title": "Cài đặt",
     "profile": "Hồ sơ",
     "account": "Tài khoản",
@@ -1784,6 +1814,33 @@
     "nameRequired": "Tên nhóm là bắt buộc"
   },
   "Admin": {
+    "oauthApps": {
+      "title": "Đăng nhập bằng CLAOJ",
+      "subtitle": "Các trang web và chương trình cho người dùng đăng nhập bằng tài khoản CLAOJ",
+      "add": "Thêm ứng dụng",
+      "name": "Tên",
+      "website": "Trang web",
+      "returnAddresses": "Địa chỉ quay lại",
+      "returnHint": "Mỗi dòng một địa chỉ, tối đa 10, đúng như trang web gửi. Chỉ dùng https, trừ localhost.",
+      "enabled": "Bật",
+      "allowEmail": "Được hỏi địa chỉ email của người dùng",
+      "seesEmail": "Được hỏi địa chỉ email",
+      "builtin": "Có sẵn: chương trình cho người ra đề",
+      "createTitle": "Thêm ứng dụng",
+      "editTitle": "Sửa ứng dụng",
+      "formDesc": "Người dùng thấy tên và địa chỉ trang web trước khi cho phép.",
+      "newSecret": "Khóa bí mật mới",
+      "offConfirm": "{app} sẽ ngừng hoạt động và mọi người dùng của nó mất quyền truy cập. Họ phải cho phép lại sau khi bạn bật lại.",
+      "newSecretConfirm": "Khóa bí mật hiện tại của {app} hết hiệu lực ngay. Người dùng không đăng nhập được cho đến khi trang web dùng khóa mới.",
+      "deleteConfirm": "{app} sẽ ngừng hoạt động và mọi người dùng của nó mất quyền truy cập. Không thể hoàn tác.",
+      "secretTitle": "Khóa bí mật của ứng dụng",
+      "secretDesc": "Hãy chép ngay vào phần cài đặt của trang web. Bạn sẽ không thấy lại nó.",
+      "copySecret": "Chép khóa bí mật",
+      "copied": "Đã chép",
+      "copyFailed": "Không chép được. Hãy tự chọn và chép.",
+      "failed": "Thay đổi chưa được lưu",
+      "loadFailed": "Không tải được danh sách ứng dụng"
+    },
     "common": {
       "save": "Lưu",
       "cancel": "Hủy",
@@ -1812,6 +1869,7 @@
       "back": "Quay lại"
     },
     "nav": {
+      "oauthApps": "Ứng dụng đăng nhập",
       "users": "Thành viên",
       "burstFlags": "Dấu hiệu gian lận",
       "contests": "Kỳ thi",

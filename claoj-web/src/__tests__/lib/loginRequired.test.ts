@@ -5,6 +5,8 @@ describe('loginRequired', () => {
         expect(requiresLogin('/settings')).toBe(true);
         expect(requiresLogin('/vi/settings/security')).toBe(true);
         expect(requiresLogin('/en/submission/190483')).toBe(true);
+        expect(requiresLogin('/vi/oauth/authorize')).toBe(true);
+        expect(requiresLogin('/oauth/callback/google')).toBe(false);
         expect(requiresLogin('/vi/problems')).toBe(false);
         expect(requiresLogin('/settingsx')).toBe(false);
     });

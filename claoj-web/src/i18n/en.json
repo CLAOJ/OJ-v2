@@ -1439,7 +1439,37 @@
     "problemTicketsTitle": "Tickets for {code}",
     "backToProblem": "Back to problem"
   },
+  "OAuthConsent": {
+    "title": "{app} wants to use your CLAOJ account",
+    "returnsTo": "You will return to {host}",
+    "willSee": "It will see",
+    "sees": {
+      "openid": "That you have a CLAOJ account",
+      "profile": "Your username and display name",
+      "email": "Your e-mail address",
+      "full": "Everything: it can do all you can do on CLAOJ"
+    },
+    "seesEmail": "Your e-mail address, {email}",
+    "willNotGet": "It will not get",
+    "notGiven": "Your password, or permission to change anything",
+    "fullWarning": "This program can do everything you can do on CLAOJ. Allow only if you just started it yourself.",
+    "allow": "Allow",
+    "cancel": "Cancel",
+    "signedInAs": "Signed in as {username}",
+    "expired": "This sign-in link is no longer valid. Go back to the app and try again.",
+    "failed": "Something went wrong. Please try again.",
+    "loading": "Loading"
+  },
   "Settings": {
+    "connectedApps": "Connected apps",
+    "connectedAppsDesc": "Sites and programs you let use your CLAOJ account.",
+    "connectedAppsEmpty": "No app uses your CLAOJ account.",
+    "connectedAppsDates": "Allowed {allowed}, last used {used}",
+    "connectedAppsRemove": "Remove",
+    "connectedAppsRemoveConfirm": "{app} will lose access to your account at once. You can allow it again later.",
+    "connectedAppsRemoved": "Access removed",
+    "connectedAppsRemoveFailed": "Could not remove the app",
+    "connectedAppsLoadFailed": "Could not load your connected apps",
     "title": "Settings",
     "profile": "Profile",
     "account": "Account",
@@ -1784,6 +1814,33 @@
     "nameRequired": "Group name is required"
   },
   "Admin": {
+    "oauthApps": {
+      "title": "Sign in with CLAOJ",
+      "subtitle": "Sites and programs whose users can sign in with their CLAOJ account",
+      "add": "Add app",
+      "name": "Name",
+      "website": "Website",
+      "returnAddresses": "Return addresses",
+      "returnHint": "One per line, up to 10, exactly as the site sends them. https only, except on localhost.",
+      "enabled": "On",
+      "allowEmail": "May ask for the user's e-mail address",
+      "seesEmail": "May ask for the e-mail address",
+      "builtin": "Built in: the program for problem setters",
+      "createTitle": "Add an app",
+      "editTitle": "Edit app",
+      "formDesc": "Users see the name and the site's address before they allow it.",
+      "newSecret": "New secret",
+      "offConfirm": "{app} will stop working and all its users will lose access. They must allow it again after you turn it back on.",
+      "newSecretConfirm": "The current secret of {app} stops working at once. Its users cannot sign in until the site uses the new one.",
+      "deleteConfirm": "{app} will stop working and all its users will lose access. This cannot be undone.",
+      "secretTitle": "The app's secret",
+      "secretDesc": "Copy it into the site's settings now. You won't see it again.",
+      "copySecret": "Copy secret",
+      "copied": "Copied",
+      "copyFailed": "Could not copy. Select the text and copy it yourself.",
+      "failed": "The change was not saved",
+      "loadFailed": "Could not load the apps"
+    },
     "common": {
       "save": "Save",
       "cancel": "Cancel",
@@ -1812,6 +1869,7 @@
       "back": "Back"
     },
     "nav": {
+      "oauthApps": "Sign-in apps",
       "users": "Users",
       "burstFlags": "Burst flags",
       "contests": "Contests",
