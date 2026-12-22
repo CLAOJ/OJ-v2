@@ -137,9 +137,10 @@ func redactToken(token string) mcp.Middleware {
 	}
 }
 
-// text builds one text result.
+// text builds one text result. The token is replaced before the text is cut, so
+// no part of it can survive the cut, and the result stays inside the bound.
 func (app *App) text(body string) *mcp.CallToolResult {
-	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: capText(body, maxResultBytes)}}}
+	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: capText(app.Client.redact(body), maxResultBytes)}}}
 }
 
 // capText cuts text to limit bytes, on a UTF-8 boundary, and says so inside the
@@ -162,13 +163,18 @@ func cutNotice(total, keep, limit int) string {
 	return fmt.Sprintf("\n[cut: the answer is %d bytes; only the first %d bytes are shown, to stay under %d bytes]", total, keep, limit)
 }
 
-// cutOnRuneBoundary cuts to n bytes and steps back over a half-written character.
+// cutOnRuneBoundary cuts to n bytes, dropping the continuation bytes at the end
+// and a character whose tail was cut away. Everything before them stays, even
+// when the text is not valid UTF-8 all the way through.
 func cutOnRuneBoundary(text string, n int) string {
 	if n >= len(text) {
 		return text
 	}
 	cut := text[:n]
-	for len(cut) > 0 && !utf8.ValidString(cut) {
+	for len(cut) > 0 && !utf8.RuneStart(cut[len(cut)-1]) {
+		cut = cut[:len(cut)-1]
+	}
+	if len(cut) > 0 && utf8.RuneLen(rune(cut[len(cut)-1])) > 1 {
 		cut = cut[:len(cut)-1]
 	}
 	return cut
@@ -188,12 +194,20 @@ func (app *App) findActions(ctx context.Context, req *mcp.CallToolRequest, in fi
 	if limit > maxFindLimit {
 		limit = maxFindLimit
 	}
-	found := app.Catalog.Search(in.Query, limit)
-	if len(found) == 0 {
+	matches := app.Catalog.Search(in.Query, 0)
+	if len(matches) == 0 {
 		return app.text(fmt.Sprintf("no action matches %q; try one shorter word, or a word from the path", in.Query)), nil, nil
 	}
+	found := matches
+	if len(found) > limit {
+		found = found[:limit]
+	}
 	var answer strings.Builder
-	fmt.Fprintf(&answer, "%d actions match %q:\n", len(found), in.Query)
+	if len(found) < len(matches) {
+		fmt.Fprintf(&answer, "%d actions match %q; showing the first %d:\n", len(matches), in.Query, len(found))
+	} else {
+		fmt.Fprintf(&answer, "%d actions match %q:\n", len(matches), in.Query)
+	}
 	for _, action := range found {
 		fmt.Fprintf(&answer, "  %s (%s %s)", action.ID, action.Method, action.Path)
 		if action.Summary != "" {
@@ -293,6 +307,41 @@ func toolRefusal(action Action, tool string) error {
 	return fmt.Errorf("%s runs %s actions; %s is a %s action, which %s runs", tool, methodsOf(tool), action.ID, action.Method, owner)
 }
 
+// apiRequest is one action with the escaped path and the query values its tool
+// sends.
+type apiRequest struct {
+	action Action
+	path   string
+	query  url.Values
+}
+
+// lookupAction returns one action by name and refuses it when another general
+// tool runs it.
+func (app *App) lookupAction(id, tool string) (Action, error) {
+	action, err := app.Catalog.Get(id)
+	if err != nil {
+		return Action{}, err
+	}
+	if toolForAction(action) != tool {
+		return Action{}, toolRefusal(action, tool)
+	}
+	return action, nil
+}
+
+// buildRequest fills the path template and reads the query values of one action.
+// Both are checked before anything is sent.
+func buildRequest(action Action, pathParams map[string]string, rawQuery map[string]any) (apiRequest, error) {
+	path, err := action.BuildPath(pathParams)
+	if err != nil {
+		return apiRequest{}, err
+	}
+	query, err := action.queryValues(rawQuery)
+	if err != nil {
+		return apiRequest{}, err
+	}
+	return apiRequest{action: action, path: path, query: query}, nil
+}
+
 func methodsOf(tool string) string {
 	switch tool {
 	case toolRead:
@@ -314,57 +363,70 @@ type readInput struct {
 }
 
 func (app *App) read(ctx context.Context, req *mcp.CallToolRequest, in readInput) (*mcp.CallToolResult, any, error) {
-	action, err := app.Catalog.Get(in.Action)
+	action, err := app.lookupAction(in.Action, toolRead)
 	if err != nil {
 		return nil, nil, err
 	}
-	if toolForAction(action) != toolRead {
-		return nil, nil, toolRefusal(action, toolRead)
-	}
-	path, err := action.BuildPath(in.PathParams)
-	if err != nil {
-		return nil, nil, err
-	}
-	query, err := action.queryValues(in.Query)
+	request, err := buildRequest(action, in.PathParams, in.Query)
 	if err != nil {
 		return nil, nil, err
 	}
 	if in.SaveTo != "" {
-		return app.saveTo(ctx, action, path, query, in.SaveTo)
+		return app.saveTo(ctx, request, in.SaveTo)
 	}
-	resp, err := app.Client.JSON(ctx, http.MethodGet, path, query, nil)
+	resp, err := app.Client.JSON(ctx, http.MethodGet, request.path, request.query, nil)
 	if err != nil {
 		return nil, nil, err
 	}
-	if !looksLikeText(resp) {
-		return nil, nil, notTextError(action, resp)
+	if !isText(resp) {
+		return nil, nil, notTextError(request.action, resp)
 	}
 	return app.text(string(resp.Body)), nil, nil
 }
 
 // saveTo saves a file answer to a new file inside CLAOJ_DIR.
-func (app *App) saveTo(ctx context.Context, action Action, path string, query url.Values, saveTo string) (*mcp.CallToolResult, any, error) {
+func (app *App) saveTo(ctx context.Context, request apiRequest, saveTo string) (*mcp.CallToolResult, any, error) {
 	dest, err := app.newFile(saveTo)
 	if err != nil {
 		return nil, nil, err
 	}
-	size, err := app.Client.Download(ctx, withQuery(path, query), dest)
+	size, err := app.Client.Download(ctx, withQuery(request.path, request.query), dest)
 	if err != nil {
 		return nil, nil, err
 	}
-	return app.text(fmt.Sprintf("%s saved %s (%d bytes) to %s", action.ID, filepath.Base(dest), size, dest)), nil, nil
+	return app.text(fmt.Sprintf("%s saved %s (%d bytes) to %s", request.action.ID, filepath.Base(dest), size, dest)), nil, nil
 }
 
 // notTextError explains an answer that is not text and points at save_to.
 func notTextError(action Action, resp *Response) error {
-	kind := strings.TrimSpace(resp.ContentType)
-	if kind == "" {
-		kind = "an unnamed content type"
-	}
-	if !utf8.Valid(resp.Body) {
-		kind = "bytes that are not valid UTF-8 (" + kind + ")"
+	kind := contentTypeName(resp)
+	if looksLikeText(resp) {
+		kind = "bytes that are not valid UTF-8 under " + contentTypeName(resp)
 	}
 	return fmt.Errorf("%s answered %s, which is not readable as text; run the same action with save_to to save the whole answer to a file inside CLAOJ_DIR", action.ID, kind)
+}
+
+// contentTypeName names what the API said the answer is.
+func contentTypeName(resp *Response) string {
+	if name := strings.TrimSpace(resp.ContentType); name != "" {
+		return name
+	}
+	return "an unnamed content type"
+}
+
+// isText reports whether an answer may be shown as text: a textual content type
+// and bytes that are valid UTF-8.
+func isText(resp *Response) bool {
+	return looksLikeText(resp) && utf8.Valid(resp.Body)
+}
+
+// bodyText returns one answer body as text, or names the bytes that were left
+// out when the answer is not text.
+func bodyText(resp *Response) string {
+	if isText(resp) {
+		return strings.TrimSpace(string(resp.Body))
+	}
+	return fmt.Sprintf("[%d bytes of %s were left out, since the answer is not text]", len(resp.Body), contentTypeName(resp))
 }
 
 // looksLikeText reports whether an answer may be shown as text.
@@ -393,34 +455,27 @@ type changeInput struct {
 }
 
 func (app *App) change(ctx context.Context, req *mcp.CallToolRequest, in changeInput) (*mcp.CallToolResult, any, error) {
-	action, err := app.Catalog.Get(in.Action)
+	action, err := app.lookupAction(in.Action, toolChange)
 	if err != nil {
 		return nil, nil, err
-	}
-	if toolForAction(action) != toolChange {
-		return nil, nil, toolRefusal(action, toolChange)
 	}
 	if err := checkTestUpload(action, in.Form); err != nil {
-		return nil, nil, err
+		return nil, nil, err // the raw test upload is refused before anything else is built
 	}
-	path, err := action.BuildPath(in.PathParams)
-	if err != nil {
-		return nil, nil, err
-	}
-	query, err := action.queryValues(in.Query)
+	request, err := buildRequest(action, in.PathParams, in.Query)
 	if err != nil {
 		return nil, nil, err
 	}
 	multipart := len(in.Form) > 0 || len(in.Files) > 0
 	if in.Body != nil && multipart {
-		return nil, nil, fmt.Errorf("%s takes either a body or a multipart form; form and files are already a body, so send one or the other", action.ID)
+		return nil, nil, fmt.Errorf("%s takes either a body or a multipart form; form and files are already a body, so send one or the other", request.action.ID)
 	}
 	names := make([]string, 0, len(in.Form)+len(in.Files))
 	for _, name := range sortedKeys(in.Form) {
 		names = append(names, name)
 	}
 	names = append(names, sortedKeys(in.Files)...)
-	if err := refuseBlockedFields(action, path, in.Body, names); err != nil {
+	if err := refuseBlockedFields(request.action, request.path, in.Body, names); err != nil {
 		return nil, nil, err
 	}
 
@@ -434,20 +489,20 @@ func (app *App) change(ctx context.Context, req *mcp.CallToolRequest, in changeI
 		if err != nil {
 			return nil, nil, err
 		}
-		resp, err = app.Client.Multipart(ctx, action.Method, withQuery(path, query), fields, files)
+		resp, err = app.Client.Multipart(ctx, request.action.Method, withQuery(request.path, request.query), fields, files)
 	} else {
-		resp, err = app.Client.JSON(ctx, action.Method, path, query, in.Body)
+		resp, err = app.Client.JSON(ctx, request.action.Method, request.path, request.query, in.Body)
 	}
 	if err != nil {
 		return nil, nil, err
 	}
-	return app.text(changeAnswer(action, resp)), nil, nil
+	return app.text(changeAnswer(request.action, request.path, resp)), nil, nil
 }
 
-// changeAnswer reports what the API answered.
-func changeAnswer(action Action, resp *Response) string {
-	answer := fmt.Sprintf("%s %s answered %d", action.Method, action.Path, resp.Status)
-	if body := strings.TrimSpace(string(resp.Body)); body != "" {
+// changeAnswer reports what the API answered, on the path that was really sent.
+func changeAnswer(action Action, path string, resp *Response) string {
+	answer := fmt.Sprintf("%s %s answered %d", action.Method, path, resp.Status)
+	if body := bodyText(resp); body != "" {
 		answer += "\n" + body
 	}
 	return answer
@@ -478,52 +533,60 @@ type deleteInput struct {
 }
 
 func (app *App) delete(ctx context.Context, req *mcp.CallToolRequest, in deleteInput) (*mcp.CallToolResult, any, error) {
-	action, err := app.Catalog.Get(in.Action)
+	action, err := app.lookupAction(in.Action, toolDelete)
 	if err != nil {
 		return nil, nil, err
 	}
-	if toolForAction(action) != toolDelete {
-		return nil, nil, toolRefusal(action, toolDelete)
-	}
-	path, err := action.BuildPath(in.PathParams)
+	request, err := buildRequest(action, in.PathParams, in.Query)
 	if err != nil {
 		return nil, nil, err
 	}
-	query, err := action.queryValues(in.Query)
-	if err != nil {
+	if err := refuseBlockedFields(request.action, request.path, in.Body, nil); err != nil {
 		return nil, nil, err
 	}
-	if err := refuseBlockedFields(action, path, in.Body, nil); err != nil {
-		return nil, nil, err
-	}
+	fingerprint := fingerprint(request.action.ID, in.PathParams, in.Query, in.Body)
 
 	code := strings.TrimSpace(in.Confirm)
 	if code == "" {
-		preview := app.preview(ctx, action, in.PathParams)
-		return app.text(fmt.Sprintf("%s %s is ready to run.\n%s\nRun delete again with confirm %q to send the DELETE. The code works once, for this exact request, and lasts %s.",
-			action.Method, path, preview, app.Confirm.Issue(fingerprint(action.ID, in.PathParams, in.Query, in.Body)), confirmationLifetime)), nil, nil
+		// The action and the code come before the preview, so a long preview is
+		// the only part the cut can reach.
+		preamble := fmt.Sprintf("%s %s is ready to run.\nRun delete again with confirm %q to send the DELETE. The code works once, for this exact request, and lasts %s.",
+			request.action.Method, request.path, app.Confirm.Issue(fingerprint), confirmationLifetime)
+		return app.text(preamble + "\n" + app.preview(ctx, request.action, in.PathParams)), nil, nil
 	}
-	if err := app.Confirm.Use(code, fingerprint(action.ID, in.PathParams, in.Query, in.Body)); err != nil {
+	if err := app.Confirm.Use(code, fingerprint); err != nil {
 		return nil, nil, err
 	}
-	resp, err := app.Client.JSON(ctx, action.Method, path, query, in.Body)
+	resp, err := app.Client.JSON(ctx, request.action.Method, request.path, request.query, in.Body)
 	if err != nil {
 		return nil, nil, err
 	}
-	return app.text(changeAnswer(action, resp)), nil, nil
+	return app.text(changeAnswer(request.action, request.path, resp)), nil, nil
 }
 
 // preview shows what a delete would remove: the catalogue's GET action on the
-// same path template, when there is one and it works.
+// same path template. It says why there is nothing to show, whether the API has
+// no GET for the path or the answer did not come back.
 func (app *App) preview(ctx context.Context, action Action, pathParams map[string]string) string {
-	if read, ok := app.Catalog.SamePath(http.MethodGet, action.Path); ok {
-		if path, err := read.BuildPath(pathParams); err == nil {
-			if resp, err := app.Client.JSON(ctx, read.Method, path, nil, nil); err == nil {
-				return "What is there now:\n" + string(resp.Body)
-			}
-		}
+	read, ok := app.Catalog.SamePath(http.MethodGet, action.Path)
+	if !ok {
+		return missingPreview("the API has no GET action for this path, so nothing is shown", action)
 	}
-	missing := "The item could not be loaded: the API has no working GET action on this path, so nothing is shown."
+	path, err := read.BuildPath(pathParams)
+	if err != nil {
+		return missingPreview("loading it failed: "+err.Error(), action)
+	}
+	resp, err := app.Client.JSON(ctx, read.Method, path, nil, nil)
+	if err != nil {
+		return missingPreview("loading it failed: "+err.Error(), action)
+	}
+	return "What is there now:\n" + bodyText(resp)
+}
+
+// missingPreview joins the reason an item could not be loaded with what the
+// action is, so the assistant can still show the user something.
+func missingPreview(reason string, action Action) string {
+	missing := "The item could not be loaded: " + reason + "."
 	if detail := describeActionText(action); detail != "" {
 		missing += " " + detail
 	}

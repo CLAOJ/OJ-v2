@@ -2,12 +2,14 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -336,31 +338,22 @@ func TestDeleteTwoSteps(t *testing.T) {
 	assert.Contains(t, preview, `"id":7`)
 	assert.Equal(t, []string{"GET /api/admin/problem-group/7"}, fake.log(), "the first call sends no DELETE")
 
-	done, isError := call(t, session, toolDelete, withConfirm(remove, code))
+	done, isError := call(t, session, toolDelete, arguments(remove, map[string]any{"confirm": code}))
 	require.False(t, isError, done)
 	assert.Equal(t, []string{"GET /api/admin/problem-group/7", "DELETE /api/admin/problem-group/7"}, fake.log())
 
 	other := map[string]any{"action": "adminProblemGroupDelete", "path_params": map[string]string{"id": "8"}}
 	otherPreview, isError := call(t, session, toolDelete, other)
 	require.False(t, isError, otherPreview)
-	moved, isError := call(t, session, toolDelete, withConfirm(remove, confirmCode(t, otherPreview)))
+	moved, isError := call(t, session, toolDelete, arguments(remove, map[string]any{"confirm": confirmCode(t, otherPreview)}))
 	assert.True(t, isError)
 	assert.Contains(t, moved, "different request")
 	assert.Equal(t, []string{"GET /api/admin/problem-group/7", "DELETE /api/admin/problem-group/7", "GET /api/admin/problem-group/8"}, fake.log(), "another request sends no DELETE")
 
-	reused, isError := call(t, session, toolDelete, withConfirm(remove, code))
+	reused, isError := call(t, session, toolDelete, arguments(remove, map[string]any{"confirm": code}))
 	assert.True(t, isError)
 	assert.Contains(t, reused, "already used")
 	assert.Equal(t, 3, fake.count(), "the DELETE went once")
-}
-
-func withConfirm(arguments map[string]any, code string) map[string]any {
-	confirmed := make(map[string]any, len(arguments)+1)
-	for name, value := range arguments {
-		confirmed[name] = value
-	}
-	confirmed["confirm"] = code
-	return confirmed
 }
 
 func TestDeleteWithoutPreview(t *testing.T) {
@@ -376,10 +369,11 @@ func TestDeleteWithoutPreview(t *testing.T) {
 	preview, isError := call(t, session, toolDelete, map[string]any{"action": "contestDelete", "path_params": map[string]string{"id": "3"}})
 	require.False(t, isError, preview)
 	assert.Contains(t, preview, "could not be loaded")
+	assert.Contains(t, preview, "no GET action for this path")
 	code := confirmCode(t, preview)
 	assert.Empty(t, fake.log(), "there is no GET action to run")
 
-	done, isError := call(t, session, toolDelete, withConfirm(map[string]any{"action": "contestDelete", "path_params": map[string]string{"id": "3"}}, code))
+	done, isError := call(t, session, toolDelete, arguments(map[string]any{"action": "contestDelete", "path_params": map[string]string{"id": "3"}}, map[string]any{"confirm": code}))
 	require.False(t, isError, done)
 	assert.Equal(t, []string{"DELETE /api/contest/3"}, fake.log())
 
@@ -390,6 +384,8 @@ func TestDeleteWithoutPreview(t *testing.T) {
 	broken, isError := call(t, session, toolDelete, map[string]any{"action": "adminProblemDataDeleteAll", "path_params": map[string]string{"code": "A"}})
 	require.False(t, isError, broken)
 	assert.Contains(t, broken, "could not be loaded")
+	assert.Contains(t, broken, "loading it failed")
+	assert.Contains(t, broken, "database is down", "the reason the answer came back as it did")
 	assert.NotEmpty(t, confirmCode(t, broken))
 }
 
@@ -409,7 +405,7 @@ func TestReadLargeResponse(t *testing.T) {
 	assert.Contains(t, text, "60000", "the notice names what was cut")
 
 	require.NoError(t, os.MkdirAll(filepath.Join(app.Cfg.Dir, "answers"), 0o755))
-	saved, isError := call(t, session, toolRead, withSaveTo(read, filepath.Join("answers", "big.txt")))
+	saved, isError := call(t, session, toolRead, arguments(read, map[string]any{"save_to": filepath.Join("answers", "big.txt")}))
 	require.False(t, isError, saved)
 	data, err := os.ReadFile(filepath.Join(app.Cfg.Dir, "answers", "big.txt"))
 	require.NoError(t, err)
@@ -417,25 +413,16 @@ func TestReadLargeResponse(t *testing.T) {
 	assert.Contains(t, saved, "60000")
 	assert.Contains(t, saved, "big.txt")
 
-	again, isError := call(t, session, toolRead, withSaveTo(read, filepath.Join("answers", "big.txt")))
+	again, isError := call(t, session, toolRead, arguments(read, map[string]any{"save_to": filepath.Join("answers", "big.txt")}))
 	assert.True(t, isError)
 	assert.Contains(t, again, "already exists")
 
 	fake.answer = func(req *http.Request, number int) (int, string, string) {
-		return http.StatusOK, "application/zip", string(big)
+		return http.StatusOK, "application/zip", string([]byte{0x50, 0x4b, 0x03, 0x04, 0xff, 0xfe, 0x00, 0x01})
 	}
 	binary, isError := call(t, session, toolRead, read)
 	assert.True(t, isError)
 	assert.Contains(t, binary, "save_to")
-}
-
-func withSaveTo(arguments map[string]any, saveTo string) map[string]any {
-	saving := make(map[string]any, len(arguments)+1)
-	for name, value := range arguments {
-		saving[name] = value
-	}
-	saving["save_to"] = saveTo
-	return saving
 }
 
 // TestTokenNeverReturned checks that no tool answer, error or preview carries the
@@ -470,7 +457,7 @@ func TestTokenNeverReturned(t *testing.T) {
 	preview, isError := call(t, session, toolDelete, remove)
 	require.False(t, isError, preview)
 	code := confirmCode(t, preview)
-	confirmed, isError := call(t, session, toolDelete, withConfirm(remove, code))
+	confirmed, isError := call(t, session, toolDelete, arguments(remove, map[string]any{"confirm": code}))
 	assert.True(t, isError, "the fake CLAOJ answers 400")
 	assert.NotContains(t, confirmed, testToken)
 	assert.Contains(t, confirmed, "[token]", "the error message is shown with the token replaced")
@@ -486,27 +473,18 @@ func TestQueryValues(t *testing.T) {
 	assert.Contains(t, missing, `needs the query parameter "page"`)
 	assert.Zero(t, fake.count())
 
-	unknown, isError := call(t, session, toolRead, withQueryParam(list, map[string]any{"zzz": 1}))
+	unknown, isError := call(t, session, toolRead, arguments(list, map[string]any{"query": map[string]any{"zzz": 1}}))
 	assert.True(t, isError)
 	assert.Contains(t, unknown, "limit, page, state")
 	assert.Zero(t, fake.count())
 
-	bad, isError := call(t, session, toolRead, withQueryParam(list, map[string]any{"page": 1, "state": map[string]any{"a": 1}}))
+	bad, isError := call(t, session, toolRead, arguments(list, map[string]any{"query": map[string]any{"page": 1, "state": map[string]any{"a": 1}}}))
 	assert.True(t, isError)
 	assert.Contains(t, bad, "the query parameter \"state\"")
 
-	ok, isError := call(t, session, toolRead, withQueryParam(list, map[string]any{"page": 2, "state": []any{"pending", "marked"}, "limit": 1.5}))
+	ok, isError := call(t, session, toolRead, arguments(list, map[string]any{"query": map[string]any{"page": 2, "state": []any{"pending", "marked"}, "limit": 1.5}}))
 	assert.False(t, isError, ok)
 	assert.Equal(t, []string{"GET /api/admin/submissions?limit=1.5&page=2&state=pending&state=marked"}, fake.log())
-}
-
-func withQueryParam(arguments map[string]any, query map[string]any) map[string]any {
-	asking := make(map[string]any, len(arguments)+1)
-	for name, value := range arguments {
-		asking[name] = value
-	}
-	asking["query"] = query
-	return asking
 }
 
 func TestFilesStayInsideSandbox(t *testing.T) {
@@ -526,25 +504,16 @@ func TestFilesStayInsideSandbox(t *testing.T) {
 	assert.Contains(t, fake.bodiesSent()[0], "checker.cpp")
 	assert.Contains(t, fake.bodiesSent()[0], "int main(){}")
 
-	outside, isError := call(t, session, toolChange, withFile(upload, filepath.Join("..", "checker.cpp")))
+	outside, isError := call(t, session, toolChange, arguments(upload, map[string]any{"files": map[string]string{"custom_checker": filepath.Join("..", "checker.cpp")}}))
 	assert.True(t, isError)
 	assert.Contains(t, outside, "outside CLAOJ_DIR")
 
-	missingFolder, isError := call(t, session, toolChange, withFile(upload, filepath.Join("deep", "missing", "checker.cpp")))
+	missingFolder, isError := call(t, session, toolChange, arguments(upload, map[string]any{"files": map[string]string{"custom_checker": filepath.Join("deep", "missing", "checker.cpp")}}))
 	assert.True(t, isError, missingFolder)
 
-	absent, isError := call(t, session, toolChange, withFile(upload, filepath.Join("absent.cpp")))
+	absent, isError := call(t, session, toolChange, arguments(upload, map[string]any{"files": map[string]string{"custom_checker": filepath.Join("absent.cpp")}}))
 	assert.True(t, isError, absent)
 	assert.Equal(t, 1, fake.count(), "only the good upload was sent")
-}
-
-func withFile(arguments map[string]any, path string) map[string]any {
-	uploading := make(map[string]any, len(arguments))
-	for name, value := range arguments {
-		uploading[name] = value
-	}
-	uploading["files"] = map[string]string{"custom_checker": path}
-	return uploading
 }
 
 func TestUploadFileAboveTheSizeLimit(t *testing.T) {
@@ -554,11 +523,11 @@ func TestUploadFileAboveTheSizeLimit(t *testing.T) {
 	huge := filepath.Join(app.Cfg.Dir, "big", "huge.zip")
 	require.NoError(t, writeFileOfSize(huge, maxUploadBytes+1))
 
-	text, isError := call(t, session, toolChange, withFile(map[string]any{
+	text, isError := call(t, session, toolChange, arguments(map[string]any{
 		"action":      actionDataUpload,
 		"path_params": map[string]string{"code": "A"},
 		"form":        map[string]any{"type": formTypeConfig},
-	}, huge))
+	}, map[string]any{"files": map[string]string{"custom_checker": huge}}))
 	assert.True(t, isError)
 	assert.Contains(t, text, "100 MB")
 	assert.Zero(t, fake.count())
@@ -598,4 +567,172 @@ func TestDescribeActionListsTheToolAndTheSchema(t *testing.T) {
 	assert.True(t, isError)
 	assert.Contains(t, unknown, "find_actions")
 	assert.Zero(t, fake.count())
+}
+
+// arguments copies one argument map and adds more values to it.
+func arguments(base map[string]any, extra map[string]any) map[string]any {
+	combined := make(map[string]any, len(base)+len(extra))
+	for name, value := range base {
+		combined[name] = value
+	}
+	for name, value := range extra {
+		combined[name] = value
+	}
+	return combined
+}
+
+func TestDeletePreviewKeepsTheCode(t *testing.T) {
+	big := strings.Repeat("item ", 12000) // 60 000 bytes
+	fake := &fakeCLAOJ{answer: func(req *http.Request, number int) (int, string, string) {
+		if req.Method == http.MethodGet {
+			return http.StatusOK, "application/json", big
+		}
+		return http.StatusOK, "application/json", `{"deleted":true}`
+	}}
+	session, _ := connectTools(t, []byte(testDescription), fake)
+	remove := map[string]any{"action": "adminProblemGroupDelete", "path_params": map[string]string{"id": "7"}}
+
+	preview, isError := call(t, session, toolDelete, remove)
+	require.False(t, isError, preview)
+	assert.LessOrEqual(t, len(preview), maxResultBytes, "a large preview is cut")
+	assert.Contains(t, preview, "[cut", "the cut is announced")
+	code := confirmCode(t, preview) // the code must survive the cut
+
+	done, isError := call(t, session, toolDelete, arguments(remove, map[string]any{"confirm": code}))
+	require.False(t, isError, done)
+	assert.Contains(t, done, `{"deleted":true}`)
+	assert.Equal(t, []string{"GET /api/admin/problem-group/7", "DELETE /api/admin/problem-group/7"}, fake.log())
+}
+
+func TestReadRefusesAnswersThatAreNotText(t *testing.T) {
+	binary := []byte{0x50, 0x4b, 0x03, 0x04, 0xff, 0xfe, 0x00, 0x01, 0x02}
+	fake := &fakeCLAOJ{answer: func(req *http.Request, number int) (int, string, string) {
+		if req.URL.Path == "/api/admin/problem-group/7" {
+			return http.StatusOK, "application/zip", string(binary)
+		}
+		return http.StatusOK, "text/plain; charset=utf-8", string(binary)
+	}}
+	session, _ := connectTools(t, []byte(testDescription), fake)
+
+	textual, isError := call(t, session, toolRead, map[string]any{"action": "adminProblem", "path_params": map[string]string{"code": "A"}})
+	assert.True(t, isError, "0xff 0xfe is not valid UTF-8")
+	assert.Contains(t, textual, "save_to")
+	assert.Contains(t, textual, "not valid UTF-8")
+
+	binaryAnswer, isError := call(t, session, toolRead, map[string]any{"action": "adminProblemGroup", "path_params": map[string]string{"id": "7"}})
+	assert.True(t, isError, "application/zip is not text")
+	assert.Contains(t, binaryAnswer, "application/zip")
+	assert.Contains(t, binaryAnswer, "save_to")
+}
+
+func TestCutKeepsTextUpToTheBoundary(t *testing.T) {
+	assert.Equal(t, "abc", cutOnRuneBoundary("abcdef", 3))
+	assert.Equal(t, "é", cutOnRuneBoundary("éé", 3))
+	assert.Equal(t, "\xff\xfehello ", cutOnRuneBoundary("\xff\xfehello world", 8), "bytes before a broken character stay")
+	assert.Equal(t, "hello\xff\xfe ", cutOnRuneBoundary("hello\xff\xfe world", 8), "broken bytes in the middle are left alone")
+
+	cut := capText(strings.Repeat("a", 60000), maxResultBytes)
+	assert.LessOrEqual(t, len(cut), maxResultBytes)
+	assert.Contains(t, cut, "[cut")
+}
+
+var shownBytesRe = regexp.MustCompile(`only the first (\d+) bytes`)
+
+// TestTokenIsRedactedBeforeTheCut cuts answers of many sizes, so the cut lands
+// inside a copy of the token at least once: cutting first would leave a piece of
+// the token behind, which redaction can no longer match.
+func TestTokenIsRedactedBeforeTheCut(t *testing.T) {
+	fake := &fakeCLAOJ{answer: func(req *http.Request, number int) (int, string, string) {
+		return http.StatusOK, "text/plain", strings.Repeat(testToken, 8000+40*number)
+	}}
+	session, _ := connectTools(t, []byte(testDescription), fake)
+
+	straddled := 0
+	for range 26 {
+		text, isError := call(t, session, toolRead, map[string]any{"action": "adminProblem", "path_params": map[string]string{"code": "A"}})
+		require.False(t, isError, text)
+		assert.LessOrEqual(t, len(text), maxResultBytes)
+		require.Contains(t, text, "[cut", "the answer was cut")
+		for start := 0; start+8 <= len(testToken); start++ {
+			assert.NotContains(t, text, testToken[start:start+8], "a piece of the token survived the cut")
+		}
+		if shown := shownBytesRe.FindStringSubmatch(text); shown != nil {
+			// At least eight characters of a token were kept past the cut.
+			if kept, err := strconv.Atoi(shown[1]); err == nil && kept%len(testToken) >= 8 {
+				straddled++
+			}
+		}
+	}
+	require.Greater(t, straddled, 0, "no cut landed inside a token, so the test proves nothing")
+}
+
+func TestChangeRefusesBodyWithMultipart(t *testing.T) {
+	fake := &fakeCLAOJ{}
+	session, _ := connectTools(t, []byte(testDescription), fake)
+	edit := map[string]any{"action": "adminProblemUpdate", "path_params": map[string]string{"code": "A"}}
+
+	withForm, isError := call(t, session, toolChange, arguments(edit, map[string]any{
+		"body": map[string]any{"title": "x"}, "form": map[string]any{"checker": "checker.cpp"},
+	}))
+	assert.True(t, isError)
+	assert.Contains(t, withForm, "either a body or a multipart form")
+
+	withFiles, isError := call(t, session, toolChange, arguments(edit, map[string]any{
+		"body":  map[string]any{"title": "x"},
+		"files": map[string]string{"custom_checker": "checker.cpp"},
+	}))
+	assert.True(t, isError)
+	assert.Contains(t, withFiles, "either a body or a multipart form")
+	assert.Zero(t, fake.count(), "nothing was sent")
+}
+
+func TestFindActionsReportsMatchesAndShown(t *testing.T) {
+	fake := &fakeCLAOJ{}
+	session, app := connectTools(t, bundledSpec, fake)
+	query := "problem"
+	matches := len(app.Catalog.Search(query, 0))
+	require.Greater(t, matches, maxFindLimit)
+
+	text, isError := call(t, session, toolFindActions, map[string]any{"query": query, "limit": 3})
+	require.False(t, isError, text)
+	assert.Contains(t, text, fmt.Sprintf("%d actions match", matches))
+	assert.Contains(t, text, "showing the first 3")
+	assert.Equal(t, 3, listingLines(text))
+
+	smallSession, smallApp := connectTools(t, []byte(testDescription), &fakeCLAOJ{})
+	all, isError := call(t, smallSession, toolFindActions, map[string]any{"query": "problem"})
+	require.False(t, isError, all)
+	total := len(smallApp.Catalog.Search("problem", 0))
+	require.Greater(t, total, 1)
+	assert.Contains(t, all, fmt.Sprintf("%d actions match", total))
+	assert.NotContains(t, all, "showing the first")
+	assert.Equal(t, total, listingLines(all))
+}
+
+// listingLines counts the actions an answer lists.
+func listingLines(text string) int {
+	lines := 0
+	for _, line := range strings.Split(text, "\n") {
+		if strings.HasPrefix(line, "  ") {
+			lines++
+		}
+	}
+	return lines
+}
+
+func TestChangeReportsBytesLeftOut(t *testing.T) {
+	binary := []byte{0x50, 0x4b, 0x03, 0x04, 0xff, 0xfe}
+	fake := &fakeCLAOJ{answer: func(req *http.Request, number int) (int, string, string) {
+		return http.StatusOK, "application/zip", string(binary)
+	}}
+	session, _ := connectTools(t, []byte(testDescription), fake)
+
+	text, isError := call(t, session, toolChange, map[string]any{
+		"action":      actionDataUpload,
+		"path_params": map[string]string{"code": "A"},
+		"form":        map[string]any{"type": formTypeConfig},
+	})
+	require.False(t, isError, text)
+	assert.Contains(t, text, "POST /api/admin/problem/A/data/upload answered 200", "the path that was really sent")
+	assert.Contains(t, text, "6 bytes of application/zip were left out")
 }
