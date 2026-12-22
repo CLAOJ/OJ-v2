@@ -145,19 +145,30 @@ func (f *fakeCLAOJ) bodiesSent() []string {
 	return append([]string(nil), f.bodies...)
 }
 
+// connectSignedOut returns a session of a server without CLAOJ_TOKEN.
+func connectSignedOut(t *testing.T, p *fakeProvider, signInDir string, browser func(string) error) *mcp.ClientSession {
+	t.Helper()
+	session, _ := connectApp(t, []byte(testDescription), Config{BaseURL: p.URL, Dir: t.TempDir(), SignInDir: signInDir}, browser)
+	return session
+}
+
 // connectTools puts a server over a fake CLAOJ and returns a connected session.
 func connectTools(t *testing.T, description []byte, api http.Handler) (*mcp.ClientSession, *App) {
 	t.Helper()
 	fakeAPI := httptest.NewServer(api)
 	t.Cleanup(fakeAPI.Close)
 
-	cfg := Config{Token: testToken, BaseURL: fakeAPI.URL, Dir: t.TempDir()}
+	return connectApp(t, description, Config{Token: testToken, BaseURL: fakeAPI.URL, Dir: t.TempDir()}, noBrowser)
+}
+
+func connectApp(t *testing.T, description []byte, cfg Config, browser func(string) error) (*mcp.ClientSession, *App) {
+	t.Helper()
 	catalog, err := LoadCatalog(description)
 	require.NoError(t, err)
 	files, err := NewSandbox(cfg.Dir)
 	require.NoError(t, err)
 
-	app := &App{Cfg: cfg, Client: NewClient(cfg), Catalog: catalog, Files: files, Confirm: NewConfirmer()}
+	app := &App{Cfg: cfg, Client: NewClient(cfg), Catalog: catalog, Files: files, Confirm: NewConfirmer(), Browser: browser}
 	serverTransports, clientTransports := mcp.NewInMemoryTransports()
 	server, err := NewServer(app).Connect(context.Background(), serverTransports, nil)
 	require.NoError(t, err)
@@ -205,7 +216,7 @@ func TestToolList(t *testing.T) {
 		names = append(names, tool.Name)
 	}
 	assert.ElementsMatch(t, []string{"change", "check_solutions", "delete", "describe_action", "find_actions",
-		"read", toolUploadTests, toolGenerateTests, toolImportPolygon}, names)
+		"read", toolUploadTests, toolGenerateTests, toolImportPolygon, toolSignIn}, names)
 
 	for _, name := range []string{toolRead, toolFindActions, toolDescribeAction} {
 		require.NotNil(t, byName[name].Annotations, name)

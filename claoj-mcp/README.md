@@ -16,7 +16,7 @@ do not, so for those the only protection is your client's own **ask** setting
 
 ## Contents
 
-1. [Get an API token](#1-get-an-api-token)
+1. [Sign in, or get an API token](#1-sign-in-or-get-an-api-token)
 2. [Download the program](#2-download-the-program)
 3. [Add it to your MCP client](#3-add-it-to-your-mcp-client)
 4. [What the tools are](#4-what-the-tools-are)
@@ -32,9 +32,38 @@ do not, so for those the only protection is your client's own **ask** setting
 
 ---
 
-## 1. Get an API token
+## 1. Sign in, or get an API token
 
-The token is how the program proves it is you.
+The program has to prove it is you. There are two ways, and the browser is the
+easier one.
+
+### With the browser
+
+There is nothing to prepare. Add the program to your client (step 3) without
+`CLAOJ_TOKEN`, and ask the assistant to sign you in: it uses the `sign_in` tool,
+your browser opens CLAOJ, and you press **Allow**. Or do it yourself in a
+terminal:
+
+```bash
+claoj-mcp login
+```
+
+- One sign-in serves every client on this computer. It renews itself, and ends
+  after 30 days without use.
+- Press **Allow** only if you just started this yourself. It gives the program
+  the full power of your account, as an API token does.
+- To end it, run `claoj-mcp logout`, or remove *claoj-mcp* in **Settings →
+  Connected apps** on CLAOJ, which also works from another computer. Changing
+  your password ends it too.
+- It is kept in `.claoj-mcp` in your home folder, in one file for each CLAOJ
+  address, for example `claoj.edu.vn.json`. The tools never open that folder,
+  but **a program run by `generate_tests` or `import_polygon` runs as you and
+  could read it**, so only run programs you trust.
+
+### With an API token
+
+Use this on a computer without a browser. When `CLAOJ_TOKEN` is set it is always
+used, and the browser sign-in is ignored.
 
 1. Open <https://claoj.edu.vn> and sign in.
 2. Go to **Settings → API token** (the tab is called *API Token*).
@@ -132,11 +161,12 @@ Open a terminal, and run (the example paths are Windows; change them to your
 own, and keep the quotes around a Windows path):
 
 ```bash
-claude mcp add claoj --env CLAOJ_TOKEN=<your token> --env CLAOJ_DIR="C:\Users\you\claoj-work" -- "C:\claoj-mcp\claoj-mcp.exe"
+claude mcp add claoj --env CLAOJ_DIR="C:\Users\you\claoj-work" -- "C:\claoj-mcp\claoj-mcp.exe"
 ```
 
-Replace `<your token>` with the token from step 1, and the two paths with your
-own: the program's file, and the folder that holds your problem work (see
+To use an API token instead of the browser, add `--env CLAOJ_TOKEN=<your token>`.
+
+Replace the two paths with your own: the program's file, and the folder that holds your problem work (see
 `CLAOJ_DIR` below). On macOS and Linux the last argument is
 `~/bin/claoj-mcp`.
 
@@ -155,7 +185,8 @@ Check it with `claude mcp list` or `/mcp` inside Claude Code.
 
 ### Any other MCP client
 
-Use the same three settings in the client's server block:
+Use the same settings in the client's server block. Leave the `CLAOJ_TOKEN` line
+out to sign in with the browser:
 
 ```json
 {
@@ -177,7 +208,7 @@ On macOS and Linux, `"command": "/Users/you/bin/claoj-mcp"`.
 
 | Setting | Default | What it is |
 |---|---|---|
-| `CLAOJ_TOKEN` | — (required) | Your API token from Settings → API token. |
+| `CLAOJ_TOKEN` | — (the browser sign-in is used) | Your API token from Settings → API token. |
 | `CLAOJ_URL` | `https://claoj.edu.vn` | Where CLAOJ is. Plain `http` is allowed only for `localhost`, `127.0.0.1` and `[::1]`, for local testing. |
 | `CLAOJ_DIR` | the folder you started the client in | The one folder the program may read and write in. |
 
@@ -210,7 +241,7 @@ setting is the only guard for those two, and it matters most there.
 
 ## 4. What the tools are
 
-The server has nine tools:
+The server has ten tools:
 
 | Tool | What it does | Changes anything? |
 |---|---|---|
@@ -223,6 +254,7 @@ The server has nine tools:
 | `check_solutions` | Submits your local solution files and compares the verdicts. | Yes |
 | `generate_tests` | Makes a test folder by running your own generator and solution **on your computer**. | Only new files in `CLAOJ_DIR` |
 | `import_polygon` | Turns a Codeforces Polygon package into tests and the calls that set the problem up. | Only new files in `CLAOJ_DIR` |
+| `sign_in` | Opens CLAOJ in your browser so you can allow the program. | Only the saved sign-in |
 
 Two habits that make this safe:
 
@@ -663,7 +695,7 @@ More things worth knowing:
   through.
 - **Backups stay on your computer**, in `claoj-backups/` inside `CLAOJ_DIR`.
 - **`save_to` never overwrites** a file, and the folder must already exist.
-- **The token is taken out of the server's own answers**, errors and logs. It
+- **Tokens are taken out of the server's own answers**, errors and logs. It
   cannot control what your client or the chat keeps, so never paste the token into
   a conversation.
 - **The confirmation codes live in memory.** Restarting the server drops them.

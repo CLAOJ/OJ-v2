@@ -66,7 +66,7 @@ const serverInstructions = "Tools for CLAOJ, an online judge. Look up unfamiliar
 // zero means 2 seconds and 5 minutes. UploadMu is held over a whole confirmed
 // upload, planning included, so two confirmed calls cannot run into each other.
 // GenerateMu does the same for generate_tests and import_polygon, which run local
-// programs.
+// programs. Browser shows an address to the user.
 type App struct {
 	Cfg          Config
 	Client       *Client
@@ -77,6 +77,7 @@ type App struct {
 	GenerateMu   sync.Mutex
 	Poll         time.Duration
 	JudgeTimeout time.Duration
+	Browser      func(string) error
 }
 
 // NewServer builds the MCP server with the tools. A middleware on
@@ -87,7 +88,7 @@ func NewServer(app *App) *mcp.Server {
 		&mcp.Implementation{Name: serverName, Title: "CLAOJ", Version: serverVersion},
 		&mcp.ServerOptions{Instructions: serverInstructions},
 	)
-	server.AddReceivingMiddleware(redactToken(app.Cfg.Token))
+	server.AddReceivingMiddleware(redactTokens(app.Client.redact))
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        toolFindActions,
@@ -152,24 +153,28 @@ func NewServer(app *App) *mcp.Server {
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: boolPtr(false)},
 	}, app.importPolygon)
 
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        toolSignIn,
+		Title:       "Sign in to CLAOJ",
+		Description: "Open the CLAOJ sign-in page in the user's browser, where they press Allow. Use it when another tool says you are not signed in. It returns at once with the address of the page and does not wait; repeat the other tool after the user has allowed it. It does nothing when CLAOJ_TOKEN is set.",
+		Annotations: &mcp.ToolAnnotations{DestructiveHint: boolPtr(false)},
+	}, app.signIn)
+
 	return server
 }
 
 func boolPtr(value bool) *bool { return &value }
 
-// redactToken keeps the API token out of every tool result, so a token can never
+// redactTokens keeps the tokens out of every tool result, so a token can never
 // come back through an answer, a preview, an error or the SDK's own text.
-func redactToken(token string) mcp.Middleware {
+func redactTokens(redact func(string) string) mcp.Middleware {
 	return func(next mcp.MethodHandler) mcp.MethodHandler {
-		if token == "" {
-			return next
-		}
 		return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
 			result, err := next(ctx, method, req)
 			if call, ok := result.(*mcp.CallToolResult); ok {
 				for _, content := range call.Content {
 					if text, ok := content.(*mcp.TextContent); ok {
-						text.Text = strings.ReplaceAll(text.Text, token, "[token]")
+						text.Text = redact(text.Text)
 					}
 				}
 			}

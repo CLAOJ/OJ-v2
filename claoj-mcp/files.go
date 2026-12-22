@@ -7,11 +7,15 @@ import (
 	"strings"
 )
 
-// Sandbox limits every file read and write to one folder (CLAOJ_DIR).
-type Sandbox struct{ root string }
+// Sandbox limits every file read and write to one folder (CLAOJ_DIR). The closed
+// folders stay shut even when they are inside it.
+type Sandbox struct {
+	root   string
+	closed []string
+}
 
 // NewSandbox resolves dir to a real, absolute folder and roots the sandbox there.
-func NewSandbox(dir string) (*Sandbox, error) {
+func NewSandbox(dir string, closed ...string) (*Sandbox, error) {
 	if isRemotePath(dir) {
 		return nil, fmt.Errorf("CLAOJ_DIR %q is a UNC or device path: point it at a local folder", dir)
 	}
@@ -23,7 +27,7 @@ func NewSandbox(dir string) (*Sandbox, error) {
 	if err != nil {
 		return nil, fmt.Errorf("CLAOJ_DIR %q is not a readable folder: %w", dir, err)
 	}
-	return &Sandbox{root: root}, nil
+	return &Sandbox{root: root, closed: closed}, nil
 }
 
 // Resolve joins a relative path with the sandbox root, resolves symlinks and
@@ -44,6 +48,12 @@ func (s *Sandbox) Resolve(path string) (string, error) {
 	}
 	if !inside(s.root, resolved) {
 		return "", fmt.Errorf("%s is outside CLAOJ_DIR (%s)", path, s.root)
+	}
+	// A folder that holds a closed one is refused too: a manifest in it could name it.
+	for _, folder := range s.closed {
+		if closed, err := resolveSymlinksDeep(folder); err != nil || inside(closed, resolved) || inside(resolved, closed) {
+			return "", fmt.Errorf("%s is or holds the folder of the saved sign-in, which the tools never open", path)
+		}
 	}
 	return resolved, nil
 }

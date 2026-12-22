@@ -2,7 +2,7 @@ package main
 
 import (
 	"os"
-	"strings"
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -14,10 +14,12 @@ func envFrom(values map[string]string) func(string) string {
 
 func TestLoadConfig(t *testing.T) {
 	t.Run("no token", func(t *testing.T) {
-		_, err := LoadConfig(envFrom(nil))
-		require.Error(t, err)
-		require.Contains(t, err.Error(), "CLAOJ_TOKEN")
-		require.Contains(t, strings.ToLower(err.Error()), "settings")
+		cfg, err := LoadConfig(envFrom(nil))
+		require.NoError(t, err)
+		require.Empty(t, cfg.Token)
+		home, err := os.UserHomeDir()
+		require.NoError(t, err)
+		require.Equal(t, filepath.Join(home, ".claoj-mcp"), cfg.SignInDir)
 	})
 
 	t.Run("defaults", func(t *testing.T) {
