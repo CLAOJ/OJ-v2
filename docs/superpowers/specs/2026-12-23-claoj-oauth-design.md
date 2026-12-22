@@ -61,7 +61,9 @@ the API refuses its token.
 
 - It counts as an API token: no submissions during a live contest the user takes part in.
 - The server refuses it for `/api/auth/*`, the API key, connected apps, app management and
-  impersonation. A stolen token therefore cannot make itself permanent or take over the account.
+  impersonation, and for an admin also for other people's passwords, e-mail, security and rights (what
+  the MCP already refuses on its side). A stolen token therefore cannot make itself permanent or take
+  over an account.
 - The account is checked on every request, so a deactivated user is out at once.
 
 ## Apps
