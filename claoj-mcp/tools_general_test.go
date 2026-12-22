@@ -204,7 +204,7 @@ func TestToolList(t *testing.T) {
 		byName[tool.Name] = tool
 		names = append(names, tool.Name)
 	}
-	assert.ElementsMatch(t, []string{"change", "delete", "describe_action", "find_actions", "read", toolUploadTests}, names)
+	assert.ElementsMatch(t, []string{"change", "check_solutions", "delete", "describe_action", "find_actions", "read", toolUploadTests}, names)
 
 	for _, name := range []string{toolRead, toolFindActions, toolDescribeAction} {
 		require.NotNil(t, byName[name].Annotations, name)
@@ -215,6 +215,12 @@ func TestToolList(t *testing.T) {
 		require.NotNil(t, byName[name].Annotations.DestructiveHint, name)
 		assert.True(t, *byName[name].Annotations.DestructiveHint, "%s is destructive", name)
 	}
+	// check_solutions submits real submissions, so it is neither read-only nor
+	// destructive: it changes nothing the setter had before.
+	require.NotNil(t, byName[toolCheckSolutions].Annotations)
+	assert.False(t, byName[toolCheckSolutions].Annotations.ReadOnlyHint)
+	require.NotNil(t, byName[toolCheckSolutions].Annotations.DestructiveHint)
+	assert.False(t, *byName[toolCheckSolutions].Annotations.DestructiveHint)
 	require.NotNil(t, byName[toolChange].Annotations)
 	assert.False(t, byName[toolChange].Annotations.ReadOnlyHint)
 

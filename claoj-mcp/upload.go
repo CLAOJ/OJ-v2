@@ -217,7 +217,7 @@ func (app *App) uploadTests(ctx context.Context, req *mcp.CallToolRequest, in up
 // fixes the fingerprint. Both calls run it, so the second call checks the same
 // facts again and then uses exactly the package it loaded.
 func (app *App) uploadPlan(ctx context.Context, in uploadInput) (*uploadPlan, error) {
-	code, err := checkedCode(in.Problem)
+	code, err := checkedCode(toolUploadTests, in.Problem)
 	if err != nil {
 		return nil, err
 	}
@@ -257,11 +257,12 @@ func (app *App) uploadPlan(ctx context.Context, in uploadInput) (*uploadPlan, er
 	}, nil
 }
 
-// checkedCode checks a problem code, which also names a backup folder.
-func checkedCode(raw string) (string, error) {
+// checkedCode checks a problem code, which also names a backup folder. The tool
+// name is only for the error text.
+func checkedCode(tool, raw string) (string, error) {
 	code := strings.TrimSpace(raw)
 	if code == "" {
-		return "", fmt.Errorf("%s needs the problem code", toolUploadTests)
+		return "", fmt.Errorf("%s needs the problem code", tool)
 	}
 	if code == "." || code == ".." || !problemCodeRe.MatchString(code) {
 		return "", fmt.Errorf("the problem code %q is not usable: use letters, digits, underscore, dot and dash", raw)

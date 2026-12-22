@@ -46,7 +46,14 @@ type File struct {
 type APIError struct {
 	Status  int
 	Message string
+	// body is the raw answer the error came from. It is kept so a caller can read
+	// a field the message does not carry, such as the submission_id of a 500
+	// answer, and nothing prints it.
+	body []byte
 }
+
+// rawBody is the raw answer the error came from.
+func (e *APIError) rawBody() []byte { return e.body }
 
 func (e *APIError) Error() string { return fmt.Sprintf("CLAOJ answered %d: %s", e.Status, e.Message) }
 
@@ -258,11 +265,11 @@ func (c *Client) send(ctx context.Context, method, path string, query url.Values
 			continue
 		}
 		if isRead && attempt < attempts && uncertainStatus(resp.Status) {
-			lastErr = &APIError{Status: resp.Status, Message: c.redact(apiErrorMessage(resp.Body))}
+			lastErr = c.apiError(resp.Status, resp.Body)
 			continue
 		}
 		if resp.Status >= 400 {
-			apiErr := &APIError{Status: resp.Status, Message: c.redact(apiErrorMessage(resp.Body))}
+			apiErr := c.apiError(resp.Status, resp.Body)
 			if !isRead && uncertainStatus(resp.Status) {
 				return nil, maybeApplied{detail: fmt.Sprintf("%s %s may have gone through", method, path), err: apiErr}
 			}
@@ -290,7 +297,7 @@ func (c *Client) attempt(ctx context.Context, method, path string, query url.Val
 	}
 	defer res.Body.Close()
 	if isRedirect(res.StatusCode) {
-		return nil, &APIError{Status: res.StatusCode, Message: c.redact(redirectMessage(res.Header.Get("Location")))}
+		return nil, c.apiError(res.StatusCode, []byte(redirectMessage(res.Header.Get("Location"))))
 	}
 	data, err := io.ReadAll(res.Body)
 	if err != nil {
@@ -311,11 +318,11 @@ func (c *Client) downloadOnce(ctx context.Context, path, dest string) (int64, er
 	}
 	defer res.Body.Close()
 	if isRedirect(res.StatusCode) {
-		return 0, &APIError{Status: res.StatusCode, Message: c.redact(redirectMessage(res.Header.Get("Location")))}
+		return 0, c.apiError(res.StatusCode, []byte(redirectMessage(res.Header.Get("Location"))))
 	}
 	if res.StatusCode >= 400 {
 		data, _ := io.ReadAll(io.LimitReader(res.Body, 1<<20))
-		return 0, &APIError{Status: res.StatusCode, Message: c.redact(apiErrorMessage(data))}
+		return 0, c.apiError(res.StatusCode, data)
 	}
 	tmp, err := os.CreateTemp(filepath.Dir(dest), "."+filepath.Base(dest)+".*")
 	if err != nil {
@@ -364,6 +371,12 @@ func (c *Client) redact(s string) string {
 		return s
 	}
 	return strings.ReplaceAll(s, c.token, "[token]")
+}
+
+// apiError builds one error from an answer, keeping the raw body for the fields
+// a message does not carry.
+func (c *Client) apiError(status int, body []byte) *APIError {
+	return &APIError{Status: status, Message: c.redact(apiErrorMessage(body)), body: body}
 }
 
 // apiErrorMessage reads the JSON "error" field: a string, or its "message"
