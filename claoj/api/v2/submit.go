@@ -18,6 +18,10 @@ import (
 	"gorm.io/gorm"
 )
 
+// apiTokenSubmitBlocked is the message an API-token submit gets while a live
+// contest runs. The MCP client is unattended, so its submits are practice only.
+const apiTokenSubmitBlocked = "submissions with an API token are not allowed during a live contest"
+
 // maxSourceBytes is Django's hard per-submission source limit.
 const maxSourceBytes = 65536
 
@@ -172,22 +176,32 @@ func Submit(c *gin.Context) {
 		req.ContestKey = ""
 	}
 
+	// The live contest's link to this problem decides both the API-token refusal
+	// below and the restriction kind, so it is counted once here.
+	var inContest int64
+	if inLive && livePart.Virtual == 0 {
+		if err := db.DB.Model(&models.ContestProblem{}).
+			Where("contest_id = ? AND problem_id = ?", liveContest.ID, problem.ID).
+			Count(&inContest).Error; err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "database error"})
+			return
+		}
+	}
+
+	// A user submitting with an API token is a script, not a contestant at the
+	// keyboard: while a live contest runs it may not score on its problems.
+	if c.GetBool("via_api_token") && inContest > 0 {
+		c.JSON(http.StatusForbidden, gin.H{"error": apiTokenSubmitBlocked})
+		return
+	}
+
 	// A restricted user cannot submit: a live contest submission is governed by
 	// `contest`, everything else - practice, and virtual participations of an
 	// ended contest - by `submit`.
 	if profileID, ok := auth.CurrentProfileID(c); ok {
 		kind := restriction.KindSubmit
-		if inLive && livePart.Virtual == 0 {
-			var inContest int64
-			if err := db.DB.Model(&models.ContestProblem{}).
-				Where("contest_id = ? AND problem_id = ?", liveContest.ID, problem.ID).
-				Count(&inContest).Error; err != nil {
-				c.JSON(http.StatusInternalServerError, gin.H{"error": "database error"})
-				return
-			}
-			if inContest > 0 {
-				kind = restriction.KindContest
-			}
+		if inContest > 0 {
+			kind = restriction.KindContest
 		}
 		row, err := restriction.Active(db.DB, profileID, kind, time.Now())
 		if err != nil {
