@@ -411,6 +411,13 @@ func NewRouter() *gin.Engine {
 			admin.PATCH("/admin/redirect/:id", auth.RequirePerm("redirects.change_redirect"), v2.AdminRedirectUpdate)
 			admin.DELETE("/admin/redirect/:id", auth.RequirePerm("redirects.change_redirect"), v2.AdminRedirectDelete)
 
+			// Apps that offer "Sign in with CLAOJ".
+			admin.GET("/admin/oauth-apps", v2.RequireOAuthAppAdmin, v2.AdminOAuthAppList)
+			admin.POST("/admin/oauth-apps", v2.RequireOAuthAppAdmin, v2.AdminOAuthAppCreate)
+			admin.PATCH("/admin/oauth-apps/:id", v2.RequireOAuthAppAdmin, v2.AdminOAuthAppUpdate)
+			admin.DELETE("/admin/oauth-apps/:id", v2.RequireOAuthAppAdmin, v2.AdminOAuthAppDelete)
+			admin.POST("/admin/oauth-apps/:id/secret", v2.RequireOAuthAppAdmin, v2.AdminOAuthAppSecret)
+
 			// Misc Configs
 			admin.GET("/admin/misc-configs", auth.RequireAnyPerm("judge.view_miscconfig", "judge.change_miscconfig"), v2.AdminMiscConfigList)
 			admin.GET("/admin/misc-config/:id", auth.RequireAnyPerm("judge.view_miscconfig", "judge.change_miscconfig"), v2.AdminMiscConfigDetail)
@@ -579,6 +586,9 @@ func NewRouter() *gin.Engine {
 			// The Allow page of "Sign in with CLAOJ".
 			protected.GET("/oauth/requests/:id", auth.ActiveUserRequiredMiddleware(), oidcprovider.GetRequest)
 			protected.POST("/oauth/requests/:id", auth.ActiveUserRequiredMiddleware(), oidcprovider.AnswerRequest)
+			// Settings, Connected apps: what the user allowed, and taking it back.
+			protected.GET("/oauth/grants", v2.OAuthGrantList)
+			protected.DELETE("/oauth/grants/:id", v2.OAuthGrantDelete)
 			// Self-service email change (settings Account tab): start mails a
 			// one-time link, confirm redeems it for the logged-in account.
 			protected.POST("/auth/email/change", v2.EmailChangeStart)
