@@ -1,0 +1,340 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"mime/multipart"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"time"
+)
+
+const (
+	userAgent         = "claoj-mcp"
+	requestTimeout    = 60 * time.Second
+	bulkTimeout       = 10 * time.Minute
+	retryInterval     = time.Second
+	readAttempts      = 3
+	maxErrorBodyRunes = 500
+)
+
+// Response is one answer from the CLAOJ API.
+type Response struct {
+	Status      int
+	ContentType string
+	Body        []byte
+}
+
+// File is one named upload in a multipart request.
+type File struct {
+	Name string
+	Data []byte
+}
+
+// APIError is any answer with status 400 or above. The message never
+// contains the API token.
+type APIError struct {
+	Status  int
+	Message string
+}
+
+func (e *APIError) Error() string { return fmt.Sprintf("CLAOJ answered %d: %s", e.Status, e.Message) }
+
+// Client talks to the CLAOJ HTTP API with the user's API token.
+type Client struct {
+	token string
+	base  *url.URL
+	http  *http.Client
+	csrf  string
+}
+
+// NewClient returns a client for cfg. The CSRF value is generated once per
+// client and sent as both cookie and header on every write.
+func NewClient(cfg Config) *Client {
+	return &Client{
+		token: cfg.Token,
+		base:  mustParse(cfg.BaseURL),
+		http: &http.Client{
+			CheckRedirect: func(req *http.Request, via []*http.Request) error {
+				if req.URL.Host != via[0].URL.Host {
+					return http.ErrUseLastResponse // never follow to another host
+				}
+				return nil
+			},
+		},
+		csrf: newCSRFValue(),
+	}
+}
+
+func mustParse(raw string) *url.URL {
+	u, err := url.Parse(raw)
+	if err != nil {
+		panic(fmt.Sprintf("claoj-mcp: bad CLAOJ_URL %q: %v", raw, err))
+	}
+	return u
+}
+
+func newCSRFValue() string {
+	buf := make([]byte, 16)
+	if _, err := rand.Read(buf); err != nil {
+		return fmt.Sprintf("csrf-%d", time.Now().UnixNano())
+	}
+	return hex.EncodeToString(buf)
+}
+
+// JSON runs one API request. GETs and HEADs are retried; writes are sent once,
+// because a failed write may have gone through. The body is JSON-encoded when
+// it is not nil. Timeouts are 60 seconds.
+func (c *Client) JSON(ctx context.Context, method, path string, query url.Values, body any) (*Response, error) {
+	ctx, cancel := context.WithTimeout(ctx, requestTimeout)
+	defer cancel()
+	method = strings.ToUpper(method)
+	var makeBody func() (io.Reader, string)
+	if body != nil {
+		data, err := json.Marshal(body)
+		if err != nil {
+			return nil, err
+		}
+		makeBody = func() (io.Reader, string) { return bytes.NewReader(data), "application/json" }
+	}
+	isRead := method == http.MethodGet || method == http.MethodHead
+	return c.send(ctx, method, path, query, makeBody, isRead)
+}
+
+// Multipart runs one file upload. The map keys are form field names. There is
+// no retry, because a failed upload may have gone through. Timeouts are
+// 10 minutes.
+func (c *Client) Multipart(ctx context.Context, method, path string, fields map[string]string, files map[string]File) (*Response, error) {
+	ctx, cancel := context.WithTimeout(ctx, bulkTimeout)
+	defer cancel()
+	var buf bytes.Buffer
+	writer := multipart.NewWriter(&buf)
+	for _, name := range sortedKeys(fields) {
+		if err := writer.WriteField(name, fields[name]); err != nil {
+			return nil, err
+		}
+	}
+	for _, name := range sortedKeys(files) {
+		part, err := writer.CreateFormFile(name, files[name].Name)
+		if err != nil {
+			return nil, err
+		}
+		if _, err := part.Write(files[name].Data); err != nil {
+			return nil, err
+		}
+	}
+	if err := writer.Close(); err != nil {
+		return nil, err
+	}
+	payload := buf.Bytes()
+	makeBody := func() (io.Reader, string) {
+		return bytes.NewReader(payload), writer.FormDataContentType()
+	}
+	return c.send(ctx, strings.ToUpper(method), path, nil, makeBody, false)
+}
+
+// Download saves a file response to dest, writing a temporary file first and
+// renaming it at the end. GETs are retried; timeouts are 10 minutes.
+func (c *Client) Download(ctx context.Context, path, dest string) (int64, error) {
+	ctx, cancel := context.WithTimeout(ctx, bulkTimeout)
+	defer cancel()
+	var lastErr error
+	for attempt := 1; attempt <= readAttempts; attempt++ {
+		if attempt > 1 {
+			if err := waitBetweenAttempts(ctx); err != nil {
+				return 0, err
+			}
+		}
+		n, err := c.downloadOnce(ctx, path, dest)
+		if err == nil {
+			return n, nil
+		}
+		lastErr = err
+		var apiErr *APIError
+		if errors.As(err, &apiErr) && !retryableStatus(apiErr.Status) {
+			return 0, err
+		}
+	}
+	return 0, lastErr
+}
+
+func retryableStatus(status int) bool {
+	return status == http.StatusBadGateway || status == http.StatusServiceUnavailable || status == http.StatusGatewayTimeout
+}
+
+func sortedKeys[V any](m map[string]V) []string {
+	keys := make([]string, 0, len(m))
+	for key := range m {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+func waitBetweenAttempts(ctx context.Context) error {
+	timer := time.NewTimer(retryInterval)
+	defer timer.Stop()
+	select {
+	case <-timer.C:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+func (c *Client) send(ctx context.Context, method, path string, query url.Values, makeBody func() (io.Reader, string), isRead bool) (*Response, error) {
+	attempts := 1
+	if isRead {
+		attempts = readAttempts
+	}
+	var lastErr error
+	for attempt := 1; attempt <= attempts; attempt++ {
+		if attempt > 1 {
+			if err := waitBetweenAttempts(ctx); err != nil {
+				return nil, err
+			}
+		}
+		resp, err := c.attempt(ctx, method, path, query, makeBody)
+		if err != nil {
+			lastErr = err
+			if !isRead {
+				return nil, fmt.Errorf("%s %s may have gone through: %w", method, path, err)
+			}
+			continue
+		}
+		if isRead && attempt < attempts && retryableStatus(resp.Status) {
+			lastErr = &APIError{Status: resp.Status, Message: c.redact(apiErrorMessage(resp.Body))}
+			continue
+		}
+		if resp.Status >= 400 {
+			return nil, &APIError{Status: resp.Status, Message: c.redact(apiErrorMessage(resp.Body))}
+		}
+		return resp, nil
+	}
+	return nil, lastErr
+}
+
+func (c *Client) attempt(ctx context.Context, method, path string, query url.Values, makeBody func() (io.Reader, string)) (*Response, error) {
+	var body io.Reader
+	var contentType string
+	if makeBody != nil {
+		body, contentType = makeBody()
+	}
+	req, err := http.NewRequestWithContext(ctx, method, c.target(path, query), body)
+	if err != nil {
+		return nil, err
+	}
+	c.decorate(req, contentType)
+	res, err := c.http.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer res.Body.Close()
+	data, err := io.ReadAll(res.Body)
+	if err != nil {
+		return nil, err
+	}
+	return &Response{Status: res.StatusCode, ContentType: res.Header.Get("Content-Type"), Body: data}, nil
+}
+
+func (c *Client) downloadOnce(ctx context.Context, path, dest string) (int64, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.target(path, nil), nil)
+	if err != nil {
+		return 0, err
+	}
+	c.decorate(req, "")
+	res, err := c.http.Do(req)
+	if err != nil {
+		return 0, err
+	}
+	defer res.Body.Close()
+	if res.StatusCode >= 400 {
+		data, _ := io.ReadAll(io.LimitReader(res.Body, 1<<20))
+		return 0, &APIError{Status: res.StatusCode, Message: c.redact(apiErrorMessage(data))}
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(dest), "."+filepath.Base(dest)+".*")
+	if err != nil {
+		return 0, err
+	}
+	name := tmp.Name()
+	n, err := io.Copy(tmp, res.Body)
+	if closeErr := tmp.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		os.Remove(name)
+		return 0, err
+	}
+	if err := os.Rename(name, dest); err != nil {
+		os.Remove(name)
+		return 0, err
+	}
+	return n, nil
+}
+
+func (c *Client) target(path string, query url.Values) string {
+	u := *c.base
+	u.Path = strings.TrimSuffix(c.base.Path, "/") + path
+	u.RawQuery = query.Encode()
+	return u.String()
+}
+
+func (c *Client) decorate(req *http.Request, contentType string) {
+	req.Header.Set("Authorization", "Bearer "+c.token)
+	req.Header.Set("User-Agent", userAgent)
+	if contentType != "" {
+		req.Header.Set("Content-Type", contentType)
+	}
+	if req.Method != http.MethodGet {
+		req.Header.Set("X-CSRF-Token", c.csrf)
+		req.AddCookie(&http.Cookie{Name: "csrf_token", Value: c.csrf})
+	}
+}
+
+// redact keeps the token out of anything the tool can show.
+func (c *Client) redact(s string) string {
+	if c.token == "" {
+		return s
+	}
+	return strings.ReplaceAll(s, c.token, "[token]")
+}
+
+// apiErrorMessage reads the JSON "error" field: a string, or its "message"
+// when it is an object. Otherwise it falls back to the first 500 characters
+// of the body.
+func apiErrorMessage(body []byte) string {
+	var payload struct {
+		Error json.RawMessage `json:"error"`
+	}
+	if err := json.Unmarshal(body, &payload); err == nil && len(payload.Error) > 0 {
+		var message string
+		if json.Unmarshal(payload.Error, &message) == nil {
+			return message
+		}
+		var object struct {
+			Message string `json:"message"`
+		}
+		if json.Unmarshal(payload.Error, &object) == nil && object.Message != "" {
+			return object.Message
+		}
+	}
+	return firstRunes(string(body), maxErrorBodyRunes)
+}
+
+func firstRunes(s string, n int) string {
+	runes := []rune(s)
+	if len(runes) <= n {
+		return s
+	}
+	return string(runes[:n])
+}
