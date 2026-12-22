@@ -64,6 +64,9 @@ var (
 	zipMaxChunks          = 128
 )
 
+// utf8BOM is stripped from tests.json only, never from test files.
+var utf8BOM = []byte{0xEF, 0xBB, 0xBF}
+
 // zipModTime is fixed so the same folder always produces the same zip bytes.
 var zipModTime = time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)
 
@@ -84,7 +87,11 @@ func LoadPackage(files *Sandbox, folder string) (*Package, error) {
 		return nil, fmt.Errorf("test folder %q is not a folder", folder)
 	}
 
-	manifest, err := readManifest(filepath.Join(folderPath, "tests.json"), folder)
+	manifestPath, err := resolveInFolder(folderPath, "tests.json")
+	if err != nil {
+		return nil, fmt.Errorf("tests.json: %w", err)
+	}
+	manifest, err := readManifest(manifestPath, folder)
 	if err != nil {
 		return nil, err
 	}
@@ -95,7 +102,7 @@ func LoadPackage(files *Sandbox, folder string) (*Package, error) {
 	pkg := &Package{}
 	h := sha256.New()
 	for i, st := range manifest.Subtasks {
-		packed, err := packSubtask(files, folderPath, i+1, st, h, pkg)
+		packed, err := packSubtask(folderPath, i+1, st, h, pkg)
 		if err != nil {
 			return nil, err
 		}
@@ -112,6 +119,8 @@ func readManifest(path, folder string) (*Manifest, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%s/tests.json: %w", folder, err)
 	}
+	// Windows editors sometimes write a UTF-8 byte order mark.
+	data = bytes.TrimPrefix(data, utf8BOM)
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()
 	var m Manifest
@@ -129,7 +138,7 @@ func readManifest(path, folder string) (*Manifest, error) {
 // are renamed to N.in / N.out because the server pairs cases by the first
 // number in the name. The hash of every file is written to h, in manifest
 // order, from the original bytes, and the CRLF count is added to pkg.
-func packSubtask(files *Sandbox, folderPath string, num int, st Subtask, h hash.Hash, pkg *Package) (*Packed, error) {
+func packSubtask(folderPath string, num int, st Subtask, h hash.Hash, pkg *Package) (*Packed, error) {
 	if st.Points < 1 {
 		return nil, fmt.Errorf("subtask %d: points must be at least 1", num)
 	}
@@ -142,6 +151,7 @@ func packSubtask(files *Sandbox, folderPath string, num int, st Subtask, h hash.
 	}
 
 	hashNumber(h, int64(st.Points))
+	hashNumber(h, int64(len(st.Cases)))
 	if st.Pretest {
 		h.Write([]byte{1})
 	} else {
@@ -159,7 +169,7 @@ func packSubtask(files *Sandbox, folderPath string, num int, st Subtask, h hash.
 			if file.path == "" {
 				return nil, fmt.Errorf("subtask %d case %d: missing %s file name", num, caseNum, file.field)
 			}
-			orig, size, err := readTestFile(folderPath, file.path)
+			orig, size, err := readTestFile(folderPath, file.path, maxUnpackedPerSubtask-unpacked)
 			if errors.Is(err, os.ErrNotExist) {
 				return nil, fmt.Errorf("subtask %d case %d: %s %q: file does not exist", num, caseNum, file.ext, file.path)
 			}
@@ -206,8 +216,10 @@ func packSubtask(files *Sandbox, folderPath string, num int, st Subtask, h hash.
 	return &Packed{Points: st.Points, Pretest: st.Pretest, Cases: len(st.Cases), Zip: zb.Bytes()}, nil
 }
 
-// readTestFile resolves name inside the test folder and reads it once.
-func readTestFile(folderPath, name string) ([]byte, int64, error) {
+// readTestFile resolves name inside the test folder, refuses it when its size
+// would pass the remaining budget, and then reads it once. It returns the bytes
+// read and how many bytes were actually read.
+func readTestFile(folderPath, name string, remaining int64) ([]byte, int64, error) {
 	resolved, err := resolveInFolder(folderPath, name)
 	if err != nil {
 		return nil, 0, err
@@ -219,11 +231,14 @@ func readTestFile(folderPath, name string) ([]byte, int64, error) {
 	if info.IsDir() {
 		return nil, 0, errors.New("is a folder, not a file")
 	}
+	if info.Size() > remaining {
+		return nil, info.Size(), fmt.Errorf("file is %d bytes, the subtask has %d bytes left: split the subtask", info.Size(), remaining)
+	}
 	data, err := os.ReadFile(resolved)
 	if err != nil {
 		return nil, 0, err
 	}
-	return data, info.Size(), nil
+	return data, int64(len(data)), nil
 }
 
 // resolveInFolder joins name with the test folder and refuses anything that

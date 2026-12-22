@@ -109,6 +109,78 @@ func TestLoadPackageIsDeterministic(t *testing.T) {
 	}
 }
 
+func TestLoadPackageTestsJSONSymlink(t *testing.T) {
+	sb := newSandbox(t)
+	dir := filepath.Join(sb.root, "tests")
+	require.NoError(t, os.MkdirAll(dir, 0o755))
+	for name, content := range map[string]string{
+		"s1-01.in": "1\n", "s1-01.out": "one\n",
+		"s2-01.in": "2\n", "s2-01.out": "two\n",
+		"s2-02.in": "3\n", "s2-02.out": "three\n",
+	} {
+		require.NoError(t, os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644))
+	}
+	require.NoError(t, os.WriteFile(filepath.Join(sb.root, "real-tests.json"), []byte(twoSubtasks), 0o644))
+
+	link := filepath.Join(dir, "tests.json")
+	if err := os.Symlink(filepath.Join(sb.root, "real-tests.json"), link); err != nil {
+		t.Skipf("symlinks unavailable here: %v", err)
+	}
+
+	_, err := LoadPackage(sb, "tests")
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "tests.json")
+	require.Contains(t, err.Error(), "outside")
+
+	// A symlink that stays inside the test folder is fine.
+	t.Run("inside the folder", func(t *testing.T) {
+		require.NoError(t, os.Remove(link))
+		require.NoError(t, os.WriteFile(filepath.Join(dir, "real.json"), []byte(twoSubtasks), 0o644))
+		if err := os.Symlink("real.json", link); err != nil {
+			t.Skipf("symlinks unavailable here: %v", err)
+		}
+		_, err := LoadPackage(sb, "tests")
+		require.NoError(t, err)
+	})
+}
+
+func TestLoadPackageTestsJSONBOM(t *testing.T) {
+	sb := newSandbox(t)
+	writeTestFolder(t, sb.root, "tests", "\ufeff"+twoSubtasks, map[string]string{
+		"s1-01.in": "1\n", "s1-01.out": "one\n",
+		"s2-01.in": "2\n", "s2-01.out": "two\n",
+		"s2-02.in": "3\n", "s2-02.out": "three\n",
+	})
+
+	pkg, err := LoadPackage(sb, "tests")
+	require.NoError(t, err)
+	require.Len(t, pkg.Subtasks, 2)
+}
+
+func TestLoadPackageUnpackedLimitBeforeRead(t *testing.T) {
+	old := maxUnpackedPerSubtask
+	maxUnpackedPerSubtask = 100
+	defer func() { maxUnpackedPerSubtask = old }()
+
+	sb := newSandbox(t)
+	dir := writeTestFolder(t, sb.root, "tests", `{"subtasks":[
+ {"points":1,"cases":[{"in":"big.in","out":"a.out"}]}
+]}`, map[string]string{"a.out": "x"})
+
+	// A 1 GiB sparse file: reading it would be slow and fat, so an error that
+	// names the file proves the size was checked before the read.
+	big, err := os.Create(filepath.Join(dir, "big.in"))
+	require.NoError(t, err)
+	err = big.Truncate(1 << 30)
+	require.NoError(t, err)
+	require.NoError(t, big.Close())
+
+	_, err = LoadPackage(sb, "tests")
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "big.in")
+	require.Contains(t, err.Error(), "split")
+}
+
 func TestLoadPackageCRLF(t *testing.T) {
 	sb := newSandbox(t)
 	writeTestFolder(t, sb.root, "tests", `{"subtasks":[
@@ -376,5 +448,23 @@ func TestLoadPackageHash(t *testing.T) {
  {"points":1,"cases":[{"in":"b.in","out":"b.out"},{"in":"a.in","out":"a.out"}]}
 ]}`
 		require.NotEqual(t, base.Hash, load(t, swapped, files).Hash)
+	})
+
+	t.Run("subtask boundary", func(t *testing.T) {
+		// Same files in the same order, same points: only the split between the
+		// subtasks differs, so the hash must record where each subtask ends.
+		left := `{"subtasks":[
+ {"points":1,"cases":[{"in":"a.in","out":"a.out"},{"in":"b.in","out":"b.out"}]},
+ {"points":1,"cases":[{"in":"c.in","out":"c.out"}]}
+]}`
+		right := `{"subtasks":[
+ {"points":1,"cases":[{"in":"a.in","out":"a.out"}]},
+ {"points":1,"cases":[{"in":"b.in","out":"b.out"},{"in":"c.in","out":"c.out"}]}
+]}`
+		boundary := map[string]string{
+			"a.in": "1\n", "a.out": "1\n", "b.in": "2\n", "b.out": "2\n",
+			"c.in": "3\n", "c.out": "3\n",
+		}
+		require.NotEqual(t, load(t, left, boundary).Hash, load(t, right, boundary).Hash)
 	})
 }
