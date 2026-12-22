@@ -205,7 +205,7 @@ func TestToolList(t *testing.T) {
 		names = append(names, tool.Name)
 	}
 	assert.ElementsMatch(t, []string{"change", "check_solutions", "delete", "describe_action", "find_actions",
-		"read", toolUploadTests, toolGenerateTests}, names)
+		"read", toolUploadTests, toolGenerateTests, toolImportPolygon}, names)
 
 	for _, name := range []string{toolRead, toolFindActions, toolDescribeAction} {
 		require.NotNil(t, byName[name].Annotations, name)

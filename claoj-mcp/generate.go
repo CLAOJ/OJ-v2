@@ -446,7 +446,7 @@ func (g *generator) test(ctx context.Context, programs, generators map[string]*P
 	if len(bytes.TrimSpace(input)) == 0 {
 		return nil, nil, g.fail(label, errors.New("the input is empty or holds only white space"), input)
 	}
-	if err = g.validate(ctx, programs, input); err != nil {
+	if err = g.validate(ctx, programs, test.group, input); err != nil {
 		return nil, nil, g.fail(label, err, input)
 	}
 	if answer, err = g.answer(ctx, programs, test, input); err != nil {
@@ -507,15 +507,20 @@ func replaceIndexIn(command string, index int) string {
 	return strings.ReplaceAll(command, "{i}", strconv.Itoa(index))
 }
 
-// validate runs the validator on the input. It takes no arguments and reads the
+// validate runs the validator on the input. It gets the test's Polygon group, the
+// way Polygon passes it, or no arguments, and reads the
 // input from standard input; a non-zero exit is a refusal, and the validator's own
 // output is shown as part of the error.
-func (g *generator) validate(ctx context.Context, programs map[string]*Program, input []byte) error {
+func (g *generator) validate(ctx context.Context, programs map[string]*Program, group string, input []byte) error {
 	validator := programs["validator"]
 	if validator == nil {
 		return nil
 	}
-	if _, err := g.runner.Run(ctx, validator, nil, input); err != nil {
+	var args []string
+	if group != "" {
+		args = []string{"--testset", "tests", "--group", group}
+	}
+	if _, err := g.runner.Run(ctx, validator, args, input); err != nil {
 		return fmt.Errorf("the validator refused the input: %w", err)
 	}
 	return nil
@@ -665,7 +670,7 @@ func (g *generator) summary() string {
 		fmt.Fprintf(&answer, "The brute solution confirmed %d test%s.\n", g.bruteSeen, plural(g.bruteSeen))
 	}
 	if unchecked := g.uncheckedSubtasks(); len(unchecked) > 0 {
-		fmt.Fprintf(&answer, "Subtasks %s are not marked brute, so their answers were compared once.\n", listNumbers(unchecked))
+		fmt.Fprintf(&answer, "No slow solution checked the answers of: subtask %s.\n", listNumbers(unchecked))
 	}
 	fmt.Fprintf(&answer, "The tests are in %s, %d bytes in all.\n", filepath.ToSlash(g.outPath), g.stored)
 	fmt.Fprintf(&answer, "The next step is: %s problem <code>, folder %s, mode replace.\n", toolUploadTests, filepath.ToSlash(g.outPath))

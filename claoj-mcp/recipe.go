@@ -92,6 +92,9 @@ type RecipeTest struct {
 	From   int    `json:"from"`
 	To     int    `json:"to"`
 	Answer string `json:"-"`
+
+	// group is the Polygon group, which a testlib validator is told about.
+	group string
 }
 
 // loadRecipe reads <folder>/gen.json and prepares what it describes.

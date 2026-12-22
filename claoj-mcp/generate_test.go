@@ -253,7 +253,7 @@ func TestGenerateTestsEndToEnd(t *testing.T) {
 
 	require.Contains(t, done, "subtask 1: 4 tests, 30 points, pretest, largest input 2 bytes")
 	require.Contains(t, done, "subtask 2: 2 tests, 70 points, largest input 2 bytes")
-	require.Contains(t, done, "Subtasks 1, 2 are not marked brute, so their answers were compared once.")
+	require.Contains(t, done, "No slow solution checked the answers of: subtask 1, 2.")
 	require.Contains(t, done, filepath.ToSlash(filepath.Join(f.root, "tests")))
 	require.Contains(t, done, toolUploadTests)
 	require.Empty(t, hiddenFolders(t, f.root))
@@ -833,7 +833,7 @@ func TestGenerateComparesAReadyAnswerWithTheBruteSolution(t *testing.T) {
 	summary, err := generate(context.Background(), f.app.Files, "rec", recipe, "tests")
 	require.NoError(t, err)
 	require.Contains(t, summary, "confirmed 2 tests.")
-	require.NotContains(t, summary, "compared once")
+	require.NotContains(t, summary, "No slow solution")
 
 	files := folderFiles(t, f.root, "tests")
 	require.Equal(t, "5\n", files["01-01.in"])
