@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -12,23 +13,25 @@ import (
 )
 
 // buildPython writes one Python program into a fresh folder and builds it.
-// It skips the test when this computer has no working Python.
+// It skips the test only when no Python works here; any other Build error
+// fails the test.
 func buildPython(t *testing.T, r *Runner, name, code string) *Program {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), name)
 	require.NoError(t, os.WriteFile(path, []byte(code), 0o644))
-	prog, err := r.Build(context.Background(), path)
-	if err != nil {
-		t.Skipf("no Python here: %v", err)
+	if _, ok := r.pickPython(); !ok {
+		t.Skip("no working Python here")
 	}
+	prog, err := r.Build(context.Background(), path)
+	require.NoError(t, err)
 	return prog
 }
 
 // requireCpp skips the test when this computer has no C++ compiler.
 func requireCpp(t *testing.T) {
 	t.Helper()
-	if _, ok := findCXX(); !ok {
-		t.Skip("no C++ compiler here")
+	if _, err := findCXX(); err != nil {
+		t.Skipf("no C++ compiler here: %v", err)
 	}
 }
 
@@ -51,7 +54,7 @@ sys.stdout.buffer.write(out.encode())
 
 func TestRunStopsALoop(t *testing.T) {
 	r := NewRunner(t.TempDir(), 300*time.Millisecond)
-	prog := buildPython(t, r, "loop.py", "while True:\n    pass\n")
+	prog := buildPython(t, r, "loop.py", "import sys\nsys.stderr.write('still going\\n')\nwhile True:\n    pass\n")
 
 	start := time.Now()
 	_, err := r.Run(context.Background(), prog, nil, nil)
@@ -61,12 +64,14 @@ func TestRunStopsALoop(t *testing.T) {
 	require.ErrorAs(t, err, &runErr)
 	require.True(t, runErr.TimedOut)
 	require.Less(t, time.Since(start), 3*time.Second)
+	// The start of stderr is part of the report of a time-out too.
+	require.Contains(t, err.Error(), "still going")
 }
 
 func TestRunStopsEndlessOutput(t *testing.T) {
 	r := NewRunner(t.TempDir(), 30*time.Second)
 	r.maxOutput = 1 << 20
-	prog := buildPython(t, r, "spam.py", "while True:\n    print('x' * 1000)\n")
+	prog := buildPython(t, r, "spam.py", "import sys\nsys.stderr.write('flooding\\n')\nwhile True:\n    print('x' * 1000)\n")
 
 	start := time.Now()
 	_, err := r.Run(context.Background(), prog, nil, nil)
@@ -76,6 +81,7 @@ func TestRunStopsEndlessOutput(t *testing.T) {
 	require.ErrorAs(t, err, &runErr)
 	require.True(t, runErr.TooMuchOutput)
 	require.Less(t, time.Since(start), 10*time.Second)
+	require.Contains(t, err.Error(), "flooding")
 }
 
 func TestRunReportsACrash(t *testing.T) {
@@ -177,6 +183,89 @@ func TestToCRLF(t *testing.T) {
 	require.Equal(t, "a\r\nb\r\nc\r\n", string(toCRLF([]byte("a\nb\r\nc\r\n"))))
 	require.Equal(t, "\r\n", string(toCRLF([]byte("\n"))))
 	require.Equal(t, "x", string(toCRLF([]byte("x"))))
+}
+
+func TestRunCreatesTheWorkFolder(t *testing.T) {
+	work := filepath.Join(t.TempDir(), "fresh")
+	r := NewRunner(work, 10*time.Second)
+	prog := buildPython(t, r, "ok.py", "import sys\nsys.stdout.buffer.write(b'ran\\n')\n")
+
+	out, err := r.Run(context.Background(), prog, nil, nil)
+	require.NoError(t, err)
+	require.Equal(t, "ran\n", string(out))
+	require.DirExists(t, work)
+}
+
+func TestBuildReportsABadCLAOJCXX(t *testing.T) {
+	missing := filepath.Join(t.TempDir(), "no-such-cxx")
+	t.Setenv("CLAOJ_CXX", missing)
+	r := NewRunner(t.TempDir(), 10*time.Second)
+	source := filepath.Join(t.TempDir(), "ok.cpp")
+	require.NoError(t, os.WriteFile(source, []byte("int main() { return 0; }\n"), 0o644))
+
+	_, err := r.Build(context.Background(), source)
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "CLAOJ_CXX")
+	require.Contains(t, err.Error(), missing)
+
+	// The preview says the same, with the value.
+	require.Contains(t, strings.Join(r.Missing([]string{source}), "\n"), missing)
+}
+
+func TestFindCXXResolvesARelativePath(t *testing.T) {
+	dir := t.TempDir()
+	t.Chdir(dir)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "fake-cxx"), []byte(""), 0o644))
+	t.Setenv("CLAOJ_CXX", "./fake-cxx")
+
+	path, err := findCXX()
+	require.NoError(t, err)
+	require.Equal(t, filepath.Join(dir, "fake-cxx"), path)
+}
+
+func TestStopKillsTheChildrenToo(t *testing.T) {
+	childCode := "import sys, time\ntime.sleep(1.5)\nopen(sys.argv[1], 'w').write('x')\n"
+	parentCode := "import subprocess, sys, time\nsubprocess.Popen([sys.executable, sys.argv[1], sys.argv[2]])\ntime.sleep(30)\n"
+	spamCode := "import subprocess, sys, time\nsubprocess.Popen([sys.executable, sys.argv[1], sys.argv[2]])\nwhile True:\n    print('x' * 1000)\n"
+
+	prepare := func(t *testing.T, code string) (*Runner, *Program, []string, string) {
+		t.Helper()
+		dir := t.TempDir()
+		childPath := filepath.Join(dir, "child.py")
+		require.NoError(t, os.WriteFile(childPath, []byte(childCode), 0o644))
+		parentPath := filepath.Join(dir, "parent.py")
+		require.NoError(t, os.WriteFile(parentPath, []byte(code), 0o644))
+
+		r := NewRunner(filepath.Join(dir, "work"), 500*time.Millisecond)
+		r.maxOutput = 1 << 20
+		prog, err := r.Build(context.Background(), parentPath)
+		require.NoError(t, err)
+
+		marker := filepath.Join(dir, "marker")
+		return r, prog, []string{childPath, marker}, marker
+	}
+
+	t.Run("the time limit", func(t *testing.T) {
+		r, prog, args, marker := prepare(t, parentCode)
+		_, err := r.Run(context.Background(), prog, args, nil)
+		var runErr *RunError
+		require.ErrorAs(t, err, &runErr)
+		require.True(t, runErr.TimedOut)
+
+		time.Sleep(1600 * time.Millisecond) // past the child's write
+		require.NoFileExists(t, marker)
+	})
+
+	t.Run("the output limit", func(t *testing.T) {
+		r, prog, args, marker := prepare(t, spamCode)
+		_, err := r.Run(context.Background(), prog, args, nil)
+		var runErr *RunError
+		require.ErrorAs(t, err, &runErr)
+		require.True(t, runErr.TooMuchOutput)
+
+		time.Sleep(1600 * time.Millisecond) // past the child's write
+		require.NoFileExists(t, marker)
+	})
 }
 
 func TestCancelledContextIsNotATimeout(t *testing.T) {

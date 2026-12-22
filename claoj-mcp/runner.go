@@ -27,8 +27,8 @@ const (
 	maxChildOutput = 256 << 20 // 256 MiB
 	// stderrKeepBytes is how much standard error is kept for a report.
 	stderrKeepBytes = 4 << 10
-	// maxCompileLogBytes (solutions.go) caps one compile log as well.
-	// compileLimit is how long one C++ compile may take.
+	// compileLimit is how long one C++ compile may take; the compiler's log
+	// is capped by maxCompileLogBytes, from solutions.go.
 	compileLimit = 60 * time.Second
 	// waitDelay bounds the wait for pipes a child left open after it exited.
 	waitDelay = 2 * time.Second
@@ -45,7 +45,9 @@ type Program struct {
 	cpp    bool     // true for compiled C++, false for Python
 }
 
-// Runner compiles and runs programs in workDir. It is safe for concurrent use.
+// Runner compiles and runs programs in workDir. A source is compiled once per
+// Runner, so a caller must use a new Runner for every tool call. It is safe
+// for concurrent use.
 type Runner struct {
 	workDir   string
 	limit     time.Duration
@@ -64,7 +66,7 @@ func NewRunner(workDir string, limit time.Duration) *Runner {
 }
 
 // Missing lists the tools the sources need that are not installed here, for
-// the preview. Names repeat only when two sources need the same one.
+// the preview. Every tool is listed once, however many sources need it.
 func (r *Runner) Missing(sources []string) []string {
 	var missing []string
 	add := func(tool string) {
@@ -78,12 +80,8 @@ func (r *Runner) Missing(sources []string) []string {
 	for _, source := range sources {
 		switch languageOf(source) {
 		case langCpp:
-			if _, ok := findCXX(); !ok {
-				if configured := strings.TrimSpace(os.Getenv("CLAOJ_CXX")); configured != "" {
-					add(fmt.Sprintf("%s (a C++ compiler)", configured))
-				} else {
-					add("g++ (a C++ compiler)")
-				}
+			if _, err := findCXX(); err != nil {
+				add(err.Error())
 			}
 		case langPython:
 			if _, ok := r.pickPython(); !ok {
@@ -120,9 +118,9 @@ func (r *Runner) Build(ctx context.Context, source string) (*Program, error) {
 		}
 		prog = &Program{Source: abs, argv: []string{py, abs}}
 	case langCpp:
-		cxx, ok := findCXX()
-		if !ok {
-			return nil, errors.New("no C++ compiler: install g++ or clang++, or set CLAOJ_CXX")
+		cxx, err := findCXX()
+		if err != nil {
+			return nil, err
 		}
 		prog, err = r.compile(ctx, cxx, abs)
 		if err != nil {
@@ -152,6 +150,9 @@ func (r *Runner) Run(ctx context.Context, p *Program, args []string, stdin []byt
 	if p == nil || len(p.argv) == 0 {
 		return nil, errors.New("no program to run")
 	}
+	if err := os.MkdirAll(r.workDir, 0o755); err != nil {
+		return nil, fmt.Errorf("the work folder %s: %w", r.workDir, err)
+	}
 
 	runCtx := ctx
 	if r.limit > 0 {
@@ -165,6 +166,9 @@ func (r *Runner) Run(ctx context.Context, p *Program, args []string, stdin []byt
 	argv = append(argv, args...)
 	cmd := exec.CommandContext(runCtx, argv[0], argv[1:]...)
 	setProcAttrs(cmd)
+	// One stop, one kill: cancel kills the whole tree, not just the direct
+	// child, so no child can outlive the call.
+	cmd.Cancel = func() error { killTree(cmd.Process); return nil }
 	cmd.Dir = r.workDir
 	cmd.Env = childEnv()
 	cmd.WaitDelay = waitDelay
@@ -181,8 +185,6 @@ func (r *Runner) Run(ctx context.Context, p *Program, args []string, stdin []byt
 	if err := cmd.Start(); err != nil {
 		return nil, fmt.Errorf("running %s: %w", filepath.Base(p.Source), err)
 	}
-	stop := killWhenDone(runCtx, cmd)
-	defer stop()
 
 	// A program that reads nothing just leaves the pipe; the write ends with
 	// a broken pipe, which is not an error.
@@ -235,20 +237,21 @@ type RunError struct {
 }
 
 func (e *RunError) Error() string {
+	var head string
 	switch {
 	case e.TimedOut:
-		return e.Program + ": ran out of time"
+		head = e.Program + ": ran out of time"
 	case e.TooMuchOutput:
-		return e.Program + ": printed more output than allowed"
+		head = e.Program + ": printed more output than allowed"
 	case e.ExitCode < 0:
-		return e.Program + ": crashed (killed by a signal)"
+		head = e.Program + ": crashed (killed by a signal)"
 	default:
-		message := fmt.Sprintf("%s: exited with code %d", e.Program, e.ExitCode)
-		if text := strings.TrimSpace(e.Stderr); text != "" {
-			message += ": " + text
-		}
-		return message
+		head = fmt.Sprintf("%s: exited with code %d", e.Program, e.ExitCode)
 	}
+	if text := strings.TrimSpace(e.Stderr); text != "" {
+		head += ": " + text
+	}
+	return head
 }
 
 // compile runs the C++ compiler once for one source and returns the program
@@ -265,6 +268,7 @@ func (r *Runner) compile(ctx context.Context, cxx, source string) (*Program, err
 
 	cmd := exec.CommandContext(compileCtx, cxx, "-O2", "-std=c++17", "-I", filepath.Dir(source), "-o", bin, source)
 	setProcAttrs(cmd)
+	cmd.Cancel = func() error { killTree(cmd.Process); return nil }
 	cmd.Dir = r.workDir
 	cmd.Env = childEnv()
 	cmd.WaitDelay = waitDelay
@@ -274,8 +278,6 @@ func (r *Runner) compile(ctx context.Context, cxx, source string) (*Program, err
 	if err := cmd.Start(); err != nil {
 		return nil, fmt.Errorf("compiling %s: %w", source, err)
 	}
-	stop := killWhenDone(compileCtx, cmd)
-	defer stop()
 
 	if err := cmd.Wait(); err != nil {
 		os.Remove(bin)
@@ -345,40 +347,33 @@ func (r *Runner) binaryName(source string) string {
 }
 
 // findCXX returns the C++ compiler to use: CLAOJ_CXX, a path or a name of one
-// compiler (never a command line), then g++, then clang++.
-func findCXX() (string, bool) {
+// compiler (never a command line), then g++, then clang++. A configured
+// CLAOJ_CXX that is not found is an error naming it with its value, so the
+// preview and the build say what is wrong instead of guessing.
+func findCXX() (string, error) {
 	if configured := strings.TrimSpace(os.Getenv("CLAOJ_CXX")); configured != "" {
 		if strings.ContainsAny(configured, `/\`) {
-			if info, err := os.Stat(configured); err == nil && !info.IsDir() {
-				return configured, true
+			// The compiler runs in workDir, so a relative path must be absolute.
+			abs, err := filepath.Abs(configured)
+			if err != nil {
+				return "", fmt.Errorf("CLAOJ_CXX %s: %w", configured, err)
 			}
-			return "", false
+			if info, err := os.Stat(abs); err == nil && !info.IsDir() {
+				return abs, nil
+			}
+			return "", fmt.Errorf("CLAOJ_CXX %s does not name a C++ compiler", configured)
 		}
 		if path, err := exec.LookPath(configured); err == nil {
-			return path, true
+			return path, nil
 		}
-		return "", false
+		return "", fmt.Errorf("CLAOJ_CXX %s does not name a C++ compiler", configured)
 	}
 	for _, name := range []string{"g++", "clang++"} {
 		if path, err := exec.LookPath(name); err == nil {
-			return path, true
+			return path, nil
 		}
 	}
-	return "", false
-}
-
-// killWhenDone starts a watcher that stops the whole tree of cmd when ctx ends,
-// and returns the function that ends the watcher. Call it after Start.
-func killWhenDone(ctx context.Context, cmd *exec.Cmd) func() {
-	done := make(chan struct{})
-	go func() {
-		select {
-		case <-ctx.Done():
-			killTree(cmd.Process)
-		case <-done:
-		}
-	}()
-	return func() { close(done) }
+	return "", errors.New("no C++ compiler: install g++ or clang++, or set CLAOJ_CXX")
 }
 
 // childEnv is os.Environ() without CLAOJ_TOKEN. The name is matched without
@@ -403,8 +398,7 @@ func toCRLF(b []byte) []byte {
 }
 
 // splitCommand splits one command line into arguments, on spaces and inside
-// "double quotes". There is no shell: a quote that is never opened again is
-// an error.
+// "double quotes". There is no shell: a quote that is never closed is an error.
 func splitCommand(cmd string) ([]string, error) {
 	var parts []string
 	var current strings.Builder
