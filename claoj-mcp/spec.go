@@ -84,6 +84,28 @@ func LoadCatalog(raw []byte) (*Catalog, error) {
 	return catalog, nil
 }
 
+// All returns every action in the catalogue, ordered by id.
+func (c *Catalog) All() []Action {
+	actions := make([]Action, 0, len(c.ids))
+	for _, id := range c.ids {
+		actions = append(actions, c.byID[id])
+	}
+	return actions
+}
+
+// SamePath returns the action of another method on the same path template, so a
+// delete can show what it is about to remove. Ids are checked in order, so the
+// answer is stable.
+func (c *Catalog) SamePath(method, pathTemplate string) (Action, bool) {
+	for _, id := range c.ids {
+		action := c.byID[id]
+		if action.Method == strings.ToUpper(method) && action.Path == pathTemplate {
+			return action, true
+		}
+	}
+	return Action{}, false
+}
+
 // Get returns one action. An unknown id is an error that points at find_actions.
 func (c *Catalog) Get(id string) (Action, error) {
 	if action, ok := c.byID[id]; ok {

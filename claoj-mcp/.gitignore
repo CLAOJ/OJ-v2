@@ -1,0 +1,10 @@
+# Binaries
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+claoj-mcp
+
+# Test binaries
+*.test
