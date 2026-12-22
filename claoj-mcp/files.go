@@ -51,7 +51,7 @@ func (s *Sandbox) Resolve(path string) (string, error) {
 	}
 	// A folder that holds a closed one is refused too: a manifest in it could name it.
 	for _, folder := range s.closed {
-		if closed, err := resolveSymlinksDeep(folder); err != nil || inside(closed, resolved) || inside(resolved, closed) {
+		if closed, err := resolveSymlinksDeep(folder); err != nil || holds(closed, resolved) || holds(resolved, closed) {
 			return "", fmt.Errorf("%s is or holds the folder of the saved sign-in, which the tools never open", path)
 		}
 	}
@@ -81,6 +81,28 @@ func inside(root, resolved string) bool {
 	root = filepath.Clean(root)
 	resolved = filepath.Clean(resolved)
 	return resolved == root || strings.HasPrefix(resolved, root+string(filepath.Separator))
+}
+
+// holds reports that path is folder or inside it, however the two are spelled:
+// Windows and macOS ignore the case of a name.
+func holds(folder, path string) bool {
+	if inside(strings.ToLower(folder), strings.ToLower(path)) {
+		return true
+	}
+	target, err := os.Stat(folder)
+	if err != nil {
+		return false
+	}
+	for {
+		if info, err := os.Stat(path); err == nil && os.SameFile(target, info) {
+			return true
+		}
+		parent := filepath.Dir(path)
+		if parent == path {
+			return false
+		}
+		path = parent
+	}
 }
 
 // resolveSymlinksDeep resolves the deepest existing part of path, so a file

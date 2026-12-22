@@ -401,6 +401,9 @@ func TestSignInFolderIsClosedToTools(t *testing.T) {
 		_, err = files.Resolve(path)
 		require.Error(t, err, path)
 	}
+	// Windows and macOS open the same folder under another spelling.
+	_, err = files.Resolve(".CLAOJ-MCP/x.json")
+	require.ErrorContains(t, err, "saved sign-in")
 	_, err = files.Resolve(".claoj-mcp-notes")
 	require.NoError(t, err)
 }
