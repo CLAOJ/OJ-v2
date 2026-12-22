@@ -6,6 +6,7 @@ import (
 	"strings"
 	"sync/atomic"
 
+	"github.com/CLAOJ/claoj/auth"
 	"github.com/CLAOJ/claoj/config"
 	"github.com/CLAOJ/claoj/ratelimit"
 	"github.com/redis/go-redis/v9"
@@ -54,6 +55,7 @@ func Init(db *gorm.DB, client *redis.Client) error {
 	if err != nil {
 		return err
 	}
+	auth.OAuthToken = apiUser
 	active.Store(&provider{Provider: library, storage: storage, issuer: issuer, limits: ratelimit.NewRedisRepository(client)})
 	return nil
 }

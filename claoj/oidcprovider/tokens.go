@@ -107,6 +107,11 @@ func (s *Storage) issue(ctx context.Context, req op.TokenRequest, withRefresh bo
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&grant, grantID).Error; err != nil {
 			return err
 		}
+		// The account can have been closed since the user clicked Allow.
+		if err := tx.Select("id").Where("id = ? AND is_active = ?", grant.UserID, true).
+			First(&models.AuthUser{}).Error; err != nil {
+			return err
+		}
 		if current != "" {
 			// Read again under the lock: the sign-in may have ended meanwhile.
 			var old models.OAuthToken

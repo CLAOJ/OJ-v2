@@ -60,7 +60,7 @@ func main() {
 
 	// Session, one-time-token and audit-log state live in Redis so every
 	// replica shares them and the MySQL schema stays Django-owned.
-	authHandlers.RefreshStore = tokenstore.NewRedisStore(cache.Client)
+	authHandlers.RefreshStore = oidcprovider.EndingStore(tokenstore.NewRedisStore(cache.Client), db.DB)
 	authHandlers.OneTimeTokens = tokenstore.NewRedisOneTime(cache.Client)
 	// A permanent full (the ban) must end every live session; the restriction
 	// package cannot import the session store, so main hands it the hook.

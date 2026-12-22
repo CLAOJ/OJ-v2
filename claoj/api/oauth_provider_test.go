@@ -13,14 +13,19 @@ import (
 	"testing"
 	"time"
 
+	authHandlers "github.com/CLAOJ/claoj/api/v2/auth"
+	"github.com/CLAOJ/claoj/auditlog"
 	"github.com/CLAOJ/claoj/auth"
+	"github.com/CLAOJ/claoj/auth/tokenstore"
 	"github.com/CLAOJ/claoj/config"
 	"github.com/CLAOJ/claoj/csrf"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/CLAOJ/claoj/oidcprovider"
+	"github.com/CLAOJ/claoj/restriction"
 	"github.com/alicebob/miniredis/v2"
 	"github.com/gin-gonic/gin"
+	"github.com/golang-jwt/jwt/v5"
 	"github.com/redis/go-redis/v9"
 	"github.com/stretchr/testify/require"
 	"github.com/zitadel/oidc/v3/pkg/client/rp"
@@ -60,6 +65,9 @@ func newOAuthSite(t *testing.T) *oauthSite {
 	sqlDB.SetMaxOpenConns(1)
 	t.Cleanup(func() { sqlDB.Close() })
 	require.NoError(t, database.AutoMigrate(&models.AuthUser{}, &models.Profile{}, &models.UserRestriction{},
+		&models.UserRestrictionBaseline{}, &models.Notification{}, &models.DjangoContentType{}, &models.AuthPermission{}, &models.AuthGroup{},
+		&models.AuthGroupPermission{}, &models.AuthUserGroup{}, &models.AuthUserPermission{}, &models.Organization{},
+		&models.WebAuthnCredential{}, &models.TotpDevice{}, &models.BackupCode{}, &models.Submission{}, &models.ProfileAvatar{}, &authHandlers.OAuthUserLink{},
 		&models.OAuthClient{}, &models.OAuthGrant{}, &models.OAuthToken{}, &models.OAuthKey{}))
 	db.DB = database
 	config.C.App.SecretKey = "oauth-test-secret"
@@ -76,7 +84,18 @@ func newOAuthSite(t *testing.T) *oauthSite {
 	require.NoError(t, oidcprovider.Init(database, redisClient))
 	t.Cleanup(oidcprovider.Stop)
 
-	s.user = models.AuthUser{Username: "alice", Email: "alice@example.com", IsActive: true}
+	oldRefresh, oldOneTime, oldFull, oldAudit := authHandlers.RefreshStore, authHandlers.OneTimeTokens, restriction.OnPermanentFull, auditlog.Default
+	t.Cleanup(func() {
+		authHandlers.RefreshStore, authHandlers.OneTimeTokens, restriction.OnPermanentFull, auditlog.Default = oldRefresh, oldOneTime, oldFull, oldAudit
+	})
+	auditlog.Default = auditlog.NewMemoryStore()
+	authHandlers.OneTimeTokens = tokenstore.NewMemoryOneTime()
+	authHandlers.RefreshStore = oidcprovider.EndingStore(tokenstore.NewMemoryStore(), database)
+	restriction.OnPermanentFull = func(id uint) { require.NoError(t, authHandlers.RefreshStore.RevokeAllForUser(id)) }
+
+	password, err := auth.HashPassword("old-Passw0rd")
+	require.NoError(t, err)
+	s.user = models.AuthUser{Username: "alice", Email: "alice@example.com", Password: password, IsActive: true, DateJoined: time.Now()}
 	require.NoError(t, database.Create(&s.user).Error)
 	key := oauthAPIKey
 	require.NoError(t, database.Create(&models.Profile{UserID: s.user.ID, ApiToken: &key}).Error)
@@ -441,4 +460,192 @@ func TestOAuthNoSiteURL(t *testing.T) {
 	require.Equal(t, http.StatusServiceUnavailable, status)
 	status, _, _ = s.get("/health")
 	require.Equal(t, http.StatusOK, status)
+}
+
+// api calls the API with an app's token.
+func (s *oauthSite) api(method, path, body, token string) (int, string) {
+	req, _ := http.NewRequest(method, s.URL+path, strings.NewReader(body))
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set(csrf.CSRFTokenHeader, "pair")
+	req.AddCookie(&http.Cookie{Name: csrf.CSRFTokenCookie, Value: "pair"})
+	status, _, out := s.do(req)
+	return status, out
+}
+
+func (s *oauthSite) admin() (id uint, session string) {
+	s.t.Helper()
+	admin := models.AuthUser{Username: "root", IsActive: true, IsStaff: true, IsSuperuser: true, DateJoined: time.Now()}
+	require.NoError(s.t, db.DB.Create(&admin).Error)
+	require.NoError(s.t, db.DB.Create(&models.Profile{UserID: admin.ID}).Error)
+	session, _, _, err := auth.GenerateTokens(admin.ID, "root", true, "", false)
+	require.NoError(s.t, err)
+	return admin.ID, session
+}
+
+func TestOAuthTokenOnTheAPI(t *testing.T) {
+	s := newOAuthSite(t)
+	access := s.mcpTokens()["access_token"].(string)
+	status, body := s.api(http.MethodGet, "/api/user/me", "", access)
+	require.Equal(t, http.StatusOK, status, body)
+	require.Contains(t, body, "alice")
+
+	code := s.allow(s.start("quiz", oauthQuizCB, "openid profile")).Get("code")
+	_, out := s.post("/api/oauth/token", url.Values{"grant_type": {"authorization_code"}, "code": {code},
+		"redirect_uri": {oauthQuizCB}, "code_verifier": {oauthVerifier}}, "quiz", "quiz-secret")
+	status, _ = s.api(http.MethodGet, "/api/user/me", "", out["access_token"].(string))
+	require.Equal(t, http.StatusForbidden, status)
+}
+
+// On every account route the token gives nothing: a refusal, or what a guest gets.
+func TestOAuthTokenRefusedRoutes(t *testing.T) {
+	s := newOAuthSite(t)
+	access := s.mcpTokens()["access_token"].(string)
+	refused := 0
+	for _, route := range NewRouter().Routes() {
+		listed := false
+		for _, prefix := range []string{"/api/auth/", "/api/oauth/requests", "/api/user/api-token", "/api/admin/impersonate"} {
+			listed = listed || strings.HasPrefix(route.Path, prefix)
+		}
+		if !listed {
+			continue
+		}
+		path := strings.NewReplacer(":provider", "google", ":id", "1", ":userId", "1").Replace(route.Path)
+		status, _ := s.api(route.Method, path, "{}", access)
+		if status == http.StatusForbidden {
+			refused++
+			continue
+		}
+		guest, _ := s.api(route.Method, path, "{}", "")
+		require.Equal(t, guest, status, "%s %s", route.Method, route.Path)
+		if route.Path == "/api/auth/refresh" {
+			continue // reads only its own cookie, and 401 is its answer without one
+		}
+		require.NotEqual(t, http.StatusUnauthorized, status, "%s %s asks for a session, so it must refuse the token", route.Method, route.Path)
+	}
+	require.Greater(t, refused, 20)
+}
+
+func TestOAuthAdminTokenCannotChangeEmailOrRights(t *testing.T) {
+	s := newOAuthSite(t)
+	var target models.Profile
+	require.NoError(t, db.DB.Where("user_id = ?", s.user.ID).First(&target).Error)
+	_, s.session = s.admin()
+	access := s.mcpTokens()["access_token"].(string)
+	path := "/api/admin/user/" + strconv.Itoa(int(target.ID))
+	for _, body := range []string{`{"email":"x@evil.example.com"}`, `{"is_staff":true}`, `{"is_superuser":true}`, `{"EMAIL":"x@evil.example.com"}`} {
+		status, _ := s.api(http.MethodPatch, path, body, access)
+		require.Equal(t, http.StatusForbidden, status, body)
+	}
+	status, out := s.api(http.MethodPatch, path, `{"notes":"hello"}`, access)
+	require.Equal(t, http.StatusOK, status, out)
+	var after models.AuthUser
+	require.NoError(t, db.DB.First(&after, s.user.ID).Error)
+	require.Equal(t, "alice@example.com", after.Email)
+	require.False(t, after.IsStaff || after.IsSuperuser)
+}
+
+func TestOAuthDeactivatedUserIsOutAtOnce(t *testing.T) {
+	s := newOAuthSite(t)
+	access := s.mcpTokens()["access_token"].(string)
+	require.NoError(t, db.DB.Model(&models.AuthUser{}).Where("id = ?", s.user.ID).Update("is_active", false).Error)
+	status, _ := s.api(http.MethodGet, "/api/user/me", "", access)
+	require.Equal(t, http.StatusUnauthorized, status)
+}
+
+func TestOAuthEveryWayAccessEnds(t *testing.T) {
+	for name, c := range map[string]struct {
+		end      func(s *oauthSite, adminSession string, profile string) (int, any)
+		keyWorks bool
+	}{
+		"password change": {func(s *oauthSite, _, _ string) (int, any) {
+			return result(s.browser(http.MethodPost, "/api/auth/password/change", `{"current_password":"old-Passw0rd","new_password":"new-Passw0rd9"}`))
+		}, true},
+		"password reset": {func(s *oauthSite, _, _ string) (int, any) {
+			require.NoError(s.t, authHandlers.OneTimeTokens.Issue(tokenstore.KindPasswordReset, "reset", s.user.ID, time.Hour))
+			return result(s.browser(http.MethodPost, "/api/auth/password/reset/confirm", `{"token":"reset","password":"new-Passw0rd9"}`))
+		}, true},
+		"sign out everywhere": {func(s *oauthSite, _, _ string) (int, any) {
+			return result(s.browser(http.MethodPost, "/api/auth/revoke-all-sessions", `{}`))
+		}, true},
+		"account deleted": {func(s *oauthSite, _, _ string) (int, any) {
+			return result(s.browser(http.MethodPost, "/api/auth/account/delete", `{"confirm":"alice","password":"old-Passw0rd"}`))
+		}, false},
+		"banned": {func(s *oauthSite, admin, profile string) (int, any) {
+			s.session = admin
+			return result(s.browser(http.MethodPost, "/api/admin/user/"+profile+"/restrictions", `{"kind":"full","reason":"cheating"}`))
+		}, false},
+		"admin sets a password": {func(s *oauthSite, admin, profile string) (int, any) {
+			s.session = admin
+			return result(s.browser(http.MethodPost, "/api/admin/user/"+profile+"/password", `{"password":"new-Passw0rd9"}`))
+		}, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := newOAuthSite(t)
+			tokens := s.mcpTokens()
+			access, session := tokens["access_token"].(string), oldSession(t, s.user)
+			_, admin := s.admin()
+			var profile models.Profile
+			require.NoError(t, db.DB.Where("user_id = ?", s.user.ID).First(&profile).Error)
+
+			// A session older than the change must not be able to come back in.
+			waiting := s.start(oidcprovider.BuiltinMCP, oauthMCPCB, "openid claoj:full offline_access")
+			status, out := c.end(s, admin, strconv.Itoa(int(profile.ID)))
+			require.Less(t, status, 300, out)
+
+			status, _ = s.api(http.MethodGet, "/api/user/me", "", access)
+			require.Equal(t, http.StatusUnauthorized, status)
+			status, _ = s.post("/api/oauth/token", url.Values{"grant_type": {"refresh_token"},
+				"refresh_token": {tokens["refresh_token"].(string)}, "client_id": {oidcprovider.BuiltinMCP}})
+			require.Equal(t, http.StatusBadRequest, status)
+
+			s.session = session
+			status, out = s.browser(http.MethodPost, "/api/oauth/requests/"+waiting, `{"allow":true}`)
+			require.GreaterOrEqual(t, status, 400, out)
+
+			status, _ = s.api(http.MethodGet, "/api/user/me", "", oauthAPIKey)
+			require.Equal(t, c.keyWorks, status == http.StatusOK, "API key: %d", status)
+		})
+	}
+}
+
+// oldSession is a session token made a minute ago that still works.
+func oldSession(t *testing.T, user models.AuthUser) string {
+	t.Helper()
+	token, err := jwt.NewWithClaims(jwt.SigningMethodHS256, &auth.Claims{
+		UserID: user.ID, Username: user.Username, RegisteredClaims: jwt.RegisteredClaims{Subject: "access",
+			IssuedAt: jwt.NewNumericDate(time.Now().Add(-time.Minute)), ExpiresAt: jwt.NewNumericDate(time.Now().Add(10 * time.Minute))},
+	}).SignedString([]byte(config.C.App.JwtSecretKey))
+	require.NoError(t, err)
+	return token
+}
+
+func result(status int, out map[string]any) (int, any) { return status, out }
+
+// A session opened after the change may allow apps again.
+func TestOAuthNewSessionAfterSignOutEverywhere(t *testing.T) {
+	s := newOAuthSite(t)
+	require.NoError(t, authHandlers.RefreshStore.RevokeAllForUser(s.user.ID))
+	var err error
+	s.session, _, _, err = auth.GenerateTokens(s.user.ID, "alice", false, "", false)
+	require.NoError(t, err)
+	s.mcpTokens()
+}
+
+func TestOAuthDeactivatedUserCannotSignInElsewhere(t *testing.T) {
+	s := newOAuthSite(t)
+	deactivate := func(active bool) {
+		require.NoError(t, db.DB.Model(&models.AuthUser{}).Where("id = ?", s.user.ID).Update("is_active", active).Error)
+	}
+	code := s.allow(s.start("quiz", oauthQuizCB, "openid")).Get("code")
+	id := s.start("quiz", oauthQuizCB, "openid")
+	deactivate(false)
+	status, out := s.post("/api/oauth/token", url.Values{"grant_type": {"authorization_code"}, "code": {code},
+		"redirect_uri": {oauthQuizCB}, "code_verifier": {oauthVerifier}}, "quiz", "quiz-secret")
+	require.Equal(t, http.StatusBadRequest, status, out)
+	require.NotContains(t, out, "id_token")
+
+	// The session's own token still lives for some minutes.
+	status, _ = s.browser(http.MethodPost, "/api/oauth/requests/"+id, `{"allow":true}`)
+	require.Equal(t, http.StatusUnauthorized, status)
 }

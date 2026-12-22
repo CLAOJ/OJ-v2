@@ -305,6 +305,12 @@ func AdminUserUpdate(c *gin.Context) {
 		return
 	}
 
+	// An app's token must not become a way into another account.
+	if c.GetBool("via_oauth") && (input.Email != nil || input.IsStaff != nil || input.IsSuperuser != nil) {
+		c.JSON(http.StatusForbidden, apiUserError("changing an e-mail or rights needs you to sign in on the site"))
+		return
+	}
+
 	if input.UsernameDisplayOverride == nil {
 		input.UsernameDisplayOverride = input.DisplayName
 	}

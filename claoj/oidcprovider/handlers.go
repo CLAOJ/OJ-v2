@@ -177,6 +177,17 @@ func AnswerRequest(c *gin.Context) {
 		requestGone(c, err)
 		return
 	}
+	// Checked after the grant exists, so ending all sessions at this moment
+	// either removes the grant or is seen here.
+	ended, err := p.storage.endedAfter(ctx, req.UserID, c.GetInt64("session_start"))
+	if ended || err != nil {
+		if deleted := DeleteGrants(p.storage.db, "id = ?", req.GrantID); deleted != nil || err != nil {
+			requestGone(c, errors.Join(err, deleted))
+			return
+		}
+		c.JSON(http.StatusForbidden, gin.H{"error": "sign in again, then allow the app"})
+		return
+	}
 	back, err := op.BuildAuthResponseCallbackURL(withApproved(ctx, req), req, p.Provider)
 	if err != nil {
 		requestGone(c, err)

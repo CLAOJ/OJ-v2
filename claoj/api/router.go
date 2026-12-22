@@ -577,8 +577,8 @@ func NewRouter() *gin.Engine {
 			protected.GET("/auth/oauth/links", authHandlers.OAuthLinksList)
 			protected.DELETE("/auth/oauth/links/:provider", authHandlers.OAuthUnlink)
 			// The Allow page of "Sign in with CLAOJ".
-			protected.GET("/oauth/requests/:id", oidcprovider.GetRequest)
-			protected.POST("/oauth/requests/:id", oidcprovider.AnswerRequest)
+			protected.GET("/oauth/requests/:id", auth.ActiveUserRequiredMiddleware(), oidcprovider.GetRequest)
+			protected.POST("/oauth/requests/:id", auth.ActiveUserRequiredMiddleware(), oidcprovider.AnswerRequest)
 			// Self-service email change (settings Account tab): start mails a
 			// one-time link, confirm redeems it for the logged-in account.
 			protected.POST("/auth/email/change", v2.EmailChangeStart)

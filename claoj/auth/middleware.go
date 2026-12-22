@@ -48,6 +48,13 @@ func isJWTFormat(token string) bool {
 	return len(parts) == 3 && len(parts[0]) > 0 && len(parts[1]) > 0 && len(parts[2]) > 0
 }
 
+// setSessionStart keeps when the session token was made, in Unix seconds.
+func setSessionStart(c *gin.Context, claims *Claims) {
+	if claims.IssuedAt != nil {
+		c.Set("session_start", claims.IssuedAt.Unix())
+	}
+}
+
 // requestToken reads the access token from the httpOnly cookie, falling back to
 // the Authorization header ("Bearer <token>" or a bare API token).
 func requestToken(c *gin.Context) string {
@@ -82,7 +89,16 @@ func RequiredMiddleware() gin.HandlerFunc {
 			c.Set("is_admin", claims.IsAdmin)
 			c.Set("impersonator_id", claims.ImpersonatorID)
 			c.Set("family_id", claims.FamilyID)
+			setSessionStart(c, claims)
 			touchLastAccess(claims.UserID)
+			c.Next()
+			return
+		}
+
+		if isOAuthFormat(tokenString) {
+			if !useOAuthToken(c, tokenString) {
+				c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "invalid or expired token"})
+			}
 			c.Next()
 			return
 		}
@@ -151,8 +167,11 @@ func OptionalMiddleware() gin.HandlerFunc {
 					c.Set("is_admin", claims.IsAdmin)
 					c.Set("impersonator_id", claims.ImpersonatorID)
 					c.Set("family_id", claims.FamilyID)
+					setSessionStart(c, claims)
 					touchLastAccess(claims.UserID)
 				}
+			} else if isOAuthFormat(tokenString) {
+				useOAuthToken(c, tokenString)
 			} else if len(tokenString) == 64 && isHexString(tokenString) {
 				// Try API token
 				if authUser, ok := apiTokenUser(tokenString); ok {
