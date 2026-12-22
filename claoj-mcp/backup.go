@@ -57,7 +57,7 @@ func (app *App) backup(ctx context.Context, p ProblemInfo) (folder string, err e
 	if _, err := app.Client.Download(ctx, problemPath(p.Code)+"/data/download", archive); err != nil {
 		return "", fmt.Errorf("the test archive of %s could not be downloaded: %w", p.Code, err)
 	}
-	defer os.Remove(archive)
+	defer os.Remove(archive) // covers the failure paths; the rename needs it gone first
 
 	groups, err := groupRows(p.Rows)
 	if err != nil {
@@ -77,6 +77,13 @@ func (app *App) backup(ctx context.Context, p ProblemInfo) (folder string, err e
 	// anything on the site changes.
 	if _, err := LoadPackage(app.Files, relPath(app.Files.root, temp)); err != nil {
 		return "", fmt.Errorf("the backup of %s is not usable: %w", p.Code, rowHint(err.Error(), groups))
+	}
+
+	// The archive is a temporary file inside the backup folder: it is removed
+	// before the folder is renamed, because a removed path no longer names the
+	// file once the folder has a new one. Failing to remove it fails the backup.
+	if err := os.Remove(archive); err != nil {
+		return "", fmt.Errorf("the backup of %s could not be finished: the archive at %s stayed behind: %w", p.Code, filepath.Base(archive), err)
 	}
 
 	final, err := backupName(root, p.Code)
@@ -287,7 +294,9 @@ func newestBackup(files *Sandbox, code string) (string, bool) {
 	}
 	names := make([]string, 0, len(entries))
 	for _, entry := range entries {
-		if entry.IsDir() {
+		// A name starting with a dot is a temporary folder of a run that did not
+		// finish, so it is not a backup even when it holds a tests.json.
+		if entry.IsDir() && !strings.HasPrefix(entry.Name(), ".") {
 			names = append(names, entry.Name())
 		}
 	}

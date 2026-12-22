@@ -90,14 +90,24 @@ func rowsToManifest(rows []Row) (Manifest, error) {
 }
 
 // groupRows does the same as rowsToManifest and keeps where every case came from.
+// A loose C is a subtask of its own with its own points, and it does not join
+// the batch a later S row opens, exactly as admin.judgeCases reads rows.
 func groupRows(rows []Row) (grouping, error) {
 	var result grouping
-	open := -1 // the subtask being filled, or -1
+	open, opened, inBatch := -1, 0, false // the batch of the rows between S and E
 
-	subtask := func(points int, pretest bool) int {
-		result.Manifest.Subtasks = append(result.Manifest.Subtasks, Subtask{Points: points, Pretest: pretest})
+	start := func(row Row, position int) int {
+		index := len(result.Manifest.Subtasks)
+		result.Manifest.Subtasks = append(result.Manifest.Subtasks, Subtask{Points: rowPoints(row), Pretest: row.IsPretest})
 		result.Sources = append(result.Sources, nil)
-		return len(result.Manifest.Subtasks) - 1
+		if row.Points == nil || *row.Points <= 0 {
+			result.Notes = append(result.Notes, noPoints(position))
+		}
+		return index
+	}
+	addCase := func(index int, row Row, position int) {
+		result.Manifest.Subtasks[index].Cases = append(result.Manifest.Subtasks[index].Cases, Case{In: row.InputFile, Out: row.OutputFile})
+		result.Sources[index] = append(result.Sources[index], source{Row: position, Input: row.InputFile, Output: row.OutputFile})
 	}
 	empty := func(row int) error {
 		return fmt.Errorf("row %d closes a batch that has no cases", row)
@@ -107,30 +117,25 @@ func groupRows(rows []Row) (grouping, error) {
 		position := i + 1
 		switch row.Type {
 		case "S":
-			if open >= 0 && len(result.Manifest.Subtasks[open].Cases) == 0 {
+			if inBatch && len(result.Manifest.Subtasks[open].Cases) == 0 {
 				return grouping{}, empty(position)
 			}
-			open = subtask(rowPoints(row), row.IsPretest)
-			if row.Points == nil || *row.Points <= 0 {
-				result.Notes = append(result.Notes, noPoints(position))
-			}
+			inBatch, open, opened = true, start(row, position), position
 		case "C":
-			if open < 0 {
-				open = subtask(rowPoints(row), row.IsPretest)
-				if row.Points == nil || *row.Points <= 0 {
-					result.Notes = append(result.Notes, noPoints(position))
-				}
+			if inBatch {
+				addCase(open, row, position)
+				break
 			}
-			result.Manifest.Subtasks[open].Cases = append(result.Manifest.Subtasks[open].Cases, Case{In: row.InputFile, Out: row.OutputFile})
-			result.Sources[open] = append(result.Sources[open], source{Row: position, Input: row.InputFile, Output: row.OutputFile})
+			index := start(row, position)
+			addCase(index, row, position)
 		case "E":
-			if open < 0 {
+			if !inBatch {
 				return grouping{}, fmt.Errorf("row %d ends a batch that was never started", position)
 			}
 			if len(result.Manifest.Subtasks[open].Cases) == 0 {
 				return grouping{}, empty(position)
 			}
-			open = -1
+			inBatch = false
 		default:
 			return grouping{}, fmt.Errorf("row %d has unknown type %q", position, row.Type)
 		}
@@ -138,8 +143,8 @@ func groupRows(rows []Row) (grouping, error) {
 			result.Notes = append(result.Notes, fmt.Sprintf("  row %d depends on batch %s: a replace drops it, and a restored backup does not bring it back", position, dependencies))
 		}
 	}
-	if open >= 0 && len(result.Manifest.Subtasks[open].Cases) == 0 {
-		return grouping{}, empty(open + 1)
+	if inBatch && len(result.Manifest.Subtasks[open].Cases) == 0 {
+		return grouping{}, empty(opened)
 	}
 	return result, nil
 }
@@ -176,6 +181,7 @@ type uploadPlan struct {
 	mode        string
 	fingerprint string
 	note        string // a state the preview has to say
+	existing    string // a finished backup that is already there for this problem
 }
 
 // uploadTests previews an upload, or runs it with a confirmation code.
@@ -235,7 +241,7 @@ func (app *App) uploadPlan(ctx context.Context, in uploadInput) (*uploadPlan, er
 	if err != nil {
 		return nil, fmt.Errorf("the tests %s has now: %w", code, err)
 	}
-	note, err := app.checkSite(ctx, info)
+	site, err := app.checkSite(ctx, info)
 	if err != nil {
 		return nil, err
 	}
@@ -246,7 +252,8 @@ func (app *App) uploadPlan(ctx context.Context, in uploadInput) (*uploadPlan, er
 		folder:      folder,
 		mode:        mode,
 		fingerprint: fingerprint(code, folder, mode, pkg.Hash, info.Rows),
-		note:        note,
+		note:        site.note,
+		existing:    site.backup,
 	}, nil
 }
 
@@ -293,51 +300,77 @@ func (app *App) problemInfo(ctx context.Context, code string) (ProblemInfo, erro
 		return ProblemInfo{}, fmt.Errorf("loading problem %s: %w", code, err)
 	}
 	var profile struct {
-		IsPublic          bool    `json:"is_public"`
-		IsManuallyManaged bool    `json:"is_manually_managed"`
+		IsPublic          *bool   `json:"is_public"`
+		IsManuallyManaged *bool   `json:"is_manually_managed"`
 		TimeLimit         float64 `json:"time_limit"`
 	}
 	if err := json.Unmarshal(resp.Body, &profile); err != nil {
 		return ProblemInfo{}, fmt.Errorf("loading problem %s: the answer is not readable: %w", code, err)
 	}
-	info.IsPublic, info.ManuallyManaged, info.TimeLimit = profile.IsPublic, profile.IsManuallyManaged, profile.TimeLimit
+	// Both flags decide whether an upload is safe, so a missing one is refused
+	// instead of read as false.
+	var missing []string
+	if profile.IsPublic == nil {
+		missing = append(missing, "is_public")
+	}
+	if profile.IsManuallyManaged == nil {
+		missing = append(missing, "is_manually_managed")
+	}
+	if len(missing) > 0 {
+		return ProblemInfo{}, fmt.Errorf("loading problem %s: the answer had no %s, so a safe upload cannot be told apart from a risky one; upload nothing until the site says", code, strings.Join(missing, " and "))
+	}
+	info.IsPublic, info.ManuallyManaged, info.TimeLimit = *profile.IsPublic, *profile.IsManuallyManaged, profile.TimeLimit
 
 	data, err := app.Client.JSON(ctx, http.MethodGet, path+"/data", nil, nil)
 	if err != nil {
 		return ProblemInfo{}, fmt.Errorf("loading the tests of %s: %w", code, err)
 	}
 	var payload struct {
-		TestCases []Row `json:"test_cases"`
+		TestCases *[]Row `json:"test_cases"`
 	}
 	if err := json.Unmarshal(data.Body, &payload); err != nil {
 		return ProblemInfo{}, fmt.Errorf("loading the tests of %s: the answer is not readable: %w", code, err)
 	}
-	info.Rows = payload.TestCases
+	if payload.TestCases == nil {
+		return ProblemInfo{}, fmt.Errorf("loading the tests of %s: the answer had no test_cases, so it cannot be said what is there", code)
+	}
+	info.Rows = *payload.TestCases
 	return info, nil
 }
 
-// checkSite refuses what an upload may not touch and returns the note a preview
-// has to make. Deleting every row leaves the old archive on the server, so rows
-// with an archive behind them are refused, unless a finished backup of exactly
-// this problem is already there: that state means a replace failed.
-func (app *App) checkSite(ctx context.Context, info ProblemInfo) (string, error) {
+// siteState is what the check of the site found: the note a preview has to make,
+// and a finished backup that is already there for this problem.
+type siteState struct {
+	note   string
+	backup string
+}
+
+// checkSite refuses what an upload may not touch and returns what a preview has
+// to make. Deleting every row leaves the old archive on the server, so rows with
+// an archive behind them are refused, unless a finished backup of exactly this
+// problem is already there: that state means a replace failed, and the backup
+// that is there is the one to name.
+func (app *App) checkSite(ctx context.Context, info ProblemInfo) (siteState, error) {
 	if info.ManuallyManaged {
-		return "", fmt.Errorf("%s is marked is_manually_managed: its tests were set up by hand, so a preview and a backup would be incomplete; set them on the site", info.Code)
+		return siteState{}, fmt.Errorf("%s is marked is_manually_managed: its tests were set up by hand, so a preview and a backup would be incomplete; set them on the site", info.Code)
 	}
 	if len(info.Rows) > 0 {
-		return "", nil
+		return siteState{}, nil
 	}
 	hasArchive, err := app.hasArchive(ctx, info.Code)
 	if err != nil {
-		return "", err
+		return siteState{}, err
 	}
 	if !hasArchive {
-		return "", nil // a new problem: nothing is there to lose
+		return siteState{}, nil // a new problem: nothing is there to lose
 	}
 	if backup, ok := newestBackup(app.Files, info.Code); ok {
-		return fmt.Sprintf("CLAOJ has no test rows but still has the old test archive, and a finished backup of %s is already at %s. That is the state a failed replace leaves, so nothing new is backed up.", info.Code, backup), nil
+		return siteState{
+			backup: backup,
+			note:   fmt.Sprintf("CLAOJ has no test rows but still has the old test archive, and a finished backup of %s is already at %s. That is the state a failed replace leaves, so nothing new is backed up.", info.Code, backup),
+		}, nil
 	}
-	return "", fmt.Errorf("%s has no test rows, but CLAOJ still has a test archive: its tests were set up by hand, or a replace failed and left the archive behind. Nothing is deleted before that is settled", info.Code)
+	return siteState{}, fmt.Errorf("%s has no test rows, but CLAOJ still has a test archive: its tests were set up by hand, or a replace failed and left the archive behind. Nothing is deleted before that is settled", info.Code)
 }
 
 // hasArchive reports whether CLAOJ has a test archive for a problem. It
@@ -358,7 +391,9 @@ func (app *App) hasArchive(ctx context.Context, code string) (bool, error) {
 	return true, nil
 }
 
-// preview shows what is on the site and what the upload would put there.
+// preview shows what is on the site and what the upload would put there. The
+// short lines come first: a warning, the notes and both totals. Everything the
+// caller has to act on stays inside the cap even when the lists are cut.
 func (p *uploadPlan) preview() string {
 	var answer strings.Builder
 	if p.info.IsPublic {
@@ -372,6 +407,13 @@ func (p *uploadPlan) preview() string {
 	if p.note != "" {
 		answer.WriteString(p.note + "\n")
 	}
+	for _, note := range p.old.Notes {
+		answer.WriteString(note + "\n")
+	}
+	oldSubtasks, oldCases, oldPoints := sumManifest(p.old.Manifest.Subtasks)
+	fmt.Fprintf(&answer, "\nOld tests: %s, %s, %d points.\n", subtasksWord(oldSubtasks), casesWord(oldCases), oldPoints)
+	newSubtasks, newCases, newPoints := sumPackage(p.pkg.Subtasks)
+	fmt.Fprintf(&answer, "New tests: %s, %s, %d points.\n", subtasksWord(newSubtasks), casesWord(newCases), newPoints)
 
 	answer.WriteString("\nOld tests, as CLAOJ has them now:\n")
 	if len(p.old.Manifest.Subtasks) == 0 {
@@ -379,9 +421,6 @@ func (p *uploadPlan) preview() string {
 	}
 	for i, subtask := range p.old.Manifest.Subtasks {
 		answer.WriteString(subtaskLine(i+1, subtask.Points, subtask.Pretest, len(subtask.Cases)) + "\n")
-	}
-	for _, note := range p.old.Notes {
-		answer.WriteString(note + "\n")
 	}
 
 	answer.WriteString("\nNew tests, from " + p.folder + ":\n")
@@ -397,6 +436,32 @@ func (p *uploadPlan) preview() string {
 		answer.WriteString("  Replace deletes every row above first, and a backup is written before that.\n")
 	}
 	return answer.String()
+}
+
+// subtasksWord is the count of subtasks as a preview says it.
+func subtasksWord(n int) string {
+	if n == 1 {
+		return "1 subtask"
+	}
+	return fmt.Sprintf("%d subtasks", n)
+}
+
+// sumManifest totals what a manifest holds: subtasks, cases and points.
+func sumManifest(subtasks []Subtask) (count, cases, points int) {
+	for _, subtask := range subtasks {
+		cases += len(subtask.Cases)
+		points += subtask.Points
+	}
+	return len(subtasks), cases, points
+}
+
+// sumPackage totals what a package holds, the same way.
+func sumPackage(subtasks []Packed) (count, cases, points int) {
+	for _, packed := range subtasks {
+		cases += packed.Cases
+		points += packed.Points
+	}
+	return len(subtasks), cases, points
 }
 
 // subtaskLine is one short line describing one subtask.
@@ -441,10 +506,15 @@ type uploadState struct {
 	deleted    string // "", "yes", "no" or "unclear"
 	uploaded   []int
 	unclear    []int
+	saved      []int // saved on the site, but the judges did not get them
+	checking   bool  // the final read-back is what failed
 }
 
 // runUpload backs up, deletes and uploads, then reads the result back.
 func (app *App) runUpload(ctx context.Context, plan *uploadPlan, state *uploadState) (string, error) {
+	// The backup that is already there is named in every report, whether a new
+	// one is made or not.
+	state.backup = plan.existing
 	if plan.mode == uploadModeReplace {
 		// A problem with no rows has nothing to back up: the state a failed
 		// replace leaves keeps the backup that is already there.
@@ -469,7 +539,10 @@ func (app *App) runUpload(ctx context.Context, plan *uploadPlan, state *uploadSt
 	for i, packed := range plan.pkg.Subtasks {
 		number := i + 1
 		if err := app.sendSubtask(ctx, plan.info.Code, number, packed); err != nil {
-			if mayHaveApplied(err) {
+			var notSynced *notSyncedError
+			if errors.As(err, &notSynced) {
+				state.saved = append(state.saved, number)
+			} else if mayHaveApplied(err) {
 				state.unclear = append(state.unclear, number)
 			}
 			return "", fmt.Errorf("subtask %d did not go through: %w", number, err)
@@ -477,6 +550,7 @@ func (app *App) runUpload(ctx context.Context, plan *uploadPlan, state *uploadSt
 		state.uploaded = append(state.uploaded, number)
 	}
 
+	state.checking = true
 	if err := app.compareAfterUpload(ctx, plan); err != nil {
 		return "", err
 	}
@@ -542,7 +616,8 @@ func splitBytes(data []byte, size int64) [][]byte {
 }
 
 // syncError checks one batch answer: judge_synced must be exactly true, and the
-// server's message is kept when it is not.
+// server's message is kept when it is not. A failure of this kind means the
+// subtask was saved but did not reach the judges, so it is a notSyncedError.
 func syncError(number int, body []byte) error {
 	var answer struct {
 		JudgeSynced    *bool  `json:"judge_synced"`
@@ -560,10 +635,17 @@ func syncError(number int, body []byte) error {
 		reason = "the answer did not say"
 	}
 	if answer.JudgeSynced == nil {
-		return fmt.Errorf("subtask %d is saved, but the answer had no judge_synced: true; judge_sync_error: %s", number, reason)
+		return &notSyncedError{message: fmt.Sprintf("subtask %d is saved, but the answer had no judge_synced: true; judge_sync_error: %s", number, reason)}
 	}
-	return fmt.Errorf("subtask %d is saved, but the judges did not get the tests; judge_sync_error: %s", number, reason)
+	return &notSyncedError{message: fmt.Sprintf("subtask %d is saved, but the judges did not get the tests; judge_sync_error: %s", number, reason)}
 }
+
+// notSyncedError is a batch answer that saved the subtask on the site but did not
+// send it to the judges. The tests are there, so it is reported differently from
+// a subtask that never went up.
+type notSyncedError struct{ message string }
+
+func (e *notSyncedError) Error() string { return e.message }
 
 // compareAfterUpload reads the site back and compares it with what the upload
 // asked for.
@@ -610,8 +692,14 @@ func (s *uploadState) stopped(cause error) error {
 		answer.WriteString("  Old tests: not deleted.\n")
 	}
 	fmt.Fprintf(&answer, "  Subtasks uploaded: %s.\n", listNumbers(s.uploaded))
+	if len(s.saved) > 0 {
+		fmt.Fprintf(&answer, "  Subtask %s is saved on the site but was not sent to the judges.\n", listNumbers(s.saved))
+	}
 	if len(s.unclear) > 0 {
 		fmt.Fprintf(&answer, "  Subtask %s may have gone through: check the tests on the site before uploading again.\n", listNumbers(s.unclear))
+	}
+	if s.checking {
+		fmt.Fprintf(&answer, "  Every subtask was accepted; only the final check failed.\n")
 	}
 	if s.backup != "" {
 		fmt.Fprintf(&answer, "  Backup: %s\n", s.backup)

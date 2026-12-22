@@ -49,6 +49,12 @@ type problemSite struct {
 	timeLimit       float64
 	archive         []byte // nil means CLAOJ has no archive, which answers 404
 
+	// profileJSON answers the problem read with exactly this body, so a test can
+	// take a field away the way a changed API would.
+	profileJSON string
+	// omitTestCases answers the data read without the test_cases field.
+	omitTestCases bool
+
 	// answer returns the status and JSON body of one batch upload. A nil answer
 	// is the normal one: 200 with judge_synced true.
 	answer func(number int, fields map[string]string) (int, string)
@@ -84,6 +90,33 @@ func oldFiles() map[string]string {
 
 // oldArchive is the archive CLAOJ serves for oldRows.
 func oldArchive() []byte { return archiveOf(oldFiles()) }
+
+// looseRows is an older problem's layout: six cases with no S or E rows at all,
+// each with its own points and one of them a pretest.
+func looseRows() []Row {
+	return []Row{
+		{ID: 1, Order: 1, Type: "C", Points: ptrInt(10), InputFile: "1.in", OutputFile: "1.out"},
+		{ID: 2, Order: 2, Type: "C", Points: ptrInt(20), InputFile: "2.in", OutputFile: "2.out"},
+		{ID: 3, Order: 3, Type: "C", Points: ptrInt(5), IsPretest: true, InputFile: "3.in", OutputFile: "3.out"},
+		{ID: 4, Order: 4, Type: "C", Points: ptrInt(70), InputFile: "4.in", OutputFile: "4.out"},
+		{ID: 5, Order: 5, Type: "C", InputFile: "5.in", OutputFile: "5.out"},
+		{ID: 6, Order: 6, Type: "C", Points: ptrInt(3), InputFile: "6.in", OutputFile: "6.out"},
+	}
+}
+
+// looseFiles is the archive of looseRows: one entry per file name a row uses.
+func looseFiles() map[string]string {
+	return map[string]string{
+		"1.in": "1\n", "1.out": "one\n",
+		"2.in": "2\n", "2.out": "two\n",
+		"3.in": "3\n", "3.out": "three\n",
+		"4.in": "4\n", "4.out": "four\n",
+		"5.in": "5\n", "5.out": "five\n",
+		"6.in": "6\n", "6.out": "six\n",
+	}
+}
+
+func looseArchive() []byte { return archiveOf(looseFiles()) }
 
 // withFileContents stores the archive's contents as the files the rows name, so a
 // snapshot can be taken before any upload.
@@ -126,8 +159,16 @@ func (s *problemSite) handler() http.HandlerFunc {
 
 		switch {
 		case req.Method == http.MethodGet && rest == "":
+			if s.profileJSON != "" {
+				respond(w, http.StatusOK, "application/json", s.profileJSON)
+				return
+			}
 			writeJSON(w, s.profile())
 		case req.Method == http.MethodGet && rest == "/data":
+			if s.omitTestCases {
+				respond(w, http.StatusOK, "application/json", `{"problem":"A","has_data":true,"test_case_count":0}`)
+				return
+			}
 			writeJSON(w, s.data())
 		case req.Method == http.MethodGet && rest == "/data/download":
 			s.mu.Lock()
@@ -159,10 +200,19 @@ func (s *problemSite) handler() http.HandlerFunc {
 	}
 }
 
+// profile answers GET /api/admin/problem/{code} with the shape ProblemProfile in
+// claoj/service/problem sends: flat snake case, and every field a problem may not
+// have is present as null.
 func (s *problemSite) profile() map[string]any {
 	return map[string]any{
-		"id": 7, "code": "A", "name": "a problem", "time_limit": s.timeLimit,
-		"is_public": s.isPublic, "is_manually_managed": s.manuallyManaged,
+		"id": 7, "code": "A", "name": "a problem", "source": "", "description": "", "pdf_url": "",
+		"group_id": 1, "group_name": "Luyện tập", "time_limit": s.timeLimit, "memory_limit": 256,
+		"short_circuit": true, "points": 100, "partial": true,
+		"is_public": s.isPublic, "is_manually_managed": s.manuallyManaged, "date": nil,
+		"license_id": nil, "og_image": "", "summary": "", "user_count": 3, "ac_rate": 0.5,
+		"is_full_markup": true, "submission_source_visibility_mode": "admin",
+		"testcase_visibility_mode": "public", "is_organization_private": false, "suggester_id": nil,
+		"author_ids": []uint{}, "curator_ids": []uint{}, "tester_ids": []uint{}, "type_ids": []uint{},
 	}
 }
 
@@ -488,6 +538,70 @@ func TestRowsToManifest(t *testing.T) {
 		assert.Empty(t, manifest.Subtasks)
 	})
 
+	t.Run("loose cases stay apart, each with its own points", func(t *testing.T) {
+		manifest, err := rowsToManifest([]Row{
+			{Order: 1, Type: "C", Points: points(10), InputFile: "1.in", OutputFile: "1.out"},
+			{Order: 2, Type: "C", Points: points(20), IsPretest: true, InputFile: "2.in", OutputFile: "2.out"},
+			{Order: 3, Type: "C", Points: points(70), InputFile: "3.in", OutputFile: "3.out"},
+		})
+		require.NoError(t, err)
+		require.Len(t, manifest.Subtasks, 3, "every loose case is a subtask of its own")
+		assert.Equal(t, []int{10, 20, 70}, []int{manifest.Subtasks[0].Points, manifest.Subtasks[1].Points, manifest.Subtasks[2].Points})
+		assert.Equal(t, []bool{false, true, false}, []bool{manifest.Subtasks[0].Pretest, manifest.Subtasks[1].Pretest, manifest.Subtasks[2].Pretest})
+		for _, subtask := range manifest.Subtasks {
+			assert.Len(t, subtask.Cases, 1)
+		}
+	})
+
+	t.Run("loose cases before, between and after batches", func(t *testing.T) {
+		manifest, err := rowsToManifest([]Row{
+			{Order: 1, Type: "C", Points: points(5), InputFile: "1.in", OutputFile: "1.out"},
+			{Order: 2, Type: "S", Points: points(10)},
+			{Order: 3, Type: "C", InputFile: "2.in", OutputFile: "2.out"},
+			{Order: 4, Type: "C", InputFile: "3.in", OutputFile: "3.out"},
+			{Order: 5, Type: "E"},
+			{Order: 6, Type: "C", Points: points(7), InputFile: "4.in", OutputFile: "4.out"},
+			{Order: 7, Type: "S", Points: points(3)},
+			{Order: 8, Type: "C", InputFile: "5.in", OutputFile: "5.out"},
+			{Order: 9, Type: "E"},
+			{Order: 10, Type: "C", Points: points(2), InputFile: "6.in", OutputFile: "6.out"},
+		})
+		require.NoError(t, err)
+		require.Len(t, manifest.Subtasks, 5)
+		assert.Equal(t, []int{5, 10, 7, 3, 2}, []int{manifest.Subtasks[0].Points, manifest.Subtasks[1].Points,
+			manifest.Subtasks[2].Points, manifest.Subtasks[3].Points, manifest.Subtasks[4].Points})
+		assert.Len(t, manifest.Subtasks[1].Cases, 2, "the cases of a batch share it")
+		assert.Len(t, manifest.Subtasks[3].Cases, 1)
+	})
+
+	for _, testCase := range []struct {
+		name string
+		rows []Row
+		want string
+	}{
+		{
+			name: "a case then E is an error, as on the server",
+			rows: []Row{{Order: 1, Type: "C", Points: points(5), InputFile: "1.in", OutputFile: "1.out"}, {Order: 2, Type: "E"}},
+			want: "row 2 ends a batch that was never started",
+		},
+		{
+			name: "a trailing empty batch names the row that opened it",
+			rows: []Row{
+				{Order: 1, Type: "S", Points: points(10)},
+				{Order: 2, Type: "C", InputFile: "1.in", OutputFile: "1.out"},
+				{Order: 3, Type: "E"},
+				{Order: 4, Type: "S", Points: points(5)},
+			},
+			want: "row 4 closes a batch that has no cases",
+		},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			_, err := rowsToManifest(testCase.rows)
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), testCase.want)
+		})
+	}
+
 	for _, rows := range [][]Row{
 		{{Order: 1, Type: "X", InputFile: "1.in", OutputFile: "1.out"}},
 		{{Order: 1, Type: "S", Points: points(3)}},
@@ -508,6 +622,16 @@ func TestRowsToManifestKeepsWhereEveryCaseCameFrom(t *testing.T) {
 	assert.Equal(t, []source{{Row: 2, Input: "1.in", Output: "1.out"}, {Row: 3, Input: "2.in", Output: "2.out"}}, groups.Sources[0])
 	assert.Equal(t, []source{{Row: 6, Input: "3.in", Output: "3.out"}}, groups.Sources[1])
 	assert.Equal(t, []source{{Row: 8, Input: "4.in", Output: "4.out"}}, groups.Sources[2])
+}
+
+func TestRowsToManifestKeepsWhereEveryLooseCaseCameFrom(t *testing.T) {
+	groups, err := groupRows(looseRows())
+	require.NoError(t, err)
+	require.Len(t, groups.Sources, 6, "every loose case keeps its own row")
+	for i, cases := range groups.Sources {
+		require.Len(t, cases, 1, "subtask %d", i+1)
+		assert.Equal(t, looseRows()[i].Order, cases[0].Row)
+	}
 }
 
 func TestUploadPreview(t *testing.T) {
@@ -539,6 +663,14 @@ func TestUploadPreview(t *testing.T) {
 	assert.Contains(t, preview, "scored on partial tests")
 	assert.Contains(t, preview, "1 file had CRLF line endings")
 	assert.Contains(t, preview, "Time limit 1.5")
+
+	// The totals come before the lists, so a long list or a cut cannot take them.
+	assert.Contains(t, preview, "Old tests: 3 subtasks, 4 cases, 16 points")
+	assert.Contains(t, preview, "New tests: 2 subtasks, 3 cases, 100 points")
+	assert.Less(t, strings.Index(preview, "Old tests: 3 subtasks"), strings.Index(preview, "  subtask 1: 2 cases"), "the old total is before the old list")
+	assert.Less(t, strings.Index(preview, "New tests: 2 subtasks"), strings.Index(preview, "  subtask 1: 1 case, 30 points"), "the new total is before the new list")
+	assert.Less(t, strings.Index(preview, "scored on partial tests"), strings.Index(preview, "Old tests: 3 subtasks"))
+	assert.Less(t, strings.Index(preview, "depends on batch 1"), strings.Index(preview, "Old tests: 3 subtasks"))
 }
 
 func TestUploadPreviewOfHiddenProblemHasNoPartialWarning(t *testing.T) {
@@ -568,7 +700,9 @@ func TestUploadPreviewIsCapped(t *testing.T) {
 	assert.LessOrEqual(t, len(preview), maxResultBytes)
 	assert.Contains(t, preview, "[cut", "the cut is announced")
 	assert.Contains(t, preview, confirmCode(t, preview), "the code survives the cut")
-	assert.Contains(t, preview, "subtask 1: 1 case, 1 points", "one short line per subtask")
+	assert.Contains(t, preview, "Old tests: 1500 subtasks, 1500 cases, 1125750 points", "the totals survive the cut")
+	assert.Contains(t, preview, "New tests: 2 subtasks, 3 cases, 100 points")
+	assert.Contains(t, preview, "  subtask 1: 1 case, 1 points", "one short line per subtask")
 }
 
 var chunkLogRe = regexp.MustCompile(`^POST /api/admin/problem/A/data/chunk \[index=(\d+) upload_id=[0-9a-f]{32}\]$`)
@@ -734,8 +868,8 @@ func TestUploadRefusesHandConfigured(t *testing.T) {
 		site := &problemSite{rows: nil, archive: oldArchive()}
 		session, app := connectTools(t, []byte(testDescription), site.handler())
 		writeTestFolder(t, sandboxRoot(app), "tests", twoSubtasks, uploadFolderFiles)
-		require.NoError(t, writeBackupFolder(app, "A-20260101-120000", "A", twoSubtasks))
-		require.NoError(t, writeBackupFolder(app, "AB-20260101-120000", "AB", twoSubtasks))
+		require.NoError(t, writeBackupFolder(sandboxRoot(app), "A-20260101-120000", "A", twoSubtasks))
+		require.NoError(t, writeBackupFolder(sandboxRoot(app), "AB-20260101-120000", "AB", twoSubtasks))
 
 		run := map[string]any{"problem": "A", "folder": "tests", "mode": "replace"}
 		preview, isError := call(t, session, toolUploadTests, run)
@@ -930,6 +1064,212 @@ func TestUploadUnsyncedAnswerWithoutAMessage(t *testing.T) {
 	assert.Contains(t, failed, "subtask 2")
 }
 
+func TestUploadSavedButNotSyncedIsNamed(t *testing.T) {
+	site := &problemSite{rows: oldRows(), archive: oldArchive()}
+	site.answer = func(number int, fields map[string]string) (int, string) {
+		if fields["subtask_points"] == "70" {
+			return http.StatusOK, `{"judge_synced":false,"judge_sync_error":"the data root is full"}`
+		}
+		return http.StatusOK, `{"judge_synced":true}`
+	}
+	session, app := connectTools(t, []byte(testDescription), site.handler())
+	writeTestFolder(t, sandboxRoot(app), "tests", twoSubtasks, uploadFolderFiles)
+	run := map[string]any{"problem": "A", "folder": "tests", "mode": "replace"}
+
+	preview, isError := call(t, session, toolUploadTests, run)
+	require.False(t, isError, preview)
+	failed, isError := call(t, session, toolUploadTests, arguments(run, map[string]any{"confirm": confirmCode(t, preview)}))
+	require.True(t, isError)
+	assert.Contains(t, failed, "Subtasks uploaded: 1", "the first subtask went through")
+	assert.Contains(t, failed, "Subtask 2 is saved on the site but was not sent to the judges")
+	assert.Contains(t, failed, "judge_sync_error")
+	assert.Contains(t, failed, "the data root is full")
+	assert.Contains(t, site.snapshot(t), "subtask 2: 70 points", "the second subtask is on the site")
+}
+
+func TestUploadFinalCheckFails(t *testing.T) {
+	site := &problemSite{rows: oldRows(), archive: oldArchive()}
+	// Every upload is accepted, but the last batch's rows disappear before the
+	// read-back, so the site does not match what was asked for.
+	site.answer = func(number int, fields map[string]string) (int, string) {
+		if fields["subtask_points"] == "70" {
+			site.rows = site.rows[:len(site.rows)-4]
+		}
+		return http.StatusOK, `{"judge_synced":true}`
+	}
+	session, app := connectTools(t, []byte(testDescription), site.handler())
+	writeTestFolder(t, sandboxRoot(app), "tests", twoSubtasks, uploadFolderFiles)
+	run := map[string]any{"problem": "A", "folder": "tests", "mode": "replace"}
+
+	preview, isError := call(t, session, toolUploadTests, run)
+	require.False(t, isError, preview)
+	failed, isError := call(t, session, toolUploadTests, arguments(run, map[string]any{"confirm": confirmCode(t, preview)}))
+	require.True(t, isError)
+	assert.Contains(t, failed, "Subtasks uploaded: 1, 2", "both subtasks were accepted")
+	assert.Contains(t, failed, "Every subtask was accepted; only the final check failed.")
+	assert.Contains(t, failed, "the upload asked for 2", "the reason the check failed is given")
+}
+
+func TestProblemInfoNeedsTheSafetyFields(t *testing.T) {
+	tests := []struct {
+		name        string
+		profileJSON string
+		omitRows    bool
+		want        string
+	}{
+		{
+			name:        "no is_public",
+			profileJSON: `{"code":"A","is_manually_managed":false,"time_limit":1}`,
+			want:        "is_public",
+		},
+		{
+			name:        "no is_manually_managed",
+			profileJSON: `{"code":"A","is_public":false,"time_limit":1}`,
+			want:        "is_manually_managed",
+		},
+		{
+			name:     "no test_cases",
+			omitRows: true,
+			want:     "test_cases",
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			site := &problemSite{rows: oldRows(), archive: oldArchive(), profileJSON: tc.profileJSON, omitTestCases: tc.omitRows}
+			session, app := connectTools(t, []byte(testDescription), site.handler())
+			writeTestFolder(t, sandboxRoot(app), "tests", twoSubtasks, uploadFolderFiles)
+
+			text, isError := call(t, session, toolUploadTests, map[string]any{"problem": "A", "folder": "tests", "mode": "replace"})
+			require.True(t, isError)
+			assert.Contains(t, text, tc.want, "a field that is missing is named")
+			for _, entry := range site.log() {
+				assert.False(t, writesSomething(entry), "nothing was sent: "+entry)
+			}
+			assert.Empty(t, backupFolders(t, app))
+		})
+	}
+}
+
+func TestNewestBackupSkipsUnfinishedFolders(t *testing.T) {
+	sb := newSandbox(t)
+
+	// A temporary folder of an interrupted run holds the marker too, so only its
+	// name says it is not a finished backup.
+	require.NoError(t, writeBackupFolder(sb.root, ".backup-1", "A", twoSubtasks))
+	_, ok := newestBackup(sb, "A")
+	assert.False(t, ok, "an unfinished folder is not a backup")
+
+	require.NoError(t, writeBackupFolder(sb.root, "A-20260101-120000", "A", twoSubtasks))
+	folder, ok := newestBackup(sb, "A")
+	require.True(t, ok)
+	assert.Equal(t, "claoj-backups/A-20260101-120000", folder)
+
+	// The unfinished folder is newer, so it must not win.
+	require.NoError(t, writeBackupFolder(sb.root, ".backup-2", "A", twoSubtasks))
+	folder, ok = newestBackup(sb, "A")
+	require.True(t, ok)
+	assert.Equal(t, "claoj-backups/A-20260101-120000", folder)
+}
+
+func TestBackupHoldsOnlyTheTestFiles(t *testing.T) {
+	site := &problemSite{rows: oldRows(), archive: oldArchive()}
+	session, app := connectTools(t, []byte(testDescription), site.handler())
+	writeTestFolder(t, sandboxRoot(app), "tests", twoSubtasks, uploadFolderFiles)
+	run := map[string]any{"problem": "A", "folder": "tests", "mode": "replace"}
+
+	preview, isError := call(t, session, toolUploadTests, run)
+	require.False(t, isError, preview)
+	done, isError := call(t, session, toolUploadTests, arguments(run, map[string]any{"confirm": confirmCode(t, preview)}))
+	require.False(t, isError, done)
+
+	folders := backupFolders(t, app)
+	require.Len(t, folders, 1)
+	entries, err := os.ReadDir(filepath.Join(sandboxRoot(app), folders[0]))
+	require.NoError(t, err)
+	names := make([]string, 0, len(entries))
+	for _, entry := range entries {
+		names = append(names, entry.Name())
+	}
+	assert.Equal(t, []string{
+		"problem.txt", "s1-01.in", "s1-01.out", "s1-02.in", "s1-02.out",
+		"s2-01.in", "s2-01.out", "s3-01.in", "s3-01.out", "tests.json",
+	}, names, "the downloaded archive is not left in the backup")
+}
+
+func TestUploadRecoveryNamesTheExistingBackup(t *testing.T) {
+	site := &problemSite{rows: nil, archive: oldArchive()}
+	site.answer = func(number int, fields map[string]string) (int, string) {
+		return http.StatusInternalServerError, `{"error":"database is down"}`
+	}
+	session, app := connectTools(t, []byte(testDescription), site.handler())
+	writeTestFolder(t, sandboxRoot(app), "tests", twoSubtasks, uploadFolderFiles)
+	require.NoError(t, writeBackupFolder(sandboxRoot(app), "A-20260101-120000", "A", twoSubtasks))
+	run := map[string]any{"problem": "A", "folder": "tests", "mode": "replace"}
+
+	preview, isError := call(t, session, toolUploadTests, run)
+	require.False(t, isError, preview)
+	assert.Contains(t, preview, "claoj-backups/A-20260101-120000")
+
+	failed, isError := call(t, session, toolUploadTests, arguments(run, map[string]any{"confirm": confirmCode(t, preview)}))
+	require.True(t, isError)
+	assert.Contains(t, failed, "Backup: claoj-backups/A-20260101-120000")
+	assert.Contains(t, failed, "folder claoj-backups/A-20260101-120000", "the recovery says how to restore")
+	assert.Len(t, backupFolders(t, app), 1, "no new backup is made in that state")
+}
+
+func TestUploadRecoverySaysWhichBackupIsThere(t *testing.T) {
+	site := &problemSite{rows: nil, archive: oldArchive()}
+	session, app := connectTools(t, []byte(testDescription), site.handler())
+	writeTestFolder(t, sandboxRoot(app), "tests", twoSubtasks, uploadFolderFiles)
+	require.NoError(t, writeBackupFolder(sandboxRoot(app), "A-20260101-120000", "A", twoSubtasks))
+	run := map[string]any{"problem": "A", "folder": "tests", "mode": "replace"}
+
+	preview, isError := call(t, session, toolUploadTests, run)
+	require.False(t, isError, preview)
+	done, isError := call(t, session, toolUploadTests, arguments(run, map[string]any{"confirm": confirmCode(t, preview)}))
+	require.False(t, isError, done)
+	assert.Contains(t, done, "claoj-backups/A-20260101-120000", "the answer names the backup that is there")
+}
+
+func TestBackupRestoresLooseCases(t *testing.T) {
+	site := &problemSite{rows: looseRows(), archive: looseArchive(), timeLimit: 2}
+	site.withFileContents(looseFiles())
+	session, app := connectTools(t, []byte(testDescription), site.handler())
+	writeTestFolder(t, sandboxRoot(app), "tests", twoSubtasks, uploadFolderFiles)
+	original := site.snapshot(t)
+	run := map[string]any{"problem": "A", "folder": "tests", "mode": "replace"}
+
+	// The preview shows one subtask per loose case, each with its own points.
+	preview, isError := call(t, session, toolUploadTests, run)
+	require.False(t, isError, preview)
+	assert.Contains(t, preview, "Old tests: 6 subtasks, 6 cases, 109 points")
+	for _, points := range []int{10, 20, 5, 70, 1, 3} {
+		assert.Contains(t, preview, fmt.Sprintf("%d points", points))
+	}
+
+	done, isError := call(t, session, toolUploadTests, arguments(run, map[string]any{"confirm": confirmCode(t, preview)}))
+	require.False(t, isError, done)
+	folders := backupFolders(t, app)
+	require.Len(t, folders, 1)
+
+	restore := map[string]any{"problem": "A", "folder": folders[0], "mode": "replace"}
+	preview, isError = call(t, session, toolUploadTests, restore)
+	require.False(t, isError, preview)
+	restored, isError := call(t, session, toolUploadTests, arguments(restore, map[string]any{"confirm": confirmCode(t, preview)}))
+	require.False(t, isError, restored)
+
+	assert.Equal(t, original, site.snapshot(t), "the points of every case and the file contents survive the restore")
+	assert.Contains(t, site.snapshot(t), "subtask 3: 5 points, pretest true, 1 cases")
+
+	manifest, err := readManifestAt(app, folders[0])
+	require.NoError(t, err)
+	require.Len(t, manifest.Subtasks, 6)
+	assert.Equal(t, []int{10, 20, 5, 70, 1, 3}, []int{manifest.Subtasks[0].Points, manifest.Subtasks[1].Points,
+		manifest.Subtasks[2].Points, manifest.Subtasks[3].Points, manifest.Subtasks[4].Points, manifest.Subtasks[5].Points})
+	assert.True(t, manifest.Subtasks[2].Pretest)
+}
+
 func TestBackupRestores(t *testing.T) {
 	site := &problemSite{rows: oldRows(), archive: oldArchive(), timeLimit: 1.5}
 	site.withFileContents(oldFiles())
@@ -1000,8 +1340,8 @@ func backupFolders(t *testing.T, app *App) []string {
 
 // writeBackupFolder makes a finished-looking backup folder, as a real backup
 // leaves it: a folder with the problem's name in it and a tests.json.
-func writeBackupFolder(app *App, name, code, testsJSON string) error {
-	dir := filepath.Join(sandboxRoot(app), backupFolder, name)
+func writeBackupFolder(root, name, code, testsJSON string) error {
+	dir := filepath.Join(root, backupFolder, name)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
