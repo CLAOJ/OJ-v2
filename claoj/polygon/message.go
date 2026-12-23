@@ -26,6 +26,19 @@ const (
 	codeFileInputOutput      = "file_io"
 	codeExtraTestset         = "extra_testset"
 	codeCompiledWith         = "compiled_with"
+
+	codeZeroPoints            = "zero_points"
+	codeEmptyGroup            = "empty_group"
+	codeNoPolicy              = "no_policy"
+	codePointsDiffer          = "points_differ"
+	codeNeedsLeftOut          = "needs_left_out"
+	codeNeedsFull             = "needs_full"
+	codeNotWhole              = "not_whole"
+	codeGroupsWithoutPoints   = "groups_without_points"
+	codeEachTestWithoutPoints = "each_test_without_points"
+	codeUnknownPolicy         = "unknown_policy"
+	codeUnknownGroup          = "unknown_group"
+	codeCircular              = "circular"
 )
 
 // needFullPackage ends every message about a file the package leaves out.
