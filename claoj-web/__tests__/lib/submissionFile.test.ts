@@ -65,6 +65,7 @@ describe('problem resubmit and ticket paths', () => {
     it('points the resubmit action at the problem page with the submission id', () => {
         expect(problemResubmitPath('p100', 42)).toBe('/problem/p100?resubmit=42');
         expect(problemResubmitPath('a/b', '7')).toBe('/problem/a%2Fb?resubmit=7');
+        expect(problemResubmitPath('p100', 42, 'c1')).toBe('/problem/p100?resubmit=42&contest=c1');
     });
 
     it('builds the per-problem ticket list path', () => {

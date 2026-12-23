@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { useConfirm } from '@/components/providers/ConfirmProvider';
 import api from '@/lib/api';
 import { Badge } from '@/components/ui/Badge';
+import { ContestBar } from '@/components/contests/ContestBar';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useAuth } from '@/components/providers/AuthProvider';
 import SubmissionSource from '@/components/submission/SubmissionSource';
@@ -77,6 +78,8 @@ export interface SubmissionDetail {
     case_total: number;
     test_cases: TestCase[];
     error?: string;
+    /** Contest it was made in; null outside one or when the viewer may not open it. */
+    contest_key?: string | null;
 }
 
 // Compiler logs carry ANSI colour/erase codes (ESC[01;31m, ESC[K).
@@ -260,6 +263,7 @@ export default function SubmissionPageContent({ params, initial }: { params: Pro
 
     return (
         <div className="max-w-7xl mx-auto space-y-4 pb-20 lg:p-4">
+            {sub.contest_key && <ContestBar contestKey={sub.contest_key} />}
             {/* Breadcrumb */}
             <nav className="flex items-center gap-2 text-sm text-muted-foreground">
                 <Link href="/submissions" className="hover:text-foreground transition-colors">
@@ -311,7 +315,7 @@ export default function SubmissionPageContent({ params, initial }: { params: Pro
                                 <span data-name className="font-medium">@{sub.user}</span>
                             </Link>
                             <Link
-                                href={`/problem/${sub.problem}`}
+                                href={`/problem/${sub.problem}${sub.contest_key ? `?contest=${sub.contest_key}` : ''}`}
                                 className="flex items-center gap-1.5 text-muted-foreground hover:text-primary transition-colors"
                             >
                                 <Hash size={16} />
@@ -423,7 +427,7 @@ export default function SubmissionPageContent({ params, initial }: { params: Pro
                     <div className="mt-4 pt-4 lg:mt-6 lg:pt-6 border-t flex items-center gap-3 flex-wrap">
                         <span className="text-sm text-muted-foreground font-medium">{t('submissionActions')}:</span>
                         <Link
-                            href={problemResubmitPath(sub.problem, sub.id)}
+                            href={problemResubmitPath(sub.problem, sub.id, sub.contest_key)}
                             className="flex items-center gap-2 px-4 py-2 rounded-xl bg-primary/10 text-primary hover:bg-primary/20 font-medium text-sm transition-colors"
                         >
                             <RefreshCw size={16} />

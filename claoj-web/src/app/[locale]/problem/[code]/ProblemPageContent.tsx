@@ -11,6 +11,7 @@ import CodeEditor from '@/components/ui/CodeEditor';
 import EditorThemeSelect from '@/components/ui/EditorThemeSelect';
 import { isStockSource, templateFor } from '@/lib/codeLanguage';
 import { Badge } from '@/components/ui/Badge';
+import { ContestBar } from '@/components/contests/ContestBar';
 import { useTopicName } from '@/lib/topicName';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useState, useEffect, useRef, use, type ReactNode, type CSSProperties } from 'react';
@@ -489,6 +490,9 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
     );
 
     return (
+        <>
+        {/* Phones: the workspace has no top padding of its own. */}
+        <div className="max-lg:pt-4 empty:hidden">{contestKey && <ContestBar contestKey={contestKey} />}</div>
         <div
             ref={gridRef}
             data-problem-workspace
@@ -781,6 +785,20 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                                         <Monitor size={12} />
                                         <span className="max-lg:hidden">{t('fileIoInput')}:</span> {problem.file_io.input}
                                         <span className="max-lg:hidden">· {t('fileIoOutput')}:</span> {problem.file_io.output}
+                                    </Badge>
+                                )}
+                                {problem.is_organization_private && (
+                                    <Badge variant="outline" className="font-medium text-foreground lg:px-3 lg:py-1">
+                                        {problem.organizations?.length ? (
+                                            <span>
+                                                {problem.organizations.map((o, i) => (
+                                                    <span key={o.id}>
+                                                        {i > 0 && ', '}
+                                                        <Link href={`/organization/${o.id}-${o.slug}`} className="text-primary hover:underline">{o.name}</Link>
+                                                    </span>
+                                                ))}
+                                            </span>
+                                        ) : t('orgPrivate')}
                                     </Badge>
                                 )}
                                 {problem.partial && (
@@ -1087,5 +1105,6 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                 </div>
             )}
         </div>
+        </>
     );
 }

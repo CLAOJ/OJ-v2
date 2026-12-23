@@ -51,6 +51,16 @@ func TestProblemList_SortSolved(t *testing.T) {
 	_, body = getProblemListJSON(t, ProblemList, "/problems?sort=solved&order=desc", viewer.ID)
 	require.Equal(t, []string{"plain", "typed", "undated", "geo"}, codes(t, body), "unsolved first, still easiest first")
 
+	// The list tags organization problems, so the page query must load the flag.
+	require.NoError(t, db.DB.Model(&viewer).Update("is_superuser", true).Error)
+	require.NoError(t, db.DB.Model(&models.Problem{}).Where("code = ?", "geo").Update("is_organization_private", true).Error)
+	_, body = getProblemListJSON(t, ProblemList, "/problems?sort=points", viewer.ID)
+	for _, row := range body["data"].([]any) {
+		row := row.(map[string]any)
+		require.Equal(t, row["code"] == "geo", row["is_organization_private"], row["code"])
+	}
+	require.NoError(t, db.DB.Model(&models.Problem{}).Where("code = ?", "geo").Update("is_organization_private", false).Error)
+
 	_, body = getProblemListJSON(t, ProblemList, "/problems?sort=solved")
 	require.Equal(t, []string{"plain", "undated", "typed", "geo"}, codes(t, body), "guest")
 }

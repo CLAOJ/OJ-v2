@@ -25,6 +25,10 @@ export interface Problem {
     /** slug: judge_problemtype.name, keys the English name (lib/topicName). */
     types?: { slug?: string; name: string }[];
     is_solved: boolean;
+    /** Visible to its organizations only; solving it does not count for the streak. */
+    is_organization_private?: boolean;
+    /** Its listed organizations; empty for a public problem. */
+    organizations?: { id: number; slug: string; name: string }[];
 }
 
 /** A problem group or type — the public taxonomy the list filters use. */
@@ -72,6 +76,8 @@ export interface ProblemDetail extends Problem {
     has_tickets?: boolean;
     /** Input/output file names when the judge uses file I/O; null for standard I/O. */
     file_io?: { input: string; output: string } | null;
+    /** Visible to its organizations only; solving it does not count for the streak. */
+    is_organization_private?: boolean;
     /** Sent only to editors; hides the "Edit test data" link. */
     is_manually_managed?: boolean;
 }

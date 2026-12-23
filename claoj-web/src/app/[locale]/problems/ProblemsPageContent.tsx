@@ -2,6 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { useLocale, useTranslations } from 'next-intl';
+import { Badge } from '@/components/ui/Badge';
 import api from '@/lib/api';
 import { Problem, PaginatedList, ProblemTaxonomy } from '@/types';
 import { useAuth } from '@/components/providers/AuthProvider';
@@ -534,9 +535,16 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
                                             </td>
                                             <td className="max-lg:relative px-3 min-w-36 max-w-0 w-full">
                                                 {/* No viewport prefetch: 50 rows meant 50 server renders per page view. */}
-                                                <Link href={`/problem/${p.code}`} prefetch={false} className="block truncate font-medium hover:text-primary hover:underline underline-offset-4 max-lg:after:absolute max-lg:after:inset-0 max-lg:after:content-['']">
+                                                <div className="flex items-center gap-2">
+                                                <Link href={`/problem/${p.code}`} prefetch={false} className="min-w-0 truncate font-medium hover:text-primary hover:underline underline-offset-4 max-lg:after:absolute max-lg:after:inset-0 max-lg:after:content-['']">
                                                     {p.name}
                                                 </Link>
+                                                {p.is_organization_private && (
+                                                    <Badge variant="outline" className="shrink-0 font-medium text-muted-foreground" title={p.organizations?.map(o => o.name).join(', ') || t('orgBadgeHint')}>
+                                                        {t('orgBadge')}
+                                                    </Badge>
+                                                )}
+                                                </div>
                                             </td>
                                             {showTypes && (
                                                 <td className="px-3 text-xs text-muted-foreground">

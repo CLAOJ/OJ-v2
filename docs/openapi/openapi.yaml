@@ -29242,6 +29242,8 @@ components:
       - can_edit
       - is_manually_managed
       - has_tickets
+      - is_organization_private
+      - organizations
       properties:
         id:
           type: integer
@@ -29337,6 +29339,22 @@ components:
           description: File names the judge uses (from the problem's `init.yml`), null for standard I/O.
           allOf:
           - $ref: '#/components/schemas/ProblemFileIO'
+        organizations:
+          type: array
+          description: Listed organizations of an organization-private problem; empty for any other problem.
+          items:
+            type: object
+            required: [id, slug, name]
+            properties:
+              id:
+                type: integer
+              slug:
+                type: string
+              name:
+                type: string
+        is_organization_private:
+          type: boolean
+          description: Only members of the problem's organizations can see it. Solving it does not count towards the streak.
     ProblemPublicLanguage:
       type: object
       description: A submission language allowed for a problem (Go struct `problemLangItem`).
@@ -30727,6 +30745,10 @@ components:
         judged_on:
           type: string
           description: Name of the judge that graded it. Empty unless the caller may edit the problem.
+        contest_key:
+          type: string
+          nullable: true
+          description: Contest the submission was made in; null outside a contest or when the caller may not open it.
         event_channel:
           type: string
           description: Unguessable HMAC-derived websocket channel carrying live grading events for this submission.
@@ -32356,6 +32378,8 @@ components:
       - group
       - types
       - is_solved
+      - is_organization_private
+      - organizations
       properties:
         id:
           type: integer
@@ -32385,6 +32409,22 @@ components:
         is_solved:
           type: boolean
           description: True when the logged-in profile fully solved it; always false for anonymous callers.
+        organizations:
+          type: array
+          description: Listed organizations of an organization-private problem; empty for any other problem.
+          items:
+            type: object
+            required: [id, slug, name]
+            properties:
+              id:
+                type: integer
+              slug:
+                type: string
+              name:
+                type: string
+        is_organization_private:
+          type: boolean
+          description: Only members of the problem's organizations can see it. Solving it does not count towards the streak.
     APITokenGenerated:
       type: object
       description: api/v2.GenerateAPIToken - the token value is shown exactly once.

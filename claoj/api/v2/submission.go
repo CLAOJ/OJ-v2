@@ -426,8 +426,18 @@ func SubmissionDetail(c *gin.Context) {
 		compileLog = *sub.Error
 	}
 
+	// The page links back to the contest, if this viewer may open it.
+	var contestKey *string
+	if sub.ContestObjectID != nil {
+		var ct models.Contest
+		if db.DB.First(&ct, *sub.ContestObjectID).Error == nil && auth.CanViewContest(c, &ct) {
+			contestKey = &ct.Key
+		}
+	}
+
 	c.JSON(http.StatusOK, gin.H{
 		"id":           sub.ID,
+		"contest_key":  contestKey,
 		"error":        compileLog,
 		"problem":      sub.Problem.Code,
 		"problem_name": sub.Problem.Name,

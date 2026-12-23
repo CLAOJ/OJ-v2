@@ -883,7 +883,7 @@ func OrganizationProblemList(c *gin.Context) {
 	var problems []models.Problem
 	if err := q.Session(&gorm.Session{}).
 		Preload("Group").
-		Select("judge_problem.id, judge_problem.code, judge_problem.name, judge_problem.points, judge_problem.partial, judge_problem.is_public, judge_problem.user_count, judge_problem.ac_rate, judge_problem.group_id, judge_problem.date").
+		Select("judge_problem.id, judge_problem.code, judge_problem.name, judge_problem.points, judge_problem.partial, judge_problem.is_public, judge_problem.is_organization_private, judge_problem.user_count, judge_problem.ac_rate, judge_problem.group_id, judge_problem.date").
 		Order(sortExpr + " " + orderDir + ", judge_problem.id ASC").
 		Offset((page - 1) * pageSize).
 		Limit(pageSize).

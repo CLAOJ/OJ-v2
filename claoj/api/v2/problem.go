@@ -161,7 +161,7 @@ func ProblemList(c *gin.Context) {
 	var problems []models.Problem
 	if err := fetch.
 		Preload("Group").
-		Select("judge_problem.id, judge_problem.code, judge_problem.name, judge_problem.points, judge_problem.partial, judge_problem.is_public, judge_problem.user_count, judge_problem.ac_rate, judge_problem.group_id, judge_problem.date").
+		Select("judge_problem.id, judge_problem.code, judge_problem.name, judge_problem.points, judge_problem.partial, judge_problem.is_public, judge_problem.is_organization_private, judge_problem.user_count, judge_problem.ac_rate, judge_problem.group_id, judge_problem.date").
 		Order("judge_problem." + dbField + " " + secondary).
 		Order("judge_problem.id " + secondary). // stable pages when dates tie or are NULL
 		Offset((page - 1) * pageSize).
@@ -189,6 +189,9 @@ type problemListItem struct {
 	// shows them in a column the visitor can turn on.
 	Types    []problemTypeItem `json:"types"`
 	IsSolved bool              `json:"is_solved"`
+	// The list tags these: solves here do not count for the streak.
+	IsOrganizationPrivate bool                      `json:"is_organization_private"`
+	Organizations         []problemOrganizationItem `json:"organizations"`
 }
 
 // problemListItems builds those rows, flagging what profileID already solved
@@ -207,12 +210,17 @@ func problemListItems(problems []models.Problem, profileID uint) []problemListIt
 	}
 
 	typesByProblem := problemTypesByID(problems)
+	orgsByProblem := problemOrganizationsByID(problems)
 
 	items := make([]problemListItem, len(problems))
 	for i, p := range problems {
 		types := typesByProblem[p.ID]
 		if types == nil {
 			types = []problemTypeItem{}
+		}
+		orgs := orgsByProblem[p.ID]
+		if orgs == nil {
+			orgs = []problemOrganizationItem{}
 		}
 		items[i] = problemListItem{
 			ID:        p.ID,
@@ -225,6 +233,9 @@ func problemListItems(problems []models.Problem, profileID uint) []problemListIt
 			Group:     p.Group.FullName,
 			Types:     types,
 			IsSolved:  solvedIDs[p.ID],
+
+			IsOrganizationPrivate: p.IsOrganizationPrivate,
+			Organizations:         orgs,
 		}
 	}
 	return items
@@ -254,6 +265,44 @@ func problemTypesByID(problems []models.Problem) map[uint][]problemTypeItem {
 		Scan(&rows)
 	for _, r := range rows {
 		byID[r.ProblemID] = append(byID[r.ProblemID], problemTypeItem{Slug: r.Name, Name: r.FullName})
+	}
+	return byID
+}
+
+type problemOrganizationItem struct {
+	ID   uint   `json:"id"`
+	Slug string `json:"slug"`
+	Name string `json:"name"`
+}
+
+// problemOrganizationsByID loads the organizations of the organization-private
+// problems among these, keyed by problem id. Unlisted organizations stay
+// unnamed, like in the contest ranking.
+func problemOrganizationsByID(problems []models.Problem) map[uint][]problemOrganizationItem {
+	byID := make(map[uint][]problemOrganizationItem)
+	var ids []uint
+	for _, p := range problems {
+		if p.IsOrganizationPrivate {
+			ids = append(ids, p.ID)
+		}
+	}
+	if len(ids) == 0 {
+		return byID
+	}
+	var rows []struct {
+		ProblemID uint
+		ID        uint
+		Slug      string
+		Name      string
+	}
+	db.DB.Table("judge_organization o").
+		Select("po.problem_id, o.id, o.slug, o.name").
+		Joins("JOIN judge_problem_organizations po ON po.organization_id = o.id").
+		Where("po.problem_id IN ? AND o.is_unlisted = ?", ids, false).
+		Order("o.name").
+		Scan(&rows)
+	for _, r := range rows {
+		byID[r.ProblemID] = append(byID[r.ProblemID], problemOrganizationItem{ID: r.ID, Slug: r.Slug, Name: r.Name})
 	}
 	return byID
 }
@@ -504,6 +553,11 @@ func ProblemDetail(c *gin.Context) {
 		}
 	}
 
+	orgs := problemOrganizationsByID([]models.Problem{p})[p.ID]
+	if orgs == nil {
+		orgs = []problemOrganizationItem{}
+	}
+
 	c.JSON(http.StatusOK, gin.H{
 		"id":             p.ID,
 		"code":           p.Code,
@@ -530,6 +584,9 @@ func ProblemDetail(c *gin.Context) {
 		"is_manually_managed": canEdit && p.IsManuallyManaged,
 		"has_tickets":         hasTickets,
 		"file_io":             problemFileIO(p.Code),
+		// Solves here earn no streak, points or achievements; the page says so.
+		"is_organization_private": p.IsOrganizationPrivate,
+		"organizations":           orgs,
 	})
 }
 
