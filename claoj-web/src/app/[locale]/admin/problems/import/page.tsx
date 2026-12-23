@@ -19,7 +19,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { TagSelect } from '@/components/ui/TagSelect';
 
 const MAX_PACKAGE = 512 << 20; // the server's limit for the unpacked package
-const CODE_RULE = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,31}$/;
+const CODE_RULE = /^[A-Za-z0-9][A-Za-z0-9_]{0,31}$/;
 const CODE_REFUSALS = ['bad_code', 'code_taken', 'files_exist'];
 
 type Failure = { response?: { status?: number; data?: Partial<PolygonMessage> } };
@@ -83,7 +83,7 @@ export default function ImportPolygonPage() {
         load.mutate(source, {
             onSuccess: (pkg) => setForm(f => ({
                 ...f,
-                code: pkg.short_name.replace(/[^A-Za-z0-9_.-]/g, '_').replace(/^[^A-Za-z0-9]+/, '').slice(0, 32),
+                code: pkg.short_name.replace(/[^A-Za-z0-9_]/g, '_').replace(/^[^A-Za-z0-9]+/, '').slice(0, 32),
                 name: pkg.name,
                 points: '',
             })),

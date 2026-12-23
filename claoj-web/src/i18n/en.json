@@ -2434,7 +2434,7 @@
       "statementLatex": "The package has no PDF statement. Its LaTeX source becomes the description as it is, so check and correct it before you publish the problem.",
       "statementNone": "The package has no PDF or LaTeX statement. The description stays empty, so write it before you publish the problem.",
       "code": "Problem code",
-      "codeHint": "1 to 32 letters, digits, _, - or ., starting with a letter or digit.",
+      "codeHint": "1 to 32 letters, digits or _, starting with a letter or digit.",
       "name": "Problem name",
       "points": "Score on the site",
       "pointsHint": "What solving the problem adds to a user's score on CLAOJ. This is not the sum of the subtask points.",
@@ -2480,7 +2480,7 @@
         "upload_missing": "The upload is missing or not complete. Choose the file again.",
         "code_taken": "A problem already has this code. Choose another one.",
         "files_exist": "This code already has files or comments. A deleted problem left them, or an import with this code is still running. Choose another code.",
-        "bad_code": "The code needs 1 to 32 letters, digits, _, - or ., starting with a letter or digit.",
+        "bad_code": "The code needs 1 to 32 letters, digits or _, starting with a letter or digit.",
         "no_language": "Choose at least one language that still exists on the site.",
         "bad_options": "Some values cannot be used. Check that the name is not too long, the score is above 0 and the group still exists."
       }

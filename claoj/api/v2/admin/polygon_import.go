@@ -44,7 +44,7 @@ var (
 	errCodeTaken  = errors.New("a problem already has this code")
 	errFilesExist = errors.New("this code already has files or comments: a deleted problem left them, or an import of it is still running")
 	errBadOptions = errors.New("the problem options cannot be used")
-	errBadCode    = fmt.Errorf("%w: the code needs 1 to 32 letters, digits, _, - or ., with a letter or digit first", errBadOptions)
+	errBadCode    = fmt.Errorf("%w: the code needs 1 to 32 letters, digits or _, with a letter or digit first", errBadOptions)
 	errNoLanguage = fmt.Errorf("%w: choose at least one language, and only ones that exist", errBadOptions)
 )
 
@@ -59,7 +59,8 @@ const (
 var maxWholeFile = int64(8) << 20
 
 // importCodeRe also keeps the code one plain folder name.
-var importCodeRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,31}$`)
+// No dot: the website's routing skips such an address. No hyphen: the plagiarism check skips such a code.
+var importCodeRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_]{0,31}$`)
 
 // importPolygon makes one hidden problem out of the package unpacked into dir, or
 // nothing: an error or a panic undoes every step, the last one first. Other

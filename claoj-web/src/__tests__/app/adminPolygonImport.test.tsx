@@ -338,20 +338,20 @@ describe('the caches shared with other pages', () => {
 });
 
 describe('the checks before Create', () => {
-    it.each(['', 'has space', '_lead', 'đề', 'a/b'])('refuses the code "%s"', async (code) => {
+    it.each(['', 'has space', '_lead', 'đề', 'a/b', 'a.b', 'a-b'])('refuses the code "%s"', async (code) => {
         await openPreview();
         await fill();
         expect(createButton()).toBeEnabled();
         fireEvent.change(codeField(), { target: { value: code } });
         expect(createButton()).toBeDisabled();
-        fireEvent.change(codeField(), { target: { value: '1a_-.' } });
+        fireEvent.change(codeField(), { target: { value: '1a_B' } });
         expect(createButton()).toBeEnabled();
     });
 
     it('suggests a code that starts with a letter or digit', async () => {
         answers.preview = async () => ({ data: { ...preview, short_name: '-đồ thị-1' } });
         await openPreview();
-        expect(codeField()).toHaveValue('th_-1');
+        expect(codeField()).toHaveValue('th__1');
     });
 
     it('says when the languages cannot be loaded, and loads them again', async () => {

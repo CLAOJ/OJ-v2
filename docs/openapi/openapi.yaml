@@ -9570,7 +9570,6 @@ paths:
               - code
               - name
               - points
-              - group_id
               - allowed_lang_ids
               properties:
                 upload_id:
@@ -9581,7 +9580,7 @@ paths:
                   description: Number of slices sent, 1..128.
                 code:
                   type: string
-                  description: At most 32 letters, digits, _, - or ., starting with a letter or digit.
+                  description: At most 32 letters, digits or _, starting with a letter or digit.
                 name:
                   type: string
                   description: At most 100 characters.

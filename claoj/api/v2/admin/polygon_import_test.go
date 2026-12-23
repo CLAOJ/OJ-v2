@@ -814,7 +814,10 @@ func TestPolygonEndpoints(t *testing.T) {
 
 	requireRefused(t, send("1", "/import", create("domino", "D", "[]")), http.StatusBadRequest, "no_language")
 	requireRefused(t, send("1", "/import", create("domino", "D", "[4242]")), http.StatusBadRequest, "no_language")
-	requireRefused(t, send("1", "/import", create("a/b", "D", "[1]")), http.StatusBadRequest, "bad_code")
+	// A page with a dot in its address does not open, and the plagiarism check skips a code with a hyphen.
+	for _, code := range []string{"a/b", "a.b", "a-b", "_a", ""} {
+		requireRefused(t, send("1", "/import", create(code, "D", "[1]")), http.StatusBadRequest, "bad_code")
+	}
 	requireRefused(t, send("1", "/import", create("domino", "", "[1]")), http.StatusBadRequest, "bad_options")
 	requireRefused(t, send("1", "/import", strings.Replace(create("domino", "D", "[1]"), `"group_id":`, `"group_id":99`, 1)),
 		http.StatusBadRequest, "bad_options")

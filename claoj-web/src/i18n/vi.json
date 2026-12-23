@@ -2434,7 +2434,7 @@
       "statementLatex": "Gói không có đề bài PDF. Mã nguồn LaTeX được đưa nguyên vào phần đề bài, hãy kiểm tra và sửa lại trước khi công khai bài.",
       "statementNone": "Gói không có đề bài PDF hay LaTeX. Phần đề bài sẽ để trống, hãy viết đề trước khi công khai bài.",
       "code": "Mã bài",
-      "codeHint": "Từ 1 đến 32 ký tự gồm chữ cái không dấu, chữ số, _, - hoặc ., bắt đầu bằng chữ cái hoặc chữ số.",
+      "codeHint": "Từ 1 đến 32 ký tự gồm chữ cái không dấu, chữ số và _, bắt đầu bằng chữ cái hoặc chữ số.",
       "name": "Tên bài",
       "points": "Điểm của bài trên trang",
       "pointsHint": "Số điểm người dùng nhận được trên CLAOJ khi giải bài này, không phải tổng điểm các subtask.",
@@ -2480,7 +2480,7 @@
         "upload_missing": "File tải lên bị thiếu hoặc chưa đầy đủ. Hãy chọn lại file.",
         "code_taken": "Mã bài này đã được dùng. Hãy chọn mã khác.",
         "files_exist": "Mã bài này đã có file hoặc bình luận, do một bài đã xóa để lại hoặc do một lượt nhập khác với mã này đang chạy. Hãy chọn mã khác.",
-        "bad_code": "Mã bài cần từ 1 đến 32 ký tự gồm chữ cái không dấu, chữ số, _, - hoặc ., bắt đầu bằng chữ cái hoặc chữ số.",
+        "bad_code": "Mã bài cần từ 1 đến 32 ký tự gồm chữ cái không dấu, chữ số và _, bắt đầu bằng chữ cái hoặc chữ số.",
         "no_language": "Hãy chọn ít nhất một ngôn ngữ còn tồn tại trên trang.",
         "bad_options": "Có giá trị không dùng được. Hãy kiểm tra tên bài không quá dài, điểm lớn hơn 0 và nhóm vẫn còn tồn tại."
       }
