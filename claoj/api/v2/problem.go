@@ -63,15 +63,14 @@ func ProblemList(c *gin.Context) {
 	// Filters are applied to a bare Model query so the same statement can be
 	// branched (via Session) into both a COUNT and the page fetch. Counting a
 	// query that carries an explicit multi-column Select produces invalid SQL.
-	q := db.DB.Model(&models.Problem{})
+	// Unlike v1, taking part in a contest does not narrow this list; it adds the
+	// contest's private problems, which the participant may open.
+	visExpr, visArgs := auth.VisibleProblemFilter(c)
 	if live, ok := auth.CurrentLiveContest(c); ok {
-		// v1 ProblemList.get_contest_queryset: while taking part in a contest,
-		// the list is that contest's problems (private ones included).
-		q = q.Where("judge_problem.id IN (SELECT problem_id FROM judge_contestproblem WHERE contest_id = ?)", live.ID)
-	} else {
-		visExpr, visArgs := auth.VisibleProblemFilter(c)
-		q = q.Where(visExpr, visArgs...)
+		visExpr = "(" + visExpr + " OR judge_problem.id IN (SELECT problem_id FROM judge_contestproblem WHERE contest_id = ?))"
+		visArgs = append(visArgs, live.ID)
 	}
+	q := db.DB.Model(&models.Problem{}).Where(visExpr, visArgs...)
 
 	if search != "" {
 		q = q.Where("(judge_problem.code LIKE ? OR judge_problem.name LIKE ?)", "%"+search+"%", "%"+search+"%")
@@ -422,11 +421,6 @@ func TrendingProblems(c *gin.Context) {
 
 // RandomProblem – GET /api/v2/problems/random
 func RandomProblem(c *gin.Context) {
-	// v1 RandomProblem: not available while taking part in a contest.
-	if _, inContest := auth.CurrentLiveContest(c); inContest {
-		c.JSON(http.StatusNotFound, apiUserError("no random problem while in a contest"))
-		return
-	}
 	var p models.Problem
 	visExpr, visArgs := auth.VisibleProblemFilter(c)
 	q := db.DB.Where(visExpr, visArgs...)

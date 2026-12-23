@@ -20413,8 +20413,8 @@ paths:
       summary: List problems visible to the caller.
       operationId: problemList
       description: Paginated problem list with filtering and sorting (api/v2/problem.go ProblemList). Only problems the caller
-        may see are returned (`auth.VisibleProblemFilter`; organization-private problems stay hidden from non-members). While
-        the caller takes part in a live contest the list is replaced by that contest's problems, private ones included. `is_solved`
+        may see are returned (`auth.VisibleProblemFilter`; organization-private problems stay hidden from non-members).
+        While the caller takes part in a live contest, that contest's private problems are listed too. `is_solved`
         on each row is true when the logged-in profile has a fully solved, unarchived AC; it is always false for anonymous
         callers. Pagination uses `parsePagination` (`page` default 1, `page_size` default 100, clamped to 1..1000, out-of-range
         falls back to 100). Unknown `sort` values fall back to `code` and an `order` other than asc/desc falls back to asc.
@@ -20636,8 +20636,7 @@ paths:
       summary: Pick a random visible problem.
       operationId: randomProblem
       description: Returns the code of one random problem the caller may see (`ORDER BY RAND()`). A logged-in caller only
-        gets problems they have not fully solved yet. Not available while the caller takes part in a live contest (404, as
-        in v1). Returns 404 when no candidate remains.
+        gets problems they have not fully solved yet. Returns 404 when no candidate remains.
       security:
       - {}
       - AccessTokenCookie: []
@@ -20656,7 +20655,7 @@ paths:
                     type: string
                     description: Problem code, usable with GET /api/problem/{code}.
         '404':
-          description: No problem found, or the caller is in a live contest (`no random problem while in a contest`).
+          description: No problem found.
           content:
             application/json:
               schema:
