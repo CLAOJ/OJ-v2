@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"math"
 	"strconv"
-	"strings"
 )
 
 const (
@@ -24,6 +23,10 @@ const (
 	// pointsTolerance is how far a total may sit from a whole number of points.
 	pointsTolerance = 1e-9
 )
+
+// maxNeeds limits the needs of all subtasks together: every test of an each-test group
+// repeats the needs of the group. A variable so a test can shrink it.
+var maxNeeds = 100000
 
 // statementLanguages are the languages the import prefers, in order; problem.xml
 // names them as lower-case English words.
@@ -52,7 +55,7 @@ type unit struct {
 }
 
 // Subtasks decides the subtasks of the package, and the messages to show beside
-// them. A test that is scored and has no file of its own is refused.
+// them, which with Notes are at most maxNotes. A test that is scored and has no file of its own is refused.
 func (p *Package) Subtasks() ([]Subtask, []Message, error) {
 	subtasks, notes, err := p.plan()
 	if err != nil {
@@ -74,7 +77,7 @@ func (p *Package) Subtasks() ([]Subtask, []Message, error) {
 			fmt.Sprintf("%s %s scored and the package holds no file for %s: %s", subject, verb, pronoun, needFullPackage),
 			map[string]string{"tests": text})
 	}
-	return subtasks, notes, nil
+	return subtasks, notes[:min(len(notes), max(0, maxNotes-len(p.Notes)))], nil
 }
 
 // Statement is the statement the import uses: a PDF in Vietnamese, else in
@@ -124,6 +127,7 @@ func (p *Package) plan() ([]Subtask, []Message, error) {
 	// of a group worth nothing are known by the time it is placed.
 	numbers := map[int][]int{}  // the subtask numbers each unit holds
 	resolved := map[int][]int{} // the subtask numbers each unit waits for
+	allNeeds := 0
 	var subtasks []Subtask
 	for _, i := range ordered {
 		wanted := map[int]bool{}
@@ -143,6 +147,10 @@ func (p *Package) plan() ([]Subtask, []Message, error) {
 			}
 		}
 		needs := ascending(wanted, len(subtasks))
+		// A group without a subtask keeps its list once, for the groups that need it.
+		if allNeeds += len(needs) * max(1, len(units[i].pieces)); allNeeds > maxNeeds {
+			return nil, nil, badPackage(fmt.Sprintf("the subtasks need more than the %d earlier subtasks allowed in all", maxNeeds))
+		}
 
 		mine := make([]int, 0, len(units[i].pieces))
 		for _, part := range units[i].pieces {
@@ -330,7 +338,7 @@ func whole(kind, name string, value float64) (int, error) {
 		return 0, refusal(codeNotWhole,
 			fmt.Sprintf("%s is worth %s points, and CLAOJ needs whole points: change it on Polygon and build the package again",
 				whatIs(kind, name), points),
-			map[string]string{"kind": kind, "name": name, "points": points})
+			map[string]string{"kind": kind, "name": short(name), "points": points})
 	}
 	return int(rounded), nil
 }
@@ -389,11 +397,7 @@ func unknownGroup(from, to string) *Refusal {
 }
 
 func circular(units []*unit, stuck []int) *Refusal {
-	names := make([]string, len(stuck))
-	for i, unit := range stuck {
-		names[i] = shownName(units[unit].name)
-	}
-	groups := strings.Join(names, ", ")
+	groups := listed(stuck, func(unit int) string { return shownName(units[unit].name) })
 	return refusal(codeCircular,
 		fmt.Sprintf("The groups %s cannot be put in order: one of them needs a group that comes later, and a subtask can only need an earlier one: remove a dependency on Polygon and build the package again",
 			groups),
@@ -428,13 +432,7 @@ func whatIs(kind, name string) string {
 }
 
 // numbersText lists numbers in the order they are given.
-func numbersText(numbers []int) string {
-	texts := make([]string, len(numbers))
-	for i, number := range numbers {
-		texts[i] = strconv.Itoa(number)
-	}
-	return strings.Join(texts, ", ")
-}
+func numbersText(numbers []int) string { return listed(numbers, strconv.Itoa) }
 
 // uniqueNeeds keeps the groups a group needs once, in the order problem.xml lists them.
 func uniqueNeeds(names []string) []string {

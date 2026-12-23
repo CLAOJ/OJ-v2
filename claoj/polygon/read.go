@@ -94,7 +94,7 @@ func Read(dir string) (*Package, error) {
 	// encoding/xml expands no entity a document declares and opens no file.
 	var doc xmlProblem
 	if err := xml.Unmarshal(data, &doc); err != nil {
-		return nil, badPackage(fmt.Sprintf("problem.xml: %s", err))
+		return nil, badPackage("problem.xml: " + short(err.Error()))
 	}
 
 	p := &Package{Root: root, ShortName: doc.ShortName, Names: map[string]string{},
@@ -129,7 +129,7 @@ func Read(dir string) (*Package, error) {
 			tests = &doc.Judging.Testsets[i]
 			continue
 		}
-		p.Notes = append(p.Notes, message(codeExtraTestset,
+		p.note(message(codeExtraTestset,
 			fmt.Sprintf("The testset %s is not imported.", shownName(set.Name)),
 			map[string]string{"name": short(set.Name)}))
 	}
@@ -140,7 +140,7 @@ func Read(dir string) (*Package, error) {
 		return nil, err
 	}
 	if p.InputFile != "" || p.OutputFile != "" {
-		p.Notes = append(p.Notes, message(codeFileInputOutput,
+		p.note(message(codeFileInputOutput,
 			fmt.Sprintf("The problem reads %s and writes %s: on CLAOJ a solution uses standard input and output.",
 				shownName(p.InputFile), shownName(p.OutputFile)),
 			map[string]string{"input": short(p.InputFile), "output": short(p.OutputFile)}))
@@ -148,13 +148,20 @@ func Read(dir string) (*Package, error) {
 	for _, file := range doc.Resources {
 		for _, asset := range file.Assets {
 			if strings.EqualFold(asset.Name, "solution") {
-				p.Notes = append(p.Notes, message(codeCompiledWith,
+				p.note(message(codeCompiledWith,
 					fmt.Sprintf("The solutions are compiled together with %s: set up a signature grader on CLAOJ by hand.", shownName(file.Path)),
 					map[string]string{"file": short(file.Path)}))
+				break
 			}
 		}
 	}
 	return p, nil
+}
+
+func (p *Package) note(m Message) {
+	if len(p.Notes) < maxNotes {
+		p.Notes = append(p.Notes, m)
+	}
 }
 
 // packageRoot finds problem.xml at the top or in one top folder.
@@ -187,7 +194,13 @@ func packageRoot(dir string) (string, error) {
 // at is a path problem.xml gives, seen from the unpacked folder, and whether the
 // file is there.
 func (p *Package) at(dir, name string) (string, bool, error) {
+	if len(name) > maxEntryName {
+		return "", false, errPathTooLong
+	}
 	name = strings.ReplaceAll(strings.TrimSpace(name), `\`, "/")
+	if strings.Count(name, "/") >= maxEntryDepth {
+		return "", false, errPathTooLong
+	}
 	// Join would clean ".." away, and then many test numbers can name one file.
 	if slices.Contains(strings.Split(name, "/"), "..") {
 		return "", false, errors.New(`".." is not allowed`)
@@ -224,7 +237,7 @@ func (p *Package) readPrograms(dir string, doc xmlProblem) error {
 		if doc.Checker.Type == "testlib" && isCppSource(file) {
 			p.Checker = file
 		} else {
-			p.Notes = append(p.Notes, message(codeCheckerByHand,
+			p.note(message(codeCheckerByHand,
 				fmt.Sprintf("The checker %s is not a C++ testlib checker: set it on CLAOJ by hand.", shownName(doc.Checker.Source.Path)),
 				map[string]string{"file": short(doc.Checker.Source.Path)}))
 		}
@@ -241,7 +254,7 @@ func (p *Package) readPrograms(dir string, doc xmlProblem) error {
 		}
 		p.Interactor = file
 		if doc.Checker != nil {
-			p.Notes = append(p.Notes, message(codeInteractorAndChecker,
+			p.note(message(codeInteractorAndChecker,
 				"The package has an interactor and a checker: on CLAOJ the interactor alone decides the verdict.", nil))
 		}
 	}

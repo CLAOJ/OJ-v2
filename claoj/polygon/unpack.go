@@ -26,6 +26,8 @@ const (
 	maxEntryDepth = 32
 )
 
+var errPathTooLong = errors.New("the path is too long or too deep")
+
 // The limits of one package, variables so a test can shrink them.
 var (
 	maxPackageEntries = 20000
@@ -122,7 +124,7 @@ func entryName(raw string) (string, error) {
 	}
 	parts := strings.Split(name, "/")
 	if len(name) > maxEntryName || len(parts) > maxEntryDepth {
-		return "", errors.New("the path is too long or too deep")
+		return "", errPathTooLong
 	}
 	for _, part := range parts {
 		switch {

@@ -9,11 +9,19 @@ import (
 	"fmt"
 	"regexp"
 	"strconv"
+	"strings"
 )
 
 // maxMessageRunes is how much of a package's own text a message repeats, because
 // a package made by another person can hold a name of any length.
 const maxMessageRunes = 200
+
+// maxListed is how many numbers or names one message lists.
+const maxListed = 20
+
+// maxNotes is how many messages one package gives beside its preview; a variable so
+// a test can shrink it.
+var maxNotes = 100
 
 const (
 	codeBadPackage           = "bad_package"
@@ -99,18 +107,36 @@ func short(text string) string { return firstRunes(text, maxMessageRunes) }
 
 var plainNameRe = regexp.MustCompile(`^[\pL\pN_.+-]+$`)
 
-// shownName quotes a name that could be read as more than one name.
+// shownName is a name cut like short, and quoted when it could be read as more than
+// one name.
 func shownName(name string) string {
+	name = short(name)
 	if plainNameRe.MatchString(name) {
 		return name
 	}
-	return strconv.Quote(short(name))
+	return strconv.Quote(name)
 }
 
-func firstRunes(s string, n int) string {
-	runes := []rune(s)
-	if len(runes) <= n {
-		return s
+// listed joins the first texts of a list, and ends in "…" when it leaves some out.
+func listed[T any](items []T, text func(T) string) string {
+	var out []string
+	for i, item := range items {
+		if i == maxListed {
+			out = append(out, "…")
+			break
+		}
+		out = append(out, text(item))
 	}
-	return string(runes[:n])
+	return strings.Join(out, ", ")
+}
+
+// firstRunes reads no further than it has to, as s can be megabytes long.
+func firstRunes(s string, n int) string {
+	for i := range s {
+		if n == 0 {
+			return s[:i]
+		}
+		n--
+	}
+	return s
 }
