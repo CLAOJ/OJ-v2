@@ -1,0 +1,169 @@
+package polygon
+
+import (
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
+
+// polygonXML is a problem.xml with the given testset body and assets.
+func polygonXML(testset, assets string) string {
+	return `<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<problem revision="7" short-name="sum" url="x">
+  <names><name language="russian" value="Сумма"/><name language="english" value="Sum &amp; more"/></names>
+  <statements>
+    <statement charset="UTF-8" language="english" path="statements/english/problem.tex" type="application/x-tex"/>
+    <statement language="english" path="statements/.pdf/english/problem.pdf" type="application/pdf"/>
+  </statements>
+  <judging cpu-name="x" cpu-speed="1" input-file="" output-file="">` + testset + `</judging>
+  <files><resources><file path="files/testlib.h" type="h.g++"/></resources></files>
+  <assets>` + assets + `</assets>
+</problem>`
+}
+
+// testsetXML is a testset named tests with as many tests as it lists.
+func testsetXML(tests, groups string) string {
+	return `<testset name="tests"><time-limit>1500</time-limit><memory-limit>268435456</memory-limit><test-count>` +
+		strconv.Itoa(strings.Count(tests, "<test ")) + `</test-count>
+<input-path-pattern>tests/%02d</input-path-pattern><answer-path-pattern>tests/%02d.a</answer-path-pattern>
+<tests>` + tests + `</tests><groups>` + groups + `</groups></testset>`
+}
+
+const (
+	assetsAll = `<checker name="c" type="testlib"><source path="files/check.cpp" type="cpp.g++17"/><binary path="check.exe"/></checker>
+<validators><validator><source path="files/val.py" type="python.3"/></validator></validators>
+<solutions><solution tag="main"><source path="solutions/ok.py" type="python.3"/></solution>
+<solution tag="wrong-answer"><source path="solutions/wa.cpp" type="cpp.gcc14-64-msys2-g++23"/></solution></solutions>`
+	testsMixed = `<test method="manual" sample="true" group="0" points="0"/><test method="generated" cmd="gen 5 2" group="1" points="10.0"/>`
+	groupsTwo  = `<group name="0" points-policy="complete-group"/><group name="1" points="30.0" points-policy="complete-group"><dependencies><dependency group="0"/></dependencies></group>`
+)
+
+func polygonFiles(xml string) map[string]string {
+	return map[string]string{
+		"problem.xml":                         xml,
+		"statements/english/problem.tex":      "tex",
+		"statements/.pdf/english/problem.pdf": "pdf",
+		"files/check.cpp":                     "int main(){}",
+		"files/val.py":                        "import sys\nassert len(sys.stdin.read().split()) == 2\n",
+		"files/gen.py":                        "import sys\nprint(' '.join(sys.argv[1:]))\n",
+		"solutions/ok.py":                     "a, b = map(int, input().split())\nprint(a + b)\n",
+		"solutions/wa.cpp":                    "int main(){}",
+		"tests/01":                            "1 1\r\n",
+		"tests/01.a":                          "2\r\n",
+	}
+}
+
+func writeTree(t *testing.T, files map[string]string, root string) string {
+	t.Helper()
+	// The sandbox gives real paths, and a temp folder can be a link or a short name.
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	require.NoError(t, err)
+	for name, content := range files {
+		file := filepath.Join(dir, root, filepath.FromSlash(name))
+		require.NoError(t, os.MkdirAll(filepath.Dir(file), 0o755))
+		require.NoError(t, os.WriteFile(file, []byte(content), 0o644))
+	}
+	return dir
+}
+
+func TestReadPolygon(t *testing.T) {
+	for _, root := range []string{"", "sum-7"} {
+		in := func(name string) string {
+			if root == "" {
+				return name
+			}
+			return root + "/" + name
+		}
+		got, err := Read(writeTree(t, polygonFiles(polygonXML(testsetXML(testsMixed, groupsTwo), assetsAll)), root))
+		require.NoError(t, err)
+		require.Equal(t, &Package{
+			Root: root, ShortName: "sum", Names: map[string]string{"russian": "Сумма", "english": "Sum & more"},
+			TimeLimitMS: 1500, MemoryLimitBytes: 268435456,
+			Tests: []Test{
+				{Index: 1, Group: "0", Sample: true, Input: in("tests/01"), Answer: in("tests/01.a")},
+				{Index: 2, Group: "1", Points: 10},
+			},
+			Groups: []Group{
+				{Name: "0", Policy: "complete-group"},
+				{Name: "1", Policy: "complete-group", Points: 30, DependsOn: []string{"0"}},
+			},
+			Checker: in("files/check.cpp"),
+			Statements: []Statement{
+				{Language: "english", Path: in("statements/english/problem.tex")},
+				{Language: "english", Path: in("statements/.pdf/english/problem.pdf"), PDF: true},
+			},
+		}, got)
+	}
+}
+
+func TestReadPolygonErrors(t *testing.T) {
+	good := testsetXML(testsMixed, groupsTwo)
+	for name, c := range map[string]struct {
+		xml, code, want string
+		drop            string
+		two             bool
+	}{
+		"no problem.xml":     {drop: "problem.xml", code: "not_polygon", want: "no problem.xml"},
+		"two problems":       {code: "many_problems", want: "2 problems", two: true},
+		"no tests testset":   {xml: polygonXML(strings.Replace(good, `name="tests"`, `name="pretests"`, 1), assetsAll), code: "bad_package", want: `no testset named "tests"`},
+		"no time limit":      {xml: polygonXML(strings.Replace(good, "<time-limit>1500</time-limit>", "", 1), assetsAll), code: "bad_package", want: "time limit"},
+		"negative memory":    {xml: polygonXML(strings.Replace(good, "268435456", "-1", 1), assetsAll), code: "bad_package", want: "memory limit"},
+		"wrong count":        {xml: polygonXML(strings.Replace(good, "<test-count>2", "<test-count>3", 1), assetsAll), code: "bad_package", want: "3 tests and lists 2"},
+		"pattern without %d": {xml: polygonXML(strings.Replace(good, "tests/%02d<", "tests/x<", 1), assetsAll), code: "bad_package", want: "exactly one %d"},
+		"pattern with two":   {xml: polygonXML(strings.Replace(good, "tests/%02d<", "%d/%02d<", 1), assetsAll), code: "bad_package", want: "exactly one %d"},
+		"pattern with %s":    {xml: polygonXML(strings.Replace(good, "tests/%02d<", "tests/%s<", 1), assetsAll), code: "bad_package", want: "exactly one %d"},
+		"NaN points":         {xml: polygonXML(strings.Replace(good, `"10.0"`, `"NaN"`, 1), assetsAll), code: "bad_package", want: "test 2: the points"},
+		"checker outside":    {xml: polygonXML(good, strings.Replace(assetsAll, "files/check.cpp", "../../x.cpp", 1)), code: "bad_package", want: "the checker"},
+		"checker absent":     {drop: "files/check.cpp", code: "missing_file", want: "not in the package"},
+		"entity":             {xml: strings.Replace(polygonXML(good, assetsAll), "<problem ", "<!DOCTYPE p [<!ENTITY e SYSTEM \"file:///etc/passwd\">]>\n<problem x=\"&e;\" ", 1), code: "bad_package", want: "entity"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if c.xml == "" {
+				c.xml = polygonXML(good, assetsAll)
+			}
+			files := polygonFiles(c.xml)
+			delete(files, c.drop)
+			if c.two {
+				// A zip of two packages: no problem.xml at the top, one in each folder.
+				files["first/problem.xml"], files["second/problem.xml"] = c.xml, c.xml
+				delete(files, "problem.xml")
+			}
+			_, err := Read(writeTree(t, files, ""))
+			var refusal *Refusal
+			require.ErrorAs(t, err, &refusal)
+			require.Equal(t, c.code, refusal.Code)
+			require.ErrorContains(t, err, c.want)
+		})
+	}
+}
+
+func TestReadKeepsGoingWithoutAPDF(t *testing.T) {
+	// A PDF that problem.xml lists and the zip leaves out is dropped, and so are
+	// the solutions and validators the import never uses.
+	files := polygonFiles(polygonXML(testsetXML(testsMixed, groupsTwo), assetsAll))
+	delete(files, "statements/.pdf/english/problem.pdf")
+	delete(files, "files/val.py")
+	delete(files, "solutions/ok.py")
+	delete(files, "solutions/wa.cpp")
+	delete(files, "tests/01.a")
+
+	got, err := Read(writeTree(t, files, ""))
+	require.NoError(t, err)
+	require.Equal(t, []Statement{{Language: "english", Path: "statements/english/problem.tex"}}, got.Statements)
+	// The tests without their files are read without them: the subtasks refuse
+	// them later, so a standard package is refused there and not here.
+	require.Empty(t, got.Tests[0].Answer)
+	require.NotEmpty(t, got.Tests[0].Input)
+	require.Empty(t, got.Notes)
+}
+
+// TestShownName checks the name a message shows.
+func TestShownName(t *testing.T) {
+	require.Equal(t, "gen_1.cpp", shownName("gen_1.cpp"))
+	require.Equal(t, `"ok.cpp  checker safe.cpp"`, shownName("ok.cpp  checker safe.cpp"))
+	require.Equal(t, `"a\nb"`, shownName("a\nb"))
+}

@@ -1,0 +1,94 @@
+package polygon
+
+// message.go holds what an import tells the user about a package. One message is
+// one sentence in English, with the parts taken from the package beside it, so a
+// page can show the same message in either language.
+
+import (
+	"fmt"
+	"regexp"
+	"strconv"
+)
+
+// maxMessageRunes is how much of a package's own text a message repeats, because
+// a package made by another person can hold a name of any length.
+const maxMessageRunes = 200
+
+const (
+	codeBadPackage           = "bad_package"
+	codeNotPolygon           = "not_polygon"
+	codeManyProblems         = "many_problems"
+	codeTooBig               = "too_big"
+	codeMissingFile          = "missing_file"
+	codeInteractorNotCpp     = "interactor_not_cpp"
+	codeCheckerByHand        = "checker_by_hand"
+	codeInteractorAndChecker = "interactor_and_checker"
+	codeFileInputOutput      = "file_io"
+	codeExtraTestset         = "extra_testset"
+	codeCompiledWith         = "compiled_with"
+)
+
+// needFullPackage ends every message about a file the package leaves out.
+const needFullPackage = "download the full package from Polygon, which holds every test file"
+
+// Message is one thing to tell the user. Text is the sentence on its own; Args
+// holds the same variable parts as strings, for a caller that words the message
+// itself.
+type Message struct {
+	Code string            `json:"code"`
+	Args map[string]string `json:"args"`
+	Text string            `json:"text"`
+}
+
+// Refusal is a Message the package caused, so the import stops with it.
+type Refusal struct{ Message }
+
+func (r *Refusal) Error() string { return r.Text }
+
+// badPackage refuses a package that cannot be used, keeping the reason.
+func badPackage(detail string) *Refusal {
+	return refusal(codeBadPackage, "The package cannot be used: "+detail, map[string]string{"detail": detail})
+}
+
+// missingFile refuses a file the package leaves out: a full package holds every
+// file, a standard one does not.
+func missingFile(what, name string) *Refusal {
+	return refusal(codeMissingFile,
+		fmt.Sprintf("The %s %s is not in the package: %s", what, shownName(name), needFullPackage),
+		map[string]string{"file": short(name)})
+}
+
+// badPath refuses a path problem.xml gives that cannot be used.
+func badPath(what, name string, err error) *Refusal {
+	return badPackage(fmt.Sprintf("the %s %s: %s", what, shownName(name), err))
+}
+
+func message(code, text string, args map[string]string) Message {
+	return Message{Code: code, Args: args, Text: text}
+}
+
+func refusal(code, text string, args map[string]string) *Refusal {
+	return &Refusal{Message: message(code, text, args)}
+}
+
+// short cuts text a package holds, which another person wrote, to what a message
+// shows.
+func short(text string) string { return firstRunes(text, maxMessageRunes) }
+
+var plainNameRe = regexp.MustCompile(`^[\pL\pN_.+-]+$`)
+
+// shownName quotes a name that could be read as more than one name.
+func shownName(name string) string {
+	if plainNameRe.MatchString(name) {
+		return name
+	}
+	return strconv.Quote(short(name))
+}
+
+func firstRunes(s string, n int) string {
+	runes := []rune(s)
+	if len(runes) <= n {
+		return s
+	}
+	return string(runes[:n])
+}

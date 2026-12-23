@@ -1,0 +1,437 @@
+package polygon
+
+// read.go reads the problem.xml of a package Unpack has unpacked. The file is
+// written by other people, so every path it names is checked before it is used,
+// and doubt is a message, never a guess.
+
+import (
+	"encoding/xml"
+	"errors"
+	"fmt"
+	"math"
+	"os"
+	"path"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+)
+
+// Package is one problem.xml. Every path is relative to the folder the package
+// was unpacked into, with forward slashes, and starts with Root.
+type Package struct {
+	Root                  string // the single top folder, or "" when problem.xml is at the top
+	ShortName             string
+	Names                 map[string]string // by language
+	TimeLimitMS           int
+	MemoryLimitBytes      int64
+	InputFile, OutputFile string
+	Tests                 []Test
+	Groups                []Group
+	Checker, Interactor   string
+	Statements            []Statement // the statements the package holds
+	Notes                 []Message   // seen in the package and not carried over
+}
+
+// Test is one test. Input and Answer are empty when the package does not hold
+// the file.
+type Test struct {
+	Index         int // from 1
+	Group         string
+	Points        float64
+	Sample        bool
+	Input, Answer string
+}
+
+// Group is one group of tests, with the groups its points depend on.
+type Group struct {
+	Name, Policy string
+	Points       float64
+	DependsOn    []string
+}
+
+// Statement is one statement problem.xml lists. PDF says whether the file is a
+// PDF, which the import prefers over a LaTeX source.
+type Statement struct {
+	Language, Path string
+	PDF            bool
+}
+
+// Read reads the problem.xml of an unpacked package.
+func Read(dir string) (*Package, error) {
+	root, err := packageRoot(dir)
+	if err != nil {
+		return nil, err
+	}
+	data, err := os.ReadFile(filepath.Join(dir, root, "problem.xml"))
+	if err != nil {
+		return nil, err
+	}
+	// encoding/xml expands no entity a document declares and opens no file.
+	var doc xmlProblem
+	if err := xml.Unmarshal(data, &doc); err != nil {
+		return nil, badPackage(fmt.Sprintf("problem.xml: %s", err))
+	}
+
+	p := &Package{Root: root, ShortName: doc.ShortName, Names: map[string]string{},
+		InputFile: doc.Judging.InputFile, OutputFile: doc.Judging.OutputFile}
+	for _, name := range doc.Names {
+		p.Names[name.Language] = name.Value
+	}
+	for _, st := range doc.Statements {
+		file, there, err := p.at(dir, st.Path)
+		if err != nil {
+			return nil, badPath("statement", st.Path, err)
+		}
+		// A statement the package leaves out is dropped: the import chooses among
+		// the statements it holds.
+		if !there {
+			continue
+		}
+		p.Statements = append(p.Statements, Statement{Language: st.Language, Path: file, PDF: st.Type == "application/pdf"})
+	}
+	if err := p.readPrograms(dir, doc); err != nil {
+		return nil, err
+	}
+
+	var tests *xmlTestset
+	for i, set := range doc.Judging.Testsets {
+		if set.Name == "tests" && tests == nil {
+			tests = &doc.Judging.Testsets[i]
+			continue
+		}
+		p.Notes = append(p.Notes, message(codeExtraTestset,
+			fmt.Sprintf("The testset %s is not imported.", shownName(set.Name)),
+			map[string]string{"name": short(set.Name)}))
+	}
+	if tests == nil {
+		return nil, badPackage(`problem.xml has no testset named "tests"`)
+	}
+	if err := p.readTests(dir, tests); err != nil {
+		return nil, err
+	}
+	if p.InputFile != "" || p.OutputFile != "" {
+		p.Notes = append(p.Notes, message(codeFileInputOutput,
+			fmt.Sprintf("The problem reads %s and writes %s: on CLAOJ a solution uses standard input and output.",
+				shownName(p.InputFile), shownName(p.OutputFile)),
+			map[string]string{"input": short(p.InputFile), "output": short(p.OutputFile)}))
+	}
+	for _, file := range doc.Resources {
+		for _, asset := range file.Assets {
+			if strings.EqualFold(asset.Name, "solution") {
+				p.Notes = append(p.Notes, message(codeCompiledWith,
+					fmt.Sprintf("The solutions are compiled together with %s: set up a signature grader on CLAOJ by hand.", shownName(file.Path)),
+					map[string]string{"file": short(file.Path)}))
+			}
+		}
+	}
+	return p, nil
+}
+
+// packageRoot finds problem.xml at the top or in one top folder.
+func packageRoot(dir string) (string, error) {
+	if fileExists(filepath.Join(dir, "problem.xml")) {
+		return "", nil
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return "", err
+	}
+	var roots []string
+	for _, entry := range entries {
+		if entry.IsDir() && fileExists(filepath.Join(dir, entry.Name(), "problem.xml")) {
+			roots = append(roots, entry.Name())
+		}
+	}
+	switch len(roots) {
+	case 0:
+		return "", refusal(codeNotPolygon, "The zip has no problem.xml, so it is not a Polygon problem package.", nil)
+	case 1:
+		return roots[0], nil
+	default:
+		return "", refusal(codeManyProblems,
+			fmt.Sprintf("The zip holds %d problems: import one problem package at a time.", len(roots)),
+			map[string]string{"count": strconv.Itoa(len(roots))})
+	}
+}
+
+// at is a path problem.xml gives, seen from the unpacked folder, and whether the
+// file is there.
+func (p *Package) at(dir, name string) (string, bool, error) {
+	name = path.Join(p.Root, strings.ReplaceAll(strings.TrimSpace(name), `\`, "/"))
+	resolved, err := resolveInFolder(dir, name)
+	if err != nil {
+		return "", false, err
+	}
+	if p.Root != "" && !strings.HasPrefix(name, p.Root+"/") {
+		return "", false, errors.New("the path leaves the package")
+	}
+	return name, fileExists(resolved), nil
+}
+
+// need is at for a file the import uses.
+func (p *Package) need(dir, what, name string) (string, error) {
+	file, there, err := p.at(dir, name)
+	if err != nil {
+		return "", badPath(what, name, err)
+	}
+	if !there {
+		return "", missingFile(what, name)
+	}
+	return file, nil
+}
+
+func (p *Package) readPrograms(dir string, doc xmlProblem) error {
+	if doc.Checker != nil {
+		file, err := p.need(dir, "checker", doc.Checker.Source.Path)
+		if err != nil {
+			return err
+		}
+		if doc.Checker.Type != "testlib" || isCppSource(file) {
+			p.Checker = file
+		} else {
+			p.Notes = append(p.Notes, message(codeCheckerByHand,
+				fmt.Sprintf("The checker %s is not a C++ testlib checker: set it on CLAOJ by hand.", shownName(doc.Checker.Source.Path)),
+				map[string]string{"file": short(doc.Checker.Source.Path)}))
+		}
+	}
+	if doc.Interactor != nil {
+		file, err := p.need(dir, "interactor", doc.Interactor.Source.Path)
+		if err != nil {
+			return err
+		}
+		if !isCppSource(file) {
+			return refusal(codeInteractorNotCpp,
+				fmt.Sprintf("The interactor %s is not C++, and CLAOJ needs a C++ testlib interactor.", shownName(doc.Interactor.Source.Path)),
+				map[string]string{"file": short(doc.Interactor.Source.Path)})
+		}
+		p.Interactor = file
+		if doc.Checker != nil {
+			p.Notes = append(p.Notes, message(codeInteractorAndChecker,
+				"The package has an interactor and a checker: on CLAOJ the interactor alone decides the verdict.", nil))
+		}
+	}
+	return nil
+}
+
+func (p *Package) readTests(dir string, set *xmlTestset) error {
+	limit, err := positive("time limit", set.TimeLimit, math.MaxInt32)
+	if err != nil {
+		return badPackage(err.Error())
+	}
+	p.TimeLimitMS = int(limit)
+	if p.MemoryLimitBytes, err = positive("memory limit", set.MemoryLimit, math.MaxInt64); err != nil {
+		return badPackage(err.Error())
+	}
+	if count, err := strconv.Atoi(strings.TrimSpace(set.TestCount)); err != nil || count != len(set.Tests) {
+		return badPackage(fmt.Sprintf("problem.xml says there are %s tests and lists %d", short(set.TestCount), len(set.Tests)))
+	}
+	if len(set.Tests) == 0 {
+		return badPackage("problem.xml lists no tests")
+	}
+
+	for i, test := range set.Tests {
+		out := Test{Index: i + 1, Group: test.Group, Sample: test.Sample == "true"}
+		if out.Points, err = points(test.Points); err != nil {
+			return badPackage(fmt.Sprintf("test %d: %s", out.Index, err))
+		}
+		if out.Input, err = p.testFile(dir, set.InputPattern, out.Index); err != nil {
+			return badPackage(fmt.Sprintf("the input path pattern: %s", err))
+		}
+		if out.Answer, err = p.testFile(dir, set.AnswerPattern, out.Index); err != nil {
+			return badPackage(fmt.Sprintf("the answer path pattern: %s", err))
+		}
+		p.Tests = append(p.Tests, out)
+	}
+
+	names := map[string]bool{}
+	for _, group := range set.Groups {
+		if names[group.Name] {
+			return badPackage(fmt.Sprintf("problem.xml lists the group %s twice", shownName(group.Name)))
+		}
+		names[group.Name] = true
+		out := Group{Name: group.Name, Policy: group.Policy}
+		if out.Points, err = points(group.Points); err != nil {
+			return badPackage(fmt.Sprintf("group %s: %s", shownName(group.Name), err))
+		}
+		for _, on := range group.DependsOn {
+			out.DependsOn = append(out.DependsOn, on.Group)
+		}
+		p.Groups = append(p.Groups, out)
+	}
+	return nil
+}
+
+var patternRe = regexp.MustCompile(`^([^%]*)%(?:0([1-9][0-9]?))?d([^%]*)$`)
+
+// testFile is the file a pattern such as tests/%02d names for one test, or ""
+// when the package does not hold it.
+func (p *Package) testFile(dir, pattern string, index int) (string, error) {
+	m := patternRe.FindStringSubmatch(strings.TrimSpace(pattern))
+	if m == nil {
+		return "", fmt.Errorf("%s needs exactly one %%d or %%0Nd", shownName(pattern))
+	}
+	width, _ := strconv.Atoi(m[2]) // no width is 0
+	file, there, err := p.at(dir, fmt.Sprintf("%s%0*d%s", m[1], width, index, m[3]))
+	if err != nil {
+		return "", err
+	}
+	if !there {
+		return "", nil
+	}
+	return file, nil
+}
+
+func positive(what, text string, most int64) (int64, error) {
+	value, err := strconv.ParseInt(strings.TrimSpace(text), 10, 64)
+	if err != nil || value <= 0 || value > most {
+		return 0, fmt.Errorf("the %s is %s, not a positive whole number", what, shownName(text))
+	}
+	return value, nil
+}
+
+func points(text string) (float64, error) {
+	if strings.TrimSpace(text) == "" {
+		return 0, nil
+	}
+	value, err := strconv.ParseFloat(strings.TrimSpace(text), 64)
+	if err != nil || !(value >= 0 && value <= 1e6) {
+		return 0, fmt.Errorf("the points are %s, not a number from 0 to 1000000", shownName(text))
+	}
+	return value, nil
+}
+
+// --- the problem.xml ---
+
+type xmlSource struct {
+	Path string `xml:"path,attr"`
+	Type string `xml:"type,attr"`
+}
+
+type xmlProgram struct {
+	Type   string    `xml:"type,attr"`
+	Source xmlSource `xml:"source"`
+}
+
+type xmlTestset struct {
+	Name          string `xml:"name,attr"`
+	TimeLimit     string `xml:"time-limit"`
+	MemoryLimit   string `xml:"memory-limit"`
+	TestCount     string `xml:"test-count"`
+	InputPattern  string `xml:"input-path-pattern"`
+	AnswerPattern string `xml:"answer-path-pattern"`
+	Tests         []struct {
+		Method   string `xml:"method,attr"`
+		Cmd      string `xml:"cmd,attr"`
+		FromFile string `xml:"from-file,attr"`
+		Group    string `xml:"group,attr"`
+		Points   string `xml:"points,attr"`
+		Sample   string `xml:"sample,attr"`
+	} `xml:"tests>test"`
+	Groups []struct {
+		Name      string `xml:"name,attr"`
+		Points    string `xml:"points,attr"`
+		Policy    string `xml:"points-policy,attr"`
+		DependsOn []struct {
+			Group string `xml:"group,attr"`
+		} `xml:"dependencies>dependency"`
+	} `xml:"groups>group"`
+}
+
+type xmlProblem struct {
+	XMLName   xml.Name `xml:"problem"`
+	ShortName string   `xml:"short-name,attr"`
+	Names     []struct {
+		Language string `xml:"language,attr"`
+		Value    string `xml:"value,attr"`
+	} `xml:"names>name"`
+	Statements []struct {
+		Language string `xml:"language,attr"`
+		Path     string `xml:"path,attr"`
+		Type     string `xml:"type,attr"`
+	} `xml:"statements>statement"`
+	Judging struct {
+		InputFile  string       `xml:"input-file,attr"`
+		OutputFile string       `xml:"output-file,attr"`
+		Testsets   []xmlTestset `xml:"testset"`
+	} `xml:"judging"`
+	Resources []struct {
+		Path   string `xml:"path,attr"`
+		Assets []struct {
+			Name string `xml:"name,attr"`
+		} `xml:"assets>asset"`
+	} `xml:"files>resources>file"`
+	Checker    *xmlProgram `xml:"assets>checker"`
+	Interactor *xmlProgram `xml:"assets>interactor"`
+}
+
+// --- the files ---
+
+func fileExists(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && !info.IsDir()
+}
+
+// isCppSource reports what kind of program a source file is, by its extension,
+// which is how CLAOJ takes a checker and an interactor.
+func isCppSource(source string) bool {
+	switch strings.ToLower(filepath.Ext(source)) {
+	case ".cpp", ".cc", ".cxx":
+		return true
+	default:
+		return false
+	}
+}
+
+// resolveInFolder joins name with the folder and refuses anything that does not
+// stay inside it. Names must be relative and hold no "..", so the result cannot
+// escape by a symlink or a cleaned path.
+func resolveInFolder(folder, name string) (string, error) {
+	if filepath.IsAbs(name) {
+		return "", errors.New("absolute path is not allowed")
+	}
+	for _, part := range strings.FieldsFunc(name, func(r rune) bool { return r == '/' || r == '\\' }) {
+		if part == ".." {
+			return "", errors.New(`".." is not allowed`)
+		}
+	}
+	resolved, err := resolveSymlinksDeep(filepath.Join(folder, filepath.FromSlash(name)))
+	if err != nil {
+		return "", err
+	}
+	if !inside(folder, resolved) {
+		return "", fmt.Errorf("%s is outside the package", shownName(name))
+	}
+	return resolved, nil
+}
+
+// resolveSymlinksDeep resolves a path whose last folders do not exist yet, which
+// EvalSymlinks alone refuses.
+func resolveSymlinksDeep(path string) (string, error) {
+	if resolved, err := filepath.EvalSymlinks(path); err == nil {
+		return filepath.Clean(resolved), nil
+	}
+	var missing []string
+	current := filepath.Clean(path)
+	for {
+		if _, err := os.Lstat(current); err == nil {
+			resolved, err := filepath.EvalSymlinks(current)
+			if err != nil {
+				return "", fmt.Errorf("%s cannot be resolved (a symlink points at a file that does not exist): %w", current, err)
+			}
+			return filepath.Clean(filepath.Join(append([]string{resolved}, missing...)...)), nil
+		}
+		parent := filepath.Dir(current)
+		if parent == current {
+			return "", fmt.Errorf("%s cannot be resolved: %w", path, os.ErrNotExist)
+		}
+		missing = append([]string{filepath.Base(current)}, missing...)
+		current = parent
+	}
+}
+
+func inside(root, resolved string) bool {
+	root = filepath.Clean(root)
+	resolved = filepath.Clean(resolved)
+	return resolved == root || strings.HasPrefix(resolved, root+string(filepath.Separator))
+}
