@@ -13,8 +13,18 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
+)
+
+// The limits of one problem.xml, which is held in memory whole; variables so a test
+// can shrink them.
+var (
+	maxProblemXML   = int64(2) << 20
+	maxTests        = 10000
+	maxGroups       = 1000
+	maxDependencies = 1000 // over all groups
 )
 
 // Package is one problem.xml. Every path is relative to the folder the package
@@ -69,7 +79,15 @@ func Read(dir string) (*Package, error) {
 	if err != nil {
 		return nil, err
 	}
-	data, err := os.ReadFile(filepath.Join(dir, root, "problem.xml"))
+	file := filepath.Join(dir, root, "problem.xml")
+	info, err := os.Stat(file)
+	if err != nil {
+		return nil, err
+	}
+	if info.Size() > maxProblemXML {
+		return nil, badPackage(fmt.Sprintf("problem.xml is larger than %d bytes", maxProblemXML))
+	}
+	data, err := os.ReadFile(file)
 	if err != nil {
 		return nil, err
 	}
@@ -169,7 +187,12 @@ func packageRoot(dir string) (string, error) {
 // at is a path problem.xml gives, seen from the unpacked folder, and whether the
 // file is there.
 func (p *Package) at(dir, name string) (string, bool, error) {
-	name = path.Join(p.Root, strings.ReplaceAll(strings.TrimSpace(name), `\`, "/"))
+	name = strings.ReplaceAll(strings.TrimSpace(name), `\`, "/")
+	// Join would clean ".." away, and then many test numbers can name one file.
+	if slices.Contains(strings.Split(name, "/"), "..") {
+		return "", false, errors.New(`".." is not allowed`)
+	}
+	name = path.Join(p.Root, name)
 	resolved, err := resolveInFolder(dir, name)
 	if err != nil {
 		return "", false, err
@@ -226,6 +249,23 @@ func (p *Package) readPrograms(dir string, doc xmlProblem) error {
 }
 
 func (p *Package) readTests(dir string, set *xmlTestset) error {
+	dependencies := 0
+	for _, group := range set.Groups {
+		dependencies += len(group.DependsOn)
+	}
+	for _, limit := range []struct {
+		what      string
+		have, max int
+	}{
+		{"tests", len(set.Tests), maxTests},
+		{"groups", len(set.Groups), maxGroups},
+		{"dependencies", dependencies, maxDependencies},
+	} {
+		if limit.have > limit.max {
+			return badPackage(fmt.Sprintf("problem.xml lists %d %s, more than the %d %s allowed", limit.have, limit.what, limit.max, limit.what))
+		}
+	}
+
 	limit, err := positive("time limit", set.TimeLimit, math.MaxInt32)
 	if err != nil {
 		return badPackage(err.Error())

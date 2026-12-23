@@ -247,3 +247,46 @@ func TestShownName(t *testing.T) {
 	require.Equal(t, `"ok.cpp  checker safe.cpp"`, shownName("ok.cpp  checker safe.cpp"))
 	require.Equal(t, `"a\nb"`, shownName("a\nb"))
 }
+
+// TestReadRefusesOnePathForEveryTest: cleaning the path would turn each of these
+// patterns into one file that is there.
+func TestReadRefusesOnePathForEveryTest(t *testing.T) {
+	for _, pattern := range []string{`%02d/../../tests/01`, `tests\%02d\..\01`, `tests/%02d/../01`} {
+		xml := strings.Replace(polygonXML(testsetXML(testsMixed, groupsTwo), ""), "tests/%02d<", pattern+"<", 1)
+		_, err := Read(writeTree(t, polygonFiles(xml), "sum-7"))
+		var refusal *Refusal
+		require.ErrorAs(t, err, &refusal, pattern)
+		require.Equal(t, "bad_package", refusal.Code)
+		require.ErrorContains(t, err, `".." is not allowed`)
+	}
+}
+
+func TestReadLimits(t *testing.T) {
+	// The package holds 2 tests, 2 groups and, over both groups, 2 dependencies.
+	groups := strings.Replace(groupsTwo, `points-policy="complete-group"/>`,
+		`points-policy="complete-group"><dependencies><dependency group="1"/></dependencies></group>`, 1)
+	xml := polygonXML(testsetXML(testsMixed, groups), "")
+	dir := writeTree(t, polygonFiles(xml), "")
+	oldXML, oldTests, oldGroups, oldNeeds := maxProblemXML, maxTests, maxGroups, maxDependencies
+	reset := func() { maxProblemXML, maxTests, maxGroups, maxDependencies = oldXML, oldTests, oldGroups, oldNeeds }
+	defer reset()
+
+	maxProblemXML, maxTests, maxGroups, maxDependencies = int64(len(xml)), 2, 2, 2
+	_, err := Read(dir)
+	require.NoError(t, err, "a package at every limit is read")
+
+	for want, shrink := range map[string]func(){
+		"problem.xml is larger than":   func() { maxProblemXML = int64(len(xml)) - 1 },
+		"more than the 1 tests":        func() { maxTests = 1 },
+		"more than the 1 groups":       func() { maxGroups = 1 },
+		"more than the 1 dependencies": func() { maxDependencies = 1 },
+	} {
+		reset()
+		shrink()
+		_, err := Read(dir)
+		var refusal *Refusal
+		require.ErrorAs(t, err, &refusal, want)
+		require.Equal(t, "bad_package", refusal.Code)
+		require.ErrorContains(t, err, want)
+	}
+}

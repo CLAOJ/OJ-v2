@@ -3,6 +3,7 @@ package polygon
 import (
 	"archive/zip"
 	"bytes"
+	"errors"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -125,4 +126,16 @@ func TestUnpack(t *testing.T) {
 	kept, err := os.ReadFile(filepath.Join(dest, "keep.txt"))
 	require.NoError(t, err)
 	require.Equal(t, "keep", string(kept))
+}
+
+func TestUnpackErrorKinds(t *testing.T) {
+	var refusal *Refusal
+	err := Unpack(filepath.Join(t.TempDir(), "gone.zip"), filepath.Join(t.TempDir(), "out"))
+	require.ErrorIs(t, err, fs.ErrNotExist)
+	require.False(t, errors.As(err, &refusal), "a file that cannot be opened is no fault of the package")
+
+	text := filepath.Join(t.TempDir(), "p.zip")
+	require.NoError(t, os.WriteFile(text, []byte("not a zip"), 0o644))
+	require.ErrorAs(t, Unpack(text, filepath.Join(t.TempDir(), "out")), &refusal)
+	require.Equal(t, "bad_package", refusal.Code)
 }

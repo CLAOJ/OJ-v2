@@ -166,12 +166,12 @@ func TestSubtasks(t *testing.T) {
 		"groups without points": {
 			tests:  []Test{fileless(1, "1", 0)},
 			groups: []Group{complete("1", 0)},
-			refuse: refused("groups_without_points", nil),
+			refuse: refused("groups_without_points", map[string]string{}),
 		},
 		"every group is left out": {
 			tests:  []Test{withFiles(1, "b", 0)},
 			groups: []Group{complete("a", 30), complete("b", 0)},
-			refuse: refused("groups_without_points", nil),
+			refuse: refused("groups_without_points", map[string]string{}),
 		},
 		"each test, only group's": {
 			tests:  []Test{fileless(1, "e", 0)},

@@ -55,6 +55,9 @@ const (
 	testlibArgs    = `{"type":"testlib","lang":"CPP17"}`
 )
 
+// maxWholeFile limits a file the import reads whole, a variable so a test can shrink it.
+var maxWholeFile = int64(8) << 20
+
 // importCodeRe also keeps the code one plain folder name.
 var importCodeRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,31}$`)
 
@@ -70,7 +73,7 @@ func importPolygon(ctx context.Context, dir string, pkg *polygon.Package, opt im
 	if err := checkImportOptions(opt); err != nil {
 		return err
 	}
-	grading, err := packageGrading(opt.Code, pkg)
+	grading, err := packageGrading(opt.Code, dir, pkg)
 	if err != nil {
 		return err
 	}
@@ -281,7 +284,7 @@ func checkImportOptions(opt importOptions) error {
 
 // packageGrading is what the judge runs. An interactor decides the verdict alone,
 // so the checker beside it stays the standard one.
-func packageGrading(code string, pkg *polygon.Package) (problemdata.Grading, error) {
+func packageGrading(code, dir string, pkg *polygon.Package) (problemdata.Grading, error) {
 	g := problemdata.Grading{Checker: "standard", Grader: "standard"}
 	what, file := "checker", pkg.Checker
 	if pkg.Interactor != "" {
@@ -290,10 +293,25 @@ func packageGrading(code string, pkg *polygon.Package) (problemdata.Grading, err
 	} else if file != "" {
 		g.Checker, g.CheckerArgs, g.CustomChecker = "bridged", testlibArgs, path.Base(file)
 	}
-	if file != "" && utf8.RuneCountInString(customFile(code, path.Base(file))) > maxCustomFile {
+	if file == "" {
+		return g, nil
+	}
+	if utf8.RuneCountInString(customFile(code, path.Base(file))) > maxCustomFile {
 		return g, polygon.BadFile(what, file, "the file name is too long")
 	}
-	return g, nil
+	return g, checkWholeFile(dir, what, file)
+}
+
+// checkWholeFile refuses a file too big to be read whole.
+func checkWholeFile(dir, what, file string) error {
+	info, err := os.Stat(filepath.Join(dir, filepath.FromSlash(file)))
+	if err != nil {
+		return err
+	}
+	if info.Size() > maxWholeFile {
+		return polygon.BadFile(what, file, fmt.Sprintf("the file is larger than %d bytes", maxWholeFile))
+	}
+	return nil
 }
 
 // customFile is a checker or interactor as the judge_problemdata row names it.
@@ -313,6 +331,9 @@ func openStatement(dir string, pkg *polygon.Package) (*os.File, string, error) {
 	}
 	file := filepath.Join(dir, filepath.FromSlash(st.Path))
 	if !st.PDF {
+		if err := checkWholeFile(dir, "statement", st.Path); err != nil {
+			return nil, "", err
+		}
 		source, err := os.ReadFile(file)
 		return nil, string(bytes.TrimPrefix(source, []byte("\ufeff"))), err
 	}

@@ -9632,6 +9632,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 'busy: two packages are being read already. Try again in a minute.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PolygonImportError'
       security:
       - BearerToken: []
         CSRFToken: []
@@ -9812,6 +9818,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 'busy: two packages are being read already. Try again in a minute.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PolygonImportError'
       security:
       - BearerToken: []
         CSRFToken: []

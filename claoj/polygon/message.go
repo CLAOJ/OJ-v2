@@ -83,6 +83,9 @@ func BadFile(what, name, reason string) *Refusal {
 }
 
 func message(code, text string, args map[string]string) Message {
+	if args == nil {
+		args = map[string]string{} // a page reads {}, never null
+	}
 	return Message{Code: code, Args: args, Text: text}
 }
 

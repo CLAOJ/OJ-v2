@@ -10,12 +10,18 @@ import (
 	"path/filepath"
 	"slices"
 
-	"github.com/CLAOJ/claoj/auth"
+	"github.com/CLAOJ/claoj/db"
+	"github.com/CLAOJ/claoj/models"
 	"github.com/CLAOJ/claoj/polygon"
 	"github.com/CLAOJ/claoj/service/problem"
 	"github.com/CLAOJ/claoj/service/relations"
 	"github.com/gin-gonic/gin"
 )
+
+// polygonPlaces limits the packages unpacked at once, which each take disk and memory.
+var polygonPlaces = make(chan struct{}, 2)
+
+var errBusy = errors.New("other packages are being imported right now, try again in a minute")
 
 type polygonUploadInput struct {
 	UploadID string `json:"upload_id"`
@@ -46,10 +52,21 @@ func AdminPolygonPreview(c *gin.Context) {
 		polygonRefuse(c, http.StatusBadRequest, "bad_options", "the request cannot be read", nil)
 		return
 	}
-	err := withPolygonPackage(c, input, func(_ string, pkg *polygon.Package) error {
+	err := withPolygonPackage(c, input, func(dir string, pkg *polygon.Package) error {
 		subtasks, notes, err := pkg.Subtasks()
 		if err != nil {
 			return err
+		}
+		// The code is not chosen yet: the shortest one refuses only a name no code can save.
+		if _, err := packageGrading("x", dir, pkg); err != nil {
+			return err
+		}
+		pdf, _, err := openStatement(dir, pkg)
+		if err != nil {
+			return err
+		}
+		if pdf != nil {
+			pdf.Close()
 		}
 		shown := make([]polygonPreviewSubtask, len(subtasks))
 		for i, sub := range subtasks {
@@ -101,7 +118,12 @@ func AdminPolygonImport(c *gin.Context) {
 		polygonRefuse(c, http.StatusBadRequest, "bad_options", "the request cannot be read", nil)
 		return
 	}
-	authorID, _ := auth.CurrentProfileID(c)
+	// Not auth.CurrentProfileID, which hides a database error. No profile is id 0.
+	var author models.Profile
+	if err := db.DB.Select("id").Where("user_id = ?", c.GetUint("user_id")).Limit(1).Find(&author).Error; err != nil {
+		polygonError(c, err)
+		return
+	}
 	err := withPolygonPackage(c, input.polygonUploadInput, func(dir string, pkg *polygon.Package) error {
 		return importPolygon(c.Request.Context(), dir, pkg, importOptions{
 			Code:           input.Code,
@@ -109,7 +131,7 @@ func AdminPolygonImport(c *gin.Context) {
 			Points:         input.Points,
 			GroupID:        input.GroupID,
 			AllowedLangIDs: input.AllowedLangIDs,
-			AuthorID:       authorID,
+			AuthorID:       author.ID,
 		})
 	})
 	if err != nil {
@@ -122,20 +144,40 @@ func AdminPolygonImport(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"success": true, "problem": gin.H{"code": input.Code}})
 }
 
-// withPolygonPackage unpacks the caller's upload for as long as use runs.
+// withPolygonPackage unpacks the caller's upload for as long as use runs. It does not
+// wait for a place, and a caller who has left stops it between two steps.
 func withPolygonPackage(c *gin.Context, input polygonUploadInput, use func(dir string, pkg *polygon.Package) error) error {
+	select {
+	case polygonPlaces <- struct{}{}:
+		defer func() { <-polygonPlaces }()
+	default:
+		return errBusy
+	}
+	ctx := c.Request.Context()
 	zipPath, err := joinChunks(polygonOwner(c), input.UploadID, input.Chunks)
 	if err != nil {
 		return err
 	}
 	tmp := filepath.Dir(zipPath)
 	defer os.RemoveAll(tmp)
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	dir := filepath.Join(tmp, "package")
 	if err := polygon.Unpack(zipPath, dir); err != nil {
 		return err
 	}
+	if err := os.Remove(zipPath); err != nil {
+		return err
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	pkg, err := polygon.Read(dir)
 	if err != nil {
+		return err
+	}
+	if err := ctx.Err(); err != nil {
 		return err
 	}
 	return use(dir, pkg)
@@ -163,6 +205,8 @@ func polygonError(c *gin.Context, err error) {
 	switch {
 	case errors.As(err, &refusal):
 		polygonRefuse(c, http.StatusBadRequest, refusal.Code, refusal.Text, refusal.Args)
+	case errors.Is(err, errBusy):
+		polygonRefuse(c, http.StatusServiceUnavailable, "busy", err.Error(), nil)
 	case errors.Is(err, errUploadMissing):
 		polygonRefuse(c, http.StatusBadRequest, "upload_missing", err.Error(), nil)
 	case errors.Is(err, errCodeTaken):

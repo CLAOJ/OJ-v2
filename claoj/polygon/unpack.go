@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
@@ -35,6 +36,10 @@ var (
 // nothing behind.
 func Unpack(zipPath, dest string) error {
 	reader, err := zip.OpenReader(zipPath)
+	var fileErr *fs.PathError
+	if errors.As(err, &fileErr) {
+		return err // the file cannot be opened or read, which says nothing about the package
+	}
 	if err != nil {
 		return badPackage(err.Error())
 	}

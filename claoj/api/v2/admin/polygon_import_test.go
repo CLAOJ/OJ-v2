@@ -401,6 +401,23 @@ func TestImportPolygonLeavesNothing(t *testing.T) {
 			requireBadPackage(t, importPolygon(context.Background(), dir, pkg, opt))
 			require.NoDirExists(t, "data", "refused before anything is made")
 		},
+		"a statement that is too big": func(t *testing.T, root, dir string, pkg *polygon.Package, opt importOptions) {
+			shrinkWholeFile(t, int64(len(checkerSource)))
+			pkg.Statements = []polygon.Statement{{Language: "english", Path: "statements/english/problem.tex"}}
+			requireBadPackage(t, importPolygon(context.Background(), dir, pkg, opt))
+			require.NoDirExists(t, "data", "refused before anything is made")
+		},
+		"a checker that is too big": func(t *testing.T, root, dir string, pkg *polygon.Package, opt importOptions) {
+			shrinkWholeFile(t, int64(len(checkerSource))-1)
+			requireBadPackage(t, importPolygon(context.Background(), dir, pkg, opt))
+			require.NoDirExists(t, "data", "refused before anything is made")
+		},
+		"an interactor that is too big": func(t *testing.T, root, dir string, pkg *polygon.Package, opt importOptions) {
+			shrinkWholeFile(t, int64(len(interactSource))-1)
+			pkg.Interactor = "files/int.cpp"
+			requireBadPackage(t, importPolygon(context.Background(), dir, pkg, opt))
+			require.NoDirExists(t, "data", "refused before anything is made")
+		},
 		"a checker with a long name": func(t *testing.T, root, dir string, pkg *polygon.Package, opt importOptions) {
 			pkg.Checker = "files/" + strings.Repeat("c", 90) + ".cpp" // with "domino/" 101
 			requireBadPackage(t, importPolygon(context.Background(), dir, pkg, opt))
@@ -415,6 +432,12 @@ func TestImportPolygonLeavesNothing(t *testing.T) {
 			requireNothing(t, root, opt.Code)
 		})
 	}
+}
+
+func shrinkWholeFile(t *testing.T, size int64) {
+	old := maxWholeFile
+	maxWholeFile = size
+	t.Cleanup(func() { maxWholeFile = old })
 }
 
 // TestImportPolygonStopped cancels, and then panics, before every step in turn.
@@ -867,4 +890,130 @@ func TestPolygonPreviewKinds(t *testing.T) {
 			require.NotNil(t, got.Notes, "notes is never null")
 		})
 	}
+}
+
+func polygonPreview(r http.Handler) *httptest.ResponseRecorder {
+	return polygonPost(r, "1", "/preview", "application/json", strings.NewReader(`{"upload_id":"`+polygonUpload+`","chunks":3}`))
+}
+
+func TestPolygonPreviewNoteWithoutArgs(t *testing.T) {
+	setupPolygonTest(t)
+	r := polygonRouter()
+	uploadPackage(t, r, packageFiles(twoTests, twoGroups, testlibChecker+interactorCpp, nil))
+	w := polygonPreview(r)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	require.Contains(t, w.Body.String(), `"code":"interactor_and_checker","args":{}`)
+}
+
+// TestPolygonPreviewRefusesLikeCreate: what create refuses about the package is
+// refused before the setter fills in the form.
+func TestPolygonPreviewRefusesLikeCreate(t *testing.T) {
+	long := strings.Repeat("c", 100) + ".cpp"
+	for name, c := range map[string]struct {
+		change func(files map[string]string)
+		limit  int64
+		want   string
+	}{
+		"a statement that is not a PDF": {func(f map[string]string) { f["statements/english/problem.pdf"] = "no" }, 1 << 20, "not a PDF"},
+		"a checker with a long name": {func(f map[string]string) {
+			f["files/"+long] = checkerSource
+			f["problem.xml"] = strings.Replace(f["problem.xml"], "check.cpp", long, 1)
+		}, 1 << 20, "too long"},
+		"a checker that is too big": {func(map[string]string) {}, int64(len(checkerSource)) - 1, "larger than"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			setupPolygonTest(t)
+			shrinkWholeFile(t, c.limit)
+			r := polygonRouter()
+			files := packageFiles(twoTests, twoGroups, testlibChecker, nil)
+			c.change(files)
+			uploadPackage(t, r, files)
+			w := polygonPreview(r)
+			requireRefused(t, w, http.StatusBadRequest, "bad_package")
+			require.Contains(t, w.Body.String(), c.want)
+		})
+	}
+}
+
+func TestPolygonBusy(t *testing.T) {
+	setupPolygonTest(t)
+	r := polygonRouter()
+	uploadPackage(t, r, packageFiles(twoTests, twoGroups, "", nil))
+	for range cap(polygonPlaces) {
+		polygonPlaces <- struct{}{}
+	}
+	requireRefused(t, polygonPreview(r), http.StatusServiceUnavailable, "busy")
+	requireRefused(t, polygonPost(r, "1", "/import", "application/json",
+		strings.NewReader(`{"upload_id":"`+polygonUpload+`","chunks":3}`)), http.StatusServiceUnavailable, "busy")
+	for range cap(polygonPlaces) {
+		<-polygonPlaces
+	}
+	require.Equal(t, 2, cap(polygonPlaces))
+	require.Equal(t, http.StatusOK, polygonPreview(r).Code)
+	require.Empty(t, polygonPlaces)
+}
+
+// TestWithPolygonPackage stops before every step in turn, and then not at all.
+func TestWithPolygonPackage(t *testing.T) {
+	setupPolygonTest(t)
+	uploadPackage(t, polygonRouter(), packageFiles(twoTests, twoGroups, "", nil))
+	unpacked := func() bool {
+		found, err := filepath.Glob(filepath.Join(chunkRoot(), "polygon-*", "package"))
+		require.NoError(t, err)
+		return len(found) > 0
+	}
+	run := func(stopAt int, use func(string, *polygon.Package) error) error {
+		c, _ := gin.CreateTestContext(httptest.NewRecorder())
+		c.Set("user_id", uint(1))
+		c.Request = httptest.NewRequest(http.MethodPost, "/", nil).WithContext(&stepContext{
+			Context: context.Background(), before: func(step int) error {
+				require.Equal(t, step > 0, unpacked(), "step %d", step)
+				if step == stopAt {
+					return context.Canceled
+				}
+				return nil
+			}})
+		return withPolygonPackage(c, polygonUploadInput{UploadID: polygonUpload, Chunks: 3}, use)
+	}
+	for step := range 3 {
+		require.ErrorIs(t, run(step, func(string, *polygon.Package) error {
+			t.Error("used after a cancel")
+			return nil
+		}), context.Canceled)
+		require.Len(t, uploads(t), 1, "only the slices stay")
+	}
+
+	used := false
+	require.NoError(t, run(-1, func(dir string, _ *polygon.Package) error {
+		used = true
+		require.NoFileExists(t, filepath.Join(filepath.Dir(dir), "package.zip"), "the zip goes once it is unpacked")
+		require.Len(t, polygonPlaces, 1)
+		return nil
+	}))
+	require.True(t, used)
+	require.Panics(t, func() { _ = run(-1, func(string, *polygon.Package) error { panic("boom") }) })
+	require.Empty(t, polygonPlaces, "every place is free again")
+	require.Len(t, uploads(t), 1)
+}
+
+func TestPolygonImportAuthor(t *testing.T) {
+	_, groupID, _ := setupPolygonTest(t)
+	r := polygonRouter()
+	uploadPackage(t, r, packageFiles(twoTests, twoGroups, "", nil))
+	body := `{"upload_id":"` + polygonUpload + `","chunks":3,"code":"x","name":"X","points":1,"group_id":` +
+		strconv.Itoa(int(groupID)) + `,"allowed_lang_ids":[1]}`
+
+	failing := true
+	require.NoError(t, db.DB.Callback().Query().Before("gorm:query").Register("fail_profile", func(tx *gorm.DB) {
+		if _, ok := tx.Statement.Dest.(*models.Profile); ok && failing {
+			tx.AddError(errors.New("secret detail"))
+		}
+	}))
+	w := polygonPost(r, "1", "/import", "application/json", strings.NewReader(body))
+	require.Equal(t, http.StatusInternalServerError, w.Code, w.Body.String())
+	require.NotContains(t, w.Body.String(), "secret detail")
+
+	failing = false
+	require.NoError(t, db.DB.Exec("DELETE FROM judge_profile").Error)
+	requireRefused(t, polygonPost(r, "1", "/import", "application/json", strings.NewReader(body)), http.StatusBadRequest, "bad_options")
 }
