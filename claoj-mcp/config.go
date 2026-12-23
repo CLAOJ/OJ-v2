@@ -4,23 +4,26 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strings"
 )
 
 const (
 	defaultBaseURL = "https://claoj.edu.vn"
-	tokenHelp      = "get an API token in Settings on claoj.edu.vn (Settings → API token), then start the server with CLAOJ_TOKEN set"
+	signInFolder   = ".claoj-mcp"
 )
 
-// Config holds the three settings the MCP server reads from the environment.
-type Config struct{ Token, BaseURL, Dir string }
+// Config holds the three settings the MCP server reads from the environment, and
+// the folder of the browser sign-in, which is used when Token is empty.
+type Config struct{ Token, BaseURL, Dir, SignInDir string }
 
 // LoadConfig reads CLAOJ_TOKEN, CLAOJ_URL and CLAOJ_DIR through getenv and
 // checks them. The token is never logged and never returned in tool output.
 func LoadConfig(getenv func(string) string) (Config, error) {
 	token := strings.TrimSpace(getenv("CLAOJ_TOKEN"))
-	if token == "" {
-		return Config{}, fmt.Errorf("CLAOJ_TOKEN is not set: %s", tokenHelp)
+	home, err := os.UserHomeDir()
+	if err != nil && token == "" {
+		return Config{}, fmt.Errorf("CLAOJ_TOKEN is not set, and there is no home folder to keep a sign-in in: %w", err)
 	}
 
 	base := strings.TrimSpace(getenv("CLAOJ_URL"))
@@ -57,5 +60,5 @@ func LoadConfig(getenv func(string) string) (Config, error) {
 		}
 	}
 
-	return Config{Token: token, BaseURL: u.String(), Dir: dir}, nil
+	return Config{Token: token, BaseURL: u.String(), Dir: dir, SignInDir: filepath.Join(home, signInFolder)}, nil
 }

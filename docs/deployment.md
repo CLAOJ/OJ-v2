@@ -61,6 +61,7 @@ Objects created (see `docs/schema-audit.md` §3 for the decision record):
 | `notification`, `notification_preference` | in-app notifications |
 | `totp_device`, `backup_code` | TOTP 2FA |
 | `oauth_user_link` | OAuth login linking |
+| `oauth_client`, `oauth_grant`, `oauth_token`, `oauth_key` | "Sign in with CLAOJ" (created by the API at startup) |
 | `moss_result` | MOSS plagiarism-check cache |
 | `plagiarism_result` | Compare50 code-copy check results |
 | `plagiarism_ai_reference` | AI submission detection reference solutions |
@@ -288,6 +289,14 @@ v2 is additive, so rollback is low-risk:
   60s TTL. v2-side admin writes bump the version key for immediate invalidation.
   If you change permissions in Django and need instant effect in v2, wait out
   the TTL or flush the `perm:*` keys.
+- **Sign in with CLAOJ** (guide for other sites:
+  [`sign-in-with-claoj.md`](sign-in-with-claoj.md)) needs no setting of its own.
+  `SITE_URL` is its issuer, so changing it breaks every registered site. The
+  signing key is made on the first start and encrypted with `SECRET_KEY`; a new
+  `SECRET_KEY` makes a new signing key. The firewall in front must let servers and
+  `claoj-mcp`, which are not browsers, POST to `/api/oauth/token` and
+  `/api/oauth/revoke` and GET `/api/oauth/userinfo`, `/api/oauth/keys` and
+  `/api/oauth/.well-known/openid-configuration`.
 - **Clock/timezone:** the DB uses `USE_TZ`; the DSN pins `loc=UTC`. Keep the Go
   host clock in sync (NTP) — contest timing and rating windows depend on it.
 - **Monitoring:** v2 exposes Prometheus metrics at `/metrics` and a health probe

@@ -198,8 +198,19 @@ func readEntry(entry *zip.File, remaining int64) ([]byte, error) {
 // manifest that describes them and the marker that names the problem. The
 // manifest uses the position names, because the archive's names may hold folders
 // or be reserved on Windows.
+//
+// A missing file from the archive is remembered rather than returned at once, so
+// every row is still checked: a later row's own failure may be one the caller may
+// not go through, and the two together must not read as only missing files. Any
+// other error is returned as soon as it is found.
 func writeBackup(dir, code string, groups grouping, entries map[string][]byte) error {
 	manifest := Manifest{Subtasks: make([]Subtask, 0, len(groups.Sources))}
+	var missing *missingFromArchive
+	noteMissing := func(row int, name string) {
+		if missing == nil {
+			missing = &missingFromArchive{row: row, name: name}
+		}
+	}
 	for i, cases := range groups.Sources {
 		number := i + 1
 		subtask := Subtask{Points: groups.Manifest.Subtasks[i].Points, Pretest: groups.Manifest.Subtasks[i].Pretest}
@@ -208,17 +219,21 @@ func writeBackup(dir, code string, groups grouping, entries map[string][]byte) e
 			if src.Input == "" {
 				return fmt.Errorf("row %d has no input file, so the archive cannot be matched to it", src.Row)
 			}
-			input, ok := entries[src.Input]
-			if !ok {
-				return missingFromArchive{row: src.Row, name: src.Input}
+			input, haveInput := entries[src.Input]
+			if !haveInput {
+				noteMissing(src.Row, src.Input)
 			}
 			output := []byte{}
 			if src.Output != "" {
-				found, ok := entries[src.Output]
-				if !ok {
-					return missingFromArchive{row: src.Row, name: src.Output}
+				found, haveOutput := entries[src.Output]
+				if !haveOutput {
+					noteMissing(src.Row, src.Output)
+				} else {
+					output = found
 				}
-				output = found
+			}
+			if missing != nil {
+				continue // some file of this case is not in the archive, so nothing is written for it
 			}
 			for name, content := range map[string][]byte{
 				positionalName(number, caseNumber, "in"):  input,
@@ -234,6 +249,9 @@ func writeBackup(dir, code string, groups grouping, entries map[string][]byte) e
 			})
 		}
 		manifest.Subtasks = append(manifest.Subtasks, subtask)
+	}
+	if missing != nil {
+		return *missing
 	}
 
 	written, err := json.Marshal(manifest)

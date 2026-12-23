@@ -63,6 +63,8 @@ tags:
 - name: Admin-NavigationBars
   description: Admin CRUD for the site navigation-bar tree (MPTT rows with lft/rght/tree_id). Guarded by judge.view_navigationbar
     / judge.change_navigationbar; superusers pass any permission check.
+- name: Admin-OAuth-Apps
+  description: Apps that offer Sign in with CLAOJ. Superusers only.
 - name: Admin-Organizations
   description: Organization, class and organization-request administration. Organizations are scoped to the ones the caller
     administers unless judge.edit_all_organization; writes additionally need RequireOrgEdit / judge.organization_admin for
@@ -92,6 +94,8 @@ tags:
     no active timed full restriction) and are audit-logged; non-GET routes also require the CSRF double-submit token.'
 - name: Auth
   description: Public authentication, e-mail verification, TOTP/WebAuthn login steps and OAuth.
+- name: OAuth
+  description: Sign in with CLAOJ, for other sites and the claoj-mcp program.
 - name: Streaks
   description: Daily streaks, the streak leaderboard and the admin streak-freeze grants that spare a streak on a given day.
 - name: Blog
@@ -6349,6 +6353,237 @@ paths:
           $ref: '#/components/responses/ForbiddenWrite'
         '500':
           description: Navigation service failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/admin/oauth-apps:
+    get:
+      tags:
+      - Admin-OAuth-Apps
+      summary: List the apps that offer Sign in with CLAOJ
+      operationId: adminOAuthAppList
+      description: v2.AdminOAuthAppList. Secrets are never listed.
+      x-required-permission:
+      - superuser
+      security:
+      - AccessTokenCookie: []
+      - BearerToken: []
+      parameters: []
+      responses:
+        '200':
+          description: The apps.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/OAuthApp'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          description: Database failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      tags:
+      - Admin-OAuth-Apps
+      summary: Register an app
+      operationId: adminOAuthAppCreate
+      description: v2.AdminOAuthAppCreate. The answer holds the secret, which is shown only this once.
+      x-required-permission:
+      - superuser
+      security:
+      - AccessTokenCookie: []
+      - BearerToken: []
+      - CSRFToken: []
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OAuthAppInput'
+      responses:
+        '201':
+          description: The app with its secret.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OAuthApp'
+        '400':
+          description: A field is wrong, or the built-in app does not allow it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ForbiddenWrite'
+        '500':
+          description: Database failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/admin/oauth-apps/{id}:
+    patch:
+      tags:
+      - Admin-OAuth-Apps
+      summary: Change an app or switch it on or off
+      operationId: adminOAuthAppUpdate
+      description: v2.AdminOAuthAppUpdate. Fields left out keep their value. Switching off ends the access of every user. The built-in app accepts only enabled.
+      x-required-permission:
+      - superuser
+      security:
+      - AccessTokenCookie: []
+      - BearerToken: []
+      - CSRFToken: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OAuthAppInput'
+      responses:
+        '200':
+          description: The app.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OAuthApp'
+        '400':
+          description: A field is wrong, or the built-in app does not allow it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: No app with this id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ForbiddenWrite'
+        '500':
+          description: Database failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      tags:
+      - Admin-OAuth-Apps
+      summary: Delete an app
+      operationId: adminOAuthAppDelete
+      description: v2.AdminOAuthAppDelete. Ends the access of every user.
+      x-required-permission:
+      - superuser
+      security:
+      - AccessTokenCookie: []
+      - BearerToken: []
+      - CSRFToken: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Deleted.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+        '400':
+          description: A field is wrong, or the built-in app does not allow it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: No app with this id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ForbiddenWrite'
+        '500':
+          description: Database failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/admin/oauth-apps/{id}/secret:
+    post:
+      tags:
+      - Admin-OAuth-Apps
+      summary: Make a new secret
+      operationId: adminOAuthAppSecret
+      description: v2.AdminOAuthAppSecret. The old secret stops working at once. The new one is shown only this once.
+      x-required-permission:
+      - superuser
+      security:
+      - AccessTokenCookie: []
+      - BearerToken: []
+      - CSRFToken: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The app with its new secret.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OAuthApp'
+        '400':
+          description: A field is wrong, or the built-in app does not allow it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: No app with this id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ForbiddenWrite'
+        '500':
+          description: Database failure.
           content:
             application/json:
               schema:
@@ -17585,6 +17820,407 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/oauth/.well-known/openid-configuration:
+    get:
+      tags:
+      - OAuth
+      summary: Describe the "Sign in with CLAOJ" provider
+      operationId: oauthDiscovery
+      description: The OpenID Connect discovery document. Other sites configure themselves from it.
+      security: []
+      parameters: []
+      responses:
+        '200':
+          description: The discovery document.
+          content:
+            application/json:
+              schema:
+                type: object
+        '503':
+          $ref: '#/components/responses/OAuthUnavailable'
+  /api/oauth/authorize:
+    get:
+      tags:
+      - OAuth
+      summary: Start a sign-in for another app
+      operationId: oauthAuthorize
+      description: Checks the app and its return address, then redirects the browser to the Allow page. PKCE with S256 is required.
+        An unknown app or return address is answered with 400 and never redirected.
+      security: []
+      parameters:
+      - name: client_id
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: redirect_uri
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: response_type
+        in: query
+        required: true
+        schema:
+          type: string
+          enum:
+          - code
+      - name: scope
+        in: query
+        required: true
+        description: openid, and optionally profile and email. Scopes the app may not have are dropped.
+        schema:
+          type: string
+      - name: code_challenge
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: code_challenge_method
+        in: query
+        required: true
+        schema:
+          type: string
+          enum:
+          - S256
+      - name: state
+        in: query
+        schema:
+          type: string
+      - name: nonce
+        in: query
+        schema:
+          type: string
+      - name: prompt
+        in: query
+        description: consent shows the Allow page even when access was given before.
+        schema:
+          type: string
+      responses:
+        '302':
+          description: To the Allow page, or back to the app with an error.
+        '400':
+          description: Unknown app or return address.
+        '429':
+          description: Too many requests from this address.
+        '503':
+          $ref: '#/components/responses/OAuthUnavailable'
+  /api/oauth/token:
+    post:
+      tags:
+      - OAuth
+      summary: Exchange a code or refresh token for tokens
+      operationId: oauthToken
+      description: The app authenticates with HTTP Basic or client_secret in the form. The built-in claoj-mcp app has no secret
+        and is the only one that gets refresh tokens. Access tokens last one hour.
+      security: []
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required:
+              - grant_type
+              properties:
+                grant_type:
+                  type: string
+                  enum:
+                  - authorization_code
+                  - refresh_token
+                code:
+                  type: string
+                redirect_uri:
+                  type: string
+                code_verifier:
+                  type: string
+                refresh_token:
+                  type: string
+                client_id:
+                  type: string
+                client_secret:
+                  type: string
+      responses:
+        '200':
+          description: The tokens.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  access_token:
+                    type: string
+                  token_type:
+                    type: string
+                  expires_in:
+                    type: integer
+                  id_token:
+                    type: string
+                  refresh_token:
+                    type: string
+        '400':
+          description: The code, verifier or refresh token is wrong, used or too old.
+        '401':
+          description: The app's secret is wrong.
+        '429':
+          description: Too many requests from this address.
+        '503':
+          $ref: '#/components/responses/OAuthUnavailable'
+  /api/oauth/revoke:
+    post:
+      tags:
+      - OAuth
+      summary: End one sign-in of an app
+      operationId: oauthRevoke
+      description: Ends the sign-in the given access or refresh token belongs to. An unknown token is answered with 200.
+      security: []
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required:
+              - token
+              properties:
+                token:
+                  type: string
+                client_id:
+                  type: string
+                client_secret:
+                  type: string
+      responses:
+        '200':
+          description: The sign-in is over.
+        '401':
+          description: The app's secret is wrong.
+        '429':
+          description: Too many requests from this address.
+        '503':
+          $ref: '#/components/responses/OAuthUnavailable'
+  /api/oauth/userinfo:
+    get:
+      tags:
+      - OAuth
+      summary: Read who signed in
+      operationId: oauthUserinfo
+      description: Needs an access token of an app in the Authorization header. preferred_username and name need the profile scope,
+        email the email scope. sub is the user's number and never changes.
+      security:
+      - BearerToken: []
+      parameters: []
+      responses:
+        '200':
+          description: The user.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - sub
+                properties:
+                  sub:
+                    type: string
+                  preferred_username:
+                    type: string
+                  name:
+                    type: string
+                  email:
+                    type: string
+        '401':
+          description: The token is unknown, expired or removed.
+        '429':
+          description: Too many requests from this address.
+        '503':
+          $ref: '#/components/responses/OAuthUnavailable'
+  /api/oauth/grants:
+    get:
+      tags:
+      - OAuth
+      summary: List the apps the user gave access
+      operationId: oauthGrantList
+      description: v2.OAuthGrantList. Last used first.
+      security:
+      - AccessTokenCookie: []
+      - BearerToken: []
+      parameters: []
+      responses:
+        '200':
+          description: The connected apps.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/OAuthGrant'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          description: Database failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/oauth/grants/{id}:
+    delete:
+      tags:
+      - OAuth
+      summary: Remove an app
+      operationId: oauthGrantDelete
+      description: v2.OAuthGrantDelete. Ends all of the app's access for this user. Only their own.
+      security:
+      - AccessTokenCookie: []
+      - BearerToken: []
+      - CSRFToken: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: Access removed.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+        '404':
+          description: Not one of the user's apps.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ForbiddenWrite'
+        '500':
+          description: Database failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/oauth/keys:
+    get:
+      tags:
+      - OAuth
+      summary: List the public keys that sign ID tokens
+      operationId: oauthKeys
+      description: A JSON Web Key Set.
+      security: []
+      parameters: []
+      responses:
+        '200':
+          description: The key set.
+          content:
+            application/json:
+              schema:
+                type: object
+        '503':
+          $ref: '#/components/responses/OAuthUnavailable'
+  /api/oauth/requests/{id}:
+    get:
+      tags:
+      - OAuth
+      summary: Read what the Allow page shows
+      operationId: oauthRequestGet
+      description: oidcprovider.GetRequest. The app that asks, where it returns to and what it asks for.
+      security:
+      - AccessTokenCookie: []
+      - BearerToken: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The sign-in request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OAuthRequestResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: The request is unknown, finished or older than 15 minutes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          $ref: '#/components/responses/OAuthUnavailable'
+    post:
+      tags:
+      - OAuth
+      summary: Allow or cancel a sign-in
+      operationId: oauthRequestAnswer
+      description: oidcprovider.AnswerRequest. Works once per request, and only for the user's own browser session. An API token
+        or an impersonated session is refused with 403.
+      security:
+      - AccessTokenCookie: []
+        CSRFToken: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - allow
+              properties:
+                allow:
+                  type: boolean
+      responses:
+        '200':
+          description: Where the browser goes next.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - redirect_url
+                properties:
+                  redirect_url:
+                    type: string
+        '400':
+          description: allow is missing.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: The request is unknown, finished or older than 15 minutes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          $ref: '#/components/responses/OAuthUnavailable'
   /api/organization/request/{rid}/handle:
     post:
       tags:
@@ -22830,6 +23466,120 @@ components:
 
             '
           additionalProperties: true
+    OAuthRequestResponse:
+      type: object
+      description: What the Allow page shows (oidcprovider.GetRequest).
+      required:
+      - app
+      - return_host
+      - scopes
+      - full
+      - needs_consent
+      properties:
+        app:
+          type: object
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+            website:
+              type: string
+        return_host:
+          type: string
+          description: The host the browser returns to.
+        scopes:
+          type: array
+          items:
+            type: string
+        email:
+          type: string
+          description: Present only when the app asks for the e-mail address.
+        full:
+          type: boolean
+          description: The app asks for the whole API as the user.
+        needs_consent:
+          type: boolean
+          description: False when the user allowed all of this before, so the page can continue by itself.
+    OAuthApp:
+      type: object
+      description: One app that offers Sign in with CLAOJ (v2.oauthAppResponse).
+      required:
+      - id
+      - name
+      - website
+      - redirect_uris
+      - allow_email
+      - enabled
+      - builtin
+      - created_at
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        website:
+          type: string
+        redirect_uris:
+          type: array
+          items:
+            type: string
+        allow_email:
+          type: boolean
+        enabled:
+          type: boolean
+        builtin:
+          type: boolean
+          description: The claoj-mcp program. It has no secret and can only be switched on or off.
+        created_at:
+          type: string
+          format: date-time
+        secret:
+          type: string
+          description: Only in the answers that make a new secret.
+    OAuthAppInput:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 100
+        website:
+          type: string
+          maxLength: 255
+        redirect_uris:
+          type: array
+          minItems: 1
+          maxItems: 10
+          description: Exact addresses. https, or http on localhost.
+          items:
+            type: string
+        allow_email:
+          type: boolean
+        enabled:
+          type: boolean
+    OAuthGrant:
+      type: object
+      description: One app the user gave access (v2.OAuthGrantList).
+      properties:
+        id:
+          type: integer
+        app:
+          type: object
+          properties:
+            name:
+              type: string
+            website:
+              type: string
+        scopes:
+          type: array
+          items:
+            type: string
+        created_at:
+          type: string
+          format: date-time
+        last_used:
+          type: string
+          format: date-time
     OAuthLinksResponse:
       type: object
       description: Body of auth.OAuthLinksList. `links` is always an array, never null.
@@ -32875,6 +33625,12 @@ components:
       description: 'Double-submit token: the client echoes the non-HttpOnly "csrf_token" cookie in this header. csrf.Middleware
         requires it on every non-safe method (POST/PUT/PATCH/DELETE) in the protected groups.'
   responses:
+    OAuthUnavailable:
+      description: Sign in with CLAOJ is not configured on this server.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
     Unauthorized:
       description: 'No valid access token. auth.ActiveUserRequiredMiddleware aborts with {"error": "authorization required"};
         a browser navigation that still holds the refresh_token cookie is redirected 302 to /auth/renew instead.'

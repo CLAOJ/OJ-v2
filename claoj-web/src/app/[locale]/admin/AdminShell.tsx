@@ -45,9 +45,10 @@ import {
     Award,
     Zap,
     Snowflake,
+    KeyRound,
 } from 'lucide-react';
 
-type NavItem = { href: string; key: string; icon: LucideIcon; perm?: string };
+type NavItem = { href: string; key: string; icon: LucideIcon; perm?: string; superuser?: boolean };
 
 // Grouped the way staff actually work: what is published, who uses it,
 // how it is judged, and how the site itself is configured.
@@ -97,6 +98,7 @@ const NAV_GROUPS: { key: string; items: NavItem[] }[] = [
             { href: '/admin/flat-pages', key: 'flatPages', icon: Files },
             { href: '/admin/redirects', key: 'redirects', icon: Shuffle },
             { href: '/admin/name-styles', key: 'nameStylesNav', icon: Palette },
+            { href: '/admin/oauth-apps', key: 'oauthApps', icon: KeyRound, superuser: true },
             { href: '/admin/misc-configs', key: 'miscConfigs', icon: Settings },
             { href: '/admin/audit-logs', key: 'auditLog', icon: History },
         ],
@@ -227,7 +229,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                         {t(`navGroups.${group.key}`)}
                     </h2>
                     <div className="flex flex-col gap-0.5">
-                        {group.items.map(item => (!item.perm || hasPerm(user, item.perm)) &&
+                        {group.items.map(item => (!item.perm || hasPerm(user, item.perm)) && (!item.superuser || user?.is_admin) &&
                             navLink(item.href, t(`nav.${item.key}`), item.icon,
                                 item.key === 'burstFlags' ? burstCount : undefined))}
                     </div>

@@ -84,6 +84,8 @@ func timedFullAllowed(method, path string) bool {
 	switch path {
 	case "/tickets", "/ticket/:id/message", "/me/restrictions/:id/appeal":
 		return method == http.MethodPost
+	case "/oauth/grants/:id":
+		return method == http.MethodDelete
 	case "/auth/password/change", "/auth/revoke-all-sessions",
 		"/auth/logout", "/user/export/request":
 		return true

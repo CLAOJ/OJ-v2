@@ -73,14 +73,14 @@ beforeEach(() => {
 describe('SettingsPage tab strip', () => {
     it('lists every tab, including OAuth only when a provider is configured', () => {
         const phone = renderWithProviders(<SettingsPage />);
-        expect(screen.getAllByRole('button')).toHaveLength(6);
+        expect(screen.getAllByRole('button')).toHaveLength(7);
         expect(screen.queryByRole('button', { name: /oauth/ })).toBeNull();
         // Unmount before the next render: two mounted pages share one `screen`.
         phone.unmount();
 
         providers.push('google');
         renderWithProviders(<SettingsPage />);
-        expect(screen.getAllByRole('button')).toHaveLength(7);
+        expect(screen.getAllByRole('button')).toHaveLength(8);
         expect(screen.getByRole('button', { name: /oauth/ })).toBeInTheDocument();
     });
 

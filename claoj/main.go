@@ -18,6 +18,7 @@ import (
 	"github.com/CLAOJ/claoj/events"
 	"github.com/CLAOJ/claoj/jobs"
 	"github.com/CLAOJ/claoj/models"
+	"github.com/CLAOJ/claoj/oidcprovider"
 	"github.com/CLAOJ/claoj/restriction"
 	"github.com/gin-gonic/gin"
 )
@@ -59,7 +60,7 @@ func main() {
 
 	// Session, one-time-token and audit-log state live in Redis so every
 	// replica shares them and the MySQL schema stays Django-owned.
-	authHandlers.RefreshStore = tokenstore.NewRedisStore(cache.Client)
+	authHandlers.RefreshStore = oidcprovider.EndingStore(tokenstore.NewRedisStore(cache.Client), db.DB)
 	authHandlers.OneTimeTokens = tokenstore.NewRedisOneTime(cache.Client)
 	// A permanent full (the ban) must end every live session; the restriction
 	// package cannot import the session store, so main hands it the hook.
@@ -70,6 +71,9 @@ func main() {
 		if err := authHandlers.RefreshStore.RevokeAllForUser(authUserID); err != nil {
 			log.Printf("restriction: revoke sessions of user %d: %v", authUserID, err)
 		}
+	}
+	if err := oidcprovider.Init(db.DB, cache.Client); err != nil {
+		log.Printf("warning: sign in with CLAOJ disabled: %v", err)
 	}
 	// NewRedisStore falls back to the in-memory store (with a warning) when
 	// cache.Client is nil, so a missing Redis client cannot panic on write.

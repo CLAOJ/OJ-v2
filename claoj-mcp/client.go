@@ -57,20 +57,32 @@ func (e *APIError) rawBody() []byte { return e.body }
 
 func (e *APIError) Error() string { return fmt.Sprintf("CLAOJ answered %d: %s", e.Status, e.Message) }
 
-// Client talks to the CLAOJ HTTP API with the user's API token.
+// Client talks to the CLAOJ HTTP API with the user's API token or browser sign-in.
 type Client struct {
-	token string
-	base  *url.URL
-	http  *http.Client
-	csrf  string
+	tokens tokenSource
+	held   *secrets
+	base   *url.URL
+	http   *http.Client
+	csrf   string
 }
 
 // NewClient returns a client for cfg. The CSRF value is generated once per
 // client and sent as both cookie and header on every write.
 func NewClient(cfg Config) *Client {
+	var tokens tokenSource
+	var held *secrets
+	if cfg.Token != "" {
+		held = &secrets{}
+		held.add(cfg.Token)
+		tokens = apiKey(cfg.Token)
+	} else {
+		saved := newSavedSignIn(cfg)
+		tokens, held = saved, &saved.held
+	}
 	return &Client{
-		token: cfg.Token,
-		base:  mustParse(cfg.BaseURL),
+		tokens: tokens,
+		held:   held,
+		base:   mustParse(cfg.BaseURL),
 		http: &http.Client{
 			CheckRedirect: func(req *http.Request, via []*http.Request) error {
 				if len(via) >= 10 {
@@ -162,6 +174,10 @@ func (c *Client) Multipart(ctx context.Context, method, path string, fields map[
 func (c *Client) Download(ctx context.Context, path, dest string) (int64, error) {
 	ctx, cancel := context.WithTimeout(ctx, bulkTimeout)
 	defer cancel()
+	token, err := c.tokens.Token(ctx)
+	if err != nil {
+		return 0, err
+	}
 	var lastErr error
 	for attempt := 1; attempt <= readAttempts; attempt++ {
 		if attempt > 1 {
@@ -169,7 +185,7 @@ func (c *Client) Download(ctx context.Context, path, dest string) (int64, error)
 				return 0, err
 			}
 		}
-		n, err := c.downloadOnce(ctx, path, dest)
+		n, err := c.downloadOnce(ctx, token, path, dest)
 		if err == nil {
 			return n, nil
 		}
@@ -264,6 +280,10 @@ func certainError(method, path string, err error) error {
 // send runs one request. A write is sent once, because a failed write may have
 // gone through; GETs and HEADs are retried.
 func (c *Client) send(ctx context.Context, method, path string, query url.Values, makeBody func() (io.Reader, string), isRead bool) (*Response, error) {
+	token, err := c.tokens.Token(ctx)
+	if err != nil {
+		return nil, err // nothing was sent
+	}
 	attempts := 1
 	if isRead {
 		attempts = readAttempts
@@ -275,7 +295,7 @@ func (c *Client) send(ctx context.Context, method, path string, query url.Values
 				return nil, err
 			}
 		}
-		resp, err := c.attempt(ctx, method, path, query, makeBody)
+		resp, err := c.attempt(ctx, token, method, path, query, makeBody)
 		if err != nil {
 			var apiErr *APIError
 			if errors.As(err, &apiErr) {
@@ -303,7 +323,7 @@ func (c *Client) send(ctx context.Context, method, path string, query url.Values
 	return nil, lastErr
 }
 
-func (c *Client) attempt(ctx context.Context, method, path string, query url.Values, makeBody func() (io.Reader, string)) (*Response, error) {
+func (c *Client) attempt(ctx context.Context, token, method, path string, query url.Values, makeBody func() (io.Reader, string)) (*Response, error) {
 	var body io.Reader
 	var contentType string
 	if makeBody != nil {
@@ -313,7 +333,7 @@ func (c *Client) attempt(ctx context.Context, method, path string, query url.Val
 	if err != nil {
 		return nil, err
 	}
-	c.decorate(req, contentType)
+	c.decorate(req, token, contentType)
 	res, err := c.http.Do(req)
 	if err != nil {
 		return nil, err
@@ -329,12 +349,12 @@ func (c *Client) attempt(ctx context.Context, method, path string, query url.Val
 	return &Response{Status: res.StatusCode, ContentType: res.Header.Get("Content-Type"), Body: data}, nil
 }
 
-func (c *Client) downloadOnce(ctx context.Context, path, dest string) (int64, error) {
+func (c *Client) downloadOnce(ctx context.Context, token, path, dest string) (int64, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.target(path, nil), nil)
 	if err != nil {
 		return 0, err
 	}
-	c.decorate(req, "")
+	c.decorate(req, token, "")
 	res, err := c.http.Do(req)
 	if err != nil {
 		return 0, err
@@ -376,8 +396,8 @@ func (c *Client) target(path string, query url.Values) string {
 	return target
 }
 
-func (c *Client) decorate(req *http.Request, contentType string) {
-	req.Header.Set("Authorization", "Bearer "+c.token)
+func (c *Client) decorate(req *http.Request, token, contentType string) {
+	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("User-Agent", userAgent)
 	if contentType != "" {
 		req.Header.Set("Content-Type", contentType)
@@ -388,18 +408,17 @@ func (c *Client) decorate(req *http.Request, contentType string) {
 	}
 }
 
-// redact keeps the token out of anything the tool can show.
-func (c *Client) redact(s string) string {
-	if c.token == "" {
-		return s
-	}
-	return strings.ReplaceAll(s, c.token, "[token]")
-}
+// redact keeps every token this process has held out of anything a tool can show.
+func (c *Client) redact(s string) string { return c.held.redact(s) }
 
 // apiError builds one error from an answer, keeping the raw body for the fields
 // a message does not carry.
 func (c *Client) apiError(status int, body []byte) *APIError {
-	return &APIError{Status: status, Message: c.redact(apiErrorMessage(body)), body: body}
+	message := c.redact(apiErrorMessage(body))
+	if _, signedIn := c.tokens.(*savedSignIn); signedIn && status == http.StatusUnauthorized {
+		message += " (if you removed the app on CLAOJ, sign in again: " + signInAgain + ")"
+	}
+	return &APIError{Status: status, Message: message, body: body}
 }
 
 // apiErrorMessage reads the JSON "error" field: a string, or its "message"

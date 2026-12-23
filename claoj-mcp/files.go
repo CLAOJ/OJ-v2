@@ -7,11 +7,15 @@ import (
 	"strings"
 )
 
-// Sandbox limits every file read and write to one folder (CLAOJ_DIR).
-type Sandbox struct{ root string }
+// Sandbox limits every file read and write to one folder (CLAOJ_DIR). The closed
+// folders stay shut even when they are inside it.
+type Sandbox struct {
+	root   string
+	closed []string
+}
 
 // NewSandbox resolves dir to a real, absolute folder and roots the sandbox there.
-func NewSandbox(dir string) (*Sandbox, error) {
+func NewSandbox(dir string, closed ...string) (*Sandbox, error) {
 	if isRemotePath(dir) {
 		return nil, fmt.Errorf("CLAOJ_DIR %q is a UNC or device path: point it at a local folder", dir)
 	}
@@ -23,7 +27,7 @@ func NewSandbox(dir string) (*Sandbox, error) {
 	if err != nil {
 		return nil, fmt.Errorf("CLAOJ_DIR %q is not a readable folder: %w", dir, err)
 	}
-	return &Sandbox{root: root}, nil
+	return &Sandbox{root: root, closed: closed}, nil
 }
 
 // Resolve joins a relative path with the sandbox root, resolves symlinks and
@@ -45,19 +49,30 @@ func (s *Sandbox) Resolve(path string) (string, error) {
 	if !inside(s.root, resolved) {
 		return "", fmt.Errorf("%s is outside CLAOJ_DIR (%s)", path, s.root)
 	}
+	// A folder that holds a closed one is refused too: a manifest in it could name it.
+	for _, folder := range s.closed {
+		if closed, err := resolveSymlinksDeep(folder); err != nil || holds(closed, resolved) || holds(resolved, closed) {
+			return "", fmt.Errorf("%s is or holds the folder of the saved sign-in, which the tools never open", path)
+		}
+	}
 	return resolved, nil
 }
 
 // isRemotePath reports a path whose first two characters are separators: a Windows
 // UNC path (\\server\share) or a device path (\\.\C:). A mixed pair counts too,
-// because filepath.Clean turns one into a UNC path as well.
+// because filepath.Clean turns one into a UNC path as well. A separator followed
+// by ?? is the extended form (\\?\C:, \\??\UNC\host\share), where the rest is
+// taken as written, so it counts as remote too.
 func isRemotePath(path string) bool {
 	if len(path) < 2 {
 		return false
 	}
 	first, second := path[0], path[1]
 	isSeparator := func(c byte) bool { return c == '\\' || c == '/' }
-	return isSeparator(first) && isSeparator(second)
+	if !isSeparator(first) {
+		return false
+	}
+	return isSeparator(second) || strings.HasPrefix(path[1:], "??")
 }
 
 // inside compares whole path elements, so a sibling folder that shares the
@@ -66,6 +81,28 @@ func inside(root, resolved string) bool {
 	root = filepath.Clean(root)
 	resolved = filepath.Clean(resolved)
 	return resolved == root || strings.HasPrefix(resolved, root+string(filepath.Separator))
+}
+
+// holds reports that path is folder or inside it, however the two are spelled:
+// Windows and macOS ignore the case of a name.
+func holds(folder, path string) bool {
+	if inside(strings.ToLower(folder), strings.ToLower(path)) {
+		return true
+	}
+	target, err := os.Stat(folder)
+	if err != nil {
+		return false
+	}
+	for {
+		if info, err := os.Stat(path); err == nil && os.SameFile(target, info) {
+			return true
+		}
+		parent := filepath.Dir(path)
+		if parent == path {
+			return false
+		}
+		path = parent
+	}
 }
 
 // resolveSymlinksDeep resolves the deepest existing part of path, so a file

@@ -15,6 +15,7 @@ import (
 	"github.com/CLAOJ/claoj/csrf"
 	"github.com/CLAOJ/claoj/events"
 	"github.com/CLAOJ/claoj/middleware"
+	"github.com/CLAOJ/claoj/oidcprovider"
 	"github.com/CLAOJ/claoj/restriction"
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
@@ -109,6 +110,10 @@ func NewRouter() *gin.Engine {
 		apiv2.GET("/auth/oauth-providers", authHandlers.OAuthProviders)
 		apiv2.GET("/auth/oauth/:provider", auth.OptionalMiddleware(), authHandlers.OAuthStart)
 		apiv2.POST("/auth/oauth/:provider/callback", auth.OptionalMiddleware(), authHandlers.OAuthCallback)
+
+		// "Sign in with CLAOJ" for other sites and claoj-mcp. Apps call these with
+		// their own credentials, so they sit before the session middleware.
+		oidcprovider.Mount(apiv2)
 
 		// Optional Auth (for user-specific logic on public pages like problem solved status)
 		// We'll apply this globally to the main apiv2 group since it doesn't block unauthenticated requests.
@@ -406,6 +411,13 @@ func NewRouter() *gin.Engine {
 			admin.PATCH("/admin/redirect/:id", auth.RequirePerm("redirects.change_redirect"), v2.AdminRedirectUpdate)
 			admin.DELETE("/admin/redirect/:id", auth.RequirePerm("redirects.change_redirect"), v2.AdminRedirectDelete)
 
+			// Apps that offer "Sign in with CLAOJ".
+			admin.GET("/admin/oauth-apps", v2.RequireOAuthAppAdmin, v2.AdminOAuthAppList)
+			admin.POST("/admin/oauth-apps", v2.RequireOAuthAppAdmin, v2.AdminOAuthAppCreate)
+			admin.PATCH("/admin/oauth-apps/:id", v2.RequireOAuthAppAdmin, v2.AdminOAuthAppUpdate)
+			admin.DELETE("/admin/oauth-apps/:id", v2.RequireOAuthAppAdmin, v2.AdminOAuthAppDelete)
+			admin.POST("/admin/oauth-apps/:id/secret", v2.RequireOAuthAppAdmin, v2.AdminOAuthAppSecret)
+
 			// Misc Configs
 			admin.GET("/admin/misc-configs", auth.RequireAnyPerm("judge.view_miscconfig", "judge.change_miscconfig"), v2.AdminMiscConfigList)
 			admin.GET("/admin/misc-config/:id", auth.RequireAnyPerm("judge.view_miscconfig", "judge.change_miscconfig"), v2.AdminMiscConfigDetail)
@@ -571,6 +583,12 @@ func NewRouter() *gin.Engine {
 			// Linking starts at GET /auth/oauth/:provider?mode=link.
 			protected.GET("/auth/oauth/links", authHandlers.OAuthLinksList)
 			protected.DELETE("/auth/oauth/links/:provider", authHandlers.OAuthUnlink)
+			// The Allow page of "Sign in with CLAOJ".
+			protected.GET("/oauth/requests/:id", auth.ActiveUserRequiredMiddleware(), oidcprovider.GetRequest)
+			protected.POST("/oauth/requests/:id", auth.ActiveUserRequiredMiddleware(), oidcprovider.AnswerRequest)
+			// Settings, Connected apps: what the user allowed, and taking it back.
+			protected.GET("/oauth/grants", v2.OAuthGrantList)
+			protected.DELETE("/oauth/grants/:id", v2.OAuthGrantDelete)
 			// Self-service email change (settings Account tab): start mails a
 			// one-time link, confirm redeems it for the logged-in account.
 			protected.POST("/auth/email/change", v2.EmailChangeStart)

@@ -16,7 +16,7 @@ do not, so for those the only protection is your client's own **ask** setting
 
 ## Contents
 
-1. [Get an API token](#1-get-an-api-token)
+1. [Sign in, or get an API token](#1-sign-in-or-get-an-api-token)
 2. [Download the program](#2-download-the-program)
 3. [Add it to your MCP client](#3-add-it-to-your-mcp-client)
 4. [What the tools are](#4-what-the-tools-are)
@@ -27,12 +27,43 @@ do not, so for those the only protection is your client's own **ask** setting
 9. [What is blocked, and why](#9-what-is-blocked-and-why)
 10. [Limits, and things to know](#10-limits-and-things-to-know)
 11. [Running it from source](#11-running-it-from-source)
+12. [Generating tests](#12-generating-tests)
+13. [Importing from Polygon](#13-importing-from-polygon)
 
 ---
 
-## 1. Get an API token
+## 1. Sign in, or get an API token
 
-The token is how the program proves it is you.
+The program has to prove it is you. There are two ways, and the browser is the
+easier one.
+
+### With the browser
+
+There is nothing to prepare. Add the program to your client (step 3) without
+`CLAOJ_TOKEN`, and ask the assistant to sign you in: it uses the `sign_in` tool,
+your browser opens CLAOJ, and you press **Allow**. Or do it yourself in a
+terminal:
+
+```bash
+claoj-mcp login
+```
+
+- One sign-in serves every client on this computer. It renews itself, and ends
+  after 30 days without use.
+- Press **Allow** only if you just started this yourself. It gives the program
+  the full power of your account, as an API token does.
+- To end it, run `claoj-mcp logout`, or remove *claoj-mcp* in **Settings →
+  Connected apps** on CLAOJ, which also works from another computer. Changing
+  your password ends it too.
+- It is kept in `.claoj-mcp` in your home folder, in one file for each CLAOJ
+  address, for example `claoj.edu.vn.json`. The tools never open that folder,
+  but **a program run by `generate_tests` or `import_polygon` runs as you and
+  could read it**, so only run programs you trust.
+
+### With an API token
+
+Use this on a computer without a browser. When `CLAOJ_TOKEN` is set it is always
+used, and the browser sign-in is ignored.
 
 1. Open <https://claoj.edu.vn> and sign in.
 2. Go to **Settings → API token** (the tab is called *API Token*).
@@ -130,11 +161,12 @@ Open a terminal, and run (the example paths are Windows; change them to your
 own, and keep the quotes around a Windows path):
 
 ```bash
-claude mcp add claoj --env CLAOJ_TOKEN=<your token> --env CLAOJ_DIR="C:\Users\you\claoj-work" -- "C:\claoj-mcp\claoj-mcp.exe"
+claude mcp add claoj --env CLAOJ_DIR="C:\Users\you\claoj-work" -- "C:\claoj-mcp\claoj-mcp.exe"
 ```
 
-Replace `<your token>` with the token from step 1, and the two paths with your
-own: the program's file, and the folder that holds your problem work (see
+To use an API token instead of the browser, add `--env CLAOJ_TOKEN=<your token>`.
+
+Replace the two paths with your own: the program's file, and the folder that holds your problem work (see
 `CLAOJ_DIR` below). On macOS and Linux the last argument is
 `~/bin/claoj-mcp`.
 
@@ -153,7 +185,8 @@ Check it with `claude mcp list` or `/mcp` inside Claude Code.
 
 ### Any other MCP client
 
-Use the same three settings in the client's server block:
+Use the same settings in the client's server block. Leave the `CLAOJ_TOKEN` line
+out to sign in with the browser:
 
 ```json
 {
@@ -175,7 +208,7 @@ On macOS and Linux, `"command": "/Users/you/bin/claoj-mcp"`.
 
 | Setting | Default | What it is |
 |---|---|---|
-| `CLAOJ_TOKEN` | — (required) | Your API token from Settings → API token. |
+| `CLAOJ_TOKEN` | — (the browser sign-in is used) | Your API token from Settings → API token. |
 | `CLAOJ_URL` | `https://claoj.edu.vn` | Where CLAOJ is. Plain `http` is allowed only for `localhost`, `127.0.0.1` and `[::1]`, for local testing. |
 | `CLAOJ_DIR` | the folder you started the client in | The one folder the program may read and write in. |
 
@@ -208,7 +241,7 @@ setting is the only guard for those two, and it matters most there.
 
 ## 4. What the tools are
 
-The server has seven tools:
+The server has ten tools:
 
 | Tool | What it does | Changes anything? |
 |---|---|---|
@@ -219,6 +252,9 @@ The server has seven tools:
 | `delete` | Runs one DELETE, in two steps with a confirmation code. | Yes |
 | `upload_tests` | Puts a problem's tests in place, with a preview and a backup. | Yes |
 | `check_solutions` | Submits your local solution files and compares the verdicts. | Yes |
+| `generate_tests` | Makes a test folder by running your own generator and solution **on your computer**. | Only new files in `CLAOJ_DIR` |
+| `import_polygon` | Turns a Codeforces Polygon package into tests and the calls that set the problem up. | Only new files in `CLAOJ_DIR` |
+| `sign_in` | Opens CLAOJ in your browser so you can allow the program. | Only the saved sign-in |
 
 Two habits that make this safe:
 
@@ -659,7 +695,7 @@ More things worth knowing:
   through.
 - **Backups stay on your computer**, in `claoj-backups/` inside `CLAOJ_DIR`.
 - **`save_to` never overwrites** a file, and the folder must already exist.
-- **The token is taken out of the server's own answers**, errors and logs. It
+- **Tokens are taken out of the server's own answers**, errors and logs. It
   cannot control what your client or the chat keeps, so never paste the token into
   a conversation.
 - **The confirmation codes live in memory.** Restarting the server drops them.
@@ -679,3 +715,126 @@ It reads the three settings from the environment and waits on `stdin`, so a clie
 starts it, not a person; `openapi.yaml` in this folder is the copy carried inside
 the binary, from
 [`docs/openapi/openapi.yaml`](../docs/openapi/openapi.yaml).
+
+## 12. Generating tests
+
+`generate_tests` makes a whole test folder from your programs, ready for
+`upload_tests`. Put the programs and a recipe called `gen.json` in one folder:
+
+```
+claoj-work/
+  sum/
+    gen.json
+    gen.py      # prints one input
+    val.py      # optional: exits with an error on a bad input
+    ok.py       # the right solution
+    slow.py     # optional: a slow solution that is surely right
+    hand1.in    # an input written by hand
+```
+
+```json
+{
+  "validator": "val.py",
+  "solution": "ok.py",
+  "brute": "slow.py",
+  "subtasks": [
+    { "points": 30, "brute": true, "tests": [
+      { "file": "hand1.in" },
+      { "cmd": "gen 10 {i}", "from": 1, "to": 5 } ] },
+    { "points": 70, "tests": [
+      { "cmd": "gen 1000000 {i}", "from": 1, "to": 10 } ] }
+  ]
+}
+```
+
+```python
+# gen.py: the numbers after "gen" in cmd are sys.argv[1], sys.argv[2], ...
+import random, sys
+limit, seed = int(sys.argv[1]), int(sys.argv[2])
+random.seed(seed)
+print(random.randint(1, limit), random.randint(1, limit))
+```
+
+```python
+# val.py
+import sys
+a, b = map(int, sys.stdin.read().split())
+assert 1 <= a <= 10**6 and 1 <= b <= 10**6
+```
+
+```python
+# ok.py
+a, b = map(int, input().split())
+print(a + b)
+```
+
+```python
+# slow.py
+a, b = map(int, input().split())
+for _ in range(b):
+    a += 1
+print(a)
+```
+
+with `3 4` in `hand1.in`. Then say:
+
+> *Generate the tests of the folder `sum` into `sum-tests`.*
+
+- **The first call runs nothing.** It lists the programs and the tests and gives
+  a confirmation code, which covers the contents of every file in the folder
+  (not of files outside it).
+  **The programs then run on your computer with your own access**, so confirm
+  only programs you trust.
+- For every test: the input is made or read, the validator checks it, and the
+  solution's output becomes the answer (a solution that prints nothing is an
+  error). In a subtask with `"brute": true` the
+  slow solution must agree, compared word by word, or with your testlib
+  `"checker"` (C++) when there is one.
+- `cmd` starts with the name of a program in the folder: `gen` is `gen.cpp` or
+  `gen.py`. You can have several, with any names. `{i}` counts from `from` to `to`.
+- `"time_limit_seconds"` (default 10, at most 60) is how long one program may run.
+- If anything fails, no folder is made. The message names the test, and its
+  input is kept in `<out>.failed.in`.
+- One call makes at most 2000 tests and 1 GiB.
+
+**What has to be installed.** Python programs need Python 3. C++ programs need
+`g++` or `clang++`: on Windows install MSYS2 or WinLibs, on macOS run
+`xcode-select --install`. If the compiler is somewhere unusual, set `CLAOJ_CXX`
+to its full path in the client's `env` block. C++ that includes `testlib.h` needs
+that file in the same folder.
+
+## 13. Importing from Polygon
+
+1. On Polygon open the problem → **Packages** → create one and wait until it is
+   ready. Take the **full** package (offered as *Windows* or *Linux*), not the
+   *Standard* one: a full package holds every test file, so nothing has to run.
+2. Put the zip in `CLAOJ_DIR` and say:
+
+   > *Import the Polygon package `sum-7.zip` into the folder `sum` as problem SUM.*
+
+3. You get a folder with `tests/` (ready for `upload_tests`), `package/` (the
+   unpacked zip) and `next-steps.md`: the exact calls that create a **hidden**
+   problem, set its checker, upload the tests and check its solutions. The import
+   itself sends nothing to CLAOJ.
+
+Before you upload, choose the languages the problem accepts (the first two calls
+in `next-steps.md`): CLAOJ refuses every submission to a problem without any.
+
+With a standard package the missing files are made with the package's own
+generators and main solution, after a confirmation code, as in section 12. **Those
+programs were written by whoever made the package.**
+
+What to know:
+
+- An all-or-nothing group (`complete-group`) becomes one subtask; a group with
+  points for each test becomes one subtask per test; a problem without points
+  becomes one subtask of 100.
+- Tests worth 0 points, usually the samples, are left out, and the answer says which.
+- **Dependencies between groups are not carried over.** CLAOJ's API cannot set
+  them, so every subtask is judged on its own.
+- Points must be whole numbers. Nothing is rounded: the import stops.
+- The assistant converts the LaTeX statement. Read it before you publish.
+- Interactive problems, problems that use input or output files, and tests one
+  script line makes several of, need the full package.
+- Solutions tagged with more than one possible verdict, and languages other than
+  C++ and Python 3, are listed for you to check by hand.

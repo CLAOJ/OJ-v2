@@ -153,6 +153,7 @@ CLAOJ_DJANGO_DB_DSN="user:pass@tcp(host:3306)/claoj?parseTime=true" \
 |---|---|
 | [`docs/development.md`](docs/development.md) | full local stack, ports, judge setup, id spaces, CSRF, API response shapes |
 | [`docs/deployment.md`](docs/deployment.md) | production deploy, v2-only schema, compose overlay, cutover |
+| [`docs/sign-in-with-claoj.md`](docs/sign-in-with-claoj.md) | let another site sign its users in with CLAOJ |
 | [`docs/schema-audit.md`](docs/schema-audit.md) | model-by-model audit and every retained v2-only DB object |
 | [`docs/follow-ups.md`](docs/follow-ups.md) | parked open issues, none of which block a deploy |
 | [`claoj-web/README.md`](claoj-web/README.md) | web app routes, admin panel, scripts |

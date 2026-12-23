@@ -1065,6 +1065,35 @@ export const adminRedirectApi = {
 };
 
 // ============================================================
+// ADMIN OAUTH APP API ("Sign in with CLAOJ")
+// ============================================================
+
+export interface AdminOAuthAppInput {
+    name: string;
+    website: string;
+    redirect_uris: string[];
+    allow_email: boolean;
+    enabled?: boolean;
+}
+
+export interface AdminOAuthApp extends AdminOAuthAppInput {
+    id: string;
+    enabled: boolean;
+    builtin: boolean;
+    created_at: string;
+    /** Only in the answers that make a new secret. */
+    secret?: string;
+}
+
+export const adminOAuthAppApi = {
+    list: () => api.get<{ data: AdminOAuthApp[] }>('/admin/oauth-apps'),
+    create: (data: AdminOAuthAppInput) => api.post<AdminOAuthApp>('/admin/oauth-apps', data),
+    update: (id: string, data: Partial<AdminOAuthAppInput>) => api.patch<AdminOAuthApp>(`/admin/oauth-apps/${id}`, data),
+    delete: (id: string) => api.delete<{ message: string }>(`/admin/oauth-apps/${id}`),
+    newSecret: (id: string) => api.post<AdminOAuthApp>(`/admin/oauth-apps/${id}/secret`),
+};
+
+// ============================================================
 // ADMIN LANGUAGE LIMIT API (Task #35)
 // ============================================================
 
