@@ -47,14 +47,14 @@
     --popover: 195 19% 19%;
     --popover-foreground: 200 23% 83%;
 
-    --primary: 174 100% 29%;           /* #009688 - teal from original */
+    --primary: 174 100% 37%;           /* v1 teal #009688, lightened to reach 4.5:1 as text on cards */
     --primary-foreground: 195 19% 13%;
 
     --secondary: 195 19% 23%;
     --secondary-foreground: 200 23% 83%;
 
     --muted: 195 19% 23%;
-    --muted-foreground: 200 23% 63%;
+    --muted-foreground: 200 23% 72%;
 
     --accent: 199 89% 48%;             /* #039be5 - accent blue */
     --accent-foreground: 195 19% 13%;
@@ -124,7 +124,7 @@
     --card-foreground: 200 18% 88%;
     --foreground: 200 18% 88%;         /* #eceff1-ish */
     --muted: 200 18% 33%;              /* #455a64 - nav hover */
-    --muted-foreground: 200 15% 63%;   /* #90a4ae - nav text */
+    --muted-foreground: 200 15% 75%;   /* nav text */
     --border: 200 19% 28%;
     --primary: 174 42% 51%;            /* #4db6ac - nav active */
     --primary-foreground: 200 19% 18%;

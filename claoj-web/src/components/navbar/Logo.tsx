@@ -11,7 +11,7 @@ export default function Logo() {
         <img
             src="/static/claoj-logo-light.png"
             alt={t('logoAlt')}
-            className="h-8 w-auto max-w-none shrink-0 object-contain block"
+            className="h-9 lg:h-10 w-auto max-w-none shrink-0 object-contain block"
         />
     );
 }

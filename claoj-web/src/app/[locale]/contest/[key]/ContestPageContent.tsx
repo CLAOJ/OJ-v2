@@ -256,12 +256,12 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                 <div className="p-4 md:p-6 md:pb-4 space-y-4 relative">
                     <div className="space-y-4">
                         <div className="flex flex-wrap items-center gap-2 md:gap-4">
-                            <Badge variant="outline" className="px-2.5 py-1 md:px-4 md:py-1.5 rounded border-primary/20 bg-primary/5 text-primary text-xs font-medium shadow-sm">
+                            <Badge variant="outline" className="px-2.5 py-1 md:px-4 md:py-1.5 rounded border-primary/20 bg-primary/5 text-primary text-xs md:text-sm font-medium shadow-sm">
                                 {!contest.format || contest.format === 'default'
                                     ? t('formatBadgeDefault')
                                     : t('formatBadge', { format: contestFormatLabel(contest.format, t('formatDefault')) })}
                             </Badge>
-                            <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground bg-muted/30 px-2.5 py-1 md:px-4 md:py-1.5 rounded border border-dashed">
+                            <div className="flex items-center gap-2 text-xs md:text-sm font-medium text-muted-foreground bg-muted/30 px-2.5 py-1 md:px-4 md:py-1.5 rounded border border-dashed">
                                 <Clock size={14} className="text-primary" />
                                 {timeLeft}
                             </div>
@@ -335,7 +335,7 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                                 key={tab.id}
                                 onClick={() => tab.href ? window.location.href = tab.href : selectTab(tab.id as ContestTab)}
                                 className={cn(
-                                    "relative py-3.5 md:py-6 text-xs font-medium flex items-center gap-2 md:gap-3 transition-all cursor-pointer",
+                                    "relative py-3.5 md:py-6 text-xs md:text-sm font-medium flex items-center gap-2 md:gap-3 transition-all cursor-pointer",
                                     activeTab === tab.id ? "text-primary" : "text-muted-foreground hover:text-foreground"
                                 )}
                             >
@@ -435,17 +435,17 @@ export default function ContestPageContent({ params, initial }: { params: Promis
 
                         <div className="space-y-6">
                             <section className="p-4 rounded-md border bg-card shadow-sm space-y-4">
-                                <h3 className="text-xs font-semibold text-primary flex items-center gap-3">
+                                <h3 className="text-sm font-semibold text-primary flex items-center gap-3">
                                     <Info size={16} />
                                     {t('rulesAndFormat')}
                                 </h3>
                                 <div className="space-y-4">
                                     <div className="space-y-1.5">
-                                        <p className="text-xs font-medium text-muted-foreground ">{t('contestSystem')}</p>
+                                        <p className="text-sm font-medium text-muted-foreground">{t('contestSystem')}</p>
                                         <p className="text-sm font-medium">{contestFormatLabel(contest.format, t('formatDefault'))}</p>
                                     </div>
                                     <div className="space-y-1.5">
-                                        <p className="text-xs font-medium text-muted-foreground ">{t('timeConstraint')}</p>
+                                        <p className="text-sm font-medium text-muted-foreground">{t('timeConstraint')}</p>
                                         <p className="text-sm font-medium">
                                             {limitSeconds > 0
                                                 ? t('fixedWindow', { duration: formatClock(limitSeconds) })
@@ -453,11 +453,11 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                                         </p>
                                     </div>
                                     <div className="pt-4 border-t space-y-4">
-                                        <div className="flex items-center justify-between text-xs font-medium">
+                                        <div className="flex items-center justify-between text-sm font-medium">
                                             <span className="text-muted-foreground">{t('scoreboard')}</span>
                                             <span className="text-success">{tCommon('public')}</span>
                                         </div>
-                                        <div className="flex items-center justify-between text-xs font-medium">
+                                        <div className="flex items-center justify-between text-sm font-medium">
                                             <span className="text-muted-foreground">{t('clars')}</span>
                                             <span className="text-primary">{tCommon('enabled')}</span>
                                         </div>
@@ -473,12 +473,12 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                                 <div className="space-y-6 relative pl-4 border-l border-zinc-700">
                                     <div className="relative">
                                         <div className="absolute -left-[21px] top-1 w-2.5 h-2.5 rounded-full bg-emerald-500" />
-                                        <p className="text-xs font-medium text-zinc-500 ">{t('startTime')}</p>
+                                        <p className="text-sm font-medium text-zinc-200">{t('startTime')}</p>
                                         <p className="text-sm font-medium">{dayjs(contest.start_time).format('ll HH:mm')}</p>
                                     </div>
                                     <div className="relative">
                                         <div className="absolute -left-[21px] top-1 w-2.5 h-2.5 rounded-full bg-rose-500" />
-                                        <p className="text-xs font-medium text-zinc-500 ">{t('endTime')}</p>
+                                        <p className="text-sm font-medium text-zinc-200">{t('endTime')}</p>
                                         <p className="text-sm font-medium">{dayjs(contest.end_time).format('ll HH:mm')}</p>
                                     </div>
                                 </div>
