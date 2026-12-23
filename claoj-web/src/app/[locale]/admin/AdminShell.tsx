@@ -137,7 +137,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         : hasPerm(user, 'judge.edit_own_contest') || hasPerm(user, 'judge.edit_all_contest');
     // Suggesters reach their own suggestion's pages (the backend checks it is theirs).
     const suggester = hasPerm(user, 'judge.suggest_new_problem');
-    const suggesterPage = suggester && pathname.startsWith('/admin/problems/') && pathname !== '/admin/problems/create';
+    const suggesterPage = suggester && pathname.startsWith('/admin/problems/') && pathname !== '/admin/problems/create'
+        && pathname !== '/admin/problems/import';
     const allowed = isStaff || (problemSetter && onProblemPages) || suggesterPage || (contestEditor && onContestPages);
 
     // On phones the drawer is the whole admin navigation, so it behaves like a
@@ -179,10 +180,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
     const activeLabel = ALL_ITEMS.find(i => i.href === activeHref)?.key;
 
-    // Third crumb only for the create/edit pages; dynamic segments (codes, keys)
+    // Third crumb only for the create/edit/import pages; dynamic segments (codes, keys)
     // stay in the heading, not the breadcrumb.
     const lastSegment = pathname.split('/').filter(Boolean).pop();
-    const actionKey = lastSegment === 'create' || lastSegment === 'edit' ? lastSegment : undefined;
+    const actionKey = lastSegment === 'create' || lastSegment === 'edit' || lastSegment === 'import' ? lastSegment : undefined;
 
     if (loading || !allowed) {
         return (

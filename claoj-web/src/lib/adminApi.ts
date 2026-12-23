@@ -140,6 +140,34 @@ export interface ProblemTestCase {
 }
 
 const UPLOAD_CHUNK = 4 << 20; // backend accepts up to 8 MiB per slice
+const MULTIPART = { headers: { 'Content-Type': 'multipart/form-data' } };
+
+export interface PolygonUpload {
+    upload_id: string;
+    chunks: number;
+}
+
+// Sends a file in slices to <url>/chunk, 3 tries each; the caller then names it by upload_id.
+async function uploadSlices(url: string, file: File, onProgress?: (percent: number) => void): Promise<PolygonUpload> {
+    const uploadId = crypto.randomUUID().replace(/-/g, '');
+    const chunks = Math.ceil(file.size / UPLOAD_CHUNK);
+    for (let i = 0; i < chunks; i++) {
+        const part = new FormData();
+        part.append('upload_id', uploadId);
+        part.append('index', String(i));
+        part.append('chunk', file.slice(i * UPLOAD_CHUNK, (i + 1) * UPLOAD_CHUNK), 'chunk');
+        for (let attempt = 1; ; attempt++) {
+            try {
+                await api.post(`${url}/chunk`, part, MULTIPART);
+                break;
+            } catch (err) {
+                if (attempt >= 3) throw err;
+            }
+        }
+        onProgress?.(Math.round(((i + 1) * 100) / chunks));
+    }
+    return { upload_id: uploadId, chunks };
+}
 
 export const adminProblemDataApi = {
     detail: (code: string) =>
@@ -149,35 +177,18 @@ export const adminProblemDataApi = {
     // each) and is then named by upload_id, so no single request is big enough
     // to hit the 100 s Cloudflare timeout on a slow path.
     upload: async (code: string, formData: FormData, onProgress?: (percent: number) => void) => {
-        const multipart = { headers: { 'Content-Type': 'multipart/form-data' } };
         const url = `/admin/problem/${code}/data`;
         const files = [...formData.values()].filter((v): v is File => v instanceof File);
         const zip = files.length === 1 && files[0].name.toLowerCase().endsWith('.zip') && files[0].size > UPLOAD_CHUNK ? files[0] : null;
-        if (!zip) return api.post<{ success: boolean; test_cases: ProblemTestCase[] }>(url, formData, multipart);
+        if (!zip) return api.post<{ success: boolean; test_cases: ProblemTestCase[] }>(url, formData, MULTIPART);
 
-        const uploadId = crypto.randomUUID().replace(/-/g, '');
-        const chunks = Math.ceil(zip.size / UPLOAD_CHUNK);
-        for (let i = 0; i < chunks; i++) {
-            const part = new FormData();
-            part.append('upload_id', uploadId);
-            part.append('index', String(i));
-            part.append('chunk', zip.slice(i * UPLOAD_CHUNK, (i + 1) * UPLOAD_CHUNK), 'chunk');
-            for (let attempt = 1; ; attempt++) {
-                try {
-                    await api.post(`${url}/chunk`, part, multipart);
-                    break;
-                } catch (err) {
-                    if (attempt >= 3) throw err;
-                }
-            }
-            onProgress?.(Math.round(((i + 1) * 100) / chunks));
-        }
+        const { upload_id, chunks } = await uploadSlices(url, zip, onProgress);
         const finish = new FormData();
         for (const [k, v] of formData) if (!(v instanceof File)) finish.append(k, v);
-        finish.append('upload_id', uploadId);
+        finish.append('upload_id', upload_id);
         finish.append('chunks', String(chunks));
         finish.append('filename', zip.name);
-        return api.post<{ success: boolean; test_cases: ProblemTestCase[] }>(url, finish, multipart);
+        return api.post<{ success: boolean; test_cases: ProblemTestCase[] }>(url, finish, MULTIPART);
     },
 
     deleteTestCase: (code: string, testCaseId: number) =>
@@ -221,6 +232,48 @@ export const adminProblemDataApi = {
 
     deletePdf: (code: string) =>
         api.delete<{ message: string }>(`/admin/problem/${code}/pdf`),
+};
+
+// ============================================================
+// ADMIN POLYGON IMPORT API
+// ============================================================
+
+/** A note about a package or, with `error` in place of `text`, a refusal. */
+export interface PolygonMessage {
+    code: string;
+    args: Record<string, string> | null;
+    text: string;
+}
+
+export interface PolygonPreview {
+    short_name: string;
+    name: string;
+    time_limit: number; // seconds
+    memory_limit: number; // KB
+    tests: number;
+    subtasks: { points: number; tests: number; needs: number[] }[];
+    checker: 'standard' | 'testlib' | 'interactive';
+    statement: { kind: 'pdf' | 'latex' | 'none'; language: string };
+    notes: PolygonMessage[];
+}
+
+export interface PolygonImportOptions {
+    code: string;
+    name: string;
+    points: number;
+    group_id?: number;
+    allowed_lang_ids: number[];
+}
+
+const POLYGON_URL = '/admin/problems/import-polygon';
+
+export const adminPolygonApi = {
+    upload: (file: File, onProgress?: (percent: number) => void) => uploadSlices(POLYGON_URL, file, onProgress),
+
+    preview: (upload: PolygonUpload) => api.post<PolygonPreview>(`${POLYGON_URL}/preview`, upload),
+
+    create: (upload: PolygonUpload, options: PolygonImportOptions) =>
+        api.post<{ success: boolean; problem: { code: string } }>(POLYGON_URL, { ...upload, ...options }),
 };
 
 // ============================================================

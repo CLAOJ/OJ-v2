@@ -1,0 +1,386 @@
+import { createElement } from 'react';
+import fs from 'fs';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import api from '@/lib/api';
+import { adminProblemDataApi } from '@/lib/adminApi';
+import en from '@/i18n/en.json';
+import vi from '@/i18n/vi.json';
+import ImportPolygonPage from '../../app/[locale]/admin/problems/import/page';
+import AdminProblemPage from '../../app/[locale]/admin/problems/page';
+import AdminShell from '../../app/[locale]/admin/AdminShell';
+
+const mockPush = jest.fn();
+let mockUser: Record<string, unknown>;
+const mockPathname = '/admin/problems/import';
+
+// next-intl ships ESM only, so its own ICU formatter is loaded from the browser
+// build: the texts hold {x, select, ...}, which a plain replace cannot check.
+const { IntlMessageFormat } = new Function(
+    `${fs.readFileSync('node_modules/intl-messageformat/intl-messageformat.iife.js', 'utf8')};return IntlMessageFormat`)();
+const mockFormat = (message: string, locale: string, values?: Record<string, unknown>): string =>
+    new IntlMessageFormat(message, locale).format(values);
+const mockLookup = (key: string) =>
+    key.split('.').reduce<unknown>((node, part) => (node as Record<string, unknown> | undefined)?.[part], en);
+
+jest.mock('next-intl', () => ({
+    useTranslations: (ns: string) => Object.assign(
+        (key: string, values?: Record<string, unknown>) => mockFormat(mockLookup(`${ns}.${key}`) as string ?? `${ns}.${key}`, 'en', values),
+        { has: (key: string) => typeof mockLookup(`${ns}.${key}`) === 'string' },
+    ),
+    useLocale: () => 'en',
+}));
+jest.mock('@/navigation', () => ({
+    Link: ({ href, children, ...rest }: { href: string; children?: React.ReactNode }) => createElement('a', { href, ...rest }, children),
+    useRouter: () => ({ push: mockPush }),
+    usePathname: () => mockPathname,
+}));
+jest.mock('next/navigation', () => ({
+    usePathname: () => '/admin/problems',
+    useSearchParams: () => new URLSearchParams(),
+}));
+jest.mock('@/components/providers/AuthProvider', () => ({ useAuth: () => ({ user: mockUser, loading: false }) }));
+jest.mock('sonner', () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
+jest.mock('@/lib/api', () => ({ __esModule: true, default: { get: jest.fn(), post: jest.fn(), delete: jest.fn() } }));
+
+const BASE = '/admin/problems/import-polygon';
+const UPLOAD = { upload_id: '0123456789abcdef0123456789abcdef', chunks: 1 };
+const get = api.get as jest.Mock;
+const post = api.post as jest.Mock;
+const texts = en.Admin.polygonImport;
+
+const preview = {
+    short_name: 'domino tiling!',
+    name: 'Domino tiling',
+    time_limit: 1.5,
+    memory_limit: 262144,
+    tests: 42,
+    subtasks: [{ points: 30, tests: 12, needs: [] }, { points: 70, tests: 28, needs: [1] }],
+    checker: 'testlib',
+    statement: { kind: 'pdf', language: 'english' },
+    notes: [{ code: 'zero_points', args: { tests: '1, 2' }, text: 'server text' }],
+};
+type Answer = () => Promise<unknown>;
+let answers: { chunk: Answer; preview: Answer; create: Answer };
+const refuse = (status: number, data?: unknown): Answer => () => Promise.reject({ response: { status, data } });
+const busy = refuse(503, { error: 'x', code: 'busy', args: {} });
+const calls = (path: string) => post.mock.calls.filter(([url]) => url === BASE + path);
+
+const show = (page: React.ReactElement) => render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{page}</QueryClientProvider>
+);
+const fileField = () => screen.getByLabelText(texts.fileLabel);
+const choose = (name = 'domino.zip') => fireEvent.change(fileField(), {
+    target: { files: [new File(['zip bytes'], name, { type: 'application/zip' })] },
+});
+const createButton = () => screen.getByRole('button', { name: texts.create });
+const codeField = () => screen.getByLabelText(texts.code);
+const fill = async () => {
+    fireEvent.change(screen.getByLabelText(texts.points), { target: { value: '1.5' } });
+    await screen.findByRole('option', { name: 'C++17' });
+    fireEvent.change(screen.getByLabelText(texts.languages), { target: { value: '7' } });
+};
+const openPreview = async () => {
+    show(<ImportPolygonPage />);
+    choose();
+    await screen.findByLabelText(texts.code);
+};
+
+beforeAll(() => {
+    // jsdom has no randomUUID.
+    Object.defineProperty(globalThis.crypto, 'randomUUID', { configurable: true, value: () => '01234567-89ab-cdef-0123-456789abcdef' });
+});
+
+beforeEach(() => {
+    jest.clearAllMocks();
+    mockUser = { username: 'setter', permissions: ['judge.add_problem', 'judge.edit_own_problem'] };
+    answers = {
+        chunk: async () => ({ data: { received: 0 } }),
+        preview: async () => ({ data: preview }),
+        create: async () => ({ data: { success: true, problem: { code: 'domino_tiling_' } } }),
+    };
+    post.mockImplementation((url: string) =>
+        url === `${BASE}/chunk` ? answers.chunk() : url === `${BASE}/preview` ? answers.preview() : answers.create());
+    get.mockImplementation(async (url: string) => ({
+        data: {
+            data: url === '/languages' ? [{ id: 7, name: 'C++17', key: 'CPP17' }, { id: 8, name: 'Python 3', key: 'PY3' }]
+                : url === '/problem-groups' ? [{ id: 3, name: 'Graphs' }] : [],
+        },
+    }));
+});
+
+describe('the import page', () => {
+    it('uploads the zip and shows what the import would make', async () => {
+        await openPreview();
+        expect((calls('/chunk')[0][1] as FormData).get('upload_id')).toBe(UPLOAD.upload_id);
+        expect(post).toHaveBeenCalledWith(`${BASE}/preview`, UPLOAD);
+
+        expect(screen.getByText('1.50s')).toBeInTheDocument();
+        expect(screen.getByText('256 MB')).toBeInTheDocument();
+        expect(screen.getByText('42')).toBeInTheDocument();
+        expect(screen.getByText(texts.checkers.testlib)).toBeInTheDocument();
+        expect(screen.getByText('PDF, English')).toBeInTheDocument();
+        const rows = within(screen.getByRole('table')).getAllByRole('row').map(row => [...row.children].map(cell => cell.textContent));
+        expect(rows.slice(1)).toEqual([['1', '30', '12', '-'], ['2', '70', '28', '1']]);
+        expect(screen.getByText('Tests worth 0 points, left out: 1, 2.')).toBeInTheDocument();
+
+        expect(codeField()).toHaveValue('domino_tiling_');
+        expect(screen.getByLabelText(texts.name)).toHaveValue('Domino tiling');
+        expect(screen.getByLabelText(texts.points)).toHaveValue(null);
+    });
+
+    it.each([['latex', 'statementLatex'], ['none', 'statementNone']] as const)('warns about a %s statement', async (kind, key) => {
+        answers.preview = async () => ({ data: { ...preview, notes: [], statement: { kind, language: '' } } });
+        await openPreview();
+        expect(screen.getByRole('alert')).toHaveTextContent(texts[key]);
+    });
+
+    it('words a note whose args are null', async () => {
+        answers.preview = async () => ({ data: { ...preview, notes: [{ code: 'interactor_and_checker', args: null, text: 'x' }] } });
+        await openPreview();
+        expect(screen.getByRole('alert')).toHaveTextContent(texts.notes.interactor_and_checker);
+    });
+
+    it('shows a dash for the standard stream of a problem with one file', async () => {
+        answers.preview = async () => ({ data: { ...preview, notes: [{ code: 'file_io', args: { input: 'a.in', output: '' }, text: 'x' }] } });
+        await openPreview();
+        expect(screen.getByRole('alert')).toHaveTextContent('(input: a.in, output: -)');
+    });
+
+    it('shows progress, takes no other file while it works, and drops the old preview', async () => {
+        await openPreview();
+        let finish!: (value: unknown) => void;
+        answers.preview = () => new Promise(resolve => { finish = resolve; });
+        choose('other.zip');
+        expect(await screen.findByRole('progressbar')).toHaveAccessibleName();
+        await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(texts.reading));
+        expect(screen.getByRole('progressbar')).not.toHaveAttribute('value');
+        expect(fileField()).toBeDisabled();
+        expect(screen.queryByLabelText(texts.code)).not.toBeInTheDocument();
+        await act(async () => finish({ data: { ...preview, name: 'Other' } }));
+        expect(await screen.findByLabelText(texts.name)).toHaveValue('Other');
+        expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+    });
+
+    it('needs points and a language, sends the chosen values and opens the editor', async () => {
+        await openPreview();
+        expect(createButton()).toBeDisabled();
+        fireEvent.change(screen.getByLabelText(texts.points), { target: { value: '1.5' } });
+        expect(createButton()).toBeDisabled();
+        await fill();
+        expect(createButton()).toBeEnabled();
+        fireEvent.change(screen.getByLabelText(texts.points), { target: { value: '0' } });
+        expect(createButton()).toBeDisabled();
+        fireEvent.change(screen.getByLabelText(texts.points), { target: { value: '1.5' } });
+        fireEvent.change(codeField(), { target: { value: 'domino' } });
+        fireEvent.change(screen.getByLabelText(texts.group), { target: { value: '3' } });
+
+        let finish!: (value: unknown) => void;
+        answers.create = () => new Promise(resolve => { finish = resolve; });
+        fireEvent.click(createButton());
+        await waitFor(() => expect(createButton()).toBeDisabled());
+        expect(fileField()).toBeDisabled();
+        expect(calls('')).toEqual([[BASE, {
+            ...UPLOAD, code: 'domino', name: 'Domino tiling', points: 1.5, group_id: 3, allowed_lang_ids: [7],
+        }]]);
+        await act(async () => finish({ data: { success: true, problem: { code: 'domino' } } }));
+        await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/admin/problems/domino/edit'));
+    });
+
+    it('shows a refused package in words, beside the file', async () => {
+        answers.preview = refuse(400, { error: 'server text', code: 'missing_file', args: { what: 'checker', file: 'files/check.cpp' } });
+        show(<ImportPolygonPage />);
+        choose();
+        expect(await screen.findByRole('alert')).toHaveTextContent(
+            'The checker files/check.cpp is not in the package. Download the full package from Polygon, which holds every test file.');
+        expect(fileField()).toHaveAccessibleDescription(expect.stringContaining('files/check.cpp'));
+        expect(fileField()).toBeEnabled();
+        expect(screen.queryByRole('button', { name: en.Admin.common.retry })).not.toBeInTheDocument();
+    });
+
+    it('shows the size limit in MB', async () => {
+        answers.preview = refuse(400, { error: 'x', code: 'too_big', args: { max: '536870912' } });
+        show(<ImportPolygonPage />);
+        choose();
+        expect(await screen.findByRole('alert')).toHaveTextContent('512 MB');
+    });
+
+    it('shows the server text for an unknown code and its own for a server fault', async () => {
+        answers.preview = refuse(400, { error: 'something new', code: 'brand_new', args: {} });
+        show(<ImportPolygonPage />);
+        choose();
+        expect(await screen.findByRole('alert')).toHaveTextContent('something new');
+        answers.preview = refuse(500, { error: 'raw fault' });
+        choose();
+        await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(texts.readFailed));
+    });
+
+    it('reads the same upload again when the server was busy', async () => {
+        answers.preview = busy;
+        show(<ImportPolygonPage />);
+        choose();
+        expect(await screen.findByRole('alert')).toHaveTextContent(texts.notes.busy);
+        answers.preview = async () => ({ data: preview });
+        fireEvent.click(screen.getByRole('button', { name: en.Admin.common.retry }));
+        expect(await screen.findByLabelText(texts.code)).toHaveValue('domino_tiling_');
+        expect(calls('/chunk')).toHaveLength(1);
+        expect(calls('/preview').map(([, body]) => body)).toEqual([UPLOAD, UPLOAD]);
+    });
+
+    it('offers no second reading when the upload itself failed', async () => {
+        answers.chunk = refuse(500, { error: 'disk full' });
+        show(<ImportPolygonPage />);
+        choose();
+        expect(await screen.findByRole('alert')).toHaveTextContent(texts.readFailed);
+        expect(screen.queryByRole('button', { name: en.Admin.common.retry })).not.toBeInTheDocument();
+    });
+
+    it('keeps the preview and the values when the code is taken, and tries again', async () => {
+        await openPreview();
+        await fill();
+        answers.create = refuse(409, { error: 'x', code: 'code_taken', args: {} });
+        fireEvent.click(createButton());
+        await waitFor(() => expect(codeField()).toHaveAccessibleDescription(expect.stringContaining(texts.notes.code_taken)));
+        expect(codeField()).toBeInvalid();
+        expect(screen.getByRole('table')).toBeInTheDocument();
+        expect(screen.getByLabelText(texts.points)).toHaveValue(1.5);
+        expect(mockPush).not.toHaveBeenCalled();
+
+        fireEvent.change(codeField(), { target: { value: 'domino2' } });
+        await waitFor(() => expect(codeField()).toBeValid());
+        answers.create = async () => ({ data: { success: true, problem: { code: 'domino2' } } });
+        fireEvent.click(createButton());
+        await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/admin/problems/domino2/edit'));
+    });
+
+    it('links a language refusal to the languages', async () => {
+        await openPreview();
+        await fill();
+        answers.create = refuse(400, { error: 'x', code: 'no_language', args: {} });
+        fireEvent.click(createButton());
+        await waitFor(() => expect(screen.getByLabelText(texts.languages)).toHaveAccessibleDescription(texts.notes.no_language));
+    });
+
+    it('takes a busy answer to Create as a refusal', async () => {
+        await openPreview();
+        await fill();
+        answers.create = busy;
+        fireEvent.click(createButton());
+        expect(await screen.findByText(texts.notes.busy)).toBeInTheDocument();
+        expect(screen.queryByText(texts.maybeCreated)).not.toBeInTheDocument();
+        expect(screen.getByLabelText(texts.points)).toHaveValue(1.5);
+        answers.create = async () => ({ data: { success: true, problem: { code: 'domino_tiling_' } } });
+        fireEvent.click(createButton());
+        await waitFor(() => expect(mockPush).toHaveBeenCalled());
+        expect(calls('/chunk')).toHaveLength(1);
+    });
+
+    it.each([
+        ['a lost connection', () => Promise.reject(new Error('Network Error'))],
+        ['a proxy timeout', refuse(524, '<html>')],
+        ['a 503 that is not a refusal', refuse(503, '<html>')],
+    ])('says the problem may exist after %s', async (_, answer) => {
+        await openPreview();
+        await fill();
+        answers.create = answer;
+        fireEvent.click(createButton());
+        const text = await screen.findByText(texts.maybeCreated);
+        expect(text.closest('[role="alert"]')).toContainElement(screen.getByRole('link', { name: texts.checkList }));
+        expect(createButton()).toBeEnabled();
+    });
+});
+
+it('still sends a big test data zip in slices', async () => {
+    post.mockResolvedValue({ data: {} });
+    const form = new FormData();
+    form.append('type', 'batch');
+    form.append('file', new File([new Uint8Array((4 << 20) + 1)], 'tests.zip'));
+    const onProgress = jest.fn();
+    await adminProblemDataApi.upload('aplusb', form, onProgress);
+    expect(post.mock.calls.map(([url]) => url)).toEqual([
+        '/admin/problem/aplusb/data/chunk', '/admin/problem/aplusb/data/chunk', '/admin/problem/aplusb/data',
+    ]);
+    expect(onProgress.mock.calls).toEqual([[50], [100]]);
+    expect(Object.fromEntries(post.mock.calls[2][1])).toEqual({
+        type: 'batch', upload_id: UPLOAD.upload_id, chunks: '2', filename: 'tests.zip',
+    });
+});
+
+describe('every message the API can send', () => {
+    // The args as claoj/polygon and polygon_endpoints.go fill them.
+    const messages: Record<string, Record<string, string>[]> = {
+        bad_package: [{ detail: 'DETAIL' }],
+        not_polygon: [{}],
+        many_problems: [{ count: '3' }],
+        too_big: [{ entries: '20001', max: '20000' }],
+        too_big_size: [{ max: '512' }],
+        missing_file: [{ what: 'checker', file: 'FILE' }, { what: 'interactor', file: 'FILE' }],
+        interactor_not_cpp: [{ file: 'FILE' }],
+        checker_by_hand: [{ file: 'FILE' }],
+        interactor_and_checker: [{}],
+        file_io: [{ input: 'a.in', output: 'a.out' }, { input: 'a.in', output: '' }, { input: '', output: 'a.out' }],
+        extra_testset: [{ name: 'pretests' }],
+        compiled_with: [{ file: 'FILE' }],
+        zero_points: [{ tests: '1, 2' }],
+        empty_group: [{ group: 'G1' }],
+        no_policy: [{ group: 'G1' }],
+        points_differ: [{ group: 'G1', points: '30', tests: '28.5', used: 'group' }, { group: 'G1', points: '30', tests: '28.5', used: 'tests' }],
+        needs_left_out: [{ group: 'G1', needs: 'G2' }],
+        needs_full: [{ tests: '4, 5' }],
+        not_whole: [{ kind: 'test', name: '7', points: '2.5' }, { kind: 'group', name: 'G1', points: '2.5' }],
+        groups_without_points: [{}],
+        each_test_without_points: [{ group: 'G1', points: '30' }],
+        unknown_policy: [{ group: 'G1', policy: 'POLICY' }],
+        unknown_group: [{ group: 'G1', needs: 'G2' }],
+        circular: [{ groups: 'G1, G2' }],
+        busy: [{}],
+        upload_missing: [{}],
+        code_taken: [{}],
+        files_exist: [{}],
+        bad_code: [{}],
+        no_language: [{}],
+        bad_options: [{}],
+    };
+    // These args are keys to translate, not text to show.
+    const keys = new Set(['what', 'used', 'kind']);
+
+    it.each([['en', en], ['vi', vi]] as const)('is worded in %s', (locale, catalog) => {
+        const notes = catalog.Admin.polygonImport.notes as Record<string, string>;
+        expect(Object.keys(notes).sort()).toEqual(Object.keys(messages).sort());
+        for (const [code, variants] of Object.entries(messages)) {
+            const worded = variants.map(args => mockFormat(notes[code], locale, args));
+            variants.forEach((args, i) => {
+                for (const [arg, value] of Object.entries(args)) if (!keys.has(arg)) expect(worded[i]).toContain(value);
+            });
+            expect(new Set(worded).size).toBe(variants.length);
+        }
+    });
+});
+
+describe('who reaches the import', () => {
+    it.each([
+        [['judge.add_problem', 'judge.edit_own_problem'], true],
+        [['judge.add_problem', 'judge.edit_all_problem'], true],
+        [['judge.add_problem'], false],
+        [['judge.edit_own_problem', 'judge.edit_all_problem'], false],
+    ])('with %j the button is shown: %s', async (permissions, shown) => {
+        mockUser = { username: 'setter', permissions };
+        show(<AdminProblemPage />);
+        const link = screen.queryByRole('link', { name: en.Admin.problems.importPolygon });
+        if (shown) expect(link).toHaveAttribute('href', '/admin/problems/import');
+        else expect(link).not.toBeInTheDocument();
+        await waitFor(() => expect(get).toHaveBeenCalled());
+    });
+
+    it('keeps a suggester out and lets a setter in', async () => {
+        mockUser = { username: 'suggester', permissions: ['judge.suggest_new_problem'] };
+        const { unmount } = show(<AdminShell><p>import page</p></AdminShell>);
+        await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/problems/suggest'));
+        expect(screen.queryByText('import page')).not.toBeInTheDocument();
+        unmount();
+
+        mockUser = { username: 'setter', permissions: ['judge.add_problem'] };
+        show(<AdminShell><p>import page</p></AdminShell>);
+        expect(screen.getByText('import page')).toBeInTheDocument();
+    });
+});

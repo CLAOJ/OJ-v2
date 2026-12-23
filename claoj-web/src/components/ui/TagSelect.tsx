@@ -16,6 +16,8 @@ interface TagSelectProps {
     /** First (empty) entry of the "add" select. */
     placeholder: string;
     removeLabel: (label: string) => string;
+    /** Id of the text that says what is wrong with the choice, when something is. */
+    errorId?: string;
 }
 
 /**
@@ -23,7 +25,7 @@ interface TagSelectProps {
  * as removable tags above one closed "add" select. For long or server-side
  * lists use admin/EntityPicker, which searches as you type.
  */
-export function TagSelect({ id, options, value, onChange, placeholder, removeLabel }: TagSelectProps) {
+export function TagSelect({ id, options, value, onChange, placeholder, removeLabel, errorId }: TagSelectProps) {
     const byId = new Map(options.map(o => [o.id, o]));
     return (
         <div>
@@ -55,6 +57,8 @@ export function TagSelect({ id, options, value, onChange, placeholder, removeLab
             <select
                 id={id}
                 value=""
+                aria-invalid={!!errorId}
+                aria-describedby={errorId}
                 onChange={(e) => { const n = Number(e.target.value); if (n) onChange([...value, n]); }}
                 className="w-full px-3 py-2 rounded-lg bg-card border focus:ring-2 focus:ring-primary/20 outline-none text-base sm:text-sm"
             >
