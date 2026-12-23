@@ -40,6 +40,12 @@ const (
 <solution tag="wrong-answer"><source path="solutions/wa.cpp" type="cpp.gcc14-64-msys2-g++23"/></solution></solutions>`
 	testsMixed = `<test method="manual" sample="true" group="0" points="0"/><test method="generated" cmd="gen 5 2" group="1" points="10.0"/>`
 	groupsTwo  = `<group name="0" points-policy="complete-group"/><group name="1" points="30.0" points-policy="complete-group"><dependencies><dependency group="0"/></dependencies></group>`
+
+	checkerTestlibCpp = `<checker name="c" type="testlib"><source path="files/check.cpp" type="cpp.g++17"/></checker>`
+	checkerOtherCpp   = `<checker name="c" type="x"><source path="files/check.cpp" type="cpp.g++17"/></checker>`
+	checkerTestlibPy  = `<checker name="c" type="testlib"><source path="files/check.py" type="python.3"/></checker>`
+	interactorCpp     = `<interactor name="i"><source path="files/int.cpp" type="cpp.g++17"/></interactor>`
+	interactorPy      = `<interactor name="i"><source path="files/int.py" type="python.3"/></interactor>`
 )
 
 func polygonFiles(xml string) map[string]string {
@@ -48,6 +54,9 @@ func polygonFiles(xml string) map[string]string {
 		"statements/english/problem.tex":      "tex",
 		"statements/.pdf/english/problem.pdf": "pdf",
 		"files/check.cpp":                     "int main(){}",
+		"files/check.py":                      "print(1)",
+		"files/int.cpp":                       "int main(){}",
+		"files/int.py":                        "print(1)",
 		"files/val.py":                        "import sys\nassert len(sys.stdin.read().split()) == 2\n",
 		"files/gen.py":                        "import sys\nprint(' '.join(sys.argv[1:]))\n",
 		"solutions/ok.py":                     "a, b = map(int, input().split())\nprint(a + b)\n",
@@ -159,6 +168,77 @@ func TestReadKeepsGoingWithoutAPDF(t *testing.T) {
 	require.Empty(t, got.Tests[0].Answer)
 	require.NotEmpty(t, got.Tests[0].Input)
 	require.Empty(t, got.Notes)
+}
+
+// TestReadMessageCodes checks what every message of the reader is: which code,
+// which arguments, and which programs are kept.
+func TestReadMessageCodes(t *testing.T) {
+	good := testsetXML(testsMixed, groupsTwo)
+	withFiles := func(testset, assets string) string { return polygonXML(testset, assets) }
+	fileIO := strings.Replace(strings.Replace(withFiles(good, ""), `input-file=""`, `input-file="in"`, 1),
+		`output-file=""`, `output-file="out"`, 1)
+	twoTestsets := withFiles(good+`<testset name="extra"></testset>`, "")
+	withSolutionAsset := strings.Replace(withFiles(good, ""), `<file path="files/testlib.h" type="h.g++"/>`,
+		`<file path="files/gen.py"><assets><asset name="solution"/></assets></file>`, 1)
+
+	for name, c := range map[string]struct {
+		xml, drop           string
+		code                string // the refusal, or "" when the package is read
+		args                map[string]string
+		checker, interactor string
+		notes               []string // the codes of the messages to show
+	}{
+		"good package": {xml: withFiles(good, checkerTestlibCpp),
+			checker: "files/check.cpp"},
+		"checker not testlib": {xml: withFiles(good, checkerOtherCpp), notes: []string{"checker_by_hand"}},
+		"checker not C++":     {xml: withFiles(good, checkerTestlibPy), notes: []string{"checker_by_hand"}},
+		"interactor not C++": {xml: withFiles(good, checkerTestlibCpp+interactorPy),
+			code: "interactor_not_cpp", args: map[string]string{"file": "files/int.py"}},
+		"interactor and checker": {xml: withFiles(good, checkerTestlibCpp+interactorCpp),
+			checker: "files/check.cpp", interactor: "files/int.cpp", notes: []string{"interactor_and_checker"}},
+		"file input and output":   {xml: fileIO, notes: []string{"file_io"}},
+		"extra testset":           {xml: twoTestsets, notes: []string{"extra_testset"}},
+		"solutions compiled with": {xml: withSolutionAsset, notes: []string{"compiled_with"}},
+		"checker absent": {xml: withFiles(good, checkerTestlibCpp), drop: "files/check.cpp",
+			code: "missing_file", args: map[string]string{"what": "checker", "file": "files/check.cpp"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			files := polygonFiles(c.xml)
+			delete(files, c.drop)
+			pkg, err := Read(writeTree(t, files, ""))
+			if c.code == "" {
+				require.NoError(t, err)
+				require.NotNil(t, pkg)
+				require.Equal(t, c.checker, pkg.Checker)
+				require.Equal(t, c.interactor, pkg.Interactor)
+				require.Equal(t, c.notes, messageCodes(pkg.Notes))
+				return
+			}
+			// The file the refusal names is the one left out of the package.
+			var refusal *Refusal
+			require.ErrorAs(t, err, &refusal)
+			require.Equal(t, c.code, refusal.Code)
+			require.Equal(t, c.args, refusal.Args)
+			require.Nil(t, pkg)
+		})
+	}
+}
+
+func messageCodes(notes []Message) []string {
+	var codes []string
+	for _, note := range notes {
+		codes = append(codes, note.Code)
+	}
+	return codes
+}
+
+func TestReadIgnoresAnotherStatement(t *testing.T) {
+	// Polygon also lists a statement as HTML, which is neither a LaTeX source nor a PDF.
+	html := strings.Replace(polygonXML(testsetXML(testsMixed, groupsTwo), assetsAll), `type="application/pdf"`, `type="text/html"`, 1)
+
+	got, err := Read(writeTree(t, polygonFiles(html), ""))
+	require.NoError(t, err)
+	require.Equal(t, []Statement{{Language: "english", Path: "statements/english/problem.tex"}}, got.Statements)
 }
 
 // TestShownName checks the name a message shows.

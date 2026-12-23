@@ -31,6 +31,26 @@ func zipOf(t *testing.T, entries ...string) string {
 	return file
 }
 
+// zipOfDamaged builds a zip with one stored entry, then damages one of its own
+// bytes, so the entry no longer holds what the zip says it holds.
+func zipOfDamaged(t *testing.T) string {
+	t.Helper()
+	var data bytes.Buffer
+	w := zip.NewWriter(&data)
+	// Stored, so the content stays in the archive where it can be found and damaged.
+	out, err := w.CreateHeader(&zip.FileHeader{Name: "a.txt", Method: zip.Store})
+	require.NoError(t, err)
+	_, err = out.Write([]byte("content"))
+	require.NoError(t, err)
+	require.NoError(t, w.Close())
+	at := bytes.LastIndex(data.Bytes(), []byte("content"))
+	require.Greater(t, at, 0)
+	data.Bytes()[at] ^= 0xff
+	file := filepath.Join(t.TempDir(), "p.zip")
+	require.NoError(t, os.WriteFile(file, data.Bytes(), 0o644))
+	return file
+}
+
 func TestUnpackRefusesUnsafeZips(t *testing.T) {
 	for _, names := range [][]string{
 		{"../x"}, {"/x"}, {"C:x"}, {`C:\x`}, {`a\..\..\x`}, {"a//b"}, {"./x"}, {"a:b"}, {"nul"}, {"a/COM1.txt"}, {"aux .c"}, {"a."}, {"a "},
@@ -66,7 +86,10 @@ func TestUnpackRefusesLinksAndBigPackages(t *testing.T) {
 	oldBytes, oldEntries := maxPackageBytes, maxPackageEntries
 	defer func() { maxPackageBytes, maxPackageEntries = oldBytes, oldEntries }()
 	maxPackageBytes = 13 // two entries of 7 bytes
-	require.ErrorContains(t, Unpack(zipOf(t, "a", "b"), filepath.Join(t.TempDir(), "out")), "more than the 13 bytes")
+	err = Unpack(zipOf(t, "a", "b"), filepath.Join(t.TempDir(), "out"))
+	require.ErrorContains(t, err, "more than the 13 bytes")
+	require.ErrorAs(t, err, &refusal)
+	require.Equal(t, "too_big", refusal.Code)
 
 	// A size that lies: the entry says less than it holds.
 	left := int64(3)
@@ -75,8 +98,17 @@ func TestUnpackRefusesLinksAndBigPackages(t *testing.T) {
 	defer reader.Close()
 	require.ErrorContains(t, unpackEntry(reader.File[0], filepath.Join(t.TempDir(), "a"), &left), "more than")
 
+	// A damaged entry: the package caused it, so the import is refused by it.
+	err = Unpack(zipOfDamaged(t), filepath.Join(t.TempDir(), "out"))
+	var damaged *Refusal
+	require.ErrorAs(t, err, &damaged)
+	require.Equal(t, "bad_package", damaged.Code)
+
 	maxPackageBytes, maxPackageEntries = oldBytes, 1
-	require.ErrorContains(t, Unpack(zipOf(t, "a", "b"), filepath.Join(t.TempDir(), "out")), "2 entries")
+	err = Unpack(zipOf(t, "a", "b"), filepath.Join(t.TempDir(), "out"))
+	require.ErrorContains(t, err, "2 entries")
+	require.ErrorAs(t, err, &refusal)
+	require.Equal(t, "too_big", refusal.Code)
 }
 
 func TestUnpack(t *testing.T) {
@@ -87,5 +119,10 @@ func TestUnpack(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, "content", string(got))
 	}
+	// An existing folder is never reused, and what is in it is left alone.
+	require.NoError(t, os.WriteFile(filepath.Join(dest, "keep.txt"), []byte("keep"), 0o644))
 	require.Error(t, Unpack(zipOf(t, "x"), dest), "an existing folder is never reused")
+	kept, err := os.ReadFile(filepath.Join(dest, "keep.txt"))
+	require.NoError(t, err)
+	require.Equal(t, "keep", string(kept))
 }

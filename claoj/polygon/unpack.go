@@ -136,7 +136,7 @@ func entryName(raw string) (string, error) {
 
 // unpackEntry writes one entry. The bytes really read are counted, because the
 // size a zip declares can be a lie.
-func unpackEntry(entry *zip.File, target string, left *int64) error {
+func unpackEntry(entry *zip.File, target string, left *int64) (err error) {
 	if entry.Mode().IsDir() {
 		return os.MkdirAll(target, 0o755)
 	}
@@ -145,21 +145,41 @@ func unpackEntry(entry *zip.File, target string, left *int64) error {
 	}
 	in, err := entry.Open()
 	if err != nil {
-		return err
+		return badPackage(fmt.Sprintf("the entry %s cannot be read: %s", shownName(entry.Name), err))
 	}
 	defer in.Close()
 	out, err := os.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
 	if err != nil {
 		return err
 	}
-	n, err := io.Copy(out, io.LimitReader(in, *left+1))
-	if closeErr := out.Close(); err == nil {
-		err = closeErr
+	defer func() {
+		if closeErr := out.Close(); err == nil {
+			err = closeErr
+		}
+	}()
+
+	// The bytes are read and written one part at a time, so a damaged entry is
+	// refused by the package and a full disk is not. A reader may hand over the
+	// last bytes and the end together, so the part is written before the end is
+	// looked at.
+	buf := make([]byte, 32*1024)
+	var written int64
+	for {
+		part, readErr := io.LimitReader(in, *left+1-written).Read(buf)
+		written += int64(part)
+		if part > 0 {
+			if _, writeErr := out.Write(buf[:part]); writeErr != nil {
+				return writeErr
+			}
+		}
+		if readErr == io.EOF {
+			break
+		}
+		if readErr != nil {
+			return badPackage(fmt.Sprintf("the entry %s is damaged: %s", shownName(entry.Name), readErr))
+		}
 	}
-	if err != nil {
-		return err
-	}
-	if *left -= n; *left < 0 {
+	if *left -= written; *left < 0 {
 		return tooBig()
 	}
 	return nil

@@ -55,7 +55,7 @@ func badPackage(detail string) *Refusal {
 func missingFile(what, name string) *Refusal {
 	return refusal(codeMissingFile,
 		fmt.Sprintf("The %s %s is not in the package: %s", what, shownName(name), needFullPackage),
-		map[string]string{"file": short(name)})
+		map[string]string{"what": what, "file": short(name)})
 }
 
 // badPath refuses a path problem.xml gives that cannot be used.

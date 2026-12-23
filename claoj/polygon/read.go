@@ -50,6 +50,12 @@ type Group struct {
 	DependsOn    []string
 }
 
+// The statement types the import takes: a PDF, and a LaTeX source.
+const (
+	statementPDF = "application/pdf"
+	statementTeX = "application/x-tex"
+)
+
 // Statement is one statement problem.xml lists. PDF says whether the file is a
 // PDF, which the import prefers over a LaTeX source.
 type Statement struct {
@@ -79,6 +85,11 @@ func Read(dir string) (*Package, error) {
 		p.Names[name.Language] = name.Value
 	}
 	for _, st := range doc.Statements {
+		// Polygon also lists a statement as HTML, which is neither of the two kinds
+		// the import knows.
+		if st.Type != statementPDF && st.Type != statementTeX {
+			continue
+		}
 		file, there, err := p.at(dir, st.Path)
 		if err != nil {
 			return nil, badPath("statement", st.Path, err)
@@ -88,7 +99,7 @@ func Read(dir string) (*Package, error) {
 		if !there {
 			continue
 		}
-		p.Statements = append(p.Statements, Statement{Language: st.Language, Path: file, PDF: st.Type == "application/pdf"})
+		p.Statements = append(p.Statements, Statement{Language: st.Language, Path: file, PDF: st.Type == statementPDF})
 	}
 	if err := p.readPrograms(dir, doc); err != nil {
 		return nil, err
@@ -187,7 +198,7 @@ func (p *Package) readPrograms(dir string, doc xmlProblem) error {
 		if err != nil {
 			return err
 		}
-		if doc.Checker.Type != "testlib" || isCppSource(file) {
+		if doc.Checker.Type == "testlib" && isCppSource(file) {
 			p.Checker = file
 		} else {
 			p.Notes = append(p.Notes, message(codeCheckerByHand,
@@ -305,7 +316,6 @@ func points(text string) (float64, error) {
 
 type xmlSource struct {
 	Path string `xml:"path,attr"`
-	Type string `xml:"type,attr"`
 }
 
 type xmlProgram struct {
@@ -321,12 +331,9 @@ type xmlTestset struct {
 	InputPattern  string `xml:"input-path-pattern"`
 	AnswerPattern string `xml:"answer-path-pattern"`
 	Tests         []struct {
-		Method   string `xml:"method,attr"`
-		Cmd      string `xml:"cmd,attr"`
-		FromFile string `xml:"from-file,attr"`
-		Group    string `xml:"group,attr"`
-		Points   string `xml:"points,attr"`
-		Sample   string `xml:"sample,attr"`
+		Group  string `xml:"group,attr"`
+		Points string `xml:"points,attr"`
+		Sample string `xml:"sample,attr"`
 	} `xml:"tests>test"`
 	Groups []struct {
 		Name      string `xml:"name,attr"`
