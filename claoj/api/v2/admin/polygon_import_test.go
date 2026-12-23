@@ -520,6 +520,24 @@ func TestImportPolygonNeverTouchesOthers(t *testing.T) {
 		}
 	})
 
+	t.Run("the same code in another case taken during the import", func(t *testing.T) {
+		root, groupID, authorID := setupPolygonTest(t)
+		dir, pkg := unpackPackage(t, packageFiles(twoTests, twoGroups, "", nil))
+		ctx := &stepContext{Context: context.Background(), before: func(step int) error {
+			if step != 2 { // both folders are claimed and still empty
+				return nil
+			}
+			if err := db.DB.Omit(clause.Associations).Create(&models.Problem{Code: "abc", Name: "Theirs"}).Error; err != nil {
+				return err
+			}
+			return context.Canceled // sqlite would take "ABC" beside it, MariaDB refuses
+		}}
+		require.ErrorIs(t, importPolygon(ctx, dir, pkg, options("ABC", groupID, authorID, []uint{1})), context.Canceled)
+		loadProblem(t, "abc")
+		require.NoDirExists(t, filepath.Join("data", "problems", "ABC"))
+		require.NoDirExists(t, filepath.Join(root, "ABC"))
+	})
+
 	t.Run("two imports at the same time", func(t *testing.T) {
 		root, groupID, authorID := setupPolygonTest(t)
 		dir, pkg := unpackPackage(t, packageFiles(twoTests, twoGroups, testlibChecker, nil))
@@ -564,6 +582,7 @@ func TestImportPolygonOptions(t *testing.T) {
 		"an unknown language":      func(o *importOptions) { o.AllowedLangIDs = []uint{1, 4242} },
 		"an empty name":            func(o *importOptions) { o.Name = "  " },
 		"a long name":              func(o *importOptions) { o.Name = strings.Repeat("ă", 101) },
+		"a name over 200 bytes":    func(o *importOptions) { o.Name = strings.Repeat("ế", 67) }, // 201
 		"no points":                func(o *importOptions) { o.Points = 0 },
 		"points below 0":           func(o *importOptions) { o.Points = -5 },
 		"points that are NaN":      func(o *importOptions) { o.Points = math.NaN() },

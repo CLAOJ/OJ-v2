@@ -21,6 +21,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/CLAOJ/claoj/config"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/CLAOJ/claoj/polygon"
@@ -41,12 +42,13 @@ type importOptions struct {
 
 var (
 	errCodeTaken  = errors.New("a problem already has this code")
-	errFilesExist = errors.New("a deleted problem left files or comments for this code")
+	errFilesExist = errors.New("this code already has files or comments: a deleted problem left them, or an import of it is still running")
 	errBadOptions = errors.New("the problem options cannot be used")
 )
 
 const (
 	maxProblemName = 100 // judge_problem.name
+	maxNameBytes   = 200 // SanitizeTitle cuts there, even inside a character
 	maxCustomFile  = 100 // judge_problemdata.custom_checker and custom_grader
 	testlibArgs    = `{"type":"testlib","lang":"CPP17"}`
 )
@@ -97,16 +99,16 @@ func importPolygon(ctx context.Context, dir string, pkg *polygon.Package, opt im
 			panic(p)
 		}
 	}()
-	// A folder is removed only while no problem has the code: another user can
-	// create one after the check above, and its files then go into this folder.
+	// Another user can create a problem with the code after the check above, and its
+	// files then go into this folder: with the code taken only an empty one goes.
 	claimed := func(folder string, remove func() error) {
 		undo = append(undo, func() error {
 			taken, err := codeTaken(opt.Code)
 			if err != nil {
-				return fmt.Errorf("the %s folder stays: %w", folder, err)
+				return fmt.Errorf("%s stays: %w", folder, err)
 			}
 			if taken {
-				return fmt.Errorf("the %s folder stays: a problem has the code", folder)
+				return os.Remove(folder)
 			}
 			return remove()
 		})
@@ -131,14 +133,14 @@ func importPolygon(ctx context.Context, dir string, pkg *polygon.Package, opt im
 			if err := os.Mkdir(dataDir, 0o755); err != nil {
 				return existingFiles(err)
 			}
-			claimed("data", func() error { return os.RemoveAll(dataDir) })
+			claimed(dataDir, func() error { return os.RemoveAll(dataDir) })
 			return nil
 		}},
 		{"", func() error {
 			if err := problemdata.Claim(opt.Code); err != nil {
 				return existingFiles(err)
 			}
-			claimed("judge", func() error { return problemdata.Remove(opt.Code) })
+			claimed(filepath.Join(config.C.App.ProblemDataRoot, opt.Code), func() error { return problemdata.Remove(opt.Code) })
 			return nil
 		}},
 		{"", func() error {
@@ -252,8 +254,9 @@ func deleteMarked(code, mark string) error {
 
 // checkImportOptions leaves the group and the author to CreateProblem.
 func checkImportOptions(opt importOptions) error {
-	name := utf8.RuneCountInString(strings.TrimSpace(opt.Name))
-	if !importCodeRe.MatchString(opt.Code) || name < 1 || name > maxProblemName ||
+	name := strings.TrimSpace(opt.Name)
+	if !importCodeRe.MatchString(opt.Code) || name == "" ||
+		utf8.RuneCountInString(name) > maxProblemName || len(name) > maxNameBytes ||
 		!(opt.Points > 0) || math.IsInf(opt.Points, 0) || len(opt.AllowedLangIDs) == 0 {
 		return errBadOptions
 	}

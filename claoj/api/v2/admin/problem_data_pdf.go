@@ -101,6 +101,8 @@ func storePDF(ctx context.Context, problem *models.Problem, f io.ReadSeeker) err
 		name := "statement-" + hex.EncodeToString(random) + ".pdf"
 		key := storage.PDFKey(name, problem.Code)
 		if err := storage.PutPDF(ctx, key, f); err != nil {
+			// A request cancelled at the end can still have stored the object.
+			_ = storage.DeletePDF(context.WithoutCancel(ctx), key)
 			return &pdfError{http.StatusBadGateway, "failed to store PDF", err}
 		}
 		if err := db.DB.Model(problem).Update("pdf_url", name).Error; err != nil {
