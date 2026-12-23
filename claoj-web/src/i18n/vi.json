@@ -266,6 +266,7 @@
     "downloadPdf": "Tải PDF",
     "reportProblem": "Báo lỗi đề bài",
     "partialScoring": "Chấm điểm từng phần",
+    "orgPrivateNoStreak": "Bài của tổ chức · không tính streak",
     "fileSubmit": {
       "label": "Tệp mã nguồn",
       "choose": "Chọn tệp",
@@ -1721,7 +1722,7 @@
       },
       "streakReminder": {
         "title": "Giữ chuỗi {days} ngày của bạn!",
-        "message": "Bạn chưa giải bài mới nào hôm nay. Giải một bài trước nửa đêm để giữ chuỗi."
+        "message": "Bạn chưa giải bài công khai mới nào hôm nay. Giải một bài trước nửa đêm để giữ chuỗi."
       },
       "achievementUnlocked": {
         "title": "{name}",
@@ -3716,6 +3717,6 @@
     "current": "Chuỗi hiện tại",
     "best": "Kỷ lục",
     "days": "{n} ngày",
-    "rule": "Mỗi ngày giải ít nhất một bài mới để giữ chuỗi"
+    "rule": "Mỗi ngày giải ít nhất một bài công khai mới để giữ chuỗi. Bài riêng của tổ chức không được tính."
   }
 }

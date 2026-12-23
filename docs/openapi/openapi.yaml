@@ -28942,6 +28942,7 @@ components:
       - can_edit
       - is_manually_managed
       - has_tickets
+      - is_organization_private
       properties:
         id:
           type: integer
@@ -29037,6 +29038,9 @@ components:
           description: File names the judge uses (from the problem's `init.yml`), null for standard I/O.
           allOf:
           - $ref: '#/components/schemas/ProblemFileIO'
+        is_organization_private:
+          type: boolean
+          description: Only members of the problem's organizations can see it. Solving it does not count towards the streak.
     ProblemPublicLanguage:
       type: object
       description: A submission language allowed for a problem (Go struct `problemLangItem`).

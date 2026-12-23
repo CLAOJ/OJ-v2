@@ -530,6 +530,8 @@ func ProblemDetail(c *gin.Context) {
 		"is_manually_managed": canEdit && p.IsManuallyManaged,
 		"has_tickets":         hasTickets,
 		"file_io":             problemFileIO(p.Code),
+		// Solves here earn no streak, points or achievements; the page says so.
+		"is_organization_private": p.IsOrganizationPrivate,
 	})
 }
 

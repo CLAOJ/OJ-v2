@@ -266,6 +266,7 @@
     "downloadPdf": "Download PDF",
     "reportProblem": "Report an issue",
     "partialScoring": "Partial scoring",
+    "orgPrivateNoStreak": "Organization problem · no streak",
     "fileSubmit": {
       "label": "Source file",
       "choose": "Choose a file",
@@ -1721,7 +1722,7 @@
       },
       "streakReminder": {
         "title": "Keep your {days}-day streak!",
-        "message": "You haven't solved a new problem today. Solve one before midnight to keep your streak."
+        "message": "You haven't solved a new public problem today. Solve one before midnight to keep your streak."
       },
       "achievementUnlocked": {
         "title": "{name}",
@@ -3716,6 +3717,6 @@
     "current": "Current streak",
     "best": "Best streak",
     "days": "{n} days",
-    "rule": "Solve at least one new problem a day to keep your streak"
+    "rule": "Solve at least one new public problem a day to keep your streak. Organization problems don't count."
   }
 }

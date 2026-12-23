@@ -783,6 +783,11 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                                         <span className="max-lg:hidden">· {t('fileIoOutput')}:</span> {problem.file_io.output}
                                     </Badge>
                                 )}
+                                {problem.is_organization_private && (
+                                    <Badge variant="outline" className="font-medium text-foreground lg:px-3 lg:py-1">
+                                        {t('orgPrivateNoStreak')}
+                                    </Badge>
+                                )}
                                 {problem.partial && (
                                     <Badge variant="outline" className="border-warning/30 bg-warning/5 text-amber-600 font-medium lg:px-3 lg:py-1">
                                         {t('partialScoring')}
