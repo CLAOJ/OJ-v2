@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { useConfirm } from '@/components/providers/ConfirmProvider';
 import api from '@/lib/api';
+import { useSpreadRefetch } from '@/hooks/useSpreadRefetch';
 import { joinContest as joinContestRequest } from '@/lib/contestJoin';
 import { RegisterButton } from '@/components/contests/RegisterButton';
 import { ContestDetail, RankingResponse, ContestParticipation } from '@/types';
@@ -209,10 +210,12 @@ export default function ContestPageContent({ params, initial }: { params: Promis
     }, [contest, t]);
 
     // A graded contest submission changed someone's score.
-    useEventChannel(key ? `contest_${key}` : null, (data) => {
-        if ((data as { type?: string } | null)?.type !== 'update') return;
+    const refetchStandings = useSpreadRefetch(() => {
         queryClient.invalidateQueries({ queryKey: ['contest-ranking', key] });
         queryClient.invalidateQueries({ queryKey: ['contest-participations', key] });
+    });
+    useEventChannel(key ? `contest_${key}` : null, (data) => {
+        if ((data as { type?: string } | null)?.type === 'update') refetchStandings();
     });
 
     // "Updated N ago" only means something while the live socket is feeding the board.

@@ -81,7 +81,7 @@ func ContestRanking(c *gin.Context) {
 
 // rankingTTL is how long viewers share one scoreboard. The contest page waits
 // at least this long after an "update" event before it refetches
-// (REFETCH_MIN_MS in claoj-web/src/lib/liveRefetch.ts), so it never re-reads the old one.
+// (REFETCH_MIN_MS in claoj-web/src/hooks/useSpreadRefetch.ts), so it never re-reads the old one.
 const rankingTTL = 2 * time.Second
 
 func rankingGroup(contestKey string) string { return "ranking:" + contestKey }
