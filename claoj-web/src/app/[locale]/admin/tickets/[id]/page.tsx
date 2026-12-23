@@ -98,11 +98,13 @@ function TicketDetailsForm({ ticket, onSaved }: { ticket: AdminTicketDetail; onS
         <div className="space-y-4">
             <div className="space-y-2">
                 <label htmlFor="ticket-title" className="text-sm font-medium text-muted-foreground block">{t('titleLabel')}</label>
-                <input
+                {/* A textarea so a long title wraps instead of being cut off; still one line of text. */}
+                <textarea
                     id="ticket-title"
+                    rows={1}
                     value={title}
-                    onChange={(e) => setTitle(e.target.value)}
-                    className="w-full text-3xl font-semibold tracking-tight bg-transparent border-b border-transparent hover:border-muted-foreground/20 focus:border-primary/40 outline-none pb-1 transition-colors"
+                    onChange={(e) => setTitle(e.target.value.replace(/\s*\n\s*/g, ' '))}
+                    className="w-full field-sizing-content resize-none text-xl sm:text-3xl font-semibold tracking-tight bg-transparent border-b border-transparent hover:border-muted-foreground/20 focus:border-primary/40 outline-none pb-1 transition-colors"
                 />
             </div>
 
@@ -218,10 +220,10 @@ function MessageBubble({ ticketId, message, isOP, onDelete, onChanged }: Message
                     : message.username[0]?.toUpperCase()}
             </div>
             <div className={cn(
-                "flex-1 bg-card border rounded-md p-6",
+                "flex-1 min-w-0 bg-card border rounded-md p-4 sm:p-6",
                 isOP ? "" : "bg-muted/30"
             )}>
-                <div className="flex items-center gap-3 mb-3">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mb-3">
                     <span className="font-medium">{message.username}</span>
                     {isOP && (
                         <Badge className="text-xs font-medium bg-primary/10 text-primary border-primary/20">
@@ -293,7 +295,7 @@ function MessageBubble({ ticketId, message, isOP, onDelete, onChanged }: Message
                     </div>
                 ) : (
                     <div className="prose prose-sm dark:prose-invert max-w-none text-muted-foreground">
-                        <p className="whitespace-pre-wrap leading-relaxed">{message.body}</p>
+                        <p className="whitespace-pre-wrap break-words leading-relaxed">{message.body}</p>
                     </div>
                 )}
             </div>
@@ -530,8 +532,8 @@ export default function AdminTicketDetailPage() {
             </Link>
 
             {/* Header */}
-            <div className="bg-card border rounded-md p-8 shadow-sm">
-                <div className="flex items-start justify-between gap-4 mb-6">
+            <div className="bg-card border rounded-md p-4 sm:p-8 shadow-sm">
+                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 mb-6">
                     <div className="flex items-center gap-4 flex-wrap">
                         <TicketStatusIcon
                             is_open={ticket.is_open}
@@ -562,7 +564,7 @@ export default function AdminTicketDetailPage() {
                                 disabled={statusMutation.isPending || currentStatus === status}
                                 aria-pressed={currentStatus === status}
                                 className={cn(
-                                    "px-3 py-2 rounded-lg font-medium text-sm flex items-center gap-2 transition-all",
+                                    "flex-auto px-2 sm:px-3 py-2 max-sm:min-h-10 rounded-lg font-medium text-sm whitespace-nowrap flex items-center justify-center gap-2 transition-all",
                                     currentStatus === status
                                         ? status === 'resolved'
                                             ? "bg-success/15 text-success"
@@ -572,7 +574,7 @@ export default function AdminTicketDetailPage() {
                                         : "text-muted-foreground hover:text-foreground hover:bg-muted"
                                 )}
                             >
-                                <Icon size={16} />
+                                <Icon size={16} className="max-sm:hidden" />
                                 {label}
                             </button>
                         ))}
@@ -586,13 +588,13 @@ export default function AdminTicketDetailPage() {
                 />
 
                 {/* Assignees */}
-                <div className="mt-6 pt-6 border-t flex items-center gap-4">
+                <div className="mt-6 pt-6 border-t flex flex-wrap items-center gap-4">
                     <div className="flex items-center gap-2 text-muted-foreground">
                         <Users size={14} />
                         <span className="text-xs font-medium ">{t('assigneesLabel')}</span>
                     </div>
                     {ticket.assignees.length > 0 ? (
-                        <div className="flex gap-2">
+                        <div className="flex flex-wrap gap-2">
                             {ticket.assignees.map((assignee) => (
                                 <Badge key={assignee} variant="secondary" className="text-xs font-medium ">
                                     <User size={12} className="inline mr-1" /> {assignee}
@@ -617,7 +619,7 @@ export default function AdminTicketDetailPage() {
                 <p className="text-sm text-muted-foreground">{t('deleteTicketHint')}</p>
                 <button
                     onClick={() => { deleteMutation.reset(); setShowDelete(true); }}
-                    className="px-4 py-2 rounded-xl bg-destructive/10 text-destructive hover:bg-destructive/20 font-medium text-sm flex items-center gap-2 transition-all"
+                    className="px-4 py-2 rounded-xl bg-destructive/10 text-destructive hover:bg-destructive/20 font-medium text-sm shrink-0 flex items-center gap-2 transition-all"
                 >
                     <Trash2 size={16} />
                     {t('deleteTicketButton')}
@@ -625,7 +627,7 @@ export default function AdminTicketDetailPage() {
             </div>
 
             {/* Internal Notes */}
-            <div className="bg-card border rounded-md p-8 shadow-sm">
+            <div className="bg-card border rounded-md p-4 sm:p-8 shadow-sm">
                 <h3 className="text-xl font-semibold mb-4 flex items-center gap-2">
                     <FileText size={20} className="text-primary" />
                     {t('internalNotesTitle')}
@@ -666,7 +668,7 @@ export default function AdminTicketDetailPage() {
 
             {/* Reply Form */}
             {ticket.is_open && (
-                <div className="bg-card border rounded-md p-8 shadow-sm">
+                <div className="bg-card border rounded-md p-4 sm:p-8 shadow-sm">
                     <h3 className="text-xl font-semibold mb-4 flex items-center gap-2">
                         <MessageSquare size={20} className="text-primary" />
                         {t('replyTitle')}
