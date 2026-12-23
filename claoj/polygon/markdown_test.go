@@ -46,6 +46,7 @@ func TestMarkdown(t *testing.T) {
 		"item label":         {`\begin{description}\item[k] v\end{description}`, "- **k** v"},
 		"table":              {"\\begin{tabular}{|c|l|}\\hline\n\\textbf{a} & b|c \\\\ \\hline\n1 & \\multicolumn{1}{c}{2} \\\\ \\hline\n\\end{tabular}", "| **a** | b\\|c |\n| --- | --- |\n| 1 | 2 |"},
 		"bars in a table":    {`\begin{tabular}{cc}$|a| \|b\|$ & x\end{tabular} $|c|$`, "| $\\vert a\\vert \\Vert b\\Vert$ | x |\n| --- | --- |\n\n$|c|$"},
+		"verb":               {"\\verb|a_b| \\verb|c\nd|", "`a_b` c\nd|"},
 		"verbatim":           {"\\begin{verbatim}\n a*b\\c\n\\end{verbatim}", "```\n a*b\\c\n```"},
 		"example in place":   {"\\Examples\n\\begin{example}\n\\exmp{1 2\n}{3\n}%\n\\end{example}", "## Examples\n\n### Input\n\n```\n1 2\n```\n\n### Output\n\n```\n3\n```"},
 		"example files":      {"\\Example\n\\begin{example}\\exmpfile{example.01}{example.01.a}%\n\\exmpfile{ticks}{gone}\\end{example}", "## Example\n\n### Input 1\n\n```\n3\n1  2_3\n\n\n4\n```\n\n### Output 1\n\n```\nUD\n```\n\n### Input 2\n\n````\n```\n````\n\n### Output 2\n\n**[File: `gone`]**"},
@@ -76,4 +77,16 @@ func TestMarkdownHostile(t *testing.T) {
 			require.Less(t, len(out), 100<<20)
 		})
 	}
+}
+
+// Every delimiter is another one, so a remembered failed search does not help.
+func TestMarkdownHostileVerb(t *testing.T) {
+	var source strings.Builder
+	for c := rune(0x4E00); c < 0x4E00+20_000; c++ {
+		source.WriteString(`\verb` + string(c))
+	}
+	source.WriteString(strings.Repeat("x", 7<<20))
+	start := time.Now()
+	Markdown(source.String(), nil)
+	require.Less(t, time.Since(start), 2*time.Second)
 }

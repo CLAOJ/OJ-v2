@@ -16,6 +16,8 @@ const (
 	maxExampleBytes = 1 << 20
 	// The longest formula between two tildes.
 	maxTildeMath = 200
+	// The longest \verb text, which stays on one line.
+	maxVerb = 1000
 )
 
 // Markdown turns a Polygon LaTeX statement into the Markdown the site shows. It
@@ -554,7 +556,11 @@ func (r *texReader) command(o *mdText, end string, mode texMode) string {
 			_, size := utf8.DecodeRuneInString(r.s[r.i:])
 			mark := r.s[r.i : r.i+size]
 			r.i += size
-			if body, ok := r.until(mark); ok {
+			// Any character can be the mark, so the search itself is short.
+			rest := r.s[r.i:min(len(r.s), r.i+maxVerb)]
+			rest, _, _ = strings.Cut(rest, "\n")
+			if body, _, ok := strings.Cut(rest, mark); ok {
+				r.i += len(body) + size
 				o.add(codeSpan(body))
 			}
 		}
