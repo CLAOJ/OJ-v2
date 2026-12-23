@@ -129,3 +129,17 @@ describe('the problem editor and a failing refetch', () => {
         expect(screen.getByRole('button', { name: /retry/ })).toBeInTheDocument();
     });
 });
+
+describe('the statement in the problem editor', () => {
+    it.each([
+        ['statement.pdf', false],
+        ['', true],
+    ])('with the PDF "%s" the text is required: %s', async (pdf_url, required) => {
+        problemApi.detail.mockResolvedValueOnce({ data: { ...problem, description: '', pdf_url } });
+
+        renderWithQuery(<EditProblemPage />);
+
+        const statement = await screen.findByRole('textbox', { name: /^descriptionLabel/ });
+        expect((statement as HTMLTextAreaElement).required).toBe(required);
+    });
+});

@@ -44,6 +44,8 @@ interface BasicInfoSectionProps {
     register: UseFormRegister<ProblemFormData>;
     onDescriptionChange: (value: string) => void;
     isEditMode: boolean;
+    /** A PDF is a whole statement: the text may then stay empty. */
+    hasPdf?: boolean;
 }
 
 export function BasicInfoSection({
@@ -51,7 +53,8 @@ export function BasicInfoSection({
     errors,
     register,
     onDescriptionChange,
-    isEditMode
+    isEditMode,
+    hasPdf
 }: BasicInfoSectionProps) {
     const t = useTranslations('Admin.problemForm');
     const [preview, setPreview] = useState(false);
@@ -108,7 +111,7 @@ export function BasicInfoSection({
             <div>
                 <div className="flex items-center justify-between gap-3 mb-2">
                     <label htmlFor="problem-description" className="text-sm font-medium text-muted-foreground">
-                        {t('descriptionLabel')}
+                        {hasPdf ? t('descriptionLabel').replace(' *', '') : t('descriptionLabel')}
                     </label>
                     <div className="inline-flex rounded-md bg-muted p-0.5">
                         <button type="button" aria-pressed={!preview} onClick={() => setPreview(false)} className={tabClass(!preview)}>
@@ -130,7 +133,7 @@ export function BasicInfoSection({
                     placeholder={t('descriptionPlaceholder')}
                     value={formData.description}
                     onChange={(e) => onDescriptionChange(e.target.value)}
-                    required={!preview}
+                    required={!preview && !hasPdf}
                 />
                 {preview && (
                     <div className="min-h-[300px] rounded-lg border bg-background px-4 py-3">
