@@ -2,6 +2,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import api from '@/lib/api';
 import { adminProblemApi } from '@/lib/adminApi';
+import ProblemForm from '@/components/admin/ProblemForm';
 import EditProblemPage from '../../app/[locale]/admin/problems/[code]/edit/page';
 
 jest.mock('next-intl', () => ({
@@ -143,5 +144,11 @@ describe('the statement in the problem editor', () => {
         expect((statement as HTMLTextAreaElement).required).toBe(required);
         // The API stores a file name here, which a type="url" field would refuse to send.
         expect(screen.getByLabelText('problemForm.pdfUrlLabel')).toBeValid();
+    });
+
+    it('keeps the text required for a new problem, as the API does', () => {
+        renderWithQuery(<ProblemForm onSubmit={jest.fn()} />);
+        fireEvent.change(screen.getByLabelText('problemForm.pdfUrlLabel'), { target: { value: 'statement.pdf' } });
+        expect(screen.getByRole('textbox', { name: /^descriptionLabel/ })).toBeRequired();
     });
 });

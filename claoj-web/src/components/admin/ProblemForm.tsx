@@ -195,7 +195,7 @@ export default function ProblemForm({ initialData, initialAuthors, initialOption
                     setValue('description', value);
                 }}
                 isEditMode={!!initialData?.code}
-                hasPdf={!!watch('pdf_url')}
+                hasPdf={!!initialData?.code && !!watch('pdf_url')}
             />
 
             <ClassificationSection
