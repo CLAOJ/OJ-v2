@@ -609,6 +609,19 @@ nginx follows Watchtower's container recreates) and microcaches page HTML for
   settings, sub-pages such as `/problem/<code>/print`) bypasses the cache.
 - `$v2_logged_in` is part of the key, so logged-in and logged-out visitors get
   separate copies (the navbar differs).
+- **`/login?next=…`** shares one copy for every `next`. nginx drops the query
+  before Next.js sees it, because Next.js writes it into the HTML; the browser
+  reads `next` from its own address bar.
+- **Guest API reads** in `map … $v2_guest_api` are cached for 10 s. A request with
+  a session cookie or an `Authorization` header always goes to the backend. Add
+  an endpoint only if its guest answer depends on nothing but the URL and no
+  page refetches it on live events. `Set-Cookie` is stripped from these
+  responses so no visitor gets another's `csrf_token`.
+
+The API also keeps some response bodies in Redis (`shared:*` keys,
+`claoj/cache/shared.go`), for logged-in visitors too: the contest scoreboard
+(2 s), the user ranking (10 s) and name styles (30 s). Permission checks still
+run on every request; `cache.Forget` drops a group after an admin edit.
 
 **Rule for that list:** a page may be on it only if its server render reads no
 per-user data — no `cookies()` / `headers()` and no cookie forwarding to the
