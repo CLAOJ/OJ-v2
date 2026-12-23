@@ -2,6 +2,7 @@ package db
 
 import (
 	"log"
+	"time"
 
 	"github.com/CLAOJ/claoj/config"
 	"gorm.io/driver/mysql"
@@ -39,8 +40,11 @@ func Connect() {
 	}
 
 	sqlDB, _ := DB.DB()
-	sqlDB.SetMaxIdleConns(10)
 	sqlDB.SetMaxOpenConns(100)
+	// Keep a burst's connections for the next one: with fewer idle than open,
+	// every query over the limit pays for a new connection.
+	sqlDB.SetMaxIdleConns(100)
+	sqlDB.SetConnMaxIdleTime(5 * time.Minute)
 
 	log.Println("db: connected successfully")
 }
