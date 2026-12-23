@@ -1,7 +1,7 @@
 # Import a Polygon package on the website
 
-Status: waiting for the user's approval. The user chose "upload a package" over "connect to
-Polygon" in chat on 2026-12-23. The MCP's `import_polygon` stays as it is.
+Status: approved by the user in chat on 2026-12-23. "Upload a package" was
+chosen over "connect to Polygon" the same day. The MCP's `import_polygon` stays as it is.
 
 ## Why
 
@@ -94,6 +94,7 @@ tests, subtasks, checker or interactor, limits and statement.
 | PDF statement | the problem's PDF: Vietnamese, else English, else the first |
 | no PDF, LaTeX only | the LaTeX source as a draft description, with a warning |
 | more than one subtask | partial scoring on |
+| test files with Windows line endings | stored with LF, as the MCP does |
 
 Refused with a reason: a missing input or answer file (the message says to download the **full**
 package), points that are not whole numbers, groups without any points, an unknown points policy, a
