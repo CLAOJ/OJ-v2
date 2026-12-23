@@ -775,8 +775,12 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                                     <HardDrive size={12} />{formatMemoryLimit(problem.memory_limit)}
                                 </Badge>
                                 {problem.file_io && (
-                                    <Badge variant="outline" className="lg:hidden gap-1 font-mono font-medium text-muted-foreground" title={t('ioMethod')}>
-                                        <Monitor size={12} />{problem.file_io.input} {problem.file_io.output}
+                                    // Every width: the details panel folds away below 1400px, and reading
+                                    // stdin on a file I/O problem fails every test.
+                                    <Badge variant="outline" className="gap-1 font-mono font-medium text-foreground lg:px-3 lg:py-1" title={t('ioMethod')}>
+                                        <Monitor size={12} />
+                                        <span className="max-lg:hidden">{t('fileIoInput')}:</span> {problem.file_io.input}
+                                        <span className="max-lg:hidden">· {t('fileIoOutput')}:</span> {problem.file_io.output}
                                     </Badge>
                                 )}
                                 {problem.partial && (
