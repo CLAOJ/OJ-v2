@@ -26,7 +26,7 @@ const (
 
 // maxNeeds limits the needs of all subtasks together: every test of an each-test group
 // repeats the needs of the group. A variable so a test can shrink it.
-var maxNeeds = 100000
+var maxNeeds = 300000
 
 // statementLanguages are the languages the import prefers, in order; problem.xml
 // names them as lower-case English words.

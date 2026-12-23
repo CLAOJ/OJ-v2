@@ -1,6 +1,7 @@
 package polygon
 
 import (
+	"context"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -80,7 +81,7 @@ func TestReadMessagesStayShort(t *testing.T) {
 	}
 
 	var refusal *Refusal
-	require.ErrorAs(t, Unpack(zipOf(t, strings.Repeat("n", 60000)), filepath.Join(t.TempDir(), "out")), &refusal)
+	require.ErrorAs(t, Unpack(context.Background(), zipOf(t, strings.Repeat("n", 60000)), filepath.Join(t.TempDir(), "out")), &refusal)
 	requireShort(t, refusal.Message)
 	requireShort(t, missingFile("checker", long).Message)
 	requireShort(t, BadFile("checker", long, "the reason").Message)
@@ -169,6 +170,39 @@ func TestReadRefusesLongAndDeepPaths(t *testing.T) {
 	_, there, err := (&Package{}).at(t.TempDir(), strings.Repeat("a/", maxEntryDepth-1)+"a")
 	require.NoError(t, err)
 	require.False(t, there)
+}
+
+func TestStatementsAreLimited(t *testing.T) {
+	old := maxStatements
+	defer func() { maxStatements = old }()
+	dir := writeTree(t, polygonFiles(polygonXML(testsetXML(testsMixed, groupsTwo), "")), "") // 2 statements
+	maxStatements = 2
+	_, err := Read(dir)
+	require.NoError(t, err)
+	maxStatements = 1
+	_, err = Read(dir)
+	var refusal *Refusal
+	require.ErrorAs(t, err, &refusal)
+	require.Equal(t, "bad_package", refusal.Code)
+	require.ErrorContains(t, err, "more than the 1 statements")
+}
+
+// TestHonestNeedsFit is 10 each-test groups of 50 tests, each needing all earlier ones.
+func TestHonestNeedsFit(t *testing.T) {
+	p := &Package{}
+	for g := range 10 {
+		group := each(strconv.Itoa(g), 0)
+		for before := range g {
+			group.DependsOn = append(group.DependsOn, strconv.Itoa(before))
+		}
+		p.Groups = append(p.Groups, group)
+		for range 50 {
+			p.Tests = append(p.Tests, withFiles(len(p.Tests)+1, group.Name, 1))
+		}
+	}
+	subtasks, _, err := p.Subtasks()
+	require.NoError(t, err)
+	require.Len(t, subtasks, 500)
 }
 
 func TestNeedsAreLimited(t *testing.T) {

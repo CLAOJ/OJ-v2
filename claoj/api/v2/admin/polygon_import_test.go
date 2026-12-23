@@ -134,7 +134,7 @@ func unpackPackage(t *testing.T, files map[string]string) (string, *polygon.Pack
 	require.NoError(t, zw.Close())
 	require.NoError(t, file.Close())
 	dir := filepath.Join(t.TempDir(), "unpacked")
-	require.NoError(t, polygon.Unpack(zipPath, dir))
+	require.NoError(t, polygon.Unpack(context.Background(), zipPath, dir))
 	pkg, err := polygon.Read(dir)
 	require.NoError(t, err)
 	return dir, pkg
@@ -975,13 +975,22 @@ func TestWithPolygonPackage(t *testing.T) {
 			}})
 		return withPolygonPackage(c, polygonUploadInput{UploadID: polygonUpload, Chunks: 3}, use)
 	}
-	for step := range 3 {
-		require.ErrorIs(t, run(step, func(string, *polygon.Package) error {
-			t.Error("used after a cancel")
+	steps := 0
+	for ; ; steps++ {
+		reached := false
+		err := run(steps, func(string, *polygon.Package) error {
+			reached = true
 			return nil
-		}), context.Canceled)
+		})
 		require.Len(t, uploads(t), 1, "only the slices stay")
+		if err == nil {
+			require.True(t, reached)
+			break
+		}
+		require.ErrorIs(t, err, context.Canceled)
+		require.False(t, reached, "used after a cancel")
 	}
+	require.Greater(t, steps, len(packageFiles(twoTests, twoGroups, "", nil)), "unpacking looks before every entry")
 
 	used := false
 	require.NoError(t, run(-1, func(dir string, _ *polygon.Package) error {

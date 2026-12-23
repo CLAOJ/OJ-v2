@@ -6,10 +6,12 @@ package polygon
 
 import (
 	"archive/zip"
+	"context"
 	"errors"
 	"fmt"
 	"io"
 	"io/fs"
+	"math"
 	"os"
 	"path"
 	"path/filepath"
@@ -30,22 +32,52 @@ var errPathTooLong = errors.New("the path is too long or too deep")
 
 // The limits of one package, variables so a test can shrink them.
 var (
-	maxPackageEntries = 20000
+	maxPackageEntries = 20000 // files and folders
+	// 20,000 entries with the longest names need about 21 MiB.
+	maxDirectoryBytes = int64(32) << 20
 	maxPackageBytes   = int64(512) << 20
 )
 
+var errDirectoryTooBig = errors.New("the list of files in the zip is too big")
+
+// directoryReader stops archive/zip while it reads the list of entries, which it
+// holds in memory whole. It counts the bytes really read, because the size and the
+// count a zip declares can be a lie.
+type directoryReader struct {
+	io.ReaderAt
+	left int64
+}
+
+func (r *directoryReader) ReadAt(p []byte, off int64) (int, error) {
+	n, err := r.ReaderAt.ReadAt(p, off)
+	if r.left -= int64(n); r.left < 0 {
+		return 0, errDirectoryTooBig
+	}
+	return n, err
+}
+
 // Unpack unpacks a package into dest, which must not exist yet. A failure leaves
-// nothing behind.
-func Unpack(zipPath, dest string) error {
-	reader, err := zip.OpenReader(zipPath)
+// nothing behind, and so does a context that ends between two entries.
+func Unpack(ctx context.Context, zipPath, dest string) error {
+	file, err := os.Open(zipPath)
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+	info, err := file.Stat()
+	if err != nil {
+		return err
+	}
+	list := &directoryReader{ReaderAt: file, left: maxDirectoryBytes}
+	reader, err := zip.NewReader(list, info.Size())
 	var fileErr *fs.PathError
 	if errors.As(err, &fileErr) {
-		return err // the file cannot be opened or read, which says nothing about the package
+		return err // the file cannot be read, which says nothing about the package
 	}
 	if err != nil {
 		return badPackage(err.Error())
 	}
-	defer reader.Close()
+	list.left = math.MaxInt64 // from here on only what the entries hold is read
 	names, err := checkEntries(reader.File)
 	if err != nil {
 		return err
@@ -55,6 +87,10 @@ func Unpack(zipPath, dest string) error {
 	}
 	left := maxPackageBytes
 	for i, entry := range reader.File {
+		if err := ctx.Err(); err != nil {
+			os.RemoveAll(dest)
+			return err
+		}
 		if err := unpackEntry(entry, filepath.Join(dest, filepath.FromSlash(names[i])), &left); err != nil {
 			os.RemoveAll(dest)
 			return fmt.Errorf("the package entry %s: %w", shownName(entry.Name), err)
@@ -67,9 +103,7 @@ func Unpack(zipPath, dest string) error {
 // clean name of each one.
 func checkEntries(entries []*zip.File) ([]string, error) {
 	if len(entries) > maxPackageEntries {
-		return nil, refusal(codeTooBig,
-			fmt.Sprintf("The package holds %d entries, more than the %d allowed.", len(entries), maxPackageEntries),
-			map[string]string{"entries": strconv.Itoa(len(entries)), "max": strconv.Itoa(maxPackageEntries)})
+		return nil, tooManyEntries(len(entries))
 	}
 	type seenPath struct {
 		name string
@@ -96,6 +130,9 @@ func checkEntries(entries []*zip.File) ([]string, error) {
 					shownName(old.name), shownName(at)))
 			}
 			seen[key] = seenPath{name: at, file: file}
+			if len(seen) > maxPackageEntries {
+				return nil, tooManyEntries(len(seen))
+			}
 		}
 		names[i] = name
 		total += entry.UncompressedSize64
@@ -104,6 +141,12 @@ func checkEntries(entries []*zip.File) ([]string, error) {
 		}
 	}
 	return names, nil
+}
+
+func tooManyEntries(count int) *Refusal {
+	return refusal(codeTooBig,
+		fmt.Sprintf("The package holds %d entries, files and folders, more than the %d allowed.", count, maxPackageEntries),
+		map[string]string{"entries": strconv.Itoa(count), "max": strconv.Itoa(maxPackageEntries)})
 }
 
 func tooBig() *Refusal {

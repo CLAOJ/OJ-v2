@@ -25,6 +25,7 @@ var (
 	maxTests        = 10000
 	maxGroups       = 1000
 	maxDependencies = 1000 // over all groups
+	maxStatements   = 100
 )
 
 // Package is one problem.xml. Every path is relative to the folder the package
@@ -101,6 +102,9 @@ func Read(dir string) (*Package, error) {
 		InputFile: doc.Judging.InputFile, OutputFile: doc.Judging.OutputFile}
 	for _, name := range doc.Names {
 		p.Names[name.Language] = name.Value
+	}
+	if len(doc.Statements) > maxStatements {
+		return nil, tooMany("statements", len(doc.Statements), maxStatements)
 	}
 	for _, st := range doc.Statements {
 		// Polygon also lists a statement as HTML, which is neither of the two kinds
@@ -261,6 +265,10 @@ func (p *Package) readPrograms(dir string, doc xmlProblem) error {
 	return nil
 }
 
+func tooMany(what string, have, most int) *Refusal {
+	return badPackage(fmt.Sprintf("problem.xml lists %d %s, more than the %d %s allowed", have, what, most, what))
+}
+
 func (p *Package) readTests(dir string, set *xmlTestset) error {
 	dependencies := 0
 	for _, group := range set.Groups {
@@ -275,7 +283,7 @@ func (p *Package) readTests(dir string, set *xmlTestset) error {
 		{"dependencies", dependencies, maxDependencies},
 	} {
 		if limit.have > limit.max {
-			return badPackage(fmt.Sprintf("problem.xml lists %d %s, more than the %d %s allowed", limit.have, limit.what, limit.max, limit.what))
+			return tooMany(limit.what, limit.have, limit.max)
 		}
 	}
 

@@ -164,7 +164,7 @@ func withPolygonPackage(c *gin.Context, input polygonUploadInput, use func(dir s
 		return err
 	}
 	dir := filepath.Join(tmp, "package")
-	if err := polygon.Unpack(zipPath, dir); err != nil {
+	if err := polygon.Unpack(ctx, zipPath, dir); err != nil {
 		return err
 	}
 	if err := os.Remove(zipPath); err != nil {
