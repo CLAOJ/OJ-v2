@@ -139,6 +139,25 @@ func problemDir(code string) (string, error) {
 	return filepath.Join(root, code), nil
 }
 
+// Claim makes the problem's judge directory. One that is already there is an
+// error matching os.ErrExist, so files left by a deleted problem stay as they are.
+func Claim(code string) error {
+	dir, err := problemDir(code)
+	if err != nil {
+		return err
+	}
+	return os.Mkdir(dir, 0755)
+}
+
+// Remove takes the problem's judge directory away, with everything in it.
+func Remove(code string) error {
+	dir, err := problemDir(code)
+	if err != nil {
+		return err
+	}
+	return os.RemoveAll(dir)
+}
+
 // SaveFile writes a checker/grader/header file into the problem's judge
 // directory. name must be a plain file name.
 func SaveFile(code, name string, data []byte) error {

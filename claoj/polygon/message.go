@@ -5,6 +5,7 @@ package polygon
 // page can show the same message in either language.
 
 import (
+	"errors"
 	"fmt"
 	"regexp"
 	"strconv"
@@ -74,6 +75,11 @@ func missingFile(what, name string) *Refusal {
 // badPath refuses a path problem.xml gives that cannot be used.
 func badPath(what, name string, err error) *Refusal {
 	return badPackage(fmt.Sprintf("the %s %s: %s", what, shownName(name), err))
+}
+
+// BadFile refuses a file of the package the import finds it cannot use.
+func BadFile(what, name, reason string) *Refusal {
+	return badPath(what, name, errors.New(reason))
 }
 
 func message(code, text string, args map[string]string) Message {

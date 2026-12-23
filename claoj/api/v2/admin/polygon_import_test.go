@@ -1,0 +1,639 @@
+package admin
+
+import (
+	"archive/zip"
+	"bytes"
+	"context"
+	"errors"
+	"io"
+	"math"
+	"mime/multipart"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/CLAOJ/claoj/config"
+	"github.com/CLAOJ/claoj/db"
+	"github.com/CLAOJ/claoj/models"
+	"github.com/CLAOJ/claoj/polygon"
+	problemservice "github.com/CLAOJ/claoj/service/problem"
+	"github.com/gin-gonic/gin"
+	"github.com/stretchr/testify/require"
+	"gopkg.in/yaml.v3"
+	"gorm.io/driver/sqlite"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
+)
+
+// setupPolygonTest is a folder and a database one full import fits into: every
+// table CreateProblem and DeleteProblem walk, plus a group, a language and an
+// author. The judge data root sits inside the working folder, so a test never
+// touches a real data folder.
+func setupPolygonTest(t *testing.T) (string, uint, uint) {
+	t.Helper()
+	t.Chdir(t.TempDir())
+	// The judges' folder has to exist for the problem folder to be made beside it.
+	root, err := filepath.Abs(filepath.Join("problems", "data"))
+	require.NoError(t, err)
+	require.NoError(t, os.MkdirAll(root, 0o755))
+	oldRoot := config.C.App.ProblemDataRoot
+	config.C.App.ProblemDataRoot = root
+	t.Cleanup(func() { config.C.App.ProblemDataRoot = oldRoot })
+
+	database, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{DisableForeignKeyConstraintWhenMigrating: true})
+	require.NoError(t, err)
+	sqlDB, err := database.DB()
+	require.NoError(t, err)
+	// Two imports of one code share this database, so one connection at a time
+	// keeps them from locking each other out.
+	sqlDB.SetMaxOpenConns(1)
+	require.NoError(t, database.AutoMigrate(&models.AuthUser{}, &models.Profile{}, &models.Language{},
+		&models.Problem{}, &models.ProblemGroup{}, &models.ProblemType{}, &models.Organization{},
+		&models.License{}, &models.ProblemClarification{}, &models.Contest{}, &models.ContestProblem{},
+		&models.ContestMoss{}, &models.Submission{}, &models.Solution{}, &models.LanguageLimit{},
+		&models.ProblemData{}, &models.ProblemTestCase{}, &models.ProblemTranslation{},
+		&models.PlagiarismResult{}, &models.PlagiarismAIReference{}, &models.Comment{},
+		&models.CommentVote{}, &models.CommentRevision{}, &models.CommentLock{}))
+	require.NoError(t, database.Exec("CREATE TABLE judge_problempointsvote (id integer PRIMARY KEY AUTOINCREMENT, problem_id int NOT NULL, voter_id int NOT NULL, points int NOT NULL)").Error)
+	db.DB = database
+
+	group := models.ProblemGroup{Name: "imported", FullName: "Imported"}
+	require.NoError(t, db.DB.Create(&group).Error)
+	lang := models.Language{Key: "CPP17", Name: "C++17", CommonName: "C++17", Ace: "cpp", Pygments: "cpp", Extension: "cpp"}
+	require.NoError(t, db.DB.Create(&lang).Error)
+	author := models.Profile{UserID: 1, Timezone: "Asia/Ho_Chi_Minh", LanguageID: lang.ID, UserScript: "auto"}
+	require.NoError(t, db.DB.Create(&author).Error)
+	return root, group.ID, author.ID
+}
+
+// --- the package ---
+
+// pdfStatement is the smallest file http.DetectContentType reads as a PDF.
+var pdfStatement = []byte("%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n")
+
+const (
+	testlibChecker = `<checker name="c" type="testlib"><source path="files/check.cpp" type="cpp.g++17"/></checker>`
+	interactorCpp  = `<interactor name="i"><source path="files/int.cpp" type="cpp.g++17"/></interactor>`
+	checkerSource  = "int main() { return 0; }\n"
+	interactSource = "int main() { std::cout << 1; }\n"
+)
+
+// problemXML is a problem.xml with a testset of tests, the groups, and assets.
+func problemXML(tests, groups, assets string) string {
+	return `<?xml version="1.0" encoding="utf-8" standalone="no"?>` +
+		`<problem revision="7" short-name="domino">` +
+		`<names><name language="english" value="Domino tiling"/></names>` +
+		`<statements>` +
+		`<statement language="english" path="statements/english/problem.pdf" type="application/pdf"/>` +
+		`<statement language="english" path="statements/english/problem.tex" type="application/x-tex"/>` +
+		`</statements>` +
+		`<judging><testset name="tests"><time-limit>1500</time-limit><memory-limit>268435456</memory-limit>` +
+		`<test-count>` + strconv.Itoa(strings.Count(tests, "<test ")) + `</test-count>` +
+		`<input-path-pattern>tests/%02d</input-path-pattern><answer-path-pattern>tests/%02d.a</answer-path-pattern>` +
+		`<tests>` + tests + `</tests><groups>` + groups + `</groups></testset></judging>` +
+		`<assets>` + assets + `</assets></problem>`
+}
+
+// packageFiles is every file of the package, with forward slashes.
+func packageFiles(tests, groups, assets string, extra map[string]string) map[string]string {
+	files := map[string]string{
+		"problem.xml":                    problemXML(tests, groups, assets),
+		"statements/english/problem.pdf": string(pdfStatement),
+		"statements/english/problem.tex": "\\begin{document}Dominoes\\end{document}\n",
+		"files/check.cpp":                checkerSource,
+		"files/int.cpp":                  interactSource,
+		"tests/01":                       "1 1\r\n", "tests/01.a": "2\r\n",
+		"tests/02": "2 2\r\n", "tests/02.a": "4\r\n",
+		"tests/03": "3 3\r\n", "tests/03.a": "6\r\n",
+	}
+	for name, content := range extra {
+		files[name] = content
+	}
+	return files
+}
+
+// unpackPackage writes the package into a folder of its own and reads it.
+func unpackPackage(t *testing.T, files map[string]string) (string, *polygon.Package) {
+	t.Helper()
+	zipPath := filepath.Join(t.TempDir(), "package.zip")
+	file, err := os.Create(zipPath)
+	require.NoError(t, err)
+	zw := zip.NewWriter(file)
+	for name, content := range files {
+		w, err := zw.Create(name)
+		require.NoError(t, err)
+		_, err = w.Write([]byte(content))
+		require.NoError(t, err)
+	}
+	require.NoError(t, zw.Close())
+	require.NoError(t, file.Close())
+	dir := filepath.Join(t.TempDir(), "unpacked")
+	require.NoError(t, polygon.Unpack(zipPath, dir))
+	pkg, err := polygon.Read(dir)
+	require.NoError(t, err)
+	return dir, pkg
+}
+
+// options are the import options of a test.
+func options(code string, groupID, authorID uint, langIDs []uint) importOptions {
+	return importOptions{Code: code, Name: "Domino tiling", Points: 100, GroupID: groupID, AllowedLangIDs: langIDs, AuthorID: authorID}
+}
+
+// --- what the import leaves behind ---
+
+func loadProblem(t *testing.T, code string) models.Problem {
+	t.Helper()
+	var problem models.Problem
+	require.NoError(t, db.DB.Where("code = ?", code).First(&problem).Error)
+	return problem
+}
+
+func loadProblemData(t *testing.T, code string) models.ProblemData {
+	t.Helper()
+	var pd models.ProblemData
+	require.NoError(t, db.DB.Where("problem_id = ?", loadProblem(t, code).ID).First(&pd).Error)
+	return pd
+}
+
+func rowTypes(t *testing.T, code string) []models.ProblemTestCase {
+	t.Helper()
+	var rows []models.ProblemTestCase
+	require.NoError(t, db.DB.Where("dataset_id = ?", loadProblem(t, code).ID).Order("`order` ASC").Find(&rows).Error)
+	return rows
+}
+
+func readInit(t *testing.T, code string) map[string]any {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Join(config.C.App.ProblemDataRoot, code, "init.yml"))
+	require.NoError(t, err)
+	var init map[string]any
+	require.NoError(t, yaml.Unmarshal(raw, &init), string(raw))
+	return init
+}
+
+// archiveFiles is every file inside the problem's judge archive.
+func archiveFiles(t *testing.T, code string) map[string]string {
+	t.Helper()
+	name, ok := readInit(t, code)["archive"].(string)
+	require.True(t, ok, "init.yml names no archive")
+	raw, err := os.ReadFile(filepath.Join(config.C.App.ProblemDataRoot, code, name))
+	require.NoError(t, err)
+	zr, err := zip.NewReader(bytes.NewReader(raw), int64(len(raw)))
+	require.NoError(t, err)
+	files := map[string]string{}
+	for _, f := range zr.File {
+		rc, err := f.Open()
+		require.NoError(t, err)
+		data, err := io.ReadAll(rc)
+		rc.Close()
+		require.NoError(t, err)
+		files[f.Name] = string(data)
+	}
+	return files
+}
+
+// --- the imports ---
+
+func TestImportPolygon(t *testing.T) {
+	root, groupID, authorID := setupPolygonTest(t)
+	tests := `<test group="0" points="30"/><test group="1" points="70" sample="true"/>`
+	groups := `<group name="0" points-policy="complete-group"/>` +
+		`<group name="1" points="70" points-policy="complete-group"><dependencies><dependency group="0"/></dependencies></group>`
+	dir, pkg := unpackPackage(t, packageFiles(tests, groups, testlibChecker, nil))
+
+	require.NoError(t, importPolygon(context.Background(), dir, pkg, options("domino", groupID, authorID, []uint{1})))
+
+	problem := loadProblem(t, "domino")
+	require.False(t, problem.IsPublic, "an import is hidden")
+	require.True(t, problem.Partial)
+	require.False(t, problem.ShortCircuit)
+	require.InDelta(t, 1.5, problem.TimeLimit, 1e-9)
+	require.EqualValues(t, 262144, problem.MemoryLimit)
+	require.Equal(t, groupID, problem.GroupID)
+	require.NotEmpty(t, problem.PdfURL, "pdf_url is set")
+
+	var authors []models.Profile
+	require.NoError(t, db.DB.Raw("SELECT judge_profile.* FROM judge_profile JOIN judge_problem_authors ON judge_problem_authors.profile_id = judge_profile.id WHERE judge_problem_authors.problem_id = ?", problem.ID).Scan(&authors).Error)
+	require.Len(t, authors, 1)
+	require.EqualValues(t, authorID, authors[0].ID)
+
+	var langs []models.Language
+	require.NoError(t, db.DB.Model(&problem).Association("AllowedLangs").Find(&langs))
+	require.Len(t, langs, 1)
+	require.EqualValues(t, 1, langs[0].ID)
+
+	rows := rowTypes(t, "domino")
+	var types []string
+	for _, row := range rows {
+		types = append(types, row.Type)
+	}
+	require.Equal(t, []string{"S", "C", "E", "S", "C", "E"}, types)
+	require.NotNil(t, rows[0].Points)
+	require.Equal(t, 30, *rows[0].Points)
+	require.Equal(t, "1", rows[3].BatchDependencies)
+	require.NotNil(t, rows[3].Points)
+	require.Equal(t, 70, *rows[3].Points)
+	require.Nil(t, rows[1].Points, "a case inside a batch has no points of its own")
+	for i, row := range rows {
+		require.Equal(t, i+1, row.Order)
+	}
+
+	init := readInit(t, "domino")
+	require.Equal(t, "domino/domino_v2.zip", loadProblemData(t, "domino").Zipfile)
+	cases := init["test_cases"].([]any)
+	require.Len(t, cases, 2)
+	require.Equal(t, []any{1}, cases[1].(map[string]any)["dependencies"])
+	require.Equal(t, map[string]any{
+		"name": "bridged",
+		"args": map[string]any{"type": "testlib", "lang": "CPP17", "files": "check.cpp"},
+	}, init["checker"])
+	require.NotContains(t, init, "interactive")
+
+	files := archiveFiles(t, "domino")
+	require.Equal(t, "1 1\n", files["1.in"], "CRLF is stored as LF")
+	require.Equal(t, "2\n", files["1.out"])
+	require.Equal(t, "2 2\n", files["2.in"])
+	require.Equal(t, "4\n", files["2.out"])
+
+	pd := loadProblemData(t, "domino")
+	require.Equal(t, "domino/check.cpp", pd.CustomChecker)
+	require.Equal(t, "bridged", pd.Checker)
+	require.JSONEq(t, `{"type":"testlib","lang":"CPP17"}`, pd.CheckerArgs)
+	require.Equal(t, "standard", pd.Grader)
+	require.Empty(t, problem.Source, "the mark of a running import is gone")
+	require.FileExists(t, filepath.Join("data", "problems", "domino", problem.PdfURL))
+	require.FileExists(t, filepath.Join(root, "domino", "check.cpp"))
+}
+
+func TestImportPolygonOtherKinds(t *testing.T) {
+	t.Run("interactor", func(t *testing.T) {
+		root, groupID, authorID := setupPolygonTest(t)
+		dir, pkg := unpackPackage(t, packageFiles(twoTests, twoGroups, interactorCpp, nil))
+		require.NoError(t, importPolygon(context.Background(), dir, pkg, options("interactive", groupID, authorID, []uint{1})))
+
+		init := readInit(t, "interactive")
+		require.Equal(t, map[string]any{"type": "testlib", "lang": "CPP17", "files": "int.cpp"}, init["interactive"])
+		require.Equal(t, "standard", init["checker"], "an interactor keeps the standard checker")
+
+		pd := loadProblemData(t, "interactive")
+		require.Equal(t, "interactive/int.cpp", pd.CustomGrader)
+		require.Equal(t, "interactive", pd.Grader)
+		require.JSONEq(t, `{"type":"testlib","lang":"CPP17"}`, pd.GraderArgs)
+		require.FileExists(t, filepath.Join(root, "interactive", "int.cpp"))
+	})
+
+	t.Run("no checker", func(t *testing.T) {
+		_, groupID, authorID := setupPolygonTest(t)
+		dir, pkg := unpackPackage(t, packageFiles(twoTests, twoGroups, "", nil))
+		require.NoError(t, importPolygon(context.Background(), dir, pkg, options("plain", groupID, authorID, []uint{1})))
+
+		init := readInit(t, "plain")
+		require.Equal(t, "standard", init["checker"])
+		require.NotContains(t, init, "interactive")
+	})
+
+	t.Run("latex only", func(t *testing.T) {
+		_, groupID, authorID := setupPolygonTest(t)
+		files := packageFiles(twoTests, twoGroups, "", nil)
+		delete(files, "statements/english/problem.pdf")
+		files["statements/english/problem.tex"] = "\ufeff" + files["statements/english/problem.tex"]
+		dir, pkg := unpackPackage(t, files)
+		require.NoError(t, importPolygon(context.Background(), dir, pkg, options("latex", groupID, authorID, []uint{1})))
+
+		problem := loadProblem(t, "latex")
+		require.Equal(t, "\\begin{document}Dominoes\\end{document}", problem.Description)
+		require.Empty(t, problem.PdfURL)
+		require.NoFileExists(t, filepath.Join("data", "problems", "latex", "statement.pdf"))
+	})
+
+	t.Run("one subtask", func(t *testing.T) {
+		_, groupID, authorID := setupPolygonTest(t)
+		dir, pkg := unpackPackage(t, packageFiles(`<test points="100"/>`, "", "", nil))
+		require.NoError(t, importPolygon(context.Background(), dir, pkg, options("solo", groupID, authorID, []uint{1})))
+
+		require.False(t, loadProblem(t, "solo").Partial)
+		require.Len(t, rowTypes(t, "solo"), 3)
+	})
+}
+
+// requireNothing is no row and no folder of the code.
+func requireNothing(t *testing.T, root, code string) {
+	t.Helper()
+	for _, model := range []any{&models.Problem{}, &models.ProblemData{}, &models.ProblemTestCase{}} {
+		var n int64
+		require.NoError(t, db.DB.Model(model).Count(&n).Error)
+		require.Zero(t, n)
+	}
+	require.NoDirExists(t, filepath.Join("data", "problems", code))
+	require.NoDirExists(t, filepath.Join(root, code))
+}
+
+func requireBadPackage(t *testing.T, err error) {
+	t.Helper()
+	var refusal *polygon.Refusal
+	require.ErrorAs(t, err, &refusal)
+	require.Equal(t, "bad_package", refusal.Code)
+}
+
+const (
+	twoTests  = `<test group="0" points="30"/><test group="1" points="70"/>`
+	twoGroups = `<group name="0" points-policy="complete-group"/><group name="1" points-policy="complete-group"/>`
+)
+
+// TestImportPolygonLeavesNothing makes one step of the import fail, in turn.
+func TestImportPolygonLeavesNothing(t *testing.T) {
+	// blocked makes a folder where the import wants to write a file, once the
+	// import has claimed the folder around it.
+	blocked := func(path string) context.Context {
+		return &stepContext{Context: context.Background(), before: func(int) error {
+			if _, err := os.Stat(filepath.Dir(path)); err == nil {
+				return os.MkdirAll(path, 0o755)
+			}
+			return nil
+		}}
+	}
+	for name, fail := range map[string]func(t *testing.T, root, dir string, pkg *polygon.Package, opt importOptions){
+		"no judge root": func(t *testing.T, root, dir string, pkg *polygon.Package, opt importOptions) {
+			require.NoError(t, os.Remove(root))
+			require.ErrorIs(t, importPolygon(context.Background(), dir, pkg, opt), os.ErrNotExist)
+			require.DirExists(t, filepath.Join("data", "problems"), "the parent stays")
+		},
+		"an unknown group": func(t *testing.T, root, dir string, pkg *polygon.Package, opt importOptions) {
+			opt.GroupID = 4242
+			require.ErrorIs(t, importPolygon(context.Background(), dir, pkg, opt), problemservice.ErrInvalidGroup)
+		},
+		"a problem stored but not read back": func(t *testing.T, root, dir string, pkg *polygon.Package, opt importOptions) {
+			failed, stored := errors.New("read failed"), int64(0)
+			// Of all the queries of an import only GetProblem preloads.
+			require.NoError(t, db.DB.Callback().Query().Before("gorm:query").Register("fail_read", func(tx *gorm.DB) {
+				if len(tx.Statement.Preloads) > 0 {
+					tx.Session(&gorm.Session{NewDB: true}).Model(&models.Problem{}).Count(&stored)
+					tx.AddError(failed)
+				}
+			}))
+			require.ErrorIs(t, importPolygon(context.Background(), dir, pkg, opt), failed)
+			require.EqualValues(t, 1, stored, "the problem was stored")
+		},
+		"a missing test file": func(t *testing.T, root, dir string, pkg *polygon.Package, opt importOptions) {
+			require.NoError(t, os.Remove(filepath.Join(dir, "tests", "02")))
+			require.ErrorIs(t, importPolygon(context.Background(), dir, pkg, opt), os.ErrNotExist)
+		},
+		"a missing checker": func(t *testing.T, root, dir string, pkg *polygon.Package, opt importOptions) {
+			require.NoError(t, os.Remove(filepath.Join(dir, "files", "check.cpp")))
+			require.ErrorIs(t, importPolygon(context.Background(), dir, pkg, opt), os.ErrNotExist)
+		},
+		"judge data that cannot be written": func(t *testing.T, root, dir string, pkg *polygon.Package, opt importOptions) {
+			ctx := blocked(filepath.Join(root, opt.Code, opt.Code+"_v2.zip"))
+			require.ErrorContains(t, importPolygon(ctx, dir, pkg, opt), "the judge data: ")
+		},
+		"a statement that cannot be stored": func(t *testing.T, root, dir string, pkg *polygon.Package, opt importOptions) {
+			ctx := blocked(filepath.Join("data", "problems", opt.Code, "statement.pdf"))
+			require.ErrorContains(t, importPolygon(ctx, dir, pkg, opt), "the statement: ")
+		},
+		"a statement that is not a PDF": func(t *testing.T, root, dir string, pkg *polygon.Package, opt importOptions) {
+			require.NoError(t, os.WriteFile(filepath.Join(dir, "statements", "english", "problem.pdf"), []byte("not a pdf"), 0o644))
+			requireBadPackage(t, importPolygon(context.Background(), dir, pkg, opt))
+			require.NoDirExists(t, "data", "refused before anything is made")
+		},
+		"a checker with a long name": func(t *testing.T, root, dir string, pkg *polygon.Package, opt importOptions) {
+			pkg.Checker = "files/" + strings.Repeat("c", 90) + ".cpp" // with "domino/" 101
+			requireBadPackage(t, importPolygon(context.Background(), dir, pkg, opt))
+			require.NoDirExists(t, "data", "refused before anything is made")
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			root, groupID, authorID := setupPolygonTest(t)
+			dir, pkg := unpackPackage(t, packageFiles(twoTests, twoGroups, testlibChecker, nil))
+			opt := options("domino", groupID, authorID, []uint{1})
+			fail(t, root, dir, pkg, opt)
+			requireNothing(t, root, opt.Code)
+		})
+	}
+}
+
+// TestImportPolygonStopped cancels, and then panics, before every step in turn.
+func TestImportPolygonStopped(t *testing.T) {
+	root, groupID, authorID := setupPolygonTest(t)
+	dir, pkg := unpackPackage(t, packageFiles(twoTests, twoGroups, testlibChecker, nil))
+	opt := options("domino", groupID, authorID, []uint{1})
+	for n := 0; ; n++ {
+		cancelled := &stepContext{Context: context.Background(), before: func(step int) error {
+			if step >= n {
+				return context.Canceled
+			}
+			return nil
+		}}
+		err := importPolygon(cancelled, dir, pkg, opt)
+		if err == nil {
+			require.Equal(t, 9, n, "every step can be cancelled")
+			require.NotEmpty(t, loadProblem(t, opt.Code).PdfURL)
+			return
+		}
+		require.ErrorIs(t, err, context.Canceled)
+		requireNothing(t, root, opt.Code)
+
+		panics := &stepContext{Context: context.Background(), before: func(step int) error {
+			if step == n {
+				panic("stopped")
+			}
+			return nil
+		}}
+		require.PanicsWithValue(t, "stopped", func() { _ = importPolygon(panics, dir, pkg, opt) })
+		requireNothing(t, root, opt.Code)
+	}
+}
+
+// TestImportPolygonNeverTouchesOthers is about what an import leaves alone.
+func TestImportPolygonNeverTouchesOthers(t *testing.T) {
+	t.Run("a code that differs only by case", func(t *testing.T) {
+		root, groupID, authorID := setupPolygonTest(t)
+		require.NoError(t, db.DB.Omit(clause.Associations).Create(&models.Problem{Code: "abc", Name: "ABC"}).Error)
+		dir, pkg := unpackPackage(t, packageFiles(twoTests, twoGroups, "", nil))
+		err := importPolygon(context.Background(), dir, pkg, options("ABC", groupID, authorID, []uint{1}))
+		require.ErrorIs(t, err, errCodeTaken)
+		loadProblem(t, "abc")
+		require.NoDirExists(t, filepath.Join("data", "problems", "ABC"))
+		require.NoDirExists(t, filepath.Join(root, "ABC"))
+	})
+
+	dataDir := func(string) string { return filepath.Join("data", "problems", "domino") }
+	judgeDir := func(root string) string { return filepath.Join(root, "domino") }
+	for name, c := range map[string]struct {
+		left  func(root string) string // the file a deleted problem left
+		other func(root string) string // the folder that must not be made
+	}{
+		"a leftover data folder":              {func(string) string { return filepath.Join(dataDir(""), "old.txt") }, judgeDir},
+		"a leftover judge folder":             {func(root string) string { return filepath.Join(judgeDir(root), "init.yml") }, dataDir},
+		"a file in place of the judge folder": {judgeDir, dataDir},
+	} {
+		t.Run(name, func(t *testing.T) {
+			root, groupID, authorID := setupPolygonTest(t)
+			dir, pkg := unpackPackage(t, packageFiles(twoTests, twoGroups, "", nil))
+			require.NoError(t, os.MkdirAll(filepath.Dir(c.left(root)), 0o755))
+			require.NoError(t, os.WriteFile(c.left(root), []byte("keep"), 0o644))
+
+			err := importPolygon(context.Background(), dir, pkg, options("domino", groupID, authorID, []uint{1}))
+			require.ErrorIs(t, err, errFilesExist)
+			kept, err := os.ReadFile(c.left(root))
+			require.NoError(t, err)
+			require.Equal(t, "keep", string(kept))
+			require.NoDirExists(t, c.other(root))
+		})
+	}
+
+	t.Run("comments of a deleted problem", func(t *testing.T) {
+		root, groupID, authorID := setupPolygonTest(t)
+		require.NoError(t, db.DB.Create(&models.CommentLock{Page: "p:domino"}).Error)
+		dir, pkg := unpackPackage(t, packageFiles(twoTests, twoGroups, "", nil))
+		err := importPolygon(context.Background(), dir, pkg, options("domino", groupID, authorID, []uint{1}))
+		require.ErrorIs(t, err, errFilesExist)
+		var n int64
+		require.NoError(t, db.DB.Model(&models.CommentLock{}).Count(&n).Error)
+		require.EqualValues(t, 1, n)
+		requireNothing(t, root, "domino")
+	})
+
+	t.Run("a problem another user creates during the import", func(t *testing.T) {
+		root, groupID, authorID := setupPolygonTest(t)
+		dir, pkg := unpackPackage(t, packageFiles(twoTests, twoGroups, "", nil))
+		theirs := []string{filepath.Join(dataDir(root), "theirs.txt"), filepath.Join(judgeDir(root), "init.yml")}
+		ctx := &stepContext{Context: context.Background(), before: func(step int) error {
+			if step != 2 { // both folders are claimed and the problem is next
+				return nil
+			}
+			for _, file := range theirs {
+				if err := os.WriteFile(file, []byte("keep"), 0o644); err != nil {
+					return err
+				}
+			}
+			return db.DB.Omit(clause.Associations).Create(&models.Problem{Code: "domino", Name: "Theirs"}).Error
+		}}
+		require.ErrorIs(t, importPolygon(ctx, dir, pkg, options("domino", groupID, authorID, []uint{1})), errCodeTaken)
+		require.Equal(t, "Theirs", loadProblem(t, "domino").Name)
+		for _, file := range theirs {
+			require.FileExists(t, file)
+		}
+	})
+
+	t.Run("two imports at the same time", func(t *testing.T) {
+		root, groupID, authorID := setupPolygonTest(t)
+		dir, pkg := unpackPackage(t, packageFiles(twoTests, twoGroups, testlibChecker, nil))
+		opt := options("domino", groupID, authorID, []uint{1})
+
+		var wg sync.WaitGroup
+		errs := make([]error, 2)
+		for i := range errs {
+			wg.Add(1)
+			go func(i int) {
+				defer wg.Done()
+				errs[i] = importPolygon(context.Background(), dir, pkg, opt)
+			}(i)
+		}
+		wg.Wait()
+
+		ok := 0
+		for _, err := range errs {
+			if err == nil {
+				ok++
+				continue
+			}
+			require.True(t, errors.Is(err, errFilesExist) || errors.Is(err, errCodeTaken), "%v", err)
+		}
+		require.Equal(t, 1, ok, "exactly one import may claim the code")
+
+		init := readInit(t, "domino")
+		require.Len(t, init["test_cases"], 2)
+		files := archiveFiles(t, "domino")
+		require.Equal(t, "1 1\n", files["1.in"])
+		require.Equal(t, "2 2\n", files["2.in"])
+		require.Equal(t, "4\n", files["2.out"])
+		require.FileExists(t, filepath.Join(root, "domino", "check.cpp"))
+	})
+}
+
+func TestImportPolygonOptions(t *testing.T) {
+	root, groupID, authorID := setupPolygonTest(t)
+	dir, pkg := unpackPackage(t, packageFiles(`<test points="100"/>`, "", "", nil))
+	for name, change := range map[string]func(*importOptions){
+		"no language":              func(o *importOptions) { o.AllowedLangIDs = nil },
+		"an unknown language":      func(o *importOptions) { o.AllowedLangIDs = []uint{1, 4242} },
+		"an empty name":            func(o *importOptions) { o.Name = "  " },
+		"a long name":              func(o *importOptions) { o.Name = strings.Repeat("ă", 101) },
+		"no points":                func(o *importOptions) { o.Points = 0 },
+		"points below 0":           func(o *importOptions) { o.Points = -5 },
+		"points that are NaN":      func(o *importOptions) { o.Points = math.NaN() },
+		"endless points":           func(o *importOptions) { o.Points = math.Inf(1) },
+		"no code":                  func(o *importOptions) { o.Code = "" },
+		"the folder of every code": func(o *importOptions) { o.Code = "." },
+		"a code with a path":       func(o *importOptions) { o.Code = "a/../b" },
+		"a long code":              func(o *importOptions) { o.Code = strings.Repeat("c", 33) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			opt := options("x", groupID, authorID, []uint{1})
+			change(&opt)
+			require.ErrorIs(t, importPolygon(context.Background(), dir, pkg, opt), errBadOptions)
+			require.NoDirExists(t, "data")
+			requireNothing(t, root, "x")
+		})
+	}
+
+	opt := options("x", groupID, authorID, []uint{1, 1})
+	opt.Name = " " + strings.Repeat("ă", 100) + " "
+	require.NoError(t, importPolygon(context.Background(), dir, pkg, opt))
+	require.Equal(t, strings.TrimSpace(opt.Name), loadProblem(t, "x").Name)
+}
+
+func TestCopyTestFile(t *testing.T) {
+	source, target := filepath.Join(t.TempDir(), "in"), filepath.Join(t.TempDir(), "out")
+	long := strings.Repeat("x", 4095) // CR ends the first read, LF starts the next
+	require.NoError(t, os.WriteFile(source, []byte(long+"\r\na\rb\n\r\r\n\r"), 0o644))
+	require.NoError(t, copyTestFile(source, target))
+	got, err := os.ReadFile(target)
+	require.NoError(t, err)
+	require.Equal(t, long+"\na\rb\n\r\n\r", string(got))
+}
+
+// Without the bucket the upload endpoint does not look at the content.
+func TestAdminProblemPdfUploadLocal(t *testing.T) {
+	setupPolygonTest(t)
+	require.NoError(t, db.DB.Omit(clause.Associations).Create(&models.Problem{Code: "P1", Name: "P1"}).Error)
+	var body bytes.Buffer
+	mw := multipart.NewWriter(&body)
+	part, err := mw.CreateFormFile("pdf_file", "any.pdf")
+	require.NoError(t, err)
+	_, err = part.Write([]byte("not a pdf"))
+	require.NoError(t, err)
+	require.NoError(t, mw.Close())
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	r.POST("/problem/:code/pdf", AdminProblemPdfUpload)
+	req := httptest.NewRequest(http.MethodPost, "/problem/P1/pdf", &body)
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	require.JSONEq(t, `{"message":"PDF uploaded successfully","pdf_url":"statement.pdf","pdf_path":"data/problems/P1/statement.pdf"}`, w.Body.String())
+	require.Equal(t, "statement.pdf", loadProblem(t, "P1").PdfURL)
+	stored, err := os.ReadFile("data/problems/P1/statement.pdf")
+	require.NoError(t, err)
+	require.Equal(t, "not a pdf", string(stored))
+}
+
+// stepContext runs before at each step of an import, which asks Err once a step.
+type stepContext struct {
+	context.Context
+	step   int
+	before func(step int) error
+}
+
+func (s *stepContext) Err() error {
+	err := s.before(s.step)
+	s.step++
+	return err
+}
