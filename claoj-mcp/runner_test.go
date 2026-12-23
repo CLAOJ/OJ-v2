@@ -36,7 +36,8 @@ func requireCpp(t *testing.T) {
 }
 
 func TestRunPassesArgsAndStdin(t *testing.T) {
-	work := t.TempDir()
+	work, err := filepath.EvalSymlinks(t.TempDir())
+	require.NoError(t, err)
 	r := NewRunner(work, 10*time.Second)
 	prog := buildPython(t, r, "echo.py", `
 import os, sys
@@ -47,9 +48,7 @@ sys.stdout.buffer.write(out.encode())
 	out, err := r.Run(context.Background(), prog, []string{"a", "b c"}, []byte("hello\nworld\n"))
 	require.NoError(t, err)
 
-	want, err := filepath.EvalSymlinks(work)
-	require.NoError(t, err)
-	require.Equal(t, "a|b c\n12\n"+want+"\n", string(out))
+	require.Equal(t, "a|b c\n12\n"+work+"\n", string(out))
 }
 
 func TestRunStopsALoop(t *testing.T) {

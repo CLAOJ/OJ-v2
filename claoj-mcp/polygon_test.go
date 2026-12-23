@@ -61,7 +61,9 @@ func polygonFiles(xml string) map[string]string {
 
 func writeTree(t *testing.T, files map[string]string, root string) string {
 	t.Helper()
-	dir := t.TempDir()
+	// The sandbox gives real paths, and a temp folder can be a link or a short name.
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	require.NoError(t, err)
 	for name, content := range files {
 		file := filepath.Join(dir, root, filepath.FromSlash(name))
 		require.NoError(t, os.MkdirAll(filepath.Dir(file), 0o755))
