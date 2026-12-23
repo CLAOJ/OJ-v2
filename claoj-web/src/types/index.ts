@@ -27,6 +27,8 @@ export interface Problem {
     is_solved: boolean;
     /** Visible to its organizations only; solving it does not count for the streak. */
     is_organization_private?: boolean;
+    /** Its listed organizations; empty for a public problem. */
+    organizations?: { id: number; slug: string; name: string }[];
 }
 
 /** A problem group or type — the public taxonomy the list filters use. */

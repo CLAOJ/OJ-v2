@@ -785,7 +785,17 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                                 )}
                                 {problem.is_organization_private && (
                                     <Badge variant="outline" className="font-medium text-foreground lg:px-3 lg:py-1">
-                                        {t('orgPrivateNoStreak')}
+                                        {problem.organizations?.length ? (
+                                            <span>
+                                                {problem.organizations.map((o, i) => (
+                                                    <span key={o.id}>
+                                                        {i > 0 && ', '}
+                                                        <Link href={`/organization/${o.id}-${o.slug}`} className="text-primary hover:underline">{o.name}</Link>
+                                                    </span>
+                                                ))}
+                                                {' · '}{t('noStreak')}
+                                            </span>
+                                        ) : t('orgPrivateNoStreak')}
                                     </Badge>
                                 )}
                                 {problem.partial && (

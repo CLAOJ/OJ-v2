@@ -28943,6 +28943,7 @@ components:
       - is_manually_managed
       - has_tickets
       - is_organization_private
+      - organizations
       properties:
         id:
           type: integer
@@ -29038,6 +29039,19 @@ components:
           description: File names the judge uses (from the problem's `init.yml`), null for standard I/O.
           allOf:
           - $ref: '#/components/schemas/ProblemFileIO'
+        organizations:
+          type: array
+          description: Listed organizations of an organization-private problem; empty for any other problem.
+          items:
+            type: object
+            required: [id, slug, name]
+            properties:
+              id:
+                type: integer
+              slug:
+                type: string
+              name:
+                type: string
         is_organization_private:
           type: boolean
           description: Only members of the problem's organizations can see it. Solving it does not count towards the streak.
@@ -32061,6 +32075,7 @@ components:
       - types
       - is_solved
       - is_organization_private
+      - organizations
       properties:
         id:
           type: integer
@@ -32090,6 +32105,19 @@ components:
         is_solved:
           type: boolean
           description: True when the logged-in profile fully solved it; always false for anonymous callers.
+        organizations:
+          type: array
+          description: Listed organizations of an organization-private problem; empty for any other problem.
+          items:
+            type: object
+            required: [id, slug, name]
+            properties:
+              id:
+                type: integer
+              slug:
+                type: string
+              name:
+                type: string
         is_organization_private:
           type: boolean
           description: Only members of the problem's organizations can see it. Solving it does not count towards the streak.

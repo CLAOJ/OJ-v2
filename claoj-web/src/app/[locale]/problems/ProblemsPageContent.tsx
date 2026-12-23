@@ -540,7 +540,7 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
                                                     {p.name}
                                                 </Link>
                                                 {p.is_organization_private && (
-                                                    <Badge variant="outline" className="shrink-0 font-medium text-muted-foreground" title={t('orgBadgeHint')}>
+                                                    <Badge variant="outline" className="shrink-0 font-medium text-muted-foreground" title={p.organizations?.map(o => o.name).join(', ') || t('orgBadgeHint')}>
                                                         {t('orgBadge')}
                                                     </Badge>
                                                 )}
