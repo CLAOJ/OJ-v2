@@ -32060,6 +32060,7 @@ components:
       - group
       - types
       - is_solved
+      - is_organization_private
       properties:
         id:
           type: integer
@@ -32089,6 +32090,9 @@ components:
         is_solved:
           type: boolean
           description: True when the logged-in profile fully solved it; always false for anonymous callers.
+        is_organization_private:
+          type: boolean
+          description: Only members of the problem's organizations can see it. Solving it does not count towards the streak.
     APITokenGenerated:
       type: object
       description: api/v2.GenerateAPIToken - the token value is shown exactly once.

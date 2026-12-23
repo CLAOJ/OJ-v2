@@ -161,7 +161,7 @@ func ProblemList(c *gin.Context) {
 	var problems []models.Problem
 	if err := fetch.
 		Preload("Group").
-		Select("judge_problem.id, judge_problem.code, judge_problem.name, judge_problem.points, judge_problem.partial, judge_problem.is_public, judge_problem.user_count, judge_problem.ac_rate, judge_problem.group_id, judge_problem.date").
+		Select("judge_problem.id, judge_problem.code, judge_problem.name, judge_problem.points, judge_problem.partial, judge_problem.is_public, judge_problem.is_organization_private, judge_problem.user_count, judge_problem.ac_rate, judge_problem.group_id, judge_problem.date").
 		Order("judge_problem." + dbField + " " + secondary).
 		Order("judge_problem.id " + secondary). // stable pages when dates tie or are NULL
 		Offset((page - 1) * pageSize).
@@ -189,6 +189,8 @@ type problemListItem struct {
 	// shows them in a column the visitor can turn on.
 	Types    []problemTypeItem `json:"types"`
 	IsSolved bool              `json:"is_solved"`
+	// The list tags these: solves here do not count for the streak.
+	IsOrganizationPrivate bool `json:"is_organization_private"`
 }
 
 // problemListItems builds those rows, flagging what profileID already solved
@@ -225,6 +227,8 @@ func problemListItems(problems []models.Problem, profileID uint) []problemListIt
 			Group:     p.Group.FullName,
 			Types:     types,
 			IsSolved:  solvedIDs[p.ID],
+
+			IsOrganizationPrivate: p.IsOrganizationPrivate,
 		}
 	}
 	return items

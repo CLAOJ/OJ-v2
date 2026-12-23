@@ -220,6 +220,8 @@
     "viewAllArrow": "Xem tất cả >>>"
   },
   "Problems": {
+    "orgBadge": "Tổ chức",
+    "orgBadgeHint": "Bài của tổ chức · không tính streak",
     "title": "Bài tập",
     "pdfViewer": {
       "sidebarLabel": "Đề bài PDF",

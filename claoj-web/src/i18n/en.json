@@ -220,6 +220,8 @@
     "viewAllArrow": "View all >>>"
   },
   "Problems": {
+    "orgBadge": "Organization",
+    "orgBadgeHint": "Organization problem · no streak",
     "title": "Problems",
     "pdfViewer": {
       "sidebarLabel": "PDF Statement",
