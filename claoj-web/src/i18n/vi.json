@@ -2431,7 +2431,7 @@
       "subtaskPoints": "Điểm",
       "needs": "Phụ thuộc subtask",
       "warnings": "Cần kiểm tra",
-      "statementLatex": "Gói không có đề bài PDF. Mã nguồn LaTeX được đưa nguyên vào phần đề bài, hãy kiểm tra và sửa lại trước khi công khai bài.",
+      "statementLatex": "Gói không có đề bài PDF. Đề bài LaTeX được chuyển sang Markdown và đưa vào phần đề bài. Hình ảnh không được sao chép. Hãy kiểm tra lại đề trước khi công khai bài.",
       "statementNone": "Gói không có đề bài PDF hay LaTeX. Phần đề bài sẽ để trống, hãy viết đề trước khi công khai bài.",
       "code": "Mã bài",
       "codeHint": "Từ 1 đến 32 ký tự gồm chữ cái không dấu, chữ số và _, bắt đầu bằng chữ cái hoặc chữ số.",

@@ -18,7 +18,7 @@ tests, subtasks, checker or interactor, limits and statement.
 - A Polygon account, API key or settings page.
 - Running any program from the package during the import. Packages without their test files are refused.
 - Updating a problem that already exists, contest packages, and submitting the package's solutions.
-- Converting LaTeX. Setting up file input/output or signature graders.
+- Copying the pictures of a LaTeX statement. Setting up file input/output or signature graders.
 
 ## What the setter sees
 
@@ -92,7 +92,7 @@ tests, subtasks, checker or interactor, limits and statement.
 | no checker, or one that is not C++ testlib | the standard checker, with a warning to set it by hand |
 | C++ testlib interactor | interactive grader, same arguments |
 | PDF statement | the problem's PDF: Vietnamese, else English, else the first |
-| no PDF, LaTeX only | the LaTeX source as a draft description, with a warning |
+| no PDF, LaTeX only | the LaTeX converted to Markdown as a draft description, with its example files and a warning; a picture or unknown command stays visible in the text (added on 2026-12-23 after a real package had no PDF) |
 | more than one subtask | partial scoring on |
 | test files with Windows line endings | stored with LF, as the MCP does |
 

@@ -49,9 +49,10 @@ var (
 )
 
 const (
-	maxProblemName = 100 // judge_problem.name
-	maxNameBytes   = 200 // SanitizeTitle cuts there, even inside a character
-	maxCustomFile  = 100 // judge_problemdata.custom_checker and custom_grader
+	maxProblemName = 100      // judge_problem.name
+	maxNameBytes   = 200      // SanitizeTitle cuts there, even inside a character
+	maxExampleFile = 64 << 10 // longer examples are of no use on a page
+	maxCustomFile  = 100      // judge_problemdata.custom_checker and custom_grader
 	testlibArgs    = `{"type":"testlib","lang":"CPP17"}`
 )
 
@@ -78,7 +79,7 @@ func importPolygon(ctx context.Context, dir string, pkg *polygon.Package, opt im
 	if err != nil {
 		return err
 	}
-	pdf, latex, err := openStatement(dir, pkg)
+	pdf, description, err := openStatement(dir, pkg)
 	if err != nil {
 		return err
 	}
@@ -154,7 +155,7 @@ func importPolygon(ctx context.Context, dir string, pkg *polygon.Package, opt im
 			created, err := problem.NewProblemService().CreateProblem(problem.CreateProblemRequest{
 				Code:           opt.Code,
 				Name:           strings.TrimSpace(opt.Name),
-				Description:    latex,
+				Description:    description,
 				Source:         mark,
 				Points:         opt.Points,
 				Partial:        len(subtasks) > 1,
@@ -323,8 +324,21 @@ func customFile(code, name string) string {
 	return code + "/" + name
 }
 
-// openStatement gives the statement as an open PDF, or else as LaTeX source, which
-// becomes the description.
+// exampleFiles reads the example files of a statement, from its own folder only.
+func exampleFiles(folder string) func(string) (string, bool) {
+	return func(name string) (string, bool) {
+		f, err := os.OpenInRoot(folder, filepath.FromSlash(name))
+		if err != nil {
+			return "", false
+		}
+		defer f.Close()
+		text, err := io.ReadAll(io.LimitReader(f, maxExampleFile+1))
+		return string(text), err == nil && len(text) <= maxExampleFile
+	}
+}
+
+// openStatement gives the statement as an open PDF, or else as the Markdown its
+// LaTeX source becomes, which is the description.
 func openStatement(dir string, pkg *polygon.Package) (*os.File, string, error) {
 	st, ok := pkg.Statement()
 	if !ok {
@@ -336,7 +350,11 @@ func openStatement(dir string, pkg *polygon.Package) (*os.File, string, error) {
 			return nil, "", err
 		}
 		source, err := os.ReadFile(file)
-		return nil, string(bytes.TrimPrefix(source, []byte("\ufeff"))), err
+		if err != nil {
+			return nil, "", err
+		}
+		text := polygon.Markdown(string(bytes.TrimPrefix(source, []byte("\ufeff"))), exampleFiles(filepath.Dir(file)))
+		return nil, text, nil
 	}
 	f, err := os.Open(file)
 	if err != nil {

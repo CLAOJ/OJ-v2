@@ -302,12 +302,15 @@ func TestImportPolygonOtherKinds(t *testing.T) {
 		_, groupID, authorID := setupPolygonTest(t)
 		files := packageFiles(twoTests, twoGroups, "", nil)
 		delete(files, "statements/english/problem.pdf")
-		files["statements/english/problem.tex"] = "\ufeff" + files["statements/english/problem.tex"]
+		files["statements/english/problem.tex"] = "\ufeff\\begin{problem}{D}{in}{out}{1}{2}{\\bf Dominoes}\r\n" +
+			"\\exmpfile{example.01}{../../problem.xml}\\end{problem}\r\n"
+		files["statements/english/example.01"] = "1 1\r\n"
 		dir, pkg := unpackPackage(t, files)
 		require.NoError(t, importPolygon(context.Background(), dir, pkg, options("latex", groupID, authorID, []uint{1})))
 
 		problem := loadProblem(t, "latex")
-		require.Equal(t, "\\begin{document}Dominoes\\end{document}", problem.Description)
+		// The example comes from the statement's own folder, and nothing from outside it.
+		require.Equal(t, "**Dominoes**\n\n### Input\n\n```\n1 1\n```\n\n### Output\n\n**[File: `../../problem.xml`]**", problem.Description)
 		require.Empty(t, problem.PdfURL)
 		require.NoFileExists(t, filepath.Join("data", "problems", "latex", "statement.pdf"))
 	})

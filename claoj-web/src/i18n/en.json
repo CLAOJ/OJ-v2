@@ -2431,7 +2431,7 @@
       "subtaskPoints": "Points",
       "needs": "Needs subtasks",
       "warnings": "Check these",
-      "statementLatex": "The package has no PDF statement. Its LaTeX source becomes the description as it is, so check and correct it before you publish the problem.",
+      "statementLatex": "The package has no PDF statement. Its LaTeX statement is converted to Markdown and becomes the description. Pictures are not copied. Check the description before you publish the problem.",
       "statementNone": "The package has no PDF or LaTeX statement. The description stays empty, so write it before you publish the problem.",
       "code": "Problem code",
       "codeHint": "1 to 32 letters, digits or _, starting with a letter or digit.",
