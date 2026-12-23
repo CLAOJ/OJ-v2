@@ -46,15 +46,32 @@ func testsForGroups(groups []Group) []Test {
 	return tests
 }
 
-// planOf decides the subtasks and reports the codes of the messages they cause.
-func planOf(t *testing.T, p *Package) ([]Subtask, []string, *Refusal) {
+// note is a message as a page reads it: a code and its parts, no English sentence.
+func note(code string, args map[string]string) Message { return Message{Code: code, Args: args} }
+
+// refused is the message of a refusal, as a page reads it.
+func refused(code string, args map[string]string) *Message { return &Message{Code: code, Args: args} }
+
+// bare is every message with its sentence taken off, which is all a page needs.
+func bare(messages []Message) []Message {
+	var out []Message
+	for _, m := range messages {
+		m.Text = ""
+		out = append(out, m)
+	}
+	return out
+}
+
+// planOf decides the subtasks and reports the messages the package caused, without
+// an English sentence in any of them.
+func planOf(t *testing.T, p *Package) ([]Subtask, []Message, *Message) {
 	got, notes, err := p.Subtasks()
 	if err != nil {
 		var refusal *Refusal
 		require.ErrorAs(t, err, &refusal)
-		return nil, nil, refusal
+		return nil, nil, &bare([]Message{refusal.Message})[0]
 	}
-	return got, messageCodes(notes), nil
+	return got, bare(notes), nil
 }
 
 func TestSubtasks(t *testing.T) {
@@ -62,17 +79,20 @@ func TestSubtasks(t *testing.T) {
 		tests  []Test
 		groups []Group
 		want   []Subtask
-		codes  []string // the messages to show
-		refuse string   // the refusal, or "" when the package is planned
+		notes  []Message // the messages to show, without their sentences
+		refuse *Message  // the refusal, or nil when the package is planned
 	}{
 		"no points, no groups": {
 			tests: []Test{withFiles(1, "", 0), withFiles(2, "", 0)},
-			want:  []Subtask{{Points: 100, Tests: []int{0, 1}}},
+			want:  []Subtask{{Points: 100, Tests: []int{0, 1}, Needs: []int{}}},
 		},
 		"points without groups, zero left out": {
 			tests: []Test{fileless(1, "", 0), withFiles(2, "", 4), withFiles(3, "", 6)},
-			want:  []Subtask{{Points: 4, Tests: []int{1}}, {Points: 6, Tests: []int{2}}},
-			codes: []string{"zero_points"},
+			want: []Subtask{
+				{Points: 4, Tests: []int{1}, Needs: []int{}},
+				{Points: 6, Tests: []int{2}, Needs: []int{}},
+			},
+			notes: []Message{note("zero_points", map[string]string{"tests": "1"})},
 		},
 		"group points, apart, dependency": {
 			tests: []Test{
@@ -80,69 +100,101 @@ func TestSubtasks(t *testing.T) {
 				withFiles(3, "1", 0), withFiles(4, "2", 0),
 			},
 			groups: []Group{complete("0", 0), complete("1", 30), complete("2", 70, "0", "1")},
-			want:   []Subtask{{Points: 30, Tests: []int{2}}, {Points: 70, Tests: []int{1, 3}, Needs: []int{1}}},
-			codes:  []string{"zero_points", "needs_left_out"},
+			want: []Subtask{
+				{Points: 30, Tests: []int{2}, Needs: []int{}},
+				{Points: 70, Tests: []int{1, 3}, Needs: []int{1}},
+			},
+			notes: []Message{
+				note("zero_points", map[string]string{"tests": "1"}),
+				note("needs_left_out", map[string]string{"group": "2", "needs": "0"}),
+			},
 		},
 		"group sum keeps its zero test": {
 			tests: []Test{
 				withFiles(1, "1", 0), withFiles(2, "1", 2.5), withFiles(3, "1", 2.5),
 			},
 			groups: []Group{complete("1", 0)},
-			want:   []Subtask{{Points: 5, Tests: []int{0, 1, 2}}},
+			want:   []Subtask{{Points: 5, Tests: []int{0, 1, 2}, Needs: []int{}}},
 		},
 		"group and tests differ": {
 			tests:  []Test{withFiles(1, "1", 3)},
 			groups: []Group{complete("1", 10)},
-			want:   []Subtask{{Points: 10, Tests: []int{0}}},
-			codes:  []string{"points_differ"},
+			want:   []Subtask{{Points: 10, Tests: []int{0}, Needs: []int{}}},
+			notes: []Message{note("points_differ",
+				map[string]string{"group": "1", "points": "10", "tests": "3", "used": "group"})},
 		},
 		"each test": {
 			tests:  []Test{withFiles(1, "e", 1), withFiles(2, "e", 2)},
 			groups: []Group{{Name: "e", Policy: eachTest}},
-			want:   []Subtask{{Points: 1, Tests: []int{0}}, {Points: 2, Tests: []int{1}}},
+			want: []Subtask{
+				{Points: 1, Tests: []int{0}, Needs: []int{}},
+				{Points: 2, Tests: []int{1}, Needs: []int{}},
+			},
 		},
 		"no policy": {
 			tests:  []Test{withFiles(1, "1", 5), withFiles(2, "1", 5)},
 			groups: []Group{{Name: "1"}},
-			want:   []Subtask{{Points: 10, Tests: []int{0, 1}}},
-			codes:  []string{"no_policy"},
+			want:   []Subtask{{Points: 10, Tests: []int{0, 1}, Needs: []int{}}},
+			notes:  []Message{note("no_policy", map[string]string{"group": "1"})},
 		},
 		"group without tests is left out": {
 			tests:  []Test{withFiles(1, "g", 5)},
 			groups: []Group{complete("g", 0), complete("e", 30)},
-			want:   []Subtask{{Points: 5, Tests: []int{0}}},
-			codes:  []string{"empty_group"},
+			want:   []Subtask{{Points: 5, Tests: []int{0}, Needs: []int{}}},
+			notes:  []Message{note("empty_group", map[string]string{"group": "e"})},
+		},
+		"the left-out tests are named in order": {
+			// high is placed before low, which is worth nothing, so the tests it holds
+			// come before the ones of low.
+			tests:  []Test{fileless(1, "low", 0), fileless(2, "high", 0), withFiles(3, "mid", 10)},
+			groups: []Group{complete("low", 0, "high"), complete("high", 0), complete("mid", 0)},
+			want:   []Subtask{{Points: 10, Tests: []int{2}, Needs: []int{}}},
+			notes: []Message{
+				note("zero_points", map[string]string{"tests": "1, 2"}),
+				note("needs_left_out", map[string]string{"group": "low", "needs": "high"}),
+			},
 		},
 		"no whole points": {
 			tests:  []Test{withFiles(1, "", 2.5), withFiles(2, "", 1)},
-			refuse: "not_whole",
+			refuse: refused("not_whole", map[string]string{"kind": "test", "name": "1", "points": "2.5"}),
+		},
+		"whole points of a group": {
+			tests:  []Test{withFiles(1, "g", 0)},
+			groups: []Group{complete("g", 2.5)},
+			refuse: refused("not_whole", map[string]string{"kind": "group", "name": "g", "points": "2.5"}),
 		},
 		"groups without points": {
 			tests:  []Test{fileless(1, "1", 0)},
 			groups: []Group{complete("1", 0)},
-			refuse: "groups_without_points",
+			refuse: refused("groups_without_points", nil),
+		},
+		"every group is left out": {
+			tests:  []Test{withFiles(1, "b", 0)},
+			groups: []Group{complete("a", 30), complete("b", 0)},
+			refuse: refused("groups_without_points", nil),
 		},
 		"each test, only group's": {
 			tests:  []Test{fileless(1, "e", 0)},
 			groups: []Group{each("e", 9)},
-			refuse: "each_test_without_points",
+			refuse: refused("each_test_without_points", map[string]string{"group": "e", "points": "9"}),
 		},
 		"unknown policy": {
 			tests:  []Test{withFiles(1, "1", 5)},
 			groups: []Group{{Name: "1", Policy: "best"}},
-			refuse: "unknown_policy",
+			refuse: refused("unknown_policy", map[string]string{"group": "1", "policy": "best"}),
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			got, codes, refusal := planOf(t, &Package{Tests: c.tests, Groups: c.groups})
-			if c.refuse != "" {
-				require.NotNil(t, refusal, "expected a refusal")
-				require.Equal(t, c.refuse, refusal.Code)
+			got, notes, refusal := planOf(t, &Package{Tests: c.tests, Groups: c.groups})
+			if c.refuse != nil {
+				require.Equal(t, c.refuse, refusal)
+				require.Empty(t, notes)
+				require.Empty(t, got)
 				return
 			}
 			require.Nil(t, refusal)
 			require.Equal(t, c.want, got)
-			require.Equal(t, c.codes, codes)
+			require.Equal(t, c.notes, notes)
 		})
 	}
 }
@@ -152,38 +204,61 @@ func TestSubtaskNeeds(t *testing.T) {
 		tests  []Test
 		groups []Group
 		want   []Subtask
-		codes  []string
-		refuse string
+		notes  []Message
+		refuse *Message
 	}{
 		"needed group first": {
 			groups: []Group{complete("a", 30), complete("b", 70, "a")},
-			want:   []Subtask{{Points: 30, Tests: []int{0}}, {Points: 70, Tests: []int{1}, Needs: []int{1}}},
+			want: []Subtask{
+				{Points: 30, Tests: []int{0}, Needs: []int{}},
+				{Points: 70, Tests: []int{1}, Needs: []int{1}},
+			},
 		},
 		"needed group listed later": {
 			groups: []Group{complete("b", 70, "a"), complete("a", 30)},
-			want:   []Subtask{{Points: 30, Tests: []int{1}}, {Points: 70, Tests: []int{0}, Needs: []int{1}}},
+			want: []Subtask{
+				{Points: 30, Tests: []int{1}, Needs: []int{}},
+				{Points: 70, Tests: []int{0}, Needs: []int{1}},
+			},
+		},
+		"the first group in list order that can be placed": {
+			groups: []Group{complete("b", 10, "a"), complete("a", 20), complete("c", 30)},
+			want: []Subtask{
+				{Points: 20, Tests: []int{1}, Needs: []int{}},
+				{Points: 10, Tests: []int{0}, Needs: []int{1}},
+				{Points: 30, Tests: []int{2}, Needs: []int{}},
+			},
 		},
 		"a and b need each other": {
 			groups: []Group{complete("a", 30, "b"), complete("b", 70, "a")},
-			refuse: "circular",
+			refuse: refused("circular", map[string]string{"groups": "a, b"}),
 		},
 		"a group that needs itself": {
 			groups: []Group{complete("a", 30, "a")},
-			refuse: "circular",
+			refuse: refused("circular", map[string]string{"groups": "a"}),
 		},
 		"a left-out group is out of the needs": {
 			groups: []Group{complete("samples", 0), complete("a", 100, "samples")},
-			want:   []Subtask{{Points: 100, Tests: []int{1}}},
-			codes:  []string{"zero_points", "needs_left_out"},
+			want:   []Subtask{{Points: 100, Tests: []int{1}, Needs: []int{}}},
+			notes: []Message{
+				note("zero_points", map[string]string{"tests": "1"}),
+				note("needs_left_out", map[string]string{"group": "a", "needs": "samples"}),
+			},
 		},
 		"a left-out group passes its own needs on": {
 			groups: []Group{complete("s", 0, "a"), complete("a", 30), complete("b", 70, "s")},
-			want:   []Subtask{{Points: 30, Tests: []int{1}}, {Points: 70, Tests: []int{2}, Needs: []int{1}}},
-			codes:  []string{"zero_points", "needs_left_out"},
+			want: []Subtask{
+				{Points: 30, Tests: []int{1}, Needs: []int{}},
+				{Points: 70, Tests: []int{2}, Needs: []int{1}},
+			},
+			notes: []Message{
+				note("zero_points", map[string]string{"tests": "1"}),
+				note("needs_left_out", map[string]string{"group": "b", "needs": "s"}),
+			},
 		},
 		"a cycle through a left-out group": {
 			groups: []Group{complete("s", 0, "a"), complete("a", 30, "s"), complete("b", 70)},
-			refuse: "circular",
+			refuse: refused("circular", map[string]string{"groups": "s, a"}),
 		},
 		"an each-test group is every subtask it holds": {
 			tests: []Test{
@@ -191,7 +266,8 @@ func TestSubtaskNeeds(t *testing.T) {
 			},
 			groups: []Group{each("e", 0), complete("b", 0, "e")},
 			want: []Subtask{
-				{Points: 10, Tests: []int{0}}, {Points: 20, Tests: []int{1}},
+				{Points: 10, Tests: []int{0}, Needs: []int{}},
+				{Points: 20, Tests: []int{1}, Needs: []int{}},
 				{Points: 70, Tests: []int{2}, Needs: []int{1, 2}},
 			},
 		},
@@ -201,33 +277,38 @@ func TestSubtaskNeeds(t *testing.T) {
 			},
 			groups: []Group{each("e", 0), complete("b", 0, "e")},
 			want: []Subtask{
-				{Points: 10, Tests: []int{1}}, {Points: 70, Tests: []int{2}, Needs: []int{1}},
+				{Points: 10, Tests: []int{1}, Needs: []int{}},
+				{Points: 70, Tests: []int{2}, Needs: []int{1}},
 			},
-			codes: []string{"zero_points"},
+			notes: []Message{note("zero_points", map[string]string{"tests": "1"})},
 		},
 		"the same left-out group needed twice": {
 			groups: []Group{complete("samples", 0), complete("a", 100, "samples", "samples")},
-			want:   []Subtask{{Points: 100, Tests: []int{1}}},
-			codes:  []string{"zero_points", "needs_left_out"},
+			want:   []Subtask{{Points: 100, Tests: []int{1}, Needs: []int{}}},
+			notes: []Message{
+				note("zero_points", map[string]string{"tests": "1"}),
+				note("needs_left_out", map[string]string{"group": "a", "needs": "samples"}),
+			},
 		},
 		"a group that is not in the package": {
 			groups: []Group{complete("a", 100, "x")},
-			refuse: "unknown_group",
+			refuse: refused("unknown_group", map[string]string{"group": "a", "needs": "x"}),
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if c.tests == nil {
 				c.tests = testsForGroups(c.groups)
 			}
-			got, codes, refusal := planOf(t, &Package{Tests: c.tests, Groups: c.groups})
-			if c.refuse != "" {
-				require.NotNil(t, refusal, "expected a refusal")
-				require.Equal(t, c.refuse, refusal.Code)
+			got, notes, refusal := planOf(t, &Package{Tests: c.tests, Groups: c.groups})
+			if c.refuse != nil {
+				require.Equal(t, c.refuse, refusal)
+				require.Empty(t, notes)
+				require.Empty(t, got)
 				return
 			}
 			require.Nil(t, refusal)
 			require.Equal(t, c.want, got)
-			require.Equal(t, c.codes, codes)
+			require.Equal(t, c.notes, notes)
 		})
 	}
 }
@@ -237,47 +318,57 @@ func TestMissingFilesAreRefused(t *testing.T) {
 		return Test{Index: index, Group: group, Points: 10, Input: input, Answer: answer}
 	}
 	for name, c := range map[string]struct {
-		tests   []Test
-		groups  []Group
-		missing string // the tests the refusal names, or "" when nothing is refused
+		tests  []Test
+		groups []Group
+		// refuses is the refusal when a scored test has no file, and made and notes
+		// are the subtasks and the messages when none is missing.
+		refuses *Message
+		made    []Subtask
+		notes   []Message
 	}{
 		"no input": {
 			tests:   []Test{scored(1, "", "tests/01", "tests/01.a"), scored(2, "", "", "tests/02.a")},
-			missing: "2",
+			refuses: refused("needs_full", map[string]string{"tests": "2"}),
 		},
 		"no answer": {
 			tests:   []Test{scored(1, "", "tests/01", "tests/01.a"), scored(2, "", "tests/02", "")},
-			missing: "2",
+			refuses: refused("needs_full", map[string]string{"tests": "2"}),
 		},
 		"neither": {
 			tests:   []Test{scored(1, "", "tests/01", "tests/01.a"), scored(2, "", "", "")},
-			missing: "2",
+			refuses: refused("needs_full", map[string]string{"tests": "2"}),
 		},
-		"both missing at once": {
-			tests:   []Test{scored(1, "", "", ""), scored(2, "", "tests/02", "tests/02.a"), scored(3, "", "", ""), scored(4, "", "tests/04", "tests/04.a")},
-			missing: "1, 3",
+		"many at once": {
+			tests: []Test{
+				scored(1, "", "", ""), scored(2, "", "tests/02", "tests/02.a"),
+				scored(3, "", "", ""), scored(4, "", "tests/04", "tests/04.a"),
+			},
+			refuses: refused("needs_full", map[string]string{"tests": "1, 3"}),
+		},
+		"the missing tests are named in order": {
+			tests:   []Test{fileless(1, "b", 10), fileless(2, "a", 10)},
+			groups:  []Group{complete("a", 10), complete("b", 0, "a")},
+			refuses: refused("needs_full", map[string]string{"tests": "1, 2"}),
 		},
 		"a left-out test may be without files": {
 			// The test is worth 0 points, so its group holds no subtask and no file.
-			tests: []Test{
-				{Index: 1, Group: "zero"},
-				scored(2, "paid", "tests/02", "tests/02.a"),
-			},
-			groups:  []Group{complete("zero", 0), complete("paid", 0)},
-			missing: "",
+			tests:  []Test{{Index: 1, Group: "zero"}, scored(2, "paid", "tests/02", "tests/02.a")},
+			groups: []Group{complete("zero", 0), complete("paid", 0)},
+			made:   []Subtask{{Points: 10, Tests: []int{1}, Needs: []int{}}},
+			notes:  []Message{note("zero_points", map[string]string{"tests": "1"})},
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			got, codes, refusal := planOf(t, &Package{Tests: c.tests, Groups: c.groups})
-			if c.missing == "" {
-				require.Nil(t, refusal)
-				require.Equal(t, []Subtask{{Points: 10, Tests: []int{1}}}, got)
-				require.Equal(t, []string{"zero_points"}, codes)
+			got, notes, refusal := planOf(t, &Package{Tests: c.tests, Groups: c.groups})
+			if c.refuses != nil {
+				require.Equal(t, c.refuses, refusal)
+				require.Empty(t, notes)
+				require.Empty(t, got)
 				return
 			}
-			require.NotNil(t, refusal, "expected a refusal")
-			require.Equal(t, "needs_full", refusal.Code)
-			require.Equal(t, map[string]string{"tests": c.missing}, refusal.Args)
+			require.Nil(t, refusal)
+			require.Equal(t, c.made, got)
+			require.Equal(t, c.notes, notes)
 		})
 	}
 }

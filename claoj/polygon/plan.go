@@ -1,9 +1,9 @@
 package polygon
 
-// plan.go decides the subtasks of a package: which tests each one holds, and
-// which of the earlier ones its points depend on. The judge numbers subtasks from
-// 1 and only waits for earlier ones, so a group another group needs is placed
-// first, and a group that is worth nothing holds no subtask of its own.
+// plan.go decides the subtasks of a package: which tests each one holds, and which
+// of the earlier ones its points depend on. The judge numbers subtasks from 1 and
+// only waits for earlier ones, so a group another group needs is placed first, and a
+// group that is worth nothing holds no subtask of its own.
 
 import (
 	"fmt"
@@ -15,6 +15,10 @@ import (
 const (
 	policyCompleteGroup = "complete-group"
 	policyEachTest      = "each-test"
+	// The kinds a message names, so a page can word one code in either language.
+	kindTest  = "test"
+	kindGroup = "group"
+	kindTests = "tests"
 	// noPointsTotal is what a problem with no points anywhere is worth.
 	noPointsTotal = 100
 	// pointsTolerance is how far a total may sit from a whole number of points.
@@ -54,18 +58,20 @@ func (p *Package) Subtasks() ([]Subtask, []Message, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	var missing []int
+	missing := map[int]bool{}
 	for _, sub := range subtasks {
 		for _, i := range sub.Tests {
 			if p.Tests[i].Input == "" || p.Tests[i].Answer == "" {
-				missing = append(missing, p.Tests[i].Index)
+				missing[p.Tests[i].Index] = true
 			}
 		}
 	}
 	if len(missing) > 0 {
-		text := numbersText(missing)
+		tests := ascending(missing, len(p.Tests))
+		text := numbersText(tests)
+		subject, verb, pronoun := testsOf(tests)
 		return nil, nil, refusal(codeNeedsFull,
-			fmt.Sprintf("Tests %s are scored and the package holds no file for them: %s", text, needFullPackage),
+			fmt.Sprintf("%s %s scored and the package holds no file for %s: %s", subject, verb, pronoun, needFullPackage),
 			map[string]string{"tests": text})
 	}
 	return subtasks, notes, nil
@@ -114,8 +120,8 @@ func (p *Package) plan() ([]Subtask, []Message, error) {
 		return nil, nil, circular(units, stuck)
 	}
 
-	// Every unit is placed, so a unit comes after every unit it needs, and the
-	// needs of a group worth nothing are already known by the time it is placed.
+	// Every unit is placed, so a unit comes after every unit it needs, and the needs
+	// of a group worth nothing are known by the time it is placed.
 	numbers := map[int][]int{}  // the subtask numbers each unit holds
 	resolved := map[int][]int{} // the subtask numbers each unit waits for
 	var subtasks []Subtask
@@ -136,27 +142,30 @@ func (p *Package) plan() ([]Subtask, []Message, error) {
 				wanted[n] = true
 			}
 		}
-		var needs []int
-		for n := 1; n <= len(subtasks); n++ {
-			if wanted[n] {
-				needs = append(needs, n)
-			}
-		}
-		resolved[i] = needs
+		needs := ascending(wanted, len(subtasks))
 
 		mine := make([]int, 0, len(units[i].pieces))
 		for _, part := range units[i].pieces {
 			mine = append(mine, len(subtasks)+1)
-			subtasks = append(subtasks, Subtask{Points: part.points, Tests: part.tests, Needs: needs})
+			subtasks = append(subtasks, Subtask{
+				Points: part.points,
+				Tests:  append([]int{}, part.tests...),
+				Needs:  append([]int{}, needs...),
+			})
 		}
+		resolved[i] = needs
 		numbers[i] = mine
+	}
+	if len(subtasks) == 0 {
+		return nil, nil, groupsWithoutPoints()
 	}
 	return subtasks, notes, nil
 }
 
 // place orders the units so that every unit comes after the ones it needs, taking
-// the first unit in list order whose needs are all placed. What is left over is a
-// cycle, which no order can place.
+// the first unit in list order whose needs are all placed and starting again from
+// the front after every one taken. What is left over is a cycle, which no order can
+// place.
 func place(units []*unit, byName map[string]int) (ordered, stuck []int) {
 	placed := map[int]bool{}
 	left := make([]int, len(units))
@@ -164,20 +173,19 @@ func place(units []*unit, byName map[string]int) (ordered, stuck []int) {
 		left[i] = i
 	}
 	for len(left) > 0 {
-		taken := false
-		for k := 0; k < len(left); {
-			if ready(units[left[k]], byName, placed) {
-				placed[left[k]] = true
-				ordered = append(ordered, left[k])
-				left = append(left[:k], left[k+1:]...)
-				taken = true
-			} else {
-				k++
+		taken := -1
+		for i, candidate := range left {
+			if ready(units[candidate], byName, placed) {
+				taken = i
+				break
 			}
 		}
-		if !taken {
+		if taken < 0 {
 			break
 		}
+		placed[left[taken]] = true
+		ordered = append(ordered, left[taken])
+		left = append(left[:taken], left[taken+1:]...)
 	}
 	return ordered, left
 }
@@ -209,8 +217,7 @@ func (p *Package) units() ([]*unit, []Message, error) {
 		}
 		return []*unit{{pieces: []piece{{points: noPointsTotal, tests: all}}}}, nil, nil
 	case !anyPoints:
-		return nil, nil, refusal(codeGroupsWithoutPoints,
-			"The package has groups and no points, so the score of each group is unknown: set the points on Polygon and build the package again.", nil)
+		return nil, nil, groupsWithoutPoints()
 	}
 
 	// The tests of one group can be apart in the list, so the order is the one in
@@ -235,12 +242,13 @@ func (p *Package) units() ([]*unit, []Message, error) {
 
 	var units []*unit
 	var notes []Message
-	var worthless []int
+	leftOut := map[int]bool{}
 	for _, name := range order {
 		group, listed := groups[name]
 		tests := members[name]
 		out := &unit{name: name, needs: uniqueNeeds(group.DependsOn)}
 		units = append(units, out)
+
 		policy := group.Policy
 		if policy == "" {
 			// Tests without a group are each their own subtask; a named group is
@@ -265,21 +273,18 @@ func (p *Package) units() ([]*unit, []Message, error) {
 		switch policy {
 		case policyEachTest:
 			if group.Points > 0 && sum == 0 {
-				return nil, nil, refusal(codeEachTestWithoutPoints,
-					fmt.Sprintf("The group %s is worth %s points for each test, but its tests are worth nothing: give every test points on Polygon and build the package again.",
-						shownName(name), pointsText(group.Points)),
-					map[string]string{"group": shownName(name)})
+				return nil, nil, eachTestWithoutPoints(name, group.Points)
 			}
 			if group.Points > 0 && math.Abs(group.Points-sum) > pointsTolerance {
-				notes = append(notes, pointsDiffer(name, group.Points, sum, "the tests' points"))
+				notes = append(notes, pointsDiffer(name, group.Points, sum, kindTests))
 			}
 			for _, i := range tests {
-				worth, err := whole(fmt.Sprintf("test %d", p.Tests[i].Index), p.Tests[i].Points)
+				worth, err := whole(kindTest, strconv.Itoa(p.Tests[i].Index), p.Tests[i].Points)
 				if err != nil {
 					return nil, nil, err
 				}
 				if worth == 0 {
-					worthless = append(worthless, p.Tests[i].Index)
+					leftOut[p.Tests[i].Index] = true
 					continue
 				}
 				out.pieces = append(out.pieces, piece{points: worth, tests: []int{i}})
@@ -289,16 +294,16 @@ func (p *Package) units() ([]*unit, []Message, error) {
 			if group.Points > 0 {
 				total = group.Points
 				if sum > 0 && math.Abs(total-sum) > pointsTolerance {
-					notes = append(notes, pointsDiffer(name, group.Points, sum, "the group's points"))
+					notes = append(notes, pointsDiffer(name, group.Points, sum, kindGroup))
 				}
 			}
-			worth, err := whole(fmt.Sprintf("group %s", shownName(name)), total)
+			worth, err := whole(kindGroup, name, total)
 			if err != nil {
 				return nil, nil, err
 			}
 			if worth == 0 {
 				for _, i := range tests {
-					worthless = append(worthless, p.Tests[i].Index)
+					leftOut[p.Tests[i].Index] = true
 				}
 				continue
 			}
@@ -310,28 +315,31 @@ func (p *Package) units() ([]*unit, []Message, error) {
 				map[string]string{"group": shownName(name), "policy": short(policy)})
 		}
 	}
-	if len(worthless) > 0 {
-		notes = append(notes, zeroPoints(worthless))
+	if len(leftOut) > 0 {
+		notes = append(notes, zeroPoints(ascending(leftOut, len(p.Tests))))
 	}
 	return units, notes, nil
 }
 
-// whole is the points as a whole number, or the refusal that says CLAOJ needs one.
-func whole(what string, value float64) (int, error) {
+// whole is the points of one test or one group as a whole number, or the refusal
+// that says CLAOJ needs whole points.
+func whole(kind, name string, value float64) (int, error) {
 	rounded := math.Round(value)
 	if math.Abs(value-rounded) > pointsTolerance {
 		points := pointsText(value)
 		return 0, refusal(codeNotWhole,
-			fmt.Sprintf("%s is worth %s points, and CLAOJ needs whole points: change it on Polygon and build the package again", what, points),
-			map[string]string{"what": what, "points": points})
+			fmt.Sprintf("%s is worth %s points, and CLAOJ needs whole points: change it on Polygon and build the package again",
+				whatIs(kind, name), points),
+			map[string]string{"kind": kind, "name": name, "points": points})
 	}
 	return int(rounded), nil
 }
 
 func zeroPoints(tests []int) Message {
 	text := numbersText(tests)
+	subject, verb, _ := testsOf(tests)
 	return message(codeZeroPoints,
-		fmt.Sprintf("Tests %s are worth 0 points and are left out", text),
+		fmt.Sprintf("%s %s worth 0 points and left out", subject, verb),
 		map[string]string{"tests": text})
 }
 
@@ -349,16 +357,28 @@ func noPolicy(name string) Message {
 
 func pointsDiffer(name string, group, tests float64, used string) Message {
 	return message(codePointsDiffer,
-		fmt.Sprintf("The group %s is worth %s points and its tests add up to %s: %s are used",
+		fmt.Sprintf("The group %s is worth %s points and its tests add up to %s: the points come from the %s",
 			shownName(name), pointsText(group), pointsText(tests), used),
-		map[string]string{"group": shownName(name), "points": pointsText(group), "tests": pointsText(tests)})
+		map[string]string{"group": shownName(name), "points": pointsText(group), "tests": pointsText(tests), "used": used})
 }
 
 func needsLeftOut(from, to string) Message {
 	return message(codeNeedsLeftOut,
-		fmt.Sprintf("The group %s needs the group %s, which is left out: the two are judged on their own",
+		fmt.Sprintf("The group %s needs the group %s, which is worth nothing or has no tests, so it is not waited for",
 			shownName(from), shownName(to)),
 		map[string]string{"group": shownName(from), "needs": shownName(to)})
+}
+
+func groupsWithoutPoints() *Refusal {
+	return refusal(codeGroupsWithoutPoints,
+		"There are no points to score in the package: set the points on Polygon and build the package again.", nil)
+}
+
+func eachTestWithoutPoints(name string, points float64) *Refusal {
+	return refusal(codeEachTestWithoutPoints,
+		fmt.Sprintf("The group %s is worth %s points and gives points for each test, but no test has any: give every test points on Polygon and build the package again",
+			shownName(name), pointsText(points)),
+		map[string]string{"group": shownName(name), "points": pointsText(points)})
 }
 
 func unknownGroup(from, to string) *Refusal {
@@ -373,17 +393,41 @@ func circular(units []*unit, stuck []int) *Refusal {
 	for i, unit := range stuck {
 		names[i] = shownName(units[unit].name)
 	}
-	if len(stuck) == 1 {
-		return refusal(codeCircular,
-			fmt.Sprintf("The group %s needs itself, and a subtask cannot need itself: remove the dependency on Polygon and build the package again", names[0]),
-			map[string]string{"group": names[0]})
-	}
+	groups := strings.Join(names, ", ")
 	return refusal(codeCircular,
 		fmt.Sprintf("The groups %s cannot be put in order: one of them needs a group that comes later, and a subtask can only need an earlier one: remove a dependency on Polygon and build the package again",
-			strings.Join(names, ", ")),
-		map[string]string{"groups": strings.Join(names, ", ")})
+			groups),
+		map[string]string{"groups": groups})
 }
 
+// ascending is the numbers a set holds, smallest first.
+func ascending(chosen map[int]bool, upTo int) []int {
+	var out []int
+	for n := 1; n <= upTo; n++ {
+		if chosen[n] {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
+// testsOf names a list of test numbers, with the verb and the pronoun that go with it.
+func testsOf(numbers []int) (subject, verb, pronoun string) {
+	if len(numbers) == 1 {
+		return "Test " + strconv.Itoa(numbers[0]), "is", "it"
+	}
+	return "Tests " + numbersText(numbers), "are", "them"
+}
+
+// whatIs names what a message is about: a test by its number, a group by its name.
+func whatIs(kind, name string) string {
+	if kind == kindTest {
+		return "Test " + name
+	}
+	return "The group " + shownName(name)
+}
+
+// numbersText lists numbers in the order they are given.
 func numbersText(numbers []int) string {
 	texts := make([]string, len(numbers))
 	for i, number := range numbers {
