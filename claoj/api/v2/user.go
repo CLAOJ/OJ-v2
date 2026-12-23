@@ -1,6 +1,7 @@
 package v2
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"os"
@@ -9,6 +10,7 @@ import (
 	"time"
 
 	"github.com/CLAOJ/claoj/auth"
+	"github.com/CLAOJ/claoj/cache"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/jobs"
 	"github.com/CLAOJ/claoj/models"
@@ -42,21 +44,38 @@ func UserList(c *gin.Context) {
 		orderBy = rankFields["points"]
 	}
 
+	search := strings.TrimSpace(c.Query("search"))
+	build := func() ([]byte, error) { return buildUserList(orderBy, search, page, pageSize) }
+	var body []byte
+	var err error
+	if search == "" {
+		// Same for everyone. Searches are not kept: any text would be a new key.
+		body, err = cache.Shared("users", fmt.Sprintf("%s:%d:%d", orderBy, page, pageSize), 10*time.Second, build)
+	} else {
+		body, err = build()
+	}
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return
+	}
+	c.Data(http.StatusOK, "application/json; charset=utf-8", body)
+}
+
+func buildUserList(orderBy, search string, page, pageSize int) ([]byte, error) {
 	q := db.DB.Model(&models.Profile{}).
 		Where("judge_profile.is_unlisted = ?", false).
 		Joins("JOIN auth_user au ON au.id = judge_profile.user_id")
 
 	// ?search= matches the username or the display-name override. The contest
 	// staff picker on organization pages searches through this public list.
-	if search := strings.TrimSpace(c.Query("search")); search != "" {
+	if search != "" {
 		like := "%" + search + "%"
 		q = q.Where("(au.username LIKE ? OR judge_profile.username_display_override LIKE ?)", like, like)
 	}
 
 	var total int64
 	if err := q.Session(&gorm.Session{}).Count(&total).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
-		return
+		return nil, err
 	}
 
 	var profiles []models.Profile
@@ -66,8 +85,7 @@ func UserList(c *gin.Context) {
 		Offset((page - 1) * pageSize).
 		Limit(pageSize).
 		Find(&profiles).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
-		return
+		return nil, err
 	}
 
 	type userListOrg struct {
@@ -93,8 +111,7 @@ func UserList(c *gin.Context) {
 			Where("po.profile_id IN ?", ids).
 			Order("o.id ASC").
 			Scan(&rows).Error; err != nil {
-			c.JSON(http.StatusInternalServerError, apiError(err.Error()))
-			return
+			return nil, err
 		}
 		for _, r := range rows {
 			orgsByProfile[r.ProfileID] = append(orgsByProfile[r.ProfileID], userListOrg{r.ID, r.ShortName})
@@ -139,7 +156,7 @@ func UserList(c *gin.Context) {
 			Organizations:      orgs,
 		}
 	}
-	c.JSON(http.StatusOK, apiListWithTotal(items, total))
+	return json.Marshal(apiListWithTotal(items, total))
 }
 
 // UserDetail – GET /api/v2/user/:user

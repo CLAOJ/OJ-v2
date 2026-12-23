@@ -4,8 +4,10 @@ import (
 	"encoding/json"
 	"net/http"
 	"regexp"
+	"time"
 	"unicode/utf8"
 
+	"github.com/CLAOJ/claoj/cache"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/gin-gonic/gin"
@@ -73,6 +75,17 @@ func validNameStyles(styles map[string]nameStyle) string {
 // that have a styled rank, and every rated user's rating, so every page can
 // decorate their names (rating colour unless the rank sets its own).
 func NameStyles(c *gin.Context) {
+	// Same for everyone. An admin edit forgets it; new ratings and ranks take up to the TTL.
+	body, err := cache.Shared(nameStylesKey, "", 30*time.Second, buildNameStyles)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return
+	}
+	c.Header("Cache-Control", "no-cache") // admin edits must show up at once; React Query caches per tab
+	c.Data(http.StatusOK, "application/json; charset=utf-8", body)
+}
+
+func buildNameStyles() ([]byte, error) {
 	styles := loadNameStyles()
 	ranks := make([]string, 0, len(styles))
 	for r := range styles {
@@ -81,9 +94,11 @@ func NameStyles(c *gin.Context) {
 	users := map[string]string{}
 	if len(ranks) > 0 {
 		var rows []struct{ Username, DisplayRank string }
-		db.DB.Table("judge_profile p").Select("au.username, p.display_rank").
+		if err := db.DB.Table("judge_profile p").Select("au.username, p.display_rank").
 			Joins("JOIN auth_user au ON au.id = p.user_id").
-			Where("p.display_rank IN ?", ranks).Scan(&rows)
+			Where("p.display_rank IN ?", ranks).Scan(&rows).Error; err != nil {
+			return nil, err
+		}
 		for _, r := range rows {
 			users[r.Username] = r.DisplayRank
 		}
@@ -93,14 +108,15 @@ func NameStyles(c *gin.Context) {
 		Username string
 		Rating   int
 	}
-	db.DB.Table("judge_profile p").Select("au.username, p.rating").
+	if err := db.DB.Table("judge_profile p").Select("au.username, p.rating").
 		Joins("JOIN auth_user au ON au.id = p.user_id").
-		Where("p.rating IS NOT NULL").Scan(&rated)
+		Where("p.rating IS NOT NULL").Scan(&rated).Error; err != nil {
+		return nil, err
+	}
 	for _, r := range rated {
 		ratings[r.Username] = r.Rating
 	}
-	c.Header("Cache-Control", "no-cache") // admin edits must show up at once; React Query caches per tab
-	c.JSON(http.StatusOK, gin.H{"styles": styles, "users": users, "ratings": ratings})
+	return json.Marshal(gin.H{"styles": styles, "users": users, "ratings": ratings})
 }
 
 // AdminNameStylesUpdate - PUT /api/v2/admin/name-styles
@@ -120,5 +136,6 @@ func AdminNameStylesUpdate(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
 		return
 	}
+	cache.Forget(nameStylesKey)
 	c.JSON(http.StatusOK, gin.H{"styles": styles})
 }

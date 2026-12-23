@@ -1,12 +1,14 @@
 package v2
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"time"
 
 	"github.com/CLAOJ/claoj/auth"
+	"github.com/CLAOJ/claoj/cache"
 	"github.com/CLAOJ/claoj/contest_format"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
@@ -57,14 +59,43 @@ func ContestRanking(c *gin.Context) {
 		viewerID, _ := auth.CurrentProfileID(c) // 0 for guests matches nobody
 		q = db.DB.Where("contest_id = ? AND virtual = 0 AND user_id = ?", ct.ID, viewerID)
 	}
+	// Viewers who may not see the contest's problem list yet (guests and
+	// users outside the running contest) get labels only, never the codes.
+	showCodes := auth.CanSeeContestProblems(c, &ct) || auth.HasPerm(c, "judge.see_private_contest")
+
+	// Every check above runs per viewer; only the finished body is shared.
+	build := func() ([]byte, error) { return buildRanking(ct, q, hidden, showCodes) }
+	var body []byte
+	var err error
+	if hidden {
+		body, err = build()
+	} else {
+		body, err = cache.Shared(rankingGroup(ct.Key), fmt.Sprintf("%t:%t", includeVirtual, showCodes), rankingTTL, build)
+	}
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to load rankings"})
+		return
+	}
+	c.Data(http.StatusOK, "application/json; charset=utf-8", body)
+}
+
+// rankingTTL is how long viewers share one scoreboard. The contest page waits
+// at least this long after an "update" event before it refetches
+// (REFETCH_MIN_MS in claoj-web/src/lib/liveRefetch.ts), so it never re-reads the old one.
+const rankingTTL = 2 * time.Second
+
+func rankingGroup(contestKey string) string { return "ranking:" + contestKey }
+
+// buildRanking renders the scoreboard JSON for the participations q selects.
+// It must not read the request: its result is shared between viewers.
+func buildRanking(ct models.Contest, q *gorm.DB, hidden, showCodes bool) ([]byte, error) {
 	// v1 base_contest_ranking_queryset lists disqualified participants last
 	// rather than dropping them.
 	var participations []models.ContestParticipation
 	if err := q.
 		Order("is_disqualified ASC, score DESC, cumtime ASC, tiebreaker DESC").
 		Find(&participations).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to load rankings"})
-		return
+		return nil, err
 	}
 
 	// Fetch contest problems for breakdown
@@ -241,9 +272,6 @@ func ContestRanking(c *gin.Context) {
 		Label  string `json:"label"`
 		Points int    `json:"points"`
 	}
-	// Viewers who may not see the contest's problem list yet (guests and
-	// users outside the running contest) get labels only, never the codes.
-	showCodes := auth.CanSeeContestProblems(c, &ct) || auth.HasPerm(c, "judge.see_private_contest")
 	headers := make([]ProblemHeader, len(contestProblems))
 	for i := range contestProblems {
 		code := ""
@@ -268,7 +296,7 @@ func ContestRanking(c *gin.Context) {
 	if hidden {
 		resp["scoreboard_hidden"] = true
 	}
-	c.JSON(http.StatusOK, resp)
+	return json.Marshal(resp)
 }
 
 // contestRankRow is one row of the per-problem contest ranking (v1

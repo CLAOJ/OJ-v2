@@ -673,6 +673,7 @@ func AdminContestClone(c *gin.Context) {
 // participant list (same "update" event bridge.PostEvent sends after grading;
 // bridge imports this package, so publish through cache directly).
 func notifyContestUpdate(key string) {
+	cache.Forget(rankingGroup(key))
 	if err := cache.Publish("contest_"+key, `{"type":"update"}`); err != nil {
 		log.Printf("contest %s: publish update: %v", key, err)
 	}
