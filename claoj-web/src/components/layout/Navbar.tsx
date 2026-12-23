@@ -67,7 +67,7 @@ export default function Navbar({
                 <div className="container mx-auto px-4">
                     <div className="flex h-14 lg:h-16 items-center justify-between">
                         {/* Logo and Nav Links */}
-                        <div className="flex items-center gap-6">
+                        <div className="flex items-center gap-3 2xl:gap-6">
                             {/* Logo */}
                             <Link prefetch={false} href="/" className="flex shrink-0 items-center gap-2 hover:opacity-80 transition-opacity">
                                 <Logo />
