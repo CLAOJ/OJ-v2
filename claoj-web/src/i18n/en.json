@@ -221,7 +221,7 @@
   },
   "Problems": {
     "orgBadge": "Organization",
-    "orgBadgeHint": "Organization problem · no streak",
+    "orgBadgeHint": "Organization problem",
     "title": "Problems",
     "pdfViewer": {
       "sidebarLabel": "PDF Statement",
@@ -268,8 +268,7 @@
     "downloadPdf": "Download PDF",
     "reportProblem": "Report an issue",
     "partialScoring": "Partial scoring",
-    "noStreak": "no streak",
-    "orgPrivateNoStreak": "Organization problem · no streak",
+    "orgPrivate": "Organization problem",
     "fileSubmit": {
       "label": "Source file",
       "choose": "Choose a file",

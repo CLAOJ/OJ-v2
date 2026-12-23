@@ -221,7 +221,7 @@
   },
   "Problems": {
     "orgBadge": "Tổ chức",
-    "orgBadgeHint": "Bài của tổ chức · không tính streak",
+    "orgBadgeHint": "Bài của tổ chức",
     "title": "Bài tập",
     "pdfViewer": {
       "sidebarLabel": "Đề bài PDF",
@@ -268,8 +268,7 @@
     "downloadPdf": "Tải PDF",
     "reportProblem": "Báo lỗi đề bài",
     "partialScoring": "Chấm điểm từng phần",
-    "noStreak": "không tính streak",
-    "orgPrivateNoStreak": "Bài của tổ chức · không tính streak",
+    "orgPrivate": "Bài của tổ chức",
     "fileSubmit": {
       "label": "Tệp mã nguồn",
       "choose": "Chọn tệp",

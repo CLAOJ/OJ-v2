@@ -793,9 +793,8 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                                                         <Link href={`/organization/${o.id}-${o.slug}`} className="text-primary hover:underline">{o.name}</Link>
                                                     </span>
                                                 ))}
-                                                {' · '}{t('noStreak')}
                                             </span>
-                                        ) : t('orgPrivateNoStreak')}
+                                        ) : t('orgPrivate')}
                                     </Badge>
                                 )}
                                 {problem.partial && (
