@@ -85,19 +85,19 @@ export default function ContestProblemRankPage() {
                     <table className="w-full text-left border-collapse">
                         <thead>
                             <tr className="bg-muted/30 border-b">
-                                <th className="px-8 py-6 text-xs font-medium text-muted-foreground w-20 text-center">{t('rank')}</th>
-                                <th className="px-8 py-6 text-xs font-medium text-muted-foreground">{t('competitor')}</th>
-                                <th className="px-6 py-6 text-xs font-medium text-muted-foreground text-center w-24">{t('score')}</th>
-                                <th className="px-6 py-6 text-xs font-medium text-muted-foreground text-center w-28">{t('time')}</th>
-                                <th className="px-6 py-6 text-xs font-medium text-muted-foreground text-center w-28">{tSub('memory')}</th>
-                                <th className="px-6 py-6 text-xs font-medium text-muted-foreground text-center w-32">{tSub('language')}</th>
-                                <th className="px-8 py-6 text-xs font-medium text-muted-foreground text-right w-40">{tSub('date')}</th>
+                                <th className="px-3 xl:px-8 py-2.5 xl:py-6 text-xs font-medium text-muted-foreground w-20 text-center">{t('rank')}</th>
+                                <th className="px-3 xl:px-8 py-2.5 xl:py-6 text-xs font-medium text-muted-foreground">{t('competitor')}</th>
+                                <th className="px-3 xl:px-6 py-2.5 xl:py-6 text-xs font-medium text-muted-foreground text-center w-24">{t('score')}</th>
+                                <th className="px-3 xl:px-6 py-2.5 xl:py-6 text-xs font-medium text-muted-foreground text-center w-28">{t('time')}</th>
+                                <th className="px-3 xl:px-6 py-2.5 xl:py-6 text-xs font-medium text-muted-foreground text-center w-28">{tSub('memory')}</th>
+                                <th className="px-3 xl:px-6 py-2.5 xl:py-6 text-xs font-medium text-muted-foreground text-center w-32">{tSub('language')}</th>
+                                <th className="px-3 xl:px-8 py-2.5 xl:py-6 text-xs font-medium text-muted-foreground text-right w-40">{tSub('date')}</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-muted/50">
                             {data.data.map((row) => (
                                 <tr key={row.id} className="hover:bg-muted/5 transition-colors">
-                                    <td className="px-8 py-6 text-center">
+                                    <td className="px-3 xl:px-8 py-2.5 xl:py-6 text-center">
                                         <span className={cn(
                                             "inline-flex items-center justify-center w-9 h-9 rounded-xl font-medium text-sm",
                                             row.rank === 1 ? "bg-amber-700 text-white" :
@@ -108,8 +108,8 @@ export default function ContestProblemRankPage() {
                                             {row.rank}
                                         </span>
                                     </td>
-                                    <td className="px-8 py-6">
-                                        <div className="flex items-center gap-2">
+                                    <td className="px-3 xl:px-8 py-2.5 xl:py-6">
+                                        <div className="flex flex-wrap items-center gap-x-2">
                                             <Link href={`/user/${row.user}`} className="font-medium hover:text-primary transition-colors">
                                                 {row.user}
                                             </Link>
@@ -118,7 +118,7 @@ export default function ContestProblemRankPage() {
                                             )}
                                         </div>
                                     </td>
-                                    <td className="px-6 py-6 text-center">
+                                    <td className="px-3 xl:px-6 py-2.5 xl:py-6 text-center">
                                         <Link href={`/submission/${row.id}`} className="inline-block">
                                             <span className={cn(
                                                 "text-sm font-medium px-2 py-1 rounded-lg inline-block min-w-[50px] shadow-sm",
@@ -128,13 +128,13 @@ export default function ContestProblemRankPage() {
                                             </span>
                                         </Link>
                                     </td>
-                                    <td className="px-6 py-6 text-center font-mono text-xs text-muted-foreground">
+                                    <td className="px-3 xl:px-6 py-2.5 xl:py-6 text-center font-mono text-xs text-muted-foreground">
                                         {row.time != null ? `${(row.time * 1000).toFixed(0)}ms` : '-'}
                                     </td>
-                                    <td className="px-6 py-6 text-center font-mono text-xs text-muted-foreground">
+                                    <td className="px-3 xl:px-6 py-2.5 xl:py-6 text-center font-mono text-xs text-muted-foreground">
                                         {formatMemoryMb(row.memory)}
                                     </td>
-                                    <td className="px-6 py-6 text-center">
+                                    <td className="px-3 xl:px-6 py-2.5 xl:py-6 text-center">
                                         <div className="flex flex-col items-center gap-1">
                                             <Link
                                                 href={`/submission/${row.id}`}
@@ -149,7 +149,7 @@ export default function ContestProblemRankPage() {
                                             )}
                                         </div>
                                     </td>
-                                    <td className="px-8 py-6 text-right text-xs text-muted-foreground">
+                                    <td className="px-3 xl:px-8 py-2.5 xl:py-6 text-right text-xs text-muted-foreground">
                                         {dayjs(row.date).format('L HH:mm')}
                                     </td>
                                 </tr>

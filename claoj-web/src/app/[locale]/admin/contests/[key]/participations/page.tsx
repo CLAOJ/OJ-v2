@@ -109,12 +109,12 @@ export default function ContestParticipationsPage() {
                     <table className="w-full text-left">
                         <thead className="bg-muted/50 border-b">
                             <tr>
-                                <th className="px-6 py-4 text-xs font-medium uppercase text-muted-foreground">{t('contests.colRank')}</th>
-                                <th className="px-6 py-4 text-xs font-medium uppercase text-muted-foreground">{t('contests.colUser')}</th>
-                                <th className="px-6 py-4 text-xs font-medium uppercase text-muted-foreground">{t('contests.colScore')}</th>
-                                <th className="px-6 py-4 text-xs font-medium uppercase text-muted-foreground">{t('contests.colTime')}</th>
-                                <th className="px-6 py-4 text-xs font-medium uppercase text-muted-foreground">{t('contests.colStatus')}</th>
-                                <th className="px-6 py-4 text-xs font-medium uppercase text-muted-foreground text-right">{t('common.actions')}</th>
+                                <th className="px-3 xl:px-6 py-2.5 xl:py-4 text-xs font-medium uppercase text-muted-foreground">{t('contests.colRank')}</th>
+                                <th className="px-3 xl:px-6 py-2.5 xl:py-4 text-xs font-medium uppercase text-muted-foreground">{t('contests.colUser')}</th>
+                                <th className="px-3 xl:px-6 py-2.5 xl:py-4 text-xs font-medium uppercase text-muted-foreground">{t('contests.colScore')}</th>
+                                <th className="px-3 xl:px-6 py-2.5 xl:py-4 text-xs font-medium uppercase text-muted-foreground">{t('contests.colTime')}</th>
+                                <th className="px-3 xl:px-6 py-2.5 xl:py-4 text-xs font-medium uppercase text-muted-foreground">{t('contests.colStatus')}</th>
+                                <th className="px-3 xl:px-6 py-2.5 xl:py-4 text-xs font-medium uppercase text-muted-foreground text-right">{t('common.actions')}</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-muted/50">
@@ -126,7 +126,7 @@ export default function ContestParticipationsPage() {
                                         row.is_disqualified && "bg-destructive/10"
                                     )}
                                 >
-                                    <td className="px-6 py-4 text-center">
+                                    <td className="px-3 xl:px-6 py-2.5 xl:py-4 text-center">
                                         <span className={cn(
                                             "inline-flex items-center justify-center w-8 h-8 rounded-lg font-medium text-xs",
                                             row.rank === 1 ? "bg-warning text-black" :
@@ -137,7 +137,7 @@ export default function ContestParticipationsPage() {
                                             {row.rank}
                                         </span>
                                     </td>
-                                    <td className="px-6 py-4">
+                                    <td className="px-3 xl:px-6 py-2.5 xl:py-4">
                                         <Link
                                             href={adminHref.user(row.username)}
                                             className={cn(
@@ -148,7 +148,7 @@ export default function ContestParticipationsPage() {
                                             {row.username}
                                         </Link>
                                     </td>
-                                    <td className="px-6 py-4">
+                                    <td className="px-3 xl:px-6 py-2.5 xl:py-4">
                                         <span className={cn(
                                             "font-medium text-primary",
                                             row.is_disqualified && "text-muted-foreground line-through"
@@ -156,10 +156,10 @@ export default function ContestParticipationsPage() {
                                             {formatPts(row.score)}
                                         </span>
                                     </td>
-                                    <td className="px-6 py-4 text-sm text-muted-foreground">
+                                    <td className="px-3 xl:px-6 py-2.5 xl:py-4 text-sm text-muted-foreground">
                                         {Math.floor(row.cumtime / 60)}m {row.cumtime % 60}s
                                     </td>
-                                    <td className="px-6 py-4">
+                                    <td className="px-3 xl:px-6 py-2.5 xl:py-4">
                                         {row.is_disqualified ? (
                                             <Badge variant="destructive" className="gap-1">
                                                 <XCircle size={12} />
@@ -172,7 +172,7 @@ export default function ContestParticipationsPage() {
                                             </Badge>
                                         )}
                                     </td>
-                                    <td className="px-6 py-4 text-right">
+                                    <td className="px-3 xl:px-6 py-2.5 xl:py-4 text-right">
                                         {row.is_disqualified ? (
                                             <Button
                                                 size="sm"

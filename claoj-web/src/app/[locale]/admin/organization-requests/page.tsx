@@ -126,7 +126,7 @@ export default function AdminOrganizationRequestsPage() {
                                     </Badge>
                                 </TableCell>
                                 <TableCell className="whitespace-nowrap text-sm">{formatDate(req.time)}</TableCell>
-                                <TableCell className="text-sm text-muted-foreground max-w-md truncate">{req.reason}</TableCell>
+                                <TableCell className="text-sm text-muted-foreground xl:max-w-md xl:truncate">{req.reason}</TableCell>
                             </TableRow>
                         ))}
                     </TableBody>

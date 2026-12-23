@@ -297,7 +297,7 @@ export default function ProblemTaxonomyAdminPage() {
             </div>
 
             {/* Tabs */}
-            <div className="flex gap-2 border-b">
+            <div className="flex flex-wrap gap-2 border-b">
                 <Button
                     variant={activeTab === 'groups' ? 'default' : 'ghost'}
                     onClick={() => setActiveTab('groups')}

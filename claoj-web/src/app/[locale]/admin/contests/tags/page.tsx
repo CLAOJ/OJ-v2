@@ -111,7 +111,7 @@ export default function AdminContestTagsPage() {
                     <p className="text-muted-foreground mt-1">{t('contestTags.subtitle')}</p>
                 </div>
 
-                <div className="flex gap-3">
+                <div className="flex max-sm:flex-wrap gap-3">
                     <div className="relative w-full md:w-80">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
                         <input
@@ -125,7 +125,7 @@ export default function AdminContestTagsPage() {
                     </div>
                     <button
                         onClick={() => setShowCreateModal(true)}
-                        className="px-4 py-2 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 transition-colors flex items-center gap-2 font-medium"
+                        className="px-4 py-2 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 transition-colors flex shrink-0 items-center gap-2 font-medium"
                     >
                         <Plus size={18} /> {t('contestTags.createButton')}
                     </button>
@@ -145,11 +145,11 @@ export default function AdminContestTagsPage() {
                         </div>
                     ) : (
                         filteredTags.map((tag) => (
-                            <div key={tag.id} className="bg-card rounded-md p-6 border hover:border-primary/30 transition-all">
-                                <div className="flex items-center justify-between">
-                                    <div className="flex items-center gap-4 flex-1">
+                            <div key={tag.id} className="bg-card rounded-md p-4 sm:p-6 border hover:border-primary/30 transition-all">
+                                <div className="flex flex-wrap items-center justify-between gap-3">
+                                    <div className="flex items-center gap-4 min-w-0 flex-1 max-sm:basis-full">
                                         <div
-                                            className="w-12 h-12 rounded-xl flex items-center justify-center"
+                                            className="shrink-0 w-12 h-12 rounded-xl flex items-center justify-center"
                                             style={{ backgroundColor: tag.color + '20' }}
                                         >
                                             <Hash size={24} style={{ color: tag.color }} />

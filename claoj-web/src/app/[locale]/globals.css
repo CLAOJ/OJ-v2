@@ -254,6 +254,36 @@
     background-color: hsl(var(--popover));
     color: hsl(var(--popover-foreground));
   }
+
+  /* A closed select is as wide as its longest option; never wider than its row. */
+  select {
+    max-width: 100%;
+  }
+
+  /* Below xl a scrolling table keeps readable columns and scrolls sideways,
+     instead of squeezing text to one word per line first. Up to xl because the
+     admin sidebar leaves a 1024px screen less room than a 768px one.
+     Skipped: tables with a `max-w-0 w-full` cell, which fit by truncating, and
+     tables shown as cards (`block`) on phones. */
+  @media screen and (width < 80rem) {
+    .overflow-x-auto > table:not(.block, :has(td[class*="max-w-0"])) {
+      min-width: max-content;
+
+      td:not(.whitespace-nowrap, :has(.whitespace-nowrap)) {
+        max-width: min(20rem, 60vw);
+        overflow-wrap: anywhere;
+      }
+    }
+
+    .overflow-x-auto > table :is(th, [data-badge]) {
+      white-space: nowrap;
+    }
+
+    /* Contains sr-only text: absolute, it would widen the page from in here. */
+    .overflow-x-auto:has(> table) {
+      position: relative;
+    }
+  }
 }
 
 /* Reduced motion support - respects user preferences */

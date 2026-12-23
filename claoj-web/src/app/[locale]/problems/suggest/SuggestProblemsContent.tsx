@@ -77,11 +77,11 @@ export default function SuggestProblemsContent() {
                             <table className="w-full text-left border-collapse">
                                 <thead>
                                     <tr className="bg-muted/30 border-b">
-                                        <th className="px-6 py-6 text-xs font-medium text-muted-foreground w-32">{tProblems('code')}</th>
-                                        <th className="px-6 py-6 text-xs font-medium text-muted-foreground">{tProblems('name')}</th>
-                                        <th className="px-6 py-6 text-xs font-medium text-muted-foreground w-48">{t('suggester')}</th>
-                                        <th className="px-6 py-6 text-xs font-medium text-muted-foreground w-24 text-center">{tProblems('points')}</th>
-                                        <th className="px-6 py-6 text-xs font-medium text-muted-foreground w-40 text-center">{t('date')}</th>
+                                        <th className="px-3 xl:px-6 py-2.5 xl:py-6 text-xs font-medium text-muted-foreground w-32">{tProblems('code')}</th>
+                                        <th className="px-3 xl:px-6 py-2.5 xl:py-6 text-xs font-medium text-muted-foreground">{tProblems('name')}</th>
+                                        <th className="px-3 xl:px-6 py-2.5 xl:py-6 text-xs font-medium text-muted-foreground w-48">{t('suggester')}</th>
+                                        <th className="px-3 xl:px-6 py-2.5 xl:py-6 text-xs font-medium text-muted-foreground w-24 text-center">{tProblems('points')}</th>
+                                        <th className="px-3 xl:px-6 py-2.5 xl:py-6 text-xs font-medium text-muted-foreground w-40 text-center">{t('date')}</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-muted/50">
@@ -98,8 +98,8 @@ export default function SuggestProblemsContent() {
                                     ) : (
                                         rows.map(p => (
                                             <tr key={p.code} className="hover:bg-muted/5 transition-colors">
-                                                <td className="px-6 py-5 font-medium font-mono text-sm text-primary tracking-tighter">{p.code}</td>
-                                                <td className="px-6 py-5">
+                                                <td className="px-3 xl:px-6 py-2.5 xl:py-5 font-medium font-mono text-sm text-primary tracking-tighter">{p.code}</td>
+                                                <td className="px-3 xl:px-6 py-2.5 xl:py-5">
                                                     <Link
                                                         href={`/problem/${p.code}`}
                                                         className="font-semibold hover:text-primary transition-colors underline-offset-4 decoration-primary/20 hover:underline"
@@ -115,9 +115,9 @@ export default function SuggestProblemsContent() {
                                                         </Link>
                                                     )}
                                                 </td>
-                                                <td className="px-6 py-5 text-sm text-muted-foreground">{p.suggester || '-'}</td>
-                                                <td className="px-6 py-5 text-center text-sm font-medium">{formatPts(p.points)}</td>
-                                                <td className="px-6 py-5 text-center text-sm text-muted-foreground">
+                                                <td className="px-3 xl:px-6 py-2.5 xl:py-5 text-sm text-muted-foreground">{p.suggester || '-'}</td>
+                                                <td className="px-3 xl:px-6 py-2.5 xl:py-5 text-center text-sm font-medium">{formatPts(p.points)}</td>
+                                                <td className="px-3 xl:px-6 py-2.5 xl:py-5 text-center text-sm text-muted-foreground">
                                                     {p.date ? formatDate(p.date, 'short') : '-'}
                                                 </td>
                                             </tr>

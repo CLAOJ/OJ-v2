@@ -198,9 +198,9 @@ export default function MiscConfigsAdminPage() {
                 <table className="w-full text-left">
                     <thead className="bg-muted/50 border-b">
                         <tr>
-                            <th className="px-6 py-4 text-xs font-bold uppercase text-muted-foreground">{t('miscConfigs.colKey')}</th>
-                            <th className="px-6 py-4 text-xs font-bold uppercase text-muted-foreground">{t('miscConfigs.colValue')}</th>
-                            <th className="px-6 py-4 text-right text-xs font-bold uppercase text-muted-foreground">{t('common.actions')}</th>
+                            <th className="px-3 xl:px-6 py-2.5 xl:py-4 text-xs font-bold uppercase text-muted-foreground">{t('miscConfigs.colKey')}</th>
+                            <th className="px-3 xl:px-6 py-2.5 xl:py-4 text-xs font-bold uppercase text-muted-foreground">{t('miscConfigs.colValue')}</th>
+                            <th className="px-3 xl:px-6 py-2.5 xl:py-4 text-right text-xs font-bold uppercase text-muted-foreground">{t('common.actions')}</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -219,13 +219,13 @@ export default function MiscConfigsAdminPage() {
                         ) : (
                             miscConfigs.map((config) => (
                                 <tr key={config.id} className="border-b hover:bg-muted/30">
-                                    <td className="px-6 py-4">
+                                    <td className="px-3 xl:px-6 py-2.5 xl:py-4">
                                         <code className="text-xs bg-muted px-2 py-1 rounded font-mono">{config.key}</code>
                                     </td>
-                                    <td className="px-6 py-4">
+                                    <td className="px-3 xl:px-6 py-2.5 xl:py-4">
                                         <span className="text-sm font-mono break-all">{config.value || <span className="text-muted-foreground italic">{t('miscConfigs.emptyValue')}</span>}</span>
                                     </td>
-                                    <td className="px-6 py-4 text-right">
+                                    <td className="px-3 xl:px-6 py-2.5 xl:py-4 text-right">
                                         <div className="flex justify-end gap-2">
                                             <Button
                                                 variant="ghost"

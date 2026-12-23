@@ -163,7 +163,7 @@ export default function AdminContestPage() {
                                         className="text-right"
                                     />
                                     <th className="px-4 py-2.5 text-xs font-bold uppercase text-muted-foreground">{t('contests.colSettings')}</th>
-                                    <th className="px-4 py-2.5 text-xs font-bold uppercase text-muted-foreground text-right sticky right-0 bg-card-muted-50 border-l">{t('common.actions')}</th>
+                                    <th className="px-4 py-2.5 text-xs font-bold uppercase text-muted-foreground text-right md:sticky md:right-0 bg-card-muted-50 border-l">{t('common.actions')}</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y">
@@ -177,7 +177,7 @@ export default function AdminContestPage() {
                                     contests.map((contest) => (
                                         <tr key={contest.key} className="group hover:bg-muted/30 transition-colors">
                                             <td className="px-4 py-2">
-                                                <div className="flex items-center gap-2">
+                                                <div className="flex flex-wrap items-center gap-x-2">
                                                     <Link
                                                         href={`/admin/contests/${contest.key}/edit`}
                                                         className="font-semibold text-sm hover:text-primary transition-colors"
@@ -208,7 +208,7 @@ export default function AdminContestPage() {
                                                     <Badge variant="destructive" className="text-xs py-0 px-1.5">{t('contests.hidden')}</Badge>
                                                 )}
                                             </td>
-                                            <td className="px-4 py-2 text-right sticky right-0 bg-card border-l group-hover:bg-card-muted transition-colors">
+                                            <td className="px-4 py-2 text-right md:sticky md:right-0 bg-card border-l group-hover:bg-card-muted transition-colors">
                                                 <div className="flex justify-end gap-1">
                                                     <button
                                                         onClick={() => {

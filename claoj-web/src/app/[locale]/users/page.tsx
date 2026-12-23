@@ -178,10 +178,10 @@ export default function UsersListPage({ initialRank = 'rating' }: { initialRank?
                     <table className="w-full text-left border-collapse">
                         <thead>
                             <tr className="bg-muted/30 border-b">
-                                <th className="px-2 py-2.5 md:px-10 md:py-6 text-xs font-medium text-muted-foreground w-12 md:w-20 text-center">{t('rank')}</th>
-                                <th className="px-2 py-2.5 md:px-6 md:py-6 text-xs font-medium text-muted-foreground">{t('user')}</th>
-                                <th className="hidden sm:table-cell px-6 py-2.5 md:py-6 text-xs font-medium text-muted-foreground text-center w-28">{t('solved')}</th>
-                                <th className="px-3 py-2.5 md:px-10 md:py-6 text-xs font-medium text-muted-foreground text-right md:text-center">
+                                <th className="px-2 py-2.5 xl:px-10 xl:py-6 text-xs font-medium text-muted-foreground w-12 md:w-20 text-center">{t('rank')}</th>
+                                <th className="px-2 py-2.5 xl:px-6 xl:py-6 text-xs font-medium text-muted-foreground">{t('user')}</th>
+                                <th className="hidden sm:table-cell px-3 xl:px-6 py-2.5 xl:py-6 text-xs font-medium text-muted-foreground text-center w-28">{t('solved')}</th>
+                                <th className="px-3 py-2.5 xl:px-10 xl:py-6 text-xs font-medium text-muted-foreground text-right md:text-center">
                                     {rankBy === 'points' ? t('points') : rankBy === 'rating' ? t('rating') : t('contribution')}
                                 </th>
                             </tr>
@@ -196,12 +196,12 @@ export default function UsersListPage({ initialRank = 'rating' }: { initialRank?
                             ) : (
                                 users.map(({ user, rank }) => (
                                     <tr key={user.username} className="hover:bg-muted/10 transition-colors group">
-                                        <td className="px-2 py-2.5 md:px-10 md:py-8 text-center">
+                                        <td className="px-2 py-2.5 xl:px-10 xl:py-8 text-center">
                                             <div className="inline-flex items-center justify-center size-8 md:size-10 rounded-lg md:rounded-xl bg-muted font-medium text-xs md:text-sm text-muted-foreground">
                                                 {debouncedSearch ? '-' : rank}
                                             </div>
                                         </td>
-                                        <td className="px-2 py-2.5 md:px-6 md:py-8 max-md:max-w-0 max-md:w-full">
+                                        <td className="px-2 py-2.5 xl:px-6 xl:py-8 max-md:max-w-0 max-md:w-full">
                                             <Link href={`/user/${user.username}`} className="flex items-center gap-2.5 md:gap-3 group/user outline-none">
                                                 {user.avatar_url ? (
                                                     <img src={user.avatar_url} alt="" className="size-9 md:size-12 rounded-lg md:rounded-xl bg-muted object-cover shrink-0" />
@@ -224,10 +224,10 @@ export default function UsersListPage({ initialRank = 'rating' }: { initialRank?
                                                 </div>
                                             </Link>
                                         </td>
-                                        <td className="hidden sm:table-cell px-6 py-2.5 md:py-8 text-center">
+                                        <td className="hidden sm:table-cell px-3 xl:px-6 py-2.5 xl:py-8 text-center">
                                             <span className="font-medium text-sm text-muted-foreground">{user.problem_count}</span>
                                         </td>
-                                        <td className="px-3 py-2.5 md:px-10 md:py-8 text-right md:text-center whitespace-nowrap">
+                                        <td className="px-3 py-2.5 xl:px-10 xl:py-8 text-right md:text-center whitespace-nowrap">
                                             {rankBy === 'points' && (
                                                 <div className="inline-flex items-center justify-center px-2 py-1 md:px-4 md:py-2 text-sm md:text-base rounded-lg md:rounded-xl bg-amber-500/10 text-amber-500 border border-amber-500/20 shadow-sm">
                                                     <Trophy size={14} className="mr-2" />

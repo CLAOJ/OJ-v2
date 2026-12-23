@@ -109,7 +109,9 @@ describe('frozen action column', () => {
 
         const cell = row.lastElementChild!;
         const tokens = classes(cell);
-        expect(tokens).toContain('sticky');
+        // Pinned from md up only: on a phone it would cover the row it acts on.
+        expect(tokens).toContain('md:sticky');
+        expect(tokens).not.toContain('sticky');
         // Resting: the row's own surface, opaque.
         expect(tokens).toContain('bg-card');
         // Hover: 40% muted over card, pre-mixed so it stays opaque.
@@ -121,7 +123,7 @@ describe('frozen action column', () => {
         for (const page of PAGES) {
             const file = path.join(process.cwd(), 'src/app/[locale]/admin', page, 'page.tsx');
             const lines = readFileSync(file, 'utf8').split('\n')
-                .filter(line => line.includes('sticky right-0'));
+                .filter(line => line.includes('md:sticky md:right-0'));
             expect(lines.length).toBeGreaterThanOrEqual(2);
 
             for (const line of lines) {

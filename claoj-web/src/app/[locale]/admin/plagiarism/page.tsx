@@ -236,7 +236,7 @@ export default function AdminMossPage() {
                             <Link href={adminHref.contest(contestKey)} className="hover:underline">{contestKey}</Link>
                             {data?.running && <span className="ml-2 text-xs font-normal text-warning">{t('moss.running')}</span>}
                         </h2>
-                        <div className="flex gap-2">
+                        <div className="flex flex-wrap gap-2">
                             <Button
                                 size="sm"
                                 onClick={() => run.mutate()}

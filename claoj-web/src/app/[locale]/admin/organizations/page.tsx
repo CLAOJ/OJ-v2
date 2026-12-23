@@ -91,9 +91,9 @@ export default function AdminOrganizationsPage() {
                         </div>
                     ) : (
                         organizations.map((org) => (
-                            <div key={org.id} className="bg-card rounded-md p-6 border hover:border-primary/30 hover:shadow-lg transition-all">
-                                <div className="flex items-center justify-between">
-                                    <button type="button" onClick={() => setModalOrgId(org.id)} className="flex items-center gap-4 flex-1 text-left">
+                            <div key={org.id} className="bg-card rounded-md p-4 sm:p-6 border hover:border-primary/30 hover:shadow-lg transition-all">
+                                <div className="flex flex-wrap items-center justify-between gap-3">
+                                    <button type="button" onClick={() => setModalOrgId(org.id)} className="flex items-center gap-4 min-w-0 flex-1 max-sm:basis-full text-left">
                                         <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center text-primary font-bold text-lg overflow-hidden shrink-0">
                                             {org.logo_override_image ? (
                                                 <img src={org.logo_override_image} alt="" className="w-full h-full object-cover" />
@@ -101,14 +101,14 @@ export default function AdminOrganizationsPage() {
                                         </div>
                                         <div>
                                             <h3 className="font-bold text-lg hover:text-primary transition-colors">{org.name}</h3>
-                                            <div className="text-sm text-muted-foreground mt-1 flex items-center gap-3">
+                                            <div className="text-sm text-muted-foreground mt-1 flex flex-wrap items-center gap-x-3">
                                                 <span className="font-mono text-xs">{org.slug}</span>
-                                                <span className="text-muted-foreground">|</span>
+                                                <span className="max-sm:hidden text-muted-foreground">|</span>
                                                 <div className="flex items-center gap-1">
                                                     <Users size={14} />
                                                     {t('organizations.memberCount', { count: org.member_count })}
                                                 </div>
-                                                <span className="text-muted-foreground">|</span>
+                                                <span className="max-sm:hidden text-muted-foreground">|</span>
                                                 <span>{t('organizations.pointsShort', { points: formatPts(org.performance_points) })}</span>
                                             </div>
                                         </div>

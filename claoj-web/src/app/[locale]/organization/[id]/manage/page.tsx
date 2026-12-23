@@ -250,11 +250,11 @@ export default function OrganizationManagePage() {
                                         className="flex items-center gap-4 p-4 hover:bg-muted/20 transition-colors cursor-pointer"
                                         onClick={() => setSelectedRequest(request)}
                                     >
-                                        <div className="w-12 h-12 rounded-lg bg-primary/10 flex items-center justify-center text-primary font-semibold">
+                                        <div className="w-12 h-12 shrink-0 rounded-lg bg-primary/10 flex items-center justify-center text-primary font-semibold">
                                             {request.username[0]?.toUpperCase()}
                                         </div>
                                         <div className="flex-1 min-w-0">
-                                            <div className="font-medium flex items-center gap-2">
+                                            <div className="font-medium flex flex-wrap items-center gap-x-2 break-all">
                                                 {request.username}
                                                 <RequestStateBadge state={request.state} />
                                             </div>
@@ -305,7 +305,7 @@ export default function OrganizationManagePage() {
                     {selectedRequest && (
                         <div className="space-y-4">
                             <div className="flex items-center gap-3">
-                                <div className="w-12 h-12 rounded-lg bg-primary/10 flex items-center justify-center text-primary font-semibold">
+                                <div className="w-12 h-12 shrink-0 rounded-lg bg-primary/10 flex items-center justify-center text-primary font-semibold">
                                     {selectedRequest.username[0]?.toUpperCase()}
                                 </div>
                                 <div>
@@ -361,12 +361,12 @@ export default function OrganizationManagePage() {
                     <div className="divide-y">
                         {org.members?.map((member) => (
                             <div key={member.id} className="flex items-center gap-4 p-4 hover:bg-muted/30 transition-colors">
-                                <div className="w-12 h-12 rounded-lg bg-primary/10 flex items-center justify-center text-primary font-semibold">
+                                <div className="w-12 h-12 shrink-0 rounded-lg bg-primary/10 flex items-center justify-center text-primary font-semibold">
                                     {member.username[0]?.toUpperCase()}
                                 </div>
-                                <div className="flex-1">
-                                    <div className="flex items-center gap-2">
-                                        <span className="font-medium">{member.username}</span>
+                                <div className="min-w-0 flex-1">
+                                    <div className="flex flex-wrap items-center gap-x-2">
+                                        <span className="font-medium break-all">{member.username}</span>
                                         {member.role === 'admin' && (
                                             <Badge className="text-xs bg-amber-500/10 text-amber-500 border-amber-500/20">
                                                 <Crown size={12} className="inline mr-1" /> {t('admin')}

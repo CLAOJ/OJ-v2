@@ -435,14 +435,14 @@ export default function HomePageContent({ initial }: { initial?: HomeInitial }) 
                                     <tr className="text-xs text-muted-foreground border-b border-muted">
                                         <th className="px-3 py-2 text-left">#</th>
                                         <th className="px-3 py-2 text-left">{tUsers('username')}</th>
-                                        <th className="px-3 py-2 text-right">{tUsers('rating')}</th>
+                                        <th className="px-3 py-2 text-right whitespace-nowrap">{tUsers('rating')}</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     {topRatingUsers.map((user, i) => (
                                         <tr key={user.username} className="border-b border-muted/50 last:border-0 hover:bg-muted/50">
                                             <td className="px-3 py-2 text-muted-foreground">{i + 1}</td>
-                                            <td className="px-3 py-2">
+                                            <td className="px-3 py-2 max-w-0 w-full truncate">
                                                 <Link href={`/user/${user.username}`} className={cn("font-medium hover:text-primary", getRankColor(user.rating))}>
                                                     {user.username}
                                                 </Link>
@@ -475,14 +475,14 @@ export default function HomePageContent({ initial }: { initial?: HomeInitial }) 
                                     <tr className="text-xs text-muted-foreground border-b border-muted">
                                         <th className="px-3 py-2 text-left">#</th>
                                         <th className="px-3 py-2 text-left">{tUsers('username')}</th>
-                                        <th className="px-3 py-2 text-right">{tUsers('points')}</th>
+                                        <th className="px-3 py-2 text-right whitespace-nowrap">{tUsers('points')}</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     {topScorers.map((user, i) => (
                                         <tr key={user.username} className="border-b border-muted/50 last:border-0 hover:bg-muted/50">
                                             <td className="px-3 py-2 text-muted-foreground">{i + 1}</td>
-                                            <td className="px-3 py-2">
+                                            <td className="px-3 py-2 max-w-0 w-full truncate">
                                                 <Link href={`/user/${user.username}`} className={cn("font-medium hover:text-primary", getRankColor(user.rating))}>
                                                     {user.username}
                                                 </Link>
@@ -515,14 +515,14 @@ export default function HomePageContent({ initial }: { initial?: HomeInitial }) 
                                     <tr className="text-xs text-muted-foreground border-b border-muted">
                                         <th className="px-3 py-2 text-left">#</th>
                                         <th className="px-3 py-2 text-left">{tUsers('username')}</th>
-                                        <th className="px-3 py-2 text-right">{tUsers('contribution')}</th>
+                                        <th className="px-3 py-2 text-right whitespace-nowrap">{tUsers('contribution')}</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     {topContributors.map((user, i) => (
                                         <tr key={user.username} className="border-b border-muted/50 last:border-0 hover:bg-muted/50">
                                             <td className="px-3 py-2 text-muted-foreground">{i + 1}</td>
-                                            <td className="px-3 py-2">
+                                            <td className="px-3 py-2 max-w-0 w-full truncate">
                                                 <Link href={`/user/${user.username}`} className="font-medium hover:text-primary">
                                                     {user.display_name || user.username}
                                                 </Link>

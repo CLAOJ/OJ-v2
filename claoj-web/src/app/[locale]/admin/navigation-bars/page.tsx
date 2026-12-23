@@ -192,7 +192,7 @@ export default function NavigationBarsAdminPage() {
 
     return (
         <div className="space-y-6">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                     <h1 className="text-3xl font-bold flex items-center gap-3">
                         <Layers className="text-primary" size={32} />
@@ -228,13 +228,13 @@ export default function NavigationBarsAdminPage() {
                 <table className="w-full text-left">
                     <thead className="bg-muted/50 border-b">
                         <tr>
-                            <th className="px-6 py-4 text-xs font-bold uppercase text-muted-foreground">{t('navigationBars.colKey')}</th>
-                            <th className="px-6 py-4 text-xs font-bold uppercase text-muted-foreground">{t('navigationBars.colLabel')}</th>
-                            <th className="px-6 py-4 text-xs font-bold uppercase text-muted-foreground">{t('navigationBars.colPath')}</th>
-                            <th className="px-6 py-4 text-xs font-bold uppercase text-muted-foreground">{t('navigationBars.colParent')}</th>
-                            <th className="px-6 py-4 text-xs font-bold uppercase text-muted-foreground">{t('navigationBars.colOrder')}</th>
-                            <th className="px-6 py-4 text-xs font-bold uppercase text-muted-foreground">{t('navigationBars.colLevel')}</th>
-                            <th className="px-6 py-4 text-right text-xs font-bold uppercase text-muted-foreground">{t('common.actions')}</th>
+                            <th className="px-3 xl:px-6 py-2.5 xl:py-4 text-xs font-bold uppercase text-muted-foreground">{t('navigationBars.colKey')}</th>
+                            <th className="px-3 xl:px-6 py-2.5 xl:py-4 text-xs font-bold uppercase text-muted-foreground">{t('navigationBars.colLabel')}</th>
+                            <th className="px-3 xl:px-6 py-2.5 xl:py-4 text-xs font-bold uppercase text-muted-foreground">{t('navigationBars.colPath')}</th>
+                            <th className="px-3 xl:px-6 py-2.5 xl:py-4 text-xs font-bold uppercase text-muted-foreground">{t('navigationBars.colParent')}</th>
+                            <th className="px-3 xl:px-6 py-2.5 xl:py-4 text-xs font-bold uppercase text-muted-foreground">{t('navigationBars.colOrder')}</th>
+                            <th className="px-3 xl:px-6 py-2.5 xl:py-4 text-xs font-bold uppercase text-muted-foreground">{t('navigationBars.colLevel')}</th>
+                            <th className="px-3 xl:px-6 py-2.5 xl:py-4 text-right text-xs font-bold uppercase text-muted-foreground">{t('common.actions')}</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -253,28 +253,28 @@ export default function NavigationBarsAdminPage() {
                         ) : (
                             navBars.map((navBar) => (
                                 <tr key={navBar.id} className="border-b hover:bg-muted/30">
-                                    <td className="px-6 py-4">
+                                    <td className="px-3 xl:px-6 py-2.5 xl:py-4">
                                         <code className="text-xs bg-muted px-2 py-1 rounded">{navBar.key}</code>
                                     </td>
-                                    <td className="px-6 py-4 font-medium">{navBar.label}</td>
-                                    <td className="px-6 py-4">
+                                    <td className="px-3 xl:px-6 py-2.5 xl:py-4 font-medium">{navBar.label}</td>
+                                    <td className="px-3 xl:px-6 py-2.5 xl:py-4">
                                         <div className="flex items-center gap-2 text-sm text-muted-foreground">
                                             <LinkIcon size={14} />
                                             {navBar.path}
                                         </div>
                                     </td>
-                                    <td className="px-6 py-4">
+                                    <td className="px-3 xl:px-6 py-2.5 xl:py-4">
                                         {navBar.parent ? (
                                             <Badge variant="secondary">{navBar.parent.label}</Badge>
                                         ) : (
                                             <span className="text-muted-foreground">-</span>
                                         )}
                                     </td>
-                                    <td className="px-6 py-4 text-sm">{navBar.order}</td>
-                                    <td className="px-6 py-4">
+                                    <td className="px-3 xl:px-6 py-2.5 xl:py-4 text-sm">{navBar.order}</td>
+                                    <td className="px-3 xl:px-6 py-2.5 xl:py-4">
                                         <Badge variant="outline">{t('navigationBars.levelBadge', { level: navBar.level })}</Badge>
                                     </td>
-                                    <td className="px-6 py-4 text-right">
+                                    <td className="px-3 xl:px-6 py-2.5 xl:py-4 text-right">
                                         <div className="flex justify-end gap-2">
                                             {canWrite && (
                                                 <>

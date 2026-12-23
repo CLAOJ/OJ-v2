@@ -500,22 +500,22 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                                 <table className="w-full text-left border-collapse">
                                     <thead>
                                         <tr className="bg-muted/30 border-b">
-                                            <th className="px-2 py-2.5 md:px-10 md:py-6 text-xs font-medium text-muted-foreground w-12 md:w-24 text-center">#</th>
-                                            <th className="px-2 py-2.5 md:px-6 md:py-6 text-xs font-medium text-muted-foreground">{t('problem')}</th>
-                                            <th className="px-1 py-2.5 md:px-6 md:py-6 text-xs font-medium text-muted-foreground text-center w-10 md:w-32"><span className="sr-only md:not-sr-only">{tCommon('status')}</span></th>
-                                            <th className="px-2 py-2.5 md:px-6 md:py-6 text-xs font-medium text-muted-foreground text-center w-14 md:w-32">{t('points')}</th>
-                                            <th className="hidden sm:table-cell px-10 py-2.5 md:py-6 text-xs font-medium text-muted-foreground text-center w-32">{t('acRate')}</th>
+                                            <th className="px-2 py-2.5 xl:px-10 xl:py-6 text-xs font-medium text-muted-foreground w-12 md:w-24 text-center">#</th>
+                                            <th className="px-2 py-2.5 xl:px-6 xl:py-6 text-xs font-medium text-muted-foreground">{t('problem')}</th>
+                                            <th className="px-1 py-2.5 xl:px-6 xl:py-6 text-xs font-medium text-muted-foreground text-center w-10 md:w-32"><span className="sr-only md:not-sr-only">{tCommon('status')}</span></th>
+                                            <th className="px-2 py-2.5 xl:px-6 xl:py-6 text-xs font-medium text-muted-foreground text-center w-14 md:w-32">{t('points')}</th>
+                                            <th className="hidden sm:table-cell px-3 xl:px-10 py-2.5 xl:py-6 text-xs font-medium text-muted-foreground text-center w-32">{t('acRate')}</th>
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y">
                                         {contest.problems.map((prob, idx) => (
                                             <tr key={prob.code} className="group hover:bg-muted/10 transition-colors">
-                                                <td className="px-2 py-2.5 md:px-10 md:py-6 text-center">
+                                                <td className="px-2 py-2.5 xl:px-10 xl:py-6 text-center">
                                                     <div className="mx-auto size-8 md:size-10 rounded-lg md:rounded-xl bg-primary/5 flex items-center justify-center font-medium text-sm text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-all">
                                                         {String.fromCharCode(65 + idx)}
                                                     </div>
                                                 </td>
-                                                <td className="px-2 py-2.5 md:px-6 md:py-6">
+                                                <td className="px-2 py-2.5 xl:px-6 xl:py-6">
                                                     <Link
                                                         href={`/problem/${prob.code}?contest=${key}`}
                                                         className="block space-y-1 outline-none"
@@ -524,17 +524,17 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                                                         <div className="text-xs font-mono font-medium text-muted-foreground opacity-50">{prob.code}</div>
                                                     </Link>
                                                 </td>
-                                                <td className="px-1 py-2.5 md:px-6 md:py-6 text-center">
+                                                <td className="px-1 py-2.5 xl:px-6 xl:py-6 text-center">
                                                     {prob.is_solved && (
                                                         <div className="inline-flex items-center justify-center p-1 md:p-2 rounded-full bg-success/10 text-success">
                                                             <CheckCircle2 className="size-[18px] md:size-6" />
                                                         </div>
                                                     )}
                                                 </td>
-                                                <td className="px-2 py-2.5 md:px-6 md:py-6 text-center">
+                                                <td className="px-2 py-2.5 xl:px-6 xl:py-6 text-center">
                                                     <span className="text-sm font-medium">{formatPts(prob.points)}</span>
                                                 </td>
-                                                <td className="hidden sm:table-cell px-10 py-2.5 md:py-6 text-center">
+                                                <td className="hidden sm:table-cell px-3 xl:px-10 py-2.5 xl:py-6 text-center">
                                                     <div className="flex flex-col items-center gap-1.5">
                                                         <span className="text-xs font-medium">{Math.round(prob.ac_rate)}%</span>
                                                         <div className="w-16 h-1 bg-muted rounded-full overflow-hidden">
@@ -631,12 +631,12 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                             <table className="w-full text-left border-collapse">
                                 <thead>
                                     <tr className="bg-muted/30 border-b">
-                                        <th className="px-2 py-2.5 md:px-10 md:py-6 text-xs font-medium text-muted-foreground w-20 text-center">{t('rank')}</th>
-                                        <th className="px-2 py-2.5 md:px-8 md:py-6 text-xs font-medium text-muted-foreground">{t('competitor')}</th>
-                                        <th className="px-2 py-2.5 md:px-6 md:py-6 text-xs font-medium text-muted-foreground text-center w-24">{t('rating')}</th>
-                                        <th className="px-2 py-2.5 md:px-8 md:py-6 text-xs font-medium text-muted-foreground text-center">{t('total')}</th>
+                                        <th className="px-2 py-2.5 xl:px-10 xl:py-6 text-xs font-medium text-muted-foreground w-20 text-center">{t('rank')}</th>
+                                        <th className="px-2 py-2.5 xl:px-8 xl:py-6 text-xs font-medium text-muted-foreground">{t('competitor')}</th>
+                                        <th className="px-2 py-2.5 xl:px-6 xl:py-6 text-xs font-medium text-muted-foreground text-center w-24">{t('rating')}</th>
+                                        <th className="px-2 py-2.5 xl:px-8 xl:py-6 text-xs font-medium text-muted-foreground text-center">{t('total')}</th>
                                         {ranking?.problems.map((p, i) => (
-                                            <th key={i} className="px-2 py-2.5 md:px-4 md:py-6 text-xs font-medium text-muted-foreground text-center w-28">
+                                            <th key={i} className="px-2 py-2.5 xl:px-4 xl:py-6 text-xs font-medium text-muted-foreground text-center w-28">
                                                 {p.code ? (
                                                     <Link
                                                         href={`/contest/${key}/rank/${p.code}`}
@@ -649,13 +649,13 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                                                 <div className="mt-0.5 text-[11px] font-normal tabular-nums opacity-70">{formatPts(p.points)}</div>
                                             </th>
                                         ))}
-                                        <th className="px-2 py-2.5 md:px-10 md:py-6 text-xs font-medium text-muted-foreground text-center">{t('window')}</th>
+                                        <th className="px-2 py-2.5 xl:px-10 xl:py-6 text-xs font-medium text-muted-foreground text-center">{t('window')}</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-muted/50">
                                     {ranking?.rankings.map((row, rowIndex) => (
                                         <tr key={row.participation_id ?? `${row.username}-${rowIndex}`} className={cn("hover:bg-muted/5 transition-colors", row.is_disqualified && "bg-destructive/5 opacity-70")}>
-                                            <td className="px-2 py-2.5 md:px-10 md:py-8 text-center">
+                                            <td className="px-2 py-2.5 xl:px-10 xl:py-8 text-center">
                                                 <span className={cn(
                                                     "inline-flex items-center justify-center w-9 h-9 rounded-xl font-medium text-sm",
                                                     row.is_disqualified ? "bg-muted text-muted-foreground" :
@@ -667,7 +667,7 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                                                     {row.rank}
                                                 </span>
                                             </td>
-                                            <td className="px-2 py-2.5 md:px-8 md:py-8">
+                                            <td className="px-2 py-2.5 xl:px-8 xl:py-8">
                                                 <div className="flex flex-col gap-0.5">
                                                     <div className="flex items-center gap-2 min-w-0">
                                                         <Link href={`/user/${row.username}`} className={cn("font-medium text-base hover:underline truncate min-w-0", getRankColor(row.rating), row.is_disqualified && "line-through")}>
@@ -688,7 +688,7 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                                                     )}
                                                 </div>
                                             </td>
-                                            <td className="px-2 py-2.5 md:px-6 md:py-8 text-center">
+                                            <td className="px-2 py-2.5 xl:px-6 xl:py-8 text-center">
                                                 <div className="flex flex-col items-center gap-1">
                                                     {row.rating ? (
                                                         <>
@@ -713,7 +713,7 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                                                     )}
                                                 </div>
                                             </td>
-                                            <td className={cn("px-2 py-2.5 md:px-8 md:py-8 text-center font-semibold text-xl tracking-tighter", row.is_disqualified ? "text-muted-foreground line-through" : "text-primary")}>
+                                            <td className={cn("px-2 py-2.5 xl:px-8 xl:py-8 text-center font-semibold text-xl tracking-tighter", row.is_disqualified ? "text-muted-foreground line-through" : "text-primary")}>
                                                 {formatPts(row.score)}
                                             </td>
                                             {row.breakdown.map((b, i) => {
@@ -729,7 +729,7 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                                                         : "bg-zinc-200 text-zinc-500 dark:bg-zinc-800"
                                             );
                                             return (
-                                                <td key={i} className="px-2 py-2.5 md:px-4 md:py-8 text-center">
+                                                <td key={i} className="px-2 py-2.5 xl:px-4 xl:py-8 text-center">
                                                     {b ? (
                                                         <div className="space-y-1.5">
                                                             {problemCode ? (
@@ -750,7 +750,7 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                                                 </td>
                                             );
                                         })}
-                                            <td className="px-2 py-2.5 md:px-10 md:py-8 text-center font-medium font-mono text-xs text-muted-foreground">
+                                            <td className="px-2 py-2.5 xl:px-10 xl:py-8 text-center font-medium font-mono text-xs text-muted-foreground">
                                                 {formatClock(row.cumtime)}
                                             </td>
                                         </tr>
@@ -826,20 +826,20 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                             <table className="w-full text-left border-collapse">
                                 <thead>
                                     <tr className="bg-muted/30 border-b">
-                                        <th className="px-2 py-2.5 md:px-8 md:py-4 text-xs font-medium text-muted-foreground w-16 text-center">#</th>
-                                        <th className="px-2 py-2.5 md:px-8 md:py-4 text-xs font-medium text-muted-foreground">{t('competitor')}</th>
-                                        <th className="px-2 py-2.5 md:px-6 md:py-4 text-xs font-medium text-muted-foreground text-center w-28">{t('score')}</th>
-                                        <th className="hidden sm:table-cell px-2 py-2.5 md:px-6 md:py-4 text-xs font-medium text-muted-foreground text-center w-32">{t('time')}</th>
-                                        <th className="px-2 py-2.5 md:px-8 md:py-4 text-xs font-medium text-muted-foreground text-center w-32">{tCommon('status')}</th>
+                                        <th className="px-2 py-2.5 xl:px-8 xl:py-4 text-xs font-medium text-muted-foreground w-16 text-center">#</th>
+                                        <th className="px-2 py-2.5 xl:px-8 xl:py-4 text-xs font-medium text-muted-foreground">{t('competitor')}</th>
+                                        <th className="px-2 py-2.5 xl:px-6 xl:py-4 text-xs font-medium text-muted-foreground text-center w-28">{t('score')}</th>
+                                        <th className="hidden sm:table-cell px-2 py-2.5 xl:px-6 xl:py-4 text-xs font-medium text-muted-foreground text-center w-32">{t('time')}</th>
+                                        <th className="px-2 py-2.5 xl:px-8 xl:py-4 text-xs font-medium text-muted-foreground text-center w-32">{tCommon('status')}</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-muted/50">
                                     {participations?.results.map((row, index) => (
                                         <tr key={`${row.user}-${index}`} className={cn("hover:bg-muted/5 transition-colors", row.is_disqualified && "bg-destructive/5 opacity-70")}>
-                                            <td className="px-2 py-2.5 md:px-8 md:py-4 text-center text-xs font-medium text-muted-foreground">
+                                            <td className="px-2 py-2.5 xl:px-8 xl:py-4 text-center text-xs font-medium text-muted-foreground">
                                                 {(participationPage - 1) * PARTICIPATION_PAGE_SIZE + index + 1}
                                             </td>
-                                            <td className="px-2 py-2.5 md:px-8 md:py-4">
+                                            <td className="px-2 py-2.5 xl:px-8 xl:py-4">
                                                 <div className="flex flex-col gap-0.5">
                                                     <div className="flex items-center gap-2">
                                                         <Link href={`/user/${row.user}`} className="font-medium hover:text-primary transition-colors">
@@ -854,13 +854,13 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                                                     )}
                                                 </div>
                                             </td>
-                                            <td className="px-2 py-2.5 md:px-6 md:py-4 text-center font-semibold text-primary">
+                                            <td className="px-2 py-2.5 xl:px-6 xl:py-4 text-center font-semibold text-primary">
                                                 {formatPts(row.score)}
                                             </td>
-                                            <td className="hidden sm:table-cell px-2 py-2.5 md:px-6 md:py-4 text-center font-mono text-xs text-muted-foreground">
+                                            <td className="hidden sm:table-cell px-2 py-2.5 xl:px-6 xl:py-4 text-center font-mono text-xs text-muted-foreground">
                                                 {formatClock(row.cumtime)}
                                             </td>
-                                            <td className="px-2 py-2.5 md:px-8 md:py-4 text-center">
+                                            <td className="px-2 py-2.5 xl:px-8 xl:py-4 text-center">
                                                 {row.is_disqualified ? (
                                                     <Badge variant="destructive" className="text-xs">{t('disqualified')}</Badge>
                                                 ) : (

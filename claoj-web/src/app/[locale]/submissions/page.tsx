@@ -520,7 +520,7 @@ export default function SubmissionListPage() {
                                                     </span>
                                                 </Link>
                                             </td>
-                                            <td className="max-lg:relative pl-2 pr-3 sm:px-3 max-sm:py-2 max-w-0 w-full">
+                                            <td className="max-lg:relative pl-2 pr-3 sm:px-3 max-sm:py-2 sm:min-w-40 max-w-0 w-full">
                                                 {/* Phones drop the user, score, language, time and date
                                                     columns and show them in two lines laid out like an
                                                     inbox: the date pinned right of the problem, so it is
@@ -553,7 +553,7 @@ export default function SubmissionListPage() {
                                                 </div>
                                             </td>
                                             <td className="hidden sm:table-cell px-3 whitespace-nowrap">
-                                                <Link href={`/user/${s.user}`} title={s.user} className="block truncate font-medium hover:text-primary hover:underline underline-offset-4">{s.user}</Link>
+                                                <Link href={`/user/${s.user}`} title={s.user} className="block max-w-36 lg:max-w-none truncate font-medium hover:text-primary hover:underline underline-offset-4">{s.user}</Link>
                                             </td>
                                             <td className="hidden sm:table-cell px-3 text-right text-xs text-muted-foreground whitespace-nowrap">{submissionTime(s)}</td>
                                             <td className="hidden md:table-cell px-3 text-right text-xs text-muted-foreground whitespace-nowrap">{submissionMemory(s)}</td>

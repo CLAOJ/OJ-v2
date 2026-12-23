@@ -792,31 +792,31 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
                                             <table className="w-full text-left border-collapse">
                                                 <thead>
                                                     <tr className="bg-muted/30 border-b">
-                                                        <th className="px-6 py-4 text-xs font-medium text-muted-foreground">{t('date')}</th>
-                                                        <th className="px-6 py-4 text-xs font-medium text-muted-foreground">{t('contest')}</th>
-                                                        <th className="px-6 py-4 text-xs font-medium text-muted-foreground text-center">{t('rank')}</th>
-                                                        <th className="px-6 py-4 text-xs font-medium text-muted-foreground text-center">{t('rating')}</th>
-                                                        <th className="px-6 py-4 text-xs font-medium text-muted-foreground text-center">{t('rankTitle')}</th>
+                                                        <th className="px-3 xl:px-6 py-2.5 xl:py-4 text-xs font-medium text-muted-foreground">{t('date')}</th>
+                                                        <th className="px-3 xl:px-6 py-2.5 xl:py-4 text-xs font-medium text-muted-foreground">{t('contest')}</th>
+                                                        <th className="px-3 xl:px-6 py-2.5 xl:py-4 text-xs font-medium text-muted-foreground text-center">{t('rank')}</th>
+                                                        <th className="px-3 xl:px-6 py-2.5 xl:py-4 text-xs font-medium text-muted-foreground text-center">{t('rating')}</th>
+                                                        <th className="px-3 xl:px-6 py-2.5 xl:py-4 text-xs font-medium text-muted-foreground text-center">{t('rankTitle')}</th>
                                                     </tr>
                                                 </thead>
                                                 <tbody className="divide-y divide-muted/50">
                                                     {ratingLoading ? (
                                                         Array.from({ length: 5 }).map((_, i) => (
                                                             <tr key={i}>
-                                                                <td className="px-6 py-4"><Skeleton className="h-4 w-24" /></td>
-                                                                <td className="px-6 py-4"><Skeleton className="h-4 w-40" /></td>
-                                                                <td className="px-6 py-4"><Skeleton className="h-4 w-12 mx-auto" /></td>
-                                                                <td className="px-6 py-4"><Skeleton className="h-4 w-16 mx-auto" /></td>
-                                                                <td className="px-6 py-4"><Skeleton className="h-4 w-20 mx-auto" /></td>
+                                                                <td className="px-3 xl:px-6 py-2.5 xl:py-4"><Skeleton className="h-4 w-24" /></td>
+                                                                <td className="px-3 xl:px-6 py-2.5 xl:py-4"><Skeleton className="h-4 w-40" /></td>
+                                                                <td className="px-3 xl:px-6 py-2.5 xl:py-4"><Skeleton className="h-4 w-12 mx-auto" /></td>
+                                                                <td className="px-3 xl:px-6 py-2.5 xl:py-4"><Skeleton className="h-4 w-16 mx-auto" /></td>
+                                                                <td className="px-3 xl:px-6 py-2.5 xl:py-4"><Skeleton className="h-4 w-20 mx-auto" /></td>
                                                             </tr>
                                                         ))
                                                     ) : ratingData && ratingData.length > 0 ? (
                                                         ratingData.slice().reverse().map((entry, idx) => (
                                                             <tr key={idx} className="hover:bg-muted/5 transition-colors">
-                                                                <td className="px-6 py-4 text-sm font-medium">
+                                                                <td className="px-3 xl:px-6 py-2.5 xl:py-4 text-sm font-medium">
                                                                     {dayjs(entry.date).format('ll')}
                                                                 </td>
-                                                                <td className="px-6 py-4">
+                                                                <td className="px-3 xl:px-6 py-2.5 xl:py-4">
                                                                     {entry.kind === 'decay' ? (
                                                                         <span className="text-sm font-medium text-rose-500">
                                                                             {t('missedContest', { contest: entry.contest })} −{entry.amount}
@@ -827,12 +827,12 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
                                                                         </Link>
                                                                     )}
                                                                 </td>
-                                                                <td className="px-6 py-4 text-center">
+                                                                <td className="px-3 xl:px-6 py-2.5 xl:py-4 text-center">
                                                                     <span className="text-sm font-medium">
                                                                         {entry.kind === 'decay' ? '-' : entry.rank}
                                                                     </span>
                                                                 </td>
-                                                                <td className="px-6 py-4 text-center">
+                                                                <td className="px-3 xl:px-6 py-2.5 xl:py-4 text-center">
                                                                     <span className={cn(
                                                                         "text-xs font-medium px-2 py-1 rounded-md",
                                                                         getRankBadgeColor(entry.rating),
@@ -841,7 +841,7 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
                                                                         {entry.rating}
                                                                     </span>
                                                                 </td>
-                                                                <td className="px-6 py-4 text-center">
+                                                                <td className="px-3 xl:px-6 py-2.5 xl:py-4 text-center">
                                                                     <span className={cn("text-xs font-medium", getRankColor(entry.rating))}>
                                                                         {getRankTitle(entry.rating)}
                                                                     </span>

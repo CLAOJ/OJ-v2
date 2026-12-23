@@ -56,7 +56,7 @@ function hasCaseDetails(tc: TestCase) {
 
 // Phones get fixed narrow columns and the verdict code (AC, TLE) instead of
 // its name; twelve equal columns there squeezed "Accepted" over the time.
-const ROW_GRID = 'grid grid-cols-[1.75rem_minmax(0,1fr)_3.5rem_3.75rem_3.25rem_0.75rem] gap-2 px-3 sm:grid-cols-12 sm:px-4';
+const ROW_GRID = 'grid grid-cols-[1.75rem_minmax(0,1fr)_3.25rem_4.75rem_3.5rem_0.75rem] gap-1.5 px-3 sm:grid-cols-12 sm:gap-2 sm:px-4';
 
 function TestCaseRow({ tc, isExpanded, onToggle, t }: { tc: TestCase; isExpanded: boolean; onToggle: () => void; t: ReturnType<typeof useTranslations> }) {
     const hasDetails = hasCaseDetails(tc);

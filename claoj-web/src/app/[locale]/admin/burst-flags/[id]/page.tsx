@@ -105,7 +105,7 @@ export default function BurstFlagAdminPage() {
                     <ArrowLeft size={14} /> {t('back')}
                 </Link>
                 <div className="mt-2 flex flex-wrap items-center gap-3">
-                    <h1 className="text-lg font-semibold">{flag.username}</h1>
+                    <h1 className="min-w-0 text-lg font-semibold break-all">{flag.username}</h1>
                     <span className="text-xs px-2 py-0.5 rounded bg-muted">{t(flag.status)}</span>
                     <span className="text-sm text-muted-foreground">
                         {t('score')}: <span className="font-medium text-foreground tabular-nums">{formatScore(flag.score)}</span>

@@ -532,7 +532,7 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
                                                     <CheckCircle2 size={16} className="inline text-success" aria-label={t('solved')} />
                                                 )}
                                             </td>
-                                            <td className="max-lg:relative px-3 max-w-0 w-full">
+                                            <td className="max-lg:relative px-3 min-w-36 max-w-0 w-full">
                                                 {/* No viewport prefetch: 50 rows meant 50 server renders per page view. */}
                                                 <Link href={`/problem/${p.code}`} prefetch={false} className="block truncate font-medium hover:text-primary hover:underline underline-offset-4 max-lg:after:absolute max-lg:after:inset-0 max-lg:after:content-['']">
                                                     {p.name}

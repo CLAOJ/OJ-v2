@@ -277,7 +277,7 @@ export default function CommentAdminPage() {
                             <TableHead>{t('comments.colId')}</TableHead>
                             <TableHead>{t('comments.colAuthor')}</TableHead>
                             <TableHead>{t('comments.colPage')}</TableHead>
-                            <TableHead className="max-w-md">{t('comments.colBody')}</TableHead>
+                            <TableHead className="xl:max-w-md">{t('comments.colBody')}</TableHead>
                             <TableHead>{t('comments.colScore')}</TableHead>
                             <TableHead>{t('comments.colStatus')}</TableHead>
                             <TableHead>{t('comments.colTime')}</TableHead>
@@ -326,7 +326,7 @@ export default function CommentAdminPage() {
                                             <code className="text-xs">{comment.page}</code>
                                         </div>
                                     </TableCell>
-                                    <TableCell className="max-w-md align-top">
+                                    <TableCell className="xl:max-w-md align-top">
                                         <div className={`${expandedIds.includes(comment.id) ? '' : 'line-clamp-2'} ${comment.hidden ? 'text-muted-foreground italic' : ''}`}>
                                             {comment.body}
                                         </div>

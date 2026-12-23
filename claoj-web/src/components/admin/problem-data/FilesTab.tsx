@@ -56,14 +56,14 @@ export function FilesTab({ code }: FilesTabProps) {
             <div className="divide-y">
                 {filesData?.map((file: ProblemFile) => (
                     <div key={file.path} className="flex items-center gap-4 p-4 hover:bg-muted/30 transition-colors">
-                        <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center">
+                        <div className="w-10 h-10 shrink-0 rounded-lg bg-primary/10 flex items-center justify-center">
                             {file.type === 'directory' ? (
                                 <FolderOpen size={20} className="text-primary" />
                             ) : (
                                 <FileText size={20} className="text-primary" />
                             )}
                         </div>
-                        <div className="flex-1">
+                        <div className="min-w-0 flex-1 break-all">
                             <div className="font-medium">{file.name}</div>
                             <div className="text-sm text-muted-foreground">{file.path}</div>
                         </div>

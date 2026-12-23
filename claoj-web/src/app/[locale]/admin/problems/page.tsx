@@ -94,7 +94,7 @@ export default function AdminProblemPage() {
                     <p className="text-muted-foreground mt-1">{t('problems.subtitle')}</p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-3">
+                <div className="flex min-w-0 max-w-full flex-wrap items-center gap-3">
                     <div className="relative w-full md:w-80">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
                         <input
@@ -203,7 +203,7 @@ export default function AdminProblemPage() {
                                     />
                                     <th className="px-4 py-2.5 text-xs font-bold uppercase text-muted-foreground">{t('problems.colAuthors')}</th>
                                     <th className="px-4 py-2.5 text-xs font-bold uppercase text-muted-foreground">{t('problems.colGroup')}</th>
-                                    <th className="px-4 py-2.5 text-xs font-bold uppercase text-muted-foreground text-right sticky right-0 bg-card-muted-50 border-l">{t('common.actions')}</th>
+                                    <th className="px-4 py-2.5 text-xs font-bold uppercase text-muted-foreground text-right md:sticky md:right-0 bg-card-muted-50 border-l">{t('common.actions')}</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y">
@@ -217,10 +217,10 @@ export default function AdminProblemPage() {
                                     problems.map((problem) => (
                                         <tr key={problem.code} className="group hover:bg-muted/30 transition-colors">
                                             <td className="px-4 py-2">
-                                                <div className="flex items-center gap-2">
+                                                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                                                     <Link
                                                         href={`/admin/problems/${problem.code}/edit`}
-                                                        className="font-semibold text-sm hover:text-primary transition-colors truncate max-w-[22rem]"
+                                                        className="font-semibold text-sm hover:text-primary transition-colors truncate max-w-[12rem] xl:max-w-[22rem]"
                                                         title={problem.name}
                                                     >
                                                         {problem.name}
@@ -251,7 +251,7 @@ export default function AdminProblemPage() {
                                             <td className="px-4 py-2 text-xs text-muted-foreground whitespace-nowrap">
                                                 {problem.group_name || t('problems.uncategorized')} · {problem.is_manually_managed ? t('problems.manuallyManaged') : t('problems.autoManaged')}
                                             </td>
-                                            <td className="px-4 py-2 text-right sticky right-0 bg-card border-l group-hover:bg-card-muted transition-colors">
+                                            <td className="px-4 py-2 text-right md:sticky md:right-0 bg-card border-l group-hover:bg-card-muted transition-colors">
                                                 <div className="flex justify-end gap-1">
                                                     <Link
                                                         href={`/problem/${problem.code}`}

@@ -106,8 +106,8 @@ function MemberTable({ members, sort, onSort }: MemberTableProps) {
                 <table className="w-full text-left border-collapse">
                     <thead>
                         <tr className="bg-muted/30 border-b">
-                            <th className="px-6 py-4 text-xs font-medium text-muted-foreground">#</th>
-                            <th className="px-6 py-4 text-xs font-medium text-muted-foreground">{t('member')}</th>
+                            <th className="px-3 xl:px-6 py-2.5 xl:py-4 text-xs font-medium text-muted-foreground">#</th>
+                            <th className="px-3 xl:px-6 py-2.5 xl:py-4 text-xs font-medium text-muted-foreground">{t('member')}</th>
                             {sortable ? (
                                 <>
                                     <SortableHeader label={t('rating')} className="text-center w-32" {...sortProps('rating')} />
@@ -117,22 +117,22 @@ function MemberTable({ members, sort, onSort }: MemberTableProps) {
                                 </>
                             ) : (
                                 <>
-                                    <th className="px-6 py-4 text-xs font-medium text-muted-foreground text-center w-32">{t('rating')}</th>
-                                    <th className="px-6 py-4 text-xs font-medium text-muted-foreground text-center w-32">{t('solved')}</th>
-                                    <th className="px-6 py-4 text-xs font-medium text-muted-foreground text-center w-32">{t('points')}</th>
-                                    <th className="px-6 py-4 text-xs font-medium text-muted-foreground text-center w-32">{t('pp')}</th>
+                                    <th className="px-3 xl:px-6 py-2.5 xl:py-4 text-xs font-medium text-muted-foreground text-center w-32">{t('rating')}</th>
+                                    <th className="px-3 xl:px-6 py-2.5 xl:py-4 text-xs font-medium text-muted-foreground text-center w-32">{t('solved')}</th>
+                                    <th className="px-3 xl:px-6 py-2.5 xl:py-4 text-xs font-medium text-muted-foreground text-center w-32">{t('points')}</th>
+                                    <th className="px-3 xl:px-6 py-2.5 xl:py-4 text-xs font-medium text-muted-foreground text-center w-32">{t('pp')}</th>
                                 </>
                             )}
-                            <th className="px-6 py-4 text-xs font-medium text-muted-foreground text-right w-32">{t('role')}</th>
+                            <th className="px-3 xl:px-6 py-2.5 xl:py-4 text-xs font-medium text-muted-foreground text-right w-32">{t('role')}</th>
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-muted/50">
                         {members.map((member, index) => (
                             <tr key={member.id} className="hover:bg-muted/10 transition-colors">
-                                <td className="px-6 py-4 text-sm font-mono text-muted-foreground">{index + 1}</td>
-                                <td className="px-6 py-4">
+                                <td className="px-3 xl:px-6 py-2.5 xl:py-4 text-sm font-mono text-muted-foreground">{index + 1}</td>
+                                <td className="px-3 xl:px-6 py-2.5 xl:py-4">
                                     <Link href={`/user/${member.username}`} className="flex items-center gap-3 group outline-none">
-                                        <div className="w-9 h-9 rounded-xl bg-muted flex items-center justify-center text-primary font-medium text-xs">
+                                        <div className="w-9 h-9 shrink-0 rounded-xl bg-muted flex items-center justify-center text-primary font-medium text-xs">
                                             {(member.display_name || member.username)[0]?.toUpperCase()}
                                         </div>
                                         <div className="flex flex-col">
@@ -143,15 +143,15 @@ function MemberTable({ members, sort, onSort }: MemberTableProps) {
                                         </div>
                                     </Link>
                                 </td>
-                                <td className="px-6 py-4 text-center">
+                                <td className="px-3 xl:px-6 py-2.5 xl:py-4 text-center">
                                     <span className={cn('text-sm font-medium', getRankColor(member.rating))}>
                                         {member.rating ?? '-'}
                                     </span>
                                 </td>
-                                <td className="px-6 py-4 text-center text-sm font-medium">{member.problem_count}</td>
-                                <td className="px-6 py-4 text-center text-sm font-medium">{formatPoints(member.points)}</td>
-                                <td className="px-6 py-4 text-center text-sm font-semibold text-primary">{formatPoints(member.performance_points)}</td>
-                                <td className="px-6 py-4 text-right">
+                                <td className="px-3 xl:px-6 py-2.5 xl:py-4 text-center text-sm font-medium">{member.problem_count}</td>
+                                <td className="px-3 xl:px-6 py-2.5 xl:py-4 text-center text-sm font-medium">{formatPoints(member.points)}</td>
+                                <td className="px-3 xl:px-6 py-2.5 xl:py-4 text-center text-sm font-semibold text-primary">{formatPoints(member.performance_points)}</td>
+                                <td className="px-3 xl:px-6 py-2.5 xl:py-4 text-right">
                                     <Badge
                                         className={cn(
                                             'text-xs font-medium',
@@ -635,7 +635,7 @@ export default function OrganizationDetailPage({ params }: { params: Promise<{ i
                                             <tr className="bg-muted/30 border-b">
                                                 <SortableHeader
                                                     label={t('problem')}
-                                                    className="px-6 py-4"
+                                                    className="px-3 xl:px-6 py-2.5 xl:py-4"
                                                     active={problemSort.sort === 'name'}
                                                     order={problemSort.order}
                                                     onClick={() => {
@@ -643,10 +643,10 @@ export default function OrganizationDetailPage({ params }: { params: Promise<{ i
                                                         setTabPage(1);
                                                     }}
                                                 />
-                                                <th className="px-6 py-4 text-xs font-medium text-muted-foreground">{t('group')}</th>
+                                                <th className="px-3 xl:px-6 py-2.5 xl:py-4 text-xs font-medium text-muted-foreground">{t('group')}</th>
                                                 <SortableHeader
                                                     label={t('points')}
-                                                    className="px-6 py-4 text-center w-28"
+                                                    className="px-3 xl:px-6 py-2.5 xl:py-4 text-center w-28"
                                                     active={problemSort.sort === 'points'}
                                                     order={problemSort.order}
                                                     onClick={() => {
@@ -656,7 +656,7 @@ export default function OrganizationDetailPage({ params }: { params: Promise<{ i
                                                 />
                                                 <SortableHeader
                                                     label={t('solvedBy')}
-                                                    className="px-6 py-4 text-center w-28"
+                                                    className="px-3 xl:px-6 py-2.5 xl:py-4 text-center w-28"
                                                     active={problemSort.sort === 'user_count'}
                                                     order={problemSort.order}
                                                     onClick={() => {
@@ -664,22 +664,22 @@ export default function OrganizationDetailPage({ params }: { params: Promise<{ i
                                                         setTabPage(1);
                                                     }}
                                                 />
-                                                <th className="px-6 py-4 text-xs font-medium text-muted-foreground text-center w-28">{t('acRate')}</th>
+                                                <th className="px-3 xl:px-6 py-2.5 xl:py-4 text-xs font-medium text-muted-foreground text-center w-28">{t('acRate')}</th>
                                             </tr>
                                         </thead>
                                         <tbody className="divide-y divide-muted/50">
                                             {problemsQuery.data.data.map(p => (
                                                 <tr key={p.code} className="hover:bg-muted/10 transition-colors">
-                                                    <td className="px-6 py-4">
+                                                    <td className="px-3 xl:px-6 py-2.5 xl:py-4">
                                                         <Link href={`/problem/${p.code}`} className="inline-flex flex-col gap-0.5 hover:text-primary transition-colors">
                                                             <span className="font-medium text-sm">{p.name}</span>
                                                             <span className="text-xs uppercase font-mono text-muted-foreground opacity-40">{p.code}</span>
                                                         </Link>
                                                     </td>
-                                                    <td className="px-6 py-4 text-sm text-muted-foreground">{p.group}</td>
-                                                    <td className="px-6 py-4 text-center text-sm font-medium">{formatPts(p.points)}</td>
-                                                    <td className="px-6 py-4 text-center text-sm">{p.user_count}</td>
-                                                    <td className="px-6 py-4 text-center">
+                                                    <td className="px-3 xl:px-6 py-2.5 xl:py-4 text-sm text-muted-foreground">{p.group}</td>
+                                                    <td className="px-3 xl:px-6 py-2.5 xl:py-4 text-center text-sm font-medium">{formatPts(p.points)}</td>
+                                                    <td className="px-3 xl:px-6 py-2.5 xl:py-4 text-center text-sm">{p.user_count}</td>
+                                                    <td className="px-3 xl:px-6 py-2.5 xl:py-4 text-center">
                                                         <span className={cn('text-sm font-medium', p.is_solved && 'text-success')}>
                                                             {formatPoints(p.ac_rate)}%
                                                         </span>
@@ -706,27 +706,27 @@ export default function OrganizationDetailPage({ params }: { params: Promise<{ i
                                     <table className="w-full text-left border-collapse">
                                         <thead>
                                             <tr className="bg-muted/30 border-b">
-                                                <th className="px-6 py-4 text-xs font-medium text-muted-foreground">{t('contest')}</th>
-                                                <th className="px-6 py-4 text-xs font-medium text-muted-foreground text-center w-48">{t('startTime')}</th>
-                                                <th className="px-6 py-4 text-xs font-medium text-muted-foreground text-center w-32">{t('duration')}</th>
-                                                <th className="px-6 py-4 text-xs font-medium text-muted-foreground text-center w-28">{t('participants')}</th>
+                                                <th className="px-3 xl:px-6 py-2.5 xl:py-4 text-xs font-medium text-muted-foreground">{t('contest')}</th>
+                                                <th className="px-3 xl:px-6 py-2.5 xl:py-4 text-xs font-medium text-muted-foreground text-center w-48">{t('startTime')}</th>
+                                                <th className="px-3 xl:px-6 py-2.5 xl:py-4 text-xs font-medium text-muted-foreground text-center w-32">{t('duration')}</th>
+                                                <th className="px-3 xl:px-6 py-2.5 xl:py-4 text-xs font-medium text-muted-foreground text-center w-28">{t('participants')}</th>
                                             </tr>
                                         </thead>
                                         <tbody className="divide-y divide-muted/50">
                                             {contestsQuery.data.data.map(c => (
                                                 <tr key={c.key} className="hover:bg-muted/10 transition-colors">
-                                                    <td className="px-6 py-4">
+                                                    <td className="px-3 xl:px-6 py-2.5 xl:py-4">
                                                         <Link href={`/contest/${c.key}`} className="font-medium text-sm hover:text-primary transition-colors">
                                                             {c.name}
                                                         </Link>
                                                     </td>
-                                                    <td className="px-6 py-4 text-center text-sm text-muted-foreground">
+                                                    <td className="px-3 xl:px-6 py-2.5 xl:py-4 text-center text-sm text-muted-foreground">
                                                         {dayjs(c.start_time).format('L HH:mm')}
                                                     </td>
-                                                    <td className="px-6 py-4 text-center text-sm text-muted-foreground">
+                                                    <td className="px-3 xl:px-6 py-2.5 xl:py-4 text-center text-sm text-muted-foreground">
                                                         {dayjs(c.end_time).diff(dayjs(c.start_time), 'minute')}m
                                                     </td>
-                                                    <td className="px-6 py-4 text-center text-sm">{c.user_count}</td>
+                                                    <td className="px-3 xl:px-6 py-2.5 xl:py-4 text-center text-sm">{c.user_count}</td>
                                                 </tr>
                                             ))}
                                         </tbody>
@@ -749,17 +749,17 @@ export default function OrganizationDetailPage({ params }: { params: Promise<{ i
                                     <table className="w-full text-left border-collapse">
                                         <thead>
                                             <tr className="bg-muted/30 border-b">
-                                                <th className="px-6 py-4 text-xs font-medium text-muted-foreground w-28">{tCommon('status')}</th>
-                                                <th className="px-6 py-4 text-xs font-medium text-muted-foreground">{t('problem')}</th>
-                                                <th className="px-6 py-4 text-xs font-medium text-muted-foreground w-40">{t('member')}</th>
-                                                <th className="px-6 py-4 text-xs font-medium text-muted-foreground text-center w-28">{t('language')}</th>
-                                                <th className="px-6 py-4 text-xs font-medium text-muted-foreground text-right w-36">{t('date')}</th>
+                                                <th className="px-3 xl:px-6 py-2.5 xl:py-4 text-xs font-medium text-muted-foreground w-28">{tCommon('status')}</th>
+                                                <th className="px-3 xl:px-6 py-2.5 xl:py-4 text-xs font-medium text-muted-foreground">{t('problem')}</th>
+                                                <th className="px-3 xl:px-6 py-2.5 xl:py-4 text-xs font-medium text-muted-foreground w-40">{t('member')}</th>
+                                                <th className="px-3 xl:px-6 py-2.5 xl:py-4 text-xs font-medium text-muted-foreground text-center w-28">{t('language')}</th>
+                                                <th className="px-3 xl:px-6 py-2.5 xl:py-4 text-xs font-medium text-muted-foreground text-right w-36">{t('date')}</th>
                                             </tr>
                                         </thead>
                                         <tbody className="divide-y divide-muted/50">
                                             {submissionsQuery.data.data.map(s => (
                                                 <tr key={s.id} className="hover:bg-muted/10 transition-colors">
-                                                    <td className="px-6 py-4">
+                                                    <td className="px-3 xl:px-6 py-2.5 xl:py-4">
                                                         <Link href={`/submission/${s.id}`} className="outline-none">
                                                             <Badge
                                                                 variant={getStatusVariant(s.result || s.status)}
@@ -769,19 +769,19 @@ export default function OrganizationDetailPage({ params }: { params: Promise<{ i
                                                             </Badge>
                                                         </Link>
                                                     </td>
-                                                    <td className="px-6 py-4">
+                                                    <td className="px-3 xl:px-6 py-2.5 xl:py-4">
                                                         <Link href={`/problem/${s.problem}`} className="inline-flex flex-col gap-0.5 hover:text-primary transition-colors">
                                                             <span className="font-medium text-sm">{s.problem_name || s.problem}</span>
                                                             <span className="text-xs uppercase font-mono text-muted-foreground opacity-40">{s.problem}</span>
                                                         </Link>
                                                     </td>
-                                                    <td className="px-6 py-4">
+                                                    <td className="px-3 xl:px-6 py-2.5 xl:py-4">
                                                         <Link href={`/user/${s.user}`} className="text-sm font-medium hover:text-primary transition-colors">
                                                             {s.user}
                                                         </Link>
                                                     </td>
-                                                    <td className="px-6 py-4 text-center text-xs font-medium text-muted-foreground">{s.language}</td>
-                                                    <td className="px-6 py-4 text-right text-xs font-medium text-muted-foreground">
+                                                    <td className="px-3 xl:px-6 py-2.5 xl:py-4 text-center text-xs font-medium text-muted-foreground">{s.language}</td>
+                                                    <td className="px-3 xl:px-6 py-2.5 xl:py-4 text-right text-xs font-medium text-muted-foreground">
                                                         {dayjs(s.date).fromNow()}
                                                     </td>
                                                 </tr>

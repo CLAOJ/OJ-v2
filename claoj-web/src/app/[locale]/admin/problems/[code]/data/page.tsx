@@ -563,8 +563,8 @@ function TestCasesTab({
 
             {/* Test Cases List */}
             <div className="border rounded-xl overflow-hidden">
-                <div className="bg-muted/30 px-4 py-2 border-b font-medium flex items-center justify-between gap-3">
-                    <span className="flex-1">{t('problemData.testCasesTab', { count: testCases.length })}</span>
+                <div className="bg-muted/30 px-4 py-2 border-b font-medium flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                    <span className="flex-1 max-sm:basis-full">{t('problemData.testCasesTab', { count: testCases.length })}</span>
                     <button
                         type="button"
                         onClick={onDownloadAll}

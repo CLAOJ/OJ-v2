@@ -394,7 +394,7 @@ export default function AdminSubmissionPage() {
                                 <th className="px-3 py-2 text-xs font-medium text-muted-foreground text-center">{t('submissions.colScore')}</th>
                                 <th className="px-3 py-2 text-xs font-medium text-muted-foreground text-center w-24">{t('submissions.colTime')}</th>
                                 <th className="px-3 py-2 text-xs font-medium text-muted-foreground text-center w-24">{t('submissions.colMemory')}</th>
-                                <th className="px-3 py-2 text-xs font-medium text-muted-foreground text-right sticky right-0 bg-card-muted border-l">{t('common.actions')}</th>
+                                <th className="px-3 py-2 text-xs font-medium text-muted-foreground text-right md:sticky md:right-0 bg-card-muted border-l">{t('common.actions')}</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-muted/50">
@@ -425,7 +425,7 @@ export default function AdminSubmissionPage() {
                                             <Link href={adminHref.user(s.user)} className="font-medium whitespace-nowrap hover:text-primary hover:underline underline-offset-4">{s.user}</Link>
                                         </td>
                                         <td className="px-3 py-2">
-                                            <Link href={adminHref.problem(s.problem)} className="block max-w-[22rem] truncate hover:text-primary hover:underline underline-offset-4" title={s.problem_name || s.problem}>
+                                            <Link href={adminHref.problem(s.problem)} className="block max-w-[12rem] sm:max-w-[16rem] xl:max-w-[22rem] truncate hover:text-primary hover:underline underline-offset-4" title={s.problem_name || s.problem}>
                                                 <span className="font-mono text-xs text-muted-foreground">{s.problem}</span> {s.problem_name}
                                             </Link>
                                         </td>
@@ -448,19 +448,21 @@ export default function AdminSubmissionPage() {
                                         <td className="px-3 py-2 text-center text-xs font-mono">
                                             {formatMemoryMb(s.memory)}
                                         </td>
-                                        <td className="px-3 py-2 text-right sticky right-0 bg-card border-l group-hover:bg-card-muted-40 transition-colors">
-                                            <div className="flex gap-2">
+                                        <td className="px-3 py-2 text-right md:sticky md:right-0 bg-card border-l group-hover:bg-card-muted-40 transition-colors">
+                                            <div className="flex justify-end gap-1 xl:gap-2">
                                                 <button
                                                     onClick={async () => {
                                                         if (await confirm(t('submissions.rejudgeConfirm'))) {
                                                             rejudgeMutation.mutate(s.id);
                                                         }
                                                     }}
+                                                    aria-label={t('submissions.rejudgeButton')}
+                                                    title={t('submissions.rejudgeButton')}
                                                     disabled={rejudgeMutation.isPending}
-                                                    className="px-3 py-1.5 rounded-lg bg-primary/10 text-primary hover:bg-primary/20 transition-colors text-xs font-medium flex items-center gap-1"
+                                                    className="max-sm:min-h-10 max-sm:min-w-10 justify-center px-2 xl:px-3 py-1.5 rounded-lg bg-primary/10 text-primary hover:bg-primary/20 transition-colors text-xs font-medium flex items-center gap-1"
                                                 >
                                                     <RefreshCw size={14} className={rejudgeMutation.isPending && rejudgeMutation.variables === s.id ? 'animate-spin' : ''} />
-                                                    {t('submissions.rejudgeButton')}
+                                                    <span className="max-xl:hidden">{t('submissions.rejudgeButton')}</span>
                                                 </button>
                                                 <button
                                                     onClick={async () => {
@@ -468,12 +470,13 @@ export default function AdminSubmissionPage() {
                                                             rescoreMutation.mutate(s.id);
                                                         }
                                                     }}
+                                                    aria-label={t('submissions.rescoreButton')}
                                                     disabled={rescoreMutation.isPending && rescoreMutation.variables === s.id}
                                                     title={t('submissions.rescoreHint')}
-                                                    className="px-3 py-1.5 rounded-lg border hover:bg-muted transition-colors text-xs font-medium flex items-center gap-1 disabled:opacity-50"
+                                                    className="max-sm:min-h-10 max-sm:min-w-10 justify-center px-2 xl:px-3 py-1.5 rounded-lg border hover:bg-muted transition-colors text-xs font-medium flex items-center gap-1 disabled:opacity-50"
                                                 >
                                                     <Calculator size={14} />
-                                                    {t('submissions.rescoreButton')}
+                                                    <span className="max-xl:hidden">{t('submissions.rescoreButton')}</span>
                                                 </button>
                                                 {(s.status === 'QU' || s.status === 'P' || s.status === 'G') && (
                                                     <button
@@ -482,20 +485,24 @@ export default function AdminSubmissionPage() {
                                                                 abortMutation.mutate(s.id);
                                                             }
                                                         }}
+                                                        aria-label={t('submissions.abortButton')}
+                                                        title={t('submissions.abortButton')}
                                                         disabled={abortMutation.isPending}
-                                                        className="px-3 py-1.5 rounded-lg bg-destructive/10 text-destructive hover:bg-destructive/20 transition-colors text-xs font-medium flex items-center gap-1"
+                                                        className="max-sm:min-h-10 max-sm:min-w-10 justify-center px-2 xl:px-3 py-1.5 rounded-lg bg-destructive/10 text-destructive hover:bg-destructive/20 transition-colors text-xs font-medium flex items-center gap-1"
                                                     >
                                                         <StopCircle size={14} className={abortMutation.isPending ? 'animate-spin' : ''} />
-                                                        {t('submissions.abortButton')}
+                                                        <span className="max-xl:hidden">{t('submissions.abortButton')}</span>
                                                     </button>
                                                 )}
                                                 <button
                                                     onClick={() => setDeleteTarget(s.id)}
+                                                    aria-label={t('submissions.deleteButton')}
+                                                    title={t('submissions.deleteButton')}
                                                     disabled={deleteMutation.isPending || STATUS_CODES.includes(s.status)}
-                                                    className="px-3 py-1.5 rounded-lg bg-destructive/10 text-destructive hover:bg-destructive/20 transition-colors text-xs font-medium flex items-center gap-1"
+                                                    className="max-sm:min-h-10 max-sm:min-w-10 justify-center px-2 xl:px-3 py-1.5 rounded-lg bg-destructive/10 text-destructive hover:bg-destructive/20 transition-colors text-xs font-medium flex items-center gap-1"
                                                 >
                                                     <Trash2 size={14} />
-                                                    {t('submissions.deleteButton')}
+                                                    <span className="max-xl:hidden">{t('submissions.deleteButton')}</span>
                                                 </button>
                                             </div>
                                         </td>

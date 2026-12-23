@@ -131,10 +131,10 @@ export default function ContestsPageContent({ initialTag = '' }: { initialTag?: 
                         <table className="block md:table w-full text-left border-collapse text-sm">
                             <thead className="hidden md:table-header-group bg-muted/50 border-b text-xs font-medium text-muted-foreground">
                                 <tr>
-                                    <th className="px-6 py-3">{t('title')}</th>
-                                    <th className="px-6 py-3">{t('duration')}</th>
-                                    <th className="px-6 py-3 text-center">{t('users')}</th>
-                                    <th className="px-6 py-3 text-right"></th>
+                                    <th className="px-3 xl:px-6 py-3">{t('title')}</th>
+                                    <th className="px-3 xl:px-6 py-3">{t('duration')}</th>
+                                    <th className="px-3 xl:px-6 py-3 text-center">{t('users')}</th>
+                                    <th className="px-3 xl:px-6 py-3 text-right"></th>
                                 </tr>
                             </thead>
                             <tbody className="block md:table-row-group divide-y">
@@ -153,7 +153,7 @@ export default function ContestsPageContent({ initialTag = '' }: { initialTag?: 
 
                                     return (
                                         <tr key={c.key} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-2 px-4 py-3 md:table-row md:p-0 hover:bg-muted/30 transition-colors group">
-                                            <td className="col-span-2 block md:table-cell md:px-6 md:py-4">
+                                            <td className="col-span-2 block md:table-cell md:px-3 md:py-2.5 xl:px-6 xl:py-4">
                                                 <div className="flex flex-col gap-1">
                                                     <Link href={`/contest/${c.key}`} className="font-medium text-[15px] md:text-base hover:text-primary transition-colors">
                                                         {c.name}
@@ -176,7 +176,7 @@ export default function ContestsPageContent({ initialTag = '' }: { initialTag?: 
                                                     </div>
                                                 </div>
                                             </td>
-                                            <td className="block md:table-cell md:px-6 md:py-4">
+                                            <td className="block md:table-cell md:px-3 md:py-2.5 xl:px-6 xl:py-4">
                                                 <div className="flex flex-wrap items-baseline gap-x-2 md:flex-col md:items-start">
                                                     <span className="font-medium whitespace-nowrap">
                                                         {formatDuration(c.start_time, c.end_time)}
@@ -192,7 +192,7 @@ export default function ContestsPageContent({ initialTag = '' }: { initialTag?: 
                                                     )}
                                                 </div>
                                             </td>
-                                            <td className="block md:table-cell md:px-6 md:py-4 text-right md:text-center text-muted-foreground font-medium">
+                                            <td className="block md:table-cell md:px-3 md:py-2.5 xl:px-6 xl:py-4 text-right md:text-center text-muted-foreground font-medium">
                                                 <div className="flex items-center justify-end md:justify-center gap-1">
                                                     <Users size={14} /> {c.user_count}
                                                 </div>
@@ -200,12 +200,12 @@ export default function ContestsPageContent({ initialTag = '' }: { initialTag?: 
                                                     <div className="text-xs mt-0.5">{t('registeredCount', { count: c.registered_count })}</div>
                                                 )}
                                             </td>
-                                            <td className="col-span-2 block md:table-cell md:px-6 md:py-4 md:text-right max-md:has-[>div:empty]:hidden">
+                                            <td className="col-span-2 block md:table-cell md:px-3 md:py-2.5 xl:px-6 xl:py-4 md:text-right max-md:has-[>div:empty]:hidden">
                                                 <div className="flex flex-wrap md:flex-nowrap md:justify-end gap-2">
                                                     {!c.is_joined && isRunning && (
                                                         <button
                                                             onClick={() => requireAuth(() => joinMutation.mutate(c.key), tAuth('loginToJoinContest'))}
-                                                            className="bg-success hover:bg-success/90 text-success-foreground px-4 py-1.5 min-h-10 sm:min-h-0 rounded-lg text-xs font-medium transition-all flex items-center gap-1 shadow-sm"
+                                                            className="bg-success hover:bg-success/90 text-success-foreground whitespace-nowrap px-4 py-1.5 min-h-10 sm:min-h-0 rounded-lg text-xs font-medium transition-all flex items-center gap-1 shadow-sm"
                                                         >
                                                             <Play size={14} fill="currentColor" /> {t('join')}
                                                         </button>
@@ -213,7 +213,7 @@ export default function ContestsPageContent({ initialTag = '' }: { initialTag?: 
                                                     {c.is_joined && isRunning && (
                                                         <Link
                                                             href={`/contest/${c.key}`}
-                                                            className="bg-primary hover:bg-primary/90 text-primary-foreground px-4 py-1.5 min-h-10 sm:min-h-0 rounded-lg text-xs font-medium transition-all flex items-center gap-1 shadow-sm "
+                                                            className="bg-primary hover:bg-primary/90 text-primary-foreground whitespace-nowrap px-4 py-1.5 min-h-10 sm:min-h-0 rounded-lg text-xs font-medium transition-all flex items-center gap-1 shadow-sm "
                                                         >
                                                             <Trophy size={14} /> {t('enter')}
                                                         </Link>
@@ -234,7 +234,7 @@ export default function ContestsPageContent({ initialTag = '' }: { initialTag?: 
                                                             <button
                                                                 onClick={() => requireAuth(() => joinMutation.mutate(c.key), tAuth('loginToJoinContest'))}
                                                                 disabled={joinMutation.isPending}
-                                                                className="text-primary hover:text-primary/80 px-2 py-1 min-h-10 sm:min-h-0 max-sm:flex max-sm:items-center max-sm:justify-center text-xs font-medium transition-colors border rounded-md disabled:opacity-50"
+                                                                className="text-primary hover:text-primary/80 whitespace-nowrap px-2 py-1 min-h-10 sm:min-h-0 max-sm:flex max-sm:items-center max-sm:justify-center text-xs font-medium transition-colors border rounded-md disabled:opacity-50"
                                                             >
                                                                 {t('virtualJoin')}
                                                             </button>

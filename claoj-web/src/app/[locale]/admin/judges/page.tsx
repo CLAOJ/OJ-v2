@@ -133,7 +133,7 @@ export default function AdminJudgesPage() {
                     <p className="text-muted-foreground mt-1">{t('judges.subtitle')}</p>
                 </div>
 
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                     <Button onClick={() => setShowCreate(true)}>
                         <Plus size={18} /> {t('judges.addButton')}
                     </Button>
@@ -143,7 +143,7 @@ export default function AdminJudgesPage() {
                     >
                         <RefreshCw size={18} className={isLoading ? 'animate-spin' : ''} /> {t('judges.refreshButton')}
                     </button>
-                    <div className="relative">
+                    <div className="relative max-sm:w-full">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
                         <input
                             type="text"
@@ -218,9 +218,9 @@ export default function AdminJudgesPage() {
                         </div>
                     ) : (
                         filteredJudges.map((judge) => (
-                            <div key={judge.id} className="bg-card rounded-md p-6 border">
-                                <div className="flex items-start justify-between gap-4">
-                                    <div className="flex items-start gap-4 flex-1">
+                            <div key={judge.id} className="bg-card rounded-md p-4 sm:p-6 border">
+                                <div className="flex flex-wrap items-start justify-between gap-4">
+                                    <div className="flex items-start gap-4 min-w-0 flex-1 max-sm:basis-full">
                                         <div className={`w-14 h-14 rounded-xl flex items-center justify-center shrink-0 ${
                                             judge.online ? 'bg-success/10 text-success' : 'bg-muted/50 text-muted-foreground'
                                         }`}>
