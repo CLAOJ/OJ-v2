@@ -13,7 +13,10 @@ inherited its MariaDB database, so tables keep their Django names (`auth_*`,
 | `claoj/` | HTTP API (`:8081`) | Go 1.25, Gin, GORM, asynq |
 | `claoj-web/` | Web app (`:3000`) | Next.js 16 App Router, React 19, Tailwind 4, next-intl |
 | `claoj-judge/` | Judge agent | Go agent driving a private **tiervnoj** (DMOJ/VNOJ) child process |
-| `claoj-mcp/` | MCP server for problem setters (stdio, released as binaries) | Go 1.25, MCP Go SDK |
+
+The MCP server for problem setters has its own repository:
+[CLAOJ/claoj-mcp](https://github.com/CLAOJ/claoj-mcp). It carries a copy of
+`docs/openapi/openapi.yaml`; copy the file there when the API changes.
 
 ## Architecture
 
@@ -62,7 +65,6 @@ claoj/                Go API (module github.com/CLAOJ/claoj)
   integration/        live-schema parity test (needs a database)
 claoj-web/            Next.js web app (locale-prefixed /vi, /en)
 claoj-judge/          pull-based judge agent wrapping tiervnoj
-claoj-mcp/            MCP server for setters (module github.com/CLAOJ/OJ-v2/claoj-mcp)
 scripts/              v2_runtime_tables.sql, v2 nginx conf, ops scripts
 docs/                 development, deployment, schema, follow-ups
 .github/workflows/    CI: vet/test per component, GHCR images on main
