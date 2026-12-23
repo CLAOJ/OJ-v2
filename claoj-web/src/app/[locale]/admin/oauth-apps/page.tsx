@@ -175,7 +175,7 @@ export default function OAuthAppsAdminPage() {
 
             <Dialog open={form !== null} onOpenChange={(open) => { if (!open) setForm(null); }}>
                 <DialogContent className="max-w-xl">
-                    <DialogHeader>
+                    <DialogHeader className="block space-y-1">
                         <DialogTitle>{t(editing ? 'oauthApps.editTitle' : 'oauthApps.createTitle')}</DialogTitle>
                         <DialogDescription>{t('oauthApps.formDesc')}</DialogDescription>
                     </DialogHeader>
@@ -217,7 +217,7 @@ export default function OAuthAppsAdminPage() {
 
             <Dialog open={created !== null} onOpenChange={(open) => { if (!open) setCreated(null); }}>
                 <DialogContent className="max-w-xl">
-                    <DialogHeader>
+                    <DialogHeader className="block space-y-1">
                         <DialogTitle>{t('oauthApps.secretTitle')}</DialogTitle>
                         <DialogDescription>{t('oauthApps.secretDesc')}</DialogDescription>
                     </DialogHeader>
