@@ -169,7 +169,8 @@ export default function SubmissionListPage() {
     });
 
     const { data: languages } = useQuery({
-        queryKey: ['languages'],
+        // Not ['languages']: the problem forms keep the whole response there, this is its list.
+        queryKey: ['languages-public'],
         queryFn: async () => {
             const res = await api.get<APIResponse<LanguageOption[]>>('/languages');
             return res.data.data;

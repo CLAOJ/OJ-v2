@@ -11,6 +11,7 @@ import { formatLimitSeconds, formatMemoryLimit } from '@/lib/utils';
 import { Link, useRouter } from '@/navigation';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
+import { ErrorState } from '@/components/ui/ErrorState';
 import { Input } from '@/components/ui/Input';
 import { Label } from '@/components/ui/Label';
 import { Select } from '@/components/ui/Select';
@@ -18,6 +19,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { TagSelect } from '@/components/ui/TagSelect';
 
 const MAX_PACKAGE = 512 << 20; // the server's limit for the unpacked package
+const CODE_RULE = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,31}$/;
 const CODE_REFUSALS = ['bad_code', 'code_taken', 'files_exist'];
 
 type Failure = { response?: { status?: number; data?: Partial<PolygonMessage> } };
@@ -42,7 +44,7 @@ export default function ImportPolygonPage() {
         queryKey: ['problem-groups'],
         queryFn: async () => (await api.get('/problem-groups')).data,
     });
-    const { data: languages } = useQuery<{ data: { id: number; name: string }[] }>({
+    const { data: languages, isError: languagesFailed, refetch: loadLanguages } = useQuery<{ data: { id: number; name: string }[] }>({
         queryKey: ['languages'],
         queryFn: async () => (await api.get('/languages')).data,
     });
@@ -72,13 +74,18 @@ export default function ImportPolygonPage() {
             group_id: form.groupId ? Number(form.groupId) : undefined,
             allowed_lang_ids: form.languageIds,
         }),
+        // Here and not in mutate(): a failed Create may have made the problem, and so may one the user walked away from.
+        onSettled: () => { queryClient.invalidateQueries({ queryKey: ['admin-problems'] }); },
     });
 
     const start = (source: File | PolygonUpload) => {
         create.reset();
         load.mutate(source, {
             onSuccess: (pkg) => setForm(f => ({
-                ...f, code: pkg.short_name.replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 32), name: pkg.name, points: '',
+                ...f,
+                code: pkg.short_name.replace(/[^A-Za-z0-9_.-]/g, '_').replace(/^[^A-Za-z0-9]+/, '').slice(0, 32),
+                name: pkg.name,
+                points: '',
             })),
         });
     };
@@ -93,7 +100,6 @@ export default function ImportPolygonPage() {
         if (!uploaded) return;
         create.mutate(uploaded, {
             onSuccess: ({ data }) => {
-                queryClient.invalidateQueries({ queryKey: ['admin-problems'] });
                 toast.success(t('created'));
                 router.push(`/admin/problems/${data.problem.code}/edit`);
             },
@@ -122,7 +128,8 @@ export default function ImportPolygonPage() {
     const canReadAgain = uploaded && load.error
         && (isFault(load.error) || (load.error as Failure).response?.data?.code === 'busy');
 
-    const ready = !!form.code && !!form.name.trim() && Number(form.points) > 0 && form.languageIds.length > 0;
+    const codeFits = CODE_RULE.test(form.code);
+    const ready = codeFits && !!form.name.trim() && Number(form.points) > 0 && form.languageIds.length > 0;
     const phase = progress < 100 && !uploaded ? t('uploading') : t('reading');
     const languageIds = languages?.data.map(l => l.id) ?? [];
     const allLanguages = languageIds.length > 0 && languageIds.every(id => form.languageIds.includes(id));
@@ -179,7 +186,7 @@ export default function ImportPolygonPage() {
                 )}
                 {load.isError && (
                     <p id="polygon-package-error" role="alert" className="text-sm text-destructive break-words">
-                        {errorText(load.error, t('readFailed'))}
+                        {errorText(load.error, uploaded ? t('readFailed') : t('uploadFailed'))}
                     </p>
                 )}
                 {canReadAgain && (
@@ -248,7 +255,7 @@ export default function ImportPolygonPage() {
                                     maxLength={32}
                                     value={form.code}
                                     onChange={(e) => edit({ code: e.target.value })}
-                                    aria-invalid={!!codeError}
+                                    aria-invalid={!codeFits || !!codeError}
                                     aria-describedby={codeError ? 'polygon-code-hint polygon-code-error' : 'polygon-code-hint'}
                                 />
                                 <p id="polygon-code-hint" className="text-xs text-muted-foreground">{t('codeHint')}</p>
@@ -303,6 +310,7 @@ export default function ImportPolygonPage() {
                                     removeLabel={(name) => t('removeLanguage', { name })}
                                     errorId={languageError ? 'polygon-languages-error' : undefined}
                                 />
+                                {languagesFailed && <ErrorState message={t('languagesFailed')} onRetry={() => loadLanguages()} />}
                                 {languageError && (
                                     <p id="polygon-languages-error" role="alert" className="text-sm text-destructive">{languageError}</p>
                                 )}

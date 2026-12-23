@@ -8,6 +8,7 @@ import en from '@/i18n/en.json';
 import vi from '@/i18n/vi.json';
 import ImportPolygonPage from '../../app/[locale]/admin/problems/import/page';
 import AdminProblemPage from '../../app/[locale]/admin/problems/page';
+import SubmissionListPage from '../../app/[locale]/submissions/page';
 import AdminShell from '../../app/[locale]/admin/AdminShell';
 
 const mockPush = jest.fn();
@@ -43,6 +44,10 @@ jest.mock('@/components/providers/AuthProvider', () => ({ useAuth: () => ({ user
 jest.mock('sonner', () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
 jest.mock('@/lib/api', () => ({ __esModule: true, default: { get: jest.fn(), post: jest.fn(), delete: jest.fn() } }));
 
+jest.mock('@/components/providers/ConfirmProvider', () => ({ useConfirm: () => jest.fn() }));
+jest.mock('@/contexts/WebSocketContext', () => ({ useEventChannel: jest.fn() }));
+jest.mock('@/components/submissions/ResultChart', () => ({ __esModule: true, default: () => null }));
+
 const BASE = '/admin/problems/import-polygon';
 const UPLOAD = { upload_id: '0123456789abcdef0123456789abcdef', chunks: 1 };
 const get = api.get as jest.Mock;
@@ -66,8 +71,9 @@ const refuse = (status: number, data?: unknown): Answer => () => Promise.reject(
 const busy = refuse(503, { error: 'x', code: 'busy', args: {} });
 const calls = (path: string) => post.mock.calls.filter(([url]) => url === BASE + path);
 
-const show = (page: React.ReactElement) => render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{page}</QueryClientProvider>
+const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+const show = (page: React.ReactElement, client = newClient()) => render(
+    <QueryClientProvider client={client}>{page}</QueryClientProvider>
 );
 const fileField = () => screen.getByLabelText(texts.fileLabel);
 const choose = (name = 'domino.zip') => fireEvent.change(fileField(), {
@@ -80,10 +86,11 @@ const fill = async () => {
     await screen.findByRole('option', { name: 'C++17' });
     fireEvent.change(screen.getByLabelText(texts.languages), { target: { value: '7' } });
 };
-const openPreview = async () => {
-    show(<ImportPolygonPage />);
+const openPreview = async (client?: QueryClient) => {
+    const view = show(<ImportPolygonPage />, client);
     choose();
     await screen.findByLabelText(texts.code);
+    return view;
 };
 
 beforeAll(() => {
@@ -231,7 +238,7 @@ describe('the import page', () => {
         answers.chunk = refuse(500, { error: 'disk full' });
         show(<ImportPolygonPage />);
         choose();
-        expect(await screen.findByRole('alert')).toHaveTextContent(texts.readFailed);
+        expect(await screen.findByRole('alert')).toHaveTextContent(texts.uploadFailed);
         expect(screen.queryByRole('button', { name: en.Admin.common.retry })).not.toBeInTheDocument();
     });
 
@@ -287,6 +294,75 @@ describe('the import page', () => {
         const text = await screen.findByText(texts.maybeCreated);
         expect(text.closest('[role="alert"]')).toContainElement(screen.getByRole('link', { name: texts.checkList }));
         expect(createButton()).toBeEnabled();
+    });
+});
+
+describe('the caches shared with other pages', () => {
+    it('opens after the submissions page, and the submissions page after it', async () => {
+        const client = newClient();
+        const submissions = show(<SubmissionListPage />, client);
+        await screen.findByRole('option', { name: /C\+\+17|CPP17/ });
+        submissions.unmount();
+        const page = await openPreview(client);
+        expect(await screen.findByRole('option', { name: 'C++17' })).toBeInTheDocument();
+        page.unmount();
+        show(<SubmissionListPage />, client);
+        expect(await screen.findByRole('option', { name: /C\+\+17|CPP17/ })).toBeInTheDocument();
+    });
+
+    it('refreshes the problem list after a Create that timed out', async () => {
+        const client = newClient();
+        client.setQueryData(['admin-problems', 1], {});
+        await openPreview(client);
+        await fill();
+        answers.create = refuse(524, '<html>');
+        fireEvent.click(createButton());
+        await screen.findByText(texts.maybeCreated);
+        expect(client.getQueryState(['admin-problems', 1])?.isInvalidated).toBe(true);
+    });
+
+    it('refreshes the problem list when the page was left during Create', async () => {
+        const client = newClient();
+        client.setQueryData(['admin-problems', 1], {});
+        const view = await openPreview(client);
+        await fill();
+        let finish!: (value: unknown) => void;
+        answers.create = () => new Promise(resolve => { finish = resolve; });
+        fireEvent.click(createButton());
+        await waitFor(() => expect(calls('')).toHaveLength(1));
+        view.unmount();
+        await act(async () => finish({ data: { success: true, problem: { code: 'x' } } }));
+        expect(client.getQueryState(['admin-problems', 1])?.isInvalidated).toBe(true);
+        expect(mockPush).not.toHaveBeenCalled();
+    });
+});
+
+describe('the checks before Create', () => {
+    it.each(['', 'has space', '_lead', 'đề', 'a/b'])('refuses the code "%s"', async (code) => {
+        await openPreview();
+        await fill();
+        expect(createButton()).toBeEnabled();
+        fireEvent.change(codeField(), { target: { value: code } });
+        expect(createButton()).toBeDisabled();
+        fireEvent.change(codeField(), { target: { value: '1a_-.' } });
+        expect(createButton()).toBeEnabled();
+    });
+
+    it('suggests a code that starts with a letter or digit', async () => {
+        answers.preview = async () => ({ data: { ...preview, short_name: '-đồ thị-1' } });
+        await openPreview();
+        expect(codeField()).toHaveValue('th_-1');
+    });
+
+    it('says when the languages cannot be loaded, and loads them again', async () => {
+        const answer = get.getMockImplementation()!;
+        get.mockImplementation((url: string) => url === '/languages' ? Promise.reject(new Error('down')) : answer(url));
+        await openPreview();
+        expect(await screen.findByText(texts.languagesFailed)).toBeInTheDocument();
+        get.mockImplementation(answer);
+        fireEvent.click(screen.getByRole('button', { name: en.Common.retry }));
+        expect(await screen.findByRole('option', { name: 'C++17' })).toBeInTheDocument();
+        expect(screen.queryByText(texts.languagesFailed)).not.toBeInTheDocument();
     });
 });
 
