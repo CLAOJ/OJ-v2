@@ -297,6 +297,14 @@ v2 is additive, so rollback is low-risk:
   `claoj-mcp`, which are not browsers, POST to `/api/oauth/token` and
   `/api/oauth/revoke` and GET `/api/oauth/userinfo`, `/api/oauth/keys` and
   `/api/oauth/.well-known/openid-configuration`.
+- **Import from Polygon** (admin Problems page) needs no setting. A zip is sent in
+  slices of at most 8 MiB, 1 GiB in all; unpacked it may hold 512 MiB and 20,000
+  files and folders, with 10,000 tests and a `problem.xml` of 2 MiB. Two packages
+  are read at a time; a third gets a 503 and can be sent again. Slices wait in
+  `data/uploads/polygon~<user>_<id>`, and those left for a day are deleted at the
+  next upload. Reading and creating are one request each, so they must end before
+  the proxy's read timeout: about 300 MB of tests took 2.4 s to read and 12 s to
+  create on a desktop computer.
 - **Clock/timezone:** the DB uses `USE_TZ`; the DSN pins `loc=UTC`. Keep the Go
   host clock in sync (NTP) — contest timing and rating windows depend on it.
 - **Monitoring:** v2 exposes Prometheus metrics at `/metrics` and a health probe
