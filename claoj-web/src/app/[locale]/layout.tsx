@@ -25,6 +25,8 @@ import { Toaster } from 'sonner';
 import { cookies } from 'next/headers';
 import api from '@/lib/api';
 import type { NavigationItem } from '@/lib/navbar';
+import { SeasonalEffects } from '@/components/providers/SeasonalEffects';
+import { SEASON_NAV_COLOR, toSeason, type Season } from '@/lib/season';
 
 // Navbar rows are public, site-wide and rarely edited (the API itself says
 // max-age=60), so each worker refetches at most once a minute. Rendering them on
@@ -38,6 +40,20 @@ async function getNavigation(): Promise<NavigationItem[] | null> {
     return navCache.data;
   } catch {
     return navCache?.data ?? null; // stale beats the fallback; null = fallback
+  }
+}
+
+// Same once-a-minute cache: an admin's theme change shows on the next page load
+// after it expires, and the HTML already carries it, so no default-colour flash.
+let seasonCache: { at: number; season: Season | null } | null = null;
+async function getSeason(): Promise<Season | null> {
+  if (seasonCache && Date.now() - seasonCache.at < 60_000) return seasonCache.season;
+  try {
+    const res = await api.get<{ theme: string }>('/site-theme', { timeout: 2000 });
+    seasonCache = { at: Date.now(), season: toSeason(res.data?.theme) };
+    return seasonCache.season;
+  } catch {
+    return seasonCache?.season ?? null;
   }
 }
 
@@ -118,11 +134,15 @@ export const metadata: Metadata = {
   },
 };
 
-export const viewport: Viewport = {
-  themeColor: "#263238",
-  width: "device-width",
-  initialScale: 1,
-};
+// The browser bar on phones matches the navbar.
+export async function generateViewport(): Promise<Viewport> {
+  const season = await getSeason();
+  return {
+    themeColor: season ? SEASON_NAV_COLOR[season] : "#263238",
+    width: "device-width",
+    initialScale: 1,
+  };
+}
 
 export default async function RootLayout({
   children,
@@ -137,14 +157,14 @@ export default async function RootLayout({
   if (!hasLocale(routing.locales, locale)) notFound();
   const messages = await messagesFor(locale);
   const tCommon = await getTranslations({ locale, namespace: 'Common' });
-  const navigation = await getNavigation();
+  const [navigation, season] = await Promise.all([getNavigation(), getSeason()]);
   // Without a session cookie the visitor is certainly logged out, so the navbar
   // can show Log in / Sign up in the HTML instead of after the /user/me probe.
   const cookieStore = await cookies();
   const hasSession = cookieStore.has('access_token') || cookieStore.has('refresh_token');
 
   return (
-    <html lang={locale} suppressHydrationWarning>
+    <html lang={locale} data-season={season ?? undefined} suppressHydrationWarning>
       <head>
         <JsonLd data={generateWebSiteJsonLd()} />
         <JsonLd data={generateOrganizationJsonLd()} />
@@ -165,7 +185,8 @@ export default async function RootLayout({
                     {tCommon('skipToContent')}
                   </a>
                   <NameStyles />
-                  <Navbar initialNavigation={navigation} hasSession={hasSession} />
+                  <Navbar initialNavigation={navigation} hasSession={hasSession} season={season} />
+                  {season && <SeasonalEffects season={season} />}
                   <ImpersonationBanner />
                   <RestrictionBanner />
                   <main id="main-content" tabIndex={-1} className="flex-grow container mx-auto px-4 py-5 lg:py-8 focus:outline-none">

@@ -15,6 +15,7 @@ import MobileMenu from '@/components/navbar/MobileMenu';
 import { rememberLoginRedirect } from '@/lib/loginRedirect';
 import { buildNavLinks, type NavigationItem } from '@/lib/navbar';
 import api from '@/lib/api';
+import type { Season } from '@/lib/season';
 import { hasPerm } from '@/lib/permissions';
 
 // The nav row mirrors v1's DB rows only: v2-only pages (Ratings) and the
@@ -23,11 +24,14 @@ import { hasPerm } from '@/lib/permissions';
 export default function Navbar({
     initialNavigation = null,
     hasSession = true,
+    season = null,
 }: {
     /** Server-fetched rows (layout.tsx); null = fetch them here instead. */
     initialNavigation?: NavigationItem[] | null;
     /** False when the request carried no session cookie: certainly logged out. */
     hasSession?: boolean;
+    /** Active holiday theme: decorates the logo. */
+    season?: Season | null;
 }) {
     const { user, loading, logout } = useAuth();
     const t = useTranslations('Navbar');
@@ -70,7 +74,7 @@ export default function Navbar({
                         <div className="flex items-center gap-3 2xl:gap-6">
                             {/* Logo */}
                             <Link prefetch={false} href="/" className="flex shrink-0 items-center gap-2 hover:opacity-80 transition-opacity">
-                                <Logo />
+                                <Logo season={season} />
                             </Link>
 
                             {/* Desktop Nav */}

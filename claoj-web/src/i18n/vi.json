@@ -3064,7 +3064,7 @@
     },
     "miscConfigs": {
       "title": "Cấu hình khác",
-      "subtitle": "Quản lý các cặp khóa-giá trị cấu hình toàn hệ thống",
+      "subtitle": "Quản lý các cặp khóa-giá trị cấu hình toàn hệ thống. Giao diện lễ: khóa site_theme, giá trị noel, tet hoặc default.",
       "addButton": "Thêm cấu hình",
       "searchPlaceholder": "Tìm kiếm cấu hình theo khóa...",
       "colKey": "Khóa",

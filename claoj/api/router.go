@@ -540,6 +540,7 @@ func NewRouter() *gin.Engine {
 		// Blogs
 		apiv2.GET("/blogs", v2.BlogList)
 		apiv2.GET("/name-styles", v2.NameStyles)
+		apiv2.GET("/site-theme", v2.SiteTheme)
 		apiv2.GET("/blog/:id", v2.BlogDetail)
 		apiv2.GET("/blogs/feed/rss", v2.BlogFeedRSS)
 		apiv2.GET("/blogs/feed/atom", v2.BlogFeedAtom)
