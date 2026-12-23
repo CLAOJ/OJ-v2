@@ -123,7 +123,8 @@ func TestRunCpp(t *testing.T) {
 
 	out, err := r.Run(context.Background(), first, nil, nil)
 	require.NoError(t, err)
-	require.Equal(t, "hi\n", string(out))
+	text, _ := fixCRLF(out) // C++ on Windows writes \r\n; generate_tests cleans it
+	require.Equal(t, "hi\n", string(text))
 
 	// The same source is compiled once: the second build gives the same program.
 	second, err := r.Build(context.Background(), source)
