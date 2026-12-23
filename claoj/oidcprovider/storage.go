@@ -141,7 +141,7 @@ func (s *Storage) Approve(ctx context.Context, id string, userID uint) (*authReq
 		return nil, err
 	}
 	now := s.now()
-	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	err = inTx(s.db.WithContext(ctx), func(tx *gorm.DB) error {
 		grant := models.OAuthGrant{UserID: userID, ClientID: req.ClientID, Scopes: req.Scopes, CreatedAt: now, LastUsed: now}
 		if err := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&grant).Error; err != nil {
 			return err
@@ -256,7 +256,7 @@ func (s *Storage) SetUserinfoFromScopes(_ context.Context, info *oidc.UserInfo, 
 func (s *Storage) SetUserinfoFromToken(ctx context.Context, info *oidc.UserInfo, tokenID, _, _ string) error {
 	token, err := s.live(ctx, tokenID, false)
 	if err != nil {
-		return err
+		return serverError(err) // the app would see the database's own words
 	}
 	info.Subject = subjectOf(token.UserID)
 	if slices.Contains(token.Scopes, oidc.ScopeProfile) {

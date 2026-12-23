@@ -32,6 +32,7 @@ type fakeProvider struct {
 	refreshes int
 	revoked   []string
 	challenge string
+	dropped   int  // this many refreshes work, but their answer is lost
 	down      bool // the token address answers like a broken proxy
 	removed   bool // the user removed the app
 	apiCalls  int
@@ -98,6 +99,10 @@ func (p *fakeProvider) token(w http.ResponseWriter, r *http.Request) {
 		}
 	case "refresh_token":
 		p.refreshes++
+		if p.dropped > 0 {
+			p.dropped--
+			panic(http.ErrAbortHandler) // the real one takes the old token again for a minute
+		}
 		if p.removed || r.FormValue("refresh_token") != fmt.Sprintf("refresh-secret-%d", p.number) {
 			refuse("invalid_grant")
 			return
@@ -471,4 +476,29 @@ func TestCommands(t *testing.T) {
 	env["CLAOJ_TOKEN"] = testToken
 	assert.Equal(t, 1, run([]string{"login"}, envFrom(env), &out, browse))
 	assert.Contains(t, out.String(), "CLAOJ_TOKEN is set")
+}
+
+// CLAOJ takes a replaced refresh token again for a minute only, and the next tool
+// call can be much later, so the lost answer is asked for again at once.
+func TestLostRefreshAnswerIsAskedAgain(t *testing.T) {
+	p := newFakeProvider(t)
+	s := p.signIn(t, t.TempDir(), 0)
+	p.dropped = 1
+	token, err := s.Token(context.Background())
+	require.NoError(t, err)
+	require.Equal(t, "access-secret-2", token)
+	require.Equal(t, 2, p.refreshCount())
+}
+
+func TestLogoutOfAnUnreadableSignInSaysWhatIsLeft(t *testing.T) {
+	p := newFakeProvider(t)
+	s := p.signIn(t, t.TempDir(), time.Hour)
+	require.NoError(t, os.WriteFile(s.path, []byte("{broken"), 0o600))
+	require.ErrorContains(t, s.Logout(context.Background()), "Connected apps")
+	require.NoFileExists(t, s.path)
+	require.Empty(t, p.revoked)
+}
+
+func TestRenewalFitsInTheLock(t *testing.T) {
+	require.Less(t, 2*tokenTimeout, staleLock)
 }

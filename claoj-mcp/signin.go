@@ -128,7 +128,16 @@ func (s *savedSignIn) Token(ctx context.Context) (string, error) {
 		// CLAOJ replaces the refresh token as soon as it is used, so a caller that
 		// gives up must not stop the new one from being saved.
 		ctx := context.WithValue(context.WithoutCancel(ctx), oauth2.HTTPClient, s.http)
-		token, err := s.config("").TokenSource(ctx, &oauth2.Token{RefreshToken: saved.Refresh}).Token()
+		renew := func() (*oauth2.Token, error) {
+			return s.config("").TokenSource(ctx, &oauth2.Token{RefreshToken: saved.Refresh}).Token()
+		}
+		token, err := renew()
+		var answer *oauth2.RetrieveError
+		if err != nil && !(errors.As(err, &answer) && answer.ErrorCode != "") {
+			// The answer may be lost after CLAOJ replaced the token. It takes the old
+			// one again for a minute only, so ask now and not at the next call.
+			token, err = renew()
+		}
 		if err != nil {
 			return refreshError(err)
 		}
@@ -241,6 +250,9 @@ func (s *savedSignIn) Logout(ctx context.Context) error {
 	})
 	if err != nil {
 		return err
+	}
+	if saved.Refresh == "" {
+		return fmt.Errorf("the saved sign-in could not be read; it is deleted from this computer, but its access may still work: %s", removeTheApp)
 	}
 	resp, err := s.http.PostForm(s.address("/revoke"), url.Values{
 		"token": {saved.Refresh}, "token_type_hint": {"refresh_token"}, "client_id": {clientID},

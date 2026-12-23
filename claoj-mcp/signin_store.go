@@ -16,8 +16,8 @@ import (
 )
 
 const (
-	// tokenTimeout is shorter than staleLock, so a lock in use never looks stale.
-	tokenTimeout = 20 * time.Second
+	// Two tries fit in staleLock, so a lock in use never looks stale.
+	tokenTimeout = 12 * time.Second
 	staleLock    = 30 * time.Second
 	lockWait     = 30 * time.Second
 	lockPoll     = 50 * time.Millisecond

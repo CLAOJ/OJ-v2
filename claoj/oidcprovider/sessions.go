@@ -38,7 +38,12 @@ func (s endingStore) RevokeAllForUser(userID uint) error {
 	if p := active.Load(); p != nil {
 		marked = p.storage.redis.Set(context.Background(), endedKey(userID), time.Now().Unix(), endedMemory).Err()
 	}
-	return errors.Join(s.Store.RevokeAllForUser(userID), marked, DeleteGrants(s.db, "user_id = ?", userID))
+	err := errors.Join(s.Store.RevokeAllForUser(userID), marked, DeleteGrants(s.db, "user_id = ?", userID))
+	if err != nil {
+		// Password change and reset answer "done" all the same.
+		log.Printf("oauth: end the access of user %d: %v", userID, err)
+	}
+	return err
 }
 
 // endedAfter reports whether the user's sessions were ended after this one began.

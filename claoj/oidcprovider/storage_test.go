@@ -33,7 +33,11 @@ type fixture struct {
 
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
-	database := testDB(t)
+	return newFixtureOn(t, testDB(t))
+}
+
+func newFixtureOn(t *testing.T, database *gorm.DB) *fixture {
+	t.Helper()
 	mr := miniredis.RunT(t)
 	client := redis.NewClient(&redis.Options{Addr: mr.Addr()})
 	t.Cleanup(func() { client.Close() })

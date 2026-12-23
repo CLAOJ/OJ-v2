@@ -1,12 +1,15 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"io"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -648,4 +651,46 @@ func TestOAuthDeactivatedUserCannotSignInElsewhere(t *testing.T) {
 	// The session's own token still lives for some minutes.
 	status, _ = s.browser(http.MethodPost, "/api/oauth/requests/"+id, `{"allow":true}`)
 	require.Equal(t, http.StatusUnauthorized, status)
+}
+
+// The page tells the user to sign in again and allow the app, so the sign-in has
+// to survive the refusal.
+func TestOAuthAllowWorksAfterSigningInAgain(t *testing.T) {
+	s := newOAuthSite(t)
+	id := s.start("quiz", oauthQuizCB, "openid")
+	s.session = oldSession(t, s.user)
+	require.NoError(t, authHandlers.RefreshStore.RevokeAllForUser(s.user.ID))
+	status, _ := s.browser(http.MethodPost, "/api/oauth/requests/"+id, `{"allow":true}`)
+	require.Equal(t, http.StatusForbidden, status)
+
+	var err error
+	s.session, _, _, err = auth.GenerateTokens(s.user.ID, "alice", false, "", false)
+	require.NoError(t, err)
+	require.NotEmpty(t, s.allow(id).Get("code"))
+}
+
+func TestOAuthUserinfoSaysTheTokenEnded(t *testing.T) {
+	s := newOAuthSite(t)
+	access := s.mcpTokens()["access_token"].(string)
+	status, body := s.api(http.MethodGet, "/api/oauth/userinfo", "", access)
+	require.Equal(t, http.StatusOK, status, body)
+
+	require.NoError(t, authHandlers.RefreshStore.RevokeAllForUser(s.user.ID))
+	for _, token := range []string{access, "nonsense"} {
+		status, body = s.api(http.MethodGet, "/api/oauth/userinfo", "", token)
+		require.Equal(t, http.StatusUnauthorized, status)
+		require.JSONEq(t, `{"error":"invalid_token"}`, body)
+	}
+}
+
+// Password change and reset answer "done" even when app access could not be
+// ended, so the log has to say it.
+func TestOAuthFailureToEndAccessIsLogged(t *testing.T) {
+	s := newOAuthSite(t)
+	require.NoError(t, db.DB.Migrator().DropTable("oauth_grant"))
+	var out bytes.Buffer
+	log.SetOutput(&out)
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+	require.Error(t, authHandlers.RefreshStore.RevokeAllForUser(s.user.ID))
+	require.Contains(t, out.String(), "end the access of user")
 }

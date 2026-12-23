@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strings"
 
 	"github.com/CLAOJ/claoj/models"
 	"github.com/CLAOJ/claoj/ratelimit"
@@ -31,7 +32,20 @@ func Mount(api *gin.RouterGroup) {
 	group.GET("/authorize", library(&authorizeLimit))
 	group.POST("/token", library(&tokenLimit))
 	group.POST("/revoke", library(&tokenLimit))
-	group.GET("/userinfo", library(&tokenLimit))
+	group.GET("/userinfo", liveTokenOnly, library(&tokenLimit))
+}
+
+// liveTokenOnly answers 401 for a token that ended: the library says 403 with an
+// empty object, which an app cannot tell from "not allowed".
+func liveTokenOnly(c *gin.Context) {
+	if ready(c) == nil {
+		return
+	}
+	scheme, token, _ := strings.Cut(c.GetHeader("Authorization"), " ")
+	if _, _, ok := apiUser(c, token); !ok || !strings.EqualFold(scheme, "Bearer") {
+		c.Header("WWW-Authenticate", `Bearer error="invalid_token"`)
+		c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "invalid_token"})
+	}
 }
 
 // ready returns the provider, or answers 503.
@@ -83,6 +97,8 @@ func discovery(c *gin.Context) {
 	doc.ClaimsSupported = []string{"sub", "aud", "exp", "iat", "iss", "nonce", "preferred_username", "name", "email"}
 	c.JSON(http.StatusOK, doc)
 }
+
+const signInAgain = "sign in again, then allow the app"
 
 func requestGone(c *gin.Context, err error) {
 	if errors.Is(err, errRequestGone) || errors.Is(err, gorm.ErrRecordNotFound) {
@@ -172,20 +188,30 @@ func AnswerRequest(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"redirect_url": back.URL})
 		return
 	}
+	// Checked first, so the sign-in is still there after signing in again.
+	ended, err := p.storage.endedAfter(ctx, c.GetUint("user_id"), c.GetInt64("session_start"))
+	if err != nil {
+		requestGone(c, err)
+		return
+	}
+	if ended {
+		c.JSON(http.StatusForbidden, gin.H{"error": signInAgain})
+		return
+	}
 	req, err := p.storage.Approve(ctx, c.Param("id"), c.GetUint("user_id"))
 	if err != nil {
 		requestGone(c, err)
 		return
 	}
-	// Checked after the grant exists, so ending all sessions at this moment
-	// either removes the grant or is seen here.
-	ended, err := p.storage.endedAfter(ctx, req.UserID, c.GetInt64("session_start"))
+	// Checked again now that the grant exists, so ending all sessions at this
+	// moment either removes the grant or is seen here.
+	ended, err = p.storage.endedAfter(ctx, req.UserID, c.GetInt64("session_start"))
 	if ended || err != nil {
 		if deleted := DeleteGrants(p.storage.db, "id = ?", req.GrantID); deleted != nil || err != nil {
 			requestGone(c, errors.Join(err, deleted))
 			return
 		}
-		c.JSON(http.StatusForbidden, gin.H{"error": "sign in again, then allow the app"})
+		c.JSON(http.StatusForbidden, gin.H{"error": signInAgain})
 		return
 	}
 	back, err := op.BuildAuthResponseCallbackURL(withApproved(ctx, req), req, p.Provider)
