@@ -30445,6 +30445,10 @@ components:
         judged_on:
           type: string
           description: Name of the judge that graded it. Empty unless the caller may edit the problem.
+        contest_key:
+          type: string
+          nullable: true
+          description: Contest the submission was made in; null outside a contest or when the caller may not open it.
         event_channel:
           type: string
           description: Unguessable HMAC-derived websocket channel carrying live grading events for this submission.
