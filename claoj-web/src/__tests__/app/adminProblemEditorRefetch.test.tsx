@@ -141,5 +141,7 @@ describe('the statement in the problem editor', () => {
 
         const statement = await screen.findByRole('textbox', { name: /^descriptionLabel/ });
         expect((statement as HTMLTextAreaElement).required).toBe(required);
+        // The API stores a file name here, which a type="url" field would refuse to send.
+        expect(screen.getByLabelText('problemForm.pdfUrlLabel')).toBeValid();
     });
 });
