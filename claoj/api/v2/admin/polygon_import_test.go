@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"math"
@@ -655,4 +656,215 @@ func (s *stepContext) Err() error {
 	err := s.before(s.step)
 	s.step++
 	return err
+}
+
+// --- the endpoints ---
+
+const polygonUpload = "0123456789abcdef0123456789abcdef"
+
+// polygonRouter signs in the user the X-User header names.
+func polygonRouter() *gin.Engine {
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	r.Use(func(c *gin.Context) {
+		id, _ := strconv.Atoi(c.GetHeader("X-User"))
+		c.Set("user_id", uint(id))
+	})
+	r.POST("/chunk", AdminPolygonChunk)
+	r.POST("/preview", AdminPolygonPreview)
+	r.POST("/import", AdminPolygonImport)
+	return r
+}
+
+func polygonPost(r http.Handler, user, url, contentType string, body io.Reader) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(http.MethodPost, url, body)
+	req.Header.Set("Content-Type", contentType)
+	req.Header.Set("X-User", user)
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	return w
+}
+
+// uploadPackage sends the package as user 1, in three slices.
+func uploadPackage(t *testing.T, r http.Handler, files map[string]string) {
+	t.Helper()
+	var packed bytes.Buffer
+	zw := zip.NewWriter(&packed)
+	for name, content := range files {
+		w, err := zw.Create(name)
+		require.NoError(t, err)
+		_, err = w.Write([]byte(content))
+		require.NoError(t, err)
+	}
+	require.NoError(t, zw.Close())
+	z := packed.Bytes()
+	for i := range 3 {
+		var body bytes.Buffer
+		mw := multipart.NewWriter(&body)
+		require.NoError(t, mw.WriteField("upload_id", polygonUpload))
+		require.NoError(t, mw.WriteField("index", strconv.Itoa(i)))
+		part, err := mw.CreateFormFile("chunk", "blob")
+		require.NoError(t, err)
+		_, err = part.Write(z[i*len(z)/3 : (i+1)*len(z)/3])
+		require.NoError(t, err)
+		require.NoError(t, mw.Close())
+		w := polygonPost(r, "1", "/chunk", mw.FormDataContentType(), &body)
+		require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+		require.JSONEq(t, `{"received":`+strconv.Itoa(i)+`}`, w.Body.String())
+	}
+}
+
+// uploads is what the upload folder holds.
+func uploads(t *testing.T) []string {
+	t.Helper()
+	entries, err := os.ReadDir(chunkRoot())
+	require.NoError(t, err)
+	names := []string{}
+	for _, e := range entries {
+		names = append(names, e.Name())
+	}
+	return names
+}
+
+func requireRefused(t *testing.T, w *httptest.ResponseRecorder, status int, code string) {
+	t.Helper()
+	require.Equal(t, status, w.Code, w.Body.String())
+	var body map[string]any
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+	require.Equal(t, code, body["code"], w.Body.String())
+	require.NotEmpty(t, body["error"])
+	require.IsType(t, map[string]any{}, body["args"], "args is never null")
+}
+
+func TestPolygonEndpoints(t *testing.T) {
+	root, groupID, authorID := setupPolygonTest(t)
+	// The user id and the profile id differ, so one cannot pass for the other.
+	require.NoError(t, db.DB.Model(&models.Profile{}).Where("id = ?", authorID).Update("user_id", 7).Error)
+	require.NoError(t, db.DB.Create(&models.Profile{UserID: 1, Timezone: "UTC", LanguageID: 1, UserScript: "auto"}).Error)
+	const slices = "polygon~1_" + polygonUpload
+
+	r := polygonRouter()
+	send := func(user, url, body string) *httptest.ResponseRecorder {
+		return polygonPost(r, user, url, "application/json", strings.NewReader(body))
+	}
+	upload := `"upload_id":"` + polygonUpload + `","chunks":3`
+	create := func(code, name, langs string) string {
+		return `{` + upload + `,"code":"` + code + `","name":"` + name + `","points":1.5,"group_id":` +
+			strconv.Itoa(int(groupID)) + `,"allowed_lang_ids":` + langs + `}`
+	}
+
+	requireRefused(t, send("1", "/preview", `{`+upload+`}`), http.StatusBadRequest, "upload_missing")
+
+	uploadPackage(t, r, packageFiles(
+		`<test group="0"/><test group="1" points="30"/><test group="2" points="70"/>`,
+		`<group name="0" points-policy="complete-group"/><group name="1" points-policy="complete-group"/>`+
+			`<group name="2" points-policy="complete-group"><dependencies><dependency group="0"/><dependency group="1"/></dependencies></group>`,
+		testlibChecker, nil))
+
+	w := send("1", "/preview", `{`+upload+`}`)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	require.JSONEq(t, `{
+		"short_name": "domino", "name": "Domino tiling", "time_limit": 1.5, "memory_limit": 262144, "tests": 3,
+		"subtasks": [{"points": 30, "tests": 1, "needs": []}, {"points": 70, "tests": 1, "needs": [1]}],
+		"checker": "testlib", "statement": {"kind": "pdf", "language": "english"},
+		"notes": [
+			{"code": "zero_points", "args": {"tests": "1"}, "text": "Test 1 is worth 0 points and left out"},
+			{"code": "needs_left_out", "args": {"group": "2", "needs": "0"},
+			 "text": "The group 2 needs the group 0, which is worth nothing or has no tests, so it is not waited for"}
+		]}`, w.Body.String())
+	requireNothing(t, root, "domino")
+	require.NoDirExists(t, filepath.Join("data", "problems"))
+	require.Equal(t, []string{slices}, uploads(t), "the slices stay, the unpacked package goes")
+
+	for name, body := range map[string]string{
+		"a slice too many": `{"upload_id":"` + polygonUpload + `","chunks":4}`,
+		"no slices":        `{"upload_id":"` + polygonUpload + `","chunks":0}`,
+		"too many slices":  `{"upload_id":"` + polygonUpload + `","chunks":129}`,
+		"a bad id":         `{"upload_id":"../x","chunks":3}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			requireRefused(t, send("1", "/preview", body), http.StatusBadRequest, "upload_missing")
+		})
+	}
+	requireRefused(t, send("2", "/preview", `{`+upload+`}`), http.StatusBadRequest, "upload_missing")
+	requireRefused(t, send("2", "/import", create("domino", "D", "[1]")), http.StatusBadRequest, "upload_missing")
+
+	requireRefused(t, send("1", "/import", create("domino", "D", "[]")), http.StatusBadRequest, "no_language")
+	requireRefused(t, send("1", "/import", create("domino", "D", "[4242]")), http.StatusBadRequest, "no_language")
+	requireRefused(t, send("1", "/import", create("a/b", "D", "[1]")), http.StatusBadRequest, "bad_code")
+	requireRefused(t, send("1", "/import", create("domino", "", "[1]")), http.StatusBadRequest, "bad_options")
+	requireRefused(t, send("1", "/import", strings.Replace(create("domino", "D", "[1]"), `"group_id":`, `"group_id":99`, 1)),
+		http.StatusBadRequest, "bad_options")
+	requireRefused(t, send("1", "/import", `{"chunks":"x"}`), http.StatusBadRequest, "bad_options")
+	require.NoError(t, os.MkdirAll(filepath.Join("data", "problems", "old"), 0o755))
+	requireRefused(t, send("1", "/import", create("old", "D", "[1]")), http.StatusConflict, "files_exist")
+
+	// A panic half way, and an error of the server itself.
+	fail := func(*gorm.DB) { panic("boom") }
+	require.NoError(t, db.DB.Callback().Create().Before("gorm:create").Register("fail_create", func(tx *gorm.DB) { fail(tx) }))
+	require.Panics(t, func() { send("1", "/import", create("domino", "D", "[1]")) })
+	fail = func(tx *gorm.DB) { tx.AddError(errors.New("secret detail")) }
+	w = send("1", "/import", create("domino", "D", "[1]"))
+	require.Equal(t, http.StatusInternalServerError, w.Code)
+	require.NotContains(t, w.Body.String(), "secret detail")
+	fail = func(*gorm.DB) {}
+	requireNothing(t, root, "domino")
+	require.Equal(t, []string{slices}, uploads(t), "a failed create keeps the slices")
+
+	w = send("1", "/import", create("domino", "Domino", "[1]"))
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	require.JSONEq(t, `{"success": true, "problem": {"code": "domino"}}`, w.Body.String())
+	made := loadProblem(t, "domino")
+	require.Equal(t, "Domino", made.Name)
+	require.InDelta(t, 1.5, made.Points, 1e-9)
+	require.InDelta(t, 1.5, made.TimeLimit, 1e-9)
+	require.EqualValues(t, 262144, made.MemoryLimit)
+	var authorUser uint
+	require.NoError(t, db.DB.Raw("SELECT p.user_id FROM judge_profile p JOIN judge_problem_authors a ON a.profile_id = p.id WHERE a.problem_id = ?", made.ID).Scan(&authorUser).Error)
+	require.EqualValues(t, 1, authorUser, "the author is the caller's profile")
+	require.Empty(t, uploads(t), "a create removes the slices")
+
+	uploadPackage(t, r, packageFiles(`<test points="100"/>`, "", "", nil))
+	requireRefused(t, send("1", "/import", create("Domino", "D", "[1]")), http.StatusConflict, "code_taken")
+
+	standard := packageFiles(`<test points="100"/>`, "", "", nil)
+	delete(standard, "tests/01.a")
+	uploadPackage(t, r, standard)
+	w = send("1", "/preview", `{`+upload+`}`)
+	requireRefused(t, w, http.StatusBadRequest, "needs_full")
+	require.Contains(t, w.Body.String(), `"args":{"tests":"1"}`)
+
+	uploadPackage(t, r, map[string]string{"readme.txt": "hello"})
+	requireRefused(t, send("1", "/preview", `{`+upload+`}`), http.StatusBadRequest, "not_polygon")
+}
+
+func TestPolygonPreviewKinds(t *testing.T) {
+	setupPolygonTest(t)
+	r := polygonRouter()
+	for name, want := range map[string]struct{ assets, checker, drop, kind, language string }{
+		"interactor, LaTeX only": {interactorCpp, "interactive", "problem.pdf", "latex", "english"},
+		"standard, no statement": {"", "standard", "problem", "none", ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			files := packageFiles(`<test points="100"/>`, "", want.assets, nil)
+			for file := range files {
+				if strings.HasPrefix(file, "statements/english/"+want.drop) {
+					delete(files, file)
+				}
+			}
+			uploadPackage(t, r, files)
+			w := polygonPost(r, "1", "/preview", "application/json", strings.NewReader(`{"upload_id":"`+polygonUpload+`","chunks":3}`))
+			require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+			var got struct {
+				Checker   string
+				Statement struct{ Kind, Language string }
+				Notes     []polygon.Message
+			}
+			require.NoError(t, json.Unmarshal(w.Body.Bytes(), &got))
+			require.Equal(t, want.checker, got.Checker)
+			require.Equal(t, want.kind, got.Statement.Kind)
+			require.Equal(t, want.language, got.Statement.Language)
+			require.NotNil(t, got.Notes, "notes is never null")
+		})
+	}
 }

@@ -136,6 +136,10 @@ func NewRouter() *gin.Engine {
 			editor.GET("/admin/problems", auth.RequireAnyPerm("judge.edit_own_problem", "judge.edit_all_problem", "judge.edit_public_problem"), v2.AdminProblemList)
 			editor.GET("/admin/problem/:code", auth.RequireProblemEdit(), v2.AdminProblemDetail)
 			editor.POST("/admin/problems", auth.RequirePerm("judge.add_problem"), v2.AdminProblemCreate)
+			// An import uploads a checker, which needs the right to edit the problem.
+			editor.POST("/admin/problems/import-polygon/chunk", auth.RequirePerm("judge.add_problem"), auth.RequireAnyPerm("judge.edit_own_problem", "judge.edit_all_problem"), adminHandlers.AdminPolygonChunk)
+			editor.POST("/admin/problems/import-polygon/preview", auth.RequirePerm("judge.add_problem"), auth.RequireAnyPerm("judge.edit_own_problem", "judge.edit_all_problem"), adminHandlers.AdminPolygonPreview)
+			editor.POST("/admin/problems/import-polygon", auth.RequirePerm("judge.add_problem"), auth.RequireAnyPerm("judge.edit_own_problem", "judge.edit_all_problem"), adminHandlers.AdminPolygonImport)
 			editor.PATCH("/admin/problem/:code", auth.RequireProblemEdit(), v2.AdminProblemUpdate)
 			editor.POST("/admin/problem/:code/clone", auth.RequirePerm("judge.clone_problem"), v2.AdminProblemClone)
 			editor.GET("/admin/problem/:code/data", auth.RequireProblemEdit(), adminHandlers.AdminProblemData)

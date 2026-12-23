@@ -44,6 +44,8 @@ var (
 	errCodeTaken  = errors.New("a problem already has this code")
 	errFilesExist = errors.New("this code already has files or comments: a deleted problem left them, or an import of it is still running")
 	errBadOptions = errors.New("the problem options cannot be used")
+	errBadCode    = fmt.Errorf("%w: the code needs 1 to 32 letters, digits, _, - or ., with a letter or digit first", errBadOptions)
+	errNoLanguage = fmt.Errorf("%w: choose at least one language, and only ones that exist", errBadOptions)
 )
 
 const (
@@ -254,10 +256,15 @@ func deleteMarked(code, mark string) error {
 
 // checkImportOptions leaves the group and the author to CreateProblem.
 func checkImportOptions(opt importOptions) error {
+	if !importCodeRe.MatchString(opt.Code) {
+		return errBadCode
+	}
+	if len(opt.AllowedLangIDs) == 0 {
+		return errNoLanguage
+	}
 	name := strings.TrimSpace(opt.Name)
-	if !importCodeRe.MatchString(opt.Code) || name == "" ||
-		utf8.RuneCountInString(name) > maxProblemName || len(name) > maxNameBytes ||
-		!(opt.Points > 0) || math.IsInf(opt.Points, 0) || len(opt.AllowedLangIDs) == 0 {
+	if name == "" || utf8.RuneCountInString(name) > maxProblemName || len(name) > maxNameBytes ||
+		!(opt.Points > 0) || math.IsInf(opt.Points, 0) {
 		return errBadOptions
 	}
 	var known []uint
@@ -266,7 +273,7 @@ func checkImportOptions(opt importOptions) error {
 	}
 	for _, id := range opt.AllowedLangIDs {
 		if !slices.Contains(known, id) {
-			return errBadOptions
+			return errNoLanguage
 		}
 	}
 	return nil

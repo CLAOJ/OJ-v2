@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -38,6 +39,11 @@ func AdminProblemDataChunk(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "problem not found"})
 		return
 	}
+	saveChunk(c, code)
+}
+
+// saveChunk stores the slice of the request under owner, a problem code or a user.
+func saveChunk(c *gin.Context, owner string) {
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxChunkBytes+1<<20)
 	id := c.PostForm("upload_id")
 	idx, err := strconv.Atoi(c.PostForm("index"))
@@ -50,7 +56,7 @@ func AdminProblemDataChunk(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "chunk missing or larger than 8 MiB"})
 		return
 	}
-	dir := chunkDir(code, id)
+	dir := chunkDir(owner, id)
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
@@ -84,6 +90,54 @@ func archiveFromChunks(code, id, chunks, filename string) (*utils.ProblemDataArc
 		buf.Write(b)
 	}
 	return utils.ExtractZIP(buf.Bytes())
+}
+
+var errUploadMissing = errors.New("the upload is missing or not complete, upload the file again")
+
+// joinChunks joins slices 0..n-1 on disk. The file is alone in a temporary folder,
+// which the caller removes; the slices stay.
+func joinChunks(owner, id string, n int) (path string, err error) {
+	if !uploadIDRe.MatchString(id) || n < 1 || n > maxChunks {
+		return "", errUploadMissing
+	}
+	if err := os.MkdirAll(chunkRoot(), 0o700); err != nil {
+		return "", err
+	}
+	tmp, err := os.MkdirTemp(chunkRoot(), "polygon-")
+	if err != nil {
+		return "", err
+	}
+	defer func() {
+		if path == "" {
+			os.RemoveAll(tmp)
+		}
+	}()
+	out, err := os.Create(filepath.Join(tmp, "package.zip"))
+	if err != nil {
+		return "", err
+	}
+	defer out.Close()
+	for i := range n {
+		if err := appendFile(out, filepath.Join(chunkDir(owner, id), strconv.Itoa(i))); errors.Is(err, os.ErrNotExist) {
+			return "", errUploadMissing
+		} else if err != nil {
+			return "", err
+		}
+	}
+	if err := out.Close(); err != nil {
+		return "", err
+	}
+	return out.Name(), nil
+}
+
+func appendFile(out io.Writer, name string) error {
+	in, err := os.Open(name)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	_, err = io.Copy(out, in)
+	return err
 }
 
 // cleanStaleChunks drops uploads abandoned for a day.

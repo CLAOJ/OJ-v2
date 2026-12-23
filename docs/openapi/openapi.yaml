@@ -9547,6 +9547,276 @@ paths:
         CSRFToken: []
       - AccessTokenCookie: []
         CSRFToken: []
+  /api/admin/problems/import-polygon:
+    post:
+      tags:
+      - Editor-Problems
+      summary: Create a hidden problem from an uploaded Polygon package
+      operationId: adminPolygonImport
+      description: 'Makes the whole problem (tests, subtasks, checker or interactor, limits, statement) or nothing. The caller becomes its author. The slices are removed after a successful create. Permission: judge.add_problem, plus judge.edit_own_problem or judge.edit_all_problem.'
+      x-required-permission:
+      - judge.add_problem
+      - judge.edit_own_problem
+      - judge.edit_all_problem
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - upload_id
+              - chunks
+              - code
+              - name
+              - points
+              - group_id
+              - allowed_lang_ids
+              properties:
+                upload_id:
+                  type: string
+                  description: Chunked upload ID, exactly 32 lowercase hex characters.
+                chunks:
+                  type: integer
+                  description: Number of slices sent, 1..128.
+                code:
+                  type: string
+                  description: At most 32 letters, digits, _, - or ., starting with a letter or digit.
+                name:
+                  type: string
+                  description: At most 100 characters.
+                points:
+                  type: number
+                  description: Above 0.
+                group_id:
+                  type: integer
+                allowed_lang_ids:
+                  type: array
+                  description: At least one language ID.
+                  items:
+                    type: integer
+      responses:
+        '200':
+          description: Problem created.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  problem:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+        '400':
+          description: The package is refused, or upload_missing, bad_code, no_language or bad_options.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PolygonImportError'
+        '409':
+          description: code_taken, or files_exist when an earlier problem left files or comments for the code.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PolygonImportError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          description: Server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+      - BearerToken: []
+        CSRFToken: []
+      - AccessTokenCookie: []
+        CSRFToken: []
+  /api/admin/problems/import-polygon/chunk:
+    post:
+      tags:
+      - Editor-Problems
+      summary: Upload one slice of a Polygon package
+      operationId: adminPolygonChunk
+      description: 'The slices belong to the caller. Uploads older than a day are cleaned up on every request. Permission: judge.add_problem, plus judge.edit_own_problem or judge.edit_all_problem.'
+      x-required-permission:
+      - judge.add_problem
+      - judge.edit_own_problem
+      - judge.edit_all_problem
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+              - upload_id
+              - index
+              - chunk
+              properties:
+                upload_id:
+                  type: string
+                  description: Chunked upload ID, exactly 32 lowercase hex characters.
+                index:
+                  type: string
+                  description: Zero-based slice index, 0..127 (sent as form text).
+                chunk:
+                  type: string
+                  format: binary
+                  description: Slice of the zip, max 8 MiB.
+      responses:
+        '200':
+          description: Slice stored.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  received:
+                    type: integer
+                    description: The stored slice index.
+        '400':
+          description: Invalid upload_id/index, or chunk missing or larger than 8 MiB.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          description: Server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+      - BearerToken: []
+        CSRFToken: []
+      - AccessTokenCookie: []
+        CSRFToken: []
+  /api/admin/problems/import-polygon/preview:
+    post:
+      tags:
+      - Editor-Problems
+      summary: Preview an uploaded Polygon package
+      operationId: adminPolygonPreview
+      description: 'Reads the package and changes nothing. Permission: judge.add_problem, plus judge.edit_own_problem or judge.edit_all_problem.'
+      x-required-permission:
+      - judge.add_problem
+      - judge.edit_own_problem
+      - judge.edit_all_problem
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - upload_id
+              - chunks
+              properties:
+                upload_id:
+                  type: string
+                  description: Chunked upload ID, exactly 32 lowercase hex characters.
+                chunks:
+                  type: integer
+                  description: Number of slices sent, 1..128.
+      responses:
+        '200':
+          description: What an import would make.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  short_name:
+                    type: string
+                  name:
+                    type: string
+                  time_limit:
+                    type: number
+                    description: Seconds.
+                  memory_limit:
+                    type: integer
+                    description: KB.
+                  tests:
+                    type: integer
+                    description: Tests in the package, with the ones left out.
+                  subtasks:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        points:
+                          type: integer
+                        tests:
+                          type: integer
+                          description: Number of tests.
+                        needs:
+                          type: array
+                          description: Earlier subtasks it depends on, numbered from 1.
+                          items:
+                            type: integer
+                  checker:
+                    type: string
+                    enum:
+                    - testlib
+                    - standard
+                    - interactive
+                  statement:
+                    type: object
+                    properties:
+                      kind:
+                        type: string
+                        enum:
+                        - pdf
+                        - latex
+                        - none
+                      language:
+                        type: string
+                        description: Empty without a statement.
+                  notes:
+                    type: array
+                    description: What to look at before creating the problem.
+                    items:
+                      type: object
+                      properties:
+                        code:
+                          type: string
+                        args:
+                          type: object
+                          additionalProperties:
+                            type: string
+                        text:
+                          type: string
+        '400':
+          description: The package is refused, or upload_missing.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PolygonImportError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          description: Server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+      - BearerToken: []
+        CSRFToken: []
+      - AccessTokenCookie: []
+        CSRFToken: []
   /api/admin/rating-decay:
     get:
       tags:
@@ -25128,6 +25398,25 @@ components:
           description: Optional extra detail some handlers add next to "error".
       required:
       - error
+    PolygonImportError:
+      type: object
+      description: Why a Polygon package cannot be previewed or imported.
+      properties:
+        error:
+          type: string
+          description: The reason as one English sentence.
+        code:
+          type: string
+          description: The reason as a fixed code, such as needs_full or upload_missing.
+        args:
+          type: object
+          description: The variable parts of the sentence; empty when there are none.
+          additionalProperties:
+            type: string
+      required:
+      - error
+      - code
+      - args
     CSRFError:
       type: object
       description: 403 body produced by csrf.Middleware when the double-submit token cookie is missing, the header is missing,

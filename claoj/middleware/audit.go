@@ -166,6 +166,14 @@ func extractResourceInfo(path string) (string, string) {
 	path = strings.TrimPrefix(path, "/api/admin")
 	path = strings.TrimPrefix(path, "/")
 
+	// These name no problem, and only the first one creates any.
+	switch path {
+	case "problems/import-polygon":
+		return "Problems", ""
+	case "problems/import-polygon/chunk", "problems/import-polygon/preview":
+		return "Import-Polygon", ""
+	}
+
 	parts := strings.Split(path, "/")
 	if len(parts) == 0 {
 		return "unknown", ""

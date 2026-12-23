@@ -126,6 +126,18 @@ func TestExtractResourceInfo(t *testing.T) {
 			wantResource:   "Group",
 			wantResourceID: "7",
 		},
+		{
+			name:           "polygon import",
+			path:           "/api/admin/problems/import-polygon",
+			wantResource:   "Problems",
+			wantResourceID: "",
+		},
+		{
+			name:           "polygon preview creates no problem",
+			path:           "/api/admin/problems/import-polygon/preview",
+			wantResource:   "Import-Polygon",
+			wantResourceID: "",
+		},
 	}
 
 	for _, tt := range tests {
