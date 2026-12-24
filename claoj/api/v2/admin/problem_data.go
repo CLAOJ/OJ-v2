@@ -142,6 +142,18 @@ func AdminProblemDataUpload(c *gin.Context) {
 		return
 	}
 
+	var archive *utils.ProblemDataArchive
+	if req.ZipData != "" {
+		zipBytes, err := base64.StdEncoding.DecodeString(req.ZipData)
+		if err == nil {
+			archive, err = utils.ExtractZIP(zipBytes)
+		}
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+	}
+
 	err = db.DB.Transaction(func(tx *gorm.DB) error {
 		// Upsert problem data
 		problemData := models.ProblemData{
@@ -182,8 +194,8 @@ func AdminProblemDataUpload(c *gin.Context) {
 		}
 
 		// Handle ZIP upload
-		if req.ZipData != "" {
-			if err := handleZipUpload(tx, req.ZipData, testCaseDir, problem.ID, req.Checker, req.CheckerArgs, dataDir, req.Grader, req.GraderArgs); err != nil {
+		if archive != nil {
+			if err := saveArchive(tx, archive, testCaseDir, problem.ID, req.Checker, req.CheckerArgs, dataDir, req.Grader, req.GraderArgs); err != nil {
 				return err
 			}
 		}
@@ -209,19 +221,6 @@ func AdminProblemDataUpload(c *gin.Context) {
 	resp := judgeSync(problem)
 	resp["message"], resp["problem"] = "problem data updated successfully", problemCode
 	c.JSON(http.StatusOK, resp)
-}
-
-func handleZipUpload(tx *gorm.DB, zipData, testCaseDir string, problemID uint, checker, checkerArgs, dataDir, grader, graderArgs string) error {
-	zipBytes, err := base64.StdEncoding.DecodeString(zipData)
-	if err != nil {
-		return fmt.Errorf("failed to decode zip data: %w", err)
-	}
-
-	archive, err := utils.ExtractZIP(zipBytes)
-	if err != nil {
-		return fmt.Errorf("failed to extract zip: %w", err)
-	}
-	return saveArchive(tx, archive, testCaseDir, problemID, checker, checkerArgs, dataDir, grader, graderArgs)
 }
 
 // saveArchive replaces the problem's test cases with the archive's.
@@ -592,11 +591,9 @@ func appendSubtask(tx *gorm.DB, archive *utils.ProblemDataArchive, testCaseDir s
 	return row(models.ProblemTestCase{Type: "E"})
 }
 
-// archiveFromForm reads a batch upload: one .zip, or loose test files paired
-// by the number in their names.
+// archiveFromForm reads a batch upload: one .zip, or loose test files.
 func archiveFromForm(form *multipart.Form) (*utils.ProblemDataArchive, error) {
 	loose := map[string][]byte{}
-	var inputs, outputs int
 	for _, headers := range form.File {
 		for _, fh := range headers {
 			f, err := fh.Open()
@@ -615,21 +612,17 @@ func archiveFromForm(form *multipart.Form) (*utils.ProblemDataArchive, error) {
 					return nil, errors.New("upload one .zip on its own, not with other files")
 				}
 				return utils.ExtractZIP(data)
-			case utils.IsTestInput(name):
-				inputs++
-			case utils.IsTestOutput(name):
-				outputs++
-			default:
+			case !utils.IsTestInput(name) && !utils.IsTestOutput(name):
 				return nil, fmt.Errorf("unsupported file %q: use .zip, .in/.inp, .out or .ans", fh.Filename)
 			}
 			loose[name] = data
 		}
 	}
-	// PairTestCases pairs by sorted position, so unequal counts would silently shift pairs.
-	if inputs == 0 || inputs != outputs {
-		return nil, fmt.Errorf("need matching input and output files, got %d inputs and %d outputs", inputs, outputs)
+	cases, err := utils.PairTestCases(loose)
+	if err != nil {
+		return nil, err
 	}
-	return &utils.ProblemDataArchive{TestCases: utils.PairTestCases(loose)}, nil
+	return &utils.ProblemDataArchive{TestCases: cases}, nil
 }
 
 // syncJudgeData publishes the problem's test cases to the judges' data root

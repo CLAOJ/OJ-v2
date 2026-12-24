@@ -3,6 +3,8 @@ package admin
 import (
 	"archive/zip"
 	"bytes"
+	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"io"
 	"mime/multipart"
@@ -136,6 +138,57 @@ func TestAdminProblemDataUpload_BatchRejectsUnpaired(t *testing.T) {
 	require.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
 	w = postForm(t, r, map[string]string{"type": "batch"}, map[string][]byte{"evil.sh": []byte("x")})
 	require.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
+}
+
+// A zip with no usable tests must not touch the tests already on the problem,
+// on any of the upload routes.
+func TestAdminProblemDataUpload_UnusableZipKeepsTests(t *testing.T) {
+	makeZip := func(names ...string) []byte {
+		var b bytes.Buffer
+		zw := zip.NewWriter(&b)
+		for _, n := range names {
+			f, err := zw.Create(n)
+			require.NoError(t, err)
+			_, err = f.Write([]byte(n))
+			require.NoError(t, err)
+		}
+		require.NoError(t, zw.Close())
+		return b.Bytes()
+	}
+	polygon := makeZip("problem.xml", "tests/01", "tests/01.a")
+	for name, send := range map[string]func(*testing.T, *gin.Engine) *httptest.ResponseRecorder{
+		"replace": func(t *testing.T, r *gin.Engine) *httptest.ResponseRecorder {
+			return postForm(t, r, map[string]string{"type": "batch"}, map[string][]byte{"p.zip": polygon})
+		},
+		"subtask": func(t *testing.T, r *gin.Engine) *httptest.ResponseRecorder {
+			return postForm(t, r, map[string]string{"type": "batch", "subtask_points": "10"}, map[string][]byte{"p.zip": polygon})
+		},
+		"json": func(t *testing.T, r *gin.Engine) *httptest.ResponseRecorder {
+			body, err := json.Marshal(map[string]any{"checker": "standard", "grader": "standard", "zip_data": base64.StdEncoding.EncodeToString(polygon)})
+			require.NoError(t, err)
+			req := httptest.NewRequest(http.MethodPost, "/problem/P1/data", bytes.NewReader(body))
+			req.Header.Set("Content-Type", "application/json")
+			w := httptest.NewRecorder()
+			r.ServeHTTP(w, req)
+			return w
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := setupUploadTest(t)
+			w := postForm(t, r, map[string]string{"type": "batch"}, map[string][]byte{"t.zip": makeZip("1.in", "1.out", "2.in", "2.out")})
+			require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+
+			w = send(t, r)
+			require.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
+			require.Contains(t, w.Body.String(), "Polygon")
+			var n int64
+			require.NoError(t, db.DB.Model(&models.ProblemTestCase{}).Count(&n).Error)
+			require.EqualValues(t, 2, n)
+			got, err := os.ReadFile(filepath.Join("data", "problems", "P1", "testcase", "0.in"))
+			require.NoError(t, err)
+			require.Equal(t, "1.in", string(got))
+		})
+	}
 }
 
 // Uploads must reach the judges: v1-format archive + init.yml under the
