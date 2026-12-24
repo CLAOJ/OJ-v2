@@ -250,6 +250,10 @@ type submissionListRow struct {
 	Memory      *float64  `json:"memory"`
 	CasePoints  float64   `json:"case_points"`
 	CaseTotal   float64   `json:"case_total"`
+	// Tests passed out of tests run, as the submission page counts them; 0/0
+	// until graded.
+	TestsPassed int `json:"tests_passed"`
+	TestsTotal  int `json:"tests_total"`
 	// SourceSize is the source in bytes, only in the shortest-solutions list.
 	SourceSize *int64 `json:"source_size,omitempty"`
 }
@@ -305,6 +309,18 @@ func writeSubmissionList(c *gin.Context, q *gorm.DB, page, pageSize int, order s
 		rows = rows[:pageSize]
 	}
 
+	ids := make([]uint, 0, len(rows))
+	for _, r := range rows {
+		if r.Submission.Status == "D" {
+			ids = append(ids, r.Submission.ID)
+		}
+	}
+	tests, err := countTests(ids)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return
+	}
+
 	items := make([]submissionListRow, len(rows))
 	for i, r := range rows {
 		items[i] = submissionListRow{
@@ -321,6 +337,8 @@ func writeSubmissionList(c *gin.Context, q *gorm.DB, page, pageSize int, order s
 			Memory:      r.Submission.Memory,
 			CasePoints:  r.Submission.CasePoints,
 			CaseTotal:   r.Submission.CaseTotal,
+			TestsPassed: tests[r.Submission.ID].Passed,
+			TestsTotal:  tests[r.Submission.ID].Total,
 			SourceSize:  r.SourceSize,
 		}
 	}
@@ -329,6 +347,30 @@ func writeSubmissionList(c *gin.Context, q *gorm.DB, page, pageSize int, order s
 		return
 	}
 	c.JSON(http.StatusOK, apiListWithTotal(items, total))
+}
+
+type testCount struct {
+	SubmissionID uint
+	Passed       int
+	Total        int
+}
+
+// countTests counts the accepted and all test cases of each submission.
+func countTests(ids []uint) (map[uint]testCount, error) {
+	var counts []testCount
+	if len(ids) > 0 {
+		if err := db.DB.Model(&models.SubmissionTestCase{}).
+			Select("submission_id, SUM(status = 'AC') AS passed, COUNT(*) AS total").
+			Where("submission_id IN ?", ids).
+			Group("submission_id").Scan(&counts).Error; err != nil {
+			return nil, err
+		}
+	}
+	byID := make(map[uint]testCount, len(counts))
+	for _, n := range counts {
+		byID[n.SubmissionID] = n
+	}
+	return byID, nil
 }
 
 // SubmissionDetail – GET /api/v2/submission/:id

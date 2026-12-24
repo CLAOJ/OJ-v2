@@ -30642,6 +30642,12 @@ components:
         case_total:
           type: number
           description: Total points available from the test cases.
+        tests_passed:
+          type: integer
+          description: Test cases passed; 0 until the submission is graded.
+        tests_total:
+          type: integer
+          description: Test cases run; 0 until the submission is graded.
         source_size:
           type: integer
           description: Source size in bytes as submitted. Only present with `problem`, `best=1` and `sort=size`.

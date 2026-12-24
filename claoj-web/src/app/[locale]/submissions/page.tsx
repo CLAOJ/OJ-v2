@@ -51,9 +51,9 @@ function submissionTime(s: Submission): string {
     return `${(s.time * 1000).toFixed(0)}ms`;
 }
 
-/** Case score as v1 prints it: integers bare, fractions to two places. */
-function formatScore(n: number): string {
-    return Number.isInteger(n) ? String(n) : n.toFixed(2);
+/** Tests passed out of tests run (58/90), as on the submission page; '' until graded. */
+function submissionTests(s: Submission): string {
+    return s.tests_total ? `${s.tests_passed}/${s.tests_total}` : '';
 }
 
 function submissionMemory(s: Submission): string {
@@ -509,14 +509,14 @@ export default function SubmissionListPage() {
                                     const lang = languageNames.get(s.language);
                                     return (
                                         <tr key={s.id} className="h-10 hover:bg-muted/40 transition-colors">
-                                            {/* v1 row: verdict, case score and language read as one unit. */}
+                                            {/* v1 row: verdict, tests passed and language read as one unit. */}
                                             <td className="pl-3 pr-1 sm:px-3 whitespace-nowrap">
                                                 <Link href={`/submission/${s.id}`} className="inline-flex items-center gap-2 hover:underline underline-offset-4">
                                                     <Badge variant={getStatusVariant(verdict)} title={t(`status.${statusKey(verdict)}`)} className="min-w-10 justify-center px-1.5 py-0.5 rounded text-xs font-semibold">
                                                         {verdict}
                                                     </Badge>
                                                     <span className="hidden sm:inline text-xs text-muted-foreground">
-                                                        {s.case_total ? `${formatScore(s.case_points)}/${formatScore(s.case_total)} · ` : ''}
+                                                        {submissionTests(s) && `${submissionTests(s)} · `}
                                                         <span title={lang?.name}>{lang?.short_name || s.language}</span>
                                                     </span>
                                                 </Link>
@@ -547,7 +547,7 @@ export default function SubmissionListPage() {
                                                         opens the submission wherever the row is tapped.
                                                         The problem and user links sit above it (z-10). */}
                                                     <Link href={`/submission/${s.id}`} className="max-lg:after:absolute max-lg:after:inset-0 max-lg:after:content-[''] flex shrink-0 items-center gap-1.5 text-right tabular-nums">
-                                                        <span className="min-w-8">{s.case_total ? `${formatScore(s.case_points)}/${formatScore(s.case_total)}` : ''}</span>
+                                                        <span className="min-w-8">{submissionTests(s)}</span>
                                                         <span className="min-w-9" title={lang?.name}>{lang?.short_name || s.language}</span>
                                                         <span className="min-w-11">{submissionTime(s)}</span>
                                                     </Link>

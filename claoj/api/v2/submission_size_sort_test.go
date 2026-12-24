@@ -13,6 +13,35 @@ import (
 	"gorm.io/gorm/clause"
 )
 
+// The list counts tests like the submission page: accepted out of all run, and
+// nothing while a submission is still being graded.
+func TestSubmissionList_CountsTests(t *testing.T) {
+	setupAdminSubmissionDB(t)
+	_, p := seedAccount(t, "alice", false, false)
+	group := models.ProblemGroup{Name: "g", FullName: "Group"}
+	require.NoError(t, db.DB.Create(&group).Error)
+	problem := models.Problem{Code: "p1", Name: "Problem", GroupID: group.ID, IsPublic: true, TimeLimit: 1, MemoryLimit: 256}
+	require.NoError(t, db.DB.Omit(clause.Associations).Create(&problem).Error)
+	lang := models.Language{Key: "CPP17", Name: "C++17", Extension: "cpp"}
+	require.NoError(t, db.DB.Create(&lang).Error)
+
+	for i, status := range []string{"D", "G"} { // the grading one is newer, so listed first
+		s := models.Submission{UserID: p.ID, ProblemID: problem.ID, LanguageID: lang.ID, Status: status,
+			Date: time.Now().Add(time.Duration(i) * time.Minute)}
+		require.NoError(t, db.DB.Omit(clause.Associations).Create(&s).Error)
+		for n, verdict := range []string{"AC", "AC", "WA", "SC"} {
+			require.NoError(t, db.DB.Omit(clause.Associations).Create(
+				&models.SubmissionTestCase{SubmissionID: s.ID, Case: n + 1, Status: verdict}).Error)
+		}
+	}
+
+	code, rows, _ := listSubmissions(t, "?problem=p1")
+	require.Equal(t, http.StatusOK, code)
+	require.Len(t, rows, 2)
+	require.Equal(t, []any{0.0, 0.0}, []any{rows[0]["tests_passed"], rows[0]["tests_total"]})
+	require.Equal(t, []any{2.0, 4.0}, []any{rows[1]["tests_passed"], rows[1]["tests_total"]})
+}
+
 // best=1&sort=size: Kattis-style shortest solutions on the submissions list.
 func TestSubmissionList_BestBySize(t *testing.T) {
 	setupAdminSubmissionDB(t)

@@ -113,9 +113,12 @@ export interface Submission {
     time: number | null;
     memory: number | null;
     date: string;
-    // v1 row score: test-case points earned / available.
+    // Test-case points earned / available, on the scale of the problem's test data.
     case_points: number;
     case_total: number;
+    // Tests passed / run, 0/0 until graded; absent from an API older than these fields.
+    tests_passed?: number;
+    tests_total?: number;
     // Source size in bytes as submitted; only in the shortest-solutions list.
     source_size?: number;
 }
