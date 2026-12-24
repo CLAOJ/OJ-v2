@@ -166,10 +166,13 @@ reader's choice.
 ## Safety and correctness
 - Drafts return 404 publicly and never appear in lists, home card, or sitemap.
 - Problem titles and links are only returned for problems the viewer may see.
-- Responses with personal progress must never enter a shared cache.
+- Responses with personal progress must never enter a shared cache. nginx already
+  shares guest API reads for 10 s, so a publish may take that long to show.
 - Lessons stay readable during a live contest; problem access keeps today's
   contest rules.
 - Lesson pages get titles, descriptions and a sitemap entry.
+- Every new route needs an OpenAPI entry (a test enforces it), and
+  `auth.RequireImageUpload()` must accept holders of either lesson permission.
 
 ## Tests
 Progress rules (including a required problem made private), next lesson, draft
