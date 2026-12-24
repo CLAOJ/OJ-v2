@@ -3869,7 +3869,8 @@
     "uploadFailed": "Image upload failed",
     "invalidType": "Only PNG, JPEG, GIF or WebP images are allowed",
     "tooLarge": "Image must be 2 MB or smaller",
-    "hint": "Markdown and LaTeX ($x^2$) supported. Paste or drop images to upload. Ctrl+Enter to post."
+    "hint": "Markdown and LaTeX ($x^2$) supported. Paste or drop images to upload.",
+    "hintSubmit": "Ctrl+Enter to post."
   },
   "StreakCalendar": {
     "weekdays": "Mo,Tu,We,Th,Fr,Sa,Su",

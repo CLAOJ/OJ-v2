@@ -233,7 +233,7 @@ export default function LessonListPage() {
                                     <TableHead>{t('lessons.colAuthor')}</TableHead>
                                     <TableHead>{t('lessons.colProblems')}</TableHead>
                                     <TableHead>{t('lessons.colStatus')}</TableHead>
-                                    <TableHead>{t('lessons.colUpdated')}</TableHead>
+                                    <TableHead className="hidden 2xl:table-cell">{t('lessons.colUpdated')}</TableHead>
                                     <TableHead className="text-right">{t('common.actions')}</TableHead>
                                 </TableRow>
                             </TableHeader>
@@ -250,11 +250,11 @@ export default function LessonListPage() {
                                         <TableCell>{l.author?.username || '—'}</TableCell>
                                         <TableCell>{l.problem_count}</TableCell>
                                         <TableCell>
-                                            <Badge variant={l.is_public ? 'success' : 'secondary'}>
+                                            <Badge variant={l.is_public ? 'success' : 'secondary'} className="whitespace-nowrap">
                                                 {t(l.is_public ? 'lessons.live' : 'lessons.draft')}
                                             </Badge>
                                         </TableCell>
-                                        <TableCell className="text-sm text-muted-foreground whitespace-nowrap">
+                                        <TableCell className="hidden 2xl:table-cell text-sm text-muted-foreground whitespace-nowrap">
                                             {formatDateTime(l.updated_at)}
                                         </TableCell>
                                         <TableCell>
@@ -280,7 +280,7 @@ export default function LessonListPage() {
                                                             upLabel={t('lessons.moveUp', { title: l.title })}
                                                             downLabel={t('lessons.moveDown', { title: l.title })}
                                                             onMove={(by, control) => moveLesson(s, i, by, control)} />
-                                                        <Select id={`lesson-${l.id}-stage`} className="w-40 aria-disabled:opacity-50"
+                                                        <Select id={`lesson-${l.id}-stage`} className="w-40 pr-9 text-ellipsis aria-disabled:opacity-50"
                                                             aria-disabled={!canReorder}
                                                             aria-label={t('lessons.stageOf', { title: l.title })}
                                                             value={stage.id}

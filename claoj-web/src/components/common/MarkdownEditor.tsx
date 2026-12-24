@@ -191,7 +191,7 @@ export function MarkdownEditor({ value, onChange, placeholder, rows = 6, autoFoc
             )}
 
             <p className="border-t px-4 py-1.5 text-xs text-muted-foreground">
-                {uploading > 0 ? t('uploading') : t('hint')}
+                {uploading > 0 ? t('uploading') : <>{t('hint')}{onSubmit && ` ${t('hintSubmit')}`}</>}
             </p>
         </div>
     );

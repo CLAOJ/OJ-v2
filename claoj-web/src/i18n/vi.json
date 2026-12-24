@@ -3869,7 +3869,8 @@
     "uploadFailed": "Tải ảnh lên thất bại",
     "invalidType": "Chỉ chấp nhận ảnh PNG, JPEG, GIF hoặc WebP",
     "tooLarge": "Ảnh phải có kích thước tối đa 2 MB",
-    "hint": "Hỗ trợ Markdown và LaTeX ($x^2$). Dán hoặc kéo thả ảnh để tải lên. Ctrl+Enter để đăng."
+    "hint": "Hỗ trợ Markdown và LaTeX ($x^2$). Dán hoặc kéo thả ảnh để tải lên.",
+    "hintSubmit": "Ctrl+Enter để đăng."
   },
   "StreakCalendar": {
     "weekdays": "T2,T3,T4,T5,T6,T7,CN",
