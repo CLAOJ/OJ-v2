@@ -218,6 +218,7 @@ func BlogDetail(c *gin.Context) {
 		"content":           post.Content,
 		"publish_on":        post.PublishOn,
 		"summary":           post.Summary,
+		"og_image":          post.OgImage,
 		"score":             post.Score,
 		"sticky":            post.Sticky,
 		"visible":           post.Visible,

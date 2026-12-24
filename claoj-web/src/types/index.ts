@@ -375,6 +375,8 @@ export interface BlogPost {
 
 export interface BlogPostDetail extends BlogPost {
     content: string;
+    /** Social preview image, empty when unset. */
+    og_image?: string;
     /** Publish state + owning organization, for the author's edit form. */
     organization_id?: number | null;
     organization_name?: string;

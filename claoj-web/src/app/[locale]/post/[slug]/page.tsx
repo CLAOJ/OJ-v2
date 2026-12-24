@@ -55,6 +55,7 @@ export async function generateMetadata({
         locale: locale === 'vi' ? 'vi_VN' : 'en_US',
         url: `${SITE_URL}/post/${slug}`,
         siteName: 'CLAOJ',
+        ...(post.og_image && { images: [post.og_image] }),
       },
     };
   }

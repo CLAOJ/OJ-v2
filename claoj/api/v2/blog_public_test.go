@@ -170,3 +170,26 @@ func mustJSON(t *testing.T, v any) []byte {
 	require.NoError(t, err)
 	return b
 }
+
+// The post page renders content as Markdown and builds og:image from og_image.
+func TestBlogDetail_MarkdownRoundTripAndOgImage(t *testing.T) {
+	setupAdminBlogPostDB(t)
+	root, _ := seedAccount(t, "root", true, true)
+
+	content := "> \"quote\"\n\ntext"
+	code, body := createBlogPost(t, root.ID, string(mustJSON(t, map[string]any{
+		"title": "Quote", "content": content + "<script>alert(1)</script>", "visible": true,
+	})))
+	require.Equal(t, http.StatusCreated, code)
+	id := uint(body["blog_post"].(map[string]any)["id"].(float64))
+	require.NoError(t, db.DB.Model(&models.BlogPost{}).Where("id = ?", id).
+		Update("og_image", "https://example.com/og.png").Error)
+
+	router := authedRouter(root.ID, http.MethodGet, "/blog/:id", BlogDetail)
+	w := doRequest(router, http.MethodGet, "/blog/"+strconv.Itoa(int(id)), "")
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	var got map[string]any
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &got))
+	require.Equal(t, content, got["content"])
+	require.Equal(t, "https://example.com/og.png", got["og_image"])
+}

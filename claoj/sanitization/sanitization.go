@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/microcosm-cc/bluemonday"
+	"golang.org/x/net/html"
 )
 
 var (
@@ -50,13 +51,37 @@ func createUGCPolicy() *bluemonday.Policy {
 	return policy
 }
 
+// textUnescaper leaves &lt; alone: without a "<", text can never become a tag.
+var textUnescaper = strings.NewReplacer("&gt;", ">", "&#34;", `"`, "&#39;", "'", "&amp;", "&")
+
+// sanitizeText runs policy over Markdown or plain text. bluemonday HTML-escapes
+// all text, which breaks Markdown ("> quote" is stored as "&gt; quote"), so the
+// harmless characters are restored, but only between tags: a restored quote
+// inside an attribute could end it and open an event handler.
+// shortcut: "<" stays escaped and "<word>" is dropped, even in code blocks;
+// store as written like SanitizeProblemContent if posts need C++ code.
+func sanitizeText(policy *bluemonday.Policy, input string) string {
+	var out strings.Builder
+	tokens := html.NewTokenizer(strings.NewReader(policy.Sanitize(strings.TrimSpace(input))))
+	for {
+		switch tokens.Next() {
+		case html.ErrorToken: // end of input
+			return out.String()
+		case html.TextToken:
+			out.WriteString(textUnescaper.Replace(string(tokens.Raw())))
+		default:
+			out.Write(tokens.Raw())
+		}
+	}
+}
+
 // SanitizeComment sanitizes comment body content
 func SanitizeComment(input string) string {
 	// Enforce length limit
 	if len(input) > MaxCommentLength {
 		input = input[:MaxCommentLength]
 	}
-	return UGCPolicy.Sanitize(strings.TrimSpace(input))
+	return sanitizeText(UGCPolicy, input)
 }
 
 // SanitizeBlogContent sanitizes blog post content
@@ -64,7 +89,7 @@ func SanitizeBlogContent(input string) string {
 	if len(input) > MaxBlogLength {
 		input = input[:MaxBlogLength]
 	}
-	return UGCPolicy.Sanitize(strings.TrimSpace(input))
+	return sanitizeText(UGCPolicy, input)
 }
 
 // SanitizeBlogSummary sanitizes blog summary (stricter, no HTML)
@@ -72,7 +97,7 @@ func SanitizeBlogSummary(input string) string {
 	if len(input) > 500 {
 		input = input[:500]
 	}
-	return StrictPolicy.Sanitize(strings.TrimSpace(input))
+	return sanitizeText(StrictPolicy, input)
 }
 
 // SanitizeTicketBody sanitizes ticket message body
@@ -80,7 +105,7 @@ func SanitizeTicketBody(input string) string {
 	if len(input) > MaxTicketLength {
 		input = input[:MaxTicketLength]
 	}
-	return UGCPolicy.Sanitize(strings.TrimSpace(input))
+	return sanitizeText(UGCPolicy, input)
 }
 
 // SanitizeTitle sanitizes titles (no HTML allowed)
@@ -88,7 +113,7 @@ func SanitizeTitle(input string) string {
 	if len(input) > 200 {
 		input = input[:200]
 	}
-	return StrictPolicy.Sanitize(strings.TrimSpace(input))
+	return sanitizeText(StrictPolicy, input)
 }
 
 // SanitizeProblemContent bounds problem statement / editorial markdown.

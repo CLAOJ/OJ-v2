@@ -33325,6 +33325,7 @@ components:
       - content
       - publish_on
       - summary
+      - og_image
       - score
       - sticky
       - visible
@@ -33348,6 +33349,9 @@ components:
           format: date-time
         summary:
           type: string
+        og_image:
+          type: string
+          description: Social preview image URL set by an admin; empty string when unset.
         score:
           type: integer
         sticky:
