@@ -112,3 +112,12 @@ Parked by the task reviews and the final review; none blocks the merge:
 - New Go files were committed with LF line endings while the working copy is CRLF (cosmetic).
 - Manual browser checks of the new dialogs and delete buttons were not run: they need a
   backend and an admin login.
+
+## 2026-12-24 — `feat/lessons` (guided lessons, browser check)
+
+- `claoj-web/src/app/[locale]/admin/lessons/page.tsx` — the stage description shows as raw Markdown
+  in the admin list (`/learn` renders it).
+- `claoj-web/src/components/common/CodeBlock.tsx` — the Copy button overhangs a one-line block by a
+  few pixels and, on phones, covers the end of long lines.
+- `claoj-web/src/components/common/CodeBlock.tsx` — in the dark theme a highlighted block
+  (`#1e1e1e`, no border) barely stands out from the page (`#1b2427`).
