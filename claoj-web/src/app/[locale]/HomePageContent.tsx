@@ -11,6 +11,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Link, useRouter } from '@/navigation';
 import { useState, useEffect } from 'react';
 import { AdminWelcomeBanner } from '@/components/admin/AdminWelcomeBanner';
+import LearnCard from '@/components/lessons/LearnCard';
 import {
     ChevronDown,
     Loader2,
@@ -174,6 +175,7 @@ export default function HomePageContent({ initial }: { initial?: HomeInitial }) 
             <h1 className="sr-only">CLAOJ: {t('subtitle')}</h1>
             {/* Admin Welcome Banner - Shown for admin users */}
             <AdminWelcomeBanner />
+            <LearnCard />
 
             <div className="flex flex-col lg:flex-row gap-6">
                 {/* Main Content - Blog Posts */}

@@ -3836,6 +3836,8 @@
     "editorial": "Lời giải",
     "previous": "Bài trước",
     "nextLesson": "Bài tiếp theo",
-    "notFound": "Không tìm thấy bài học."
+    "notFound": "Không tìm thấy bài học.",
+    "cardGuestTitle": "Mới bắt đầu?",
+    "cardGuestText": "Học lập trình từng bước theo Lộ trình học."
   }
 }

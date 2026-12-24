@@ -3836,6 +3836,8 @@
     "editorial": "Editorial",
     "previous": "Previous lesson",
     "nextLesson": "Next lesson",
-    "notFound": "Lesson not found."
+    "notFound": "Lesson not found.",
+    "cardGuestTitle": "New here?",
+    "cardGuestText": "Learn to program step by step with the Learning path."
   }
 }
