@@ -1,0 +1,39 @@
+import { render, screen } from '@testing-library/react';
+import MobileMenu from '@/components/navbar/MobileMenu';
+import UserMenu from '@/components/navbar/UserMenu';
+
+jest.mock('@/navigation', () => ({
+    // prefetch is Next's, not an anchor attribute.
+    Link: ({ href, children, ...props }: { href: string; children: React.ReactNode; prefetch?: boolean }) =>
+        <a href={href} {...props} {...{ prefetch: undefined }}>{children}</a>,
+    usePathname: () => '/',
+}));
+let mockUser: { username: string; permissions: string[]; is_staff?: boolean };
+jest.mock('@/components/providers/AuthProvider', () => ({
+    useAuth: () => ({ user: mockUser, loading: false, logout: jest.fn() }),
+}));
+jest.mock('@/hooks/useNewAchievements', () => ({ useNewAchievements: () => ({ count: 0 }) }));
+jest.mock('@/components/navbar/ThemeToggle', () => ({ __esModule: true, default: () => null }));
+jest.mock('@/components/navbar/LanguageSwitcher', () => ({ __esModule: true, default: () => null }));
+
+const menus = {
+    desktop: () => <UserMenu username="bob" isStaff={!!mockUser.is_staff} isOpen
+        onToggle={jest.fn()} onClose={jest.fn()} onLogout={jest.fn()} />,
+    mobile: () => <MobileMenu isOpen onToggle={jest.fn()} links={[]} />,
+};
+const lessonLink = () => document.querySelector('a[href="/admin/lessons"]');
+
+describe.each(Object.entries(menus))('%s menu', (_, menu) => {
+    it.each(['judge.edit_lesson', 'judge.publish_lesson'])('links a non-staff holder of %s to the lessons', (perm) => {
+        mockUser = { username: 'bob', permissions: [perm] };
+        render(menu());
+        expect(lessonLink()).toHaveTextContent('manageLessons');
+    });
+
+    it('has no lesson link for a user without either permission', () => {
+        mockUser = { username: 'bob', permissions: ['judge.add_problem'] };
+        render(menu());
+        expect(screen.getByText('logout')).toBeInTheDocument();
+        expect(lessonLink()).toBeNull();
+    });
+});

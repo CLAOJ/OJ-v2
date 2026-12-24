@@ -133,6 +133,7 @@
     "profile": "Profile",
     "adminDashboard": "Admin Dashboard",
     "quickAccess": "Quick Access",
+    "manageLessons": "Write lessons",
     "quickAddProblem": "+ Problem",
     "quickAddContest": "+ Contest",
     "editProfile": "Edit profile",
@@ -1880,6 +1881,7 @@
       "addProblem": "Add a public problem",
       "noProblems": "No exercises yet. Publishing needs at least one required exercise.",
       "hiddenProblem": "Problem #{id} (you cannot view it)",
+      "requiredNamed": "Required: {title}",
       "required": "Required",
       "removeNamed": "Remove “{title}”",
       "problemUp": "Move {title} up",
@@ -1888,6 +1890,7 @@
       "saveError": "Could not save. Your text is still here; please try again.",
       "sessionExpired": "Your session has expired. Keep this page open, sign in again in a new tab, then save.",
       "signInNewTab": "Sign in (new tab)",
+      "leaveConfirm": "You have unsaved changes. Leave this page and lose them?",
       "openNewest": "Open the newest version (new tab)"
     },
     "oauthApps": {

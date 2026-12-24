@@ -25,6 +25,8 @@ interface Draft extends Omit<LessonInput, 'problems'> {
 interface SaveError {
     message: string;
     status?: number;
+    /** Someone else saved first. */
+    stale?: boolean;
 }
 
 const toInput = ({ problems, ...fields }: Draft): LessonInput => ({
@@ -64,9 +66,27 @@ export function LessonForm({ lesson, stages }: LessonFormProps) {
     useEffect(() => {
         if (!dirty) return;
         const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+        // beforeunload misses in-app navigation. window.confirm, not useConfirm: the
+        // answer is needed before the click goes on.
+        const guard = (e: MouseEvent) => {
+            if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+            const a = (e.target as Element).closest?.('a[href]') as HTMLAnchorElement | null;
+            if (!a || (a.target && a.target !== '_self') || a.hasAttribute('download')) return;
+            const here = window.location;
+            // Another origin unloads the page, which beforeunload already covers.
+            if (a.origin !== here.origin) return;
+            if (a.hash && a.pathname === here.pathname && a.search === here.search) return;
+            if (window.confirm(t('lessons.leaveConfirm'))) return;
+            e.preventDefault();
+            e.stopPropagation();
+        };
         window.addEventListener('beforeunload', warn);
-        return () => window.removeEventListener('beforeunload', warn);
-    }, [dirty]);
+        document.addEventListener('click', guard, true);
+        return () => {
+            window.removeEventListener('beforeunload', warn);
+            document.removeEventListener('click', guard, true);
+        };
+    }, [dirty, t]);
 
     // A moved or removed exercise row takes the focus with it; put it back.
     useEffect(() => {
@@ -128,8 +148,15 @@ export function LessonForm({ lesson, stages }: LessonFormProps) {
             queryClient.invalidateQueries({ queryKey: ['admin-lessons'] });
         } catch (err) {
             const status = (err as { response?: { status?: number } }).response?.status;
+            // A taken slug is a 409 too; only a newer version means someone else saved.
+            let stale = false;
+            if (status === 409 && lesson) {
+                const newest = await adminLessonApi.detail(lesson.id).catch(() => null);
+                stale = !!newest && newest.data.version !== version.current;
+            }
             setError({
                 status,
+                stale,
                 message: status === 401 ? t('lessons.sessionExpired') : apiErrorMessage(err, t('lessons.saveError')),
             });
             savingRef.current = false;
@@ -212,6 +239,7 @@ export function LessonForm({ lesson, stages }: LessonFormProps) {
                                         <span className="flex-1 min-w-48 text-sm break-words">{name}</span>
                                         <label className="flex min-h-10 items-center gap-2 text-sm sm:min-h-0">
                                             <input type="checkbox" className="h-4 w-4 accent-primary" checked={p.is_required}
+                                                aria-label={t('lessons.requiredNamed', { title: name })}
                                                 onChange={e => set({
                                                     problems: draft.problems.map(x => x.problem_id === p.problem_id
                                                         ? { ...x, is_required: e.target.checked } : x),
@@ -261,7 +289,7 @@ export function LessonForm({ lesson, stages }: LessonFormProps) {
                     {error.status === 401 && (
                         <Link href="/login" target="_blank" rel="noopener" className="underline">{t('lessons.signInNewTab')}</Link>
                     )}
-                    {error.status === 409 && lesson && (
+                    {error.stale && lesson && (
                         <Link href={`/admin/lessons/${lesson.id}/edit`} target="_blank" rel="noopener" className="underline">
                             {t('lessons.openNewest')}
                         </Link>

@@ -26,6 +26,7 @@ export default function EditLessonPage() {
     const stages = useQuery({
         queryKey: ['admin-lessons'],
         queryFn: async () => (await adminLessonApi.list()).data.stages,
+        staleTime: 0,
     });
     const error = lesson.error ?? stages.error;
     const locked = lesson.data?.is_public && !hasPerm(user, 'judge.publish_lesson');
@@ -33,7 +34,7 @@ export default function EditLessonPage() {
     return (
         <div className="space-y-6">
             <h1 className="text-3xl font-bold">{t('lessons.editTitle')}</h1>
-            {lesson.data && stages.data ? (
+            {lesson.data && stages.data && stages.isFetchedAfterMount ? (
                 locked ? (
                     <div className="rounded-lg border bg-muted/40 p-4 space-y-2">
                         <p className="font-medium">{lesson.data.title}</p>

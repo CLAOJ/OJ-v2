@@ -133,6 +133,7 @@
     "profile": "Trang cá nhân",
     "adminDashboard": "Trang quản trị",
     "quickAccess": "Truy cập nhanh",
+    "manageLessons": "Soạn lộ trình học",
     "quickAddProblem": "+ Bài tập",
     "quickAddContest": "+ Kỳ thi",
     "editProfile": "Chỉnh sửa hồ sơ",
@@ -1880,6 +1881,7 @@
       "addProblem": "Thêm bài tập công khai",
       "noProblems": "Chưa có bài tập. Muốn xuất bản cần ít nhất một bài bắt buộc.",
       "hiddenProblem": "Bài #{id} (bạn không có quyền xem)",
+      "requiredNamed": "Bắt buộc: {title}",
       "required": "Bắt buộc",
       "removeNamed": "Bỏ “{title}”",
       "problemUp": "Chuyển {title} lên",
@@ -1888,6 +1890,7 @@
       "saveError": "Không lưu được. Nội dung bạn viết vẫn còn đây, hãy thử lại.",
       "sessionExpired": "Phiên đăng nhập đã hết hạn. Đừng đóng trang này: đăng nhập lại ở thẻ mới rồi bấm lưu.",
       "signInNewTab": "Đăng nhập (thẻ mới)",
+      "leaveConfirm": "Bạn có thay đổi chưa lưu. Rời trang và bỏ các thay đổi này?",
       "openNewest": "Mở phiên bản mới nhất (thẻ mới)"
     },
     "oauthApps": {

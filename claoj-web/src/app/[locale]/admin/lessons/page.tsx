@@ -19,7 +19,7 @@ import { Textarea } from '@/components/ui/Textarea';
 import { adminLessonApi, type AdminLessonRow, type AdminLessonStage, type LessonOrder } from '@/lib/lessons';
 import { apiErrorMessage } from '@/lib/apiError';
 import { formatDateTime } from '@/lib/date';
-import { hasPerm } from '@/lib/permissions';
+import { canWriteLessons, hasPerm } from '@/lib/permissions';
 import { Link } from '@/navigation';
 
 type StageDraft = { id: number | null; title: string; summary: string };
@@ -42,18 +42,19 @@ interface MoveButtonsProps {
     downLabel: string;
     first: boolean;
     last: boolean;
+    blocked: boolean;
     onMove: (by: number, control: 'up' | 'down') => void;
 }
 
 // aria-disabled, not disabled: a row that reaches the end keeps the focus.
-function MoveButtons({ id, upLabel, downLabel, first, last, onMove }: MoveButtonsProps) {
+function MoveButtons({ id, upLabel, downLabel, first, last, blocked, onMove }: MoveButtonsProps) {
     return (
         <>
-            <Button type="button" variant="ghost" size="icon" id={`${id}-up`} aria-disabled={first}
+            <Button type="button" variant="ghost" size="icon" id={`${id}-up`} aria-disabled={first || blocked}
                 className="aria-disabled:opacity-40" aria-label={upLabel} onClick={() => onMove(-1, 'up')}>
                 <ArrowUp className="h-4 w-4" />
             </Button>
-            <Button type="button" variant="ghost" size="icon" id={`${id}-down`} aria-disabled={last}
+            <Button type="button" variant="ghost" size="icon" id={`${id}-down`} aria-disabled={last || blocked}
                 className="aria-disabled:opacity-40" aria-label={downLabel} onClick={() => onMove(1, 'down')}>
                 <ArrowDown className="h-4 w-4" />
             </Button>
@@ -66,20 +67,26 @@ export default function LessonListPage() {
     const { user } = useAuth();
     const confirm = useConfirm();
     const canPublish = hasPerm(user, 'judge.publish_lesson');
-    const { data: stages, error, refetch } = useQuery({
+    const { data: stages, error, refetch, isError, isFetching, isFetchedAfterMount } = useQuery({
         queryKey: ['admin-lessons'],
         queryFn: async () => (await adminLessonApi.list()).data.stages,
+        staleTime: 0,
     });
+    // A reorder sends the whole list, so a stale one would undo moves already saved.
+    const canReorder = isFetchedAfterMount && !isFetching && !isError;
     const [stageDraft, setStageDraft] = useState<StageDraft | null>(null);
     const [savingStage, setSavingStage] = useState(false);
     // A new object each time, so the same control can be focused again.
-    const [focusOn, setFocusOn] = useState<{ id: string } | null>(null);
+    const [focusOn, setFocusOn] = useState<{ id: string; from: Element | null } | null>(null);
     const busy = useRef(false);
 
     // Moving a row (above all to another stage) or deleting it drops the focus.
     // Set only after the reload, so the row is already in its new place.
     useEffect(() => {
-        if (focusOn) document.getElementById(focusOn.id)?.focus();
+        if (!focusOn) return;
+        // Leave it alone if the user has moved on, e.g. into a dialog.
+        const active = document.activeElement;
+        if (active === document.body || active === focusOn.from) document.getElementById(focusOn.id)?.focus();
     }, [focusOn]);
 
     // One write at a time, then reload whatever happened: after a 409 the list
@@ -87,6 +94,7 @@ export default function LessonListPage() {
     const run = async (action: () => Promise<unknown>, success: string, focus?: string) => {
         if (busy.current) return false;
         busy.current = true;
+        const from = document.activeElement;
         let ok = false;
         try {
             await action();
@@ -97,12 +105,12 @@ export default function LessonListPage() {
         }
         await refetch();
         busy.current = false;
-        if (focus) setFocusOn({ id: focus });
+        if (focus) setFocusOn({ id: focus, from });
         return ok;
     };
 
     const reorder = (order: LessonOrder | null, focus: string) => {
-        if (order) run(() => adminLessonApi.reorder(order), t('lessons.orderSaved'), focus);
+        if (order && canReorder) run(() => adminLessonApi.reorder(order), t('lessons.orderSaved'), focus);
     };
 
     const moveStage = (i: number, by: number, control: 'up' | 'down') => {
@@ -170,13 +178,19 @@ export default function LessonListPage() {
                             {t('lessons.newStage')}
                         </Button>
                     )}
-                    <Link href="/admin/lessons/create" id="lessons-new"
-                        className="inline-flex h-11 sm:h-9 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90">
-                        <Plus className="h-4 w-4" />
-                        {t('lessons.newLesson')}
-                    </Link>
+                    {canWriteLessons(user) && (
+                        <Link href="/admin/lessons/create" id="lessons-new"
+                            className="inline-flex h-11 sm:h-9 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90">
+                            <Plus className="h-4 w-4" />
+                            {t('lessons.newLesson')}
+                        </Link>
+                    )}
                 </div>
             </div>
+
+            {stages && isError && (
+                <ErrorState message={apiErrorMessage(error, t('lessons.loadError'))} onRetry={() => refetch()} />
+            )}
 
             {!stages ? (
                 error
@@ -194,6 +208,7 @@ export default function LessonListPage() {
                         {canPublish && (
                             <div className="flex">
                                 <MoveButtons id={`stage-${stage.id}`} first={s === 0} last={s === stages.length - 1}
+                                    blocked={!canReorder}
                                     upLabel={t('lessons.moveStageUp', { title: stage.title })}
                                     downLabel={t('lessons.moveStageDown', { title: stage.title })}
                                     onMove={(by, control) => moveStage(s, by, control)} />
@@ -261,11 +276,12 @@ export default function LessonListPage() {
                                                             {t(l.is_public ? 'lessons.unpublish' : 'lessons.publish')}
                                                         </Button>
                                                         <MoveButtons id={`lesson-${l.id}`} first={i === 0}
-                                                            last={i === stage.lessons.length - 1}
+                                                            last={i === stage.lessons.length - 1} blocked={!canReorder}
                                                             upLabel={t('lessons.moveUp', { title: l.title })}
                                                             downLabel={t('lessons.moveDown', { title: l.title })}
                                                             onMove={(by, control) => moveLesson(s, i, by, control)} />
-                                                        <Select id={`lesson-${l.id}-stage`} className="w-40"
+                                                        <Select id={`lesson-${l.id}-stage`} className="w-40 aria-disabled:opacity-50"
+                                                            aria-disabled={!canReorder}
                                                             aria-label={t('lessons.stageOf', { title: l.title })}
                                                             value={stage.id}
                                                             onChange={e => moveToStage(l.id, Number(e.target.value))}>

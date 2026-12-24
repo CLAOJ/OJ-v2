@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { adminLessonApi, type AdminLesson, type AdminLessonStage } from '@/lib/lessons';
@@ -64,11 +64,15 @@ const lesson: AdminLesson = {
     is_public: false, published_at: null, version: 4,
 };
 
-const show = (page: React.ReactNode) => {
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+// Five minutes, as in QueryProvider.
+const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 5 * 60 * 1000 } } });
+const show = (page: React.ReactNode, client = newClient()) => {
     return render(<QueryClientProvider client={client}>{page}</QueryClientProvider>);
 };
 const refusal = (status: number, error: string) => ({ response: { status, data: { error } } });
+
+const loopsBelowArrays = [{ ...stages[0], lessons: [row(8, 'Arrays', true), row(7, 'Loops')] }, stages[1]];
+const button = (name: string) => screen.getByRole('button', { name });
 
 beforeEach(() => {
     jest.clearAllMocks();
@@ -91,6 +95,7 @@ describe('lesson list', () => {
 
     it('sends the whole order after a move, keeps focus, and reloads on a conflict', async () => {
         api.reorder.mockRejectedValue(refusal(409, 'the lesson list changed; reload it before reordering'));
+        api.list.mockResolvedValueOnce({ data: { stages } }).mockResolvedValue({ data: { stages: loopsBelowArrays } });
         show(<LessonListPage />);
         const down = await screen.findByRole('button', { name: 'Move “Loops” down' });
 
@@ -112,6 +117,111 @@ describe('lesson list', () => {
 
         expect(api.reorder).toHaveBeenCalledWith([{ id: 1, lessons: [8] }, { id: 2, lessons: [7] }]);
         await waitFor(() => expect(screen.getByRole('combobox', { name: 'Stage of “Loops”' })).toHaveFocus());
+    });
+
+    it('blocks reordering after a failed reload until Retry succeeds', async () => {
+        api.reorder.mockResolvedValue({});
+        api.list.mockResolvedValueOnce({ data: { stages } }).mockRejectedValueOnce(new Error('offline'))
+            .mockResolvedValue({ data: { stages: loopsBelowArrays } });
+        show(<LessonListPage />);
+        await userEvent.click(await screen.findByRole('button', { name: 'Move “Loops” down' }));
+
+        expect(await screen.findByRole('alert')).toHaveTextContent('Could not load the lessons.');
+        expect(button('Move “Loops” down')).toHaveAttribute('aria-disabled', 'true');
+        await userEvent.click(button('Move “Loops” down'));
+        await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Stage of “Loops”' }), '2');
+        expect(api.reorder).toHaveBeenCalledTimes(1);
+
+        await userEvent.click(button('Retry'));
+        await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+        await userEvent.click(button('Move “Loops” up'));
+        expect(api.reorder).toHaveBeenLastCalledWith([{ id: 1, lessons: [7, 8] }, { id: 2, lessons: [] }]);
+    });
+
+    it('does not reorder a cached list before the fetch on opening has finished', async () => {
+        const client = newClient();
+        const first = show(<LessonListPage />, client);
+        await screen.findByText('Loops');
+        first.unmount();
+        let arrive!: (value: unknown) => void;
+        api.list.mockReturnValue(new Promise(resolve => { arrive = resolve; }));
+        api.reorder.mockResolvedValue({});
+
+        show(<LessonListPage />, client);
+        await userEvent.click(button('Move “Loops” down'));
+        expect(api.reorder).not.toHaveBeenCalled();
+
+        arrive({ data: { stages: loopsBelowArrays } });
+        await waitFor(() => expect(button('Move “Loops” up')).toHaveAttribute('aria-disabled', 'false'));
+        await userEvent.click(button('Move “Loops” up'));
+        expect(api.reorder).toHaveBeenCalledWith([{ id: 1, lessons: [7, 8] }, { id: 2, lessons: [] }]);
+    });
+
+    it('leaves the focus where the user put it during the reload', async () => {
+        api.reorder.mockResolvedValue({});
+        let arrive!: (value: unknown) => void;
+        api.list.mockResolvedValueOnce({ data: { stages } })
+            .mockReturnValue(new Promise(resolve => { arrive = resolve; }));
+        show(<LessonListPage />);
+        await userEvent.click(await screen.findByRole('button', { name: 'Move “Loops” down' }));
+        await userEvent.click(button('New stage'));
+        const field = screen.getByLabelText('Stage name');
+        field.focus();
+
+        arrive({ data: { stages: loopsBelowArrays } });
+        await waitFor(() => expect(api.list).toHaveBeenCalledTimes(2));
+        await act(() => new Promise(resolve => setTimeout(resolve, 20)));
+        expect(field).toHaveFocus();
+    });
+
+    it('publishes a draft, and deletes one only when confirmed', async () => {
+        api.publish.mockResolvedValue({});
+        api.remove.mockResolvedValue({});
+        show(<LessonListPage />);
+        await userEvent.click(await screen.findByRole('button', { name: 'Publish “Loops”' }));
+        expect(api.publish).toHaveBeenCalledWith(7);
+
+        mockConfirm.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+        await userEvent.click(button('Delete “Loops”'));
+        expect(api.remove).not.toHaveBeenCalled();
+        api.list.mockResolvedValue({ data: { stages: [{ ...stages[0], lessons: [row(8, 'Arrays', true)] }, stages[1]] } });
+        await userEvent.click(button('Delete “Loops”'));
+        expect(api.remove).toHaveBeenCalledWith(7);
+        // The button went with its row.
+        await waitFor(() => expect(screen.getByRole('link', { name: 'New lesson' })).toHaveFocus());
+    });
+
+    it('creates, edits and deletes stages', async () => {
+        api.createStage.mockResolvedValue({});
+        api.updateStage.mockResolvedValue({});
+        api.removeStage.mockResolvedValue({});
+        mockConfirm.mockResolvedValue(true);
+        show(<LessonListPage />);
+        await screen.findByText('Loops');
+
+        await userEvent.click(button('New stage'));
+        await userEvent.type(screen.getByLabelText('Stage name'), 'Graphs');
+        await userEvent.click(button('Save'));
+        expect(api.createStage).toHaveBeenCalledWith({ title: 'Graphs', summary: '' });
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+        await userEvent.click(button('Edit stage “Later”'));
+        await userEvent.type(screen.getByLabelText('Short description'), 'Soon');
+        await userEvent.click(button('Save'));
+        expect(api.updateStage).toHaveBeenCalledWith(2, { title: 'Later', summary: 'Soon' });
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+        await userEvent.click(button('Delete stage “Later”'));
+        expect(api.removeStage).toHaveBeenCalledWith(2);
+        await waitFor(() => expect(api.list).toHaveBeenCalledTimes(4));
+        await waitFor(() => expect(button('Move “Loops” down')).toHaveAttribute('aria-disabled', 'false'));
+    });
+
+    it('offers no new lesson to someone who may not write one', async () => {
+        mockPerms = [];
+        show(<LessonListPage />);
+        await screen.findByText('Loops');
+        expect(screen.queryByRole('link', { name: 'New lesson' })).toBeNull();
     });
 
     it('asks before unpublishing and does nothing when refused', async () => {
@@ -177,12 +287,102 @@ describe('lesson form', () => {
 
     it('offers the newest version in a new tab after a conflict', async () => {
         api.update.mockRejectedValue(refusal(409, 'changed'));
+        api.detail.mockResolvedValueOnce({ data: lesson }).mockResolvedValue({ data: { ...lesson, version: 5 } });
         show(<EditLessonPage />);
         await screen.findByLabelText('Title');
 
         await save();
 
         expect(await screen.findByRole('link', { name: /newest version/i })).toHaveAttribute('target', '_blank');
+    });
+
+    it('does not offer the newest version when the slug is taken', async () => {
+        api.update.mockRejectedValue(refusal(409, 'this slug is already used'));
+        show(<EditLessonPage />);
+        await screen.findByLabelText('Title');
+
+        await save();
+
+        expect(await screen.findByRole('alert')).toHaveTextContent('this slug is already used');
+        expect(screen.queryByRole('link', { name: /newest version/i })).toBeNull();
+    });
+
+    it('moves a problem down with the focus, and names each Required box', async () => {
+        show(<EditLessonPage />);
+        const name = 'Move aplusb — A + B down';
+        await screen.findByRole('checkbox', { name: 'Required: aplusb — A + B' });
+        expect(screen.getByRole('checkbox', { name: 'Required: Problem #9 (you cannot view it)' })).not.toBeChecked();
+
+        await userEvent.click(button(name));
+
+        expect(button(name)).toHaveFocus();
+        expect(screen.getAllByRole('listitem')[1]).toHaveTextContent('aplusb');
+
+        await userEvent.click(button('Remove “aplusb — A + B”'));
+        expect(screen.getByRole('combobox', { name: 'Add a public problem' })).toHaveFocus();
+    });
+
+    it('asks before an in-app link leaves unsaved changes, and not after saving', async () => {
+        api.update.mockResolvedValue({ data: { version: 5 } });
+        const ask = jest.spyOn(window, 'confirm').mockReturnValue(false);
+        const extra = document.body.appendChild(document.createElement('div'));
+        extra.innerHTML = '<a href="/x">in</a><a href="/x" target="_blank">tab</a><a href="/x" download>file</a>'
+            + '<a href="#part">anchor</a><a href="https://example.org/">out</a>';
+        // jsdom cannot navigate: swallow what the guard lets through.
+        const followed: string[] = [];
+        const swallow = (e: Event) => {
+            followed.push((e.target as HTMLElement).textContent!);
+            e.preventDefault();
+        };
+        extra.addEventListener('click', swallow);
+        const link = (name: string) => within(extra).getByText(name);
+        show(<EditLessonPage />);
+        await screen.findByLabelText('Title');
+
+        fireEvent.click(link('in'));
+        expect(ask).not.toHaveBeenCalled();
+
+        await userEvent.type(title(), '!');
+        for (const name of ['tab', 'file', 'anchor', 'out']) fireEvent.click(link(name));
+        fireEvent.click(link('in'), { ctrlKey: true });
+        fireEvent.click(link('in'), { button: 1 });
+        expect(ask).not.toHaveBeenCalled();
+
+        followed.length = 0;
+        fireEvent.click(link('in'));
+        expect(ask).toHaveBeenCalledTimes(1);
+        expect(followed).toEqual([]);
+        ask.mockReturnValue(true);
+        fireEvent.click(link('in'));
+        expect(followed).toEqual(['in']);
+
+        ask.mockClear();
+        await save();
+        await waitFor(() => expect(api.update).toHaveBeenCalled());
+        fireEvent.click(link('in'));
+        expect(ask).not.toHaveBeenCalled();
+        ask.mockRestore();
+        extra.remove();
+    });
+
+    it('keeps the new lesson form when a reload finds no stages', async () => {
+        const client = newClient();
+        show(<CreateLessonPage />, client);
+        await userEvent.type(await screen.findByLabelText('Title'), 'Maps');
+        api.list.mockResolvedValue({ data: { stages: [] } });
+
+        await act(() => client.refetchQueries());
+
+        expect(api.list).toHaveBeenCalledTimes(2);
+        expect(title()).toHaveValue('Maps');
+    });
+
+    it('waits for fresh stages before showing the stage of a lesson', async () => {
+        const client = newClient();
+        client.setQueryData(['admin-lessons'], [stages[1]]);
+        show(<EditLessonPage />, client);
+
+        expect(await screen.findByLabelText('Stage')).toHaveValue('1');
     });
 
     it('keeps a hidden problem and saves with the version it was given last', async () => {

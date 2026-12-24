@@ -7,7 +7,7 @@ import { Link, usePathname, useRouter } from '@/navigation';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { adminBurstApi } from '@/lib/adminApi';
 import { cn } from '@/lib/utils';
-import { hasPerm } from '@/lib/permissions';
+import { canWriteLessons, hasPerm, LESSON_PERMS } from '@/lib/permissions';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import {
     LayoutDashboard,
@@ -52,7 +52,6 @@ import {
 // A list of permissions means any one of them is enough.
 type NavItem = { href: string; key: string; icon: LucideIcon; perm?: string | string[]; superuser?: boolean };
 
-const LESSON_PERMS = ['judge.edit_lesson', 'judge.publish_lesson'];
 
 // Grouped the way staff actually work: what is published, who uses it,
 // how it is judged, and how the site itself is configured.
@@ -141,7 +140,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         ? hasPerm(user, 'judge.add_contest')
         : hasPerm(user, 'judge.edit_own_contest') || hasPerm(user, 'judge.edit_all_contest');
     // Lesson authors and publishers need not be staff.
-    const lessonAuthor = !!user && LESSON_PERMS.some(p => hasPerm(user, p));
+    const lessonAuthor = canWriteLessons(user);
     const onLessonPages = pathname === '/admin/lessons' || pathname.startsWith('/admin/lessons/');
     // Suggesters reach their own suggestion's pages (the backend checks it is theirs).
     const suggester = hasPerm(user, 'judge.suggest_new_problem');

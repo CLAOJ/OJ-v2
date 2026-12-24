@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useQuery } from '@tanstack/react-query';
 import { LessonForm } from '@/components/admin/LessonForm';
@@ -13,15 +14,17 @@ export default function CreateLessonPage() {
         queryKey: ['admin-lessons'],
         queryFn: async () => (await adminLessonApi.list()).data.stages,
     });
+    // Once the form is shown, a later reload must not take it (and its text) away.
+    const [formStages, setFormStages] = useState(stages);
+    if (stages?.length && stages !== formStages) setFormStages(stages);
 
     return (
         <div className="space-y-6">
             <h1 className="text-3xl font-bold">{t('lessons.createTitle')}</h1>
-            {/* Data first: a failed refetch must not replace a half-written form. */}
-            {stages ? (
-                stages.length > 0
-                    ? <LessonForm lesson={null} stages={stages} />
-                    : <p className="text-muted-foreground">{t('lessons.noStages')}</p>
+            {formStages?.length ? (
+                <LessonForm lesson={null} stages={formStages} />
+            ) : stages ? (
+                <p className="text-muted-foreground">{t('lessons.noStages')}</p>
             ) : error ? (
                 <ErrorState message={apiErrorMessage(error, t('lessons.loadError'))} onRetry={() => refetch()} />
             ) : (

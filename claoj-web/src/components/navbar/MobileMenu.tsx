@@ -3,13 +3,14 @@
 import { useEffect } from 'react';
 import { Link, usePathname } from '@/navigation';
 import { useAuth } from '@/components/providers/AuthProvider';
-import { User, LogOut, Menu, X, Shuffle, Crown, Settings as SettingsIcon, Ticket } from 'lucide-react';
+import { User, LogOut, Menu, X, Shuffle, Crown, Settings as SettingsIcon, Ticket, Route } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { useTranslations } from 'next-intl';
 import ThemeToggle from './ThemeToggle';
 import LanguageSwitcher from './LanguageSwitcher';
+import { canWriteLessons } from '@/lib/permissions';
 import { rememberLoginRedirect } from '@/lib/loginRedirect';
 import { findActiveKeys, type NavLink } from '@/lib/navbar';
 
@@ -247,6 +248,17 @@ export default function MobileMenu({ isOpen, onToggle, links }: MobileMenuProps)
                                                         </Link>
                                                     </div>
                                                 </div>
+                                            )}
+
+                                            {!(user.is_staff || user.is_admin) && canWriteLessons(user) && (
+                                                <Link prefetch={false}
+                                                    href="/admin/lessons"
+                                                    className="flex items-center gap-3 px-4 py-3 rounded bg-muted font-medium"
+                                                    onClick={onToggle}
+                                                >
+                                                    <Route size={20} />
+                                                    <span>{t('manageLessons')}</span>
+                                                </Link>
                                             )}
 
                                             <Link prefetch={false}
