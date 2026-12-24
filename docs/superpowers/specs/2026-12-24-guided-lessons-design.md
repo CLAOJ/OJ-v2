@@ -151,9 +151,9 @@ problems and public users instead.
 - `lesson_stage`: id, title, summary, position.
 - `lesson`: id, stage_id, slug (unique), title, summary, content, position,
   author_id (nullable `judge_profile.id`), is_public, published_at (first
-  publish), created_at, updated_at.
+  publish), version (save conflicts), created_at, updated_at.
 - `lesson_problem`: lesson_id, problem_id, position, is_required; unique per
-  lesson and problem.
+  lesson and problem. Deleting a problem deletes its rows here.
 
 Seed only the two permissions: a publisher creates the six stages in the admin page.
 
@@ -178,9 +178,8 @@ reader's choice.
 - Lessons stay readable during a live contest; problem access keeps today's
   contest rules.
 - Lesson pages get titles, descriptions and a sitemap entry.
-- Every new route needs an OpenAPI entry (a test enforces it), and
-  `CanUploadImage` (`claoj/auth/admin_guards.go`, shared with direct upload)
-  must accept holders of either lesson permission.
+- Every new route needs an OpenAPI entry (a test enforces it). Images use the
+  existing signed-in upload (`/user/markdown/image`), so no upload change.
 
 ## Tests
 Progress rules (including a required problem made private), next lesson, draft
@@ -188,8 +187,8 @@ Progress rules (including a required problem made private), next lesson, draft
 conflict; web tests for code tabs and untagged blocks.
 
 ## Order of work
-1. The feature, deployed with the nav link and home card absent until the first
-   lesson is published.
+1. The feature. The home card stays hidden until the first lesson is published;
+   the nav link is a row an admin adds on the existing Navigation page at launch.
 2. Stage 1 drafts (about 7 lessons). The owner or a trusted teacher checks and
    publishes them. **This is the launch.**
 3. Stage 2 drafts, same check.
@@ -211,4 +210,4 @@ importer. The implementation plan covers step 1; lessons get their own plan.
 
 ## Left to the builder
 API paths and payloads, component structure, exact copy, reorder control style,
-index choices, and how the nav link is hidden before launch.
+and index choices.
