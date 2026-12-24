@@ -1,5 +1,7 @@
 {
   "SEO": {
+    "learn": { "title": "Lộ trình học", "description": "Lộ trình học lập trình thi đấu từng bước trên CLAOJ: bài học và bài tập theo thứ tự." },
+    "lesson": { "title": "{title}", "description": "{summary}" },
     "siteName": "CLAOJ - Nền tảng Lập trình Thi đấu",
     "siteDescription": "Hệ thống chấm bài tự động CLAOJ, nơi học sinh trên cả nước rèn luyện Tin học cho các kỳ thi HSG, Tin học trẻ, Olympic 30/4.",
     "home": {
@@ -165,7 +167,8 @@
       "Contests": "Kỳ thi",
       "About": "Giới thiệu",
       "Judges": "Máy chấm",
-      "Users": "Thành viên"
+      "Users": "Thành viên",
+      "Lộ trình": "Lộ trình"
     }
   },
   "Footer": {
@@ -3805,5 +3808,34 @@
     "best": "Kỷ lục",
     "days": "{n} ngày",
     "rule": "Mỗi ngày giải ít nhất một bài công khai mới để giữ chuỗi. Bài riêng của tổ chức không được tính."
+  },
+  "Learn": {
+    "title": "Lộ trình học",
+    "lessonsDone": "{done}/{total} bài",
+    "continue": "Tiếp tục: Bài {number} · {title}",
+    "finished": "Bạn đã hoàn thành toàn bộ lộ trình!",
+    "signInPrompt": "Đăng nhập để theo dõi tiến độ học của bạn.",
+    "signIn": "Đăng nhập",
+    "comingSoon": "Sắp ra mắt",
+    "stage": "Chặng {number} · {title}",
+    "lessonCount": "{count} bài",
+    "exerciseProgress": "{done}/{total} bài tập",
+    "exerciseCount": "{count} bài tập",
+    "complete": "Đã hoàn thành",
+    "inProgress": "Đang học",
+    "notStarted": "Chưa bắt đầu",
+    "empty": "Chưa có bài học nào.",
+    "lessonTitle": "Bài {number} · {title}",
+    "author": "Biên soạn",
+    "codeLanguage": "Ngôn ngữ lập trình",
+    "practice": "Bài tập",
+    "optional": "Không bắt buộc",
+    "solved": "Đã giải",
+    "unsolved": "Chưa giải",
+    "points": "{points} điểm",
+    "editorial": "Lời giải",
+    "previous": "Bài trước",
+    "nextLesson": "Bài tiếp theo",
+    "notFound": "Không tìm thấy bài học."
   }
 }

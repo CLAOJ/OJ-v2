@@ -1,5 +1,7 @@
 {
   "SEO": {
+    "learn": { "title": "Learning path", "description": "A step-by-step path for learning competitive programming on CLAOJ: lessons and practice problems in order." },
+    "lesson": { "title": "{title}", "description": "{summary}" },
     "siteName": "CLAOJ - Online Judge",
     "siteDescription": "CLAOJ: where students across the country practise informatics for HSG, Tin học trẻ and Olympic 30/4.",
     "home": {
@@ -165,7 +167,8 @@
       "Contests": "Contests",
       "About": "About",
       "Judges": "Judges",
-      "Users": "Users"
+      "Users": "Users",
+      "Lộ trình": "Learn"
     }
   },
   "Footer": {
@@ -3805,5 +3808,34 @@
     "best": "Best streak",
     "days": "{n} days",
     "rule": "Solve at least one new public problem a day to keep your streak. Organization problems don't count."
+  },
+  "Learn": {
+    "title": "Learning path",
+    "lessonsDone": "{done}/{total} lessons",
+    "continue": "Continue: Lesson {number} · {title}",
+    "finished": "You have finished the whole path!",
+    "signInPrompt": "Sign in to track your progress.",
+    "signIn": "Log in",
+    "comingSoon": "Coming soon",
+    "stage": "Stage {number} · {title}",
+    "lessonCount": "{count, plural, one {# lesson} other {# lessons}}",
+    "exerciseProgress": "{done}/{total} exercises",
+    "exerciseCount": "{count, plural, one {# exercise} other {# exercises}}",
+    "complete": "Completed",
+    "inProgress": "In progress",
+    "notStarted": "Not started",
+    "empty": "No lessons yet.",
+    "lessonTitle": "Lesson {number} · {title}",
+    "author": "Written by",
+    "codeLanguage": "Code language",
+    "practice": "Practice",
+    "optional": "Optional",
+    "solved": "Solved",
+    "unsolved": "Not solved",
+    "points": "{points} pts",
+    "editorial": "Editorial",
+    "previous": "Previous lesson",
+    "nextLesson": "Next lesson",
+    "notFound": "Lesson not found."
   }
 }

@@ -1,0 +1,139 @@
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { lessonApi, type LearnPath, type LessonDetail } from '@/lib/lessons';
+import LearnPageContent from '../../app/[locale]/learn/LearnPageContent';
+import LessonPageContent from '../../app/[locale]/learn/[slug]/LessonPageContent';
+
+// The real Vietnamese catalog, so the required copy is what gets asserted.
+jest.mock('next-intl', () => {
+    const vi = jest.requireActual('@/i18n/vi.json');
+    return {
+        useTranslations: (ns: string) => (key: string, values: Record<string, unknown> = {}) =>
+            String(vi[ns]?.[key] ?? key).replace(/\{(\w+)\}/g, (_, name) => String(values[name])),
+    };
+});
+jest.mock('@/navigation', () => ({
+    Link: ({ href, children, ...props }: { href: string; children: React.ReactNode }) => <a href={href} {...props}>{children}</a>,
+    usePathname: () => '/learn',
+}));
+jest.mock('@/components/lessons/LessonContent', () => ({
+    __esModule: true,
+    default: ({ content }: { content: string }) => <div>{content}</div>,
+}));
+let mockUser: { username: string } | null = null;
+jest.mock('@/components/providers/AuthProvider', () => ({ useAuth: () => ({ user: mockUser, loading: false }) }));
+jest.mock('@/lib/lessons', () => ({
+    ...jest.requireActual('@/lib/lessons'),
+    lessonApi: { path: jest.fn(), detail: jest.fn() },
+}));
+
+const api = lessonApi as unknown as Record<'path' | 'detail', jest.Mock>;
+
+const item = (slug: string, number: number, solved: number, total: number) => ({
+    slug, title: slug.toUpperCase(), summary: '', number,
+    required_total: total, required_solved: solved, is_complete: total > 0 && solved === total,
+});
+const path: LearnPath = {
+    stages: [
+        { id: 1, title: 'Basics', summary: '', lessons: [item('a', 1, 3, 3), item('b', 2, 1, 3)] },
+        { id: 2, title: 'Later', summary: 'Read elsewhere', lessons: [] },
+    ],
+    total: 31, completed: 12, solved_count: 4, next: { slug: 'b', title: 'B', number: 2 },
+};
+const guestPath: LearnPath = {
+    ...path,
+    completed: 0,
+    stages: [{ ...path.stages[0], lessons: [item('a', 1, 0, 3), item('b', 2, 0, 3)] }, path.stages[1]],
+    next: { slug: 'a', title: 'A', number: 1 },
+};
+
+const problem = (code: string, extra: Partial<LessonDetail['problems'][number]>) => ({
+    code, name: `Name ${code}`, points: 1, is_required: true, is_solved: false, has_editorial: false, ...extra,
+});
+const lesson: LessonDetail = {
+    slug: 'b', title: 'B', summary: 'S', content: 'Body', number: 2, is_complete: false,
+    updated_at: '2026-12-24T00:00:00Z', author: 'teacher', stage: { id: 1, title: 'Basics' },
+    problems: [
+        problem('opt', { is_required: false }),
+        problem('done', { is_solved: true, has_editorial: true }),
+        problem('todo', {}),
+    ],
+    prev: { slug: 'a', title: 'A' }, next: null,
+};
+
+const show = (page: React.ReactNode) => render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{page}</QueryClientProvider>
+);
+const links = () => screen.queryAllByRole('link').map((a) => a.getAttribute('href'));
+
+beforeEach(() => {
+    jest.resetAllMocks();
+    mockUser = { username: 'u' };
+});
+
+describe('learning path', () => {
+    const signedIn = async (data: LearnPath) => {
+        api.path.mockResolvedValue({ data });
+        show(<LearnPageContent initial={guestPath} />);
+        await screen.findByText(`${data.completed}/${data.total} bài`);
+    };
+
+    it('shows totals, the continue link and unwritten stages', async () => {
+        await signedIn(path);
+        expect(screen.getByRole('link', { name: /Tiếp tục: Bài 2 · B/ })).toHaveAttribute('href', '/learn/b');
+        expect(screen.getByText('Sắp ra mắt')).toBeInTheDocument();
+        expect(screen.getByText('1/3 bài tập')).toBeInTheDocument();
+    });
+
+    it('asks a guest to sign in instead of showing zero progress', () => {
+        mockUser = null;
+        show(<LearnPageContent initial={guestPath} />);
+        expect(screen.getByRole('link', { name: 'Đăng nhập' })).toHaveAttribute('href', '/login');
+        expect(screen.queryByText(/0\//)).toBeNull();
+        expect(screen.queryByText(/Tiếp tục/)).toBeNull();
+        expect(screen.getAllByText('3 bài tập')).toHaveLength(2);
+        expect(api.path).not.toHaveBeenCalled();
+    });
+
+    it('says when the path is finished', async () => {
+        await signedIn({ ...path, completed: 31, next: null });
+        expect(screen.getByText('Bạn đã hoàn thành toàn bộ lộ trình!')).toBeInTheDocument();
+    });
+
+    it('shows an empty state for an empty path', () => {
+        mockUser = null;
+        show(<LearnPageContent initial={{ stages: [], total: 0, completed: 0, solved_count: 0, next: null }} />);
+        expect(screen.getByText('Chưa có bài học nào.')).toBeInTheDocument();
+    });
+
+    it('shows an error with retry, not an empty path, when the API fails', async () => {
+        mockUser = null;
+        api.path.mockRejectedValueOnce(new Error('down')).mockResolvedValue({ data: guestPath });
+        show(<LearnPageContent initial={null} />);
+        const alert = await screen.findByRole('alert');
+        expect(screen.queryByText('Chưa có bài học nào.')).toBeNull();
+        fireEvent.click(within(alert).getByRole('button'));
+        expect(await screen.findByText('Sắp ra mắt')).toBeInTheDocument();
+    });
+});
+
+describe('lesson', () => {
+    it('lists required problems first, labels solved ones and links only real editorials', async () => {
+        api.detail.mockResolvedValue({ data: lesson });
+        show(<LessonPageContent slug="b" initial={null} />);
+        await screen.findByText('Body');
+        expect(links().filter((h) => h?.startsWith('/problem/'))).toEqual([
+            '/problem/done', '/problem/done/editorial', '/problem/todo', '/problem/opt',
+        ]);
+        const row = screen.getByRole('link', { name: 'Name done' }).closest('li') as HTMLElement;
+        expect(within(row).getByText('Đã giải')).toBeInTheDocument();
+        expect(screen.getByText('Không bắt buộc')).toBeInTheDocument();
+        expect(links()).toContain('/learn/a');
+    });
+
+    it('says a missing lesson is not found', async () => {
+        api.detail.mockRejectedValue({ response: { status: 404 } });
+        show(<LessonPageContent slug="gone" initial={null} />);
+        expect(await screen.findByText('Không tìm thấy bài học.')).toBeInTheDocument();
+    });
+});
