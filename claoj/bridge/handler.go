@@ -55,6 +55,10 @@ func HandleEvent(judge *models.Judge, pkt Packet, clientIP string) error {
 		return onSubmissionAcknowledged(subID)
 	case "grading-begin":
 		return onGradingBegin(judge, subID)
+	case "batch-begin":
+		return onBatchBegin(subID)
+	case "batch-end":
+		return onBatchEnd(subID)
 	case "test-case-status":
 		return onTestCase(subID, pkt)
 	case "grading-end":
@@ -68,7 +72,7 @@ func HandleEvent(judge *models.Judge, pkt Packet, clientIP string) error {
 	case "submission-terminated":
 		return onSubmissionTerminated(subID)
 	default:
-		return nil // batch-begin / batch-end and anything new: ignored, as before
+		return nil // anything new: ignored
 	}
 }
 
@@ -114,6 +118,9 @@ func onSubmissionAcknowledged(subID uint) error {
 }
 
 func onGradingBegin(judge *models.Judge, subID uint) error {
+	if err := resetBatch(subID); err != nil {
+		return err
+	}
 	err := db.DB.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Model(&models.Submission{}).Where("id = ?", subID).Updates(map[string]interface{}{
 			"status":           "G",
@@ -141,6 +148,11 @@ func onTestCase(subID uint, pkt Packet) error {
 		return fmt.Errorf("%w: cases must be an array", ErrBadPacket)
 	}
 
+	batch, err := currentBatch(subID)
+	if err != nil {
+		return err
+	}
+
 	var rows []models.SubmissionTestCase
 	var positions []int
 	maxPos := 0
@@ -165,6 +177,7 @@ func onTestCase(subID uint, pkt Packet) error {
 		rows = append(rows, models.SubmissionTestCase{
 			SubmissionID:     subID,
 			Case:             pos,
+			Batch:            batch,
 			Status:           caseStatus(int(statusVal)),
 			Time:             &t,
 			Memory:           &m,
@@ -180,7 +193,7 @@ func onTestCase(subID uint, pkt Packet) error {
 		return nil
 	}
 
-	err := db.DB.Transaction(func(tx *gorm.DB) error {
+	err = db.DB.Transaction(func(tx *gorm.DB) error {
 		// delete-then-insert per case: a replayed packet never duplicates rows
 		if err := tx.Where("submission_id = ? AND `case` IN ?", subID, positions).Delete(&models.SubmissionTestCase{}).Error; err != nil {
 			return err
@@ -205,6 +218,10 @@ func onGradingEnd(subID uint) error {
 
 	var maxMem, sumTime, pts, total float64
 	worstStatus := "AC"
+	// v1 on_grading_end: a subtask counts once, with its worst test's points.
+	// Every test in it carries the whole subtask's total.
+	type subtask struct{ pts, total float64 }
+	subtasks := map[int]subtask{}
 	for _, c := range cases {
 		if c.Time != nil {
 			sumTime += *c.Time
@@ -212,15 +229,28 @@ func onGradingEnd(subID uint) error {
 		if c.Memory != nil && *c.Memory > maxMem {
 			maxMem = *c.Memory
 		}
+		var casePts, caseTotal float64
 		if c.Points != nil {
-			pts += *c.Points
+			casePts = *c.Points
 		}
 		if c.Total != nil {
-			total += *c.Total
+			caseTotal = *c.Total
+		}
+		if c.Batch == nil {
+			pts += casePts
+			total += caseTotal
+		} else if b, seen := subtasks[*c.Batch]; seen {
+			subtasks[*c.Batch] = subtask{min(b.pts, casePts), max(b.total, caseTotal)}
+		} else {
+			subtasks[*c.Batch] = subtask{casePts, caseTotal}
 		}
 		if statusOrder[c.Status] > statusOrder[worstStatus] {
 			worstStatus = c.Status
 		}
+	}
+	for _, b := range subtasks {
+		pts += b.pts
+		total += b.total
 	}
 
 	var sub models.Submission

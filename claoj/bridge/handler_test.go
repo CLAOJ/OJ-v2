@@ -286,8 +286,71 @@ func TestEvent_LongFeedbackIsTruncated(t *testing.T) {
 func TestEvent_UnknownPacketIsIgnored(t *testing.T) {
 	setupEventDB(t)
 	r := newEventRouter()
-	assert.Equal(t, http.StatusNoContent, post(t, r, judgeName, "secret", Packet{"name": "batch-begin", "submission-id": 7}))
+	assert.Equal(t, http.StatusNoContent, post(t, r, judgeName, "secret", Packet{"name": "something-new", "submission-id": 7}))
 	assert.Equal(t, "QU", loadSub(t).Status)
+}
+
+// batchCase is one test of a subtask worth total points.
+func batchCase(pos, status int, points, total float64) map[string]interface{} {
+	return map[string]interface{}{"position": pos, "status": status, "time": 0.1, "memory": 1024, "points": points, "total-points": total}
+}
+
+// v1 on_grading_end: a subtask counts once, with its worst test's points. Each
+// test arrives carrying the whole subtask's total.
+func TestEvent_SubtasksCountOnceWithTheirWorstTest(t *testing.T) {
+	setupEventDB(t)
+	r := newEventRouter()
+	send := func(p Packet) { require.Equal(t, http.StatusNoContent, post(t, r, judgeName, "secret", p)) }
+	cases := func(cs ...interface{}) { send(Packet{"name": "test-case-status", "submission-id": 7, "cases": cs}) }
+	mark := func(name string) { send(Packet{"name": name, "submission-id": 7}) }
+
+	grade := func() {
+		mark("grading-begin")
+		cases(batchCase(1, 0, 10, 10)) // a plain test before the subtasks
+		mark("batch-begin")
+		mark("batch-begin") // resent after a lost response: still the same subtask
+		cases(batchCase(2, 0, 30, 30))
+		cases(batchCase(3, 0, 30, 30))
+		mark("batch-end")
+		mark("batch-begin")
+		cases(batchCase(4, 0, 40, 40), batchCase(5, 1, 0, 40))
+		mark("batch-end")
+		cases(batchCase(6, 0, 20, 20)) // a plain test after them
+		mark("grading-end")
+	}
+	for _, run := range []string{"first grading", "rejudge"} {
+		grade()
+		s := loadSub(t)
+		require.InDelta(t, 60.0, s.CasePoints, 1e-9, run)  // 10 + 30 + 0 + 20
+		require.InDelta(t, 100.0, s.CaseTotal, 1e-9, run) // 10 + 30 + 40 + 20
+		require.InDelta(t, 60.0, *s.Points, 1e-9, run)
+		require.Equal(t, "WA", *s.Result, run)
+		require.True(t, s.Batch, run)
+
+		var rows []models.SubmissionTestCase
+		require.NoError(t, db.DB.Where("submission_id = 7").Order("`case`").Find(&rows).Error)
+		got := make([]int, len(rows))
+		for i, c := range rows {
+			if c.Batch != nil {
+				got[i] = *c.Batch
+			}
+		}
+		require.Equal(t, []int{0, 1, 1, 2, 2, 0}, got, run)
+	}
+}
+
+// Without the subtask number the test would be scored on its own: fail the
+// packet so the agent sends it again.
+func TestEvent_SubtaskStateUnavailableIsRetried(t *testing.T) {
+	setupEventDB(t)
+	r := newEventRouter()
+	require.Equal(t, http.StatusNoContent, post(t, r, judgeName, "secret", Packet{"name": "grading-begin", "submission-id": 7}))
+	broken := redis.NewClient(&redis.Options{Addr: "127.0.0.1:1", MaxRetries: -1})
+	old := cache.Client
+	cache.Client = broken
+	defer func() { cache.Client = old }()
+	require.GreaterOrEqual(t, post(t, r, judgeName, "secret", Packet{"name": "batch-begin", "submission-id": 7}), 500)
+	require.GreaterOrEqual(t, post(t, r, judgeName, "secret", Packet{"name": "test-case-status", "submission-id": 7, "cases": []interface{}{batchCase(1, 0, 1, 1)}}), 500)
 }
 
 func TestEvent_JudgeStatusRecordsPingLoadAndIP(t *testing.T) {
