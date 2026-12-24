@@ -20890,13 +20890,13 @@ paths:
     get:
       tags:
       - Solutions
-      summary: Whether a publicly published editorial exists for a problem.
+      summary: Whether the caller can open an editorial for a problem.
       operationId: problemSolutionExists
       description: 'Always answers 200 with a boolean, so it cannot be used to probe which problem codes exist: a missing
-        problem, a problem the caller may not view, or any caller taking part in a contest all yield `{"exists": false}`.
-        Otherwise it counts `judge_solution` rows for the problem with `is_public = 1 AND publish_on <= now` — exactly the
-        rule behind the problem-list `has_editorial` filter. Logged-in visibility does not widen the answer: an unpublished
-        editorial reads as not existing for everyone, including editors.'
+        problem, a problem the caller may not view, or any caller taking part in a contest all yield `{"exists": false,
+        "published": false}`. `published` is true when the problem has a `judge_solution` row with `is_public = 1 AND publish_on
+        <= now` — exactly the rule behind the problem-list `has_editorial` filter. `exists` is also true for an unpublished
+        editorial when the caller can edit the problem or holds `judge.see_private_solution`.'
       security:
       - {}
       - AccessTokenCookie: []
@@ -30761,11 +30761,15 @@ components:
       description: Body of `GET /api/problem/{code}/solution/exists`.
       required:
       - exists
+      - published
       properties:
         exists:
           type: boolean
-          description: True only when the problem is visible to the caller and has an editorial with `is_public = 1` and `publish_on`
-            in the past. False for missing problems, non-visible problems and anyone taking part in a contest.
+          description: True when the problem has a published editorial, or an unpublished one the caller may read. False for
+            missing problems, non-visible problems and anyone taking part in a contest.
+        published:
+          type: boolean
+          description: True only when the editorial has `is_public = 1` and `publish_on` in the past.
     ProblemClarificationItem:
       type: object
       description: Public clarification row (inline `Item` struct).

@@ -216,6 +216,23 @@ func TestProblemSolutionExists_MatchesEditorialFilter(t *testing.T) {
 	require.False(t, exists("undated"), "a NULL publish_on is not published (v1 rule)")
 }
 
+// Editors get the link to an unpublished editorial, flagged as unpublished.
+func TestProblemSolutionExists_UnpublishedForEditors(t *testing.T) {
+	fx := setupProblemListDB(t)
+
+	router := superRouter(fx.admin.ID, http.MethodGet, "/problem/:code/solution/exists", ProblemSolutionExists)
+	for code, want := range map[string]string{
+		"typed":   `{"exists":true,"published":true}`,
+		"plain":   `{"exists":true,"published":false}`,
+		"undated": `{"exists":true,"published":false}`,
+		"geo":     `{"exists":false,"published":false}`,
+	} {
+		w := doRequest(router, http.MethodGet, "/problem/"+code+"/solution/exists", "")
+		require.Equal(t, http.StatusOK, w.Code, code)
+		require.JSONEq(t, want, w.Body.String(), code)
+	}
+}
+
 func TestProblemList_GroupFilterByID(t *testing.T) {
 	fx := setupProblemListDB(t)
 

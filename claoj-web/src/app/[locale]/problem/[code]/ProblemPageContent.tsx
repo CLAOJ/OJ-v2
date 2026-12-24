@@ -345,7 +345,7 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
     const { data: editorialData } = useQuery({
         queryKey: ['editorial', code],
         queryFn: async () => {
-            const res = await api.get<{ exists: boolean }>(`/problem/${code}/solution/exists`);
+            const res = await api.get<{ exists: boolean; published: boolean }>(`/problem/${code}/solution/exists`);
             return res.data;
         },
         enabled: !!problem
@@ -632,7 +632,12 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                             )}
                             <Link href={links.best} className={rowCls}><Trophy size={16} />{t('bestSolutions')}</Link>
                             {editorialData?.exists && (
-                                <Link href={`/problem/${code}/editorial`} className={rowCls}><BookOpen size={16} />{t('editorial')}</Link>
+                                <Link href={`/problem/${code}/editorial`} className={rowCls}>
+                                    <BookOpen size={16} />{t('editorial')}
+                                    {!editorialData.published && (
+                                        <Badge variant="secondary" className="ml-auto font-medium">{t('editorialUnpublished')}</Badge>
+                                    )}
+                                </Link>
                             )}
                             {clarCount > 0 && (
                                 <a href="#clarifications" onClick={() => setTab('problem')} className={rowCls}>

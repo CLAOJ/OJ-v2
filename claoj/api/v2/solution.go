@@ -463,7 +463,7 @@ func ProblemSolutionExists(c *gin.Context) {
 	_, inContest := auth.CurrentLiveContest(c)
 	if err := db.DB.Preload("Authors").Preload("Curators").Preload("Testers").Where("code = ?", code).First(&problem).Error; err != nil ||
 		!auth.CanViewProblem(c, &problem) || inContest {
-		c.JSON(http.StatusOK, gin.H{"exists": false})
+		c.JSON(http.StatusOK, gin.H{"exists": false, "published": false})
 		return
 	}
 
@@ -473,8 +473,19 @@ func ProblemSolutionExists(c *gin.Context) {
 	db.DB.Model(&models.Solution{}).
 		Where("problem_id = ? AND "+publicEditorialCondition, problem.ID, time.Now()).
 		Count(&count)
+	published := count > 0
+
+	// Whoever may read an unpublished editorial (ProblemSolution) also gets
+	// its link; "published" lets the page label it.
+	exists := published
+	if !exists {
+		var solution models.Solution
+		exists = db.DB.Where("problem_id = ?", problem.ID).First(&solution).Error == nil &&
+			auth.CanViewSolution(c, &solution, &problem)
+	}
 
 	c.JSON(http.StatusOK, gin.H{
-		"exists": count > 0,
+		"exists":    exists,
+		"published": published,
 	})
 }

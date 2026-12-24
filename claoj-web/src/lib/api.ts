@@ -202,6 +202,7 @@ import type { Solution } from '@/types';
 
 export interface SolutionExistsResponse {
     exists: boolean;
+    published: boolean;
 }
 
 export const solutionApi = {
