@@ -1,0 +1,618 @@
+package v2
+
+import (
+	"errors"
+	"net/http"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/CLAOJ/claoj/auth"
+	"github.com/CLAOJ/claoj/db"
+	"github.com/CLAOJ/claoj/models"
+	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
+)
+
+// ============================================================
+// LESSON AUTHORING (stages, drafts, publishing, order)
+//
+// Lock order, to avoid deadlocks: stage rows before lesson rows.
+// ============================================================
+
+var lessonSlugRe = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+
+var forUpdate = clause.Locking{Strength: "UPDATE"}
+
+// lessonRefusal is a user-safe answer that also rolls the transaction back.
+type lessonRefusal struct {
+	status int
+	msg    string
+}
+
+func (r lessonRefusal) Error() string { return r.msg }
+
+func refuse(status int, msg string) error { return lessonRefusal{status, msg} }
+
+// lessonTx runs fn in a transaction. On failure it writes the response and
+// returns false.
+func lessonTx(c *gin.Context, fn func(tx *gorm.DB) error) bool {
+	err := db.DB.Transaction(fn)
+	var r lessonRefusal
+	switch {
+	case err == nil:
+		return true
+	case errors.As(err, &r):
+		c.JSON(r.status, apiUserError(r.msg))
+	default:
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+	}
+	return false
+}
+
+// lockRow loads one row FOR UPDATE, answering a missing one with status and msg.
+func lockRow(tx *gorm.DB, out any, id any, status int, msg string) error {
+	err := tx.Clauses(forUpdate).Where("id = ?", id).Take(out).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return refuse(status, msg)
+	}
+	return err
+}
+
+// nextPosition is one past the last position among the rows of q.
+func nextPosition(q *gorm.DB) (int, error) {
+	var last int
+	err := q.Select("COALESCE(MAX(position), 0)").Scan(&last).Error
+	return last + 1, err
+}
+
+type lessonProblemInput struct {
+	ProblemID  uint `json:"problem_id"`
+	IsRequired bool `json:"is_required"`
+}
+
+type lessonRequest struct {
+	StageID  uint                 `json:"stage_id"`
+	Slug     string               `json:"slug"`
+	Title    string               `json:"title"`
+	Summary  string               `json:"summary"`
+	Content  string               `json:"content"`
+	AuthorID *uint                `json:"author_id"`
+	Problems []lessonProblemInput `json:"problems"`
+	Version  int                  `json:"version"`
+}
+
+func bindLesson(c *gin.Context) (lessonRequest, bool) {
+	var req lessonRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, apiUserError(err.Error()))
+		return req, false
+	}
+	req.Title = strings.TrimSpace(req.Title)
+	msg := ""
+	switch {
+	case len(req.Slug) > 100 || !lessonSlugRe.MatchString(req.Slug):
+		msg = "slug must be at most 100 characters of a-z, 0-9 and single hyphens between them"
+	case req.Title == "" || utf8.RuneCountInString(req.Title) > 150:
+		msg = "title is required (max 150 characters)"
+	case utf8.RuneCountInString(req.Summary) > 300:
+		msg = "summary must be at most 300 characters"
+	}
+	seen := map[uint]bool{}
+	for _, p := range req.Problems {
+		if seen[p.ProblemID] {
+			msg = "a problem is listed twice"
+		}
+		seen[p.ProblemID] = true
+	}
+	if msg != "" {
+		c.JSON(http.StatusBadRequest, apiUserError(msg))
+		return req, false
+	}
+	return req, true
+}
+
+// checkLessonRefs refuses an author or problem that does not exist.
+func checkLessonRefs(tx *gorm.DB, req lessonRequest) error {
+	var n int64
+	if req.AuthorID != nil {
+		if err := tx.Model(&models.Profile{}).Where("id = ?", *req.AuthorID).Count(&n).Error; err != nil {
+			return err
+		}
+		if n == 0 {
+			return refuse(http.StatusBadRequest, "author not found")
+		}
+	}
+	if len(req.Problems) == 0 {
+		return nil
+	}
+	ids := make([]uint, len(req.Problems))
+	for i, p := range req.Problems {
+		ids[i] = p.ProblemID
+	}
+	if err := tx.Model(&models.Problem{}).Where("id IN ?", ids).Count(&n).Error; err != nil {
+		return err
+	}
+	if int(n) != len(ids) {
+		return refuse(http.StatusBadRequest, "problem not found")
+	}
+	return nil
+}
+
+func lessonProblemRows(lessonID uint, in []lessonProblemInput) []models.LessonProblem {
+	rows := make([]models.LessonProblem, len(in))
+	for i, p := range in {
+		rows[i] = models.LessonProblem{LessonID: lessonID, ProblemID: p.ProblemID, Position: i + 1, IsRequired: p.IsRequired}
+	}
+	return rows
+}
+
+// lessonPublishProblem says why a lesson may not be live ("" when it may).
+func lessonPublishProblem(tx *gorm.DB, lesson models.Lesson, problems []models.LessonProblem) (string, error) {
+	if strings.TrimSpace(lesson.Content) == "" {
+		return "a published lesson needs content", nil
+	}
+	required := false
+	ids := make([]uint, len(problems))
+	for i, p := range problems {
+		ids[i] = p.ProblemID
+		required = required || p.IsRequired
+	}
+	if !required {
+		return "a published lesson needs at least one required problem", nil
+	}
+	var codes []string
+	if err := tx.Table("judge_problem").
+		Where("judge_problem.id IN ? AND NOT ("+publicProblemCondition+")", ids).
+		Order("code").
+		Pluck("code", &codes).Error; err != nil {
+		return "", err
+	}
+	if len(codes) > 0 {
+		return "these problems are not public: " + strings.Join(codes, ", "), nil
+	}
+	return "", nil
+}
+
+// requirePublishable turns a publish rule failure into a 400.
+func requirePublishable(tx *gorm.DB, lesson models.Lesson, problems []models.LessonProblem) error {
+	msg, err := lessonPublishProblem(tx, lesson, problems)
+	if err == nil && msg != "" {
+		return refuse(http.StatusBadRequest, msg)
+	}
+	return err
+}
+
+// lessonWriteError maps a lost slug race or a taken slug to 409. gorm does not
+// classify driver errors, so match MariaDB's and SQLite's texts.
+func lessonWriteError(err error) error {
+	if err != nil && (strings.Contains(err.Error(), "Duplicate entry") || strings.Contains(err.Error(), "UNIQUE constraint failed")) {
+		return refuse(http.StatusConflict, "this slug is already used")
+	}
+	return err
+}
+
+func lessonAuthor(id *uint, usernames map[uint]string) any {
+	if id == nil {
+		return nil
+	}
+	return gin.H{"id": *id, "username": usernames[*id]}
+}
+
+// AdminLessonList - GET /api/v2/admin/lessons
+func AdminLessonList(c *gin.Context) {
+	var stages []models.LessonStage
+	var lessons []models.Lesson
+	var counts []struct {
+		LessonID uint
+		N        int
+	}
+	err := db.DB.Order("position, id").Find(&stages).Error
+	if err == nil {
+		err = db.DB.Omit("content").Order("position, id").Find(&lessons).Error
+	}
+	if err == nil {
+		err = db.DB.Model(&models.LessonProblem{}).Select("lesson_id, COUNT(*) AS n").Group("lesson_id").Scan(&counts).Error
+	}
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return
+	}
+	problemCount := map[uint]int{}
+	for _, r := range counts {
+		problemCount[r.LessonID] = r.N
+	}
+	var authorIDs []uint
+	for _, l := range lessons {
+		if l.AuthorID != nil {
+			authorIDs = append(authorIDs, *l.AuthorID)
+		}
+	}
+	usernames := loadProfileUsernames(authorIDs)
+	byStage := map[uint][]gin.H{}
+	for _, l := range lessons {
+		byStage[l.StageID] = append(byStage[l.StageID], gin.H{
+			"id": l.ID, "slug": l.Slug, "title": l.Title, "is_public": l.IsPublic,
+			"author": lessonAuthor(l.AuthorID, usernames), "problem_count": problemCount[l.ID], "updated_at": l.UpdatedAt,
+		})
+	}
+	out := make([]gin.H, len(stages))
+	for i, s := range stages {
+		items := byStage[s.ID]
+		if items == nil {
+			items = []gin.H{}
+		}
+		out[i] = gin.H{"id": s.ID, "title": s.Title, "summary": s.Summary, "lessons": items}
+	}
+	c.JSON(http.StatusOK, gin.H{"stages": out})
+}
+
+// AdminLessonDetail - GET /api/v2/admin/lesson/:id
+func AdminLessonDetail(c *gin.Context) {
+	id, ok := numericParam(c, "id")
+	if !ok {
+		return
+	}
+	var l models.Lesson
+	if err := db.DB.Where("id = ?", id).Take(&l).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			c.JSON(http.StatusNotFound, apiUserError("lesson not found"))
+			return
+		}
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return
+	}
+	problems := []struct {
+		ProblemID  uint   `json:"problem_id"`
+		Code       string `json:"code"`
+		Name       string `json:"name"`
+		IsRequired bool   `json:"is_required"`
+	}{}
+	if err := db.DB.Table("lesson_problem").
+		Select("lesson_problem.problem_id, judge_problem.code, judge_problem.name, lesson_problem.is_required").
+		Joins("JOIN judge_problem ON judge_problem.id = lesson_problem.problem_id").
+		Where("lesson_problem.lesson_id = ?", l.ID).
+		Order("lesson_problem.position, lesson_problem.id").
+		Scan(&problems).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return
+	}
+	var author any
+	if l.AuthorID != nil {
+		author = lessonAuthor(l.AuthorID, loadProfileUsernames([]uint{*l.AuthorID}))
+	}
+	c.JSON(http.StatusOK, gin.H{
+		"id": l.ID, "stage_id": l.StageID, "slug": l.Slug, "title": l.Title, "summary": l.Summary,
+		"content": l.Content, "author_id": l.AuthorID, "author": author, "problems": problems,
+		"is_public": l.IsPublic, "published_at": l.PublishedAt, "version": l.Version,
+	})
+}
+
+// AdminLessonCreate - POST /api/v2/admin/lessons
+func AdminLessonCreate(c *gin.Context) {
+	req, ok := bindLesson(c)
+	if !ok {
+		return
+	}
+	if req.AuthorID == nil {
+		_, profile, ok := resolveUserProfile(c)
+		if !ok {
+			return
+		}
+		req.AuthorID = &profile.ID
+	}
+	lesson := models.Lesson{StageID: req.StageID, Slug: req.Slug, Title: req.Title, Summary: req.Summary,
+		Content: req.Content, AuthorID: req.AuthorID, Version: 1}
+	if !lessonTx(c, func(tx *gorm.DB) error {
+		if err := lockRow(tx, &models.LessonStage{}, req.StageID, http.StatusBadRequest, "stage not found"); err != nil {
+			return err
+		}
+		if err := checkLessonRefs(tx, req); err != nil {
+			return err
+		}
+		var err error
+		if lesson.Position, err = nextPosition(tx.Model(&models.Lesson{}).Where("stage_id = ?", req.StageID)); err != nil {
+			return err
+		}
+		if err := tx.Create(&lesson).Error; err != nil {
+			return lessonWriteError(err)
+		}
+		if len(req.Problems) == 0 {
+			return nil
+		}
+		rows := lessonProblemRows(lesson.ID, req.Problems)
+		return tx.Create(&rows).Error
+	}) {
+		return
+	}
+	c.JSON(http.StatusCreated, gin.H{"id": lesson.ID})
+}
+
+// AdminLessonUpdate - PATCH /api/v2/admin/lesson/:id
+func AdminLessonUpdate(c *gin.Context) {
+	id, ok := numericParam(c, "id")
+	if !ok {
+		return
+	}
+	req, ok := bindLesson(c)
+	if !ok {
+		return
+	}
+	// Read before the transaction: GetAccess may query on its own connection.
+	canPublish := auth.GetAccess(c).HasPerm("judge.publish_lesson")
+	if !lessonTx(c, func(tx *gorm.DB) error {
+		if err := lockRow(tx, &models.LessonStage{}, req.StageID, http.StatusBadRequest, "stage not found"); err != nil {
+			return err
+		}
+		var l models.Lesson
+		if err := lockRow(tx, &l, id, http.StatusNotFound, "lesson not found"); err != nil {
+			return err
+		}
+		if l.IsPublic && !canPublish {
+			return refuse(http.StatusForbidden, "editing a published lesson needs the publish permission")
+		}
+		if l.PublishedAt != nil && req.Slug != l.Slug {
+			return refuse(http.StatusBadRequest, "the slug cannot change after the lesson was published")
+		}
+		if err := checkLessonRefs(tx, req); err != nil {
+			return err
+		}
+		position := l.Position
+		if req.StageID != l.StageID {
+			var err error
+			if position, err = nextPosition(tx.Model(&models.Lesson{}).Where("stage_id = ?", req.StageID)); err != nil {
+				return err
+			}
+		}
+		res := tx.Model(&models.Lesson{}).Where("id = ? AND version = ?", l.ID, req.Version).Updates(map[string]any{
+			"stage_id": req.StageID, "position": position, "slug": req.Slug, "title": req.Title,
+			"summary": req.Summary, "content": req.Content, "author_id": req.AuthorID, "version": req.Version + 1,
+		})
+		if res.Error != nil {
+			return lessonWriteError(res.Error)
+		}
+		if res.RowsAffected == 0 {
+			return refuse(http.StatusConflict, "this lesson was changed by someone else; reload it before saving")
+		}
+		if err := tx.Where("lesson_id = ?", l.ID).Delete(&models.LessonProblem{}).Error; err != nil {
+			return err
+		}
+		rows := lessonProblemRows(l.ID, req.Problems)
+		if len(rows) > 0 {
+			if err := tx.Create(&rows).Error; err != nil {
+				return err
+			}
+		}
+		if !l.IsPublic {
+			return nil
+		}
+		l.Content = req.Content
+		return requirePublishable(tx, l, rows)
+	}) {
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"version": req.Version + 1})
+}
+
+// AdminLessonPublish - POST /api/v2/admin/lesson/:id/publish
+func AdminLessonPublish(c *gin.Context) {
+	id, ok := numericParam(c, "id")
+	if !ok {
+		return
+	}
+	if !lessonTx(c, func(tx *gorm.DB) error {
+		var l models.Lesson
+		if err := lockRow(tx, &l, id, http.StatusNotFound, "lesson not found"); err != nil {
+			return err
+		}
+		var problems []models.LessonProblem
+		if err := tx.Where("lesson_id = ?", l.ID).Find(&problems).Error; err != nil {
+			return err
+		}
+		if err := requirePublishable(tx, l, problems); err != nil {
+			return err
+		}
+		changes := map[string]any{"is_public": true}
+		if l.PublishedAt == nil {
+			changes["published_at"] = time.Now()
+		}
+		// UpdateColumns: updated_at marks content saves only.
+		return tx.Model(&l).UpdateColumns(changes).Error
+	}) {
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "lesson published"})
+}
+
+// AdminLessonUnpublish - POST /api/v2/admin/lesson/:id/unpublish
+func AdminLessonUnpublish(c *gin.Context) {
+	id, ok := numericParam(c, "id")
+	if !ok {
+		return
+	}
+	if !lessonTx(c, func(tx *gorm.DB) error {
+		var l models.Lesson
+		if err := lockRow(tx, &l, id, http.StatusNotFound, "lesson not found"); err != nil {
+			return err
+		}
+		return tx.Model(&l).UpdateColumn("is_public", false).Error
+	}) {
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "lesson unpublished"})
+}
+
+// AdminLessonDelete - DELETE /api/v2/admin/lesson/:id
+func AdminLessonDelete(c *gin.Context) {
+	id, ok := numericParam(c, "id")
+	if !ok {
+		return
+	}
+	if !lessonTx(c, func(tx *gorm.DB) error {
+		var l models.Lesson
+		if err := lockRow(tx, &l, id, http.StatusNotFound, "lesson not found"); err != nil {
+			return err
+		}
+		if l.IsPublic {
+			return refuse(http.StatusConflict, "unpublish the lesson before deleting it")
+		}
+		if err := tx.Where("lesson_id = ?", l.ID).Delete(&models.LessonProblem{}).Error; err != nil {
+			return err
+		}
+		return tx.Delete(&l).Error
+	}) {
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "lesson deleted"})
+}
+
+func bindLessonStage(c *gin.Context) (models.LessonStage, bool) {
+	var req struct {
+		Title   string `json:"title"`
+		Summary string `json:"summary"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, apiUserError(err.Error()))
+		return models.LessonStage{}, false
+	}
+	s := models.LessonStage{Title: strings.TrimSpace(req.Title), Summary: req.Summary}
+	if s.Title == "" || utf8.RuneCountInString(s.Title) > 100 {
+		c.JSON(http.StatusBadRequest, apiUserError("title is required (max 100 characters)"))
+		return s, false
+	}
+	// summary is a TEXT column, limited in bytes.
+	if len(s.Summary) > 65535 {
+		c.JSON(http.StatusBadRequest, apiUserError("summary is too long"))
+		return s, false
+	}
+	return s, true
+}
+
+// AdminLessonStageCreate - POST /api/v2/admin/lesson-stages
+func AdminLessonStageCreate(c *gin.Context) {
+	s, ok := bindLessonStage(c)
+	if !ok {
+		return
+	}
+	if !lessonTx(c, func(tx *gorm.DB) error {
+		var err error
+		if s.Position, err = nextPosition(tx.Model(&models.LessonStage{})); err != nil {
+			return err
+		}
+		return tx.Create(&s).Error
+	}) {
+		return
+	}
+	c.JSON(http.StatusCreated, gin.H{"id": s.ID})
+}
+
+// AdminLessonStageUpdate - PATCH /api/v2/admin/lesson-stage/:id
+func AdminLessonStageUpdate(c *gin.Context) {
+	id, ok := numericParam(c, "id")
+	if !ok {
+		return
+	}
+	s, ok := bindLessonStage(c)
+	if !ok {
+		return
+	}
+	if !lessonTx(c, func(tx *gorm.DB) error {
+		var old models.LessonStage
+		if err := lockRow(tx, &old, id, http.StatusNotFound, "stage not found"); err != nil {
+			return err
+		}
+		return tx.Model(&old).Updates(map[string]any{"title": s.Title, "summary": s.Summary}).Error
+	}) {
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "stage updated"})
+}
+
+// AdminLessonStageDelete - DELETE /api/v2/admin/lesson-stage/:id
+func AdminLessonStageDelete(c *gin.Context) {
+	id, ok := numericParam(c, "id")
+	if !ok {
+		return
+	}
+	if !lessonTx(c, func(tx *gorm.DB) error {
+		var s models.LessonStage
+		if err := lockRow(tx, &s, id, http.StatusNotFound, "stage not found"); err != nil {
+			return err
+		}
+		var n int64
+		if err := tx.Model(&models.Lesson{}).Where("stage_id = ?", s.ID).Count(&n).Error; err != nil {
+			return err
+		}
+		if n > 0 {
+			return refuse(http.StatusConflict, "this stage still has "+strconv.FormatInt(n, 10)+" lessons")
+		}
+		return tx.Delete(&s).Error
+	}) {
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "stage deleted"})
+}
+
+// AdminLessonOrder - PUT /api/v2/admin/lesson-order
+//
+// The body must name every stage and every lesson exactly once; anything else
+// means the page is stale.
+func AdminLessonOrder(c *gin.Context) {
+	var req struct {
+		Stages []struct {
+			ID      uint   `json:"id"`
+			Lessons []uint `json:"lessons"`
+		} `json:"stages"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, apiUserError(err.Error()))
+		return
+	}
+	stale := refuse(http.StatusConflict, "the lesson list changed; reload it before reordering")
+	if !lessonTx(c, func(tx *gorm.DB) error {
+		var stageIDs, lessonIDs []uint
+		if err := tx.Model(&models.LessonStage{}).Clauses(forUpdate).Pluck("id", &stageIDs).Error; err != nil {
+			return err
+		}
+		if err := tx.Model(&models.Lesson{}).Clauses(forUpdate).Pluck("id", &lessonIDs).Error; err != nil {
+			return err
+		}
+		stages, lessons := map[uint]bool{}, map[uint]bool{}
+		for _, id := range stageIDs {
+			stages[id] = true
+		}
+		for _, id := range lessonIDs {
+			lessons[id] = true
+		}
+		// Returning stale rolls back the positions already written.
+		for i, s := range req.Stages {
+			if !stages[s.ID] {
+				return stale
+			}
+			delete(stages, s.ID)
+			if err := tx.Model(&models.LessonStage{}).Where("id = ?", s.ID).UpdateColumn("position", i+1).Error; err != nil {
+				return err
+			}
+			for j, id := range s.Lessons {
+				if !lessons[id] {
+					return stale
+				}
+				delete(lessons, id)
+				if err := tx.Model(&models.Lesson{}).Where("id = ?", id).
+					UpdateColumns(map[string]any{"stage_id": s.ID, "position": j + 1}).Error; err != nil {
+					return err
+				}
+			}
+		}
+		if len(stages) > 0 || len(lessons) > 0 {
+			return stale
+		}
+		return nil
+	}) {
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "order saved"})
+}

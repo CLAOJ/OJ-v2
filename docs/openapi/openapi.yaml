@@ -10399,6 +10399,575 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/admin/lessons:
+    get:
+      tags:
+      - Lessons
+      summary: "List stages and lessons, drafts included"
+      operationId: "adminLessonList"
+      description: "v2.AdminLessonList (api/v2/admin_lesson.go). Needs either permission."
+      x-required-permission:
+      - judge.edit_lesson
+      - judge.publish_lesson
+      security:
+      - AccessTokenCookie: []
+      - BearerToken: []
+      parameters: []
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminLessonListResponse"
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '403':
+          $ref: "#/components/responses/Forbidden"
+        '500':
+          description: "A query failed (generic message)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    post:
+      tags:
+      - Lessons
+      summary: "Create a draft lesson"
+      operationId: "adminLessonCreate"
+      description: "v2.AdminLessonCreate (api/v2/admin_lesson.go). Needs either permission. Always a draft, last in its stage. A null author_id means the caller. Array order is practice order."
+      x-required-permission:
+      - judge.edit_lesson
+      - judge.publish_lesson
+      security:
+      - AccessTokenCookie: []
+        CSRFToken: []
+      - BearerToken: []
+        CSRFToken: []
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminLessonCreateRequest"
+      responses:
+        '201':
+          description: "Created."
+          content:
+            application/json:
+              schema:
+                type: "object"
+                required:
+                - id
+                properties:
+                  id:
+                    type: "integer"
+                    format: "uint64"
+        '400':
+          description: "Invalid field, unknown stage, author or problem, or a problem listed twice."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '403':
+          $ref: "#/components/responses/ForbiddenWrite"
+        '409':
+          description: "The slug is already used."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        '500':
+          description: "A query failed (generic message)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/admin/lesson/{id}:
+    get:
+      tags:
+      - Lessons
+      summary: "Read one lesson for editing"
+      operationId: "adminLessonDetail"
+      description: "v2.AdminLessonDetail (api/v2/admin_lesson.go). Needs either permission."
+      x-required-permission:
+      - judge.edit_lesson
+      - judge.publish_lesson
+      security:
+      - AccessTokenCookie: []
+      - BearerToken: []
+      parameters:
+      - name: "id"
+        in: "path"
+        required: true
+        schema:
+          type: "integer"
+          format: "uint64"
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminLessonDetailResponse"
+        '400':
+          description: "Non-numeric id."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '403':
+          $ref: "#/components/responses/Forbidden"
+        '404':
+          description: "No such lesson."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        '500':
+          description: "A query failed (generic message)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    patch:
+      tags:
+      - Lessons
+      summary: "Save a lesson"
+      operationId: "adminLessonUpdate"
+      description: "v2.AdminLessonUpdate (api/v2/admin_lesson.go). Needs either permission; a published lesson needs judge.publish_lesson and must still satisfy the publish rules. Replaces every field and the problem list. The slug is fixed after the first publish."
+      x-required-permission:
+      - judge.edit_lesson
+      - judge.publish_lesson
+      security:
+      - AccessTokenCookie: []
+        CSRFToken: []
+      - BearerToken: []
+        CSRFToken: []
+      parameters:
+      - name: "id"
+        in: "path"
+        required: true
+        schema:
+          type: "integer"
+          format: "uint64"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminLessonUpdateRequest"
+      responses:
+        '200':
+          description: "Saved."
+          content:
+            application/json:
+              schema:
+                type: "object"
+                required:
+                - version
+                properties:
+                  version:
+                    type: "integer"
+        '400':
+          description: "Invalid field or reference, slug changed after publishing, or a publish rule broken on a live lesson."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '403':
+          $ref: "#/components/responses/ForbiddenWrite"
+        '404':
+          description: "No such lesson."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        '409':
+          description: "Stale version, or the slug is already used."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        '500':
+          description: "A query failed (generic message)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      tags:
+      - Lessons
+      summary: "Delete a draft lesson"
+      operationId: "adminLessonDelete"
+      description: "v2.AdminLessonDelete (api/v2/admin_lesson.go). Also removes its practice list."
+      x-required-permission:
+      - judge.publish_lesson
+      security:
+      - AccessTokenCookie: []
+        CSRFToken: []
+      - BearerToken: []
+        CSRFToken: []
+      parameters:
+      - name: "id"
+        in: "path"
+        required: true
+        schema:
+          type: "integer"
+          format: "uint64"
+      responses:
+        '200':
+          description: "Deleted."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+        '400':
+          description: "Non-numeric id."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '403':
+          $ref: "#/components/responses/ForbiddenWrite"
+        '404':
+          description: "No such lesson."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        '409':
+          description: "The lesson is published."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        '500':
+          description: "A query failed (generic message)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/admin/lesson/{id}/publish:
+    post:
+      tags:
+      - Lessons
+      summary: "Publish a lesson"
+      operationId: "adminLessonPublish"
+      description: "v2.AdminLessonPublish (api/v2/admin_lesson.go). Needs non-empty content, at least one required problem and only public, non-organization-private problems. published_at is set on the first publish only."
+      x-required-permission:
+      - judge.publish_lesson
+      security:
+      - AccessTokenCookie: []
+        CSRFToken: []
+      - BearerToken: []
+        CSRFToken: []
+      parameters:
+      - name: "id"
+        in: "path"
+        required: true
+        schema:
+          type: "integer"
+          format: "uint64"
+      responses:
+        '200':
+          description: "Published."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+        '400':
+          description: "A publish rule is broken; the message names offending problem codes."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '403':
+          $ref: "#/components/responses/ForbiddenWrite"
+        '404':
+          description: "No such lesson."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        '500':
+          description: "A query failed (generic message)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/admin/lesson/{id}/unpublish:
+    post:
+      tags:
+      - Lessons
+      summary: "Return a lesson to draft"
+      operationId: "adminLessonUnpublish"
+      description: "v2.AdminLessonUnpublish (api/v2/admin_lesson.go). published_at is kept."
+      x-required-permission:
+      - judge.publish_lesson
+      security:
+      - AccessTokenCookie: []
+        CSRFToken: []
+      - BearerToken: []
+        CSRFToken: []
+      parameters:
+      - name: "id"
+        in: "path"
+        required: true
+        schema:
+          type: "integer"
+          format: "uint64"
+      responses:
+        '200':
+          description: "Unpublished."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+        '400':
+          description: "Non-numeric id."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '403':
+          $ref: "#/components/responses/ForbiddenWrite"
+        '404':
+          description: "No such lesson."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        '500':
+          description: "A query failed (generic message)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/admin/lesson-stages:
+    post:
+      tags:
+      - Lessons
+      summary: "Create a stage"
+      operationId: "adminLessonStageCreate"
+      description: "v2.AdminLessonStageCreate (api/v2/admin_lesson.go). Added after the last stage."
+      x-required-permission:
+      - judge.publish_lesson
+      security:
+      - AccessTokenCookie: []
+        CSRFToken: []
+      - BearerToken: []
+        CSRFToken: []
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminLessonStageRequest"
+      responses:
+        '201':
+          description: "Created."
+          content:
+            application/json:
+              schema:
+                type: "object"
+                required:
+                - id
+                properties:
+                  id:
+                    type: "integer"
+                    format: "uint64"
+        '400':
+          description: "Missing or too long title or summary."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '403':
+          $ref: "#/components/responses/ForbiddenWrite"
+        '500':
+          description: "A query failed (generic message)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/admin/lesson-stage/{id}:
+    patch:
+      tags:
+      - Lessons
+      summary: "Rename a stage"
+      operationId: "adminLessonStageUpdate"
+      description: "v2.AdminLessonStageUpdate (api/v2/admin_lesson.go). Replaces title and summary."
+      x-required-permission:
+      - judge.publish_lesson
+      security:
+      - AccessTokenCookie: []
+        CSRFToken: []
+      - BearerToken: []
+        CSRFToken: []
+      parameters:
+      - name: "id"
+        in: "path"
+        required: true
+        schema:
+          type: "integer"
+          format: "uint64"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminLessonStageRequest"
+      responses:
+        '200':
+          description: "Updated."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+        '400':
+          description: "Non-numeric id, or missing or too long title or summary."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '403':
+          $ref: "#/components/responses/ForbiddenWrite"
+        '404':
+          description: "No such stage."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        '500':
+          description: "A query failed (generic message)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      tags:
+      - Lessons
+      summary: "Delete an empty stage"
+      operationId: "adminLessonStageDelete"
+      description: "v2.AdminLessonStageDelete (api/v2/admin_lesson.go). Refused while the stage has lessons."
+      x-required-permission:
+      - judge.publish_lesson
+      security:
+      - AccessTokenCookie: []
+        CSRFToken: []
+      - BearerToken: []
+        CSRFToken: []
+      parameters:
+      - name: "id"
+        in: "path"
+        required: true
+        schema:
+          type: "integer"
+          format: "uint64"
+      responses:
+        '200':
+          description: "Deleted."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+        '400':
+          description: "Non-numeric id."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '403':
+          $ref: "#/components/responses/ForbiddenWrite"
+        '404':
+          description: "No such stage."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        '409':
+          description: "The stage still has lessons."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        '500':
+          description: "A query failed (generic message)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/admin/lesson-order:
+    put:
+      tags:
+      - Lessons
+      summary: "Save the whole order"
+      operationId: "adminLessonOrder"
+      description: "v2.AdminLessonOrder (api/v2/admin_lesson.go). Names every stage and every lesson exactly once; also moves lessons between stages."
+      x-required-permission:
+      - judge.publish_lesson
+      security:
+      - AccessTokenCookie: []
+        CSRFToken: []
+      - BearerToken: []
+        CSRFToken: []
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminLessonOrderRequest"
+      responses:
+        '200':
+          description: "Saved."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+        '400':
+          description: "Malformed body."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '403':
+          $ref: "#/components/responses/ForbiddenWrite"
+        '409':
+          description: "The list does not match the stored stages and lessons."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        '500':
+          description: "A query failed (generic message)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /api/admin/streak-freeze/{id}:
     delete:
       tags:
@@ -26175,6 +26744,260 @@ components:
             username:
               type: string
               nullable: true
+    AdminLessonListResponse:
+      type: "object"
+      required:
+      - stages
+      properties:
+        stages:
+          type: "array"
+          items:
+            type: "object"
+            required:
+            - id
+            - title
+            - summary
+            - lessons
+            properties:
+              id:
+                type: "integer"
+                format: "uint64"
+              title:
+                type: "string"
+              summary:
+                type: "string"
+              lessons:
+                type: "array"
+                items:
+                  type: "object"
+                  required:
+                  - id
+                  - slug
+                  - title
+                  - is_public
+                  - author
+                  - problem_count
+                  - updated_at
+                  properties:
+                    id:
+                      type: "integer"
+                      format: "uint64"
+                    slug:
+                      type: "string"
+                    title:
+                      type: "string"
+                    is_public:
+                      type: "boolean"
+                    author:
+                      type: "object"
+                      required:
+                      - id
+                      - username
+                      properties:
+                        id:
+                          type: "integer"
+                          format: "uint64"
+                        username:
+                          type: "string"
+                      nullable: true
+                    problem_count:
+                      type: "integer"
+                    updated_at:
+                      type: "string"
+                      format: "date-time"
+    AdminLessonDetailResponse:
+      type: "object"
+      required:
+      - id
+      - stage_id
+      - slug
+      - title
+      - summary
+      - content
+      - author_id
+      - problems
+      - author
+      - is_public
+      - published_at
+      - version
+      properties:
+        id:
+          type: "integer"
+          format: "uint64"
+        stage_id:
+          type: "integer"
+          format: "uint64"
+        slug:
+          type: "string"
+          maxLength: 100
+          pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
+        title:
+          type: "string"
+          maxLength: 150
+        summary:
+          type: "string"
+          maxLength: 300
+        content:
+          type: "string"
+        author_id:
+          type: "integer"
+          format: "uint64"
+          nullable: true
+        problems:
+          type: "array"
+          items:
+            type: "object"
+            required:
+            - problem_id
+            - code
+            - name
+            - is_required
+            properties:
+              problem_id:
+                type: "integer"
+                format: "uint64"
+              code:
+                type: "string"
+              name:
+                type: "string"
+              is_required:
+                type: "boolean"
+        author:
+          type: "object"
+          required:
+          - id
+          - username
+          properties:
+            id:
+              type: "integer"
+              format: "uint64"
+            username:
+              type: "string"
+          nullable: true
+        is_public:
+          type: "boolean"
+        published_at:
+          type: "string"
+          format: "date-time"
+          nullable: true
+        version:
+          type: "integer"
+    AdminLessonCreateRequest:
+      type: "object"
+      required:
+      - stage_id
+      - slug
+      - title
+      properties:
+        stage_id:
+          type: "integer"
+          format: "uint64"
+        slug:
+          type: "string"
+          maxLength: 100
+          pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
+        title:
+          type: "string"
+          maxLength: 150
+        summary:
+          type: "string"
+          maxLength: 300
+        content:
+          type: "string"
+        author_id:
+          type: "integer"
+          format: "uint64"
+          nullable: true
+        problems:
+          type: "array"
+          items:
+            type: "object"
+            required:
+            - problem_id
+            - is_required
+            properties:
+              problem_id:
+                type: "integer"
+                format: "uint64"
+              is_required:
+                type: "boolean"
+    AdminLessonUpdateRequest:
+      type: "object"
+      required:
+      - stage_id
+      - slug
+      - title
+      - summary
+      - content
+      - author_id
+      - problems
+      - version
+      properties:
+        stage_id:
+          type: "integer"
+          format: "uint64"
+        slug:
+          type: "string"
+          maxLength: 100
+          pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
+        title:
+          type: "string"
+          maxLength: 150
+        summary:
+          type: "string"
+          maxLength: 300
+        content:
+          type: "string"
+        author_id:
+          type: "integer"
+          format: "uint64"
+          nullable: true
+        problems:
+          type: "array"
+          items:
+            type: "object"
+            required:
+            - problem_id
+            - is_required
+            properties:
+              problem_id:
+                type: "integer"
+                format: "uint64"
+              is_required:
+                type: "boolean"
+        version:
+          type: "integer"
+    AdminLessonStageRequest:
+      type: "object"
+      required:
+      - title
+      properties:
+        title:
+          type: "string"
+          maxLength: 100
+        summary:
+          type: "string"
+    AdminLessonOrderRequest:
+      type: "object"
+      required:
+      - stages
+      properties:
+        stages:
+          type: "array"
+          items:
+            type: "object"
+            required:
+            - id
+            - lessons
+            properties:
+              id:
+                type: "integer"
+                format: "uint64"
+              lessons:
+                type: "array"
+                items:
+                  type: "integer"
+                  format: "uint64"
     AdminStreakFreezeListResponse:
       type: object
       required:
