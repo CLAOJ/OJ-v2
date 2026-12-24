@@ -3064,7 +3064,7 @@
     },
     "miscConfigs": {
       "title": "Misc Configs",
-      "subtitle": "Manage site-wide configuration key-value pairs",
+      "subtitle": "Manage site-wide configuration key-value pairs. Holiday theme: key site_theme, value noel, tet or default.",
       "addButton": "Add Config",
       "searchPlaceholder": "Search configs by key...",
       "colKey": "Key",

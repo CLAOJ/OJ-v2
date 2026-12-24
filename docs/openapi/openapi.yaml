@@ -126,6 +126,7 @@ tags:
 - name: Metrics
   description: Prometheus exposition endpoint.
 - name: Name-Styles
+- name: Site-Theme
 - name: Navigation
 - name: Notifications
   description: In-app notification list, read state and per-user preferences.
@@ -17784,6 +17785,34 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/NameStylesResponse'
+  /api/site-theme:
+    get:
+      tags:
+      - Site-Theme
+      summary: Seasonal theme of the site.
+      operationId: siteTheme
+      description: 'Reads the `site_theme` row of `judge_miscconfig`, trimmed and lower-cased. A missing row, an unknown value
+        or a database error reads as `default`.'
+      security:
+      - {}
+      - AccessTokenCookie: []
+      - BearerToken: []
+      responses:
+        '200':
+          description: The active theme.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - theme
+                properties:
+                  theme:
+                    type: string
+                    enum:
+                    - default
+                    - noel
+                    - tet
   /api/navigation:
     get:
       tags:

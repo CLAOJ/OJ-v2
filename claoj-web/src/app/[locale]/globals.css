@@ -134,6 +134,126 @@
     --accent-foreground: 200 19% 18%;
     color-scheme: dark;
   }
+
+  /* Holiday themes: `data-season` on <html> (site_theme in Misc Configs, see
+     layout.tsx), on top of light/dark. Verdict, rating, warning and code colours
+     stay put because they carry meaning. The dark block also matches in light
+     mode, so each light block must set every token its dark block sets. */
+  [data-season='noel'] {
+    --background: 158 28% 9%;
+    --foreground: 140 14% 86%;
+    --card: 158 24% 14%;
+    --card-foreground: 140 14% 86%;
+    --popover: 158 24% 14%;
+    --popover-foreground: 140 14% 86%;
+    --primary: 142 52% 52%;
+    --primary-foreground: 158 40% 8%;
+    --secondary: 158 20% 19%;
+    --secondary-foreground: 140 14% 86%;
+    --muted: 158 20% 19%;
+    --muted-foreground: 145 12% 70%;
+    --accent: 352 85% 70%;             /* holly berry */
+    --accent-foreground: 158 40% 8%;
+    --border: 158 18% 25%;
+    --input: 158 20% 22%;
+    --ring: 142 52% 52%;
+    --sidebox-bg: hsl(158 22% 17%);
+    --sidebox-header-bg: hsl(158 20% 22%);
+  }
+  .light[data-season='noel'] {
+    --background: 140 33% 97%;
+    --foreground: 158 30% 12%;
+    --card: 0 0% 100%;
+    --card-foreground: 158 30% 12%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 158 30% 12%;
+    --primary: 146 75% 25%;            /* evergreen */
+    --primary-foreground: 0 0% 100%;
+    --secondary: 140 25% 94%;
+    --secondary-foreground: 158 30% 16%;
+    --muted: 140 22% 93%;
+    --muted-foreground: 155 12% 36%;
+    --accent: 350 75% 42%;             /* holly berry */
+    --accent-foreground: 0 0% 100%;
+    --border: 145 15% 80%;
+    --input: 145 15% 80%;
+    --ring: 146 75% 25%;
+    --sidebox-bg: #fff;
+    --sidebox-header-bg: hsl(140 25% 94%);
+  }
+  [data-season='noel'] .site-nav {
+    --card: 155 60% 14%;               /* SEASON_NAV_COLOR in lib/season.ts */
+    --card-foreground: 140 25% 92%;
+    --foreground: 140 25% 92%;
+    --muted: 155 42% 24%;
+    --muted-foreground: 140 18% 78%;
+    --border: 155 45% 22%;
+    --primary: 45 90% 62%;             /* star gold */
+    --primary-foreground: 155 60% 10%;
+    --popover: 155 55% 13%;
+    --popover-foreground: 140 25% 92%;
+    --accent: 45 90% 62%;
+    --accent-foreground: 155 60% 10%;
+  }
+
+  /* Red is the navbar only: buttons are gold, so no ordinary action looks like
+     "delete" or a wrong answer. */
+  [data-season='tet'] {
+    --background: 355 26% 10%;
+    --foreground: 35 25% 87%;
+    --card: 355 24% 15%;
+    --card-foreground: 35 25% 87%;
+    --popover: 355 24% 15%;
+    --popover-foreground: 35 25% 87%;
+    --primary: 43 92% 58%;             /* hoa mai gold */
+    --primary-foreground: 355 45% 10%;
+    --secondary: 355 20% 21%;
+    --secondary-foreground: 35 25% 87%;
+    --muted: 355 20% 21%;
+    --muted-foreground: 28 16% 71%;
+    --accent: 343 88% 76%;             /* hoa dao pink */
+    --accent-foreground: 355 45% 10%;
+    --border: 355 18% 28%;
+    --input: 355 20% 24%;
+    --ring: 43 92% 58%;
+    --sidebox-bg: hsl(355 22% 18%);
+    --sidebox-header-bg: hsl(355 20% 24%);
+  }
+  .light[data-season='tet'] {
+    --background: 42 70% 97%;
+    --foreground: 0 25% 14%;
+    --card: 0 0% 100%;
+    --card-foreground: 0 25% 14%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 0 25% 14%;
+    --primary: 32 95% 31%;             /* old gold, dark enough for text */
+    --primary-foreground: 0 0% 100%;
+    --secondary: 42 55% 93%;
+    --secondary-foreground: 0 25% 18%;
+    --muted: 40 48% 92%;
+    --muted-foreground: 20 16% 36%;
+    --accent: 338 72% 42%;             /* hoa dao pink */
+    --accent-foreground: 0 0% 100%;
+    --border: 36 32% 80%;
+    --input: 36 32% 80%;
+    --ring: 32 95% 31%;
+    --sidebox-bg: #fff;
+    --sidebox-header-bg: hsl(42 55% 93%);
+  }
+  [data-season='tet'] .site-nav {
+    --card: 0 74% 29%;                 /* SEASON_NAV_COLOR in lib/season.ts */
+    --card-foreground: 43 70% 93%;
+    --foreground: 43 70% 93%;
+    --muted: 0 62% 38%;
+    --muted-foreground: 40 55% 85%;
+    --border: 0 60% 40%;
+    --primary: 45 95% 62%;
+    --primary-foreground: 0 74% 18%;
+    --popover: 0 70% 26%;
+    --popover-foreground: 43 70% 93%;
+    --accent: 45 95% 62%;
+    --accent-foreground: 0 74% 18%;
+  }
 }
 
 @theme inline {
@@ -437,6 +557,49 @@
 
   .prose table {
     display: block;
+  }
+}
+
+/* Holiday trim along the bottom of the navbar: candy cane / gold. */
+[data-season] .site-nav::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  pointer-events: none;
+  background: hsl(45 95% 55%);
+}
+[data-season='noel'] .site-nav::after {
+  background: repeating-linear-gradient(120deg, #dc2626 0 12px, #fff 12px 24px);
+}
+
+/* Snow / petals (SeasonalEffects.tsx). Under the navbar and dialogs (z-50). */
+.season-fall {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  overflow: hidden;
+  pointer-events: none;
+}
+.season-fall img {
+  position: absolute;
+  top: -2rem;
+  animation: season-fall linear infinite;
+}
+@keyframes season-fall {
+  25% { transform: translate3d(1.5rem, 26vh, 0) rotate(90deg); }
+  50% { transform: translate3d(-1rem, 52vh, 0) rotate(180deg); }
+  75% { transform: translate3d(1.5rem, 78vh, 0) rotate(270deg); }
+  100% { transform: translate3d(0, calc(100vh + 3rem), 0) rotate(360deg); }
+}
+@media (width < 40rem) {
+  .season-fall img:nth-child(n + 13) {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .season-fall {
+    display: none;
   }
 }
 
