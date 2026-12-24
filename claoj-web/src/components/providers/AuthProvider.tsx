@@ -164,6 +164,11 @@ export function AuthProvider({ children, hasSession = true }: { children: React.
                 } else if (err.response.status === 401) {
                     // No access token AND no refresh token, or both invalid/expired:
                     // the interceptor already tried to refresh, so the visitor is out.
+                    // Logged out in another tab: this one's private data goes too.
+                    if (cacheOwner.current !== null) {
+                        cacheOwner.current = null;
+                        void queryClient.resetQueries();
+                    }
                     setUser(null);
                 }
                 // Other HTTP errors (403, 500, ...) - don't clear auth state
@@ -182,21 +187,23 @@ export function AuthProvider({ children, hasSession = true }: { children: React.
     useEffect(() => {
         let isSubscribed = true;
 
-        const checkAuth = async () => {
-            if (hasSession) await refresh();
+        // hasSession describes the page load only; after a change event there
+        // may be a session, so those always ask.
+        const checkAuth = async (probe: boolean) => {
+            if (probe) await refresh();
             if (isSubscribed) setLoading(false);
         };
 
-        checkAuth();
+        checkAuth(hasSession);
 
         // Listen for auth state changes from other components/tabs. Tabs share
         // the session cookies, so one left alone would show the old account's
         // name over the new account's data.
         const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('auth-state-change');
-        if (channel) channel.onmessage = () => { checkAuth(); };
+        if (channel) channel.onmessage = () => { checkAuth(true); };
         const handleAuthChange = () => {
             channel?.postMessage(null);
-            checkAuth();
+            checkAuth(true);
         };
         window.addEventListener('auth-state-change', handleAuthChange);
 

@@ -340,6 +340,41 @@ describe('AuthProvider', () => {
             expect(client.getQueryData(['tickets'])).toBeUndefined();
         });
 
+        it('follows the session in a tab that was opened logged out', async () => {
+            const client = new QueryClient();
+            const { result } = renderHook(() => useAuth(), {
+                wrapper: ({ children }: { children: React.ReactNode }) => (
+                    <QueryClientProvider client={client}>
+                        <AuthProvider hasSession={false}>{children}</AuthProvider>
+                    </QueryClientProvider>
+                ),
+            });
+            expect(api.get).not.toHaveBeenCalled(); // guests are not probed on load
+
+            asUser(admin);
+            await act(async () => { window.dispatchEvent(new Event('auth-state-change')); });
+            expect(result.current.user).toEqual(admin);
+            client.setQueryData(['tickets'], ["someone else's ticket"]);
+
+            asUser(target);
+            await act(async () => { window.dispatchEvent(new Event('auth-state-change')); });
+            expect(result.current.user).toEqual(target);
+            expect(client.getQueryData(['tickets'])).toBeUndefined();
+        });
+
+        it('drops cached data when the session ended in another tab', async () => {
+            asUser(admin);
+            const client = new QueryClient();
+            const { result } = renderHook(() => useAuth(), { wrapper: createWrapper(client) });
+            await waitFor(() => expect(result.current.user).toEqual(admin));
+            client.setQueryData(['tickets'], ["someone else's ticket"]);
+
+            (api.get as AnyMock).mockRejectedValue({ response: { status: 401 }, isAxiosError: true });
+            await act(async () => { window.dispatchEvent(new Event('auth-state-change')); });
+            expect(result.current.user).toBeNull();
+            expect(client.getQueryData(['tickets'])).toBeUndefined();
+        });
+
         it('tells other tabs, and follows a switch made in one', async () => {
             const channels: { onmessage: (() => void) | null; postMessage: jest.Mock; close: jest.Mock }[] = [];
             const original = globalThis.BroadcastChannel;
