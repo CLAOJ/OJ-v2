@@ -574,9 +574,6 @@ func TestSubmissionList_V1VisibilityMatrix(t *testing.T) {
 	plainSubmission(t, f.aliceP.ID, private.ID, f.lang.ID, "AC")
 	plainSubmission(t, f.aliceP.ID, orgProb.ID, f.lang.ID, "AC")
 	plainSubmission(t, f.aliceP.ID, orgHidden.ID, f.lang.ID, "AC")
-	// Unlisted users still appear in the plain list; v1 only drops them from
-	// the best-solutions ranking.
-	require.NoError(t, db.DB.Model(&models.Profile{}).Where("id = ?", f.bobP.ID).Update("is_unlisted", true).Error)
 	plainSubmission(t, f.bobP.ID, f.problem.ID, f.lang.ID, "AC")
 
 	t.Run("private and organization problems", func(t *testing.T) {
@@ -589,8 +586,14 @@ func TestSubmissionList_V1VisibilityMatrix(t *testing.T) {
 		require.ElementsMatch(t, []string{"p1/bob", "priv/alice", "orgp/alice", "orgh/alice"}, codes(root.ID, ""))
 	})
 
-	t.Run("unlisted users drop out of best only", func(t *testing.T) {
-		require.ElementsMatch(t, []string{"p1/bob"}, codes(0, "?problem=p1"))
+	// Deliberate v2 departure: v1 kept unlisted users in the plain list.
+	t.Run("unlisted users drop out of every list", func(t *testing.T) {
+		unlist := func(v bool) {
+			require.NoError(t, db.DB.Model(&models.Profile{}).Where("id = ?", f.bobP.ID).Update("is_unlisted", v).Error)
+		}
+		unlist(true)
+		defer unlist(false)
+		require.Empty(t, codes(0, "?problem=p1"))
 		require.Empty(t, codes(0, "?problem=p1&best=1"))
 	})
 

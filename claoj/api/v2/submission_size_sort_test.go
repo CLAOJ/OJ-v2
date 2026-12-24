@@ -136,7 +136,7 @@ func TestSubmissionList_BestBySize(t *testing.T) {
 
 	t.Run("sort=size needs best mode", func(t *testing.T) {
 		_, rows, total := listSubmissions(t, "?problem=p1&sort=size")
-		require.Equal(t, float64(seq), total)
+		require.Equal(t, float64(seq-1), total, "all but unlisted carol's")
 		require.NotContains(t, rows[0], "source_size")
 	})
 }

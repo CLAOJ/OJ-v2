@@ -183,7 +183,18 @@ func submissionListQuery(c *gin.Context) (q *gorm.DB, scoped bool, ok bool) {
 		q = q.Where(visExpr, visArgs...).Where(ctExpr, ctArgs...)
 	}
 
-	return q, userFilter != "" || problemFilter != "" || ct != nil || orgFilter != "", true
+	return hideUnlistedSubmitters(c, q), userFilter != "" || problemFilter != "" || ct != nil || orgFilter != "", true
+}
+
+// hideUnlistedSubmitters drops unlisted profiles' rows from a submission list
+// (q joins judge_profile as jp). The submitter still sees their own, and
+// view_all_submission holders see everything.
+func hideUnlistedSubmitters(c *gin.Context, q *gorm.DB) *gorm.DB {
+	if auth.HasPerm(c, "judge.view_all_submission") {
+		return q
+	}
+	profileID, _ := auth.CurrentProfileID(c) // 0 for guests matches no profile
+	return q.Where("(jp.is_unlisted = ? OR jp.id = ?)", false, profileID)
 }
 
 // SubmissionResultStats – GET /api/v2/submissions/stats

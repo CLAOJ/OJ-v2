@@ -988,7 +988,7 @@ func OrganizationSubmissionList(c *gin.Context) {
 		q = q.Where(ctExpr, ctArgs...)
 	}
 
-	writeSubmissionList(c, q, page, pageSize, submissionOrderDate, true, false)
+	writeSubmissionList(c, hideUnlistedSubmitters(c, q), page, pageSize, submissionOrderDate, true, false)
 }
 
 // helpers

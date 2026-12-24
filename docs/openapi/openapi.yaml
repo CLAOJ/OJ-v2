@@ -20212,7 +20212,8 @@ paths:
         part in a live contest (`auth.CurrentLiveContest`) only that contest''s submissions are listed, and if they may not
         see the contest scoreboard (`auth.CanSeeContestScoreboard`) only their OWN rows; (3) otherwise `auth.ContestSubmissionFilter`
         applies the v1 `SubmissionsListBase.in_contest` rules (own rows, contest-free rows, and contests whose scoreboard
-        the caller may see). Ordering is fixed `date DESC` (`best` is not read here, so the best-solution ranking never applies)
+        the caller may see). Rows of unlisted profiles are only listed for the submitter and holders of `judge.view_all_submission`.
+        Ordering is fixed `date DESC` (`best` is not read here, so the best-solution ranking never applies)
         and this list is scoped to one organization, so the exact total IS computed: the body is `{data, total}`. No search,
         language, result, judge or date-range filter is read by this handler.'
       security:
@@ -22578,7 +22579,8 @@ paths:
         the scoreboard is withheld (or the viewer may not yet see the contest''s problem list) everyone, participant or not,
         gets their own rows only - a non-participant or a guest gets `data: []`. When no contest is requested but the caller
         is currently taking part in a live contest (`judge_profile.current_contest_id`), the list is silently narrowed to
-        that contest''s submissions, as on v1. `best=1` keeps one row per submitter (highest points, then fastest time), dropping
+        that contest''s submissions, as on v1. Rows of unlisted profiles (`judge_profile.is_unlisted`) are only listed for
+        the submitter and holders of `judge.view_all_submission`. `best=1` keeps one row per submitter (highest points, then fastest time), dropping
         zero-point rows, archived rows and unlisted profiles. Exact `total` is only computed when the query is already scoped
         (a `user`, `problem`, `contest` or `organization` filter, or `best=1`); the unscoped global page skips the COUNT and
         answers `{data, has_more}` instead, fetching one extra row to detect a next page.'

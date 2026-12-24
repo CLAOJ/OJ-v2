@@ -191,10 +191,10 @@ func TestSubmissionList_BestMode(t *testing.T) {
 		require.Equal(t, float64(bestAlice.ID), rows[0]["id"])
 	})
 
-	t.Run("plain list is unchanged", func(t *testing.T) {
+	t.Run("plain list keeps every listed user's rows", func(t *testing.T) {
 		_, rows, total := listSubmissions(t, "?problem=p1")
-		require.Equal(t, float64(7), total)
-		require.Len(t, rows, 7)
+		require.Equal(t, float64(6), total)
+		require.Len(t, rows, 6)
 	})
 }
 
@@ -210,4 +210,65 @@ func TestQueryValues_RepeatedAndCommaSeparated(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
 	require.Equal(t, []string{"a", "b", "c", "d"}, body.Values)
+}
+
+// An unlisted profile's submissions leave the list and its stats chart for
+// everyone but the submitter and view_all_submission holders.
+func TestSubmissionList_UnlistedProfiles(t *testing.T) {
+	setupAdminSubmissionDB(t)
+
+	_, alice := seedAccount(t, "alice", false, false)
+	carolUser, carol := seedAccount(t, "carol", false, false)
+	bobUser, _ := seedAccount(t, "bob", false, false)
+	staffUser, _ := seedAccount(t, "staff", true, false)
+	grantPerms(t, staffUser.ID, "view_all_submission")
+	require.NoError(t, db.DB.Model(&models.Profile{}).Where("id = ?", carol.ID).
+		Update("is_unlisted", true).Error)
+
+	group := models.ProblemGroup{Name: "g", FullName: "Group"}
+	require.NoError(t, db.DB.Create(&group).Error)
+	problem := models.Problem{Code: "p1", Name: "Problem", GroupID: group.ID, IsPublic: true, TimeLimit: 1, MemoryLimit: 256}
+	require.NoError(t, db.DB.Omit(clause.Associations).Create(&problem).Error)
+	lang := models.Language{Key: "CPP17", Name: "C++17", Extension: "cpp"}
+	require.NoError(t, db.DB.Create(&lang).Error)
+	ac := "AC"
+	for _, p := range []models.Profile{alice, carol} {
+		require.NoError(t, db.DB.Omit(clause.Associations).Create(&models.Submission{
+			UserID: p.ID, ProblemID: problem.ID, LanguageID: lang.ID,
+			Date: time.Now(), Status: "D", Result: &ac,
+		}).Error)
+	}
+
+	for _, tc := range []struct {
+		name          string
+		viewer        uint
+		all, carolRow int
+	}{
+		{"guest", 0, 1, 0},
+		{"another user", bobUser.ID, 1, 0},
+		{"the submitter", carolUser.ID, 2, 1},
+		{"view_all_submission holder", staffUser.ID, 2, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			for query, want := range map[string]int{"": tc.all, "?problem=p1": tc.all, "?user=carol": tc.carolRow} {
+				router := authedRouter(tc.viewer, http.MethodGet, "/submissions", SubmissionList)
+				w := doRequest(router, http.MethodGet, "/submissions"+query, "")
+				require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+				var body struct {
+					Data []map[string]any `json:"data"`
+				}
+				require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+				require.Len(t, body.Data, want, "list %q", query)
+			}
+
+			router := authedRouter(tc.viewer, http.MethodGet, "/submissions/stats", SubmissionResultStats)
+			w := doRequest(router, http.MethodGet, "/submissions/stats?user=carol", "")
+			require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+			var stats struct {
+				Total int `json:"total"`
+			}
+			require.NoError(t, json.Unmarshal(w.Body.Bytes(), &stats))
+			require.Equal(t, tc.carolRow, stats.Total)
+		})
+	}
 }

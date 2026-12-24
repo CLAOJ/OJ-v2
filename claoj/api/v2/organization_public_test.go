@@ -282,6 +282,24 @@ func TestOrganizationSubmissions_HiddenProblem(t *testing.T) {
 	require.Equal(t, 1, hiddenRows, "the problem's author still sees it")
 }
 
+// An unlisted profile's rows leave the tab for everyone but the submitter and
+// view_all_submission holders.
+func TestOrganizationSubmissions_UnlistedProfiles(t *testing.T) {
+	fx := setupOrgTabsDB(t)
+	users := func(viewerID uint) []string {
+		code, body := orgTabRequest(t, fx.org.ID, viewerID, "submissions")
+		require.Equal(t, http.StatusOK, code)
+		return orgCodes(t, body, "user")
+	}
+	require.Contains(t, users(fx.memberUser.ID), "outsider")
+	require.NoError(t, db.DB.Model(&models.Profile{}).
+		Where("user_id IN ?", []uint{fx.outsiderUser.ID, fx.memberUser.ID}).Update("is_unlisted", true).Error)
+
+	require.NotContains(t, users(fx.memberUser.ID), "outsider")
+	require.Contains(t, users(fx.memberUser.ID), "member", "the submitter still sees their own rows")
+	require.Contains(t, users(fx.rootUser.ID), "outsider")
+}
+
 // v1 OrganizationUsers hides unlisted profiles from the member table but keeps
 // the organization's stored member_count.
 func TestOrganizationDetail_UnlistedMembers(t *testing.T) {
