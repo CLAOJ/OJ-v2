@@ -131,7 +131,7 @@ func (s *BlogPostService) CreateBlogPost(req CreateBlogPostRequest) (*BlogPost, 
 	post := models.BlogPost{
 		Title:          req.Title,
 		Slug:           req.Slug,
-		Content:        sanitization.SanitizeBlogContent(req.Content),
+		Content:        sanitization.SanitizeProblemContent(req.Content),
 		Summary:        sanitization.SanitizeBlogSummary(req.Summary),
 		PublishOn:      req.PublishOn,
 		Visible:        req.Visible,
@@ -190,7 +190,7 @@ func (s *BlogPostService) UpdateBlogPost(req UpdateBlogPostRequest) (*BlogPost, 
 		updates["slug"] = *req.Slug
 	}
 	if req.Content != nil {
-		updates["content"] = sanitization.SanitizeBlogContent(*req.Content)
+		updates["content"] = sanitization.SanitizeProblemContent(*req.Content)
 	}
 	if req.Summary != nil {
 		updates["summary"] = sanitization.SanitizeBlogSummary(*req.Summary)

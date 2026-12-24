@@ -93,11 +93,10 @@ export const metadata: Metadata = {
     type: "website",
   },
 
-  // Twitter Card
+  // Twitter Card. No title or description here: Next fills them from each
+  // page's openGraph, and a value set here would win on every page.
   twitter: {
     card: "summary_large_image",
-    title: "CLAOJ - Nền tảng Lập trình Thi đấu",
-    description: "Hệ thống chấm bài tự động CLAOJ, nơi học sinh rèn luyện Tin học cho các kỳ thi HSG, Tin học trẻ, Olympic 30/4.",
     images: ["/static/icons/og_img.png"],
   },
 

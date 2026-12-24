@@ -171,14 +171,16 @@ func mustJSON(t *testing.T, v any) []byte {
 	return b
 }
 
-// The post page renders content as Markdown and builds og:image from og_image.
+// Content is stored as written: the HTML sanitizer would eat <iostream> and
+// escape "<" in code. claoj-web sanitizes it where it is rendered
+// (markdownSanitize.test.ts). The page builds og:image from og_image.
 func TestBlogDetail_MarkdownRoundTripAndOgImage(t *testing.T) {
 	setupAdminBlogPostDB(t)
 	root, _ := seedAccount(t, "root", true, true)
 
-	content := "> \"quote\"\n\ntext"
+	content := "> \"quote\"\n\n```cpp\n#include <iostream>\nif (a < b && c > d) puts(\"x\");\n```\n\n$a<b$"
 	code, body := createBlogPost(t, root.ID, string(mustJSON(t, map[string]any{
-		"title": "Quote", "content": content + "<script>alert(1)</script>", "visible": true,
+		"title": "Quote", "content": content, "visible": true,
 	})))
 	require.Equal(t, http.StatusCreated, code)
 	id := uint(body["blog_post"].(map[string]any)["id"].(float64))
@@ -192,4 +194,9 @@ func TestBlogDetail_MarkdownRoundTripAndOgImage(t *testing.T) {
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &got))
 	require.Equal(t, content, got["content"])
 	require.Equal(t, "https://example.com/og.png", got["og_image"])
+
+	require.Equal(t, http.StatusOK, patchBlogPost(t, root.ID, id, string(mustJSON(t, map[string]any{"content": content + " edited"}))))
+	var post models.BlogPost
+	require.NoError(t, db.DB.First(&post, id).Error)
+	require.Equal(t, content+" edited", post.Content)
 }

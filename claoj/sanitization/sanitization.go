@@ -59,7 +59,7 @@ var textUnescaper = strings.NewReplacer("&gt;", ">", "&#34;", `"`, "&#39;", "'",
 // harmless characters are restored, but only between tags: a restored quote
 // inside an attribute could end it and open an event handler.
 // shortcut: "<" stays escaped and "<word>" is dropped, even in code blocks;
-// store as written like SanitizeProblemContent if posts need C++ code.
+// content that carries C++ code belongs in SanitizeProblemContent.
 func sanitizeText(policy *bluemonday.Policy, input string) string {
 	var out strings.Builder
 	tokens := html.NewTokenizer(strings.NewReader(policy.Sanitize(strings.TrimSpace(input))))
@@ -84,7 +84,8 @@ func SanitizeComment(input string) string {
 	return sanitizeText(UGCPolicy, input)
 }
 
-// SanitizeBlogContent sanitizes blog post content
+// SanitizeBlogContent sanitizes flat pages and organization descriptions.
+// Blog posts carry code and use SanitizeProblemContent.
 func SanitizeBlogContent(input string) string {
 	if len(input) > MaxBlogLength {
 		input = input[:MaxBlogLength]
@@ -116,7 +117,7 @@ func SanitizeTitle(input string) string {
 	return sanitizeText(StrictPolicy, input)
 }
 
-// SanitizeProblemContent bounds problem statement / editorial markdown.
+// SanitizeProblemContent bounds problem statement / editorial / blog markdown.
 // It is stored as written: an HTML sanitizer would escape `<` and `&`
 // (breaking `$n < 2$` and code blocks) and eat `$a<b$` as a <b> tag.
 // Raw HTML in it is sanitized where it is rendered (rehype-sanitize in

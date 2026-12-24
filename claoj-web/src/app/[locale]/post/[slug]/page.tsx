@@ -57,6 +57,8 @@ export async function generateMetadata({
         siteName: 'CLAOJ',
         ...(post.og_image && { images: [post.og_image] }),
       },
+      // Replaces the root layout's default card image.
+      ...(post.og_image && { twitter: { card: 'summary_large_image', images: [post.og_image] } }),
     };
   }
 
