@@ -110,6 +110,20 @@ describe('learning path', () => {
         expect(api.path).not.toHaveBeenCalled();
     });
 
+    it('opens only the stage with the next lesson', async () => {
+        const stages = [
+            { id: 1, title: 'One', summary: '', lessons: [item('a', 1, 3, 3)] },
+            { id: 2, title: 'Two', summary: '', lessons: [item('b', 2, 1, 3)] },
+            { id: 3, title: 'Three', summary: '', lessons: [item('c', 3, 0, 3)] },
+        ];
+        const open = () => [...document.querySelectorAll('details')].map((d) => d.open);
+        const personalPath = { ...path, stages };
+        api.path.mockResolvedValue({ data: personalPath });
+        show(<LearnPageContent initial={{ ...personalPath, signed_in: false, next: { slug: 'a', title: 'A', number: 1 } }} />);
+        expect(open()).toEqual([true, false, false]); // the anonymous copy
+        await waitFor(() => expect(open()).toEqual([false, true, false]));
+    });
+
     it('says when the path is finished', async () => {
         await signedIn({ ...path, completed: 31, next: null });
         expect(screen.getByText('Bạn đã hoàn thành toàn bộ lộ trình!')).toBeInTheDocument();

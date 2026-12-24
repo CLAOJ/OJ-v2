@@ -58,7 +58,14 @@ export default function LearnPageContent({ initial }: { initial: LearnPath | nul
                         </Card>
                     )}
                     {data.stages.map((stage, i) => (
-                        <Stage key={stage.id} stage={stage} number={i + 1} personal={personal} />
+                        <Stage
+                            key={stage.id}
+                            stage={stage}
+                            number={i + 1}
+                            personal={personal}
+                            // Only the stage to study now; a guest's next lesson is the first one.
+                            current={stage.lessons.some((l) => l.slug === data.next?.slug)}
+                        />
                     ))}
                 </>
             )}
@@ -66,7 +73,7 @@ export default function LearnPageContent({ initial }: { initial: LearnPath | nul
     );
 }
 
-function Stage({ stage, number, personal }: { stage: LessonStage; number: number; personal: boolean }) {
+function Stage({ stage, number, personal, current }: { stage: LessonStage; number: number; personal: boolean; current: boolean }) {
     const t = useTranslations('Learn');
     const heading = <h2 className="min-w-0 flex-1 text-lg font-semibold">{t('stage', { number, title: stage.title })}</h2>;
     const summary = stage.summary && (
@@ -94,7 +101,7 @@ function Stage({ stage, number, personal }: { stage: LessonStage; number: number
 
     return (
         <Card>
-            <details open={!complete} className="group">
+            <details open={current} className="group">
                 <summary className="flex cursor-pointer list-none items-center gap-3 p-4 [&::-webkit-details-marker]:hidden">
                     <ChevronDown size={18} className="shrink-0 -rotate-90 text-muted-foreground group-open:rotate-0" aria-hidden />
                     {heading}
