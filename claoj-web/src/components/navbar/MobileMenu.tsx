@@ -9,18 +9,21 @@ import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { useTranslations } from 'next-intl';
 import ThemeToggle from './ThemeToggle';
+import EffectsToggle from './EffectsToggle';
 import LanguageSwitcher from './LanguageSwitcher';
 import { canWriteLessons } from '@/lib/permissions';
 import { rememberLoginRedirect } from '@/lib/loginRedirect';
 import { findActiveKeys, NAV_GROUP_PATH, type NavLink } from '@/lib/navbar';
+import type { Season } from '@/lib/season';
 
 interface MobileMenuProps {
     isOpen: boolean;
     onToggle: () => void;
     links: NavLink[];
+    season?: Season | null;
 }
 
-export default function MobileMenu({ isOpen, onToggle, links }: MobileMenuProps) {
+export default function MobileMenu({ isOpen, onToggle, links, season = null }: MobileMenuProps) {
     const { user, loading, logout } = useAuth();
     const pathname = usePathname();
     const t = useTranslations('Navbar');
@@ -178,6 +181,7 @@ export default function MobileMenu({ isOpen, onToggle, links }: MobileMenuProps)
 
                                     {/* Theme Toggle */}
                                     <ThemeToggle variant="mobile" />
+                                    {season && <EffectsToggle season={season} variant="mobile" />}
 
                                     {/* Nothing until the session check settles, so a signed-in
                                         visitor never sees Login flash in the drawer. */}

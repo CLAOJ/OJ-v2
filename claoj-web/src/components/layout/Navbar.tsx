@@ -10,6 +10,7 @@ import Logo from '@/components/navbar/Logo';
 import DesktopNav from '@/components/navbar/DesktopNav';
 import LanguageSwitcher from '@/components/navbar/LanguageSwitcher';
 import ThemeToggle from '@/components/navbar/ThemeToggle';
+import EffectsToggle from '@/components/navbar/EffectsToggle';
 import UserMenu from '@/components/navbar/UserMenu';
 import MobileMenu from '@/components/navbar/MobileMenu';
 import { rememberLoginRedirect } from '@/lib/loginRedirect';
@@ -104,6 +105,11 @@ export default function Navbar({
                             <div className="hidden xl:block">
                                 <ThemeToggle />
                             </div>
+                            {season && (
+                                <div className="hidden xl:block">
+                                    <EffectsToggle season={season} />
+                                </div>
+                            )}
 
                             {/* Notification Bell */}
                             {user && <NotificationBell />}
@@ -140,7 +146,7 @@ export default function Navbar({
                             )}
 
                             {/* Mobile Menu Button */}
-                            <MobileMenu isOpen={mobileMenuOpen} onToggle={() => setMobileMenuOpen(!mobileMenuOpen)} links={navLinks} />
+                            <MobileMenu isOpen={mobileMenuOpen} onToggle={() => setMobileMenuOpen(!mobileMenuOpen)} links={navLinks} season={season} />
                         </div>
                     </div>
                 </div>

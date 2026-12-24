@@ -1,6 +1,7 @@
 'use client';
 
 import { usePathname } from '@/navigation';
+import { useSeasonalEffects } from '@/hooks/useSeasonalEffects';
 import type { Season } from '@/lib/season';
 
 const IMAGES: Record<Season, string[]> = {
@@ -13,12 +14,14 @@ const QUIET_PAGES = /^\/(problem|contest|submission|admin)(\/|$)/;
 
 /** Falling snow or petals. Hidden for reduced motion (globals.css). */
 export function SeasonalEffects({ season }: { season: Season }) {
-    if (QUIET_PAGES.test(usePathname())) return null;
+    const { enabled } = useSeasonalEffects();
+    const quiet = QUIET_PAGES.test(usePathname());
+    if (!enabled || quiet) return null;
     const images = IMAGES[season];
 
     return (
         <div className="season-fall print:hidden" aria-hidden="true">
-            {/* Spread by index, not Math.random(), so server and client agree. */}
+            {/* Spread by index, not Math.random(), so a re-render moves nothing. */}
             {Array.from({ length: 24 }, (_, i) => {
                 const size = 10 + ((i * 7) % 13);
                 const duration = 12 + ((i * 5) % 11);
