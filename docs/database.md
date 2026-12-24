@@ -31,7 +31,8 @@ Two ownership classes, and the difference matters:
    `rating_decay`, `user_streak`, `streak_freeze_grant`, `notification_preference`, `achievement`,
    `user_achievement`, `profile_featured_achievement`, `contest_registration`,
    `judge_role`, `contest_judge`, `user_restriction`,
-   `user_restriction_baseline`, `burst_flag`.
+   `user_restriction_baseline`, `burst_flag`, `lesson_stage`, `lesson`,
+   `lesson_problem`.
 
    A few other v2-only tables are **not** in that list and are provisioned only
    by `scripts/v2_runtime_tables.sql`: `notification`, `totp_device`,
@@ -1333,6 +1334,49 @@ AI-written or admin-supplied reference solution per problem × language.
 | model | VARCHAR(100) | Y | | generating model name |
 | created_by | BIGINT UNSIGNED | Y | | `judge_profile.id` |
 | created_at | DATETIME(6) | N | | |
+
+#### `lesson_stage` — `models.LessonStage` · `claoj/models/lesson.go`
+
+One step of the guided learning path. AutoMigrated.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| title | VARCHAR(100) | N | | |
+| summary | TEXT | N | | |
+| position | INT | N | | default 0 |
+
+#### `lesson` — `models.Lesson` · `claoj/models/lesson.go`
+
+One lesson of a stage; `judge.edit_lesson` writes, `judge.publish_lesson` publishes (seeded by `lesson.SeedPermissions`). AutoMigrated.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| stage_id | BIGINT UNSIGNED | N | IDX, → `lesson_stage.id` | |
+| slug | VARCHAR(100) | N | UQ | |
+| title | VARCHAR(150) | N | | |
+| summary | VARCHAR(300) | N | | default `''` |
+| content | LONGTEXT | N | | |
+| position | INT | N | | default 0 |
+| author_id | BIGINT UNSIGNED | Y | → `judge_profile.id` | |
+| is_public | TINYINT(1) | N | | default 0 |
+| published_at | DATETIME(6) | Y | | first publish; never cleared |
+| version | INT | N | | default 1; +1 per content save |
+| created_at | DATETIME(6) | N | | |
+| updated_at | DATETIME(6) | N | | |
+
+#### `lesson_problem` — `models.LessonProblem` · `claoj/models/lesson.go`
+
+Practice problems of a lesson; removed with the problem. AutoMigrated.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| lesson_id | BIGINT UNSIGNED | N | UQ `idx_lesson_problem(lesson_id, problem_id)`, → `lesson.id` | |
+| problem_id | BIGINT UNSIGNED | N | IDX, UQ (composite above), → `judge_problem.id` | |
+| position | INT | N | | default 0 |
+| is_required | TINYINT(1) | N | | |
 
 ### 3.9 Other
 

@@ -17,6 +17,7 @@ import (
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/events"
 	"github.com/CLAOJ/claoj/jobs"
+	"github.com/CLAOJ/claoj/lesson"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/CLAOJ/claoj/oidcprovider"
 	"github.com/CLAOJ/claoj/restriction"
@@ -37,6 +38,9 @@ func main() {
 		}
 		if err := restriction.SeedPermission(db.DB); err != nil {
 			log.Fatalf("db: seed restriction permission: %v", err)
+		}
+		if err := lesson.SeedPermissions(db.DB); err != nil {
+			log.Fatalf("db: seed lesson permissions: %v", err)
 		}
 		if n, err := restriction.MigrateLegacy(db.DB, time.Now()); err != nil {
 			log.Fatalf("db: migrate legacy bans: %v", err)

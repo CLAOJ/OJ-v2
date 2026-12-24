@@ -1,0 +1,44 @@
+package models
+
+import "time"
+
+// LessonStage is one step of the guided learning path.
+type LessonStage struct {
+	ID       uint   `gorm:"primaryKey;column:id"`
+	Title    string `gorm:"column:title;size:100;not null"`
+	Summary  string `gorm:"column:summary;type:text;not null"`
+	Position int    `gorm:"column:position;not null;default:0"`
+}
+
+func (LessonStage) TableName() string { return "lesson_stage" }
+
+// Lesson is one article of a stage. AuthorID is a judge_profile id.
+type Lesson struct {
+	ID          uint       `gorm:"primaryKey;column:id"`
+	StageID     uint       `gorm:"column:stage_id;not null;index"`
+	Slug        string     `gorm:"column:slug;size:100;not null;uniqueIndex"`
+	Title       string     `gorm:"column:title;size:150;not null"`
+	Summary     string     `gorm:"column:summary;size:300;not null;default:''"`
+	Content     string     `gorm:"column:content;type:longtext;not null"`
+	Position    int        `gorm:"column:position;not null;default:0"`
+	AuthorID    *uint      `gorm:"column:author_id"`
+	IsPublic    bool       `gorm:"column:is_public;not null;default:0"`
+	PublishedAt *time.Time `gorm:"column:published_at"`               // first publish; never cleared
+	Version     int        `gorm:"column:version;not null;default:1"` // +1 per content save
+	CreatedAt   time.Time  `gorm:"column:created_at;not null"`
+	UpdatedAt   time.Time  `gorm:"column:updated_at;not null"`
+}
+
+func (Lesson) TableName() string { return "lesson" }
+
+// LessonProblem attaches a practice problem to a lesson.
+type LessonProblem struct {
+	ID        uint `gorm:"primaryKey;column:id"`
+	LessonID  uint `gorm:"column:lesson_id;not null;uniqueIndex:idx_lesson_problem"`
+	ProblemID uint `gorm:"column:problem_id;not null;uniqueIndex:idx_lesson_problem;index"`
+	Position  int  `gorm:"column:position;not null;default:0"`
+	// No default tag: GORM would then drop an explicit false on create.
+	IsRequired bool `gorm:"column:is_required;not null"`
+}
+
+func (LessonProblem) TableName() string { return "lesson_problem" }

@@ -59,7 +59,7 @@ func setupPolygonTest(t *testing.T) (string, uint, uint) {
 		&models.ContestMoss{}, &models.Submission{}, &models.Solution{}, &models.LanguageLimit{},
 		&models.ProblemData{}, &models.ProblemTestCase{}, &models.ProblemTranslation{},
 		&models.PlagiarismResult{}, &models.PlagiarismAIReference{}, &models.Comment{},
-		&models.CommentVote{}, &models.CommentRevision{}, &models.CommentLock{}))
+		&models.CommentVote{}, &models.CommentRevision{}, &models.CommentLock{}, &models.LessonProblem{}))
 	require.NoError(t, database.Exec("CREATE TABLE judge_problempointsvote (id integer PRIMARY KEY AUTOINCREMENT, problem_id int NOT NULL, voter_id int NOT NULL, points int NOT NULL)").Error)
 	db.DB = database
 

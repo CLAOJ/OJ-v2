@@ -633,6 +633,7 @@ func (s *ProblemService) DeleteProblem(req DeleteProblemRequest) error {
 			&models.PlagiarismAIReference{},
 			&models.Solution{},
 			&models.ProblemData{},
+			&models.LessonProblem{},
 		} {
 			if err := tx.Where("problem_id = ?", id).Delete(model).Error; err != nil {
 				return err

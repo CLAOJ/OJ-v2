@@ -39,6 +39,7 @@ func setupProblemDeleteDB(t *testing.T) {
 		&models.Solution{}, &models.ContestMoss{}, &models.PlagiarismResult{},
 		&models.PlagiarismAIReference{}, &models.Submission{},
 		&models.Comment{}, &models.CommentVote{}, &models.CommentRevision{}, &models.CommentLock{},
+		&models.LessonProblem{},
 	))
 	// v1's point-vote table has no GORM model, so AutoMigrate skips it; the
 	// delete still has to clear its rows.
@@ -63,7 +64,7 @@ func seedDeleteProblem(t *testing.T, code string) models.Problem {
 
 // seedProblemDependents fills one row (or two) in every table that has to go
 // with the problem: data, test cases, translation, clarification, language
-// limit, MOSS/plagiarism rows, editorial solution, point votes, the m2m join
+// limit, MOSS/plagiarism rows, lesson link, editorial solution, point votes, the m2m join
 // rows, and the comment thread (with votes and revisions) plus its lock.
 func seedProblemDependents(t *testing.T, problem models.Problem) {
 	t.Helper()
@@ -98,6 +99,7 @@ func seedProblemDependents(t *testing.T, problem models.Problem) {
 	require.NoError(t, db.DB.Omit(clause.Associations).Create(&models.Solution{
 		ProblemID: id, Content: "editorial", PublishOn: &now,
 	}).Error)
+	require.NoError(t, db.DB.Create(&models.LessonProblem{LessonID: 1, ProblemID: id}).Error)
 	require.NoError(t, db.DB.Exec(
 		"INSERT INTO judge_solution_authors (solution_id, profile_id) SELECT id, 1 FROM judge_solution WHERE problem_id = ?", id,
 	).Error)
@@ -189,6 +191,7 @@ func TestAdminProblemDelete_RemovesProblemAndDependents(t *testing.T) {
 		{"judge_problem_organizations", "problem_id = ?"},
 		{"judge_problem_banned_users", "problem_id = ?"},
 		{"judge_judge_problems", "problem_id = ?"},
+		{"lesson_problem", "problem_id = ?"},
 	} {
 		require.Equal(t, int64(0), countRows(t, tc.table, tc.where, problem.ID), tc.table)
 	}
@@ -207,6 +210,7 @@ func TestAdminProblemDelete_RemovesProblemAndDependents(t *testing.T) {
 	require.Equal(t, int64(4), countRows(t, "judge_comment", "page IN ('p:keep', 's:keep')"))
 	require.Equal(t, int64(2), countRows(t, "judge_commentlock", "page IN ('p:keep', 's:keep')"))
 	require.Equal(t, int64(1), countRows(t, "judge_solution", "problem_id = ?", keep.ID))
+	require.Equal(t, int64(1), countRows(t, "lesson_problem", "problem_id = ?", keep.ID))
 }
 
 func TestAdminProblemDelete_WithSubmission_Conflict(t *testing.T) {
