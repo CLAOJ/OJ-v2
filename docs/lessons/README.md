@@ -40,9 +40,21 @@ Do this after the first stage is written and checked.
    First programs · Basic thinking · Core techniques · Search and graphs ·
    Dynamic programming · Advanced (give them Vietnamese names).
 3. Grant the permissions.
-4. Publish Stage 1.
-5. Admin → Navigation: add a row with key `learn`, label `Lộ trình`, path `/learn`,
+4. Create the Stage 1 lessons, paste in the text and attach the problems.
+5. Before the first publish, apply the nginx change under "Unpublish and guests" below.
+6. Publish Stage 1.
+7. Admin → Navigation: add a row with key `learn`, label `Lộ trình`, path `/learn`,
    regex `^/learn`. The menu shows it within about a minute.
 
-The home card appears by itself once a lesson is published. Signed-out pages are cached
-briefly, so a guest can see an unpublished lesson for a short while.
+The home card appears by itself once a lesson is published.
+
+### Unpublish and guests
+**Until this change is applied, "Unpublish" does not reliably hide a lesson from guests.** The
+page cache (`scripts/v2-nginx/v2.conf`) stores only 200 answers and serves the old copy while
+updating. Once a lesson answers 404, guests can keep getting the old page for as long as people
+keep visiting it; it clears only after about 10 minutes without a visit.
+
+The fix is `proxy_cache_valid 200 404 15s;` in place of `proxy_cache_valid 200 15s;` under
+`location /`. It affects every guest page and the file is copied to the host by hand (see the
+nginx section of `docs/deployment.md`), so it needs the site owner's decision and is not part
+of a merge.

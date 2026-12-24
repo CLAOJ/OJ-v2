@@ -172,9 +172,11 @@ reader's choice.
 - Problem titles and links are only returned for problems the viewer may see.
 - Responses with personal progress must never enter a shared cache. `/` is HTML that
   signed-in users share, so the home card's next lesson loads in the browser.
-- Guest page HTML is cached by nginx for 15 s and may be served stale once, up to
-  10 minutes old, on a rarely visited page. A guest can briefly see an
-  unpublished lesson; accepted, no nginx change.
+- Guest page HTML is cached by nginx for 15 s. Only 200 answers are stored and the
+  old copy is served while updating, so after an unpublish (404) guests can keep
+  getting the old page for as long as it is visited; it clears after about 10
+  minutes without a visit. Fix: `proxy_cache_valid 200 404 15s;`, a launch step
+  needing the site owner's decision (see `docs/lessons/README.md`).
 - Lessons stay readable during a live contest; problem access keeps today's
   contest rules.
 - Lesson pages get titles, descriptions and a sitemap entry.

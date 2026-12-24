@@ -17,7 +17,8 @@ export default function HighlightedCode({ code, language }: { code: string; lang
         <SyntaxHighlighter
             language={language}
             style={vscDarkPlus}
-            customStyle={{ margin: '1.5rem 0', borderRadius: '0.375rem' }}
+            // A shadow, not a border: it marks the edge on the dark theme without moving anything.
+            customStyle={{ margin: '1.5rem 0', borderRadius: '0.375rem', boxShadow: '0 0 0 1px hsl(var(--border))' }}
         >
             {code}
         </SyntaxHighlighter>
