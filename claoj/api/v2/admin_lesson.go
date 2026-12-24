@@ -115,8 +115,10 @@ func bindLesson(c *gin.Context) (lessonRequest, bool) {
 	return req, true
 }
 
-// checkLessonRefs refuses an author or problem that does not exist.
-func checkLessonRefs(tx *gorm.DB, req lessonRequest) error {
+// checkLessonRefs refuses an unknown author, and a problem the caller may not
+// see (visSQL) unless lessonID already holds it. A hidden problem answers like
+// an unknown one, so its existence does not leak.
+func checkLessonRefs(tx *gorm.DB, req lessonRequest, lessonID uint, visSQL string, visArgs []any) error {
 	var n int64
 	if req.AuthorID != nil {
 		if err := tx.Model(&models.Profile{}).Where("id = ?", *req.AuthorID).Count(&n).Error; err != nil {
@@ -133,7 +135,10 @@ func checkLessonRefs(tx *gorm.DB, req lessonRequest) error {
 	for i, p := range req.Problems {
 		ids[i] = p.ProblemID
 	}
-	if err := tx.Model(&models.Problem{}).Where("id IN ?", ids).Count(&n).Error; err != nil {
+	attached := "judge_problem.id IN (SELECT problem_id FROM lesson_problem WHERE lesson_id = ?)"
+	if err := tx.Model(&models.Problem{}).Where("judge_problem.id IN ?", ids).
+		Where("("+visSQL+" OR "+attached+")", append(append([]any{}, visArgs...), lessonID)...).
+		Count(&n).Error; err != nil {
 		return err
 	}
 	if int(n) != len(ids) {
@@ -271,8 +276,13 @@ func AdminLessonDetail(c *gin.Context) {
 		Name       string `json:"name"`
 		IsRequired bool   `json:"is_required"`
 	}{}
+	// A problem the viewer may not see keeps its row, without code and name.
+	visSQL, visArgs := auth.VisibleProblemFilter(c)
 	if err := db.DB.Table("lesson_problem").
-		Select("lesson_problem.problem_id, judge_problem.code, judge_problem.name, lesson_problem.is_required").
+		Select("lesson_problem.problem_id, lesson_problem.is_required, "+
+			"CASE WHEN "+visSQL+" THEN judge_problem.code ELSE '' END AS code, "+
+			"CASE WHEN "+visSQL+" THEN judge_problem.name ELSE '' END AS name",
+			append(append([]any{}, visArgs...), visArgs...)...).
 		Joins("JOIN judge_problem ON judge_problem.id = lesson_problem.problem_id").
 		Where("lesson_problem.lesson_id = ?", l.ID).
 		Order("lesson_problem.position, lesson_problem.id").
@@ -306,11 +316,13 @@ func AdminLessonCreate(c *gin.Context) {
 	}
 	lesson := models.Lesson{StageID: req.StageID, Slug: req.Slug, Title: req.Title, Summary: req.Summary,
 		Content: req.Content, AuthorID: req.AuthorID, Version: 1}
+	// Built before the transaction: it may query on its own connection.
+	visSQL, visArgs := auth.VisibleProblemFilter(c)
 	if !lessonTx(c, func(tx *gorm.DB) error {
 		if err := lockRow(tx, &models.LessonStage{}, req.StageID, http.StatusBadRequest, "stage not found"); err != nil {
 			return err
 		}
-		if err := checkLessonRefs(tx, req); err != nil {
+		if err := checkLessonRefs(tx, req, 0, visSQL, visArgs); err != nil {
 			return err
 		}
 		var err error
@@ -341,8 +353,9 @@ func AdminLessonUpdate(c *gin.Context) {
 	if !ok {
 		return
 	}
-	// Read before the transaction: GetAccess may query on its own connection.
+	// Read before the transaction: these may query on their own connection.
 	canPublish := auth.GetAccess(c).HasPerm("judge.publish_lesson")
+	visSQL, visArgs := auth.VisibleProblemFilter(c)
 	if !lessonTx(c, func(tx *gorm.DB) error {
 		if err := lockRow(tx, &models.LessonStage{}, req.StageID, http.StatusBadRequest, "stage not found"); err != nil {
 			return err
@@ -357,7 +370,7 @@ func AdminLessonUpdate(c *gin.Context) {
 		if l.PublishedAt != nil && req.Slug != l.Slug {
 			return refuse(http.StatusBadRequest, "the slug cannot change after the lesson was published")
 		}
-		if err := checkLessonRefs(tx, req); err != nil {
+		if err := checkLessonRefs(tx, req, l.ID, visSQL, visArgs); err != nil {
 			return err
 		}
 		position := l.Position
@@ -559,7 +572,8 @@ func AdminLessonStageDelete(c *gin.Context) {
 // AdminLessonOrder - PUT /api/v2/admin/lesson-order
 //
 // The body must name every stage and every lesson exactly once; anything else
-// means the page is stale.
+// means the page is stale. A lesson that changes stage gets a new version, so
+// a form still holding the old stage cannot move it back.
 func AdminLessonOrder(c *gin.Context) {
 	var req struct {
 		Stages []struct {
@@ -573,19 +587,20 @@ func AdminLessonOrder(c *gin.Context) {
 	}
 	stale := refuse(http.StatusConflict, "the lesson list changed; reload it before reordering")
 	if !lessonTx(c, func(tx *gorm.DB) error {
-		var stageIDs, lessonIDs []uint
+		var stageIDs []uint
+		var rows []models.Lesson
 		if err := tx.Model(&models.LessonStage{}).Clauses(forUpdate).Pluck("id", &stageIDs).Error; err != nil {
 			return err
 		}
-		if err := tx.Model(&models.Lesson{}).Clauses(forUpdate).Pluck("id", &lessonIDs).Error; err != nil {
+		if err := tx.Select("id, stage_id").Clauses(forUpdate).Find(&rows).Error; err != nil {
 			return err
 		}
-		stages, lessons := map[uint]bool{}, map[uint]bool{}
+		stages, lessons := map[uint]bool{}, map[uint]uint{} // lesson id -> stage id
 		for _, id := range stageIDs {
 			stages[id] = true
 		}
-		for _, id := range lessonIDs {
-			lessons[id] = true
+		for _, l := range rows {
+			lessons[l.ID] = l.StageID
 		}
 		// Returning stale rolls back the positions already written.
 		for i, s := range req.Stages {
@@ -597,12 +612,16 @@ func AdminLessonOrder(c *gin.Context) {
 				return err
 			}
 			for j, id := range s.Lessons {
-				if !lessons[id] {
+				from, ok := lessons[id]
+				if !ok {
 					return stale
 				}
 				delete(lessons, id)
-				if err := tx.Model(&models.Lesson{}).Where("id = ?", id).
-					UpdateColumns(map[string]any{"stage_id": s.ID, "position": j + 1}).Error; err != nil {
+				changes := map[string]any{"stage_id": s.ID, "position": j + 1}
+				if from != s.ID {
+					changes["version"] = gorm.Expr("version + 1")
+				}
+				if err := tx.Model(&models.Lesson{}).Where("id = ?", id).UpdateColumns(changes).Error; err != nil {
 					return err
 				}
 			}

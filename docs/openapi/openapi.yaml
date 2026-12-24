@@ -10435,7 +10435,7 @@ paths:
       - Lessons
       summary: "Create a draft lesson"
       operationId: "adminLessonCreate"
-      description: "v2.AdminLessonCreate (api/v2/admin_lesson.go). Needs either permission. Always a draft, last in its stage. A null author_id means the caller. Array order is practice order."
+      description: "v2.AdminLessonCreate (api/v2/admin_lesson.go). Needs either permission. Always a draft, last in its stage. A null author_id means the caller. Array order is practice order. Each problem_id must be a problem the caller may see; a hidden one is refused exactly like an unknown one."
       x-required-permission:
       - judge.edit_lesson
       - judge.publish_lesson
@@ -10492,7 +10492,7 @@ paths:
       - Lessons
       summary: "Read one lesson for editing"
       operationId: "adminLessonDetail"
-      description: "v2.AdminLessonDetail (api/v2/admin_lesson.go). Needs either permission."
+      description: "v2.AdminLessonDetail (api/v2/admin_lesson.go). Needs either permission. An attached problem the viewer may not see is returned with problem_id and is_required but empty code and name."
       x-required-permission:
       - judge.edit_lesson
       - judge.publish_lesson
@@ -10540,7 +10540,7 @@ paths:
       - Lessons
       summary: "Save a lesson"
       operationId: "adminLessonUpdate"
-      description: "v2.AdminLessonUpdate (api/v2/admin_lesson.go). Needs either permission; a published lesson needs judge.publish_lesson and must still satisfy the publish rules. Replaces every field and the problem list. The slug is fixed after the first publish."
+      description: "v2.AdminLessonUpdate (api/v2/admin_lesson.go). Needs either permission; a published lesson needs judge.publish_lesson and must still satisfy the publish rules. Replaces every field and the problem list. The slug is fixed after the first publish. Each problem_id must be a problem the caller may see or one already attached to this lesson; a hidden one is refused exactly like an unknown one."
       x-required-permission:
       - judge.edit_lesson
       - judge.publish_lesson
@@ -10924,7 +10924,7 @@ paths:
       - Lessons
       summary: "Save the whole order"
       operationId: "adminLessonOrder"
-      description: "v2.AdminLessonOrder (api/v2/admin_lesson.go). Names every stage and every lesson exactly once; also moves lessons between stages."
+      description: "v2.AdminLessonOrder (api/v2/admin_lesson.go). Names every stage and every lesson exactly once; also moves lessons between stages. A lesson that changes stage gets version + 1."
       x-required-permission:
       - judge.publish_lesson
       security:

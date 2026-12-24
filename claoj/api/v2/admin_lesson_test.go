@@ -15,14 +15,19 @@ import (
 	"gorm.io/gorm/clause"
 )
 
+func toJSON(t *testing.T, v any) string {
+	t.Helper()
+	b, err := json.Marshal(v)
+	require.NoError(t, err)
+	return string(b)
+}
+
 // callAs runs one authoring request as a non-superuser holding perms.
 func (fx lessonFixture) callAs(t *testing.T, perms []string, method, route, target string, body any, h gin.HandlerFunc) *httptest.ResponseRecorder {
 	t.Helper()
 	raw := ""
 	if body != nil {
-		b, err := json.Marshal(body)
-		require.NoError(t, err)
-		raw = string(b)
+		raw = toJSON(t, body)
 	}
 	access := &auth.UserAccess{UserID: fx.user.ID, IsActive: true, Perms: auth.PermSet{}}
 	for _, p := range perms {
@@ -97,7 +102,6 @@ func TestAdminLessonCreate(t *testing.T) {
 		require.Equal(t, http.StatusBadRequest, fx.create(t, change).Code, name)
 	}
 
-	fx.hide(t, "is_public", false, "p1")
 	w := fx.create(t, map[string]any{"title": "  New  ", "problems": []any{p1}})
 	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
 	l := fx.lesson(t, "new")
@@ -280,4 +284,69 @@ func TestAdminLessonOrder(t *testing.T) {
 	var first models.LessonStage
 	require.NoError(t, db.DB.Order("position").First(&first).Error)
 	require.Equal(t, three, first.ID)
+}
+
+func TestAdminLessonPrivateProblem(t *testing.T) {
+	fx := setupLessonDB(t)
+	fx.hide(t, "is_public", false, "p1")
+	var teacher models.AuthUser
+	require.NoError(t, db.DB.Where("username = ?", "teacher").First(&teacher).Error)
+	var teacherProfile models.Profile
+	require.NoError(t, db.DB.Where("user_id = ?", teacher.ID).First(&teacherProfile).Error)
+	require.NoError(t, db.DB.Exec("INSERT INTO judge_problem_authors (problem_id, profile_id) VALUES (?, ?)",
+		fx.problems["p1"].ID, teacherProfile.ID).Error)
+
+	list := func(id uint) []any { return []any{map[string]any{"problem_id": id, "is_required": true}} }
+	private := list(fx.problems["p1"].ID)
+
+	// A hidden problem answers exactly like one that does not exist.
+	unknown := fx.create(t, map[string]any{"problems": list(999)})
+	hidden := fx.create(t, map[string]any{"problems": private})
+	require.Equal(t, http.StatusBadRequest, hidden.Code)
+	require.Equal(t, unknown.Body.String(), hidden.Body.String())
+	body := fx.body(t, "d")
+	body["problems"] = private
+	w := fx.save(t, editorOnly, "d", body)
+	require.Equal(t, http.StatusBadRequest, w.Code)
+	require.Equal(t, unknown.Body.String(), w.Body.String())
+
+	// The problem's author may attach it, and so may a superuser.
+	author := fx
+	author.user = teacher
+	w = author.create(t, map[string]any{"slug": "by-author", "problems": private})
+	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
+	w = doRequest(superRouter(fx.admin.ID, http.MethodPatch, "/l/:id", AdminLessonUpdate),
+		http.MethodPatch, fmt.Sprintf("/l/%d", fx.lesson(t, "d").ID), toJSON(t, body))
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+
+	// Another editor reads the draft without the title, and can still save it.
+	w = fx.callAs(t, editorOnly, http.MethodGet, "/l/:id", fmt.Sprintf("/l/%d", fx.lesson(t, "d").ID), nil, AdminLessonDetail)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	require.Contains(t, w.Body.String(), fmt.Sprintf(
+		`{"problem_id":%d,"code":"","name":"","is_required":true}`, fx.problems["p1"].ID))
+	w = fx.save(t, editorOnly, "d", fx.body(t, "d"))
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+}
+
+func TestAdminLessonOrder_MoveBumpsVersion(t *testing.T) {
+	fx := setupLessonDB(t)
+	a, b, d := fx.lesson(t, "a"), fx.lesson(t, "b"), fx.lesson(t, "d")
+	var stages []models.LessonStage
+	require.NoError(t, db.DB.Order("position").Find(&stages).Error)
+	stale := fx.body(t, "d")
+
+	// d moves to stage two; a and b stay, and b only changes position.
+	w := fx.callAs(t, publisher, http.MethodPut, "/o", "/o", map[string]any{"stages": []any{
+		map[string]any{"id": stages[0].ID, "lessons": []uint{a.ID}},
+		map[string]any{"id": stages[1].ID, "lessons": []uint{d.ID, b.ID}},
+		map[string]any{"id": stages[2].ID, "lessons": []uint{}},
+	}}, AdminLessonOrder)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	require.Equal(t, d.Version+1, fx.lesson(t, "d").Version)
+	require.Equal(t, a.Version, fx.lesson(t, "a").Version)
+	require.Equal(t, 2, fx.lesson(t, "b").Position)
+	require.Equal(t, b.Version, fx.lesson(t, "b").Version)
+
+	require.Equal(t, http.StatusConflict, fx.save(t, editorOnly, "d", stale).Code)
+	require.Equal(t, stages[1].ID, fx.lesson(t, "d").StageID)
 }

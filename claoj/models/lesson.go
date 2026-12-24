@@ -24,7 +24,7 @@ type Lesson struct {
 	AuthorID    *uint      `gorm:"column:author_id"`
 	IsPublic    bool       `gorm:"column:is_public;not null;default:0"`
 	PublishedAt *time.Time `gorm:"column:published_at"`               // first publish; never cleared
-	Version     int        `gorm:"column:version;not null;default:1"` // +1 per content save
+	Version     int        `gorm:"column:version;not null;default:1"` // +1 per content save or stage move
 	CreatedAt   time.Time  `gorm:"column:created_at;not null"`
 	UpdatedAt   time.Time  `gorm:"column:updated_at;not null"`
 }
