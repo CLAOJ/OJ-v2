@@ -97,3 +97,81 @@ export function useLessonQuery<T extends { signed_in: boolean }>(key: string, fe
         retry: () => { query.refetch(); },
     };
 }
+
+
+// The JSON of claoj/api/v2/admin_lesson.go.
+export interface AdminLessonRow {
+    id: number;
+    slug: string;
+    title: string;
+    is_public: boolean;
+    author: { id: number; username: string } | null;
+    problem_count: number;
+    updated_at: string;
+}
+
+export interface AdminLessonStage {
+    id: number;
+    title: string;
+    summary: string;
+    lessons: AdminLessonRow[];
+}
+
+/** `code` and `name` are empty for a problem the viewer may not see. */
+export interface AdminLessonProblem {
+    problem_id: number;
+    code: string;
+    name: string;
+    is_required: boolean;
+}
+
+export interface LessonInput {
+    stage_id: number;
+    slug: string;
+    title: string;
+    summary: string;
+    content: string;
+    /** null credits the caller on create and clears the author on update. */
+    author_id: number | null;
+    problems: { problem_id: number; is_required: boolean }[];
+}
+
+export interface AdminLesson extends Omit<LessonInput, 'problems'> {
+    id: number;
+    author: { id: number; username: string } | null;
+    problems: AdminLessonProblem[];
+    is_public: boolean;
+    published_at: string | null;
+    version: number;
+}
+
+export type LessonOrder = { id: number; lessons: number[] }[];
+
+export const adminLessonApi = {
+    list: () => api.get<{ stages: AdminLessonStage[] }>('/admin/lessons'),
+    detail: (id: number) => api.get<AdminLesson>(`/admin/lesson/${id}`),
+    create: (data: LessonInput) => api.post<{ id: number }>('/admin/lessons', data),
+    update: (id: number, data: LessonInput & { version: number }) =>
+        api.patch<{ version: number }>(`/admin/lesson/${id}`, data),
+    publish: (id: number) => api.post(`/admin/lesson/${id}/publish`),
+    unpublish: (id: number) => api.post(`/admin/lesson/${id}/unpublish`),
+    remove: (id: number) => api.delete(`/admin/lesson/${id}`),
+    createStage: (data: { title: string; summary: string }) => api.post<{ id: number }>('/admin/lesson-stages', data),
+    updateStage: (id: number, data: { title: string; summary: string }) => api.patch(`/admin/lesson-stage/${id}`, data),
+    removeStage: (id: number) => api.delete(`/admin/lesson-stage/${id}`),
+    /** The whole order: every stage and every lesson exactly once. */
+    reorder: (stages: LessonOrder) => api.put('/admin/lesson-order', { stages }),
+};
+
+/** A lesson URL slug from a title: "Đồ thị cơ bản" -> "do-thi-co-ban". */
+export function slugify(title: string): string {
+    return title
+        .normalize('NFD')
+        .replace(/\p{M}/gu, '')
+        .toLowerCase()
+        .replace(/đ/g, 'd') // đ has no decomposition
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-/, '')
+        .slice(0, 100)
+        .replace(/-$/, '');
+}

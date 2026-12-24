@@ -33,14 +33,19 @@ jest.mock('@/navigation', () => ({
     Link: ({ href, children, ...rest }: any) => createElement('a', { href, ...rest }, children),
     // Lets a test render a nested admin route so the breadcrumb appears.
     usePathname: () => (globalThis as any).__mockAdminPathname ?? '/admin',
-    useRouter: () => ({ push: jest.fn(), replace: jest.fn(), prefetch: jest.fn() }),
+    useRouter: () => ({
+        push: (href: string) => (globalThis as any).__mockAdminPush?.(href),
+        replace: jest.fn(),
+        prefetch: jest.fn(),
+    }),
 }));
 
 // The real provider talks to /auth/me; the shell only needs an allowed session.
 // No permissions, so the burst-flags query stays disabled and no API is called.
 jest.mock('@/components/providers/AuthProvider', () => ({
     useAuth: () => ({
-        user: { id: 1, username: 'alice', is_admin: true, is_staff: true, is_superuser: false },
+        user: (globalThis as any).__mockAdminUser
+            ?? { id: 1, username: 'alice', is_admin: true, is_staff: true, is_superuser: false },
         loading: false,
     }),
 }));
@@ -207,5 +212,37 @@ describe('AdminLayout drawer (phones)', () => {
         expect(document.body.style.overflow).toBe('');
         // The listener goes away with the open state.
         expect(removeListener).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe.each(['judge.edit_lesson', 'judge.publish_lesson'])('AdminLayout for a non-staff holder of %s', (perm) => {
+    const g = globalThis as any;
+    const push = jest.fn();
+    beforeEach(() => {
+        push.mockClear();
+        g.__mockAdminPush = push;
+        g.__mockAdminUser = { id: 2, username: 'bob', is_admin: false, is_staff: false, permissions: [perm] };
+    });
+    afterEach(() => {
+        delete g.__mockAdminUser;
+        delete g.__mockAdminPush;
+        delete g.__mockAdminPathname;
+    });
+
+    it('opens the lesson pages and links to them', () => {
+        g.__mockAdminPathname = '/admin/lessons';
+        renderShell();
+
+        expect(screen.getByText('admin body')).toBeInTheDocument();
+        expect(screen.getByRole('link', { current: 'page' })).toHaveAttribute('href', '/admin/lessons');
+        expect(push).not.toHaveBeenCalled();
+    });
+
+    it('stays out of the rest of the admin', () => {
+        g.__mockAdminPathname = '/admin/users';
+        renderShell();
+
+        expect(screen.queryByText('admin body')).toBeNull();
+        expect(push).toHaveBeenCalledWith('/');
     });
 });

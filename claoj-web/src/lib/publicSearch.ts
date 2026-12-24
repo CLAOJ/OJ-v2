@@ -18,6 +18,21 @@ export function searchOrganizationProblems(orgId: number) {
     };
 }
 
+/**
+ * Public problems, for the lesson editor. Sent without cookies: the list shows
+ * a signed-in setter private problems too, and a lesson cannot publish those.
+ */
+export async function searchPublicProblems(term: string): Promise<EntityOption[]> {
+    const res = await api.get('/problems', {
+        params: { search: term, page_size: LIMIT },
+        // Only the fetch adapter can leave same-origin cookies out.
+        adapter: 'fetch',
+        withCredentials: false,
+    });
+    const rows = res.data.data as { id: number; code: string; name: string }[];
+    return rows.map(p => ({ id: p.id, label: p.code, detail: p.name }));
+}
+
 /** Public user list search (excludes unlisted profiles), for staff pickers. */
 export async function searchPublicUsers(term: string): Promise<EntityOption[]> {
     const res = await api.get('/users', {

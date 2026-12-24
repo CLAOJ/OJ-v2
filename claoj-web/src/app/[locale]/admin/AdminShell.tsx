@@ -27,6 +27,7 @@ import {
     MessageSquare,
     Terminal,
     BookOpen,
+    Route,
     Scale,
     FolderTree,
     Code2,
@@ -48,7 +49,10 @@ import {
     KeyRound,
 } from 'lucide-react';
 
-type NavItem = { href: string; key: string; icon: LucideIcon; perm?: string; superuser?: boolean };
+// A list of permissions means any one of them is enough.
+type NavItem = { href: string; key: string; icon: LucideIcon; perm?: string | string[]; superuser?: boolean };
+
+const LESSON_PERMS = ['judge.edit_lesson', 'judge.publish_lesson'];
 
 // Grouped the way staff actually work: what is published, who uses it,
 // how it is judged, and how the site itself is configured.
@@ -61,6 +65,7 @@ const NAV_GROUPS: { key: string; items: NavItem[] }[] = [
             { href: '/admin/contests/tags', key: 'contestTags', icon: Tags },
             { href: '/admin/taxonomy', key: 'taxonomy', icon: FolderTree },
             { href: '/admin/blog-posts', key: 'blogPosts', icon: BookOpen },
+            { href: '/admin/lessons', key: 'lessons', icon: Route, perm: LESSON_PERMS },
             { href: '/admin/licenses', key: 'licenses', icon: Scale },
         ],
     },
@@ -135,11 +140,15 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     const contestEditor = pathname === '/admin/contests/create'
         ? hasPerm(user, 'judge.add_contest')
         : hasPerm(user, 'judge.edit_own_contest') || hasPerm(user, 'judge.edit_all_contest');
+    // Lesson authors and publishers need not be staff.
+    const lessonAuthor = !!user && LESSON_PERMS.some(p => hasPerm(user, p));
+    const onLessonPages = pathname === '/admin/lessons' || pathname.startsWith('/admin/lessons/');
     // Suggesters reach their own suggestion's pages (the backend checks it is theirs).
     const suggester = hasPerm(user, 'judge.suggest_new_problem');
     const suggesterPage = suggester && pathname.startsWith('/admin/problems/') && pathname !== '/admin/problems/create'
         && pathname !== '/admin/problems/import';
-    const allowed = isStaff || (problemSetter && onProblemPages) || suggesterPage || (contestEditor && onContestPages);
+    const allowed = isStaff || (problemSetter && onProblemPages) || suggesterPage || (contestEditor && onContestPages)
+        || (lessonAuthor && onLessonPages);
 
     // On phones the drawer is the whole admin navigation, so it behaves like a
     // dialog: named, closed by Escape, page scroll locked behind it, focus moved
@@ -224,13 +233,14 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             {!isStaff && problemSetter && navLink('/admin/problems', t('nav.problems'), Code2)}
             {!isStaff && (hasPerm(user, 'judge.edit_own_contest') || hasPerm(user, 'judge.edit_all_contest')) &&
                 navLink('/admin/contests', t('nav.contests'), Globe)}
+            {!isStaff && lessonAuthor && navLink('/admin/lessons', t('nav.lessons'), Route)}
             {isStaff && NAV_GROUPS.map(group => (
                 <div key={group.key}>
                     <h2 className="px-2.5 mb-1 text-xs font-semibold text-muted-foreground">
                         {t(`navGroups.${group.key}`)}
                     </h2>
                     <div className="flex flex-col gap-0.5">
-                        {group.items.map(item => (!item.perm || hasPerm(user, item.perm)) && (!item.superuser || user?.is_admin) &&
+                        {group.items.map(item => (!item.perm || [item.perm].flat().some(p => hasPerm(user, p))) && (!item.superuser || user?.is_admin) &&
                             navLink(item.href, t(`nav.${item.key}`), item.icon,
                                 item.key === 'burstFlags' ? burstCount : undefined))}
                     </div>

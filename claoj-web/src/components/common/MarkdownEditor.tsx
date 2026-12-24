@@ -35,11 +35,13 @@ interface MarkdownEditorProps {
     autoFocus?: boolean;
     /** Ctrl/Cmd+Enter. */
     onSubmit?: () => void;
+    /** Replaces the preview, for content shown by another renderer. */
+    renderPreview?: (value: string) => React.ReactNode;
 }
 
 /** Markdown textarea with a formatting toolbar, preview and image upload
  * (button, paste or drop): what v1's martor widget offered for comments. */
-export function MarkdownEditor({ value, onChange, placeholder, rows = 6, autoFocus, onSubmit }: MarkdownEditorProps) {
+export function MarkdownEditor({ value, onChange, placeholder, rows = 6, autoFocus, onSubmit, renderPreview }: MarkdownEditorProps) {
     const t = useTranslations('MarkdownEditor');
     const ref = useRef<HTMLTextAreaElement>(null);
     const fileRef = useRef<HTMLInputElement>(null);
@@ -183,7 +185,7 @@ export function MarkdownEditor({ value, onChange, placeholder, rows = 6, autoFoc
             ) : (
                 <div className="px-4 py-3 overflow-x-auto" style={{ minHeight: `${rows * 1.6 + 1.5}rem` }}>
                     {value.trim()
-                        ? <Markdown content={value} safe className="prose-sm break-words" />
+                        ? renderPreview?.(value) ?? <Markdown content={value} safe className="prose-sm break-words" />
                         : <p className="text-sm text-muted-foreground">{t('nothingToPreview')}</p>}
                 </div>
             )}
