@@ -49,6 +49,8 @@ export function AuthProvider({ children, hasSession = true }: { children: React.
     const [loading, setLoading] = useState(hasSession);
     // QueryProvider mounts above this provider (app/[locale]/layout.tsx).
     const queryClient = useQueryClient();
+    // Whose data the query cache holds, per /user/me.
+    const cacheOwner = useRef<number | null>(null);
     // Proof of the password step, required by /auth/totp/verify.
     const totpToken = useRef<string | null>(null);
 
@@ -146,6 +148,12 @@ export function AuthProvider({ children, hasSession = true }: { children: React.
 
             if (res.status === 200 && res.data) {
                 const userData = res.data as User;
+                // Another account (impersonation start/exit, a new login): drop
+                // what the previous one could see; open views load again.
+                if (cacheOwner.current !== null && cacheOwner.current !== userData.id) {
+                    void queryClient.resetQueries();
+                }
+                cacheOwner.current = userData.id;
                 setUser(userData);
                 return userData;
             }
@@ -162,7 +170,7 @@ export function AuthProvider({ children, hasSession = true }: { children: React.
             }
         }
         return null;
-    }, []);
+    }, [queryClient]);
 
     // The OAuth callback receives a `totp_token` from the API without a password
     // step, so the ref /auth/totp/verify reads has to be seeded explicitly.
@@ -181,8 +189,13 @@ export function AuthProvider({ children, hasSession = true }: { children: React.
 
         checkAuth();
 
-        // Listen for auth state changes from other components/tabs
+        // Listen for auth state changes from other components/tabs. Tabs share
+        // the session cookies, so one left alone would show the old account's
+        // name over the new account's data.
+        const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('auth-state-change');
+        if (channel) channel.onmessage = () => { checkAuth(); };
         const handleAuthChange = () => {
+            channel?.postMessage(null);
             checkAuth();
         };
         window.addEventListener('auth-state-change', handleAuthChange);
@@ -190,6 +203,7 @@ export function AuthProvider({ children, hasSession = true }: { children: React.
         return () => {
             isSubscribed = false;
             window.removeEventListener('auth-state-change', handleAuthChange);
+            channel?.close();
         };
     }, [hasSession, refresh]);
 

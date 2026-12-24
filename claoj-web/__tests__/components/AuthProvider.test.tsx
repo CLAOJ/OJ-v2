@@ -319,6 +319,53 @@ describe('AuthProvider', () => {
         });
     });
 
+    describe('switching account (impersonation)', () => {
+        const admin: User = { id: 1, username: 'root', is_admin: true, is_staff: true };
+        const target: User = { id: 2, username: 'pupil', is_admin: false, is_staff: false };
+        const asUser = (u: User) => (api.get as AnyMock).mockResolvedValue({ status: 200, data: u });
+
+        it("drops the previous account's cached data, and keeps it when the account is the same", async () => {
+            asUser(admin);
+            const client = new QueryClient();
+            const { result } = renderHook(() => useAuth(), { wrapper: createWrapper(client) });
+            await waitFor(() => expect(result.current.user).toEqual(admin));
+            client.setQueryData(['tickets'], ["someone else's ticket"]);
+
+            await act(async () => { window.dispatchEvent(new Event('auth-state-change')); });
+            expect(client.getQueryData(['tickets'])).toEqual(["someone else's ticket"]);
+
+            asUser(target);
+            await act(async () => { window.dispatchEvent(new Event('auth-state-change')); });
+            expect(result.current.user).toEqual(target);
+            expect(client.getQueryData(['tickets'])).toBeUndefined();
+        });
+
+        it('tells other tabs, and follows a switch made in one', async () => {
+            const channels: { onmessage: (() => void) | null; postMessage: jest.Mock; close: jest.Mock }[] = [];
+            const original = globalThis.BroadcastChannel;
+            globalThis.BroadcastChannel = function () {
+                const ch = { onmessage: null, postMessage: jest.fn(), close: jest.fn() };
+                channels.push(ch);
+                return ch;
+            } as unknown as typeof BroadcastChannel;
+            try {
+                asUser(admin);
+                const { result } = renderHook(() => useAuth(), { wrapper: createWrapper() });
+                await waitFor(() => expect(result.current.user).toEqual(admin));
+
+                asUser(target);
+                await act(async () => { channels[0].onmessage?.(); });
+                expect(result.current.user).toEqual(target);
+                expect(channels[0].postMessage).not.toHaveBeenCalled(); // no echo between tabs
+
+                await act(async () => { window.dispatchEvent(new Event('auth-state-change')); });
+                expect(channels[0].postMessage).toHaveBeenCalledTimes(1);
+            } finally {
+                globalThis.BroadcastChannel = original;
+            }
+        });
+    });
+
     describe('checkAuth (initial load)', () => {
         it('should set user from /user/me response (user data in res.data)', async () => {
             const mockUser: User = {
