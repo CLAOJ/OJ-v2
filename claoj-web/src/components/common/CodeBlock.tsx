@@ -1,9 +1,10 @@
 'use client';
 
-import { Children, createContext, isValidElement, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Children, createContext, isValidElement, useContext, useEffect, useRef, useState, type HTMLAttributes, type ReactNode } from 'react';
 import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
 import { Check, Copy } from 'lucide-react';
+import { cn } from '@/lib/utils';
 
 // The tags HighlightedCode registers; listed here so only a tagged block downloads it.
 const LANGUAGES = new Set(['cpp', 'c++', 'c', 'python', 'py', 'java', 'pascal']);
@@ -33,7 +34,9 @@ function parse(children: ReactNode) {
 }
 
 /** Drop-in for react-markdown's `pre`: colours code tagged with a known language. */
-export default function CodeBlock({ children }: { children?: ReactNode }) {
+// `node` is react-markdown's; everything else is the author's (id, title, …) and stays.
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export default function CodeBlock({ children, node, ...props }: HTMLAttributes<HTMLElement> & { node?: unknown }) {
     const t = useTranslations('Common');
     // What was copied, not a flag: the button resets by itself when the code changes.
     const [copied, setCopied] = useState<string | null>(null);
@@ -43,9 +46,8 @@ export default function CodeBlock({ children }: { children?: ReactNode }) {
         if (timer.current) clearTimeout(timer.current);
     }, []);
 
-    const pre = <pre>{children}</pre>;
     const tagged = parse(children);
-    if (!tagged) return pre;
+    if (!tagged) return <pre {...props}>{children}</pre>;
 
     const copy = async () => {
         try {
@@ -62,7 +64,7 @@ export default function CodeBlock({ children }: { children?: ReactNode }) {
     const label = isCopied ? t('copied') : t('copy');
 
     return (
-        <div className="group relative">
+        <div {...props} className={cn('group relative', props.className)}>
             <button
                 type="button"
                 onClick={copy}
@@ -72,7 +74,7 @@ export default function CodeBlock({ children }: { children?: ReactNode }) {
             >
                 {isCopied ? <Check size={14} /> : <Copy size={14} />}
             </button>
-            <PlainPre.Provider value={pre}>
+            <PlainPre.Provider value={<pre>{children}</pre>}>
                 <HighlightedCode code={tagged.code} language={tagged.language} />
             </PlainPre.Provider>
         </div>
