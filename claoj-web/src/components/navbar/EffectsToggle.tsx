@@ -31,7 +31,7 @@ export default function EffectsToggle({ season, variant = 'default' }: EffectsTo
             aria-pressed={enabled}
             title={enabled ? t('turnOffEffects') : t('turnOnEffects')}
         >
-            <span className="relative">
+            <span className="relative block">
                 <Icon size={18} className={cn(!enabled && 'opacity-50')} />
                 {!enabled && <span className="absolute left-1/2 top-1/2 h-0.5 w-5 -translate-x-1/2 -translate-y-1/2 -rotate-45 rounded bg-current" />}
             </span>
