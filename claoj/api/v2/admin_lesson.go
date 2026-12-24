@@ -37,10 +37,10 @@ func (r lessonRefusal) Error() string { return r.msg }
 
 func refuse(status int, msg string) error { return lessonRefusal{status, msg} }
 
-// lessonTx runs fn in a transaction. On failure it writes the response and
-// returns false.
+// lessonTx runs fn in a transaction, again after a deadlock, so fn must start
+// clean each time. On failure it writes the response and returns false.
 func lessonTx(c *gin.Context, fn func(tx *gorm.DB) error) bool {
-	err := db.DB.Transaction(fn)
+	err := db.InTx(db.DB, fn)
 	var r lessonRefusal
 	switch {
 	case err == nil:
@@ -155,8 +155,20 @@ func lessonProblemRows(lessonID uint, in []lessonProblemInput) []models.LessonPr
 	return rows
 }
 
-// lessonPublishProblem says why a lesson may not be live ("" when it may).
-func lessonPublishProblem(tx *gorm.DB, lesson models.Lesson, problems []models.LessonProblem) (string, error) {
+// deleteLessonProblems empties a locked lesson's practice list. It skips the
+// DELETE when there is nothing to remove: on no rows InnoDB locks the index gap,
+// and two such transactions deadlock when they insert.
+func deleteLessonProblems(tx *gorm.DB, lessonID uint) error {
+	var n int64
+	if err := tx.Model(&models.LessonProblem{}).Where("lesson_id = ?", lessonID).Count(&n).Error; err != nil || n == 0 {
+		return err
+	}
+	return tx.Where("lesson_id = ?", lessonID).Delete(&models.LessonProblem{}).Error
+}
+
+// lessonPublishProblem says why a lesson may not be live ("" when it may). A
+// problem the caller may not see (visSQL) is named by id, not by code.
+func lessonPublishProblem(tx *gorm.DB, lesson models.Lesson, problems []models.LessonProblem, visSQL string, visArgs []any) (string, error) {
 	if strings.TrimSpace(lesson.Content) == "" {
 		return "a published lesson needs content", nil
 	}
@@ -169,22 +181,32 @@ func lessonPublishProblem(tx *gorm.DB, lesson models.Lesson, problems []models.L
 	if !required {
 		return "a published lesson needs at least one required problem", nil
 	}
-	var codes []string
+	var hidden []struct {
+		ID   uint
+		Code string
+	}
 	if err := tx.Table("judge_problem").
+		Select("judge_problem.id, CASE WHEN "+visSQL+" THEN judge_problem.code ELSE '' END AS code", visArgs...).
 		Where("judge_problem.id IN ? AND NOT ("+publicProblemCondition+")", ids).
-		Order("code").
-		Pluck("code", &codes).Error; err != nil {
+		Order("judge_problem.id").
+		Scan(&hidden).Error; err != nil {
 		return "", err
 	}
-	if len(codes) > 0 {
-		return "these problems are not public: " + strings.Join(codes, ", "), nil
+	if len(hidden) > 0 {
+		names := make([]string, len(hidden))
+		for i, p := range hidden {
+			if names[i] = p.Code; p.Code == "" {
+				names[i] = "problem #" + strconv.FormatUint(uint64(p.ID), 10) + " (hidden from you)"
+			}
+		}
+		return "these problems are not public: " + strings.Join(names, ", "), nil
 	}
 	return "", nil
 }
 
 // requirePublishable turns a publish rule failure into a 400.
-func requirePublishable(tx *gorm.DB, lesson models.Lesson, problems []models.LessonProblem) error {
-	msg, err := lessonPublishProblem(tx, lesson, problems)
+func requirePublishable(tx *gorm.DB, lesson models.Lesson, problems []models.LessonProblem, visSQL string, visArgs []any) error {
+	msg, err := lessonPublishProblem(tx, lesson, problems, visSQL, visArgs)
 	if err == nil && msg != "" {
 		return refuse(http.StatusBadRequest, msg)
 	}
@@ -314,11 +336,12 @@ func AdminLessonCreate(c *gin.Context) {
 		}
 		req.AuthorID = &profile.ID
 	}
-	lesson := models.Lesson{StageID: req.StageID, Slug: req.Slug, Title: req.Title, Summary: req.Summary,
-		Content: req.Content, AuthorID: req.AuthorID, Version: 1}
+	var lesson models.Lesson
 	// Built before the transaction: it may query on its own connection.
 	visSQL, visArgs := auth.VisibleProblemFilter(c)
 	if !lessonTx(c, func(tx *gorm.DB) error {
+		lesson = models.Lesson{StageID: req.StageID, Slug: req.Slug, Title: req.Title, Summary: req.Summary,
+			Content: req.Content, AuthorID: req.AuthorID, Version: 1}
 		if err := lockRow(tx, &models.LessonStage{}, req.StageID, http.StatusBadRequest, "stage not found"); err != nil {
 			return err
 		}
@@ -390,7 +413,7 @@ func AdminLessonUpdate(c *gin.Context) {
 		if res.RowsAffected == 0 {
 			return refuse(http.StatusConflict, "this lesson was changed by someone else; reload it before saving")
 		}
-		if err := tx.Where("lesson_id = ?", l.ID).Delete(&models.LessonProblem{}).Error; err != nil {
+		if err := deleteLessonProblems(tx, l.ID); err != nil {
 			return err
 		}
 		rows := lessonProblemRows(l.ID, req.Problems)
@@ -403,7 +426,7 @@ func AdminLessonUpdate(c *gin.Context) {
 			return nil
 		}
 		l.Content = req.Content
-		return requirePublishable(tx, l, rows)
+		return requirePublishable(tx, l, rows, visSQL, visArgs)
 	}) {
 		return
 	}
@@ -416,6 +439,7 @@ func AdminLessonPublish(c *gin.Context) {
 	if !ok {
 		return
 	}
+	visSQL, visArgs := auth.VisibleProblemFilter(c)
 	if !lessonTx(c, func(tx *gorm.DB) error {
 		var l models.Lesson
 		if err := lockRow(tx, &l, id, http.StatusNotFound, "lesson not found"); err != nil {
@@ -425,7 +449,7 @@ func AdminLessonPublish(c *gin.Context) {
 		if err := tx.Where("lesson_id = ?", l.ID).Find(&problems).Error; err != nil {
 			return err
 		}
-		if err := requirePublishable(tx, l, problems); err != nil {
+		if err := requirePublishable(tx, l, problems, visSQL, visArgs); err != nil {
 			return err
 		}
 		changes := map[string]any{"is_public": true}
@@ -472,7 +496,7 @@ func AdminLessonDelete(c *gin.Context) {
 		if l.IsPublic {
 			return refuse(http.StatusConflict, "unpublish the lesson before deleting it")
 		}
-		if err := tx.Where("lesson_id = ?", l.ID).Delete(&models.LessonProblem{}).Error; err != nil {
+		if err := deleteLessonProblems(tx, l.ID); err != nil {
 			return err
 		}
 		return tx.Delete(&l).Error
@@ -511,6 +535,7 @@ func AdminLessonStageCreate(c *gin.Context) {
 		return
 	}
 	if !lessonTx(c, func(tx *gorm.DB) error {
+		s.ID = 0 // set by a rolled-back attempt
 		var err error
 		if s.Position, err = nextPosition(tx.Model(&models.LessonStage{})); err != nil {
 			return err
@@ -592,7 +617,9 @@ func AdminLessonOrder(c *gin.Context) {
 		if err := tx.Model(&models.LessonStage{}).Clauses(forUpdate).Pluck("id", &stageIDs).Error; err != nil {
 			return err
 		}
-		if err := tx.Select("id, stage_id").Clauses(forUpdate).Find(&rows).Error; err != nil {
+		// version is in no secondary index, so this scans and locks by primary
+		// key, as delete does; id, stage_id alone would lock the stage index first.
+		if err := tx.Select("id, stage_id, version").Order("id").Clauses(forUpdate).Find(&rows).Error; err != nil {
 			return err
 		}
 		stages, lessons := map[uint]bool{}, map[uint]uint{} // lesson id -> stage id

@@ -11,7 +11,9 @@ import (
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/gin-gonic/gin"
+	"github.com/go-sql-driver/mysql"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
 
@@ -134,8 +136,10 @@ func TestAdminLessonUpdate(t *testing.T) {
 
 	// body still carries version 1.
 	body["content"], body["slug"] = "stale text", "d2"
+	body["problems"] = []any{map[string]any{"problem_id": fx.problems["p1"].ID}}
 	require.Equal(t, http.StatusConflict, fx.save(t, editorOnly, "d2", body).Code)
 	require.Equal(t, "new text", fx.lesson(t, "d2").Content)
+	require.Empty(t, fx.body(t, "d2")["problems"])
 
 	body = fx.body(t, "d2")
 	body["slug"] = "a"
@@ -177,6 +181,25 @@ func TestAdminLessonUpdate_Live(t *testing.T) {
 	require.Equal(t, "edited", l.Content)
 	require.Equal(t, 2, l.Version)
 	require.Len(t, fx.body(t, "a")["problems"], 3)
+
+	// A live save is refused for a hidden or organization-private problem, and
+	// names it by code only to someone who may see it.
+	for _, column := range []string{"is_public", "is_organization_private"} {
+		bad := column == "is_organization_private"
+		fx.hide(t, column, bad, "p1")
+		body = fx.body(t, "a")
+		body["content"] = "refused"
+		w = fx.save(t, publisher, "a", body)
+		require.Equal(t, http.StatusBadRequest, w.Code, column)
+		require.Contains(t, w.Body.String(), fmt.Sprintf("problem #%d (hidden from you)", fx.problems["p1"].ID))
+		require.NotContains(t, w.Body.String(), "p1")
+		w = doRequest(superRouter(fx.admin.ID, http.MethodPatch, "/l/:id", AdminLessonUpdate),
+			http.MethodPatch, fmt.Sprintf("/l/%d", fx.lesson(t, "a").ID), toJSON(t, body))
+		require.Equal(t, http.StatusBadRequest, w.Code, column)
+		require.Contains(t, w.Body.String(), "p1")
+		require.Equal(t, "edited", fx.lesson(t, "a").Content)
+		fx.hide(t, column, !bad, "p1")
+	}
 }
 
 func TestAdminLessonPublish(t *testing.T) {
@@ -210,6 +233,11 @@ func TestAdminLessonPublish(t *testing.T) {
 		fx.hide(t, c.column, c.bad, c.code)
 		w := publish()
 		require.Equal(t, http.StatusBadRequest, w.Code, "%s %s", c.column, c.code)
+		require.Contains(t, w.Body.String(), fmt.Sprintf("problem #%d (hidden from you)", fx.problems[c.code].ID))
+		require.NotContains(t, w.Body.String(), c.code)
+		w = doRequest(superRouter(fx.admin.ID, http.MethodPost, "/l/:id", AdminLessonPublish),
+			http.MethodPost, fmt.Sprintf("/l/%d", fx.lesson(t, "d").ID), "")
+		require.Equal(t, http.StatusBadRequest, w.Code, "%s %s", c.column, c.code)
 		require.Contains(t, w.Body.String(), c.code)
 		fx.hide(t, c.column, !c.bad, c.code)
 	}
@@ -223,6 +251,38 @@ func TestAdminLessonPublish(t *testing.T) {
 	require.False(t, fx.lesson(t, "d").IsPublic)
 	require.Equal(t, http.StatusOK, publish().Code)
 	require.True(t, first.PublishedAt.Equal(*fx.lesson(t, "d").PublishedAt))
+}
+
+// deadlockOnce makes the next insert fail after writing, as MariaDB does to the
+// loser of a deadlock.
+func deadlockOnce(t *testing.T) {
+	t.Helper()
+	fired := false
+	require.NoError(t, db.DB.Callback().Create().After("gorm:create").Register("test:deadlock", func(tx *gorm.DB) {
+		if !fired {
+			fired = true
+			_ = tx.AddError(&mysql.MySQLError{Number: 1213, Message: "Deadlock found"})
+		}
+	}))
+	t.Cleanup(func() { _ = db.DB.Callback().Create().Remove("test:deadlock") })
+}
+
+func TestAdminLessonCreate_RetriesDeadlock(t *testing.T) {
+	fx := setupLessonDB(t)
+	deadlockOnce(t)
+	w := fx.create(t, map[string]any{"problems": []any{map[string]any{"problem_id": fx.problems["p1"].ID}}})
+	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
+	l := fx.lesson(t, "new")
+	require.NotZero(t, l.ID)
+	require.JSONEq(t, fmt.Sprintf(`{"id":%d}`, l.ID), w.Body.String())
+	require.Equal(t, int64(1), countRows(t, "lesson", "slug = ?", "new"))
+	require.Equal(t, int64(1), countRows(t, "lesson_problem", "lesson_id = ?", l.ID))
+
+	require.NoError(t, db.DB.Callback().Create().Remove("test:deadlock"))
+	deadlockOnce(t)
+	w = fx.callAs(t, publisher, http.MethodPost, "/s", "/s", map[string]any{"title": "Four"}, AdminLessonStageCreate)
+	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
+	require.Equal(t, int64(1), countRows(t, "lesson_stage", "title = ? AND position = 4", "Four"))
 }
 
 func TestAdminLessonDelete(t *testing.T) {

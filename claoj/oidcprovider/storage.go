@@ -8,6 +8,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/go-jose/go-jose/v4"
 	"github.com/redis/go-redis/v9"
@@ -141,7 +142,7 @@ func (s *Storage) Approve(ctx context.Context, id string, userID uint) (*authReq
 		return nil, err
 	}
 	now := s.now()
-	err = inTx(s.db.WithContext(ctx), func(tx *gorm.DB) error {
+	err = db.InTx(s.db.WithContext(ctx), func(tx *gorm.DB) error {
 		grant := models.OAuthGrant{UserID: userID, ClientID: req.ClientID, Scopes: req.Scopes, CreatedAt: now, LastUsed: now}
 		if err := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&grant).Error; err != nil {
 			return err

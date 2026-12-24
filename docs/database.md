@@ -1361,10 +1361,10 @@ One lesson of a stage; `judge.edit_lesson` writes, `judge.publish_lesson` publis
 | position | INT | N | | default 0 |
 | author_id | BIGINT UNSIGNED | Y | → `judge_profile.id` | |
 | is_public | TINYINT(1) | N | | default 0 |
-| published_at | DATETIME(6) | Y | | first publish; never cleared |
-| version | INT | N | | default 1; +1 per content save |
-| created_at | DATETIME(6) | N | | |
-| updated_at | DATETIME(6) | N | | |
+| published_at | DATETIME(3) | Y | | first publish; never cleared |
+| version | INT | N | | default 1; +1 per content save or stage change |
+| created_at | DATETIME(3) | N | | |
+| updated_at | DATETIME(3) | N | | |
 
 #### `lesson_problem` — `models.LessonProblem` · `claoj/models/lesson.go`
 

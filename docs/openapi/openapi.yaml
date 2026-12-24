@@ -10575,7 +10575,7 @@ paths:
                   version:
                     type: "integer"
         '400':
-          description: "Invalid field or reference, slug changed after publishing, or a publish rule broken on a live lesson."
+          description: "Invalid field or reference, slug changed after publishing, or a publish rule broken on a live lesson (problems the caller may not see are named by id)."
           content:
             application/json:
               schema:
@@ -10686,7 +10686,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/MessageResponse"
         '400':
-          description: "A publish rule is broken; the message names offending problem codes."
+          description: "A publish rule is broken; the message names offending problems by code, or by id when the caller may not see them."
           content:
             application/json:
               schema:

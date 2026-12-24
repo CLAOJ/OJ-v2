@@ -6,6 +6,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/zitadel/oidc/v3/pkg/oidc"
 	"github.com/zitadel/oidc/v3/pkg/op"
@@ -102,7 +103,7 @@ func (s *Storage) issue(ctx context.Context, req op.TokenRequest, withRefresh bo
 			Scopes: req.GetScopes(), ExpiresAt: now.Add(refreshLifetime),
 		})
 	}
-	err = inTx(s.db.WithContext(ctx), func(tx *gorm.DB) error {
+	err = db.InTx(s.db.WithContext(ctx), func(tx *gorm.DB) error {
 		var grant models.OAuthGrant
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&grant, grantID).Error; err != nil {
 			return err
@@ -169,7 +170,7 @@ func (s *Storage) TokenRequestByRefreshToken(ctx context.Context, token string) 
 // endFamily ends one sign-in. It takes the grant's row first, as issue does, so
 // a refresh under way cannot add a token afterwards.
 func (s *Storage) endFamily(ctx context.Context, grantID uint, family string) error {
-	return inTx(s.db.WithContext(ctx), func(tx *gorm.DB) error {
+	return db.InTx(s.db.WithContext(ctx), func(tx *gorm.DB) error {
 		var grants []models.OAuthGrant
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ?", grantID).Find(&grants).Error; err != nil {
 			return err
@@ -213,8 +214,8 @@ func (s *Storage) RevokeToken(ctx context.Context, token, _, clientID string) *o
 }
 
 // DeleteGrants ends the access of every grant the condition matches.
-func DeleteGrants(db *gorm.DB, where string, args ...any) error {
-	return inTx(db, func(tx *gorm.DB) error {
+func DeleteGrants(database *gorm.DB, where string, args ...any) error {
+	return db.InTx(database, func(tx *gorm.DB) error {
 		var ids []uint
 		if err := tx.Model(&models.OAuthGrant{}).Clauses(clause.Locking{Strength: "UPDATE"}).
 			Where(where, args...).Pluck("id", &ids).Error; err != nil || len(ids) == 0 {
