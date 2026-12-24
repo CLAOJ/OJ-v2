@@ -130,7 +130,9 @@ Two new permissions, seeded like `judge.manage_achievements`:
 
 Superusers have both. Others are granted them through the existing Groups page.
 Authors need not be staff, so routes go in the `editor` group of `router.go`,
-and the lesson admin page must be reachable for them.
+and `AdminShell.tsx` needs a lesson exception (page access and sidebar). Existing
+admin problem and user searches refuse them, so the pickers search public
+problems and public users instead.
 
 - Admin page: stages with their lessons, reorder controls, draft/live badge.
   Editor: title, slug, summary, stage, credited author, Markdown body (existing
@@ -153,26 +155,32 @@ and the lesson admin page must be reachable for them.
 - `lesson_problem`: lesson_id, problem_id, position, is_required; unique per
   lesson and problem.
 
-Seed nothing: a publisher creates the six stages in the admin page.
+Seed only the two permissions: a publisher creates the six stages in the admin page.
 
 ## Code display
-The shared Markdown component does not colour code today. Add highlighting for
-language-tagged blocks using the installed `react-syntax-highlighter`, loaded
-only when a page has such a block. This also improves editorials and
-statements; untagged blocks must look unchanged. Directly adjacent `cpp` and
+Code is not coloured today, and there are two renderers: `Markdown.tsx`
+(editorials, flat pages, comments) and `MathRenderer.tsx` (statements, blog
+posts, contests, home, print). Lessons use `Markdown.tsx`. Add highlighting there
+for language-tagged blocks using the installed `react-syntax-highlighter`, loaded
+only when a page has such a block, with a Copy button. Editorials and comments
+gain it too; `MathRenderer` is left alone. Untagged blocks must look unchanged. Directly adjacent `cpp` and
 `python` blocks become C++/Python tabs **in lessons only**, remembering the
 reader's choice.
 
 ## Safety and correctness
 - Drafts return 404 publicly and never appear in lists, home card, or sitemap.
 - Problem titles and links are only returned for problems the viewer may see.
-- Responses with personal progress must never enter a shared cache. nginx already
-  shares guest API reads for 10 s, so a publish may take that long to show.
+- Responses with personal progress must never enter a shared cache. `/` is HTML that
+  signed-in users share, so the home card's next lesson loads in the browser.
+- Guest page HTML is cached by nginx for 15 s and may be served stale once, up to
+  10 minutes old, on a rarely visited page. A guest can briefly see an
+  unpublished lesson; accepted, no nginx change.
 - Lessons stay readable during a live contest; problem access keeps today's
   contest rules.
 - Lesson pages get titles, descriptions and a sitemap entry.
 - Every new route needs an OpenAPI entry (a test enforces it), and
-  `auth.RequireImageUpload()` must accept holders of either lesson permission.
+  `CanUploadImage` (`claoj/auth/admin_guards.go`, shared with direct upload)
+  must accept holders of either lesson permission.
 
 ## Tests
 Progress rules (including a required problem made private), next lesson, draft
@@ -191,6 +199,15 @@ Drafts for 2 and 3 are Markdown files in `docs/lessons/`, each listing proposed
 problems from existing public CLAOJ problems; sample code is compiled and run
 against those problems' samples. A publisher pastes them into the editor; no
 importer. The implementation plan covers step 1; lessons get their own plan.
+
+## Calls made while writing (not discussed with the owner)
+- The home card stops at 50 solved problems.
+- Only publishers can change a live lesson; authors ask for it to be unpublished.
+- Completion needs all required problems; there is no "mark as read" or skip.
+- One credited author per lesson. For Claude's drafts, that is the person who
+  checked and approved it.
+- Unwritten stages show as "Sắp ra mắt" instead of being hidden.
+- Colouring covers lessons, editorials and comments, not problem statements.
 
 ## Left to the builder
 API paths and payloads, component structure, exact copy, reorder control style,
