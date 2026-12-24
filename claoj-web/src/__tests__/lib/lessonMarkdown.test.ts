@@ -28,6 +28,18 @@ describe('splitLessonMarkdown', () => {
         ['an indented fence', `- item\n\n  \`\`\`cpp\n  int a;\n  \`\`\`\n\n  \`\`\`python\n  a = 1\n  \`\`\``],
         ['a longer fence around a python line', `${cpp}\n\n\`\`\`\`md\n\`\`\`python\na = 1\n\`\`\`\n\`\`\`\``],
         ['a pair inside a spoiler', `<blockquote class="spoiler">\n\n${cpp}\n\n${py}\n\n</blockquote>`],
+        ['a tag in the middle of a line', `**Gợi ý** <details>\n\n${cpp}\n\n${py}\n\n</details>`],
+        ['an indented tag', `  <details>\n\n${cpp}\n\n${py}\n\n  </details>`],
+        ['a spoiler in a list', `- <blockquote class="spoiler">\n\n${cpp}\n\n${py}\n\n</blockquote>`],
+        ['two openers on one line', `<blockquote class="spoiler"><div>\nx\n</div>\n\n${cpp}\n\n${py}\n\n</blockquote>`],
+        ['a closer of another tag', `<details>\n</div>\n\n${cpp}\n\n${py}\n\n</details>`],
+        ['a closer in inline code', `<details>\nWrite \`</details>\` to close.\n\n${cpp}\n\n${py}\n\n</details>`],
+        ['an opener beside escaped backticks', `\\\` <details> \\\`\n\n${cpp}\n\n${py}\n\n</details>`],
+        ['a pair inside a comment', `<!--\n\n${cpp}\n\n${py}\n\n-->`],
+        ['a closer inside a comment', `<details> <!-- </details> -->\n\n${cpp}\n\n${py}\n\n</details>`],
+        ['an indented longer fence around a pair', ` ~~~~md\n${cpp}\n\n${py}\n ~~~~`],
+        ['uppercase tags', `<DETAILS>\n\n${cpp}\n\n${py}\n\n</Details>`],
+        ['an opening tag over two lines', `<blockquote\nclass="spoiler">\n\n${cpp}\n\n${py}\n\n</blockquote>`],
     ])('returns the source whole for %s', (_, source) => {
         expect(splitLessonMarkdown(source)).toEqual([{ kind: 'md', text: source }]);
     });
@@ -41,6 +53,11 @@ describe('splitLessonMarkdown', () => {
     it('treats CRLF like LF', () => {
         const source = `A\n${cpp}\n\n${py}\nB`;
         expect(splitLessonMarkdown(source.replace(/\n/g, '\r\n'))).toEqual(splitLessonMarkdown(source));
+    });
+
+    it('pairs after a comment and an indented fence', () => {
+        const before = '<!-- <details> -->\n- item\n\n  ```\n  x\n  ```';
+        expect(splitLessonMarkdown(`${before}\n${cpp}\n${py}`)).toEqual([{ kind: 'md', text: before }, tabs]);
     });
 
     it('still pairs after a closed spoiler', () => {

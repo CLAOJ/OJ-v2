@@ -7,25 +7,52 @@ interface Fence {
     end: number;
 }
 
+const TAG = /<(\/?)(blockquote|details|div)(?![\w-])/gi;
+const CODE_SPAN = /(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)/g;
+
 /**
- * The closed code fences that start in column 0 and are not inside an HTML
- * block: splitting a `<blockquote class="spoiler">` would let its text out.
+ * The closed code fences that may become tabs: in column 0, outside HTML blocks
+ * and comments, because splitting a `<blockquote class="spoiler">` would show
+ * its text. When in doubt a fence is left out: lost tabs are harmless.
  */
 function topFences(lines: string[]): Fence[] {
     const fences: Fence[] = [];
-    let depth = 0;
+    // Per tag, so a stray closer of one cannot close another.
+    const depth: Record<string, number> = {};
+    let comment = false;
     for (let i = 0; i < lines.length; i++) {
-        const open = /^(`{3,}(?=[^`]*$)|~{3,})(.*)$/.exec(lines[i]);
+        const open = /^( {0,3})(`{3,}(?=[^`]*$)|~{3,})(.*)$/.exec(lines[i]);
         if (!open) {
-            if (/^<(blockquote|details|div)\b/i.test(lines[i])) depth++;
-            depth = Math.max(0, depth - (lines[i].match(/<\/(blockquote|details|div)>/gi)?.length ?? 0));
+            let line = lines[i].replace(/\\`/g, '').replace(CODE_SPAN, '');
+            if (comment) {
+                const end = line.indexOf('-->');
+                if (end < 0) continue;
+                comment = false;
+                line = line.slice(end + 3);
+            }
+            line = line.replace(/<!--.*?-->/g, '');
+            const start = line.indexOf('<!--');
+            if (start >= 0) {
+                comment = true;
+                line = line.slice(0, start);
+            }
+            for (const [, slash, name] of line.matchAll(TAG)) {
+                const tag = name.toLowerCase();
+                depth[tag] = Math.max(0, (depth[tag] ?? 0) + (slash ? -1 : 1));
+            }
             continue;
         }
-        const close = new RegExp(`^ {0,3}${open[1][0]}{${open[1].length},}[ \\t]*$`);
+        const [, indent, marker, info] = open;
+        const close = new RegExp(`^ {0,3}${marker[0]}{${marker.length},}[ \\t]*$`);
         let end = i + 1;
         while (end < lines.length && !close.test(lines[end])) end++;
         if (end === lines.length) break; // unclosed: everything after it is code
-        if (depth === 0) fences.push({ lang: open[2].trim().split(/\s+/)[0], start: i, end });
+        // A line left of an indented fence means it sits in a list and ends
+        // differently from what was just read; stop rather than guess.
+        if (lines.slice(i + 1, end + 1).some((l) => l.trim() && !l.startsWith(indent))) break;
+        if (!indent && !comment && Object.values(depth).every((d) => d === 0)) {
+            fences.push({ lang: info.trim().split(/\s+/)[0], start: i, end });
+        }
         i = end;
     }
     return fences;

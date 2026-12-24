@@ -26170,12 +26170,16 @@ components:
     LessonPathResponse:
       type: object
       required:
+      - signed_in
       - stages
       - total
       - completed
       - solved_count
       - next
       properties:
+        signed_in:
+          type: boolean
+          description: True when the request carried a valid signed-in user; false means any progress shown is a guest's.
         stages:
           type: array
           items:
@@ -26225,6 +26229,7 @@ components:
     LessonDetail:
       type: object
       required:
+      - signed_in
       - slug
       - title
       - summary
@@ -26238,6 +26243,9 @@ components:
       - prev
       - next
       properties:
+        signed_in:
+          type: boolean
+          description: True when the request carried a valid signed-in user; false means any progress shown is a guest's.
         slug:
           type: string
         title:

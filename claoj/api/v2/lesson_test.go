@@ -114,9 +114,10 @@ type pathBody struct {
 			IsComplete     bool   `json:"is_complete"`
 		} `json:"lessons"`
 	} `json:"stages"`
-	Total       int `json:"total"`
-	Completed   int `json:"completed"`
-	SolvedCount int `json:"solved_count"`
+	SignedIn    bool `json:"signed_in"`
+	Total       int  `json:"total"`
+	Completed   int  `json:"completed"`
+	SolvedCount int  `json:"solved_count"`
 	Next        *struct {
 		Slug   string `json:"slug"`
 		Number int    `json:"number"`
@@ -200,6 +201,7 @@ func TestLessonPath_RequiredProblemHidden(t *testing.T) {
 }
 
 type lessonBody struct {
+	SignedIn   bool    `json:"signed_in"`
 	Slug       string  `json:"slug"`
 	Content    string  `json:"content"`
 	Number     int     `json:"number"`
@@ -280,6 +282,15 @@ func TestLessonDetail(t *testing.T) {
 	_, body = getLesson(t, 0, "b")
 	require.Equal(t, "a", body.Prev.Slug)
 	require.Nil(t, body.Next)
+}
+
+func TestLesson_SignedIn(t *testing.T) {
+	fx := setupLessonDB(t)
+	for userID, want := range map[uint]bool{0: false, fx.user.ID: true} {
+		require.Equal(t, want, getPath(t, userID).SignedIn)
+		_, body := getLesson(t, userID, "a")
+		require.Equal(t, want, body.SignedIn)
+	}
 }
 
 func TestLessonPath_DatabaseError(t *testing.T) {

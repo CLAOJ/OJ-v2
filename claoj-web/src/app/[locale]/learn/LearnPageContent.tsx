@@ -98,7 +98,7 @@ function Stage({ stage, number, personal }: { stage: LessonStage; number: number
                 <summary className="flex cursor-pointer list-none items-center gap-3 p-4 [&::-webkit-details-marker]:hidden">
                     <ChevronDown size={18} className="shrink-0 -rotate-90 text-muted-foreground group-open:rotate-0" aria-hidden />
                     {heading}
-                    {complete && <CheckCircle2 size={18} className="shrink-0 text-success" aria-label={t('complete')} />}
+                    {complete && <CheckCircle2 size={18} className="shrink-0 text-success" role="img" aria-label={t('complete')} />}
                     <span className="shrink-0 text-sm text-muted-foreground">
                         {personal
                             ? t('lessonsDone', { done, total: countable.length })
@@ -130,7 +130,7 @@ function LessonRow({ lesson, personal }: { lesson: LessonItem; personal: boolean
     return (
         <li>
             <Link href={`/learn/${lesson.slug}`} className="flex items-start gap-3 rounded py-3 hover:bg-muted/50">
-                {personal && total > 0 && <Icon size={18} className={`mt-0.5 shrink-0 ${color}`} aria-label={label} />}
+                {personal && total > 0 && <Icon size={18} className={`mt-0.5 shrink-0 ${color}`} role="img" aria-label={label} />}
                 <span className="min-w-0 flex-1">
                     <span className="block font-medium">{t('lessonTitle', { number: lesson.number, title: lesson.title })}</span>
                     {lesson.summary && <span className="block text-sm text-muted-foreground">{lesson.summary}</span>}

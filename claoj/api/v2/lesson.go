@@ -114,7 +114,9 @@ func lessonPath(profileID uint) ([]lessonStageItem, map[uint]bool, error) {
 
 // LessonPath - GET /api/lessons
 func LessonPath(c *gin.Context) {
-	profileID, _ := auth.CurrentProfileID(c)
+	// signed_in tells the client whose progress this is: an expired token is
+	// served as a guest, with 200.
+	profileID, signedIn := auth.CurrentProfileID(c)
 	stages, solved, err := lessonPath(profileID)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
@@ -138,6 +140,7 @@ func LessonPath(c *gin.Context) {
 		}
 	}
 	c.JSON(http.StatusOK, gin.H{
+		"signed_in":    signedIn,
 		"stages":       stages,
 		"total":        total,
 		"completed":    completed,
@@ -148,7 +151,7 @@ func LessonPath(c *gin.Context) {
 
 // LessonDetail - GET /api/lesson/:slug
 func LessonDetail(c *gin.Context) {
-	profileID, _ := auth.CurrentProfileID(c)
+	profileID, signedIn := auth.CurrentProfileID(c)
 	stages, solved, err := lessonPath(profileID)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
@@ -225,6 +228,7 @@ find:
 	}
 
 	c.JSON(http.StatusOK, gin.H{
+		"signed_in":   signedIn,
 		"slug":        item.Slug,
 		"title":       item.Title,
 		"summary":     item.Summary,
