@@ -32,9 +32,13 @@ const PATH_MAP: Record<string, string> = {
     '/contests/': '/contests',
 };
 
+/** Path of a row that has no page of its own and only opens its children. */
+export const NAV_GROUP_PATH = '#';
+
 export function normalizeNavPath(raw: string): string {
     const path = raw.trim();
     if (path === '') return '/';
+    if (path === NAV_GROUP_PATH) return path;
     if (/^https?:\/\//i.test(path)) return path;
     if (PATH_MAP[path]) return PATH_MAP[path];
     const collapsed = ('/' + path).replace(/\/{2,}/g, '/').replace(/\/+$/, '');
@@ -69,6 +73,7 @@ export function buildNavLinks(
     const links: NavLink[] = [];
     const seen = new Set<string>();
     const add = (link: NavLink): boolean => {
+        if (link.href === NAV_GROUP_PATH) return true;
         if (seen.has(link.href)) return false;
         seen.add(link.href);
         return true;
@@ -87,6 +92,7 @@ export function buildNavLinks(
             .map(toLink)
             .filter((child): child is NavLink => child !== null);
         if (children.length) link.children = children;
+        else if (link.href === NAV_GROUP_PATH) return null;
         return link;
     };
 

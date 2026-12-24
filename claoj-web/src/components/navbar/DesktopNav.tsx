@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 import { ChevronDown, Shuffle } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
-import { findActiveKeys, type NavLink } from '@/lib/navbar';
+import { findActiveKeys, NAV_GROUP_PATH, type NavLink } from '@/lib/navbar';
 
 interface DesktopNavProps {
     links: NavLink[];
@@ -53,39 +53,52 @@ export default function DesktopNav({ links }: DesktopNavProps) {
                 const hasChildren = !!link.children?.length;
                 const open = openKey === link.key;
                 const label = link.label ?? t(link.tKey ?? link.key);
+                const isGroup = link.href === NAV_GROUP_PATH;
+                const linkClass = cn(
+                    "whitespace-nowrap px-2 2xl:px-3 py-2 text-sm font-medium transition-colors rounded",
+                    active
+                        ? "text-primary bg-muted/50"
+                        : "text-muted-foreground hover:text-foreground hover:bg-accent/10"
+                );
+                // Hover has already opened the menu for a mouse, so a mouse
+                // click must not close it again; keyboard and touch toggle.
+                const toggle = (event: React.MouseEvent) => {
+                    const byMouse = (event.nativeEvent as PointerEvent).pointerType === 'mouse';
+                    setOpenKey(open && !byMouse ? null : link.key);
+                };
 
                 return (
                     <div
-                        key={link.href}
+                        key={link.key}
                         className="relative"
                         // v1 opens the submenu on hover; the toggle below covers
                         // click and keyboard.
-                        onMouseEnter={() => hasChildren && setOpenKey(link.key)}
-                        onMouseLeave={() => setOpenKey((current) => (current === link.key ? null : current))}
+                        onPointerEnter={(e) => e.pointerType === 'mouse' && hasChildren && setOpenKey(link.key)}
+                        onPointerLeave={(e) => e.pointerType === 'mouse' && setOpenKey((current) => (current === link.key ? null : current))}
                     >
                         <div className="flex items-center">
-                            <Link prefetch={false}
-                                href={link.href}
-                                aria-current={active ? 'page' : undefined}
-                                className={cn(
-                                    "px-3 py-2 text-sm font-medium transition-colors rounded",
-                                    active
-                                        ? "text-primary bg-muted/50"
-                                        : "text-muted-foreground hover:text-foreground hover:bg-accent/10"
-                                )}
-                            >
-                                {label}
-                            </Link>
+                            {!isGroup && (
+                                <Link prefetch={false}
+                                    href={link.href}
+                                    aria-current={active ? 'page' : undefined}
+                                    className={linkClass}
+                                >
+                                    {label}
+                                </Link>
+                            )}
                             {hasChildren && (
                                 <button
                                     type="button"
-                                    onClick={() => setOpenKey(open ? null : link.key)}
+                                    onClick={toggle}
                                     aria-expanded={open}
                                     aria-haspopup="true"
                                     aria-controls={`nav-menu-${link.key}`}
-                                    aria-label={label}
-                                    className="p-1 text-muted-foreground hover:text-foreground rounded transition-colors"
+                                    aria-label={isGroup ? undefined : label}
+                                    className={isGroup
+                                        ? cn(linkClass, "flex items-center gap-1")
+                                        : "p-1 text-muted-foreground hover:text-foreground rounded transition-colors"}
                                 >
+                                    {isGroup && label}
                                     <ChevronDown size={12} className={cn("transition-transform", open && "rotate-180")} />
                                 </button>
                             )}

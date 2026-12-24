@@ -31,6 +31,7 @@ describe('normalizeNavPath', () => {
         ['/wiki', '/wiki'],
         ['/some/unknown/page/', '/some/unknown/page'],
         ['', '/'],
+        ['#', '#'],
     ])('%s -> %s', (input, expected) => {
         expect(normalizeNavPath(input)).toBe(expected);
     });
@@ -42,6 +43,17 @@ describe('normalizeNavPath', () => {
 });
 
 describe('buildNavLinks', () => {
+    it('keeps "#" rows as groups and drops one left without children', () => {
+        const links = buildNavLinks([
+            item({ key: 'wiki', path: '/wiki/' }),
+            item({ key: 'more', path: '#', children: [item({ key: 'org', path: '/organizations/' })] }),
+            item({ key: 'more2', path: '#', children: [item({ key: 'about', path: '/about/' })] }),
+            item({ key: 'empty', path: '#', children: [item({ key: 'dup', path: '/wiki/' })] }),
+        ]);
+        expect(links.map((l) => l.key)).toEqual(['wiki', 'more', 'more2']);
+        expect([...findActiveKeys(links, '/organizations')]).toEqual(['more', 'org']);
+    });
+
     it('keeps the DB order and labels and normalizes paths', () => {
         const links = buildNavLinks([
             item({ key: 'home', label: 'Home', path: '/', regex: '^/$' }),

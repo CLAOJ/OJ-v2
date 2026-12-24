@@ -12,7 +12,7 @@ import ThemeToggle from './ThemeToggle';
 import LanguageSwitcher from './LanguageSwitcher';
 import { canWriteLessons } from '@/lib/permissions';
 import { rememberLoginRedirect } from '@/lib/loginRedirect';
-import { findActiveKeys, type NavLink } from '@/lib/navbar';
+import { findActiveKeys, NAV_GROUP_PATH, type NavLink } from '@/lib/navbar';
 
 interface MobileMenuProps {
     isOpen: boolean;
@@ -107,18 +107,24 @@ export default function MobileMenu({ isOpen, onToggle, links }: MobileMenuProps)
                             <div className="flex flex-col gap-0.5 px-3 py-3">
                                 {/* Nav Links: same hierarchy as the DB/v1 tree, children indented */}
                                 {links.map((link) => (
-                                    <div key={link.href} className="flex flex-col">
-                                        <Link prefetch={false}
-                                            href={link.href}
-                                            onClick={onToggle}
-                                            aria-current={activeKeys.has(link.key) ? 'page' : undefined}
-                                            className={cn(
-                                                "flex h-11 items-center rounded-md px-3 text-base font-semibold transition-colors",
-                                                activeKeys.has(link.key) ? "bg-primary/10 text-primary" : "text-foreground hover:bg-muted"
-                                            )}
-                                        >
-                                            {link.label ?? t(link.tKey ?? link.key)}
-                                        </Link>
+                                    <div key={link.key} className="flex flex-col">
+                                        {link.href === NAV_GROUP_PATH ? (
+                                            <span className="flex h-11 items-center px-3 text-base font-semibold text-foreground">
+                                                {link.label ?? t(link.tKey ?? link.key)}
+                                            </span>
+                                        ) : (
+                                            <Link prefetch={false}
+                                                href={link.href}
+                                                onClick={onToggle}
+                                                aria-current={activeKeys.has(link.key) ? 'page' : undefined}
+                                                className={cn(
+                                                    "flex h-11 items-center rounded-md px-3 text-base font-semibold transition-colors",
+                                                    activeKeys.has(link.key) ? "bg-primary/10 text-primary" : "text-foreground hover:bg-muted"
+                                                )}
+                                            >
+                                                {link.label ?? t(link.tKey ?? link.key)}
+                                            </Link>
+                                        )}
                                         {link.children?.length ? (
                                             <div className="ml-5 mb-1 flex flex-col border-l border-border pl-2">
                                                 {link.children.map((child) => (
