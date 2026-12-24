@@ -33,7 +33,7 @@ func SitemapIndex(c *gin.Context) {
 
 	xml := `<?xml version="1.0" encoding="UTF-8"?>
 <sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`
-	for _, name := range []string{"static", "problems", "editorials", "contests"} {
+	for _, name := range []string{"static", "problems", "editorials", "contests", "lessons"} {
 		xml += sitemapIndexEntry(baseURL+"/sitemap-"+name+".xml", "")
 	}
 	for page := 1; page <= userPages; page++ {
@@ -96,6 +96,7 @@ func SitemapStatic(c *gin.Context) {
 		{"/", "daily", "1.0"},
 		{"/problems", "daily", "0.9"},
 		{"/contests", "hourly", "0.9"},
+		{"/learn", "weekly", "0.8"},
 		{"/users", "daily", "0.8"},
 		{"/ratings", "daily", "0.8"},
 		{"/organizations", "weekly", "0.7"},
@@ -182,6 +183,31 @@ func SitemapEditorials(c *gin.Context) {
 			continue
 		}
 		xml += sitemapURLEntry(baseURL+"/problem/"+sitemapPath(code)+"/editorial", s.PublishOn.Format("2006-01-02"), "monthly", "0.6")
+	}
+	xml += `
+</urlset>`
+
+	c.Header("Content-Type", "application/xml; charset=utf-8")
+	c.String(http.StatusOK, xml)
+}
+
+// SitemapLessons - GET /sitemap-lessons.xml
+// Returns the sitemap of published lessons
+func SitemapLessons(c *gin.Context) {
+	baseURL := getBaseURL(c)
+
+	var lessons []models.Lesson
+	if err := db.DB.Where("is_public = ?", true).
+		Select("slug, updated_at").
+		Find(&lessons).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return
+	}
+
+	xml := `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`
+	for _, l := range lessons {
+		xml += sitemapURLEntry(baseURL+"/learn/"+sitemapPath(l.Slug), l.UpdatedAt.Format("2006-01-02"), "monthly", "0.7")
 	}
 	xml += `
 </urlset>`

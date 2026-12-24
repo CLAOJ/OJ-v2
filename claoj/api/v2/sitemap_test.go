@@ -10,6 +10,7 @@ import (
 	"github.com/CLAOJ/claoj/config"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
+	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
@@ -34,7 +35,7 @@ func setupSitemapDB(t *testing.T) {
 	require.NoError(t, database.AutoMigrate(
 		&models.AuthUser{}, &models.Profile{}, &models.Organization{}, &models.Language{},
 		&models.ProblemGroup{}, &models.ProblemType{}, &models.Problem{}, &models.Contest{}, &models.JudgeRole{}, &models.ContestJudge{},
-		&models.BlogPost{}, &models.Solution{},
+		&models.BlogPost{}, &models.Solution{}, &models.Lesson{},
 	))
 	db.DB = database
 }
@@ -227,4 +228,23 @@ func TestSitemapUsersPaginatedFromIndex(t *testing.T) {
 
 	require.Equal(t, 1, strings.Count(page2, "<url>"))
 	require.NotContains(t, page2, "sitemap-users.xml")
+}
+
+func TestSitemapLessons(t *testing.T) {
+	setupSitemapDB(t)
+	require.NoError(t, db.DB.Create(&models.Lesson{StageID: 1, Slug: "a", Title: "A", IsPublic: true,
+		UpdatedAt: time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC)}).Error)
+	require.NoError(t, db.DB.Create(&models.Lesson{StageID: 1, Slug: "d", Title: "D"}).Error)
+
+	get := func(path string, handler gin.HandlerFunc) string {
+		w := doRequest(cmsRouter(0, http.MethodGet, path, handler), http.MethodGet, path, "")
+		require.Equal(t, http.StatusOK, w.Code)
+		return w.Body.String()
+	}
+	body := get("/sitemap-lessons.xml", SitemapLessons)
+	require.Contains(t, body, "<loc>"+sitemapTestBase+"/learn/a</loc>")
+	require.Contains(t, body, "<lastmod>2026-01-02</lastmod>")
+	require.NotContains(t, body, "/learn/d")
+	require.Contains(t, get("/sitemap.xml", SitemapIndex), "<loc>"+sitemapTestBase+"/sitemap-lessons.xml</loc>")
+	require.Contains(t, get("/sitemap-static.xml", SitemapStatic), "<loc>"+sitemapTestBase+"/learn</loc>")
 }

@@ -120,6 +120,8 @@ tags:
 - name: Language-Limits
   description: Per-language source/size limits.
 - name: Languages
+- name: Lessons
+  description: The guided learning path (public).
 - name: Markdown
   description: Markdown helper uploads.
 - name: Media
@@ -17404,6 +17406,73 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
               example:
                 error: An error occurred. Please try again.
+  /api/lesson/{slug}:
+    get:
+      tags:
+      - Lessons
+      summary: One published lesson with its practice problems
+      operationId: lessonDetail
+      description: 'v2.LessonDetail (api/v2/lesson.go). `number` counts published lessons in path order (stage position,
+        then lesson position, ties by id) from 1; `prev` and `next` are the neighbours in that order. Only public,
+        non-organization-private problems are listed, in attachment order, for every viewer. A draft and an unknown slug
+        both answer 404, superusers included. `is_solved` and `is_complete` are false for guests; `author` is null when
+        the account no longer exists.'
+      security:
+      - {}
+      - AccessTokenCookie: []
+      - BearerToken: []
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LessonDetail'
+        '404':
+          description: No published lesson has this slug.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: A query failed (generic message, JSON envelope).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/lessons:
+    get:
+      tags:
+      - Lessons
+      summary: The guided learning path with the viewer's progress
+      operationId: lessonPath
+      description: 'v2.LessonPath (api/v2/lesson.go). Every stage in position order with its published lessons. Only public,
+        non-organization-private required problems count; a lesson with none (`required_total` 0) is listed but left out of
+        `total`, `completed` and `next`. Solved means a full, unarchived AC. `solved_count` is the viewer''s distinct solved
+        problems across the whole site, 0 for guests.'
+      security:
+      - {}
+      - AccessTokenCookie: []
+      - BearerToken: []
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LessonPathResponse'
+        '500':
+          description: A query failed (generic message, JSON envelope).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/license/{key}:
     get:
       tags:
@@ -21131,6 +21200,31 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
               example:
                 error: An error occurred. Please try again.
+  /api/sitemap-lessons.xml:
+    get:
+      tags:
+      - Sitemaps
+      summary: Sitemap of published lessons
+      operationId: sitemapLessons
+      description: 'One `<url>` per published lesson, `<site>/learn/<slug>`, `lastmod` = `updated_at` as `YYYY-MM-DD`,
+        `changefreq` `monthly`, `priority` `0.7`. Drafts never appear.'
+      security:
+      - {}
+      - AccessTokenCookie: []
+      - BearerToken: []
+      responses:
+        '200':
+          description: The lessons sitemap.
+          content:
+            application/xml:
+              schema:
+                type: string
+        '500':
+          description: A query failed (generic message, JSON envelope).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/sitemap-organizations.xml:
     get:
       tags:
@@ -21198,8 +21292,9 @@ paths:
       - Sitemaps
       summary: Sitemap of the static pages
       operationId: sitemapStatic
-      description: 'A fixed `<urlset>` of eight site paths with their literals from the code: `/` (daily, 1.0), `/problems`
-        (daily, 0.9), `/contests` (hourly, 0.9), `/users` (daily, 0.8), `/ratings` (daily, 0.8), `/organizations` (weekly,
+      description: 'A fixed `<urlset>` of nine site paths with their literals from the code: `/` (daily, 1.0), `/problems`
+        (daily, 0.9), `/contests` (hourly, 0.9), `/learn`
+        (weekly, 0.8), `/users` (daily, 0.8), `/ratings` (daily, 0.8), `/organizations` (weekly,
         0.7), `/post` (hourly, 0.8) and `/about` (monthly, 0.5). It never touches the database, so it cannot fail, and it
         emits no `<lastmod>`. Every `<loc>` is `SITE_URL` + the path. No query parameters; authentication changes nothing.'
       security:
@@ -21267,7 +21362,7 @@ paths:
       summary: Sitemap index for the whole site
       operationId: sitemapIndex
       description: 'The `<sitemapindex>` that references every section sitemap, in this order: `static`, `problems`, `editorials`,
-        `contests`, then one `sitemap-users.xml?page=N` per user page, then `blog-posts` and `organizations`. The number of
+        `contests`, `lessons`, then one `sitemap-users.xml?page=N` per user page, then `blog-posts` and `organizations`. The number of
         user pages is computed from the count of active, non-unlisted profiles (`auth_user.is_active = 1 AND judge_profile.is_unlisted
         = 0`) divided by 1000, rounded up, and is at least 1 even with no users. All `<loc>` values are built from the configured
         `SITE_URL` origin (never from the request Host or headers, so a client cannot choose the links) and no `<lastmod>`
@@ -25437,6 +25532,175 @@ components:
           description: Optional extra detail some handlers add next to "error".
       required:
       - error
+    LessonLink:
+      type: object
+      required:
+      - slug
+      - title
+      properties:
+        slug:
+          type: string
+        title:
+          type: string
+    LessonNext:
+      type: object
+      required:
+      - slug
+      - title
+      - number
+      properties:
+        slug:
+          type: string
+        title:
+          type: string
+        number:
+          type: integer
+    LessonSummary:
+      type: object
+      required:
+      - slug
+      - title
+      - summary
+      - number
+      - required_total
+      - required_solved
+      - is_complete
+      properties:
+        slug:
+          type: string
+        title:
+          type: string
+        summary:
+          type: string
+        number:
+          type: integer
+        required_total:
+          type: integer
+        required_solved:
+          type: integer
+        is_complete:
+          type: boolean
+    LessonStageItem:
+      type: object
+      required:
+      - id
+      - title
+      - summary
+      - lessons
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        summary:
+          type: string
+        lessons:
+          type: array
+          items:
+            $ref: '#/components/schemas/LessonSummary'
+    LessonPathResponse:
+      type: object
+      required:
+      - stages
+      - total
+      - completed
+      - solved_count
+      - next
+      properties:
+        stages:
+          type: array
+          items:
+            $ref: '#/components/schemas/LessonStageItem'
+        total:
+          type: integer
+        completed:
+          type: integer
+        solved_count:
+          type: integer
+        next:
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/LessonNext'
+    LessonStageRef:
+      type: object
+      required:
+      - id
+      - title
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+    LessonProblemItem:
+      type: object
+      required:
+      - code
+      - name
+      - points
+      - is_required
+      - is_solved
+      - has_editorial
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        points:
+          type: number
+        is_required:
+          type: boolean
+        is_solved:
+          type: boolean
+        has_editorial:
+          type: boolean
+    LessonDetail:
+      type: object
+      required:
+      - slug
+      - title
+      - summary
+      - content
+      - number
+      - is_complete
+      - updated_at
+      - author
+      - stage
+      - problems
+      - prev
+      - next
+      properties:
+        slug:
+          type: string
+        title:
+          type: string
+        summary:
+          type: string
+        content:
+          type: string
+        number:
+          type: integer
+        is_complete:
+          type: boolean
+        updated_at:
+          type: string
+          format: date-time
+        author:
+          type: string
+          nullable: true
+        stage:
+          $ref: '#/components/schemas/LessonStageRef'
+        problems:
+          type: array
+          items:
+            $ref: '#/components/schemas/LessonProblemItem'
+        prev:
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/LessonLink'
+        next:
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/LessonLink'
     PolygonImportError:
       type: object
       description: Why a Polygon package cannot be previewed or imported.

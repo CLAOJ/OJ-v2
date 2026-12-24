@@ -539,6 +539,9 @@ func NewRouter() *gin.Engine {
 
 		// Blogs
 		apiv2.GET("/blogs", v2.BlogList)
+		// Guided lessons
+		apiv2.GET("/lessons", v2.LessonPath)
+		apiv2.GET("/lesson/:slug", v2.LessonDetail)
 		apiv2.GET("/name-styles", v2.NameStyles)
 		apiv2.GET("/site-theme", v2.SiteTheme)
 		apiv2.GET("/blog/:id", v2.BlogDetail)
@@ -563,6 +566,7 @@ func NewRouter() *gin.Engine {
 		apiv2.GET("/sitemap-problems.xml", v2.SitemapProblems)
 		apiv2.GET("/sitemap-editorials.xml", v2.SitemapEditorials)
 		apiv2.GET("/sitemap-contests.xml", v2.SitemapContests)
+		apiv2.GET("/sitemap-lessons.xml", v2.SitemapLessons)
 		apiv2.GET("/sitemap-users.xml", v2.SitemapUsers)
 		apiv2.GET("/sitemap-blog-posts.xml", v2.SitemapBlogPosts)
 		apiv2.GET("/sitemap-organizations.xml", v2.SitemapOrganizations)
