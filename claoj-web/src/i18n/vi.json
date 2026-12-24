@@ -1,6 +1,6 @@
 {
   "SEO": {
-    "learn": { "title": "Lộ trình học", "description": "Lộ trình học lập trình thi đấu từng bước trên CLAOJ: bài học và bài tập theo thứ tự." },
+    "learn": { "title": "Khóa học Lập trình thi đấu", "description": "Khóa học lập trình thi đấu từng bước trên CLAOJ: bài học và bài tập theo thứ tự." },
     "lesson": { "title": "{title}", "description": "{summary}" },
     "siteName": "CLAOJ - Nền tảng Lập trình Thi đấu",
     "siteDescription": "Hệ thống chấm bài tự động CLAOJ, nơi học sinh trên cả nước rèn luyện Tin học cho các kỳ thi HSG, Tin học trẻ, Olympic 30/4.",
@@ -133,7 +133,7 @@
     "profile": "Trang cá nhân",
     "adminDashboard": "Trang quản trị",
     "quickAccess": "Truy cập nhanh",
-    "manageLessons": "Soạn lộ trình học",
+    "manageLessons": "Soạn khóa học",
     "quickAddProblem": "+ Bài tập",
     "quickAddContest": "+ Kỳ thi",
     "editProfile": "Chỉnh sửa hồ sơ",
@@ -175,7 +175,7 @@
       "About": "Giới thiệu",
       "Judges": "Máy chấm",
       "Users": "Thành viên",
-      "Lộ trình": "Lộ trình",
+      "Khóa học": "Khóa học",
       "Thêm": "Thêm",
       "Trạng thái hệ thống": "Trạng thái hệ thống",
       "Cập nhật": "Cập nhật"
@@ -1832,12 +1832,12 @@
   },
   "Admin": {
     "lessons": {
-      "title": "Lộ trình học",
+      "title": "Khóa học",
       "subtitle": "Viết bài học, sắp xếp thứ tự và xuất bản.",
       "newLesson": "Bài học mới",
       "newStage": "Chặng mới",
       "editStageTitle": "Sửa chặng",
-      "stageDialogDesc": "Mỗi chặng gồm một nhóm bài học trên lộ trình.",
+      "stageDialogDesc": "Mỗi chặng gồm một nhóm bài học của khóa học.",
       "stageTitle": "Tên chặng",
       "stageSummary": "Mô tả ngắn",
       "noStages": "Chưa có chặng nào. Người có quyền xuất bản cần tạo chặng trước khi viết bài.",
@@ -1959,7 +1959,7 @@
       "back": "Quay lại"
     },
     "nav": {
-      "lessons": "Lộ trình",
+      "lessons": "Khóa học",
       "oauthApps": "Ứng dụng đăng nhập",
       "users": "Thành viên",
       "burstFlags": "Dấu hiệu gian lận",
@@ -3895,10 +3895,10 @@
     "rule": "Mỗi ngày giải ít nhất một bài công khai mới để giữ chuỗi. Bài riêng của tổ chức không được tính."
   },
   "Learn": {
-    "title": "Lộ trình học",
+    "title": "Khóa học Lập trình thi đấu",
     "lessonsDone": "{done}/{total} bài",
     "continue": "Tiếp tục: Bài {number} · {title}",
-    "finished": "Bạn đã hoàn thành toàn bộ lộ trình!",
+    "finished": "Bạn đã hoàn thành toàn bộ khóa học!",
     "signInPrompt": "Đăng nhập để theo dõi tiến độ học của bạn.",
     "signIn": "Đăng nhập",
     "comingSoon": "Sắp ra mắt",
@@ -3922,7 +3922,9 @@
     "previous": "Bài trước",
     "nextLesson": "Bài tiếp theo",
     "notFound": "Không tìm thấy bài học.",
-    "cardGuestTitle": "Mới bắt đầu?",
-    "cardGuestText": "Học lập trình từng bước theo Lộ trình học."
+    "enrollPrompt": "Tham gia khóa học để theo dõi tiến độ. Những bài bạn đã giải trước đây vẫn được tính.",
+    "enroll": "Tham gia khóa học",
+    "unenroll": "Rời khóa học",
+    "enrollError": "Chưa thực hiện được. Bạn thử lại nhé."
   }
 }

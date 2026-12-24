@@ -10,6 +10,7 @@ import (
 	"github.com/CLAOJ/claoj/models"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // publicProblemCondition is what a lesson may show, to every viewer: editors and
@@ -117,10 +118,17 @@ func LessonPath(c *gin.Context) {
 	// signed_in tells the client whose progress this is: an expired token is
 	// served as a guest, with 200.
 	profileID, signedIn := auth.CurrentProfileID(c)
-	stages, solved, err := lessonPath(profileID)
+	stages, _, err := lessonPath(profileID)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
 		return
+	}
+	var enrolled int64
+	if signedIn {
+		if err := db.DB.Model(&models.LessonEnrollment{}).Where("profile_id = ?", profileID).Count(&enrolled).Error; err != nil {
+			c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+			return
+		}
 	}
 
 	// A lesson with nothing to solve cannot be completed, so it is not counted.
@@ -140,13 +148,42 @@ func LessonPath(c *gin.Context) {
 		}
 	}
 	c.JSON(http.StatusOK, gin.H{
-		"signed_in":    signedIn,
-		"stages":       stages,
-		"total":        total,
-		"completed":    completed,
-		"solved_count": len(solved),
-		"next":         next,
+		"signed_in": signedIn,
+		"enrolled":  enrolled > 0,
+		"stages":    stages,
+		"total":     total,
+		"completed": completed,
+		"next":      next,
 	})
+}
+
+// LessonEnroll - POST /api/me/learn. Joining twice is not an error.
+func LessonEnroll(c *gin.Context) {
+	profileID, ok := auth.CurrentProfileID(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, apiUserError("unauthorized"))
+		return
+	}
+	if err := db.DB.Clauses(clause.OnConflict{DoNothing: true}).
+		Create(&models.LessonEnrollment{ProfileID: profileID}).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"success": true})
+}
+
+// LessonUnenroll - DELETE /api/me/learn
+func LessonUnenroll(c *gin.Context) {
+	profileID, ok := auth.CurrentProfileID(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, apiUserError("unauthorized"))
+		return
+	}
+	if err := db.DB.Where("profile_id = ?", profileID).Delete(&models.LessonEnrollment{}).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"success": true})
 }
 
 // LessonDetail - GET /api/lesson/:slug

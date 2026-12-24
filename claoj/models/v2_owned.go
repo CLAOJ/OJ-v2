@@ -12,7 +12,7 @@ var V2OwnedModels = []any{
 	&UserRestriction{}, &UserRestrictionBaseline{},
 	&BurstFlag{},
 	&OAuthClient{}, &OAuthGrant{}, &OAuthToken{}, &OAuthKey{},
-	&LessonStage{}, &Lesson{}, &LessonProblem{},
+	&LessonStage{}, &Lesson{}, &LessonProblem{}, &LessonEnrollment{},
 }
 
 // MigrateV2Owned creates or updates the v2-owned tables.

@@ -26,11 +26,11 @@ let mockUser: { username: string } | null = null;
 jest.mock('@/components/providers/AuthProvider', () => ({ useAuth: () => ({ user: mockUser, loading: false }) }));
 jest.mock('@/lib/lessons', () => ({
     ...jest.requireActual('@/lib/lessons'),
-    lessonApi: { path: jest.fn(), detail: jest.fn() },
+    lessonApi: { path: jest.fn(), detail: jest.fn(), enroll: jest.fn(), unenroll: jest.fn() },
 }));
 
 const me = api_.get as jest.Mock;
-const api = lessonApi as unknown as Record<'path' | 'detail', jest.Mock>;
+const api = lessonApi as unknown as Record<'path' | 'detail' | 'enroll' | 'unenroll', jest.Mock>;
 
 const item = (slug: string, number: number, solved: number, total: number) => ({
     slug, title: slug.toUpperCase(), summary: '', number,
@@ -42,11 +42,12 @@ const path: LearnPath = {
         { id: 1, title: 'Basics', summary: '', lessons: [item('a', 1, 3, 3), item('b', 2, 1, 3)] },
         { id: 2, title: 'Later', summary: 'Read elsewhere', lessons: [] },
     ],
-    total: 31, completed: 12, solved_count: 4, next: { slug: 'b', title: 'B', number: 2 },
+    enrolled: true, total: 31, completed: 12, next: { slug: 'b', title: 'B', number: 2 },
 };
 const guestPath: LearnPath = {
     ...path,
     signed_in: false,
+    enrolled: false,
     completed: 0,
     stages: [{ ...path.stages[0], lessons: [item('a', 1, 0, 3), item('b', 2, 0, 3)] }, path.stages[1]],
     next: { slug: 'a', title: 'A', number: 1 },
@@ -119,19 +120,38 @@ describe('learning path', () => {
         const open = () => [...document.querySelectorAll('details')].map((d) => d.open);
         const personalPath = { ...path, stages };
         api.path.mockResolvedValue({ data: personalPath });
-        show(<LearnPageContent initial={{ ...personalPath, signed_in: false, next: { slug: 'a', title: 'A', number: 1 } }} />);
+        show(<LearnPageContent initial={{ ...personalPath, signed_in: false, enrolled: false }} />);
         expect(open()).toEqual([true, false, false]); // the anonymous copy
         await waitFor(() => expect(open()).toEqual([false, true, false]));
     });
 
+    it('shows no progress until the reader joins, and none again after leaving', async () => {
+        let enrolled = false;
+        api.path.mockImplementation(async () => ({ data: { ...path, enrolled } }));
+        api.enroll.mockImplementation(async () => { enrolled = true; });
+        api.unenroll.mockImplementation(async () => { enrolled = false; });
+        show(<LearnPageContent initial={guestPath} />);
+
+        const join = await screen.findByRole('button', { name: 'Tham gia khóa học' });
+        noProgress();
+        expect(document.querySelector('details')?.open).toBe(true);
+        fireEvent.click(join);
+        expect(await screen.findByText('12/31 bài')).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Tham gia khóa học' })).toBeNull();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Rời khóa học' }));
+        await screen.findByRole('button', { name: 'Tham gia khóa học' });
+        noProgress();
+    });
+
     it('says when the path is finished', async () => {
         await signedIn({ ...path, completed: 31, next: null });
-        expect(screen.getByText('Bạn đã hoàn thành toàn bộ lộ trình!')).toBeInTheDocument();
+        expect(screen.getByText('Bạn đã hoàn thành toàn bộ khóa học!')).toBeInTheDocument();
     });
 
     it('shows an empty state for an empty path', () => {
         mockUser = null;
-        show(<LearnPageContent initial={{ signed_in: false, stages: [], total: 0, completed: 0, solved_count: 0, next: null }} />);
+        show(<LearnPageContent initial={{ signed_in: false, enrolled: false, stages: [], total: 0, completed: 0, next: null }} />);
         expect(screen.getByText('Chưa có bài học nào.')).toBeInTheDocument();
     });
 

@@ -724,6 +724,10 @@ func NewRouter() *gin.Engine {
 			protected.PUT("/me/featured-achievements", v2.FeaturedAchievementsUpdate)
 			protected.GET("/me/achievements/new", v2.MyNewAchievements)
 			protected.POST("/me/achievements/seen", v2.MarkAchievementsSeen)
+
+			// Join or leave the learning path.
+			protected.POST("/me/learn", v2.LessonEnroll)
+			protected.DELETE("/me/learn", v2.LessonUnenroll)
 		}
 	}
 

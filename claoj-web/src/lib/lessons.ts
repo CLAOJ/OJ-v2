@@ -27,10 +27,11 @@ export interface LessonLink {
 
 export interface LearnPath {
     signed_in: boolean;
+    /** The reader joined the path; only then is progress shown. */
+    enrolled: boolean;
     stages: LessonStage[];
     total: number;
     completed: number;
-    solved_count: number;
     next: (LessonLink & { number: number }) | null;
 }
 
@@ -61,6 +62,8 @@ export interface LessonDetail {
 
 export const lessonApi = {
     path: () => api.get<LearnPath>('/lessons'),
+    enroll: () => api.post('/me/learn'),
+    unenroll: () => api.delete('/me/learn'),
     detail: (slug: string) => api.get<LessonDetail>(`/lesson/${encodeURIComponent(slug)}`),
 };
 

@@ -42,3 +42,12 @@ type LessonProblem struct {
 }
 
 func (LessonProblem) TableName() string { return "lesson_problem" }
+
+// LessonEnrollment marks a judge_profile as following the path. Progress itself
+// comes from submissions, so leaving and joining again loses nothing.
+type LessonEnrollment struct {
+	ProfileID uint      `gorm:"primaryKey;autoIncrement:false;column:profile_id"`
+	CreatedAt time.Time `gorm:"column:created_at;not null"`
+}
+
+func (LessonEnrollment) TableName() string { return "lesson_enrollment" }

@@ -18023,8 +18023,8 @@ paths:
       operationId: lessonPath
       description: 'v2.LessonPath (api/v2/lesson.go). Every stage in position order with its published lessons. Only public,
         non-organization-private required problems count; a lesson with none (`required_total` 0) is listed but left out of
-        `total`, `completed` and `next`. Solved means a full, unarchived AC. `solved_count` is the viewer''s distinct solved
-        problems across the whole site, 0 for guests.'
+        `total`, `completed` and `next`. Solved means a full, unarchived AC. `enrolled` says
+        whether the viewer joined the path (POST /api/me/learn), false for guests.'
       security:
       - {}
       - AccessTokenCookie: []
@@ -18148,6 +18148,73 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '500':
           description: 'Key lookup failed ({"error": "An error occurred. Please try again."}).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/me/learn:
+    post:
+      tags:
+      - Lessons
+      summary: Join the learning path
+      operationId: lessonEnroll
+      description: 'v2.LessonEnroll (api/v2/lesson.go). Adds the caller to `lesson_enrollment`; joining twice is not an error. No request
+        body is read.'
+      security:
+      - AccessTokenCookie: []
+        CSRFToken: []
+      - BearerToken: []
+        CSRFToken: []
+      responses:
+        '200':
+          description: Joined.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminSuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: CSRF check failed, or the caller holds an active full restriction.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: The write failed (generic message, JSON envelope).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      tags:
+      - Lessons
+      summary: Leave the learning path
+      operationId: lessonUnenroll
+      description: 'v2.LessonUnenroll (api/v2/lesson.go). Removes the caller from `lesson_enrollment`. Progress comes from submissions,
+        so nothing is lost and joining again shows it.'
+      security:
+      - AccessTokenCookie: []
+        CSRFToken: []
+      - BearerToken: []
+        CSRFToken: []
+      responses:
+        '200':
+          description: Left.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminSuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: CSRF check failed, or the caller holds an active full restriction.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: The write failed (generic message, JSON envelope).
           content:
             application/json:
               schema:
@@ -26173,15 +26240,18 @@ components:
       type: object
       required:
       - signed_in
+      - enrolled
       - stages
       - total
       - completed
-      - solved_count
       - next
       properties:
         signed_in:
           type: boolean
           description: True when the request carried a valid signed-in user; false means any progress shown is a guest's.
+        enrolled:
+          type: boolean
+          description: True when the viewer joined the learning path.
         stages:
           type: array
           items:
@@ -26189,8 +26259,6 @@ components:
         total:
           type: integer
         completed:
-          type: integer
-        solved_count:
           type: integer
         next:
           nullable: true

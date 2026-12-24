@@ -32,7 +32,7 @@ Two ownership classes, and the difference matters:
    `user_achievement`, `profile_featured_achievement`, `contest_registration`,
    `judge_role`, `contest_judge`, `user_restriction`,
    `user_restriction_baseline`, `burst_flag`, `lesson_stage`, `lesson`,
-   `lesson_problem`.
+   `lesson_problem`, `lesson_enrollment`.
 
    A few other v2-only tables are **not** in that list and are provisioned only
    by `scripts/v2_runtime_tables.sql`: `notification`, `totp_device`,
@@ -1377,6 +1377,16 @@ Practice problems of a lesson; removed with the problem. AutoMigrated.
 | problem_id | BIGINT UNSIGNED | N | IDX, UQ (composite above), → `judge_problem.id` | |
 | position | INT | N | | default 0 |
 | is_required | TINYINT(1) | N | | |
+
+#### `lesson_enrollment` — `models.LessonEnrollment` · `claoj/models/lesson.go`
+
+Readers who joined the learning path; only they see progress and the home page
+card. Progress itself comes from submissions. AutoMigrated.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| profile_id | BIGINT UNSIGNED | N | PK, → `judge_profile.id` | |
+| created_at | DATETIME(3) | N | | |
 
 ### 3.9 Other
 

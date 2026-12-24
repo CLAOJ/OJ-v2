@@ -8,6 +8,7 @@ import (
 
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
+	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
@@ -36,7 +37,7 @@ func setupLessonDB(t *testing.T) lessonFixture {
 		&models.AuthUser{}, &models.Profile{}, &models.Organization{},
 		&models.ProblemGroup{}, &models.ProblemType{}, &models.Problem{},
 		&models.Solution{}, &models.Submission{},
-		&models.LessonStage{}, &models.Lesson{}, &models.LessonProblem{},
+		&models.LessonStage{}, &models.Lesson{}, &models.LessonProblem{}, &models.LessonEnrollment{},
 	))
 	db.DB = database
 
@@ -114,11 +115,11 @@ type pathBody struct {
 			IsComplete     bool   `json:"is_complete"`
 		} `json:"lessons"`
 	} `json:"stages"`
-	SignedIn    bool `json:"signed_in"`
-	Total       int  `json:"total"`
-	Completed   int  `json:"completed"`
-	SolvedCount int  `json:"solved_count"`
-	Next        *struct {
+	SignedIn  bool `json:"signed_in"`
+	Enrolled  bool `json:"enrolled"`
+	Total     int  `json:"total"`
+	Completed int  `json:"completed"`
+	Next      *struct {
 		Slug   string `json:"slug"`
 		Number int    `json:"number"`
 	} `json:"next"`
@@ -146,7 +147,7 @@ func TestLessonPath_Guest(t *testing.T) {
 	require.Empty(t, body.Stages[2].Lessons)
 	require.Equal(t, 2, body.Total)
 	require.Zero(t, body.Completed)
-	require.Zero(t, body.SolvedCount)
+	require.False(t, body.Enrolled)
 	require.Equal(t, "a", body.Next.Slug)
 	require.Equal(t, 1, body.Next.Number)
 }
@@ -159,7 +160,6 @@ func TestLessonPath_Progress(t *testing.T) {
 	require.Equal(t, 1, body.Stages[0].Lessons[0].RequiredSolved)
 	require.Equal(t, 2, body.Stages[0].Lessons[0].RequiredTotal)
 	require.False(t, body.Stages[0].Lessons[0].IsComplete)
-	require.Equal(t, 1, body.SolvedCount, "distinct problems")
 
 	fx.solve(t, "p2")
 	body = getPath(t, fx.user.ID)
@@ -173,6 +173,29 @@ func TestLessonPath_Progress(t *testing.T) {
 	require.Nil(t, body.Next)
 }
 
+func TestLessonEnrollment(t *testing.T) {
+	fx := setupLessonDB(t)
+	call := func(userID uint, method string, h gin.HandlerFunc) int {
+		return doRequest(cmsRouter(userID, method, "/me/learn", h), method, "/me/learn", "").Code
+	}
+	require.Equal(t, http.StatusUnauthorized, call(0, http.MethodPost, LessonEnroll))
+	require.Equal(t, http.StatusUnauthorized, call(0, http.MethodDelete, LessonUnenroll))
+
+	fx.solve(t, "p1", "p2")
+	require.False(t, getPath(t, fx.user.ID).Enrolled, "solving alone does not enroll")
+
+	require.Equal(t, http.StatusOK, call(fx.user.ID, http.MethodPost, LessonEnroll))
+	require.Equal(t, http.StatusOK, call(fx.user.ID, http.MethodPost, LessonEnroll), "joining twice")
+	body := getPath(t, fx.user.ID)
+	require.True(t, body.Enrolled)
+	require.Equal(t, 1, body.Completed, "earlier solves count")
+	require.False(t, getPath(t, fx.admin.ID).Enrolled, "only the caller joins")
+	require.False(t, getPath(t, 0).Enrolled)
+
+	require.Equal(t, http.StatusOK, call(fx.user.ID, http.MethodDelete, LessonUnenroll))
+	require.False(t, getPath(t, fx.user.ID).Enrolled)
+}
+
 func TestLessonPath_OnlyFullSolvesCount(t *testing.T) {
 	fx := setupLessonDB(t)
 	fx.submit(t, "p1", 50, false)
@@ -180,7 +203,6 @@ func TestLessonPath_OnlyFullSolvesCount(t *testing.T) {
 
 	body := getPath(t, fx.user.ID)
 	require.Zero(t, body.Stages[0].Lessons[0].RequiredSolved)
-	require.Zero(t, body.SolvedCount)
 }
 
 func TestLessonPath_RequiredProblemHidden(t *testing.T) {
