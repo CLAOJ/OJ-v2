@@ -175,7 +175,7 @@ func TestAdminLessonUpdate_Live(t *testing.T) {
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 
 	body = fx.body(t, "a")
-	body["content"], body["problems"] = "broken", []any{}
+	body["content"], body["problems"] = " ", []any{}
 	require.Equal(t, http.StatusBadRequest, fx.save(t, publisher, "a", body).Code)
 	l := fx.lesson(t, "a")
 	require.Equal(t, "edited", l.Content)
@@ -214,12 +214,14 @@ func TestAdminLessonPublish(t *testing.T) {
 		}).Error)
 	}
 
-	attach("p2", false)
-	require.Equal(t, http.StatusBadRequest, publish().Code, "no required problem")
-	attach("p1", true)
 	set("content", "  \n")
 	require.Equal(t, http.StatusBadRequest, publish().Code, "empty content")
 	set("content", "text")
+	require.Equal(t, http.StatusOK, publish().Code, "a reading-only lesson needs no problem")
+	set("is_public", false)
+	set("published_at", nil)
+	attach("p2", false)
+	attach("p1", true)
 	for _, c := range []struct {
 		column string
 		bad    bool

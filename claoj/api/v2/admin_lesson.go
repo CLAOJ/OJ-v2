@@ -172,14 +172,9 @@ func lessonPublishProblem(tx *gorm.DB, lesson models.Lesson, problems []models.L
 	if strings.TrimSpace(lesson.Content) == "" {
 		return "a published lesson needs content", nil
 	}
-	required := false
 	ids := make([]uint, len(problems))
 	for i, p := range problems {
 		ids[i] = p.ProblemID
-		required = required || p.IsRequired
-	}
-	if !required {
-		return "a published lesson needs at least one required problem", nil
 	}
 	var hidden []struct {
 		ID   uint

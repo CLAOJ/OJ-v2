@@ -138,9 +138,9 @@ problems and public users instead.
   Editor: title, slug, summary, stage, credited author, Markdown body (existing
   editor and image upload), preview, and a problem picker (`EntityPicker`) with
   order and required/optional.
-- **Publishing requires** title, slug, body and at least one required problem;
-  every attached problem must be public and not organization-private. Failures
-  name the problem at fault.
+- **Publishing requires** title, slug and body; every attached problem must be
+  public and not organization-private. Failures name the problem at fault. A
+  lesson with no required problem is reading-only: not counted in progress.
 - Unpublish returns a lesson to draft, which is how an author revises it.
 - Saving over someone else's newer save is rejected with a conflict message,
   so teachers do not lose work.
