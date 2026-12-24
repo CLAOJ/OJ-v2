@@ -5,8 +5,9 @@ import ts from 'typescript';
 
 // Problem statements and blog posts are stored as written, and any user with
 // enough solved problems can post, so this schema is what stops stored XSS.
+// Comments are stored the same way and rendered with `safe`: raw HTML stays text.
 // The plugins are ESM-only, which Jest cannot load: render in a plain node process.
-function render(markdown: string[]): string[] {
+function render(markdown: string[], safe = false): string[] {
     const schema = ts.transpile(readFileSync(join(process.cwd(), 'src/lib/markdownSanitize.ts'), 'utf8'), {
         module: ts.ModuleKind.ESNext,
         target: ts.ScriptTarget.ES2022,
@@ -22,14 +23,14 @@ function render(markdown: string[]): string[] {
         import rehypeKatex from 'rehype-katex';
         const props = {
             remarkPlugins: [[remarkGfm, { singleTilde: false }], remarkMath],
-            rehypePlugins: [rehypeRaw, [rehypeSanitize, markdownSanitizeSchema], [rehypeKatex, { strict: false }]],
+            rehypePlugins: [...(${safe} ? [] : [rehypeRaw, [rehypeSanitize, markdownSanitizeSchema]]), [rehypeKatex, { strict: false }]],
         };
         const input = JSON.parse(process.argv[1]);
         console.log(JSON.stringify(input.map((md) => renderToStaticMarkup(createElement(ReactMarkdown, props, md)))));`;
     return JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', script, JSON.stringify(markdown)], { encoding: 'utf8' }));
 }
 
-it('strips scripts, event handlers and javascript: links', () => {
+it.each([false, true])('strips scripts, event handlers and javascript: links (safe: %p)', (safe) => {
     const attacks = [
         '<script>alert(1)</script>',
         '<<b>script>alert(1)</script>',
@@ -45,15 +46,15 @@ it('strips scripts, event handlers and javascript: links', () => {
         '```\n</code></pre><script>alert(1)</script>\n```',
         '&lt;script&gt;alert(1)&lt;/script&gt;',
     ];
-    for (const html of render(attacks)) {
+    for (const html of render(attacks, safe)) {
         expect(html).not.toMatch(/<(script|svg|iframe|form|button|style)\b/i);
         expect(html).not.toMatch(/<[^>]*\s(on\w+|style|formaction)=/i);
         expect(html).not.toMatch(/(href|src)="\s*javascript/i);
     }
 });
 
-it('keeps quotes and code', () => {
-    const [html] = render(['> quote\n\n```cpp\n#include <iostream>\nif (a < b && c > d);\n```']);
+it.each([false, true])('keeps quotes and code (safe: %p)', (safe) => {
+    const [html] = render(['> quote\n\n```cpp\n#include <iostream>\nif (a < b && c > d);\n```'], safe);
     expect(html).toContain('<blockquote>');
     expect(html).toContain('#include &lt;iostream&gt;\nif (a &lt; b &amp;&amp; c &gt; d);');
 });

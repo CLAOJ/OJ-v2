@@ -3,6 +3,7 @@ package v2
 import (
 	"encoding/xml"
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -429,27 +430,12 @@ func getProblemGroupName(group models.ProblemGroup) string {
 	return group.Name
 }
 
-func stripHTML(html string) string {
-	// Simple HTML tag removal
-	result := html
-	// Remove common HTML tags
-	tags := []string{"<p>", "</p>", "<br>", "<br/>", "<br />", "<div>", "</div>", "<span>", "</span>"}
-	for _, tag := range tags {
-		result = replaceAll(result, tag, " ")
-	}
-	// Remove any remaining tags (simple approach)
-	clean := ""
-	inTag := false
-	for _, ch := range result {
-		if ch == '<' {
-			inTag = true
-		} else if ch == '>' {
-			inTag = false
-		} else if !inTag {
-			clean += string(ch)
-		}
-	}
-	return clean
+var htmlTag = regexp.MustCompile(`</?[a-zA-Z!][^<>]*>`)
+
+// stripHTML drops tags. Readers may render the result as HTML, so any "<" left
+// over ("a < b", or pieces that would form a new tag) stays escaped.
+func stripHTML(s string) string {
+	return strings.ReplaceAll(htmlTag.ReplaceAllString(s, " "), "<", "&lt;")
 }
 
 func truncateString(s string, maxLen int) string {
@@ -457,34 +443,4 @@ func truncateString(s string, maxLen int) string {
 		return s
 	}
 	return s[:maxLen] + "..."
-}
-
-func stringContains(s, substr string) bool {
-	return len(s) >= len(substr) && (s == substr || len(substr) == 0 || indexOf(s, substr) >= 0)
-}
-
-func indexOf(s, substr string) int {
-	for i := 0; i <= len(s)-len(substr); i++ {
-		if s[i:i+len(substr)] == substr {
-			return i
-		}
-	}
-	return -1
-}
-
-func replaceAll(s, old, new string) string {
-	result := s
-	for stringContains(result, old) {
-		result = replaceFirst(result, old, new)
-	}
-	return result
-}
-
-func replaceFirst(s, old, new string) string {
-	for i := 0; i <= len(s)-len(old); i++ {
-		if s[i:i+len(old)] == old {
-			return s[:i] + new + s[i+len(old):]
-		}
-	}
-	return s
 }

@@ -65,3 +65,14 @@ func TestCommentReaders_SkipInvisiblePages(t *testing.T) {
 		require.NotContains(t, feed, "body "+pg)
 	}
 }
+
+func TestStripHTML(t *testing.T) {
+	for in, want := range map[string]string{
+		"<p>a</p><script>x</script>":  " a  x ",
+		"if (a < b) c > d; e":         "if (a &lt; b) c > d; e",
+		"<<b>script>alert(1)<</b>/x>": "&lt; script>alert(1)&lt; /x>",
+		"<img src=x onerror=alert(1)": "&lt;img src=x onerror=alert(1)",
+	} {
+		require.Equal(t, want, stripHTML(in))
+	}
+}

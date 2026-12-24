@@ -46,10 +46,11 @@ export function normalizeDmojMarkdown(content: string): string {
 // blank lines around the inner content lets remark parse the fence as a real
 // code block while the `<blockquote class="spoiler">` wrapper survives for
 // rehype-raw to turn into an actual (collapsible) spoiler element. Idempotent:
-// `inner.trim()` + fixed blank lines means running it twice is a no-op.
+// `inner.trim()` + fixed blank lines means running it twice is a no-op. Many old
+// editorials never close their last spoiler, so the end of the text closes it.
 function convertSpoilers(text: string): string {
     return text.replace(
-        /<blockquote\s+class=["']spoiler["']\s*>\s*\n([\s\S]*?)\n\s*<\/blockquote>/gi,
+        /<blockquote\s+class\s*=\s*["']spoiler["']\s*>\s*\n([\s\S]*?)(?:\n\s*<\/blockquote>|$)/gi,
         (_match, inner) => `<blockquote class="spoiler">\n\n${inner.trim()}\n\n</blockquote>`,
     );
 }

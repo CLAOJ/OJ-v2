@@ -12258,7 +12258,7 @@ paths:
       summary: Edit a ticket message
       operationId: adminTicketMessageUpdate
       description: Patches the body and/or the author (user_id, a judge_profile id) of one message. The message is looked
-        up scoped to the ticket, so a message id belonging to another ticket is a 404, and a body that sanitizes to empty
+        up scoped to the ticket, so a message id belonging to another ticket is a 404, and an empty body
         is rejected.
       x-required-permission:
       - judge.change_ticket
@@ -16093,7 +16093,7 @@ paths:
       description: v2.CommentUpdate (api/v2/comment.go). Allowed for the comment's author or a judge.change_comment holder
         (superusers pass HasPerm); anyone else gets 403 "permission denied". The comment is loaded through loadVisibleComment,
         so a hidden comment - and any comment whose page the caller cannot view - is 404. A judge_commentrevision row is written
-        first holding the OLD body plus the optional `reason`, then the body is replaced with the sanitized text and judge_comment.revisions
+        first holding the OLD body plus the optional `reason`, then the body is replaced with the new text (stored as written) and judge_comment.revisions
         is incremented in the same UPDATE (no lost revision under concurrent edits).
       x-required-permission:
       - judge.change_comment
@@ -16443,7 +16443,7 @@ paths:
         muted accounts, and for non-staff accounts without one fully solved submission (`has_any_solves`); a page with a judge_commentlock
         row refuses new comments unless the caller holds judge.override_comment_lock. With `parent_id` the parent must be
         a visible comment on the same page (404 otherwise) and, without judge.change_comment, younger than 365 days (v1 DMOJ_COMMENT_REPLY_TIMEFRAME,
-        403 otherwise); level/tree_id/lft/rght are computed to stay MPTT-compatible. The body is stored sanitized (sanitization.SanitizeComment).
+        403 otherwise); level/tree_id/lft/rght are computed to stay MPTT-compatible. The body is stored as written (cut at 10000 bytes); clients must not render raw HTML in it.
         resolveUserProfile answers 401 when the token''s user or profile row is gone, 500 when user_id is absent.'
       x-required-permission:
       - judge.override_comment_lock

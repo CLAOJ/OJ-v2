@@ -117,6 +117,21 @@ describe('normalizeDmojMarkdown', () => {
         );
     });
 
+    it('accepts spaces around the = of class = "spoiler"', () => {
+        const src = '<blockquote class = "spoiler">\r\n```cpp\r\nint x;\r\n```\r\n</blockquote>';
+        expect(normalizeDmojMarkdown(src)).toBe(
+            '<blockquote class="spoiler">\n\n```cpp\r\nint x;\r\n```\n\n</blockquote>'
+        );
+    });
+
+    it('closes a spoiler left open at the end of the text', () => {
+        const src = '<blockquote class="spoiler">\n```\na\n```\n</blockquote>\n<blockquote class="spoiler">\n```\nb\n```';
+        expect(normalizeDmojMarkdown(src)).toBe(
+            '<blockquote class="spoiler">\n\n```\na\n```\n\n</blockquote>\n' +
+            '<blockquote class="spoiler">\n\n```\nb\n```\n\n</blockquote>'
+        );
+    });
+
     it('is idempotent for an already separated spoiler', () => {
         const src = '<blockquote class="spoiler">\n\n```cpp\nint x;\n```\n\n</blockquote>';
         expect(normalizeDmojMarkdown(src)).toBe(src);

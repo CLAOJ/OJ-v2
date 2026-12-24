@@ -12,7 +12,7 @@ var (
 	// StrictPolicy - No HTML allowed, for plain text
 	StrictPolicy = bluemonday.StrictPolicy()
 
-	// UGCPolicy - Safe HTML for comments, tickets, blogs
+	// UGCPolicy - Safe HTML for flat pages and organization descriptions
 	// Allows basic formatting but no scripts or dangerous elements
 	UGCPolicy = createUGCPolicy()
 
@@ -75,13 +75,14 @@ func sanitizeText(policy *bluemonday.Policy, input string) string {
 	}
 }
 
-// SanitizeComment sanitizes comment body content
+// SanitizeComment bounds comment Markdown. Like SanitizeProblemContent it is
+// stored as written, so C++ code survives; claoj-web shows raw HTML in it as text.
 func SanitizeComment(input string) string {
 	// Enforce length limit
 	if len(input) > MaxCommentLength {
 		input = input[:MaxCommentLength]
 	}
-	return sanitizeText(UGCPolicy, input)
+	return strings.TrimSpace(input)
 }
 
 // SanitizeBlogContent sanitizes flat pages and organization descriptions.
@@ -101,12 +102,13 @@ func SanitizeBlogSummary(input string) string {
 	return sanitizeText(StrictPolicy, input)
 }
 
-// SanitizeTicketBody sanitizes ticket message body
+// SanitizeTicketBody bounds a ticket message, stored as written: it is only
+// ever shown as plain text.
 func SanitizeTicketBody(input string) string {
 	if len(input) > MaxTicketLength {
 		input = input[:MaxTicketLength]
 	}
-	return sanitizeText(UGCPolicy, input)
+	return strings.TrimSpace(input)
 }
 
 // SanitizeTitle sanitizes titles (no HTML allowed)
