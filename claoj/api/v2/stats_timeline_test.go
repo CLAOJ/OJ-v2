@@ -8,6 +8,7 @@ import (
 
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
+	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm/clause"
 )
@@ -38,10 +39,8 @@ func TestSubmissionTimeline(t *testing.T) {
 	add(listed.ID, "2026-02-02T03:00:00Z", "")   // not graded yet
 	add(unlisted.ID, "2026-02-02T03:00:00Z", "AC")
 
-	staff, _ := seedAccount(t, "staff", true, false)
-	require.Equal(t, http.StatusForbidden, getAnon(authedRouter(staff.ID, http.MethodGet, "/t", SubmissionTimeline), "/t").Code)
-
-	r := superRouter(1, http.MethodGet, "/t", SubmissionTimeline)
+	r := gin.New()
+	r.GET("/t", SubmissionTimeline)
 	type body struct {
 		From, To, Group string
 		Buckets         []timelineBucket

@@ -6362,6 +6362,36 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/admin/stats/judges:
+    get:
+      tags:
+      - Statistics
+      summary: Judge liveness plus the pending-queue size
+      operationId: judgeStats
+      description: '`judges` has one row per `judge_judge`, ordered `online DESC, name`. `queue_size` counts submissions with
+        status `QU`, `P` or `G`: waiting for a judge or being judged.'
+      x-required-permission:
+      - superuser
+      security:
+      - AccessTokenCookie: []
+      - BearerToken: []
+      responses:
+        '200':
+          description: Judge rows and the pending submission count.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JudgeQueueStatsResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          description: A query failed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/admin/stats/submissions:
     get:
       tags:
@@ -6467,6 +6497,36 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '500':
           description: The aggregate query failed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/admin/stats/users:
+    get:
+      tags:
+      - Statistics
+      summary: Account counters
+      operationId: userStats
+      description: '`total` counts listed profiles, `active` listed accounts that logged in within the last 30 days. `banned`
+        and `unverified` split the accounts with `auth_user.is_active = 0`: banned ones have a ban reason.'
+      x-required-permission:
+      - superuser
+      security:
+      - AccessTokenCookie: []
+      - BearerToken: []
+      responses:
+        '200':
+          description: The account counters.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserStatsResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          description: A query failed.
           content:
             application/json:
               schema:
@@ -22200,12 +22260,8 @@ paths:
       - Statistics
       summary: Most recent public contests with participation counts
       operationId: contestStatsList
-      description: Raw SQL over `judge_contest` with its participations and contest submissions left-joined, restricted to
-        public, non-organization-private, non-private contests (`is_visible = 1 AND is_organization_private = 0 AND is_private
-        = 0`), grouped per contest, ordered `start_time DESC` and capped at `LIMIT 50`. `participants` is the count of distinct
-        participations, `submissions` the count of `judge_contestsubmission` rows through them. The visibility restriction
-        is unconditional - staff callers see the same public-scoped rows and no extra columns. Query errors are ignored, so
-        the route answers 200 with an empty `data` array rather than 500. No query parameters.
+      description: The 50 most recent contests that are visible, not organization-private and not private, newest first. `participants`
+        counts participations, `submissions` contest submissions. Staff see the same rows. No query parameters.
       security:
       - {}
       - AccessTokenCookie: []
@@ -22224,77 +22280,20 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/ContestStatItem'
-  /api/stats/judges:
-    get:
-      tags:
-      - Statistics
-      summary: Judge liveness plus the pending-queue size
-      operationId: judgeStats
-      description: 'Returns `judges` (one row per `judge_judge`, ordered `online DESC, name`, with the judge''s stored `ping`,
-        `load` and `online` flag) and `queue_size` (the number of `judge_submission` rows with `status = ''P''`). `submissions_processed`
-        is a hard-coded literal `0` in the SQL - the column exists for payload stability only and never carries data. There
-        is no staff branch: anonymous and staff callers see the same judge rows and the same queue size. Query errors are
-        ignored, so a failure yields an empty list / zero queue rather than a 500. No query parameters.'
-      security:
-      - {}
-      - AccessTokenCookie: []
-      - BearerToken: []
-      responses:
-        '200':
-          description: Judge rows and the pending submission count.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/JudgeQueueStatsResponse'
-  /api/stats/languages:
-    get:
-      tags:
-      - Statistics
-      summary: Submission counts and AC rate per language
-      operationId: languageStats
-      description: 'Raw SQL over `judge_submission` joined to `judge_language`, grouped by language, ordered by submission
-        count descending. `ac_rate` is the percentage of submissions with `result = ''AC''`. Authentication has no effect
-        and no staff branch exists: every submission in the table counts, including submissions to hidden/private problems,
-        for anonymous and staff callers alike. No query parameters (no date range, language or judge filter).'
-      security:
-      - {}
-      - AccessTokenCookie: []
-      - BearerToken: []
-      responses:
-        '200':
-          description: One row per language with submissions.
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                - data
-                properties:
-                  data:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/LanguageStatItem'
         '500':
-          description: The aggregate query failed.
+          description: The query failed.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-              example:
-                error: An error occurred. Please try again.
   /api/stats/overall:
     get:
       tags:
       - Statistics
       summary: Site-wide counters
       operationId: overallStats
-      description: 'Six `COUNT(*)` totals returned directly (no `data` envelope). The problem, contest and organization counts
-        are deliberately public-scoped - they mirror what the public listings show - and do NOT change for staff: problems
-        count only `is_public = 1 AND is_organization_private = 0`, contests only `is_visible = 1 AND is_organization_private
-        = 0 AND is_private = 0`, organizations only `is_unlisted = 0`. There is no staff branch, so no extra totals are exposed
-        to staff. `total_users` is every `judge_profile` row (including unlisted ones), `total_submissions` every `judge_submission`
-        row, `active_judges` the `judge_judge` rows with `online = 1`. The handler ignores every `Count` error, so a failing
-        counter silently stays 0 and the route never answers 500. No query parameters.'
+      description: Site totals, without a `data` envelope. Problems, contests and organizations count only what the public listings
+        show, and unlisted accounts and their submissions are left out. Staff get the same numbers. No query parameters.
       security:
       - {}
       - AccessTokenCookie: []
@@ -22306,18 +22305,21 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SiteOverallStats'
+        '500':
+          description: The query failed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/stats/problems:
     get:
       tags:
       - Statistics
       summary: Most-submitted public problems
       operationId: problemStatsList
-      description: 'Raw SQL over `judge_problem` LEFT JOIN `judge_submission`, restricted to public, non-organization-private
-        problems (`is_public = 1 AND is_organization_private = 0`), grouped per problem, ordered by submission count descending
-        and capped at `LIMIT 100`. `solvers` is the count of distinct submitters; `ac_rate` is the AC percentage over all
-        its submissions. The restriction is unconditional: staff callers get exactly the same public-scoped rows, no extra
-        columns are exposed. Query errors are ignored, so the route answers 200 with an empty `data` array instead of 500.
-        No query parameters (there is no search, ordering or page parameter).'
+      description: The 100 public problems with the most submissions, most first. `solvers` counts the accounts with an accepted
+        submission; `ac_rate` is the AC percentage over all submissions. Unlisted accounts are left out. Staff see the same
+        rows. No query parameters.
       security:
       - {}
       - AccessTokenCookie: []
@@ -22336,88 +22338,12 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/ProblemStatItem'
-  /api/stats/submissions:
-    get:
-      tags:
-      - Statistics
-      summary: Submission breakdown by result and by language
-      operationId: submissionStats
-      description: Two aggregates returned in one object with the keys `by_result` and `by_language`. `by_result` groups every
-        `judge_submission` by `result`, ordered by count descending (a submission still pending judging contributes its status,
-        not a result); `by_language` groups joined to `judge_language` by language, ordered by count descending, with the
-        AC count and AC percentage. No staff branch exists - both tables cover the whole submission table for anonymous and
-        staff callers alike - and no query parameters are read. The handler ignores the errors of both raw queries, so a failing
-        aggregate yields an empty array rather than a 500.
-      security:
-      - {}
-      - AccessTokenCookie: []
-      - BearerToken: []
-      responses:
-        '200':
-          description: Result and language breakdowns of all submissions.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/SubmissionStatsResponse'
-  /api/stats/submissions/daily:
-    get:
-      tags:
-      - Statistics
-      summary: Daily submission counts for the last 30 days
-      operationId: dailySubmissionStats
-      description: Raw SQL grouping `judge_submission` by `DATE(date)` for rows with `date >= now - 30 days`, ordered by date
-        ascending. The window is fixed at 30 days ending at request time - the handler reads no query parameters, so neither
-        the range nor the granularity can be changed. Days with no submissions are simply absent. Authentication has no effect
-        (staff and anonymous callers get the same counts over the whole table).
-      security:
-      - {}
-      - AccessTokenCookie: []
-      - BearerToken: []
-      responses:
-        '200':
-          description: One row per day that has submissions.
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                - data
-                properties:
-                  data:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/DailySubmissionStatItem'
         '500':
-          description: The aggregate query failed.
+          description: The query failed.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-              example:
-                error: An error occurred. Please try again.
-  /api/stats/users:
-    get:
-      tags:
-      - Statistics
-      summary: Account counters
-      operationId: userStats
-      description: 'Four counters returned directly (no `data` envelope): `total` counts every `judge_profile` row, `active`
-        counts `auth_user` rows whose `last_login` is within the last 30 days, `banned` counts `auth_user.is_active = 0`,
-        and `unverified` also counts `auth_user.is_active = 0` - the last two run the identical query, because Django keeps
-        both unactivated and banned accounts with `is_active = 0`, so they always carry the same number. No staff branch:
-        these account-level totals are exposed to anonymous callers too. Count errors are ignored (a failure leaves the counter
-        at 0), so the route never answers 500. No query parameters.'
-      security:
-      - {}
-      - AccessTokenCookie: []
-      - BearerToken: []
-      responses:
-        '200':
-          description: The account counters.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/UserStatsResponse'
   /api/streaks/leaderboard:
     get:
       tags:
@@ -33268,38 +33194,6 @@ components:
           format: int64
         name:
           type: string
-    LanguageStatItem:
-      type: object
-      description: One row of `GET /api/stats/languages` (inline `Result` struct).
-      required:
-      - language
-      - count
-      - ac_rate
-      properties:
-        language:
-          type: string
-          description: '`judge_language.name`.'
-        count:
-          type: integer
-          description: Submissions in this language over the whole submission table.
-        ac_rate:
-          type: number
-          format: double
-          description: Percentage of those submissions with `result = 'AC'`.
-    DailySubmissionStatItem:
-      type: object
-      description: One day of `GET /api/stats/submissions/daily` (inline `Result` struct with the `day` scanner type).
-      required:
-      - date
-      - count
-      properties:
-        date:
-          type: string
-          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}$
-          description: The submission day, reduced to `YYYY-MM-DD` from whatever MySQL/sqlite hands back.
-        count:
-          type: integer
-          description: Submissions created on that day.
     SiteOverallStats:
       type: object
       description: Body of `GET /api/stats/overall` (inline `Stats` struct, returned directly - no `data` envelope).
@@ -33314,7 +33208,7 @@ components:
         total_users:
           type: integer
           format: int64
-          description: Every `judge_profile` row, including unlisted profiles.
+          description: Listed profiles.
         total_problems:
           type: integer
           format: int64
@@ -33323,7 +33217,7 @@ components:
         total_submissions:
           type: integer
           format: int64
-          description: Every `judge_submission` row.
+          description: Submissions of listed accounts.
         total_contests:
           type: integer
           format: int64
@@ -33336,60 +33230,6 @@ components:
           type: integer
           format: int64
           description: '`judge_judge` rows with `online = 1`.'
-    SubmissionStatsResponse:
-      type: object
-      description: Body of `GET /api/stats/submissions` (built as a `gin.H`; keys verbatim).
-      required:
-      - by_result
-      - by_language
-      properties:
-        by_result:
-          type: array
-          items:
-            $ref: '#/components/schemas/SubmissionResultStatItem'
-          description: All submissions grouped by result, ordered by count descending.
-        by_language:
-          type: array
-          items:
-            $ref: '#/components/schemas/SubmissionLanguageStatItem'
-          description: All submissions grouped by language, ordered by count descending.
-    SubmissionResultStatItem:
-      type: object
-      description: One result bucket of `GET /api/stats/submissions` (inline `ResultStats`).
-      required:
-      - result
-      - count
-      properties:
-        result:
-          type: string
-          description: '`judge_submission.result` value (`AC`, `WA`, ...); the raw stored string, whatever value it holds.'
-        count:
-          type: integer
-          format: int64
-    SubmissionLanguageStatItem:
-      type: object
-      description: One language bucket of `GET /api/stats/submissions` (inline `LanguageStatsDetail`; NOT the same shape as
-        `LanguageStatItem`, which has no `ac_count`).
-      required:
-      - language
-      - count
-      - ac_count
-      - ac_rate
-      properties:
-        language:
-          type: string
-          description: '`judge_language.name`.'
-        count:
-          type: integer
-          format: int64
-        ac_count:
-          type: integer
-          format: int64
-          description: Submissions with `result = 'AC'`.
-        ac_rate:
-          type: number
-          format: double
-          description: '`ac_count / count * 100`.'
     ProblemStatItem:
       type: object
       description: One row of `GET /api/stats/problems` (inline `ProblemStat`).
@@ -33415,14 +33255,14 @@ components:
         solvers:
           type: integer
           format: int64
-          description: Distinct submitters - NOT a count of accepted solvers.
+          description: Accounts with at least one accepted submission.
         ac_rate:
           type: number
           format: double
           description: AC percentage over all submissions of the problem.
     JudgeQueueStatsResponse:
       type: object
-      description: Body of `GET /api/stats/judges` (built as a `gin.H`; keys verbatim).
+      description: Body of `GET /api/admin/stats/judges` (built as a `gin.H`; keys verbatim).
       required:
       - judges
       - queue_size
@@ -33434,16 +33274,15 @@ components:
         queue_size:
           type: integer
           format: int64
-          description: Number of `judge_submission` rows with `status = 'P'` (pending).
+          description: Submissions with status `QU`, `P` or `G`.
     JudgeQueueStatItem:
       type: object
-      description: One judge row of `GET /api/stats/judges` (inline `JudgeStat`).
+      description: One judge row of `GET /api/admin/stats/judges` (inline `JudgeStat`).
       required:
       - name
       - online
       - last_ping
       - load
-      - submissions_processed
       properties:
         name:
           type: string
@@ -33459,13 +33298,9 @@ components:
           format: double
           nullable: true
           description: '`judge_judge.load`, null when never reported.'
-        submissions_processed:
-          type: integer
-          format: int64
-          description: Always `0` - the SQL selects a literal `0` for this column.
     UserStatsResponse:
       type: object
-      description: Body of `GET /api/stats/users` (inline `UserStat` struct, returned directly - no `data` envelope).
+      description: Body of `GET /api/admin/stats/users` (inline `UserStat` struct, returned directly - no `data` envelope).
       required:
       - total
       - active
@@ -33475,7 +33310,7 @@ components:
         total:
           type: integer
           format: int64
-          description: Every `judge_profile` row.
+          description: Listed profiles.
         active:
           type: integer
           format: int64
@@ -33483,11 +33318,11 @@ components:
         banned:
           type: integer
           format: int64
-          description: '`auth_user.is_active = 0`.'
+          description: Inactive accounts with a ban reason.
         unverified:
           type: integer
           format: int64
-          description: '`auth_user.is_active = 0` - the same query as `banned`, so the two are always equal.'
+          description: Inactive accounts without a ban reason.
     ContestStatItem:
       type: object
       description: One row of `GET /api/stats/contests` (inline `ContestStat`).

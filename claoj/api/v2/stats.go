@@ -1,6 +1,7 @@
 package v2
 
 import (
+	"errors"
 	"net/http"
 	"time"
 
@@ -17,60 +18,7 @@ func unlistedProfiles() *gorm.DB {
 	return db.DB.Model(&models.Profile{}).Select("id").Where("is_unlisted = ?", true)
 }
 
-// LanguageStats – GET /api/v2/stats/languages
-func LanguageStats(c *gin.Context) {
-	type Result struct {
-		Language string  `json:"language"`
-		Count    int     `json:"count"`
-		ACRate   float64 `json:"ac_rate"`
-	}
-
-	var results []Result
-	err := db.DB.Raw(`
-		SELECT l.name as language, COUNT(*) as count, 
-		       SUM(CASE WHEN s.result = 'AC' THEN 1 ELSE 0 END) * 100.0 / COUNT(*) as ac_rate
-		FROM judge_submission s
-		JOIN judge_language l ON s.language_id = l.id
-		JOIN judge_profile pr ON pr.id = s.user_id AND pr.is_unlisted = 0
-		GROUP BY l.id
-		ORDER BY count DESC
-	`).Scan(&results).Error
-
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
-		return
-	}
-
-	c.JSON(http.StatusOK, apiList(results))
-}
-
-// DailySubmissionStats – GET /api/v2/stats/submissions/daily
-func DailySubmissionStats(c *gin.Context) {
-	type Result struct {
-		Date  day `json:"date"`
-		Count int `json:"count"`
-	}
-
-	thirtyDaysAgo := time.Now().AddDate(0, 0, -30)
-
-	var results []Result
-	err := db.DB.Raw(`
-		SELECT DATE(date) as date, COUNT(*) as count
-		FROM judge_submission
-		WHERE date >= ? AND user_id NOT IN (?)
-		GROUP BY DATE(date)
-		ORDER BY date ASC
-	`, thirtyDaysAgo, unlistedProfiles()).Scan(&results).Error
-
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
-		return
-	}
-
-	c.JSON(http.StatusOK, apiList(results))
-}
-
-// ProblemStats – GET /api/v2/stats/problem/:code
+// ProblemStats – GET /api/v2/problem/:code/stats
 func ProblemStats(c *gin.Context) {
 	code := c.Param("code")
 
@@ -121,72 +69,24 @@ func OverallStats(c *gin.Context) {
 
 	var stats Stats
 
-	// Count users
-	db.DB.Model(&models.Profile{}).Where("is_unlisted = ?", false).Count(&stats.TotalUsers)
-
-	// Count problems (public ones only - excludes organization-private)
-	db.DB.Model(&models.Problem{}).
-		Where("is_public = ? AND is_organization_private = ?", true, false).
-		Count(&stats.TotalProblems)
-
-	// Count submissions
-	db.DB.Model(&models.Submission{}).Where("user_id NOT IN (?)", unlistedProfiles()).Count(&stats.TotalSubmissions)
-
-	// Count contests (public ones only - mirrors the public problem count)
-	db.DB.Model(&models.Contest{}).
-		Where("is_visible = ? AND is_organization_private = ? AND is_private = ?", true, false, false).
-		Count(&stats.TotalContests)
-
-	// Count organizations
-	db.DB.Model(&models.Organization{}).Where("is_unlisted = ?", false).Count(&stats.TotalOrganizations)
-
-	// Count active judges (bridge maintains the online flag)
-	db.DB.Model(&models.Judge{}).Where("online = ?", true).Count(&stats.ActiveJudges)
+	// Problems and contests count only what the public listings show.
+	if err := errors.Join(
+		db.DB.Model(&models.Profile{}).Where("is_unlisted = ?", false).Count(&stats.TotalUsers).Error,
+		db.DB.Model(&models.Problem{}).
+			Where("is_public = ? AND is_organization_private = ?", true, false).
+			Count(&stats.TotalProblems).Error,
+		db.DB.Model(&models.Submission{}).Where("user_id NOT IN (?)", unlistedProfiles()).Count(&stats.TotalSubmissions).Error,
+		db.DB.Model(&models.Contest{}).
+			Where("is_visible = ? AND is_organization_private = ? AND is_private = ?", true, false, false).
+			Count(&stats.TotalContests).Error,
+		db.DB.Model(&models.Organization{}).Where("is_unlisted = ?", false).Count(&stats.TotalOrganizations).Error,
+		db.DB.Model(&models.Judge{}).Where("online = ?", true).Count(&stats.ActiveJudges).Error,
+	); err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return
+	}
 
 	c.JSON(http.StatusOK, stats)
-}
-
-// SubmissionStats - GET /api/v2/stats/submissions
-// Returns submission statistics by result and language
-func SubmissionStats(c *gin.Context) {
-	type ResultStats struct {
-		Result string `json:"result"`
-		Count  int64  `json:"count"`
-	}
-
-	type LanguageStatsDetail struct {
-		Language string  `json:"language"`
-		Count    int64   `json:"count"`
-		ACCount  int64   `json:"ac_count"`
-		ACRate   float64 `json:"ac_rate"`
-	}
-
-	var resultStats []ResultStats
-	db.DB.Raw(`
-		SELECT result, COUNT(*) as count
-		FROM judge_submission
-		WHERE user_id NOT IN (?)
-		GROUP BY result
-		ORDER BY count DESC
-	`, unlistedProfiles()).Scan(&resultStats)
-
-	var languageStats []LanguageStatsDetail
-	db.DB.Raw(`
-		SELECT l.name as language,
-		       COUNT(*) as count,
-		       SUM(CASE WHEN s.result = 'AC' THEN 1 ELSE 0 END) as ac_count,
-		       SUM(CASE WHEN s.result = 'AC' THEN 1 ELSE 0 END) * 100.0 / COUNT(*) as ac_rate
-		FROM judge_submission s
-		JOIN judge_language l ON s.language_id = l.id
-		JOIN judge_profile pr ON pr.id = s.user_id AND pr.is_unlisted = 0
-		GROUP BY l.id, l.name
-		ORDER BY count DESC
-	`).Scan(&languageStats)
-
-	c.JSON(http.StatusOK, gin.H{
-		"by_result":   resultStats,
-		"by_language": languageStats,
-	})
 }
 
 // ProblemStatsList - GET /api/v2/stats/problems
@@ -201,11 +101,11 @@ func ProblemStatsList(c *gin.Context) {
 		ACRate      float64 `json:"ac_rate"`
 	}
 
-	var stats []ProblemStat
-	db.DB.Raw(`
+	stats := []ProblemStat{}
+	if err := db.DB.Raw(`
 		SELECT p.code, p.name, p.points,
 		       COUNT(s.id) as submissions,
-		       COUNT(DISTINCT s.user_id) as solvers,
+		       COUNT(DISTINCT CASE WHEN s.result = 'AC' THEN s.user_id END) as solvers,
 		       SUM(CASE WHEN s.result = 'AC' THEN 1 ELSE 0 END) * 100.0 / COUNT(*) as ac_rate
 		FROM judge_problem p
 		LEFT JOIN judge_submission s ON p.id = s.problem_id AND s.user_id NOT IN (?)
@@ -213,70 +113,72 @@ func ProblemStatsList(c *gin.Context) {
 		GROUP BY p.id, p.code, p.name, p.points
 		ORDER BY submissions DESC
 		LIMIT 100
-	`, unlistedProfiles()).Scan(&stats)
+	`, unlistedProfiles()).Scan(&stats).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return
+	}
 
 	c.JSON(http.StatusOK, apiList(stats))
 }
 
-// JudgeStats - GET /api/v2/stats/judges
-// Returns judge queue statistics
-func JudgeStats(c *gin.Context) {
-	type JudgeStat struct {
-		Name        string   `json:"name"`
-		Online      bool     `json:"online"`
-		LastPing    *float64 `json:"last_ping"`
-		Load        *float64 `json:"load"`
-		Submissions int64    `json:"submissions_processed"`
+// RequireStatsAdmin lets only superusers see site administration statistics, as
+// v1 stats.all_data.
+func RequireStatsAdmin(c *gin.Context) {
+	if !auth.GetAccess(c).IsSuperuser {
+		c.AbortWithStatusJSON(http.StatusForbidden, apiUserError("only superusers can view site statistics"))
 	}
-
-	var judges []JudgeStat
-	db.DB.Raw(`
-		SELECT name, ping as last_ping, ` + "`load`" + `, online,
-		       0 as submissions_processed
-		FROM judge_judge
-		ORDER BY online DESC, name
-	`).Scan(&judges)
-
-	// Get queue size (pending submissions)
-	var queueSize int64
-	db.DB.Model(&models.Submission{}).Where("status = ?", "P").Count(&queueSize)
-
-	c.JSON(http.StatusOK, gin.H{
-		"judges":     judges,
-		"queue_size": queueSize,
-	})
 }
 
-// UserStats - GET /api/v2/stats/users
-// Returns user statistics
+// JudgeStats - GET /api/v2/admin/stats/judges
+// Every judge, and how many submissions wait for or are being judged.
+func JudgeStats(c *gin.Context) {
+	type JudgeStat struct {
+		Name     string   `json:"name"`
+		Online   bool     `json:"online"`
+		LastPing *float64 `json:"last_ping"`
+		Load     *float64 `json:"load"`
+	}
+
+	judges := []JudgeStat{}
+	var queueSize int64
+	if err := errors.Join(
+		db.DB.Raw("SELECT name, ping AS last_ping, `load`, online FROM judge_judge ORDER BY online DESC, name").
+			Scan(&judges).Error,
+		db.DB.Model(&models.Submission{}).Where("status IN ?", []string{"QU", "P", "G"}).Count(&queueSize).Error,
+	); err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"judges": judges, "queue_size": queueSize})
+}
+
+// UserStats - GET /api/v2/admin/stats/users
 func UserStats(c *gin.Context) {
-	type UserStat struct {
+	var stat struct {
 		Total      int64 `json:"total"`
-		Active     int64 `json:"active"`
+		Active     int64 `json:"active"` // logged in within 30 days
 		Banned     int64 `json:"banned"`
 		Unverified int64 `json:"unverified"`
 	}
 
-	var stat UserStat
-
-	// Total users
-	db.DB.Model(&models.Profile{}).Where("is_unlisted = ?", false).Count(&stat.Total)
-
-	// Active users (logged in within 30 days)
-	thirtyDaysAgo := time.Now().AddDate(0, 0, -30)
-	db.DB.Table("auth_user").
-		Where("last_login > ? AND id NOT IN (?)", thirtyDaysAgo, unlistedProfiles().Select("user_id")).
-		Count(&stat.Active)
-
-	// Banned users
-	db.DB.Table("auth_user").
-		Where("is_active = ?", false).
-		Count(&stat.Banned)
-
-	// Unverified users (Django keeps unactivated accounts with is_active = false)
-	db.DB.Table("auth_user").
-		Where("is_active = ?", false).
-		Count(&stat.Unverified)
+	// Both kinds have is_active = 0; only a ban leaves a reason (see RejectInactive).
+	inactive := func() *gorm.DB {
+		return db.DB.Table("auth_user").
+			Joins("LEFT JOIN judge_profile p ON p.user_id = auth_user.id").
+			Where("auth_user.is_active = ?", false)
+	}
+	if err := errors.Join(
+		db.DB.Model(&models.Profile{}).Where("is_unlisted = ?", false).Count(&stat.Total).Error,
+		db.DB.Table("auth_user").
+			Where("last_login > ? AND id NOT IN (?)", time.Now().AddDate(0, 0, -30), unlistedProfiles().Select("user_id")).
+			Count(&stat.Active).Error,
+		inactive().Where("COALESCE(p.ban_reason, '') <> ''").Count(&stat.Banned).Error,
+		inactive().Where("COALESCE(p.ban_reason, '') = ''").Count(&stat.Unverified).Error,
+	); err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return
+	}
 
 	c.JSON(http.StatusOK, stat)
 }
@@ -293,8 +195,8 @@ func ContestStatsList(c *gin.Context) {
 		Submissions  int64     `json:"submissions"`
 	}
 
-	var stats []ContestStat
-	db.DB.Raw(`
+	stats := []ContestStat{}
+	if err := db.DB.Raw(`
 		SELECT c.key, c.name, c.start_time, c.end_time,
 		       COUNT(DISTINCT cp.id) as participants,
 		       COUNT(cs.submission_id) as submissions
@@ -305,7 +207,10 @@ func ContestStatsList(c *gin.Context) {
 		GROUP BY c.id, c.key, c.name, c.start_time, c.end_time
 		ORDER BY c.start_time DESC
 		LIMIT 50
-	`).Scan(&stats)
+	`).Scan(&stats).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return
+	}
 
 	c.JSON(http.StatusOK, apiList(stats))
 }

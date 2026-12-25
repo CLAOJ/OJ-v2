@@ -431,7 +431,9 @@ func NewRouter() *gin.Engine {
 			admin.DELETE("/admin/redirect/:id", auth.RequirePerm("redirects.change_redirect"), v2.AdminRedirectDelete)
 
 			// Apps that offer "Sign in with CLAOJ".
-			admin.GET("/admin/stats/submissions", v2.SubmissionTimeline)
+			admin.GET("/admin/stats/judges", v2.RequireStatsAdmin, v2.JudgeStats)
+			admin.GET("/admin/stats/submissions", v2.RequireStatsAdmin, v2.SubmissionTimeline)
+			admin.GET("/admin/stats/users", v2.RequireStatsAdmin, v2.UserStats)
 			admin.GET("/admin/oauth-apps", v2.RequireOAuthAppAdmin, v2.AdminOAuthAppList)
 			admin.POST("/admin/oauth-apps", v2.RequireOAuthAppAdmin, v2.AdminOAuthAppCreate)
 			admin.PATCH("/admin/oauth-apps/:id", v2.RequireOAuthAppAdmin, v2.AdminOAuthAppUpdate)
@@ -536,13 +538,8 @@ func NewRouter() *gin.Engine {
 		apiv2.GET("/runtimes/matrix", v2.RuntimeMatrix)
 
 		// Stats
-		apiv2.GET("/stats/languages", v2.LanguageStats)
-		apiv2.GET("/stats/submissions/daily", v2.DailySubmissionStats)
 		apiv2.GET("/stats/overall", v2.OverallStats)
-		apiv2.GET("/stats/submissions", v2.SubmissionStats)
 		apiv2.GET("/stats/problems", v2.ProblemStatsList)
-		apiv2.GET("/stats/judges", v2.JudgeStats)
-		apiv2.GET("/stats/users", v2.UserStats)
 		apiv2.GET("/stats/contests", v2.ContestStatsList)
 
 		// Comments

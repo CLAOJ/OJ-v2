@@ -39,8 +39,8 @@ export default function StatsPage() {
       try {
         const [overall, judges, users] = await Promise.all([
           api.get('/stats/overall'),
-          api.get('/stats/judges'),
-          api.get('/stats/users'),
+          api.get('/admin/stats/judges'),
+          api.get('/admin/stats/users'),
         ]);
 
         setOverallStats(overall.data);

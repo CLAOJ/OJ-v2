@@ -4,7 +4,6 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/CLAOJ/claoj/auth"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/gin-gonic/gin"
@@ -36,12 +35,7 @@ func statsBucketStart(d time.Time, group string) time.Time {
 // Graded submissions per day, week or month (Vietnam time), with the verdict
 // and language split of the same range. from defaults to the first submission,
 // to defaults to today; group defaults to what suits the length of the range.
-// Superusers only, as v1 stats.all_data.
 func SubmissionTimeline(c *gin.Context) {
-	if !auth.GetAccess(c).IsSuperuser {
-		c.JSON(http.StatusForbidden, apiUserError("only superusers can view site statistics"))
-		return
-	}
 	now := time.Now().In(statsZone)
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, statsZone)
 	from, to := today, today
