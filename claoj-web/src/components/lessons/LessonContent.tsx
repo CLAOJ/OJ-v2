@@ -2,6 +2,7 @@
 
 import Markdown from '@/components/common/Markdown';
 import { splitLessonMarkdown } from '@/lib/lessonMarkdown';
+import ArrayVisual from './ArrayVisual';
 import CodeTabs from './CodeTabs';
 import GraphVisual from './GraphVisual';
 import GridVisual from './GridVisual';
@@ -20,6 +21,7 @@ export default function LessonContent({ content }: { content: string }) {
                 const key = `${i} ${segment.spec}`;
                 const { visual } = segment;
                 if (visual.type === 'sort') return <SortVisual key={key} sort={visual.sort} values={visual.values} />;
+                if (visual.type === 'array') return <ArrayVisual key={key} algo={visual.algo} text={visual.text} input={visual.input} />;
                 if (visual.type === 'graph') return <GraphVisual key={key} algo={visual.algo} input={visual.input} />;
                 if (visual.type === 'turn') return <TurnVisual key={key} points={visual.points} />;
                 if (visual.type === 'hull') return <HullVisual key={key} points={visual.points} />;

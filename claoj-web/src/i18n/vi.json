@@ -3973,6 +3973,17 @@
     "unenroll": "Rời khóa học",
     "enrollError": "Chưa thực hiện được. Bạn thử lại nhé.",
     "visual": {
+      "prefix": "Mảng cộng dồn từng bước",
+      "diff": "Mảng hiệu từng bước",
+      "pair": "Hai con trỏ ngược chiều từng bước",
+      "window": "Cửa sổ trượt từng bước",
+      "bound": "Tìm kiếm nhị phân từng bước",
+      "answer": "Tìm kiếm nhị phân theo đáp án từng bước",
+      "sieve": "Sàng Eratosthenes từng bước",
+      "linear": "Sàng tuyến tính từng bước",
+      "visible": "Stack đơn điệu từng bước",
+      "maxima": "Deque từng bước",
+      "sparse": "Sparse Table từng bước",
       "turn": "Rẽ trái hay rẽ phải",
       "hull": "Bao lồi từng bước",
       "three": "Ba đường thẳng",
@@ -4018,6 +4029,17 @@
       "yourData": "Thử với dữ liệu của bạn",
       "wrongData": "Dữ liệu chưa đúng.",
       "format": {
+        "prefix": "Dòng đầu là n và q (n từ 1 đến 8, q từ 1 đến 4). Dòng thứ hai là n số từ 0 đến 99. Mỗi dòng sau là hai đầu của một đoạn cần hỏi.",
+        "diff": "Dòng đầu là n và m (n từ 1 đến 8, m từ 1 đến 5). Mỗi dòng sau là ba số l, r, k, với k từ 1 đến 20.",
+        "pair": "Dòng đầu là n và s (n từ 2 đến 10, s từ 1 đến 999). Dòng thứ hai là n số từ 1 đến 99.",
+        "window": "Dòng đầu là n và t (n từ 1 đến 10, t từ 1 đến 999). Dòng thứ hai là n số từ 1 đến 99.",
+        "bound": "Dòng đầu là n và q (n từ 1 đến 10, q từ 1 đến 4). Dòng thứ hai là n số từ 0 đến 99, không giảm. Dòng thứ ba là q số x.",
+        "answer": "Dòng đầu là n và d (n từ 1 đến 10, d từ n đến 999). Dòng thứ hai là n số từ 1 đến 40.",
+        "sieve": "Một số n từ 2 đến 50.",
+        "linear": "Một số n từ 2 đến 50.",
+        "visible": "Dòng đầu là n (từ 1 đến 10). Dòng thứ hai là n số từ 1 đến 99.",
+        "maxima": "Dòng đầu là n và k (n từ 1 đến 10, k từ 1 đến n). Dòng thứ hai là n số từ 0 đến 99.",
+        "sparse": "Dòng đầu là n và q (n từ 1 đến 10, q từ 1 đến 4). Dòng thứ hai là n số từ 0 đến 99. Mỗi dòng sau là hai đầu của một đoạn cần hỏi.",
         "points": "Dòng đầu là số điểm n (từ 3 đến 10). Mỗi dòng sau là tọa độ x y của một điểm, từ 0 đến 12.",
         "cht": "Dòng đầu là số trạm n (từ 2 đến 6). Mỗi dòng sau là x t p của một trạm: x tăng dần từ 0 đến 20, t từ 0 đến 99, p giảm dần, từ 20 đến 1.",
         "lichao": "Dòng đầu là số trạm n (từ 2 đến 6). Mỗi dòng sau là x t p của một trạm: x tăng dần từ 0 đến 20, t từ 0 đến 99, p từ 1 đến 20.",
@@ -4027,6 +4049,67 @@
         "events": "Dòng đầu là n và q (n từ 2 đến 8, q từ 1 đến 14). Mỗi dòng sau là 1 u v (kết bạn) hoặc 2 u (hỏi)."
       },
       "legend": {
+        "prefix": {
+          "compare": "Đang đọc",
+          "done": "Vừa tính",
+          "mark": "Đoạn được hỏi"
+        },
+        "diff": {
+          "compare": "Đang xét",
+          "done": "Đã tính xong"
+        },
+        "pair": {
+          "compare": "Đang xét",
+          "done": "Cặp tìm được",
+          "skip": "Đã bỏ"
+        },
+        "window": {
+          "compare": "Vừa thêm",
+          "mark": "Trong đoạn",
+          "skip": "Đã bỏ",
+          "done": "Đoạn dài nhất"
+        },
+        "bound": {
+          "compare": "Đang xét",
+          "done": "Không lớn hơn x",
+          "skip": "Lớn hơn x",
+          "idle": "Chưa biết"
+        },
+        "answer": {
+          "mark": "Đang thử",
+          "compare": "Không kịp",
+          "done": "Kịp",
+          "idle": "Chưa biết"
+        },
+        "sieve": {
+          "compare": "Đang xét",
+          "done": "Số nguyên tố",
+          "mark": "Vừa bị gạch",
+          "skip": "Đã bị gạch"
+        },
+        "linear": {
+          "compare": "Đang xét",
+          "done": "Số nguyên tố",
+          "mark": "Vừa bị gạch",
+          "skip": "Đã bị gạch"
+        },
+        "visible": {
+          "compare": "Đang xét",
+          "mark": "Trong stack",
+          "done": "Bạn được nhìn thấy",
+          "skip": "Đã bị bỏ"
+        },
+        "maxima": {
+          "compare": "Vừa đến",
+          "mark": "Trong deque",
+          "done": "Lớn nhất trong đoạn",
+          "skip": "Đã bị bỏ"
+        },
+        "sparse": {
+          "compare": "Đang đọc",
+          "done": "Vừa tính",
+          "mark": "Đoạn được hỏi"
+        },
         "turn": {
           "done": "Rẽ trái",
           "compare": "Rẽ phải",

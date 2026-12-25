@@ -13,11 +13,19 @@ the preview after writing one. The data is written like a problem's input.
 | `graph topo` | `n m`, then `m` lines `u v`, directed | the graph |
 | `graph kruskal` | `n m`, then `m` lines `u v w`, undirected, `w` from 1 to 99 | the graph |
 | `graph dsu` | `n q`, then `q` lines `1 u v` (join) or `2 u` (size of the group) | the events |
+| `array prefix`, `array sparse` | `n q`, `n` numbers from 0 to 99, then `q` lines `l r` | the data |
+| `array diff` | `n m`, then `m` lines `l r k` | the data |
+| `array pair`, `array window`, `array answer` | `n` and the target, then `n` numbers | the data |
+| `array bound` | `n q`, `n` numbers that never fall, then `q` numbers | the data |
+| `array visible`, `array maxima` | `n`, or `n k`, then `n` numbers | the data |
+| `array sieve`, `array linear` | `n` from 2 to 50 | `n` |
 | `points turn` | three lines `x y` for A, B and C, from 0 to 12 | drags the points |
 | `points hull` | `n` from 3 to 10, then `n` lines `x y`, from 0 to 12 | the points, by typing or dragging |
 | `lines three` | three lines `k b`, `k` falling from at most 5 to at least 0, `b` from 0 to 20 | drags the lines up and down |
 | `lines cht`, `lines lichao` | `n` from 2 to 6, then `n` stations `x t p`: `x` rising from 0 to 20, `t` from 0 to 99, `p` from 1 to 20 and falling for `cht` | the stations |
 | `grid` | 2 to 8 rows of 2 to 8 cells: `.` free, `#` wall, `S` a start | the walls |
+
+Arrays have at most 10 numbers, 8 for `prefix` and `diff`; the exact limits are in `parseArray`.
 
 Graphs have 2 to 8 vertices, 1 to 14 edges, and no loop or repeated edge. Edges are visited in the
 order they are written. A grid without `S` goes from the first cell to the last; with `S` it spreads
