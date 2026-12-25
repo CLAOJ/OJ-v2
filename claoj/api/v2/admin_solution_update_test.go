@@ -33,7 +33,7 @@ func patchSolution(t *testing.T, adminID, solutionID uint, body string) int {
 // publish/expiry field. A plain *string cannot tell null from an absent key
 // (both unmarshal to nil), so the handler used to drop the column from the
 // update map and the stored timestamp survived the save.
-func TestAdminSolutionUpdate_NullClearsTimestamps(t *testing.T) {
+func TestAdminSolutionUpdate_NullPublishOnMeansNow(t *testing.T) {
 	fx := setupProblemListDB(t)
 
 	solution := solutionByCode(t, "typed")
@@ -43,7 +43,23 @@ func TestAdminSolutionUpdate_NullClearsTimestamps(t *testing.T) {
 	require.Equal(t, http.StatusOK, patchSolution(t, fx.admin.ID, solution.ID, `{"publish_on":null}`))
 
 	solution = solutionByCode(t, "typed")
-	require.Nil(t, solution.PublishOn, "an explicit null must clear publish_on")
+	// The production column is NOT NULL, so there is nothing to clear it to.
+	require.NotNil(t, solution.PublishOn)
+	require.WithinDuration(t, time.Now(), *solution.PublishOn, time.Minute)
+}
+
+func TestAdminSolutionCreate_WithoutPublishOn(t *testing.T) {
+	fx := setupProblemListDB(t)
+	solution := solutionByCode(t, "typed")
+	require.NoError(t, db.DB.Delete(&models.Solution{}, solution.ID).Error)
+
+	router := authedRouter(fx.admin.ID, http.MethodPost, "/admin/solutions", AdminSolutionCreate)
+	body := `{"problem_id":` + strconv.FormatUint(uint64(solution.ProblemID), 10) + `,"content":"draft"}`
+	require.Equal(t, http.StatusOK, doRequest(router, http.MethodPost, "/admin/solutions", body).Code)
+
+	created := solutionByCode(t, "typed")
+	require.False(t, created.IsPublic)
+	require.NotNil(t, created.PublishOn, "the column is NOT NULL in production")
 }
 
 // The same for the expiry date, and for the older "" spelling the API

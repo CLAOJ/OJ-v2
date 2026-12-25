@@ -189,8 +189,9 @@ func AdminSolutionCreate(c *gin.Context) {
 		return
 	}
 
-	// Parse publish_on if provided
-	var publishOn *time.Time
+	// No publish_on means now: the column is NOT NULL (Django's schema).
+	now := time.Now()
+	publishOn := &now
 	if input.PublishOn != nil {
 		t, err := time.Parse(time.RFC3339, *input.PublishOn)
 		if err != nil {
@@ -302,10 +303,10 @@ func AdminSolutionUpdate(c *gin.Context) {
 		updates["language"] = *input.Language
 	}
 
-	// Parse publish_on if provided: null or "" clears the timestamp.
+	// Parse publish_on if provided: null or "" means now, as on create.
 	if input.PublishOn.Set {
 		if input.PublishOn.Value == "" {
-			updates["publish_on"] = (*time.Time)(nil)
+			updates["publish_on"] = time.Now()
 		} else {
 			t, err := time.Parse(time.RFC3339, input.PublishOn.Value)
 			if err != nil {
