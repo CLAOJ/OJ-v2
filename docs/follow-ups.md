@@ -21,18 +21,6 @@ Carried from the batch reviews and the whole-branch review:
   on `every <= 0`; the single caller passes 30 s. Guard if a second caller appears.
 - `claoj/jobs/judge_test.go` — tests reassign `db.DB` with no `t.Cleanup` restore (harmless
   while the package has no other tests).
-- `claoj-judge/dmoj.go:39,137` — no read deadline on the loopback read path; a peer stalling
-  mid-frame leaks the handle goroutine (the deleted TCP bridge set 60 s). Plan-mandated code,
-  loopback + co-container.
-- `claoj-judge/dmoj.go:177` — `KeepAlive` uses an unstoppable `time.Tick`; moot today because
-  `main.go` ends in `os.Exit(0)`, but wire a `NewTicker` if the agent ever restarts in-process.
-- `claoj-judge/*_test.go` — test output not pristine (package `log.Printf` lines interleave).
-- `claoj-judge/grade_test.go` — `require`/`FailNow` called from spawned goroutines.
-- `claoj-judge/forward.go:36,52` — `Backoff: 0` in the zero value hot-spins a retry loop.
-- `claoj-judge/grade.go` — after a post-failure mid-grade abandon no `terminate-submission` is
-  sent (needs a >5 min outage to bite); asynq's task-timeout race is inherent to the design.
-- `claoj-judge/grade.go`, `claoj-judge/forward.go` — untested arms: 403 branch, network-error
-  retry, `ProcessTask` itself.
 - `claoj/bridge/handler.go` (`handler_test.go`) — no test drives `EventHandler`'s 500 (DB
   error) arm or the malformed-body 400; `readPacket` oversized/corrupt-deflate paths untested.
 - `claoj/bridge/handler.go` — truncation guards only `feedback`; `output`,

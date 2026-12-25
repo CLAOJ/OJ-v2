@@ -12,7 +12,9 @@ inherited its MariaDB database, so tables keep their Django names (`auth_*`,
 |---|---|---|
 | `claoj/` | HTTP API (`:8081`) | Go 1.25, Gin, GORM, asynq |
 | `claoj-web/` | Web app (`:3000`) | Next.js 16 App Router, React 19, Tailwind 4, next-intl |
-| `claoj-judge/` | Judge agent | Go agent driving a private **tiervnoj** (DMOJ/VNOJ) child process |
+
+The judge (compilers, grading engine and agent in one image) has its own
+repository: [CLAOJ/claoj-judge](https://github.com/CLAOJ/claoj-judge).
 
 The MCP server for problem setters has its own repository:
 [CLAOJ/claoj-mcp](https://github.com/CLAOJ/claoj-mcp). It carries a copy of
@@ -64,7 +66,6 @@ claoj/                Go API (module github.com/CLAOJ/claoj)
   service/            domain services (user, contest, problem, submission, ...)
   integration/        live-schema parity test (needs a database)
 claoj-web/            Next.js web app (locale-prefixed /vi, /en)
-claoj-judge/          pull-based judge agent wrapping tiervnoj
 scripts/              v2_runtime_tables.sql, v2 nginx conf, ops scripts
 docs/                 development, deployment, schema, follow-ups
 .github/workflows/    CI: vet/test per component, GHCR images on main
@@ -131,9 +132,6 @@ All optional — the defaults derive from the browser origin:
 # Go API (integration/ skips itself when CLAOJ_DJANGO_DB_DSN is unset)
 cd claoj && go vet ./... && go test ./...
 
-# judge agent
-cd claoj-judge && go vet ./... && go test ./...
-
 # web (Jest)
 cd claoj-web && npm test
 
@@ -159,7 +157,7 @@ CLAOJ_DJANGO_DB_DSN="user:pass@tcp(host:3306)/claoj?parseTime=true" \
 | [`docs/schema-audit.md`](docs/schema-audit.md) | model-by-model audit and every retained v2-only DB object |
 | [`docs/follow-ups.md`](docs/follow-ups.md) | parked open issues, none of which block a deploy |
 | [`claoj-web/README.md`](claoj-web/README.md) | web app routes, admin panel, scripts |
-| [`claoj-judge/README.md`](claoj-judge/README.md) | judge env and image |
+| [CLAOJ/claoj-judge](https://github.com/CLAOJ/claoj-judge) | judge env and image |
 
 ## License
 

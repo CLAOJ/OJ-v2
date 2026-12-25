@@ -222,10 +222,8 @@ the backend needs no judge-specific listener:
   `REDIS_DB`** as the backend) and to the backend (`BACKEND_URL`). The
   `/internal/judge/event` endpoint must never be exposed on the public nginx
   — the public edge proxies `/api/` only (see §9.6).
-- Build the judge image from `claoj-docker/judge/tiervnoj`. **Note the Python
-  3.14 `fork` start-method patch** in `dmoj/judge.py` (see `docs/development.md`
-  §6) — required for grading to work on the current runtimes base. The agent
-  image is built from `OJ-v2/claoj-judge` (`claoj/claoj-judge-agent`).
+- The image is `ghcr.io/claoj/claoj-judge`, built by the CI of
+  [CLAOJ/claoj-judge](https://github.com/CLAOJ/claoj-judge).
 
 ```bash
 docker run -d --name claoj_judge --cap-add SYS_PTRACE \
@@ -233,7 +231,7 @@ docker run -d --name claoj_judge --cap-add SYS_PTRACE \
   -e REDIS_ADDR=<redis-host>:6379 -e REDIS_DB=<same as the backend's REDIS_DB> \
   -e BACKEND_URL=http://<backend-host>:8081 \
   -e JUDGE_NAME=<judge_judge.name> -e JUDGE_KEY=<judge_judge.auth_key> \
-  claoj/claoj-judge-agent
+  ghcr.io/claoj/claoj-judge
 ```
 
 Verify: `GET /api/judges` lists the judge `online` (the backend's status
@@ -352,7 +350,7 @@ off the one shared database and Redis instance — nothing about v1 changes.
 | `v2_web` | `claoj_v2_web` | `claoj/claoj-web` | Next.js (`:3000`), internal only | none |
 | `v2_nginx` | `claoj_v2_nginx` | `nginx:alpine` | same-origin front: `/` → web, `/api` (+ `/api/events`) → backend | `127.0.0.1:${V2_HTTP_PORT:-8090}:80` — published in **both** local and prod |
 | `v1_judge` | `claoj_v1_judge` | `claoj/judge-tiervnoj` | grades v1 submissions, dials `bridged:9999`, identity `Vịt Con` | none |
-| `v2_judge` | `claoj_v2_judge` | `claoj/claoj-judge-agent` | grades v2 submissions — pulls asynq queue `judge` from Redis, POSTs results to `v2_backend:8081`, identity `Vịt Toàn Năng` | none |
+| `v2_judge` | `claoj_v2_judge` | `ghcr.io/claoj/claoj-judge` | grades v2 submissions — pulls asynq queue `judge` from Redis, POSTs results to `v2_backend:8081`, identity `Vịt Toàn Năng` | none |
 
 `v2_nginx`'s port mapping in `docker-compose.v2.yml` isn't gated on which base
 file you layer onto — it publishes `127.0.0.1:${V2_HTTP_PORT:-8090}:80`
@@ -364,7 +362,7 @@ without going through the tunnel.
 
 Both judges run the same tiervnoj engine, but only `v1_judge` is the raw
 `claoj/judge-tiervnoj` image dialing v1's `bridged`; `v2_judge` is the
-`claoj/claoj-judge-agent` image, which wraps a private tiervnoj child and
+`ghcr.io/claoj/claoj-judge` image, which wraps a private tiervnoj child and
 pulls v2 work from Redis. Conflict isolation is by construction:
 
 - **Database:** additive only — the DDL guard + `scripts/v2_runtime_tables.sql`
@@ -576,20 +574,16 @@ serving through a backend/web recreate (no 502, no manual restart).
 service to an immutable build (freezing Watchtower); `... backend latest` resumes
 auto-updates.
 
-**Judge agent updates (not Watchtower).** The `claoj_v2_judge` image is built on
-the box, so Watchtower does not manage it — and Watchtower cannot gate an update
-on the judge queue (its lifecycle hooks never block an update, only log). Instead
-a systemd timer runs `scripts/judge-updater.sh` every 5 min: it fetches the
-public `OJ-v2` repo into a partial + sparse checkout (only `claoj-judge/` is
-downloaded, not the monorepo), rebuilds `claoj/claoj-judge-agent` when that
-source changes, and recreates every `v2_judge*` service **only when the judge
-queues are empty** (`judge` and every `contest-<id>`: `pending`/`active`/
-`scheduled`/`retry` all zero on Redis DB 2). It recreates 3 at a time and waits
-for each batch to log `ready` (every agent self-tests all executors on start;
-12 at once overloaded the box and compilers timed out). The queue gate is
-re-checked before each batch. A failed build leaves the running judges
-untouched; a busy queue defers the rest to the next idle window. Install: `scripts/claoj-judge-updater.{service,timer}` plus a
-copy of the script at `/root/claoj-v2/judge-updater.sh`.
+**Judge updates (not Watchtower).** Watchtower cannot gate an update on the judge
+queue (its lifecycle hooks never block an update, only log). Instead a systemd
+timer runs `judge-updater.sh` every 5 min: it pulls `ghcr.io/claoj/claoj-judge:latest`
+and recreates every `v2_judge*` service **only when the judge queues are empty**
+(`judge` and every `contest-<id>`: `pending`/`active`/`scheduled`/`retry` all zero
+on Redis DB 2), 3 at a time, waiting for each batch to log `ready`. A batch that
+does not come up stops the rollout; a busy queue defers it to the next run. The
+script and its units live in `deploy/` of
+[CLAOJ/claoj-judge](https://github.com/CLAOJ/claoj-judge); on the host the script
+is `/root/claoj-v2/judge-updater.sh`.
 
 ### 10.1 v2 nginx and the shared page cache
 
@@ -654,7 +648,7 @@ are both plain replicated services with the same shape on k3s and Swarm:
 
 - `backend`: N replicas. Route only `/api/` to it from the
   public ingress/nginx; `/internal/` must stay cluster-internal.
-- `judge`: M replicas of `claoj/claoj-judge-agent`, `SYS_PTRACE`, stop grace
+- `judge`: M replicas of `ghcr.io/claoj/claoj-judge`, `SYS_PTRACE`, stop grace
   ≥ 30 s, env `REDIS_ADDR`, `REDIS_DB` (= backend's), `BACKEND_URL` (the
   backend Service), `JUDGE_NAME`, `JUDGE_KEY`. No Service or ports.
 - `problems`: the single v1 problems folder, mounted read-only on judges.

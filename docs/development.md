@@ -302,7 +302,7 @@ docker run -d --name claoj_judge_local --cap-add SYS_PTRACE \
   -e REDIS_ADDR=host.docker.internal:6379 -e REDIS_DB=2 \
   -e BACKEND_URL=http://host.docker.internal:8081 \
   -e JUDGE_NAME="Vịt Toàn Năng" -e JUDGE_KEY=<V2_JUDGE_KEY, from .env> \
-  claoj/claoj-judge-agent
+  ghcr.io/claoj/claoj-judge
 ```
 
 Within 30 s `GET /api/judges` reports it `online`. Nothing connects to the judge: it pulls from Redis.
