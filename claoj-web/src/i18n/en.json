@@ -3961,7 +3961,78 @@
       "yourValues": "Try your own numbers",
       "apply": "Use these",
       "hint": "2 to 10 whole numbers, each from 1 to 99.",
-      "invalid": "Enter 2 to 10 whole numbers from 1 to 99, separated by spaces or commas."
+      "invalid": "Enter 2 to 10 whole numbers from 1 to 99, separated by spaces or commas.",
+      "dfs": "DFS step by step",
+      "stack": "Search with a stack step by step",
+      "bfs": "BFS step by step",
+      "dijkstra": "Dijkstra step by step",
+      "bellman": "Bellman-Ford step by step",
+      "topo": "Topological sort step by step",
+      "kruskal": "Kruskal step by step",
+      "dsu": "DSU step by step",
+      "grid": "BFS on a grid step by step",
+      "pickStart": "Select a vertex to start from it.",
+      "startAt": "Start from vertex {vertex}",
+      "pickWall": "Select a cell to add or remove a bush.",
+      "cell": "Cell ({row}, {column}), kc: {distance}",
+      "home": "Home cell ({row}, {column}), kc: {distance}",
+      "yourData": "Try your own data",
+      "wrongData": "This data cannot be used.",
+      "format": {
+        "plain": "First line: n and m (n from 2 to 8, m from 1 to 14). Then one edge u v per line, no repeats.",
+        "weighted": "First line: n and m (n from 2 to 8, m from 1 to 14). Then one edge u v w per line, no repeats, w from 1 to 99.",
+        "signed": "First line: n and m (n from 2 to 8, m from 1 to 14). Then one edge u v w per line, no repeats, w from -99 to 99.",
+        "events": "First line: n and q (n from 2 to 8, q from 1 to 14). Then per line 1 u v (become friends) or 2 u (ask)."
+      },
+      "legend": {
+        "dfs": {
+          "compare": "Current",
+          "mark": "Visited, to return to",
+          "done": "Finished"
+        },
+        "stack": {
+          "compare": "Current",
+          "mark": "On the stack",
+          "done": "Finished"
+        },
+        "bfs": {
+          "compare": "Current",
+          "mark": "In the queue",
+          "done": "Finished"
+        },
+        "dijkstra": {
+          "compare": "Current",
+          "mark": "In the queue",
+          "done": "Settled"
+        },
+        "bellman": {
+          "compare": "Current edge",
+          "mark": "Shortened in this pass",
+          "done": "Shortest path found"
+        },
+        "topo": {
+          "compare": "Being taken out",
+          "mark": "In the queue",
+          "done": "Placed",
+          "skip": "Removed edge"
+        },
+        "kruskal": {
+          "compare": "Current",
+          "done": "Chosen",
+          "skip": "Skipped"
+        },
+        "dsu": {
+          "compare": "Current",
+          "done": "Leader"
+        },
+        "grid": {
+          "compare": "Current",
+          "mark": "In the queue",
+          "done": "Finished",
+          "path": "Path",
+          "wall": "Bush"
+        }
+      }
     }
   }
 }

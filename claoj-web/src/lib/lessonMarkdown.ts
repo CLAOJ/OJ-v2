@@ -1,9 +1,9 @@
-import { parseSortVisual, type Sort } from './sortSteps';
+import { parseVisual, type LessonVisual } from './lessonVisual';
 
 export type LessonSegment =
     | { kind: 'md'; text: string }
     | { kind: 'tabs'; cpp: string; python: string }
-    | { kind: 'visual'; sort: Sort; values: number[] };
+    | { kind: 'visual'; spec: string; visual: LessonVisual };
 
 interface Fence {
     lang: string;
@@ -81,10 +81,10 @@ export function splitLessonMarkdown(source: string): LessonSegment[] {
     for (let i = 0; i < fences.length; i++) {
         const [a, b] = [fences[i], fences[i + 1]];
         // One that does not parse stays a code block, so its author sees it.
-        const visual = a.lang === 'visual' ? parseSortVisual(code(a)) : null;
+        const visual = a.lang === 'visual' ? parseVisual(code(a)) : null;
         if (visual) {
             markdown(a.start);
-            segments.push({ kind: 'visual', ...visual });
+            segments.push({ kind: 'visual', spec: code(a), visual });
             from = a.end + 1;
         }
         if (!b) break;

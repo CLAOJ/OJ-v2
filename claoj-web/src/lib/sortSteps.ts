@@ -18,14 +18,6 @@ export function parseValues(text: string): number[] | null {
     return parts.map(Number);
 }
 
-/** Reads the inside of a ```visual block, such as `sort bubble 5 2 4 1`. */
-export function parseSortVisual(spec: string): { sort: Sort; values: number[] } | null {
-    const [, name, rest] = /^sort (\w+) (.*)$/.exec(spec.trim()) ?? [];
-    const sort = SORTS.find((s) => s === name);
-    const values = parseValues(rest ?? '');
-    return sort && values ? { sort, values } : null;
-}
-
 /** Every step of a sort, written the way the lesson's own code does it. */
 // shortcut: the steps are in Vietnamese only, like the lessons; translate them when lessons are.
 export function sortSteps(sort: Sort, values: number[]): SortStep[] {

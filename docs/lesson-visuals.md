@@ -1,0 +1,37 @@
+# Step-by-step drawings in lessons
+
+A fenced block with the language `visual` becomes a drawing that the reader can step through,
+play, and try on their own data. A block that cannot be read stays an ordinary code block, so check
+the preview after writing one. The data is written like a problem's input.
+
+| First line | Data | The reader can change |
+|---|---|---|
+| `sort <name> 5 2 4 1` | 2 to 10 numbers from 1 to 99, on the same line. Names: `bubble`, `selection`, `insertion`, `merge`, `quick` | the numbers |
+| `graph dfs`, `graph stack`, `graph bfs` | `n m`, then `m` lines `u v`, undirected | the graph, the start vertex |
+| `graph dijkstra` | `n m`, then `m` lines `u v w`, undirected, `w` from 1 to 99 | the graph, the start vertex |
+| `graph bellman` | `n m`, then `m` lines `u v w`, directed, `w` from -99 to 99 | the graph, the start vertex |
+| `graph topo` | `n m`, then `m` lines `u v`, directed | the graph |
+| `graph kruskal` | `n m`, then `m` lines `u v w`, undirected, `w` from 1 to 99 | the graph |
+| `graph dsu` | `n q`, then `q` lines `1 u v` (join) or `2 u` (size of the group) | the events |
+| `grid` | 2 to 8 rows of 2 to 8 cells: `.` free, `#` wall, `S` a start | the walls |
+
+Graphs have 2 to 8 vertices, 1 to 14 edges, and no loop or repeated edge. Edges are visited in the
+order they are written. A grid without `S` goes from the first cell to the last; with `S` it spreads
+from every one of them.
+
+````
+```visual
+graph dijkstra
+4 4
+1 2 10
+1 3 2
+3 2 3
+2 4 4
+```
+````
+
+Deploy the web code before saving a lesson that uses a new kind of drawing; until then readers see
+the raw block.
+
+Code: `claoj-web/src/lib/lessonVisual.ts` reads the block, `sortSteps.ts`, `graphSteps.ts` and
+`gridSteps.ts` work out the steps, and `components/lessons/*Visual.tsx` draw them.

@@ -1,4 +1,4 @@
-import { parseSortVisual, parseValues, sortSteps, SORTS, type SortStep } from '@/lib/sortSteps';
+import { parseValues, sortSteps, SORTS, type SortStep } from '@/lib/sortSteps';
 
 /** The values left to right; a hole or two values in one place shows as undefined. */
 const row = (step: SortStep, values: number[]) =>
@@ -48,15 +48,5 @@ describe('parseValues', () => {
 
     it.each(['', '5', '1 2 3 4 5 6 7 8 9 10 11', '0 1', '100 1', '-1 2', '1.5 2', '1 a'])('refuses %p', (text) => {
         expect(parseValues(text)).toBeNull();
-    });
-});
-
-describe('parseSortVisual', () => {
-    it('reads the algorithm and its values', () => {
-        expect(parseSortVisual('sort bubble 5 2 4 1')).toEqual({ sort: 'bubble', values: [5, 2, 4, 1] });
-    });
-
-    it.each(['', 'sort', 'sort bubble', 'sort bogo 1 2', 'tree bubble 1 2', 'sort bubble 1 2\nsort quick 1 2'])('refuses %p', (spec) => {
-        expect(parseSortVisual(spec)).toBeNull();
     });
 });

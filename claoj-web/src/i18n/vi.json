@@ -3959,9 +3959,80 @@
       "mark_quick": "Mốc",
       "done": "Đã đúng thứ tự",
       "yourValues": "Thử với dãy của bạn",
-      "apply": "Dùng dãy này",
+      "apply": "Áp dụng",
       "hint": "Từ 2 đến 10 số nguyên, mỗi số từ 1 đến 99.",
-      "invalid": "Hãy nhập từ 2 đến 10 số nguyên, mỗi số từ 1 đến 99, cách nhau bằng dấu cách hoặc dấu phẩy."
+      "invalid": "Hãy nhập từ 2 đến 10 số nguyên, mỗi số từ 1 đến 99, cách nhau bằng dấu cách hoặc dấu phẩy.",
+      "dfs": "DFS từng bước",
+      "stack": "Duyệt bằng ngăn xếp từng bước",
+      "bfs": "BFS từng bước",
+      "dijkstra": "Dijkstra từng bước",
+      "bellman": "Bellman-Ford từng bước",
+      "topo": "Topo sort từng bước",
+      "kruskal": "Kruskal từng bước",
+      "dsu": "DSU từng bước",
+      "grid": "BFS trên lưới từng bước",
+      "pickStart": "Bấm vào một đỉnh để xuất phát từ đỉnh đó.",
+      "startAt": "Xuất phát từ đỉnh {vertex}",
+      "pickWall": "Bấm vào một ô để đặt hoặc bỏ bụi cây.",
+      "cell": "Ô ({row}, {column}), kc: {distance}",
+      "home": "Ô nhà ({row}, {column}), kc: {distance}",
+      "yourData": "Thử với dữ liệu của bạn",
+      "wrongData": "Dữ liệu chưa đúng.",
+      "format": {
+        "plain": "Dòng đầu là n và m (n từ 2 đến 8, m từ 1 đến 14). Mỗi dòng sau là một cạnh u v, không lặp lại.",
+        "weighted": "Dòng đầu là n và m (n từ 2 đến 8, m từ 1 đến 14). Mỗi dòng sau là một cạnh u v w, không lặp lại, w từ 1 đến 99.",
+        "signed": "Dòng đầu là n và m (n từ 2 đến 8, m từ 1 đến 14). Mỗi dòng sau là một cạnh u v w, không lặp lại, w từ -99 đến 99.",
+        "events": "Dòng đầu là n và q (n từ 2 đến 8, q từ 1 đến 14). Mỗi dòng sau là 1 u v (kết bạn) hoặc 2 u (hỏi)."
+      },
+      "legend": {
+        "dfs": {
+          "compare": "Đang đứng",
+          "mark": "Đã thăm, chờ quay lại",
+          "done": "Đã xong"
+        },
+        "stack": {
+          "compare": "Đang xét",
+          "mark": "Trong ngăn xếp",
+          "done": "Đã xét xong"
+        },
+        "bfs": {
+          "compare": "Đang xét",
+          "mark": "Trong hàng đợi",
+          "done": "Đã xét xong"
+        },
+        "dijkstra": {
+          "compare": "Đang xét",
+          "mark": "Trong hàng đợi",
+          "done": "Đã chốt"
+        },
+        "bellman": {
+          "compare": "Cạnh đang xét",
+          "mark": "Vừa rút ngắn trong lượt này",
+          "done": "Đường ngắn nhất tìm được"
+        },
+        "topo": {
+          "compare": "Đang lấy ra",
+          "mark": "Trong hàng đợi",
+          "done": "Đã xếp",
+          "skip": "Cạnh đã xóa"
+        },
+        "kruskal": {
+          "compare": "Đang xét",
+          "done": "Được chọn",
+          "skip": "Bỏ qua"
+        },
+        "dsu": {
+          "compare": "Đang xét",
+          "done": "Trưởng nhóm"
+        },
+        "grid": {
+          "compare": "Đang xét",
+          "mark": "Trong hàng đợi",
+          "done": "Đã xét xong",
+          "path": "Đường đi",
+          "wall": "Bụi cây"
+        }
+      }
     }
   }
 }

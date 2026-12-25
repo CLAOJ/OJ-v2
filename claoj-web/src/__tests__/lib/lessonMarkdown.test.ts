@@ -70,7 +70,7 @@ describe('splitLessonMarkdown', () => {
     it('makes a visual segment between text and a pair', () => {
         expect(splitLessonMarkdown(`A\n\n${visual}\n\n${cpp}\n${py}\n\nB`)).toEqual([
             { kind: 'md', text: 'A\n' },
-            { kind: 'visual', sort: 'bubble', values: [5, 2, 4, 1] },
+            { kind: 'visual', spec: 'sort bubble 5 2 4 1', visual: { type: 'sort', sort: 'bubble', values: [5, 2, 4, 1] } },
             tabs,
             { kind: 'md', text: '\nB' },
         ]);

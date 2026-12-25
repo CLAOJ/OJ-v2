@@ -3,6 +3,8 @@
 import Markdown from '@/components/common/Markdown';
 import { splitLessonMarkdown } from '@/lib/lessonMarkdown';
 import CodeTabs from './CodeTabs';
+import GraphVisual from './GraphVisual';
+import GridVisual from './GridVisual';
 import SortVisual from './SortVisual';
 
 /** Lesson Markdown, with each adjacent C++/Python pair shown as tabs and each `visual` block as steps. */
@@ -12,8 +14,12 @@ export default function LessonContent({ content }: { content: string }) {
             {splitLessonMarkdown(content).map((segment, i) => {
                 if (segment.kind === 'md') return <Markdown key={i} content={segment.text} />;
                 if (segment.kind === 'tabs') return <CodeTabs key={i} cpp={segment.cpp} python={segment.python} />;
-                // The values are in the key so that an edited lesson starts over.
-                return <SortVisual key={`${i} ${segment.sort} ${segment.values}`} sort={segment.sort} values={segment.values} />;
+                // The data is in the key so that an edited lesson starts over.
+                const key = `${i} ${segment.spec}`;
+                const { visual } = segment;
+                if (visual.type === 'sort') return <SortVisual key={key} sort={visual.sort} values={visual.values} />;
+                if (visual.type === 'graph') return <GraphVisual key={key} algo={visual.algo} input={visual.input} />;
+                return <GridVisual key={key} rows={visual.rows} />;
             })}
         </div>
     );
