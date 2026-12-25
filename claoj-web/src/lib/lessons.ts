@@ -148,10 +148,27 @@ export interface AdminLesson extends Omit<LessonInput, 'problems'> {
     version: number;
 }
 
+export interface LessonStats {
+    /** Everyone below joined the course; the other counts are among them. */
+    enrolled: number;
+    started: number;
+    completed: number;
+    /** Lessons that can be completed, i.e. with a required problem. */
+    total: number;
+    stages: {
+        id: number;
+        title: string;
+        total: number;
+        completed: number;
+        lessons: { slug: string; title: string; number: number; required_total: number; completed: number }[];
+    }[];
+}
+
 export type LessonOrder = { id: number; lessons: number[] }[];
 
 export const adminLessonApi = {
     list: () => api.get<{ stages: AdminLessonStage[] }>('/admin/lessons'),
+    stats: () => api.get<LessonStats>('/admin/lesson-stats'),
     detail: (id: number) => api.get<AdminLesson>(`/admin/lesson/${id}`),
     create: (data: LessonInput) => api.post<{ id: number }>('/admin/lessons', data),
     update: (id: number, data: LessonInput & { version: number }) =>

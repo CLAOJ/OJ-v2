@@ -272,6 +272,86 @@ func AdminLessonList(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"stages": out})
 }
 
+// AdminLessonStats - GET /api/admin/lesson-stats
+//
+// How many people joined the course and how many of them completed each lesson
+// and stage, by the rules the reader's own page uses (lessonPath).
+func AdminLessonStats(c *gin.Context) {
+	stages, _, err := lessonPath(0)
+	var enrolled int64
+	if err == nil {
+		err = db.DB.Model(&models.LessonEnrollment{}).Count(&enrolled).Error
+	}
+	var solved []struct {
+		UserID   uint
+		LessonID uint
+		N        int
+	}
+	if err == nil {
+		err = db.DB.Table("lesson_enrollment").
+			Select("judge_submission.user_id, lesson_problem.lesson_id, COUNT(DISTINCT lesson_problem.problem_id) AS n").
+			Joins("JOIN judge_submission ON judge_submission.user_id = lesson_enrollment.profile_id").
+			Joins("JOIN lesson_problem ON lesson_problem.problem_id = judge_submission.problem_id").
+			Joins("JOIN judge_problem ON judge_problem.id = lesson_problem.problem_id").
+			Where("lesson_problem.is_required = ? AND "+fullSolveSQL+" AND "+publicProblemCondition, true).
+			Group("judge_submission.user_id, lesson_problem.lesson_id").
+			Scan(&solved).Error
+	}
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return
+	}
+	solvedBy := map[uint]map[uint]int{} // lesson -> profile -> required problems solved
+	for _, r := range solved {
+		if solvedBy[r.LessonID] == nil {
+			solvedBy[r.LessonID] = map[uint]int{}
+		}
+		solvedBy[r.LessonID][r.UserID] = r.N
+	}
+
+	// A lesson with nothing to solve cannot be completed, so it is not counted.
+	total := 0
+	lessonsDone := map[uint]int{} // profile -> lessons completed
+	out := make([]gin.H, len(stages))
+	for i, s := range stages {
+		counted := 0
+		stageDone := map[uint]int{}
+		lessons := make([]gin.H, len(s.Lessons))
+		for j, l := range s.Lessons {
+			completed := 0
+			if l.RequiredTotal > 0 {
+				counted++
+				for user, n := range solvedBy[l.id] {
+					if n == l.RequiredTotal {
+						completed++
+						stageDone[user]++
+						lessonsDone[user]++
+					}
+				}
+			}
+			lessons[j] = gin.H{"slug": l.Slug, "title": l.Title, "number": l.Number,
+				"required_total": l.RequiredTotal, "completed": completed}
+		}
+		total += counted
+		out[i] = gin.H{"id": s.ID, "title": s.Title, "total": counted,
+			"completed": countEqual(stageDone, counted), "lessons": lessons}
+	}
+	c.JSON(http.StatusOK, gin.H{
+		"enrolled": enrolled, "started": len(lessonsDone), "completed": countEqual(lessonsDone, total),
+		"total": total, "stages": out,
+	})
+}
+
+func countEqual(m map[uint]int, want int) int {
+	n := 0
+	for _, v := range m {
+		if v == want {
+			n++
+		}
+	}
+	return n
+}
+
 // AdminLessonDetail - GET /api/v2/admin/lesson/:id
 func AdminLessonDetail(c *gin.Context) {
 	id, ok := numericParam(c, "id")

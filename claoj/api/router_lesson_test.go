@@ -66,6 +66,7 @@ func TestLessonRoutes_Permissions(t *testing.T) {
 
 	editRoutes := []struct{ method, path string }{
 		{http.MethodGet, "/api/admin/lessons"},
+		{http.MethodGet, "/api/admin/lesson-stats"},
 		{http.MethodGet, "/api/admin/lesson/1"},
 		{http.MethodPost, "/api/admin/lessons"},
 		{http.MethodPatch, "/api/admin/lesson/1"},

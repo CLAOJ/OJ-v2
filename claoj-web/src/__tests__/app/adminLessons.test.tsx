@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { adminLessonApi, type AdminLesson, type AdminLessonStage } from '@/lib/lessons';
 import LessonListPage from '../../app/[locale]/admin/lessons/page';
+import LessonStatsPage from '../../app/[locale]/admin/lessons/stats/page';
 import CreateLessonPage from '../../app/[locale]/admin/lessons/create/page';
 import EditLessonPage from '../../app/[locale]/admin/lessons/[id]/edit/page';
 
@@ -37,7 +38,7 @@ jest.mock('@/lib/lessons', () => ({
     adminLessonApi: {
         list: jest.fn(), detail: jest.fn(), create: jest.fn(), update: jest.fn(), publish: jest.fn(),
         unpublish: jest.fn(), remove: jest.fn(), createStage: jest.fn(), updateStage: jest.fn(),
-        removeStage: jest.fn(), reorder: jest.fn(),
+        removeStage: jest.fn(), reorder: jest.fn(), stats: jest.fn(),
     },
 }));
 
@@ -447,5 +448,44 @@ describe('lesson form', () => {
 
         expect(await screen.findByText(/unpublish it first/i)).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+    });
+});
+
+describe('LessonStatsPage', () => {
+    const stats = {
+        enrolled: 3, started: 2, completed: 0, total: 1,
+        stages: [{
+            id: 1, title: 'Basics', total: 1, completed: 2, lessons: [
+                { slug: 'loops', title: 'Loops', number: 1, required_total: 2, completed: 2 },
+                { slug: 'intro', title: 'Intro', number: 2, required_total: 0, completed: 0 },
+            ],
+        }],
+    };
+
+    it('shows each lesson and stage as a share of the people who joined', async () => {
+        api.stats.mockResolvedValue({ data: stats });
+        show(<LessonStatsPage />);
+
+        expect(await screen.findByRole('progressbar', { name: 'Completed: Loops' })).toHaveAttribute('aria-valuenow', '66');
+        expect(screen.getByRole('progressbar', { name: 'Finished the stage: Basics' })).toHaveAttribute('aria-valuenow', '66');
+        expect(screen.getAllByText('2 of 3 people')).toHaveLength(2);
+        expect(screen.queryByRole('progressbar', { name: 'Completed: Intro' })).toBeNull();
+        expect(screen.getByText('No required exercises')).toBeInTheDocument();
+    });
+
+    it('says so when nobody has joined, without dividing by zero', async () => {
+        api.stats.mockResolvedValue({ data: { ...stats, enrolled: 0, started: 0, stages: [] } });
+        show(<LessonStatsPage />);
+
+        expect(await screen.findByText('Nobody has joined the course yet.')).toBeInTheDocument();
+        expect(screen.queryByText(/NaN/)).toBeNull();
+    });
+
+    it('offers a retry when loading fails', async () => {
+        api.stats.mockRejectedValueOnce(refusal(500, 'boom')).mockResolvedValue({ data: stats });
+        show(<LessonStatsPage />);
+
+        await userEvent.click(await screen.findByRole('button', { name: /retry|try again/i }));
+        expect(await screen.findByRole('progressbar', { name: 'Completed: Loops' })).toBeInTheDocument();
     });
 });

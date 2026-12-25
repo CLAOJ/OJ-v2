@@ -412,3 +412,62 @@ func TestAdminLessonOrder_MoveBumpsVersion(t *testing.T) {
 	require.Equal(t, http.StatusConflict, fx.save(t, editorOnly, "d", stale).Code)
 	require.Equal(t, stages[1].ID, fx.lesson(t, "d").StageID)
 }
+
+func TestAdminLessonStats(t *testing.T) {
+	fx := setupLessonDB(t)
+	type row struct {
+		Slug      string `json:"slug"`
+		Completed int    `json:"completed"`
+	}
+	var body struct {
+		Enrolled  int `json:"enrolled"`
+		Started   int `json:"started"`
+		Completed int `json:"completed"`
+		Total     int `json:"total"`
+		Stages    []struct {
+			Total     int   `json:"total"`
+			Completed int   `json:"completed"`
+			Lessons   []row `json:"lessons"`
+		} `json:"stages"`
+	}
+	stats := func() {
+		t.Helper()
+		body.Stages = nil
+		w := fx.callAs(t, editorOnly, http.MethodGet, "/admin/lesson-stats", "/admin/lesson-stats", nil, AdminLessonStats)
+		require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+	}
+
+	fx.solve(t, "p1", "p2")
+	stats()
+	require.Zero(t, body.Enrolled)
+	require.Zero(t, body.Started, "people who did not join are not counted")
+	require.Equal(t, 2, body.Total)
+
+	_, other := seedAccount(t, "other", false, false)
+	require.NoError(t, db.DB.Create(&models.LessonEnrollment{ProfileID: fx.profile.ID}).Error)
+	require.NoError(t, db.DB.Create(&models.LessonEnrollment{ProfileID: other.ID}).Error)
+	fx.solve(t, "p1", "p3") // a repeated solve and an optional problem change nothing
+	fx.submit(t, "p4", 50, false)
+	stats()
+	require.Equal(t, 2, body.Enrolled)
+	require.Equal(t, 1, body.Started)
+	require.Zero(t, body.Completed)
+	require.Equal(t, []row{{"a", 1}}, body.Stages[0].Lessons, "drafts are absent")
+	require.Equal(t, 1, body.Stages[0].Completed)
+	require.Equal(t, []row{{"b", 0}}, body.Stages[1].Lessons, "a partial score is not a solve")
+	require.Zero(t, body.Stages[1].Completed)
+	require.Zero(t, body.Stages[2].Total)
+	require.Zero(t, body.Stages[2].Completed, "nobody completes an empty stage")
+
+	fx.solve(t, "p4")
+	stats()
+	require.Equal(t, 1, body.Completed)
+
+	// Hiding a required problem lowers the bar for everyone, as on the reader's page.
+	fx.hide(t, "is_public", false, "p4")
+	stats()
+	require.Equal(t, 1, body.Total)
+	require.Equal(t, 1, body.Completed)
+	require.Zero(t, body.Stages[1].Completed)
+}

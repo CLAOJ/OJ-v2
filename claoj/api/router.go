@@ -189,6 +189,7 @@ func NewRouter() *gin.Engine {
 			editor.DELETE("/admin/language-limit/:id", auth.RequireAnyPerm("judge.edit_own_problem", "judge.edit_all_problem", "judge.edit_public_problem"), v2.AdminLanguageLimitDelete)
 			// Lesson authoring; a PATCH of a live lesson needs publish (checked in the handler).
 			editor.GET("/admin/lessons", auth.RequireAnyPerm("judge.edit_lesson", "judge.publish_lesson"), v2.AdminLessonList)
+			editor.GET("/admin/lesson-stats", auth.RequireAnyPerm("judge.edit_lesson", "judge.publish_lesson"), v2.AdminLessonStats)
 			editor.GET("/admin/lesson/:id", auth.RequireAnyPerm("judge.edit_lesson", "judge.publish_lesson"), v2.AdminLessonDetail)
 			editor.POST("/admin/lessons", auth.RequireAnyPerm("judge.edit_lesson", "judge.publish_lesson"), v2.AdminLessonCreate)
 			editor.PATCH("/admin/lesson/:id", auth.RequireAnyPerm("judge.edit_lesson", "judge.publish_lesson"), v2.AdminLessonUpdate)

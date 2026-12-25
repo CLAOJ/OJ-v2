@@ -10399,6 +10399,64 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/admin/lesson-stats:
+    get:
+      tags:
+      - Lessons
+      summary: "How many people joined the course and completed each lesson"
+      operationId: "adminLessonStats"
+      description: "v2.AdminLessonStats (api/v2/admin_lesson.go). Needs either permission. Counts only people who joined (POST /api/me/learn); `started` finished at least one lesson, `completed` finished all of them. `total` counts the published lessons with a required problem, overall and per stage: the others cannot be completed."
+      x-required-permission:
+      - judge.edit_lesson
+      - judge.publish_lesson
+      security:
+      - AccessTokenCookie: []
+      - BearerToken: []
+      parameters: []
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/json:
+              schema:
+                type: "object"
+                required: [enrolled, started, completed, total, stages]
+                properties:
+                  enrolled: {type: "integer"}
+                  started: {type: "integer"}
+                  completed: {type: "integer"}
+                  total: {type: "integer"}
+                  stages:
+                    type: "array"
+                    items:
+                      type: "object"
+                      required: [id, title, total, completed, lessons]
+                      properties:
+                        id: {type: "integer", format: "uint64"}
+                        title: {type: "string"}
+                        total: {type: "integer"}
+                        completed: {type: "integer"}
+                        lessons:
+                          type: "array"
+                          items:
+                            type: "object"
+                            required: [slug, title, number, required_total, completed]
+                            properties:
+                              slug: {type: "string"}
+                              title: {type: "string"}
+                              number: {type: "integer"}
+                              required_total: {type: "integer"}
+                              completed: {type: "integer"}
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '403':
+          $ref: "#/components/responses/Forbidden"
+        '500':
+          description: "A query failed (generic message)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /api/admin/lessons:
     get:
       tags:

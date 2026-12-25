@@ -38,7 +38,9 @@ import (
 // @Router /problems [get]
 // solvedSubmissionSQL is v1's "completed" rule (user_completed_ids): a fully
 // solved, unarchived AC by the bound profile id.
-const solvedSubmissionSQL = "user_id = ? AND result = 'AC' AND is_archived = 0 AND case_points >= case_total"
+const solvedSubmissionSQL = "user_id = ? AND " + fullSolveSQL
+
+const fullSolveSQL = "result = 'AC' AND is_archived = 0 AND case_points >= case_total"
 
 func ProblemList(c *gin.Context) {
 	page, pageSize := parsePagination(c)
