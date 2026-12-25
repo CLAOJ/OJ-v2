@@ -67,7 +67,7 @@ export default function SubmissionTimeline() {
 
     const { data, error, isFetching, refetch } = useQuery({
         queryKey: ['stats', 'timeline', range.from, range.to, group],
-        queryFn: async () => (await api.get<Timeline>('/stats/submissions/timeline', { params: { ...range, group } })).data,
+        queryFn: async () => (await api.get<Timeline>('/admin/stats/submissions', { params: { ...range, group } })).data,
         placeholderData: keepPreviousData,
         staleTime: 60_000,
     });

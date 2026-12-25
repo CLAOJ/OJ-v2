@@ -431,6 +431,7 @@ func NewRouter() *gin.Engine {
 			admin.DELETE("/admin/redirect/:id", auth.RequirePerm("redirects.change_redirect"), v2.AdminRedirectDelete)
 
 			// Apps that offer "Sign in with CLAOJ".
+			admin.GET("/admin/stats/submissions", v2.SubmissionTimeline)
 			admin.GET("/admin/oauth-apps", v2.RequireOAuthAppAdmin, v2.AdminOAuthAppList)
 			admin.POST("/admin/oauth-apps", v2.RequireOAuthAppAdmin, v2.AdminOAuthAppCreate)
 			admin.PATCH("/admin/oauth-apps/:id", v2.RequireOAuthAppAdmin, v2.AdminOAuthAppUpdate)
@@ -537,7 +538,6 @@ func NewRouter() *gin.Engine {
 		// Stats
 		apiv2.GET("/stats/languages", v2.LanguageStats)
 		apiv2.GET("/stats/submissions/daily", v2.DailySubmissionStats)
-		apiv2.GET("/stats/submissions/timeline", v2.SubmissionTimeline)
 		apiv2.GET("/stats/overall", v2.OverallStats)
 		apiv2.GET("/stats/submissions", v2.SubmissionStats)
 		apiv2.GET("/stats/problems", v2.ProblemStatsList)

@@ -59,10 +59,6 @@
       "title": "Bài nộp",
       "description": "Xem các bài nộp và lời giải gần đây từ cộng đồng CLAOJ."
     },
-    "stats": {
-      "title": "Thống kê",
-      "description": "Xem thống kê nền tảng CLAOJ bao gồm số lượng người dùng, thống kê bài nộp và hơn thế nữa."
-    },
     "organizations": {
       "title": "Tổ chức",
       "description": "Duyệt các tổ chức và trường học trên CLAOJ."
@@ -1998,6 +1994,7 @@
     "nav": {
       "lessons": "Khóa học",
       "oauthApps": "Ứng dụng đăng nhập",
+      "siteStats": "Thống kê",
       "users": "Thành viên",
       "burstFlags": "Dấu hiệu gian lận",
       "contests": "Kỳ thi",

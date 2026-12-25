@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils';
 import { canWriteLessons, hasPerm, LESSON_PERMS } from '@/lib/permissions';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import {
+    BarChart3,
     LayoutDashboard,
     Users,
     MailCheck,
@@ -98,6 +99,7 @@ const NAV_GROUPS: { key: string; items: NavItem[] }[] = [
     {
         key: 'system',
         items: [
+            { href: '/admin/stats', key: 'siteStats', icon: BarChart3, superuser: true },
             { href: '/admin/navigation-bars', key: 'navigationBars', icon: PanelTop },
             { href: '/admin/flat-pages', key: 'flatPages', icon: Files },
             { href: '/admin/redirects', key: 'redirects', icon: Shuffle },

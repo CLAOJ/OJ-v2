@@ -4,12 +4,13 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/CLAOJ/claoj/auth"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/gin-gonic/gin"
 )
 
-// statsZone is the day boundary of the public statistics: Vietnam, no DST.
+// statsZone is the day boundary of the site statistics: Vietnam, no DST.
 var statsZone = time.FixedZone("ICT", 7*3600)
 
 // maxDailyStatsDays bounds how many bars a daily chart may ask for.
@@ -31,11 +32,16 @@ func statsBucketStart(d time.Time, group string) time.Time {
 	return d
 }
 
-// SubmissionTimeline - GET /api/v2/stats/submissions/timeline?from=&to=&group=
+// SubmissionTimeline - GET /api/v2/admin/stats/submissions?from=&to=&group=
 // Graded submissions per day, week or month (Vietnam time), with the verdict
 // and language split of the same range. from defaults to the first submission,
 // to defaults to today; group defaults to what suits the length of the range.
+// Superusers only, as v1 stats.all_data.
 func SubmissionTimeline(c *gin.Context) {
+	if !auth.GetAccess(c).IsSuperuser {
+		c.JSON(http.StatusForbidden, apiUserError("only superusers can view site statistics"))
+		return
+	}
 	now := time.Now().In(statsZone)
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, statsZone)
 	from, to := today, today

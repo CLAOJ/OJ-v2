@@ -59,10 +59,6 @@
       "title": "Submissions",
       "description": "View recent code submissions and solutions from the CLAOJ community."
     },
-    "stats": {
-      "title": "Statistics",
-      "description": "View CLAOJ platform statistics including user counts, submission stats, and more."
-    },
     "organizations": {
       "title": "Organizations",
       "description": "Browse organizations and schools on CLAOJ."
@@ -1998,6 +1994,7 @@
     "nav": {
       "lessons": "Course",
       "oauthApps": "Sign-in apps",
+      "siteStats": "Statistics",
       "users": "Users",
       "burstFlags": "Burst flags",
       "contests": "Contests",
