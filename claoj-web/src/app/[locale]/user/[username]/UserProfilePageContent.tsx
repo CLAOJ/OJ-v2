@@ -1001,7 +1001,7 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
                                 <div className="bg-card border rounded-md p-4 shadow-sm prose prose-sm dark:prose-invert max-w-none min-h-[40vh]">
                                     <h3 className="text-xl font-semibold tracking-tight mb-6">{t('aboutUser', { username: user.username })}</h3>
                                     {user.about ? (
-                                        <Markdown content={user.about} safe className="prose-sm break-words leading-relaxed text-muted-foreground" />
+                                        <Markdown content={user.about} safe className="prose-sm prose-img:my-1 prose-img:inline break-words leading-relaxed text-muted-foreground" />
                                     ) : (
                                         <p className="italic text-muted-foreground/50">{t('noAboutInfo')}</p>
                                     )}

@@ -13,6 +13,7 @@ import {
 } from '@/types';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Badge } from '@/components/ui/Badge';
+import Markdown from '@/components/common/Markdown';
 import { PaginationBar, PAGE_SIZE_OPTIONS } from '@/components/ui/PaginationBar';
 import { SortableHeader } from '@/components/ui/SortableHeader';
 import { toggleSort } from '@/lib/listSort';
@@ -532,7 +533,7 @@ export default function OrganizationDetailPage({ params }: { params: Promise<{ i
 
                     {org.about && (
                         <div className="prose prose-sm dark:prose-invert max-w-none bg-muted/30 rounded-md p-4 md:p-6 border border-dashed">
-                            <p className="whitespace-pre-wrap text-muted-foreground">{org.about}</p>
+                            <Markdown content={org.about} safe className="prose-sm prose-img:my-1 prose-img:inline break-words text-muted-foreground" />
                         </div>
                     )}
 
