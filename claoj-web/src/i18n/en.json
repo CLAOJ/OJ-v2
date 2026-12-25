@@ -3980,6 +3980,7 @@
       "sos": "SOS DP step by step",
       "split": "Divide and conquer DP step by step",
       "party": "DP on a tree step by step",
+      "hanoi": "Tower of Hanoi step by step",
       "scc": "Kosaraju step by step",
       "bridge": "Articulation points and bridges step by step",
       "matching": "Kuhn step by step",
@@ -4057,6 +4058,7 @@
         "floyd": "First line: n, m, q (n from 2 to 5, m from 1 to 10, q from 1 to 4). Then m two-way roads u v w, w from 1 to 24. Then the two vertices to ask about per line.",
         "sos": "First line: k, n, q (k from 1 to 3, n from 1 to 8, q from 1 to 4). Then a line of n bitmasks and a line of q bitmasks, in decimal.",
         "split": "First line: n and k (n from 1 to 8, k from 1 to 4, k at most n). Second line: n numbers from 1 to 9.",
+        "hanoi": "The number of disks, from 1 to 5.",
         "party": "First line: n (1 to 8). Second line: n scores from 1 to 9. Then the n - 1 edges u v of the tree, one per line.",
         "scc": "First line: n and m (n from 2 to 8, m from 1 to 14). Then one directed edge u v per line, no repeats.",
         "bridge": "First line: n and m (n from 2 to 8, m from 1 to 14). Then one undirected edge u v per line. Two vertices can share at most two edges.",
@@ -4135,6 +4137,11 @@
           "compare": "Being worked out",
           "mark": "Cuts tried",
           "done": "Best cut, answer"
+        },
+        "hanoi": {
+          "compare": "Just moved",
+          "mark": "The pile the next call moves",
+          "done": "Finished"
         },
         "party": {
           "compare": "Just finished",

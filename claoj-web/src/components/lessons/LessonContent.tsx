@@ -6,6 +6,7 @@ import ArrayVisual from './ArrayVisual';
 import CodeTabs from './CodeTabs';
 import GraphVisual from './GraphVisual';
 import GridVisual from './GridVisual';
+import HanoiVisual from './HanoiVisual';
 import { LinesVisual, ThreeLinesVisual } from './LinesVisual';
 import NetVisual from './NetVisual';
 import { HullVisual, TurnVisual } from './PointsVisual';
@@ -29,6 +30,7 @@ export default function LessonContent({ content }: { content: string }) {
                 if (visual.type === 'table') return <TableVisual key={key} algo={visual.algo} text={visual.text} input={visual.input} />;
                 if (visual.type === 'net') return <NetVisual key={key} algo={visual.algo} text={visual.text} input={visual.input} />;
                 if (visual.type === 'graph') return <GraphVisual key={key} algo={visual.algo} input={visual.input} />;
+                if (visual.type === 'hanoi') return <HanoiVisual key={key} disks={visual.disks} />;
                 if (visual.type === 'turn') return <TurnVisual key={key} points={visual.points} />;
                 if (visual.type === 'hull') return <HullVisual key={key} points={visual.points} />;
                 if (visual.type === 'three') return <ThreeLinesVisual key={key} lines={visual.lines} />;

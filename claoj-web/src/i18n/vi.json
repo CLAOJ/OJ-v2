@@ -3980,6 +3980,7 @@
       "sos": "SOS DP từng bước",
       "split": "Chia để trị từng bước",
       "party": "Quy hoạch động trên cây từng bước",
+      "hanoi": "Tháp Hà Nội từng bước",
       "scc": "Kosaraju từng bước",
       "bridge": "Tìm khớp và cầu từng bước",
       "matching": "Kuhn từng bước",
@@ -4057,6 +4058,7 @@
         "floyd": "Dòng đầu là n, m, q (n từ 2 đến 5, m từ 1 đến 10, q từ 1 đến 4). Tiếp theo là m con đường hai chiều u v w, với w từ 1 đến 24. Mỗi dòng cuối là hai đỉnh cần hỏi.",
         "sos": "Dòng đầu là k, n, q (k từ 1 đến 3, n từ 1 đến 8, q từ 1 đến 4). Hai dòng sau là n bitmask và q bitmask, viết ở hệ thập phân.",
         "split": "Dòng đầu là n và k (n từ 1 đến 8, k từ 1 đến 4, k không quá n). Dòng thứ hai là n số từ 1 đến 9.",
+        "hanoi": "Số đĩa, từ 1 đến 5.",
         "party": "Dòng đầu là n (từ 1 đến 8). Dòng thứ hai là n điểm từ 1 đến 9. Mỗi dòng trong n - 1 dòng sau là một cạnh u v của cây.",
         "scc": "Dòng đầu là n và m (n từ 2 đến 8, m từ 1 đến 14). Mỗi dòng sau là một cạnh một chiều u v, không lặp lại.",
         "bridge": "Dòng đầu là n và m (n từ 2 đến 8, m từ 1 đến 14). Mỗi dòng sau là một cạnh hai chiều u v. Giữa hai đỉnh có nhiều nhất hai cạnh.",
@@ -4135,6 +4137,11 @@
           "compare": "Đang tính",
           "mark": "Chỗ cắt được thử",
           "done": "Chỗ cắt tốt nhất, đáp án"
+        },
+        "hanoi": {
+          "compare": "Vừa chuyển",
+          "mark": "Chồng đĩa giao cho lời gọi con",
+          "done": "Đã xong"
         },
         "party": {
           "compare": "Vừa tính xong",

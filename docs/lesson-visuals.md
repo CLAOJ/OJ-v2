@@ -39,6 +39,7 @@ the preview after writing one. The data is written like a problem's input.
 | `table floyd` | `n m q`, `m` lines `u v w`, undirected, then `q` lines `u v` | the data |
 | `table sos` | `k n q`, `n` bitmasks, then `q` bitmasks, in decimal | the data |
 | `table split` | `n k`, then `n` numbers from 1 to 9 | the data |
+| `hanoi 3` | the number of disks, 1 to 5, on the same line | the number of disks |
 | `points turn` | three lines `x y` for A, B and C, from 0 to 12 | drags the points |
 | `points hull` | `n` from 3 to 10, then `n` lines `x y`, from 0 to 12 | the points, by typing or dragging |
 | `lines three` | three lines `k b`, `k` falling from at most 5 to at least 0, `b` from 0 to 20 | drags the lines up and down |

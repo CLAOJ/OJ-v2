@@ -3,6 +3,7 @@ import { parseTable, TABLE_ALGOS, type TableAlgo, type TableInput } from './tabl
 import { parseTree, TREE_ALGOS, type TreeAlgo, type TreeInput } from './treeSteps';
 import { GRAPH_ALGOS, parseGraphInput, type GraphAlgo, type GraphInput } from './graphSteps';
 import { parseGrid } from './gridSteps';
+import { parseDisks } from './hanoiSteps';
 import { NET_ALGOS, parseNet, type NetAlgo, type NetInput } from './netSteps';
 import { LINE_ALGOS, parseStations, parseThree, type Line, type LineAlgo, type Station } from './lineSteps';
 import { parsePoints, parseTurn, type Point } from './pointSteps';
@@ -16,6 +17,7 @@ export type LessonVisual =
     | { type: 'table'; algo: TableAlgo; text: string; input: TableInput }
     | { type: 'net'; algo: NetAlgo; text: string; input: NetInput }
     | { type: 'grid'; rows: string[] }
+    | { type: 'hanoi'; disks: number }
     | { type: 'turn'; points: Point[] }
     | { type: 'hull'; points: Point[] }
     | { type: 'three'; lines: Line[] }
@@ -31,11 +33,12 @@ export type LessonVisual =
  *   tree and a name from TREE_ALGOS, then the input of that lesson's problem
  *   net and a name from NET_ALGOS, then the input of that lesson's problem
  *   table and a name from TABLE_ALGOS, then the input of that lesson's problem
+ *   hanoi, then the number of disks on the same line
  *   points turn, then three lines `x y`; points hull, then `n` and n lines `x y`
  *   lines three, then three lines `k b`; lines cht or lines lichao, then `n` and n lines `x t p`
  */
 export function parseVisual(spec: string): LessonVisual | null {
-    const [, type, name, rest] = /^(sort|graph|grid|points|lines|array|tree|net|table)\b[ \t]*(\w*)\s*([^]*)$/.exec(spec.trim()) ?? [];
+    const [, type, name, rest] = /^(sort|graph|grid|points|lines|array|tree|net|table|hanoi)\b[ \t]*(\w*)\s*([^]*)$/.exec(spec.trim()) ?? [];
     if (type === 'sort') {
         const sort = SORTS.find((s) => s === name);
         const values = rest.includes('\n') ? null : parseValues(rest);
@@ -78,6 +81,10 @@ export function parseVisual(spec: string): LessonVisual | null {
         const algo = TABLE_ALGOS.find((a) => a === name);
         const input = algo && parseTable(algo, rest);
         return input ? { type, algo, text: rest, input } : null;
+    }
+    if (type === 'hanoi') {
+        const disks = rest ? null : parseDisks(name);
+        return disks ? { type, disks } : null;
     }
     const rows = type === 'grid' && !name ? parseGrid(rest) : null;
     return rows ? { type: 'grid', rows } : null;
