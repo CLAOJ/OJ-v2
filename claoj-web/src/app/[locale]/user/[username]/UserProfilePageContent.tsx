@@ -9,6 +9,7 @@ import { AchievementGrid } from '@/components/achievements/AchievementGrid';
 import { FeaturedBadges } from '@/components/achievements/FeaturedBadges';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { Badge } from '@/components/ui/Badge';
+import Markdown from '@/components/common/Markdown';
 import { PaginationBar } from '@/components/ui/PaginationBar';
 import SolvedBreakdown, { TopicStrengths } from '@/components/profile/SolvedBreakdown';
 import { buildHeatmapWeeks } from '@/lib/heatmap';
@@ -1000,7 +1001,7 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
                                 <div className="bg-card border rounded-md p-4 shadow-sm prose prose-sm dark:prose-invert max-w-none min-h-[40vh]">
                                     <h3 className="text-xl font-semibold tracking-tight mb-6">{t('aboutUser', { username: user.username })}</h3>
                                     {user.about ? (
-                                        <p className="whitespace-pre-wrap leading-relaxed text-muted-foreground">{user.about}</p>
+                                        <Markdown content={user.about} safe className="prose-sm break-words leading-relaxed text-muted-foreground" />
                                     ) : (
                                         <p className="italic text-muted-foreground/50">{t('noAboutInfo')}</p>
                                     )}
