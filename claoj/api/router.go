@@ -78,6 +78,8 @@ func NewRouter() *gin.Engine {
 	// the public nginx/ingress only forwards /api/ to the backend.
 	r.POST("/internal/judge/event", bridge.EventHandler)
 	r.GET("/internal/judge/queues", bridge.QueuesHandler)
+	r.POST("/internal/judge/register", bridge.RegisterHandler)
+	r.GET("/internal/judge/problem/:code", bridge.ProblemHandler)
 
 	apiv2 := r.Group("/api")
 	{

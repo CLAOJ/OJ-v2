@@ -218,6 +218,11 @@ the backend needs no judge-specific listener:
 - Each judge needs a row in `judge_judge` with a matching `name` + `auth_key`
   (managed in Django admin); the agent sends them as Basic auth and the
   backend rejects unknown/blocked judges with `401`.
+- With `JUDGE_ENROLL_KEY` (32+ characters, the same on the backend and the
+  agents) a judge creates that row itself. Such a judge can also run on another
+  server without the test data, which it downloads from
+  `GET /internal/judge/problem/:code`: see
+  [remote-judges.md](https://github.com/CLAOJ/claoj-judge/blob/main/docs/remote-judges.md).
 - The judge host needs outbound access to Redis (`REDIS_ADDR`, on the **same
   `REDIS_DB`** as the backend) and to the backend (`BACKEND_URL`). The
   `/internal/judge/event` endpoint must never be exposed on the public nginx

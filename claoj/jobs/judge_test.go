@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -282,4 +283,14 @@ func TestSignJudgeTask_OneSigPerJudgeRow(t *testing.T) {
 		want = append(want, hex.EncodeToString(m.Sum(nil)))
 	}
 	assert.ElementsMatch(t, want, env.Sigs)
+
+	// With an enroll key there is one more, for judges that register later.
+	config.C.App.JudgeEnrollKey = strings.Repeat("k", 32)
+	t.Cleanup(func() { config.C.App.JudgeEnrollKey = "" })
+	out, err = signJudgeTask([]byte(`{"name":"submission-request"}`))
+	require.NoError(t, err)
+	require.NoError(t, json.Unmarshal(out, &env))
+	m := hmac.New(sha256.New, []byte(config.C.App.JudgeEnrollKey))
+	m.Write(env.Packet)
+	assert.ElementsMatch(t, append(want, hex.EncodeToString(m.Sum(nil))), env.Sigs)
 }

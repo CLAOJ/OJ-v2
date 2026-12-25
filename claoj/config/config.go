@@ -73,6 +73,7 @@ type AppConfig struct {
 	AltSiteURLs          string `mapstructure:"alt_site_urls"` // comma-separated fallback origins (e.g. https://claoj.dev) also accepted by CORS and websockets
 	DefaultLanguage     string `mapstructure:"default_language"`
 	ProblemDataRoot      string `mapstructure:"problem_data_root"` // read-only mount of the judges' problem data (<code>/init.yml + archive); feeds the submission test-case view
+	JudgeEnrollKey       string `mapstructure:"judge_enroll_key"`  // lets judges register themselves (jobs.EnrolledJudgeKey); empty turns that off
 }
 
 type EmailConfig struct {
@@ -251,6 +252,7 @@ func Load() {
 	v.BindEnv("app.alt_site_urls", "ALT_SITE_URLS", "CLAOJ_ALT_SITE_URLS")
 	v.BindEnv("app.default_language", "DEFAULT_LANG", "DEFAULT_LANGUAGE", "CLAOJ_DEFAULT_LANGUAGE")
 	v.BindEnv("app.problem_data_root", "PROBLEM_DATA_ROOT", "CLAOJ_APP_PROBLEM_DATA_ROOT")
+	v.BindEnv("app.judge_enroll_key", "JUDGE_ENROLL_KEY", "CLAOJ_APP_JUDGE_ENROLL_KEY")
 	for _, k := range []string{"account_id", "access_key_id", "secret_access_key", "bucket", "public_url", "pdf_bucket"} {
 		v.BindEnv("r2."+k, "R2_"+strings.ToUpper(k))
 	}

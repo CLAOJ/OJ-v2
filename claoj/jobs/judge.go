@@ -47,7 +47,8 @@ func judgeTaskID(subID uint) string { return fmt.Sprintf("sub-%d", subID) }
 
 // signJudgeTask wraps a submission-request packet in the envelope judge agents
 // accept: {"packet": <raw>, "sigs": [hex(HMAC-SHA256(auth_key, raw)), ...]},
-// one signature per enabled judge_judge row. An agent grades only if one
+// one signature per enabled judge_judge row, plus one with the enroll key so
+// that a judge that registers later can still grade a queued task. An agent grades only if one
 // signature matches its own key, so anyone else who can write the queue can't
 // forge a grading job. Every judge signs (not just the queue's), so a task
 // survives a change of a contest's judges. No enabled judge: no signature,
@@ -58,6 +59,9 @@ func signJudgeTask(raw []byte) ([]byte, error) {
 		Where("auth_key <> '' AND is_blocked = ? AND is_disabled = ?", false, false).
 		Pluck("auth_key", &keys).Error; err != nil {
 		return nil, err
+	}
+	if k := judgeEnrollKey(); k != "" {
+		keys = append(keys, k)
 	}
 	sigs := []string{}
 	for _, k := range keys {
@@ -72,6 +76,28 @@ func signJudgeTask(raw []byte) ([]byte, error) {
 		Packet json.RawMessage `json:"packet"`
 		Sigs   []string        `json:"sigs"`
 	}{raw, sigs})
+}
+
+// judgeEnrollKey is JUDGE_ENROLL_KEY, or "" when it is unset or too short to
+// be a secret.
+func judgeEnrollKey() string {
+	if k := config.C.App.JudgeEnrollKey; len(k) >= 32 {
+		return k
+	}
+	return ""
+}
+
+// EnrolledJudgeKey is the auth key of a self-registering judge: agents compute
+// the same from the enroll key and their name, so no key is ever sent back to
+// one. ok is false when enrolling is off.
+func EnrolledJudgeKey(name string) (key string, ok bool) {
+	k := judgeEnrollKey()
+	if k == "" {
+		return "", false
+	}
+	m := hmac.New(sha256.New, []byte(k))
+	m.Write([]byte(name))
+	return hex.EncodeToString(m.Sum(nil)), true
 }
 
 // BuildSubmissionRequest builds the DMOJ "submission-request" packet a judge
