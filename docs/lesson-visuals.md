@@ -30,13 +30,22 @@ the preview after writing one. The data is written like a problem's input.
 | `net flow` | `n m k`, `n` and then `m` capacities from 0 to 9, then `k` lines: student `i`, shift `j` | the data |
 | `net euler` | `n`, then `n` dominoes `a b` | the data |
 | `net twosat` | `n m`, then `m` lines `sang a b`, `khac a b` or `cung a b` | the data |
+| `tree party` | `n`, `n` scores from 1 to 9, then `n - 1` edges `u v`; vertex 1 is the root | the data |
+| `table coins` | `n k`, then `k` notes | the data |
+| `table mango`, `table streak` | `n`, then `n` numbers; `streak` also takes negative ones | the data |
+| `table paths` | `n m`, then `n` rows of `.` and `#` | the data |
+| `table knapsack` | `n w`, then `n` lines: weight, value | the data |
+| `table assign` | `n`, then an `n` by `n` table | the data |
+| `table floyd` | `n m q`, `m` lines `u v w`, undirected, then `q` lines `u v` | the data |
+| `table sos` | `k n q`, `n` bitmasks, then `q` bitmasks, in decimal | the data |
+| `table split` | `n k`, then `n` numbers from 1 to 9 | the data |
 | `points turn` | three lines `x y` for A, B and C, from 0 to 12 | drags the points |
 | `points hull` | `n` from 3 to 10, then `n` lines `x y`, from 0 to 12 | the points, by typing or dragging |
 | `lines three` | three lines `k b`, `k` falling from at most 5 to at least 0, `b` from 0 to 20 | drags the lines up and down |
 | `lines cht`, `lines lichao` | `n` from 2 to 6, then `n` stations `x t p`: `x` rising from 0 to 20, `t` from 0 to 99, `p` from 1 to 20 and falling for `cht` | the stations |
 | `grid` | 2 to 8 rows of 2 to 8 cells: `.` free, `#` wall, `S` a start | the walls |
 
-Arrays have at most 10 numbers, 8 for `prefix` and `diff`; the exact limits are in `parseArray`. The limits for trees are in `parseTree`, those for `net` in `parseNet`.
+Arrays have at most 10 numbers, 8 for `prefix` and `diff`; the exact limits are in `parseArray`. The limits for trees are in `parseTree`, those for `net` in `parseNet`, those for `table` in `parseTable`.
 
 Graphs have 2 to 8 vertices, 1 to 14 edges, and no loop or repeated edge. Edges are visited in the
 order they are written. A grid without `S` goes from the first cell to the last; with `S` it spreads

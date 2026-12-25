@@ -3970,6 +3970,16 @@
     "unenroll": "Leave the course",
     "enrollError": "That did not work. Please try again.",
     "visual": {
+      "coins": "Fewest notes step by step",
+      "mango": "Picking mangoes step by step",
+      "streak": "Best segment step by step",
+      "paths": "Counting grid paths step by step",
+      "knapsack": "Knapsack step by step",
+      "assign": "Bitmask DP step by step",
+      "floyd": "Floyd step by step",
+      "sos": "SOS DP step by step",
+      "split": "Divide and conquer DP step by step",
+      "party": "DP on a tree step by step",
       "scc": "Kosaraju step by step",
       "bridge": "Articulation points and bridges step by step",
       "matching": "Kuhn step by step",
@@ -4038,6 +4048,16 @@
       "yourData": "Try your own data",
       "wrongData": "This data cannot be used.",
       "format": {
+        "coins": "First line: n and k (n from 1 to 12, k from 1 to 4). Second line: k notes from 1 to 99.",
+        "mango": "First line: n (1 to 10). Second line: n numbers from 1 to 19.",
+        "streak": "First line: n (1 to 10). Second line: n numbers from -9 to 9.",
+        "paths": "First line: n and m, from 1 to 6. Then one row of m characters per line: . is open, # is closed.",
+        "knapsack": "First line: n and w (n from 1 to 4, w from 1 to 10). Then the weight (1 to 99) and value (1 to 24) of one item per line.",
+        "assign": "First line: n (2 to 4). Then n numbers from 1 to 24 per line.",
+        "floyd": "First line: n, m, q (n from 2 to 5, m from 1 to 10, q from 1 to 4). Then m two-way roads u v w, w from 1 to 24. Then the two vertices to ask about per line.",
+        "sos": "First line: k, n, q (k from 1 to 3, n from 1 to 8, q from 1 to 4). Then a line of n bitmasks and a line of q bitmasks, in decimal.",
+        "split": "First line: n and k (n from 1 to 8, k from 1 to 4, k at most n). Second line: n numbers from 1 to 9.",
+        "party": "First line: n (1 to 8). Second line: n scores from 1 to 9. Then the n - 1 edges u v of the tree, one per line.",
         "scc": "First line: n and m (n from 2 to 8, m from 1 to 14). Then one directed edge u v per line, no repeats.",
         "bridge": "First line: n and m (n from 2 to 8, m from 1 to 14). Then one undirected edge u v per line. Two vertices can share at most two edges.",
         "matching": "First line: the number of people n, of machines m and of suitable pairs k (n and m from 1 to 5, k from 1 to 12). Then person u and machine v per line, no repeats.",
@@ -4070,6 +4090,57 @@
         "events": "First line: n and q (n from 2 to 8, q from 1 to 14). Then per line 1 u v (become friends) or 2 u (ask)."
       },
       "legend": {
+        "coins": {
+          "compare": "Being worked out",
+          "mark": "Considered",
+          "done": "Chosen"
+        },
+        "mango": {
+          "compare": "Being worked out",
+          "mark": "Considered",
+          "done": "Chosen"
+        },
+        "streak": {
+          "compare": "Current day",
+          "mark": "Segment being continued",
+          "done": "Best segment"
+        },
+        "paths": {
+          "compare": "Being worked out",
+          "mark": "Cells above and to the left",
+          "done": "Answer",
+          "skip": "Closed"
+        },
+        "knapsack": {
+          "compare": "Being worked out",
+          "mark": "Considered",
+          "done": "Chosen"
+        },
+        "assign": {
+          "compare": "Current",
+          "mark": "Set that gets the result",
+          "done": "Answer"
+        },
+        "floyd": {
+          "compare": "Current",
+          "mark": "The two parts through k",
+          "done": "Just changed, or asked"
+        },
+        "sos": {
+          "compare": "Being worked out",
+          "mark": "Used, or kept",
+          "done": "Answer"
+        },
+        "split": {
+          "compare": "Being worked out",
+          "mark": "Cuts tried",
+          "done": "Best cut, answer"
+        },
+        "party": {
+          "compare": "Just finished",
+          "mark": "Boss who gets it",
+          "done": "Invited"
+        },
         "scc": {
           "compare": "Current",
           "mark": "Visited, not finished",

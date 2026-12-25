@@ -1,0 +1,152 @@
+import { parseTable, TABLE_ALGOS, tableSteps, type TableAlgo, type TableStep } from '@/lib/tableSteps';
+
+let seed = 17;
+const random = (n: number) => {
+    seed = (seed * 48271) % 2147483647;
+    return seed % n;
+};
+const between = (low: number, high: number) => low + random(high - low + 1);
+const list = <T,>(count: number, make: (i: number) => T) => Array.from({ length: count }, (_, i) => make(i));
+const times = (count: number, check: () => void) => { for (let i = 0; i < count; i++) check(); };
+const lines = (...rows: (number | string)[][]) => rows.map((r) => r.join(' ')).join('\n');
+
+function run(algo: TableAlgo, text: string): TableStep[] {
+    const input = parseTable(algo, text);
+    if (!input) throw new Error(`refused ${algo}: ${text}`);
+    const steps = tableSteps(algo, input);
+    const shape = (s: TableStep) => JSON.stringify(s.tables.map((t) => [t.head, t.rows.map((r) => [r.name, r.cells.length])]));
+    for (const s of steps) {
+        if (/undefined|NaN|Infinity/.test(JSON.stringify(s))) throw new Error(`bad value: ${algo} ${text}: ${s.text}`);
+        // A table that changes size would make the page jump.
+        if (shape(s) !== shape(steps[0])) throw new Error(`table changes size: ${algo} ${text}`);
+    }
+    return steps;
+}
+/** The values of a row of the last table; -1 for "no way". */
+const row = (steps: TableStep[], name: string, table = 0) => steps.at(-1)!.tables[table].rows.find((r) => r.name === name)!.cells.map((c) => (c?.text === '∞' ? -1 : Number(c?.text)));
+const printed = (steps: TableStep[]) => (/In ra: (.*)/.exec(steps.at(-1)!.list)?.[1] ?? '').split(', ').map(Number);
+const least = (all: number[]) => Math.min(...all);
+
+describe('tableSteps against the slow way', () => {
+    it('coins', () => times(300, () => {
+        const [n, k] = [between(1, 12), between(1, 4)];
+        const coins = list(k, () => between(1, 14));
+        const pay = (left: number): number => (left ? least(coins.filter((x) => x <= left).map((x) => 1 + pay(left - x))) : 0);
+        const steps = run('coins', lines([n, k], coins));
+        expect(row(steps, 'f')).toEqual(list(n + 1, (i) => (pay(i) === Infinity ? -1 : pay(i))));
+        expect(steps.at(-1)!.text).toContain(`in ra ${row(steps, 'f')[n]}.`);
+    }));
+
+    it('mango', () => times(300, () => {
+        const a = list(between(1, 10), () => between(1, 19));
+        const pick = (i: number): number => (i >= a.length ? 0 : Math.max(pick(i + 1), a[i] + pick(i + 2)));
+        const steps = run('mango', lines([a.length], a));
+        expect(row(steps, 'f').at(-1)).toBe(pick(0));
+        const trees = /được hái: (.*)\./.exec(steps.at(-1)!.text)![1].split(', ').map(Number);
+        expect(trees.reduce((sum, i) => sum + a[i - 1], 0)).toBe(pick(0));
+        trees.forEach((x, i) => { if (i) expect(x - trees[i - 1]).toBeGreaterThan(1); });
+    }));
+
+    it('streak', () => times(300, () => {
+        const a = list(between(1, 10), () => between(-9, 9));
+        const sum = (l: number, r: number) => a.slice(l, r + 1).reduce((x, y) => x + y, 0);
+        const best = Math.max(...a.flatMap((_, l) => list(a.length - l, (d) => sum(l, l + d))));
+        const [, total, l, r] = /là (-?\d+), của đoạn từ ngày (\d+) đến ngày (\d+)/.exec(run('streak', lines([a.length], a)).at(-1)!.text)!.map(Number);
+        expect([total, sum(l - 1, r - 1)]).toEqual([best, best]);
+    }));
+
+    it('paths', () => times(300, () => {
+        const [n, m] = [between(1, 6), between(1, 6)];
+        const grid = list(n, () => list(m, () => (random(5) ? '.' : '#')).join(''));
+        const go = (i: number, j: number): number => (i >= n || j >= m || grid[i][j] === '#' ? 0 : i === n - 1 && j === m - 1 ? 1 : go(i + 1, j) + go(i, j + 1));
+        expect(row(run('paths', [`${n} ${m}`, ...grid].join('\n')), String(n)).at(-1)).toBe(go(0, 0));
+    }));
+
+    it('knapsack', () => times(300, () => {
+        const [n, w] = [between(1, 4), between(1, 10)];
+        const items = list(n, () => [between(1, 12), between(1, 24)]);
+        const total = (chosen: number[][], i: number) => chosen.reduce((x, y) => x + y[i], 0);
+        const best = Math.max(...list(2 ** n, (mask) => items.filter((_, i) => (mask >> i) & 1)).filter((c) => total(c, 0) <= w).map((c) => total(c, 1)));
+        const steps = run('knapsack', lines([n, w], ...items));
+        expect(row(steps, `Món ${n}`).at(-1)).toBe(best);
+        const taken = (/đã lấy món (.*)\./.exec(steps.at(-1)!.text)?.[1].split(', ') ?? []).map((i) => items[Number(i) - 1]);
+        expect(total(taken, 1)).toBe(best);
+        expect(total(taken, 0)).toBeLessThanOrEqual(w);
+    }));
+
+    it('assign', () => times(200, () => {
+        const n = between(2, 4);
+        const a = list(n, () => list(n, () => between(1, 24)));
+        const give = (i: number, used: number[]): number => (i === n ? 0 : least(list(n, (j) => j).filter((j) => !used.includes(j)).map((j) => a[i][j] + give(i + 1, [...used, j]))));
+        expect(row(run('assign', lines([n], ...a)), `${n} bạn`, 1)).toEqual([give(0, [])]);
+    }));
+
+    it('floyd', () => times(300, () => {
+        const [n, m, q] = [between(2, 5), between(1, 10), between(1, 4)];
+        const roads = list(m, () => {
+            const u = between(1, n);
+            return [u, ((u - 1 + between(1, n - 1)) % n) + 1, between(1, 24)];
+        });
+        const asks = list(q, () => [between(1, n), between(1, n)]);
+        const walk = (u: number, v: number, seen: number[]): number => (u === v ? 0 : least(roads.flatMap(([a, b, w]) => [[a, b, w], [b, a, w]]).filter(([a, b]) => a === u && !seen.includes(b)).map(([, b, w]) => w + walk(b, v, [...seen, b]))));
+        const far = (u: number, v: number) => (walk(u, v, [u]) === Infinity ? -1 : walk(u, v, [u]));
+        const steps = run('floyd', lines([n, m, q], ...roads, ...asks));
+        expect(printed(steps)).toEqual(asks.map(([u, v]) => far(u, v)));
+        for (let u = 1; u <= n; u++) expect(row(steps, String(u))).toEqual(list(n, (v) => far(u, v + 1)));
+    }));
+
+    it('sos', () => times(300, () => {
+        const [k, n, q] = [between(1, 3), between(1, 8), between(1, 4)];
+        const people = list(n, () => random(2 ** k));
+        const clubs = list(q, () => random(2 ** k));
+        const steps = run('sos', lines([k, n, q], people, clubs));
+        const fit = (y: number) => people.filter((x) => (x & y) === y).length;
+        expect(printed(steps)).toEqual(clubs.map(fit));
+        expect(row(steps, `Bit ${k - 1}`)).toEqual(list(2 ** k, fit));
+    }));
+
+    it('split', () => times(300, () => {
+        const n = between(1, 8);
+        const k = between(1, Math.min(4, n));
+        const a = list(n, () => between(1, 9));
+        const read = (from: number, days: number): number => {
+            if (!days) return from === n ? 0 : Infinity;
+            return least(list(n - from, (d) => a.slice(from, from + d + 1).reduce((x, y) => x + y, 0) ** 2 + read(from + d + 1, days - 1)));
+        };
+        const steps = run('split', lines([n, k], a));
+        expect(row(steps, `t = ${k}`).at(-1)).toBe(read(0, k));
+        const days = [...steps.at(-1)!.text.matchAll(/\((.*?)\)/g)].map((d) => d[1].split(', ').map(Number));
+        expect(days.flat()).toEqual(a);
+        expect(days).toHaveLength(k);
+        expect(days.reduce((sum, d) => sum + d.reduce((x, y) => x + y, 0) ** 2, 0)).toBe(read(0, k));
+    }));
+});
+
+it('gives the answers of the samples in the lessons', () => {
+    expect(row(run('coins', '6 3\n1 3 4'), 'f')).toEqual([0, 1, 2, 1, 1, 2, 2]);
+    expect(row(run('mango', '5\n4 9 6 1 7'), 'f').at(-1)).toBe(17);
+    expect(run('streak', '7\n2 -5 3 4 -1 6 -8').at(-1)!.list).toBe('kq = 12');
+    expect(row(run('paths', '3 4\n....\n.#..\n....'), '3')).toEqual([1, 1, 2, 4]);
+    expect(row(run('knapsack', '3 10\n6 13\n5 10\n5 10'), 'Món 3').at(-1)).toBe(20);
+    expect(row(run('assign', '3\n4 2 8\n4 3 7\n3 1 6'), '3 bạn', 1)).toEqual([12]);
+    expect(printed(run('floyd', '5 4 3\n1 2 4\n2 3 1\n1 3 7\n4 5 2\n1 3\n5 4\n1 5'))).toEqual([5, 2, -1]);
+    expect(printed(run('sos', '3 4 3\n5 7 2 1\n1 4 0'))).toEqual([3, 2, 4]);
+    expect(row(run('split', '5 3\n4 2 6 3 5'), 't = 3').at(-1)).toBe(136);
+});
+
+it.each<[TableAlgo, string]>([
+    ['coins', '13 1\n1'], ['coins', '6 2\n1'], ['coins', '6 1\n0'], ['coins', '6 1\n1 1'], ['coins', '0 1\n1'], ['coins', '6 999\n1'],
+    ['mango', '11\n1'], ['mango', '2\n1 20'], ['mango', '3\n1 2'], ['streak', '1\n10'], ['streak', '1\n-10'],
+    ['paths', '2 2\n..\n.'], ['paths', '7 1\n.\n.\n.\n.\n.\n.\n.'], ['paths', '1 1\nS'], ['paths', '1 2\n..\n..'], ['paths', '2 2'],
+    ['knapsack', '5 5\n1 1'], ['knapsack', '1 11\n1 1'], ['knapsack', '2 5\n1 1'], ['knapsack', '1 5\n0 1'], ['knapsack', '1 5\n1 25'],
+    ['assign', '1\n1'], ['assign', '2\n1 2 3'], ['assign', '5\n1'], ['assign', '2\n1 2 3 0'],
+    ['floyd', '3 1 1\n1 1 5\n1 2'], ['floyd', '3 1 1\n1 4 5\n1 2'], ['floyd', '3 1 1\n1 2 5'], ['floyd', '6 1 1\n1 2 5\n1 2'], ['floyd', '3 1 1\n1 2 25\n1 2'],
+    ['sos', '4 1 1\n1\n1'], ['sos', '2 1 1\n4\n1'], ['sos', '2 1 1\n1\n4'], ['sos', '2 1 1\n1'],
+    ['split', '3 4\n1 2 3'], ['split', '9 1\n1'], ['split', '3 0\n1 2 3'], ['split', '3 2\n1 2 10'], ['split', '3 x\n1 2 3'],
+])('parseTable refuses %s %j', (algo, text) => {
+    expect(parseTable(algo, text)).toBeNull();
+});
+
+it('refuses an empty text for every algorithm', () => {
+    for (const algo of TABLE_ALGOS) expect(parseTable(algo, '')).toBeNull();
+});

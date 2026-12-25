@@ -10,6 +10,7 @@ import { LinesVisual, ThreeLinesVisual } from './LinesVisual';
 import NetVisual from './NetVisual';
 import { HullVisual, TurnVisual } from './PointsVisual';
 import SortVisual from './SortVisual';
+import TableVisual from './TableVisual';
 import TreeVisual from './TreeVisual';
 
 /** Lesson Markdown, with each adjacent C++/Python pair shown as tabs and each `visual` block as steps. */
@@ -25,6 +26,7 @@ export default function LessonContent({ content }: { content: string }) {
                 if (visual.type === 'sort') return <SortVisual key={key} sort={visual.sort} values={visual.values} />;
                 if (visual.type === 'array') return <ArrayVisual key={key} algo={visual.algo} text={visual.text} input={visual.input} />;
                 if (visual.type === 'tree') return <TreeVisual key={key} algo={visual.algo} text={visual.text} input={visual.input} />;
+                if (visual.type === 'table') return <TableVisual key={key} algo={visual.algo} text={visual.text} input={visual.input} />;
                 if (visual.type === 'net') return <NetVisual key={key} algo={visual.algo} text={visual.text} input={visual.input} />;
                 if (visual.type === 'graph') return <GraphVisual key={key} algo={visual.algo} input={visual.input} />;
                 if (visual.type === 'turn') return <TurnVisual key={key} points={visual.points} />;

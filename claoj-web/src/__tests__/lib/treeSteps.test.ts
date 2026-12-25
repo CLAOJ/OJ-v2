@@ -147,6 +147,18 @@ it('gives the answers printed in the lessons', () => {
     expect(printed(run('treap', '8\n1 0 7\n1 1 5\n1 1 9\n4 2\n3 1 3\n4 1\n2 2\n4 2'))).toEqual([9, 5, 7]);
 });
 
+it('party invites the happiest guests, and nobody with their boss', () => times(300, () => {
+    const n = between(1, 8);
+    const joy = list(n, () => between(1, 9));
+    const edges = list(n - 1, (i) => (random(2) ? [between(1, i + 1), i + 2] : [i + 2, between(1, i + 1)]));
+    const fits = (all: number[]) => edges.every((e) => !e.every((v) => all.includes(v)));
+    const total = (all: number[]) => all.reduce((sum, v) => sum + joy[v - 1], 0);
+    const best = Math.max(...list(2 ** n, (mask) => list(n, (i) => i + 1).filter((v) => (mask >> (v - 1)) & 1)).filter(fits).map(total));
+    const [, said, guests] = / = (\d+)\. Mời (.*)\./.exec(run('party', lines([n], joy, ...edges)).at(-1)!.text)!;
+    const all = guests.split(', ').map(Number);
+    expect([Number(said), total(all), fits(all)]).toEqual([best, best, true]);
+}));
+
 it('draws the widest and deepest trees', () => {
     run('lca', lines([12, 1], ...list(11, (i) => [1, i + 2]), [2, 12]));
     run('lca', lines([12, 1], ...list(11, (i) => [i + 1, i + 2]), [1, 12]));
@@ -160,6 +172,7 @@ it.each<[TreeAlgo, string]>([
     ['segment', '3 1\n1 2\n2 1 1'], ['segment', '3 1\n1 2 100\n2 1 1'], ['segment', '3 1\n1 2 3\n2 0 1'],
     ['lca', '3 1\n1 2\n2 1\n1 3'], ['lca', '3 1\n1 2\n3 3\n1 3'], ['lca', '3 1\n1 2\n1 3\n1 4'], ['lca', '13 1\n1 2'], ['lca', '3 1\n1 2\n1 3'],
     ['trie', '2\nan'], ['trie', '2\nan\nan'], ['trie', '1\nAn'], ['trie', '1\nabcdefg'], ['trie', 'an'], ['trie', '0'],
+    ['party', '2\n1 2'], ['party', '2\n1 0\n1 2'], ['party', '3\n1 2 3\n1 2\n2 1'], ['party', '9\n1'],
     ['treap', '1\n4 1'], ['treap', '1\n1 1 5'], ['treap', '2\n1 0 5\n2 2'], ['treap', '3\n1 0 5\n1 0 6\n3 2 1'], ['treap', '1\n5 1'], ['treap', '8\n1 0 1\n1 0 1\n1 0 1\n1 0 1\n1 0 1\n1 0 1\n1 0 1\n1 0 1'],
 ])('parseTree refuses %s %j', (algo, text) => {
     expect(parseTree(algo, text)).toBeNull();

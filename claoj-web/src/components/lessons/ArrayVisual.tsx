@@ -6,7 +6,7 @@ import { arraySteps, parseArray, type ArrayAlgo, type ArrayCell, type ArrayInput
 import { cn } from '@/lib/utils';
 import { OwnDataForm, StepPlayer, usePlayer } from './StepPlayer';
 
-const COLORS: Record<ArrayState, string> = {
+export const COLORS: Record<ArrayState, string> = {
     idle: 'border-muted-foreground/60 bg-background',
     compare: 'border-destructive bg-destructive/25',
     mark: 'border-warning bg-warning/35',
@@ -32,7 +32,7 @@ const LEGEND: Record<ArrayAlgo, ArrayState[]> = {
 /** Tallest bar, in px. */
 const BAR = 88;
 
-function Cell({ cell, bar }: { cell: ArrayCell; bar?: number }) {
+export function Cell({ cell, bar }: { cell: ArrayCell; bar?: number }) {
     if (bar === undefined) {
         return (
             <div className={cn('flex h-9 min-w-0 flex-col items-center justify-center rounded border-2 text-xs font-semibold leading-none tabular-nums transition-colors motion-reduce:transition-none sm:h-10 sm:text-sm', COLORS[cell.state])}>

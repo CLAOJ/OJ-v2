@@ -26,7 +26,7 @@ it('runs on the reader\'s own data, and keeps the drawing when it is wrong', () 
 });
 
 it('has a title, a format and every legend in both languages', () => {
-    const samples: Record<TreeAlgo, string> = { heap: '3 0', fenwick: '2 1\n1 1 5', segment: '2 1\n1 2\n2 1 2', lca: '2 1\n1 2\n1 2', trie: '1\nan', treap: '1\n1 0 5' };
+    const samples: Record<TreeAlgo, string> = { heap: '3 0', fenwick: '2 1\n1 1 5', segment: '2 1\n1 2\n2 1 2', lca: '2 1\n1 2\n1 2', trie: '1\nan', treap: '1\n1 0 5', party: '1\n5' };
     for (const { Learn: { visual } } of [en, vi]) {
         for (const algo of TREE_ALGOS) {
             expect(visual[algo]).toBeTruthy();
