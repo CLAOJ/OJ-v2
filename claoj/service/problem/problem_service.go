@@ -2,14 +2,19 @@
 package problem
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"log"
+	"os"
+	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
 
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
+	"github.com/CLAOJ/claoj/problemdata"
 	"github.com/CLAOJ/claoj/sanitization"
 	"github.com/CLAOJ/claoj/service/relations"
 	"github.com/CLAOJ/claoj/storage"
@@ -95,6 +100,7 @@ type CreateProblemRequest struct {
 // the Add*/Remove* slices are the legacy incremental form.
 type UpdateProblemRequest struct {
 	ProblemCode       string
+	Code              *string // new code
 	Name              *string
 	Description       *string
 	Points            *float64
@@ -430,6 +436,14 @@ func (s *ProblemService) UpdateProblem(req UpdateProblemRequest) (*ProblemProfil
 	}
 
 	updates := make(map[string]interface{})
+	oldCode := problem.Code
+	renaming := req.Code != nil && *req.Code != oldCode
+	if renaming {
+		if err := checkNewCode(problem.ID, *req.Code); err != nil {
+			return nil, err
+		}
+		updates["code"] = *req.Code
+	}
 	if req.Name != nil {
 		updates["name"] = sanitization.SanitizeTitle(*req.Name)
 	}
@@ -534,9 +548,29 @@ func (s *ProblemService) UpdateProblem(req UpdateProblemRequest) (*ProblemProfil
 		}
 	}
 
+	// The bucket names a v2 statement by code: copy it now, drop the old one at
+	// the end.
+	var oldPDF, newPDF string
+	pdfURL := problem.PdfURL
+	if req.PdfURL != nil {
+		pdfURL = *req.PdfURL
+	}
+	if renaming && pdfURL != "" && !strings.HasPrefix(pdfURL, "/") {
+		oldPDF, newPDF = storage.PDFKey(pdfURL, oldCode), storage.PDFKey(pdfURL, *req.Code)
+		if err := storage.CopyPDF(context.Background(), oldPDF, newPDF); err != nil {
+			return nil, fmt.Errorf("copy statement: %w", err)
+		}
+	}
+
+	moved := false
 	err := db.DB.Transaction(func(tx *gorm.DB) error {
 		if len(updates) > 0 {
 			if err := tx.Model(&problem).Updates(updates).Error; err != nil {
+				return err
+			}
+		}
+		if renaming {
+			if err := renameReferences(tx, problem.ID, oldCode, *req.Code); err != nil {
 				return err
 			}
 		}
@@ -562,10 +596,35 @@ func (s *ProblemService) UpdateProblem(req UpdateProblemRequest) (*ProblemProfil
 		if err := relations.Sync[models.Profile](tx, &problem, "BannedUsers", req.BannedUserIDs, nil, nil); err != nil {
 			return err
 		}
-		return relations.Sync[models.Language](tx, &problem, "AllowedLangs", req.AllowedLangIDs, req.AddLangIDs, req.RemoveLangIDs)
+		if err := relations.Sync[models.Language](tx, &problem, "AllowedLangs", req.AllowedLangIDs, req.AddLangIDs, req.RemoveLangIDs); err != nil {
+			return err
+		}
+		if !renaming {
+			return nil
+		}
+		// Last, so that only a failed commit has to move the files back.
+		if err := problemdata.Rename(oldCode, *req.Code); err != nil {
+			if errors.Is(err, os.ErrExist) {
+				return ErrCodeFilesExist
+			}
+			return err
+		}
+		moved = true
+		return nil
 	})
 	if err != nil {
+		if moved {
+			if undoErr := problemdata.Rename(*req.Code, oldCode); undoErr != nil {
+				log.Printf("problem %s: files stay under %s: %v", oldCode, *req.Code, undoErr)
+			}
+		}
+		if newPDF != "" {
+			_ = storage.DeletePDF(context.Background(), newPDF)
+		}
 		return nil, err
+	}
+	if oldPDF != "" {
+		_ = storage.DeletePDF(context.Background(), oldPDF)
 	}
 
 	return s.GetProblem(GetProblemRequest{ProblemCode: problem.Code})
@@ -583,6 +642,59 @@ var problemM2MTables = []string{
 	"judge_problem_testers",
 	"judge_problem_types",
 	"judge_judge_problems",
+}
+
+// newCodeRe is what a changed code may look like: it names a URL, the judges'
+// problem directory and the plagiarism report folder.
+var newCodeRe = regexp.MustCompile(`^[A-Za-z0-9_]+$`)
+
+// checkNewCode says whether problem id can take the code now. Queued
+// submissions carry the old code to the judge, so they have to finish first.
+func checkNewCode(id uint, code string) error {
+	if len(code) > models.MaxPageCode || !newCodeRe.MatchString(code) {
+		return ErrInvalidCode
+	}
+	var n int64
+	if err := db.DB.Model(&models.Problem{}).Where("code = ? AND id <> ?", code, id).Count(&n).Error; err != nil {
+		return err
+	}
+	if n > 0 {
+		return ErrProblemCodeExists
+	}
+	if err := db.DB.Model(&models.Submission{}).
+		Where("problem_id = ? AND status IN ?", id, []string{"QU", "P", "G"}).Count(&n).Error; err != nil {
+		return err
+	}
+	if n > 0 {
+		return ErrProblemJudging
+	}
+	return nil
+}
+
+// renameReferences updates the rows that name a problem by its code.
+func renameReferences(tx *gorm.DB, id uint, old, code string) error {
+	for _, prefix := range []string{"p:", "s:"} { // statement and editorial comments
+		if err := models.MoveCommentPage(tx, prefix+old, prefix+code); err != nil {
+			return err
+		}
+	}
+	var pd models.ProblemData
+	if err := tx.Where("problem_id = ?", id).Limit(1).Find(&pd).Error; err != nil || pd.ID == 0 {
+		return err
+	}
+	files := map[string]any{}
+	for column, path := range map[string]string{
+		"zipfile": pd.Zipfile, "generator": pd.Generator, "custom_checker": pd.CustomChecker,
+		"custom_grader": pd.CustomGrader, "custom_header": pd.CustomHeader,
+	} {
+		if name, ok := strings.CutPrefix(path, old+"/"); ok {
+			files[column] = code + "/" + name
+		}
+	}
+	if len(files) == 0 {
+		return nil
+	}
+	return tx.Model(&pd).Updates(files).Error
 }
 
 // DeleteProblem hard-deletes a problem and everything that only exists for

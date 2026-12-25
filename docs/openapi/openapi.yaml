@@ -5843,8 +5843,7 @@ paths:
       - Admin-Config
       summary: Update a miscellaneous config value
       operationId: adminMiscConfigUpdate
-      description: Replaces only the `value` of an existing config row; the key cannot be changed here. Returns the updated
-        record.
+      description: Replaces the `value` of an existing config row, and its `key` when given. Returns the updated record.
       x-required-permission:
       - judge.change_miscconfig
       security:
@@ -5858,6 +5857,9 @@ paths:
             schema:
               type: object
               properties:
+                key:
+                  type: string
+                  maxLength: 30
                 value:
                   type: string
                   description: New raw value. Sending an empty string clears it.
@@ -24985,6 +24987,10 @@ components:
     AdminProblemUpdateInput:
       type: object
       properties:
+        code:
+          type: string
+          maxLength: 28
+          description: New problem code (letters, digits and _). 409 when taken or while submissions are being judged.
         name:
           type: string
         description:
@@ -25622,6 +25628,10 @@ components:
     AdminContestUpdateInput:
       type: object
       properties:
+        key:
+          type: string
+          maxLength: 28
+          description: New contest key (letters, digits and _). 409 when taken.
         name:
           type: string
         description:
@@ -29240,6 +29250,10 @@ components:
       type: object
       description: PATCH body of AdminLanguageUpdate; every field optional, omitted keys are left unchanged.
       properties:
+        key:
+          type: string
+          maxLength: 10
+          description: Must match the executor id the judges report.
         name:
           type: string
         short_name:
@@ -29560,8 +29574,11 @@ components:
           type: string
     AdminLicenseUpdateRequest:
       type: object
-      description: Body of PATCH /api/admin/license/{id}. The key cannot be changed.
+      description: Body of PATCH /api/admin/license/{id}.
       properties:
+        key:
+          type: string
+          maxLength: 20
         link:
           type: string
         name:
@@ -29643,8 +29660,11 @@ components:
           type: string
     AdminProblemGroupUpdateRequest:
       type: object
-      description: Body of PATCH /api/admin/problem-group/{id}. Only the full name is updatable.
+      description: Body of PATCH /api/admin/problem-group/{id}. The default group keeps its name.
       properties:
+        name:
+          type: string
+          maxLength: 20
         full_name:
           type: string
     AdminProblemGroupWriteResponse:
@@ -29745,8 +29765,11 @@ components:
             format: uint64
     AdminProblemTypeUpdateRequest:
       type: object
-      description: Body of PATCH /api/admin/problem-type/{id}. Only the full name and the membership are updatable.
+      description: Body of PATCH /api/admin/problem-type/{id}. uncategorized and adhoc keep their names.
       properties:
+        name:
+          type: string
+          maxLength: 20
         full_name:
           type: string
         problem_ids:

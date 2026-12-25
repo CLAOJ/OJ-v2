@@ -37,6 +37,9 @@ func (e *ProblemInUseError) Error() string {
 var (
 	ErrProblemNotFound       = errors.New("problem: problem not found")
 	ErrProblemCodeExists     = errors.New("problem: problem code already exists")
+	ErrInvalidCode           = errors.New("problem: invalid problem code")
+	ErrProblemJudging        = errors.New("problem: submissions are still being judged")
+	ErrCodeFilesExist        = errors.New("problem: files already exist under the new code")
 	ErrInvalidGroup          = errors.New("problem: group does not exist")
 	ErrInvalidLicense        = errors.New("problem: license does not exist")
 	ErrInvalidSuggester      = errors.New("problem: suggester does not exist")

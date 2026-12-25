@@ -78,8 +78,10 @@ export function BasicInfoSection({
                         )}
                         placeholder={t('contestForm.keyPlaceholder')}
                         {...register('key', { required: t('contestForm.keyRequired') })}
-                        disabled={isEditMode}
                     />
+                    {isEditMode && (
+                        <p className="text-muted-foreground text-xs mt-1">{t('contestForm.keyChangeHint')}</p>
+                    )}
                     {errors.key && (
                         <p className="text-destructive text-xs mt-1">{errors.key.message}</p>
                     )}

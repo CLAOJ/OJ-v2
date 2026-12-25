@@ -113,7 +113,8 @@ func AdminMiscConfigUpdate(c *gin.Context) {
 	}
 
 	var req struct {
-		Value string `json:"value"`
+		Key   *string `json:"key" binding:"omitempty,max=30"`
+		Value string  `json:"value"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -122,9 +123,14 @@ func AdminMiscConfigUpdate(c *gin.Context) {
 
 	mc, err := getMiscConfigService().UpdateConfig(miscconfig.UpdateConfigRequest{
 		ConfigID: id,
+		Key:      req.Key,
 		Value:    req.Value,
 	})
 	if err != nil {
+		if errors.Is(err, miscconfig.ErrKeyExists) || errors.Is(err, miscconfig.ErrEmptyKey) {
+			c.JSON(http.StatusBadRequest, apiUserError(err.Error()))
+			return
+		}
 		if errors.Is(err, miscconfig.ErrConfigNotFound) {
 			c.JSON(http.StatusNotFound, apiUserError("config not found"))
 			return

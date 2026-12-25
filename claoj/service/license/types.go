@@ -47,6 +47,7 @@ type CreateLicenseRequest struct {
 // UpdateLicenseRequest holds parameters for updating a license.
 type UpdateLicenseRequest struct {
 	LicenseID uint
+	Key       *string
 	Link      *string
 	Name      *string
 	Display   *string

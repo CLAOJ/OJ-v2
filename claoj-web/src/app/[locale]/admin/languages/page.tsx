@@ -185,6 +185,7 @@ export default function LanguageAdminPage() {
         setSaving(true);
         try {
             const updateData: AdminLanguageUpdateRequest = {
+                key: formData.key,
                 name: formData.name,
                 short_name: formData.short_name || undefined,
                 common_name: formData.common_name,
@@ -241,8 +242,8 @@ export default function LanguageAdminPage() {
                         value={formData.key}
                         onChange={(e) => setFormData({ ...formData, key: e.target.value })}
                         placeholder={t('languages.keyPlaceholder')}
-                        disabled={editingLanguage !== null}
                     />
+                    {editingLanguage && <p className="text-xs text-muted-foreground">{t('languages.keyChangeHint')}</p>}
                 </div>
                 <div className="grid gap-2">
                     <Label htmlFor="name">{t('languages.nameLabel')}</Label>

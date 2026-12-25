@@ -111,6 +111,7 @@ export function problemFormToUpdate(data: ProblemFormData, existing?: AdminProbl
     const clearSuggesterID = data.suggester_id == null && existing?.suggester_id != null;
     return {
         ...fields,
+        code: data.code,
         date: clearDate ? undefined : fields.date,
         license_id: clearLicenseID ? undefined : fields.license_id,
         suggester_id: clearSuggesterID ? undefined : fields.suggester_id,
@@ -234,6 +235,7 @@ export function contestFormToUpdate(data: ContestFormData, existing?: AdminConte
     const clearPerformance = data.performance_ceiling_override == null && existing?.performance_ceiling_override != null;
     return {
         ...sharedContestFields(data),
+        key: data.key,
         time_limit: minutesToSeconds(data.time_limit) ?? 0,
         problems,
         rating_floor: clearFloor ? undefined : data.rating_floor,

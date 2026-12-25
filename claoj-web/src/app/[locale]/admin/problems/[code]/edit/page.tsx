@@ -10,13 +10,14 @@ import { type ProblemFormData } from '@/components/admin/ProblemForm';
 import ProblemForm from '@/components/admin/ProblemForm';
 import { CloneProblemButton } from '@/components/admin/CloneProblemModal';
 import { Code2, ArrowLeft, Database, MessageSquare, BookOpen, SlidersHorizontal, Languages } from 'lucide-react';
-import { Link } from '@/navigation';
+import { Link, useRouter } from '@/navigation';
 import { apiErrorMessage } from '@/lib/apiError';
 import { ErrorState } from '@/components/ui/ErrorState';
 
 export default function EditProblemPage() {
     const t = useTranslations('Admin');
     const params = useParams();
+    const router = useRouter();
     const code = params.code as string;
 
     const { data: problemData, isLoading: isLoadingProblem, error: problemErrorObj, refetch: refetchProblem } = useQuery({
@@ -45,8 +46,12 @@ export default function EditProblemPage() {
     const updateMutation = useMutation({
         mutationFn: ({ code, data }: { code: string; data: ProblemFormData }) =>
             adminProblemApi.update(code, problemFormToUpdate(data, problemData)),
-        onSuccess: () => {
+        onSuccess: (_res, { data }) => {
             toast.success(t('problems.saved'));
+            if (data.code !== code) {
+                router.replace(`/admin/problems/${data.code}/edit`);
+                return;
+            }
             queryClient.invalidateQueries({ queryKey: ['admin-problem-detail', code] });
         },
         onError: (err: unknown) => {

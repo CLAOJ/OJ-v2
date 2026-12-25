@@ -1,6 +1,10 @@
 package models
 
-import "time"
+import (
+	"time"
+
+	"gorm.io/gorm"
+)
 
 // Comment mirrors judge_comment (using django-mptt tree structure).
 type Comment struct {
@@ -47,6 +51,21 @@ type CommentLock struct {
 }
 
 func (CommentLock) TableName() string { return "judge_commentlock" }
+
+// MaxPageCode is the longest problem code or contest key whose comment page
+// ("p:<code>") fits the page columns.
+const MaxPageCode = 28
+
+// MoveCommentPage moves a page's comments and lock to its new name, for a
+// problem or contest whose code changed.
+func MoveCommentPage(tx *gorm.DB, from, to string) error {
+	for _, model := range []any{&Comment{}, &CommentLock{}} {
+		if err := tx.Model(model).Where("page = ?", from).Update("page", to).Error; err != nil {
+			return err
+		}
+	}
+	return nil
+}
 
 // CommentRevision mirrors judge_commentrevision for tracking comment edits
 type CommentRevision struct {

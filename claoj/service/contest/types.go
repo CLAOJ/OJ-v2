@@ -127,6 +127,7 @@ type CreateContestRequest struct {
 // TimeLimit is microseconds; a value <= 0 clears it.
 type UpdateContestRequest struct {
 	ContestKey                      string
+	Key                             *string // new key
 	Name                            *string
 	Description                     *string
 	Summary                         *string

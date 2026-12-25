@@ -9,7 +9,7 @@ import { type ContestFormData } from '@/components/admin/ContestForm';
 import ContestForm from '@/components/admin/ContestForm';
 import { CloneContestButton } from '@/components/admin/CloneContestModal';
 import { Trophy, ArrowLeft, Lock, Unlock, Users, Megaphone, TrendingUp } from 'lucide-react';
-import { Link } from '@/navigation';
+import { Link, useRouter } from '@/navigation';
 import { Button } from '@/components/ui/Button';
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
@@ -22,6 +22,7 @@ import { searchPublicOrganizations, searchPublicUsers } from '@/lib/publicSearch
 export default function EditContestPage() {
     const t = useTranslations('Admin');
     const params = useParams();
+    const router = useRouter();
     const key = params.key as string;
     const queryClient = useQueryClient();
     const [lockTime, setLockTime] = useState('');
@@ -39,8 +40,12 @@ export default function EditContestPage() {
     const updateMutation = useMutation({
         mutationFn: (data: ContestFormData) =>
             adminContestApi.update(key, contestFormToUpdate(data, contestData)),
-        onSuccess: () => {
+        onSuccess: (_res, data) => {
             toast.success(t('contests.saved'));
+            if (data.key !== key) {
+                router.replace(`/admin/contests/${data.key}/edit`);
+                return;
+            }
             queryClient.invalidateQueries({ queryKey: ['admin-contest-detail', key] });
         },
         onError: (err: unknown) => {

@@ -4,6 +4,7 @@ package contest
 import (
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -292,6 +293,9 @@ func (s *ContestService) CreateContest(req CreateContestRequest) (*ContestProfil
 	return &profile, nil
 }
 
+// newKeyRe is what a changed contest key may look like.
+var newKeyRe = regexp.MustCompile(`^[A-Za-z0-9_]+$`)
+
 // UpdateContest updates an existing contest in one transaction.
 func (s *ContestService) UpdateContest(req UpdateContestRequest) (*ContestProfile, error) {
 	var contest models.Contest
@@ -303,6 +307,21 @@ func (s *ContestService) UpdateContest(req UpdateContestRequest) (*ContestProfil
 	}
 
 	updates := make(map[string]interface{})
+	oldKey := contest.Key
+	renaming := req.Key != nil && *req.Key != oldKey
+	if renaming {
+		if len(*req.Key) > models.MaxPageCode || !newKeyRe.MatchString(*req.Key) {
+			return nil, ErrInvalidKey
+		}
+		var taken int64
+		if err := db.DB.Model(&models.Contest{}).Where("`key` = ? AND id <> ?", *req.Key, contest.ID).Count(&taken).Error; err != nil {
+			return nil, err
+		}
+		if taken > 0 {
+			return nil, ErrContestKeyExists
+		}
+		updates["key"] = *req.Key
+	}
 	if req.Name != nil {
 		updates["name"] = sanitization.SanitizeTitle(*req.Name)
 	}
@@ -463,6 +482,11 @@ func (s *ContestService) UpdateContest(req UpdateContestRequest) (*ContestProfil
 	err := db.DB.Transaction(func(tx *gorm.DB) error {
 		if len(updates) > 0 {
 			if err := tx.Model(&contest).Updates(updates).Error; err != nil {
+				return err
+			}
+		}
+		if renaming {
+			if err := models.MoveCommentPage(tx, "c:"+oldKey, "c:"+*req.Key); err != nil {
 				return err
 			}
 		}

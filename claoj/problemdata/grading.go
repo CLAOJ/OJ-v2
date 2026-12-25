@@ -158,6 +158,46 @@ func Remove(code string) error {
 	return os.RemoveAll(dir)
 }
 
+// Rename moves the files of problem old to a new code: the judge directory and
+// the API's own data/problems folder. Files already under the new code (left by
+// a deleted problem) are an error matching os.ErrExist. Nothing moves on error.
+func Rename(old, code string) error {
+	dirs := [][2]string{{filepath.Join("data", "problems", old), filepath.Join("data", "problems", code)}}
+	if config.C.App.ProblemDataRoot != "" {
+		from, err := problemDir(old)
+		if err != nil {
+			return err
+		}
+		to, err := problemDir(code)
+		if err != nil {
+			return err
+		}
+		dirs = append(dirs, [2]string{from, to})
+	}
+	for _, d := range dirs {
+		target, err := os.Stat(d[1])
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		// A change of case only finds itself on a case-insensitive disk.
+		if source, err := os.Stat(d[0]); err != nil || !os.SameFile(source, target) {
+			return fmt.Errorf("%s: %w", d[1], os.ErrExist)
+		}
+	}
+	for i, d := range dirs {
+		if err := os.Rename(d[0], d[1]); err != nil && !errors.Is(err, os.ErrNotExist) {
+			for _, done := range dirs[:i] {
+				_ = os.Rename(done[1], done[0])
+			}
+			return err
+		}
+	}
+	return nil
+}
+
 // SaveFile writes a checker/grader/header file into the problem's judge
 // directory. name must be a plain file name.
 func SaveFile(code, name string, data []byte) error {

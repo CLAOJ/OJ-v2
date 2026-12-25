@@ -90,6 +90,7 @@ describe('adminForms', () => {
     it('problemFormToUpdate maps the whole form to the PATCH payload', () => {
         const f = problemToFormData(problem);
         const req = problemFormToUpdate(f, problem);
+        expect(req.code).toBe('aplusb');
         expect(req.source).toBe('VOI 2026');
         expect(req.date).toBe(fromLocalInput(f.date!));
         expect(req.license_id).toBe(4);
@@ -107,7 +108,6 @@ describe('adminForms', () => {
         expect(req.clear_date).toBeUndefined();
         expect(req.clear_license_id).toBeUndefined();
         expect(req.clear_suggester_id).toBeUndefined();
-        expect('code' in req).toBe(false);
     });
 
     it('an emptied nullable field is cleared with its flag, never sent as null', () => {
@@ -184,7 +184,7 @@ describe('adminForms', () => {
         ]);
         expect(req.time_limit).toBe(5400);
         expect(req.start_time).toBe(fromLocalInput(f.start_time));
-        expect('key' in req).toBe(false);
+        expect(req.key).toBe(contest.key);
         expect('problem_ids' in req).toBe(false);
     });
 

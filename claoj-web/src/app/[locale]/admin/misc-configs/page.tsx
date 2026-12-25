@@ -80,7 +80,7 @@ export default function MiscConfigsAdminPage() {
     }, [page, appliedSearch]);
 
     // "Add" must never inherit an edit target: the dialog would keep the
-    // previous config's disabled key field and save over it.
+    // previous config's values and save over it.
     const closeFormDialog = () => {
         setIsCreateDialogOpen(false);
         setEditingConfig(null);
@@ -131,6 +131,7 @@ export default function MiscConfigsAdminPage() {
         setSaving(true);
         try {
             const updateData: AdminMiscConfigUpdateRequest = {
+                key: formData.key,
                 value: formData.value || '',
             };
             await adminMiscConfigApi.update(editingConfig.id, updateData);
@@ -300,7 +301,6 @@ export default function MiscConfigsAdminPage() {
                                 value={formData.key}
                                 onChange={(e) => setFormData({ ...formData, key: e.target.value })}
                                 placeholder={t('miscConfigs.keyPlaceholder')}
-                                disabled={!!editingConfig}
                             />
                             <p className="text-xs text-muted-foreground">{t('miscConfigs.keyHint')}</p>
                         </div>

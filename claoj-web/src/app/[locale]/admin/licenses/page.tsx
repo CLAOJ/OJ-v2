@@ -144,6 +144,7 @@ export default function LicenseAdminPage() {
         setSaving(true);
         try {
             const updateData: AdminLicenseUpdateRequest = {
+                key: formData.key,
                 link: formData.link,
                 name: formData.name,
                 display: formData.display,
@@ -338,7 +339,6 @@ export default function LicenseAdminPage() {
                                     value={formData.key}
                                     onChange={(e) => setFormData({ ...formData, key: e.target.value })}
                                     placeholder={t('licenses.keyPlaceholder')}
-                                    disabled={editingLicense !== null}
                                 />
                             </div>
                             <div className="grid gap-2">

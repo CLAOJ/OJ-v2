@@ -83,10 +83,11 @@ describe('admin create dialogs do not inherit an edit target', () => {
 
         await clickRowEdit('site_name');
         expect(await screen.findByText('Edit Config')).toBeInTheDocument();
-        expect(screen.getByLabelText('Key')).toBeDisabled();
+        expect(screen.getByLabelText('Key')).toHaveValue('site_name');
+        fireEvent.change(screen.getByLabelText('Key'), { target: { value: 'site_title' } });
 
         fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
-        await waitFor(() => expect(miscApi.update).toHaveBeenCalledWith(1, { value: 'CLAOJ' }));
+        await waitFor(() => expect(miscApi.update).toHaveBeenCalledWith(1, { key: 'site_title', value: 'CLAOJ' }));
         await waitFor(() => expect(screen.queryByText('Edit Config')).not.toBeInTheDocument());
 
         fireEvent.click(screen.getByRole('button', { name: /Add Config/ }));
@@ -109,12 +110,12 @@ describe('admin create dialogs do not inherit an edit target', () => {
         expect(screen.getByLabelText('Key')).toBeEnabled();
     });
 
-    it('languages: Add after cancelling an edit frees the key field', async () => {
+    it('languages: Add after cancelling an edit clears the key field', async () => {
         render(createElement(LanguagesPage));
 
         await clickRowEdit('python');
         expect(await screen.findByText('Edit Language')).toBeInTheDocument();
-        expect(screen.getByLabelText('Language Key')).toBeDisabled();
+        expect(screen.getByLabelText('Language Key')).toHaveValue('python');
 
         fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
         await waitFor(() => expect(screen.queryByText('Edit Language')).not.toBeInTheDocument());

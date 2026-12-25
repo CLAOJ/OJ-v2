@@ -128,6 +128,7 @@ func AdminProblemGroupCreate(c *gin.Context) {
 
 // AdminProblemGroupUpdateRequest - PATCH /api/v2/admin/problem-group/:id
 type AdminProblemGroupUpdateRequest struct {
+	Name     *string `json:"name" binding:"omitempty,max=20"`
 	FullName *string `json:"full_name"`
 }
 
@@ -158,10 +159,15 @@ func AdminProblemGroupUpdate(c *gin.Context) {
 	}
 
 	group, err := getProblemGroupService().UpdateGroup(problemgroup.UpdateGroupRequest{
+		Name:     req.Name,
 		GroupID:  id,
 		FullName: req.FullName,
 	})
 	if err != nil {
+		if errors.Is(err, problemgroup.ErrGroupNameExists) || errors.Is(err, problemgroup.ErrEmptyGroupName) || errors.Is(err, problemgroup.ErrReservedGroupName) {
+			c.JSON(http.StatusBadRequest, apiUserError(err.Error()))
+			return
+		}
 		if errors.Is(err, problemgroup.ErrGroupNotFound) {
 			c.JSON(http.StatusNotFound, apiUserError("problem group not found"))
 			return

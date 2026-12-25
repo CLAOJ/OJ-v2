@@ -253,6 +253,7 @@ func AdminProblemUpdate(c *gin.Context) {
 	code := c.Param("code")
 
 	var input struct {
+		Code                           *string    `json:"code"`
 		Name                           *string    `json:"name"`
 		Description                    *string    `json:"description"`
 		Points                         *float64   `json:"points"`
@@ -335,6 +336,7 @@ func AdminProblemUpdate(c *gin.Context) {
 
 	profile, err := getProblemService().UpdateProblem(problem.UpdateProblemRequest{
 		ProblemCode:       code,
+		Code:              input.Code,
 		Name:              input.Name,
 		Description:       input.Description,
 		Points:            input.Points,
@@ -376,6 +378,20 @@ func AdminProblemUpdate(c *gin.Context) {
 	if err != nil {
 		if errors.Is(err, problem.ErrProblemNotFound) {
 			c.JSON(http.StatusNotFound, apiUserError("problem not found"))
+			return
+		}
+		switch {
+		case errors.Is(err, problem.ErrInvalidCode):
+			c.JSON(http.StatusBadRequest, apiUserError("the problem code may only have letters, digits and _, and be at most 28 characters"))
+			return
+		case errors.Is(err, problem.ErrProblemCodeExists):
+			c.JSON(http.StatusConflict, apiUserError("a problem with this code already exists (codes are case-insensitive)"))
+			return
+		case errors.Is(err, problem.ErrProblemJudging):
+			c.JSON(http.StatusConflict, apiUserError("submissions to this problem are still being judged; change the code when they finish"))
+			return
+		case errors.Is(err, problem.ErrCodeFilesExist):
+			c.JSON(http.StatusConflict, apiUserError("test data of a deleted problem is still stored under this code; choose another one"))
 			return
 		}
 		c.JSON(http.StatusBadRequest, apiClientError(err))

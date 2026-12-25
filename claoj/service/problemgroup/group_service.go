@@ -4,6 +4,7 @@ package problemgroup
 import (
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
+	"github.com/CLAOJ/claoj/service/problem"
 	"gorm.io/gorm"
 )
 
@@ -108,7 +109,20 @@ func (s *ProblemGroupService) UpdateGroup(req UpdateGroupRequest) (*ProblemGroup
 	}
 
 	updates := make(map[string]interface{})
-	if req.Name != nil {
+	if req.Name != nil && *req.Name != group.Name {
+		if *req.Name == "" {
+			return nil, ErrEmptyGroupName
+		}
+		if group.Name == problem.DefaultGroupName {
+			return nil, ErrReservedGroupName
+		}
+		var taken int64
+		if err := db.DB.Model(&models.ProblemGroup{}).Where("name = ? AND id <> ?", *req.Name, group.ID).Count(&taken).Error; err != nil {
+			return nil, err
+		}
+		if taken > 0 {
+			return nil, ErrGroupNameExists
+		}
 		updates["name"] = *req.Name
 	}
 	if req.FullName != nil {

@@ -757,6 +757,7 @@ export interface AdminProblemDetail {
 }
 
 export interface AdminProblemUpdateRequest {
+    code?: string;
     name?: string;
     description?: string;
     points?: number;
@@ -877,6 +878,7 @@ export interface ContestProblemInput {
 }
 
 export interface AdminContestUpdateRequest {
+    key?: string;
     name?: string;
     description?: string;
     summary?: string;
@@ -1794,6 +1796,7 @@ export interface AdminLanguageCreateRequest {
 }
 
 export interface AdminLanguageUpdateRequest {
+    key?: string;
     name?: string;
     short_name?: string;
     common_name?: string;
@@ -1907,6 +1910,7 @@ export interface AdminLicenseCreateRequest {
 }
 
 export interface AdminLicenseUpdateRequest {
+    key?: string;
     link?: string;
     name?: string;
     display?: string;
@@ -1948,10 +1952,12 @@ export interface AdminProblemTypeCreateRequest {
 }
 
 export interface AdminProblemGroupUpdateRequest {
+    name?: string;
     full_name?: string;
 }
 
 export interface AdminProblemTypeUpdateRequest {
+    name?: string;
     full_name?: string;
     problem_ids?: number[];
 }
@@ -2062,6 +2068,7 @@ export interface AdminMiscConfigCreateRequest {
 
 
 export interface AdminMiscConfigUpdateRequest {
+    key?: string;
     value: string;
 }
 

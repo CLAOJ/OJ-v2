@@ -30,10 +30,10 @@ type ListLanguagesRequest struct {
 
 // ListLanguagesResponse holds the response for listing languages.
 type ListLanguagesResponse struct {
-	Languages  []Language
-	Total      int64
-	Page       int
-	PageSize   int
+	Languages []Language
+	Total     int64
+	Page      int
+	PageSize  int
 }
 
 // GetLanguageRequest holds parameters for getting a language.
@@ -61,6 +61,7 @@ type CreateLanguageRequest struct {
 // UpdateLanguageRequest holds parameters for updating a language.
 type UpdateLanguageRequest struct {
 	LanguageID       uint
+	Key              *string
 	Name             *string
 	ShortName        *string
 	CommonName       *string

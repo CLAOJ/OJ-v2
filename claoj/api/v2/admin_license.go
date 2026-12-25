@@ -153,6 +153,7 @@ func AdminLicenseCreate(c *gin.Context) {
 
 // AdminLicenseUpdateRequest - PATCH /api/v2/admin/license/:id
 type AdminLicenseUpdateRequest struct {
+	Key     *string `json:"key" binding:"omitempty,max=20"`
 	Link    *string `json:"link"`
 	Name    *string `json:"name"`
 	Display *string `json:"display"`
@@ -187,6 +188,7 @@ func AdminLicenseUpdate(c *gin.Context) {
 	}
 
 	lic, err := getLicenseService().UpdateLicense(license.UpdateLicenseRequest{
+		Key:       req.Key,
 		LicenseID: id,
 		Link:      req.Link,
 		Name:      req.Name,
@@ -195,6 +197,10 @@ func AdminLicenseUpdate(c *gin.Context) {
 		Text:      req.Text,
 	})
 	if err != nil {
+		if errors.Is(err, license.ErrKeyExists) || errors.Is(err, license.ErrEmptyKey) || errors.Is(err, license.ErrInvalidKey) {
+			c.JSON(http.StatusBadRequest, apiUserError(err.Error()))
+			return
+		}
 		if errors.Is(err, license.ErrLicenseNotFound) {
 			c.JSON(http.StatusNotFound, apiUserError("license not found"))
 			return

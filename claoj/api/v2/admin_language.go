@@ -177,6 +177,7 @@ func AdminLanguageCreate(c *gin.Context) {
 
 // AdminLanguageUpdateRequest - PATCH /api/v2/admin/language/:id
 type AdminLanguageUpdateRequest struct {
+	Key              *string `json:"key" binding:"omitempty,max=10"`
 	Name             *string `json:"name"`
 	ShortName        *string `json:"short_name"`
 	CommonName       *string `json:"common_name"`
@@ -216,6 +217,7 @@ func AdminLanguageUpdate(c *gin.Context) {
 
 	lang, err := getLanguageService().UpdateLanguage(language.UpdateLanguageRequest{
 		LanguageID:       uint(id),
+		Key:              req.Key,
 		Name:             req.Name,
 		ShortName:        req.ShortName,
 		CommonName:       req.CommonName,
@@ -232,6 +234,10 @@ func AdminLanguageUpdate(c *gin.Context) {
 	if err != nil {
 		if err == language.ErrLanguageNotFound {
 			c.JSON(http.StatusNotFound, apiUserError("language not found"))
+			return
+		}
+		if err == language.ErrLanguageKeyExists || err == language.ErrEmptyLanguageKey {
+			c.JSON(http.StatusBadRequest, apiUserError(err.Error()))
 			return
 		}
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))

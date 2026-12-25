@@ -7,6 +7,7 @@ import "errors"
 var (
 	ErrContestNotFound              = errors.New("contest: contest not found")
 	ErrContestKeyExists             = errors.New("contest: contest key already exists")
+	ErrInvalidKey                   = errors.New("contest: invalid contest key")
 	ErrInvalidFormatConfig          = errors.New("contest: invalid format config JSON")
 	ErrInvalidLockedAfter           = errors.New("contest: invalid locked_after format, use ISO 8601")
 	ErrInvalidStartTime             = errors.New("contest: invalid new_start_time format")

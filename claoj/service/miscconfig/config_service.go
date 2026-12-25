@@ -133,7 +133,21 @@ func (s *MiscConfigService) UpdateConfig(req UpdateConfigRequest) (*MiscConfig, 
 		return nil, err
 	}
 
-	if err := db.DB.Model(&config).Update("value", req.Value).Error; err != nil {
+	updates := map[string]any{"value": req.Value}
+	if req.Key != nil && *req.Key != config.Key {
+		if *req.Key == "" {
+			return nil, ErrEmptyKey
+		}
+		var taken int64
+		if err := db.DB.Model(&models.MiscConfig{}).Where("`key` = ? AND id <> ?", *req.Key, config.ID).Count(&taken).Error; err != nil {
+			return nil, err
+		}
+		if taken > 0 {
+			return nil, ErrKeyExists
+		}
+		updates["key"] = *req.Key
+	}
+	if err := db.DB.Model(&config).Updates(updates).Error; err != nil {
 		return nil, err
 	}
 

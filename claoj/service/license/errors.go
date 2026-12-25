@@ -10,5 +10,6 @@ var (
 	ErrEmptyKey         = errors.New("license: key cannot be empty")
 	ErrEmptyName        = errors.New("license: name cannot be empty")
 	ErrEmptyLink        = errors.New("license: link cannot be empty")
+	ErrInvalidKey       = errors.New("license: key may only have letters, digits, -, _ and .")
 	ErrKeyExists        = errors.New("license: key already exists")
 )

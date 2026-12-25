@@ -41,6 +41,7 @@ type CreateConfigRequest struct {
 // UpdateConfigRequest holds parameters for updating a configuration.
 type UpdateConfigRequest struct {
 	ConfigID uint
+	Key      *string // nil = unchanged
 	Value    string
 }
 

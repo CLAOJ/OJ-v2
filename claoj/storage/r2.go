@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"net/url"
 	"strconv"
 	"strings"
 	"sync"
@@ -80,6 +81,20 @@ func PutPDF(ctx context.Context, key string, body io.Reader) error {
 		Key:         aws.String(key),
 		Body:        body,
 		ContentType: aws.String("application/pdf"),
+	})
+	return err
+}
+
+// CopyPDF copies a statement PDF to a new key; one that is not in the bucket is
+// not an error (it may still be on local disk).
+func CopyPDF(ctx context.Context, from, to string) error {
+	if _, ok, err := PDFLink(ctx, from, ""); err != nil || !ok {
+		return err
+	}
+	_, err := s3c().CopyObject(ctx, &s3.CopyObjectInput{
+		Bucket:     aws.String(cfg().PDFBucket),
+		CopySource: aws.String((&url.URL{Path: cfg().PDFBucket + "/" + from}).EscapedPath()),
+		Key:        aws.String(to),
 	})
 	return err
 }

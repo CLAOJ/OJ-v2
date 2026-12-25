@@ -58,10 +58,10 @@ func (s *LanguageService) ListLanguages(req ListLanguagesRequest) (*ListLanguage
 	}
 
 	return &ListLanguagesResponse{
-		Languages:  result,
-		Total:      total,
-		Page:       req.Page,
-		PageSize:   req.PageSize,
+		Languages: result,
+		Total:     total,
+		Page:      req.Page,
+		PageSize:  req.PageSize,
 	}, nil
 }
 
@@ -142,6 +142,19 @@ func (s *LanguageService) UpdateLanguage(req UpdateLanguageRequest) (*Language, 
 	}
 
 	updates := make(map[string]interface{})
+	if req.Key != nil && *req.Key != lang.Key {
+		if *req.Key == "" {
+			return nil, ErrEmptyLanguageKey
+		}
+		var taken int64
+		if err := db.DB.Model(&models.Language{}).Where("`key` = ? AND id <> ?", *req.Key, lang.ID).Count(&taken).Error; err != nil {
+			return nil, err
+		}
+		if taken > 0 {
+			return nil, ErrLanguageKeyExists
+		}
+		updates["key"] = *req.Key
+	}
 	if req.Name != nil {
 		updates["name"] = *req.Name
 	}

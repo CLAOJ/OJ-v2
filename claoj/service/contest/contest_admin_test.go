@@ -616,3 +616,24 @@ func TestCreateContest_AddsNewContestJudges(t *testing.T) {
 	require.NoError(t, db.DB.Model(&models.ContestJudge{}).Where("contest_id = ?", c.ID).Pluck("judge_id", &judges).Error)
 	require.Equal(t, []uint{9}, judges)
 }
+
+func TestUpdateContest_ChangesKey(t *testing.T) {
+	database := setupContestDB(t)
+	require.NoError(t, database.AutoMigrate(&models.Comment{}, &models.CommentLock{}))
+	newContest(t, "old")
+	newContest(t, "taken")
+	require.NoError(t, db.DB.Omit(clause.Associations).Create(&models.Comment{AuthorID: 1, Page: "c:old", Body: "b"}).Error)
+	svc := NewContestService()
+
+	_, err := svc.UpdateContest(UpdateContestRequest{ContestKey: "old", Key: strp("a/b")})
+	require.ErrorIs(t, err, ErrInvalidKey)
+	_, err = svc.UpdateContest(UpdateContestRequest{ContestKey: "old", Key: strp("taken")})
+	require.ErrorIs(t, err, ErrContestKeyExists)
+
+	got, err := svc.UpdateContest(UpdateContestRequest{ContestKey: "old", Key: strp("new_1")})
+	require.NoError(t, err)
+	require.Equal(t, "new_1", got.Key)
+	var comment models.Comment
+	require.NoError(t, db.DB.First(&comment).Error)
+	require.Equal(t, "c:new_1", comment.Page)
+}

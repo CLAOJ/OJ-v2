@@ -324,6 +324,7 @@ func AdminContestUpdate(c *gin.Context) {
 	key := c.Param("key")
 
 	var input struct {
+		Key                             *string                        `json:"key"`
 		Name                            *string                        `json:"name"`
 		Description                     *string                        `json:"description"`
 		Summary                         *string                        `json:"summary"`
@@ -431,6 +432,7 @@ func AdminContestUpdate(c *gin.Context) {
 
 	profile, err := getContestService().UpdateContest(contest.UpdateContestRequest{
 		ContestKey:                      key,
+		Key:                             input.Key,
 		Name:                            input.Name,
 		Description:                     input.Description,
 		Summary:                         input.Summary,
@@ -484,6 +486,10 @@ func AdminContestUpdate(c *gin.Context) {
 		switch {
 		case errors.Is(err, contest.ErrContestNotFound):
 			c.JSON(http.StatusNotFound, apiUserError("contest not found"))
+		case errors.Is(err, contest.ErrInvalidKey):
+			c.JSON(http.StatusBadRequest, apiUserError("the contest key may only have letters, digits and _, and be at most 28 characters"))
+		case errors.Is(err, contest.ErrContestKeyExists):
+			c.JSON(http.StatusConflict, apiUserError("a contest with this key already exists"))
 		case errors.Is(err, contest.ErrContestProblemHasSubmissions):
 			c.JSON(http.StatusConflict, apiUserError(err.Error()))
 		case errors.Is(err, contest.ErrInvalidTime),

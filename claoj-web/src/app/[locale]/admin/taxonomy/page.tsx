@@ -178,7 +178,7 @@ export default function ProblemTaxonomyAdminPage() {
         if (!editingGroup || groupSaving) return;
         setGroupSaving(true);
         try {
-            await adminProblemGroupApi.update(editingGroup.id, { full_name: groupFormData.full_name });
+            await adminProblemGroupApi.update(editingGroup.id, groupFormData);
             toast.success(t('taxonomy.groupUpdated'));
             setIsEditGroupDialogOpen(false);
             loadGroups();
@@ -252,6 +252,7 @@ export default function ProblemTaxonomyAdminPage() {
         setTypeSaving(true);
         try {
             await adminProblemTypeApi.update(editingType.id, {
+                name: typeFormData.name,
                 full_name: typeFormData.full_name,
                 problem_ids: typeFormData.problem_ids,
             });
@@ -556,7 +557,6 @@ export default function ProblemTaxonomyAdminPage() {
                                 value={groupFormData.name}
                                 onChange={(e) => setGroupFormData({ ...groupFormData, name: e.target.value })}
                                 placeholder={t('taxonomy.groupNamePlaceholder')}
-                                disabled={editingGroup !== null}
                             />
                         </div>
                         <div className="grid gap-2">
@@ -616,7 +616,6 @@ export default function ProblemTaxonomyAdminPage() {
                                 value={typeFormData.name}
                                 onChange={(e) => setTypeFormData({ ...typeFormData, name: e.target.value })}
                                 placeholder={t('taxonomy.typeNamePlaceholder')}
-                                disabled={editingType !== null}
                             />
                         </div>
                         <div className="grid gap-2">

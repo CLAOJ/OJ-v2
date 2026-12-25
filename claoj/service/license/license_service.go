@@ -2,6 +2,8 @@
 package license
 
 import (
+	"regexp"
+
 	"strings"
 
 	"github.com/CLAOJ/claoj/db"
@@ -117,6 +119,9 @@ func (s *LicenseService) CreateLicense(req CreateLicenseRequest) (*License, erro
 	return &result, nil
 }
 
+// keyRe is v1's rule: the key is part of the license page's URL.
+var keyRe = regexp.MustCompile(`^[-\w.]+$`)
+
 // UpdateLicense updates an existing license.
 func (s *LicenseService) UpdateLicense(req UpdateLicenseRequest) (*License, error) {
 	if req.LicenseID == 0 {
@@ -132,6 +137,22 @@ func (s *LicenseService) UpdateLicense(req UpdateLicenseRequest) (*License, erro
 	}
 
 	updates := make(map[string]interface{})
+	if req.Key != nil && *req.Key != lic.Key {
+		if *req.Key == "" {
+			return nil, ErrEmptyKey
+		}
+		if !keyRe.MatchString(*req.Key) {
+			return nil, ErrInvalidKey
+		}
+		var taken int64
+		if err := db.DB.Model(&models.License{}).Where("`key` = ? AND id <> ?", *req.Key, lic.ID).Count(&taken).Error; err != nil {
+			return nil, err
+		}
+		if taken > 0 {
+			return nil, ErrKeyExists
+		}
+		updates["key"] = *req.Key
+	}
 	if req.Link != nil {
 		updates["link"] = *req.Link
 	}

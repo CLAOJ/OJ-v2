@@ -153,7 +153,20 @@ func (s *ProblemTypeService) UpdateType(req UpdateTypeRequest) (*ProblemType, er
 	}
 
 	updates := make(map[string]interface{})
-	if req.Name != nil {
+	if req.Name != nil && *req.Name != t.Name {
+		if *req.Name == "" {
+			return nil, ErrEmptyTypeName
+		}
+		if t.Name == "uncategorized" || t.Name == "adhoc" { // the code looks these up by name
+			return nil, ErrReservedTypeName
+		}
+		var taken int64
+		if err := db.DB.Model(&models.ProblemType{}).Where("name = ? AND id <> ?", *req.Name, t.ID).Count(&taken).Error; err != nil {
+			return nil, err
+		}
+		if taken > 0 {
+			return nil, ErrTypeNameExists
+		}
 		updates["name"] = *req.Name
 	}
 	if req.FullName != nil {

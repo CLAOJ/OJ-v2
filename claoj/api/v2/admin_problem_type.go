@@ -151,6 +151,7 @@ func AdminProblemTypeCreate(c *gin.Context) {
 
 // AdminProblemTypeUpdateRequest - PATCH /api/v2/admin/problem-type/:id
 type AdminProblemTypeUpdateRequest struct {
+	Name       *string `json:"name" binding:"omitempty,max=20"`
 	FullName   *string `json:"full_name"`
 	ProblemIDs *[]uint `json:"problem_ids"`
 }
@@ -182,11 +183,16 @@ func AdminProblemTypeUpdate(c *gin.Context) {
 	}
 
 	ptype, err := getProblemTypeService().UpdateType(problemtype.UpdateTypeRequest{
+		Name:       req.Name,
 		TypeID:     id,
 		FullName:   req.FullName,
 		ProblemIDs: req.ProblemIDs,
 	})
 	if err != nil {
+		if errors.Is(err, problemtype.ErrTypeNameExists) || errors.Is(err, problemtype.ErrEmptyTypeName) || errors.Is(err, problemtype.ErrReservedTypeName) {
+			c.JSON(http.StatusBadRequest, apiUserError(err.Error()))
+			return
+		}
 		if errors.Is(err, problemtype.ErrTypeNotFound) {
 			c.JSON(http.StatusNotFound, apiUserError("problem type not found"))
 			return

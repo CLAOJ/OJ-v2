@@ -81,8 +81,10 @@ export function BasicInfoSection({
                         )}
                         placeholder={t('problemCodePlaceholder')}
                         {...register('code', { required: t('problemCodeRequired') })}
-                        disabled={isEditMode}
                     />
+                    {isEditMode && (
+                        <p className="text-muted-foreground text-xs mt-1">{t('codeChangeHint')}</p>
+                    )}
                     {errors.code && (
                         <p className="text-destructive text-xs mt-1">{errors.code.message}</p>
                     )}
