@@ -280,7 +280,7 @@ func AdminLessonStats(c *gin.Context) {
 	stages, _, err := lessonPath(0)
 	var enrolled int64
 	if err == nil {
-		err = db.DB.Model(&models.LessonEnrollment{}).Count(&enrolled).Error
+		err = db.DB.Model(&models.LessonEnrollment{}).Where("profile_id NOT IN (?)", unlistedProfiles()).Count(&enrolled).Error
 	}
 	var solved []struct {
 		UserID   uint
@@ -294,6 +294,7 @@ func AdminLessonStats(c *gin.Context) {
 			Joins("JOIN lesson_problem ON lesson_problem.problem_id = judge_submission.problem_id").
 			Joins("JOIN judge_problem ON judge_problem.id = lesson_problem.problem_id").
 			Where("lesson_problem.is_required = ? AND "+fullSolveSQL+" AND "+publicProblemCondition, true).
+			Where("lesson_enrollment.profile_id NOT IN (?)", unlistedProfiles()).
 			Group("judge_submission.user_id, lesson_problem.lesson_id").
 			Scan(&solved).Error
 	}

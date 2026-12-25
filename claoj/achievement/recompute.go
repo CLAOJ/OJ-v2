@@ -144,14 +144,14 @@ func RecomputeArchivedOnly(db *gorm.DB, profileID uint) error {
 	return nil
 }
 
-// firstSolverSQL finds the current first non-staff, non-editor AC solver of a
+// firstSolverSQL finds the current first listed, non-staff, non-editor AC solver of a
 // problem, ignoring archived submissions - the same filters as pioneerSQL.
 const firstSolverSQL = `
 SELECT js.user_id FROM judge_submission js
 JOIN judge_profile pr ON pr.id = js.user_id
 JOIN auth_user au ON au.id = pr.user_id
 WHERE js.problem_id = ? AND js.result = 'AC' AND js.is_archived = 0
-  AND au.is_staff = 0 AND au.is_superuser = 0
+  AND pr.is_unlisted = 0 AND au.is_staff = 0 AND au.is_superuser = 0
   AND js.user_id NOT IN (SELECT profile_id FROM judge_problem_authors WHERE problem_id = js.problem_id)
   AND js.user_id NOT IN (SELECT profile_id FROM judge_problem_curators WHERE problem_id = js.problem_id)
   AND js.user_id NOT IN (SELECT profile_id FROM judge_problem_testers WHERE problem_id = js.problem_id)

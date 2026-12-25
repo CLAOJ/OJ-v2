@@ -304,6 +304,10 @@ func TestTrendingProblems_LastSevenDays(t *testing.T) {
 	solve(1, "hidden", day, &ac)   // not public
 	solve(2, "hidden", day, &ac)
 	solve(3, "hidden", day, &ac)
+	_, unlisted := seedAccount(t, "unlisted", false, false)
+	require.NoError(t, db.DB.Model(&unlisted).Update("is_unlisted", true).Error)
+	solve(unlisted.ID, "geo", day, &ac) // unlisted accounts do not count
+	solve(unlisted.ID, "typed", day, &ac)
 
 	code, body := getProblemListJSON(t, TrendingProblems, "/problems")
 	require.Equal(t, http.StatusOK, code)

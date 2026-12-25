@@ -38,10 +38,13 @@ func TestPioneer_SkipsStaffAndSetters(t *testing.T) {
 	staff := mkUser(t, database, true, false)
 	tester := mkUser(t, database, false, false)
 	addProblemPerson(t, database, "judge_problem_testers", problem, tester)
+	hidden := mkUser(t, database, false, false)
+	require.NoError(t, database.Model(&hidden).Update("is_unlisted", true).Error)
 	a := mkUser(t, database, false, false)
 	b := mkUser(t, database, false, false)
 
 	base := time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC)
+	addResult(t, database, hidden.ID, problem.ID, "AC", base.Add(-time.Hour))
 	addResult(t, database, staff.ID, problem.ID, "AC", base)
 	addResult(t, database, tester.ID, problem.ID, "AC", base.Add(time.Hour))
 	addResult(t, database, a.ID, problem.ID, "AC", base.Add(2*time.Hour))
@@ -51,6 +54,7 @@ func TestPioneer_SkipsStaffAndSetters(t *testing.T) {
 	require.Equal(t, 0, valueOf(t, database, b.ID, "pioneer"))
 	require.Equal(t, 0, valueOf(t, database, staff.ID, "pioneer"))
 	require.Equal(t, 0, valueOf(t, database, tester.ID, "pioneer"))
+	require.Equal(t, 0, valueOf(t, database, hidden.ID, "pioneer"))
 }
 
 func TestTagMaster(t *testing.T) {

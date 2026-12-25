@@ -9,7 +9,7 @@ import (
 )
 
 // pioneerSQL counts public problems where this profile holds the earliest AC
-// among users who are neither staff/superuser nor one of the problem's own
+// among listed users who are neither staff/superuser nor one of the problem's own
 // authors/curators/testers. The outer scan is the profile's own ACs (indexed),
 // so one AC event costs one user's history, not everyone's.
 const pioneerSQL = `
@@ -22,7 +22,7 @@ SELECT COUNT(*) FROM (
   WHERE js.user_id = ? AND js.result = 'AC'
     AND js.is_archived = 0
     AND jp.is_public = 1 AND jp.is_organization_private = 0
-    AND au.is_staff = 0 AND au.is_superuser = 0
+    AND pr.is_unlisted = 0 AND au.is_staff = 0 AND au.is_superuser = 0
     AND js.user_id NOT IN (SELECT profile_id FROM judge_problem_authors WHERE problem_id = js.problem_id)
     AND js.user_id NOT IN (SELECT profile_id FROM judge_problem_curators WHERE problem_id = js.problem_id)
     AND js.user_id NOT IN (SELECT profile_id FROM judge_problem_testers WHERE problem_id = js.problem_id)
@@ -32,7 +32,7 @@ SELECT COUNT(*) FROM (
       JOIN auth_user xa ON xa.id = xp.user_id
       WHERE x.problem_id = js.problem_id AND x.result = 'AC'
         AND x.is_archived = 0
-        AND xa.is_staff = 0 AND xa.is_superuser = 0
+        AND xp.is_unlisted = 0 AND xa.is_staff = 0 AND xa.is_superuser = 0
         AND x.user_id NOT IN (SELECT profile_id FROM judge_problem_authors WHERE problem_id = x.problem_id)
         AND x.user_id NOT IN (SELECT profile_id FROM judge_problem_curators WHERE problem_id = x.problem_id)
         AND x.user_id NOT IN (SELECT profile_id FROM judge_problem_testers WHERE problem_id = x.problem_id)
@@ -51,7 +51,7 @@ SELECT COUNT(*) FROM (
   JOIN auth_user au ON au.id = pr.user_id
   WHERE js.user_id = ? AND js.result = 'AC'
     AND jp.is_public = 1 AND jp.is_organization_private = 0
-    AND au.is_staff = 0 AND au.is_superuser = 0
+    AND pr.is_unlisted = 0 AND au.is_staff = 0 AND au.is_superuser = 0
     AND js.user_id NOT IN (SELECT profile_id FROM judge_problem_authors WHERE problem_id = js.problem_id)
     AND js.user_id NOT IN (SELECT profile_id FROM judge_problem_curators WHERE problem_id = js.problem_id)
     AND js.user_id NOT IN (SELECT profile_id FROM judge_problem_testers WHERE problem_id = js.problem_id)
@@ -60,7 +60,7 @@ SELECT COUNT(*) FROM (
       JOIN judge_profile xp ON xp.id = x.user_id
       JOIN auth_user xa ON xa.id = xp.user_id
       WHERE x.problem_id = js.problem_id AND x.result = 'AC'
-        AND xa.is_staff = 0 AND xa.is_superuser = 0
+        AND xp.is_unlisted = 0 AND xa.is_staff = 0 AND xa.is_superuser = 0
         AND x.user_id NOT IN (SELECT profile_id FROM judge_problem_authors WHERE problem_id = x.problem_id)
         AND x.user_id NOT IN (SELECT profile_id FROM judge_problem_curators WHERE problem_id = x.problem_id)
         AND x.user_id NOT IN (SELECT profile_id FROM judge_problem_testers WHERE problem_id = x.problem_id)

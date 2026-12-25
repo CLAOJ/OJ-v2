@@ -99,6 +99,13 @@ func TestSweep_Rarity(t *testing.T) {
 		addResult(t, database, p.ID, problem.ID, "AC", now)
 	}
 
+	hidden := mkUser(t, database, false, false)
+	require.NoError(t, database.Model(&hidden).Update("is_unlisted", true).Error)
+	for i := 0; i < 10; i++ {
+		problem := mkProblem(t, database, true, false, 50, 100)
+		addResult(t, database, hidden.ID, problem.ID, "AC", now)
+	}
+
 	require.NoError(t, Sweep(database, now, now))
 
 	solver := achievementByKey(t, database, "solver")

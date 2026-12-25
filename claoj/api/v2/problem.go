@@ -407,7 +407,8 @@ func TrendingProblems(c *gin.Context) {
 	if err := db.DB.Model(&models.Problem{}).
 		Joins(`JOIN (SELECT problem_id, COUNT(DISTINCT user_id) AS solvers FROM judge_submission
 			WHERE result = 'AC' AND is_archived = 0 AND case_points >= case_total AND date >= ?
-			GROUP BY problem_id) t ON t.problem_id = judge_problem.id`, time.Now().Add(-trendingWindow)).
+			  AND user_id NOT IN (?)
+			GROUP BY problem_id) t ON t.problem_id = judge_problem.id`, time.Now().Add(-trendingWindow), unlistedProfiles()).
 		Where("judge_problem.is_public = ? AND judge_problem.is_organization_private = ?", true, false).
 		Preload("Group").
 		Select("judge_problem.id, judge_problem.code, judge_problem.name, judge_problem.points, judge_problem.partial, judge_problem.ac_rate, judge_problem.group_id, t.solvers AS user_count").

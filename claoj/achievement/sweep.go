@@ -14,7 +14,7 @@ import (
 // Not persisted: RarityDenominator computes it lazily after a restart.
 var rarityTotal atomic.Int64
 
-// Denominator returns the rarity denominator: profiles with >= 1 AC.
+// Denominator returns the rarity denominator: listed profiles with >= 1 AC.
 func Denominator(db *gorm.DB) (int, error) {
 	if n := rarityTotal.Load(); n > 0 {
 		return int(n), nil
@@ -27,10 +27,16 @@ func Denominator(db *gorm.DB) (int, error) {
 	return n, nil
 }
 
+// listedACs are the ACs that count towards rarity: unlisted accounts (admins,
+// the test account) are left out, as in scoring.UpdateProblemStats.
+func listedACs(db *gorm.DB) *gorm.DB {
+	return db.Model(&models.Submission{}).
+		Where("result = ? AND user_id NOT IN (SELECT id FROM judge_profile WHERE is_unlisted = 1)", "AC")
+}
+
 func countActiveProfiles(db *gorm.DB) (int, error) {
 	var n int64
-	err := db.Model(&models.Submission{}).
-		Where("result = ?", "AC").Distinct("user_id").Count(&n).Error
+	err := listedACs(db).Distinct("user_id").Count(&n).Error
 	return int(n), err
 }
 
@@ -196,7 +202,7 @@ func recomputeRarity(db *gorm.DB) error {
 	if err := db.Find(&list).Error; err != nil {
 		return err
 	}
-	// Holders are counted among users with an AC, the denominator's set, so a
+	// Holders are counted among listed users with an AC, the denominator's set, so a
 	// badge held by accounts that never solved anything (Legacy) stays <= 100%.
 	var all []struct {
 		AchievementID uint
@@ -205,7 +211,7 @@ func recomputeRarity(db *gorm.DB) error {
 	}
 	if err := db.Table("user_achievement").
 		Select("achievement_id, level, COUNT(*) AS n").
-		Where("user_id IN (?)", db.Model(&models.Submission{}).Select("user_id").Where("result = ?", "AC")).
+		Where("user_id IN (?)", listedACs(db).Select("user_id")).
 		Group("achievement_id, level").Scan(&all).Error; err != nil {
 		return err
 	}

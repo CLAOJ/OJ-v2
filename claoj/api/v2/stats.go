@@ -8,7 +8,14 @@ import (
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
+
+// unlistedProfiles selects the accounts that site statistics leave out (admins,
+// the test account), as scoring.UpdateProblemStats and the submission list do.
+func unlistedProfiles() *gorm.DB {
+	return db.DB.Model(&models.Profile{}).Select("id").Where("is_unlisted = ?", true)
+}
 
 // LanguageStats – GET /api/v2/stats/languages
 func LanguageStats(c *gin.Context) {
@@ -24,6 +31,7 @@ func LanguageStats(c *gin.Context) {
 		       SUM(CASE WHEN s.result = 'AC' THEN 1 ELSE 0 END) * 100.0 / COUNT(*) as ac_rate
 		FROM judge_submission s
 		JOIN judge_language l ON s.language_id = l.id
+		JOIN judge_profile pr ON pr.id = s.user_id AND pr.is_unlisted = 0
 		GROUP BY l.id
 		ORDER BY count DESC
 	`).Scan(&results).Error
@@ -49,10 +57,10 @@ func DailySubmissionStats(c *gin.Context) {
 	err := db.DB.Raw(`
 		SELECT DATE(date) as date, COUNT(*) as count
 		FROM judge_submission
-		WHERE date >= ?
+		WHERE date >= ? AND user_id NOT IN (?)
 		GROUP BY DATE(date)
 		ORDER BY date ASC
-	`, thirtyDaysAgo).Scan(&results).Error
+	`, thirtyDaysAgo, unlistedProfiles()).Scan(&results).Error
 
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
@@ -84,9 +92,9 @@ func ProblemStats(c *gin.Context) {
 		SELECT result, COUNT(*) as count
 		FROM judge_submission s
 		JOIN judge_problem p ON s.problem_id = p.id
-		WHERE p.code = ?
+		WHERE p.code = ? AND s.user_id NOT IN (?)
 		GROUP BY result
-	`, code).Scan(&counts).Error
+	`, code, unlistedProfiles()).Scan(&counts).Error
 
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
@@ -114,7 +122,7 @@ func OverallStats(c *gin.Context) {
 	var stats Stats
 
 	// Count users
-	db.DB.Model(&models.Profile{}).Count(&stats.TotalUsers)
+	db.DB.Model(&models.Profile{}).Where("is_unlisted = ?", false).Count(&stats.TotalUsers)
 
 	// Count problems (public ones only - excludes organization-private)
 	db.DB.Model(&models.Problem{}).
@@ -122,7 +130,7 @@ func OverallStats(c *gin.Context) {
 		Count(&stats.TotalProblems)
 
 	// Count submissions
-	db.DB.Model(&models.Submission{}).Count(&stats.TotalSubmissions)
+	db.DB.Model(&models.Submission{}).Where("user_id NOT IN (?)", unlistedProfiles()).Count(&stats.TotalSubmissions)
 
 	// Count contests (public ones only - mirrors the public problem count)
 	db.DB.Model(&models.Contest{}).
@@ -157,9 +165,10 @@ func SubmissionStats(c *gin.Context) {
 	db.DB.Raw(`
 		SELECT result, COUNT(*) as count
 		FROM judge_submission
+		WHERE user_id NOT IN (?)
 		GROUP BY result
 		ORDER BY count DESC
-	`).Scan(&resultStats)
+	`, unlistedProfiles()).Scan(&resultStats)
 
 	var languageStats []LanguageStatsDetail
 	db.DB.Raw(`
@@ -169,6 +178,7 @@ func SubmissionStats(c *gin.Context) {
 		       SUM(CASE WHEN s.result = 'AC' THEN 1 ELSE 0 END) * 100.0 / COUNT(*) as ac_rate
 		FROM judge_submission s
 		JOIN judge_language l ON s.language_id = l.id
+		JOIN judge_profile pr ON pr.id = s.user_id AND pr.is_unlisted = 0
 		GROUP BY l.id, l.name
 		ORDER BY count DESC
 	`).Scan(&languageStats)
@@ -198,12 +208,12 @@ func ProblemStatsList(c *gin.Context) {
 		       COUNT(DISTINCT s.user_id) as solvers,
 		       SUM(CASE WHEN s.result = 'AC' THEN 1 ELSE 0 END) * 100.0 / COUNT(*) as ac_rate
 		FROM judge_problem p
-		LEFT JOIN judge_submission s ON p.id = s.problem_id
+		LEFT JOIN judge_submission s ON p.id = s.problem_id AND s.user_id NOT IN (?)
 		WHERE p.is_public = true AND p.is_organization_private = false
 		GROUP BY p.id, p.code, p.name, p.points
 		ORDER BY submissions DESC
 		LIMIT 100
-	`).Scan(&stats)
+	`, unlistedProfiles()).Scan(&stats)
 
 	c.JSON(http.StatusOK, apiList(stats))
 }
@@ -250,12 +260,12 @@ func UserStats(c *gin.Context) {
 	var stat UserStat
 
 	// Total users
-	db.DB.Model(&models.Profile{}).Count(&stat.Total)
+	db.DB.Model(&models.Profile{}).Where("is_unlisted = ?", false).Count(&stat.Total)
 
 	// Active users (logged in within 30 days)
 	thirtyDaysAgo := time.Now().AddDate(0, 0, -30)
 	db.DB.Table("auth_user").
-		Where("last_login > ?", thirtyDaysAgo).
+		Where("last_login > ? AND id NOT IN (?)", thirtyDaysAgo, unlistedProfiles().Select("user_id")).
 		Count(&stat.Active)
 
 	// Banned users
