@@ -3970,6 +3970,12 @@
     "unenroll": "Rời khóa học",
     "enrollError": "Chưa thực hiện được. Bạn thử lại nhé.",
     "visual": {
+      "scc": "Kosaraju từng bước",
+      "bridge": "Tìm khớp và cầu từng bước",
+      "matching": "Kuhn từng bước",
+      "flow": "Dinic từng bước",
+      "euler": "Hierholzer từng bước",
+      "twosat": "2-SAT từng bước",
       "heap": "Heap từng bước",
       "fenwick": "Fenwick Tree từng bước",
       "segment": "Segment Tree từng bước",
@@ -4032,6 +4038,12 @@
       "yourData": "Thử với dữ liệu của bạn",
       "wrongData": "Dữ liệu chưa đúng.",
       "format": {
+        "scc": "Dòng đầu là n và m (n từ 2 đến 8, m từ 1 đến 14). Mỗi dòng sau là một cạnh một chiều u v, không lặp lại.",
+        "bridge": "Dòng đầu là n và m (n từ 2 đến 8, m từ 1 đến 14). Mỗi dòng sau là một cạnh hai chiều u v. Giữa hai đỉnh có nhiều nhất hai cạnh.",
+        "matching": "Dòng đầu là số người n, số máy m và số cặp hợp nhau k (n, m từ 1 đến 5, k từ 1 đến 12). Mỗi dòng sau là người u và máy v, không lặp lại.",
+        "flow": "Dòng đầu là n, m, k (n, m từ 1 đến 4, k từ 1 đến 12). Tiếp theo là n số a và m số b, từ 0 đến 9. Mỗi dòng sau là học sinh i và ca j, không lặp lại.",
+        "euler": "Dòng đầu là số quân n (từ 1 đến 12). Mỗi dòng sau là hai số trên một quân, từ 1 đến 99. Có nhiều nhất 8 số khác nhau, mỗi quân lặp lại nhiều nhất một lần, riêng quân hai mặt giống nhau thì không lặp lại.",
+        "twosat": "Dòng đầu là n và m (n từ 1 đến 4, m từ 1 đến 6). Mỗi dòng sau là sang a b, khac a b hoặc cung a b.",
         "heap": "Tối đa 12 số. Mỗi số từ 1 đến 99 là thêm số đó, số 0 là lấy số lớn nhất ra. Heap có nhiều nhất 10 số.",
         "fenwick": "Dòng đầu là n và q (n từ 2 đến 8, q từ 1 đến 6). Mỗi dòng sau là một việc: 1 i x để cộng x vào vị trí i (x từ 1 đến 99), hoặc 2 l r để hỏi tổng.",
         "segment": "Dòng đầu là n và q (n từ 1 đến 8, q từ 1 đến 6). Dòng thứ hai là n số từ 0 đến 99. Mỗi dòng sau là một việc: 1 i x để cộng x vào vị trí i (x từ 1 đến 99), hoặc 2 l r để hỏi số lớn nhất.",
@@ -4058,6 +4070,40 @@
         "events": "Dòng đầu là n và q (n từ 2 đến 8, q từ 1 đến 14). Mỗi dòng sau là 1 u v (kết bạn) hoặc 2 u (hỏi)."
       },
       "legend": {
+        "scc": {
+          "compare": "Đang xét",
+          "mark": "Đã thăm, chưa xong",
+          "done": "Đã xong, hoặc cùng nhóm",
+          "skip": "Cạnh giữa hai nhóm"
+        },
+        "bridge": {
+          "compare": "Đang xét",
+          "mark": "Đã thăm, cạnh của cây DFS",
+          "done": "Khớp, cầu",
+          "skip": "Cạnh ngược"
+        },
+        "matching": {
+          "compare": "Đang xét",
+          "mark": "Đang chờ người khác nhường",
+          "done": "Đã ghép"
+        },
+        "flow": {
+          "compare": "Đường tăng luồng",
+          "mark": "Đi ngược: trả lại",
+          "done": "Đang có luồng",
+          "skip": "Lát cắt cực tiểu"
+        },
+        "euler": {
+          "compare": "Đang xét",
+          "mark": "Trong stack",
+          "done": "Đã ghi vào kết quả"
+        },
+        "twosat": {
+          "compare": "Nhóm đang xét",
+          "mark": "Mũi tên vừa thêm",
+          "done": "Được chọn",
+          "skip": "Bị bỏ"
+        },
         "heap": {
           "compare": "Số đang di chuyển",
           "mark": "Số được so sánh",

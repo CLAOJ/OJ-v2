@@ -55,7 +55,7 @@ export function parseGraphInput(algo: GraphAlgo, text: string): GraphInput | nul
 type Place = Pick<GraphStep['nodes'][number], 'x' | 'y' | 'lx' | 'ly'>;
 
 /** Vertices on an ellipse, 1 at the left: no edge can then run through a third vertex. */
-function ellipse(n: number): Place[] {
+export function ellipse(n: number): Place[] {
     return Array.from({ length: n }, (_, i) => {
         const angle = Math.PI + (2 * Math.PI * i) / n;
         const [cos, sin] = [Math.cos(angle), Math.sin(angle)];

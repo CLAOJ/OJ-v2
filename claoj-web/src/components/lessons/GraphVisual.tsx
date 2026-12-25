@@ -9,14 +9,14 @@ import {
 import { cn } from '@/lib/utils';
 import { OwnDataForm, StepPlayer, usePlayer } from './StepPlayer';
 
-const RADIUS = 18;
+export const RADIUS = 18;
 
-const NODE: Record<GraphState, string> = {
+export const NODE: Record<GraphState, string> = {
     idle: 'fill-muted stroke-muted-foreground',
     compare: 'fill-destructive/25 stroke-destructive',
     mark: 'fill-warning/35 stroke-warning',
     done: 'fill-success/25 stroke-success',
-    skip: '',
+    skip: 'fill-muted stroke-muted-foreground [stroke-dasharray:4_3]',
 };
 /** `text-*` sets the colour that the line and its arrowhead take. */
 const EDGE: Record<GraphState, { color: string; width: number; dash?: string }> = {
@@ -26,7 +26,7 @@ const EDGE: Record<GraphState, { color: string; width: number; dash?: string }> 
     done: { color: 'text-success', width: 4 },
     skip: { color: 'text-muted-foreground/50', width: 1.5, dash: '4 5' },
 };
-const SWATCH = {
+export const SWATCH = {
     compare: 'border-destructive bg-destructive/25',
     mark: 'border-warning bg-warning/35',
     done: 'border-success bg-success/25',
@@ -44,24 +44,32 @@ const LEGEND: Record<GraphAlgo, (keyof typeof SWATCH)[]> = {
 };
 
 /** Where an edge is drawn: from rim to rim, `along` it and `across` to its side. */
-function edgeLine(edge: GraphStep['edges'][number], step: GraphStep, directed: boolean) {
+function edgeLine(edge: GraphStep['edges'][number], step: GraphStep) {
     const [a, b] = [step.nodes[edge.from - 1], step.nodes[edge.to - 1]];
     const length = Math.hypot(b.x - a.x, b.y - a.y);
     const [dx, dy] = [(b.x - a.x) / length, (b.y - a.y) / length];
-    // Two edges in opposite directions move apart, each to its own right.
-    const aside = directed && step.edges.some((e) => e.from === edge.to && e.to === edge.from) ? 8 : 0;
+    // Two edges in opposite directions move apart, each to its own right; two in the same direction to either side.
+    const twin = step.edges.find((e) => e !== edge && e.from === edge.from && e.to === edge.to);
+    const opposite = step.edges.some((e) => e.from === edge.to && e.to === edge.from);
+    const aside = twin ? (step.edges.indexOf(twin) < step.edges.indexOf(edge) ? -8 : 8) : opposite ? 8 : 0;
     const at = (along: number, across = 0): [number, number] => [a.x + dx * along - dy * (aside + across), a.y + dy * along + dx * (aside + across)];
     return { at, end: length - RADIUS };
 }
 
-function Edges({ step, directed }: { step: GraphStep; directed: boolean }) {
-    const lines = step.edges.map((edge) => edgeLine(edge, step, directed));
+export function Edges({ step, directed }: { step: GraphStep; directed: boolean }) {
+    const lines = step.edges.map((edge) => edgeLine(edge, step));
     const places = labelPlaces(lines.map(({ at, end }) => [...at(RADIUS), ...at(end)]));
     return (
         <>
             {step.edges.map((edge, i) => {
                 const { at, end } = lines[i];
                 const { color, width, dash } = EDGE[edge.state];
+                if (edge.from === edge.to) {
+                    // A loop hangs on the outside, where the vertex's label would be.
+                    const { x, y, lx, ly } = step.nodes[edge.from - 1];
+                    const out = 30 / Math.hypot(lx - x, ly - y);
+                    return <circle key={i} cx={x + (lx - x) * out} cy={y + (ly - y) * out} r={12} fill="none" stroke="currentColor" strokeWidth={width} className={color} />;
+                }
                 const [x1, y1] = at(RADIUS);
                 const [x2, y2] = at(directed ? end - 9 : end);
                 return (
