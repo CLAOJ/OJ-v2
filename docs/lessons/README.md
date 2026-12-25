@@ -20,7 +20,7 @@ topics as a reference, write your own, and link to it under "Đọc thêm".
 - Stage descriptions accept Markdown.
 - To publish, a lesson needs a title, slug, text and at least one required problem. Every
   attached problem must be public and not organization-private.
-- The slug cannot change after the first publish. Only drafts can be deleted.
+- Changing the slug of a published lesson breaks links to its old address. Only drafts can be deleted.
 - **Unsaved text:** browser Back, switching language and logging out do not warn you. Save first.
 
 ## Permissions

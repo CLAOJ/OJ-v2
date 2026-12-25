@@ -154,15 +154,15 @@ func TestAdminLessonUpdate(t *testing.T) {
 	body["stage_id"] = 999
 	require.Equal(t, http.StatusBadRequest, fx.save(t, editorOnly, "d2", body).Code)
 
-	// Once published the slug is fixed, even after unpublishing.
+	// A live lesson can change its slug too.
 	body = fx.body(t, "d2")
 	body["problems"] = []any{map[string]any{"problem_id": fx.problems["p1"].ID, "is_required": true}}
 	require.Equal(t, http.StatusOK, fx.save(t, editorOnly, "d2", body).Code)
 	require.Equal(t, http.StatusOK, fx.act(t, http.MethodPost, "d2", AdminLessonPublish).Code)
-	require.Equal(t, http.StatusOK, fx.act(t, http.MethodPost, "d2", AdminLessonUnpublish).Code)
 	body = fx.body(t, "d2")
 	body["slug"] = "d3"
-	require.Equal(t, http.StatusBadRequest, fx.save(t, publisher, "d2", body).Code)
+	require.Equal(t, http.StatusOK, fx.save(t, publisher, "d2", body).Code)
+	require.True(t, fx.lesson(t, "d3").IsPublic)
 }
 
 func TestAdminLessonUpdate_Live(t *testing.T) {

@@ -466,9 +466,6 @@ func AdminLessonUpdate(c *gin.Context) {
 		if l.IsPublic && !canPublish {
 			return refuse(http.StatusForbidden, "editing a published lesson needs the publish permission")
 		}
-		if l.PublishedAt != nil && req.Slug != l.Slug {
-			return refuse(http.StatusBadRequest, "the slug cannot change after the lesson was published")
-		}
 		if err := checkLessonRefs(tx, req, l.ID, visSQL, visArgs); err != nil {
 			return err
 		}

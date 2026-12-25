@@ -10709,7 +10709,7 @@ paths:
       - Lessons
       summary: "Save a lesson"
       operationId: "adminLessonUpdate"
-      description: "v2.AdminLessonUpdate (api/v2/admin_lesson.go). Needs either permission; a published lesson needs judge.publish_lesson and must still satisfy the publish rules. Replaces every field and the problem list. The slug is fixed after the first publish. Each problem_id must be a problem the caller may see or one already attached to this lesson; a hidden one is refused exactly like an unknown one."
+      description: "v2.AdminLessonUpdate (api/v2/admin_lesson.go). Needs either permission; a published lesson needs judge.publish_lesson and must still satisfy the publish rules. Replaces every field and the problem list. Each problem_id must be a problem the caller may see or one already attached to this lesson; a hidden one is refused exactly like an unknown one."
       x-required-permission:
       - judge.edit_lesson
       - judge.publish_lesson
@@ -10744,7 +10744,7 @@ paths:
                   version:
                     type: "integer"
         '400':
-          description: "Invalid field or reference, slug changed after publishing, or a publish rule broken on a live lesson (problems the caller may not see are named by id)."
+          description: "Invalid field or reference, or a publish rule broken on a live lesson (problems the caller may not see are named by id)."
           content:
             application/json:
               schema:

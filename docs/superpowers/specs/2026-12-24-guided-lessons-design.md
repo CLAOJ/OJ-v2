@@ -144,8 +144,7 @@ problems and public users instead.
 - Unpublish returns a lesson to draft, which is how an author revises it.
 - Saving over someone else's newer save is rejected with a conflict message,
   so teachers do not lose work.
-- A lesson's slug cannot change once it has been published. A stage with
-  lessons cannot be deleted. Only drafts can be deleted.
+- A stage with lessons cannot be deleted. Only drafts can be deleted.
 
 ## Data
 - `lesson_stage`: id, title, summary, position.

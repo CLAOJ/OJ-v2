@@ -182,11 +182,11 @@ export function LessonForm({ lesson, stages }: LessonFormProps) {
                     </div>
                     <div className="grid gap-2 content-start">
                         <Label htmlFor="lesson-slug">{t('lessons.slugLabel')}</Label>
-                        <Input id="lesson-slug" value={draft.slug} maxLength={100} required readOnly={published}
-                            aria-describedby="lesson-slug-help" className="font-mono read-only:bg-muted"
+                        <Input id="lesson-slug" value={draft.slug} maxLength={100} required
+                            aria-describedby="lesson-slug-help" className="font-mono"
                             onChange={e => { setSlugFollows(false); set({ slug: e.target.value }); }} />
                         <p id="lesson-slug-help" className="text-xs text-muted-foreground">
-                            {t(published ? 'lessons.slugLocked' : 'lessons.slugHelp')}
+                            {t(published ? 'lessons.slugPublished' : 'lessons.slugHelp')}
                         </p>
                     </div>
                     <div className="grid gap-2 sm:col-span-2">

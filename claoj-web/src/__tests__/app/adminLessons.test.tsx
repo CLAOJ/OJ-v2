@@ -264,11 +264,15 @@ describe('lesson form', () => {
         expect(mockReplace).toHaveBeenCalledWith('/admin/lessons/12/edit');
     });
 
-    it('makes the slug read-only once the lesson has been published', async () => {
+    it('changes the slug of a published lesson only when it is typed', async () => {
         api.detail.mockResolvedValue({ data: { ...lesson, published_at: '2026-12-01T00:00:00Z' } });
         show(<EditLessonPage />);
 
-        expect(await screen.findByLabelText('Slug')).toHaveAttribute('readonly');
+        const slug = await screen.findByLabelText('Slug');
+        await userEvent.type(title(), ' again');
+        expect(slug).toHaveValue(lesson.slug);
+        await userEvent.type(slug, '-2');
+        expect(slug).toHaveValue(`${lesson.slug}-2`);
     });
 
     it.each([
