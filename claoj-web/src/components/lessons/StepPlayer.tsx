@@ -12,9 +12,11 @@ const STEP_MS = 1000;
 
 /** Which step is on screen, and playing through them. `go` stops the playing. */
 export function usePlayer(count: number) {
-    const [at, setAt] = useState(0);
+    const [wanted, setAt] = useState(0);
     const [started, setStarted] = useState(false);
     const last = count - 1;
+    // New data can have fewer steps.
+    const at = Math.min(wanted, last);
     const playing = started && at < last;
 
     useEffect(() => {
@@ -40,7 +42,8 @@ export function usePlayer(count: number) {
 
 interface StepPlayerProps {
     label: string;
-    player: ReturnType<typeof usePlayer>;
+    /** Left out for a drawing that is only moved, with no steps. */
+    player?: ReturnType<typeof usePlayer>;
     /** What happens in this step, in the lesson's language. */
     text: string;
     list?: string;
@@ -52,42 +55,47 @@ interface StepPlayerProps {
     form?: ReactNode;
 }
 
+function Controls({ player: { at, last, playing, go, toggle } }: { player: ReturnType<typeof usePlayer> }) {
+    const t = useTranslations('Learn');
+    const playLabel = t(playing ? 'visual.pause' : 'visual.play');
+    return (
+        <div className="flex flex-wrap items-center gap-2 print:hidden">
+            <Button variant="outline" size="icon" aria-label={t('visual.previous')} title={t('visual.previous')} disabled={at === 0} onClick={() => go(at - 1)}>
+                <ChevronLeft size={18} />
+            </Button>
+            <Button size="icon" aria-label={playLabel} title={playLabel} onClick={toggle}>
+                {playing ? <Pause size={18} /> : <Play size={18} />}
+            </Button>
+            <Button variant="outline" size="icon" aria-label={t('visual.next')} title={t('visual.next')} disabled={at === last} onClick={() => go(at + 1)}>
+                <ChevronRight size={18} />
+            </Button>
+            <input
+                type="range"
+                min={0}
+                max={last}
+                value={at}
+                onChange={(e) => go(Number(e.target.value))}
+                aria-label={t('visual.step')}
+                aria-valuetext={`${at}/${last}`}
+                className="order-last h-10 w-full min-w-0 accent-primary sm:order-none sm:w-auto sm:flex-1"
+            />
+            <span aria-hidden="true" className="ml-auto w-14 text-right text-sm tabular-nums text-muted-foreground">{at}/{last}</span>
+        </div>
+    );
+}
+
 /** The card around every step-by-step drawing in a lesson. */
 export function StepPlayer({ label, player, text, list, legend, children, form }: StepPlayerProps) {
-    const t = useTranslations('Learn');
-    const { at, last, playing, go, toggle } = player;
-    const playLabel = t(playing ? 'visual.pause' : 'visual.play');
     return (
         <div role="group" aria-label={label} className="space-y-3 rounded-lg border bg-card p-3 text-card-foreground sm:p-4">
             {children}
 
-            <div lang="vi" aria-live={playing ? 'off' : 'polite'} className="min-h-12 space-y-1 text-center">
+            <div lang="vi" aria-live={player?.playing ? 'off' : 'polite'} className="min-h-12 space-y-1 text-center">
                 <p>{text}</p>
                 {list && <p className="text-sm tabular-nums text-muted-foreground">{list}</p>}
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 print:hidden">
-                <Button variant="outline" size="icon" aria-label={t('visual.previous')} title={t('visual.previous')} disabled={at === 0} onClick={() => go(at - 1)}>
-                    <ChevronLeft size={18} />
-                </Button>
-                <Button size="icon" aria-label={playLabel} title={playLabel} onClick={toggle}>
-                    {playing ? <Pause size={18} /> : <Play size={18} />}
-                </Button>
-                <Button variant="outline" size="icon" aria-label={t('visual.next')} title={t('visual.next')} disabled={at === last} onClick={() => go(at + 1)}>
-                    <ChevronRight size={18} />
-                </Button>
-                <input
-                    type="range"
-                    min={0}
-                    max={last}
-                    value={at}
-                    onChange={(e) => go(Number(e.target.value))}
-                    aria-label={t('visual.step')}
-                    aria-valuetext={`${at}/${last}`}
-                    className="order-last h-10 w-full min-w-0 accent-primary sm:order-none sm:w-auto sm:flex-1"
-                />
-                <span aria-hidden="true" className="ml-auto w-14 text-right text-sm tabular-nums text-muted-foreground">{at}/{last}</span>
-            </div>
+            {player && <Controls player={player} />}
 
             <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
                 {legend.map((item) => (

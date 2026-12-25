@@ -13,6 +13,10 @@ the preview after writing one. The data is written like a problem's input.
 | `graph topo` | `n m`, then `m` lines `u v`, directed | the graph |
 | `graph kruskal` | `n m`, then `m` lines `u v w`, undirected, `w` from 1 to 99 | the graph |
 | `graph dsu` | `n q`, then `q` lines `1 u v` (join) or `2 u` (size of the group) | the events |
+| `points turn` | three lines `x y` for A, B and C, from 0 to 12 | drags the points |
+| `points hull` | `n` from 3 to 10, then `n` lines `x y`, from 0 to 12 | the points, by typing or dragging |
+| `lines three` | three lines `k b`, `k` falling from at most 5 to at least 0, `b` from 0 to 20 | drags the lines up and down |
+| `lines cht`, `lines lichao` | `n` from 2 to 6, then `n` stations `x t p`: `x` rising from 0 to 20, `t` from 0 to 99, `p` from 1 to 20 and falling for `cht` | the stations |
 | `grid` | 2 to 8 rows of 2 to 8 cells: `.` free, `#` wall, `S` a start | the walls |
 
 Graphs have 2 to 8 vertices, 1 to 14 edges, and no loop or repeated edge. Edges are visited in the
@@ -33,5 +37,4 @@ graph dijkstra
 Deploy the web code before saving a lesson that uses a new kind of drawing; until then readers see
 the raw block.
 
-Code: `claoj-web/src/lib/lessonVisual.ts` reads the block, `sortSteps.ts`, `graphSteps.ts` and
-`gridSteps.ts` work out the steps, and `components/lessons/*Visual.tsx` draw them.
+Code: `claoj-web/src/lib/lessonVisual.ts` reads the block, `*Steps.ts` next to it work out the steps, and `components/lessons/*Visual.tsx` draw them.

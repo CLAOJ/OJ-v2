@@ -3943,6 +3943,15 @@
     "unenroll": "Rời khóa học",
     "enrollError": "Chưa thực hiện được. Bạn thử lại nhé.",
     "visual": {
+      "turn": "Rẽ trái hay rẽ phải",
+      "hull": "Bao lồi từng bước",
+      "three": "Ba đường thẳng",
+      "cht": "Convex Hull Trick từng bước",
+      "lichao": "Li Chao Tree từng bước",
+      "dragPoint": "Kéo một điểm để di chuyển nó.",
+      "point": "Điểm {name} ({x}, {y}), dùng phím mũi tên để di chuyển",
+      "dragLine": "Kéo A, B hoặc C lên xuống để di chuyển đường thẳng.",
+      "line": "Đường {name}, b = {b}, dùng phím mũi tên lên xuống để di chuyển",
       "bubble": "Bubble sort từng bước",
       "selection": "Selection sort từng bước",
       "insertion": "Insertion sort từng bước",
@@ -3979,12 +3988,43 @@
       "yourData": "Thử với dữ liệu của bạn",
       "wrongData": "Dữ liệu chưa đúng.",
       "format": {
+        "points": "Dòng đầu là số điểm n (từ 3 đến 10). Mỗi dòng sau là tọa độ x y của một điểm, từ 0 đến 12.",
+        "cht": "Dòng đầu là số trạm n (từ 2 đến 6). Mỗi dòng sau là x t p của một trạm: x tăng dần từ 0 đến 20, t từ 0 đến 99, p giảm dần, từ 20 đến 1.",
+        "lichao": "Dòng đầu là số trạm n (từ 2 đến 6). Mỗi dòng sau là x t p của một trạm: x tăng dần từ 0 đến 20, t từ 0 đến 99, p từ 1 đến 20.",
         "plain": "Dòng đầu là n và m (n từ 2 đến 8, m từ 1 đến 14). Mỗi dòng sau là một cạnh u v, không lặp lại.",
         "weighted": "Dòng đầu là n và m (n từ 2 đến 8, m từ 1 đến 14). Mỗi dòng sau là một cạnh u v w, không lặp lại, w từ 1 đến 99.",
         "signed": "Dòng đầu là n và m (n từ 2 đến 8, m từ 1 đến 14). Mỗi dòng sau là một cạnh u v w, không lặp lại, w từ -99 đến 99.",
         "events": "Dòng đầu là n và q (n từ 2 đến 8, q từ 1 đến 14). Mỗi dòng sau là 1 u v (kết bạn) hoặc 2 u (hỏi)."
       },
       "legend": {
+        "turn": {
+          "done": "Rẽ trái",
+          "compare": "Rẽ phải",
+          "mark": "Thẳng hàng"
+        },
+        "hull": {
+          "compare": "Đang xét",
+          "mark": "Trong stack",
+          "done": "Bao lồi"
+        },
+        "three": {
+          "done": "Phần thấp nhất",
+          "idle": "Đường có ích",
+          "skip": "Đường vô ích"
+        },
+        "cht": {
+          "compare": "Đang so sánh",
+          "done": "Đường đang dùng",
+          "idle": "Còn trong dãy",
+          "skip": "Đã bỏ hoặc đã đi qua"
+        },
+        "lichao": {
+          "compare": "Đang xét",
+          "mark": "Đường đi từ gốc",
+          "done": "Đường thấp nhất tìm được",
+          "idle": "Đang ở trong cây",
+          "skip": "Đã bỏ"
+        },
         "dfs": {
           "compare": "Đang đứng",
           "mark": "Đã thăm, chờ quay lại",

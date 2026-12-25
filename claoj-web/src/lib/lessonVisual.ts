@@ -1,11 +1,17 @@
 import { GRAPH_ALGOS, parseGraphInput, type GraphAlgo, type GraphInput } from './graphSteps';
 import { parseGrid } from './gridSteps';
+import { LINE_ALGOS, parseStations, parseThree, type Line, type LineAlgo, type Station } from './lineSteps';
+import { parsePoints, parseTurn, type Point } from './pointSteps';
 import { parseValues, SORTS, type Sort } from './sortSteps';
 
 export type LessonVisual =
     | { type: 'sort'; sort: Sort; values: number[] }
     | { type: 'graph'; algo: GraphAlgo; input: GraphInput }
-    | { type: 'grid'; rows: string[] };
+    | { type: 'grid'; rows: string[] }
+    | { type: 'turn'; points: Point[] }
+    | { type: 'hull'; points: Point[] }
+    | { type: 'three'; lines: Line[] }
+    | { type: 'lines'; algo: LineAlgo; stations: Station[] };
 
 /**
  * Reads the inside of a ```visual block. The first line names the drawing and the
@@ -13,9 +19,11 @@ export type LessonVisual =
  *   sort bubble 5 2 4 1
  *   graph dijkstra, then `n m` and one `u v w` per line
  *   grid, then rows of `.`, `#` and `S`
+ *   points turn, then three lines `x y`; points hull, then `n` and n lines `x y`
+ *   lines three, then three lines `k b`; lines cht or lines lichao, then `n` and n lines `x t p`
  */
 export function parseVisual(spec: string): LessonVisual | null {
-    const [, type, name, rest] = /^(sort|graph|grid)\b[ \t]*(\w*)\s*([^]*)$/.exec(spec.trim()) ?? [];
+    const [, type, name, rest] = /^(sort|graph|grid|points|lines)\b[ \t]*(\w*)\s*([^]*)$/.exec(spec.trim()) ?? [];
     if (type === 'sort') {
         const sort = SORTS.find((s) => s === name);
         const values = rest.includes('\n') ? null : parseValues(rest);
@@ -25,6 +33,19 @@ export function parseVisual(spec: string): LessonVisual | null {
         const algo = GRAPH_ALGOS.find((a) => a === name);
         const input = algo && parseGraphInput(algo, rest);
         return input ? { type, algo, input } : null;
+    }
+    if (type === 'points' && (name === 'turn' || name === 'hull')) {
+        const points = name === 'turn' ? parseTurn(rest) : parsePoints(rest);
+        return points && { type: name, points };
+    }
+    if (type === 'lines' && name === 'three') {
+        const lines = parseThree(rest);
+        return lines && { type: name, lines };
+    }
+    if (type === 'lines') {
+        const algo = LINE_ALGOS.find((a) => a === name);
+        const stations = algo && parseStations(algo, rest);
+        return stations ? { type, algo, stations } : null;
     }
     const rows = type === 'grid' && !name ? parseGrid(rest) : null;
     return rows ? { type: 'grid', rows } : null;

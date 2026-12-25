@@ -1,3 +1,5 @@
+import { readNumbers } from './readNumbers';
+
 export const GRAPH_ALGOS = ['dfs', 'stack', 'bfs', 'dijkstra', 'bellman', 'topo', 'kruskal', 'dsu'] as const;
 export type GraphAlgo = (typeof GRAPH_ALGOS)[number];
 
@@ -24,10 +26,8 @@ const LOWEST_WEIGHT: Partial<Record<GraphAlgo, number>> = { dijkstra: 1, kruskal
 
 /** Reads the same input a problem would give, so a sample can be pasted; null when it cannot be drawn. */
 export function parseGraphInput(algo: GraphAlgo, text: string): GraphInput | null {
-    const words = text.split(/\s+/).filter(Boolean);
-    if (words.length < 2 || !words.every((w) => /^-?\d{1,3}$/.test(w))) return null;
-    const [n, m, ...rest] = words.map(Number);
-    if (n < 2 || n > 8 || m < 1 || m > 14) return null;
+    const [n, m, ...rest] = readNumbers(text) ?? [];
+    if (!(n >= 2 && n <= 8 && m >= 1 && m <= 14)) return null;
     const lowest = LOWEST_WEIGHT[algo];
     const rows: number[][] = [];
     const seen = new Set<string>();
