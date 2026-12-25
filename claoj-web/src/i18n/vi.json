@@ -3970,6 +3970,12 @@
     "unenroll": "Rời khóa học",
     "enrollError": "Chưa thực hiện được. Bạn thử lại nhé.",
     "visual": {
+      "heap": "Heap từng bước",
+      "fenwick": "Fenwick Tree từng bước",
+      "segment": "Segment Tree từng bước",
+      "lca": "LCA bằng nhảy nhị phân từng bước",
+      "trie": "Trie từng bước",
+      "treap": "Treap từng bước",
       "prefix": "Mảng cộng dồn từng bước",
       "diff": "Mảng hiệu từng bước",
       "pair": "Hai con trỏ ngược chiều từng bước",
@@ -4026,6 +4032,12 @@
       "yourData": "Thử với dữ liệu của bạn",
       "wrongData": "Dữ liệu chưa đúng.",
       "format": {
+        "heap": "Tối đa 12 số. Mỗi số từ 1 đến 99 là thêm số đó, số 0 là lấy số lớn nhất ra. Heap có nhiều nhất 10 số.",
+        "fenwick": "Dòng đầu là n và q (n từ 2 đến 8, q từ 1 đến 6). Mỗi dòng sau là một việc: 1 i x để cộng x vào vị trí i (x từ 1 đến 99), hoặc 2 l r để hỏi tổng.",
+        "segment": "Dòng đầu là n và q (n từ 1 đến 8, q từ 1 đến 6). Dòng thứ hai là n số từ 0 đến 99. Mỗi dòng sau là một việc: 1 i x để cộng x vào vị trí i (x từ 1 đến 99), hoặc 2 l r để hỏi số lớn nhất.",
+        "lca": "Dòng đầu là n và q (n từ 2 đến 12, q từ 1 đến 3). Tiếp theo là n - 1 cạnh của cây, mỗi dòng hai đỉnh. Mỗi dòng cuối là hai đỉnh cần hỏi.",
+        "trie": "Dòng đầu là n (từ 1 đến 6). Mỗi dòng sau là một tên khác nhau, gồm 1 đến 6 chữ cái in thường không dấu.",
+        "treap": "Dòng đầu là q (từ 1 đến 10). Mỗi dòng sau là một thao tác như trong đề: 1 k x, 2 k, 3 l r hoặc 4 k. Danh sách có nhiều nhất 7 bài, x từ 1 đến 99.",
         "prefix": "Dòng đầu là n và q (n từ 1 đến 8, q từ 1 đến 4). Dòng thứ hai là n số từ 0 đến 99. Mỗi dòng sau là hai đầu của một đoạn cần hỏi.",
         "diff": "Dòng đầu là n và m (n từ 1 đến 8, m từ 1 đến 5). Mỗi dòng sau là ba số l, r, k, với k từ 1 đến 20.",
         "pair": "Dòng đầu là n và s (n từ 2 đến 10, s từ 1 đến 999). Dòng thứ hai là n số từ 1 đến 99.",
@@ -4046,6 +4058,37 @@
         "events": "Dòng đầu là n và q (n từ 2 đến 8, q từ 1 đến 14). Mỗi dòng sau là 1 u v (kết bạn) hoặc 2 u (hỏi)."
       },
       "legend": {
+        "heap": {
+          "compare": "Số đang di chuyển",
+          "mark": "Số được so sánh",
+          "done": "Số lớn nhất"
+        },
+        "fenwick": {
+          "compare": "Ô đang xét",
+          "mark": "Phần tử thuộc ô đó",
+          "done": "Ô đã xét"
+        },
+        "segment": {
+          "compare": "Đang xét",
+          "mark": "Hai con được ghép",
+          "done": "Lấy đáp án ở đây",
+          "skip": "Không giao"
+        },
+        "lca": {
+          "compare": "u",
+          "mark": "v",
+          "done": "LCA và đường đi"
+        },
+        "trie": {
+          "compare": "Nút đang xét",
+          "mark": "Đường đã đi",
+          "done": "Dừng ở đây"
+        },
+        "treap": {
+          "compare": "Đang xét",
+          "mark": "Nút mới hoặc đoạn được tách",
+          "skip": "Các con còn nợ một lần đảo"
+        },
         "prefix": {
           "compare": "Đang đọc",
           "done": "Vừa tính",

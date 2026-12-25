@@ -5,6 +5,7 @@ it.each([
     ['graph dfs\n3 2\n1 2\n2 3', { type: 'graph', algo: 'dfs', input: { n: 3, rows: [[1, 2], [2, 3]] } }],
     ['grid\n..\n#.', { type: 'grid', rows: ['..', '#.'] }],
     ['array pair\n2 5\n1 4', { type: 'array', algo: 'pair', text: '2 5\n1 4', input: { n: 2, limit: 5, values: [1, 4], queries: [] } }],
+    ['tree heap 3 0', { type: 'tree', algo: 'heap', text: '3 0', input: { n: 2, values: [3, 0], rows: [], edges: [], words: [] } }],
     ['points turn\n0 0\n1 0\n1 1', { type: 'turn', points: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }] }],
     ['points hull\n3\n0 0\n1 0\n1 1', { type: 'hull', points: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }] }],
     ['lines three\n2 0\n1 3\n0 9', { type: 'three', lines: [{ k: 2, b: 0 }, { k: 1, b: 3 }, { k: 0, b: 9 }] }],
@@ -13,6 +14,6 @@ it.each([
     expect(parseVisual(spec)).toEqual(visual);
 });
 
-it.each(['', 'sort', 'sort bubble', 'sort bogo 1 2', 'tree bubble 1 2', 'sort bubble 1 2\n3', 'graph', 'graph prim\n2 1\n1 2', 'graph dfs\n3 2\n1 2', 'grid', 'grid\n..\n.', 'grid 3\n..\n..', 'array', 'array pair', 'array heap\n2 5\n1 4', 'points', 'points turn\n0 0', 'points star\n0 0', 'lines', 'lines cht\n2', 'lines four\n1 1'])('refuses %j', (spec) => {
+it.each(['', 'sort', 'sort bubble', 'sort bogo 1 2', 'tree bubble 1 2', 'sort bubble 1 2\n3', 'graph', 'graph prim\n2 1\n1 2', 'graph dfs\n3 2\n1 2', 'grid', 'grid\n..\n.', 'grid 3\n..\n..', 'tree', 'tree heap', 'tree bfs 3 0', 'array', 'array pair', 'array heap\n2 5\n1 4', 'points', 'points turn\n0 0', 'points star\n0 0', 'lines', 'lines cht\n2', 'lines four\n1 1'])('refuses %j', (spec) => {
     expect(parseVisual(spec)).toBeNull();
 });

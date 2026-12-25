@@ -1,0 +1,170 @@
+import { parseTree, TREE_ALGOS, treeSteps, type TreeAlgo, type TreeStep } from '@/lib/treeSteps';
+
+let seed = 11;
+const random = (n: number) => {
+    seed = (seed * 48271) % 2147483647;
+    return seed % n;
+};
+const between = (low: number, high: number) => low + random(high - low + 1);
+const list = <T,>(count: number, make: (i: number) => T) => Array.from({ length: count }, (_, i) => make(i));
+const times = (count: number, check: () => void) => { for (let i = 0; i < count; i++) check(); };
+const segment = (n: number) => {
+    const l = between(1, n);
+    return [l, between(l, n)];
+};
+
+function run(algo: TreeAlgo, text: string): TreeStep[] {
+    const input = parseTree(algo, text);
+    if (!input) throw new Error(`refused ${algo}: ${text}`);
+    const steps = treeSteps(algo, input);
+    // Plain throws here: an expect for each of a million pairs would take most of a minute.
+    for (const s of steps) {
+        if (/undefined|NaN|Infinity|null/.test(JSON.stringify(s))) throw new Error(`bad value: ${algo} ${text}`);
+        s.nodes.forEach((a, i) => {
+            const half = (v: typeof a) => (v.w ?? 32) / 2;
+            if (a.x - half(a) < 0 || a.x + half(a) > s.width || a.y > s.height) throw new Error(`outside: ${algo} ${text}`);
+            for (const b of s.nodes.slice(i + 1)) {
+                if (Math.abs(a.y - b.y) < 32 && Math.abs(a.x - b.x) < half(a) + half(b)) throw new Error(`overlap: ${algo} ${text}`);
+            }
+        });
+        for (const e of s.edges) for (const end of [e.from, e.to]) if (!s.nodes.some((v) => v.x === end[0] && v.y === end[1])) throw new Error(`loose edge: ${algo} ${text}`);
+    }
+    return steps;
+}
+const lines = (...rows: (number | string)[][]) => rows.map((r) => r.join(' ')).join('\n');
+const after = (s: TreeStep, label: string) => (new RegExp(`${label}: ([\\d, ]+)`).exec(s.list)?.[1] ?? '').split(', ').filter(Boolean).map(Number);
+const printed = (steps: TreeStep[]) => after(steps.at(-1)!, 'In ra');
+
+describe('treeSteps against the slow way', () => {
+    it('heap takes out the largest and stays a heap', () => times(300, () => {
+        const have: number[] = [];
+        const taken: number[] = [];
+        const jobs = list(between(1, 12), () => {
+            if (have.length && (have.length === 10 || random(3) === 0)) {
+                have.sort((a, b) => a - b);
+                taken.push(have.pop()!);
+                return 0;
+            }
+            have.push(between(1, 30));
+            return have.at(-1)!;
+        });
+        const last = run('heap', jobs.join(' ')).at(-1)!;
+        expect(after(last, 'Lấy ra')).toEqual(taken);
+        const array = last.nodes.filter((v) => v.w).map((v) => Number(v.text));
+        expect([...array].sort((a, b) => a - b)).toEqual(have.sort((a, b) => a - b));
+        array.forEach((x, i) => { if (i) expect(array[(i - 1) >> 1]).toBeGreaterThanOrEqual(x); });
+    }));
+
+    it.each(['fenwick', 'segment'] as const)('%s', (algo) => times(300, () => {
+        const n = between(2, 8);
+        const a = list(n, () => (algo === 'segment' ? between(0, 99) : 0));
+        const first = algo === 'segment' ? [[...a]] : [];
+        const want: number[] = [];
+        const jobs = list(between(1, 6), () => {
+            if (random(2)) {
+                const [i, x] = [between(1, n), between(1, 99)];
+                a[i - 1] += x;
+                return [1, i, x];
+            }
+            const [l, r] = segment(n);
+            const part = a.slice(l - 1, r);
+            want.push(algo === 'segment' ? Math.max(...part) : part.reduce((x, y) => x + y, 0));
+            return [2, l, r];
+        });
+        const steps = run(algo, lines([n, jobs.length], ...first, ...jobs));
+        expect(printed(steps)).toEqual(want);
+        if (algo === 'fenwick') {
+            steps.at(-1)!.nodes.filter((v) => v.sub).forEach((v, i) => {
+                const end = i + 1;
+                expect(Number(v.text)).toBe(a.slice(end - (end & -end), end).reduce((x, y) => x + y, 0));
+            });
+        }
+    }));
+
+    it('lca counts the edges between two vertices', () => times(300, () => {
+        const n = between(2, 12);
+        // Every shape from a path to a star, with the names mixed.
+        const reach = between(1, n);
+        const names = list(n, (i) => i + 1);
+        names.forEach((_, i) => { const j = random(i + 1); [names[i], names[j]] = [names[j], names[i]]; });
+        const edges = list(n - 1, (i) => [names[i + 1], names[between(Math.max(0, i + 1 - reach), i)]]);
+        const far = list(n + 1, (i) => list(n + 1, (j) => (i === j ? 0 : 99) as number));
+        for (const [a, b] of edges) far[a][b] = far[b][a] = 1;
+        for (let k = 1; k <= n; k++) for (let i = 1; i <= n; i++) for (let j = 1; j <= n; j++) far[i][j] = Math.min(far[i][j], far[i][k] + far[k][j]);
+        const queries = list(between(1, 3), () => [between(1, n), between(1, n)]);
+        const steps = run('lca', lines([n, queries.length], ...edges, ...queries));
+        expect(printed(steps)).toEqual(queries.map(([u, v]) => far[u][v]));
+        const [u, v] = queries.at(-1)!;
+        expect(steps.at(-1)!.edges.filter((e) => e.state === 'done')).toHaveLength(far[u][v]);
+    }));
+
+    it('trie', () => times(300, () => {
+        const words = [...new Set(list(between(1, 6), () => list(between(1, 6), () => 'abc'[random(3)]).join('')))];
+        const want = words.map((w) => {
+            for (let i = 1; i < w.length; i++) if (words.filter((x) => x.startsWith(w.slice(0, i))).length === 1) return i;
+            return w.length;
+        });
+        expect(printed(run('trie', lines([words.length], ...words.map((w) => [w]))))).toEqual(want);
+    }));
+
+    it('treap', () => times(400, () => {
+        const songs: number[] = [];
+        const want: number[] = [];
+        const jobs = list(between(1, 10), () => {
+            const kind = !songs.length ? 1 : songs.length === 7 ? between(2, 4) : between(1, 5) % 4 + 1;
+            if (kind === 1) {
+                const [k, x] = [between(0, songs.length), between(1, 99)];
+                songs.splice(k, 0, x);
+                return [1, k, x];
+            }
+            const [l, r] = segment(songs.length);
+            if (kind === 3) {
+                songs.splice(l - 1, r - l + 1, ...songs.slice(l - 1, r).reverse());
+                return [3, l, r];
+            }
+            if (kind === 2) songs.splice(l - 1, 1);
+            else want.push(songs[l - 1]);
+            return [kind, l];
+        });
+        const steps = run('treap', lines([jobs.length], ...jobs));
+        expect(printed(steps)).toEqual(want);
+        expect(after(steps.at(-1)!, 'Danh sách')).toEqual(songs);
+        // A parent always has the higher priority, in every drawing.
+        for (const s of steps) {
+            const priority = ([x, y]: [number, number]) => Number(s.nodes.find((v) => v.x === x && v.y === y)!.sub);
+            for (const e of s.edges) expect(priority(e.from)).toBeGreaterThan(priority(e.to));
+        }
+    }));
+});
+
+it('gives the answers printed in the lessons', () => {
+    const heap = run('heap', '3 6 5 7 9 8').at(-1)!;
+    expect(heap.nodes.filter((v) => v.w).map((v) => v.text)).toEqual(['9', '7', '8', '3', '6', '5']);
+    expect(printed(run('fenwick', '8 5\n1 3 50\n1 7 20\n2 1 6\n1 3 5\n2 3 8'))).toEqual([50, 75]);
+    expect(printed(run('segment', '5 4\n3 8 2 6 5\n2 3 5\n1 3 7\n2 3 5\n2 1 2'))).toEqual([6, 9, 8]);
+    expect(printed(run('lca', '6 3\n1 2\n1 3\n2 4\n2 5\n5 6\n4 6\n6 3\n2 2'))).toEqual([3, 4, 0]);
+    expect(printed(run('trie', '4\nan\nanh\nao\nba'))).toEqual([2, 3, 2, 1]);
+    expect(printed(run('treap', '8\n1 0 7\n1 1 5\n1 1 9\n4 2\n3 1 3\n4 1\n2 2\n4 2'))).toEqual([9, 5, 7]);
+});
+
+it('draws the widest and deepest trees', () => {
+    run('lca', lines([12, 1], ...list(11, (i) => [1, i + 2]), [2, 12]));
+    run('lca', lines([12, 1], ...list(11, (i) => [i + 1, i + 2]), [1, 12]));
+    run('trie', '6\naaaaaa\nbbbbbb\ncccccc\ndddddd\neeeeee\nffffff');
+    run('segment', '1 1\n5\n2 1 1');
+});
+
+it.each<[TreeAlgo, string]>([
+    ['heap', '0'], ['heap', '1 0 0'], ['heap', '100'], ['heap', '-1'], ['heap', '1 2 3 4 5 6 7 8 9 10 11'], ['heap', '1 0 1 0 1 0 1 0 1 0 1 0 1'],
+    ['fenwick', '8 1\n1 0 5'], ['fenwick', '8 1\n1 9 5'], ['fenwick', '8 1\n2 5 3'], ['fenwick', '9 1\n1 1 1'], ['fenwick', '8 1\n3 1 1'], ['fenwick', '8 2\n1 1 1'], ['fenwick', '8 1\n1 1 100'], ['fenwick', '8 1\n1 1 1 1'],
+    ['segment', '3 1\n1 2\n2 1 1'], ['segment', '3 1\n1 2 100\n2 1 1'], ['segment', '3 1\n1 2 3\n2 0 1'],
+    ['lca', '3 1\n1 2\n2 1\n1 3'], ['lca', '3 1\n1 2\n3 3\n1 3'], ['lca', '3 1\n1 2\n1 3\n1 4'], ['lca', '13 1\n1 2'], ['lca', '3 1\n1 2\n1 3'],
+    ['trie', '2\nan'], ['trie', '2\nan\nan'], ['trie', '1\nAn'], ['trie', '1\nabcdefg'], ['trie', 'an'], ['trie', '0'],
+    ['treap', '1\n4 1'], ['treap', '1\n1 1 5'], ['treap', '2\n1 0 5\n2 2'], ['treap', '3\n1 0 5\n1 0 6\n3 2 1'], ['treap', '1\n5 1'], ['treap', '8\n1 0 1\n1 0 1\n1 0 1\n1 0 1\n1 0 1\n1 0 1\n1 0 1\n1 0 1'],
+])('parseTree refuses %s %j', (algo, text) => {
+    expect(parseTree(algo, text)).toBeNull();
+});
+
+it('refuses an empty text for every algorithm', () => {
+    for (const algo of TREE_ALGOS) expect(parseTree(algo, '')).toBeNull();
+});

@@ -19,13 +19,18 @@ the preview after writing one. The data is written like a problem's input.
 | `array bound` | `n q`, `n` numbers that never fall, then `q` numbers | the data |
 | `array visible`, `array maxima` | `n`, or `n k`, then `n` numbers | the data |
 | `array sieve`, `array linear` | `n` from 2 to 50 | `n` |
+| `tree heap` | up to 12 numbers on one line: 1 to 99 adds, 0 takes out the largest | the data |
+| `tree fenwick`, `tree segment` | `n q`, then for `segment` the `n` numbers, then `q` lines `1 i x` or `2 l r` | the data |
+| `tree lca` | `n q`, `n - 1` edges, then `q` lines `u v` | the data |
+| `tree trie` | `n`, then one name of 1 to 6 letters per line | the data |
+| `tree treap` | `q`, then one operation per line: `1 k x`, `2 k`, `3 l r` or `4 k` | the data |
 | `points turn` | three lines `x y` for A, B and C, from 0 to 12 | drags the points |
 | `points hull` | `n` from 3 to 10, then `n` lines `x y`, from 0 to 12 | the points, by typing or dragging |
 | `lines three` | three lines `k b`, `k` falling from at most 5 to at least 0, `b` from 0 to 20 | drags the lines up and down |
 | `lines cht`, `lines lichao` | `n` from 2 to 6, then `n` stations `x t p`: `x` rising from 0 to 20, `t` from 0 to 99, `p` from 1 to 20 and falling for `cht` | the stations |
 | `grid` | 2 to 8 rows of 2 to 8 cells: `.` free, `#` wall, `S` a start | the walls |
 
-Arrays have at most 10 numbers, 8 for `prefix` and `diff`; the exact limits are in `parseArray`.
+Arrays have at most 10 numbers, 8 for `prefix` and `diff`; the exact limits are in `parseArray`. The limits for trees are in `parseTree`.
 
 Graphs have 2 to 8 vertices, 1 to 14 edges, and no loop or repeated edge. Edges are visited in the
 order they are written. A grid without `S` goes from the first cell to the last; with `S` it spreads

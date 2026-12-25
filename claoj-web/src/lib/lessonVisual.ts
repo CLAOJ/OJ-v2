@@ -1,4 +1,5 @@
 import { ARRAY_ALGOS, parseArray, type ArrayAlgo, type ArrayInput } from './arraySteps';
+import { parseTree, TREE_ALGOS, type TreeAlgo, type TreeInput } from './treeSteps';
 import { GRAPH_ALGOS, parseGraphInput, type GraphAlgo, type GraphInput } from './graphSteps';
 import { parseGrid } from './gridSteps';
 import { LINE_ALGOS, parseStations, parseThree, type Line, type LineAlgo, type Station } from './lineSteps';
@@ -9,6 +10,7 @@ export type LessonVisual =
     | { type: 'sort'; sort: Sort; values: number[] }
     | { type: 'graph'; algo: GraphAlgo; input: GraphInput }
     | { type: 'array'; algo: ArrayAlgo; text: string; input: ArrayInput }
+    | { type: 'tree'; algo: TreeAlgo; text: string; input: TreeInput }
     | { type: 'grid'; rows: string[] }
     | { type: 'turn'; points: Point[] }
     | { type: 'hull'; points: Point[] }
@@ -22,11 +24,12 @@ export type LessonVisual =
  *   graph dijkstra, then `n m` and one `u v w` per line
  *   grid, then rows of `.`, `#` and `S`
  *   array and a name from ARRAY_ALGOS, then the input of that lesson's problem
+ *   tree and a name from TREE_ALGOS, then the input of that lesson's problem
  *   points turn, then three lines `x y`; points hull, then `n` and n lines `x y`
  *   lines three, then three lines `k b`; lines cht or lines lichao, then `n` and n lines `x t p`
  */
 export function parseVisual(spec: string): LessonVisual | null {
-    const [, type, name, rest] = /^(sort|graph|grid|points|lines|array)\b[ \t]*(\w*)\s*([^]*)$/.exec(spec.trim()) ?? [];
+    const [, type, name, rest] = /^(sort|graph|grid|points|lines|array|tree)\b[ \t]*(\w*)\s*([^]*)$/.exec(spec.trim()) ?? [];
     if (type === 'sort') {
         const sort = SORTS.find((s) => s === name);
         const values = rest.includes('\n') ? null : parseValues(rest);
@@ -53,6 +56,11 @@ export function parseVisual(spec: string): LessonVisual | null {
     if (type === 'array') {
         const algo = ARRAY_ALGOS.find((a) => a === name);
         const input = algo && parseArray(algo, rest);
+        return input ? { type, algo, text: rest, input } : null;
+    }
+    if (type === 'tree') {
+        const algo = TREE_ALGOS.find((a) => a === name);
+        const input = algo && parseTree(algo, rest);
         return input ? { type, algo, text: rest, input } : null;
     }
     const rows = type === 'grid' && !name ? parseGrid(rest) : null;
