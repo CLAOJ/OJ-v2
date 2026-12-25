@@ -537,6 +537,7 @@ func NewRouter() *gin.Engine {
 		// Stats
 		apiv2.GET("/stats/languages", v2.LanguageStats)
 		apiv2.GET("/stats/submissions/daily", v2.DailySubmissionStats)
+		apiv2.GET("/stats/submissions/timeline", v2.SubmissionTimeline)
 		apiv2.GET("/stats/overall", v2.OverallStats)
 		apiv2.GET("/stats/submissions", v2.SubmissionStats)
 		apiv2.GET("/stats/problems", v2.ProblemStatsList)

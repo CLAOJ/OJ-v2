@@ -66,6 +66,11 @@
     --warning: 34 100% 50%;            /* #ff8f00 - link200 (dark) */
     --warning-foreground: 195 19% 13%; /* dark ink on the orange fill */
 
+    /* Scoreboard cells judged on pretests only. One dark fill for light and dark,
+       so holiday themes set it in their dark block alone. */
+    --pretest: #2c1e4a;
+    --pretest-foreground: #ece8f5;
+
     /* Code chrome (editor + source/diff viewers). v1 renders these on the same
        near-black surface in both themes, so the value does not change with the
        theme; keep it a token so the chrome can be retinted in one place. */
@@ -140,6 +145,7 @@
      stay put because they carry meaning. The dark block also matches in light
      mode, so each light block must set every token its dark block sets. */
   [data-season='noel'] {
+    --pretest: #24487a;                /* winter night, away from the greens */
     --background: 158 28% 9%;
     --foreground: 140 14% 86%;
     --card: 158 24% 14%;
@@ -199,6 +205,7 @@
   /* Red is the navbar only: buttons are gold, so no ordinary action looks like
      "delete" or a wrong answer. */
   [data-season='tet'] {
+    --pretest: #6b2560;                /* plum, away from the red and gold */
     --background: 355 26% 10%;
     --foreground: 35 25% 87%;
     --card: 355 24% 15%;
@@ -276,6 +283,9 @@
   --color-success-foreground: hsl(var(--success-foreground));
   --color-warning: hsl(var(--warning));
   --color-warning-foreground: hsl(var(--warning-foreground));
+
+  --color-pretest: var(--pretest);
+  --color-pretest-foreground: var(--pretest-foreground);
 
   --color-code-bg: var(--code-bg);
 

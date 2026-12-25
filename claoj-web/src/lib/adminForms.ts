@@ -158,7 +158,13 @@ export function contestToFormData(c: AdminContestDetail): ContestFormData {
         curator_ids: [...c.curator_ids],
         tester_ids: [...c.tester_ids],
         tag_ids: [...c.tag_ids],
-        problem_ids: c.problems.map(p => p.problem_id),
+        problems: c.problems.map(p => ({
+            problem_id: p.problem_id,
+            points: p.points,
+            partial: p.partial,
+            is_pretested: p.is_pretested,
+            max_submissions: p.max_submissions ?? undefined,
+        })),
         organization_ids: [...c.organization_ids],
         banned_user_ids: [...c.banned_user_ids],
         private_contestant_ids: [...c.private_contestant_ids],
@@ -218,18 +224,15 @@ function sharedContestFields(data: ContestFormData) {
     };
 }
 
+/** An emptied limit is sent as 0: the API reads an omitted one as "no change". */
+const contestProblems = (data: ContestFormData): ContestProblemInput[] =>
+    (data.problems ?? []).map(p => ({ ...p, max_submissions: p.max_submissions ?? 0 }));
+
 /**
  * PATCH ignores an omitted rating floor/ceiling (nil = no change), so an
  * emptied field has to say so with its clear flag instead.
  */
 export function contestFormToUpdate(data: ContestFormData, existing?: AdminContestDetail): AdminContestUpdateRequest {
-    const byProblem = new Map((existing?.problems ?? []).map(row => [row.problem_id, row]));
-    const problems: ContestProblemInput[] = (data.problem_ids ?? []).map(id => {
-        const row = byProblem.get(id);
-        return row
-            ? { problem_id: id, points: row.points, partial: row.partial, is_pretested: row.is_pretested }
-            : { problem_id: id };
-    });
     const clearFloor = data.rating_floor == null && existing?.rating_floor != null;
     const clearCeiling = data.rating_ceiling == null && existing?.rating_ceiling != null;
     const clearPerformance = data.performance_ceiling_override == null && existing?.performance_ceiling_override != null;
@@ -237,7 +240,7 @@ export function contestFormToUpdate(data: ContestFormData, existing?: AdminConte
         ...sharedContestFields(data),
         key: data.key,
         time_limit: minutesToSeconds(data.time_limit) ?? 0,
-        problems,
+        problems: contestProblems(data),
         rating_floor: clearFloor ? undefined : data.rating_floor,
         rating_ceiling: clearCeiling ? undefined : data.rating_ceiling,
         performance_ceiling_override: clearPerformance ? undefined : data.performance_ceiling_override,
@@ -252,7 +255,7 @@ export function contestFormToCreate(data: ContestFormData): AdminContestCreateRe
         ...sharedContestFields(data),
         key: data.key,
         time_limit: minutesToSeconds(data.time_limit),
-        problem_ids: data.problem_ids ?? [],
+        problems: contestProblems(data),
     };
 }
 

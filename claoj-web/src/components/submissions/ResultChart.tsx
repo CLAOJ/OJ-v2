@@ -8,23 +8,35 @@ import { buildSubmissionListParams, type SubmissionListQuery } from '@/lib/submi
 import { Skeleton } from '@/components/ui/Skeleton';
 import { cn } from '@/lib/utils';
 
-type Category = 'AC' | 'TLE' | 'WA' | 'CE' | 'ERR';
+export type Category = 'AC' | 'TLE' | 'WA' | 'CE' | 'ERR';
 
 // v1's five chart buckets (get_result_data). Slice order keeps similar hues
 // apart: green, yellow, red, grey, orange. Every other verdict (RTE, MLE, OLE,
 // IR, AB, IE, ...) is "other errors", so the slices always add up to the total.
-const CATEGORIES: Category[] = ['AC', 'TLE', 'WA', 'CE', 'ERR'];
+export const CATEGORIES: Category[] = ['AC', 'TLE', 'WA', 'CE', 'ERR'];
 
 // The verdict badge hues, re-stepped per theme so neighbouring slices stay
 // apart for colour-blind readers (checked with the dataviz palette validator).
 // Literal class strings: Tailwind only generates classes it can see.
-const COLORS: Record<Category, { fill: string; stroke: string; bg: string }> = {
+export const COLORS: Record<Category, { fill: string; stroke: string; bg: string }> = {
     AC: { fill: 'fill-[#047857] dark:fill-[#059669]', stroke: 'stroke-[#047857] dark:stroke-[#059669]', bg: 'bg-[#047857] dark:bg-[#059669]' },
     TLE: { fill: 'fill-[#ca8a04]', stroke: 'stroke-[#ca8a04]', bg: 'bg-[#ca8a04]' },
     WA: { fill: 'fill-[#b91c1c] dark:fill-[#dc2626]', stroke: 'stroke-[#b91c1c] dark:stroke-[#dc2626]', bg: 'bg-[#b91c1c] dark:bg-[#dc2626]' },
     CE: { fill: 'fill-[#a1a1aa] dark:fill-[#8b8b94]', stroke: 'stroke-[#a1a1aa] dark:stroke-[#8b8b94]', bg: 'bg-[#a1a1aa] dark:bg-[#8b8b94]' },
     ERR: { fill: 'fill-[#f97316] dark:fill-[#ea580c]', stroke: 'stroke-[#f97316] dark:stroke-[#ea580c]', bg: 'bg-[#f97316] dark:bg-[#ea580c]' },
 };
+
+/** The same hues as CSS variables, for charts that take a colour string. */
+export const COLOR_VARS = '[--v-AC:#047857] dark:[--v-AC:#059669] [--v-TLE:#ca8a04] [--v-WA:#b91c1c] dark:[--v-WA:#dc2626] [--v-CE:#a1a1aa] dark:[--v-CE:#8b8b94] [--v-ERR:#f97316] dark:[--v-ERR:#ea580c]';
+
+/** Folds verdict counts into the five chart buckets. */
+export function countByCategory(rows: Iterable<[string, number]>): Record<Category, number> {
+    const counts: Record<Category, number> = { AC: 0, TLE: 0, WA: 0, CE: 0, ERR: 0 };
+    for (const [result, count] of rows) {
+        counts[(CATEGORIES as string[]).includes(result) ? result as Category : 'ERR'] += count;
+    }
+    return counts;
+}
 
 const SIZE = 168;
 const OUTER = 80;
@@ -71,11 +83,7 @@ export default function ResultChart({ filters }: {
         })).data,
     });
 
-    const counts: Record<Category, number> = { AC: 0, TLE: 0, WA: 0, CE: 0, ERR: 0 };
-    for (const row of data?.data ?? []) {
-        const key = (CATEGORIES as string[]).includes(row.result) ? row.result as Category : 'ERR';
-        counts[key] += row.count;
-    }
+    const counts = countByCategory((data?.data ?? []).map(row => [row.result, row.count]));
     const total = data?.total ?? 0;
     const name = (c: Category) => (c === 'ERR' ? t('statsOtherErrors') : t(`status.${c}`));
     const share = (n: number) => (total ? `${((n / total) * 100).toFixed(1)}%` : '0%');

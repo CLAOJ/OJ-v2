@@ -33,7 +33,7 @@ import {
     Archive,
 } from 'lucide-react';
 
-const STATUS_CODES = ['QU', 'P', 'G', 'D', 'IE', 'CE', 'AB'];
+const STATUS_CODES = ['QU', 'P', 'G', 'D', 'IE', 'CE', 'AB', 'SB'];
 const RESULT_CODES = VERDICT_CODES;
 const field = 'h-11 sm:h-9 px-3 rounded-md border bg-card text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-ring/40';
 

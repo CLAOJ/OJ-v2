@@ -506,6 +506,7 @@ func SubmissionDetail(c *gin.Context) {
 		"time":               sub.Time,
 		"memory":             sub.Memory,
 		"source":             source,
+		"is_pretested":       sub.IsPretested,
 		"case_points":        sub.CasePoints,
 		"case_total":         sub.CaseTotal,
 		"test_cases":         testCases,

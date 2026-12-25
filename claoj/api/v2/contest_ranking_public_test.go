@@ -38,6 +38,7 @@ func setupRankingDB(t *testing.T) rankingFixture {
 		&models.AuthUserPermission{}, &models.Profile{}, &models.Organization{}, &models.Language{},
 		&models.ProblemGroup{}, &models.ProblemType{}, &models.Problem{},
 		&models.Contest{}, &models.JudgeRole{}, &models.ContestJudge{}, &models.ContestProblem{}, &models.ContestParticipation{},
+		&models.Submission{}, &models.ContestSubmission{},
 	))
 	db.DB = database
 
@@ -287,4 +288,45 @@ func TestContestRankingPDF_UsernamesResolved(t *testing.T) {
 
 	// With no participation ids the helper must not query or panic.
 	require.Empty(t, contestRankingUsernames(nil))
+}
+func TestContestRanking_MarksPretestProblemsAndUngradedSubmissions(t *testing.T) {
+	fx := setupRankingDB(t)
+	require.NoError(t, db.DB.Model(&fx.contest).Update("run_pretests_only", true).Error)
+	problem := models.Problem{Code: "p1", Name: "P1", IsPublic: true}
+	require.NoError(t, db.DB.Omit(clause.Associations).Create(&problem).Error)
+	cps := []models.ContestProblem{
+		{ContestID: fx.contest.ID, ProblemID: problem.ID, Points: 100, Order: 1, IsPretested: true},
+		{ContestID: fx.contest.ID, ProblemID: problem.ID, Points: 100, Order: 2},
+	}
+	require.NoError(t, db.DB.Omit(clause.Associations).Create(&cps).Error)
+	var part models.ContestParticipation
+	require.NoError(t, db.DB.Where("virtual = 0").First(&part).Error)
+	sub := models.Submission{UserID: part.UserID, ProblemID: problem.ID, Date: time.Now(), Status: models.StatusSubmitted}
+	require.NoError(t, db.DB.Omit(clause.Associations).Create(&sub).Error)
+	require.NoError(t, db.DB.Omit(clause.Associations).Create(&models.ContestSubmission{
+		SubmissionID: sub.ID, ProblemID: cps[0].ID, ParticipationID: part.ID,
+	}).Error)
+
+	body, err := buildRanking(reloadContest(t, fx.contest.ID), db.DB.Where("contest_id = ? AND virtual = 0", fx.contest.ID), false, true)
+	require.NoError(t, err)
+	var got struct {
+		Problems []struct {
+			IsPretested bool `json:"is_pretested"`
+		} `json:"problems"`
+		Rankings []struct {
+			Breakdown []map[string]any `json:"breakdown"`
+		} `json:"rankings"`
+	}
+	require.NoError(t, json.Unmarshal(body, &got))
+	require.True(t, got.Problems[0].IsPretested)
+	require.False(t, got.Problems[1].IsPretested)
+	require.Equal(t, map[string]any{"points": 0.0, "submitted": true}, got.Rankings[0].Breakdown[0])
+	require.Nil(t, got.Rankings[0].Breakdown[1])
+}
+
+func reloadContest(t *testing.T, id uint) models.Contest {
+	t.Helper()
+	var ct models.Contest
+	require.NoError(t, db.DB.First(&ct, id).Error)
+	return ct
 }

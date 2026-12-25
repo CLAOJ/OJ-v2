@@ -21,15 +21,16 @@ func (f *AtCoderContestFormat) UpdateParticipation(p *models.ContestParticipatio
 
 	// AtCoder uses max points and the time of the FIRST submission attaining those points.
 	err := db.DB.Raw(`
-		SELECT q.prob as problem_id, q.max_points as points, MIN(UNIX_TIMESTAMP(sub.date)) as min_time
+		SELECT q.prob as problem_id, q.max_points as points, CEILING(MIN(UNIX_TIMESTAMP(sub.date))) as min_time
 		FROM (
 			SELECT cp.id as prob, MAX(cs.points) as max_points
 			FROM judge_contestproblem cp
 			INNER JOIN judge_contestsubmission cs ON cs.problem_id = cp.id AND cs.participation_id = ?
+			INNER JOIN judge_submission s ON s.id = cs.submission_id AND s.status <> 'SB'
 			GROUP BY cp.id
 		) q
 		INNER JOIN judge_contestsubmission cs2 ON cs2.problem_id = q.prob AND cs2.participation_id = ? AND cs2.points = q.max_points
-		INNER JOIN judge_submission sub ON sub.id = cs2.submission_id
+		INNER JOIN judge_submission sub ON sub.id = cs2.submission_id AND sub.status <> 'SB'
 		GROUP BY q.prob
 	`, p.ID, p.ID).Scan(&results).Error
 

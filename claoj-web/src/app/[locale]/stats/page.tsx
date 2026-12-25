@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import api from '@/lib/api';
+import SubmissionTimeline from '@/components/stats/SubmissionTimeline';
 
 interface OverallStats {
   total_users: number;
@@ -11,11 +12,6 @@ interface OverallStats {
   total_contests: number;
   total_organizations: number;
   active_judges: number;
-}
-
-interface SubmissionStats {
-  by_result: { result: string; count: number }[];
-  by_language: { language: string; count: number; ac_count: number; ac_rate: number }[];
 }
 
 interface JudgeStats {
@@ -34,7 +30,6 @@ export default function StatsPage() {
   const t = useTranslations();
 
   const [overallStats, setOverallStats] = useState<OverallStats | null>(null);
-  const [submissionStats, setSubmissionStats] = useState<SubmissionStats | null>(null);
   const [judgeStats, setJudgeStats] = useState<JudgeStats | null>(null);
   const [userStats, setUserStats] = useState<UserStats | null>(null);
   const [loading, setLoading] = useState(true);
@@ -42,15 +37,13 @@ export default function StatsPage() {
   useEffect(() => {
     async function fetchStats() {
       try {
-        const [overall, submissions, judges, users] = await Promise.all([
+        const [overall, judges, users] = await Promise.all([
           api.get('/stats/overall'),
-          api.get('/stats/submissions'),
           api.get('/stats/judges'),
           api.get('/stats/users'),
         ]);
 
         setOverallStats(overall.data);
-        setSubmissionStats(submissions.data);
         setJudgeStats(judges.data);
         setUserStats(users.data);
       } catch (error) {
@@ -105,42 +98,9 @@ export default function StatsPage() {
         />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        {/* Submission Stats by Result */}
-        <div className="bg-card rounded-lg shadow p-6">
-          <h2 className="text-xl font-semibold mb-4">
-            {t('stats.submissions_by_result')}
-          </h2>
-          <div className="space-y-2">
-            {submissionStats?.by_result.map((stat) => (
-              <div key={stat.result} className="flex justify-between items-center">
-                <span className="font-mono">{stat.result}</span>
-                <span className="font-semibold">{stat.count.toLocaleString()}</span>
-              </div>
-            ))}
-          </div>
-        </div>
+      <SubmissionTimeline />
 
-        {/* Language Stats */}
-        <div className="bg-card rounded-lg shadow p-6">
-          <h2 className="text-xl font-semibold mb-4">
-            {t('stats.submissions_by_language')}
-          </h2>
-          <div className="space-y-2">
-            {submissionStats?.by_language.slice(0, 10).map((stat) => (
-              <div key={stat.language} className="flex justify-between items-center">
-                <span>{stat.language}</span>
-                <div className="text-right">
-                  <div className="font-semibold">{stat.count.toLocaleString()}</div>
-                  <div className="text-sm text-muted-foreground">
-                    {t('stats.ac_rate_percent', { rate: stat.ac_rate.toFixed(1) })}
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
+      <div className="mt-8 grid grid-cols-1 lg:grid-cols-2 gap-8">
         {/* User Stats */}
         <div className="bg-card rounded-lg shadow p-6">
           <h2 className="text-xl font-semibold mb-4">

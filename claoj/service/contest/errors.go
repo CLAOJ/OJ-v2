@@ -18,6 +18,7 @@ var (
 	ErrInvalidSchedule              = errors.New("contest: end_time must be after start_time")
 	ErrUnknownFormat                = errors.New("contest: unknown contest format")
 	ErrUnknownProblem               = errors.New("contest: unknown or duplicate problem in problems list")
+	ErrInvalidMaxSubmissions        = errors.New("contest: max submissions must not be negative")
 	ErrInvalidPoints                = errors.New("contest: problem points must not be negative")
 	ErrContestProblemHasSubmissions = errors.New("contest: problem has contest submissions and cannot be removed")
 	ErrInvalidStatus                = errors.New("contest: status must be upcoming, ongoing or past")

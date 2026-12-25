@@ -142,7 +142,7 @@ func Submit(c *gin.Context) {
 		if profileID, ok := auth.CurrentProfileID(c); ok {
 			var pending int64
 			db.DB.Model(&models.Submission{}).
-				Where("user_id = ? AND rejudged_date IS NULL AND status NOT IN ?", profileID, []string{"D", "IE", "CE", "AB"}).
+				Where("user_id = ? AND rejudged_date IS NULL AND status NOT IN ?", profileID, []string{"D", "IE", "CE", "AB", models.StatusSubmitted}).
 				Count(&pending)
 			if pending >= maxPendingSubmissions {
 				c.JSON(http.StatusTooManyRequests, gin.H{"error": "you have too many submissions waiting to be judged"})

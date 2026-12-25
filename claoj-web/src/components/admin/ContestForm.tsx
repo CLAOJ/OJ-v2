@@ -17,7 +17,7 @@ import { ProblemsSection } from './contest-form/ProblemsSection';
 import { TagsSection } from './contest-form/TagsSection';
 import { StaffSection } from './contest-form/StaffSection';
 import type { EntityOption } from './EntityPicker';
-import type { ScoreboardVisibility } from '@/types';
+import type { ContestProblemInput, ScoreboardVisibility } from '@/types';
 
 export interface ContestFormData {
     key: string;
@@ -38,7 +38,8 @@ export interface ContestFormData {
     author_ids?: number[];
     curator_ids?: number[];
     tester_ids?: number[];
-    problem_ids?: number[];
+    /** In contest order. */
+    problems?: ContestProblemInput[];
     tag_ids?: number[];
     rate_all?: boolean;
     rating_floor?: number;
@@ -127,7 +128,7 @@ export default function ContestForm({ initialData, initialOptions, search, onSub
             author_ids: initialData?.author_ids ?? [],
             curator_ids: initialData?.curator_ids ?? [],
             tester_ids: initialData?.tester_ids ?? [],
-            problem_ids: initialData?.problem_ids ?? [],
+            problems: initialData?.problems ?? [],
             tag_ids: initialData?.tag_ids ?? [],
             rate_all: initialData?.rate_all ?? false,
             rating_floor: initialData?.rating_floor,
@@ -168,7 +169,7 @@ export default function ContestForm({ initialData, initialOptions, search, onSub
     // The org pages pass their own picker sources; keep their cached results
     // out of the staff pickers' namespace.
     const pickerScope = search?.key ? `${search.key}-` : '';
-    const selectedProblems = watch('problem_ids') || [];
+    const problems = watch('problems') || [];
     const selectedAuthors = watch('author_ids') || [];
     const selectedCurators = watch('curator_ids') || [];
     const selectedTesters = watch('tester_ids') || [];
@@ -256,9 +257,11 @@ export default function ContestForm({ initialData, initialOptions, search, onSub
             />
 
             <ProblemsSection
-                selectedProblems={selectedProblems}
+                problems={problems}
                 initialOptions={initialOptions?.problems}
-                onChange={(ids) => setValue('problem_ids', ids)}
+                onChange={(rows) => setValue('problems', rows)}
+                pretestsOnly={watch('run_pretests_only')}
+                onPretestsOnlyChange={(on) => setValue('run_pretests_only', on)}
                 search={search?.problems}
                 queryKey={`${pickerScope}problems`}
             />

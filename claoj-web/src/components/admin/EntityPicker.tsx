@@ -30,6 +30,8 @@ interface EntityPickerProps {
     single?: boolean;
     /** Set false to render no remove button (e.g. a required single value). */
     clearable?: boolean;
+    /** Set false when the caller renders the selected items itself. */
+    showSelected?: boolean;
     /** Render the picker read-only (no typing, no removals). */
     disabled?: boolean;
 }
@@ -39,7 +41,7 @@ interface EntityPickerProps {
  * thousands of users/problems (list endpoints cap a page at 100). Selected
  * items render as removable chips in selection order.
  */
-export function EntityPicker({ id, label, value, onChange, search, queryKey, initialOptions = [], placeholder, single = false, clearable = true, disabled = false }: EntityPickerProps) {
+export function EntityPicker({ id, label, value, onChange, search, queryKey, initialOptions = [], placeholder, single = false, clearable = true, showSelected = true, disabled = false }: EntityPickerProps) {
     const t = useTranslations('Admin');
     const [term, setTerm] = useState('');
     const [open, setOpen] = useState(false);
@@ -72,7 +74,7 @@ export function EntityPicker({ id, label, value, onChange, search, queryKey, ini
     return (
         <div ref={boxRef} className="space-y-2">
             <label htmlFor={id} className="text-sm font-medium text-muted-foreground block">{label}</label>
-            {value.length > 0 && (
+            {showSelected && value.length > 0 && (
                 <ul className="flex flex-wrap gap-1.5">
                     {value.map(v => {
                         const o = known[v];

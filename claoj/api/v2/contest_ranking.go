@@ -102,6 +102,24 @@ func buildRanking(ct models.Contest, q *gorm.DB, hidden, showCodes bool) ([]byte
 	var contestProblems []models.ContestProblem
 	db.DB.Preload("Problem").Where("contest_id = ?", ct.ID).Order("`order` ASC").Find(&contestProblems)
 
+	// Submissions of a pretest-only problem without pretests are never graded, so
+	// they have no format_data; the cell only says that something was submitted.
+	var waiting []struct{ ParticipationID, ProblemID uint }
+	if ct.RunPretestsOnly {
+		if err := db.DB.Table("judge_contestsubmission cs").
+			Distinct("cs.participation_id, cs.problem_id").
+			Joins("JOIN judge_submission s ON s.id = cs.submission_id").
+			Joins("JOIN judge_contestproblem cp ON cp.id = cs.problem_id").
+			Where("cp.contest_id = ? AND s.status = ?", ct.ID, models.StatusSubmitted).
+			Scan(&waiting).Error; err != nil {
+			return nil, err
+		}
+	}
+	submitted := make(map[[2]uint]bool, len(waiting))
+	for _, w := range waiting {
+		submitted[[2]uint{w.ParticipationID, w.ProblemID}] = true
+	}
+
 	// Build user ID map for rating lookup
 	userIDs := make([]uint, len(participations))
 	for i, p := range participations {
@@ -240,6 +258,11 @@ func buildRanking(ct models.Contest, q *gorm.DB, hidden, showCodes bool) ([]byte
 			IsVirtual:       p.Virtual > 0,
 			ParticipationID: p.ID,
 		}
+		for j, cp := range contestProblems {
+			if row.Breakdown[j] == nil && submitted[[2]uint{p.ID, cp.ID}] {
+				row.Breakdown[j] = gin.H{"points": 0, "submitted": true}
+			}
+		}
 		if org, ok := orgByProfile[p.UserID]; ok {
 			row.Organization = &org
 		}
@@ -271,6 +294,8 @@ func buildRanking(ct models.Contest, q *gorm.DB, hidden, showCodes bool) ([]byte
 		Code   string `json:"code"`
 		Label  string `json:"label"`
 		Points int    `json:"points"`
+		// Scores of this problem come from the pretests only (v1 pretest-* cells).
+		IsPretested bool `json:"is_pretested"`
 	}
 	headers := make([]ProblemHeader, len(contestProblems))
 	for i := range contestProblems {
@@ -282,6 +307,7 @@ func buildRanking(ct models.Contest, q *gorm.DB, hidden, showCodes bool) ([]byte
 			Code:   code,
 			Label:  cf.GetLabelForProblem(i),
 			Points: contestProblems[i].Points,
+			IsPretested: ct.RunPretestsOnly && contestProblems[i].IsPretested,
 		}
 	}
 

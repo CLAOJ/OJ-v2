@@ -27,6 +27,8 @@ type ContestProblemInfo struct {
 	Partial     bool   `json:"partial"`
 	IsPretested bool   `json:"is_pretested"`
 	Order       uint   `json:"order"`
+	// MaxSubmissions is nil when a participant may submit without limit.
+	MaxSubmissions *int `json:"max_submissions"`
 }
 
 // ContestProblemInput is one row of a full contest problem list. Its
@@ -37,6 +39,8 @@ type ContestProblemInput struct {
 	Points      *int  `json:"points"`
 	Partial     *bool `json:"partial"`
 	IsPretested *bool `json:"is_pretested"`
+	// MaxSubmissions limits submissions per participation; 0 removes the limit.
+	MaxSubmissions *int `json:"max_submissions"`
 }
 
 // GetContestProblems retrieves all problems for a contest, in order.
@@ -49,65 +53,18 @@ func (s *ContestProblemService) GetContestProblems(contestID uint) ([]ContestPro
 	problems := make([]ContestProblemInfo, len(contestProblems))
 	for i, cp := range contestProblems {
 		problems[i] = ContestProblemInfo{
-			ID:          cp.ID,
-			ProblemID:   cp.ProblemID,
-			Code:        cp.Problem.Code,
-			Name:        cp.Problem.Name,
-			Points:      cp.Points,
-			Partial:     cp.Partial,
-			IsPretested: cp.IsPretested,
-			Order:       cp.Order,
+			ID:             cp.ID,
+			ProblemID:      cp.ProblemID,
+			Code:           cp.Problem.Code,
+			Name:           cp.Problem.Name,
+			Points:         cp.Points,
+			Partial:        cp.Partial,
+			IsPretested:    cp.IsPretested,
+			Order:          cp.Order,
+			MaxSubmissions: cp.MaxSubmissions,
 		}
 	}
 	return problems, nil
-}
-
-// AddProblemsToContest adds problems to a contest.
-func (s *ContestProblemService) AddProblemsToContest(contestID uint, problemIDs []uint) error {
-	if len(problemIDs) == 0 {
-		return nil
-	}
-
-	var problems []models.Problem
-	if err := db.DB.Where("id IN ?", problemIDs).Find(&problems).Error; err != nil {
-		return err
-	}
-
-	// Get existing problem IDs to avoid duplicates
-	var existing []uint
-	if err := db.DB.Table("judge_contestproblem").
-		Where("contest_id = ?", contestID).
-		Pluck("problem_id", &existing).Error; err != nil {
-		return err
-	}
-
-	// Get current max order
-	var maxOrder uint
-	if err := db.DB.Table("judge_contestproblem").
-		Where("contest_id = ?", contestID).
-		Select("COALESCE(MAX(`order`), 0)").Scan(&maxOrder).Error; err != nil {
-		return err
-	}
-
-	order := maxOrder
-	for _, p := range problems {
-		if containsUint(existing, p.ID) {
-			continue
-		}
-		order++
-		cp := models.ContestProblem{
-			ContestID: contestID,
-			ProblemID: p.ID,
-			Points:    defaultContestProblemPoints,
-			Partial:   true,
-			Order:     order,
-		}
-		if err := db.DB.Create(&cp).Error; err != nil {
-			return err
-		}
-	}
-
-	return nil
 }
 
 // RemoveProblemsFromContest removes problems from a contest.
@@ -217,6 +174,9 @@ func (s *ContestProblemService) ReplaceContestProblems(tx *gorm.DB, contestID ui
 		if it.Points != nil && *it.Points < 0 {
 			return ErrInvalidPoints
 		}
+		if it.MaxSubmissions != nil && *it.MaxSubmissions < 0 {
+			return ErrInvalidMaxSubmissions
+		}
 		listed[it.ProblemID] = true
 		ids = append(ids, it.ProblemID)
 	}
@@ -274,6 +234,12 @@ func (s *ContestProblemService) ReplaceContestProblems(tx *gorm.DB, contestID ui
 		}
 		if it.IsPretested != nil {
 			cp.IsPretested = *it.IsPretested
+		}
+		if it.MaxSubmissions != nil {
+			cp.MaxSubmissions = it.MaxSubmissions
+			if *it.MaxSubmissions == 0 {
+				cp.MaxSubmissions = nil
+			}
 		}
 		cp.Problem = models.Problem{}
 		cp.Contest = models.Contest{}

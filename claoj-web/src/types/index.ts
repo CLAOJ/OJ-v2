@@ -102,7 +102,8 @@ export interface Submission {
     problem: string;
     problem_name: string;
     language: string;
-    // Lifecycle state from the judge: 'QU' | 'P' | 'G' | 'D' | 'CE' | 'IE' | 'AB'.
+    // Lifecycle state from the judge: 'QU' | 'P' | 'G' | 'D' | 'CE' | 'IE' | 'AB'
+    // | 'SB' (submitted, deliberately not graded yet).
     // 'D' ("done") is not a verdict — the verdict lives in `result`.
     status: string;
     // Verdict once graded: 'AC' | 'WA' | 'TLE' | ... — null while still queued/grading.
@@ -296,11 +297,13 @@ export interface BreakdownItem {
     label?: string;
     /** Seconds from the participation start (judge_contestparticipation.format_data). */
     time?: number;
+    /** Submitted to a pretest-only problem without pretests: not graded yet. */
+    submitted?: boolean;
 }
 
 export interface RankingResponse {
     contest: string;
-    problems: { code?: string; label: string; points: number }[];
+    problems: { code?: string; label: string; points: number; is_pretested?: boolean }[];
     rankings: RankingRow[];
     /** Set when scoreboard_visibility hides the standings for now. */
     scoreboard_hidden?: boolean;
@@ -808,6 +811,8 @@ export interface AdminContestProblemRow {
     partial: boolean;
     is_pretested: boolean;
     order: number;
+    /** null = no limit. */
+    max_submissions: number | null;
 }
 
 export interface AdminContestDetail {
@@ -869,12 +874,14 @@ export interface AdminContestDetail {
     rated?: boolean;
 }
 
-/** One row of the ordered full problem list sent on contest update. */
+/** One row of the ordered full problem list sent on contest create/update. */
 export interface ContestProblemInput {
     problem_id: number;
     points?: number;
     partial?: boolean;
     is_pretested?: boolean;
+    /** Per participant; 0 removes the limit. */
+    max_submissions?: number;
 }
 
 export interface AdminContestUpdateRequest {
@@ -1232,7 +1239,7 @@ export interface AdminContestCreateRequest {
     view_scoreboard_user_ids?: number[];
     join_organization_ids?: number[];
     class_ids?: number[];
-    problem_ids?: number[];
+    problems?: ContestProblemInput[];
 }
 
 export interface AdminProblemCreateRequest {

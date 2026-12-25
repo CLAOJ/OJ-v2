@@ -35,7 +35,7 @@ func (f *DefaultContestFormat) UpdateParticipation(p *models.ContestParticipatio
 		       MAX(UNIX_TIMESTAMP(sub.date)) AS max_time
 		FROM judge_contestsubmission cs
 		INNER JOIN judge_submission sub ON sub.id = cs.submission_id
-		WHERE cs.participation_id = ?
+		WHERE cs.participation_id = ? AND sub.status <> 'SB'
 		GROUP BY cs.problem_id
 	`, p.ID).Scan(&results).Error
 

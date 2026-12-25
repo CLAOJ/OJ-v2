@@ -12,9 +12,11 @@ import (
 	"time"
 
 	"github.com/CLAOJ/claoj/config"
+	"github.com/CLAOJ/claoj/contest_format"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/hibiken/asynq"
+	"gorm.io/gorm"
 )
 
 const (
@@ -156,7 +158,14 @@ func joinSiteURL(site, path string) string {
 // EnqueueJudgeSubmission queues a submission for any judge agent to grade.
 // The task ID makes it idempotent: re-enqueueing a submission that is
 // still queued or being graded is a no-op.
+//
+// Every submit and rejudge comes through here, so this is also where the
+// contest's pretest setting is applied (v1 judge_submission).
 func EnqueueJudgeSubmission(subID uint) error {
+	grade, err := applyPretestMode(subID)
+	if err != nil || !grade {
+		return err
+	}
 	pkt, err := BuildSubmissionRequest(subID)
 	if err != nil {
 		return err
@@ -203,6 +212,56 @@ func EnqueueJudgeSubmission(subID uint) error {
 
 	log.Printf("jobs: queued judge task %s on %s", id, queue)
 	return nil
+}
+
+// applyPretestMode sets is_pretested from the submission's contest problem. It
+// returns false when the problem is pretest-only but has no pretests: the
+// submission is then left as "submitted" and nothing is graded.
+func applyPretestMode(subID uint) (grade bool, err error) {
+	var rows []struct {
+		ParticipationID uint
+		HasPretests     bool
+	}
+	if err := db.DB.Table("judge_contestsubmission cs").
+		Select("cs.participation_id, EXISTS (SELECT 1 FROM judge_problemtestcase tc WHERE tc.dataset_id = cp.problem_id AND tc.is_pretest = ?) AS has_pretests", true).
+		Joins("JOIN judge_contestproblem cp ON cp.id = cs.problem_id").
+		Joins("JOIN judge_contest c ON c.id = cp.contest_id").
+		Where("cs.submission_id = ? AND cp.is_pretested = ? AND c.run_pretests_only = ?", subID, true, true).
+		Scan(&rows).Error; err != nil {
+		return false, err
+	}
+	pretested := len(rows) > 0
+	if !pretested || rows[0].HasPretests {
+		return true, db.DB.Model(&models.Submission{}).Where("id = ?", subID).
+			UpdateColumn("is_pretested", pretested).Error
+	}
+
+	// A rescored submission may carry an old grade, so everything it earned goes.
+	err = db.DB.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Model(&models.Submission{}).Where("id = ?", subID).Updates(map[string]interface{}{
+			"status": models.StatusSubmitted, "result": nil, "is_pretested": true,
+			"points": nil, "time": nil, "memory": nil, "case_points": 0, "case_total": 0,
+		}).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("submission_id = ?", subID).Delete(&models.SubmissionTestCase{}).Error; err != nil {
+			return err
+		}
+		return tx.Model(&models.ContestSubmission{}).Where("submission_id = ?", subID).Update("points", 0).Error
+	})
+	if err != nil {
+		return false, err
+	}
+	var part models.ContestParticipation
+	if err := db.DB.Preload("Contest").First(&part, rows[0].ParticipationID).Error; err != nil {
+		return false, err
+	}
+	// Logged like the bridge does: the submission itself is already saved.
+	cf := contest_format.GetFormat(part.Contest.FormatName, &part.Contest, part.Contest.FormatConfig)
+	if err := cf.UpdateParticipation(&part); err != nil {
+		log.Printf("jobs: sub %d: update contest participation: %v", subID, err)
+	}
+	return false, nil
 }
 
 // AbortJudgeSubmission drops a queued judge task, or cancels the one a

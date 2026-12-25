@@ -473,6 +473,36 @@ func TestReplaceContestProblems_UpdatesInPlaceInsertsAndOrders(t *testing.T) {
 	require.True(t, rows[2].Partial)
 }
 
+func TestCreateContest_ProblemConfigAndMaxSubmissions(t *testing.T) {
+	setupContestDB(t)
+	p1, p2 := newProblem(t, "p1"), newProblem(t, "p2")
+	req := CreateContestRequest{
+		Key: "cfg", Name: "cfg", Description: "d", StartTime: time.Now(), EndTime: time.Now().Add(time.Hour), FormatName: "default",
+		Problems: []ContestProblemInput{{ProblemID: p2.ID, Points: ip(250), MaxSubmissions: ip(5)}, {ProblemID: p1.ID, MaxSubmissions: ip(0)}},
+	}
+	created, err := NewContestService().CreateContest(req)
+	require.NoError(t, err)
+	rows := contestRows(t, created.ID)
+	require.Len(t, rows, 2)
+	require.Equal(t, []uint{p2.ID, p1.ID}, []uint{rows[0].ProblemID, rows[1].ProblemID})
+	require.Equal(t, 250, rows[0].Points)
+	require.Equal(t, 5, *rows[0].MaxSubmissions)
+	require.Nil(t, rows[1].MaxSubmissions, "0 means no limit")
+
+	update := func(item ContestProblemInput) *int {
+		_, err := NewContestService().UpdateContest(UpdateContestRequest{ContestKey: "cfg", Problems: &[]ContestProblemInput{item, {ProblemID: p1.ID}}})
+		require.NoError(t, err)
+		return contestRows(t, created.ID)[0].MaxSubmissions
+	}
+	require.Equal(t, 5, *update(ContestProblemInput{ProblemID: p2.ID}), "omitted keeps the limit")
+	require.Nil(t, update(ContestProblemInput{ProblemID: p2.ID, MaxSubmissions: ip(0)}), "0 clears the limit")
+
+	req.Key, req.Problems, req.ProblemIDs = "ids", nil, []uint{p2.ID, p1.ID}
+	created, err = NewContestService().CreateContest(req)
+	require.NoError(t, err)
+	require.Equal(t, p2.ID, contestRows(t, created.ID)[0].ProblemID, "problem_ids keeps the given order")
+}
+
 func TestReplaceContestProblems_RefusesRemovingProblemWithSubmissions(t *testing.T) {
 	setupContestDB(t)
 	c := newContest(t, "subs")
@@ -507,6 +537,7 @@ func TestReplaceContestProblems_RejectsUnknownDuplicateAndNegative(t *testing.T)
 	require.ErrorIs(t, run([]ContestProblemInput{{ProblemID: 404}}), ErrUnknownProblem)
 	require.ErrorIs(t, run([]ContestProblemInput{{ProblemID: p.ID}, {ProblemID: p.ID}}), ErrUnknownProblem)
 	require.ErrorIs(t, run([]ContestProblemInput{{ProblemID: p.ID, Points: ip(-1)}}), ErrInvalidPoints)
+	require.ErrorIs(t, run([]ContestProblemInput{{ProblemID: p.ID, MaxSubmissions: ip(-1)}}), ErrInvalidMaxSubmissions)
 	require.Empty(t, contestRows(t, c.ID))
 }
 

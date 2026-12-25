@@ -30,6 +30,7 @@ func setupJudgeDB(t *testing.T) {
 		&models.SubmissionSource{}, &models.LanguageLimit{}, &models.Judge{},
 		&models.Contest{}, &models.ContestParticipation{}, &models.ContestSubmission{},
 		&models.ContestJudge{}, &models.JudgeRole{},
+		&models.ContestProblem{}, &models.ProblemTestCase{}, &models.SubmissionTestCase{},
 	))
 	db.DB = database
 	require.NoError(t, db.DB.Create(&models.Judge{Name: "shared", AuthKey: "judge-key", Created: time.Now()}).Error)

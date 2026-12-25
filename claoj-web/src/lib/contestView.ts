@@ -88,7 +88,7 @@ export interface ScoreboardCsvInput {
         rating?: number | null;
         score: number;
         cumtime: number;
-        breakdown?: ({ points?: number; time?: number } | null)[];
+        breakdown?: ({ points?: number; time?: number; submitted?: boolean } | null)[];
     }[];
     includeName: boolean;
     includeOrg: boolean;
@@ -125,6 +125,10 @@ export function buildScoreboardCsv(input: ScoreboardCsvInput): string {
             const cell = row.breakdown?.[i];
             if (!cell) {
                 cells.push('');
+                return;
+            }
+            if (cell.submitted) {
+                cells.push('Submitted');
                 return;
             }
             cells.push(cell.time != null ? `${cell.points ?? 0} ${formatClock(cell.time)}` : String(cell.points ?? 0));

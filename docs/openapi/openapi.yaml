@@ -22286,6 +22286,110 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
               example:
                 error: An error occurred. Please try again.
+  /api/stats/submissions/timeline:
+    get:
+      tags:
+      - Statistics
+      summary: Submissions per day, week or month over a date range
+      operationId: submissionTimeline
+      description: Graded submissions of listed accounts, counted per bucket and verdict, plus the language split of the
+        same range. Days are Vietnam days (UTC+7); weeks start on Monday. Buckets without submissions are included.
+      security:
+      - {}
+      - AccessTokenCookie: []
+      - BearerToken: []
+      parameters:
+      - name: from
+        in: query
+        description: First day, not before 2000. Defaults to the day of the first submission.
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        description: Last day, included. Defaults to today; a later day is read as today.
+        schema:
+          type: string
+          format: date
+      - name: group
+        in: query
+        description: Bucket size. Defaults to day up to 62 days, week up to 366 days, else month. day covers at most 366 days.
+        schema:
+          type: string
+          enum:
+          - day
+          - week
+          - month
+      responses:
+        '200':
+          description: The range that was used and its counts.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - from
+                - to
+                - group
+                - buckets
+                - by_language
+                properties:
+                  from:
+                    type: string
+                    format: date
+                  to:
+                    type: string
+                    format: date
+                  group:
+                    type: string
+                    enum:
+                    - day
+                    - week
+                    - month
+                  buckets:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - date
+                      - results
+                      properties:
+                        date:
+                          type: string
+                          format: date
+                          description: First day of the bucket.
+                        results:
+                          type: object
+                          description: Count per verdict code.
+                          additionalProperties:
+                            type: integer
+                  by_language:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - language
+                      - count
+                      - ac_count
+                      properties:
+                        language:
+                          type: string
+                        count:
+                          type: integer
+                        ac_count:
+                          type: integer
+        '400':
+          description: A date or the group is not valid, or the range is too long for a daily chart.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: The aggregate query failed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/stats/users:
     get:
       tags:
@@ -25473,6 +25577,10 @@ components:
           type: boolean
         order:
           type: integer
+        max_submissions:
+          type: integer
+          nullable: true
+          description: Submissions allowed per participation; null means no limit.
     ContestProblemInput:
       type: object
       properties:
@@ -25487,6 +25595,10 @@ components:
         is_pretested:
           type: boolean
           nullable: true
+        max_submissions:
+          type: integer
+          nullable: true
+          description: Submissions allowed per participation; 0 removes the limit, omitted keeps the current one.
     AdminContestCreateInput:
       type: object
       required:
@@ -25595,6 +25707,12 @@ components:
           type: array
           items:
             type: integer
+          description: Ordered problem ids with default settings; ignored when problems is given.
+        problems:
+          type: array
+          description: Ordered problem list with per-problem settings.
+          items:
+            $ref: '#/components/schemas/ContestProblemInput'
         tag_ids:
           type: array
           items:
@@ -31350,6 +31468,9 @@ components:
           description: Format-derived label (A, B, ...) for the problem's position.
         points:
           type: integer
+        is_pretested:
+          type: boolean
+          description: True while the contest judges this problem on its pretests only.
     ContestRankingRow:
       type: object
       required:
@@ -31400,7 +31521,8 @@ components:
           type: array
           description: 'One entry per contest problem, in problem order. Each entry is the participation''s stored format
             data for that problem (a map whose keys depend on the format, typically `points`, `time`, plus `penalty` for ICPC/AtCoder
-            or `bonus` for ECOI), or null when the participation has no data for that problem.
+            or `bonus` for ECOI), or null when the participation has no data for that problem. `{"points": 0, "submitted": true}`
+            means a pretest-only problem without pretests was submitted and is not judged yet.
 
             '
           items:

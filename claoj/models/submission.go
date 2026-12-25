@@ -76,7 +76,13 @@ var SubmissionStatus = map[string]string{
 	"IE": "Internal Error",
 	"CE": "Compile Error",
 	"AB": "Aborted",
+	StatusSubmitted: "Submitted",
 }
+
+// StatusSubmitted: accepted but deliberately not sent to a judge (a
+// pretest-only contest problem without pretests). A rejudge grades it once the
+// problem is no longer pretest-only. Its result is NULL.
+const StatusSubmitted = "SB"
 
 // SubmissionResult holds all possible submission result codes.
 var SubmissionResult = map[string]string{

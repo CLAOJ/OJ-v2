@@ -42,8 +42,8 @@ const contest: AdminContestDetail = {
     join_organizations: [{ id: 12, name: 'Org' }], organizations: [{ id: 5, name: 'Org 5' }],
     classes: [{ id: 13, name: 'Class 10A' }],
     problems: [
-        { id: 11, problem_id: 20, code: 'p20', name: 'P20', points: 250, partial: false, is_pretested: true, order: 1 },
-        { id: 12, problem_id: 21, code: 'p21', name: 'P21', points: 100, partial: true, is_pretested: false, order: 2 },
+        { id: 11, problem_id: 20, code: 'p20', name: 'P20', points: 250, partial: false, is_pretested: true, order: 1, max_submissions: 5 },
+        { id: 12, problem_id: 21, code: 'p21', name: 'P21', points: 100, partial: true, is_pretested: false, order: 2, max_submissions: null },
     ],
 };
 
@@ -168,24 +168,26 @@ describe('adminForms', () => {
         expect(f.tester_ids).toEqual([9]);
         expect(f.curator_ids).toEqual([]);
         expect(f.tag_ids).toEqual([3]);
-        expect(f.problem_ids).toEqual([20, 21]);
+        expect(f.problems?.map(p => p.problem_id)).toEqual([20, 21]);
         expect(f.time_limit).toBe(90);
         expect(f.format_config).toBe('{"cumtime":true}');
         expect(f.start_time).toBe(toLocalInput(contest.start_time));
     });
 
     it('contestFormToUpdate preserves per-problem settings and appends new problems', () => {
-        const f = { ...contestToFormData(contest), problem_ids: [21, 20, 30] };
+        const loaded = contestToFormData(contest);
+        const [p20, p21] = loaded.problems!;
+        const f = { ...loaded, problems: [p21, p20, { problem_id: 30, points: 100 }] };
         const req = contestFormToUpdate(f, contest);
         expect(req.problems).toEqual([
-            { problem_id: 21, points: 100, partial: true, is_pretested: false },
-            { problem_id: 20, points: 250, partial: false, is_pretested: true },
-            { problem_id: 30 },
+            { problem_id: 21, points: 100, partial: true, is_pretested: false, max_submissions: 0 },
+            { problem_id: 20, points: 250, partial: false, is_pretested: true, max_submissions: 5 },
+            { problem_id: 30, points: 100, max_submissions: 0 },
         ]);
+        expect(contestFormToCreate(f).problems).toEqual(req.problems);
         expect(req.time_limit).toBe(5400);
         expect(req.start_time).toBe(fromLocalInput(f.start_time));
         expect(req.key).toBe(contest.key);
-        expect('problem_ids' in req).toBe(false);
     });
 
     it('an emptied time limit clears it on update and is omitted on create', () => {
@@ -306,7 +308,7 @@ describe('adminForms', () => {
     it('contestFormToUpdate works without the existing detail', () => {
         const f = contestToFormData(contest);
         const req = contestFormToUpdate(f);
-        expect(req.problems).toEqual([{ problem_id: 20 }, { problem_id: 21 }]);
+        expect(req.problems?.map(p => p.problem_id)).toEqual([20, 21]);
         expect(req.rating_floor).toBe(1200);
         expect(req.clear_rating_floor).toBeUndefined();
         expect(req.clear_rating_ceiling).toBeUndefined();

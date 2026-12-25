@@ -112,7 +112,8 @@ type CreateContestRequest struct {
 	AuthorIDs                  []uint
 	CuratorIDs                 []uint
 	TesterIDs                  []uint
-	ProblemIDs                 []uint
+	ProblemIDs                 []uint                // used only when Problems is empty
+	Problems                   []ContestProblemInput // ordered
 	TagIDs                     []uint
 	OrganizationIDs            []uint
 	BannedUserIDs              []uint

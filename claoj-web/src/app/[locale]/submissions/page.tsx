@@ -44,7 +44,7 @@ type LanguageOption = { key: string; name: string; short_name?: string };
 
 // v1 row.html:86-97: no usage figures while a submission is queued/grading or
 // errored, and TLE's time is meaningless.
-const NO_USAGE_STATUSES = ['QU', 'P', 'G', 'CE', 'IE', 'AB'];
+const NO_USAGE_STATUSES = ['QU', 'P', 'G', 'CE', 'IE', 'AB', 'SB'];
 
 function submissionTime(s: Submission): string {
     if (NO_USAGE_STATUSES.includes(s.status) || s.result === 'TLE' || s.time == null) return '-';
@@ -513,7 +513,7 @@ export default function SubmissionListPage() {
                                             <td className="pl-3 pr-1 sm:px-3 whitespace-nowrap">
                                                 <Link href={`/submission/${s.id}`} className="inline-flex items-center gap-2 hover:underline underline-offset-4">
                                                     <Badge variant={getStatusVariant(verdict)} title={t(`status.${statusKey(verdict)}`)} className="min-w-10 justify-center px-1.5 py-0.5 rounded text-xs font-semibold">
-                                                        {verdict}
+                                                        {verdict === 'SB' ? t('status.SB') : verdict}
                                                     </Badge>
                                                     <span className="hidden sm:inline text-xs text-muted-foreground">
                                                         {submissionTests(s) && `${submissionTests(s)} · `}

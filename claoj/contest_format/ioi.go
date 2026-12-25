@@ -28,7 +28,7 @@ func (f *IOI16ContestFormat) UpdateParticipation(p *models.ContestParticipation)
 	err := db.DB.Raw(`
 		SELECT q.prob as problem_id, q.batch, q.batch_points as max_points, MIN(q.date_unix) as min_date
 		FROM (
-			SELECT cp.id as prob, tc.batch, tc.points as batch_points, UNIX_TIMESTAMP(sub.date) as date_unix
+			SELECT cp.id as prob, tc.batch, tc.points as batch_points, CEILING(UNIX_TIMESTAMP(sub.date)) as date_unix
 			FROM judge_contestproblem cp
 			INNER JOIN judge_contestsubmission cs ON cs.problem_id = cp.id AND cs.participation_id = ?
 			INNER JOIN judge_submission sub ON sub.id = cs.submission_id AND sub.status = 'D'

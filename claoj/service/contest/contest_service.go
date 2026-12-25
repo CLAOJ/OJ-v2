@@ -276,17 +276,17 @@ func (s *ContestService) CreateContest(req CreateContestRequest) (*ContestProfil
 		if err := relations.Sync[models.Organization](tx, &contest, "JoinOrganizations", fullList(req.JoinOrganizationIDs), nil, nil); err != nil {
 			return err
 		}
-		return relations.Sync[models.Class](tx, &contest, "Classes", fullList(req.ClassIDs), nil, nil)
+		if err := relations.Sync[models.Class](tx, &contest, "Classes", fullList(req.ClassIDs), nil, nil); err != nil {
+			return err
+		}
+		update := UpdateContestRequest{AddProblemIDs: req.ProblemIDs}
+		if len(req.Problems) > 0 {
+			update.Problems = &req.Problems
+		}
+		return s.applyProblems(tx, contest.ID, update)
 	})
 	if err != nil {
 		return nil, err
-	}
-
-	if len(req.ProblemIDs) > 0 {
-		// Use problem service to add problems
-		if err := s.problems.AddProblemsToContest(contest.ID, req.ProblemIDs); err != nil {
-			return nil, err
-		}
 	}
 
 	profile := contestToProfile(contest)

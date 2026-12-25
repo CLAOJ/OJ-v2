@@ -3,6 +3,7 @@
 import { UseFormRegister } from 'react-hook-form';
 import { useTranslations } from 'next-intl';
 import { cn } from '@/lib/utils';
+import type { ContestProblemInput } from '@/types';
 import { Clock, Calendar } from 'lucide-react';
 
 interface ScheduleInfo {
@@ -35,7 +36,7 @@ interface ContestFormData {
     author_ids?: number[];
     curator_ids?: number[];
     tester_ids?: number[];
-    problem_ids?: number[];
+    problems?: ContestProblemInput[];
     tag_ids?: number[];
 }
 

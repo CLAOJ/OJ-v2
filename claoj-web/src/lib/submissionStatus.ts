@@ -6,7 +6,7 @@
 // so the alias maps to the same label.
 const KNOWN = new Set([
     'AC', 'WA', 'TLE', 'MLE', 'OLE', 'IR', 'RTE', 'RE', 'CE', 'IE', 'AB',
-    'QU', 'P', 'G', 'D', 'CP', 'SC',
+    'QU', 'P', 'G', 'D', 'CP', 'SC', 'SB',
 ]);
 
 // The judge's verdict codes in display order (same list the admin filter and

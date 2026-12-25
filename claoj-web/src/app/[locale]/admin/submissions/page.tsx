@@ -36,6 +36,7 @@ const STATUS_CODES = ['QU', 'P', 'G'];
 
 export default function AdminSubmissionPage() {
     const t = useTranslations('Admin');
+    const tSub = useTranslations('Submissions');
     const confirm = useConfirm();
     const [showBatchModal, setShowBatchModal] = useState(false);
     const [batchPreview, setBatchPreview] = useState<{ count: number; message: string } | null>(null);
@@ -126,7 +127,7 @@ export default function AdminSubmissionPage() {
         setSelected(ids => (ids.includes(id) ? ids.filter(x => x !== id) : [...ids, id]));
 
     const results = VERDICT_CODES;
-    const statuses = ['QU', 'P', 'G', 'D', 'IE', 'CE', 'AB'];
+    const statuses = ['QU', 'P', 'G', 'D', 'IE', 'CE', 'AB', 'SB'];
 
     // Batch rejudge preview
     const handleBatchPreview = async () => {
@@ -432,7 +433,7 @@ export default function AdminSubmissionPage() {
                                         <td className="px-3 py-2 font-mono text-xs">{s.language}</td>
                                         <td className="px-3 py-2 text-center">
                                             <Badge variant={getStatusVariant(s.result || s.status)} className="min-w-10 justify-center px-1.5 py-0.5 rounded text-xs font-semibold">
-                                                {s.result || s.status}
+                                                {s.status === 'SB' ? tSub('status.SB') : s.result || s.status}
                                             </Badge>
                                         </td>
                                         <td className="px-3 py-2 text-center">

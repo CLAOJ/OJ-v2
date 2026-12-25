@@ -81,6 +81,7 @@ func SetupIntegrationDB(t *testing.T) *TestDB {
 		&models.ContestProblem{},
 		&models.ContestParticipation{},
 		&models.ContestSubmission{},
+		&models.ProblemTestCase{},
 		&models.TotpDevice{},
 		&models.Organization{},
 	)

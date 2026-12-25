@@ -291,7 +291,8 @@ func onGradingEnd(subID uint) error {
 	// (judge_handler.on_grading_end -> Problem.update_stats).
 	updateProblemStats(&sub)
 
-	if worstStatus == "AC" {
+	// Passing only the pretests is not a solve yet.
+	if worstStatus == "AC" && !sub.IsPretested {
 		afterAccepted(&sub)
 	}
 

@@ -68,6 +68,8 @@ export interface SubmissionDetail {
     language: string;
     language_name?: string;
     judged_on?: string;
+    /** Judged on the pretests only. */
+    is_pretested?: boolean;
     status: string;
     result: string | null;
     points: number | null;
@@ -297,6 +299,9 @@ export default function SubmissionPageContent({ params, initial }: { params: Pro
                                     </span>
                                 </Badge>
                             )}
+                            {sub.status === 'SB' && (
+                                <Badge variant="outline" className="text-sm px-2.5 py-1 sm:px-4 sm:py-1.5 font-medium">{t('status.SB')}</Badge>
+                            )}
                             {/* Live indicator for grading submissions */}
                             {['QU', 'P', 'G'].includes(sub.status || '') && (
                                 <span className="flex items-center gap-2 px-3 py-1.5 rounded bg-success/10 text-success text-xs font-medium animate-pulse">
@@ -337,6 +342,10 @@ export default function SubmissionPageContent({ params, initial }: { params: Pro
                                 <span className="font-mono uppercase">{sub.language}</span>
                             </span>
                         </div>
+
+                        {(sub.status === 'SB' || (sub.is_pretested && sub.status === 'D')) && (
+                            <p className="text-sm text-muted-foreground">{t(sub.status === 'SB' ? 'submittedNote' : 'pretestNote')}</p>
+                        )}
 
                         {rejudgeError && (
                             <div className="p-4 rounded-xl bg-destructive/10 border border-destructive/20 text-destructive text-sm">
