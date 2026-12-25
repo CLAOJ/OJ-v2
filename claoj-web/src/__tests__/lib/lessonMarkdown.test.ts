@@ -64,4 +64,22 @@ describe('splitLessonMarkdown', () => {
         const spoiler = '<blockquote class="spoiler">\nx\n</blockquote>';
         expect(splitLessonMarkdown(`${spoiler}\n${cpp}\n${py}`)).toEqual([{ kind: 'md', text: spoiler }, tabs]);
     });
+
+    const visual = '```visual\nsort bubble 5 2 4 1\n```';
+
+    it('makes a visual segment between text and a pair', () => {
+        expect(splitLessonMarkdown(`A\n\n${visual}\n\n${cpp}\n${py}\n\nB`)).toEqual([
+            { kind: 'md', text: 'A\n' },
+            { kind: 'visual', sort: 'bubble', values: [5, 2, 4, 1] },
+            tabs,
+            { kind: 'md', text: '\nB' },
+        ]);
+    });
+
+    it.each([
+        ['an unknown visual', '```visual\nsort bogo 1 2\n```'],
+        ['a visual inside a spoiler', `<details>\n\n${visual}\n\n</details>`],
+    ])('leaves %s as a code block', (_, source) => {
+        expect(splitLessonMarkdown(source)).toEqual([{ kind: 'md', text: source }]);
+    });
 });

@@ -1,4 +1,9 @@
-export type LessonSegment = { kind: 'md'; text: string } | { kind: 'tabs'; cpp: string; python: string };
+import { parseSortVisual, type Sort } from './sortSteps';
+
+export type LessonSegment =
+    | { kind: 'md'; text: string }
+    | { kind: 'tabs'; cpp: string; python: string }
+    | { kind: 'visual'; sort: Sort; values: number[] };
 
 interface Fence {
     lang: string;
@@ -11,7 +16,7 @@ const TAG = /<(\/?)(blockquote|details|div)(?![\w-])/gi;
 const CODE_SPAN = /(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)/g;
 
 /**
- * The closed code fences that may become tabs: in column 0, outside HTML blocks
+ * The closed code fences that may become tabs or a visual: in column 0, outside HTML blocks
  * and comments, because splitting a `<blockquote class="spoiler">` would show
  * its text. When in doubt a fence is left out: lost tabs are harmless.
  */
@@ -58,7 +63,7 @@ function topFences(lines: string[]): Fence[] {
     return fences;
 }
 
-/** Cuts a lesson at each adjacent C++/Python pair of code blocks. */
+/** Cuts a lesson at each adjacent C++/Python pair of code blocks and each `visual` block. */
 export function splitLessonMarkdown(source: string): LessonSegment[] {
     // shortcut: each segment renders on its own, so a reference-style link or
     // footnote defined across a pair does not resolve; join the definitions if authors use them.
@@ -73,8 +78,16 @@ export function splitLessonMarkdown(source: string): LessonSegment[] {
     };
     const code = (f: Fence) => lines.slice(f.start + 1, f.end).join('\n');
 
-    for (let i = 0; i + 1 < fences.length; i++) {
+    for (let i = 0; i < fences.length; i++) {
         const [a, b] = [fences[i], fences[i + 1]];
+        // One that does not parse stays a code block, so its author sees it.
+        const visual = a.lang === 'visual' ? parseSortVisual(code(a)) : null;
+        if (visual) {
+            markdown(a.start);
+            segments.push({ kind: 'visual', ...visual });
+            from = a.end + 1;
+        }
+        if (!b) break;
         const pair = `${a.lang}+${b.lang}`;
         if (pair !== 'cpp+python' && pair !== 'python+cpp') continue;
         if (lines.slice(a.end + 1, b.start).join('').trim()) continue;

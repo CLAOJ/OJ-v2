@@ -3941,6 +3941,27 @@
     "enrollPrompt": "Tham gia khóa học để theo dõi tiến độ. Những bài bạn đã giải trước đây vẫn được tính.",
     "enroll": "Tham gia khóa học",
     "unenroll": "Rời khóa học",
-    "enrollError": "Chưa thực hiện được. Bạn thử lại nhé."
+    "enrollError": "Chưa thực hiện được. Bạn thử lại nhé.",
+    "visual": {
+      "bubble": "Bubble sort từng bước",
+      "selection": "Selection sort từng bước",
+      "insertion": "Insertion sort từng bước",
+      "merge": "Merge sort từng bước",
+      "quick": "Quick sort từng bước",
+      "previous": "Bước trước",
+      "next": "Bước tiếp",
+      "play": "Tự chạy",
+      "pause": "Tạm dừng",
+      "step": "Bước",
+      "compare": "Đang so sánh",
+      "inserting": "Đang chèn",
+      "mark_selection": "Nhỏ nhất đến lúc này",
+      "mark_quick": "Mốc",
+      "done": "Đã đúng thứ tự",
+      "yourValues": "Thử với dãy của bạn",
+      "apply": "Dùng dãy này",
+      "hint": "Từ 2 đến 10 số nguyên, mỗi số từ 1 đến 99.",
+      "invalid": "Hãy nhập từ 2 đến 10 số nguyên, mỗi số từ 1 đến 99, cách nhau bằng dấu cách hoặc dấu phẩy."
+    }
   }
 }

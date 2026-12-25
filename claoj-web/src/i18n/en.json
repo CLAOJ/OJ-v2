@@ -3941,6 +3941,27 @@
     "enrollPrompt": "Join the course to track your progress. Problems you have already solved count.",
     "enroll": "Join the course",
     "unenroll": "Leave the course",
-    "enrollError": "That did not work. Please try again."
+    "enrollError": "That did not work. Please try again.",
+    "visual": {
+      "bubble": "Bubble sort step by step",
+      "selection": "Selection sort step by step",
+      "insertion": "Insertion sort step by step",
+      "merge": "Merge sort step by step",
+      "quick": "Quick sort step by step",
+      "previous": "Previous step",
+      "next": "Next step",
+      "play": "Play",
+      "pause": "Pause",
+      "step": "Step",
+      "compare": "Comparing",
+      "inserting": "Being inserted",
+      "mark_selection": "Smallest so far",
+      "mark_quick": "Pivot",
+      "done": "In order",
+      "yourValues": "Try your own numbers",
+      "apply": "Use these",
+      "hint": "2 to 10 whole numbers, each from 1 to 99.",
+      "invalid": "Enter 2 to 10 whole numbers from 1 to 99, separated by spaces or commas."
+    }
   }
 }
