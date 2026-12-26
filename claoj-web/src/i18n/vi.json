@@ -3976,6 +3976,7 @@
     "visual": {
       "prime": "Kiểm tra số nguyên tố bằng hàm, chạy từng dòng",
       "power": "Lũy thừa nhanh, chạy từng dòng",
+      "scope": "Biến trong hàm và biến ngoài hàm, chạy từng dòng",
       "euclid": "Euclid mở rộng từng bước",
       "choose": "Quay lui từng bước",
       "crowd": "Sweep line từng bước",
@@ -4085,6 +4086,7 @@
       "format": {
         "prime": "Một số từ 0 đến 120.",
         "power": "Hai số a và b: a từ 1 đến 9999, b từ 0 đến 255.",
+        "scope": "Số lần gọi hàm, từ 1 đến 4.",
         "euclid": "Hai số a và b: a từ 1 đến 99, b từ 0 đến 99.",
         "choose": "Số bạn n, từ 1 đến 3.",
         "crowd": "Dòng đầu là n (từ 1 đến 5). Mỗi dòng sau là hai số a b của một khách, từ 0 đến 98, a không quá b.",

@@ -1,6 +1,6 @@
 import type { ArrayCell, ArrayState } from './arraySteps';
 
-export const CODE_ALGOS = ['sum', 'stars', 'best', 'typo', 'deref', 'bonus', 'swapval', 'swapptr', 'walk', 'alloc', 'prime', 'power'] as const;
+export const CODE_ALGOS = ['sum', 'stars', 'best', 'typo', 'deref', 'bonus', 'swapval', 'swapptr', 'walk', 'alloc', 'prime', 'power', 'scope'] as const;
 export type CodeAlgo = (typeof CODE_ALGOS)[number];
 export type CodeLang = 'cpp' | 'python';
 
@@ -49,6 +49,7 @@ const INPUT: Partial<Record<CodeAlgo, [number, number][]>> = {
     alloc: [[1, 5]],
     prime: [[0, 120]],
     power: [[1, 9999], [0, 255]],
+    scope: [[1, 4]],
 };
 /** The same for programs that read a list: how short and long it can be, and its numbers. */
 const LIST: Partial<Record<CodeAlgo, { count: [number, number]; range: [number, number] }>> = {
@@ -241,6 +242,28 @@ while b > 0:
     a = a * a % M
     b //= 2
 print(kq)`;
+    }
+    if (algo === 'scope') {
+        return lang === 'cpp' ? `int chung = 0;
+
+void demLuot() {
+    int rieng = 0;
+    rieng++;
+    chung++;
+    cout << rieng << " " << chung << "\\n";
+}
+
+int main() {
+${'    demLuot();\n'.repeat(a)}}` : `chung = 0
+
+def dem_luot():
+    global chung
+    rieng = 0
+    rieng += 1
+    chung += 1
+    print(rieng, chung)
+
+${Array(a).fill('dem_luot()').join('\n')}`;
     }
     if (algo === 'deref') {
         return `int x = ${a};
@@ -562,6 +585,27 @@ const PROGRAMS: Record<CodeAlgo, (lang: CodeLang, input: number[], source: strin
         }
         run.at('b > 0', '0 > 0 là sai, nên thoát vòng lặp.', { read: ['b'] });
         run.at(cpp ? 'cout << kq << "\\n";' : 'print(kq)', `In kq ra màn hình: ${kq}.`, { read: ['kq'], print: `${kq}\n` });
+        return run;
+    },
+    scope: (lang, [calls], source) => {
+        const cpp = lang === 'cpp';
+        const call = cpp ? 'demLuot();' : 'dem_luot()';
+        const run = new Run(source, [
+            { name: 'rieng', value: null, frame: cpp ? 'demLuot' : 'dem_luot' },
+            { name: 'chung', value: null, frame: 'ngoài hàm' },
+        ]);
+        run.at(cpp ? 'int chung = 0;' : 'chung = 0', 'Tạo chung = 0 ở ngoài mọi hàm. Biến này còn đến hết chương trình.', { set: { chung: 0 } });
+        for (let i = 1; i <= calls; i++) {
+            // In Python the line that defines the function holds the same text.
+            const nth = cpp ? i - 1 : i;
+            run.at(call, `Gọi hàm lần ${i}.`, { nth });
+            if (!cpp) run.at('global chung', 'Báo trước: chung trong hàm này là biến ở ngoài hàm.');
+            run.at(cpp ? 'int rieng = 0;' : 'rieng = 0', `Tạo một biến rieng mới, bằng 0.${i > 1 ? ' Biến rieng của lần gọi trước đã mất.' : ''}`, { set: { rieng: 0 } });
+            run.at(cpp ? 'rieng++;' : 'rieng += 1', 'rieng tăng từ 0 lên 1.', { set: { rieng: 1 } });
+            run.at(cpp ? 'chung++;' : 'chung += 1', `chung tăng từ ${i - 1} lên ${i}.`, { set: { chung: i } });
+            run.at(cpp ? 'cout << rieng << " " << chung << "\\n";' : 'print(rieng, chung)', `In ra màn hình: 1 ${i}.`, { read: ['rieng', 'chung'], print: `1 ${i}\n` });
+            run.at(call, `Hàm chạy xong: rieng mất đi, chung vẫn còn và bằng ${i}.`, { set: { rieng: null }, nth });
+        }
         return run;
     },
     deref: (_, [x, y], source) => {

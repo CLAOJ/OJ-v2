@@ -3976,6 +3976,7 @@
     "visual": {
       "prime": "Checking a prime with a function, line by line",
       "power": "Fast exponentiation, line by line",
+      "scope": "A variable inside a function and one outside, line by line",
       "euclid": "Extended Euclid step by step",
       "choose": "Backtracking step by step",
       "crowd": "Sweep line step by step",
@@ -4085,6 +4086,7 @@
       "format": {
         "prime": "One number from 0 to 120.",
         "power": "Two numbers a and b: a from 1 to 9999, b from 0 to 255.",
+        "scope": "How many times to call the function, from 1 to 4.",
         "euclid": "Two numbers a and b: a from 1 to 99, b from 0 to 99.",
         "choose": "The number of children n, from 1 to 3.",
         "crowd": "The first line is n (1 to 5). Each next line has the two numbers a b of a guest, from 0 to 98, a at most b.",

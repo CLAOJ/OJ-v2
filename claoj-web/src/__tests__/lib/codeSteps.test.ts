@@ -78,6 +78,17 @@ it('prime and power agree with the slow way', () => {
     }
 });
 
+it('makes the variable of a function anew at every call and keeps the one outside', () => {
+    for (const lang of ['cpp', 'python'] as const) {
+        const { source, steps } = codeSteps('scope', lang, [3]);
+        expect(steps.at(-1)!.out).toBe('1 1\n1 2\n1 3\n');
+        expect(values(steps.at(-1)!)).toEqual({ rieng: null, chung: '3' });
+        const calls = steps.filter((s) => /^(demLuot|dem_luot)\(/.test(s.part)).map((s) => s.line);
+        const first = source.split('\n').findIndex((l) => /^\s*(demLuot|dem_luot)\(/.test(l));
+        expect(calls).toEqual([0, 0, 1, 1, 2, 2].map((i) => first + i));
+    }
+});
+
 it('keeps kq times a to the power b while it halves b', () => {
     const power = (a: number, b: number): number => (b ? (a * power(a, b - 1)) % 1000 : 1);
     for (const step of codeSteps('power', 'cpp', [3, 13]).steps.filter((s) => s.part === 'b > 0')) {
@@ -92,8 +103,8 @@ it('names a part that stands in one line of the program', () => {
             const { source, steps } = codeSteps(algo, lang, [2, 3, 0]);
             const lines = source.split('\n');
             expect(steps[0]).toMatchObject({ line: -1, out: '' });
-            // A function may end with the same line in two places.
-            for (const { line, part } of steps.slice(1)) expect(lines.flatMap((l, i) => (l.includes(part) && !(part.startsWith('return') && i !== line) ? i : []))).toEqual([line]);
+            // A function may end with the same line in two places, or be called on several lines.
+            for (const { line, part } of steps.slice(1)) expect(lines.flatMap((l, i) => (l.includes(part) && !(/^return|^dem_?[lL]uot/.test(part) && i !== line) ? i : []))).toEqual([line]);
         }
     }
 });
