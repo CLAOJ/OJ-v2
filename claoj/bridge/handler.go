@@ -305,7 +305,11 @@ func onGradingEnd(subID uint) error {
 
 	// Recompute contest participation if this was a contest submission.
 	var cSub models.ContestSubmission
-	if err := db.DB.Preload("Participation.Contest").Where("submission_id = ?", subID).First(&cSub).Error; err == nil {
+	err := db.DB.Preload("Participation.Contest").Where("submission_id = ?", subID).First(&cSub).Error
+	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+		return err // the agent sends grading-end again; dropping it would lose the contest points
+	}
+	if err == nil {
 		// Contest points scale to the contest problem's points/partial (DMOJ),
 		// not the archive problem's - otherwise a 100-pt contest problem scores 1.5.
 		// Loaded by id, not Preload("Problem"): ContestProblem has its own
@@ -316,7 +320,9 @@ func onGradingEnd(subID uint) error {
 			return fmt.Errorf("bridge: sub %d: load contest problem %d: %w", subID, cSub.ProblemID, err)
 		}
 		cSub.Points = contestPoints(pts, total, cp)
-		db.DB.Model(&models.ContestSubmission{}).Where("id = ?", cSub.ID).Update("points", cSub.Points)
+		if err := db.DB.Model(&models.ContestSubmission{}).Where("id = ?", cSub.ID).Update("points", cSub.Points).Error; err != nil {
+			return err
+		}
 		cf := contest_format.GetFormat(cSub.Participation.Contest.FormatName, &cSub.Participation.Contest, cSub.Participation.Contest.FormatConfig)
 		if err := cf.UpdateParticipation(&cSub.Participation); err != nil {
 			log.Printf("bridge: sub %d: update contest participation: %v", subID, err)

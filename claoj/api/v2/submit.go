@@ -2,6 +2,7 @@ package v2
 
 import (
 	"errors"
+	"log"
 	"mime/multipart"
 	"net/http"
 	"os"
@@ -368,13 +369,8 @@ func Submit(c *gin.Context) {
 
 	// 5. Enqueue the asynchronous grading task
 	if err := jobs.EnqueueJudgeSubmission(sub.ID); err != nil {
-		// Log error, but submission was already created.
-		// Realistically we might want to display a warning.
-		c.JSON(http.StatusInternalServerError, gin.H{
-			"error":         "submission saved but failed to enqueue judge task",
-			"submission_id": sub.ID,
-		})
-		return
+		// It is saved: jobs.RunLostSubmissionLoop queues it once Redis is back.
+		log.Printf("submit: queue submission %d: %v", sub.ID, err)
 	}
 
 	c.JSON(http.StatusOK, gin.H{

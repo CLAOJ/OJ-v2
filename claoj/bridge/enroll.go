@@ -76,9 +76,9 @@ func RegisterHandler(c *gin.Context) {
 // directory as a tar, for judges without the data mounted. They send the ETag
 // of their copy before every grade and get 304 while it is current.
 func ProblemHandler(c *gin.Context) {
-	judge, ok := authenticateJudge(c.Request)
-	if !ok {
-		c.AbortWithStatus(http.StatusUnauthorized)
+	judge, status := authenticateJudge(c.Request)
+	if judge == nil {
+		c.AbortWithStatus(status)
 		return
 	}
 	code := c.Param("code")

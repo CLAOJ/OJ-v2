@@ -40,6 +40,7 @@ func setupEventDB(t *testing.T) *models.Judge {
 		&models.Judge{}, &models.Problem{}, &models.Profile{},
 		&models.Submission{}, &models.SubmissionTestCase{},
 		&models.Language{}, &models.RuntimeVersion{}, &models.UserStreak{}, &models.StreakFreezeGrant{},
+		&models.ContestSubmission{},
 	))
 	db.DB = database
 
@@ -419,4 +420,20 @@ func TestEvent_GradingPacketsDoNotWriteLastIP(t *testing.T) {
 	var j models.Judge
 	require.NoError(t, db.DB.First(&j, judge.ID).Error)
 	assert.Nil(t, j.LastIP, "only handshake/status record the address")
+}
+
+// An agent quits on 401, so a database restart must not look like a bad key.
+func TestEvent_DatabaseDownIsNotUnauthorized(t *testing.T) {
+	setupEventDB(t)
+	sqlDB, err := db.DB.DB()
+	require.NoError(t, err)
+	require.NoError(t, sqlDB.Close())
+	assert.Equal(t, http.StatusServiceUnavailable, post(t, newEventRouter(), judgeName, "secret", Packet{"name": "judge-status"}))
+}
+
+// Dropping the contest part of a grading-end would lose the contest points.
+func TestEvent_GradingEndFailsWhenContestRowsCannotBeRead(t *testing.T) {
+	setupEventDB(t)
+	require.NoError(t, db.DB.Migrator().DropTable(&models.ContestSubmission{}))
+	assert.Equal(t, http.StatusInternalServerError, post(t, newEventRouter(), judgeName, "secret", Packet{"name": "grading-end", "submission-id": 7}))
 }

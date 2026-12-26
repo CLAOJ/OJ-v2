@@ -148,7 +148,7 @@ func TestEnqueueJudgeSubmission_QueueTaskIDAndPayload(t *testing.T) {
 	require.Len(t, s.enqueues, 1)
 	assert.Equal(t, "judge", optValue(s.enqueues[0], asynq.QueueOpt))
 	assert.Equal(t, "sub-7", optValue(s.enqueues[0], asynq.TaskIDOpt))
-	assert.Equal(t, 2, optValue(s.enqueues[0], asynq.MaxRetryOpt))
+	assert.Equal(t, 5, optValue(s.enqueues[0], asynq.MaxRetryOpt))
 	assert.Equal(t, 30*time.Minute, optValue(s.enqueues[0], asynq.TimeoutOpt))
 
 	// The payload is a signed envelope: judges grade only what the backend

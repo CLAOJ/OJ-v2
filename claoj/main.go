@@ -90,6 +90,8 @@ func main() {
 	burst.Enqueue = jobs.EnqueueBurstScore
 	go jobs.StartWorker()
 	go jobs.RunJudgeStatusLoop(context.Background(), 30*time.Second)
+	// Submissions whose judge task got lost (Redis down or restored) go back in the queue.
+	go jobs.RunLostSubmissionLoop(context.Background(), time.Minute)
 	// Daily streaks: hourly replay of the rows that can change without a solve,
 	// the first-run backfill, and the 20:00 local reminder.
 	go jobs.RunStreakSweepLoop(context.Background(), time.Hour)

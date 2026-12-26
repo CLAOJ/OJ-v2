@@ -23,8 +23,11 @@ const (
 	TypeJudgeSubmission = "judge_submission"
 	// QueueJudge is consumed only by judge agents (claoj-judge), never by
 	// the backend's own asynq worker.
-	QueueJudge    = "judge"
-	judgeMaxRetry = 2
+	QueueJudge = "judge"
+	// judgeMaxRetry: how often a grade may be cut off by its judge dying (crash,
+	// power loss) before the submission is an internal error. Orderly restarts
+	// and backend outages don't count (claoj-judge countsAsFailure).
+	judgeMaxRetry = 5
 )
 
 // enqueueFunc and the inspector funcs below are seams overridden in tests.
