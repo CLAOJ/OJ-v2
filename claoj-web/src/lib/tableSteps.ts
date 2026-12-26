@@ -1,7 +1,7 @@
 import type { ArrayCell, ArrayState } from './arraySteps';
 import { readNumbers } from './readNumbers';
 
-export const TABLE_ALGOS = ['coins', 'mango', 'streak', 'paths', 'knapsack', 'assign', 'floyd', 'sos', 'split'] as const;
+export const TABLE_ALGOS = ['coins', 'mango', 'streak', 'paths', 'knapsack', 'assign', 'floyd', 'sos', 'split', 'brackets'] as const;
 export type TableAlgo = (typeof TABLE_ALGOS)[number];
 
 export interface TableInput {
@@ -10,7 +10,7 @@ export interface TableInput {
     rows: number[][];
     /** The questions of Floyd and SOS DP. */
     queries: number[][];
-    /** The streets of `paths`. */
+    /** The streets of `paths`, or the text of `brackets`. */
     grid: string[];
 }
 
@@ -30,6 +30,10 @@ export function parseTable(algo: TableAlgo, text: string): TableInput | null {
         const [n, m, ...grid] = text.trim().split(/\s+/);
         const fits = /^[1-6]$/.test(n) && /^[1-6]$/.test(m) && grid.length === Number(n) && grid.every((row) => row.length === Number(m) && /^[.#]+$/.test(row));
         return fits ? { size: [Number(n), Number(m)], rows: [], queries: [], grid } : null;
+    }
+    if (algo === 'brackets') {
+        const word = text.trim();
+        return /^[()[\]]{2,8}$/.test(word) ? { size: [word.length], rows: [], queries: [], grid: [word] } : null;
     }
     const numbers = readNumbers(text);
     if (!numbers) return null;
@@ -367,6 +371,66 @@ export function tableSteps(algo: TableAlgo, { size, rows, queries, grid }: Table
         draw(`Xong: tổng độ mệt nhỏ nhất là ${f[k][n]}. Mỗi ngày đọc: ${days.join(', ')}.`, { [`${k} ${n}`]: 'done' });
     };
 
-    ({ coins, mango, streak, paths, knapsack, assign, floyd, sos, split })[algo]();
+    const brackets = () => {
+        const [n] = size;
+        const s = ` ${grid[0]}`;
+        const f = upTo(0, n + 1).map(() => upTo(0, n + 1).map(() => 0));
+        /** Where the best answer of a part comes from: 0 for its two ends, or the place of the cut. */
+        const from = f.map((r) => r.map(() => 0));
+        const draw = (text: string, length: number, start: number, ends: number[], states: Record<string, ArrayState>, state: ArrayState = 'compare') => step(text, [{
+            head: names(1, n),
+            rows: [
+                { name: 's', cells: upTo(1, n).map((i) => ({ text: s[i], state: ends.includes(i) ? state : 'idle' })) },
+                ...upTo(1, n).map((l) => ({
+                    name: `l = ${l}`,
+                    cells: upTo(1, n).map((r) => {
+                        if (r < l) return null;
+                        const known = r - l + 1 < length || (r - l + 1 === length && l <= start);
+                        return { text: known ? String(f[l][r]) : '', state: states[`${l} ${r}`] ?? 'idle' };
+                    }),
+                })),
+            ],
+        }]);
+        draw('Hàng là l, cột là r. Đoạn chỉ có một ký tự thì không giữ được gì: f[i][i] = 0.', 1, n, [], {});
+        for (const length of upTo(2, n)) {
+            for (const l of upTo(1, n - length + 1)) {
+                const r = l + length - 1;
+                const pair = ['()', '[]'].includes(s[l] + s[r]);
+                const value = (k: number) => f[l][k] + f[k + 1][r];
+                const cut = upTo(l, r - 1).reduce((a, k) => (value(k) >= value(a) ? k : a), l);
+                const both = pair ? f[l + 1][r - 1] + 2 : -1;
+                f[l][r] = Math.max(both, value(cut));
+                from[l][r] = both > value(cut) ? 0 : cut;
+                const useBoth = from[l][r] === 0;
+                const ends = pair
+                    ? `hai đầu ${s[l]} và ${s[r]} là một cặp, được ${length > 2 ? `f[${l + 1}][${r - 1}] + 2 = ${both - 2} + 2 = ${both}` : '2'}`
+                    : `hai đầu ${s[l]} và ${s[r]} không phải một cặp`;
+                draw(
+                    `f[${l}][${r}]: ${ends}. Chia tốt nhất ở k = ${cut}, được f[${l}][${cut}] + f[${cut + 1}][${r}] = ${f[l][cut]} + ${f[cut + 1][r]} = ${value(cut)}. Chọn ${f[l][r]}.`,
+                    length, l, [l, r],
+                    {
+                        [`${l} ${cut}`]: useBoth ? 'mark' : 'done', [`${cut + 1} ${r}`]: useBoth ? 'mark' : 'done',
+                        ...(pair && length > 2 && { [`${l + 1} ${r - 1}`]: useBoth ? 'done' : 'mark' }), [`${l} ${r}`]: 'compare',
+                    },
+                );
+            }
+        }
+        const kept: number[] = [];
+        const keep = (l: number, r: number) => {
+            if (r <= l || !f[l][r]) return;
+            if (from[l][r]) {
+                keep(l, from[l][r]);
+                keep(from[l][r] + 1, r);
+                return;
+            }
+            kept.push(l);
+            keep(l + 1, r - 1);
+            kept.push(r);
+        };
+        keep(1, n);
+        draw(`Xong: f[1][${n}] = ${f[1][n]}. ${kept.length ? `Giữ lại ${kept.map((i) => s[i]).join('')}` : 'Phải xóa hết'}.`, n, 1, kept, { [`1 ${n}`]: 'done' }, 'done');
+    };
+
+    ({ coins, mango, streak, paths, knapsack, assign, floyd, sos, split, brackets })[algo]();
     return steps;
 }

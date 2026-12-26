@@ -13,7 +13,7 @@ const segment = (n: number) => {
 };
 const sum = (all: number[]) => all.reduce((a, b) => a + b, 0);
 
-function run(algo: ArrayAlgo, lines: number[][]): ArrayStep[] {
+function run(algo: ArrayAlgo, lines: (number | string)[][]): ArrayStep[] {
     const text = lines.map((line) => line.join(' ')).join('\n');
     const input = parseArray(algo, text);
     if (!input) throw new Error(`refused ${algo}: ${text}`);
@@ -111,6 +111,20 @@ describe('arraySteps against the slow way', () => {
         expect(printed(steps)).toEqual(queries.map(([l, r]) => Math.min(...a.slice(l - 1, r))));
         steps.at(-1)!.rows.forEach((row, k) => expect(row.cells.map((c) => Number(c!.text))).toEqual(range(0, a.length - 2 ** k).map((i) => Math.min(...a.slice(i, i + 2 ** k)))));
     }));
+    it.each(['kmp', 'zfunc'] as const)('%s', (algo) => times(400, () => {
+        const s = some(2 + random(9), 0, 1 + random(2)).map((c) => 'ab#'[c]).join('');
+        const steps = run(algo, [[s]]);
+        const last = steps.at(-1)!.rows[2].cells.slice(0, s.length).map((c) => c!.text);
+        if (algo === 'kmp') {
+            expect(last.map(Number)).toEqual(range(1, s.length).map((i) => Math.max(...range(0, i - 1).filter((k) => s.slice(0, k) === s.slice(i - k, i)))));
+        } else {
+            const z = range(1, s.length - 1).map((i) => Math.max(...range(0, s.length - i).filter((k) => s.slice(0, k) === s.slice(i, i + k))));
+            expect(last).toEqual(['', ...z.map(String)]);
+            expect(printed(steps)).toEqual([sum(z)]);
+        }
+        // Letters said to match must be the same as the ones above them.
+        for (const step of steps) step.rows[1].cells.forEach((c, i) => { if (c && c.state !== 'compare' && c.state !== 'idle') expect(c.text).toBe(s[i]); });
+    }));
 });
 
 it('gives the answers printed in the lessons', () => {
@@ -120,12 +134,16 @@ it('gives the answers printed in the lessons', () => {
     expect(printed(run('bound', [[6, 3], [2, 4, 4, 7, 9, 10], [4, 1, 8]]))).toEqual([3, 0, 4]);
     expect(printed(run('answer', [[3, 6], [30, 11, 20]]))).toEqual([11]);
     expect(printed(run('visible', [[6], [5, 3, 4, 4, 1, 6]]))).toEqual([0, 1, 1, 1, 4, 0]);
+    expect(run('kmp', [['ababaca']]).at(-1)!.list).toBe('pi: 0, 0, 1, 2, 3, 0, 1');
+    expect(run('kmp', [['aa#aaa']]).at(-1)!.list).toBe('pi: 0, 1, 0, 1, 2, 2');
+    expect(printed(run('zfunc', [['abacabab']]))).toEqual([6]);
     expect(printed(run('maxima', [[7, 3], [30, 28, 31, 29, 27, 26, 33]]))).toEqual([31, 31, 31, 29, 33]);
 });
 
 it.each<[ArrayAlgo, string]>([
     ['prefix', '2 1\n1 2\n2 1'], ['prefix', '2 1\n1 2\n0 1'], ['prefix', '2 1\n1 2\n1 3'], ['prefix', '9 1\n1 2 3 4 5 6 7 8 9\n1 1'], ['prefix', '2 5\n1 2\n1 1\n1 1\n1 1\n1 1\n1 1'], ['prefix', '2 1\n1 100\n1 1'], ['prefix', '2 1\n1 2\n1 1 1'],
     ['diff', '2 1\n1 2 0'], ['diff', '2 1\n1 2'], ['diff', '2 1\n1 2 21'], ['pair', '1 5\n3'], ['pair', '2 5\n3'], ['pair', '2 5\n0 3'], ['window', '2 0\n3 4'], ['window', '11 5\n1 1 1 1 1 1 1 1 1 1 1'],
+    ['kmp', 'a'], ['kmp', 'abcabcabcab'], ['kmp', 'aB'], ['kmp', 'a b'], ['zfunc', 'a1'],
     ['bound', '3 1\n1 3 2\n2'], ['bound', '3 2\n1 2 3\n2'], ['answer', '3 2\n1 2 3'], ['answer', '1 2\n41'], ['sieve', '1'], ['sieve', '51'], ['sieve', '20 3'], ['linear', ''], ['visible', '2\n1'], ['visible', '2\n1 a'], ['maxima', '3 4\n1 2 3'], ['maxima', '3 0\n1 2 3'],
 ])('parseArray refuses %s %j', (algo, text) => {
     expect(parseArray(algo, text)).toBeNull();

@@ -159,6 +159,66 @@ it('party invites the happiest guests, and nobody with their boss', () => times(
     expect([Number(said), total(all), fits(all)]).toEqual([best, best, true]);
 }));
 
+it.each(['reroot', 'inout'] as const)('%s', (algo) => times(300, () => {
+    const n = between(1, 8);
+    const parent = list(n - 1, (i) => between(1, i + 1));
+    // Mixes the names of all but the root, so that a parent can have the larger number.
+    const names = list(n + 1, (i) => i);
+    for (let i = n; i > 2; i--) { const j = between(2, i); [names[i], names[j]] = [names[j], names[i]]; }
+    const up: number[] = [];
+    parent.forEach((p, i) => { up[names[i + 2]] = names[p]; });
+    const kids = (u: number) => list(n - 1, (i) => i + 2).filter((v) => up[v] === u);
+    if (algo === 'inout') {
+        const seen: number[] = [];
+        const want: string[] = [];
+        const visit = (u: number) => {
+            const first = seen.push(u);
+            kids(u).forEach(visit);
+            want[u - 1] = `${first}/${seen.length}`;
+        };
+        visit(1);
+        const last = run('inout', lines([n], up.slice(2))).at(-1)!;
+        expect(last.nodes.map((v) => v.sub)).toEqual(want);
+        expect(last.list).toBe('Stack: rỗng');
+        return;
+    }
+    const way = (u: number): number[] => (u === 1 ? [1] : [...way(up[u]), u]);
+    const far = (u: number, v: number) => way(u).filter((x) => !way(v).includes(x)).length + way(v).filter((x) => !way(u).includes(x)).length;
+    const steps = run('reroot', lines([n], ...list(n - 1, (i) => (random(2) ? [i + 2, up[i + 2]] : [up[i + 2], i + 2]))));
+    expect(printed(steps)).toEqual(list(n, (u) => list(n, (v) => far(u + 1, v + 1)).reduce((x, y) => x + y, 0)));
+}));
+
+it('lazy', () => times(400, () => {
+    const n = between(1, 8);
+    const a = list(n, () => 0);
+    const want: number[] = [];
+    const jobs = list(between(1, 6), () => {
+        const [l, r] = segment(n);
+        if (random(3)) {
+            const x = between(-10, 10);
+            for (let i = l; i <= r; i++) a[i - 1] += x;
+            return [1, l, r, x];
+        }
+        want.push(Math.max(...a.slice(l - 1, r)));
+        return [2, l, r];
+    });
+    const steps = run('lazy', lines([n, jobs.length], ...jobs));
+    expect((/In ra: (.*)/.exec(steps.at(-1)!.list)?.[1].split(', ') ?? []).map(Number)).toEqual(want);
+    // A leaf plus every debt above it is the real number.
+    const boxes = steps.at(-1)!.nodes.map((v) => ({ ends: v.sub!.split('–').map(Number), value: parseInt(v.text), debt: Number(/nợ (-?\d+)/.exec(v.text)?.[1] ?? 0) }));
+    a.forEach((x, i) => {
+        const over = boxes.filter((b) => b.ends[0] <= i + 1 && i + 1 <= b.ends.at(-1)!);
+        const leaf = over.find((b) => b.ends.length === 1)!;
+        expect(leaf.value + over.reduce((s, b) => s + b.debt, 0)).toBe(x);
+    });
+}));
+
+it('gives the answers of the lessons on rerooting, stacks and lazy propagation', () => {
+    expect(printed(run('reroot', '5\n1 2\n1 3\n2 4\n2 5'))).toEqual([6, 5, 9, 8, 8]);
+    expect(run('inout', '6\n3 1 3 4 1').at(-1)!.nodes.map((v) => v.sub)).toEqual(['1/6', '3/3', '2/5', '4/5', '5/5', '6/6']);
+    expect(printed(run('lazy', '5 5\n1 1 3 10\n1 3 5 4\n2 1 5\n1 2 4 -8\n2 3 5'))).toEqual([14, 6]);
+});
+
 it('draws the widest and deepest trees', () => {
     run('lca', lines([12, 1], ...list(11, (i) => [1, i + 2]), [2, 12]));
     run('lca', lines([12, 1], ...list(11, (i) => [i + 1, i + 2]), [1, 12]));
@@ -173,6 +233,8 @@ it.each<[TreeAlgo, string]>([
     ['lca', '3 1\n1 2\n2 1\n1 3'], ['lca', '3 1\n1 2\n3 3\n1 3'], ['lca', '3 1\n1 2\n1 3\n1 4'], ['lca', '13 1\n1 2'], ['lca', '3 1\n1 2\n1 3'],
     ['trie', '2\nan'], ['trie', '2\nan\nan'], ['trie', '1\nAn'], ['trie', '1\nabcdefg'], ['trie', 'an'], ['trie', '0'],
     ['party', '2\n1 2'], ['party', '2\n1 0\n1 2'], ['party', '3\n1 2 3\n1 2\n2 1'], ['party', '9\n1'],
+    ['reroot', '3\n1 2'], ['reroot', '9\n1 2'], ['reroot', '3\n1 2\n2 1'], ['inout', '3\n1'], ['inout', '3\n3 2'], ['inout', '2\n3'], ['inout', '2\n2'],
+    ['lazy', '3 1\n1 1 2'], ['lazy', '3 1\n1 2 1 5'], ['lazy', '3 1\n1 1 2 11'], ['lazy', '3 1\n2 1 4'], ['lazy', '3 1\n3 1 2'], ['lazy', '9 1\n2 1 1'], ['lazy', '3 1\n2 1 2 5'],
     ['treap', '1\n4 1'], ['treap', '1\n1 1 5'], ['treap', '2\n1 0 5\n2 2'], ['treap', '3\n1 0 5\n1 0 6\n3 2 1'], ['treap', '1\n5 1'], ['treap', '8\n1 0 1\n1 0 1\n1 0 1\n1 0 1\n1 0 1\n1 0 1\n1 0 1\n1 0 1'],
 ])('parseTree refuses %s %j', (algo, text) => {
     expect(parseTree(algo, text)).toBeNull();

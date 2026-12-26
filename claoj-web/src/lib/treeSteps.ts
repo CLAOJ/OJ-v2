@@ -1,6 +1,6 @@
 import { readNumbers } from './readNumbers';
 
-export const TREE_ALGOS = ['heap', 'fenwick', 'segment', 'lca', 'trie', 'treap', 'party'] as const;
+export const TREE_ALGOS = ['heap', 'fenwick', 'segment', 'lca', 'trie', 'treap', 'party', 'reroot', 'inout', 'lazy'] as const;
 export type TreeAlgo = (typeof TREE_ALGOS)[number];
 
 export interface TreeInput {
@@ -75,8 +75,9 @@ export function parseTree(algo: TreeAlgo, text: string): TreeInput | null {
         return q ? done() : null;
     }
 
-    const [n] = take(1, algo === 'segment' || algo === 'party' ? 1 : 2, algo === 'lca' ? 12 : 8) ?? [];
-    const [q] = algo === 'party' ? [n] : take(1, 1, algo === 'lca' ? 3 : 6) ?? [];
+    const whole = algo === 'party' || algo === 'reroot' || algo === 'inout';
+    const [n] = take(1, algo === 'segment' || algo === 'lazy' || whole ? 1 : 2, algo === 'lca' ? 12 : 8) ?? [];
+    const [q] = whole ? [n] : take(1, 1, algo === 'lca' ? 3 : 6) ?? [];
     if (!n || !q) return null;
     input.n = n;
     if (algo === 'party') {
@@ -84,10 +85,11 @@ export function parseTree(algo: TreeAlgo, text: string): TreeInput | null {
         if (!values) return null;
         input.values = values;
     }
-    if (algo === 'lca' || algo === 'party') {
+    if (algo === 'lca' || whole) {
         const reached = upTo(0, n);
         for (let i = 1; i < n; i++) {
-            const edge = take(2, 1, n);
+            // `inout` gives the parent of 2, 3, ... n.
+            const edge = algo === 'inout' ? [i + 1, ...(take(1, 1, n) ?? [i + 1])] : take(2, 1, n);
             // Joining two vertices that already meet would close a cycle.
             if (!edge || reached[edge[0]] === reached[edge[1]]) return null;
             const [a, b] = edge.map((v) => reached[v]);
@@ -108,6 +110,13 @@ export function parseTree(algo: TreeAlgo, text: string): TreeInput | null {
     }
     for (let i = 0; i < q; i++) {
         const [kind] = take(1, 1, 2) ?? [];
+        if (algo === 'lazy') {
+            const [l, r] = take(2, 1, n) ?? [];
+            const add = kind === 1 ? take(1, -10, 10) : [];
+            if (!kind || !l || l > r || !add) return null;
+            input.rows.push([kind, l, r, ...add]);
+            continue;
+        }
         const job = kind === 1 ? [...(take(1, 1, n) ?? []), ...(take(1, 1, 99) ?? [])] : take(2, 1, n) ?? [];
         if (!kind || job.length !== 2 || (kind === 2 && job[0] > job[1])) return null;
         input.rows.push([kind, ...job]);
@@ -246,7 +255,8 @@ export function treeSteps(algo: TreeAlgo, { n, values, rows, edges: links, words
         }
     };
 
-    const segment = () => {
+    /** The nodes of a segment tree over n numbers, and a way to draw them. */
+    const ranges = () => {
         width = Math.max(n, 3) * COLUMN;
         const shift = (width - n * COLUMN) / 2;
         interface Part { k: number; l: number; r: number; depth: number }
@@ -259,17 +269,23 @@ export function treeSteps(algo: TreeAlgo, { n, values, rows, edges: links, words
             split(2 * k + 1, middle + 1, r, depth + 1);
         };
         split(1, 1, n, 0);
-        const tree: number[] = [];
         const x = ({ l, r }: Part) => shift + ((l - 1 + r) / 2) * COLUMN;
         const y = ({ depth }: Part) => TOP + depth * 66;
         const name = ({ l, r }: Part) => (l === r ? `lá ${l}` : `nút ${l}–${r}`);
         const Name = (p: Part) => name(p).replace(/^./, (c) => c.toUpperCase());
         const part = (k: number) => parts.find((p) => p.k === k)!;
-        const draw = (text: string, states: Record<number, TreeState> = {}) => step(text, {
-            nodes: parts.map((p) => ({ x: x(p), y: y(p), w: (p.r - p.l + 1) * COLUMN - 6, text: String(tree[p.k] ?? ''), sub: p.l === p.r ? String(p.l) : `${p.l}–${p.r}`, state: states[p.k] ?? 'idle' })),
+        const paint = (text: string, value: (p: Part) => string, states: Record<number, TreeState>) => step(text, {
+            nodes: parts.map((p) => ({ x: x(p), y: y(p), w: (p.r - p.l + 1) * COLUMN - 6, text: value(p), sub: p.l === p.r ? String(p.l) : `${p.l}–${p.r}`, state: states[p.k] ?? 'idle' })),
             edges: parts.filter((p) => p.k > 1).map((p) => ({ from: [x(part(p.k >> 1)), y(part(p.k >> 1))], to: [x(p), y(p)], state: 'idle' })),
         });
-        const join = (p: Part, before = '') => {
+        return { parts, part, name, Name, paint };
+    };
+
+    const segment = () => {
+        const { parts, part, Name, paint } = ranges();
+        const tree: number[] = [];
+        const draw = (text: string, states: Record<number, TreeState> = {}) => paint(text, ({ k }) => String(tree[k] ?? ''), states);
+        const join = (p: (typeof parts)[number], before = '') => {
             const [a, b] = [tree[2 * p.k], tree[2 * p.k + 1]];
             tree[p.k] = Math.max(a, b);
             draw(`${before}${Name(p)}: max(${a}, ${b}) = ${tree[p.k]}.`, { [p.k]: 'compare', [2 * p.k]: 'mark', [2 * p.k + 1]: 'mark' });
@@ -315,6 +331,60 @@ export function treeSteps(algo: TreeAlgo, { n, values, rows, edges: links, words
             ask(1);
             out.push(Math.max(...found));
             draw(`Lớn nhất từ ${first} đến ${second}: ${found.length > 1 ? `max(${found.join(', ')}) = ` : ''}${Math.max(...found)}.`, states);
+        }
+    };
+
+    const lazy = () => {
+        const { part, name, Name, paint } = ranges();
+        const tree: number[] = Array(4 * n).fill(0);
+        const debt: number[] = Array(4 * n).fill(0);
+        const leaf = (k: number) => part(k).l === part(k).r;
+        const draw = (text: string, states: Record<number, TreeState> = {}) => paint(text, ({ k }) => `${tree[k]}${debt[k] ? ` nợ ${debt[k]}` : ''}`, {
+            ...Object.fromEntries(debt.map((x, k): [number, TreeState] => [k, x ? 'mark' : 'idle'])), ...states,
+        });
+        const add = (k: number, x: number) => {
+            tree[k] += x;
+            // The lesson's code also writes a debt for a leaf, but nobody ever reads it.
+            if (!leaf(k)) debt[k] += x;
+        };
+        draw('Mỗi nút giữ số lớn nhất của đoạn. Lúc đầu mọi số bằng 0 và chưa nút nào có nợ.');
+        for (const [kind, l, r, x] of rows) {
+            const title = kind === 1 ? `Cộng ${x} từ ${l} đến ${r}` : `Hỏi từ ${l} đến ${r}`;
+            const states: Record<number, TreeState> = {};
+            const found: number[] = [];
+            const visit = (k: number) => {
+                const p = part(k);
+                if (r < p.l || p.r < l) {
+                    draw(`${title}. ${Name(p)}: không giao, bỏ qua.`, { ...states, [k]: 'compare' });
+                    states[k] = 'skip';
+                    return;
+                }
+                if (l <= p.l && p.r <= r) {
+                    if (kind === 1) add(k, x);
+                    else found.push(tree[k]);
+                    draw(`${title}. ${Name(p)}: nằm trọn bên trong, ${kind === 2 ? `lấy ${tree[k]}` : `cộng ${x} thành ${tree[k]}${leaf(k) ? '' : debt[k] ? `, ghi nợ ${debt[k]} rồi dừng` : ', nợ cũ và nợ mới vừa hết, dừng'}`}.`, { ...states, [k]: 'compare' });
+                    states[k] = 'done';
+                    return;
+                }
+                draw(`${title}. ${Name(p)}: giao một phần, phải đi xuống hai con.`, { ...states, [k]: 'compare' });
+                if (debt[k]) {
+                    const owed = debt[k];
+                    debt[k] = 0;
+                    add(2 * k, owed);
+                    add(2 * k + 1, owed);
+                    draw(`Đẩy xuống: trước khi đi tiếp, ${name(p)} chuyển nợ ${owed} cho hai con rồi xóa nợ.`, { ...states, [k]: 'compare' });
+                }
+                visit(2 * k);
+                visit(2 * k + 1);
+                if (kind === 2) return;
+                const [a, b] = [tree[2 * k], tree[2 * k + 1]];
+                tree[k] = Math.max(a, b);
+                draw(`Ghép lại. ${Name(p)}: max(${a}, ${b}) = ${tree[k]}.`, { ...states, [k]: 'compare' });
+            };
+            visit(1);
+            if (kind === 1) continue;
+            out.push(Math.max(...found));
+            draw(`Lớn nhất từ ${l} đến ${r}: ${found.length > 1 ? `max(${found.join(', ')}) = ` : ''}${Math.max(...found)}.`, states);
         }
     };
 
@@ -559,18 +629,25 @@ export function treeSteps(algo: TreeAlgo, { n, values, rows, edges: links, words
         }
     };
 
-    const party = () => {
-        const { parent, children, order } = hang();
+    /** That tree with a box for each vertex: its number, and what `sub` says below. */
+    const boxes = (sub: (v: number) => string) => {
+        const hung = hang();
+        const { parent, children } = hung;
         const placed = places(children, 1, 50, 62);
         const { at } = placed;
         width = Math.max(200, placed.width);
         for (const p of at) if (p) p[0] += (width - placed.width) / 2;
+        const draw = (text: string, node: Record<number, TreeState>, edge = 0, list = '') => step(text, {
+            nodes: upTo(1, n).map((v) => ({ x: at[v][0], y: at[v][1], w: 46, text: String(v), sub: sub(v), state: node[v] ?? 'idle' })),
+            edges: upTo(2, n).map((v) => ({ from: at[parent[v]], to: at[v], state: v === edge ? 'compare' : 'idle' })),
+        }, list);
+        return { ...hung, draw };
+    };
+
+    const party = () => {
         const out0: number[] = Array(n + 1).fill(0);
         const with1 = [0, ...values];
-        const draw = (text: string, node: Record<number, TreeState>, edge = 0) => step(text, {
-            nodes: upTo(1, n).map((v) => ({ x: at[v][0], y: at[v][1], w: 46, text: String(v), sub: `${out0[v]}/${with1[v]}`, state: node[v] ?? 'idle' })),
-            edges: upTo(2, n).map((v) => ({ from: at[parent[v]], to: at[v], state: v === edge ? 'compare' : 'idle' })),
-        }, '');
+        const { parent, order, draw } = boxes((v) => `${out0[v]}/${with1[v]}`);
         draw('Dưới số của mỗi người là f[u][0]/f[u][1]: không mời/mời. Lúc đầu là 0 và điểm của người đó.', {});
         for (const v of [...order].reverse()) {
             if (v === 1) continue;
@@ -587,7 +664,67 @@ export function treeSteps(algo: TreeAlgo, { n, values, rows, edges: links, words
         draw(`Xong: max(${out0[1]}, ${with1[1]}) = ${Math.max(out0[1], with1[1])}. Mời ${invited.sort((a, b) => a - b).join(', ')}.`, Object.fromEntries(invited.map((v) => [v, 'done'])));
     };
 
-    ({ heap, fenwick, segment, lca, trie, treap, party })[algo]();
+    const reroot = () => {
+        const count: number[] = Array(n + 1).fill(1);
+        const below: number[] = Array(n + 1).fill(0);
+        const total: number[] = [];
+        const { parent, children, order, draw } = boxes((v) => `${count[v]}/${below[v]}`);
+        const known = () => `tong: ${upTo(1, n).map((v) => total[v] ?? '?').join(', ')}`;
+        draw('Dưới số của mỗi thôn là so/duoi: số thôn trong cây con, và tổng khoảng cách đến các thôn đó. Lúc đầu là 1/0.', {});
+        const down = order.slice(1);
+        for (const v of [...down].reverse()) {
+            const u = parent[v];
+            const text = `Lượt 1, thôn ${v} cộng vào cha ${u}: so[${u}] = ${count[u]} + ${count[v]} = ${count[u] + count[v]}, duoi[${u}] = ${below[u]} + ${below[v]} + ${count[v]} = ${below[u] + below[v] + count[v]}.`;
+            count[u] += count[v];
+            below[u] += below[v] + count[v];
+            draw(text, { [u]: 'compare' }, v);
+        }
+        total[1] = below[1];
+        draw(`Lượt 2 bắt đầu từ gốc: tong[1] = duoi[1] = ${total[1]}.`, { 1: 'compare' }, 0, known());
+        for (const v of down) {
+            const u = parent[v];
+            const nearer = [v];
+            for (const w of nearer) nearer.push(...children[w]);
+            total[v] = total[u] - count[v] + (n - count[v]);
+            draw(
+                `Dời trường từ ${u} sang ${v}: ${count[v]} thôn gần hơn 1 km, ${n - count[v]} thôn xa hơn 1 km. tong[${v}] = ${total[u]} - ${count[v]} + ${n - count[v]} = ${total[v]}.`,
+                Object.fromEntries(upTo(1, n).map((w) => [w, nearer.includes(w) ? 'done' : 'mark'])), v, known(),
+            );
+        }
+        draw('Xong: chỉ hai lượt duyệt mà mọi thôn đều có đáp án.', {}, 0, `In ra: ${total.slice(1).join(', ')}`);
+    };
+
+    const inout = () => {
+        const first: number[] = [];
+        const last: number[] = [];
+        const next: number[] = Array(n + 1).fill(0);
+        const { children, draw } = boxes((v) => `${first[v] ?? '–'}/${last[v] ?? '–'}`);
+        const stack = [1];
+        const stateOf = (v: number): TreeState => (v === stack[stack.length - 1] ? 'compare' : stack.includes(v) ? 'mark' : last[v] ? 'done' : 'idle');
+        const show = (text: string) => draw(
+            text,
+            Object.fromEntries(upTo(1, n).map((v) => [v, stateOf(v)])),
+            0, stack.length ? `Stack: ${stack.join(', ')} · tiep: ${stack.map((v) => next[v]).join(', ')}` : 'Stack: rỗng',
+        );
+        let count = 1;
+        first[1] = 1;
+        show('Dưới số của mỗi đỉnh là vao/ra. Đặt đỉnh 1 vào stack, vao[1] = 1.');
+        while (stack.length) {
+            const u = stack[stack.length - 1];
+            if (next[u] < children[u].length) {
+                const v = children[u][next[u]++];
+                first[v] = ++count;
+                stack.push(v);
+                show(`Đỉnh ${u} còn con chưa đi: tăng tiep[${u}] lên ${next[u]}, đặt ${v} lên trên cùng, vao[${v}] = ${count}.`);
+                continue;
+            }
+            last[u] = count;
+            stack.pop();
+            show(`Đỉnh ${u} ${children[u].length ? 'đã đi hết các con' : 'không có con'}: ra[${u}] = ${count}, lấy ${u} ra.${stack.length ? ` Quay lại đỉnh ${stack[stack.length - 1]}.` : ' Stack rỗng, dừng.'}`);
+        }
+    };
+
+    ({ heap, fenwick, segment, lca, trie, treap, party, reroot, inout, lazy })[algo]();
     // One size for all steps, so that the page does not jump.
     const height = Math.max(...steps.flatMap((s) => [...s.nodes.map((v) => v.y + 26), ...(s.labels ?? []).map((l) => l.y + 10)]), 54);
     return steps.map((s) => ({ ...s, width, height }));

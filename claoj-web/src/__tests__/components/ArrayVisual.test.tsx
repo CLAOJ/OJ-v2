@@ -38,7 +38,7 @@ it('has a title, a format and every legend in both languages', () => {
         for (const algo of ARRAY_ALGOS) {
             expect(visual[algo]).toBeTruthy();
             expect(visual.format[algo]).toBeTruthy();
-            const { container: drawn, unmount } = show(algo, { prefix: '2 1\n1 2\n1 2', diff: '2 1\n1 2 3', pair: '2 5\n1 4', window: '2 5\n1 4', bound: '2 1\n1 4\n2', answer: '2 3\n1 4', sieve: '9', linear: '9', visible: '2\n1 4', maxima: '2 1\n1 4', sparse: '2 1\n1 4\n1 2' }[algo]);
+            const { container: drawn, unmount } = show(algo, { prefix: '2 1\n1 2\n1 2', diff: '2 1\n1 2 3', pair: '2 5\n1 4', window: '2 5\n1 4', bound: '2 1\n1 4\n2', answer: '2 3\n1 4', sieve: '9', linear: '9', visible: '2\n1 4', maxima: '2 1\n1 4', sparse: '2 1\n1 4\n1 2', kmp: 'aa', zfunc: 'aa' }[algo]);
             for (const item of drawn.querySelectorAll('li')) {
                 const [, , , state] = item.textContent!.split('.');
                 expect((visual.legend[algo] as Record<string, string>)[state]).toBeTruthy();

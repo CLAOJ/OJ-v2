@@ -1,6 +1,6 @@
 import { readNumbers } from './readNumbers';
 
-export const ARRAY_ALGOS = ['prefix', 'diff', 'pair', 'window', 'bound', 'answer', 'sieve', 'linear', 'visible', 'maxima', 'sparse'] as const;
+export const ARRAY_ALGOS = ['prefix', 'diff', 'pair', 'window', 'bound', 'answer', 'sieve', 'linear', 'visible', 'maxima', 'sparse', 'kmp', 'zfunc'] as const;
 export type ArrayAlgo = (typeof ARRAY_ALGOS)[number];
 
 export interface ArrayInput {
@@ -10,6 +10,8 @@ export interface ArrayInput {
     limit: number;
     values: number[];
     queries: number[][];
+    /** The text of `kmp` and `zfunc`. */
+    word?: string;
 }
 
 export type ArrayState = 'idle' | 'compare' | 'mark' | 'done' | 'skip';
@@ -33,6 +35,10 @@ export interface ArrayStep {
 
 /** Reads the same input as the problem in the lesson; null when it is wrong or too big to draw. */
 export function parseArray(algo: ArrayAlgo, text: string): ArrayInput | null {
+    if (algo === 'kmp' || algo === 'zfunc') {
+        const word = text.trim();
+        return /^[a-z#]{2,10}$/.test(word) ? { n: word.length, limit: 0, values: [], queries: [], word } : null;
+    }
     const numbers = readNumbers(text);
     if (!numbers?.length) return null;
     let at = 0;
@@ -79,7 +85,7 @@ const cell = (value: number | string, state: ArrayState = 'idle'): ArrayCell => 
 
 /** Every step of an algorithm, with the names used in the lesson's own code. */
 // shortcut: the steps are in Vietnamese only, like the lessons; translate them when lessons are.
-export function arraySteps(algo: ArrayAlgo, { n, limit, values: a, queries }: ArrayInput): ArrayStep[] {
+export function arraySteps(algo: ArrayAlgo, { n, limit, values: a, queries, word = '' }: ArrayInput): ArrayStep[] {
     const steps: ArrayStep[] = [];
     const out: number[] = [];
     const answers = () => (out.length ? `In ra: ${out.join(', ')}` : '');
@@ -370,6 +376,67 @@ export function arraySteps(algo: ArrayAlgo, { n, limit, values: a, queries }: Ar
         }
     };
 
-    ({ prefix, diff, pair, window, bound, answer, sieve, linear, visible, maxima, sparse })[algo]();
+    const kmp = () => {
+        const s = ` ${word}`;
+        const pi = [0, 0];
+        /** The start of the text, laid so that its next letter is under letter i. */
+        const draw = (text: string, i: number, k: number, state: ArrayState, used = 0) => step(text, [
+            { name: 's', cells: upTo(1, n).map((j) => cell(s[j], j === i ? state : j < i && j >= i - k ? 'mark' : 'idle')) },
+            { name: 'phần đầu của s, đặt cho thẳng với đoạn đang khớp', cells: upTo(1, n).map((j) => (i && j <= i && j >= i - k ? cell(s[j - i + k + 1], j === i ? state : 'mark') : null)) },
+            { name: 'pi', cells: upTo(1, n).map((j) => cell(pi[j] ?? '', j === used ? 'compare' : 'idle')) },
+        ], { from: 1, list: `k = ${used ? pi[used] : pi[i] ?? k}` });
+        draw('pi[1] = 0: không tính cả đoạn từ đầu đến vị trí đang xét.', 0, 0, 'idle');
+        let k = 0;
+        for (const i of upTo(2, n)) {
+            while (k > 0 && s[k + 1] !== s[i]) {
+                draw(`i = ${i}: s[${k + 1}] = ${s[k + 1]} khác s[${i}] = ${s[i]}. Lùi về đoạn ngắn hơn: k = pi[${k}] = ${pi[k]}.`, i, k, 'compare', k);
+                k = pi[k];
+            }
+            const same = s[k + 1] === s[i];
+            pi.push(same ? k + 1 : 0);
+            draw(same
+                ? `i = ${i}: s[${k + 1}] và s[${i}] đều là ${s[i]}, nối dài được: k = ${k + 1}, pi[${i}] = ${k + 1}.`
+                : `i = ${i}: s[1] = ${s[1]} khác s[${i}] = ${s[i]}, và k đã bằng 0: pi[${i}] = 0.`, i, k, same ? 'done' : 'compare');
+            k = pi[i];
+        }
+        step(k ? `Xong: pi[${n}] = ${k}, nên ${k} ký tự đầu giống ${k} ký tự cuối.` : `Xong: pi[${n}] = 0, không có đoạn nào vừa ở đầu vừa ở cuối.`, [
+            { name: 's', cells: upTo(1, n).map((j) => cell(s[j], j <= k || j > n - k ? 'done' : 'idle')) },
+            { name: 'phần đầu của s, đặt cho thẳng với đoạn đang khớp', cells: upTo(1, n).map((j) => (j > n - k ? cell(s[j - n + k], 'done') : null)) },
+            { name: 'pi', cells: upTo(1, n).map((j) => cell(pi[j], j === n ? 'done' : 'idle')) },
+        ], { from: 1, list: `pi: ${pi.slice(1).join(', ')}` });
+    };
+
+    const zfunc = () => {
+        const z: (number | undefined)[] = [];
+        let [l, r, total] = [0, 0, 0];
+        const draw = (text: string, i: number, k: number, next: ArrayState = 'idle', used = 0) => step(text, [
+            { name: 's', cells: [...upTo(0, n - 1).map((j) => cell(word[j], i && j >= i && j < i + k ? 'done' : i && j === i + k && next !== 'idle' ? next : j >= l && j < r ? 'mark' : 'idle')), null] },
+            { name: 'phần đầu của s, đặt cho thẳng với vị trí i', cells: upTo(0, n).map((j) => (i && j >= i && j <= i + k && j < n && (j < i + k || next !== 'idle') ? cell(word[j - i], j < i + k ? 'done' : next) : null)) },
+            { name: 'z', cells: [...upTo(0, n - 1).map((j) => cell(z[j] ?? '', used && j === used ? 'compare' : 'idle')), null] },
+        ], { columns: n + 1, list: out.length ? answers() : `tong = ${total}`, pointers: [...(i ? [{ at: i, name: 'i' }] : []), ...(r ? [{ at: l, name: 'l' }, { at: r, name: 'r' }] : [])] });
+        draw('Vị trí 0 là cả chuỗi so với chính nó nên không cần tính. Bắt đầu từ i = 1.', 0, 0);
+        for (const i of upTo(1, n - 1)) {
+            let k = 0;
+            if (i < r) {
+                const known = z[i - l] ?? 0;
+                k = Math.min(r - i, known);
+                draw(`i = ${i} nằm trong đoạn đã so, ứng với vị trí i - l = ${i - l} ở phần đầu. Bắt đầu với min(r - i, z[${i - l}]) = min(${r - i}, ${known}) = ${k}.`, i, k, 'idle', i - l);
+            }
+            while (i + k < n && word[k] === word[i + k]) {
+                draw(`i = ${i}: s[${k}] và s[${i + k}] đều là ${word[k]}, khớp được ${k + 1} ký tự.`, i, k, 'compare');
+                k++;
+            }
+            const why = i + k < n ? `s[${k}] = ${word[k]} khác s[${i + k}] = ${word[i + k]}` : 'đã đến cuối chuỗi';
+            z[i] = k;
+            total += k;
+            const further = i + k > r;
+            if (further) [l, r] = [i, i + k];
+            draw(`i = ${i}: ${why}, dừng. z[${i}] = ${k}.${further ? ` Vị trí đã so xa nhất tăng lên: đặt l = ${l}, r = ${r}.` : ''}`, i, k, i + k < n ? 'compare' : 'idle');
+        }
+        out.push(total);
+        draw(`Xong: tổng các z[i] là ${total}.`, 0, 0);
+    };
+
+    ({ prefix, diff, pair, window, bound, answer, sieve, linear, visible, maxima, sparse, kmp, zfunc })[algo]();
     return steps;
 }

@@ -27,6 +27,8 @@ const LEGEND: Record<ArrayAlgo, ArrayState[]> = {
     visible: ['compare', 'mark', 'done', 'skip'],
     maxima: ['compare', 'mark', 'done', 'skip'],
     sparse: ['compare', 'done', 'mark'],
+    kmp: ['compare', 'mark', 'done'],
+    zfunc: ['compare', 'done', 'mark'],
 };
 
 /** Tallest bar, in px. */
@@ -97,7 +99,7 @@ export default function ArrayVisual({ algo, text: initialText, input: initial }:
                 {step.rows.map((row, r) => (
                     <div key={r}>
                         {row.name && step.rows.length > 1 && <p className="text-xs text-muted-foreground">{row.name}</p>}
-                        <div className="grid gap-0.5 sm:gap-1" style={grid}>
+                        <div className="grid min-h-9 gap-0.5 sm:min-h-10 sm:gap-1" style={grid}>
                             {columns.map((i) => {
                                 const cell = row.cells[i];
                                 return cell ? <Cell key={i} cell={cell} bar={row.bars ? Number(cell.text) / highest : undefined} /> : <span key={i} />;

@@ -18,6 +18,7 @@ const LEGEND: Record<TableAlgo, ArrayState[]> = {
     floyd: ['compare', 'mark', 'done'],
     sos: ['compare', 'mark', 'done'],
     split: ['compare', 'mark', 'done'],
+    brackets: ['compare', 'mark', 'done'],
 };
 
 function Rows({ table: { title, head, rows } }: { table: Table }) {
@@ -67,7 +68,7 @@ export default function TableVisual({ algo, text: initialText, input: initial }:
             legend={LEGEND[algo].map((state) => ({ color: COLORS[state], text: t(`visual.legend.${algo}.${state}`) }))}
             form={(
                 <OwnDataForm
-                    multiline
+                    multiline={algo !== 'brackets'}
                     label={t('visual.yourData')}
                     hint={t(`visual.format.${algo}`)}
                     invalid={`${t('visual.wrongData')} ${t(`visual.format.${algo}`)}`}

@@ -3982,6 +3982,12 @@
       "floyd": "Floyd từng bước",
       "sos": "SOS DP từng bước",
       "split": "Chia để trị từng bước",
+      "brackets": "Sửa dãy ngoặc từng bước",
+      "kmp": "Hàm tiền tố của KMP từng bước",
+      "zfunc": "Z-function từng bước",
+      "reroot": "Đổi gốc từng bước",
+      "inout": "Đánh số vào và ra bằng stack từng bước",
+      "lazy": "Lazy propagation từng bước",
       "party": "Quy hoạch động trên cây từng bước",
       "hanoi": "Tháp Hà Nội từng bước",
       "scc": "Kosaraju từng bước",
@@ -4062,6 +4068,12 @@
         "sos": "Dòng đầu là k, n, q (k từ 1 đến 3, n từ 1 đến 8, q từ 1 đến 4). Hai dòng sau là n bitmask và q bitmask, viết ở hệ thập phân.",
         "split": "Dòng đầu là n và k (n từ 1 đến 8, k từ 1 đến 4, k không quá n). Dòng thứ hai là n số từ 1 đến 9.",
         "hanoi": "Số đĩa, từ 1 đến 5.",
+        "brackets": "Từ 2 đến 8 ký tự, chỉ gồm ( ) [ ].",
+        "kmp": "Từ 2 đến 10 ký tự, gồm chữ cái thường và #.",
+        "zfunc": "Từ 2 đến 10 ký tự, gồm chữ cái thường và #.",
+        "reroot": "Dòng đầu là n (từ 1 đến 8). Mỗi dòng trong n - 1 dòng sau là một cạnh u v của cây.",
+        "inout": "Dòng đầu là n (từ 1 đến 8). Dòng thứ hai là cha của đỉnh 2, 3, ..., n. Gốc là đỉnh 1.",
+        "lazy": "Dòng đầu là n và q (n từ 1 đến 8, q từ 1 đến 6). Mỗi dòng sau là một việc: 1 l r x để cộng x từ l đến r (x từ -10 đến 10), hoặc 2 l r để hỏi số lớn nhất.",
         "party": "Dòng đầu là n (từ 1 đến 8). Dòng thứ hai là n điểm từ 1 đến 9. Mỗi dòng trong n - 1 dòng sau là một cạnh u v của cây.",
         "scc": "Dòng đầu là n và m (n từ 2 đến 8, m từ 1 đến 14). Mỗi dòng sau là một cạnh một chiều u v, không lặp lại.",
         "bridge": "Dòng đầu là n và m (n từ 2 đến 8, m từ 1 đến 14). Mỗi dòng sau là một cạnh hai chiều u v. Giữa hai đỉnh có nhiều nhất hai cạnh.",
@@ -4145,6 +4157,37 @@
           "compare": "Vừa chuyển",
           "mark": "Chồng đĩa giao cho lời gọi con",
           "done": "Đã xong"
+        },
+        "brackets": {
+          "compare": "Đang tính",
+          "mark": "Được xét",
+          "done": "Được chọn"
+        },
+        "kmp": {
+          "compare": "Đang xét",
+          "mark": "Đoạn đang khớp",
+          "done": "Khớp thêm được"
+        },
+        "zfunc": {
+          "compare": "Đang xét",
+          "done": "Giống phần đầu",
+          "mark": "Đoạn đã so, từ l đến r - 1"
+        },
+        "reroot": {
+          "compare": "Đang tính",
+          "done": "Gần hơn 1 km",
+          "mark": "Xa hơn 1 km"
+        },
+        "inout": {
+          "compare": "Trên cùng stack",
+          "mark": "Trong stack",
+          "done": "Đã lấy ra"
+        },
+        "lazy": {
+          "compare": "Đang xét",
+          "mark": "Đang nợ hai con",
+          "done": "Nằm trọn bên trong",
+          "skip": "Không giao"
         },
         "party": {
           "compare": "Vừa tính xong",

@@ -120,6 +120,19 @@ describe('tableSteps against the slow way', () => {
         expect(days).toHaveLength(k);
         expect(days.reduce((sum, d) => sum + d.reduce((x, y) => x + y, 0) ** 2, 0)).toBe(read(0, k));
     }));
+
+    it('brackets', () => times(400, () => {
+        const s = list(between(2, 8), () => '()[]'[random(4)]);
+        const right = (word: string): boolean => (word ? /\(\)|\[\]/.test(word) && right(word.replace(/\(\)|\[\]/, '')) : true);
+        const best = (part: string[]) => Math.max(...list(2 ** part.length, (mask) => part.filter((_, i) => (mask >> i) & 1).join('')).filter(right).map((w) => w.length));
+        const steps = run('brackets', s.join(''));
+        steps.at(-1)!.tables[0].rows.slice(1).forEach((r, l) => {
+            expect(r.cells.map((c) => c && Number(c.text))).toEqual(s.map((_, i) => (i < l ? null : best(s.slice(l, i + 1)))));
+        });
+        const kept = /Giữ lại (.*)\./.exec(steps.at(-1)!.text)?.[1] ?? '';
+        expect([kept.length, right(kept)]).toEqual([best(s), true]);
+        expect(steps.at(-1)!.tables[0].rows[0].cells.filter((c) => c!.state === 'done').map((c) => c!.text).join('')).toBe(kept);
+    }));
 });
 
 it('gives the answers of the samples in the lessons', () => {
@@ -131,6 +144,7 @@ it('gives the answers of the samples in the lessons', () => {
     expect(row(run('assign', '3\n4 2 8\n4 3 7\n3 1 6'), '3 bạn', 1)).toEqual([12]);
     expect(printed(run('floyd', '5 4 3\n1 2 4\n2 3 1\n1 3 7\n4 5 2\n1 3\n5 4\n1 5'))).toEqual([5, 2, -1]);
     expect(printed(run('sos', '3 4 3\n5 7 2 1\n1 4 0'))).toEqual([3, 2, 4]);
+    expect(run('brackets', '([)]()').at(-1)!.text).toBe('Xong: f[1][6] = 4. Giữ lại ()().');
     expect(row(run('split', '5 3\n4 2 6 3 5'), 't = 3').at(-1)).toBe(136);
 });
 
@@ -142,6 +156,7 @@ it.each<[TableAlgo, string]>([
     ['assign', '1\n1'], ['assign', '2\n1 2 3'], ['assign', '5\n1'], ['assign', '2\n1 2 3 0'],
     ['floyd', '3 1 1\n1 1 5\n1 2'], ['floyd', '3 1 1\n1 4 5\n1 2'], ['floyd', '3 1 1\n1 2 5'], ['floyd', '6 1 1\n1 2 5\n1 2'], ['floyd', '3 1 1\n1 2 25\n1 2'],
     ['sos', '4 1 1\n1\n1'], ['sos', '2 1 1\n4\n1'], ['sos', '2 1 1\n1\n4'], ['sos', '2 1 1\n1'],
+    ['brackets', '('], ['brackets', '()()()()('], ['brackets', '(a)'], ['brackets', '() ()'],
     ['split', '3 4\n1 2 3'], ['split', '9 1\n1'], ['split', '3 0\n1 2 3'], ['split', '3 2\n1 2 10'], ['split', '3 x\n1 2 3'],
 ])('parseTable refuses %s %j', (algo, text) => {
     expect(parseTable(algo, text)).toBeNull();

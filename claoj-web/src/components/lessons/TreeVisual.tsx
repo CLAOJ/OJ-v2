@@ -38,6 +38,9 @@ const LEGEND: Record<TreeAlgo, TreeState[]> = {
     trie: ['compare', 'mark', 'done'],
     treap: ['compare', 'mark', 'skip'],
     party: ['compare', 'mark', 'done'],
+    reroot: ['compare', 'done', 'mark'],
+    inout: ['compare', 'mark', 'done'],
+    lazy: ['compare', 'mark', 'done', 'skip'],
 };
 
 function Edge({ edge: { from, to, text, state } }: { edge: TreeEdge }) {
@@ -59,7 +62,7 @@ function Node({ node: { x, y, w, text, sub, state } }: { node: TreeNode }) {
             {['fill-card', cn(NODE[state], '[stroke-width:2]')].map((color) => (w
                 ? <rect key={color} x={x - w / 2} y={y - height / 2} width={w} height={height} rx={6} className={color} />
                 : <circle key={color} cx={x} cy={y} r={RADIUS} className={color} />))}
-            <text x={x} y={sub ? y - 7 : y} className={cn('fill-foreground', text.length > 2 && !w ? 'text-[13px]' : 'text-[16px]')}>{text}</text>
+            <text x={x} y={sub ? y - 7 : y} className={cn('fill-foreground', text.length > (w ? 8 : 2) ? 'text-[13px]' : 'text-[16px]')}>{text}</text>
             {sub && <text x={x} y={y + 10} className="fill-foreground text-[14px] font-normal">{sub}</text>}
         </g>
     );

@@ -28,7 +28,7 @@ it('runs on the reader\'s own data, and keeps the table when it is wrong', () =>
 it('has a title, a format and every legend in both languages', () => {
     const samples: Record<TableAlgo, string> = {
         coins: '1 1\n1', mango: '1\n1', streak: '1\n1', paths: '1 1\n.', knapsack: '1 1\n1 1', assign: '2\n1 2\n3 4',
-        floyd: '2 1 1\n1 2 1\n1 2', sos: '1 1 1\n1\n1', split: '1 1\n1',
+        floyd: '2 1 1\n1 2 1\n1 2', sos: '1 1 1\n1\n1', split: '1 1\n1', brackets: '()',
     };
     for (const { Learn: { visual } } of [en, vi]) {
         for (const algo of TABLE_ALGOS) {
