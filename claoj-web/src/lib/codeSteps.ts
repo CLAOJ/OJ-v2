@@ -544,7 +544,7 @@ const PROGRAMS: Record<CodeAlgo, (lang: CodeLang, input: number[], source: strin
         const cut = (x: number) => (x < 1000 ? `${x}.` : `${x}, chia 1000 dư ${x % 1000}.`);
         if (cpp) run.at('long long a, b;', 'Tạo hai biến a và b. Dấu ? nghĩa là chưa có giá trị xác định.', { set: { a: '?', b: '?' } });
         run.at(cpp ? 'cin >> a >> b;' : 'a, b = map(int, input().split())', `Đọc a = ${a} và b = ${b} từ dữ liệu vào.`, { set: { a, b } });
-        run.at(cpp ? 'long long kq = 1;' : 'kq = 1', 'Tạo kq = 1. Kết quả luôn bằng kq × aᵇ, chia lấy dư.', { set: { kq } });
+        run.at(cpp ? 'long long kq = 1;' : 'kq = 1', 'Tạo kq = 1. Mỗi lần xét lại b > 0, kq × aᵇ vẫn có cùng số dư với phép tính ban đầu.', { set: { kq } });
         a %= 1000;
         run.at(`a %= M${end}`, input[0] < 1000 ? `a đã nhỏ hơn 1000 nên vẫn là ${a}.` : `${input[0]} chia 1000 dư ${a}, cất lại vào a.`, { set: { a } });
         while (b > 0) {

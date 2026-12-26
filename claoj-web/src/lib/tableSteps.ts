@@ -520,7 +520,7 @@ export function tableSteps(algo: TableAlgo, { size, rows, queries, grid }: Table
                 { title: 'Số Grundy của một đống có x viên', head: names(0, most), rows: [row('g', upTo(0, most).map((x) => g[x]), (x) => states[x])] },
                 {
                     title: 'Số Grundy của từng đống và các bit của nó',
-                    head: ['g', 'bit 2', 'bit 1'],
+                    head: ['g', 'bit 1', 'bit 0'],
                     rows: [
                         ...piles.map((x, i) => row(`đống ${i + 1}: ${x} viên`, i < piled ? bits(g[x]) : blank, () => (piled && !all ? 'mark' : undefined))),
                         row('XOR', all ? bits(piles.reduce((a, x) => a ^ g[x], 0)) : blank, () => (all ? 'done' : undefined)),
@@ -582,7 +582,7 @@ export function tableSteps(algo: TableAlgo, { size, rows, queries, grid }: Table
         const draw = (text: string, state: (i: number, j: number) => ArrayState | undefined = () => undefined) => step(text, [{
             head: [...upTo(1, m).map((j) => `x${j}`), 'vế phải'],
             rows: a.map((r, i) => row(`hàng ${i + 1}`, r, (j) => state(i, j))),
-        }], `Số hàng trụ: ${pivots.length}`);
+        }], `Số hàng trụ đã xong: ${pivots.length}`);
         draw(`Mọi phép tính đều lấy phần dư khi chia cho ${PRIME}. Xét từng cột từ trái sang phải.`);
         for (const c of upTo(0, m - 1)) {
             const h = pivots.length;

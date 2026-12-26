@@ -779,7 +779,7 @@ export function treeSteps(algo: TreeAlgo, { n, values, rows, edges: links, words
                     draw(`${now}, thử A: hai bạn nam đứng cạnh nhau, nên bỏ qua. Thử tiếp B.`, s, s + c);
                     continue;
                 }
-                draw(`${now}, chọn ${c}: s thành ${s + c}. Gọi thu() cho vị trí tiếp theo.`, s + c);
+                draw(`${now}, chọn ${c}: s thành ${s + c}. Gọi thu() để ${s.length + 1 === n ? 'in ra' : 'chọn cho vị trí tiếp theo'}.`, s + c);
                 go(s + c);
                 draw(`Bỏ chọn ${c}: s ${s ? `trở lại ${s}` : 'lại rỗng'}. ${c === 'A' ? 'Thử tiếp B.' : 'Đã thử cả A và B.'}`, s);
             }
@@ -896,21 +896,23 @@ export function treeSteps(algo: TreeAlgo, { n, values, rows, edges: links, words
             const ask = (from: number, to: number) => {
                 const part = line.slice(place[from], place[to] + 1);
                 const most = Math.max(...part.map((w) => a[w]));
-                best = Math.max(best, most);
-                return { part, text: `hỏi ${part.length === 1 ? `vị trí ${place[from]}` : `vị trí ${place[from]} đến ${place[to]}`} được ${most}` };
+                return { part, most, text: `hỏi ${part.length === 1 ? `vị trí ${place[from]}` : `vị trí ${place[from]} đến ${place[to]}`} được ${most}` };
             };
             while (top[u] !== top[v]) {
                 if (depth[top[u]] < depth[top[v]]) [u, v] = [v, u];
                 const from = u;
-                const { part, text } = ask(top[u], u);
+                const { part, most, text } = ask(top[u], u);
+                best = Math.max(best, most);
                 u = parent[top[u]];
                 show(`Đầu chuỗi ${top[from]} ${depth[top[from]] > depth[top[v]] ? 'sâu hơn' : 'sâu bằng'} đầu chuỗi ${top[v]}: ${text}, rồi nhảy từ ${top[from]} lên cha là ${u}.`, part);
                 asked.push(...part);
             }
             if (place[u] > place[v]) [u, v] = [v, u];
-            const { part, text } = ask(u, v);
-            out.push(best);
-            show(`${u === v ? `Cả hai cùng ở đỉnh ${u}` : `${u} và ${v} cùng chuỗi`}: ${text}. LCA là ${u}, kết quả là ${best}.`, part);
+            const { part, most, text } = ask(u, v);
+            // The code prints this maximum without putting it back in kq.
+            const answer = Math.max(best, most);
+            out.push(answer);
+            show(`${u === v ? `Cả hai cùng ở đỉnh ${u}` : `${u} và ${v} cùng chuỗi`}: ${text}. LCA là ${u}. In ra max(${best}, ${most}) = ${answer}.`, part);
         }
     };
 
@@ -948,10 +950,12 @@ export function treeSteps(algo: TreeAlgo, { n, values, rows, edges: links, words
             for (const { v, from } of [...part].reverse()) if (from) count[from] += count[v];
             // The first one from the back that holds half of the part, as in the code.
             const c = [...whole].reverse().find((v) => count[v] >= half)!;
+            // Cutting one edge into two equal parts leaves both of its ends as centroids.
+            const other = count[c] * 2 === part.length ? part.find(({ v }) => v === c)!.from : 0;
             for (const v of whole) note[v] = `${count[v]}`;
             draw(part.length === 1
                 ? `Phần này chỉ có đỉnh ${c}, nên trọng tâm là ${c}.`
-                : `Phần đang xét có ${part.length} đỉnh, số ở dưới là co. Trọng tâm là ${c}: bỏ ${c} thì mỗi phần không quá ${Math.floor(half)} đỉnh.`, { ...paint(whole, 'mark'), [c]: 'compare' });
+                : `Phần đang xét có ${part.length} đỉnh, số ở dưới là co. Trọng tâm là ${c}: bỏ ${c} thì mỗi phần không quá ${Math.floor(half)} đỉnh.${other ? ` Đỉnh ${other} cũng là trọng tâm, nhưng chương trình gặp ${c} trước.` : ''}`, { ...paint(whole, 'mark'), [c]: 'compare' });
             const from = walk(c, 0);
             for (const { v, far } of from) note[v] = `${far}`;
             const all = close(from);
@@ -1000,7 +1004,7 @@ export function treeSteps(algo: TreeAlgo, { n, values, rows, edges: links, words
                 ...(link ? [{ from: at[now], to: at[back[now]], state: 'done' as const }] : []),
             ],
         }, list);
-        draw('Trie của các từ cấm. Nút nguy hiểm là chỗ kết thúc một từ. Giờ tính lui theo thứ tự BFS.', -1, '');
+        draw('Trie của các từ cấm. Nút kết thúc một từ là nút nguy hiểm. Giờ tính lui theo thứ tự BFS. Nếu lui của một nút là nút nguy hiểm thì nút đó cũng nguy hiểm.', -1, '');
         const queue = [...children[0]].sort((x, y) => (all[x] < all[y] ? -1 : 1));
         for (const v of queue) {
             const [u, c] = [parent[v], all[v].at(-1)!];

@@ -259,6 +259,11 @@ it('centroid counts the close pairs and halves every part', () => times(400, () 
     expect(steps.length).toBeLessThanOrEqual(40);
     expect(printed(steps)).toEqual([list(n, (i) => list(i, (j) => far[i + 1][j + 1])).flat().filter((d) => d <= k).length]);
     expect(steps.at(-1)!.text).toContain('Xong');
+    // The centroids of a tree are the vertices with the smallest sum of distances: one, or two side by side.
+    const sums = list(n, (i) => list(n, (j) => far[i + 1][j + 1]).reduce((x, y) => x + y, 0));
+    const middle = sums.flatMap((x, i) => (x === Math.min(...sums) ? [String(i + 1)] : []));
+    const said = [/rọng tâm là (\d+)/, /Đỉnh (\d+) cũng/].flatMap((r) => steps[0].text.match(r)?.slice(1) ?? []);
+    expect(said.sort()).toEqual(middle);
     // With parts at most half as large each time, 8 vertices need at most 4 levels.
     for (const v of steps.at(-1)!.nodes) expect(Number(v.sub!.split(' ')[1])).toBeLessThanOrEqual(Math.floor(Math.log2(n)) + 1);
 }));
@@ -294,6 +299,8 @@ it('aho finds every banned word, and the longest way back', () => times(400, () 
 
 it('gives the answers of the lessons on HLD, centroids and Aho-Corasick', () => {
     expect(printed(run('hld', '6 4\n3 8 2 5 9 4\n1 2\n1 3\n2 4\n2 5\n3 6\n2 4 6\n1 2 1\n2 4 6\n2 5 5'))).toEqual([8, 5, 9]);
+    // The code prints the last maximum without storing it, so kq stays as the loop left it.
+    expect(run('hld', '6 1\n3 8 2 5 9 4\n1 2\n1 3\n2 4\n2 5\n3 6\n2 5 5').at(-1)).toMatchObject({ text: expect.stringContaining('max(0, 9) = 9'), list: expect.stringContaining('kq = 0') });
     expect(printed(run('centroid', '6 2\n1 2\n2 3\n2 4\n4 5\n5 6'))).toEqual([10]);
     expect(printed(run('aho', '3\nshe\nhers\neat\nushersheat'))).toEqual([2]);
 });
