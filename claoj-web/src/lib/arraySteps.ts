@@ -1,6 +1,6 @@
 import { readNumbers } from './readNumbers';
 
-export const ARRAY_ALGOS = ['prefix', 'diff', 'pair', 'window', 'bound', 'answer', 'sieve', 'linear', 'visible', 'maxima', 'sparse', 'kmp', 'zfunc'] as const;
+export const ARRAY_ALGOS = ['prefix', 'diff', 'pair', 'window', 'bound', 'answer', 'sieve', 'linear', 'visible', 'maxima', 'sparse', 'kmp', 'zfunc', 'mo'] as const;
 export type ArrayAlgo = (typeof ARRAY_ALGOS)[number];
 
 export interface ArrayInput {
@@ -54,15 +54,15 @@ export function parseArray(algo: ArrayAlgo, text: string): ArrayInput | null {
         const [n] = take(1, 2, 50) ?? [];
         return n && numbers.length === 1 ? { n, limit: 0, values: [], queries: [] } : null;
     }
-    const small = algo === 'prefix' || algo === 'diff';
+    const small = algo === 'prefix' || algo === 'diff' || algo === 'mo';
     const [n] = take(1, algo === 'pair' ? 2 : 1, small ? 8 : 10) ?? [];
     if (!n) return null;
     const asks = small || algo === 'bound' || algo === 'sparse';
-    const [low, high] = asks ? [1, algo === 'diff' ? 5 : 4] : algo === 'maxima' ? [1, n] : algo === 'answer' ? [n, 999] : [1, 999];
+    const [low, high] = asks ? [1, algo === 'diff' ? 5 : algo === 'mo' ? 3 : 4] : algo === 'maxima' ? [1, n] : algo === 'answer' ? [n, 999] : [1, 999];
     const [second] = algo === 'visible' ? [0] : take(1, low, high) ?? [];
     if (second === undefined) return null;
-    const least = asks || algo === 'maxima' ? 0 : 1;
-    const values = algo === 'diff' ? [] : take(n, least, algo === 'answer' ? 40 : 99);
+    const least = (asks && algo !== 'mo') || algo === 'maxima' ? 0 : 1;
+    const values = algo === 'diff' ? [] : take(n, least, algo === 'answer' ? 40 : algo === 'mo' ? n : 99);
     if (!values || (algo === 'bound' && values.some((v, i) => i > 0 && values[i - 1] > v))) return null;
 
     const queries: number[][] = [];
@@ -437,6 +437,38 @@ export function arraySteps(algo: ArrayAlgo, { n, limit, values: a, queries, word
         draw(`Xong: tổng các z[i] là ${total}.`, 0, 0);
     };
 
-    ({ prefix, diff, pair, window, bound, answer, sieve, linear, visible, maxima, sparse, kmp, zfunc })[algo]();
+    const mo = () => {
+        const count: number[] = Array(n + 1).fill(0);
+        const size = Math.floor(Math.sqrt(n));
+        const block = (i: number) => Math.floor(i / size);
+        const order = queries.map(([x, y], i) => ({ x, y, i })).sort((p, q) => block(p.x) - block(q.x) || p.y - q.y);
+        let [l, r, pairs] = [1, 0, 0];
+        const draw = (text: string, now = 0, state: ArrayState = 'mark', list = `soCach = ${pairs}`) => step(text, [
+            { name: 'a: màu của từng chiếc', cells: upTo(1, n).map((i) => cell(a[i - 1], i === now ? state : i >= l && i <= r ? 'mark' : 'idle')) },
+            { name: 'dem: đang có bao nhiêu chiếc của mỗi màu', cells: upTo(1, n).map((c) => cell(count[c], now && a[now - 1] === c ? 'compare' : 'idle')) },
+        ], { from: 1, list, pointers: r ? [{ at: l - 1, name: 'l' }, { at: r - 1, name: 'r' }] : [] });
+        const add = (i: number) => {
+            const c = a[i - 1];
+            pairs += count[c]++;
+            draw(`Thêm chiếc ${i} màu ${c}: đang có ${count[c] - 1} chiếc cùng màu, soCach = ${pairs - count[c] + 1} + ${count[c] - 1} = ${pairs}.`, i, 'done');
+        };
+        const drop = (i: number) => {
+            const c = a[i - 1];
+            pairs -= --count[c];
+            draw(`Bớt chiếc ${i} màu ${c}: còn ${count[c]} chiếc cùng màu, soCach = ${pairs + count[c]} - ${count[c]} = ${pairs}.`, i, 'skip');
+        };
+        draw(`Khối dài B = ${size}. Xếp câu hỏi theo khối chứa l, cùng khối thì theo r: ${order.map(({ x, y }) => `[${x}, ${y}]`).join(', ')}.`);
+        for (const { x, y, i } of order) {
+            while (l > x) add(--l);
+            while (r < y) add(++r);
+            while (l < x) drop(l++);
+            while (r > y) drop(r--);
+            out[i] = pairs;
+            draw(`Đoạn đang giữ đúng là [${x}, ${y}]: đáp án của câu hỏi ${i + 1} là ${pairs}.`);
+        }
+        draw('Xong: in các đáp án theo thứ tự câu hỏi lúc đầu.', 0, 'mark', answers());
+    };
+
+    ({ prefix, diff, pair, window, bound, answer, sieve, linear, visible, maxima, sparse, kmp, zfunc, mo })[algo]();
     return steps;
 }

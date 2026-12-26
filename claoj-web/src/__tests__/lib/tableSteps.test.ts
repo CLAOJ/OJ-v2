@@ -14,7 +14,7 @@ function run(algo: TableAlgo, text: string): TableStep[] {
     const input = parseTable(algo, text);
     if (!input) throw new Error(`refused ${algo}: ${text}`);
     const steps = tableSteps(algo, input);
-    const shape = (s: TableStep) => JSON.stringify(s.tables.map((t) => [t.head, t.rows.map((r) => [r.name, r.cells.length])]));
+    const shape = (s: TableStep) => JSON.stringify(s.tables.map((t) => [t.head?.length, t.rows.map((r) => [r.name, r.cells.length])]));
     for (const s of steps) {
         if (/undefined|NaN|Infinity/.test(JSON.stringify(s))) throw new Error(`bad value: ${algo} ${text}: ${s.text}`);
         // A table that changes size would make the page jump.
@@ -182,6 +182,21 @@ describe('tableSteps against the slow way', () => {
         expect([kept.length, right(kept)]).toEqual([best(s), true]);
         expect(steps.at(-1)!.tables[0].rows[0].cells.filter((c) => c!.state === 'done').map((c) => c!.text).join('')).toBe(kept);
     }));
+
+    it('suffix', () => times(400, () => {
+        const s = list(between(1, 8), () => 'abc'[random(between(1, 3))]).join('');
+        const sorted = list(s.length, (i) => i).sort((i, j) => (s.slice(i) < s.slice(j) ? -1 : 1));
+        const common = (x: string, y: string) => { let h = 0; while (h < x.length && x[h] === y[h]) h++; return h; };
+        const lcp = sorted.map((i, x) => (x ? common(s.slice(sorted[x - 1]), s.slice(i)) : 0));
+        const steps = run('suffix', s);
+        const rows = steps.at(-1)!.tables[0].rows;
+        expect(rows.map((r) => r.cells.slice(0, 3).map((c) => Number(c!.text)))).toEqual(sorted.map((i, x) => [i, x, lcp[x]]));
+        const twice = list(s.length, (i) => list(s.length - i, (l) => s.slice(i, i + l + 1))).flat().filter((w) => s.indexOf(w) !== s.lastIndexOf(w));
+        const best = twice.sort((x, y) => y.length - x.length || (x < y ? -1 : 1))[0];
+        expect(steps.at(-1)!.list).toBe(best ? `In ra: ${best.length}, ${best}` : 'In ra: 0');
+        // The letters of a row always belong to the suffix it names.
+        for (const step of steps) for (const r of step.tables[0].rows) expect(r.cells.slice(3).map((c) => c?.text ?? '').join('')).toBe(s.slice(Number(r.cells[0]!.text)));
+    }));
 });
 
 it('gives the answers of the samples in the lessons', () => {
@@ -194,6 +209,7 @@ it('gives the answers of the samples in the lessons', () => {
     expect(printed(run('floyd', '5 4 3\n1 2 4\n2 3 1\n1 3 7\n4 5 2\n1 3\n5 4\n1 5'))).toEqual([5, 2, -1]);
     expect(printed(run('sos', '3 4 3\n5 7 2 1\n1 4 0'))).toEqual([3, 2, 4]);
     expect(run('brackets', '([)]()').at(-1)!.text).toBe('Xong: f[1][6] = 4. Giữ lại ()().');
+    expect(run('suffix', 'banana').at(-1)!.tables[0].rows.map((r) => r.cells[2]!.text).join('')).toBe('013002');
     expect(row(run('split', '5 3\n4 2 6 3 5'), 't = 3').at(-1)).toBe(136);
 });
 
@@ -206,7 +222,7 @@ it.each<[TableAlgo, string]>([
     ['floyd', '3 1 1\n1 1 5\n1 2'], ['floyd', '3 1 1\n1 4 5\n1 2'], ['floyd', '3 1 1\n1 2 5'], ['floyd', '6 1 1\n1 2 5\n1 2'], ['floyd', '3 1 1\n1 2 25\n1 2'],
     ['sos', '4 1 1\n1\n1'], ['sos', '2 1 1\n4\n1'], ['sos', '2 1 1\n1\n4'], ['sos', '2 1 1\n1'],
     ['euclid', '0 5'], ['euclid', '5'], ['euclid', '100 5'], ['winlose', '5 2\n1 1'], ['winlose', '11 1\n1'], ['winlose', '5 2\n1'], ['grundy', '1\n0'], ['grundy', '5\n1 1 1 1 1'], ['xorbasis', '1\n64'], ['xorbasis', '2\n1'], ['gauss', '1 1\n7 1'], ['gauss', '4 1\n1 1'], ['gauss', '2 2\n1 1 1'],
-    ['brackets', '('], ['brackets', '()()()()('], ['brackets', '(a)'], ['brackets', '() ()'],
+    ['brackets', '('], ['brackets', '()()()()('], ['brackets', '(a)'], ['brackets', '() ()'], ['suffix', 'abcabcabc'], ['suffix', 'aB'], ['suffix', 'a b'], ['suffix', 'a1'],
     ['split', '3 4\n1 2 3'], ['split', '9 1\n1'], ['split', '3 0\n1 2 3'], ['split', '3 2\n1 2 10'], ['split', '3 x\n1 2 3'],
 ])('parseTable refuses %s %j', (algo, text) => {
     expect(parseTable(algo, text)).toBeNull();

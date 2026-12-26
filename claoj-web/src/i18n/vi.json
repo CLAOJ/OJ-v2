@@ -3982,6 +3982,11 @@
       "grundy": "Số Grundy từng bước",
       "xorbasis": "Xor basis từng bước",
       "gauss": "Khử Gauss theo phần dư khi chia cho 7, từng bước",
+      "mo": "Thuật toán Mo từng bước",
+      "hld": "Heavy-Light Decomposition từng bước",
+      "centroid": "Centroid Decomposition từng bước",
+      "aho": "Aho-Corasick từng bước",
+      "suffix": "Suffix Array từng bước",
       "best": "Tìm số lớn nhất và vị trí, chạy từng dòng",
       "typo": "Thêm và bớt ở cuối mảng, chạy từng dòng",
       "swapval": "Hoán đổi bằng truyền giá trị, chạy từng dòng",
@@ -4086,6 +4091,11 @@
         "grundy": "Dòng đầu là số đống n (từ 1 đến 4). Dòng thứ hai là n số viên, từ 1 đến 10.",
         "xorbasis": "Dòng đầu là n (từ 1 đến 6). Dòng thứ hai là n số từ 0 đến 63.",
         "gauss": "Dòng đầu là số phương trình n và số ẩn m, từ 1 đến 3. Mỗi dòng sau là m hệ số rồi đến vế phải, từ 0 đến 6.",
+        "mo": "Dòng đầu là n và q (n từ 1 đến 8, q từ 1 đến 3). Dòng thứ hai là n màu, từ 1 đến n. Mỗi dòng sau là một câu hỏi l r.",
+        "hld": "Dòng đầu là n và q (n từ 1 đến 8, q từ 1 đến 4). Dòng thứ hai là n mức kẹt xe, từ 1 đến 99. Tiếp theo là n - 1 cạnh u v của cây, rồi q việc: 1 u x để đổi mức ở u thành x, hoặc 2 u v để hỏi.",
+        "centroid": "Dòng đầu là n và k (n từ 1 đến 8, k từ 1 đến n). Mỗi dòng trong n - 1 dòng sau là một cạnh u v của cây.",
+        "aho": "Dòng đầu là n (từ 1 đến 4), rồi n từ cấm, mỗi từ dài từ 1 đến 5 chữ cái thường. Trie có không quá 12 nút, không tính gốc. Dòng cuối là bài viết, dài từ 1 đến 12 chữ cái thường.",
+        "suffix": "Từ 1 đến 8 chữ cái thường.",
         "best": "Từ 2 đến 7 số, mỗi số từ -99 đến 999.",
         "typo": "Các số Tèo gõ: từ 1 đến 7 số, mỗi số từ 0 đến 999. Số 0 xóa số cuối.",
         "swapval": "Hai số a và b, từ -999 đến 999.",
@@ -4179,6 +4189,34 @@
           "compare": "Số trụ",
           "mark": "Hàng trụ",
           "done": "Vừa thay đổi, hoặc kết quả"
+        },
+        "mo": {
+          "mark": "Trong đoạn đang giữ",
+          "done": "Vừa thêm",
+          "skip": "Vừa bớt",
+          "compare": "Số đếm vừa đổi"
+        },
+        "hld": {
+          "compare": "Đang xét",
+          "mark": "Con nặng, hoặc đoạn đã hỏi",
+          "done": "Cạnh nặng",
+          "skip": "Cạnh nhẹ"
+        },
+        "centroid": {
+          "compare": "Trọng tâm",
+          "mark": "Phần đang xét",
+          "done": "Nhánh phải trừ",
+          "skip": "Đã bỏ"
+        },
+        "aho": {
+          "mark": "Nút đang đứng",
+          "compare": "Nút nguy hiểm",
+          "done": "Liên kết hậu tố"
+        },
+        "suffix": {
+          "compare": "Đang xét",
+          "mark": "Các ký tự đã dùng để xếp hạng",
+          "done": "Phần đầu giống nhau"
         },
         "code": {
           "compare": "Phần đang chạy",

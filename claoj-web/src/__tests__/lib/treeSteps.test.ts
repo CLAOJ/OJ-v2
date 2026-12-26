@@ -214,6 +214,90 @@ it('lazy', () => times(400, () => {
     });
 }));
 
+/** A tree of n vertices of every shape from a path to a star, with the names mixed, and how far apart its vertices are. */
+const anyTree = (n: number) => {
+    const reach = between(1, n);
+    const names = list(n, (i) => i + 1);
+    names.forEach((_, i) => { const j = random(i + 1); [names[i], names[j]] = [names[j], names[i]]; });
+    const edges = list(n - 1, (i) => [names[i + 1], names[between(Math.max(0, i + 1 - reach), i)]]);
+    const far = list(n + 1, (i) => list(n + 1, (j) => (i === j ? 0 : 99) as number));
+    for (const [a, b] of edges) far[a][b] = far[b][a] = 1;
+    for (let k = 1; k <= n; k++) for (let i = 1; i <= n; i++) for (let j = 1; j <= n; j++) far[i][j] = Math.min(far[i][j], far[i][k] + far[k][j]);
+    return { edges, far };
+};
+
+it('hld finds the worst junction on the way', () => times(400, () => {
+    const n = between(1, 8);
+    const { edges, far } = anyTree(n);
+    const a = list(n, () => between(1, 99));
+    const first = [...a];
+    const want: number[] = [];
+    const jobs = list(between(1, 4), () => {
+        const [u, v] = [between(1, n), between(1, n)];
+        if (random(3) === 0) return [1, u, a[u - 1] = between(1, 99)];
+        want.push(Math.max(...a.filter((_, i) => far[u][i + 1] + far[i + 1][v] === far[u][v])));
+        return [2, u, v];
+    });
+    const steps = run('hld', lines([n, jobs.length], first, ...edges, ...jobs));
+    expect(steps.length).toBeLessThanOrEqual(40);
+    expect(printed(steps)).toEqual(want);
+    // Heavy children stand right after their parents, and every vertex has one place.
+    const last = steps.at(-1)!;
+    const line = last.nodes.slice(n).map((v) => Number(v.text));
+    expect([...line].sort((x, y) => x - y)).toEqual(list(n, (i) => i + 1));
+    for (const e of last.edges) {
+        const [p, c] = [e.from, e.to].map(([x, y]) => Number(last.nodes.find((v) => v.x === x && v.y === y)!.text));
+        if (e.state === 'done') expect(line.indexOf(c)).toBe(line.indexOf(p) + 1);
+    }
+}));
+
+it('centroid counts the close pairs and halves every part', () => times(400, () => {
+    const n = between(1, 8);
+    const { edges, far } = anyTree(n);
+    const k = between(1, n);
+    const steps = run('centroid', lines([n, k], ...edges));
+    expect(steps.length).toBeLessThanOrEqual(40);
+    expect(printed(steps)).toEqual([list(n, (i) => list(i, (j) => far[i + 1][j + 1])).flat().filter((d) => d <= k).length]);
+    expect(steps.at(-1)!.text).toContain('Xong');
+    // With parts at most half as large each time, 8 vertices need at most 4 levels.
+    for (const v of steps.at(-1)!.nodes) expect(Number(v.sub!.split(' ')[1])).toBeLessThanOrEqual(Math.floor(Math.log2(n)) + 1);
+}));
+
+it('aho finds every banned word, and the longest way back', () => times(400, () => {
+    const letters = 'abc'.slice(0, between(1, 3));
+    const word = (most: number) => list(between(1, most), () => letters[random(letters.length)]).join('');
+    let banned = list(between(1, 4), () => word(4));
+    const starts = () => new Set(banned.flatMap((w) => list(w.length, (i) => w.slice(0, i + 1))));
+    while (starts().size > 12) banned = banned.slice(1);
+    const post = word(12);
+    let [now, stars] = ['', 0];
+    for (const c of post) {
+        now += c;
+        if (banned.some((w) => now.endsWith(w))) { stars++; now = ''; }
+    }
+    const steps = run('aho', lines([banned.length], ...banned.map((w) => [w]), [post]));
+    expect(printed(steps)).toEqual([stars]);
+    // Reads each node's text off the edges, then checks where its link goes.
+    const last = steps.at(-1)!;
+    const key = ([x, y]: [number, number]) => `${x} ${y}`;
+    const up = new Map(last.edges.map((e) => [key(e.to), e]));
+    const spell = (at: [number, number]): string => { const e = up.get(key(at)); return e ? spell(e.from) + e.text : ''; };
+    const names = last.nodes.map((v) => spell([v.x, v.y]));
+    expect(new Set(names.slice(1))).toEqual(starts());
+    last.nodes.slice(1).forEach((v, i) => {
+        const s = names[i + 1];
+        const ends = list(s.length, (j) => s.slice(j + 1));
+        expect(names[Number(v.sub!.slice(2))]).toBe(ends.find((x) => names.includes(x)));
+        expect(v.state).toBe(banned.some((w) => s.endsWith(w)) ? 'compare' : 'idle');
+    });
+}));
+
+it('gives the answers of the lessons on HLD, centroids and Aho-Corasick', () => {
+    expect(printed(run('hld', '6 4\n3 8 2 5 9 4\n1 2\n1 3\n2 4\n2 5\n3 6\n2 4 6\n1 2 1\n2 4 6\n2 5 5'))).toEqual([8, 5, 9]);
+    expect(printed(run('centroid', '6 2\n1 2\n2 3\n2 4\n4 5\n5 6'))).toEqual([10]);
+    expect(printed(run('aho', '3\nshe\nhers\neat\nushersheat'))).toEqual([2]);
+});
+
 it('gives the answers of the lessons on rerooting, stacks and lazy propagation', () => {
     expect(printed(run('reroot', '5\n1 2\n1 3\n2 4\n2 5'))).toEqual([6, 5, 9, 8, 8]);
     expect(run('inout', '6\n3 1 3 4 1').at(-1)!.nodes.map((v) => v.sub)).toEqual(['1/6', '3/3', '2/5', '4/5', '5/5', '6/6']);
@@ -264,6 +348,9 @@ it.each<[TreeAlgo, string]>([
     ['reroot', '3\n1 2'], ['reroot', '9\n1 2'], ['reroot', '3\n1 2\n2 1'], ['inout', '3\n1'], ['inout', '3\n3 2'], ['inout', '2\n3'], ['inout', '2\n2'],
     ['lazy', '3 1\n1 1 2'], ['lazy', '3 1\n1 2 1 5'], ['lazy', '3 1\n1 1 2 11'], ['lazy', '3 1\n2 1 4'], ['lazy', '3 1\n3 1 2'], ['lazy', '9 1\n2 1 1'], ['lazy', '3 1\n2 1 2 5'],
     ['choose', '0'], ['choose', '4'], ['choose', '1 2'], ['crowd', '1\n5 4'], ['crowd', '2\n1 2'], ['crowd', '6\n1 1'], ['crowd', '1\n0 99'], ['crowd', '0'],
+    ['hld', '3 1\n1 2\n1 2\n1 3\n2 1 1'], ['hld', '2 5\n1 2\n1 2\n2 1 1\n2 1 1\n2 1 1\n2 1 1\n2 1 1'], ['hld', '2 1\n1 100\n1 2\n2 1 1'], ['hld', '2 1\n1 2\n1 2\n2 1 3'], ['hld', '2 1\n1 2\n1 2\n1 1 0'], ['hld', '3 1\n1 2 3\n1 2\n2 1\n2 1 1'],
+    ['centroid', '3 4\n1 2\n1 3'], ['centroid', '3 0\n1 2\n1 3'], ['centroid', '3 1\n1 2'], ['centroid', '9 1'], ['centroid', '3 1\n1 2\n2 1'],
+    ['aho', '1\nshe'], ['aho', '2\nshe\nhe'], ['aho', '1\nshe\nAb'], ['aho', '1\nshells\na'], ['aho', '3\nabcde\nfghij\nklm\na'], ['aho', '1\na\naaaaaaaaaaaaa'], ['aho', '5\na\nb\nc\nd\ne\na'],
     ['treap', '1\n4 1'], ['treap', '1\n1 1 5'], ['treap', '2\n1 0 5\n2 2'], ['treap', '3\n1 0 5\n1 0 6\n3 2 1'], ['treap', '1\n5 1'], ['treap', '8\n1 0 1\n1 0 1\n1 0 1\n1 0 1\n1 0 1\n1 0 1\n1 0 1\n1 0 1'],
 ])('parseTree refuses %s %j', (algo, text) => {
     expect(parseTree(algo, text)).toBeNull();

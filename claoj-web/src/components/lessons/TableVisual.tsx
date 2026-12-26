@@ -24,6 +24,7 @@ const LEGEND: Record<TableAlgo, ArrayState[]> = {
     grundy: ['compare', 'mark', 'done'],
     xorbasis: ['compare', 'mark', 'done'],
     gauss: ['compare', 'mark', 'done'],
+    suffix: ['compare', 'mark', 'done'],
 };
 
 function Rows({ table: { title, head, rows } }: { table: Table }) {

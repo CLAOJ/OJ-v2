@@ -43,6 +43,9 @@ const LEGEND: Record<TreeAlgo, TreeState[]> = {
     lazy: ['compare', 'mark', 'done', 'skip'],
     choose: ['compare', 'mark', 'done', 'skip'],
     crowd: ['compare', 'mark', 'done'],
+    hld: ['compare', 'mark', 'done', 'skip'],
+    centroid: ['compare', 'mark', 'done', 'skip'],
+    aho: ['mark', 'compare', 'done'],
 };
 
 function Edge({ edge: { from, to, text, state } }: { edge: TreeEdge }) {
