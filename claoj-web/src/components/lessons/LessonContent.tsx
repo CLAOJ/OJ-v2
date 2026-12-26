@@ -4,6 +4,7 @@ import Markdown from '@/components/common/Markdown';
 import { splitLessonMarkdown } from '@/lib/lessonMarkdown';
 import ArrayVisual from './ArrayVisual';
 import CodeTabs from './CodeTabs';
+import CodeVisual from './CodeVisual';
 import GraphVisual from './GraphVisual';
 import GridVisual from './GridVisual';
 import HanoiVisual from './HanoiVisual';
@@ -30,6 +31,7 @@ export default function LessonContent({ content }: { content: string }) {
                 if (visual.type === 'table') return <TableVisual key={key} algo={visual.algo} text={visual.text} input={visual.input} />;
                 if (visual.type === 'net') return <NetVisual key={key} algo={visual.algo} text={visual.text} input={visual.input} />;
                 if (visual.type === 'graph') return <GraphVisual key={key} algo={visual.algo} input={visual.input} />;
+                if (visual.type === 'code') return <CodeVisual key={key} algo={visual.algo} text={visual.text} input={visual.input} />;
                 if (visual.type === 'hanoi') return <HanoiVisual key={key} disks={visual.disks} />;
                 if (visual.type === 'turn') return <TurnVisual key={key} points={visual.points} />;
                 if (visual.type === 'hull') return <HullVisual key={key} points={visual.points} />;

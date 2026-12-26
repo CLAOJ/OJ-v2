@@ -3973,6 +3973,10 @@
     "unenroll": "Rời khóa học",
     "enrollError": "Chưa thực hiện được. Bạn thử lại nhé.",
     "visual": {
+      "sum": "Tính tổng số chẵn, chạy từng dòng",
+      "stars": "Hai vòng lặp lồng nhau, chạy từng dòng",
+      "deref": "Sửa biến qua con trỏ, chạy từng dòng",
+      "bonus": "Thưởng bi bằng con trỏ, chạy từng dòng",
       "coins": "Trả tiền ít tờ nhất từng bước",
       "mango": "Hái xoài từng bước",
       "streak": "Đoạn có tổng lớn nhất từng bước",
@@ -4058,6 +4062,10 @@
       "yourData": "Thử với dữ liệu của bạn",
       "wrongData": "Dữ liệu chưa đúng.",
       "format": {
+        "sum": "Một số n, từ 1 đến 8.",
+        "stars": "Hai số n và m: n từ 1 đến 3, m từ 1 đến 4.",
+        "deref": "Hai số từ 0 đến 999: giá trị đầu của x, rồi số gán qua *p.",
+        "bonus": "Hai số a và b, từ 0 đến 1000: số bi của Tèo và của An.",
         "coins": "Dòng đầu là n và k (n từ 1 đến 12, k từ 1 đến 4). Dòng thứ hai là k mệnh giá từ 1 đến 99.",
         "mango": "Dòng đầu là n (từ 1 đến 10). Dòng thứ hai là n số từ 1 đến 19.",
         "streak": "Dòng đầu là n (từ 1 đến 10). Dòng thứ hai là n số từ -9 đến 9.",
@@ -4107,6 +4115,12 @@
         "events": "Dòng đầu là n và q (n từ 2 đến 8, q từ 1 đến 14). Mỗi dòng sau là 1 u v (kết bạn) hoặc 2 u (hỏi)."
       },
       "legend": {
+        "code": {
+          "compare": "Phần đang chạy",
+          "mark": "Vừa được ghi",
+          "done": "Vừa được đọc",
+          "skip": "Chưa có hoặc không còn"
+        },
         "coins": {
           "compare": "Đang tính",
           "mark": "Được xét",

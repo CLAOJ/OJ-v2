@@ -38,10 +38,15 @@ function choose(lang: Lang) {
     listeners.forEach((l) => l());
 }
 
+/** The language the reader chose for the whole page. */
+export function useCodeLang(): Lang {
+    // The server snapshot is C++, so hydration matches and the saved choice applies after it.
+    return useSyncExternalStore(subscribe, read, () => 'cpp' as const);
+}
+
 export default function CodeTabs({ cpp, python }: { cpp: string; python: string }) {
     const t = useTranslations('Learn');
-    // The server snapshot is C++, so hydration matches and the saved choice applies after it.
-    const lang = useSyncExternalStore(subscribe, read, () => 'cpp' as const);
+    const lang = useCodeLang();
     const id = useId();
     const tabs = useRef<(HTMLButtonElement | null)[]>([]);
 
