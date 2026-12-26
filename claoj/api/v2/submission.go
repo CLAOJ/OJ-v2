@@ -90,7 +90,7 @@ func SubmissionList(c *gin.Context) {
 // submissionListQuery builds the shared /submissions query: the joins, the
 // user/problem/language/organization/contest filters and the visibility
 // rules, but not the verdict filter or best mode. scoped reports a user,
-// problem, contest (a live one included) or organization scope. ok=false
+// problem, contest or organization scope. ok=false
 // means an error response has been written.
 func submissionListQuery(c *gin.Context) (q *gorm.DB, scoped bool, ok bool) {
 	userFilter := c.Query("user")
@@ -126,8 +126,6 @@ func submissionListQuery(c *gin.Context) (q *gorm.DB, scoped bool, ok bool) {
 			"WHERE po.profile_id = jp.id AND po.organization_id = ?)", orgID)
 	}
 
-	// v1 SubmissionsListBase.in_contest: while the viewer is taking part in a
-	// contest, every submission list shows only that contest's submissions.
 	liveContest, inLiveContest := auth.CurrentLiveContest(c)
 	var ct *models.Contest
 	if contestFilter != "" {
@@ -144,8 +142,6 @@ func submissionListQuery(c *gin.Context) (q *gorm.DB, scoped bool, ok bool) {
 			c.JSON(http.StatusNotFound, apiUserError("contest not found"))
 			return nil, false, false
 		}
-	} else if inLiveContest {
-		ct = liveContest
 	}
 
 	if ct != nil {
@@ -179,6 +175,11 @@ func submissionListQuery(c *gin.Context) (q *gorm.DB, scoped bool, ok bool) {
 		// Only expose submissions to problems the requesting user may see, so
 		// private and organization-private problems do not leak.
 		visExpr, visArgs := auth.VisibleProblemFilterFor(c, "pr")
+		if inLiveContest {
+			// Its private problems are open to the viewer while they take part.
+			visExpr = "(" + visExpr + " OR judge_submission.contest_object_id = ?)"
+			visArgs = append(visArgs, liveContest.ID)
+		}
 		ctExpr, ctArgs := auth.ContestSubmissionFilter(c)
 		q = q.Where(visExpr, visArgs...).Where(ctExpr, ctArgs...)
 	}

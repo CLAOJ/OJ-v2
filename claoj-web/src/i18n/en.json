@@ -967,6 +967,7 @@
     "viewSubmissions": "View submissions",
     "submissionActivity": "Submission activity",
     "activitySummary": "{count, plural, one {# submission} other {# submissions}} in the last year",
+    "activityDay": "{date}: {count, plural, one {# submission} other {# submissions}}",
     "activityError": "Could not load activity",
     "noActivity": "No submissions in the last year.",
     "less": "Less",

@@ -967,6 +967,7 @@
     "viewSubmissions": "Xem bài nộp",
     "submissionActivity": "Hoạt động nộp bài",
     "activitySummary": "{count} bài nộp trong năm qua",
+    "activityDay": "{date}: {count} bài nộp",
     "activityError": "Không tải được hoạt động",
     "noActivity": "Không có bài nộp nào trong năm qua.",
     "less": "Ít",

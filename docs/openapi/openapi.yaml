@@ -20504,10 +20504,8 @@ paths:
         to view its private data`. So the answer to "may non-members/staff see them?" is: non-members never, and staff only
         with `judge.view_all_submission` (or via superuser status). Once access is granted the rows are still narrowed per
         caller: (1) `auth.VisibleProblemFilterFor(c, "pr")` hides submissions to problems the caller may not open (hidden
-        problems only for their authors/editors, organization-private ones for their members); (2) while the caller is taking
-        part in a live contest (`auth.CurrentLiveContest`) only that contest''s submissions are listed, and if they may not
-        see the contest scoreboard (`auth.CanSeeContestScoreboard`) only their OWN rows; (3) otherwise `auth.ContestSubmissionFilter`
-        applies the v1 `SubmissionsListBase.in_contest` rules (own rows, contest-free rows, and contests whose scoreboard
+        problems only for their authors/editors, organization-private ones for their members); (2) `auth.ContestSubmissionFilter`
+        applies the v1 contest-submission rules, also while the caller is taking part in a contest (own rows, contest-free rows, and contests whose scoreboard
         the caller may see). Rows of unlisted profiles are only listed for the submitter and holders of `judge.view_all_submission`.
         Ordering is fixed `date DESC` (`best` is not read here, so the best-solution ranking never applies)
         and this list is scoped to one organization, so the exact total IS computed: the body is `{data, total}`. No search,
@@ -22647,7 +22645,7 @@ paths:
         `problem`, `language`, `organization` and `contest` filters as `GET /api/submissions` and applies the same visibility
         rules (shared `submissionListQuery`), but ignores `result`, `best` and `sort`: it counts every graded submission of
         the list, grouped by `result`. Ungraded submissions (null result) are left out. Scoped lists only: without a user,
-        problem, contest (a live participation counts) or organization filter it answers 400, since a GROUP BY over every
+        problem, contest or organization filter it answers 400, since a GROUP BY over every
         submission is too slow to run per request (v1 cached its global chart for an hour).'
       security:
       - {}
@@ -22739,9 +22737,9 @@ paths:
         When `contest` is given, only that contest''s submissions are returned, and v1''s `ForceContestMixin` rules apply:
         a hidden contest 404s, and a contest that has not started is only readable with `judge.see_private_contest`. While
         the scoreboard is withheld (or the viewer may not yet see the contest''s problem list) everyone, participant or not,
-        gets their own rows only - a non-participant or a guest gets `data: []`. When no contest is requested but the caller
-        is currently taking part in a live contest (`judge_profile.current_contest_id`), the list is silently narrowed to
-        that contest''s submissions, as on v1. Rows of unlisted profiles (`judge_profile.is_unlisted`) are only listed for
+        gets their own rows only - a non-participant or a guest gets `data: []`. When no contest is requested, a caller
+        taking part in a live contest (`judge_profile.current_contest_id`) gets the same list as everyone else, plus the
+        rows they may see on that contest''s private problems. Rows of unlisted profiles (`judge_profile.is_unlisted`) are only listed for
         the submitter and holders of `judge.view_all_submission`. `best=1` keeps one row per submitter (highest points, then fastest time), dropping
         zero-point rows, archived rows and unlisted profiles. Exact `total` is only computed when the query is already scoped
         (a `user`, `problem`, `contest` or `organization` filter, or `best=1`); the unscoped global page skips the COUNT and

@@ -520,7 +520,7 @@ func TestRunningContest_ProblemListDoesNotLeak(t *testing.T) {
 	_, _, total = submissionListAs(t, f.carol.ID, "?problem=p1")
 	require.Equal(t, 1.0, total, "non-participants only see the non-contest row")
 	_, _, total = submissionListAs(t, f.alice.ID, "?problem=p1")
-	require.Equal(t, 1.0, total, "a live participant only sees that contest's rows (v1 in_contest)")
+	require.Equal(t, 2.0, total, "a live participant sees the contest's row and the non-contest one")
 
 	require.Equal(t, []any{""}, rankingCodes(0))
 	require.Equal(t, []any{""}, rankingCodes(f.carol.ID))
@@ -618,7 +618,7 @@ func TestSubmissionList_V1VisibilityMatrix(t *testing.T) {
 	})
 
 	// A live participant of a contest with a private problem sees that
-	// contest's rows, the private problem included, and nothing else.
+	// contest's rows, the private problem included, on top of the usual list.
 	require.NoError(t, db.DB.Create(&models.ContestProblem{ContestID: f.contest.ID, ProblemID: private.ID, Points: 100, Order: 1}).Error)
 	var privCP models.ContestProblem
 	require.NoError(t, db.DB.Where("contest_id = ? AND problem_id = ?", f.contest.ID, private.ID).First(&privCP).Error)
@@ -631,7 +631,7 @@ func TestSubmissionList_V1VisibilityMatrix(t *testing.T) {
 	require.NoError(t, db.DB.Model(&models.Profile{}).Where("id = ?", daveP.ID).Update("current_contest_id", davePart2.ID).Error)
 
 	t.Run("live participant", func(t *testing.T) {
-		require.ElementsMatch(t, []string{"priv/bob"}, codes(dave, ""), "contest rows only, private problem included")
+		require.ElementsMatch(t, []string{"priv/bob", "p1/bob"}, codes(dave, ""), "alice's private-problem row outside the contest stays hidden")
 		require.NotContains(t, codes(0, ""), "priv/bob")
 	})
 
@@ -640,6 +640,6 @@ func TestSubmissionList_V1VisibilityMatrix(t *testing.T) {
 			Update("end_time", time.Now().Add(-time.Minute)).Error)
 		got := codes(dave, "")
 		require.NotContains(t, got, "priv/bob")
-		require.Contains(t, got, "p1/bob", "back on the global list")
+		require.Contains(t, got, "p1/bob")
 	})
 }

@@ -975,18 +975,8 @@ func OrganizationSubmissionList(c *gin.Context) {
 	visExpr, visArgs := auth.VisibleProblemFilterFor(c, "pr")
 	q = q.Where(visExpr, visArgs...)
 
-	// v1 SubmissionsListBase.in_contest: a viewer taking part in a contest only
-	// sees that contest's submissions (their own while its scoreboard is hidden).
-	if ct, ok := auth.CurrentLiveContest(c); ok {
-		q = q.Where("judge_submission.contest_object_id = ?", ct.ID)
-		if !auth.CanSeeContestScoreboard(c, ct) {
-			profileID, _ := auth.CurrentProfileID(c)
-			q = q.Where("judge_submission.user_id = ?", profileID)
-		}
-	} else {
-		ctExpr, ctArgs := auth.ContestSubmissionFilter(c)
-		q = q.Where(ctExpr, ctArgs...)
-	}
+	ctExpr, ctArgs := auth.ContestSubmissionFilter(c)
+	q = q.Where(ctExpr, ctArgs...)
 
 	writeSubmissionList(c, hideUnlistedSubmitters(c, q), page, pageSize, submissionOrderDate, true, false)
 }

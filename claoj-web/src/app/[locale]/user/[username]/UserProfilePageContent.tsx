@@ -948,14 +948,14 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
                                                                 <div
                                                                     key={cell.date}
                                                                     aria-hidden="true"
-                                                                    title={dayLabel.format(new Date(`${cell.date}T00:00:00Z`))}
+                                                                    title={t('activityDay', { count: cell.count, date: dayLabel.format(new Date(`${cell.date}T00:00:00Z`)) })}
                                                                     className={cn(
                                                                         'w-3 h-3 rounded-sm',
                                                                         cell.frozen ? 'bg-sky-300 dark:bg-sky-700' :
                                                                             cell.level === 0 ? 'bg-muted' :
-                                                                                cell.level === 1 ? 'bg-primary/20' :
-                                                                                    cell.level === 2 ? 'bg-primary/40' :
-                                                                                        cell.level === 3 ? 'bg-primary/60' :
+                                                                                cell.level === 1 ? 'bg-primary/35' :
+                                                                                    cell.level === 2 ? 'bg-primary/55' :
+                                                                                        cell.level === 3 ? 'bg-primary/75' :
                                                                                             'bg-primary'
                                                                     )}
                                                                 />
@@ -976,9 +976,9 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
                                                         className={cn(
                                                             'w-3 h-3 rounded-sm',
                                                             level === 0 && 'bg-muted',
-                                                            level === 1 && 'bg-primary/20',
-                                                            level === 2 && 'bg-primary/40',
-                                                            level === 3 && 'bg-primary/60',
+                                                            level === 1 && 'bg-primary/35',
+                                                            level === 2 && 'bg-primary/55',
+                                                            level === 3 && 'bg-primary/75',
                                                             level === 4 && 'bg-primary'
                                                         )}
                                                     />
