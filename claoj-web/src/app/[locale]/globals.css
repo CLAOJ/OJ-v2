@@ -570,6 +570,18 @@
   }
 }
 
+/* Same for a system of equations or a matrix written inline: KaTeX cannot break
+   it across lines. Screen only, so print never clips it. */
+@media screen and (width < 64rem) {
+  .prose :not(.katex-display) > .katex:has(.mtable) {
+    display: inline-block;
+    max-width: 100%;
+    overflow: auto hidden;
+    padding-block: 0.25rem;
+    vertical-align: middle;
+  }
+}
+
 /* Holiday trim along the bottom of the navbar: candy cane / gold. */
 [data-season] .site-nav::after {
   content: '';

@@ -80,7 +80,8 @@ function convertLineBreaks(text: string): string {
 }
 
 // `~latex~` -> `$latex$`. The lookarounds keep double-tilde runs (`~~strike~~`)
-// intact, and a formula stays on one line so a stray tilde swallows nothing. Only a `\begin{..}..\end{..}` formula may cross lines, and it is joined onto one.
+// intact, and a formula stays on one line so a stray tilde swallows nothing. Only a
+// `\begin{..}..\end{..}` formula may cross lines, and it is joined onto one.
 // A blank line or a `$` in between means the two tildes are not a pair. Inside a
 // DMOJ quote each of its lines starts with `>!`, which is not part of the formula.
 function convertInlineMath(text: string): string {
