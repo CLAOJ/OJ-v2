@@ -19776,24 +19776,18 @@ paths:
     get:
       tags:
       - Organizations
-      summary: Finished organization-private contests (member-gated)
+      summary: Finished contests of an organization the caller may see
       operationId: organizationContestList
-      description: 'Lists the organization''s contests through `judge_contest_organizations`, restricted to `is_organization_private
-        = 1` and contests that already ended (`end_time < now`), ordered `start_time DESC, id DESC`. Access is gated by `orgTabAccess`
-        with the bypass permissions `judge.see_private_contest` / `judge.edit_all_contest`: a member of the organization,
-        an active superuser, or a holder of either permission; everyone else gets `403 you must join the organization to view
-        its private data`. Rows are then filtered by `auth.VisibleContestFilter`: anonymous callers and non-privileged members
-        only see contests that are fully public or that their organization membership / private-contestant list / scoreboard-viewer
-        list covers, plus contests where they are an author/curator/tester; holders of `judge.see_private_contest`, `judge.edit_all_contest`
-        and active superusers see all of them. So logging in can only widen this list, never narrow it. Only the seven fields
-        of `OrganizationContestItem` are selected - no statement, tags or personal status.'
+      description: 'Lists the contests linked to the organization through `judge_contest_organizations` that already ended (`end_time
+        < now`), ordered `start_time DESC, id DESC`. There is no membership gate: `auth.VisibleContestFilter` alone decides
+        each row. Anonymous callers and non-members only see fully public contests; organization-private ones need membership,
+        and the private-contestant and scoreboard-viewer lists and author/curator/tester roles apply as on the contest list.
+        Holders of `judge.see_private_contest`, `judge.edit_all_contest` and active superusers see all of them. Only the seven
+        fields of `OrganizationContestItem` are selected - no statement, tags or personal status.'
       security:
       - {}
       - AccessTokenCookie: []
       - BearerToken: []
-      x-required-permission:
-      - judge.see_private_contest
-      - judge.edit_all_contest
       parameters:
       - name: id
         in: path
@@ -19822,7 +19816,7 @@ paths:
           default: 100
       responses:
         '200':
-          description: One page of ended organization-private contests plus the filtered total.
+          description: One page of ended contests plus the filtered total.
           content:
             application/json:
               schema:
@@ -19847,14 +19841,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
               example:
                 error: invalid id
-        '403':
-          description: The caller is neither a member, an active superuser, nor a permission holder.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-              example:
-                error: you must join the organization to view its private data
         '404':
           description: No organization with that id.
           content:

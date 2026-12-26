@@ -9,7 +9,10 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { locale, key } = await params;
   const { data: contest } = await fetchContestName(key);
-  return pageMetadata(locale, 'contestStats', `/contest/${key}/stats`, { name: contest?.name ?? key });
+  const meta = await pageMetadata(locale, 'contestStats', `/contest/${key}/stats`, { name: contest?.name ?? key });
+  // Every contest stats page is noindex: it duplicates the contest's own
+  // scoreboard/problem content with no unique text of its own (GSC soft-404s).
+  return { ...meta, robots: { index: false, follow: true } };
 }
 
 export default function Layout({ children }: { children: React.ReactNode }) {

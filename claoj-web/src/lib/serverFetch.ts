@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import api from '@/lib/api';
 import { parseLeadingId } from '@/utils/route';
+import type { OrganizationContestRow, OrganizationDetail, PaginatedList } from '@/types';
 
 /** data is the API body; missing is true only when the API answered 404. */
 export type Fetched<T> = { data: T | null; missing: boolean };
@@ -32,7 +33,14 @@ export async function notFoundForGuest(missing: boolean): Promise<void> {
 // Names for page titles. cache(): nested layouts (an organization and its blog)
 // share one call per request. The route segment is "<id>-<slug>"; the API takes the id.
 export const fetchOrganizationName = cache((id: string) =>
-  fetchPublic<{ name: string }>(`/organization/${parseLeadingId(id)}`),
+  fetchPublic<OrganizationDetail>(`/organization/${parseLeadingId(id)}`),
+);
+// Past contests the anonymous viewer may see (public ones only), shared by the
+// organization page's metadata (noindex check) and its server-rendered list.
+export const fetchOrganizationContests = cache((id: string) =>
+  fetchPublic<PaginatedList<OrganizationContestRow>>(
+    `/organization/${parseLeadingId(id)}/contests?page=1&page_size=50`,
+  ),
 );
 export const fetchContestName = cache((key: string) =>
   fetchPublic<{ name: string }>(`/contest/${key}`),

@@ -1368,6 +1368,7 @@
     "date": "Date",
     "noProblems": "No problems in this organization",
     "noContests": "No contests in this organization",
+    "publicContests": "Past public contests",
     "noSubmissions": "No submissions yet",
     "newProblem": "New Problem",
     "newContest": "New Contest",

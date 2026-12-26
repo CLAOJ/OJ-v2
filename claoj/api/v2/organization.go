@@ -778,10 +778,18 @@ func KickUser(c *gin.Context) {
 // ============================================================
 // ORGANIZATION PUBLIC TABS
 //
-// v1 gates all three lists behind CustomOrganizationMixin.dispatch: an
-// organization member, or a holder of the view's bypass permissions. The row
-// filters below then mirror ProblemListOrganization.get_filter,
-// ContestListOrganization._get_queryset and SubmissionListOrganization.
+// v1 gates the problems and submissions lists behind
+// CustomOrganizationMixin.dispatch: an organization member, or a holder of
+// the view's bypass permissions. The row filters below then mirror
+// ProblemListOrganization.get_filter and SubmissionListOrganization.
+//
+// The contests list has no such gate (deliberate v2 departure, 2026-12):
+// VisibleContestFilter alone decides each row, so a public contest tied to
+// the organization is visible to anyone, and an organization-private one
+// only to its members, authors/curators/testers, or see_private_contest
+// holders. Without this, an organization's public contests never appeared
+// anywhere on its page, which Search Console was flagging as soft-404 thin
+// content for organizations with no other visible activity.
 // ============================================================
 
 // loadOrganization resolves the :id path param, writing 400/404 itself.
@@ -896,15 +904,12 @@ func OrganizationProblemList(c *gin.Context) {
 }
 
 // OrganizationContestList – GET /api/v2/organization/:id/contests
-// v1 ContestListOrganization: visible contests of the organization (for
-// non-privileged viewers), past ones only, newest first.
+// Past contests tied to the organization, newest first: public ones for any
+// viewer, organization-private ones only for those VisibleContestFilter
+// admits. No membership gate (see the package comment above).
 func OrganizationContestList(c *gin.Context) {
 	org, ok := loadOrganization(c)
 	if !ok {
-		return
-	}
-	if _, allowed := orgTabAccess(c, org.ID, "judge.see_private_contest", "judge.edit_all_contest"); !allowed {
-		orgForbidden(c)
 		return
 	}
 	page, pageSize := parsePagination(c)
@@ -912,7 +917,6 @@ func OrganizationContestList(c *gin.Context) {
 	visExpr, visArgs := auth.VisibleContestFilter(c)
 	q := db.DB.Model(&models.Contest{}).
 		Where(visExpr, visArgs...).
-		Where("is_organization_private = ?", true).
 		Where("id IN (SELECT contest_id FROM judge_contest_organizations WHERE organization_id = ?)", org.ID).
 		Where("end_time < ?", time.Now())
 

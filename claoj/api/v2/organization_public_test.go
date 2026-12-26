@@ -28,7 +28,7 @@ type orgTabsFixture struct {
 
 	orgPublic, orgHidden, otherOrgProblem, loosePublic models.Problem
 
-	orgPastContest, orgFutureContest, orgHiddenContest, otherOrgContest, runningContest models.Contest
+	orgPastContest, orgFutureContest, orgHiddenContest, otherOrgContest, runningContest, orgPublicPastContest models.Contest
 }
 
 // setupOrgTabsDB seeds one organization with a public and a hidden problem, a
@@ -84,10 +84,10 @@ func setupOrgTabsDB(t *testing.T) orgTabsFixture {
 	require.NoError(t, db.DB.Omit(clause.Associations).Create(&loosePublic).Error)
 
 	now := time.Now()
-	newContest := func(key string, orgID uint, start, end time.Time, visible bool) models.Contest {
+	newContest := func(key string, orgID uint, start, end time.Time, visible, private bool) models.Contest {
 		ct := models.Contest{
 			Key: key, Name: key, StartTime: start, EndTime: end, IsVisible: visible,
-			IsOrganizationPrivate: true, FormatName: "default",
+			IsOrganizationPrivate: private, FormatName: "default",
 		}
 		require.NoError(t, db.DB.Omit(clause.Associations).Create(&ct).Error)
 		if orgID != 0 {
@@ -97,12 +97,16 @@ func setupOrgTabsDB(t *testing.T) orgTabsFixture {
 		}
 		return ct
 	}
-	orgPastContest := newContest("orgpast", org.ID, now.Add(-3*time.Hour), now.Add(-time.Hour), true)
-	orgFutureContest := newContest("orgfuture", org.ID, now.Add(time.Hour), now.Add(3*time.Hour), true)
-	orgHiddenContest := newContest("orghidden", org.ID, now.Add(-3*time.Hour), now.Add(-time.Hour), false)
-	otherOrgContest := newContest("otherpast", otherOrg.ID, now.Add(-3*time.Hour), now.Add(-time.Hour), true)
-	runningContest := newContest("running", org.ID, now.Add(-time.Hour), now.Add(time.Hour), true)
+	orgPastContest := newContest("orgpast", org.ID, now.Add(-3*time.Hour), now.Add(-time.Hour), true, true)
+	orgFutureContest := newContest("orgfuture", org.ID, now.Add(time.Hour), now.Add(3*time.Hour), true, true)
+	orgHiddenContest := newContest("orghidden", org.ID, now.Add(-3*time.Hour), now.Add(-time.Hour), false, true)
+	otherOrgContest := newContest("otherpast", otherOrg.ID, now.Add(-3*time.Hour), now.Add(-time.Hour), true, true)
+	runningContest := newContest("running", org.ID, now.Add(-time.Hour), now.Add(time.Hour), true, true)
 	require.NoError(t, db.DB.Model(&runningContest).Update("scoreboard_visibility", "C").Error)
+	// Not every contest tied to an organization is organization-private: a
+	// fully public contest the organization happens to host must stay visible
+	// to guests on the organization's own page.
+	orgPublicPastContest := newContest("orgpublicpast", org.ID, now.Add(-6*time.Hour), now.Add(-5*time.Hour), true, false)
 
 	newSubmission := func(p models.Problem, user models.Profile, contestID *uint) models.Submission {
 		s := models.Submission{
@@ -129,6 +133,7 @@ func setupOrgTabsDB(t *testing.T) orgTabsFixture {
 		orgPublic: orgPublic, orgHidden: orgHidden, otherOrgProblem: otherOrgProblem, loosePublic: loosePublic,
 		orgPastContest: orgPastContest, orgFutureContest: orgFutureContest,
 		orgHiddenContest: orgHiddenContest, otherOrgContest: otherOrgContest, runningContest: runningContest,
+		orgPublicPastContest: orgPublicPastContest,
 	}
 }
 
@@ -168,12 +173,14 @@ func orgCodes(t *testing.T, body map[string]any, field string) []string {
 	return out
 }
 
-// Non-members never get the private lists (v1 CustomOrganizationMixin.dispatch),
-// and a missing organization is a 404 rather than a 403.
+// Non-members never get the private problems/submissions lists (v1
+// CustomOrganizationMixin.dispatch), and a missing organization is a 404
+// rather than a 403. The contests tab has no such gate: see
+// TestOrganizationContests_Scoping.
 func TestOrganizationTabs_MembershipGate(t *testing.T) {
 	fx := setupOrgTabsDB(t)
 
-	for _, tab := range []string{"problems", "contests", "submissions"} {
+	for _, tab := range []string{"problems", "submissions"} {
 		code, _ := orgTabRequest(t, fx.org.ID, 0, tab)
 		require.Equal(t, http.StatusForbidden, code, "%s must reject anonymous viewers", tab)
 
@@ -217,19 +224,30 @@ func TestOrganizationProblems_Scoping(t *testing.T) {
 	require.Len(t, paged["data"].([]any), 1)
 }
 
-// v1 ContestListOrganization: visible org contests that already ended, nothing
-// from other organizations and nothing upcoming; privileged viewers also see
-// invisible ones.
+// Past org contests that already ended, nothing from other organizations and
+// nothing upcoming. Unlike problems/submissions, this tab has no membership
+// gate: a guest sees the organization's public contests, a member additionally
+// sees the organization-private ones VisibleContestFilter admits for their own
+// membership, and a privileged viewer sees everything including invisible ones.
 func TestOrganizationContests_Scoping(t *testing.T) {
 	fx := setupOrgTabsDB(t)
 
-	_, body := orgTabRequest(t, fx.org.ID, fx.memberUser.ID, "contests")
-	require.Equal(t, []string{"orgpast"}, orgCodes(t, body, "key"))
+	code, body := orgTabRequest(t, fx.org.ID, 0, "contests")
+	require.Equal(t, http.StatusOK, code, "anonymous viewers may see the public contests tab")
+	require.Equal(t, []string{"orgpublicpast"}, orgCodes(t, body, "key"))
 	require.EqualValues(t, 1, body["total"])
 
-	_, body = orgTabRequest(t, fx.org.ID, fx.rootUser.ID, "contests")
-	require.ElementsMatch(t, []string{"orgpast", "orghidden"}, orgCodes(t, body, "key"))
+	_, body = orgTabRequest(t, fx.org.ID, fx.outsiderUser.ID, "contests")
+	require.Equal(t, []string{"orgpublicpast"}, orgCodes(t, body, "key"), "a non-member still only sees the public one")
+	require.EqualValues(t, 1, body["total"])
+
+	_, body = orgTabRequest(t, fx.org.ID, fx.memberUser.ID, "contests")
+	require.Equal(t, []string{"orgpast", "orgpublicpast"}, orgCodes(t, body, "key"))
 	require.EqualValues(t, 2, body["total"])
+
+	_, body = orgTabRequest(t, fx.org.ID, fx.rootUser.ID, "contests")
+	require.ElementsMatch(t, []string{"orgpast", "orghidden", "orgpublicpast"}, orgCodes(t, body, "key"))
+	require.EqualValues(t, 3, body["total"])
 }
 
 // v1 SubmissionListOrganization + SubmissionsListBase: org problems only, and a
