@@ -1098,6 +1098,8 @@
     "editorial_not_public": "This editorial is not yet public",
     "authors": "Authors",
     "official_solution": "Official Solution",
+    "editorial_pdf": "PDF editorial",
+    "editorial_pdf_open": "Open the PDF editorial in a new tab",
     "published_on": "Published on",
     "back_to_problem": "Back to problem",
     "edit_solution": "Edit Solution",

@@ -30904,6 +30904,7 @@ components:
       - id
       - problem_id
       - content
+      - pdf_url
       - summary
       - authors
       - is_official
@@ -30918,7 +30919,10 @@ components:
           format: int64
         content:
           type: string
-          description: Markdown editorial body.
+          description: Markdown editorial body. Empty when the editorial is only a PDF.
+        pdf_url:
+          type: string
+          description: External link to a PDF editorial (Google Drive), or an empty string.
         summary:
           type: string
           nullable: true

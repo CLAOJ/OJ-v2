@@ -1579,6 +1579,7 @@ export interface Solution {
     id: number;
     problem_id: number;
     content: string;
+    pdf_url?: string;
     summary: string;
     authors: { id: number; username: string }[];
     is_official: boolean;

@@ -444,6 +444,7 @@ func ProblemSolution(c *gin.Context) {
 		"id":          solution.ID,
 		"problem_id":  solution.ProblemID,
 		"content":     solution.Content,
+		"pdf_url":     solution.PdfURL,
 		"summary":     solution.Summary,
 		"authors":     authors,
 		"is_official": solution.IsOfficial,

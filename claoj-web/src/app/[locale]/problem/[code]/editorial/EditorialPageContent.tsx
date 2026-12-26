@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { solutionApi } from '@/lib/api';
 import api from '@/lib/api';
 import type { Solution } from '@/types';
+import { editorialPdf } from '@/lib/editorialPdf';
 import Link from 'next/link';
 import LoadingSpinner from '@/components/common/LoadingSpinner';
 import Markdown from '@/components/common/Markdown';
@@ -93,6 +94,8 @@ export default function EditorialPageContent({ code, initial }: EditorialPageCon
         );
     }
 
+    const pdf = editorialPdf(solution.pdf_url);
+
     return (
         <div className="container mx-auto py-8">
             {/* Header */}
@@ -140,6 +143,26 @@ export default function EditorialPageContent({ code, initial }: EditorialPageCon
             <div className="prose prose-lg dark:prose-invert max-w-none">
                 <Markdown content={solution.content} />
             </div>
+            {pdf && (
+                <div className="mt-6">
+                    <a
+                        href={pdf.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-primary hover:underline underline-offset-4"
+                    >
+                        {t('problem.editorial_pdf_open')}
+                    </a>
+                    {pdf.embed && (
+                        <iframe
+                            src={pdf.embed}
+                            title={t('problem.editorial_pdf')}
+                            loading="lazy"
+                            className="mt-4 h-[80vh] w-full rounded-lg border"
+                        />
+                    )}
+                </div>
+            )}
 
             {/* Footer */}
             <div className="mt-8 pt-6 border-t border-border">
