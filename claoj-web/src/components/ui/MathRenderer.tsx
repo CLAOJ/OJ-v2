@@ -1,6 +1,6 @@
 'use client';
 
-import ReactMarkdown from 'react-markdown';
+import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
@@ -67,6 +67,11 @@ function CopyablePre({ children }: { children?: React.ReactNode }) {
     );
 }
 
+// The statement shares its row with the editor, so a wide table needs a scroll box
+// at every width. `node` is react-markdown's.
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+const table: Components['table'] = ({ node, ...props }) => <div className="table-scroll"><table {...props} /></div>;
+
 export default function MathRenderer({ content, className, copyable = false }: MathRendererProps) {
     return (
         <div className={cn("prose dark:prose-invert max-w-none prose-headings:font-bold prose-a:text-primary text-foreground", className)}>
@@ -80,8 +85,8 @@ export default function MathRenderer({ content, className, copyable = false }: M
                 // (the API stores markdown unsanitized).
                 rehypePlugins={[rehypeRaw, [rehypeSanitize, markdownSanitizeSchema], [rehypeKatex, { strict: false }]]}
                 components={copyable
-                    ? { img: MarkdownImage, pre: ({ children }) => <CopyablePre>{children}</CopyablePre> }
-                    : { img: MarkdownImage }}
+                    ? { img: MarkdownImage, table, pre: ({ children }) => <CopyablePre>{children}</CopyablePre> }
+                    : { img: MarkdownImage, table }}
             >
                 {normalizeDmojMarkdown(content)}
             </ReactMarkdown>

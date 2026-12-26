@@ -99,7 +99,8 @@ function convertInlineMath(text: string): string {
 // The formula between two tildes, or null when the tildes are not a pair.
 function inlineFormula(body: string): string | null {
     if (!body || body.includes('~')) return null;
-    if (!body.includes('\n')) return body;
+    // remark-math ends a formula at any `$`, even an escaped one.
+    if (!body.includes('\n')) return body.replaceAll('\\$', '\\text{\\textdollar}');
     const begin = body.indexOf('\\begin{');
     if (begin < 0 || body.indexOf('\\end{', begin) < 0 || body.includes('$')) return null;
     const lines = body.split('\n').map((line) => line.trim().replace(/^>!\s*/, ''));

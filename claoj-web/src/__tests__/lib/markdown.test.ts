@@ -30,6 +30,12 @@ describe('normalizeDmojMarkdown: inline math', () => {
         expect(normalizeDmojMarkdown(blank)).toBe(blank);
     });
 
+    it('keeps an escaped dollar sign from closing the formula', () => {
+        expect(normalizeDmojMarkdown('mỗi ngày ~5\\$~, giá ~20\\$~')).toBe(
+            'mỗi ngày $5\\text{\\textdollar}$, giá $20\\text{\\textdollar}$',
+        );
+    });
+
     it('still pairs the next tildes after a lone one', () => {
         expect(normalizeDmojMarkdown('khoảng ~ 5\nđến ~a~')).toBe('khoảng ~ 5\nđến $a$');
     });
