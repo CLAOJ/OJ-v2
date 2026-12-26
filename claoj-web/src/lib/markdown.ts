@@ -80,15 +80,30 @@ function convertLineBreaks(text: string): string {
 }
 
 // `~latex~` -> `$latex$`. The lookarounds keep double-tilde runs (`~~strike~~`)
-// intact, and `[^~\n]+?` stops a span from swallowing newlines or a stray tilde.
-// Only a `\begin{..}..\end{..}` formula may cross lines, and it is joined onto one.
+// intact, and a formula stays on one line so a stray tilde swallows nothing. Only a `\begin{..}..\end{..}` formula may cross lines, and it is joined onto one.
 // A blank line or a `$` in between means the two tildes are not a pair. Inside a
 // DMOJ quote each of its lines starts with `>!`, which is not part of the formula.
 function convertInlineMath(text: string): string {
-    return text.replace(
-        /(?<!~)~(?!~)(?:([^~\n]+?)|(?=[^~$]*\\begin\{[^~$]*\\end\{)((?:(?!\n\s*\n)[^~$])+))~(?!~)/g,
-        (_match, line, formula) => `$${line ?? formula.trim().replace(/\s*\n(?:>!)?\s*/g, ' ')}$`,
-    );
+    // Split and walk instead of one regex: users write this text, and a regex that
+    // looks ahead for `\begin` and `\end` takes quadratic time on hostile input.
+    const parts = text.split(/(?<!~)~(?!~)/);
+    let out = parts[0];
+    for (let i = 1; i < parts.length; i++) {
+        const formula = i + 1 < parts.length ? inlineFormula(parts[i]) : null;
+        out += formula === null ? `~${parts[i]}` : `$${formula}$${parts[++i]}`;
+    }
+    return out;
+}
+
+// The formula between two tildes, or null when the tildes are not a pair.
+function inlineFormula(body: string): string | null {
+    if (!body || body.includes('~')) return null;
+    if (!body.includes('\n')) return body;
+    const begin = body.indexOf('\\begin{');
+    if (begin < 0 || body.indexOf('\\end{', begin) < 0 || body.includes('$')) return null;
+    const lines = body.split('\n').map((line) => line.trim().replace(/^>!\s*/, ''));
+    if (lines.slice(1, -1).includes('')) return null;
+    return lines.join(' ').trim();
 }
 
 // DMOJ reference syntax `[user:name]` / `[ruser:name]` (see judge/jinja2/reference.py,

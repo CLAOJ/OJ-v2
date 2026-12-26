@@ -30,6 +30,17 @@ describe('normalizeDmojMarkdown: inline math', () => {
         expect(normalizeDmojMarkdown(blank)).toBe(blank);
     });
 
+    it('still pairs the next tildes after a lone one', () => {
+        expect(normalizeDmojMarkdown('khoảng ~ 5\nđến ~a~')).toBe('khoảng ~ 5\nđến $a$');
+    });
+
+    it('stays fast on hostile input', () => {
+        const start = performance.now();
+        normalizeDmojMarkdown('~\n' + '\\begin{'.repeat(50_000) + '~');
+        normalizeDmojMarkdown('~\\begin{a}\\end{a}' + '\n'.repeat(200_000) + 'x~');
+        expect(performance.now() - start).toBeLessThan(1000);
+    });
+
     it('leaves strikethrough and code alone', () => {
         const text = '~~bỏ~~ `~x~`';
         expect(normalizeDmojMarkdown(text)).toBe(text);
