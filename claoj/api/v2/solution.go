@@ -403,7 +403,7 @@ func ProblemSolution(c *gin.Context) {
 
 	// Get solution
 	var solution models.Solution
-	if err := db.DB.Preload("Authors").Where("problem_id = ?", problem.ID).First(&solution).Error; err != nil {
+	if err := db.DB.Preload("Authors.User").Where("problem_id = ?", problem.ID).First(&solution).Error; err != nil {
 		c.JSON(http.StatusNotFound, apiUserError("solution not found"))
 		return
 	}

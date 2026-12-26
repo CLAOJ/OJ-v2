@@ -81,8 +81,14 @@ function convertLineBreaks(text: string): string {
 
 // `~latex~` -> `$latex$`. The lookarounds keep double-tilde runs (`~~strike~~`)
 // intact, and `[^~\n]+?` stops a span from swallowing newlines or a stray tilde.
+// Only a `\begin{..}..\end{..}` formula may cross lines, and it is joined onto one.
+// A blank line or a `$` in between means the two tildes are not a pair. Inside a
+// DMOJ quote each of its lines starts with `>!`, which is not part of the formula.
 function convertInlineMath(text: string): string {
-    return text.replace(/(?<!~)~(?!~)([^~\n]+?)~(?!~)/g, (_match, body) => `$${body}$`);
+    return text.replace(
+        /(?<!~)~(?!~)(?:([^~\n]+?)|(?=[^~$]*\\begin\{[^~$]*\\end\{)((?:(?!\n\s*\n)[^~$])+))~(?!~)/g,
+        (_match, line, formula) => `$${line ?? formula.trim().replace(/\s*\n(?:>!)?\s*/g, ' ')}$`,
+    );
 }
 
 // DMOJ reference syntax `[user:name]` / `[ruser:name]` (see judge/jinja2/reference.py,
