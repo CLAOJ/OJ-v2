@@ -9,6 +9,7 @@ import rehypeSanitize from 'rehype-sanitize';
 import 'katex/dist/katex.min.css';
 import { normalizeDmojMarkdown } from '@/lib/markdown';
 import { markdownSanitizeSchema } from '@/lib/markdownSanitize';
+import rehypeSuperscript from '@/lib/rehypeSuperscript';
 import CodeBlock from '@/components/common/CodeBlock';
 import Spoiler from '@/components/common/Spoiler';
 import { MarkdownImage } from '@/components/common/markdownImage';
@@ -50,7 +51,7 @@ export default function Markdown({ content, safe, className }: MarkdownProps) {
                 // problem setters (same trust tier as full-markup statements).
                 // safe: anyone can write it, so HTML stays text (react-markdown
                 // drops raw HTML without rehype-raw and filters unsafe URLs).
-                rehypePlugins={safe ? [[rehypeKatex, { strict: false }]] : [rehypeRaw, [rehypeSanitize, markdownSanitizeSchema], [rehypeKatex, { strict: false }]]}
+                rehypePlugins={safe ? [rehypeSuperscript, [rehypeKatex, { strict: false }]] : [rehypeRaw, [rehypeSanitize, markdownSanitizeSchema], rehypeSuperscript, [rehypeKatex, { strict: false }]]}
                 components={components}
             >
                 {normalizeDmojMarkdown(content)}
