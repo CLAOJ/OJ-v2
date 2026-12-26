@@ -38,6 +38,7 @@ export default function GridVisual({ rows: initial }: { rows: string[] }) {
             label={t('visual.grid')}
             player={player}
             text={step.text}
+            steps={steps}
             list={step.list}
             legend={(['compare', 'mark', 'done', ...(starts ? [] : ['path' as const]), 'wall'] as const).map((state) => ({ color: COLORS[state], text: t(`visual.legend.grid.${state}`) }))}
         >

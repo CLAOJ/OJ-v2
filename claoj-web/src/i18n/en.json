@@ -3973,6 +3973,15 @@
     "unenroll": "Leave the course",
     "enrollError": "That did not work. Please try again.",
     "visual": {
+      "prime": "Checking a prime with a function, line by line",
+      "power": "Fast exponentiation, line by line",
+      "euclid": "Extended Euclid step by step",
+      "choose": "Backtracking step by step",
+      "crowd": "Sweep line step by step",
+      "winlose": "Winning and losing states step by step",
+      "grundy": "Grundy numbers step by step",
+      "xorbasis": "Xor basis step by step",
+      "gauss": "Gaussian elimination modulo 7, step by step",
       "best": "Largest number and its place, line by line",
       "typo": "Adding and removing at the end of an array, line by line",
       "swapval": "Swap by value, line by line",
@@ -4068,6 +4077,15 @@
       "yourData": "Try your own data",
       "wrongData": "This data cannot be used.",
       "format": {
+        "prime": "One number from 0 to 120.",
+        "power": "Two numbers a and b: a from 1 to 9999, b from 0 to 255.",
+        "euclid": "Two numbers a and b: a from 1 to 99, b from 0 to 99.",
+        "choose": "The number of children n, from 1 to 3.",
+        "crowd": "The first line is n (1 to 5). Each next line has the two numbers a b of a guest, from 0 to 98, a at most b.",
+        "winlose": "The first line is n and k (n from 1 to 10, k from 1 to 3). The second line has the k amounts a turn may take, all different, from 1 to 10.",
+        "grundy": "The first line is the number of piles n (1 to 4). The second line has the n pile sizes, from 1 to 10.",
+        "xorbasis": "The first line is n (1 to 6). The second line has n numbers from 0 to 63.",
+        "gauss": "The first line is the number of equations n and of unknowns m, from 1 to 3. Each next line has m coefficients and the right side, from 0 to 6.",
         "best": "2 to 7 numbers, each from -99 to 999.",
         "typo": "What Tèo types: 1 to 7 numbers, each from 0 to 999. A 0 removes the last one.",
         "swapval": "Two numbers a and b, from -999 to 999.",
@@ -4127,6 +4145,41 @@
         "events": "First line: n and q (n from 2 to 8, q from 1 to 14). Then per line 1 u v (become friends) or 2 u (ask)."
       },
       "legend": {
+        "euclid": {
+          "compare": "Being worked out",
+          "mark": "x1 and y1 of the call below"
+        },
+        "choose": {
+          "compare": "The running call",
+          "mark": "Calls waiting for it",
+          "done": "Printed",
+          "skip": "Skipped"
+        },
+        "crowd": {
+          "compare": "Current event",
+          "mark": "In the shop",
+          "done": "Gone"
+        },
+        "winlose": {
+          "compare": "Current state",
+          "mark": "Moving here lets the opponent win",
+          "done": "Moving here makes the opponent lose"
+        },
+        "grundy": {
+          "compare": "Being worked out",
+          "mark": "Used for it",
+          "done": "The XOR"
+        },
+        "xorbasis": {
+          "compare": "Highest bit of x",
+          "mark": "The number that holds that bit",
+          "done": "Just stored"
+        },
+        "gauss": {
+          "compare": "Pivot",
+          "mark": "Pivot row",
+          "done": "Just changed, or the result"
+        },
         "code": {
           "compare": "Running now",
           "mark": "Just written",

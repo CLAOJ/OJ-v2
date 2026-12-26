@@ -27,7 +27,8 @@ function run(algo: TreeAlgo, text: string): TreeStep[] {
                 if (Math.abs(a.y - b.y) < 32 && Math.abs(a.x - b.x) < half(a) + half(b)) throw new Error(`overlap: ${algo} ${text}`);
             }
         });
-        for (const e of s.edges) for (const end of [e.from, e.to]) if (!s.nodes.some((v) => v.x === end[0] && v.y === end[1])) throw new Error(`loose edge: ${algo} ${text}`);
+        // The sweep line of `crowd` stands between the shapes.
+        if (algo !== 'crowd') for (const e of s.edges) for (const end of [e.from, e.to]) if (!s.nodes.some((v) => v.x === end[0] && v.y === end[1])) throw new Error(`loose edge: ${algo} ${text}`);
     }
     return steps;
 }
@@ -219,6 +220,33 @@ it('gives the answers of the lessons on rerooting, stacks and lazy propagation',
     expect(printed(run('lazy', '5 5\n1 1 3 10\n1 3 5 4\n2 1 5\n1 2 4 -8\n2 3 5'))).toEqual([14, 6]);
 });
 
+it('choose', () => {
+    for (const n of [1, 2, 3]) {
+        const all = list(2 ** n, (x) => list(n, (i) => 'AB'[x >> (n - 1 - i) & 1]).join('')).filter((s) => !s.includes('AA'));
+        const steps = run('choose', String(n));
+        expect(steps.at(-1)!.list).toBe(`Đã in: ${all.join(', ')}`);
+        expect(steps.at(-1)!.nodes.filter((v) => v.state === 'done').map((v) => v.text)).toEqual(all);
+        // The calls that wait are the starts of the one that runs.
+        for (const s of steps) {
+            const [here] = s.nodes.filter((v) => v.state === 'compare');
+            expect(s.nodes.filter((v) => v.state === 'mark').map((v) => v.text)).toEqual(here.text === 'rỗng' ? [] : ['rỗng', ...list(here.text.length - 1, (i) => here.text.slice(0, i + 1))]);
+        }
+    }
+});
+
+it('crowd', () => times(300, () => {
+    const guests = list(between(1, 5), () => { const a = between(0, 20); return [a, between(a, 22)]; });
+    const steps = run('crowd', lines([guests.length], ...guests));
+    const at = (time: number) => guests.filter(([a, b]) => a <= time && time <= b).length;
+    expect(steps.at(-1)!.text).toBe(`Xong: lúc đông nhất có ${Math.max(...list(25, at))} khách.`);
+    const minutes = steps[0].nodes.slice(guests.length).map((v) => Number(v.sub));
+    steps.slice(1, -1).forEach((s, i) => {
+        if (minutes[i] === minutes[i + 1]) return;
+        expect(s.list).toMatch(`dangCo = ${at(minutes[i])} · `);
+        expect(s.nodes.slice(0, guests.length).map((v) => v.state === 'mark')).toEqual(guests.map(([a, b]) => a <= minutes[i] && minutes[i] <= b));
+    });
+}));
+
 it('draws the widest and deepest trees', () => {
     run('lca', lines([12, 1], ...list(11, (i) => [1, i + 2]), [2, 12]));
     run('lca', lines([12, 1], ...list(11, (i) => [i + 1, i + 2]), [1, 12]));
@@ -235,6 +263,7 @@ it.each<[TreeAlgo, string]>([
     ['party', '2\n1 2'], ['party', '2\n1 0\n1 2'], ['party', '3\n1 2 3\n1 2\n2 1'], ['party', '9\n1'],
     ['reroot', '3\n1 2'], ['reroot', '9\n1 2'], ['reroot', '3\n1 2\n2 1'], ['inout', '3\n1'], ['inout', '3\n3 2'], ['inout', '2\n3'], ['inout', '2\n2'],
     ['lazy', '3 1\n1 1 2'], ['lazy', '3 1\n1 2 1 5'], ['lazy', '3 1\n1 1 2 11'], ['lazy', '3 1\n2 1 4'], ['lazy', '3 1\n3 1 2'], ['lazy', '9 1\n2 1 1'], ['lazy', '3 1\n2 1 2 5'],
+    ['choose', '0'], ['choose', '4'], ['choose', '1 2'], ['crowd', '1\n5 4'], ['crowd', '2\n1 2'], ['crowd', '6\n1 1'], ['crowd', '1\n0 99'], ['crowd', '0'],
     ['treap', '1\n4 1'], ['treap', '1\n1 1 5'], ['treap', '2\n1 0 5\n2 2'], ['treap', '3\n1 0 5\n1 0 6\n3 2 1'], ['treap', '1\n5 1'], ['treap', '8\n1 0 1\n1 0 1\n1 0 1\n1 0 1\n1 0 1\n1 0 1\n1 0 1\n1 0 1'],
 ])('parseTree refuses %s %j', (algo, text) => {
     expect(parseTree(algo, text)).toBeNull();

@@ -86,6 +86,7 @@ export function LinesVisual({ algo, stations: initial }: { algo: LineAlgo; stati
             label={t(`visual.${algo}`)}
             player={player}
             text={step.text}
+            steps={steps}
             list={step.list}
             legend={[
                 ...(['compare', 'done', 'idle', 'skip'] as const).map((state) => ({ color: SWATCH[state], text: t(`visual.legend.${algo}.${state}`) })),

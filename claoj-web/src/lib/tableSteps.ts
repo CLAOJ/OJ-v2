@@ -1,7 +1,7 @@
 import type { ArrayCell, ArrayState } from './arraySteps';
 import { readNumbers } from './readNumbers';
 
-export const TABLE_ALGOS = ['coins', 'mango', 'streak', 'paths', 'knapsack', 'assign', 'floyd', 'sos', 'split', 'brackets'] as const;
+export const TABLE_ALGOS = ['coins', 'mango', 'streak', 'paths', 'knapsack', 'assign', 'floyd', 'sos', 'split', 'brackets', 'euclid', 'winlose', 'grundy', 'xorbasis', 'gauss'] as const;
 export type TableAlgo = (typeof TABLE_ALGOS)[number];
 
 export interface TableInput {
@@ -21,6 +21,9 @@ export interface Table {
     rows: TableRow[];
 }
 export interface TableStep { text: string; list: string; tables: Table[] }
+
+/** `gauss` counts remainders by this number. */
+const PRIME = 7;
 
 const upTo = (l: number, r: number) => Array.from({ length: Math.max(0, r - l + 1) }, (_, i) => l + i);
 
@@ -73,6 +76,22 @@ export function parseTable(algo: TableAlgo, text: string): TableInput | null {
         size = take([1, 3], [1, 8], [1, 4]);
         rows = line(size[1], 0, 2 ** size[0] - 1);
         queries = lines(size[2], [0, 2 ** size[0] - 1]);
+    } else if (algo === 'euclid') {
+        size = take([1, 99], [0, 99]);
+        rows = [];
+    } else if (algo === 'winlose') {
+        size = take([1, 10], [1, 3]);
+        rows = line(size[1], 1, 10);
+        if (new Set(rows[0]).size !== rows[0]?.length) good = false;
+    } else if (algo === 'grundy') {
+        size = take([1, 4]);
+        rows = line(size[0], 1, 10);
+    } else if (algo === 'xorbasis') {
+        size = take([1, 6]);
+        rows = line(size[0], 0, 63);
+    } else if (algo === 'gauss') {
+        size = take([1, 3], [1, 3]);
+        rows = lines(size[0], ...upTo(0, size[1] || 0).map((): [number, number] => [0, PRIME - 1]));
     } else {
         size = take([1, 8]);
         size.push(...take([1, Math.min(4, size[0])]));
@@ -431,6 +450,171 @@ export function tableSteps(algo: TableAlgo, { size, rows, queries, grid }: Table
         draw(`Xong: f[1][${n}] = ${f[1][n]}. ${kept.length ? `Giữ lại ${kept.map((i) => s[i]).join('')}` : 'Phải xóa hết'}.`, n, 1, kept, { [`1 ${n}`]: 'done' }, 'done');
     };
 
-    ({ coins, mango, streak, paths, knapsack, assign, floyd, sos, split, brackets })[algo]();
+    /** The calls of extended Euclid, down to b = 0 and back up. */
+    const euclid = () => {
+        const calls: { a: number; b: number; x?: number; y?: number }[] = [{ a: size[0], b: size[1] }];
+        while (calls[calls.length - 1].b) {
+            const { a, b } = calls[calls.length - 1];
+            calls.push({ a: b, b: a % b });
+        }
+        const last = calls.length - 1;
+        const sign = (x: number) => (x < 0 ? `(${x})` : String(x));
+        const draw = (text: string, known: number, now: number, up = false, list = '') => step(text, [{
+            head: ['a', 'b', 'q', 'x', 'y'],
+            rows: calls.map(({ a, b, x, y }, i) => row(`gọi ${i + 1}`, i > known ? Array(5).fill(undefined) : [a, b, b ? Math.floor(a / b) : undefined, x, y], (j) => {
+                if (j > 2) return !up || x === undefined ? undefined : i === now ? 'compare' : i === now + 1 ? 'mark' : undefined;
+                return !up && i === now && j < 2 ? 'compare' : undefined;
+            })),
+        }], list);
+        calls.forEach(({ a, b }, i) => {
+            if (b) draw(`gcd(${a}, ${b}): ${a} = ${Math.floor(a / b)} × ${b} + ${a % b}, nên gọi tiếp gcd(${b}, ${a % b}).`, i, i);
+        });
+        const g = calls[last].a;
+        Object.assign(calls[last], { x: 1, y: 0 });
+        draw(`b = 0 nên g = ${g}. Chọn x = 1, y = 0, vì ${g} × 1 + 0 × 0 = ${g}.`, last, last, true);
+        for (const i of upTo(0, last - 1).reverse()) {
+            const { a, b } = calls[i];
+            const { x: x1, y: y1 } = calls[i + 1];
+            const q = Math.floor(a / b);
+            const [x, y] = [y1!, x1! - q * y1!];
+            Object.assign(calls[i], { x, y });
+            draw(`Trở lại lần gọi ${i + 1}: x = y1 = ${x}, y = x1 - q × y1 = ${x1} - ${q} × ${sign(y1!)} = ${y}. Kiểm tra: ${a} × ${sign(x)} + ${b} × ${sign(y)} = ${g}.`, last, i, true);
+        }
+        draw(`Xong: gcd(${size.join(', ')}) = ${g}, với x = ${calls[0].x} và y = ${calls[0].y}.`, last, 0, true, `g = ${g}, x = ${calls[0].x}, y = ${calls[0].y}`);
+    };
+
+    const winlose = () => {
+        const [n] = size;
+        const moves = [...rows[0]].sort((a, b) => a - b);
+        const wins: boolean[] = [];
+        const draw = (text: string, states: Record<number, ArrayState>) => step(text, [{
+            title: 'Hàng trên là số sỏi. ✓: người sắp đi thắng, ✗: người sắp đi thua.',
+            head: names(0, n),
+            rows: [{ name: '', cells: upTo(0, n).map((i) => ({ text: i < wins.length ? (wins[i] ? '✓' : '✗') : '', state: states[i] ?? 'idle' })) }],
+        }]);
+        for (const x of upTo(0, n)) {
+            const can = moves.filter((m) => m <= x);
+            const good = can.filter((m) => !wins[x - m]);
+            wins.push(good.length > 0);
+            const text = !can.length ? `${x} viên: không còn nước đi, nên người sắp đi thua.`
+                : good.length ? `${x} viên: lấy ${good[0]} viên thì còn ${x - good[0]}, đối thủ rơi vào trạng thái thua. Vậy ${x} viên là thắng.`
+                    : `${x} viên: lấy ${can.join(', ')} viên thì còn ${can.map((m) => x - m).join(', ')}, đối thủ đều thắng. Vậy ${x} viên là thua.`;
+            draw(text, { ...Object.fromEntries(can.map((m) => [x - m, wins[x - m] ? 'mark' : 'done'])), [x]: 'compare' });
+        }
+        draw(`Người sắp đi thua khi số sỏi là ${upTo(0, n).filter((x) => !wins[x]).join(', ')}. Bạn có thấy quy luật không?`, {});
+    };
+
+    /** Take one stone, or half of an even pile. */
+    const grundy = () => {
+        const piles = rows[0];
+        const most = Math.max(...piles);
+        const g: number[] = [];
+        const draw = (text: string, states: Record<number, ArrayState>, piled: number, all = false) => {
+            const bits = (x: number) => [x, x >> 1 & 1, x & 1];
+            const blank = [undefined, undefined, undefined];
+            step(text, [
+                { title: 'Số Grundy của một đống có x viên', head: names(0, most), rows: [row('g', upTo(0, most).map((x) => g[x]), (x) => states[x])] },
+                {
+                    title: 'Số Grundy của từng đống và các bit của nó',
+                    head: ['g', 'bit 2', 'bit 1'],
+                    rows: [
+                        ...piles.map((x, i) => row(`đống ${i + 1}: ${x} viên`, i < piled ? bits(g[x]) : blank, () => (piled && !all ? 'mark' : undefined))),
+                        row('XOR', all ? bits(piles.reduce((a, x) => a ^ g[x], 0)) : blank, () => (all ? 'done' : undefined)),
+                    ],
+                },
+            ]);
+        };
+        for (const x of upTo(0, most)) {
+            const next = x ? [...new Set(x % 2 ? [x - 1] : [x - 1, x / 2])] : [];
+            const reached = next.map((v) => g[v]);
+            g.push(upTo(0, 2).find((v) => !reached.includes(v))!);
+            draw(
+                x ? `x = ${x}: đi được đến ${next.map((v) => `${v} (g = ${g[v]})`).join(' và ')}. mex{${reached.join(', ')}} = ${g[x]}, nên g(${x}) = ${g[x]}.` : 'x = 0: không còn nước đi nào. mex của tập rỗng là 0, nên g(0) = 0.',
+                { ...Object.fromEntries(next.map((v) => [v, 'mark'])), [x]: 'compare' }, 0,
+            );
+        }
+        draw('Ghi số Grundy của từng đống rồi viết ở hệ nhị phân.', Object.fromEntries(piles.map((x) => [x, 'mark'])), piles.length);
+        const xor = piles.reduce((a, x) => a ^ g[x], 0);
+        draw(`${piles.map((x) => g[x]).join(' XOR ')} = ${xor}, ${xor ? 'khác 0: người đi trước là An thắng.' : 'bằng 0: người đi trước là An thua, Bình thắng.'}`, {}, piles.length, true);
+    };
+
+    const xorbasis = () => {
+        const width = Math.max(1, Math.max(...rows[0]).toString(2).length);
+        const kept: (number | undefined)[] = Array(width).fill(undefined);
+        const bits = (x: number | undefined) => [...upTo(0, width - 1).reverse().map((b) => (x === undefined ? undefined : x >> b & 1)), x];
+        const draw = (text: string, x: number | undefined, bit = -1, holder: ArrayState = 'mark') => step(text, [{
+            head: [...upTo(0, width - 1).reverse().map((b) => `bit ${b}`), 'số'],
+            rows: [
+                row('x', bits(x), (i) => (x !== undefined && i === width - 1 - bit ? 'compare' : undefined)),
+                ...upTo(0, width - 1).reverse().map((b) => row(`giữ bit ${b}`, bits(kept[b]), () => (b === bit ? holder : undefined))),
+            ],
+        }], `h = ${kept.filter(Boolean).length}`);
+        rows[0].forEach((value, i) => {
+            let x = value;
+            draw(`Lấy số thứ ${i + 1}: x = ${x}.`, x);
+            while (x) {
+                const b = x.toString(2).length - 1;
+                const holder = kept[b];
+                if (holder === undefined) {
+                    kept[b] = x;
+                    draw(`Bit cao nhất của ${x} là bit ${b}, chưa có số nào giữ: cất ${x} vào đây.`, undefined, b, 'done');
+                    return;
+                }
+                draw(`Bit cao nhất của ${x} là bit ${b}, đã có ${holder} giữ.`, x, b);
+                x ^= holder;
+                draw(`Xor để xóa bit ${b}: ${x ^ holder} xor ${holder} = ${x}.`, x, b);
+            }
+            draw('x = 0: các số trước đã tạo được số này, nên không thêm gì.', 0);
+        });
+        const h = kept.filter(Boolean).length;
+        draw(`Xong: xor basis có ${h} số, tạo ra được 2 mũ ${h}, tức là ${2 ** h} giá trị.`, undefined);
+    };
+
+    const gauss = () => {
+        const [n, m] = size;
+        const a = rows.map((r) => [...r]);
+        /** The column of each pivot row. */
+        const pivots: number[] = [];
+        const draw = (text: string, state: (i: number, j: number) => ArrayState | undefined = () => undefined) => step(text, [{
+            head: [...upTo(1, m).map((j) => `x${j}`), 'vế phải'],
+            rows: a.map((r, i) => row(`hàng ${i + 1}`, r, (j) => state(i, j))),
+        }], `Số hàng trụ: ${pivots.length}`);
+        draw(`Mọi phép tính đều lấy phần dư khi chia cho ${PRIME}. Xét từng cột từ trái sang phải.`);
+        for (const c of upTo(0, m - 1)) {
+            const h = pivots.length;
+            const p = a.findIndex((r, i) => i >= h && r[c] !== 0);
+            if (p < 0) {
+                draw(h === n ? `Không còn hàng nào để làm hàng trụ, nên x${c + 1} là ẩn tự do.` : `Cột x${c + 1}: từ hàng ${h + 1} trở xuống toàn số 0, nên x${c + 1} là ẩn tự do. Giữ nguyên hàng ${h + 1} cho cột sau.`);
+                continue;
+            }
+            draw(`Cột x${c + 1}: hàng ${p + 1} có số ${a[p][c]} khác 0, lấy làm số trụ.`, (i, j) => (i !== p ? undefined : j === c ? 'compare' : 'mark'));
+            if (p !== h) {
+                [a[p], a[h]] = [a[h], a[p]];
+                draw(`Đổi chỗ hàng ${p + 1} với hàng ${h + 1}, để hàng trụ nằm ở hàng ${h + 1}.`, (i) => (i === p || i === h ? 'done' : undefined));
+            }
+            pivots.push(c);
+            const pivot = a[h][c];
+            if (pivot !== 1) {
+                const inverse = upTo(1, PRIME - 1).find((x) => (x * pivot) % PRIME === 1)!;
+                a[h] = a[h].map((x) => (x * inverse) % PRIME);
+                draw(`Nghịch đảo của ${pivot} là ${inverse}, vì ${pivot} × ${inverse} = ${pivot * inverse} dư 1. Nhân cả hàng ${h + 1} với ${inverse}.`, (i, j) => (i !== h ? undefined : j === c ? 'compare' : 'done'));
+            }
+            a.forEach((r, i) => {
+                const times = r[c];
+                if (i === h || !times) return;
+                a[i] = r.map((x, j) => (((x - times * a[h][j]) % PRIME) + PRIME) % PRIME);
+                draw(`Hàng ${i + 1} trừ ${times} lần hàng ${h + 1}: cột x${c + 1} của hàng ${i + 1} thành 0.`, (k, j) => (k === i ? 'done' : k !== h ? undefined : j === c ? 'compare' : 'mark'));
+            });
+        }
+        const wrong = a.findIndex((r, i) => i >= pivots.length && r[m] !== 0);
+        if (wrong >= 0) {
+            draw(`Hàng ${wrong + 1} có vế trái toàn số 0 mà vế phải là ${a[wrong][m]}: hệ vô nghiệm.`, (i) => (i === wrong ? 'compare' : undefined));
+            return;
+        }
+        const found = upTo(0, m - 1).map((c) => `x${c + 1} = ${pivots.includes(c) ? a[pivots.indexOf(c)][m] : 0}`).join(', ');
+        draw(pivots.length === m ? `Mỗi cột có một số trụ, nên có đúng một nghiệm: ${found}.` : `Có ẩn tự do nên có nhiều nghiệm. Cho các ẩn tự do bằng 0 thì được ${found}.`, (i, j) => (i < pivots.length && j === m ? 'done' : undefined));
+    };
+
+    ({ coins, mango, streak, paths, knapsack, assign, floyd, sos, split, brackets, euclid, winlose, grundy, xorbasis, gauss })[algo]();
     return steps;
 }

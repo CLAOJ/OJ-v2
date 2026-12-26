@@ -1,6 +1,6 @@
 import type { ArrayCell, ArrayState } from './arraySteps';
 
-export const CODE_ALGOS = ['sum', 'stars', 'best', 'typo', 'deref', 'bonus', 'swapval', 'swapptr', 'walk', 'alloc'] as const;
+export const CODE_ALGOS = ['sum', 'stars', 'best', 'typo', 'deref', 'bonus', 'swapval', 'swapptr', 'walk', 'alloc', 'prime', 'power'] as const;
 export type CodeAlgo = (typeof CODE_ALGOS)[number];
 export type CodeLang = 'cpp' | 'python';
 
@@ -14,7 +14,7 @@ export interface CodeBox {
     /** Its value is an address. */
     pointer?: boolean;
     /** The function it belongs to, when a program calls one. */
-    frame?: 'hoanDoi' | 'main';
+    frame?: string;
     state: ArrayState;
 }
 
@@ -47,6 +47,8 @@ const INPUT: Partial<Record<CodeAlgo, [number, number][]>> = {
     swapval: [[-999, 999], [-999, 999]],
     swapptr: [[-999, 999], [-999, 999]],
     alloc: [[1, 5]],
+    prime: [[0, 120]],
+    power: [[1, 9999], [0, 255]],
 };
 /** The same for programs that read a list: how short and long it can be, and its numbers. */
 const LIST: Partial<Record<CodeAlgo, { count: [number, number]; range: [number, number] }>> = {
@@ -181,6 +183,65 @@ cout << p[n - 1] << "\\n";
 delete[] p;
 p = nullptr;`;
     }
+    if (algo === 'prime') {
+        return lang === 'cpp' ? `bool laNguyenTo(int x) {
+    if (x < 2) {
+        return false;
+    }
+    for (int i = 2; i * i <= x; i++) {
+        if (x % i == 0) {
+            return false;
+        }
+    }
+    return true;
+}
+
+int main() {
+    int so;
+    cin >> so;
+    if (laNguyenTo(so)) {
+        cout << "giữ lại\\n";
+    } else {
+        cout << "bỏ ra\\n";
+    }
+}` : `def la_nguyen_to(x):
+    if x < 2:
+        return False
+    i = 2
+    while i * i <= x:
+        if x % i == 0:
+            return False
+        i += 1
+    return True
+
+so = int(input())
+if la_nguyen_to(so):
+    print("giữ lại")
+else:
+    print("bỏ ra")`;
+    }
+    if (algo === 'power') {
+        return lang === 'cpp' ? `const long long M = 1000;
+long long a, b;
+cin >> a >> b;
+long long kq = 1;
+a %= M;
+while (b > 0) {
+    if (b % 2 == 1) kq = kq * a % M;
+    a = a * a % M;
+    b /= 2;
+}
+cout << kq << "\\n";` : `M = 1000
+a, b = map(int, input().split())
+kq = 1
+a %= M
+while b > 0:
+    if b % 2 == 1:
+        kq = kq * a % M
+    a = a * a % M
+    b //= 2
+print(kq)`;
+    }
     if (algo === 'deref') {
         return `int x = ${a};
 int* p = &x;
@@ -220,6 +281,8 @@ interface Change {
     /** The cells this step wrote and read. */
     wrote?: number[];
     seen?: number[];
+    /** Which of the lines with this part runs, from 0, when the program repeats it. */
+    nth?: number;
 }
 
 /** Runs a program and keeps the variables and the screen after every line. */
@@ -259,13 +322,13 @@ class Run {
         };
     }
 
-    /** `part` names the line, so it stands in one line only. */
+    /** `part` names the line, so it stands in one line only, or `nth` says which. */
     at(part: string, text: string, change: Change = {}) {
-        const { set = {}, print = '', cells } = change;
+        const { set = {}, print = '', cells, nth = 0 } = change;
         for (const box of this.boxes) if (box.name in set) box.value = set[box.name] === null ? null : String(set[box.name]);
         if (cells && this.array) this.array.cells = cells;
         this.out += print;
-        this.push(text, this.lines.findIndex((l) => l.includes(part)), part, change);
+        this.push(text, this.lines.flatMap((l, i) => (l.includes(part) ? i : []))[nth], part, change);
     }
 }
 
@@ -294,9 +357,9 @@ const fresh = (...names: string[]) => names.map((name) => ({ name, value: null }
 /** The two swaps: `x` and `y` get copies of the values, or the addresses. */
 function swap(source: string, [a, b]: number[], byAddress: boolean): Run {
     const run = new Run(source, [
-        ...fresh('x', 'y').map((box) => ({ ...box, frame: 'hoanDoi' as const, pointer: byAddress })),
+        ...fresh('x', 'y').map((box) => ({ ...box, frame: 'hoanDoi', pointer: byAddress })),
         { name: 'tam', value: null, frame: 'hoanDoi' },
-        ...fresh('a', 'b').map((box, i) => ({ ...box, frame: 'main' as const, address: byAddress ? 1000 + 4 * i : undefined })),
+        ...fresh('a', 'b').map((box, i) => ({ ...box, frame: 'main', address: byAddress ? 1000 + 4 * i : undefined })),
     ]);
     const call = byAddress ? 'hoanDoi(&a, &b);' : 'hoanDoi(a, b);';
     run.at(`int a = ${a}, b = ${b};`, `Chương trình bắt đầu từ main: tạo a = ${a} và b = ${b}.`, { set: { a, b } });
@@ -430,6 +493,75 @@ const PROGRAMS: Record<CodeAlgo, (lang: CodeLang, input: number[], source: strin
         run.at('cout << p[n - 1] << "\\n";', `In phần tử cuối: p[${n - 1}] = ${n * 10 - 10}. Hết vòng lặp nên không còn i.`, { set: { i: null }, read: ['p', 'n'], seen: [n - 1], print: `${n * 10 - 10}\n` });
         run.at('delete[] p;', `Trả lại ${n} ô. p vẫn ghi 5000, nhưng không được dùng nữa.`, { read: ['p'], cells: Array(n).fill(null) });
         run.at('p = nullptr;', 'Gán nullptr cho p, để không dùng nhầm vùng nhớ đã trả.', { set: { p: 'nullptr' } });
+        return run;
+    },
+    prime: (lang, [so], source) => {
+        const cpp = lang === 'cpp';
+        const run = new Run(source, [
+            ...fresh('x', 'i').map((box) => ({ ...box, frame: cpp ? 'laNguyenTo' : 'la_nguyen_to' })),
+            { name: 'so', value: null, frame: cpp ? 'main' : 'ngoài hàm' },
+        ]);
+        const no = cpp ? 'return false;' : 'return False';
+        const call = cpp ? 'laNguyenTo(so)' : 'if la_nguyen_to(so):';
+        if (cpp) run.at('int so;', 'Chương trình bắt đầu từ main: tạo biến so.', { set: { so: '?' } });
+        run.at(cpp ? 'cin >> so;' : 'so = int(input())', `Đọc ${so} từ dữ liệu vào, cất vào so.`, { set: { so } });
+        run.at(call, `Gọi hàm: tạo x, chép ${so} từ so vào.`, { set: { x: so }, read: ['so'] });
+        /** Tries the numbers one by one, as the function does. */
+        const check = () => {
+            run.at(cpp ? 'if (x < 2)' : 'if x < 2:', `${so} < 2 là ${so < 2 ? 'đúng.' : 'sai, nên đi tiếp xuống dưới.'}`, { read: ['x'] });
+            if (so < 2) {
+                run.at(no, `Hàm dừng ngay và trả về ${cpp ? 'false' : 'False'}: ${so} không phải số nguyên tố.`);
+                return false;
+            }
+            run.at(cpp ? 'int i = 2' : 'i = 2', 'Thử từ 2: tạo i = 2.', { set: { i: 2 } });
+            for (let i = 2; ; i++) {
+                const more = i * i <= so;
+                run.at('i * i <= x', `${i} × ${i} = ${i * i} ${more ? `không quá ${so}, nên thử i = ${i}.` : `đã vượt ${so}, nên thoát vòng lặp.`}`, { read: ['i', 'x'] });
+                if (!more) break;
+                const left = so % i;
+                run.at(cpp ? 'if (x % i == 0)' : 'if x % i == 0:', `${so} chia ${i} dư ${left}${left ? `: ${i} không phải ước.` : `: ${i} là một ước.`}`, { read: ['x', 'i'] });
+                if (!left) {
+                    run.at(no, `Hàm dừng ngay và trả về ${cpp ? 'false' : 'False'}, không thử tiếp nữa.`, { nth: 1 });
+                    return false;
+                }
+                run.at(cpp ? 'i++' : 'i += 1', `Thử số tiếp theo: i = ${i + 1}.`, { set: { i: i + 1 } });
+            }
+            run.at(cpp ? 'return true;' : 'return True', `Không tìm thấy ước nào: hàm trả về ${cpp ? 'true' : 'True'}.`, { set: cpp ? { i: null } : {} });
+            return true;
+        };
+        const prime = check();
+        run.at(call, `Trở lại chỗ gọi hàm, nhận được ${cpp ? prime : prime ? 'True' : 'False'}. Các biến của hàm mất đi.`, { set: { x: null, i: null } });
+        const said = prime ? 'giữ lại' : 'bỏ ra';
+        run.at(cpp ? `cout << "${said}\\n";` : `print("${said}")`, `${so} ${prime ? 'là' : 'không phải'} số nguyên tố: in ra ${said}.`, { print: `${said}\n` });
+        return run;
+    },
+    power: (lang, input, source) => {
+        const cpp = lang === 'cpp';
+        const end = cpp ? ';' : '';
+        const run = new Run(source, fresh('a', 'b', 'kq'));
+        let [a, b] = input;
+        let kq = 1;
+        const cut = (x: number) => (x < 1000 ? `${x}.` : `${x}, chia 1000 dư ${x % 1000}.`);
+        if (cpp) run.at('long long a, b;', 'Tạo hai biến a và b. Dấu ? nghĩa là chưa có giá trị xác định.', { set: { a: '?', b: '?' } });
+        run.at(cpp ? 'cin >> a >> b;' : 'a, b = map(int, input().split())', `Đọc a = ${a} và b = ${b} từ dữ liệu vào.`, { set: { a, b } });
+        run.at(cpp ? 'long long kq = 1;' : 'kq = 1', 'Tạo kq = 1. Kết quả luôn bằng kq × aᵇ, chia lấy dư.', { set: { kq } });
+        a %= 1000;
+        run.at(`a %= M${end}`, input[0] < 1000 ? `a đã nhỏ hơn 1000 nên vẫn là ${a}.` : `${input[0]} chia 1000 dư ${a}, cất lại vào a.`, { set: { a } });
+        while (b > 0) {
+            run.at('b > 0', `${b} > 0 là đúng, nên vào vòng lặp.`, { read: ['b'] });
+            const odd = b % 2 === 1;
+            run.at('b % 2 == 1', `${b} là số ${odd ? 'lẻ: tách ra một số a, nhân vào kq.' : 'chẵn: không cần nhân vào kq.'}`, { read: ['b'] });
+            if (odd) {
+                run.at(`kq = kq * a % M${end}`, `${kq} × ${a} = ${cut(kq * a)}`, { set: { kq: (kq * a) % 1000 }, read: ['a'] });
+                kq = (kq * a) % 1000;
+            }
+            run.at(`a = a * a % M${end}`, `Bình phương a: ${a} × ${a} = ${cut(a * a)}`, { set: { a: (a * a) % 1000 } });
+            a = (a * a) % 1000;
+            run.at(cpp ? 'b /= 2;' : 'b //= 2', `Chia đôi số mũ, bỏ phần lẻ: b = ${b >> 1}.`, { set: { b: b >> 1 } });
+            b >>= 1;
+        }
+        run.at('b > 0', '0 > 0 là sai, nên thoát vòng lặp.', { read: ['b'] });
+        run.at(cpp ? 'cout << kq << "\\n";' : 'print(kq)', `In kq ra màn hình: ${kq}.`, { read: ['kq'], print: `${kq}\n` });
         return run;
     },
     deref: (_, [x, y], source) => {

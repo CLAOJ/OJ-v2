@@ -41,6 +41,8 @@ const LEGEND: Record<TreeAlgo, TreeState[]> = {
     reroot: ['compare', 'done', 'mark'],
     inout: ['compare', 'mark', 'done'],
     lazy: ['compare', 'mark', 'done', 'skip'],
+    choose: ['compare', 'mark', 'done', 'skip'],
+    crowd: ['compare', 'mark', 'done'],
 };
 
 function Edge({ edge: { from, to, text, state } }: { edge: TreeEdge }) {
@@ -89,6 +91,7 @@ export default function TreeVisual({ algo, text: initialText, input: initial }: 
             label={t(`visual.${algo}`)}
             player={player}
             text={step.text}
+            steps={steps}
             list={step.list}
             legend={LEGEND[algo].map((state) => ({ color: SWATCH[state], text: t(`visual.legend.${algo}.${state}`) }))}
             form={(

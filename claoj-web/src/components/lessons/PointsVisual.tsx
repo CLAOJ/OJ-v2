@@ -161,6 +161,7 @@ export function HullVisual({ points: initial }: { points: Point[] }) {
             label={t('visual.hull')}
             player={player}
             text={step.text}
+            steps={steps}
             list={step.list}
             legend={(['compare', 'mark', 'done'] as const).map((state) => ({ color: SWATCH[state], text: t(`visual.legend.hull.${state}`) }))}
             form={(

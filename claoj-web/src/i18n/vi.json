@@ -3973,6 +3973,15 @@
     "unenroll": "Rời khóa học",
     "enrollError": "Chưa thực hiện được. Bạn thử lại nhé.",
     "visual": {
+      "prime": "Kiểm tra số nguyên tố bằng hàm, chạy từng dòng",
+      "power": "Lũy thừa nhanh, chạy từng dòng",
+      "euclid": "Euclid mở rộng từng bước",
+      "choose": "Quay lui từng bước",
+      "crowd": "Sweep line từng bước",
+      "winlose": "Trạng thái thắng và thua từng bước",
+      "grundy": "Số Grundy từng bước",
+      "xorbasis": "Xor basis từng bước",
+      "gauss": "Khử Gauss theo phần dư khi chia cho 7, từng bước",
       "best": "Tìm số lớn nhất và vị trí, chạy từng dòng",
       "typo": "Thêm và bớt ở cuối mảng, chạy từng dòng",
       "swapval": "Hoán đổi bằng truyền giá trị, chạy từng dòng",
@@ -4068,6 +4077,15 @@
       "yourData": "Thử với dữ liệu của bạn",
       "wrongData": "Dữ liệu chưa đúng.",
       "format": {
+        "prime": "Một số từ 0 đến 120.",
+        "power": "Hai số a và b: a từ 1 đến 9999, b từ 0 đến 255.",
+        "euclid": "Hai số a và b: a từ 1 đến 99, b từ 0 đến 99.",
+        "choose": "Số bạn n, từ 1 đến 3.",
+        "crowd": "Dòng đầu là n (từ 1 đến 5). Mỗi dòng sau là hai số a b của một khách, từ 0 đến 98, a không quá b.",
+        "winlose": "Dòng đầu là n và k (n từ 1 đến 10, k từ 1 đến 3). Dòng thứ hai là k số viên được lấy trong một lượt, khác nhau, từ 1 đến 10.",
+        "grundy": "Dòng đầu là số đống n (từ 1 đến 4). Dòng thứ hai là n số viên, từ 1 đến 10.",
+        "xorbasis": "Dòng đầu là n (từ 1 đến 6). Dòng thứ hai là n số từ 0 đến 63.",
+        "gauss": "Dòng đầu là số phương trình n và số ẩn m, từ 1 đến 3. Mỗi dòng sau là m hệ số rồi đến vế phải, từ 0 đến 6.",
         "best": "Từ 2 đến 7 số, mỗi số từ -99 đến 999.",
         "typo": "Các số Tèo gõ: từ 1 đến 7 số, mỗi số từ 0 đến 999. Số 0 xóa số cuối.",
         "swapval": "Hai số a và b, từ -999 đến 999.",
@@ -4127,6 +4145,41 @@
         "events": "Dòng đầu là n và q (n từ 2 đến 8, q từ 1 đến 14). Mỗi dòng sau là 1 u v (kết bạn) hoặc 2 u (hỏi)."
       },
       "legend": {
+        "euclid": {
+          "compare": "Đang tính",
+          "mark": "x1 và y1 của lần gọi dưới"
+        },
+        "choose": {
+          "compare": "Lời gọi đang chạy",
+          "mark": "Các lời gọi đang chờ",
+          "done": "Đã in ra",
+          "skip": "Bị bỏ qua"
+        },
+        "crowd": {
+          "compare": "Sự kiện đang xét",
+          "mark": "Đang ở quán",
+          "done": "Đã về"
+        },
+        "winlose": {
+          "compare": "Đang xét",
+          "mark": "Đi đến đây thì đối thủ thắng",
+          "done": "Đi đến đây thì đối thủ thua"
+        },
+        "grundy": {
+          "compare": "Đang tính",
+          "mark": "Được dùng để tính",
+          "done": "Kết quả XOR"
+        },
+        "xorbasis": {
+          "compare": "Bit cao nhất của x",
+          "mark": "Số đang giữ bit đó",
+          "done": "Vừa được cất vào"
+        },
+        "gauss": {
+          "compare": "Số trụ",
+          "mark": "Hàng trụ",
+          "done": "Vừa thay đổi, hoặc kết quả"
+        },
         "code": {
           "compare": "Phần đang chạy",
           "mark": "Vừa được ghi",

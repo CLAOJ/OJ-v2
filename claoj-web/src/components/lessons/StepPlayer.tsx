@@ -47,6 +47,8 @@ interface StepPlayerProps {
     /** What happens in this step, in the lesson's language. */
     text: string;
     list?: string;
+    /** All the steps, to keep room for the longest text. */
+    steps?: { text: string; list?: string }[];
     /** A swatch class and what it stands for. */
     legend: { color: string; text: string }[];
     /** The drawing of this step. */
@@ -84,15 +86,26 @@ function Controls({ player: { at, last, playing, go, toggle } }: { player: Retur
     );
 }
 
+const longest = (texts: string[]) => texts.reduce((a, b) => (b.length > a.length ? b : a), '');
+
+/** A line that keeps the room of the longest one, so that the buttons under it stay in place. */
+function Line({ text, longest: room, className }: { text?: string; longest: string; className?: string }) {
+    return (
+        <p data-room={room} className={cn('grid before:invisible before:content-[attr(data-room)] before:[grid-area:1/1]', className)}>
+            <span className="[grid-area:1/1]">{text}</span>
+        </p>
+    );
+}
+
 /** The card around every step-by-step drawing in a lesson. */
-export function StepPlayer({ label, player, text, list, legend, children, form }: StepPlayerProps) {
+export function StepPlayer({ label, player, text, list, steps = [], legend, children, form }: StepPlayerProps) {
     return (
         <div role="group" aria-label={label} className="space-y-3 rounded-lg border bg-card p-3 text-card-foreground sm:p-4">
             {children}
 
             <div lang="vi" aria-live={player?.playing ? 'off' : 'polite'} className="min-h-12 space-y-1 text-center">
-                <p>{text}</p>
-                {list && <p className="text-sm tabular-nums text-muted-foreground">{list}</p>}
+                <Line text={text} longest={longest(steps.map((s) => s.text))} />
+                {(list || steps.some((s) => s.list)) && <Line text={list} longest={longest(steps.map((s) => s.list ?? ''))} className="text-sm tabular-nums text-muted-foreground" />}
             </div>
 
             {player && <Controls player={player} />}

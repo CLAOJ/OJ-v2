@@ -39,6 +39,7 @@ export default function NetVisual({ algo, text: initialText, input: initial }: {
             label={t(`visual.${algo}`)}
             player={player}
             text={step.text}
+            steps={steps}
             list={step.list}
             legend={LEGEND[algo].map((state) => ({ color: SWATCH[state], text: t(`visual.legend.${algo}.${state}`) }))}
             form={(

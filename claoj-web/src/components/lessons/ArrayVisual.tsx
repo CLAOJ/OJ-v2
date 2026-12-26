@@ -77,6 +77,7 @@ export default function ArrayVisual({ algo, text: initialText, input: initial }:
             label={t(`visual.${algo}`)}
             player={player}
             text={step.text}
+            steps={steps}
             list={step.list}
             legend={LEGEND[algo].map((state) => ({ color: COLORS[state], text: t(`visual.legend.${algo}.${state}`) }))}
             form={(

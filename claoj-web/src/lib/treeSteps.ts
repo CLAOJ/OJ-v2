@@ -1,6 +1,6 @@
 import { readNumbers } from './readNumbers';
 
-export const TREE_ALGOS = ['heap', 'fenwick', 'segment', 'lca', 'trie', 'treap', 'party', 'reroot', 'inout', 'lazy'] as const;
+export const TREE_ALGOS = ['heap', 'fenwick', 'segment', 'lca', 'trie', 'treap', 'party', 'reroot', 'inout', 'lazy', 'choose', 'crowd'] as const;
 export type TreeAlgo = (typeof TREE_ALGOS)[number];
 
 export interface TreeInput {
@@ -42,6 +42,13 @@ export function parseTree(algo: TreeAlgo, text: string): TreeInput | null {
     }
     const numbers = readNumbers(text);
     if (!numbers?.length) return null;
+    if (algo === 'choose') return numbers.length === 1 && numbers[0] >= 1 && numbers[0] <= 3 ? { ...input, n: numbers[0] } : null;
+    if (algo === 'crowd') {
+        const [count, ...times] = numbers;
+        const rows = upTo(0, count - 1).map((i) => times.slice(2 * i, 2 * i + 2));
+        const fits = count >= 1 && count <= 5 && times.length === 2 * count && rows.every(([a, b]) => a >= 0 && a <= b && b <= 98);
+        return fits ? { ...input, n: count, rows } : null;
+    }
     if (algo === 'heap') {
         let size = 0;
         for (const x of numbers) {
@@ -724,7 +731,88 @@ export function treeSteps(algo: TreeAlgo, { n, values, rows, edges: links, words
         }
     };
 
-    ({ heap, fenwick, segment, lca, trie, treap, party, reroot, inout, lazy })[algo]();
+    /** The calls of `thu()`; a place where A would stand next to A is crossed off. */
+    const choose = () => {
+        const at: Record<string, [number, number]> = {};
+        let columns = 0;
+        const place = (s: string): number => {
+            const kids = s.length === n || s.endsWith('AA') ? [] : ['A', 'B'].map((c) => place(s + c));
+            const x = kids.length ? (kids[0] + kids[1]) / 2 : 26 + 50 * columns++;
+            at[s] = [x, TOP + LEVEL * s.length];
+            return x;
+        };
+        place('');
+        width = 50 * columns + 2;
+        const shown: string[] = [];
+        const done: string[] = [];
+        const draw = (text: string, s: string, bad = '') => {
+            const here = bad || s;
+            if (!shown.includes(here)) shown.push(here);
+            const state = (v: string): TreeState => (v.endsWith('AA') ? 'skip' : v === s ? 'compare' : s.startsWith(v) ? 'mark' : done.includes(v) ? 'done' : 'idle');
+            step(text, {
+                nodes: shown.map((v) => ({ x: at[v][0], y: at[v][1], w: 44, text: v || 'rỗng', state: state(v) })),
+                edges: shown.filter(Boolean).map((v) => ({ from: at[v.slice(0, -1)], to: at[v], state: v.endsWith('AA') ? 'skip' : s.startsWith(v) ? 'mark' : 'idle' })),
+            }, `Đã in: ${done.join(', ') || 'chưa có gì'}`);
+        };
+        const go = (s: string) => {
+            if (s.length === n) {
+                done.push(s);
+                draw(`s = ${s} đã đủ ${n} chữ: in ra, rồi quay về lời gọi trước.`, s);
+                return;
+            }
+            const now = s ? `s = ${s}` : 's đang rỗng';
+            for (const c of ['A', 'B']) {
+                if (c === 'A' && s.endsWith('A')) {
+                    draw(`${now}, thử A: hai bạn nam đứng cạnh nhau, nên bỏ qua. Thử tiếp B.`, s, s + c);
+                    continue;
+                }
+                draw(`${now}, chọn ${c}: s thành ${s + c}. Gọi thu() cho vị trí tiếp theo.`, s + c);
+                go(s + c);
+                draw(`Bỏ chọn ${c}: s ${s ? `trở lại ${s}` : 'lại rỗng'}. ${c === 'A' ? 'Thử tiếp B.' : 'Đã thử cả A và B.'}`, s);
+            }
+        };
+        draw('Gọi thu() khi s còn rỗng. Ở mỗi vị trí, thử A trước rồi đến B.', '');
+        go('');
+        draw(`Xong: có ${done.length} cách xếp, đúng thứ tự từ điển.`, '');
+    };
+
+    /** The guests as bars over the minutes, and the events in the order they are swept. */
+    const crowd = () => {
+        const events = rows.flatMap(([a, b], i) => [[a, 1, i], [b + 1, -1, i]]).sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+        const minutes = [...new Set(events.map(([time]) => time))];
+        const x = (time: number) => 20 + (minutes.indexOf(time) * (WIDTH - 40)) / (minutes.length - 1);
+        const barY = (i: number) => 42 + 40 * i;
+        const rowY = barY(n) + 14;
+        let [now, most] = [0, 0];
+        const draw = (text: string, count: number, current = -1) => {
+            const seen = events.slice(0, count);
+            const state = (i: number): TreeState => (seen.some((e) => e[2] === i && e[1] < 0) ? 'done' : seen.some((e) => e[2] === i) ? 'mark' : 'idle');
+            const line = current < 0 ? [] : [x(events[current][0])];
+            step(text, {
+                nodes: [
+                    ...rows.map(([a, b], i) => ({ x: (x(a) + x(b + 1)) / 2, y: barY(i), w: x(b + 1) - x(a), text: String(i + 1), state: state(i) })),
+                    ...events.map(([time, d], i) => ({ x: WIDTH / 2 + (i - n + 0.5) * 35, y: rowY, w: 33, text: d > 0 ? '+1' : '-1', sub: String(time), state: (i === current ? 'compare' : 'idle') as TreeState })),
+                ],
+                edges: line.map((at) => ({ from: [at, 20], to: [at, barY(n) - 18], state: 'compare' })),
+                labels: minutes.map((time) => ({ x: x(time), y: 10, text: String(time) })),
+            }, `dangCo = ${now} · kq = ${most}`);
+        };
+        draw('Mỗi thanh là một khách, kéo từ phút a đến phút b + 1. Hàng dưới là các sự kiện đã sắp xếp.', 0);
+        events.forEach(([time, d, i], k) => {
+            now += d;
+            const more = now > most;
+            most = Math.max(most, now);
+            draw(
+                d > 0
+                    ? `Phút ${time}: khách ${i + 1} đến, dangCo = ${now}. ${more ? `Đông hơn mọi lúc trước, nên kq = ${most}.` : `Không hơn kq = ${most}.`}`
+                    : `Phút ${time}: khách ${i + 1} không còn ở quán, dangCo = ${now}.`,
+                k + 1, k,
+            );
+        });
+        draw(`Xong: lúc đông nhất có ${most} khách.`, events.length);
+    };
+
+    ({ heap, fenwick, segment, lca, trie, treap, party, reroot, inout, lazy, choose, crowd })[algo]();
     // One size for all steps, so that the page does not jump.
     const height = Math.max(...steps.flatMap((s) => [...s.nodes.map((v) => v.y + 26), ...(s.labels ?? []).map((l) => l.y + 10)]), 54);
     return steps.map((s) => ({ ...s, width, height }));

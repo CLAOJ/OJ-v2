@@ -119,6 +119,7 @@ export default function GraphVisual({ algo, input: initial }: { algo: GraphAlgo;
             label={t(`visual.${algo}`)}
             player={player}
             text={step.text}
+            steps={steps}
             list={step.list}
             legend={LEGEND[algo].map((state) => ({ color: SWATCH[state], text: t(`visual.legend.${algo}.${state}`) }))}
             form={(

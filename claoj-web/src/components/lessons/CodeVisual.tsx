@@ -21,7 +21,9 @@ const BOX: Record<CodeBox['state'], string> = {
 /** The variables: in one row, or in two columns with arrows from the pointers on the left. */
 function Memory({ boxes, row }: { boxes: CodeBox[]; row: boolean }) {
     const arrow = useId();
-    const left = row ? [] : boxes.filter((b) => (b.frame ? b.frame === 'hoanDoi' : b.pointer));
+    // The boxes of the function come first, those of its caller last.
+    const caller = boxes[boxes.length - 1].frame;
+    const left = row ? [] : boxes.filter((b) => (b.frame ? b.frame !== caller : b.pointer));
     const right = boxes.filter((b) => !left.includes(b));
     const frames = left.some((b) => b.frame);
     const gap = (column: CodeBox[]) => (column.some((b) => b.address) ? 84 : 62);
@@ -40,7 +42,7 @@ function Memory({ boxes, row }: { boxes: CodeBox[]; row: boolean }) {
             style={{ maxWidth: width * 1.15 }}
             className="mx-auto block w-full select-none font-semibold tabular-nums [&_text]:[dominant-baseline:central] [&_text]:[text-anchor:middle]"
         >
-            {frames && [[1, 'hoanDoi'], [191, 'main']].map(([x, name]) => (
+            {frames && [[1, left[0].frame], [191, caller]].map(([x, name]) => (
                 <g key={name}>
                     <rect x={x} y={1} width={88} height={height - 2} rx={8} className="fill-muted/50 stroke-border" />
                     <text x={Number(x) + 44} y={13} className="fill-muted-foreground text-[13px] font-normal">{name}</text>
@@ -113,6 +115,7 @@ export default function CodeVisual({ algo, text: initialText, input: initial }: 
             label={t(`visual.${algo}`)}
             player={player}
             text={text}
+            steps={steps}
             legend={(['compare', 'mark', 'done', 'skip'] as const).map((state) => ({ color: COLORS[state], text: t(`visual.legend.code.${state}`) }))}
             form={(
                 <OwnDataForm

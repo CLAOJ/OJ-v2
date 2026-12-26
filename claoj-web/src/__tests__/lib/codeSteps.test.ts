@@ -64,13 +64,36 @@ it('leaves a and b alone when it swaps copies', () => {
     expect(values(last('swapptr', 'cpp', [3, 7]))).toEqual({ x: null, y: null, tam: null, a: '7', b: '3' });
 });
 
+it('prime and power agree with the slow way', () => {
+    for (const lang of ['cpp', 'python'] as const) {
+        for (let x = 0; x <= 120; x++) {
+            const prime = Array.from({ length: x }, (_, i) => i + 1).filter((d) => x % d === 0).length === 2;
+            expect(last('prime', lang, [x]).out).toBe(prime ? 'giữ lại\n' : 'bỏ ra\n');
+        }
+        for (const [a, b] of [[3, 13], [9999, 255], [2, 10], [5, 0], [1000, 1], [7, 128]]) {
+            let slow = 1;
+            for (let i = 0; i < b; i++) slow = (slow * a) % 1000;
+            expect(last('power', lang, [a, b]).out).toBe(`${slow}\n`);
+        }
+    }
+});
+
+it('keeps kq times a to the power b while it halves b', () => {
+    const power = (a: number, b: number): number => (b ? (a * power(a, b - 1)) % 1000 : 1);
+    for (const step of codeSteps('power', 'cpp', [3, 13]).steps.filter((s) => s.part === 'b > 0')) {
+        const { a, b, kq } = values(step);
+        expect((Number(kq) * power(Number(a), Number(b))) % 1000).toBe(power(3, 13));
+    }
+});
+
 it('names a part that stands in one line of the program', () => {
     for (const algo of CODE_ALGOS) {
         for (const lang of CPP_ONLY.includes(algo) ? ['cpp' as const] : ['cpp' as const, 'python' as const]) {
             const { source, steps } = codeSteps(algo, lang, [2, 3, 0]);
             const lines = source.split('\n');
             expect(steps[0]).toMatchObject({ line: -1, out: '' });
-            for (const { line, part } of steps.slice(1)) expect(lines.flatMap((l, i) => (l.includes(part) ? i : []))).toEqual([line]);
+            // A function may end with the same line in two places.
+            for (const { line, part } of steps.slice(1)) expect(lines.flatMap((l, i) => (l.includes(part) && !(part.startsWith('return') && i !== line) ? i : []))).toEqual([line]);
         }
     }
 });

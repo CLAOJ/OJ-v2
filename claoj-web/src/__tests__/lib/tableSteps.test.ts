@@ -105,6 +105,55 @@ describe('tableSteps against the slow way', () => {
         expect(row(steps, `Bit ${k - 1}`)).toEqual(list(2 ** k, fit));
     }));
 
+    it('euclid', () => times(400, () => {
+        const [a, b] = [between(1, 99), between(0, 99)];
+        const steps = run('euclid', `${a} ${b}`);
+        const [, g, x, y] = /g = (\d+), x = (-?\d+), y = (-?\d+)/.exec(steps.at(-1)!.list)!.map(Number);
+        expect(g).toBe(Math.max(...list(99, (i) => i + 1).filter((d) => a % d === 0 && b % d === 0)));
+        expect(a * x + b * y).toBe(g);
+        for (const r of steps.at(-1)!.tables[0].rows) {
+            const [u, v, , p, q] = r.cells.map((c) => Number(c!.text));
+            expect(u * p + v * q).toBe(g);
+        }
+    }));
+
+    it('winlose', () => times(400, () => {
+        const n = between(1, 10);
+        const moves = list(10, (i) => i + 1).sort(() => random(3) - 1).slice(0, between(1, 3));
+        const wins = (x: number): boolean => moves.some((m) => m <= x && !wins(x - m));
+        expect(run('winlose', lines([n, moves.length], moves)).at(-1)!.tables[0].rows[0].cells.map((c) => c!.text === '✓')).toEqual(list(n + 1, wins));
+    }));
+
+    it('grundy', () => times(200, () => {
+        // Plays the piles out, instead of using Grundy numbers.
+        const seen = new Map<string, boolean>();
+        const wins = (piles: number[]): boolean => {
+            const key = [...piles].sort().join();
+            if (!seen.has(key)) seen.set(key, piles.some((x, i) => x > 0 && [x - 1, ...(x % 2 ? [] : [x / 2])].some((y) => !wins(piles.map((v, j) => (i === j ? y : v))))));
+            return seen.get(key)!;
+        };
+        const piles = list(between(1, 4), () => between(1, 10));
+        expect(run('grundy', lines([piles.length], piles)).at(-1)!.text.includes('An thắng')).toBe(wins(piles));
+    }));
+
+    it('xorbasis', () => times(400, () => {
+        const a = list(between(1, 6), () => random(2 ** between(1, 6)));
+        const sums = (all: number[]) => new Set(list(2 ** all.length, (s) => all.reduce((x, v, i) => (s >> i & 1 ? x ^ v : x), 0)));
+        const last = run('xorbasis', lines([a.length], a)).at(-1)!;
+        const kept = last.tables[0].rows.slice(1).map((r) => r.cells.at(-1)!.text).filter(Boolean).map(Number);
+        expect(sums(kept)).toEqual(sums(a));
+        expect(last.text).toContain(`tức là ${sums(a).size} giá trị`);
+    }));
+
+    it('gauss', () => times(400, () => {
+        const [n, m] = [between(1, 3), between(1, 3)];
+        const a = list(n, () => list(m + 1, () => (random(3) ? random(7) : 0)));
+        const good = list(7 ** m, (s) => list(m, (j) => Math.floor(s / 7 ** j) % 7)).filter((x) => a.every((r) => (r.slice(0, m).reduce((sum, v, j) => sum + v * x[j], 0) - r[m]) % 7 === 0));
+        const { text } = run('gauss', lines([n, m], ...a)).at(-1)!;
+        expect(text).toContain(good.length === 0 ? 'vô nghiệm' : good.length === 1 ? 'đúng một nghiệm' : 'nhiều nghiệm');
+        if (good.length) expect(good).toContainEqual([...text.matchAll(/x\d = (\d)/g)].map((x) => Number(x[1])));
+    }));
+
     it('split', () => times(300, () => {
         const n = between(1, 8);
         const k = between(1, Math.min(4, n));
@@ -156,6 +205,7 @@ it.each<[TableAlgo, string]>([
     ['assign', '1\n1'], ['assign', '2\n1 2 3'], ['assign', '5\n1'], ['assign', '2\n1 2 3 0'],
     ['floyd', '3 1 1\n1 1 5\n1 2'], ['floyd', '3 1 1\n1 4 5\n1 2'], ['floyd', '3 1 1\n1 2 5'], ['floyd', '6 1 1\n1 2 5\n1 2'], ['floyd', '3 1 1\n1 2 25\n1 2'],
     ['sos', '4 1 1\n1\n1'], ['sos', '2 1 1\n4\n1'], ['sos', '2 1 1\n1\n4'], ['sos', '2 1 1\n1'],
+    ['euclid', '0 5'], ['euclid', '5'], ['euclid', '100 5'], ['winlose', '5 2\n1 1'], ['winlose', '11 1\n1'], ['winlose', '5 2\n1'], ['grundy', '1\n0'], ['grundy', '5\n1 1 1 1 1'], ['xorbasis', '1\n64'], ['xorbasis', '2\n1'], ['gauss', '1 1\n7 1'], ['gauss', '4 1\n1 1'], ['gauss', '2 2\n1 1 1'],
     ['brackets', '('], ['brackets', '()()()()('], ['brackets', '(a)'], ['brackets', '() ()'],
     ['split', '3 4\n1 2 3'], ['split', '9 1\n1'], ['split', '3 0\n1 2 3'], ['split', '3 2\n1 2 10'], ['split', '3 x\n1 2 3'],
 ])('parseTable refuses %s %j', (algo, text) => {
