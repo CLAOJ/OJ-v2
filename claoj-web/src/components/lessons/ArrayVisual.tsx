@@ -29,6 +29,7 @@ const LEGEND: Record<ArrayAlgo, ArrayState[]> = {
     sparse: ['compare', 'done', 'mark'],
     kmp: ['compare', 'mark', 'done'],
     zfunc: ['compare', 'done', 'mark'],
+    mo: ['mark', 'done', 'skip', 'compare'],
 };
 
 /** Tallest bar, in px. */

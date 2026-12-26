@@ -3973,6 +3973,11 @@
     "unenroll": "Leave the course",
     "enrollError": "That did not work. Please try again.",
     "visual": {
+      "mo": "Mo's algorithm step by step",
+      "hld": "Heavy-Light Decomposition step by step",
+      "centroid": "Centroid Decomposition step by step",
+      "aho": "Aho-Corasick step by step",
+      "suffix": "Suffix Array step by step",
       "best": "Largest number and its place, line by line",
       "typo": "Adding and removing at the end of an array, line by line",
       "swapval": "Swap by value, line by line",
@@ -4068,6 +4073,11 @@
       "yourData": "Try your own data",
       "wrongData": "This data cannot be used.",
       "format": {
+        "mo": "First line: n and q (n 1 to 8, q 1 to 3). Second line: n colours, 1 to n. Then one question l r per line.",
+        "hld": "First line: n and q (n 1 to 8, q 1 to 4). Second line: n traffic levels, 1 to 99. Then n - 1 tree edges u v, then q jobs: 1 u x sets the level of u to x, 2 u v asks.",
+        "centroid": "First line: n and k (n 1 to 8, k 1 to n). Then n - 1 tree edges u v, one per line.",
+        "aho": "First line: n (1 to 4), then n banned words of 1 to 5 small letters. The trie may have up to 12 nodes besides the root. Last line: the post, 1 to 12 small letters.",
+        "suffix": "1 to 8 small letters.",
         "best": "2 to 7 numbers, each from -99 to 999.",
         "typo": "What Tèo types: 1 to 7 numbers, each from 0 to 999. A 0 removes the last one.",
         "swapval": "Two numbers a and b, from -999 to 999.",
@@ -4127,6 +4137,34 @@
         "events": "First line: n and q (n from 2 to 8, q from 1 to 14). Then per line 1 u v (become friends) or 2 u (ask)."
       },
       "legend": {
+        "mo": {
+          "mark": "In the current range",
+          "done": "Just added",
+          "skip": "Just removed",
+          "compare": "Count that changed"
+        },
+        "hld": {
+          "compare": "Being looked at",
+          "mark": "Heavy child, or part already asked",
+          "done": "Heavy edge",
+          "skip": "Light edge"
+        },
+        "centroid": {
+          "compare": "Centroid",
+          "mark": "Current part",
+          "done": "Branch to subtract",
+          "skip": "Removed"
+        },
+        "aho": {
+          "mark": "Current node",
+          "compare": "Dangerous node",
+          "done": "Suffix link"
+        },
+        "suffix": {
+          "compare": "Being looked at",
+          "mark": "Letters used for the ranks",
+          "done": "Common start"
+        },
         "code": {
           "compare": "Running now",
           "mark": "Just written",

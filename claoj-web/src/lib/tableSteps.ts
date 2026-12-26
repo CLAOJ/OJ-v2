@@ -1,7 +1,7 @@
 import type { ArrayCell, ArrayState } from './arraySteps';
 import { readNumbers } from './readNumbers';
 
-export const TABLE_ALGOS = ['coins', 'mango', 'streak', 'paths', 'knapsack', 'assign', 'floyd', 'sos', 'split', 'brackets'] as const;
+export const TABLE_ALGOS = ['coins', 'mango', 'streak', 'paths', 'knapsack', 'assign', 'floyd', 'sos', 'split', 'brackets', 'suffix'] as const;
 export type TableAlgo = (typeof TABLE_ALGOS)[number];
 
 export interface TableInput {
@@ -10,7 +10,7 @@ export interface TableInput {
     rows: number[][];
     /** The questions of Floyd and SOS DP. */
     queries: number[][];
-    /** The streets of `paths`, or the text of `brackets`. */
+    /** The streets of `paths`, or the text of `brackets` and `suffix`. */
     grid: string[];
 }
 
@@ -34,6 +34,10 @@ export function parseTable(algo: TableAlgo, text: string): TableInput | null {
     if (algo === 'brackets') {
         const word = text.trim();
         return /^[()[\]]{2,8}$/.test(word) ? { size: [word.length], rows: [], queries: [], grid: [word] } : null;
+    }
+    if (algo === 'suffix') {
+        const word = text.trim();
+        return /^[a-z]{1,8}$/.test(word) ? { size: [word.length], rows: [], queries: [], grid: [word] } : null;
     }
     const numbers = readNumbers(text);
     if (!numbers) return null;
@@ -431,6 +435,72 @@ export function tableSteps(algo: TableAlgo, { size, rows, queries, grid }: Table
         draw(`Xong: f[1][${n}] = ${f[1][n]}. ${kept.length ? `Giữ lại ${kept.map((i) => s[i]).join('')}` : 'Phải xóa hết'}.`, n, 1, kept, { [`1 ${n}`]: 'done' }, 'done');
     };
 
-    ({ coins, mango, streak, paths, knapsack, assign, floyd, sos, split, brackets })[algo]();
+    const suffix = () => {
+        const [n] = size;
+        const s = grid[0];
+        /** The suffixes in the order they have now, and what each one's place says of it. */
+        let sa = upTo(0, n - 1);
+        let rank: (number | string)[] = [...s];
+        const lcp: (number | undefined)[] = Array(n).fill(undefined);
+        interface Look { third?: string; value?: (x: number) => string | number | undefined; state?: (x: number, column: 'hang' | 'third') => ArrayState | undefined; letter?: (x: number, c: number) => ArrayState | undefined }
+        const draw = (text: string, { third = 'lcp', value = (x) => lcp[x], state, letter }: Look, list = '') => step(text, [{
+            head: ['sa', 'hang', third, ...names(1, n)],
+            rows: sa.map((i, x) => ({
+                name: String(x),
+                cells: [
+                    { text: String(i), state: 'idle' },
+                    { text: String(rank[i]), state: state?.(x, 'hang') ?? 'idle' },
+                    { text: String(value(x) ?? ''), state: state?.(x, 'third') ?? 'idle' },
+                    ...upTo(0, n - 1).map((c): ArrayCell | null => (i + c < n ? { text: s[i + c], state: letter?.(x, c) ?? 'idle' } : null)),
+                ],
+            })),
+        }], list);
+        draw('Mỗi dòng là một hậu tố, sa là vị trí bắt đầu. Lúc đầu hang là chính ký tự đầu tiên.', { letter: (_, c) => (c ? 'idle' : 'mark') });
+        for (let k = 1; ; k *= 2) {
+            const after = (i: number) => (i + k < n ? rank[i + k] : '–');
+            draw(`k = ${k}: cột sau là hang[i + ${k}], dấu – khi đã hết chuỗi. Ghép thành cặp (hang, sau).`, {
+                third: 'sau', value: (x) => after(sa[x]), state: () => 'compare', letter: (_, c) => (c < 2 * k ? 'mark' : 'idle'),
+            });
+            // Nothing left comes before everything else.
+            const key = (i: number) => [rank[i], i + k < n ? rank[i + k] : -1].map((x) => (typeof x === 'string' ? x.charCodeAt(0) : x));
+            const compare = (i: number, j: number) => key(i)[0] - key(j)[0] || key(i)[1] - key(j)[1];
+            sa = [...sa].sort(compare);
+            const next: number[] = [];
+            sa.forEach((i, x) => { next[i] = x && next[sa[x - 1]] + (compare(sa[x - 1], i) ? 1 : 0); });
+            rank = next;
+            const last = next[sa[n - 1]] === n - 1;
+            draw(`Xếp theo cặp rồi đánh hạng lại, tức là theo ${2 * k} ký tự đầu. ${last ? 'Các hạng đều khác nhau: dừng.' : 'Còn hạng bằng nhau: nhân đôi k.'}`, {
+                third: 'sau', value: () => '', state: (_, column) => (column === 'hang' ? 'compare' : undefined), letter: (_, c) => (c < 2 * k ? 'mark' : 'idle'),
+            });
+            if (last) break;
+        }
+        let h = 0;
+        for (const i of upTo(0, n - 1)) {
+            const x = rank[i] as number;
+            if (!x) {
+                h = lcp[x] = 0;
+                draw(`Hậu tố ${i} ở dòng đầu, không có dòng nào ngay trên: h = 0.`, { state: (y, column) => (y === x && column === 'third' ? 'compare' : undefined) }, 'h = 0');
+                continue;
+            }
+            const j = sa[x - 1];
+            const start = h;
+            while (i + h < n && j + h < n && s[i + h] === s[j + h]) h++;
+            lcp[x] = h;
+            draw(`Hậu tố ${i} so với hậu tố ${j} ngay trên, bắt đầu từ h = ${start}: giống nhau ${h} ký tự, lcp = ${h}.`, {
+                state: (y, column) => (y === x && column === 'third' ? 'compare' : undefined),
+                letter: (y, c) => (y === x || y === x - 1 ? (c < h ? 'done' : c === h ? 'compare' : undefined) : undefined),
+            }, `h = ${h}${h ? `, lượt sau bắt đầu từ ${h - 1}` : ''}`);
+            if (h) h--;
+        }
+        const most = Math.max(...(lcp as number[]));
+        const best = lcp.indexOf(most);
+        const found = s.slice(sa[best], sa[best] + most);
+        draw(most ? `Xong: lcp lớn nhất là ${most}, dòng đầu tiên đạt được là dòng ${best}. Đoạn cần tìm là ${found}.` : 'Xong: mọi lcp đều bằng 0, không có đoạn nào lặp lại.', {
+            state: (x, column) => (most && x === best && column === 'third' ? 'done' : undefined),
+            letter: (x, c) => (most && (x === best || x === best - 1) && c < most ? 'done' : undefined),
+        }, most ? `In ra: ${most}, ${found}` : 'In ra: 0');
+    };
+
+    ({ coins, mango, streak, paths, knapsack, assign, floyd, sos, split, brackets, suffix })[algo]();
     return steps;
 }

@@ -111,6 +111,20 @@ describe('arraySteps against the slow way', () => {
         expect(printed(steps)).toEqual(queries.map(([l, r]) => Math.min(...a.slice(l - 1, r))));
         steps.at(-1)!.rows.forEach((row, k) => expect(row.cells.map((c) => Number(c!.text))).toEqual(range(0, a.length - 2 ** k).map((i) => Math.min(...a.slice(i, i + 2 ** k)))));
     }));
+    it('mo keeps the right range and answers in the first order', () => times(400, () => {
+        const n = 1 + random(8);
+        const a = some(n, 1, 1 + random(n));
+        const queries = range(1, 1 + random(3)).map(() => segment(n));
+        const pairs = (l: number, r: number) => sum(range(l, r).map((i) => range(i + 1, r).filter((j) => a[i - 1] === a[j - 1]).length));
+        const steps = run('mo', [[n, queries.length], a, ...queries]);
+        expect(steps.length).toBeLessThanOrEqual(40);
+        expect(printed(steps)).toEqual(queries.map(([l, r]) => pairs(l, r)));
+        for (const s of steps.slice(1, -1)) {
+            const [l, r] = ['l', 'r'].map((name) => (s.pointers.find((p) => p.name === name)?.at ?? -1) + 1);
+            expect(s.list).toBe(`soCach = ${l ? pairs(l, r) : 0}`);
+            s.rows[1].cells.forEach((c, i) => expect(Number(c!.text)).toBe(l ? a.slice(l - 1, r).filter((x) => x === i + 1).length : 0));
+        }
+    }));
     it.each(['kmp', 'zfunc'] as const)('%s', (algo) => times(400, () => {
         const s = some(2 + random(9), 0, 1 + random(2)).map((c) => 'ab#'[c]).join('');
         const steps = run(algo, [[s]]);
@@ -137,13 +151,14 @@ it('gives the answers printed in the lessons', () => {
     expect(run('kmp', [['ababaca']]).at(-1)!.list).toBe('pi: 0, 0, 1, 2, 3, 0, 1');
     expect(run('kmp', [['aa#aaa']]).at(-1)!.list).toBe('pi: 0, 1, 0, 1, 2, 2');
     expect(printed(run('zfunc', [['abacabab']]))).toEqual([6]);
+    expect(printed(run('mo', [[6, 3], [1, 2, 1, 1, 2, 3], [1, 4], [2, 5], [5, 6]]))).toEqual([3, 2, 0]);
     expect(printed(run('maxima', [[7, 3], [30, 28, 31, 29, 27, 26, 33]]))).toEqual([31, 31, 31, 29, 33]);
 });
 
 it.each<[ArrayAlgo, string]>([
     ['prefix', '2 1\n1 2\n2 1'], ['prefix', '2 1\n1 2\n0 1'], ['prefix', '2 1\n1 2\n1 3'], ['prefix', '9 1\n1 2 3 4 5 6 7 8 9\n1 1'], ['prefix', '2 5\n1 2\n1 1\n1 1\n1 1\n1 1\n1 1'], ['prefix', '2 1\n1 100\n1 1'], ['prefix', '2 1\n1 2\n1 1 1'],
     ['diff', '2 1\n1 2 0'], ['diff', '2 1\n1 2'], ['diff', '2 1\n1 2 21'], ['pair', '1 5\n3'], ['pair', '2 5\n3'], ['pair', '2 5\n0 3'], ['window', '2 0\n3 4'], ['window', '11 5\n1 1 1 1 1 1 1 1 1 1 1'],
-    ['kmp', 'a'], ['kmp', 'abcabcabcab'], ['kmp', 'aB'], ['kmp', 'a b'], ['zfunc', 'a1'],
+    ['kmp', 'a'], ['kmp', 'abcabcabcab'], ['kmp', 'aB'], ['kmp', 'a b'], ['zfunc', 'a1'], ['mo', '9 1\n1 1 1 1 1 1 1 1 1\n1 1'], ['mo', '2 4\n1 1\n1 1\n1 1\n1 1\n1 1'], ['mo', '2 1\n1 3\n1 2'], ['mo', '2 1\n0 1\n1 2'], ['mo', '2 1\n1 1\n2 1'],
     ['bound', '3 1\n1 3 2\n2'], ['bound', '3 2\n1 2 3\n2'], ['answer', '3 2\n1 2 3'], ['answer', '1 2\n41'], ['sieve', '1'], ['sieve', '51'], ['sieve', '20 3'], ['linear', ''], ['visible', '2\n1'], ['visible', '2\n1 a'], ['maxima', '3 4\n1 2 3'], ['maxima', '3 0\n1 2 3'],
 ])('parseArray refuses %s %j', (algo, text) => {
     expect(parseArray(algo, text)).toBeNull();

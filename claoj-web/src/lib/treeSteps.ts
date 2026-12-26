@@ -1,6 +1,6 @@
 import { readNumbers } from './readNumbers';
 
-export const TREE_ALGOS = ['heap', 'fenwick', 'segment', 'lca', 'trie', 'treap', 'party', 'reroot', 'inout', 'lazy'] as const;
+export const TREE_ALGOS = ['heap', 'fenwick', 'segment', 'lca', 'trie', 'treap', 'party', 'reroot', 'inout', 'lazy', 'hld', 'centroid', 'aho'] as const;
 export type TreeAlgo = (typeof TREE_ALGOS)[number];
 
 export interface TreeInput {
@@ -40,6 +40,13 @@ export function parseTree(algo: TreeAlgo, text: string): TreeInput | null {
             && words.every((w) => /^[a-z]{1,6}$/.test(w)) && new Set(words).size === words.length;
         return fits ? { ...input, n: words.length, words } : null;
     }
+    if (algo === 'aho') {
+        const [count, ...words] = text.trim().split(/\s+/);
+        const nodes = new Set(words.slice(0, -1).flatMap((w) => upTo(1, w.length).map((i) => w.slice(0, i))));
+        const fits = words.length >= 2 && words.length <= 5 && count === String(words.length - 1) && nodes.size <= 12
+            && words.every((w, i) => /^[a-z]+$/.test(w) && w.length <= (i < words.length - 1 ? 5 : 12));
+        return fits ? { ...input, n: words.length - 1, words } : null;
+    }
     const numbers = readNumbers(text);
     if (!numbers?.length) return null;
     if (algo === 'heap') {
@@ -75,17 +82,23 @@ export function parseTree(algo: TreeAlgo, text: string): TreeInput | null {
         return q ? done() : null;
     }
 
-    const whole = algo === 'party' || algo === 'reroot' || algo === 'inout';
-    const [n] = take(1, algo === 'segment' || algo === 'lazy' || whole ? 1 : 2, algo === 'lca' ? 12 : 8) ?? [];
-    const [q] = whole ? [n] : take(1, 1, algo === 'lca' ? 3 : 6) ?? [];
+    const whole = algo === 'party' || algo === 'reroot' || algo === 'inout' || algo === 'centroid';
+    const heavy = algo === 'hld';
+    const [n] = take(1, algo === 'segment' || algo === 'lazy' || whole || heavy ? 1 : 2, algo === 'lca' ? 12 : 8) ?? [];
+    const [q] = whole ? [n] : take(1, 1, algo === 'lca' ? 3 : heavy ? 4 : 6) ?? [];
     if (!n || !q) return null;
     input.n = n;
-    if (algo === 'party') {
-        const values = take(n, 1, 9);
+    if (algo === 'centroid') {
+        const k = take(1, 1, n);
+        if (!k) return null;
+        input.values = k;
+    }
+    if (algo === 'party' || heavy) {
+        const values = take(n, 1, heavy ? 99 : 9);
         if (!values) return null;
         input.values = values;
     }
-    if (algo === 'lca' || whole) {
+    if (algo === 'lca' || whole || heavy) {
         const reached = upTo(0, n);
         for (let i = 1; i < n; i++) {
             // `inout` gives the parent of 2, 3, ... n.
@@ -101,7 +114,7 @@ export function parseTree(algo: TreeAlgo, text: string): TreeInput | null {
             if (!query) return null;
             input.rows.push(query);
         }
-        return done();
+        if (!heavy) return done();
     }
     if (algo === 'segment') {
         const values = take(n, 0, 99);
@@ -118,7 +131,7 @@ export function parseTree(algo: TreeAlgo, text: string): TreeInput | null {
             continue;
         }
         const job = kind === 1 ? [...(take(1, 1, n) ?? []), ...(take(1, 1, 99) ?? [])] : take(2, 1, n) ?? [];
-        if (!kind || job.length !== 2 || (kind === 2 && job[0] > job[1])) return null;
+        if (!kind || job.length !== 2 || (kind === 2 && !heavy && job[0] > job[1])) return null;
         input.rows.push([kind, ...job]);
     }
     return done();
@@ -724,7 +737,208 @@ export function treeSteps(algo: TreeAlgo, { n, values, rows, edges: links, words
         }
     };
 
-    ({ heap, fenwick, segment, lca, trie, treap, party, reroot, inout, lazy })[algo]();
+    const hld = () => {
+        const { parent, depth, children, order } = hang();
+        const placed = places(children, 1, 50, Math.max(...depth) > 4 ? 50 : 62);
+        const { at } = placed;
+        const box = 40;
+        width = Math.max(200, placed.width, box * n + 4);
+        for (const p of at) if (p) p[0] += (width - placed.width) / 2;
+        const rowY = Math.max(...at.filter(Boolean).map((p) => p[1])) + 66;
+        const cellX = (i: number) => width / 2 + (i - (n - 1) / 2) * box;
+
+        const a = [0, ...values];
+        const count: number[] = Array(n + 1).fill(1);
+        const big: number[] = Array(n + 1).fill(0);
+        const top: number[] = Array(n + 1).fill(0);
+        const place: number[] = [];
+        /** The vertices in the order of their places. */
+        const line: number[] = [];
+        for (const u of order.slice(1).reverse()) count[parent[u]] += count[u];
+        const known = new Set<number>();
+        let sub = (u: number) => String(count[u]);
+        const draw = (text: string, states: Record<number, TreeState> = {}, list = '') => step(text, {
+            nodes: [
+                ...upTo(1, n).map((v) => ({ x: at[v][0], y: at[v][1], w: 46, text: String(v), sub: sub(v), state: states[v] ?? 'idle' })),
+                ...upTo(0, n - 1).map((i): TreeNode => ({
+                    x: cellX(i), y: rowY, w: box - 4, text: line[i] ? String(line[i]) : '', sub: line[i] ? String(a[line[i]]) : '', state: states[line[i]] ?? 'idle',
+                })),
+            ],
+            edges: upTo(2, n).map((v) => ({ from: at[parent[v]], to: at[v], state: !known.has(parent[v]) ? 'idle' : big[parent[v]] === v ? 'done' : 'skip' })),
+            labels: upTo(0, n - 1).map((i) => ({ x: cellX(i), y: rowY + 30, text: String(i) })),
+        }, list);
+
+        draw('Số ở dưới mỗi ngã tư là co: số đỉnh của cây con. Hàng cuối là dãy vị trí, chưa có gì.');
+        for (const u of order) {
+            if (!children[u].length) continue;
+            // The code goes through the vertices backwards, so the last of equal children wins.
+            big[u] = children[u].reduceRight((x, y) => (count[y] > count[x] ? y : x), children[u].at(-1)!);
+            known.add(u);
+            draw(children[u].length === 1
+                ? `Đỉnh ${u} chỉ có một con là ${big[u]}: con nặng của ${u} là ${big[u]}.`
+                : `Đỉnh ${u} có các con ${children[u].map((v) => `${v} (co = ${count[v]})`).join(', ')}. Con nặng là ${big[u]}.`, { [u]: 'compare', [big[u]]: 'mark' });
+        }
+        for (const u of order) {
+            if (u !== 1 && big[parent[u]] === u) continue;
+            const chain: number[] = [];
+            for (let v = u; v; v = big[v]) {
+                top[v] = u;
+                place[v] = line.length;
+                line.push(v);
+                chain.push(v);
+            }
+            const [first, last] = [place[u], line.length - 1];
+            draw(`Chuỗi có đầu là ${u}: ${chain.join(', ')}. Xếp vào ${first === last ? `vị trí ${first}` : `các vị trí ${first} đến ${last}`}.`, Object.fromEntries(chain.map((v) => [v, 'compare'])));
+        }
+        sub = (u) => String(a[u]);
+        draw('Từ đây, số ở dưới là mức kẹt xe. Mỗi chuỗi nằm liền nhau trên dãy.');
+        for (const [kind, first, second] of rows) {
+            if (kind === 1) {
+                a[first] = second;
+                draw(`Mức kẹt xe ở ngã tư ${first} đổi thành ${second}: sửa ô ở vị trí ${place[first]}.`, { [first]: 'compare' }, printed());
+                continue;
+            }
+            let [u, v, best] = [first, second, 0];
+            const asked: number[] = [];
+            const show = (text: string, now: number[]) => draw(
+                text, { ...Object.fromEntries(asked.map((w) => [w, 'mark'])), ...Object.fromEntries(now.map((w) => [w, 'compare'])) },
+                [`u = ${u}, v = ${v}, kq = ${best}`, printed()].filter(Boolean).join(' · '),
+            );
+            show(`Hỏi từ ${u} đến ${v}. ${u === v ? 'Hai đầu trùng nhau.' : top[u] === top[v] ? 'Hai đỉnh cùng chuỗi.' : `Khác chuỗi: dau[${u}] = ${top[u]}, dau[${v}] = ${top[v]}.`}`, [u, v]);
+            const ask = (from: number, to: number) => {
+                const part = line.slice(place[from], place[to] + 1);
+                const most = Math.max(...part.map((w) => a[w]));
+                best = Math.max(best, most);
+                return { part, text: `hỏi ${part.length === 1 ? `vị trí ${place[from]}` : `vị trí ${place[from]} đến ${place[to]}`} được ${most}` };
+            };
+            while (top[u] !== top[v]) {
+                if (depth[top[u]] < depth[top[v]]) [u, v] = [v, u];
+                const from = u;
+                const { part, text } = ask(top[u], u);
+                u = parent[top[u]];
+                show(`Đầu chuỗi ${top[from]} ${depth[top[from]] > depth[top[v]] ? 'sâu hơn' : 'sâu bằng'} đầu chuỗi ${top[v]}: ${text}, rồi nhảy từ ${top[from]} lên cha là ${u}.`, part);
+                asked.push(...part);
+            }
+            if (place[u] > place[v]) [u, v] = [v, u];
+            const { part, text } = ask(u, v);
+            out.push(best);
+            show(`${u === v ? `Cả hai cùng ở đỉnh ${u}` : `${u} và ${v} cùng chuỗi`}: ${text}. LCA là ${u}, kết quả là ${best}.`, part);
+        }
+    };
+
+    const centroid = () => {
+        const [k] = values;
+        const note: string[] = Array(n + 1).fill('');
+        const near = upTo(0, n).map((u) => links.flatMap(([x, y]) => (x === u ? [y] : y === u ? [x] : [])));
+        const { parent, children } = hang();
+        const placed = places(children, 1, 50, 62);
+        const { at } = placed;
+        width = Math.max(200, placed.width);
+        for (const p of at) if (p) p[0] += (width - placed.width) / 2;
+        const gone: number[] = [];
+        let pairs = 0;
+        const draw = (text: string, states: Record<number, TreeState>, list = '') => step(text, {
+            nodes: upTo(1, n).map((v) => ({ x: at[v][0], y: at[v][1], w: 46, text: String(v), sub: note[v], state: states[v] ?? (gone.includes(v) ? 'skip' : 'idle') })),
+            edges: upTo(2, n).map((v) => ({ from: at[parent[v]], to: at[v], state: gone.includes(v) || gone.includes(parent[v]) ? 'skip' : 'idle' })),
+        }, list || `kq = ${pairs}${gone.length ? ` · Đã bỏ: ${gone.join(', ')}` : ''}`);
+        const paint = (all: number[], state: TreeState) => Object.fromEntries(all.map((v) => [v, state]));
+
+        /** The part that u is in, nearest first, with the way to each vertex. */
+        const walk = (u: number, start: number) => {
+            const all = [{ v: u, from: 0, far: start }];
+            for (const { v, from, far } of all) for (const w of near[v]) if (w !== from && !gone.includes(w)) all.push({ v: w, from: v, far: far + 1 });
+            return all;
+        };
+        const close = (all: { far: number }[]) => all.reduce((sum, x, i) => sum + all.slice(i + 1).filter((y) => x.far + y.far <= k).length, 0);
+
+        const jobs = [{ start: 1, level: 1 }];
+        while (jobs.length) {
+            const { start, level } = jobs.pop()!;
+            const part = walk(start, 0);
+            const count: Record<number, number> = Object.fromEntries(part.map(({ v }) => [v, 1]));
+            const [half, whole] = [part.length / 2, part.map(({ v }) => v)];
+            for (const { v, from } of [...part].reverse()) if (from) count[from] += count[v];
+            // The first one from the back that holds half of the part, as in the code.
+            const c = [...whole].reverse().find((v) => count[v] >= half)!;
+            for (const v of whole) note[v] = `${count[v]}`;
+            draw(part.length === 1
+                ? `Phần này chỉ có đỉnh ${c}, nên trọng tâm là ${c}.`
+                : `Phần đang xét có ${part.length} đỉnh, số ở dưới là co. Trọng tâm là ${c}: bỏ ${c} thì mỗi phần không quá ${Math.floor(half)} đỉnh.`, { ...paint(whole, 'mark'), [c]: 'compare' });
+            const from = walk(c, 0);
+            for (const { v, far } of from) note[v] = `${far}`;
+            const all = close(from);
+            pairs += all;
+            if (part.length > 1) draw(`Số ở dưới là khoảng cách đến ${c}. Có ${all} cặp có tổng không quá ${k}: kq = ${pairs - all} + ${all} = ${pairs}.`, { ...paint(whole, 'mark'), [c]: 'compare' });
+            gone.push(c);
+            note[c] = `tầng ${level}`;
+            const arms = near[c].filter((v) => !gone.includes(v));
+            for (const v of arms) {
+                const arm = walk(v, 1);
+                const wrong = close(arm);
+                pairs -= wrong;
+                draw(`Bỏ ${c}. Nhánh ${v} có ${wrong} cặp cùng nhánh bị đếm nhầm: kq = ${pairs + wrong} - ${wrong} = ${pairs}.`, { ...paint(arm.map((x) => x.v), 'done'), [c]: 'compare' });
+                jobs.push({ start: v, level: level + 1 });
+            }
+        }
+        out.push(pairs);
+        draw(`Xong: có ${pairs} cặp nhà cách nhau không quá ${k} con đường.`, {}, printed());
+    };
+
+    const aho = () => {
+        const text = words[words.length - 1];
+        /** The start of a word that each node stands for, in the order the code makes them. */
+        const all = [''];
+        const banned = words.slice(0, -1);
+        for (const word of banned) for (const i of upTo(1, word.length)) if (!all.includes(word.slice(0, i))) all.push(word.slice(0, i));
+        const children = all.map((p) => all.flatMap((c, i) => (c.length === p.length + 1 && c.startsWith(p) ? [i] : [])).sort((x, y) => (all[x] < all[y] ? -1 : 1)));
+        const placed = places(children, 0, 56, 62);
+        width = Math.max(200, placed.width);
+        const at = all.map((_, i): [number, number] => [placed.at[i][0] + (width - placed.width) / 2, placed.at[i][1]]);
+        const parent = all.map((p) => all.indexOf(p.slice(0, -1)));
+        const back: number[] = [0];
+        const danger = all.map((p) => banned.includes(p));
+        /** Where a letter leads from node u: down a branch, or as far as the longest end that is in the trie. */
+        const go = (u: number, c: string) => {
+            for (let s = all[u] + c; ; s = s.slice(1)) if (all.includes(s)) return all.indexOf(s);
+        };
+        const name = (u: number) => (u ? `${u} (${all[u]})` : '0 (gốc)');
+        const draw = (said: string, now: number, list: string, link = false) => step(said, {
+            nodes: all.map((_, i) => ({
+                x: at[i][0], y: at[i][1], w: 46, text: String(i), sub: i ? (back[i] === undefined ? '' : `→ ${back[i]}`) : 'gốc',
+                state: i === now ? (danger[i] ? 'compare' : 'mark') : link && i === back[now] ? 'done' : danger[i] ? 'compare' : 'idle',
+            })),
+            edges: [
+                ...all.slice(1).map((p, i): TreeEdge => ({ from: at[parent[i + 1]], to: at[i + 1], text: p[p.length - 1], state: i + 1 === now ? 'mark' : 'idle' })),
+                ...(link ? [{ from: at[now], to: at[back[now]], state: 'done' as const }] : []),
+            ],
+        }, list);
+        draw('Trie của các từ cấm. Nút nguy hiểm là chỗ kết thúc một từ. Giờ tính lui theo thứ tự BFS.', -1, '');
+        const queue = [...children[0]].sort((x, y) => (all[x] < all[y] ? -1 : 1));
+        for (const v of queue) {
+            const [u, c] = [parent[v], all[v].at(-1)!];
+            back[v] = u ? go(back[u], c) : 0;
+            queue.push(...children[v]);
+            const why = u ? `lui[${v}] = con[lui[${u}]][${c}] = con[${back[u]}][${c}] = ${back[v]}` : `lui[${v}] = 0`;
+            const spread = danger[back[v]] && !danger[v];
+            danger[v] ||= danger[back[v]];
+            draw(`Nút ${name(v)}${u ? '' : ' là con của gốc'}: ${why}.${spread ? ` Nút ${back[v]} nguy hiểm nên nút ${v} cũng vậy.` : ''}`, v, `Hàng đợi: ${queue.slice(queue.indexOf(v) + 1).join(', ') || 'rỗng'}`, true);
+        }
+        let [u, stars, seen] = [0, 0, ''];
+        const read = () => `Bài viết: ${seen}${text.slice(seen.length)} · kq = ${stars}`;
+        draw('Đọc bài viết, bắt đầu từ gốc.', 0, read());
+        for (const c of text) {
+            const v = go(u, c);
+            const move = `Đọc ${c}: con[${u}][${c}] = ${v}`;
+            seen += danger[v] ? '*' : c;
+            if (danger[v]) stars++;
+            draw(danger[v] ? `${move}, nút nguy hiểm. Thay chữ này bằng *, kq = ${stars}, rồi về gốc.` : `${move}${v ? `, đang khớp ${all[v]}` : ', chưa khớp gì'}.`, v, read());
+            u = danger[v] ? 0 : v;
+        }
+        out.push(stars);
+        draw(`Xong: phải thay ít nhất ${stars} chữ cái, được ${seen}.`, -1, printed());
+    };
+
+    ({ heap, fenwick, segment, lca, trie, treap, party, reroot, inout, lazy, hld, centroid, aho })[algo]();
     // One size for all steps, so that the page does not jump.
     const height = Math.max(...steps.flatMap((s) => [...s.nodes.map((v) => v.y + 26), ...(s.labels ?? []).map((l) => l.y + 10)]), 54);
     return steps.map((s) => ({ ...s, width, height }));
