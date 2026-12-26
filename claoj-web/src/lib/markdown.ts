@@ -100,12 +100,37 @@ function convertInlineMath(text: string): string {
 function inlineFormula(body: string): string | null {
     if (!body || body.includes('~')) return null;
     // remark-math ends a formula at any `$`, even an escaped one.
-    if (!body.includes('\n')) return body.replaceAll('\\$', '\\text{\\textdollar}');
+    if (!body.includes('\n')) return allowBreaks(body.replaceAll('\\$', '\\text{\\textdollar}'));
     const begin = body.indexOf('\\begin{');
     if (begin < 0 || body.indexOf('\\end{', begin) < 0 || body.includes('$')) return null;
     const lines = body.split('\n').map((line) => line.trim().replace(/^>!\s*/, ''));
     if (lines.slice(1, -1).includes('')) return null;
     return lines.join(' ').trim();
+}
+
+// KaTeX wraps a formula only at operators, so a long list (`2, 3, 5, ...`) ran out
+// of its box. Lets it wrap after a comma or semicolon, outside brackets if it can.
+function allowBreaks(formula: string): string {
+    if (formula.length <= 40 || formula.includes('\\begin{')) return formula;
+    const outside: number[] = [];
+    const inside: number[] = [];
+    let group = 0;
+    let bracket = 0;
+    // `\\.` skips commands, so `\,` and `\{` count as neither; `3,14` is a number.
+    for (const { 0: token, index } of formula.matchAll(/\\.|[{}()[\]]|[,;](?!\d)/g)) {
+        if (token === '{') group++;
+        else if (token === '}') group--;
+        else if (token === '(' || token === '[') bracket++;
+        else if (token === ')' || token === ']') bracket--;
+        else if (group === 0 && token.length === 1) (bracket > 0 ? inside : outside).push(index + 1);
+    }
+    let out = '';
+    let from = 0;
+    for (const at of outside.length > 0 ? outside : inside) {
+        out += `${formula.slice(from, at)}\\allowbreak `;
+        from = at;
+    }
+    return out + formula.slice(from);
 }
 
 // DMOJ reference syntax `[user:name]` / `[ruser:name]` (see judge/jinja2/reference.py,

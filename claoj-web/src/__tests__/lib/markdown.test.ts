@@ -36,6 +36,33 @@ describe('normalizeDmojMarkdown: inline math', () => {
         );
     });
 
+    describe('long lists may wrap', () => {
+        const B = '\\allowbreak ';
+
+        it('after each comma', () => {
+            const list = Array.from({ length: 15 }, (_, i) => i + 1);
+            expect(normalizeDmojMarkdown(`~${list.join(', ')}~`)).toBe(`$${list.join(`,${B} `)}$`);
+        });
+
+        it('between tuples rather than inside one', () => {
+            expect(normalizeDmojMarkdown('~(1, 2, 1); (1, 2, 2); (1, 3, 1); (2, 1, 2); (3, 1, 1)~')).toBe(
+                `$(1, 2, 1);${B} (1, 2, 2);${B} (1, 3, 1);${B} (2, 1, 2);${B} (3, 1, 1)$`,
+            );
+        });
+
+        it('inside the brackets when there is no other place', () => {
+            expect(normalizeDmojMarkdown('~max(a_l, a_{l+1}, ..., a_r).min(b_l, b_{l+1}, ..., b_r)~')).toBe(
+                `$max(a_l,${B} a_{l+1},${B} ...,${B} a_r).min(b_l,${B} b_{l+1},${B} ...,${B} b_r)$`,
+            );
+        });
+
+        it('but not in short formulas, groups, spacing commands or numbers', () => {
+            expect(normalizeDmojMarkdown('~(l, r)~')).toBe('$(l, r)$');
+            const text = '\\text{mot, hai, ba, bon, nam, sau}\\,x\\;y = 3,14 + 2,71';
+            expect(normalizeDmojMarkdown(`~${text}~`)).toBe(`$${text}$`);
+        });
+    });
+
     it('still pairs the next tildes after a lone one', () => {
         expect(normalizeDmojMarkdown('khoảng ~ 5\nđến ~a~')).toBe('khoảng ~ 5\nđến $a$');
     });
