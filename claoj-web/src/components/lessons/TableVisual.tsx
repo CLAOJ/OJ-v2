@@ -29,6 +29,7 @@ const LEGEND: Record<TableAlgo, ArrayState[]> = {
     matpow: ['compare', 'mark', 'done'],
     smalllarge: ['compare', 'mark', 'done', 'skip'],
     parallel: ['compare', 'mark', 'done', 'skip'],
+    fft: ['compare', 'mark', 'done'],
 };
 
 function Rows({ table: { title, head, rows } }: { table: Table }) {

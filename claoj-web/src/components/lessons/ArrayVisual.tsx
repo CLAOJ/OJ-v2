@@ -38,7 +38,7 @@ const BAR = 88;
 export function Cell({ cell, bar }: { cell: ArrayCell; bar?: number }) {
     if (bar === undefined) {
         return (
-            <div className={cn('flex h-9 min-w-0 flex-col items-center justify-center rounded border-2 text-xs font-semibold leading-none tabular-nums transition-colors motion-reduce:transition-none sm:h-10 sm:text-sm', COLORS[cell.state])}>
+            <div className={cn('flex h-9 min-w-0 flex-col items-center justify-center rounded border-2 text-xs font-semibold leading-none tabular-nums transition-colors motion-reduce:transition-none sm:h-10 sm:text-sm', COLORS[cell.state], cell.text.length > 6 && 'text-[10px] tracking-tight sm:text-xs')}>
                 {cell.text}
                 {cell.sub && <span className="mt-0.5 text-[10px] font-normal sm:text-[11px]">{cell.sub}</span>}
             </div>

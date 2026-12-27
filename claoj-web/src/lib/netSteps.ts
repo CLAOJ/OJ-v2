@@ -1,15 +1,15 @@
 import { ellipse, type GraphState, type GraphStep } from './graphSteps';
 import { readNumbers } from './readNumbers';
 
-export const NET_ALGOS = ['scc', 'bridge', 'matching', 'flow', 'euler', 'twosat'] as const;
+export const NET_ALGOS = ['scc', 'bridge', 'matching', 'flow', 'euler', 'twosat', 'truck'] as const;
 export type NetAlgo = (typeof NET_ALGOS)[number];
 
-/** `rows` are the edges `u v`, or the requests of 2-SAT as `kind a b`, kind being its place in REQUESTS. */
+/** `rows` are the edges `u v`, or the requests of 2-SAT as `kind a b`, kind being its place in REQUESTS, or the roads `u v minutes tonnes` of `truck`. */
 export interface NetInput {
     n: number;
     /** How many there are on the right side, for matching and flow. */
     m: number;
-    /** The capacities from the source, then those to the sink. */
+    /** The capacities from the source, then those to the sink; the time allowed for `truck`. */
     caps: number[];
     rows: number[][];
 }
@@ -38,9 +38,19 @@ function parseRequests(text: string): NetInput | null {
     return good ? { n, m, caps: [], rows } : null;
 }
 
+function parseRoads(text: string): NetInput | null {
+    const [n, m, most, ...rest] = readNumbers(text) ?? [];
+    if (!inside(2, n, 7) || !inside(1, m, 10) || !inside(1, most, 999) || rest.length !== 4 * m) return null;
+    const rows = Array.from({ length: m }, (_, i) => rest.slice(4 * i, 4 * i + 4));
+    const good = rows.every(([u, v, t, c]) => inside(1, u, n) && inside(1, v, n) && u !== v && inside(1, t, 99) && inside(1, c, 99));
+    const pairs = new Set(rows.map(([u, v]) => `${Math.min(u, v)} ${Math.max(u, v)}`));
+    return good && pairs.size === m ? { n, m: 0, caps: [most], rows } : null;
+}
+
 /** Reads the input of the lesson's own problem; null when it cannot be drawn. */
 export function parseNet(algo: NetAlgo, text: string): NetInput | null {
     if (algo === 'twosat') return parseRequests(text);
+    if (algo === 'truck') return parseRoads(text);
     const numbers = readNumbers(text);
     if (!numbers) return null;
     const sides = algo === 'matching' || algo === 'flow';
@@ -521,6 +531,91 @@ export function netSteps(algo: NetAlgo, { n, m, caps, rows }: NetInput): NetStep
         step(`Xong: ${result}. Không mũi tên nào đi từ đỉnh được chọn đến đỉnh bị bỏ.`);
     };
 
-    ({ scc, bridge, matching, flow, euler, twosat })[algo]();
+    const truck = () => {
+        const [most] = caps;
+        const board = drawing(round(vertices), rows);
+        const { state, edgeState, step } = board;
+        const loads = [...new Set(rows.map((r) => r[3]))].sort((a, b) => a - b);
+        let left = 0;
+        let right = loads.length - 1;
+        let best: { x: number; time: number; route: number[] } | undefined;
+        let far: number[] = [];
+        board.edgeLabel = (e) => `${rows[e][2]}/${rows[e][3]}`;
+        board.label = (v) => (far[v] === undefined ? undefined : `${far[v]}`);
+        board.list = () => `Mức còn xét: ${loads.slice(left, right + 1).join(', ') || 'hết'} · kq = ${best?.x ?? 'chưa có'}`;
+        /** Dijkstra on the roads that hold x tonnes; the roads of the fastest route when it is in time. */
+        const inTime = (x: number): number[] | undefined => {
+            const by: number[] = [];
+            const fixed = new Set<number>();
+            far = [];
+            far[1] = 0;
+            state.fill('idle');
+            rows.forEach((r, e) => { edgeState[e] = r[3] < x ? 'skip' : 'idle'; });
+            state[1] = 'mark';
+            step(`Thử x = ${x}, mức ở giữa. Bỏ các đường chở dưới ${x} tấn (nét đứt), rồi chạy Dijkstra từ 1.`);
+            for (;;) {
+                const waiting = vertices.filter((v) => far[v] !== undefined && !fixed.has(v));
+                if (!waiting.length) return undefined;
+                const u = waiting.reduce((a, b) => (far[b] < far[a] ? b : a));
+                fixed.add(u);
+                if (u === n) {
+                    const route: number[] = [];
+                    for (let v = n; v !== 1; v = rows[route[0]][0] === v ? rows[route[0]][1] : rows[route[0]][0]) route.unshift(by[v]);
+                    return route;
+                }
+                const news: string[] = [];
+                rows.forEach(([a, b, t, c], e) => {
+                    if (c < x || (a !== u && b !== u)) return;
+                    const v = a === u ? b : a;
+                    const time = far[u] + t;
+                    if (fixed.has(v) || time >= (far[v] ?? Infinity)) return;
+                    if (time > most) {
+                        news.push(`Sang ${v} hết ${time} phút, quá ${most}: bỏ.`);
+                        return;
+                    }
+                    far[v] = time;
+                    by[v] = e;
+                    state[v] = 'mark';
+                    news.push(`Sang ${v}: ${time} phút.`);
+                });
+                step(`Chốt thành phố ${u}: ${far[u]} phút. ${news.join(' ') || 'Không rút ngắn được đường đến thành phố nào.'}`, [u]);
+                state[u] = 'done';
+            }
+        };
+
+        step(`Mỗi đường ghi số phút/số tấn chở được. Có ${most} phút để đi từ 1 đến ${n}. Đáp án là một trong các mức tải ${loads.join(', ')}.`);
+        while (left <= right) {
+            const middle = Math.floor((left + right) / 2);
+            const x = loads[middle];
+            const route = inTime(x);
+            if (route) {
+                best = { x, time: far[n], route };
+                left = middle + 1;
+                for (const e of route) edgeState[e] = 'done';
+                state[n] = 'done';
+                step(`Đến ${n} hết ${far[n]} phút, không quá ${most}: chở được ${x} tấn. ${left <= right ? 'Thử các mức nặng hơn.' : 'Không còn mức nặng hơn để thử.'}`);
+            } else {
+                right = middle - 1;
+                step(`Không đến được ${n} trong ${most} phút: ${x} tấn là quá nặng. ${left <= right ? 'Thử các mức nhẹ hơn.' : 'Không còn mức nhẹ hơn để thử.'}`);
+            }
+        }
+        far = [];
+        state.fill('idle');
+        edgeState.fill('idle');
+        if (!best) {
+            step('Xong: mức nào cũng không kịp giờ, in ra -1.');
+            return;
+        }
+        const cities = [1];
+        for (const e of best.route) {
+            edgeState[e] = 'done';
+            const [a, b] = rows[e];
+            cities.push(a === cities[cities.length - 1] ? b : a);
+        }
+        for (const v of cities) state[v] = 'done';
+        step(`Xong: chở được nhiều nhất ${best.x} tấn, theo đường ${cities.join(' → ')} hết ${best.time} phút.`);
+    };
+
+    ({ scc, bridge, matching, flow, euler, twosat, truck })[algo]();
     return steps;
 }

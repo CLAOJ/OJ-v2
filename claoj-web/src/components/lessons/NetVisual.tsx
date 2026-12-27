@@ -15,6 +15,7 @@ const LEGEND: Record<NetAlgo, (keyof typeof SWATCH)[]> = {
     flow: ['compare', 'mark', 'done', 'skip'],
     euler: ['compare', 'mark', 'done'],
     twosat: ['compare', 'mark', 'done', 'skip'],
+    truck: ['compare', 'mark', 'done', 'skip'],
 };
 const DIRECTED: readonly NetAlgo[] = ['scc', 'flow', 'twosat'];
 

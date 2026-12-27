@@ -223,6 +223,22 @@ describe('tableSteps against the slow way', () => {
         expect(run('smalllarge', lines([n], home, boss.slice(2))).at(-1)!.text).toBe(`Xong: in ra ${right.join(' ')}.`);
     }));
 
+    it('fft', () => times(400, () => {
+        const p = between(1, 4);
+        const q = between(4, 5) - p;
+        if (!q) return;
+        const [a, b] = [list(p, () => between(0, 5)), list(q, () => between(0, 5))];
+        const right = [0, 0, 0, 0];
+        a.forEach((x, i) => b.forEach((y, j) => { right[i + j] += x * y; }));
+        const steps = run('fft', lines([p, q], a, b));
+        expect(row(steps, 'c', 3)).toEqual(right);
+        // The values at 1 and at -1 are easy to check without complex numbers.
+        const at = (values: number[], x: number) => values.reduce((sum, v, i) => sum + v * x ** i, 0);
+        const values = steps.at(-1)!.tables[2].rows.map((r) => [r.cells[0]!.text, r.cells[2]!.text].map(Number));
+        expect(values).toEqual([a, b, right].map((v) => [at(v, 1), at(v, -1)]));
+        for (const s of steps) for (const t of s.tables) for (const r of t.rows) for (const c of r.cells) expect(c!.text.length).toBeLessThanOrEqual(7);
+    }));
+
     it('parallel', () => times(400, () => {
         const [n, m, q] = [between(1, 6), between(1, 4), between(1, 6)];
         const owner = list(n, () => between(1, m));
@@ -239,6 +255,9 @@ describe('tableSteps against the slow way', () => {
 
 it('gives the answers of the samples in the lessons', () => {
     expect(run('digits', '50').at(-1)!.text).toBe('Xong: dem(50) = 37, tính cả số 0.');
+    const fft = run('fft', '3 2\n3 2 5\n1 4');
+    expect(fft.at(-1)!.text).toBe('Chia cả bốn số cho n = 4: 3, 14, 13, 20. Vậy tích là 3 + 14x + 13x² + 20x³.');
+    expect(fft.at(-1)!.tables[2].rows.map((r) => r.cells.map((c) => c!.text))).toEqual([['10', '-2+2i', '6', '-2-2i'], ['5', '1+4i', '-3', '1-4i'], ['50', '-10-6i', '-18', '-10+6i']]);
     expect(run('matpow', '3').at(-1)!.text).toMatch(/ = 5\.$/);
     expect(run('smalllarge', '7\n5 8 5 8 8 5 8\n1 1 2 2 3 3').at(-1)!.text).toBe('Xong: in ra 5 3 1 0 0 0 0.');
     expect(run('parallel', '4 3 3\n1 2 1 3\n10 5 100\n1 2 4\n2 4 3\n1 3 2').at(-1)!.text).toMatch(/in ra 3 2 -1\.$/);
@@ -268,6 +287,7 @@ it.each<[TableAlgo, string]>([
     ['digits', '0'], ['digits', '1000'], ['digits', '5 5'], ['matpow', '0'], ['matpow', '17'],
     ['smalllarge', '1\n1'], ['smalllarge', '2\n1 10\n1'], ['smalllarge', '3\n1 1 1\n1 3'], ['smalllarge', '3\n1 1 1\n1'], ['smalllarge', '8\n1'],
     ['parallel', '2 1 1\n1 2\n5\n1 2 3'], ['parallel', '2 1 1\n1 1\n5\n2 1 3'], ['parallel', '2 1 1\n1 1\n5\n1 2 10'], ['parallel', '7 1 1\n1'], ['parallel', '2 1 1\n1 1\n0\n1 2 3'],
+    ['fft', '1 1\n1\n1'], ['fft', '3 3\n1 1 1\n1 1 1'], ['fft', '2 2\n1 6\n1 1'], ['fft', '2 2\n1 -1\n1 1'], ['fft', '2 2\n1 1\n1'], ['fft', '5 0\n1 1 1 1 1'],
     ['split', '3 4\n1 2 3'], ['split', '9 1\n1'], ['split', '3 0\n1 2 3'], ['split', '3 2\n1 2 10'], ['split', '3 x\n1 2 3'],
 ])('parseTable refuses %s %j', (algo, text) => {
     expect(parseTable(algo, text)).toBeNull();

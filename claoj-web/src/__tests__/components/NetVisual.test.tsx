@@ -34,7 +34,7 @@ it('draws a loop, and two edges between the same vertices apart', () => {
 });
 
 it('has a title, a format and every legend in both languages', () => {
-    const samples: Record<NetAlgo, string> = { scc: '2 1\n1 2', bridge: '2 1\n1 2', matching: '1 1 1\n1 1', flow: '1 1 1\n1\n1\n1 1', euler: '1\n1 2', twosat: '1 1\nsang 1 1' };
+    const samples: Record<NetAlgo, string> = { scc: '2 1\n1 2', bridge: '2 1\n1 2', matching: '1 1 1\n1 1', flow: '1 1 1\n1\n1\n1 1', euler: '1\n1 2', twosat: '1 1\nsang 1 1', truck: '2 1 5\n1 2 3 4' };
     for (const { Learn: { visual } } of [en, vi]) {
         for (const algo of NET_ALGOS) {
             expect(visual[algo]).toBeTruthy();

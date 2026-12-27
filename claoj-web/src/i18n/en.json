@@ -3993,6 +3993,8 @@
       "digits": "Counting numbers without the digit 4, step by step",
       "matpow": "Fast matrix power, step by step",
       "smalllarge": "Small to large, step by step",
+      "fft": "Multiplying two polynomials with the FFT, step by step",
+      "truck": "Binary search outside, Dijkstra inside, step by step",
       "parallel": "Parallel binary search on the rains, step by step",
       "best": "Largest number and its place, line by line",
       "typo": "Adding and removing at the end of an array, line by line",
@@ -4108,6 +4110,8 @@
         "digits": "One whole number x from 1 to 999.",
         "matpow": "One whole number n from 1 to 16.",
         "smalllarge": "The first line is n (2 to 7). The second line has the home towns of the n people, from 1 to 9. The third line has the managers of people 2 to n, always with a smaller number.",
+        "fft": "First line: how many coefficients a and b have, 4 or 5 in total. Then the coefficients of a and those of b, from 0 to 5, starting with that of x⁰.",
+        "truck": "First line: n, m and T (n from 2 to 7, m from 1 to 10, T from 1 to 999). Then one road u v t c per line, with t and c from 1 to 99. At most one road joins two cities.",
         "parallel": "The first line is n (at most 6), m (at most 4) and q (at most 6). The second line has the owner of each field. The third line has the litres each farmer needs, from 1 to 999. Each next line is l r x, with x from 1 to 9.",
         "best": "2 to 7 numbers, each from -99 to 999.",
         "typo": "What Tèo types: 1 to 7 numbers, each from 0 to 999. A 0 removes the last one.",
@@ -4253,6 +4257,17 @@
           "mark": "Large set, receiving",
           "done": "Number of pairs that just grew",
           "skip": "Set already moved"
+        },
+        "fft": {
+          "compare": "Just computed",
+          "mark": "Used to compute",
+          "done": "Coefficients of the product"
+        },
+        "truck": {
+          "compare": "City being settled",
+          "mark": "Has a time, not settled yet",
+          "done": "Settled, or the route found",
+          "skip": "Road too weak, left out"
         },
         "parallel": {
           "compare": "Rain being waited for, or field just rained on",

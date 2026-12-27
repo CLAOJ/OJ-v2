@@ -20,19 +20,19 @@ const repeat = (count: number, make: () => number[]) => Array.from({ length: cou
 const unique = (rows: number[][]) => [...new Map(rows.map((r) => [r.join(), r])).values()];
 const write = ({ n, m, caps, rows }: NetInput, algo: NetAlgo) => {
     if (algo === 'twosat') return [`${n} ${rows.length}`, ...rows.map(([k, a, b]) => `${['sang', 'khac', 'cung'][k]} ${a} ${b}`)].join('\n');
-    const head = algo === 'euler' ? [rows.length] : algo === 'matching' || algo === 'flow' ? [n, m, rows.length] : [n, rows.length];
-    return [head, caps, ...rows].map((r) => r.join(' ')).join('\n');
+    const head = algo === 'truck' ? [n, rows.length, ...caps] : algo === 'euler' ? [rows.length] : algo === 'matching' || algo === 'flow' ? [n, m, rows.length] : [n, rows.length];
+    return [head, algo === 'truck' ? [] : caps, ...rows].map((r) => r.join(' ')).join('\n');
 };
 function randomInput(algo: NetAlgo): NetInput {
     for (;;) {
         const sides = algo === 'matching' || algo === 'flow';
         const n = sides || algo === 'twosat' ? 1 + random(4) : 2 + random(7);
         const m = sides ? 1 + random(4) : 0;
-        const caps = algo === 'flow' ? Array.from({ length: n + m }, () => random(random(2) ? 3 : 10)) : [];
+        const caps = algo === 'truck' ? [1 + random(random(2) ? 60 : 250)] : algo === 'flow' ? Array.from({ length: n + m }, () => random(random(2) ? 3 : 10)) : [];
         const high = algo === 'twosat' ? 6 : 12;
         let rows = repeat(1 + random(high), () => (algo === 'twosat'
             ? [random(3), 1 + random(n), 1 + random(n)]
-            : [1 + random(n), 1 + random(sides ? m : n)]));
+            : [1 + random(n), 1 + random(sides ? m : n), ...(algo === 'truck' ? [1 + random(40), 1 + random(random(2) ? 5 : 99)] : [])]));
         if (algo !== 'bridge' && algo !== 'euler' && algo !== 'twosat') rows = unique(rows);
         const input = parseNet(algo, write({ n, m, caps, rows }, algo));
         if (input) return input;
@@ -53,7 +53,7 @@ describe('netSteps on random data', () => {
     it.each(NET_ALGOS)('%s writes whole sentences and draws inside the picture', (algo) => {
         for (const input of inputs(algo)) {
             for (const s of netSteps(algo, input)) {
-                check(!/undefined|NaN|Infinity|(^|[^\d])-1/.test(`${s.text} ${s.list ?? ''} ${s.nodes.map((x) => x.label)} ${s.edges.map((e) => e.label)}`), input, s.text);
+                check(!/undefined|NaN|Infinity|(^|[^\d])-1/.test(`${s.text.replace('in ra -1', '')} ${s.list ?? ''} ${s.nodes.map((x) => x.label)} ${s.edges.map((e) => e.label)}`), input, s.text);
                 check(s.nodes.every(({ x, y }) => x >= 20 && x <= 340 && y >= 20 && y <= 250), input, s.nodes);
                 // Every edge stays clear of the vertices it does not touch.
                 for (const { from, to } of s.edges) {
@@ -67,6 +67,37 @@ describe('netSteps on random data', () => {
                 }
             }
         }
+    });
+
+    it('truck finds the heaviest load in time', () => {
+        let late = 0;
+        for (const input of inputs('truck')) {
+            const { n, caps: [most], rows } = input;
+            // The slow way: Floyd for every load.
+            const fits = rows.map((r) => r[3]).filter((x) => {
+                const d = range(n + 1).map((_, i) => range(n + 1).map((__, j) => (i === j ? 0 : Infinity)));
+                for (const [u, v, t, c] of rows) if (c >= x) d[u][v] = d[v][u] = t;
+                for (const k of range(n)) for (const i of range(n)) for (const j of range(n)) d[i][j] = Math.min(d[i][j], d[i][k] + d[k][j]);
+                return d[1][n] <= most;
+            });
+            const last = netSteps('truck', input).at(-1)!;
+            if (!fits.length) {
+                late++;
+                check(last.text === 'Xong: mức nào cũng không kịp giờ, in ra -1.', input, last.text);
+                continue;
+            }
+            const [, x, route, time] = /nhiều nhất (\d+) tấn, theo đường (.*) hết (\d+) phút/.exec(last.text) ?? [];
+            const cities = route.split(' → ').map(Number);
+            const roads = cities.slice(1).map((v, i) => rows.find(([a, b]) => (a === v && b === cities[i]) || (b === v && a === cities[i]))!);
+            check(cities[0] === 1 && cities.at(-1) === n && Number(x) === Math.max(...fits) && Number(time) <= most
+                && roads.every((r) => r[3] >= Number(x)) && roads.reduce((sum, r) => sum + r[2], 0) === Number(time), input, last.text);
+        }
+        expect(late).toBeGreaterThan(20);
+        expect(late).toBeLessThan(280);
+    });
+
+    it('truck gives the answer of the sample in the lesson', () => {
+        expect(texts('truck', '4 5 10\n1 2 3 8\n2 4 4 5\n1 3 6 9\n3 4 5 9\n2 3 2 7').at(-1)).toBe('Xong: chở được nhiều nhất 7 tấn, theo đường 1 → 2 → 3 → 4 hết 10 phút.');
     });
 
     it('scc groups the vertices that reach each other, in topological order', () => {
@@ -219,6 +250,10 @@ describe('parseNet', () => {
         ['a missing name', 'twosat', '2 1\nsang 1'],
         ['an extra name', 'twosat', '2 1\nsang 1 2 1'],
         ['someone different from themselves', 'twosat', '2 1\nkhac 1 1'],
+        ['two roads between two cities', 'truck', '2 2 9\n1 2 3 4\n2 1 5 6'],
+        ['a road from a city to itself', 'truck', '2 1 9\n1 1 3 4'],
+        ['a road without its load', 'truck', '2 1 9\n1 2 3'],
+        ['a load of nothing', 'truck', '2 1 9\n1 2 3 0'],
         ['too few requests', 'twosat', '2 2\nsang 1 2'],
     ])('refuses %s', (_, algo, text) => {
         expect(parseNet(algo, text)).toBeNull();

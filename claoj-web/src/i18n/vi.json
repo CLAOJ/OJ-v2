@@ -3993,6 +3993,8 @@
       "digits": "Đếm số không có chữ số 4, từng bước",
       "matpow": "Lũy thừa nhanh của ma trận, từng bước",
       "smalllarge": "Đổ tập nhỏ vào tập lớn, từng bước",
+      "fft": "Nhân hai đa thức bằng FFT, từng bước",
+      "truck": "Tìm kiếm nhị phân ở ngoài, Dijkstra ở trong, từng bước",
       "parallel": "Parallel binary search với những trận mưa, từng bước",
       "best": "Tìm số lớn nhất và vị trí, chạy từng dòng",
       "typo": "Thêm và bớt ở cuối mảng, chạy từng dòng",
@@ -4108,6 +4110,8 @@
         "digits": "Một số nguyên x từ 1 đến 999.",
         "matpow": "Một số nguyên n từ 1 đến 16.",
         "smalllarge": "Dòng đầu là n (từ 2 đến 7). Dòng thứ hai là mã quê của n người, từ 1 đến 9. Dòng thứ ba là quản lý của người 2 đến n, luôn có số thứ tự nhỏ hơn nhân viên.",
+        "fft": "Dòng đầu là số hệ số của a và của b, cộng lại bằng 4 hoặc 5. Hai dòng sau là các hệ số của a và của b, từ 0 đến 5, bắt đầu từ hệ số của x⁰.",
+        "truck": "Dòng đầu là n, m và T (n từ 2 đến 7, m từ 1 đến 10, T từ 1 đến 999). Mỗi dòng sau là một đường u v t c, với t và c từ 1 đến 99. Giữa hai thành phố có nhiều nhất một đường.",
         "parallel": "Dòng đầu là n (tối đa 6), m (tối đa 4), q (tối đa 6). Dòng thứ hai là bác có từng thửa. Dòng thứ ba là số lít mỗi bác cần, từ 1 đến 999. Mỗi dòng sau là l r x, với x từ 1 đến 9.",
         "best": "Từ 2 đến 7 số, mỗi số từ -99 đến 999.",
         "typo": "Các số Tèo gõ: từ 1 đến 7 số, mỗi số từ 0 đến 999. Số 0 xóa số cuối.",
@@ -4253,6 +4257,17 @@
           "mark": "Tập lớn, nhận thêm",
           "done": "Số cặp vừa tăng",
           "skip": "Tập đã chuyển hết"
+        },
+        "fft": {
+          "compare": "Ô vừa tính",
+          "mark": "Ô được dùng để tính",
+          "done": "Hệ số của tích"
+        },
+        "truck": {
+          "compare": "Thành phố đang chốt",
+          "mark": "Đã có số phút, chưa chốt",
+          "done": "Đã chốt, hoặc đường đi tìm được",
+          "skip": "Đường quá yếu, bị bỏ"
         },
         "parallel": {
           "compare": "Trận mưa đang chờ, hoặc thửa vừa được mưa",

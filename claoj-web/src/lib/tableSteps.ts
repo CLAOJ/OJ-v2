@@ -1,7 +1,7 @@
 import type { ArrayCell, ArrayState } from './arraySteps';
 import { readNumbers } from './readNumbers';
 
-export const TABLE_ALGOS = ['coins', 'mango', 'streak', 'paths', 'knapsack', 'assign', 'floyd', 'sos', 'split', 'brackets', 'euclid', 'winlose', 'grundy', 'xorbasis', 'gauss', 'suffix', 'digits', 'matpow', 'smalllarge', 'parallel'] as const;
+export const TABLE_ALGOS = ['coins', 'mango', 'streak', 'paths', 'knapsack', 'assign', 'floyd', 'sos', 'split', 'brackets', 'euclid', 'winlose', 'grundy', 'xorbasis', 'gauss', 'suffix', 'digits', 'matpow', 'smalllarge', 'parallel', 'fft'] as const;
 export type TableAlgo = (typeof TABLE_ALGOS)[number];
 
 export interface TableInput {
@@ -112,6 +112,11 @@ export function parseTable(algo: TableAlgo, text: string): TableInput | null {
         rows = [...line(size[0], 1, size[1]), ...line(size[1], 1, 999)];
         queries = lines(size[2], [1, size[0]], [1, size[0]], [1, 9]);
         if (queries.some(([l, r]) => l > r)) good = false;
+    } else if (algo === 'fft') {
+        size = take([1, 4], [1, 4]);
+        // The product then needs exactly 4 points, where every value is a whole number or has whole parts.
+        if (size[0] + size[1] !== 4 && size[0] + size[1] !== 5) good = false;
+        rows = [...line(size[0], 0, 5), ...line(size[1], 0, 5)];
     } else {
         size = take([1, 8]);
         size.push(...take([1, Math.min(4, size[0])]));
@@ -857,6 +862,103 @@ export function tableSteps(algo: TableAlgo, { size, rows, queries, grid }: Table
         draw(`Khoảng của bác nào cũng chỉ còn một ô: in ra ${left.map((l) => (l <= q ? l : -1)).join(' ')}.`);
     };
 
-    ({ coins, mango, streak, paths, knapsack, assign, floyd, sos, split, brackets, euclid, winlose, grundy, xorbasis, gauss, suffix, digits, matpow, smalllarge, parallel })[algo]();
+    const fft = () => {
+        /** A complex number: its real part, then its imaginary part. */
+        type Complex = [number, number];
+        const plus = (a: Complex, b: Complex): Complex => [a[0] + b[0], a[1] + b[1]];
+        const times = (a: Complex, b: Complex): Complex => [a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]];
+        const minus = (a: Complex, b: Complex) => plus(a, times([-1, 0], b));
+        const write = ([p, q]: Complex) => {
+            const i = `${Math.abs(q) === 1 ? '' : Math.abs(q)}i`;
+            if (!q) return String(p || 0);
+            return p ? `${p}${q < 0 ? '-' : '+'}${i}` : `${q < 0 ? '-' : ''}${i}`;
+        };
+        /** In brackets when it cannot follow a sign as it is. */
+        const part = (z: Complex) => (/[+-]/.test(write(z)) ? `(${write(z)})` : write(z));
+        /** `u + v = z`, or only `u + v` when that is already how z is written. */
+        const equation = (u: Complex, sign: string, v: Complex, z: Complex) => {
+            const left = `${write(u)} ${sign} ${part(v)}`;
+            return left.replaceAll(' ', '') === write(z) ? left : `${left} = ${write(z)}`;
+        };
+        const POWERS = ['', 'x', 'x²', 'x³'];
+        const formula = (values: number[]) => values.flatMap((v, i) => (v ? [`${v === 1 && i ? '' : v}${POWERS[i]}`] : [])).join(' + ') || '0';
+
+        const long = size[0] + size[1] - 1;
+        const pad = (values: number[]) => upTo(0, 3).map((i): Complex => [values[i] ?? 0, 0]);
+        const [a, b] = rows.map(pad);
+        const blank = (): (Complex | undefined)[] => Array(4).fill(undefined);
+        const cells = { a, b, half: blank(), atA: blank(), atB: blank(), product: blank(), four: blank(), c: blank() };
+        type Name = keyof typeof cells;
+        let halved = 'Chia đôi';
+        const draw = (text: string, states: Partial<Record<Name, Partial<Record<number, ArrayState>>>> = {}) => {
+            const line = (label: string, name: Name): TableRow => ({
+                name: label,
+                cells: cells[name].map((z, i) => ({ text: z ? write(z) : '', state: states[name]?.[i] ?? 'idle' })),
+            });
+            step(text, [
+                { title: 'Hệ số', head: ['x⁰', 'x¹', 'x²', 'x³'], rows: [line('a', 'a'), line('b', 'b')] },
+                { title: halved, head: ['C(1)', 'C(-1)', 'L(1)', 'L(-1)'], rows: [line('nửa', 'half')] },
+                { title: 'Giá trị tại bốn điểm', head: ['1', 'i', '-1', '-i'], rows: [line('a', 'atA'), line('b', 'atB'), line('tích', 'product')] },
+                { title: 'Hệ số của tích', head: ['x⁰', 'x¹', 'x²', 'x³'], rows: [line('4 × c', 'four'), line('c', 'c')] },
+            ]);
+        };
+
+        /** The lesson's `fft` on 4 numbers, from one row of the drawing to another. */
+        const turn = (from: Name, to: Name, back: boolean) => {
+            const source = cells[from] as Complex[];
+            cells.half = blank();
+            halved = `Chia đôi ${back ? 'tích' : from}: C chẵn, L lẻ`;
+            for (const odd of [0, 1]) {
+                const [u, v] = [source[odd], source[odd + 2]];
+                const [sum, rest] = [plus(u, v), minus(u, v)];
+                cells.half[2 * odd] = sum;
+                cells.half[2 * odd + 1] = rest;
+                const name = 'CL'[odd];
+                const start = back && !odd ? 'Đổi ngược: coi bốn tích như bốn hệ số rồi làm y hệt. ' : '';
+                draw(
+                    `${start}Vị trí ${odd ? 'lẻ' : 'chẵn'} của ${back ? 'tích' : from} có ${write(u)} và ${write(v)}: ${name}(1) = ${equation(u, '+', v, sum)}, ${name}(-1) = ${equation(u, '-', v, rest)}.`,
+                    { [from]: { [odd]: 'mark', [odd + 2]: 'mark' }, half: { [2 * odd]: 'compare', [2 * odd + 1]: 'compare' } },
+                );
+            }
+            const half = cells.half as Complex[];
+            for (const k of [0, 1]) {
+                const [even, odd] = [half[k], half[k + 2]];
+                const added = k ? times([0, back ? -1 : 1], odd) : odd;
+                const [sum, rest] = [plus(even, added), minus(even, added)];
+                cells[to][k] = sum;
+                cells[to][k + 2] = rest;
+                const point = k ? 'i' : '1';
+                const y = k ? '-1' : '1';
+                const turned = k ? `${back ? 'Đi ngược chiều nên nhân' : 'Nhân'} L(-1) với ${back ? '-i' : 'i'} được ${write(added)}. ` : '';
+                const [one, two] = back ? [`Ô x${'⁰¹'[k]}`, `ô x${'²³'[k]}`] : [`${from}(${point})`, `${from}(-${point})`];
+                draw(
+                    `${back ? '' : `Hai điểm ${point} và -${point} có cùng bình phương là ${y}, nên dùng chung C(${y}) và L(${y}). `}${turned}${one} = ${equation(even, '+', added, sum)}, ${two} = ${equation(even, '-', added, rest)}.`,
+                    { half: { [k]: 'mark', [k + 2]: 'mark' }, [to]: { [k]: 'compare', [k + 2]: 'compare' } },
+                );
+            }
+        };
+
+        draw(`Nhân a = ${formula(rows[0])} với b = ${formula(rows[1])}. Tích có ${long} hệ số nên lấy n = 4, với bốn điểm 1, i, -1, -i.`);
+        turn('a', 'atA', false);
+        turn('b', 'atB', false);
+        for (const k of [0, 1]) {
+            const products = [k, k + 2].map((i) => {
+                const [u, v] = [cells.atA[i]!, cells.atB[i]!];
+                cells.product[i] = times(u, v);
+                return `tại ${['1', 'i', '-1', '-i'][i]}: ${part(u)} × ${part(v)} = ${write(cells.product[i]!)}`;
+            });
+            const pair: Partial<Record<number, ArrayState>> = { [k]: 'mark', [k + 2]: 'mark' };
+            draw(`Nhân từng điểm, ${products.join('; ')}.${k ? ' Nhớ rằng i² = -1.' : ''}`, { atA: pair, atB: pair, product: { [k]: 'compare', [k + 2]: 'compare' } });
+        }
+        turn('product', 'four', true);
+        const c = cells.four.map((z) => z![0] / 4);
+        cells.c = c.map((v): Complex => [v, 0]);
+        draw(
+            `Chia cả bốn số cho n = 4: ${c.join(', ')}. Vậy tích là ${formula(c)}.`,
+            { four: { 0: 'mark', 1: 'mark', 2: 'mark', 3: 'mark' }, c: { 0: 'done', 1: 'done', 2: 'done', 3: 'done' } },
+        );
+    };
+
+    ({ coins, mango, streak, paths, knapsack, assign, floyd, sos, split, brackets, euclid, winlose, grundy, xorbasis, gauss, suffix, digits, matpow, smalllarge, parallel, fft })[algo]();
     return steps;
 }
