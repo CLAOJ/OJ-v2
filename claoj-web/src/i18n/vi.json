@@ -3989,6 +3989,7 @@
       "centroid": "Centroid Decomposition từng bước",
       "aho": "Aho-Corasick từng bước",
       "suffix": "Suffix Array từng bước",
+      "persist": "Persistent Segment Tree từng bước",
       "digits": "Đếm số không có chữ số 4, từng bước",
       "matpow": "Lũy thừa nhanh của ma trận, từng bước",
       "smalllarge": "Đổ tập nhỏ vào tập lớn, từng bước",
@@ -4103,6 +4104,7 @@
         "centroid": "Dòng đầu là n và k (n từ 1 đến 8, k từ 1 đến n). Mỗi dòng trong n - 1 dòng sau là một cạnh u v của cây.",
         "aho": "Dòng đầu là n (từ 1 đến 4), rồi n từ cấm, mỗi từ dài từ 1 đến 5 chữ cái thường. Trie có không quá 12 nút, không tính gốc. Dòng cuối là bài viết, dài từ 1 đến 12 chữ cái thường.",
         "suffix": "Từ 1 đến 8 chữ cái thường.",
+        "persist": "Dòng đầu là n và q (n từ 1 đến 6, q từ 1 đến 3). Dòng thứ hai là n điểm từ -99 đến 99. Mỗi dòng sau là một câu hỏi l r x.",
         "digits": "Một số nguyên x từ 1 đến 999.",
         "matpow": "Một số nguyên n từ 1 đến 16.",
         "smalllarge": "Dòng đầu là n (từ 2 đến 7). Dòng thứ hai là mã quê của n người, từ 1 đến 9. Dòng thứ ba là quản lý của người 2 đến n, luôn có số thứ tự nhỏ hơn nhân viên.",
@@ -4228,6 +4230,12 @@
           "compare": "Đang xét",
           "mark": "Các ký tự đã dùng để xếp hạng",
           "done": "Phần đầu giống nhau"
+        },
+        "persist": {
+          "done": "Nút mới, hoặc nút được lấy để tính hiệu",
+          "mark": "Nút cũ được dùng lại",
+          "compare": "Hai nút đang đứng",
+          "skip": "Không thuộc hai phiên bản đang xét"
         },
         "digits": {
           "compare": "Ô đang tính",

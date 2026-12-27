@@ -1,6 +1,6 @@
 import { readNumbers } from './readNumbers';
 
-export const TREE_ALGOS = ['heap', 'fenwick', 'segment', 'lca', 'trie', 'treap', 'party', 'reroot', 'inout', 'lazy', 'choose', 'crowd', 'hld', 'centroid', 'aho'] as const;
+export const TREE_ALGOS = ['heap', 'fenwick', 'segment', 'lca', 'trie', 'treap', 'party', 'reroot', 'inout', 'lazy', 'choose', 'crowd', 'hld', 'centroid', 'aho', 'persist'] as const;
 export type TreeAlgo = (typeof TREE_ALGOS)[number];
 
 export interface TreeInput {
@@ -87,6 +87,18 @@ export function parseTree(algo: TreeAlgo, text: string): TreeInput | null {
             input.rows.push([kind, ...place, ...song]);
         }
         return q ? done() : null;
+    }
+
+    if (algo === 'persist') {
+        const [n, q] = [...(take(1, 1, 6) ?? []), ...(take(1, 1, 3) ?? [])];
+        const points = q && take(n, -99, 99);
+        if (!points) return null;
+        for (let i = 0; i < q; i++) {
+            const [l, r, x] = [...(take(2, 1, n) ?? []), ...(take(1, -99, 99) ?? [])];
+            if (x === undefined || l > r) return null;
+            input.rows.push([l, r, x]);
+        }
+        return at === numbers.length ? { ...input, n, values: points } : null;
     }
 
     const whole = algo === 'party' || algo === 'reroot' || algo === 'inout' || algo === 'centroid';
@@ -1030,7 +1042,90 @@ export function treeSteps(algo: TreeAlgo, { n, values, rows, edges: links, words
         draw(`Xong: phải thay ít nhất ${stars} chữ cái, được ${seen}.`, -1, printed());
     };
 
-    ({ heap, fenwick, segment, lca, trie, treap, party, reroot, inout, lazy, choose, crowd, hld, centroid, aho })[algo]();
+    const persist = () => {
+        interface Made { left: number; right: number; count: number; version: number; depth: number; from: number; to: number }
+        const b = [...values].sort((x, y) => x - y);
+        // Node 0 is the empty tree. It is its own child and is not drawn.
+        const tree: Made[] = [{ left: 0, right: 0, count: 0, version: 0, depth: 0, from: 0, to: 0 }];
+        const roots = [0];
+        const [column, level, half] = [56, 84, 20];
+        width = Math.max(200, n * column);
+        const x = (version: number) => (width - n * column) / 2 + (version - 0.5) * column;
+        const y = (depth: number) => TOP + 16 + depth * level;
+        const span = (from: number, to: number) => (from === to ? String(from) : `${from}-${to}`);
+        const places = (from: number, to: number) => (from === to ? `vị trí ${from}` : `vị trí ${from} đến ${to}`);
+        const list = () => [`b: ${b.join(' ')}`, printed()].filter(Boolean).join(' · ');
+        const draw = (text: string, state: (node: number) => TreeState) => step(text, {
+            nodes: tree.slice(1).map(({ version, depth, from, to, count }, i) => ({ x: x(version), y: y(depth), w: 44, text: span(from, to), sub: String(count), state: state(i + 1) })),
+            // An edge leaves from the left or the right of the bottom, as both children may be in older columns.
+            edges: tree.slice(1).flatMap(({ left, right, version, depth }, i) => [left, right].flatMap((child, side): TreeEdge[] => (child ? [{
+                from: [x(version) + (side ? 10 : -10), y(depth) + half],
+                to: [x(tree[child].version), y(depth + 1) - half],
+                state: [state(i + 1), state(child)].includes('skip') ? 'skip' : state(i + 1) === 'done' && ['done', 'mark'].includes(state(child)) ? state(child) : 'idle',
+            }] : []))),
+            labels: roots.slice(1).map((_, i) => ({ x: x(i + 1), y: 12, text: `goc[${i + 1}]` })),
+        }, list());
+
+        const add = (old: number, from: number, to: number, place: number, version: number, depth: number): number => {
+            const made = tree.length;
+            tree.push({ ...tree[old], count: tree[old].count + 1, version, depth, from, to });
+            if (from < to) {
+                const middle = Math.floor((from + to) / 2);
+                if (place <= middle) tree[made].left = add(tree[old].left, from, middle, place, version, depth + 1);
+                else tree[made].right = add(tree[old].right, middle + 1, to, place, version, depth + 1);
+            }
+            return made;
+        };
+        values.forEach((value, i) => {
+            const first = tree.length;
+            const place = b.indexOf(value);
+            roots.push(add(roots[i], 0, n - 1, place, i + 1, 0));
+            const reused = new Set(tree.slice(first).flatMap(({ left, right }) => [left, right]).filter((c) => c && c < first));
+            const fresh = tree.length - first;
+            const shared = reused.size ? ` Nối sang ${reused.size} nút cũ thay vì chép lại.` : i ? ' Lần này không có nhánh cũ nào để nối sang.' : ' Cây rỗng không được vẽ.';
+            draw(`Phiên bản ${i + 1}: thêm điểm ${value}, ở vị trí ${place} trong b. Tạo ${fresh} nút mới trên đường từ gốc xuống lá.${shared}`, (v) => (v >= first ? 'done' : reused.has(v) ? 'mark' : 'idle'));
+        });
+
+        for (const [l, r, most] of rows) {
+            const k = b.filter((value) => value <= most).length;
+            let [u, v, from, to, kq] = [roots[l - 1], roots[r], 0, n - 1, 0];
+            const before = l > 1 ? `goc[${l - 1}]` : 'cây rỗng';
+            const seen = new Set<number>();
+            const visit = (node: number) => { if (node && !seen.has(node)) { seen.add(node); visit(tree[node].left); visit(tree[node].right); } };
+            visit(u);
+            visit(v);
+            /** The empty tree has no node to colour, so say it. */
+            const empty = () => (u && v ? '' : u || v ? (l === 1 ? '' : ` Phía ${u ? `goc[${r}]` : before} giờ là cây rỗng.`) : ' Cả hai phía đều là cây rỗng.');
+            const taken = new Set<number>();
+            const look = (text: string, now = [u, v]) => draw(text, (node) => (taken.has(node) ? 'done' : now.includes(node) ? 'compare' : seen.has(node) ? 'idle' : 'skip'));
+            look(`Hỏi các bạn từ ${l} đến ${r}, không quá ${most} điểm: ${k ? `cần đếm ${places(0, k - 1)}. Đi xuống cùng lúc từ goc[${r}] và ${before}` : 'trong b không có điểm nào như vậy'}.`);
+            const take = (a: number, c: number, text: string) => {
+                const gain = tree[c].count - tree[a].count;
+                kq += gain;
+                [a, c].filter(Boolean).forEach((node) => taken.add(node));
+                look(`${text}: ${tree[c].count} - ${tree[a].count} = ${gain}, kq = ${kq}.`);
+            };
+            while (k > from) {
+                if (k > to) {
+                    take(u, v, `Cần cả ${places(from, to)}`);
+                    break;
+                }
+                const middle = Math.floor((from + to) / 2);
+                if (k <= middle) {
+                    [u, v, to] = [tree[u].left, tree[v].left, middle];
+                    look(`Chỉ cần nhánh trái: cả hai cùng sang trái, ${places(from, to)}.${empty()}`);
+                } else {
+                    take(tree[u].left, tree[v].left, `Lấy cả nhánh trái, ${places(from, middle)}`);
+                    [u, v, from] = [tree[u].right, tree[v].right, middle + 1];
+                    if (k > from) look(`Còn thiếu ${places(from, k - 1)}: cả hai cùng sang phải, ${places(from, to)}.${empty()}`);
+                }
+            }
+            out.push(kq);
+            look(`Trả lời: ${kq} bạn.`, []);
+        }
+    };
+
+    ({ heap, fenwick, segment, lca, trie, treap, party, reroot, inout, lazy, choose, crowd, hld, centroid, aho, persist })[algo]();
     // One size for all steps, so that the page does not jump.
     const height = Math.max(...steps.flatMap((s) => [...s.nodes.map((v) => v.y + 26), ...(s.labels ?? []).map((l) => l.y + 10)]), 54);
     return steps.map((s) => ({ ...s, width, height }));

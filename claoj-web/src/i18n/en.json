@@ -3989,6 +3989,7 @@
       "centroid": "Centroid Decomposition step by step",
       "aho": "Aho-Corasick step by step",
       "suffix": "Suffix Array step by step",
+      "persist": "Persistent segment tree, step by step",
       "digits": "Counting numbers without the digit 4, step by step",
       "matpow": "Fast matrix power, step by step",
       "smalllarge": "Small to large, step by step",
@@ -4103,6 +4104,7 @@
         "centroid": "First line: n and k (n 1 to 8, k 1 to n). Then n - 1 tree edges u v, one per line.",
         "aho": "First line: n (1 to 4), then n banned words of 1 to 5 small letters. The trie may have up to 12 nodes besides the root. Last line: the post, 1 to 12 small letters.",
         "suffix": "1 to 8 small letters.",
+        "persist": "The first line is n and q (n from 1 to 6, q from 1 to 3). The second line has n marks from -99 to 99. Each next line is a question l r x.",
         "digits": "One whole number x from 1 to 999.",
         "matpow": "One whole number n from 1 to 16.",
         "smalllarge": "The first line is n (2 to 7). The second line has the home towns of the n people, from 1 to 9. The third line has the managers of people 2 to n, always with a smaller number.",
@@ -4228,6 +4230,12 @@
           "compare": "Being looked at",
           "mark": "Letters used for the ranks",
           "done": "Common start"
+        },
+        "persist": {
+          "done": "New node, or node used for the difference",
+          "mark": "Old node used again",
+          "compare": "The two current nodes",
+          "skip": "Not in the two versions being asked"
         },
         "digits": {
           "compare": "Cell being computed",

@@ -28,7 +28,8 @@ function run(algo: TreeAlgo, text: string): TreeStep[] {
             }
         });
         // The sweep line of `crowd` stands between the shapes.
-        if (algo !== 'crowd') for (const e of s.edges) for (const end of [e.from, e.to]) if (!s.nodes.some((v) => v.x === end[0] && v.y === end[1])) throw new Error(`loose edge: ${algo} ${text}`);
+        if (algo === 'persist') for (const e of s.edges) for (const [end, side] of [[e.from, 20], [e.to, -20]] as const) { if (!s.nodes.some((v) => Math.abs(v.x - end[0]) <= 10 && v.y + side === end[1])) throw new Error(`loose edge: ${algo} ${text}`); }
+        else if (algo !== 'crowd') for (const e of s.edges) for (const end of [e.from, e.to]) if (!s.nodes.some((v) => v.x === end[0] && v.y === end[1])) throw new Error(`loose edge: ${algo} ${text}`);
     }
     return steps;
 }
@@ -251,6 +252,21 @@ it('hld finds the worst junction on the way', () => times(400, () => {
     }
 }));
 
+it('persist counts the marks of a range, and never changes an old version', () => times(400, () => {
+    const [n, q] = [between(1, 6), between(1, 3)];
+    const a = list(n, () => between(-9, 9));
+    const asks = list(q, () => [...segment(n), between(-10, 10)]);
+    const steps = run('persist', lines([n, q], a, ...asks));
+    expect(printed(steps)).toEqual(asks.map(([l, r, x]) => a.slice(l - 1, r).filter((v) => v <= x).length));
+    // Each version adds its own column, with a root that counts all the marks so far.
+    list(n, (i) => i).forEach((i) => {
+        const roots = steps[i].nodes.filter((v) => v.y === steps[i].nodes[0].y);
+        expect(roots.map((v) => v.sub)).toEqual(list(i + 1, (k) => String(k + 1)));
+        const bare = (s: TreeStep, count: number) => s.nodes.slice(0, count).map(({ x, y, text, sub }) => [x, y, text, sub]);
+        if (i) expect(bare(steps[i], steps[i - 1].nodes.length)).toEqual(bare(steps[i - 1], steps[i - 1].nodes.length));
+    });
+}));
+
 it('centroid counts the close pairs and halves every part', () => times(400, () => {
     const n = between(1, 8);
     const { edges, far } = anyTree(n);
@@ -298,6 +314,7 @@ it('aho finds every banned word, and the longest way back', () => times(400, () 
 }));
 
 it('gives the answers of the lessons on HLD, centroids and Aho-Corasick', () => {
+    expect(printed(run('persist', '6 3\n5 1 7 3 5 9\n2 5 5\n1 6 0\n1 3 7'))).toEqual([3, 0, 3]);
     expect(printed(run('hld', '6 4\n3 8 2 5 9 4\n1 2\n1 3\n2 4\n2 5\n3 6\n2 4 6\n1 2 1\n2 4 6\n2 5 5'))).toEqual([8, 5, 9]);
     // The code prints the last maximum without storing it, so kq stays as the loop left it.
     expect(run('hld', '6 1\n3 8 2 5 9 4\n1 2\n1 3\n2 4\n2 5\n3 6\n2 5 5').at(-1)).toMatchObject({ text: expect.stringContaining('max(0, 9) = 9'), list: expect.stringContaining('kq = 0') });
@@ -356,6 +373,7 @@ it.each<[TreeAlgo, string]>([
     ['lazy', '3 1\n1 1 2'], ['lazy', '3 1\n1 2 1 5'], ['lazy', '3 1\n1 1 2 11'], ['lazy', '3 1\n2 1 4'], ['lazy', '3 1\n3 1 2'], ['lazy', '9 1\n2 1 1'], ['lazy', '3 1\n2 1 2 5'],
     ['choose', '0'], ['choose', '4'], ['choose', '1 2'], ['crowd', '1\n5 4'], ['crowd', '2\n1 2'], ['crowd', '6\n1 1'], ['crowd', '1\n0 99'], ['crowd', '0'],
     ['hld', '3 1\n1 2\n1 2\n1 3\n2 1 1'], ['hld', '2 5\n1 2\n1 2\n2 1 1\n2 1 1\n2 1 1\n2 1 1\n2 1 1'], ['hld', '2 1\n1 100\n1 2\n2 1 1'], ['hld', '2 1\n1 2\n1 2\n2 1 3'], ['hld', '2 1\n1 2\n1 2\n1 1 0'], ['hld', '3 1\n1 2 3\n1 2\n2 1\n2 1 1'],
+    ['persist', '7 1\n1'], ['persist', '2 1\n1 2\n2 1 5'], ['persist', '2 1\n1 2\n1 3 5'], ['persist', '2 1\n1 100\n1 2 5'], ['persist', '2 1\n1 2\n1 2'], ['persist', '1 1\n1\n1 1 1 1'], ['persist', '1 4\n1'],
     ['centroid', '3 4\n1 2\n1 3'], ['centroid', '3 0\n1 2\n1 3'], ['centroid', '3 1\n1 2'], ['centroid', '9 1'], ['centroid', '3 1\n1 2\n2 1'],
     ['aho', '1\nshe'], ['aho', '2\nshe\nhe'], ['aho', '1\nshe\nAb'], ['aho', '1\nshells\na'], ['aho', '3\nabcde\nfghij\nklm\na'], ['aho', '1\na\naaaaaaaaaaaaa'], ['aho', '5\na\nb\nc\nd\ne\na'],
     ['treap', '1\n4 1'], ['treap', '1\n1 1 5'], ['treap', '2\n1 0 5\n2 2'], ['treap', '3\n1 0 5\n1 0 6\n3 2 1'], ['treap', '1\n5 1'], ['treap', '8\n1 0 1\n1 0 1\n1 0 1\n1 0 1\n1 0 1\n1 0 1\n1 0 1\n1 0 1'],
