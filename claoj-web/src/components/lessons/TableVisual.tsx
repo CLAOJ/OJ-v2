@@ -25,6 +25,10 @@ const LEGEND: Record<TableAlgo, ArrayState[]> = {
     xorbasis: ['compare', 'mark', 'done'],
     gauss: ['compare', 'mark', 'done'],
     suffix: ['compare', 'mark', 'done'],
+    digits: ['compare', 'mark', 'done', 'skip'],
+    matpow: ['compare', 'mark', 'done'],
+    smalllarge: ['compare', 'mark', 'done', 'skip'],
+    parallel: ['compare', 'mark', 'done', 'skip'],
 };
 
 function Rows({ table: { title, head, rows } }: { table: Table }) {

@@ -3989,6 +3989,10 @@
       "centroid": "Centroid Decomposition step by step",
       "aho": "Aho-Corasick step by step",
       "suffix": "Suffix Array step by step",
+      "digits": "Counting numbers without the digit 4, step by step",
+      "matpow": "Fast matrix power, step by step",
+      "smalllarge": "Small to large, step by step",
+      "parallel": "Parallel binary search on the rains, step by step",
       "best": "Largest number and its place, line by line",
       "typo": "Adding and removing at the end of an array, line by line",
       "swapval": "Swap by value, line by line",
@@ -4099,6 +4103,10 @@
         "centroid": "First line: n and k (n 1 to 8, k 1 to n). Then n - 1 tree edges u v, one per line.",
         "aho": "First line: n (1 to 4), then n banned words of 1 to 5 small letters. The trie may have up to 12 nodes besides the root. Last line: the post, 1 to 12 small letters.",
         "suffix": "1 to 8 small letters.",
+        "digits": "One whole number x from 1 to 999.",
+        "matpow": "One whole number n from 1 to 16.",
+        "smalllarge": "The first line is n (2 to 7). The second line has the home towns of the n people, from 1 to 9. The third line has the managers of people 2 to n, always with a smaller number.",
+        "parallel": "The first line is n (at most 6), m (at most 4) and q (at most 6). The second line has the owner of each field. The third line has the litres each farmer needs, from 1 to 999. Each next line is l r x, with x from 1 to 9.",
         "best": "2 to 7 numbers, each from -99 to 999.",
         "typo": "What Tèo types: 1 to 7 numbers, each from 0 to 999. A 0 removes the last one.",
         "swapval": "Two numbers a and b, from -999 to 999.",
@@ -4220,6 +4228,29 @@
           "compare": "Being looked at",
           "mark": "Letters used for the ranks",
           "done": "Common start"
+        },
+        "digits": {
+          "compare": "Cell being computed",
+          "mark": "Cell used for it",
+          "done": "Answer",
+          "skip": "Never reached, as x has a 4"
+        },
+        "matpow": {
+          "compare": "Matrix that just changed",
+          "mark": "Matrix it is multiplied by",
+          "done": "The two numbers that add up to the answer"
+        },
+        "smalllarge": {
+          "compare": "Small set, about to be moved",
+          "mark": "Large set, receiving",
+          "done": "Number of pairs that just grew",
+          "skip": "Set already moved"
+        },
+        "parallel": {
+          "compare": "Rain being waited for, or field just rained on",
+          "mark": "Range still to search",
+          "done": "Answer",
+          "skip": "Ruled out"
         },
         "code": {
           "compare": "Running now",

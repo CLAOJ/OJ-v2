@@ -3989,6 +3989,10 @@
       "centroid": "Centroid Decomposition từng bước",
       "aho": "Aho-Corasick từng bước",
       "suffix": "Suffix Array từng bước",
+      "digits": "Đếm số không có chữ số 4, từng bước",
+      "matpow": "Lũy thừa nhanh của ma trận, từng bước",
+      "smalllarge": "Đổ tập nhỏ vào tập lớn, từng bước",
+      "parallel": "Parallel binary search với những trận mưa, từng bước",
       "best": "Tìm số lớn nhất và vị trí, chạy từng dòng",
       "typo": "Thêm và bớt ở cuối mảng, chạy từng dòng",
       "swapval": "Hoán đổi bằng truyền giá trị, chạy từng dòng",
@@ -4099,6 +4103,10 @@
         "centroid": "Dòng đầu là n và k (n từ 1 đến 8, k từ 1 đến n). Mỗi dòng trong n - 1 dòng sau là một cạnh u v của cây.",
         "aho": "Dòng đầu là n (từ 1 đến 4), rồi n từ cấm, mỗi từ dài từ 1 đến 5 chữ cái thường. Trie có không quá 12 nút, không tính gốc. Dòng cuối là bài viết, dài từ 1 đến 12 chữ cái thường.",
         "suffix": "Từ 1 đến 8 chữ cái thường.",
+        "digits": "Một số nguyên x từ 1 đến 999.",
+        "matpow": "Một số nguyên n từ 1 đến 16.",
+        "smalllarge": "Dòng đầu là n (từ 2 đến 7). Dòng thứ hai là mã quê của n người, từ 1 đến 9. Dòng thứ ba là quản lý của người 2 đến n, luôn có số thứ tự nhỏ hơn nhân viên.",
+        "parallel": "Dòng đầu là n (tối đa 6), m (tối đa 4), q (tối đa 6). Dòng thứ hai là bác có từng thửa. Dòng thứ ba là số lít mỗi bác cần, từ 1 đến 999. Mỗi dòng sau là l r x, với x từ 1 đến 9.",
         "best": "Từ 2 đến 7 số, mỗi số từ -99 đến 999.",
         "typo": "Các số Tèo gõ: từ 1 đến 7 số, mỗi số từ 0 đến 999. Số 0 xóa số cuối.",
         "swapval": "Hai số a và b, từ -999 đến 999.",
@@ -4220,6 +4228,29 @@
           "compare": "Đang xét",
           "mark": "Các ký tự đã dùng để xếp hạng",
           "done": "Phần đầu giống nhau"
+        },
+        "digits": {
+          "compare": "Ô đang tính",
+          "mark": "Ô được dùng để tính",
+          "done": "Đáp án",
+          "skip": "Không đến được, vì x có chữ số 4"
+        },
+        "matpow": {
+          "compare": "Ma trận vừa thay đổi",
+          "mark": "Ma trận được dùng để nhân",
+          "done": "Hai số cộng lại thành đáp án"
+        },
+        "smalllarge": {
+          "compare": "Tập nhỏ, sắp được chuyển",
+          "mark": "Tập lớn, nhận thêm",
+          "done": "Số cặp vừa tăng",
+          "skip": "Tập đã chuyển hết"
+        },
+        "parallel": {
+          "compare": "Trận mưa đang chờ, hoặc thửa vừa được mưa",
+          "mark": "Khoảng còn phải tìm",
+          "done": "Đáp án",
+          "skip": "Đã loại"
         },
         "code": {
           "compare": "Phần đang chạy",

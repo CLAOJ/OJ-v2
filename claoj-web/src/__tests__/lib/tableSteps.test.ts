@@ -197,9 +197,51 @@ describe('tableSteps against the slow way', () => {
         // The letters of a row always belong to the suffix it names.
         for (const step of steps) for (const r of step.tables[0].rows) expect(r.cells.slice(3).map((c) => c?.text ?? '').join('')).toBe(s.slice(Number(r.cells[0]!.text)));
     }));
+
+    it('digits', () => {
+        for (let x = 1, right = 1; x <= 999; x++) {
+            if (!String(x).includes('4')) right++;
+            expect(run('digits', String(x)).at(-1)!.text).toBe(`Xong: dem(${x}) = ${right}, tính cả số 0.`);
+        }
+    });
+
+    it('matpow', () => {
+        const f = [1, 1];
+        for (let n = 1; n <= 16; n++) {
+            f[n + 1] = f[n] + 2 * f[n - 1];
+            expect(run('matpow', String(n)).at(-1)!.text).toMatch(new RegExp(` = ${f[n]}\\.$`));
+        }
+    });
+
+    it('smalllarge', () => times(400, () => {
+        const n = between(2, 7);
+        const home = list(n, () => between(1, between(1, 9)));
+        const boss = [0, 0, ...list(n - 1, (i) => between(1, i + 1))];
+        const above = (u: number): number[] => (u ? [u, ...above(boss[u])] : []);
+        const right: number[] = Array(n).fill(0);
+        for (let a = 1; a <= n; a++) for (let b = 1; b < a; b++) if (home[a - 1] === home[b - 1]) right[above(a).find((u) => above(b).includes(u))! - 1]++;
+        expect(run('smalllarge', lines([n], home, boss.slice(2))).at(-1)!.text).toBe(`Xong: in ra ${right.join(' ')}.`);
+    }));
+
+    it('parallel', () => times(400, () => {
+        const [n, m, q] = [between(1, 6), between(1, 4), between(1, 6)];
+        const owner = list(n, () => between(1, m));
+        const need = list(m, () => between(1, between(1, 99)));
+        const rains = list(q, () => { const l = between(1, n); return [l, between(l, n), between(1, 9)]; });
+        const right = need.map((p, i) => {
+            let total = 0;
+            const t = rains.findIndex(([l, r, x]) => { total += x * owner.filter((o, j) => o === i + 1 && j + 1 >= l && j + 1 <= r).length; return total >= p; });
+            return t < 0 ? -1 : t + 1;
+        });
+        expect(run('parallel', lines([n, m, q], owner, need, ...rains)).at(-1)!.text).toBe(`Khoảng của bác nào cũng chỉ còn một ô: in ra ${right.join(' ')}.`);
+    }));
 });
 
 it('gives the answers of the samples in the lessons', () => {
+    expect(run('digits', '50').at(-1)!.text).toBe('Xong: dem(50) = 37, tính cả số 0.');
+    expect(run('matpow', '3').at(-1)!.text).toMatch(/ = 5\.$/);
+    expect(run('smalllarge', '7\n5 8 5 8 8 5 8\n1 1 2 2 3 3').at(-1)!.text).toBe('Xong: in ra 5 3 1 0 0 0 0.');
+    expect(run('parallel', '4 3 3\n1 2 1 3\n10 5 100\n1 2 4\n2 4 3\n1 3 2').at(-1)!.text).toMatch(/in ra 3 2 -1\.$/);
     expect(row(run('coins', '6 3\n1 3 4'), 'f')).toEqual([0, 1, 2, 1, 1, 2, 2]);
     expect(row(run('mango', '5\n4 9 6 1 7'), 'f').at(-1)).toBe(17);
     expect(run('streak', '7\n2 -5 3 4 -1 6 -8').at(-1)!.list).toBe('kq = 12');
@@ -223,6 +265,9 @@ it.each<[TableAlgo, string]>([
     ['sos', '4 1 1\n1\n1'], ['sos', '2 1 1\n4\n1'], ['sos', '2 1 1\n1\n4'], ['sos', '2 1 1\n1'],
     ['euclid', '0 5'], ['euclid', '5'], ['euclid', '100 5'], ['winlose', '5 2\n1 1'], ['winlose', '11 1\n1'], ['winlose', '5 2\n1'], ['grundy', '1\n0'], ['grundy', '5\n1 1 1 1 1'], ['xorbasis', '1\n64'], ['xorbasis', '2\n1'], ['gauss', '1 1\n7 1'], ['gauss', '4 1\n1 1'], ['gauss', '2 2\n1 1 1'],
     ['brackets', '('], ['brackets', '()()()()('], ['brackets', '(a)'], ['brackets', '() ()'], ['suffix', 'abcabcabc'], ['suffix', 'aB'], ['suffix', 'a b'], ['suffix', 'a1'],
+    ['digits', '0'], ['digits', '1000'], ['digits', '5 5'], ['matpow', '0'], ['matpow', '17'],
+    ['smalllarge', '1\n1'], ['smalllarge', '2\n1 10\n1'], ['smalllarge', '3\n1 1 1\n1 3'], ['smalllarge', '3\n1 1 1\n1'], ['smalllarge', '8\n1'],
+    ['parallel', '2 1 1\n1 2\n5\n1 2 3'], ['parallel', '2 1 1\n1 1\n5\n2 1 3'], ['parallel', '2 1 1\n1 1\n5\n1 2 10'], ['parallel', '7 1 1\n1'], ['parallel', '2 1 1\n1 1\n0\n1 2 3'],
     ['split', '3 4\n1 2 3'], ['split', '9 1\n1'], ['split', '3 0\n1 2 3'], ['split', '3 2\n1 2 10'], ['split', '3 x\n1 2 3'],
 ])('parseTable refuses %s %j', (algo, text) => {
     expect(parseTable(algo, text)).toBeNull();

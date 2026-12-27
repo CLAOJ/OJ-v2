@@ -1,14 +1,14 @@
 import type { ArrayCell, ArrayState } from './arraySteps';
 import { readNumbers } from './readNumbers';
 
-export const TABLE_ALGOS = ['coins', 'mango', 'streak', 'paths', 'knapsack', 'assign', 'floyd', 'sos', 'split', 'brackets', 'euclid', 'winlose', 'grundy', 'xorbasis', 'gauss', 'suffix'] as const;
+export const TABLE_ALGOS = ['coins', 'mango', 'streak', 'paths', 'knapsack', 'assign', 'floyd', 'sos', 'split', 'brackets', 'euclid', 'winlose', 'grundy', 'xorbasis', 'gauss', 'suffix', 'digits', 'matpow', 'smalllarge', 'parallel'] as const;
 export type TableAlgo = (typeof TABLE_ALGOS)[number];
 
 export interface TableInput {
     /** The numbers of the first line. */
     size: number[];
     rows: number[][];
-    /** The questions of Floyd and SOS DP. */
+    /** The questions of Floyd and SOS DP, or the rains of `parallel`. */
     queries: number[][];
     /** The streets of `paths`, or the text of `brackets` and `suffix`. */
     grid: string[];
@@ -96,6 +96,22 @@ export function parseTable(algo: TableAlgo, text: string): TableInput | null {
     } else if (algo === 'gauss') {
         size = take([1, 3], [1, 3]);
         rows = lines(size[0], ...upTo(0, size[1] || 0).map((): [number, number] => [0, PRIME - 1]));
+    } else if (algo === 'digits') {
+        size = take([1, 999]);
+        rows = [];
+    } else if (algo === 'matpow') {
+        size = take([1, 16]);
+        rows = [];
+    } else if (algo === 'smalllarge') {
+        size = take([2, 7]);
+        rows = line(size[0], 1, 9);
+        // Everybody's manager has a smaller number.
+        rows.push(...(good ? [take(...upTo(2, size[0]).map((i): [number, number] => [1, i - 1]))] : []));
+    } else if (algo === 'parallel') {
+        size = take([1, 6], [1, 4], [1, 6]);
+        rows = [...line(size[0], 1, size[1]), ...line(size[1], 1, 999)];
+        queries = lines(size[2], [1, size[0]], [1, size[0]], [1, 9]);
+        if (queries.some(([l, r]) => l > r)) good = false;
     } else {
         size = take([1, 8]);
         size.push(...take([1, Math.min(4, size[0])]));
@@ -685,6 +701,162 @@ export function tableSteps(algo: TableAlgo, { size, rows, queries, grid }: Table
         }, most ? `In ra: ${most}, ${found}` : 'In ra: 0');
     };
 
-    ({ coins, mango, streak, paths, knapsack, assign, floyd, sos, split, brackets, euclid, winlose, grundy, xorbasis, gauss, suffix })[algo]();
+    const digits = () => {
+        const [x] = size;
+        const s = [...String(x)].map(Number);
+        const d = s.length;
+        /** Once x itself has a 4, no number can stay the same as x after it. */
+        const four = s.indexOf(4);
+        const reached = (i: number) => four < 0 || i <= four;
+        const same: (number | undefined)[] = [];
+        const below: (number | undefined)[] = [];
+        const draw = (text: string, state: (name: 'same' | 'below', i: number) => ArrayState | undefined = () => undefined) => step(text, [{
+            head: [...names(1, d), 'hết'],
+            rows: [
+                { name: 'x', cells: [...row('', s).cells, null] },
+                { name: 'còn giống', cells: row('', upTo(0, d).map((i) => same[i]), (i) => (reached(i) ? state('same', i) : 'skip')).cells },
+                { name: 'đã nhỏ hơn', cells: [null, ...row('', upTo(1, d).map((i) => below[i]), (i) => state('below', i + 1)).cells] },
+            ],
+        }]);
+        draw(`Đếm các số từ 0 đến ${x} không có chữ số 4. Mỗi ô là số cách đặt các chữ số từ vị trí đó trở đi. Ô bên trái cần ô bên phải, nên điền từ phải sang trái.`);
+        below[d] = 1;
+        if (reached(d)) same[d] = 1;
+        draw('Đã đặt hết các chữ số: được đúng 1 số.', (_, i) => (i === d ? 'compare' : undefined));
+        for (const i of upTo(0, d - 1).reverse()) {
+            if (i > 0) {
+                below[i] = 9 * below[i + 1]!;
+                draw(`Vị trí ${i + 1}, đã nhỏ hơn: chọn 0 đến 9, bỏ số 4, còn 9 cách. 9 × ${below[i + 1]} = ${below[i]}.`, (name, j) => (name !== 'below' ? undefined : j === i ? 'compare' : j === i + 1 ? 'mark' : undefined));
+            }
+            if (!reached(i)) continue;
+            const smaller = upTo(0, s[i] - 1).filter((c) => c !== 4).length;
+            const kept = s[i] === 4 ? 0 : same[i + 1]!;
+            same[i] = smaller * below[i + 1]! + kept;
+            const less = smaller ? `${smaller} chữ số nhỏ hơn ${s[i]}${s[i] > 4 ? ' (đã bỏ số 4)' : ''} chuyển sang "đã nhỏ hơn": ${smaller} × ${below[i + 1]} = ${smaller * below[i + 1]!}` : 'không có chữ số nào nhỏ hơn 0';
+            draw(`Vị trí ${i + 1}, còn giống: ${less}. ${s[i] === 4 ? 'Chọn đúng 4 thì bị cấm' : `Chọn đúng ${s[i]} thì vẫn còn giống: thêm ${kept}`}. Tổng là ${same[i]}.`, (name, j) => {
+                if (j === i) return name === 'same' ? 'compare' : undefined;
+                return j === i + 1 && (name === 'below' ? smaller > 0 : kept > 0) ? 'mark' : undefined;
+            });
+        }
+        draw(`Xong: dem(${x}) = ${same[0]}, tính cả số 0.`, (name, i) => (name === 'same' && i === 0 ? 'done' : undefined));
+    };
+
+    const matpow = () => {
+        const [n] = size;
+        const times = (a: number[][], b: number[][]) => a.map((r) => upTo(0, 1).map((j) => r[0] * b[0][j] + r[1] * b[1][j]));
+        let t = [[1, 2], [1, 0]];
+        let kq = [[1, 0], [0, 1]];
+        let mu = n - 1;
+        let power = 1;
+        let reached = 0;
+        const draw = (text: string, stateKq?: ArrayState, stateT?: ArrayState) => step(text, [
+            { title: `kq = T mũ ${reached}`, rows: kq.map((r, i) => row(`hàng ${i + 1}`, r, () => (stateKq !== 'done' || i === 0 ? stateKq : undefined))) },
+            { title: `t = T mũ ${power}`, rows: t.map((r, i) => row(`hàng ${i + 1}`, r, () => stateT)) },
+        ], `mu = ${mu}`);
+        draw(`Cần tính T mũ ${mu}, vì n - 1 = ${mu}. Lúc đầu kq là ma trận đơn vị, t = T.`);
+        while (mu > 0) {
+            if (mu % 2) {
+                kq = times(kq, t);
+                reached += power;
+                draw(`mu = ${mu} là số lẻ: nhân kq với t.`, 'compare', 'mark');
+            } else {
+                draw(`mu = ${mu} là số chẵn: giữ nguyên kq.`);
+            }
+            t = times(t, t);
+            power *= 2;
+            mu = Math.floor(mu / 2);
+            draw(`Nhân t với chính nó, rồi chia đôi mu, còn ${mu}.`, undefined, 'compare');
+        }
+        draw(`mu = 0 nên dừng. f[${n}] = kq[0][0] + kq[0][1] = ${kq[0][0]} + ${kq[0][1]} = ${kq[0][0] + kq[0][1]}.`, 'done');
+    };
+
+    const smalllarge = () => {
+        const [n] = size;
+        const homes = [...new Set(rows[0])].sort((a, b) => a - b);
+        const dem = [new Map<number, number>(), ...rows[0].map((q) => new Map([[q, 1]]))];
+        const kq: number[] = Array(n + 1).fill(0);
+        let moved = 0;
+        const draw = (text: string, state: (u: number) => ArrayState | undefined = () => undefined, changed = 0) => step(text, [{
+            head: [...homes.map((q) => `quê ${q}`), 'kq'],
+            rows: upTo(1, n).map((u) => ({
+                name: `người ${u}`,
+                cells: [
+                    ...homes.map((q): ArrayCell => ({ text: String(dem[u].get(q) ?? ''), state: dem[u].size ? (dem[u].has(q) && state(u)) || 'idle' : 'skip' })),
+                    { text: String(kq[u]), state: u === changed ? 'done' : 'idle' },
+                ],
+            })),
+        }], `Đã chuyển ${moved} lần`);
+        draw('Mỗi người giữ một tập: quê nào có bao nhiêu người trong đội. Lúc đầu, tập chỉ có chính người đó.');
+        for (const i of upTo(2, n).reverse()) {
+            const p = rows[1][i - 2];
+            const [mine, theirs] = [dem[i].size, dem[p].size];
+            const look = (u: number) => (u === i ? 'compare' : u === p ? 'mark' : undefined);
+            if (mine > theirs) {
+                [dem[i], dem[p]] = [dem[p], dem[i]];
+                draw(`Gộp người ${i} vào quản lý ${p}: tập của ${i} có ${mine} quê, nhiều hơn ${theirs} quê của ${p}. Đổi chỗ hai tập trước.`, look);
+            } else {
+                draw(`Gộp người ${i} vào quản lý ${p}: tập của ${i} có ${mine} quê, không nhiều hơn ${theirs} quê của ${p}. Không cần đổi chỗ.`, look);
+            }
+            const pairs: string[] = [];
+            const count = dem[i].size;
+            for (const [q, c] of dem[i]) {
+                const d = dem[p].get(q) ?? 0;
+                if (d) pairs.push(`quê ${q} thêm ${c} × ${d} = ${c * d} cặp`);
+                kq[p] += c * d;
+                dem[p].set(q, c + d);
+            }
+            dem[i].clear();
+            moved += count;
+            draw(`Chuyển ${count} quê sang tập của ${p}: ${pairs.length ? `${pairs.join(', ')}. kq của ${p} là ${kq[p]}` : 'không có quê chung nên không thêm cặp nào'}.`, (u) => (u === p ? 'mark' : undefined), pairs.length ? p : 0);
+        }
+        draw(`Xong: in ra ${kq.slice(1).join(' ')}.`);
+    };
+
+    const parallel = () => {
+        const [n, m, q] = size;
+        const [owner, need] = rows;
+        const left: number[] = Array(m).fill(1);
+        const right: number[] = Array(m).fill(q + 1);
+        let water: number[] = Array(n).fill(0);
+        /** Whose name is on the list of which rain in this round, and what they found there. */
+        let middle: (number | undefined)[] = [];
+        let found: (number | undefined)[] = [];
+        const draw = (text: string, rained: (j: number) => boolean = () => false, list = '') => step(text, [
+            { title: 'Thửa ruộng', head: names(1, n), rows: [row('của bác', owner), row('số lít', water, (j) => (rained(j + 1) ? 'compare' : undefined))] },
+            {
+                title: 'Sau trận mưa thứ mấy thì đủ?',
+                head: names(1, q + 1),
+                rows: upTo(0, m - 1).map((i) => row(`bác ${i + 1}, cần ${need[i]}`, upTo(1, q + 1).map((t) => (t === middle[i] ? found[i] : undefined)), (k) => {
+                    const t = k + 1;
+                    if (t === middle[i] && found[i] === undefined) return 'compare';
+                    if (t < left[i] || t > right[i]) return 'skip';
+                    return left[i] === right[i] ? 'done' : 'mark';
+                })),
+            },
+        ], list);
+        draw(`Mỗi bác tìm trong khoảng từ 1 đến ${q + 1}. Cột ${q + 1} nghĩa là mưa hết vẫn không đủ.`);
+        for (let round = 1; left.some((l, i) => l < right[i]); round++) {
+            water = Array(n).fill(0);
+            found = [];
+            middle = left.map((l, i) => (l < right[i] ? Math.floor((l + right[i]) / 2) : undefined));
+            const list = `Lượt ${round}`;
+            draw(`Lượt ${round}: đưa các thửa về 0 lít. ${middle.map((t, i) => t && `Bác ${i + 1} chờ trận ${t}`).filter(Boolean).join(', ')}.`, undefined, list);
+            queries.forEach(([l, r, x], k) => {
+                const t = k + 1;
+                water = water.map((w, j) => (j + 1 >= l && j + 1 <= r ? w + x : w));
+                const checks = middle.flatMap((at, i) => {
+                    if (at !== t) return [];
+                    const total = water.reduce((sum, w, j) => (owner[j] === i + 1 ? sum + w : sum), 0);
+                    found[i] = total;
+                    if (total >= need[i]) right[i] = t;
+                    else left[i] = t + 1;
+                    return [`Bác ${i + 1} có ${total} lít, cần ${need[i]}: ${total >= need[i] ? `đủ, phải = ${t}` : `thiếu, trái = ${t + 1}`}.`];
+                });
+                draw(`Trận ${t}: ${l === r ? `thửa ${l}` : `mỗi thửa từ ${l} đến ${r}`} thêm ${x} lít. ${checks.join(' ') || 'Không ai chờ trận này.'}`, (j) => j >= l && j <= r, list);
+            });
+        }
+        draw(`Khoảng của bác nào cũng chỉ còn một ô: in ra ${left.map((l) => (l <= q ? l : -1)).join(' ')}.`);
+    };
+
+    ({ coins, mango, streak, paths, knapsack, assign, floyd, sos, split, brackets, euclid, winlose, grundy, xorbasis, gauss, suffix, digits, matpow, smalllarge, parallel })[algo]();
     return steps;
 }
