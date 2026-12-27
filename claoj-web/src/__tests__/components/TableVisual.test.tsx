@@ -31,6 +31,7 @@ it('has a title, a format and every legend in both languages', () => {
         floyd: '2 1 1\n1 2 1\n1 2', sos: '1 1 1\n1\n1', split: '1 1\n1', brackets: '()',
         euclid: '6 4', winlose: '1 1\n1', grundy: '1\n1', xorbasis: '1\n1', gauss: '1 1\n1 1',
         suffix: 'aa', digits: '5', matpow: '2', smalllarge: '2\n1 1\n1', parallel: '1 1 1\n1\n1\n1 1 1', fft: '2 2\n1 1\n1 2',
+        lights: '6 2 3 5', stairs: '2 2', halves: '2 5\n1 9',
     };
     for (const { Learn: { visual } } of [en, vi]) {
         for (const algo of TABLE_ALGOS) {

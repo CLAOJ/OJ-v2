@@ -30,6 +30,9 @@ const LEGEND: Record<TableAlgo, ArrayState[]> = {
     smalllarge: ['compare', 'mark', 'done', 'skip'],
     parallel: ['compare', 'mark', 'done', 'skip'],
     fft: ['compare', 'mark', 'done'],
+    lights: ['compare', 'mark', 'done'],
+    stairs: ['compare', 'mark', 'done'],
+    halves: ['compare', 'mark', 'done', 'skip'],
 };
 
 function Rows({ table: { title, head, rows } }: { table: Table }) {

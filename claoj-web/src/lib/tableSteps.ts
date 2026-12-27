@@ -1,7 +1,7 @@
 import type { ArrayCell, ArrayState } from './arraySteps';
 import { readNumbers } from './readNumbers';
 
-export const TABLE_ALGOS = ['coins', 'mango', 'streak', 'paths', 'knapsack', 'assign', 'floyd', 'sos', 'split', 'brackets', 'euclid', 'winlose', 'grundy', 'xorbasis', 'gauss', 'suffix', 'digits', 'matpow', 'smalllarge', 'parallel', 'fft'] as const;
+export const TABLE_ALGOS = ['coins', 'mango', 'streak', 'paths', 'knapsack', 'assign', 'floyd', 'sos', 'split', 'brackets', 'euclid', 'winlose', 'grundy', 'xorbasis', 'gauss', 'suffix', 'digits', 'matpow', 'smalllarge', 'parallel', 'fft', 'lights', 'stairs', 'halves'] as const;
 export type TableAlgo = (typeof TABLE_ALGOS)[number];
 
 export interface TableInput {
@@ -117,6 +117,15 @@ export function parseTable(algo: TableAlgo, text: string): TableInput | null {
         // The product then needs exactly 4 points, where every value is a whole number or has whole parts.
         if (size[0] + size[1] !== 4 && size[0] + size[1] !== 5) good = false;
         rows = [...line(size[0], 0, 5), ...line(size[1], 0, 5)];
+    } else if (algo === 'lights') {
+        size = take([1, 30], [1, 30], [1, 30], [1, 30]);
+        rows = [];
+    } else if (algo === 'stairs') {
+        size = take([1, 5], [1, 3]);
+        rows = [];
+    } else if (algo === 'halves') {
+        size = take([1, 6], [0, 999]);
+        rows = line(size[0], 1, 99);
     } else {
         size = take([1, 8]);
         size.push(...take([1, Math.min(4, size[0])]));
@@ -959,6 +968,144 @@ export function tableSteps(algo: TableAlgo, { size, rows, queries, grid }: Table
         );
     };
 
-    ({ coins, mango, streak, paths, knapsack, assign, floyd, sos, split, brackets, euclid, winlose, grundy, xorbasis, gauss, suffix, digits, matpow, smalllarge, parallel, fft })[algo]();
+    const lights = () => {
+        const [n, ...by] = size;
+        const lcm = (a: number, b: number) => {
+            let [x, y] = [a, b];
+            while (y) [x, y] = [y, x % y];
+            return (a / x) * b;
+        };
+        const [a, b, c] = by;
+        const [ab, bc, ac] = [lcm(a, b), lcm(b, c), lcm(a, c)];
+        const times: number[] = Array(n + 1).fill(0);
+        const lit = (i: number) => by.some((d) => i % d === 0);
+        const parts: string[] = [];
+        let total = 0;
+        const draw = (text: string, changed: (i: number) => boolean = () => false) => step(text, [{
+            rows: upTo(0, Math.ceil(n / 6) - 1).map((r) => ({
+                name: `${6 * r + 1}-${6 * r + 6}`,
+                cells: upTo(6 * r + 1, 6 * r + 6).map((i) => (i > n ? null : {
+                    text: String(i),
+                    sub: String(times[i]),
+                    state: changed(i) ? 'compare' : times[i] === 1 ? 'done' : times[i] || (parts.length && lit(i)) ? 'mark' : 'idle',
+                })),
+            })),
+        }], parts.length ? `${parts.join(' ').replace(/^\+ /, '')} = ${total}` : 'Chưa cộng gì');
+        draw('Số nhỏ dưới mỗi cột là số lần cột đó đã được đếm. Cột có đèn phải được đếm đúng 1 lần.');
+        const count = (sign: 1 | -1, d: number, what: string) => {
+            const many = Math.floor(n / d);
+            for (let i = d; i <= n; i += d) times[i] += sign;
+            total += sign * many;
+            parts.push(`${sign > 0 ? '+' : '-'} ${many}`);
+            draw(`${sign > 0 ? 'Cộng' : 'Trừ'} ${what} ${d}: có ${many} cột.`, (i) => i % d === 0);
+        };
+        count(1, a, `đèn đỏ, các cột chia hết cho`);
+        count(1, b, `đèn xanh, các cột chia hết cho`);
+        count(1, c, `đèn vàng, các cột chia hết cho`);
+        count(-1, ab, `cột có cả đỏ và xanh, chia hết cho lcm(${a}, ${b}) =`);
+        count(-1, bc, `cột có cả xanh và vàng, chia hết cho lcm(${b}, ${c}) =`);
+        count(-1, ac, `cột có cả đỏ và vàng, chia hết cho lcm(${a}, ${c}) =`);
+        count(1, lcm(ab, c), `lại cột có cả ba đèn, chia hết cho lcm(${a}, ${b}, ${c}) =`);
+        draw(`Xong: cột nào có đèn cũng được đếm đúng 1 lần. Có ${total} cột có đèn.`);
+    };
+
+    const stairs = () => {
+        const [n, k] = size;
+        type Fraction = [number, number];
+        const short = ([p, q]: Fraction): Fraction => {
+            let [x, y] = [p, q];
+            while (y) [x, y] = [y, x % y];
+            return [p / x, q / x];
+        };
+        const plus = (a: Fraction, b: Fraction) => short([a[0] * b[1] + b[0] * a[1], a[1] * b[1]]);
+        const write = ([p, q]: Fraction) => (q === 1 ? String(p) : `${p}/${q}`);
+        const decimal = ([p, q]: Fraction) => String(Math.round((100 * p) / q) / 100).replace('.', ',');
+        const E: (Fraction | undefined)[] = Array(n + 1).fill(undefined);
+        E[n] = [0, 1];
+        const cell = (z: Fraction | undefined, state: ArrayState = 'idle'): ArrayCell => (
+            z ? { text: decimal(z), sub: z[1] === 1 ? undefined : write(z), state } : { text: '', state }
+        );
+        /** `at` is the step stood on, `shown` tells whether its spins are drawn. */
+        const draw = (text: string, state: (i: number) => ArrayState | undefined, at = -1) => step(text, [
+            { title: 'E[i]: số lượt trung bình còn lại', head: names(0, n), rows: [{ name: 'E', cells: E.map((z, i) => cell(z, state(i))) }] },
+            {
+                title: at < 0 ? 'Quay được' : `Đứng ở bậc ${at}, quay được`,
+                head: names(1, k),
+                rows: [
+                    { name: 'đến bậc', cells: upTo(1, k).map((j) => ({ text: at < 0 ? '' : at + j >= n ? 'đích' : String(at + j), state: 'idle' })) },
+                    { name: 'còn', cells: upTo(1, k).map((j) => (at < 0 ? cell(undefined) : cell(E[Math.min(n, at + j)], 'mark'))) },
+                ],
+            },
+        ]);
+        draw(`Đến bậc ${n} hoặc vượt quá là hết trò chơi, nên E[${n}] = 0. Tính lùi dần về bậc 0.`, (i) => (i === n ? 'compare' : undefined));
+        for (let i = n - 1; i >= 0; i--) {
+            const after = upTo(1, k).map((j) => E[Math.min(n, i + j)]!);
+            const sum = after.reduce(plus);
+            const window = (x: number): ArrayState | undefined => (x === i ? 'compare' : x > i && x <= i + k ? 'mark' : undefined);
+            draw(`Đứng ở bậc ${i}: mỗi ô của vòng quay có khả năng như nhau. Xem từng ô đưa Tí đến đâu và còn mấy lượt.`, window, i);
+            const mean = short([sum[0], sum[1] * k]);
+            E[i] = plus([1, 1], mean);
+            draw(`E[${i}] = 1 + (${after.map(write).join(' + ')}) / ${k} = 1 + ${write(mean)} = ${write(E[i]!)}. Số 1 là lượt vừa quay.`, window, i);
+        }
+        const answer = E[0]!;
+        const exact = (100 * answer[0]) % answer[1] === 0;
+        draw(`Xong: từ bậc 0, trung bình cần E[0] = ${write(answer)}${answer[1] === 1 ? '' : `, ${exact ? 'tức' : 'khoảng'} ${decimal(answer)}`} lượt quay.`, (i) => (i === 0 ? 'done' : undefined));
+    };
+
+    const halves = () => {
+        const [n, s] = size;
+        const [prices] = rows;
+        const half = Math.floor(n / 2);
+        /** A way to choose: its total, and which things as bits. */
+        type Way = { sum: number; items: number };
+        const lists: Way[][] = [[{ sum: 0, items: 0 }], [{ sum: 0, items: 0 }]];
+        const long = [2 ** half, 2 ** (n - half)];
+        let best = -1;
+        const draw = (text: string, state: (list: number, i: number) => ArrayState | undefined = () => undefined, item: (i: number) => ArrayState | undefined = () => undefined) => step(text, [
+            { title: `Giá các món: nửa đầu có ${half} món, nửa sau có ${n - half} món`, head: names(1, n), rows: [row('giá', prices, item)] },
+            ...['A: mọi tổng của nửa đầu', 'B: mọi tổng của nửa sau'].map((title, l): Table => ({
+                title,
+                rows: [{ name: 'AB'[l], cells: upTo(0, long[l] - 1).map((i) => (lists[l][i] ? { text: String(lists[l][i].sum), state: state(l, i) ?? 'idle' } : null)) }],
+            })),
+        ], `s = ${s} · tot = ${Math.max(0, best)}`);
+
+        draw('Chia các món thành hai nửa. Lúc đầu mỗi danh sách chỉ có tổng 0, tức là không chọn món nào.');
+        prices.forEach((price, i) => {
+            const l = i < half ? 0 : 1;
+            const old = lists[l].length;
+            lists[l].push(...lists[l].map(({ sum, items }) => ({ sum: sum + price, items: items | (1 << i) })));
+            draw(`Món ${i + 1} giá ${price}: giữ ${old} tổng cũ của ${'AB'[l]}, thêm ${old} tổng mới bằng tổng cũ cộng ${price}.`, (m, j) => (m === l && j >= old ? 'mark' : undefined), (j) => (j === i ? 'mark' : undefined));
+        });
+        for (const l of lists) l.sort((x, y) => x.sum - y.sum);
+        const [A, B] = lists;
+        let j = B.length - 1;
+        draw(`Sắp xếp A và B. Đi A từ nhỏ đến lớn, còn con trỏ trên B bắt đầu ở tổng lớn nhất là ${B[j].sum}.`, (l, i) => (l && i === j ? 'compare' : undefined));
+        let chosen = 0;
+        for (let i = 0; i < A.length; i++) {
+            const x = A[i].sum;
+            const look = (l: number, p: number): ArrayState | undefined => (l ? (p === j ? 'compare' : p > j ? 'skip' : undefined) : p === i ? 'compare' : undefined);
+            const from = j;
+            while (j >= 0 && x + B[j].sum > s) {
+                draw(`${x} + ${B[j].sum} = ${x + B[j].sum}, quá ${s}: lùi con trỏ trên B. Các số sau của A không nhỏ hơn, nên không cần quay lại ${B[j].sum}.`, look);
+                j--;
+            }
+            if (j < 0) {
+                draw(`Với ${x}, không chọn gì ở nửa sau vẫn quá ${s}. Dừng.`, look);
+                break;
+            }
+            const total = x + B[j].sum;
+            const better = total > best;
+            const before = Math.max(0, best);
+            if (better) {
+                best = total;
+                chosen = A[i].items | B[j].items;
+            }
+            draw(`${x} + ${B[j].sum} = ${total}, không quá ${s}${from === j && i ? ', con trỏ đứng yên' : ''}. ${total > before ? `Tốt hơn ${before}, sửa tot = ${total}.` : `Không tốt hơn ${before}, giữ nguyên tot.`}`, look);
+        }
+        const bought = upTo(1, n).filter((i) => chosen & (1 << (i - 1)));
+        draw(`Xong: tiêu được nhiều nhất ${best} đồng${bought.length ? `, mua món ${bought.join(', ')}` : ', không mua món nào'}.`, undefined, (i) => (chosen & (1 << i) ? 'done' : undefined));
+    };
+
+    ({ coins, mango, streak, paths, knapsack, assign, floyd, sos, split, brackets, euclid, winlose, grundy, xorbasis, gauss, suffix, digits, matpow, smalllarge, parallel, fft, lights, stairs, halves })[algo]();
     return steps;
 }

@@ -223,6 +223,48 @@ describe('tableSteps against the slow way', () => {
         expect(run('smalllarge', lines([n], home, boss.slice(2))).at(-1)!.text).toBe(`Xong: in ra ${right.join(' ')}.`);
     }));
 
+    it('lights', () => times(400, () => {
+        const [n, a, b, c] = [between(1, 30), between(1, 30), between(1, 9), between(1, 6)];
+        const steps = run('lights', `${n} ${a} ${b} ${c}`);
+        const lit = (i: number) => i % a === 0 || i % b === 0 || i % c === 0;
+        const many = list(n, (i) => i + 1).filter(lit).length;
+        expect(steps.at(-1)!.text).toBe(`Xong: cột nào có đèn cũng được đếm đúng 1 lần. Có ${many} cột có đèn.`);
+        expect(steps.at(-1)!.list).toMatch(new RegExp(` = ${many}$`));
+        const cells = steps.at(-1)!.tables[0].rows.flatMap((r) => r.cells).filter((x) => x !== null);
+        expect(cells.map((x) => [x.text, x.sub, x.state])).toEqual(list(n, (i) => (lit(i + 1) ? [String(i + 1), '1', 'done'] : [String(i + 1), '0', 'idle'])));
+    }));
+
+    it('stairs', () => {
+        // Every sequence of spins, each with its chance.
+        const mean = (left: number, k: number): number => (left <= 0 ? 0 : 1 + list(k, (j) => mean(left - j - 1, k)).reduce((x, y) => x + y) / k);
+        for (let n = 1; n <= 5; n++) {
+            for (let k = 1; k <= 3; k++) {
+                const [, p, q = '1'] = /E\[0\] = (\d+)(?:\/(\d+))?/.exec(run('stairs', `${n} ${k}`).at(-1)!.text)!;
+                expect(Number(p) / Number(q)).toBeCloseTo(mean(n, k), 9);
+            }
+        }
+    });
+
+    it('halves', () => times(400, () => {
+        const n = between(1, 6);
+        const prices = list(n, () => between(1, between(1, 99)));
+        const s = between(0, between(0, 300));
+        let best = 0;
+        for (let mask = 0; mask < 2 ** n; mask++) {
+            const total = prices.reduce((sum, p, i) => sum + (mask & (1 << i) ? p : 0), 0);
+            if (total <= s) best = Math.max(best, total);
+        }
+        const steps = run('halves', lines([n, s], prices));
+        const last = steps.at(-1)!;
+        expect(last.text.startsWith(`Xong: tiêu được nhiều nhất ${best} đồng`)).toBe(true);
+        expect(last.list).toBe(`s = ${s} · tot = ${best}`);
+        const bought = (/mua món ([\d, ]+)\.$/.exec(last.text)?.[1] ?? '').split(', ').filter(Boolean).map(Number);
+        expect(bought.reduce((sum, i) => sum + prices[i - 1], 0)).toBe(best);
+        const sorted = (name: string, table: number) => { const v = row(steps, name, table); expect(v).toEqual([...v].sort((x, y) => x - y)); };
+        sorted('A', 1);
+        sorted('B', 2);
+    }));
+
     it('fft', () => times(400, () => {
         const p = between(1, 4);
         const q = between(4, 5) - p;
@@ -255,6 +297,9 @@ describe('tableSteps against the slow way', () => {
 
 it('gives the answers of the samples in the lessons', () => {
     expect(run('digits', '50').at(-1)!.text).toBe('Xong: dem(50) = 37, tính cả số 0.');
+    expect(run('lights', '20 2 3 5').at(-1)!.text).toMatch(/Có 14 cột có đèn\.$/);
+    expect(run('stairs', '3 2').at(-1)!.text).toBe('Xong: từ bậc 0, trung bình cần E[0] = 9/4, tức 2,25 lượt quay.');
+    expect(run('halves', '5 20\n7 9 14 3 25').at(-1)!.text).toBe('Xong: tiêu được nhiều nhất 19 đồng, mua món 1, 2, 4.');
     const fft = run('fft', '3 2\n3 2 5\n1 4');
     expect(fft.at(-1)!.text).toBe('Chia cả bốn số cho n = 4: 3, 14, 13, 20. Vậy tích là 3 + 14x + 13x² + 20x³.');
     expect(fft.at(-1)!.tables[2].rows.map((r) => r.cells.map((c) => c!.text))).toEqual([['10', '-2+2i', '6', '-2-2i'], ['5', '1+4i', '-3', '1-4i'], ['50', '-10-6i', '-18', '-10+6i']]);
@@ -287,6 +332,7 @@ it.each<[TableAlgo, string]>([
     ['digits', '0'], ['digits', '1000'], ['digits', '5 5'], ['matpow', '0'], ['matpow', '17'],
     ['smalllarge', '1\n1'], ['smalllarge', '2\n1 10\n1'], ['smalllarge', '3\n1 1 1\n1 3'], ['smalllarge', '3\n1 1 1\n1'], ['smalllarge', '8\n1'],
     ['parallel', '2 1 1\n1 2\n5\n1 2 3'], ['parallel', '2 1 1\n1 1\n5\n2 1 3'], ['parallel', '2 1 1\n1 1\n5\n1 2 10'], ['parallel', '7 1 1\n1'], ['parallel', '2 1 1\n1 1\n0\n1 2 3'],
+    ['lights', '31 2 3 5'], ['lights', '20 2 3'], ['lights', '20 0 3 5'], ['stairs', '6 2'], ['stairs', '3 4'], ['stairs', '3'], ['halves', '7 9\n1 1 1 1 1 1 1'], ['halves', '2 9\n1'], ['halves', '1 9\n100'],
     ['fft', '1 1\n1\n1'], ['fft', '3 3\n1 1 1\n1 1 1'], ['fft', '2 2\n1 6\n1 1'], ['fft', '2 2\n1 -1\n1 1'], ['fft', '2 2\n1 1\n1'], ['fft', '5 0\n1 1 1 1 1'],
     ['split', '3 4\n1 2 3'], ['split', '9 1\n1'], ['split', '3 0\n1 2 3'], ['split', '3 2\n1 2 10'], ['split', '3 x\n1 2 3'],
 ])('parseTable refuses %s %j', (algo, text) => {
