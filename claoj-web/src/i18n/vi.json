@@ -3943,6 +3943,7 @@
   },
   "Learn": {
     "title": "Khóa học Lập trình thi đấu",
+    "progress": "Tiến độ khóa học",
     "lessonsDone": "{done}/{total} bài",
     "continue": "Tiếp tục: Bài {number} · {title}",
     "finished": "Bạn đã hoàn thành toàn bộ khóa học!",

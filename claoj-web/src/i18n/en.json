@@ -3943,6 +3943,7 @@
   },
   "Learn": {
     "title": "Competitive programming course",
+    "progress": "Course progress",
     "lessonsDone": "{done}/{total} lessons",
     "continue": "Continue: Lesson {number} · {title}",
     "finished": "You have finished the whole course!",

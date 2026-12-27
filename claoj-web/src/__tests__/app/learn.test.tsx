@@ -144,6 +144,18 @@ describe('learning path', () => {
         noProgress();
     });
 
+    it('shows one bar for the whole path, full only when every lesson is done', async () => {
+        await signedIn({ ...path, total: 200, completed: 199 });
+        const bar = screen.getByRole('progressbar', { name: 'Tiến độ khóa học' });
+        expect(bar).toHaveAttribute('aria-valuenow', '99');
+        expect(bar).toHaveAttribute('aria-valuetext', '199/200 bài');
+    });
+
+    it('shows no bar to a guest', () => {
+        show(<LearnPageContent initial={guestPath} />);
+        expect(screen.queryByRole('progressbar')).toBeNull();
+    });
+
     it('says when the path is finished', async () => {
         await signedIn({ ...path, completed: 31, next: null });
         expect(screen.getByText('Bạn đã hoàn thành toàn bộ khóa học!')).toBeInTheDocument();

@@ -34,15 +34,11 @@ export default function LearnPageContent({ initial }: { initial: LearnPath | nul
         <div className="mx-auto max-w-3xl space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
                 <h1 className="text-3xl font-bold">{t('title')}</h1>
-                {personal && data && (
-                    <div className="flex items-center gap-3">
-                        {data.total > 0 && (
-                            <p className="text-muted-foreground">{t('lessonsDone', { done: data.completed, total: data.total })}</p>
-                        )}
-                        <Button variant="outline" size="sm" onClick={() => enrollment.mutate(false)} loading={enrollment.isPending}>{t('unenroll')}</Button>
-                    </div>
+                {personal && (
+                    <Button variant="outline" size="sm" onClick={() => enrollment.mutate(false)} loading={enrollment.isPending}>{t('unenroll')}</Button>
                 )}
             </div>
+            {personal && data.total > 0 && <Progress done={data.completed} total={data.total} />}
 
             {error && <ErrorState onRetry={retry} />}
             {!data && !error && <LoadingSpinner />}
@@ -93,6 +89,32 @@ export default function LearnPageContent({ initial }: { initial: LearnPath | nul
                     ))}
                 </>
             )}
+        </div>
+    );
+}
+
+function Progress({ done, total }: { done: number; total: number }) {
+    const t = useTranslations('Learn');
+    // Rounded down, so 100% always means every lesson.
+    const percent = Math.floor((done * 100) / total);
+    const count = t('lessonsDone', { done, total });
+    return (
+        <div className="space-y-2">
+            <div className="flex items-baseline justify-between gap-3 tabular-nums">
+                <span className="font-medium">{t('progress')}</span>
+                <span className="text-sm text-muted-foreground"><span>{count}</span> · <b className="font-semibold text-foreground">{percent}%</b></span>
+            </div>
+            <div
+                className="h-2.5 overflow-hidden rounded-full bg-muted"
+                role="progressbar"
+                aria-label={t('progress')}
+                aria-valuenow={percent}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuetext={count}
+            >
+                <div className="h-full rounded-full bg-success" style={{ width: `${percent}%` }} />
+            </div>
         </div>
     );
 }
