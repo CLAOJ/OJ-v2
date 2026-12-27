@@ -8,6 +8,7 @@ import api, { problemClarificationApi, problemPdfApi, problemSubmitApi } from '@
 import { ProblemDetail } from '@/types';
 import MathRenderer from '@/components/ui/MathRenderer';
 import CodeEditor from '@/components/ui/CodeEditor';
+import { useCodeDraft } from '@/hooks/useCodeDraft';
 import EditorThemeSelect from '@/components/ui/EditorThemeSelect';
 import { isStockSource, templateFor } from '@/lib/codeLanguage';
 import { Badge } from '@/components/ui/Badge';
@@ -137,7 +138,7 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
     const topicName = useTopicName();
     const tAuth = useTranslations('Auth');
     const { requireAuth } = useRequireAuth();
-    const [codeValue, setCodeValue] = useState('');
+    const { value: codeValue, revision, replace: replaceCode, onChange: editCode } = useCodeDraft();
     // Types hint at the solution, so they stay folded until asked for, on
     // every visit (v1 problem.html folds them too). Never saved.
     const [typesOpen, setTypesOpen] = useState(false);
@@ -300,7 +301,7 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
             ?? allowed.find(l => l.key.startsWith('CPP'))
             ?? allowed[0];
         setLanguage(preferred.key);
-        setCodeValue(codeFor(preferred.key));
+        replaceCode(codeFor(preferred.key));
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [problem, language]);
 
@@ -308,7 +309,7 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
         setLanguage(key);
         setLangOpen(false);
         setSubmissionFile(null);
-        setCodeValue(codeFor(key));
+        replaceCode(codeFor(key));
         store.set(LANG_KEY, key);
     };
 
@@ -338,9 +339,9 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
             return;
         }
         setLanguage(resubmitData.language);
-        setCodeValue(resubmitData.source);
+        replaceCode(resubmitData.source);
         toast.success(t('resubmitLoaded', { id: resubmitId }));
-    }, [resubmitId, resubmitData, problem, t]);
+    }, [resubmitId, resubmitData, problem, t, replaceCode]);
 
     const { data: editorialData } = useQuery({
         queryKey: ['editorial', code],
@@ -414,7 +415,7 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
         }
         setIsReadingFile(true);
         try {
-            setCodeValue(await file.text());
+            replaceCode(await file.text());
         } catch {
             toast.error(t('fileSubmit.errors.unreadable'));
         } finally {
@@ -1049,8 +1050,9 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                     ) : (
                         <div className="flex-1 min-h-0 rounded-md border overflow-hidden shadow-inner bg-code-bg">
                             <CodeEditor
+                                key={revision}
                                 value={codeValue}
-                                onChange={(val) => setCodeValue(val || '')}
+                                onChange={editCode}
                                 language={language}
                             />
                         </div>

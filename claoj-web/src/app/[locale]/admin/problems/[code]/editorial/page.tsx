@@ -238,6 +238,7 @@ export default function AdminSolutionEditorPage() {
                     <label className="block text-sm font-medium mb-2">{t('admin.content')}</label>
                     <div className="h-[60vh] border rounded-lg overflow-hidden">
                         <CodeEditor
+                            key={id ?? code}
                             value={form.content}
                             onChange={(val) => setField({ content: val || '' })}
                             language="markdown"

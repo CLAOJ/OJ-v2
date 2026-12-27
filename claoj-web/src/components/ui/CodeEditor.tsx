@@ -16,6 +16,8 @@ function defineThemes(monaco: Monaco) {
 }
 
 interface CodeEditorProps {
+    // Change the component key when loading a different document. Monaco
+    // owns live edits so a delayed React render cannot replay older text.
     value: string;
     onChange: (value: string | undefined) => void;
     language?: string;
@@ -42,7 +44,7 @@ export default function CodeEditor({ value, onChange, language = 'cpp' }: CodeEd
                 language={resolved === 'text' ? 'plaintext' : resolved}
                 beforeMount={defineThemes}
                 theme={theme === 'auto' ? (dark ? 'vs-dark' : 'light') : monacoThemeName(theme)}
-                value={value}
+                defaultValue={value}
                 onChange={onChange}
                 options={{
                     fontSize: 14,
