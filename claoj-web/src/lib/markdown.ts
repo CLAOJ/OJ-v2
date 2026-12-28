@@ -13,6 +13,8 @@
  * written without the space CommonMark requires (`##Input` -> `## Input`) and
  * literal `<br>` / `</br>` tags (which render as raw text without rehype-raw).
  *
+ * LaTeX's own `\(...\)` and `\[...\]` work too, for text pasted from elsewhere.
+ *
  * This rewrites inline `~...~` to `$...$`, leaves `$$...$$` display math and
  * `~~strikethrough~~` alone, and never touches text inside inline code spans
  * or fenced code blocks.
@@ -29,13 +31,63 @@ export function normalizeDmojMarkdown(content: string): string {
     // group means the code segments land at odd indices of the result array.
     const codePattern = /(```[\s\S]*?```|~~~[\s\S]*?~~~|`[^`\n]+`)/g;
 
-    return withSpoilers
+    return convertLatexDelimiters(withSpoilers)
         .split(codePattern)
         .map((segment, i) =>
             i % 2 === 1
                 ? segment
                 : convertInlineMath(convertUserReferences(convertLineBreaks(convertListIndent(convertHeadings(segment))))))
         .join('');
+}
+
+// `\(latex\)` -> `$latex$` and `\[latex\]` -> a `$$` block of its own. Splitting on code
+// as well keeps it out of a formula, and one walk over the parts keeps this linear.
+function convertLatexDelimiters(text: string): string {
+    const parts = text.split(/(```[\s\S]*?```|~~~[\s\S]*?~~~|`[^`\n]+`|(?<!\\)\\[()[\]])/);
+    let out = parts[0];
+    // The line being written, up to here: what a block has to line up with.
+    let line = out.slice(out.lastIndexOf('\n') + 1);
+    const write = (piece: string) => {
+        out += piece;
+        const at = piece.lastIndexOf('\n');
+        line = at < 0 ? line + piece : piece.slice(at + 1);
+    };
+    for (let i = 1; i < parts.length; i += 2) {
+        const open = parts[i];
+        const body = parts[i + 1];
+        const close = parts[i + 2];
+        const inline = open === '\\(' && close === '\\)';
+        // `A\[i\]` is Markdown's escape for a plain bracket, not a formula.
+        const block = open === '\\[' && close === '\\]' && !/[\p{L}\p{N}_)\]]$/u.test(line.slice(-2));
+        const formula = inline || block ? latexLines(body) : null;
+        if (formula === null) {
+            write(open + body);
+            continue;
+        }
+        const after = parts[i + 3];
+        i += 2;
+        if (inline) {
+            write('$' + allowBreaks(formula.join(' ')) + '$' + after);
+            continue;
+        }
+        // The block stays inside the list item or quote its line belongs to.
+        const marker = /^(?:[ \t]|>!?|[-+*][ \t]|\d+[.)][ \t])*/.exec(line)![0];
+        const indent = '\n' + marker.replace(/[^\s>!]/g, ' ');
+        write((line === marker ? '' : indent) + ['$$', ...formula, '$$'].join(indent));
+        write(/^[ \t]*(?:\r?\n|$)/.test(after) ? after : indent + after.trimStart());
+    }
+    return out;
+}
+
+// The lines of a formula, or null when it is empty, crosses a blank line or holds a `$`,
+// which would end it early.
+function latexLines(body: string): string[] | null {
+    const lines = body
+        .replaceAll('\\$', '\\text{\\textdollar}')
+        .trim()
+        .split('\n')
+        .map((line) => line.trim().replace(/^>!?\s*/, ''));
+    return lines.some((line) => line === '' || line.includes('$')) ? null : lines;
 }
 
 // DMOJ spoilers are raw `<blockquote class="spoiler">` wrapping a fenced code

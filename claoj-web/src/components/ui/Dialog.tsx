@@ -209,6 +209,7 @@ export function DialogClose({ className, ariaLabel }: DialogCloseProps) {
     const t = useTranslations('Common');
     return (
         <button
+            type="button"
             onClick={(e) => {
                 e.stopPropagation();
                 e.currentTarget.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));

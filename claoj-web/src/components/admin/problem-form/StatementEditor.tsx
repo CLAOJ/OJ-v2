@@ -1,10 +1,15 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useState, type ReactNode } from 'react';
-import { X } from 'lucide-react';
+import { useRef, useState, type ClipboardEvent, type DragEvent, type ReactNode } from 'react';
+import { ImagePlus, Images, X } from 'lucide-react';
+import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import MathRenderer from '@/components/ui/MathRenderer';
+import { Button } from '@/components/ui/Button';
+import { MyImagesDialog } from '@/components/common/MyImagesDialog';
+import { apiErrorMessage } from '@/lib/api';
+import { IMAGE_TYPES, MAX_IMAGE_BYTES, imageMarkdown, imagesOf, uploadImage } from '@/lib/imageUpload';
 import { emptyStatement, joinStatement, parseStatement, type StatementExample, type StatementParts, type StatementSubtask } from '@/lib/statement';
 
 type Mode = 'fields' | 'markdown';
@@ -83,6 +88,8 @@ function Box({ id, label, value, onValue, ariaLabel, minHeight, mono, required }
                 value={value}
                 aria-label={ariaLabel}
                 required={required}
+                // Sample input and output are shown as plain text: no image there.
+                data-no-image={mono || undefined}
                 onChange={(e) => onValue(e.target.value)}
                 className={cn(fieldClass, minHeight ?? 'min-h-[96px]', 'resize-y', mono && 'font-mono text-base sm:text-sm')}
             />
@@ -150,6 +157,52 @@ export function StatementEditor({ value, onChange, hasPdf, markdownOnly, error }
         onChange(text);
     };
 
+    const tImage = useTranslations('MarkdownEditor');
+    const rootRef = useRef<HTMLDivElement>(null);
+    const fileRef = useRef<HTMLInputElement>(null);
+    // The box an image goes into: the last one the setter was typing in.
+    const lastBox = useRef<HTMLTextAreaElement | null>(null);
+    const [uploading, setUploading] = useState(false);
+    const [picking, setPicking] = useState(false);
+
+    const rememberBox = (target: EventTarget) => {
+        if (target instanceof HTMLTextAreaElement && !target.dataset.noImage) lastBox.current = target;
+    };
+
+    const insertImage = (name: string, url: string) => {
+        const box = lastBox.current?.isConnected ? lastBox.current : rootRef.current?.querySelector('textarea');
+        if (!box) {
+            toast.info(tImage('uploadedNoBox'));
+            return;
+        }
+        // Going through the box's own input event works the same for every box.
+        box.setRangeText(imageMarkdown(name, url), box.selectionStart, box.selectionEnd, 'end');
+        box.dispatchEvent(new Event('input', { bubbles: true }));
+        requestAnimationFrame(() => box.focus());
+    };
+
+    const upload = async (files: File[]) => {
+        setUploading(true);
+        for (const file of files) {
+            if (!IMAGE_TYPES.includes(file.type)) { toast.error(tImage('invalidType')); continue; }
+            if (file.size > MAX_IMAGE_BYTES) { toast.error(tImage('tooLarge')); continue; }
+            try {
+                insertImage(file.name, await uploadImage(file));
+            } catch (err) {
+                toast.error(apiErrorMessage(err, tImage('uploadFailed')));
+            }
+        }
+        setUploading(false);
+    };
+
+    const onImages = (e: ClipboardEvent | DragEvent, data: DataTransfer) => {
+        const files = imagesOf(data);
+        if (files.length === 0) return;
+        e.preventDefault();
+        rememberBox(e.target);
+        upload(files);
+    };
+
     const patchRow = <T,>(list: T[], index: number, fields: Partial<T>) => list.map((row, i) => (i === index ? { ...row, ...fields } : row));
 
     // Switching never writes the text, and the preview leaves the boxes alone, so
@@ -179,7 +232,12 @@ export function StatementEditor({ value, onChange, hasPdf, markdownOnly, error }
     const label = opened.mode === 'fields' ? t('storyLabel') : t('descriptionLabel');
 
     return (
-        <div>
+        <div
+            ref={rootRef}
+            onFocusCapture={(e) => rememberBox(e.target)}
+            onPaste={(e) => onImages(e, e.clipboardData)}
+            onDrop={(e) => onImages(e, e.dataTransfer)}
+        >
             <div className="flex flex-wrap items-center justify-between gap-3 mb-2">
                 <label
                     htmlFor={opened.mode === 'fields' ? 'problem-story' : 'problem-description'}
@@ -201,6 +259,33 @@ export function StatementEditor({ value, onChange, hasPdf, markdownOnly, error }
                     ))}
                 </div>
             </div>
+
+            {!preview && (
+                <div className="flex flex-wrap items-center gap-2 mb-3">
+                    <input
+                        ref={fileRef}
+                        type="file"
+                        accept={IMAGE_TYPES.join(',')}
+                        multiple
+                        className="hidden"
+                        onChange={(e) => {
+                            const files = Array.from(e.target.files ?? []);
+                            e.target.value = '';
+                            upload(files);
+                        }}
+                    />
+                    <Button type="button" variant="outline" size="sm" loading={uploading} onClick={() => fileRef.current?.click()}>
+                        <ImagePlus className="h-4 w-4 mr-1" />
+                        {tImage('image')}
+                    </Button>
+                    <Button type="button" variant="outline" size="sm" onClick={() => setPicking(true)}>
+                        <Images className="h-4 w-4 mr-1" />
+                        {tImage('myImages')}
+                    </Button>
+                    <span className="text-xs text-muted-foreground">{t('imageHint')}</span>
+                </div>
+            )}
+            <MyImagesDialog open={picking} onOpenChange={setPicking} onInsert={(image) => insertImage(image.name, image.url)} />
 
             {opened.mode === 'fields' && !preview && (
                 <div className="space-y-4">

@@ -959,7 +959,7 @@ export const adminBlogPostApi = {
 export const adminMediaApi = {
     uploadImage: async (file: File) => {
         const direct = await uploadDirect('/admin/uploads/sign?purpose=image', file,
-            key => api.post<{ url: string }>('/admin/markdown/image/commit', { key }));
+            key => api.post<{ url: string }>('/admin/markdown/image/commit', { key, name: file.name }));
         if (direct) return direct;
         const formData = new FormData();
         formData.append('image', file);

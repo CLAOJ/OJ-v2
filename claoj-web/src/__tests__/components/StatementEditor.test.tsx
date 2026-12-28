@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { StatementEditor } from '@/components/admin/problem-form/StatementEditor';
 
 // react-markdown ships ESM only and is not transformed here; the preview pane is
@@ -7,6 +7,12 @@ import { StatementEditor } from '@/components/admin/problem-form/StatementEditor
 jest.mock('@/components/ui/MathRenderer', () => ({
     __esModule: true,
     default: ({ content }: { content: string }) => <div data-testid="preview">{content}</div>,
+}));
+
+jest.mock('@/components/common/MyImagesDialog', () => ({ MyImagesDialog: () => null }));
+jest.mock('@/lib/imageUpload', () => ({
+    ...jest.requireActual('@/lib/imageUpload'),
+    uploadImage: jest.fn(async () => '/api/media/a.png'),
 }));
 
 const legacy = 'Tính tổng.\n\n##Dữ liệu:\n+ Hai số.\n##Kết quả:\n+ Tổng.';
@@ -216,6 +222,39 @@ describe('looking around without editing', () => {
         render(<Harness value={legacy} />);
         tab('markdownTab');
         expect(screen.getByRole('textbox', { name: 'descriptionLabel' })).toHaveValue(legacy);
+        expect(sent).toEqual([]);
+    });
+});
+
+describe('adding an image', () => {
+    const paste = async (target: HTMLElement, text = '') => {
+        const file = new File(['x'], 'hình.png', { type: 'image/png' });
+        await act(async () => {
+            fireEvent.paste(target, { clipboardData: { files: [file], getData: () => text } });
+        });
+    };
+
+    it('goes into the box it was pasted in, at the cursor', async () => {
+        render(<Harness value={standard} />);
+        const box = screen.getByLabelText('inputLabel') as HTMLTextAreaElement;
+        box.setSelectionRange(0, 0);
+        await paste(box);
+        expect(box).toHaveValue('![hình](/api/media/a.png)+ Hai số.');
+        expect(last()).toContain('## Dữ liệu vào\n\n![hình](/api/media/a.png)+ Hai số.');
+    });
+
+    it('never goes into a sample, but into the last box that shows images', async () => {
+        render(<Harness value={standard} />);
+        const output = screen.getByLabelText('outputLabel');
+        fireEvent.focus(output);
+        await paste(screen.getByLabelText('exampleInputAriaLabel'));
+        expect(screen.getByLabelText('exampleInputAriaLabel')).toHaveValue('2 3');
+        expect((output as HTMLTextAreaElement).value).toContain('![hình](/api/media/a.png)');
+    });
+
+    it('leaves copied spreadsheet cells, which carry a picture too, to the browser', async () => {
+        render(<Harness value={standard} />);
+        await paste(screen.getByLabelText('inputLabel'), '1\t2');
         expect(sent).toEqual([]);
     });
 });

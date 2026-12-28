@@ -1116,7 +1116,7 @@
     "summary": "Tóm tắt",
     "solution_summary_placeholder": "Tóm tắt ngắn gọn hướng giải...",
     "content": "Nội dung",
-    "solution_content_help": "Viết lời giải bằng định dạng Markdown. LaTeX math được hỗ trợ sử dụng $...$ cho toán inline và $$...$$ cho toán display.",
+    "solution_content_help": "Viết lời giải bằng định dạng Markdown. LaTeX math được hỗ trợ sử dụng $...$ cho toán inline và $$...$$ cho toán display. Cũng có thể dùng \\(...\\) và \\[...\\].",
     "is_public": "Công khai (hiển thị với mọi người dùng)",
     "is_official": "Chính thức (đánh dấu là lời giải chính thức)",
     "publish_on": "Công bố ngày",
@@ -3643,7 +3643,8 @@
       "bannedUsersLabel": "Người dùng bị cấm",
       "previewTab": "Xem trước",
       "previewEmpty": "Chưa có nội dung để xem trước.",
-      "markdownHint": "Markdown. Công thức: ~x^2~ hoặc $x^2$ trong dòng, $$...$$ cho cả khối. Code: dùng khối ```.",
+      "markdownHint": "Markdown. Công thức: ~x^2~, $x^2$ hoặc \\(x^2\\) trong dòng, $$...$$ hoặc \\[...\\] cho cả khối. Code: dùng khối ```.",
+      "imageHint": "Bạn cũng có thể dán hoặc kéo thả ảnh. Ảnh được chèn vào ô đang soạn.",
       "storyLabel": "Nội dung đề *",
       "exampleInputLabel": "Input",
       "exampleOutputLabel": "Output",
@@ -3931,6 +3932,23 @@
       }
     }
   },
+  "MyImages": {
+    "title": "Ảnh của tôi",
+    "empty": "Bạn chưa tải ảnh nào lên. Ảnh tải lên từ bây giờ sẽ hiện ở đây.",
+    "unnamed": "Ảnh không tên",
+    "usedIn": "Đang dùng: {codes}",
+    "notUsed": "Chưa thấy trong đề nào",
+    "insert": "Chèn",
+    "delete": "Xóa ảnh",
+    "deleteLabel": "Xóa ảnh {name}",
+    "deleteConfirm": "Xóa hẳn ảnh này? Nội dung chưa lưu có dùng ảnh sẽ không hiện ảnh nữa.",
+    "deleted": "Đã xóa ảnh",
+    "inUse": "Ảnh đang được dùng nên chưa xóa được",
+    "deleteFailed": "Xóa ảnh thất bại",
+    "loadFailed": "Không tải được danh sách ảnh.",
+    "retry": "Thử lại",
+    "more": "Xem thêm"
+  },
   "MarkdownEditor": {
     "write": "Viết",
     "preview": "Xem trước",
@@ -3947,11 +3965,13 @@
     "image": "Tải ảnh lên",
     "sampleText": "văn bản",
     "nothingToPreview": "Chưa có nội dung để xem trước",
+    "myImages": "Ảnh của tôi",
+    "uploadedNoBox": "Đã tải ảnh lên. Mở Ảnh của tôi để chèn vào đề.",
     "uploading": "Đang tải ảnh lên…",
     "uploadFailed": "Tải ảnh lên thất bại",
     "invalidType": "Chỉ chấp nhận ảnh PNG, JPEG, GIF hoặc WebP",
     "tooLarge": "Ảnh phải có kích thước tối đa 2 MB",
-    "hint": "Hỗ trợ Markdown và LaTeX ($x^2$). Dán hoặc kéo thả ảnh để tải lên.",
+    "hint": "Hỗ trợ Markdown và LaTeX ($x^2$ hoặc \\(x^2\\)). Dán hoặc kéo thả ảnh để tải lên.",
     "hintSubmit": "Ctrl+Enter để đăng."
   },
   "StreakCalendar": {

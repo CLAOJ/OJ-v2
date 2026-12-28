@@ -644,6 +644,8 @@ func NewRouter() *gin.Engine {
 			protected.POST("/user/uploads/image/sign", v2.UserImageUploadSign)
 			protected.POST("/user/markdown/image/commit", v2.AdminMarkdownImageCommit)
 			protected.POST("/user/markdown/image", v2.AdminMarkdownImageUpload)
+			protected.GET("/user/images", v2.UserImageList)
+			protected.DELETE("/user/images/:id", v2.UserImageDelete)
 			protected.POST("/user/avatar/sign", v2.AvatarUploadSign)
 			protected.PUT("/user/avatar", v2.AvatarSet)
 			protected.DELETE("/user/avatar", v2.AvatarDelete)

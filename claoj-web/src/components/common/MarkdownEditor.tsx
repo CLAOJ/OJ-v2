@@ -4,28 +4,15 @@ import { useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEve
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import {
-    Bold, Italic, Heading, Link2, Code, SquareCode, Quote, List, ListOrdered, Sigma, ImagePlus, Loader2,
+    Bold, Italic, Heading, Link2, Code, SquareCode, Quote, List, ListOrdered, Sigma, ImagePlus, Images, Loader2,
     type LucideIcon,
 } from 'lucide-react';
-import api, { apiErrorMessage } from '@/lib/api';
-import { uploadDirect } from '@/lib/directUpload';
+import { apiErrorMessage } from '@/lib/api';
+import { IMAGE_TYPES, MAX_IMAGE_BYTES, imageMarkdown, imagesOf, uploadImage } from '@/lib/imageUpload';
 import { insertText, prefixLines, wrapCodeBlock, wrapSelection, type Edit } from '@/lib/markdownEdit';
 import { cn } from '@/lib/utils';
 import Markdown from '@/components/common/Markdown';
-
-const MAX_BYTES = 2 * 1024 * 1024;
-const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
-
-async function uploadImage(file: File): Promise<string> {
-    const direct = await uploadDirect('/user/uploads/image/sign', file,
-        key => api.post<{ url: string }>('/user/markdown/image/commit', { key }));
-    if (direct) return direct.data.url;
-    const form = new FormData();
-    form.append('image', file);
-    return (await api.post<{ url: string }>('/user/markdown/image', form, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-    })).data.url;
-}
+import { MyImagesDialog } from '@/components/common/MyImagesDialog';
 
 interface MarkdownEditorProps {
     value: string;
@@ -49,6 +36,7 @@ export function MarkdownEditor({ value, onChange, placeholder, rows = 6, autoFoc
     valueRef.current = value;
     const [tab, setTab] = useState<'write' | 'preview'>('write');
     const [uploading, setUploading] = useState(0);
+    const [picking, setPicking] = useState(false);
 
     const apply = (make: (v: string, start: number, end: number) => Edit) => {
         const el = ref.current;
@@ -64,12 +52,11 @@ export function MarkdownEditor({ value, onChange, placeholder, rows = 6, autoFoc
     const upload = async (files: File[]) => {
         for (const file of files) {
             if (!IMAGE_TYPES.includes(file.type)) { toast.error(t('invalidType')); continue; }
-            if (file.size > MAX_BYTES) { toast.error(t('tooLarge')); continue; }
+            if (file.size > MAX_IMAGE_BYTES) { toast.error(t('tooLarge')); continue; }
             setUploading(n => n + 1);
             try {
                 const url = await uploadImage(file);
-                const alt = file.name.replace(/\.[^.]+$/, '').replace(/[[\]]/g, '') || 'image';
-                apply((v, s, e) => insertText(v, s, e, `![${alt}](${url})`));
+                apply((v, s, e) => insertText(v, s, e, imageMarkdown(file.name, url)));
             } catch (err) {
                 toast.error(apiErrorMessage(err, t('uploadFailed')));
             } finally {
@@ -99,17 +86,12 @@ export function MarkdownEditor({ value, onChange, placeholder, rows = 6, autoFoc
         else if (key === 'i') { e.preventDefault(); apply(tools[1][2]); }
     };
 
-    const imagesOf = (items: DataTransferItemList | FileList) =>
-        Array.from(items as ArrayLike<DataTransferItem | File>)
-            .map(i => (i instanceof File ? i : i.kind === 'file' ? i.getAsFile() : null))
-            .filter((f): f is File => !!f && f.type.startsWith('image/'));
-
     const onPaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
-        const files = imagesOf(e.clipboardData.items);
+        const files = imagesOf(e.clipboardData);
         if (files.length) { e.preventDefault(); upload(files); }
     };
     const onDrop = (e: DragEvent<HTMLTextAreaElement>) => {
-        const files = imagesOf(e.dataTransfer.files);
+        const files = imagesOf(e.dataTransfer);
         if (files.length) { e.preventDefault(); upload(files); }
     };
 
@@ -153,6 +135,15 @@ export function MarkdownEditor({ value, onChange, placeholder, rows = 6, autoFoc
                         >
                             {uploading > 0 ? <Loader2 size={16} className="animate-spin" /> : <ImagePlus size={16} />}
                         </button>
+                        <button
+                            type="button"
+                            title={t('myImages')}
+                            aria-label={t('myImages')}
+                            onClick={() => setPicking(true)}
+                            className="h-8 w-8 inline-flex items-center justify-center rounded text-muted-foreground hover:bg-background hover:text-foreground transition-colors"
+                        >
+                            <Images size={16} />
+                        </button>
                         <input
                             ref={fileRef}
                             type="file"
@@ -193,6 +184,11 @@ export function MarkdownEditor({ value, onChange, placeholder, rows = 6, autoFoc
             <p className="border-t px-4 py-1.5 text-xs text-muted-foreground">
                 {uploading > 0 ? t('uploading') : <>{t('hint')}{onSubmit && ` ${t('hintSubmit')}`}</>}
             </p>
+            <MyImagesDialog
+                open={picking}
+                onOpenChange={setPicking}
+                onInsert={(image) => apply((v, s, e) => insertText(v, s, e, imageMarkdown(image.name, image.url)))}
+            />
         </div>
     );
 }

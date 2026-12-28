@@ -23576,6 +23576,93 @@ paths:
       security:
       - AccessTokenCookie: []
       - BearerToken: []
+  /api/user/images:
+    get:
+      tags:
+      - Uploads
+      summary: List the caller's uploaded images
+      operationId: listUserImages
+      description: Handler `api/v2/user_image.go UserImageList`. The caller's own markdown images, newest first, 24 per page.
+        `used_in` holds the codes of the problems, among those the caller can edit, whose statement shows the image. Images
+        uploaded before the `user_image` table existed are not listed.
+      security:
+      - AccessTokenCookie: []
+      - BearerToken: []
+      parameters:
+      - name: page
+        in: query
+        schema:
+          type: integer
+          default: 1
+      responses:
+        '200':
+          description: One page of images.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserImageListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          description: A database read failed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/user/images/{id}:
+    delete:
+      tags:
+      - Uploads
+      summary: Delete one of the caller's images
+      operationId: deleteUserImage
+      description: Handler `api/v2/user_image.go UserImageDelete`. Deletes the stored file and its row for good. Refused with
+        409 while any statement, editorial, comment, blog post, lesson or other page still shows the image.
+      security:
+      - AccessTokenCookie: []
+        CSRFToken: []
+      - BearerToken: []
+        CSRFToken: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: Deleted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ForbiddenWrite'
+        '404':
+          description: No such image among the caller's own.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: The image is still in use.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: A database read or write failed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          description: The file could not be deleted from storage.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/user/markdown/image:
     post:
       tags:
@@ -35007,6 +35094,34 @@ components:
           type: integer
           format: int64
           description: Count of unused judge_backupcode rows.
+    UserImageListResponse:
+      type: object
+      properties:
+        images:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: integer
+              url:
+                type: string
+              name:
+                type: string
+                description: File name as uploaded.
+              created_at:
+                type: string
+                format: date-time
+              used_in:
+                type: array
+                items:
+                  type: string
+        total:
+          type: integer
+        page:
+          type: integer
+        page_size:
+          type: integer
     UploadCommitRequest:
       type: object
       description: Tmp object key handed back by the matching sign endpoint.
@@ -35015,6 +35130,9 @@ components:
           type: string
           description: Must start with the caller's tmp prefix (tmp/image/<profile id>/ or tmp/avatar/<profile id>/) and contain
             no "..", otherwise 400.
+        name:
+          type: string
+          description: Original file name, only a label in the caller's image list (image commits only).
       required:
       - key
     UserExportRateLimited:

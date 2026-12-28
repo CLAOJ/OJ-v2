@@ -103,7 +103,7 @@ func commitUpload(c *gin.Context, p uploadPurpose, finalName string) (string, bo
 	var req struct {
 		Key string `json:"key"`
 	}
-	if err := c.ShouldBindJSON(&req); err != nil || !strings.HasPrefix(req.Key, p.tmpPrefix(profileID)) || strings.Contains(req.Key, "..") {
+	if err := c.ShouldBindBodyWithJSON(&req); err != nil || !strings.HasPrefix(req.Key, p.tmpPrefix(profileID)) || strings.Contains(req.Key, "..") {
 		c.JSON(http.StatusBadRequest, apiUserError("invalid upload key"))
 		return "", false
 	}
@@ -153,7 +153,7 @@ func AdminUploadSign(c *gin.Context) {
 	}
 }
 
-// AdminMarkdownImageCommit - POST /api/admin/markdown/image/commit {key}
+// AdminMarkdownImageCommit - POST /api/admin/markdown/image/commit {key, name}
 func AdminMarkdownImageCommit(c *gin.Context) {
 	name, err := randomHex(8)
 	if err != nil {
@@ -161,6 +161,11 @@ func AdminMarkdownImageCommit(c *gin.Context) {
 		return
 	}
 	if key, ok := commitUpload(c, purposeImage, name); ok {
+		var req struct {
+			Name string `json:"name"`
+		}
+		_ = c.ShouldBindBodyWithJSON(&req) // only a label: a bad one is left empty
+		recordUserImage(c, storage.PublicURL(key), req.Name)
 		c.JSON(http.StatusOK, gin.H{"url": storage.PublicURL(key)})
 	}
 }

@@ -1116,7 +1116,7 @@
     "summary": "Summary",
     "solution_summary_placeholder": "Brief summary of the solution approach...",
     "content": "Content",
-    "solution_content_help": "Write your solution in Markdown format. LaTeX math is supported using $...$ for inline math and $$...$$ for display math.",
+    "solution_content_help": "Write your solution in Markdown format. LaTeX math is supported using $...$ for inline math and $$...$$ for display math. \\(...\\) and \\[...\\] work too.",
     "is_public": "Public (visible to all users)",
     "is_official": "Official (marked as official solution)",
     "publish_on": "Publish On",
@@ -3643,7 +3643,8 @@
       "bannedUsersLabel": "Banned users",
       "previewTab": "Preview",
       "previewEmpty": "Nothing to preview yet.",
-      "markdownHint": "Markdown. Math: ~x^2~ or $x^2$ inline, $$...$$ for a block. Code: ``` fences.",
+      "markdownHint": "Markdown. Math: ~x^2~, $x^2$ or \\(x^2\\) inline, $$...$$ or \\[...\\] for a block. Code: ``` fences.",
+      "imageHint": "You can also paste or drop images. An image goes into the box you are editing.",
       "storyLabel": "Statement *",
       "exampleInputLabel": "Input",
       "exampleOutputLabel": "Output",
@@ -3931,6 +3932,23 @@
       }
     }
   },
+  "MyImages": {
+    "title": "My images",
+    "empty": "You have not uploaded any images. Images you upload from now on appear here.",
+    "unnamed": "Unnamed image",
+    "usedIn": "Used in: {codes}",
+    "notUsed": "Not found in any problem",
+    "insert": "Insert",
+    "delete": "Delete image",
+    "deleteLabel": "Delete image {name}",
+    "deleteConfirm": "Delete this image for good? Unsaved text that uses it will no longer show it.",
+    "deleted": "Image deleted",
+    "inUse": "This image is in use, so it cannot be deleted yet",
+    "deleteFailed": "Could not delete the image",
+    "loadFailed": "Could not load your images.",
+    "retry": "Try again",
+    "more": "Show more"
+  },
   "MarkdownEditor": {
     "write": "Write",
     "preview": "Preview",
@@ -3947,11 +3965,13 @@
     "image": "Upload image",
     "sampleText": "text",
     "nothingToPreview": "Nothing to preview",
+    "myImages": "My images",
+    "uploadedNoBox": "Image uploaded. Open My images to add it to the statement.",
     "uploading": "Uploading image…",
     "uploadFailed": "Image upload failed",
     "invalidType": "Only PNG, JPEG, GIF or WebP images are allowed",
     "tooLarge": "Image must be 2 MB or smaller",
-    "hint": "Markdown and LaTeX ($x^2$) supported. Paste or drop images to upload.",
+    "hint": "Markdown and LaTeX ($x^2$ or \\(x^2\\)) supported. Paste or drop images to upload.",
     "hintSubmit": "Ctrl+Enter to post."
   },
   "StreakCalendar": {

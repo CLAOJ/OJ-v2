@@ -33,9 +33,9 @@ jest.mock('next/link', () => ({
     default: ({ href, children, ...rest }: any) => createElement('a', { href, ...rest }, children),
 }));
 jest.mock('@/components/providers/ConfirmProvider', () => ({ useConfirm: () => jest.fn(async () => true) }));
-jest.mock('@/components/ui/CodeEditor', () => ({
-    __esModule: true,
-    default: ({ value, onChange }: any) => createElement('textarea', {
+jest.mock('@/components/common/Markdown', () => ({ __esModule: true, default: () => null }));
+jest.mock('@/components/common/MarkdownEditor', () => ({
+    MarkdownEditor: ({ value, onChange }: any) => createElement('textarea', {
         'data-testid': 'editorial-content',
         value,
         onChange: (e: any) => onChange(e.target.value),

@@ -32,7 +32,7 @@ Two ownership classes, and the difference matters:
    `user_achievement`, `profile_featured_achievement`, `contest_registration`,
    `judge_role`, `contest_judge`, `user_restriction`,
    `user_restriction_baseline`, `burst_flag`, `lesson_stage`, `lesson`,
-   `lesson_problem`, `lesson_enrollment`.
+   `lesson_problem`, `lesson_enrollment`, `user_image`.
 
    A few other v2-only tables are **not** in that list and are provisioned only
    by `scripts/v2_runtime_tables.sql`: `notification`, `totp_device`,
@@ -1386,6 +1386,19 @@ card. Progress itself comes from submissions. AutoMigrated.
 | Column | Type | Null | Key/FK -> target | Notes |
 |---|---|---|---|---|
 | profile_id | BIGINT UNSIGNED | N | PK, → `judge_profile.id` | |
+| created_at | DATETIME(3) | N | | |
+
+#### `user_image` — `models.UserImage` · `claoj/models/user_image.go`
+
+Who uploaded which markdown image, for the "My images" dialog. Images uploaded
+before this table existed have no row. AutoMigrated.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| profile_id | BIGINT UNSIGNED | N | IX, → `judge_profile.id` | uploader |
+| url | VARCHAR(255) | N | | public URL or `/api/media/<name>` |
+| name | VARCHAR(100) | N | | file name as uploaded, only a label |
 | created_at | DATETIME(3) | N | | |
 
 ### 3.9 Other

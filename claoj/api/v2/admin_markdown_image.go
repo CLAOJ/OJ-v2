@@ -101,6 +101,7 @@ func AdminMarkdownImageUpload(c *gin.Context) {
 			c.JSON(http.StatusBadGateway, apiUserError("failed to store image"))
 			return
 		}
+		recordUserImage(c, url, file.Filename)
 		c.JSON(http.StatusOK, gin.H{"url": url})
 		return
 	}
@@ -114,6 +115,7 @@ func AdminMarkdownImageUpload(c *gin.Context) {
 		return
 	}
 
+	recordUserImage(c, "/api/media/"+name, file.Filename)
 	c.JSON(http.StatusOK, gin.H{"url": "/api/media/" + name})
 }
 

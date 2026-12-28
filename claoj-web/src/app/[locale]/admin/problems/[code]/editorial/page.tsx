@@ -9,7 +9,8 @@ import { toast } from 'sonner';
 import { adminSolutionApi } from '@/lib/adminApi';
 import type { AdminProblemDetail, SolutionCreateRequest, SolutionUpdateRequest } from '@/types';
 import Link from 'next/link';
-import CodeEditor from '@/components/ui/CodeEditor';
+import Markdown from '@/components/common/Markdown';
+import { MarkdownEditor } from '@/components/common/MarkdownEditor';
 import LoadingSpinner from '@/components/common/LoadingSpinner';
 import { toLocalInput } from '@/lib/adminForms';
 import { adminHref } from '@/lib/adminLinks';
@@ -235,15 +236,14 @@ export default function AdminSolutionEditorPage() {
 
                 {/* Content */}
                 <div>
-                    <label className="block text-sm font-medium mb-2">{t('admin.content')}</label>
-                    <div className="h-[60vh] border rounded-lg overflow-hidden">
-                        <CodeEditor
-                            key={id ?? code}
-                            value={form.content}
-                            onChange={(val) => setField({ content: val || '' })}
-                            language="markdown"
-                        />
-                    </div>
+                    <span className="block text-sm font-medium mb-2">{t('admin.content')}</span>
+                    <MarkdownEditor
+                        value={form.content}
+                        onChange={(content) => setField({ content })}
+                        rows={24}
+                        // The same renderer as the public editorial page.
+                        renderPreview={(content) => <Markdown content={content} />}
+                    />
                     <p className="text-sm text-muted-foreground mt-2">
                         {t('admin.solution_content_help')}
                     </p>

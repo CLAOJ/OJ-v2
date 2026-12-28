@@ -1,5 +1,42 @@
 import { normalizeDmojMarkdown } from '@/lib/markdown';
 
+describe('normalizeDmojMarkdown: LaTeX delimiters', () => {
+    it('converts \\(...\\) in a line', () => {
+        expect(normalizeDmojMarkdown('cho \\(n\\) và \\( a_i \\le 5 \\).')).toBe('cho $n$ và $a_i \\le 5$.');
+    });
+
+    it('puts \\[...\\] in a block of its own', () => {
+        expect(normalizeDmojMarkdown('\\[\nx = 1\n\\]')).toBe('$$\nx = 1\n$$');
+        expect(normalizeDmojMarkdown('Ta có \\[x = 1\\] nên đúng')).toBe('Ta có \n$$\nx = 1\n$$\nnên đúng');
+        expect(normalizeDmojMarkdown('xét `a` \\[x\\]')).toBe('xét `a` \n$$\nx\n$$');
+    });
+
+    it('keeps a block inside its list item', () => {
+        expect(normalizeDmojMarkdown('- \\[x\\]\n- b')).toBe('- $$\n  x\n  $$\n- b');
+        expect(normalizeDmojMarkdown('1. a\n   \\[\n   x\n   \\]\n2. b')).toBe('1. a\n   $$\n   x\n   $$\n2. b');
+    });
+
+    it.each([
+        'mảng A\\[\\] và A\\[i\\]',
+        '$$\n\\begin{cases} a \\\\[4pt] b \\end{cases}\n$$',
+        '`\\(x\\)`',
+        '```\n\\[x\\]\n```',
+        '\\(mở `a` đóng\\)',
+        '\\(mở\n\nđóng\\)',
+        'một \\( thôi',
+    ])('leaves %j alone', (text) => {
+        expect(normalizeDmojMarkdown(text)).toBe(text);
+    });
+
+    it('stays fast on hostile input', () => {
+        const start = performance.now();
+        normalizeDmojMarkdown('\\('.repeat(100_000));
+        normalizeDmojMarkdown('\\[x'.repeat(100_000));
+        normalizeDmojMarkdown('\\[x\\] '.repeat(50_000));
+        expect(performance.now() - start).toBeLessThan(1500);
+    });
+});
+
 describe('normalizeDmojMarkdown: inline math', () => {
     it('converts ~x~ on one line', () => {
         expect(normalizeDmojMarkdown('cho ~n~ và ~k~')).toBe('cho $n$ và $k$');
