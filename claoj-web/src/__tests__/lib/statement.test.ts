@@ -627,7 +627,7 @@ describe('parseStatement: the shapes the old statements use', () => {
         expect(parseStatement(markdown)?.parts.examples).toHaveLength(1);
     });
 
-    it('takes an indented sample as the example and the credit after it as the note', () => {
+    it('takes an indented sample as the example and the credit after it as Ghi chú', () => {
         const markdown = [
             '##Sample Input',
             '',
@@ -640,7 +640,8 @@ describe('parseStatement: the shapes the old statements use', () => {
             '<i>Nguồn: SPOJ</i>',
         ].join('\n');
         const split = parseStatement(markdown);
-        expect(split?.parts.examples[0]).toEqual({ input: '2 3', output: '5', note: '<i>Nguồn: SPOJ</i>' });
+        expect(split?.parts.examples[0]).toEqual({ input: '2 3', output: '5', note: '' });
+        expect(split?.parts.notes).toBe('<i>Nguồn: SPOJ</i>');
     });
 
     it('keeps a bold line in the story of an already standard text', () => {
@@ -665,5 +666,30 @@ describe('parseStatement: words on a heading line', () => {
     it('gives up when a limit or a score is written on the heading', () => {
         expect(parseStatement('Đề.\n\n## Giới hạn: ~n \\le 10^5~\n\nThời gian 1 giây.')).toBeNull();
         expect(parseStatement('Đề.\n\n## Subtask 1 (30%)\n\nDễ.')).toBeNull();
+    });
+});
+
+describe('parseStatement: text that old statements put under another heading', () => {
+    const body = 'Đề.\n\n## Input\n\nHai số.\n\n## Output\n\nTổng.\n\n';
+    const sample = '## Sample input\n\n```\n2 3\n```\n\n## Sample output\n\n```\n5\n```\n';
+
+    it('moves a list of scores from Ràng buộc to Subtask', () => {
+        const scores = '- Subtask 1 (30%): ~n \\le 100~\n- Subtask 2 (70%): không có ràng buộc gì thêm.';
+        const parts = parseStatement(`${body}## Ràng buộc\n\n${scores}\n\n${sample}`)?.parts;
+        expect(parts?.subtaskText).toBe(scores);
+        expect(parts?.limits).toBe('');
+    });
+
+    it('leaves Ràng buộc alone when it also holds a plain limit', () => {
+        const limits = '- ~n \\le 100~\n- 30% số test có ~n \\le 10~';
+        const parts = parseStatement(`${body}## Ràng buộc\n\n${limits}\n\n${sample}`)?.parts;
+        expect(parts?.limits).toBe(limits);
+        expect(parts?.subtaskText).toBe('');
+    });
+
+    it('puts a credit under the last sample in Ghi chú, not in its explanation', () => {
+        const parts = parseStatement(`${body}${sample}\n2 + 3 = 5\n\n*Nguồn: COCI 2006*`)?.parts;
+        expect(parts?.examples).toEqual([{ input: '2 3', output: '5', note: '2 + 3 = 5' }]);
+        expect(parts?.notes).toBe('*Nguồn: COCI 2006*');
     });
 });

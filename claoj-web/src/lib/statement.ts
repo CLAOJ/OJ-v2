@@ -64,6 +64,8 @@ const ATX_HEADING = /^\s{0,3}(#{1,6})\s*(.+?)\s*#*\s*$/;
 /* A whole-line `**text**` is a heading while it is short; a long one is a sentence. */
 const BOLD_HEADING = /^\s{0,3}\*\*(.{1,40}?)\*\*\s*:?\s*$/;
 const FENCE_RUN = /^\s{0,3}(`{3,}|~{3,})/;
+/* A credit or a remark on the whole statement, written under the last sample. */
+const REMARK_LINE = /^(?:<\w+>|[\s*_+-])*(?:nguồn|problem credits|author|chú ý|lưu ý|ràng buộc)(?![\p{L}\p{N}])/iu;
 const BR_LINE_END = /\s*(?:<\/?br\s*\/?>)+$/i;
 
 /* Markup that cannot live inside a code fence, so such a sample stays Markdown. */
@@ -311,11 +313,16 @@ function splitText(text: string, standard: boolean): Split {
         if (taken) { fail(); return; }
         if (target === 'exampleInput') example.input = body.code;
         else example.output = body.code;
-        // Text after the sample is what the example says about itself.
-        if (body.after.trim() !== '') {
+        // Text after the sample is what the example says about itself, up to a
+        // credit or a remark on the whole statement.
+        const after = body.after.split('\n');
+        const remark = after.findIndex((line) => REMARK_LINE.test(line));
+        const own = (remark < 0 ? after : after.slice(0, remark)).join('\n').trim();
+        if (own !== '') {
             if (example.note.trim() !== '') fail();
-            else example.note = body.after.trim();
+            else example.note = own;
         }
+        if (remark >= 0) putText('notes', after.slice(remark));
     };
 
     /** A line the split does not read as a heading: it stays in the open box. */
@@ -421,6 +428,11 @@ function splitText(text: string, standard: boolean): Split {
         open(scan, scan.heading);
     }
     flush();
+    // Old statements often list the scores of the subtasks under "Ràng buộc".
+    if (!standard && parts.subtaskText === '' && isScoreList(parts.limits)) {
+        parts.subtaskText = parts.limits;
+        parts.limits = '';
+    }
     return { parts, kept, broken };
 }
 
@@ -567,6 +579,12 @@ function stripBrLines(text: string): string {
 /** Image, HTML tag, bold, inline formula or table: keep such a sample as Markdown. */
 function hasMarkup(text: string): boolean {
     return IMAGE.test(text) || HTML_TAG.test(text) || BOLD.test(text) || INLINE_FORMULA.test(text) || text.includes('|');
+}
+
+/** Every line gives the share of points of one subtask. */
+function isScoreList(text: string): boolean {
+    const lines = text.split('\n').filter((line) => line.trim() !== '');
+    return lines.length > 0 && lines.every((line) => line.includes('%') || /subtask/i.test(line));
 }
 
 /** Subtask body: the standard table becomes rows, everything else stays as text. */
