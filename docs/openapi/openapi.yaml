@@ -6125,8 +6125,9 @@ paths:
       operationId: adminSiteThemeGet
       description: 'The seasonal look of the whole site. `mode` is `manual` (one hand-picked `theme`) or `schedule` (a list of
         booked runs), `today` is the day in Vietnam time the theme is worked out for, `active` is the theme that day is in, and
-        every row carries `from` and `until`, the run of days the row holds today. A missing row, a value the site cannot read
-        or a refused value reads as a schedule with nothing in it.'
+        every row carries `from` and `until`, the run of days that holds today or else its next one - both empty strings when
+        none is left, such as a one-off row already in the past. A missing row, a value the site cannot read or a refused value
+        reads as a schedule with nothing in it.'
       x-required-permission:
       - judge.view_miscconfig
       - judge.change_miscconfig
@@ -6158,8 +6159,8 @@ paths:
       description: 'Replaces the whole `site_theme` config with the submitted schedule, creating the config row on first use and
         reusing the lowest row otherwise. Nothing is stored when the config is refused. The mode must be `manual` or `schedule`,
         `theme` is one of `default`, `noel` or `tet` (an empty one reads as `default`) and never appears in a row, `schedule`
-        must be present, every row must name a themed look and real days between 2000 and 2099, and no two rows may share a
-        day.'
+        must be present, every row must name a themed look and real days between 2000 and 2099, a yearly row must be shorter
+        than a year, and no two rows may share a day - counting the later years a yearly row repeats into.'
       x-required-permission:
       - judge.change_miscconfig
       security:
@@ -34543,7 +34544,7 @@ components:
           description: The theme `today` is in, `default` when no run holds it.
         schedule:
           type: array
-          description: The stored rows; empty, never null, in manual mode.
+          description: The stored rows. `[]` when there are none, never null; a manual mode keeps its rows, they just do not run.
           items:
             $ref: '#/components/schemas/ThemeSchedule'
     ThemeSchedule:
@@ -34575,11 +34576,11 @@ components:
         from:
           type: string
           format: date
-          description: First day of the run that holds `today`; empty when the row has none left. Answer only.
+          description: First day of the run that holds `today`, or else the next one; empty when none is left. Answer only.
         until:
           type: string
           format: date
-          description: Last day of that run. Answer only.
+          description: Last day of that run; empty with `from` when none is left. Answer only.
     NameStylesResponse:
       type: object
       description: Body of `GET /api/name-styles`, built as a `gin.H`.

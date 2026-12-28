@@ -25,7 +25,7 @@ const (
 // picked by hand but never appears in a schedule row.
 var seasonalThemes = []string{"noel", "tet"}
 
-// siteYearBounds are the years a date may name. Browser date inputs do accept a
+// siteYearLow and siteYearHigh are the years a date may name. Browser date inputs do accept a
 // mistyped year such as 0026, so the bounds refuse it instead of reading it.
 const siteYearLow, siteYearHigh = 2000, 2099
 
@@ -159,8 +159,8 @@ func (c siteThemeConfig) validate() *siteThemeError {
 	if c.Mode != siteModeSchedule && c.Mode != siteModeManual {
 		return &siteThemeError{Code: "invalid"}
 	}
-	// A theme the site does not know is refused in both modes, so a schedule row
-	// can never hide one the page has no look for.
+	// GET answers `theme` in both modes and the admin page only knows these names,
+	// so an unknown one is refused whatever the mode is.
 	if c.Theme != siteThemeDefault && !siteThemeKnown(c.Theme) {
 		return &siteThemeError{Code: "invalid"}
 	}
@@ -254,8 +254,8 @@ func SiteTheme(c *gin.Context) {
 }
 
 // siteThemeAnswer is the JSON both admin endpoints answer with: the stored
-// config, the day it is read for, the theme that day is in, and every row with
-// the run of days it holds today.
+// config, the day it is read for, the theme that day is in, and every row with the
+// run of days that holds today, or else its next one (both empty when none is left).
 func siteThemeAnswer(cfg siteThemeConfig, now time.Time) gin.H {
 	today := siteToday(now)
 	rows := make([]gin.H, 0, len(cfg.Schedule))
