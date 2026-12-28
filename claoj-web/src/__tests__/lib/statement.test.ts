@@ -703,4 +703,13 @@ describe('parseStatement: text that old statements put under another heading', (
         const note = parseStatement(`${body}${sample}\n**Giải thích:** 2 + 3 = 5.\n\nMột đoạn nữa.\n\n---`)?.parts.examples[0].note;
         expect(note).toBe('2 + 3 = 5.\n\nMột đoạn nữa.\n\n---');
     });
+
+    it('keeps the indent of the first line, so a list stays on one level', () => {
+        const input = '  - Dòng 1: ~n~.\n  - Dòng 2: ~m~.';
+        const text = `Đề.\n\n## Input\n\n${input}\n\n## Output\n\n    12\n\n${sample}`;
+        const parts = parseStatement(text)?.parts;
+        expect(parts?.input).toBe(input);
+        expect(parts?.output).toBe('    12');
+        expect(parseStatement(joinStatement(parts!))).toEqual({ parts, standard: true });
+    });
 });

@@ -86,7 +86,7 @@ const H3 = (name: string): string => `### ${name}`;
 export function joinStatement(parts: StatementParts): string {
     const blocks: string[] = [];
     const text = (heading: string, body: string): void => {
-        const trimmed = body.trim();
+        const trimmed = trimText(body);
         if (trimmed) blocks.push(`${heading}\n\n${trimmed}`);
     };
 
@@ -101,7 +101,7 @@ export function joinStatement(parts: StatementParts): string {
         .filter((row) => row.points.trim() !== '' || row.condition.trim() !== '')
         .map((row, index) => `| ${index + 1} | ${tableCell(row.points)} | ${tableCell(row.condition)} |`);
     const subtask: string[] = [];
-    const subtaskText = parts.subtaskText.trim();
+    const subtaskText = trimText(parts.subtaskText);
     if (subtaskText) subtask.push(subtaskText);
     if (rows.length > 0) {
         if (subtask.length > 0) subtask.push('');
@@ -118,7 +118,7 @@ export function joinStatement(parts: StatementParts): string {
         const body: string[] = [];
         if (example.input.trim() !== '') body.push(`${H3(H_EXAMPLE_INPUT)}\n\n${codeBlock(example.input)}`);
         if (example.output.trim() !== '') body.push(`${H3(H_EXAMPLE_OUTPUT)}\n\n${codeBlock(example.output)}`);
-        const note = example.note.trim();
+        const note = trimText(example.note);
         if (note) body.push(`${H3(H_EXAMPLE_NOTE)}\n\n${note}`);
         blocks.push(`${heading}\n\n${body.join('\n\n')}`);
     });
@@ -139,6 +139,11 @@ function fenceFor(text: string): string {
     let length = 4;
     while (text.includes('`'.repeat(length))) length += 1;
     return '`'.repeat(length);
+}
+
+/** No blank edges. The indent of the first line stays: it sets the level of a list or a code line. */
+function trimText(text: string): string {
+    return text.replace(/^(?:[^\S\n]*\n)+/, '').trimEnd();
 }
 
 /** Leading blank lines and trailing whitespace go; the rest of the lines stay. */
@@ -307,7 +312,7 @@ function splitText(text: string, standard: boolean): Split {
         if (example === null) { fail(); return; }
         if (target === 'exampleNote') {
             if (example.note.trim() !== '') fail();
-            else example.note = lines.join('\n').trim();
+            else example.note = trimText(lines.join('\n'));
             return;
         }
         const body = codeBody(lines);
@@ -320,7 +325,7 @@ function splitText(text: string, standard: boolean): Split {
         // credit or a remark on the whole statement.
         const after = body.after.split('\n');
         const remark = after.findIndex((line) => REMARK_LINE.test(line));
-        const own = (remark < 0 ? after : after.slice(0, remark)).join('\n').trim();
+        const own = trimText((remark < 0 ? after : after.slice(0, remark)).join('\n'));
         if (own !== '') {
             if (example.note.trim() !== '') fail();
             else example.note = own.replace(NOTE_LABEL, '');
@@ -340,9 +345,9 @@ function splitText(text: string, standard: boolean): Split {
      */
     const putText = (target: Box, lines: string[]): void => {
         if (target === 'subtask') { readSubtask(parts, lines); return; }
-        const chunk = lines.join('\n').trim();
-        const merge = (box: string): string => (box.trim() === '' ? chunk : `${box.trim()}\n\n${chunk}`);
-        if (target === 'story') parts.story = merge(parts.story);
+        const chunk = trimText(lines.join('\n'));
+        const merge = (box: string): string => (box.trim() === '' ? chunk : `${trimText(box)}\n\n${chunk}`);
+        if (target === 'story') parts.story = merge(parts.story).trim();
         else if (target === 'input') parts.input = merge(parts.input);
         else if (target === 'output') parts.output = merge(parts.output);
         else if (target === 'limits') parts.limits = merge(parts.limits);
@@ -598,7 +603,7 @@ function isScoreList(text: string): boolean {
 function readSubtask(parts: StatementParts, lines: string[]): void {
     const header = lines.findIndex((line) => line.trim() === TABLE_HEADER);
     const rule = header < 0 ? -1 : nextLine(lines, header + 1, isTableRule);
-    if (header < 0 || rule < 0) { parts.subtaskText = lines.join('\n').trim(); return; }
+    if (header < 0 || rule < 0) { parts.subtaskText = trimText(lines.join('\n')); return; }
     const rows: StatementSubtask[] = [];
     const text: string[] = [];
     lines.forEach((line, index) => {
@@ -610,7 +615,7 @@ function readSubtask(parts: StatementParts, lines: string[]): void {
         }
         text.push(line);
     });
-    parts.subtaskText = text.join('\n').trim();
+    parts.subtaskText = trimText(text.join('\n'));
     parts.subtasks = rows;
 }
 
