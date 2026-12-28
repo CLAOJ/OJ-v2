@@ -9,9 +9,9 @@ import { cn } from '@/lib/utils';
 import { Link } from '@/navigation';
 
 const COLS = 4;
-const NODE = 84;
+const NODE = 96;
 /** Room for one more line pair: "Learn first: ...". */
-const TALL = 136;
+const TALL = 148;
 const GAP = 44;
 
 interface TrackChartProps {
@@ -49,16 +49,19 @@ export default function TrackChart({ track, lessons, requires, level, personal }
         || !!bySlug.get(slug)?.parents.includes(active!);
 
     return (
-        <div className="relative sm:h-[var(--height)]" style={{ '--height': `${height - GAP}px` } as CSSProperties}>
-            <svg className="absolute inset-0 hidden h-full w-full sm:block" aria-hidden>
+        <div className="relative md:h-[var(--height)]" style={{ '--height': `${height - GAP}px` } as CSSProperties}>
+            <svg className="absolute inset-0 hidden h-full w-full md:block" aria-hidden>
                 <defs>
-                    <marker id={arrow} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+                    <marker markerUnits="userSpaceOnUse" id={arrow} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
                         <path d="M0 0L8 4L0 8Z" className="fill-muted-foreground" />
                     </marker>
                 </defs>
                 {nodes.flatMap((n) => n.parents.map((p) => {
                     const from = bySlug.get(p)!;
                     const lit = !!focus && (p === active || n.lesson.slug === active);
+                    // A longer arrow would run behind other boxes: the box names that
+                    // lesson instead.
+                    if (n.row - from.row > 1) return null;
                     return (
                         <line
                             key={`${p}-${n.lesson.slug}`}
@@ -72,14 +75,16 @@ export default function TrackChart({ track, lessons, requires, level, personal }
                     );
                 }))}
             </svg>
-            <ol className="space-y-2 sm:space-y-0">
-                {nodes.map(({ lesson, row, col, parents, missing }) => (
-                    <li
+            <ol className="space-y-2 md:space-y-0">
+                {nodes.map(({ lesson, row, col, parents, missing }) => {
+                    const titles = (slugs: string[]) => t('trackBefore', { titles: slugs.map((p) => bySlug.get(p)!.lesson.title).join(', ') });
+                    const far = parents.filter((p) => row - bySlug.get(p)!.row > 1);
+                    return <li
                         key={lesson.slug}
                         className={cn(
-                            'relative rounded-lg border bg-card transition-opacity sm:absolute sm:left-[var(--x)] sm:top-[var(--y)] sm:h-[var(--h)] sm:w-[calc(25%-0.75rem)]',
+                            'relative rounded-lg border bg-card transition-opacity md:absolute md:left-[var(--x)] md:top-[var(--y)] md:h-[var(--h)] md:w-[calc(25%-0.75rem)]',
                             lesson.slug === next && 'border-2 border-primary',
-                            !related(lesson.slug) && 'sm:opacity-40',
+                            !related(lesson.slug) && 'md:opacity-40',
                         )}
                         style={{
                             '--x': `calc(${centre(row, col) - 50 / COLS}% + 0.375rem)`,
@@ -95,7 +100,7 @@ export default function TrackChart({ track, lessons, requires, level, personal }
                         <Link
                             href={trackLessonHref(lesson.slug, track.slug, level)}
                             title={lesson.title}
-                            className="block p-2.5 text-sm font-medium leading-snug after:absolute after:inset-0 after:rounded-lg hover:text-primary focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring"
+                            className="block p-2.5 text-sm md:pb-1 font-medium leading-snug after:absolute after:inset-0 after:rounded-lg hover:text-primary focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring"
                         >
                             <span className="flex items-center gap-1.5 text-xs font-normal text-muted-foreground">
                                 {lesson.number}
@@ -103,15 +108,18 @@ export default function TrackChart({ track, lessons, requires, level, personal }
                                 {personal && !lesson.is_complete && lesson.required_solved > 0 && <CircleDot size={14} className="text-primary" role="img" aria-label={t('inProgress')} />}
                                 {lesson.slug === next && <span className="font-semibold text-primary">{t('trackNext')}</span>}
                             </span>
-                            <span className="sm:line-clamp-2">{lesson.title}</span>
+                            <span className="md:line-clamp-2">{lesson.title}</span>
                         </Link>
                         {parents.length > 0 && (
-                            <p className="px-2.5 pb-2.5 text-xs text-muted-foreground sm:sr-only">
-                                {t('trackBefore', { titles: parents.map((p) => bySlug.get(p)!.lesson.title).join(', ') })}
+                            <p className="px-2.5 pb-2.5 text-xs text-muted-foreground md:sr-only">
+                                {titles(parents)}
                             </p>
                         )}
+                        {far.length > 0 && (
+                            <p aria-hidden title={titles(far)} className="hidden truncate px-2.5 text-xs text-muted-foreground md:block">{titles(far)}</p>
+                        )}
                         {missing.length > 0 && (
-                            <p className="px-2.5 pb-2.5 text-xs leading-snug text-muted-foreground sm:line-clamp-3" title={missing.map((l) => l.title).join(', ')}>
+                            <p className="px-2.5 pb-2.5 text-xs leading-snug text-muted-foreground md:line-clamp-3" title={missing.map((l) => l.title).join(', ')}>
                                 {t('trackMissing')}{' '}
                                 {missing.map((l, i) => (
                                     <span key={l.slug}>
@@ -121,8 +129,8 @@ export default function TrackChart({ track, lessons, requires, level, personal }
                                 ))}
                             </p>
                         )}
-                    </li>
-                ))}
+                    </li>;
+                })}
             </ol>
         </div>
     );

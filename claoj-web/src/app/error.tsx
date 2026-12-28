@@ -3,7 +3,7 @@
 import { useEffect } from 'react';
 import { Button } from '@/components/ui/Button';
 import { AlertTriangle, RefreshCw, Home } from 'lucide-react';
-import { Link } from '@/navigation';
+import Link from 'next/link';
 import { getErrorMessages } from '@/lib/errorBoundaryMessages';
 
 interface ErrorProps {

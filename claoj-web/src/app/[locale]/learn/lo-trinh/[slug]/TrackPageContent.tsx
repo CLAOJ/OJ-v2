@@ -106,7 +106,7 @@ export default function TrackPageContent({ slug, initialPath, initialTracks }: {
 
             <TrackChart track={track} lessons={lessons} requires={tracks.data.requires} level={level} personal={personal} />
 
-            {track.note && <LessonContent content={track.note} />}
+            {track.note && <div className="pt-4"><LessonContent content={track.note} /></div>}
         </article>
     );
 }
