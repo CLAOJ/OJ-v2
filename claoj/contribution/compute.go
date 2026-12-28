@@ -1,8 +1,10 @@
 package contribution
 
 import (
+	"strings"
 	"time"
 
+	"github.com/CLAOJ/claoj/models"
 	"gorm.io/gorm"
 )
 
@@ -14,6 +16,9 @@ type Part struct {
 
 // Breakdown is where a user's contribution points come from.
 type Breakdown struct {
+	Problems    Part `json:"problems"`
+	Contests    Part `json:"contests"`
+	Editorials  Part `json:"editorials"`
 	Suggestions Part `json:"suggestions"`
 	Tickets     Part `json:"tickets"`
 	Comments    Part `json:"comments"`
@@ -21,7 +26,8 @@ type Breakdown struct {
 }
 
 func (b Breakdown) Total() int {
-	return b.Suggestions.Points + b.Tickets.Points + b.Comments.Points + b.Blogs.Points
+	return b.Problems.Points + b.Contests.Points + b.Editorials.Points + b.Suggestions.Points +
+		b.Tickets.Points + b.Comments.Points + b.Blogs.Points
 }
 
 // Compute works out the breakdown of the given profiles, or of everyone when
@@ -52,10 +58,11 @@ func Compute(tx *gorm.DB, ids []uint, now time.Time) (map[uint]Breakdown, error)
 		{Ticket, "user_id", "COUNT(*)",
 			tx.Table("judge_ticket").Where("is_contributive = ?", true),
 			func(b *Breakdown) *Part { return &b.Tickets }},
-		{Suggestion, "suggester_id", "COUNT(*)",
-			tx.Table("judge_problem").
-				Where("suggester_id IS NOT NULL AND is_public = ? AND is_organization_private = ?", true, false),
-			func(b *Breakdown) *Part { return &b.Suggestions }},
+		{EditorialAuthor, "sa.profile_id", "COUNT(*)",
+			tx.Table("judge_solution s").Joins("JOIN judge_solution_authors sa ON sa.solution_id = s.id").
+				Joins("JOIN judge_problem ON judge_problem.id = s.problem_id AND "+models.PublicProblemSQL).
+				Where("s.is_public = ? AND (s.publish_on IS NULL OR s.publish_on <= ?)", true, now),
+			func(b *Breakdown) *Part { return &b.Editorials }},
 	} {
 		query := source.query
 		if ids != nil {
@@ -76,7 +83,81 @@ func Compute(tx *gorm.DB, ids []uint, now time.Time) (map[uint]Breakdown, error)
 			result[row.ProfileID] = b
 		}
 	}
-	return result, nil
+
+	problems := func(b *Breakdown) *Part { return &b.Problems }
+	contests := func(b *Breakdown) *Part { return &b.Contests }
+	if err := addAwards(tx, ids, result, []role{
+		{"SELECT r.profile_id, r.problem_id AS item_id, ? AS role FROM judge_problem_authors r JOIN judge_problem ON judge_problem.id = r.problem_id",
+			"r.profile_id", values[ProblemAuthor], problems},
+		{"SELECT r.profile_id, r.problem_id, ? FROM judge_problem_curators r JOIN judge_problem ON judge_problem.id = r.problem_id",
+			"r.profile_id", values[ProblemCurator], problems},
+		{"SELECT r.profile_id, r.problem_id, ? FROM judge_problem_testers r JOIN judge_problem ON judge_problem.id = r.problem_id",
+			"r.profile_id", values[ProblemTester], problems},
+		{"SELECT judge_problem.suggester_id, judge_problem.id, ? FROM judge_problem",
+			"judge_problem.suggester_id", values[Suggestion], func(b *Breakdown) *Part { return &b.Suggestions }},
+	}, models.PublicProblemSQL); err != nil {
+		return nil, err
+	}
+	// An access code does not make a contest private.
+	err = addAwards(tx, ids, result, []role{
+		{"SELECT r.profile_id, r.contest_id AS item_id, ? AS role FROM judge_contest_authors r JOIN judge_contest c ON c.id = r.contest_id",
+			"r.profile_id", values[ContestAuthor], contests},
+		{"SELECT r.profile_id, r.contest_id, ? FROM judge_contest_curators r JOIN judge_contest c ON c.id = r.contest_id",
+			"r.profile_id", values[ContestCurator], contests},
+		{"SELECT r.profile_id, r.contest_id, ? FROM judge_contest_testers r JOIN judge_contest c ON c.id = r.contest_id",
+			"r.profile_id", values[ContestTester], contests},
+	}, "c.is_visible = 1 AND c.is_private = 0 AND c.is_organization_private = 0 AND c.end_time <= ?", now)
+	return result, err
+}
+
+// role is one way to earn points on an item. Its query selects the profile, the
+// item and, for the ?, the role's place in the list.
+type role struct {
+	query   string
+	profile string
+	value   int
+	part    func(*Breakdown) *Part
+}
+
+// addAwards gives each person one award per item: their role with the highest
+// value, or the first of them in the list when values are equal.
+func addAwards(tx *gorm.DB, ids []uint, result map[uint]Breakdown, roles []role, counts string, countsArgs ...any) error {
+	var queries []string
+	var args []any
+	for i, r := range roles {
+		query := r.query + " WHERE " + r.profile + " IS NOT NULL AND " + counts
+		args = append(append(args, i), countsArgs...)
+		if ids != nil {
+			query += " AND " + r.profile + " IN ?"
+			args = append(args, ids)
+		}
+		queries = append(queries, query)
+	}
+	var rows []struct {
+		ProfileID uint
+		ItemID    uint
+		Role      int
+	}
+	if err := tx.Raw(strings.Join(queries, " UNION ALL "), args...).Scan(&rows).Error; err != nil {
+		return err
+	}
+	type key struct{ profile, item uint }
+	best := map[key]int{}
+	for _, row := range rows {
+		k := key{row.ProfileID, row.ItemID}
+		old, ok := best[k]
+		if better := roles[row.Role].value - roles[old].value; !ok || better > 0 || better == 0 && row.Role < old {
+			best[k] = row.Role
+		}
+	}
+	for k, i := range best {
+		b := result[k.profile]
+		part := roles[i].part(&b)
+		part.Count++
+		part.Points += roles[i].value
+		result[k.profile] = b
+	}
+	return nil
 }
 
 // ProblemPeople lists the profiles that can earn points through a problem: its

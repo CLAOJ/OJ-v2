@@ -145,3 +145,33 @@ func (f *fixture) stored(id uint) int {
 	require.NoError(f, f.db.Select("id", "contribution_points").First(&p, id).Error)
 	return p.ContributionPoints
 }
+
+// give puts a profile in a role, such as give("problem", "authors", p.ID, user).
+func (f *fixture) give(kind, role string, item uint, users ...uint) {
+	f.Helper()
+	for _, id := range users {
+		require.NoError(f, f.db.Exec("INSERT INTO judge_"+kind+"_"+role+" ("+kind+"_id, profile_id) VALUES (?, ?)", item, id).Error)
+	}
+}
+
+// contest is over and open to everyone unless change says otherwise.
+func (f *fixture) contest(change func(*models.Contest)) models.Contest {
+	f.Helper()
+	c := models.Contest{Key: f.name(), Name: "x", IsVisible: true,
+		StartTime: time.Now().UTC().Add(-3 * time.Hour), EndTime: time.Now().UTC().Add(-time.Hour)}
+	if change != nil {
+		change(&c)
+	}
+	f.create(&c)
+	return c
+}
+
+func (f *fixture) editorial(problem uint, change func(*models.Solution), authors ...uint) {
+	f.Helper()
+	s := models.Solution{ProblemID: problem, IsPublic: true, Content: "x"}
+	if change != nil {
+		change(&s)
+	}
+	f.create(&s)
+	f.give("solution", "authors", s.ID, authors...)
+}

@@ -61,15 +61,15 @@ description: "Tasks for contribution points"
 
 ### Tests
 
-- [ ] T020 [P] [US2] Write `claoj/contribution/roles_test.go` with one case per acceptance scenario of story 2, plus: ties go to author, curator, tester, suggestion in that order; a tester value above the author value wins; an editorial of a hidden problem gives nothing; an expired `valid_until` and an `access_code` change nothing
-- [ ] T021 [P] [US2] Write `claoj/contribution/visibility_test.go`: contests that are running, upcoming, hidden, private or organization-only count for nobody, neither in points nor in `count`; moving `end_time` into the future takes the points away again
+- [X] T020 [P] [US2] Write `claoj/contribution/roles_test.go` with one case per acceptance scenario of story 2, plus: ties go to author, curator, tester, suggestion in that order; a tester value above the author value wins; an editorial of a hidden problem gives nothing; an expired `valid_until` and an `access_code` change nothing
+- [X] T021 [P] [US2] Write `claoj/contribution/visibility_test.go`: contests that are running, upcoming, hidden, private or organization-only count for nobody, neither in points nor in `count`; moving `end_time` into the future takes the points away again
 
 ### Implementation
 
-- [ ] T022 [US2] Move `publicProblemCondition` from `claoj/api/v2/lesson.go` to `claoj/models/problem.go` and use it in lessons and in `claoj/contribution/compute.go`
-- [ ] T023 [US2] Extend `claoj/contribution/compute.go` with problem, contest and editorial roles: read (user, item, role) rows of items that count, then pick one award per user and item in Go. An accepted suggestion competes as a role on its problem (needs T020–T022)
-- [ ] T024 [P] [US2] Extend `claoj/cmd/dev-seed/` with curators, testers, an editorial author, an organization-only problem and one problem suggestion that is not public yet
-- [ ] T025 [US2] Create `claoj/cmd/contribution-report/main.go`: read-only, prints CSV (`username,stored,new,difference`) for users whose total would change, largest change first; explain its use in `docs/deployment.md` (needs T023)
+- [X] T022 [US2] Move `publicProblemCondition` from `claoj/api/v2/lesson.go` to `claoj/models/problem.go` and use it in lessons and in `claoj/contribution/compute.go`
+- [X] T023 [US2] Extend `claoj/contribution/compute.go` with problem, contest and editorial roles: read (user, item, role) rows of items that count, then pick one award per user and item in Go. An accepted suggestion competes as a role on its problem (needs T020–T022)
+- [X] T024 [P] [US2] Extend `claoj/cmd/dev-seed/` with curators, testers, an editorial author, an organization-only problem and one problem suggestion that is not public yet
+- [X] T025 [US2] Create `claoj/cmd/contribution-report/main.go`: read-only, prints CSV (`username,stored,new,difference`) for users whose total would change, largest change first; explain its use in `docs/deployment.md` (needs T023)
 
 **Checkpoint**: quickstart part 2 passes. Do not release before story 3: users could not see why totals moved.
 
@@ -81,15 +81,15 @@ description: "Tasks for contribution points"
 
 ### Tests
 
-- [ ] T026 [P] [US3] In `claoj/api/v2/user_public_test.go`, test `GET /user/:user`: all seven keys are present, the points add up to `contribution_points` even when the stored total is stale, guests get the same as others, and a running contest is in no number
-- [ ] T027 [P] [US3] Write `claoj-web/src/__tests__/components/ContributionBreakdown.test.tsx`: sources sorted by points, negative points with a minus sign, the explanation when there are no contributions, both languages
+- [X] T026 [P] [US3] In `claoj/api/v2/user_public_test.go`, test `GET /user/:user`: all seven keys are present, the points add up to `contribution_points` even when the stored total is stale, guests get the same as others, and a running contest is in no number
+- [X] T027 [P] [US3] Write `claoj-web/src/__tests__/components/ContributionBreakdown.test.tsx`: sources sorted by points, negative points with a minus sign, the explanation when there are no contributions, both languages
 
 ### Implementation
 
-- [ ] T028 [US3] In `UserDetail` (`claoj/api/v2/user.go`), return `contribution_breakdown` and take `contribution_points` from the same `Compute` result (needs T023, T026)
-- [ ] T029 [P] [US3] Describe the new field in `docs/openapi/openapi.yaml`, and correct the texts about ±10 points and about votes
-- [ ] T030 [P] [US3] Add the texts to `claoj-web/src/i18n/en.json` and `claoj-web/src/i18n/vi.json`, and the type to `claoj-web/src/types/index.ts`
-- [ ] T031 [US3] Create `claoj-web/src/components/profile/ContributionBreakdown.tsx` with theme tokens, and show it beside the performance points section in `claoj-web/src/app/[locale]/user/[username]/UserProfilePageContent.tsx` (needs T027, T028, T030)
+- [X] T028 [US3] In `UserDetail` (`claoj/api/v2/user.go`), return `contribution_breakdown` and take `contribution_points` from the same `Compute` result (needs T023, T026)
+- [X] T029 [P] [US3] Describe the new field in `docs/openapi/openapi.yaml`, and correct the texts about ±10 points and about votes
+- [X] T030 [P] [US3] Add the texts to `claoj-web/src/i18n/en.json` and `claoj-web/src/i18n/vi.json`, and the type to `claoj-web/src/types/index.ts`
+- [X] T031 [US3] Create `claoj-web/src/components/profile/ContributionBreakdown.tsx` with theme tokens, and show it beside the performance points section in `claoj-web/src/app/[locale]/user/[username]/UserProfilePageContent.tsx` (needs T027, T028, T030)
 
 **Checkpoint**: quickstart part 3 passes. Stories 1 to 3 can be released together.
 

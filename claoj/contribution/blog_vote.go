@@ -3,6 +3,7 @@ package contribution
 import (
 	"errors"
 
+	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -11,7 +12,8 @@ import (
 // VoteOnPost records voterID's vote (1 or -1) on a blog post: the same vote
 // again takes it back, the other one replaces it. It returns the post's authors.
 func VoteOnPost(database *gorm.DB, postID, voterID uint, delta int) (authors []uint, err error) {
-	err = database.Transaction(func(tx *gorm.DB) error {
+	err = db.InTx(database, func(tx *gorm.DB) error {
+		authors = nil
 		var post models.BlogPost
 		// Locked first: a vote's foreign key takes a shared lock on the post, and
 		// two voters holding one each would deadlock on the score.

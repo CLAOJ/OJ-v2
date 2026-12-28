@@ -1,6 +1,6 @@
 // Package contribution computes contribution points: what a user earns for
-// comments, posts, bug reports and accepted problem suggestions. It holds the
-// only formula, and Recalculate is the only writer of
+// making and testing problems and contests, for editorials, suggestions, bug
+// reports, comments and posts. It holds the only formula, and Recalculate is the only writer of
 // judge_profile.contribution_points.
 package contribution
 

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -30,7 +31,7 @@ func Recalculate(database *gorm.DB, ids ...uint) (changed int, err error) {
 }
 
 func recalculateBatch(database *gorm.DB, ids []uint) (changed int, err error) {
-	err = database.Transaction(func(tx *gorm.DB) error {
+	err = db.InTx(database, func(tx *gorm.DB) error {
 		// The lock comes before any plain read: InnoDB fixes what a transaction
 		// sees at its first one. Waiting here means that whoever recalculates
 		// last also sees every vote the others saw.
@@ -73,26 +74,44 @@ func Refresh(database *gorm.DB, ids ...uint) {
 	}
 }
 
-// FixDrift corrects every stored total that is off and returns how many were.
-// It looks for them without locks and lets Recalculate decide, so it cannot
-// overwrite a newer total.
-func FixDrift(database *gorm.DB) (changed int, err error) {
+// Difference is a stored total that is not what the formula gives.
+type Difference struct {
+	ProfileID   uint
+	Stored, New int
+}
+
+// Differences finds every stored total that is off. It only reads, without locks.
+func Differences(database *gorm.DB) ([]Difference, error) {
 	computed, err := Compute(database, nil, time.Now())
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
 	var profiles []struct { // not models.Profile: this loads every user
 		ID                 uint
 		ContributionPoints int
 	}
-	if err := database.Model(&models.Profile{}).Select("id", "contribution_points").Find(&profiles).Error; err != nil {
-		return 0, err
+	if err := database.Model(&models.Profile{}).Select("id", "contribution_points").Order("id").Find(&profiles).Error; err != nil {
+		return nil, err
 	}
-	var off []uint
+	var off []Difference
 	for _, p := range profiles {
-		if computed[p.ID].Total() != p.ContributionPoints {
-			off = append(off, p.ID)
+		if total := computed[p.ID].Total(); total != p.ContributionPoints {
+			off = append(off, Difference{p.ID, p.ContributionPoints, total})
 		}
 	}
-	return Recalculate(database, off...)
+	return off, nil
+}
+
+// FixDrift corrects every stored total that is off and returns how many were.
+// Recalculate decides what is written, so a newer total is never overwritten.
+func FixDrift(database *gorm.DB) (changed int, err error) {
+	off, err := Differences(database)
+	if err != nil {
+		return 0, err
+	}
+	ids := make([]uint, len(off))
+	for i, d := range off {
+		ids[i] = d.ProfileID
+	}
+	return Recalculate(database, ids...)
 }

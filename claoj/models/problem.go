@@ -13,6 +13,10 @@ const (
 	ProblemTestcaseAccessAuthorOnly = "O"
 )
 
+// PublicProblemSQL picks the problems that everyone may see, guests included. It
+// ignores the viewer: editors and superusers get no wider view through it.
+const PublicProblemSQL = "judge_problem.is_public = 1 AND judge_problem.is_organization_private = 0"
+
 // ProblemGroup mirrors judge_problemgroup.
 type ProblemGroup struct {
 	ID       uint   `gorm:"primaryKey;column:id"`

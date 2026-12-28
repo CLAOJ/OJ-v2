@@ -46,6 +46,7 @@ func TestCompute(t *testing.T) {
 	require.Equal(t, want, f.compute(user, other, nobody))
 	require.Equal(t, map[uint]Breakdown{other: want[other]}, f.compute(other))
 	require.Equal(t, 47, want[user].Total())
+	require.Equal(t, 127, Breakdown{Part{1, 1}, Part{1, 2}, Part{1, 4}, Part{1, 8}, Part{1, 16}, Part{1, 32}, Part{1, 64}}.Total(), "every source is in the total")
 	require.Zero(t, f.compute(nobody)[nobody].Total())
 }
 

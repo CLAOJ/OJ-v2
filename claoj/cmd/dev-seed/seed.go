@@ -39,16 +39,17 @@ const (
 // seeder holds what later steps look up. The random source is fixed, so every
 // seed gives the same data, with dates relative to now.
 type seeder struct {
-	db       *gorm.DB
-	r        *rand.Rand
-	now      time.Time
-	profiles map[string]models.Profile // by username
-	skill    map[uint]float64          // by profile id
-	langs    map[string]uint
-	problems map[string]models.Problem
-	types    map[string]uint // django_content_type ids of app judge
-	orgs     []models.Organization
-	planned  []plannedSubmission
+	db         *gorm.DB
+	r          *rand.Rand
+	now        time.Time
+	orgProblem uint                      // private to an organization
+	profiles   map[string]models.Profile // by username
+	skill      map[uint]float64          // by profile id
+	langs      map[string]uint
+	problems   map[string]models.Problem
+	types      map[string]uint // django_content_type ids of app judge
+	orgs       []models.Organization
+	planned    []plannedSubmission
 }
 
 type plannedSubmission struct {
@@ -292,6 +293,28 @@ func (s *seeder) addProblems() error {
 			return err
 		}
 	}
+	for code, role := range map[string]string{"palin": "curators", "fibmod": "curators", "knapsack": "testers"} {
+		if err := s.link("judge_problem_"+role, "problem_id", "profile_id", s.problems[code].ID, s.profiles["moderator"].ID); err != nil {
+			return err
+		}
+	}
+	// Statements only, not in s.problems: nobody submits to these.
+	for _, p := range []models.Problem{
+		{Code: "suggested", Name: "Bài được đề xuất", SuggesterID: ptr(s.profiles["student"].ID)},
+		{Code: "orgonly", Name: "Bài nội bộ của tổ chức", IsPublic: true, IsOrganizationPrivate: true},
+	} {
+		p.Description, p.Points, p.GroupID, p.TimeLimit, p.MemoryLimit = "Đề bài giả, không có bộ test.", 3, groupIDs[groups[0][0]], 1, 262144
+		p.Date, p.Source = ptr(s.ago(5*day)), "Dữ liệu giả"
+		if err := s.create(&p); err != nil {
+			return err
+		}
+		if p.IsOrganizationPrivate {
+			s.orgProblem = p.ID
+			if err := s.link("judge_problem_authors", "problem_id", "profile_id", p.ID, s.profiles["setter"].ID); err != nil {
+				return err
+			}
+		}
+	}
 	return nil
 }
 
@@ -453,11 +476,19 @@ func (s *seeder) contests() error {
 		if err := s.link("judge_contest_authors", "contest_id", "profile_id", contest.ID, s.profiles["setter"].ID); err != nil {
 			return err
 		}
+		if role := map[string]string{"round1": "curators", "round2": "testers", "live": "testers"}[c.key]; role != "" {
+			if err := s.link("judge_contest_"+role, "contest_id", "profile_id", contest.ID, s.profiles["moderator"].ID); err != nil {
+				return err
+			}
+		}
 		if err := s.link("judge_contest_tags", "contest_id", "contesttag_id", contest.ID, tag.ID); err != nil {
 			return err
 		}
 		if c.orgOnly {
 			if err := s.link("judge_contest_organizations", "contest_id", "organization_id", contest.ID, s.orgs[1].ID); err != nil {
+				return err
+			}
+			if err := s.link("judge_problem_organizations", "problem_id", "organization_id", s.orgProblem, s.orgs[1].ID); err != nil {
 				return err
 			}
 		}

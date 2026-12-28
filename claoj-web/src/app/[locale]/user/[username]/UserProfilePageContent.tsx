@@ -11,6 +11,7 @@ import { useAuth } from '@/components/providers/AuthProvider';
 import { Badge } from '@/components/ui/Badge';
 import Markdown from '@/components/common/Markdown';
 import { PaginationBar } from '@/components/ui/PaginationBar';
+import ContributionBreakdown from '@/components/profile/ContributionBreakdown';
 import SolvedBreakdown, { TopicStrengths } from '@/components/profile/SolvedBreakdown';
 import { buildHeatmapWeeks } from '@/lib/heatmap';
 import { Fragment, use, useEffect, useMemo, useState } from 'react';
@@ -534,6 +535,10 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
                         )}
                     </AnimatePresence>
                 </div>
+
+                {user.contribution_breakdown && (
+                    <ContributionBreakdown breakdown={user.contribution_breakdown} total={user.contribution_points} />
+                )}
 
                 {/* Tab Content */}
                 <div className="min-h-[60vh] relative">

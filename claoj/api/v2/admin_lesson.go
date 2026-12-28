@@ -191,7 +191,7 @@ func lessonPublishProblem(tx *gorm.DB, lesson models.Lesson, problems []models.L
 	}
 	if err := tx.Table("judge_problem").
 		Select("judge_problem.id, CASE WHEN "+visSQL+" THEN judge_problem.code ELSE '' END AS code", visArgs...).
-		Where("judge_problem.id IN ? AND NOT ("+publicProblemCondition+")", ids).
+		Where("judge_problem.id IN ? AND NOT ("+models.PublicProblemSQL+")", ids).
 		Order("judge_problem.id").
 		Scan(&hidden).Error; err != nil {
 		return "", err
@@ -302,7 +302,7 @@ func AdminLessonStats(c *gin.Context) {
 			Joins("JOIN judge_submission ON judge_submission.user_id = lesson_enrollment.profile_id").
 			Joins("JOIN lesson_problem ON lesson_problem.problem_id = judge_submission.problem_id").
 			Joins("JOIN judge_problem ON judge_problem.id = lesson_problem.problem_id").
-			Where("lesson_problem.is_required = ? AND "+fullSolveSQL+" AND "+publicProblemCondition, true).
+			Where("lesson_problem.is_required = ? AND "+fullSolveSQL+" AND "+models.PublicProblemSQL, true).
 			Where("lesson_enrollment.profile_id NOT IN (?)", unlistedProfiles()).
 			Group("judge_submission.user_id, lesson_problem.lesson_id").
 			Scan(&solved).Error

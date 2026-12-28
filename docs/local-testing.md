@@ -11,7 +11,7 @@ scripts/dev.sh judge   # optional, 5 GB image: grades submissions
 
 | Command | |
 |---|---|
-| `scripts/dev.sh test` | Go and web tests, schema parity on MariaDB, i18n, types; `ui:check` only warns |
+| `scripts/dev.sh test` | Go and web tests, schema parity and row locking on MariaDB, i18n, types; `ui:check` only warns |
 | `scripts/dev.sh restart` | rebuild the API after a Go change (the web app reloads by itself) |
 | `scripts/dev.sh reset` | delete the local data and seed again |
 | `scripts/dev.sh logs` / `sql` | API log / MariaDB shell |
@@ -25,7 +25,7 @@ The password of every account is `claoj123`.
 |---|---|
 | `admin` | superuser |
 | `setter` | group "Problem Setters"; author of all problems and contests, admin of both organizations |
-| `moderator` | group "Moderators": comments, tickets, restrictions |
+| `moderator` | group "Moderators": comments, tickets, restrictions; curator or tester of some problems and contests |
 | `student` | rated, with a 5-day streak; can still join the running contest |
 | `newbie` | no activity: empty states |
 | `an_nguyen`, `binh_tran`, … | 15 more students with submissions and ratings |
@@ -34,6 +34,8 @@ The password of every account is `claoj123`.
 
 - 10 problems with real test data, two of them hidden inside the running contest. Each has
   correct and wrong solutions, listed in `claoj/cmd/dev-seed/problems.go`.
+- 2 more problems with only a statement: `suggested`, a hidden suggestion by `student`, and
+  `orgonly`, private to an organization.
 - 6 contests: two rated, one ICPC, one private to an organization, one running (`live`, for
   7 days) and one upcoming (`round3`).
 - About 400 submissions, organizations, blog posts, comments, tickets, editorials, lessons with

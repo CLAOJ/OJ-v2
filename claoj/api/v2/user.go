@@ -11,6 +11,7 @@ import (
 
 	"github.com/CLAOJ/claoj/auth"
 	"github.com/CLAOJ/claoj/cache"
+	"github.com/CLAOJ/claoj/contribution"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/jobs"
 	"github.com/CLAOJ/claoj/models"
@@ -212,6 +213,15 @@ func UserDetail(c *gin.Context) {
 		orgs = append(orgs, OrgItem{o.ID, o.Name})
 	}
 
+	// Computed here, so the total always equals its parts. The stored column,
+	// which the rankings sort by, can be up to 12 hours older.
+	contributions, err := contribution.Compute(db.DB, []uint{profile.ID}, time.Now())
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return
+	}
+	breakdown := contributions[profile.ID]
+
 	c.JSON(http.StatusOK, gin.H{
 		"username":     profile.User.Username,
 		"display_name": profile.UsernameDisplayOverride,
@@ -220,7 +230,7 @@ func UserDetail(c *gin.Context) {
 		"about":               profile.About,
 		"points":              profile.Points,
 		"performance_points":  profile.PerformancePoints,
-		"contribution_points": profile.ContributionPoints,
+		"contribution_points": breakdown.Total(),
 		"rating":              profile.Rating,
 		"problem_count":       profile.ProblemCount,
 		"display_rank":        profile.DisplayRank,
@@ -230,6 +240,8 @@ func UserDetail(c *gin.Context) {
 		"organizations":       orgs,
 		"last_access":         profile.LastAccess,
 		"date_joined":         profile.User.DateJoined,
+
+		"contribution_breakdown": breakdown,
 	})
 }
 
