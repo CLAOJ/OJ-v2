@@ -65,10 +65,12 @@ const (
 )
 
 var (
+	// A heading written into the statement is fixed Vietnamese text. An empty one
+	// means the command writes nothing: the example environment heads what it holds.
 	texHeadings = map[string]string{
-		"InputFile": "Input", "OutputFile": "Output", "Interaction": "Interaction", "Scoring": "Scoring",
-		"Note": "Note", "Notes": "Note", "Example": "Example", "Examples": "Examples",
-		"Explanation": "Explanation", "Explanations": "Explanations", "Tutorial": "Tutorial",
+		"InputFile": "Dữ liệu vào", "OutputFile": "Dữ liệu ra", "Interaction": "Interaction", "Scoring": "Subtask",
+		"Note": "Ghi chú", "Notes": "Ghi chú", "Example": "", "Examples": "",
+		"Explanation": "Ghi chú", "Explanations": "Ghi chú", "Tutorial": "Tutorial",
 	}
 	texStyles = map[string]string{
 		"textbf": "**", "bf": "**", "bfseries": "**",
@@ -425,17 +427,20 @@ func (r *texReader) styled(mark string, parse func() (string, string)) (string, 
 }
 
 // ticks is a run of at least n backticks that text does not hold.
-func ticks(text string, n int) string {
+func ticks(text string, n int) string { return fence(text, n, '`') }
+
+// fence is a run of mark long enough for text, which may hold a longer one.
+func fence(text string, n int, mark byte) string {
 	run := 0
 	for _, c := range []byte(text) {
-		if c != '`' {
+		if c != mark {
 			run = 0
 			continue
 		}
 		run++
 		n = max(n, run+1)
 	}
-	return strings.Repeat("`", n)
+	return strings.Repeat(string(mark), n)
 }
 
 func codeSpan(text string) string {
@@ -452,7 +457,11 @@ func codeSpan(text string) string {
 
 func codeBlock(text string) string {
 	text = strings.TrimRight(strings.TrimPrefix(unixLines(text), "\n"), " \n")
+	// A fence of its own inside: backticks cannot close it, so tildes take it.
 	mark := ticks(text, 3)
+	if strings.Contains(text, "```") {
+		mark = fence(text, 3, '~')
+	}
 	return mark + "\n" + text + "\n" + mark
 }
 
@@ -474,7 +483,9 @@ func (r *texReader) command(o *mdText, end string, mode texMode) string {
 		r.i++
 	}
 	if heading, ok := texHeadings[name]; ok {
-		o.para("## " + heading)
+		if heading != "" {
+			o.para("## " + heading)
+		}
 		return ""
 	}
 	if mark, ok := texStyles[name]; ok {
@@ -774,8 +785,10 @@ func numberedExamples(found [][2]string) string {
 	return strings.Join(all, "\n\n")
 }
 
+// example is one example of the standard format: a heading of its own, then its
+// input and output under headings that carry no number.
 func example(number, input, output string) string {
-	return "### Input" + number + "\n\n" + input + "\n\n### Output" + number + "\n\n" + output
+	return "## Ví dụ" + number + "\n\n### Input\n\n" + input + "\n\n### Output\n\n" + output
 }
 
 // file is an example file as a code block, or a note when it cannot be read.

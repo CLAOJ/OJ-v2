@@ -310,7 +310,7 @@ func TestImportPolygonOtherKinds(t *testing.T) {
 
 		problem := loadProblem(t, "latex")
 		// The example comes from the statement's own folder, and nothing from outside it.
-		require.Equal(t, "**Dominoes**\n\n### Input\n\n```\n1 1\n```\n\n### Output\n\n**[File: `../../problem.xml`]**", problem.Description)
+		require.Equal(t, "**Dominoes**\n\n## Ví dụ\n\n### Input\n\n```\n1 1\n```\n\n### Output\n\n**[File: `../../problem.xml`]**", problem.Description)
 		require.Empty(t, problem.PdfURL)
 		require.NoFileExists(t, filepath.Join("data", "problems", "latex", "statement.pdf"))
 	})
