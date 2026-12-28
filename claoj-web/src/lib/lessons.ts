@@ -47,6 +47,21 @@ export interface LessonProblem {
     has_editorial: boolean;
 }
 
+export interface LessonRating {
+    /** null while there are too few ratings to say anything. */
+    average: number | null;
+    count: number;
+    /** The reader's own stars. */
+    mine?: number;
+}
+
+export interface CourseStats {
+    enrolled: number;
+    /** People who completed none, <25%, <50%, <75%, <100% and all lessons; null while there are few people. */
+    histogram: number[] | null;
+    rating: LessonRating;
+}
+
 export interface LessonDetail {
     signed_in: boolean;
     slug: string;
@@ -59,9 +74,13 @@ export interface LessonDetail {
     author: string | null;
     stage: { id: number; title: string };
     problems: LessonProblem[];
+    rating: LessonRating;
     prev: LessonLink | null;
     next: LessonLink | null;
 }
+
+export const formatStars = (average: number, locale: string) =>
+    average.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 export const lessonApi = {
     path: () => api.get<LearnPath>('/lessons'),
@@ -70,6 +89,7 @@ export const lessonApi = {
     unenroll: () => api.delete('/me/learn'),
     follow: (slug: string) => api.put('/me/learn/track', { slug }),
     unfollow: () => api.delete('/me/learn/track'),
+    rate: (slug: string, stars: number) => api.put(`/me/lesson/${encodeURIComponent(slug)}/rating`, { stars }),
     detail: (slug: string) => api.get<LessonDetail>(`/lesson/${encodeURIComponent(slug)}`),
 };
 

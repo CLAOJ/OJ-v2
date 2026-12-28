@@ -1,16 +1,18 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'next/navigation';
-import { useTranslations } from 'next-intl';
-import { BookOpen, CheckCircle2, Circle } from 'lucide-react';
+import { useLocale, useTranslations } from 'next-intl';
+import { BookOpen, CheckCircle2, Circle, Star } from 'lucide-react';
+import { toast } from 'sonner';
 import { Link, usePathname } from '@/navigation';
 import LoadingSpinner from '@/components/common/LoadingSpinner';
 import LessonContent from '@/components/lessons/LessonContent';
 import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
 import { ErrorState } from '@/components/ui/ErrorState';
-import { lessonApi, useLessonQuery, type LessonDetail, type LessonLink, type LessonProblem } from '@/lib/lessons';
+import { formatStars, lessonApi, useLessonQuery, type LessonDetail, type LessonLink, type LessonProblem } from '@/lib/lessons';
 import { buildTrack, trackLessonHref, trackLevel } from '@/lib/lessonTrack';
 import { rememberLoginRedirect } from '@/lib/loginRedirect';
 
@@ -130,6 +132,8 @@ export default function LessonPageContent({ slug, initial }: { slug: string; ini
                 </Card>
             )}
 
+            <Rating key={slug} lesson={lesson} personal={personal} guest={guest} />
+
             {/* Not shown until it is known which way "next" goes. */}
             {!track.loading && <nav className="flex flex-col gap-3 sm:flex-row sm:justify-between">
                 {prev && (
@@ -146,6 +150,56 @@ export default function LessonPageContent({ slug, initial }: { slug: string; ini
                 )}
             </nav>}
         </article>
+    );
+}
+
+function Rating({ lesson, personal, guest }: { lesson: LessonDetail; personal: boolean; guest: boolean }) {
+    const t = useTranslations('Learn');
+    const locale = useLocale();
+    const pathname = usePathname();
+    const queryClient = useQueryClient();
+    const [hover, setHover] = useState(0);
+    const rate = useMutation({
+        mutationFn: (stars: number) => lessonApi.rate(lesson.slug, stars),
+        // Pending until the new figures are here, so the stars do not jump back.
+        onSuccess: () => queryClient.invalidateQueries({ queryKey: ['lessons'] }),
+        onError: () => toast.error(t('enrollError')),
+    });
+    const mine = rate.isPending ? rate.variables : lesson.rating.mine ?? 0;
+    const { average, count } = lesson.rating;
+
+    return (
+        <Card className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 p-4">
+            <div>
+                <h2 id="rate-lesson" className="font-semibold">{t('rateTitle')}</h2>
+                <p className="text-sm text-muted-foreground">
+                    {average !== null ? t('ratingAverage', { average: formatStars(average, locale), count }) : t('ratingFew')}
+                </p>
+            </div>
+            {personal && (
+                <div role="group" aria-labelledby="rate-lesson" className="flex" onMouseLeave={() => setHover(0)}>
+                    {[1, 2, 3, 4, 5].map((n) => (
+                        <button
+                            key={n}
+                            type="button"
+                            aria-label={t('rateStars', { count: n })}
+                            aria-pressed={mine === n}
+                            disabled={rate.isPending}
+                            onMouseEnter={() => setHover(n)}
+                            onClick={() => rate.mutate(n)}
+                            className="flex size-11 items-center justify-center rounded text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                            <Star size={26} className={n <= (hover || mine) ? 'fill-current' : ''} aria-hidden />
+                        </button>
+                    ))}
+                </div>
+            )}
+            {guest && (
+                <Link href="/login" onClick={() => rememberLoginRedirect(pathname + window.location.search)} className="text-sm font-medium text-primary hover:underline">
+                    {t('rateSignIn')}
+                </Link>
+            )}
+        </Card>
     );
 }
 

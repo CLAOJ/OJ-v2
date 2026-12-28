@@ -13,6 +13,7 @@ jest.mock('next-intl', () => {
     return {
         useTranslations: (ns: string) => (key: string, values: Record<string, unknown> = {}) =>
             String(vi[ns]?.[key] ?? key).replace(/\{(\w+)\}/g, (_, name) => String(values[name])),
+        useLocale: () => 'vi',
     };
 });
 jest.mock('@/navigation', () => ({
@@ -30,11 +31,11 @@ let mockUser: { username: string } | null = null;
 jest.mock('@/components/providers/AuthProvider', () => ({ useAuth: () => ({ user: mockUser, loading: false }) }));
 jest.mock('@/lib/lessons', () => ({
     ...jest.requireActual('@/lib/lessons'),
-    lessonApi: { path: jest.fn(), detail: jest.fn(), tracks: jest.fn(), enroll: jest.fn(), unenroll: jest.fn(), follow: jest.fn(), unfollow: jest.fn() },
+    lessonApi: { path: jest.fn(), detail: jest.fn(), tracks: jest.fn(), enroll: jest.fn(), unenroll: jest.fn(), follow: jest.fn(), unfollow: jest.fn(), rate: jest.fn() },
 }));
 
 const me = api_.get as jest.Mock;
-const api = lessonApi as unknown as Record<'path' | 'detail' | 'tracks' | 'enroll' | 'unenroll' | 'follow' | 'unfollow', jest.Mock>;
+const api = lessonApi as unknown as Record<'path' | 'detail' | 'tracks' | 'enroll' | 'unenroll' | 'follow' | 'unfollow' | 'rate', jest.Mock>;
 
 const item = (slug: string, number: number, solved: number, total: number) => ({
     slug, title: slug.toUpperCase(), summary: '', number,
@@ -69,6 +70,7 @@ const lesson: LessonDetail = {
         problem('done', { is_solved: true, has_editorial: true }),
         problem('todo', {}),
     ],
+    rating: { average: null, count: 0 },
     prev: { slug: 'a', title: 'A' }, next: null,
 };
 
@@ -254,6 +256,41 @@ describe('lesson', () => {
         api.detail.mockRejectedValue({ response: { status: 404 } });
         show(<LessonPageContent slug="gone" initial={null} />);
         expect(await screen.findByText('Không tìm thấy bài học.')).toBeInTheDocument();
+    });
+});
+
+describe('stats and ratings', () => {
+    const rating = { average: 4.6, count: 12 };
+
+    it('shows the course figures, and the histogram only when there is one', () => {
+        mockUser = null;
+        const { rerender } = show(<LearnPageContent initial={guestPath} stats={{ enrolled: 6, histogram: null, rating: { average: null, count: 2 } }} />);
+        expect(screen.getByText('6 người đang học')).toBeInTheDocument();
+        expect(screen.queryByText(/đánh giá/)).toBeNull();
+        expect(screen.queryByText('Mọi người đã học đến đâu?')).toBeNull();
+        rerender(<LearnPageContent initial={guestPath} stats={{ enrolled: 25, histogram: [10, 5, 4, 3, 2, 1], rating }} />);
+        expect(screen.getByText('4,6/5 (12 đánh giá)')).toBeInTheDocument();
+        expect(screen.getAllByRole('definition').map((d) => d.textContent)).toEqual(['10 người', '5 người', '4 người', '3 người', '2 người', '1 người']);
+    });
+
+    it('lets a guest read the average but not rate', () => {
+        mockUser = null;
+        show(<LessonPageContent slug="b" initial={{ ...lesson, signed_in: false, rating }} />);
+        expect(screen.getByText('4,6/5 (12 đánh giá)')).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: '5 sao' })).toBeNull();
+        expect(screen.getByRole('link', { name: 'Đăng nhập để đánh giá' })).toHaveAttribute('href', '/login');
+    });
+
+    it('saves the stars and shows them', async () => {
+        let mine: number | undefined;
+        api.detail.mockImplementation(async () => ({ data: { ...lesson, rating: { average: null, count: mine ? 1 : 0, mine } } }));
+        api.rate.mockImplementation(async (_: string, stars: number) => { mine = stars; });
+        show(<LessonPageContent slug="b" initial={null} />);
+        fireEvent.click(await screen.findByRole('button', { name: '4 sao' }));
+        await waitFor(() => expect(api.detail).toHaveBeenCalledTimes(2)); // the new figures
+        await waitFor(() => expect(screen.getByRole('button', { name: '4 sao' })).toBeEnabled());
+        expect(api.rate).toHaveBeenCalledWith('b', 4);
+        expect(screen.getByRole('button', { name: '4 sao' })).toHaveAttribute('aria-pressed', 'true');
     });
 });
 

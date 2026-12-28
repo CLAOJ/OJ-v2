@@ -291,32 +291,13 @@ func AdminLessonStats(c *gin.Context) {
 	if err == nil {
 		err = db.DB.Model(&models.LessonEnrollment{}).Where("profile_id NOT IN (?)", unlistedProfiles()).Count(&enrolled).Error
 	}
-	var solved []struct {
-		UserID   uint
-		LessonID uint
-		N        int
-	}
+	var solvedBy map[uint]map[uint]int
 	if err == nil {
-		err = db.DB.Table("lesson_enrollment").
-			Select("judge_submission.user_id, lesson_problem.lesson_id, COUNT(DISTINCT lesson_problem.problem_id) AS n").
-			Joins("JOIN judge_submission ON judge_submission.user_id = lesson_enrollment.profile_id").
-			Joins("JOIN lesson_problem ON lesson_problem.problem_id = judge_submission.problem_id").
-			Joins("JOIN judge_problem ON judge_problem.id = lesson_problem.problem_id").
-			Where("lesson_problem.is_required = ? AND "+fullSolveSQL+" AND "+publicProblemCondition, true).
-			Where("lesson_enrollment.profile_id NOT IN (?)", unlistedProfiles()).
-			Group("judge_submission.user_id, lesson_problem.lesson_id").
-			Scan(&solved).Error
+		solvedBy, err = lessonSolves()
 	}
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
 		return
-	}
-	solvedBy := map[uint]map[uint]int{} // lesson -> profile -> required problems solved
-	for _, r := range solved {
-		if solvedBy[r.LessonID] == nil {
-			solvedBy[r.LessonID] = map[uint]int{}
-		}
-		solvedBy[r.LessonID][r.UserID] = r.N
 	}
 
 	// A lesson with nothing to solve cannot be completed, so it is not counted.
@@ -350,6 +331,33 @@ func AdminLessonStats(c *gin.Context) {
 		"enrolled": enrolled, "started": len(lessonsDone), "completed": countEqual(lessonsDone, total),
 		"total": total, "stages": out,
 	})
+}
+
+// lessonSolves counts, per lesson and per listed profile on the course, the
+// required problems solved: lesson -> profile -> count.
+func lessonSolves() (map[uint]map[uint]int, error) {
+	var solved []struct {
+		UserID   uint
+		LessonID uint
+		N        int
+	}
+	err := db.DB.Table("lesson_enrollment").
+		Select("judge_submission.user_id, lesson_problem.lesson_id, COUNT(DISTINCT lesson_problem.problem_id) AS n").
+		Joins("JOIN judge_submission ON judge_submission.user_id = lesson_enrollment.profile_id").
+		Joins("JOIN lesson_problem ON lesson_problem.problem_id = judge_submission.problem_id").
+		Joins("JOIN judge_problem ON judge_problem.id = lesson_problem.problem_id").
+		Where("lesson_problem.is_required = ? AND "+fullSolveSQL+" AND "+publicProblemCondition, true).
+		Where("lesson_enrollment.profile_id NOT IN (?)", unlistedProfiles()).
+		Group("judge_submission.user_id, lesson_problem.lesson_id").
+		Scan(&solved).Error
+	solvedBy := map[uint]map[uint]int{}
+	for _, r := range solved {
+		if solvedBy[r.LessonID] == nil {
+			solvedBy[r.LessonID] = map[uint]int{}
+		}
+		solvedBy[r.LessonID][r.UserID] = r.N
+	}
+	return solvedBy, err
 }
 
 func countEqual(m map[uint]int, want int) int {
@@ -588,6 +596,9 @@ func AdminLessonDelete(c *gin.Context) {
 			return err
 		}
 		if err := removeLessonFromTracks(tx, l.ID); err != nil {
+			return err
+		}
+		if err := tx.Where("lesson_id = ?", l.ID).Delete(&models.LessonRating{}).Error; err != nil {
 			return err
 		}
 		return tx.Delete(&l).Error

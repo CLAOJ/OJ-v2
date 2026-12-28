@@ -18469,6 +18469,48 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/lesson-stats:
+    get:
+      tags:
+      - Lessons
+      summary: Public figures about the course
+      operationId: lessonStats
+      description: 'v2.LessonStats (api/v2/lesson_stats.go). Unlisted profiles are left out. `rating` covers every published
+        lesson.'
+      security:
+      - {}
+      - AccessTokenCookie: []
+      - BearerToken: []
+      parameters: []
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [enrolled, histogram, rating]
+                properties:
+                  enrolled:
+                    type: integer
+                    description: People who joined the course.
+                  histogram:
+                    type: array
+                    nullable: true
+                    minItems: 6
+                    maxItems: 6
+                    description: 'How many of them completed none, under 25%, under 50%, under 75%, under 100% and all of the
+                      lessons. Null below 20 people.'
+                    items:
+                      type: integer
+                  rating:
+                    $ref: '#/components/schemas/LessonRating'
+        '500':
+          description: A query failed (generic message, JSON envelope).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/lesson-tracks:
     get:
       tags:
@@ -18716,6 +18758,69 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           description: CSRF check failed, or the caller holds an active full restriction.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: The write failed (generic message, JSON envelope).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/me/lesson/{slug}/rating:
+    put:
+      tags:
+      - Lessons
+      summary: Rate a lesson
+      operationId: lessonRate
+      description: 'v2.LessonRate (api/v2/lesson_stats.go). One rating per reader and lesson; rating again replaces it.'
+      security:
+      - AccessTokenCookie: []
+        CSRFToken: []
+      - BearerToken: []
+        CSRFToken: []
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [stars]
+              properties:
+                stars:
+                  type: integer
+                  minimum: 1
+                  maximum: 5
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminSuccessResponse'
+        '400':
+          description: 'stars is not a whole number from 1 to 5.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: CSRF check failed, or the caller holds an active full restriction.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: No published lesson has this slug.
           content:
             application/json:
               schema:
@@ -26860,6 +26965,20 @@ components:
           type: boolean
         has_editorial:
           type: boolean
+    LessonRating:
+      type: object
+      description: Ratings of 1 to 5 stars, unlisted profiles left out.
+      required: [average, count]
+      properties:
+        average:
+          type: number
+          nullable: true
+          description: Null below 5 ratings.
+        count:
+          type: integer
+        mine:
+          type: integer
+          description: The viewer's own stars; absent when they have not rated, and in course-wide figures.
     LessonDetail:
       type: object
       required:
@@ -26874,6 +26993,7 @@ components:
       - author
       - stage
       - problems
+      - rating
       - prev
       - next
       properties:
@@ -26904,6 +27024,8 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/LessonProblemItem'
+        rating:
+          $ref: '#/components/schemas/LessonRating'
         prev:
           nullable: true
           allOf:
