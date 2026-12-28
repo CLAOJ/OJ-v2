@@ -1,9 +1,12 @@
 package v2
 
 import (
+	"encoding/json"
 	"net/http"
+	"time"
 
 	"github.com/CLAOJ/claoj/auth"
+	"github.com/CLAOJ/claoj/cache"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/gin-gonic/gin"
@@ -15,6 +18,8 @@ const (
 	// Below these a figure says little, and can point at one person.
 	minCourseHistogram = 20
 	minLessonRatings   = 5
+
+	lessonStatsTTL = 5 * time.Minute
 )
 
 type lessonRatingSummary struct {
@@ -38,6 +43,16 @@ func lessonRating(scope *gorm.DB) (lessonRatingSummary, error) {
 // profiles are left out. histogram counts the people who completed none, under
 // 25%, under 50%, under 75%, under 100% and all of the lessons.
 func LessonStats(c *gin.Context) {
+	// Same for everyone, and it reads every submission of everyone enrolled.
+	body, err := cache.Shared("lesson-stats", "", lessonStatsTTL, buildLessonStats)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return
+	}
+	c.Data(http.StatusOK, "application/json; charset=utf-8", body)
+}
+
+func buildLessonStats() ([]byte, error) {
 	var enrolled int64
 	err := db.DB.Model(&models.LessonEnrollment{}).Where("profile_id NOT IN (?)", unlistedProfiles()).Count(&enrolled).Error
 	var histogram []int64
@@ -49,10 +64,9 @@ func LessonStats(c *gin.Context) {
 		rating, err = lessonRating(db.DB.Where("lesson_id IN (?)", db.DB.Model(&models.Lesson{}).Select("id").Where("is_public = ?", true)))
 	}
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
-		return
+		return nil, err
 	}
-	c.JSON(http.StatusOK, gin.H{"enrolled": enrolled, "histogram": histogram, "rating": rating})
+	return json.Marshal(gin.H{"enrolled": enrolled, "histogram": histogram, "rating": rating})
 }
 
 func courseHistogram(enrolled int64) ([]int64, error) {

@@ -207,7 +207,14 @@ export interface UserDetail {
     organizations: { id: number; name: string }[];
     last_access: string;
     date_joined: string;
+    /** Its points add up to contribution_points. Absent from an API older than this page. */
+    contribution_breakdown?: ContributionBreakdown;
 }
+
+export type ContributionBreakdown = Record<
+    'problems' | 'contests' | 'editorials' | 'suggestions' | 'tickets' | 'comments' | 'blogs',
+    { count: number; points: number }
+>;
 
 export interface Contest {
     key: string;

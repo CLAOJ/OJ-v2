@@ -7,8 +7,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/CLAOJ/claoj/cache"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
+	"github.com/alicebob/miniredis/v2"
+	"github.com/redis/go-redis/v9"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm/clause"
 )
@@ -64,6 +67,24 @@ func TestLessonStatsHistogram(t *testing.T) {
 	solve(ids[2], "p1")             // none whole
 	solve(fx.profile.ID, "p1", "p2", "p4")
 	require.Equal(t, []int{18, 0, 0, 1, 0, 1}, getLessonStats(t).Histogram)
+}
+
+// Counting reads every submission of everyone enrolled, so visitors share one result.
+func TestLessonStats_Shared(t *testing.T) {
+	setupLessonDB(t)
+	srv, err := miniredis.Run()
+	require.NoError(t, err)
+	defer srv.Close()
+	previous := cache.Client
+	cache.Client = redis.NewClient(&redis.Options{Addr: srv.Addr()})
+	defer func() { cache.Client = previous }()
+
+	_, p := seedAccount(t, "joins", false, false)
+	require.Zero(t, getLessonStats(t).Enrolled)
+	require.NoError(t, db.DB.Create(&models.LessonEnrollment{ProfileID: p.ID}).Error)
+	require.Zero(t, getLessonStats(t).Enrolled, "from the cache")
+	srv.FastForward(lessonStatsTTL)
+	require.Equal(t, 1, getLessonStats(t).Enrolled)
 }
 
 func TestLessonRating(t *testing.T) {

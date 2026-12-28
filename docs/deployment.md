@@ -320,6 +320,18 @@ v2 is additive, so rollback is low-risk:
 
 ---
 
+### Contribution points: see changes before a release
+
+`claoj/cmd/contribution-report` lists every user whose total a new formula would change
+(`username,stored,new,difference`, largest change first). It only reads. Run it from the version
+to be released, against a copy of the production database:
+
+```bash
+cd claoj && go run ./cmd/contribution-report -dsn "user:pw@tcp(host:3306)/claoj" > report.csv
+```
+
+The API applies the changes by itself when it starts.
+
 ## 9. Combined compose (v1+v2, one project)
 
 Instead of the bare-binary flow in §§3–5, v2 can run as Docker Compose

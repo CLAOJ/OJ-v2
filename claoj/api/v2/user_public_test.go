@@ -38,6 +38,7 @@ func setupProfileDB(t *testing.T) profileFixture {
 	require.NoError(t, db.DB.AutoMigrate(
 		&models.ProblemGroup{}, &models.Problem{}, &models.Submission{},
 		&models.Contest{}, &models.JudgeRole{}, &models.ContestJudge{}, &models.ContestParticipation{}, &models.BlogPost{},
+		&models.Comment{}, &models.Ticket{}, &models.Solution{}, &models.MiscConfig{},
 	))
 
 	user, profile := seedAccount(t, "solver", false, false)
@@ -370,4 +371,30 @@ func TestBlogList_AuthorPagination(t *testing.T) {
 	_, second := profileGet(t, 0, "/blogs?author=solver&page=2&page_size=2", "/blogs", BlogList)
 	require.Len(t, second["data"].([]any), 1)
 	require.Equal(t, "one", second["data"].([]any)[0].(map[string]any)["title"])
+}
+// The breakdown is public, adds up to the total next to it even when the stored
+// total is old, and says nothing about a contest that is still running.
+func TestProfileContribution_BreakdownAddsUp(t *testing.T) {
+	fx := setupProfileDB(t)
+	require.NoError(t, db.DB.Model(&models.Profile{}).Where("id = ?", fx.profile.ID).Update("contribution_points", 999).Error)
+	require.NoError(t, db.DB.Model(&fx.visibleA).Association("Authors").Append(&fx.profile))
+	require.NoError(t, db.DB.Model(&fx.orgPrivate).Association("Authors").Append(&fx.profile))
+	require.NoError(t, db.DB.Omit(clause.Associations).Create(&models.Comment{AuthorID: fx.profile.ID, Page: "p:x", Body: "x", Score: -3, Time: time.Now()}).Error)
+	for key, end := range map[string]time.Time{"over": time.Now().Add(-time.Hour), "running": time.Now().Add(time.Hour)} {
+		contest := models.Contest{Key: key, Name: key, IsVisible: true, StartTime: time.Now().Add(-2 * time.Hour), EndTime: end}
+		require.NoError(t, db.DB.Omit(clause.Associations).Create(&contest).Error)
+		require.NoError(t, db.DB.Model(&contest).Association("Testers").Append(&fx.profile))
+	}
+
+	part := func(count, points float64) map[string]any { return map[string]any{"count": count, "points": points} }
+	want := map[string]any{
+		"problems": part(1, 20), "contests": part(1, 10), "editorials": part(0, 0), "suggestions": part(0, 0),
+		"tickets": part(0, 0), "comments": part(1, -3), "blogs": part(0, 0),
+	}
+	for _, viewer := range []uint{0, fx.profile.UserID} {
+		w, body := profileGet(t, viewer, "/user/solver", "/user/:user", UserDetail)
+		require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+		require.Equal(t, want, body["contribution_breakdown"])
+		require.Equal(t, float64(27), body["contribution_points"])
+	}
 }

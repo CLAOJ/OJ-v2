@@ -12,6 +12,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/CLAOJ/claoj/contribution"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/CLAOJ/claoj/problemdata"
@@ -422,6 +423,8 @@ func (s *ProblemService) CreateProblem(req CreateProblemRequest) (*ProblemProfil
 		return nil, err
 	}
 
+	refreshContribution(problem.ID, nil)
+
 	return s.GetProblem(GetProblemRequest{ProblemCode: problem.Code})
 }
 
@@ -562,6 +565,7 @@ func (s *ProblemService) UpdateProblem(req UpdateProblemRequest) (*ProblemProfil
 		}
 	}
 
+	before := contributors(problem.ID)
 	moved := false
 	err := db.DB.Transaction(func(tx *gorm.DB) error {
 		if len(updates) > 0 {
@@ -627,7 +631,24 @@ func (s *ProblemService) UpdateProblem(req UpdateProblemRequest) (*ProblemProfil
 		_ = storage.DeletePDF(context.Background(), oldPDF)
 	}
 
+	refreshContribution(problem.ID, before)
+
 	return s.GetProblem(GetProblemRequest{ProblemCode: problem.Code})
+}
+
+// contributors lists who earns contribution points through a problem.
+func contributors(id uint) []uint {
+	ids, err := contribution.ProblemPeople(db.DB, id)
+	if err != nil {
+		log.Printf("problem %d: people for contribution points: %v", id, err)
+	}
+	return ids
+}
+
+// refreshContribution recalculates the people on a saved problem, and those who
+// were on it before.
+func refreshContribution(id uint, before []uint) {
+	contribution.Refresh(db.DB, append(before, contributors(id)...)...)
 }
 
 // problemM2MTables are the join tables GORM creates for Problem's

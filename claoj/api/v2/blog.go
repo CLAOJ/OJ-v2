@@ -2,7 +2,6 @@ package v2
 
 import (
 	"encoding/json"
-	"errors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -450,74 +449,17 @@ func BlogVoteHandler(c *gin.Context) {
 		return
 	}
 
-	err := db.DB.Transaction(func(tx *gorm.DB) error {
-		var post models.BlogPost
-		if err := tx.First(&post, id).Error; err != nil {
-			return errors.New("blog post not found")
-		}
-
-		// Cannot vote own post
-		var authorExists bool
-		tx.Table("judge_blogpost_authors").
-			Where("blogpost_id = ? AND profile_id = ?", post.ID, profile.ID).
-			Limit(1).Select("1").Scan(&authorExists)
-		if authorExists {
-			return errors.New("you cannot vote for your own blog post")
-		}
-
-		var vote models.BlogVote
-		err := tx.Where("blog_id = ? AND voter_id = ?", post.ID, profile.ID).First(&vote).Error
-		if err == nil {
-			// Vote exists
-			if vote.Score == reqBody.Delta {
-				// Retract vote
-				if err := tx.Delete(&vote).Error; err != nil {
-					return err
-				}
-				post.Score -= reqBody.Delta
-			} else {
-				// Change vote
-				oldDelta := vote.Score
-				vote.Score = reqBody.Delta
-				if err := tx.Save(&vote).Error; err != nil {
-					return err
-				}
-				post.Score = post.Score - oldDelta + reqBody.Delta
-			}
-		} else if errors.Is(err, gorm.ErrRecordNotFound) {
-			// New vote
-			vote = models.BlogVote{
-				BlogID:  post.ID,
-				VoterID: profile.ID,
-				Score:   reqBody.Delta,
-			}
-			if err := tx.Create(&vote).Error; err != nil {
-				return err
-			}
-			post.Score += reqBody.Delta
-		} else {
-			return err
-		}
-
-		err = tx.Model(&post).Update("score", post.Score).Error
-		if err == nil {
-			// Update every author's contribution points (authorship is the
-			// judge_blogpost_authors m2m; judge_blogpost has no author_id).
-			var authorProfileIDs []uint
-			tx.Table("judge_blogpost_authors").
-				Where("blogpost_id = ?", post.ID).
-				Pluck("profile_id", &authorProfileIDs)
-			for _, pid := range authorProfileIDs {
-				contribution.UpdateProfileContributionPoints(pid)
-			}
-		}
-		return err
-	})
-
+	var postID uint
+	if err := parseUint(id, &postID); err != nil {
+		c.JSON(http.StatusBadRequest, apiUserError("invalid id"))
+		return
+	}
+	authors, err := contribution.VoteOnPost(db.DB, postID, profile.ID, reqBody.Delta)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, apiClientError(err))
 		return
 	}
+	contribution.Refresh(db.DB, authors...)
 
 	c.JSON(http.StatusOK, gin.H{"message": "vote recorded"})
 }

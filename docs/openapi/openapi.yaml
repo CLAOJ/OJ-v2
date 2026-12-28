@@ -10003,6 +10003,133 @@ paths:
         CSRFToken: []
       - AccessTokenCookie: []
         CSRFToken: []
+  /api/admin/contribution-values:
+    get:
+      tags:
+      - Admin-Config
+      summary: Read the contribution point values
+      operationId: adminContributionValuesGet
+      description: How many points each kind of contribution is worth. A value that is missing or invalid in the `contribution_values`
+        row of `judge_miscconfig` is reported as its default.
+      x-required-permission:
+      - judge.view_miscconfig
+      - judge.change_miscconfig
+      security:
+      - AccessTokenCookie: []
+      - BearerToken: []
+      responses:
+        '200':
+          description: Values in use and the defaults.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  values:
+                    $ref: '#/components/schemas/ContributionValues'
+                  defaults:
+                    $ref: '#/components/schemas/ContributionValues'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    put:
+      tags:
+      - Admin-Config
+      summary: Save the contribution point values
+      operationId: adminContributionValuesUpdate
+      description: Stores all eleven values, then recalculates every user's contribution_points. Nothing is stored when a value
+        is missing, unknown or invalid.
+      x-required-permission:
+      - judge.change_miscconfig
+      security:
+      - AccessTokenCookie: []
+      - BearerToken: []
+      - CSRFToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - values
+              properties:
+                values:
+                  $ref: '#/components/schemas/ContributionValues'
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  values:
+                    $ref: '#/components/schemas/ContributionValues'
+                  updated:
+                    type: integer
+                    description: Users whose total changed.
+                  pending:
+                    type: boolean
+                    description: True when the values are saved but recalculating failed; the 12-hour check finishes it.
+        '400':
+          description: A value is missing, unknown or invalid; the message names it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/admin/contribution-values/recalculate:
+    post:
+      tags:
+      - Admin-Config
+      summary: Recalculate every contribution total
+      operationId: adminContributionRecalculate
+      description: Recalculates every user's contribution_points with the saved values. After a failure, the users already done
+        stay correct and the 12-hour check does the rest.
+      x-required-permission:
+      - judge.change_miscconfig
+      security:
+      - AccessTokenCookie: []
+      - BearerToken: []
+      - CSRFToken: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  updated:
+                    type: integer
+                    description: Users whose total changed; 0 when all were right.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/admin/rating-decay:
     get:
       tags:
@@ -12903,7 +13030,7 @@ paths:
       description: 'v2.RequireTicketAccess() allows judge.change_ticket, the ticket''s owner, an assignee, or a problem editor
         of a problem-linked ticket (404 otherwise). Handler-level check: a ticket creator may not vote on their own ticket
         unless they hold judge.change_ticket (400 "you cannot vote your own ticket"). When the flag actually changes, the
-        creator''s contribution_points move by +/-10 (v1 CLAOJ_CP_TICKET) in the same transaction.
+        creator''s contribution_points are recalculated (10 per contributive ticket by default).
 
         '
       security:
@@ -12973,8 +13100,8 @@ paths:
       description: 'v2.RequireTicketAccess() allows judge.change_ticket, the ticket''s owner, an assignee, or a problem editor
         of a problem-linked ticket (404 otherwise). Handler-level check: a ticket creator may not move their own ticket
         unless they hold judge.change_ticket (400 "you cannot vote your own ticket"). "resolved" means is_open=false and
-        is_contributive=true, i.e. a confirmed bug report: the creator''s contribution_points move by +10 (v1 CLAOJ_CP_TICKET)
-        when the flag flips, and the ticket achievement rules run afterwards, which can unlock bug_hunter.
+        is_contributive=true, i.e. a confirmed bug report: the creator''s contribution_points are recalculated (10 per
+        contributive ticket by default) when the flag flips, and the ticket achievement rules run afterwards, which can unlock bug_hunter.
 
         '
       security:
@@ -13051,7 +13178,7 @@ paths:
       operationId: adminTicketToggleOpen
       description: 'v2.RequireTicketAccess() loads the ticket by :id and allows judge.change_ticket, the ticket''s owner,
         an assignee, or a problem editor of a problem-linked ticket; otherwise 404. The handler then flips IsOpen (leaving
-        is_contributive alone), awards/takes back the 10 contribution points if that flag flips, and re-runs the ticket
+        is_contributive alone) and re-runs the ticket
         achievement rules.
 
         '
@@ -18477,7 +18604,7 @@ paths:
       summary: Public figures about the course
       operationId: lessonStats
       description: 'v2.LessonStats (api/v2/lesson_stats.go). Unlisted profiles are left out. `rating` covers every published
-        lesson.'
+        lesson. The figures can be up to 5 minutes old.'
       security:
       - {}
       - AccessTokenCookie: []
@@ -26798,7 +26925,7 @@ components:
       properties:
         is_contributive:
           type: boolean
-          description: A real change moves the creator's contribution_points by +/-10.
+          description: A real change recalculates the creator's contribution_points (10 per contributive ticket by default).
     AdminTicketSetStatusRequest:
       type: object
       required:
@@ -32844,6 +32971,10 @@ components:
           type: number
         contribution_points:
           type: number
+          description: Sum of the points in contribution_breakdown, computed live. The rankings sort by a stored total that can be
+            up to 12 hours older.
+        contribution_breakdown:
+          $ref: '#/components/schemas/ContributionBreakdown'
         rating:
           type: integer
           nullable: true
@@ -32872,6 +33003,93 @@ components:
         date_joined:
           type: string
           format: date-time
+    ContributionBreakdown:
+      type: object
+      description: Where the contribution points come from. Only public work is counted, and no item is named.
+      properties:
+        problems:
+          $ref: '#/components/schemas/ContributionPart'
+        contests:
+          $ref: '#/components/schemas/ContributionPart'
+        editorials:
+          $ref: '#/components/schemas/ContributionPart'
+        suggestions:
+          $ref: '#/components/schemas/ContributionPart'
+        tickets:
+          $ref: '#/components/schemas/ContributionPart'
+        comments:
+          $ref: '#/components/schemas/ContributionPart'
+        blogs:
+          $ref: '#/components/schemas/ContributionPart'
+    ContributionValues:
+      type: object
+      additionalProperties: false
+      required:
+      - problem_author
+      - problem_curator
+      - problem_tester
+      - contest_author
+      - contest_curator
+      - contest_tester
+      - editorial_author
+      - suggestion
+      - ticket
+      - comment_vote
+      - blog_vote
+      properties:
+        problem_author:
+          type: integer
+          minimum: 0
+          maximum: 1000
+        problem_curator:
+          type: integer
+          minimum: 0
+          maximum: 1000
+        problem_tester:
+          type: integer
+          minimum: 0
+          maximum: 1000
+        contest_author:
+          type: integer
+          minimum: 0
+          maximum: 1000
+        contest_curator:
+          type: integer
+          minimum: 0
+          maximum: 1000
+        contest_tester:
+          type: integer
+          minimum: 0
+          maximum: 1000
+        editorial_author:
+          type: integer
+          minimum: 0
+          maximum: 1000
+        suggestion:
+          type: integer
+          minimum: 0
+          maximum: 1000
+        ticket:
+          type: integer
+          minimum: 0
+          maximum: 1000
+        comment_vote:
+          type: integer
+          minimum: 0
+          maximum: 1000
+        blog_vote:
+          type: integer
+          minimum: 0
+          maximum: 1000
+    ContributionPart:
+      type: object
+      properties:
+        count:
+          type: integer
+          description: Number of items.
+        points:
+          type: integer
+          description: Can be negative for comments and blogs.
     UserSolvedProblemItem:
       type: object
       properties:

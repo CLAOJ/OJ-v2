@@ -73,9 +73,16 @@ docs/                 development, deployment, schema, follow-ups
 
 ## Getting started
 
-Full local stack (v1 + v2 + both judges, one database) — see
-[`docs/development.md`](docs/development.md). It needs the v1 runtime bundle
-and is the only way to grade submissions locally.
+**To try or test it**, with mock data and only Docker and Node installed — see
+[`docs/local-testing.md`](docs/local-testing.md):
+
+```bash
+scripts/dev.sh up    # database, Redis, API
+scripts/dev.sh web   # http://localhost:3200 — log in as admin / claoj123
+```
+
+Full stack on production data (v1 + v2 + both judges, one database) — see
+[`docs/development.md`](docs/development.md). It needs the v1 runtime bundle.
 
 ### API only
 
@@ -151,6 +158,7 @@ CLAOJ_DJANGO_DB_DSN="user:pass@tcp(host:3306)/claoj?parseTime=true" \
 
 | Doc | Contents |
 |---|---|
+| [`docs/local-testing.md`](docs/local-testing.md) | local stack with mock data, test accounts, `scripts/dev.sh` |
 | [`docs/development.md`](docs/development.md) | full local stack, ports, judge setup, id spaces, CSRF, API response shapes |
 | [`docs/deployment.md`](docs/deployment.md) | production deploy, v2-only schema, compose overlay, cutover |
 | [`docs/sign-in-with-claoj.md`](docs/sign-in-with-claoj.md) | let another site sign its users in with CLAOJ |

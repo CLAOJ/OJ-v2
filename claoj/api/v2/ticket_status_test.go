@@ -6,11 +6,13 @@ import (
 	"net/http/httptest"
 	"strconv"
 	"testing"
+	"time"
 
 	"github.com/CLAOJ/claoj/achievement"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm/clause"
 )
 
 // statusFixture is setupAdminTickets with the achievement catalogue, so the
@@ -85,12 +87,12 @@ func TestTicketStatus_ResolveAwardsPointsOnce(t *testing.T) {
 	got := f.loadTicket(t, tk.ID)
 	require.False(t, got.IsOpen)
 	require.True(t, got.IsContributive)
-	require.Equal(t, ticketContributionPoints, f.creatorPoints(t))
+	require.Equal(t, 10, f.creatorPoints(t))
 
 	w = setStatus(t, f.root.ID, tk.ID, "resolved")
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	require.Equal(t, "resolved", body(t, w)["status"])
-	require.Equal(t, ticketContributionPoints, f.creatorPoints(t), "resolving twice pays once")
+	require.Equal(t, 10, f.creatorPoints(t), "resolving twice pays once")
 }
 
 // Reopening a resolved ticket drops the contributive flag and takes the points
@@ -101,7 +103,7 @@ func TestTicketStatus_ReopenTakesPointsBack(t *testing.T) {
 	tk := f.ticket(t, "crash", f.problemCT.ID, p.ID)
 
 	require.Equal(t, http.StatusOK, setStatus(t, f.root.ID, tk.ID, "resolved").Code)
-	require.Equal(t, ticketContributionPoints, f.creatorPoints(t))
+	require.Equal(t, 10, f.creatorPoints(t))
 
 	w := setStatus(t, f.root.ID, tk.ID, "open")
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
@@ -126,7 +128,7 @@ func TestTicketStatus_ClosedUnmarksContributive(t *testing.T) {
 	start := f.creatorPoints(t)
 
 	require.Equal(t, http.StatusOK, setStatus(t, f.root.ID, tk.ID, "resolved").Code)
-	require.Equal(t, ticketContributionPoints, f.creatorPoints(t))
+	require.Equal(t, 10, f.creatorPoints(t))
 
 	w := setStatus(t, f.root.ID, tk.ID, "closed")
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
@@ -262,4 +264,25 @@ func TestTicketStatus_LegacyEndpointsKeepShapes(t *testing.T) {
 		"message":         "ticket contributive status updated",
 		"is_contributive": false,
 	}, body(t, spec), "set-contributive unmark body")
+}
+// A vote after the ticket was marked must not change what the ticket is worth.
+func TestTicketPoints_SurviveACommentVote(t *testing.T) {
+	f := statusFixture(t)
+	require.NoError(t, db.DB.AutoMigrate(&models.Comment{}, &models.CommentVote{}, &models.BlogPost{}, &models.Solution{}, &models.MiscConfig{}))
+	p := f.problem(t, "p1", "Two Sum")
+	require.NoError(t, db.DB.Model(&p).Update("is_public", true).Error)
+	tk := f.ticket(t, "crash", f.problemCT.ID, p.ID)
+	comment := models.Comment{AuthorID: f.creator.ID, Page: "p:p1", Body: "hi", Time: time.Now()}
+	require.NoError(t, db.DB.Omit(clause.Associations).Create(&comment).Error)
+
+	require.Equal(t, http.StatusOK, setStatus(t, f.root.ID, tk.ID, "resolved").Code)
+	require.Equal(t, 10, f.creatorPoints(t))
+
+	r := authedRouter(f.plainProfile.UserID, http.MethodPost, "/comment/:id/vote", CommentVote)
+	w := doRequest(r, http.MethodPost, "/comment/"+strconv.Itoa(int(comment.ID))+"/vote", `{"score":1}`)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	require.Equal(t, 11, f.creatorPoints(t))
+
+	require.Equal(t, http.StatusOK, setStatus(t, f.root.ID, tk.ID, "closed").Code)
+	require.Equal(t, 1, f.creatorPoints(t))
 }

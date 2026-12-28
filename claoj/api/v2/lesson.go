@@ -13,10 +13,6 @@ import (
 	"gorm.io/gorm/clause"
 )
 
-// publicProblemCondition is what a lesson may show, to every viewer: editors and
-// superusers get no wider view of the public path.
-const publicProblemCondition = "judge_problem.is_public = 1 AND judge_problem.is_organization_private = 0"
-
 type lessonStageItem struct {
 	ID      uint         `json:"id"`
 	Title   string       `json:"title"`
@@ -68,7 +64,7 @@ func lessonPath(profileID uint) ([]lessonStageItem, map[uint]bool, error) {
 		Select("lesson_problem.lesson_id, lesson_problem.problem_id").
 		Joins("JOIN lesson ON lesson.id = lesson_problem.lesson_id").
 		Joins("JOIN judge_problem ON judge_problem.id = lesson_problem.problem_id").
-		Where("lesson.is_public = ? AND lesson_problem.is_required = ? AND "+publicProblemCondition, true, true).
+		Where("lesson.is_public = ? AND lesson_problem.is_required = ? AND "+models.PublicProblemSQL, true, true).
 		Scan(&required).Error; err != nil {
 		return nil, nil, err
 	}
@@ -314,7 +310,7 @@ find:
 		Select("judge_problem.id, judge_problem.code, judge_problem.name, judge_problem.points, "+
 			"lesson_problem.is_required, "+hasPublicEditorialSQL+" AS has_editorial", time.Now()).
 		Joins("JOIN judge_problem ON judge_problem.id = lesson_problem.problem_id").
-		Where("lesson_problem.lesson_id = ? AND "+publicProblemCondition, item.id).
+		Where("lesson_problem.lesson_id = ? AND "+models.PublicProblemSQL, item.id).
 		Order("lesson_problem.position, lesson_problem.id").
 		Scan(&problems).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))

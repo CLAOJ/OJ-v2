@@ -95,6 +95,8 @@ func main() {
 	// Daily streaks: hourly replay of the rows that can change without a solve,
 	// the first-run backfill, and the 20:00 local reminder.
 	go jobs.RunStreakSweepLoop(context.Background(), time.Hour)
+	// Contribution points: corrects what the requests themselves do not recalculate.
+	go jobs.RunContributionLoop(context.Background(), 12*time.Hour)
 	// Start reminders for registered users, within a minute of the start.
 	go jobs.RunContestStartLoop(context.Background(), time.Minute)
 	// Timed restrictions end on their own, within a minute of their end time.
