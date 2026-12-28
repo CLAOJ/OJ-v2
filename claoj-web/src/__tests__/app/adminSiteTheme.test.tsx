@@ -1,0 +1,175 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { toast } from 'sonner';
+import { adminSiteThemeApi } from '@/lib/adminApi';
+import { formatShortDate } from '@/lib/date';
+import SiteThemePage from '../../app/[locale]/admin/site-theme/page';
+
+jest.mock('next-intl', () => ({
+    useTranslations: () => (key: string, args?: Record<string, unknown>) =>
+        (args ? `${key} ${Object.values(args).join(' ')}` : key),
+}));
+jest.mock('sonner', () => ({ toast: { success: jest.fn(), error: jest.fn(), warning: jest.fn() } }));
+jest.mock('@/lib/adminApi', () => ({ adminSiteThemeApi: { get: jest.fn(), save: jest.fn() } }));
+
+const siteThemeApi = adminSiteThemeApi as unknown as Record<'get' | 'save', jest.Mock>;
+
+const row = (theme: string, start: string, end: string, yearly: boolean, from: string, until: string) =>
+    ({ theme, start, end, yearly, from, until });
+
+// Today is 2026-12-28: a yearly noel row runs now, a tet row is coming, and an
+// older noel row is over, so the API leaves its from and until empty.
+const config = () => ({
+    mode: 'schedule',
+    theme: 'default',
+    today: '2026-12-28',
+    active: 'noel',
+    schedule: [
+        row('noel', '12-20', '01-10', true, '2026-12-20', '2027-01-10'),
+        row('tet', '2027-01-30', '2027-02-14', false, '2027-01-30', '2027-02-14'),
+        row('noel', '2025-12-20', '2026-01-10', false, '', ''),
+    ],
+});
+
+const show = () => render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <SiteThemePage />
+    </QueryClientProvider>
+);
+/** Waits for the loaded page: the mode radio is its first control. */
+const open = () => screen.findByRole('radio', { name: 'modeSchedule' });
+
+const type = (label: string, value: string) =>
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+const tick = (label: string) => fireEvent.click(screen.getByLabelText(label));
+const valueOf = (label: string) => (screen.getByLabelText(label) as HTMLInputElement).value;
+
+beforeEach(() => {
+    jest.clearAllMocks();
+    siteThemeApi.get.mockResolvedValue({ data: config() });
+});
+
+it('labels every row and names the theme that is running', async () => {
+    show();
+    expect(await screen.findByText('running')).toBeInTheDocument();
+    expect(screen.getByText('running')).toBeInTheDocument();
+    expect(await screen.findByText('upcoming')).toBeInTheDocument();
+    expect(screen.getByText('past')).toBeInTheDocument();
+    expect(screen.getByText(`activeSchedule noel ${formatShortDate('2027-01-10')}`)).toBeInTheDocument();
+    expect(screen.getAllByRole('row')).toHaveLength(4); // header + three rows
+});
+
+it('marks a row it has edited as not saved', async () => {
+    show();
+    await open();
+    type('start 1', '2026-12-29');
+    expect(await screen.findByText('unsaved')).toBeInTheDocument();
+    expect(screen.queryByText('running')).not.toBeInTheDocument();
+});
+
+it('unlocks the theme in manual mode and warns about the schedule it skips', async () => {
+    show();
+    await open();
+    expect(screen.getByLabelText('theme')).toBeDisabled();
+    fireEvent.click(screen.getByRole('radio', { name: 'modeManual' }));
+    expect(screen.getByLabelText('theme')).toBeEnabled();
+    expect(screen.getByText('manualWarning')).toBeInTheDocument();
+    expect(screen.getByText(`manualSkips noel ${formatShortDate('2026-12-20')} ${formatShortDate('2027-01-10')}`)).toBeInTheDocument();
+    expect(screen.getByLabelText('theme 1')).toBeEnabled();
+});
+
+it('leaves out the skipped schedule when no row has one', async () => {
+    siteThemeApi.get.mockResolvedValue({
+        data: { ...config(), active: 'default', schedule: [row('noel', '2025-12-20', '2026-01-10', false, '', '')] },
+    });
+    show();
+    await open();
+    fireEvent.click(screen.getByRole('radio', { name: 'modeManual' }));
+    expect(screen.getByText('manualWarning')).toBeInTheDocument();
+    expect(screen.queryByText(/^manualSkips/)).not.toBeInTheDocument();
+    expect(screen.getByText('activeDefault')).toBeInTheDocument();
+});
+
+it('saves the rows that are left and then shows what the API answered', async () => {
+    const saved = { ...config(), schedule: [row('tet', '2027-03-01', '2027-03-07', true, '2027-03-01', '2027-03-07')] };
+    siteThemeApi.save.mockResolvedValue({ data: saved });
+    show();
+    await open();
+    click('add');
+    // A new row is noel, today to today, not yearly.
+    expect(valueOf('theme 4')).toBe('noel');
+    expect(valueOf('start 4')).toBe('2026-12-28');
+    expect(valueOf('end 4')).toBe('2026-12-28');
+    expect((screen.getByLabelText('yearly 4') as HTMLInputElement).checked).toBe(false);
+    type('theme 4', 'tet');
+    type('start 4', '2027-03-01');
+    type('end 4', '2027-03-07');
+    tick('yearly 4');
+    click('remove 1');
+    click('save');
+
+    await waitFor(() => expect(siteThemeApi.save).toHaveBeenCalledWith({
+        mode: 'schedule',
+        theme: 'default',
+        schedule: [
+            { theme: 'tet', start: '2027-01-30', end: '2027-02-14', yearly: false },
+            { theme: 'noel', start: '2025-12-20', end: '2026-01-10', yearly: false },
+            { theme: 'tet', start: '2027-03-01', end: '2027-03-07', yearly: true },
+        ],
+    }));
+    expect(toast.success).toHaveBeenCalledWith('saved');
+    expect(await screen.findByText('upcoming')).toBeInTheDocument();
+    expect(screen.queryByText('unsaved')).not.toBeInTheDocument();
+    expect(valueOf('start 1')).toBe('2027-03-01');
+    expect(await screen.findAllByRole('row')).toHaveLength(2);
+});
+
+it('hints about a yearly tet row and saves it anyway', async () => {
+    siteThemeApi.save.mockResolvedValue({ data: config() });
+    show();
+    await open();
+    expect(screen.queryByText('tetYearlyHint')).not.toBeInTheDocument();
+    tick('yearly 2');
+    expect(screen.getByText('tetYearlyHint')).toBeInTheDocument();
+    click('save');
+    await waitFor(() => expect(siteThemeApi.save).toHaveBeenCalledWith({
+        mode: 'schedule',
+        theme: 'default',
+        schedule: [
+            { theme: 'noel', start: '12-20', end: '01-10', yearly: true },
+            { theme: 'tet', start: '2027-01-30', end: '2027-02-14', yearly: true },
+            { theme: 'noel', start: '2025-12-20', end: '2026-01-10', yearly: false },
+        ],
+    }));
+});
+
+it('keeps the unsaved rows when the API names the rows it refused', async () => {
+    siteThemeApi.save.mockRejectedValue({ response: { data: { code: 'overlap', rows: [1, 3] } } });
+    show();
+    await open();
+    type('start 1', '2026-12-29');
+    click('save');
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('error_overlap 1 3'));
+    expect(screen.getByText('unsaved')).toBeInTheDocument();
+    expect(valueOf('start 1')).toBe('2026-12-29');
+});
+
+it('toasts the plain failure when the refusal names no code', async () => {
+    siteThemeApi.save.mockRejectedValue(new Error('boom'));
+    show();
+    await open();
+    click('save');
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('saveFailed'));
+    expect(siteThemeApi.save).toHaveBeenCalledTimes(1);
+});
+
+it('offers a retry and no Save when the load fails', async () => {
+    siteThemeApi.get.mockRejectedValue({ response: { data: { error: 'gone' } } });
+    show();
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.getByText('gone')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'save' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'retry' }));
+    await waitFor(() => expect(siteThemeApi.get).toHaveBeenCalledTimes(2));
+});

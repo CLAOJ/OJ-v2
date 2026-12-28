@@ -49,6 +49,7 @@ import {
     Snowflake,
     KeyRound,
     HeartHandshake,
+    CalendarDays,
 } from 'lucide-react';
 
 // A list of permissions means any one of them is enough.
@@ -105,6 +106,7 @@ const NAV_GROUPS: { key: string; items: NavItem[] }[] = [
             { href: '/admin/flat-pages', key: 'flatPages', icon: Files },
             { href: '/admin/redirects', key: 'redirects', icon: Shuffle },
             { href: '/admin/name-styles', key: 'nameStylesNav', icon: Palette },
+            { href: '/admin/site-theme', key: 'siteThemeNav', icon: CalendarDays, perm: 'judge.change_miscconfig' },
             { href: '/admin/oauth-apps', key: 'oauthApps', icon: KeyRound, superuser: true },
             { href: '/admin/contribution-values', key: 'contributionValues', icon: HeartHandshake, perm: 'judge.change_miscconfig' },
             { href: '/admin/misc-configs', key: 'miscConfigs', icon: Settings },

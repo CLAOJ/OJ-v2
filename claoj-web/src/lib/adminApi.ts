@@ -2,6 +2,7 @@ import api from './api';
 import { uploadDirect } from './directUpload';
 import type { ContestSort, ProblemSort, SortOrder, UserSort } from './listSort';
 import type { TicketStatus } from './ticketStatus';
+import type { Season } from './season';
 import type {
     AdminUserDetail,
     AdminUserUpdateRequest,
@@ -1096,6 +1097,32 @@ export const adminContributionApi = {
 
     recalculate: () =>
         api.post<{ updated: number }>('/admin/contribution-values/recalculate'),
+};
+
+// ============================================================
+// ADMIN SITE THEME API
+// ============================================================
+
+export type ThemeSchedule = { theme: Season; start: string; end: string; yearly: boolean };
+export type SiteThemeInput = { mode: 'schedule' | 'manual'; theme: Season | 'default'; schedule: ThemeSchedule[] };
+
+/**
+ * What both admin site-theme endpoints answer: the stored config plus the day it
+ * was read for. Every row carries `from`/`until` -- the run holding today, or else
+ * its next one, both empty when none is left -- so the page can tell a row that is
+ * running from one that is over.
+ */
+export type SiteThemeConfig = Omit<SiteThemeInput, 'schedule'> & {
+    schedule: (ThemeSchedule & { from: string; until: string })[];
+    active: Season | 'default';
+    today: string;
+};
+
+export const adminSiteThemeApi = {
+    get: () => api.get<SiteThemeConfig>('/admin/site-theme'),
+
+    /** A refusal is 400 with `code` and the 1-based `rows` it names. */
+    save: (config: SiteThemeInput) => api.put<SiteThemeConfig>('/admin/site-theme', config),
 };
 
 // ============================================================

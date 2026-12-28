@@ -1,5 +1,6 @@
 // Holiday themes. Colours live under `[data-season]` in globals.css.
-export type Season = 'noel' | 'tet';
+export const SEASONS = ['noel', 'tet'] as const;
+export type Season = (typeof SEASONS)[number];
 
 /** The theme from GET /site-theme; null = the normal look. */
 export const toSeason = (theme: unknown): Season | null =>

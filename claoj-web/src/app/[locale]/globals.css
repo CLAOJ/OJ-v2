@@ -140,10 +140,11 @@
     color-scheme: dark;
   }
 
-  /* Holiday themes: `data-season` on <html> (site_theme in Misc Configs, see
-     layout.tsx), on top of light/dark. Verdict, rating, warning and code colours
-     stay put because they carry meaning. The dark block also matches in light
-     mode, so each light block must set every token its dark block sets. */
+  /* Holiday themes: `data-season` on <html>, on top of light/dark. The days each
+     theme is on are set on the admin Theme schedule page, and layout.tsx reads
+     the theme the API works out for today. Verdict, rating, warning and code
+     colours stay put because they carry meaning. The dark block also matches in
+     light mode, so each light block must set every token its dark block sets. */
   [data-season='noel'] {
     --pretest: #24487a;                /* winter night, away from the greens */
     --background: 158 28% 9%;
