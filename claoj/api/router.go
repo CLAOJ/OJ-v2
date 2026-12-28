@@ -736,6 +736,8 @@ func NewRouter() *gin.Engine {
 			// Join or leave the learning path.
 			protected.POST("/me/learn", v2.LessonEnroll)
 			protected.DELETE("/me/learn", v2.LessonUnenroll)
+			protected.PUT("/me/learn/track", v2.LessonTrackFollow)
+			protected.DELETE("/me/learn/track", v2.LessonTrackUnfollow)
 		}
 	}
 

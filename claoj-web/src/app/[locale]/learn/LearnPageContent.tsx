@@ -11,6 +11,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { ErrorState } from '@/components/ui/ErrorState';
+import { useFollowedTrack } from '@/hooks/useFollowedTrack';
 import { lessonApi, useLessonQuery, type LearnPath, type LessonItem, type LessonStage } from '@/lib/lessons';
 import type { LessonTrack } from '@/lib/lessonTrack';
 import { rememberLoginRedirect } from '@/lib/loginRedirect';
@@ -28,8 +29,11 @@ export default function LearnPageContent({ initial, tracks = [] }: { initial: Le
 
     // Until they join, a signed-in reader sees the path as a guest does.
     const personal = signedIn && !!data?.enrolled;
+    const { loading: trackLoading, followed } = useFollowedTrack(personal ? data : null);
+    // The way on: along the followed track until it is finished, then the course.
+    const next = trackLoading ? null : followed?.next ?? (data?.next && { ...data.next, href: `/learn/${data.next.slug}` });
     // The one stage to open: where the reader is, or the first.
-    const currentSlug = personal ? data?.next?.slug : data?.stages.find((s) => s.lessons.length > 0)?.lessons[0].slug;
+    const currentSlug = personal ? (followed?.next ?? data?.next)?.slug : data?.stages.find((s) => s.lessons.length > 0)?.lessons[0].slug;
 
     return (
         <div className="mx-auto max-w-3xl space-y-4">
@@ -39,7 +43,7 @@ export default function LearnPageContent({ initial, tracks = [] }: { initial: Le
                     <Button variant="outline" size="sm" onClick={() => enrollment.mutate(false)} loading={enrollment.isPending}>{t('unenroll')}</Button>
                 )}
             </div>
-            {personal && data.total > 0 && <Progress done={data.completed} total={data.total} />}
+            {personal && data.total > 0 && <Progress label={t('progress')} done={data.completed} total={data.total} />}
 
             {error && <ErrorState onRetry={retry} />}
             {!data && !error && <LoadingSpinner />}
@@ -64,12 +68,22 @@ export default function LearnPageContent({ initial, tracks = [] }: { initial: Le
                             <Button onClick={() => enrollment.mutate(true)} loading={enrollment.isPending}>{t('enroll')}</Button>
                         </Card>
                     )}
-                    {personal && data.next && (
+                    {followed && (
+                        <Card className="space-y-3 p-4">
+                            <h2 className="text-lg font-semibold">
+                                <Link href={followed.href} className="hover:text-primary hover:underline">{t('trackLabel', { title: followed.title })}</Link>
+                            </h2>
+                            {followed.core.total > 0 && <Progress label={t('trackCore')} done={followed.core.done} total={followed.core.total} />}
+                            {followed.all.total > followed.core.total && <Progress label={t('trackWhole')} done={followed.all.done} total={followed.all.total} />}
+                            {!followed.next && followed.all.total > 0 && <p className="font-medium">{t('trackFinished')}</p>}
+                        </Card>
+                    )}
+                    {personal && next && (
                         <Link
-                            href={`/learn/${data.next.slug}`}
+                            href={next.href}
                             className="flex items-center justify-between gap-3 rounded-lg bg-primary px-4 py-3 font-medium text-primary-foreground hover:bg-primary/90"
                         >
-                            <span>{t('continue', { number: data.next.number, title: data.next.title })}</span>
+                            <span>{t('continue', { number: next.number, title: next.title })}</span>
                             <ArrowRight size={18} className="shrink-0" aria-hidden />
                         </Link>
                     )}
@@ -79,7 +93,7 @@ export default function LearnPageContent({ initial, tracks = [] }: { initial: Le
                             {t('finished')}
                         </Card>
                     )}
-                    {tracks.length > 0 && <Tracks tracks={tracks} />}
+                    {tracks.length > 0 && <Tracks tracks={tracks} following={followed?.slug} />}
                     {data.stages.map((stage, i) => (
                         <Stage
                             key={stage.id}
@@ -95,7 +109,7 @@ export default function LearnPageContent({ initial, tracks = [] }: { initial: Le
     );
 }
 
-function Tracks({ tracks }: { tracks: LessonTrack[] }) {
+function Tracks({ tracks, following }: { tracks: LessonTrack[]; following?: string }) {
     const t = useTranslations('Learn');
     return (
         <Card className="space-y-3 p-4">
@@ -108,7 +122,8 @@ function Tracks({ tracks }: { tracks: LessonTrack[] }) {
                         <ul className="flex flex-wrap gap-2">
                             {own.map((track) => (
                                 <li key={track.slug}>
-                                    <Link href={`/learn/lo-trinh/${track.slug}`} className="inline-flex min-h-11 items-center rounded-lg border px-3 py-1.5 text-sm font-medium hover:border-primary hover:text-primary sm:min-h-9">
+                                    <Link href={`/learn/lo-trinh/${track.slug}`} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-medium hover:border-primary hover:text-primary sm:min-h-9">
+                                        {track.slug === following && <CheckCircle2 size={16} className="text-success" role="img" aria-label={t('trackFollowing')} />}
                                         {track.title}
                                     </Link>
                                 </li>
@@ -121,7 +136,7 @@ function Tracks({ tracks }: { tracks: LessonTrack[] }) {
     );
 }
 
-function Progress({ done, total }: { done: number; total: number }) {
+function Progress({ label, done, total }: { label: string; done: number; total: number }) {
     const t = useTranslations('Learn');
     // Rounded down, so 100% always means every lesson.
     const percent = Math.floor((done * 100) / total);
@@ -129,13 +144,13 @@ function Progress({ done, total }: { done: number; total: number }) {
     return (
         <div className="space-y-2">
             <div className="flex items-baseline justify-between gap-3 tabular-nums">
-                <span className="font-medium">{t('progress')}</span>
+                <span className="font-medium">{label}</span>
                 <span className="text-sm text-muted-foreground"><span>{count}</span> · <b className="font-semibold text-foreground">{percent}%</b></span>
             </div>
             <div
                 className="h-2.5 overflow-hidden rounded-full bg-muted"
                 role="progressbar"
-                aria-label={t('progress')}
+                aria-label={label}
                 aria-valuenow={percent}
                 aria-valuemin={0}
                 aria-valuemax={100}

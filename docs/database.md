@@ -1388,6 +1388,7 @@ card. Progress itself comes from submissions. AutoMigrated.
 |---|---|---|---|---|
 | profile_id | BIGINT UNSIGNED | N | PK, → `judge_profile.id` | |
 | created_at | DATETIME(3) | N | | |
+| track_id | BIGINT UNSIGNED | Y | IDX, → `lesson_track.id` | The track they follow, one at a time |
 
 #### `lesson_requirement` — `models.LessonRequirement` · `claoj/models/lesson.go`
 

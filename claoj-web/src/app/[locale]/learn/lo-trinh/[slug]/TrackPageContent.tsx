@@ -1,22 +1,21 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
+import { CheckCircle2 } from 'lucide-react';
+import { toast } from 'sonner';
 import LoadingSpinner from '@/components/common/LoadingSpinner';
 import LessonContent from '@/components/lessons/LessonContent';
 import TrackChart from '@/components/lessons/TrackChart';
+import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { lessonApi, useLessonQuery, type LearnPath } from '@/lib/lessons';
-import { trackLevel, type LessonTracks } from '@/lib/lessonTrack';
+import { LEVEL_LABELS, trackCount, trackLessonHref, trackLevel, trackNext, type LessonTracks } from '@/lib/lessonTrack';
+import { rememberLoginRedirect } from '@/lib/loginRedirect';
 import { cn } from '@/lib/utils';
-import { Link } from '@/navigation';
-
-const LEVEL_LABELS = {
-    exam: ['trackMonth', 'trackQuarter', 'trackYear'],
-    topic: ['trackCore', 'trackMore', 'trackAll'],
-} as const;
+import { Link, usePathname } from '@/navigation';
 
 export default function TrackPageContent({ slug, initialPath, initialTracks }: {
     slug: string;
@@ -30,6 +29,13 @@ export default function TrackPageContent({ slug, initialPath, initialTracks }: {
         queryKey: ['lesson-tracks'],
         queryFn: async () => (await lessonApi.tracks()).data,
         initialData: initialTracks ?? undefined,
+    });
+    const pathname = usePathname();
+    const queryClient = useQueryClient();
+    const follow = useMutation({
+        mutationFn: (on: boolean) => on ? lessonApi.follow(slug) : lessonApi.unfollow(),
+        onSuccess: () => queryClient.invalidateQueries({ queryKey: ['lessons'] }),
+        onError: () => toast.error(t('enrollError')),
     });
     const back = (
         <Link href="/learn" className="inline-block text-primary underline-offset-4 hover:underline">
@@ -54,9 +60,9 @@ export default function TrackPageContent({ slug, initialPath, initialTracks }: {
     const lessons = path.data.stages.flatMap((s) => s.lessons);
     const after = lessons.find((l) => l.slug === track.after);
     const beginner = tracks.data.tracks.find((x) => x.kind === 'exam' && x.after === null);
-    const upTo = (n: number) => track.items.filter((it) => it.level <= n);
-    // Like the course totals, a lesson with nothing to solve is not counted.
-    const counted = lessons.filter((l) => l.required_total > 0 && upTo(level).some((it) => it.slug === l.slug));
+    const following = personal && path.data.following?.slug === slug;
+    const count = trackCount(track, lessons, level);
+    const next = personal ? trackNext(track, lessons, tracks.data.requires) : null;
 
     return (
         <article className="mx-auto max-w-5xl space-y-5">
@@ -74,13 +80,38 @@ export default function TrackPageContent({ slug, initialPath, initialTracks }: {
                         )}
                     </p>
                 )}
+                {path.guest && (
+                    <Link
+                        href="/login"
+                        onClick={() => rememberLoginRedirect(pathname + window.location.search)}
+                        className="inline-block font-medium text-primary underline underline-offset-4"
+                    >
+                        {t('trackFollowSignIn')}
+                    </Link>
+                )}
+                {path.personal && (following ? (
+                    <div className="flex flex-wrap items-center gap-3">
+                        <span className="inline-flex items-center gap-1.5 font-medium">
+                            <CheckCircle2 size={18} className="shrink-0 text-success" aria-hidden />
+                            {t('trackFollowing')}
+                        </span>
+                        <Button variant="outline" size="sm" onClick={() => follow.mutate(false)} loading={follow.isPending}>{t('trackUnfollow')}</Button>
+                    </div>
+                ) : (
+                    <div className="flex flex-wrap items-center gap-3">
+                        <Button onClick={() => follow.mutate(true)} loading={follow.isPending}>{t('trackFollow')}</Button>
+                        {personal && path.data.following && (
+                            <span className="text-sm text-muted-foreground">{t('trackFollowInstead', { title: path.data.following.title })}</span>
+                        )}
+                    </div>
+                ))}
             </header>
 
             {path.error && <ErrorState onRetry={path.retry} />}
 
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <nav aria-label={t('trackLevels')} className="flex flex-wrap gap-2">
-                    {LEVEL_LABELS[track.kind].map((label, i) => (
+                    {LEVEL_LABELS.map((label, i) => (
                         <Link
                             key={label}
                             href={`/learn/lo-trinh/${slug}?muc=${i + 1}`}
@@ -92,18 +123,25 @@ export default function TrackPageContent({ slug, initialPath, initialTracks }: {
                                 level === i + 1 ? 'border-primary bg-primary text-primary-foreground' : 'hover:border-primary hover:text-primary',
                             )}
                         >
-                            {t(label)}: {t('lessonCount', { count: upTo(i + 1).length })}
+                            {t(label)}: {t('lessonCount', { count: track.items.filter((it) => it.level <= i + 1).length })}
                         </Link>
                     ))}
                 </nav>
                 {personal && (
                     <span className="text-sm text-muted-foreground tabular-nums">
-                        {t('complete')} {t('lessonsDone', { done: counted.filter((l) => l.is_complete).length, total: counted.length })}
+                        {t('complete')} {t('lessonsDone', count)}
                     </span>
                 )}
             </div>
-            <p className="text-sm text-muted-foreground">{t(track.kind === 'exam' ? 'trackPace' : 'trackOrder')}</p>
+            <p className="text-sm text-muted-foreground">
+                {t('trackOrder')} <span className="hidden md:inline">{t('trackHover')}</span>
+            </p>
 
+            {next && next.level > level && (
+                <Link href={trackLessonHref(next.lesson.slug, slug, next.level)} className="inline-block font-medium text-primary underline underline-offset-4">
+                    {t('continue', { number: next.lesson.number, title: next.lesson.title })}
+                </Link>
+            )}
             <TrackChart track={track} lessons={lessons} requires={tracks.data.requires} level={level} personal={personal} />
 
             {track.note && <div className="pt-4"><LessonContent content={track.note} /></div>}

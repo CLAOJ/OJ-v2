@@ -340,6 +340,9 @@ func AdminLessonTrackDelete(c *gin.Context) {
 		if err := tx.Where("track_id = ?", t.ID).Delete(&models.LessonTrackItem{}).Error; err != nil {
 			return err
 		}
+		if err := tx.Model(&models.LessonEnrollment{}).Where("track_id = ?", t.ID).Update("track_id", nil).Error; err != nil {
+			return err
+		}
 		return tx.Delete(&t).Error
 	}) {
 		return

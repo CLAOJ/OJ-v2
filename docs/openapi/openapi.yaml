@@ -18726,6 +18726,95 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/me/learn/track:
+    put:
+      tags:
+      - Lessons
+      summary: Follow a learning track
+      operationId: lessonTrackFollow
+      description: 'v2.LessonTrackFollow (api/v2/lesson.go). Joins the learning path too when needed. One track at a time: following
+        another replaces it.'
+      security:
+      - AccessTokenCookie: []
+        CSRFToken: []
+      - BearerToken: []
+        CSRFToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [slug]
+              properties:
+                slug:
+                  type: string
+                  description: Slug of a published track.
+      responses:
+        '200':
+          description: Followed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminSuccessResponse'
+        '400':
+          description: No slug in the body.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: CSRF check failed, or the caller holds an active full restriction.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: No published track has this slug.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: The write failed (generic message, JSON envelope).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      tags:
+      - Lessons
+      summary: Stop following a learning track
+      operationId: lessonTrackUnfollow
+      description: 'v2.LessonTrackUnfollow (api/v2/lesson.go). The caller stays on the learning path. Not an error when they follow nothing.'
+      security:
+      - AccessTokenCookie: []
+        CSRFToken: []
+      - BearerToken: []
+        CSRFToken: []
+      responses:
+        '200':
+          description: Unfollowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminSuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: CSRF check failed, or the caller holds an active full restriction.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: The write failed (generic message, JSON envelope).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/me/achievements/seen:
     post:
       tags:
@@ -26707,6 +26796,7 @@ components:
       required:
       - signed_in
       - enrolled
+      - following
       - stages
       - total
       - completed
@@ -26718,6 +26808,14 @@ components:
         enrolled:
           type: boolean
           description: True when the viewer joined the learning path.
+        following:
+          type: object
+          nullable: true
+          description: The published track the viewer follows; null when there is none.
+          required: [slug, title]
+          properties:
+            slug: {type: string}
+            title: {type: string}
         stages:
           type: array
           items:

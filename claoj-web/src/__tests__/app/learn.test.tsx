@@ -30,18 +30,18 @@ let mockUser: { username: string } | null = null;
 jest.mock('@/components/providers/AuthProvider', () => ({ useAuth: () => ({ user: mockUser, loading: false }) }));
 jest.mock('@/lib/lessons', () => ({
     ...jest.requireActual('@/lib/lessons'),
-    lessonApi: { path: jest.fn(), detail: jest.fn(), tracks: jest.fn(), enroll: jest.fn(), unenroll: jest.fn() },
+    lessonApi: { path: jest.fn(), detail: jest.fn(), tracks: jest.fn(), enroll: jest.fn(), unenroll: jest.fn(), follow: jest.fn(), unfollow: jest.fn() },
 }));
 
 const me = api_.get as jest.Mock;
-const api = lessonApi as unknown as Record<'path' | 'detail' | 'tracks' | 'enroll' | 'unenroll', jest.Mock>;
+const api = lessonApi as unknown as Record<'path' | 'detail' | 'tracks' | 'enroll' | 'unenroll' | 'follow' | 'unfollow', jest.Mock>;
 
 const item = (slug: string, number: number, solved: number, total: number) => ({
     slug, title: slug.toUpperCase(), summary: '', number,
     required_total: total, required_solved: solved, is_complete: total > 0 && solved === total,
 });
 const path: LearnPath = {
-    signed_in: true,
+    signed_in: true, following: null,
     stages: [
         { id: 1, title: 'Basics', summary: '', lessons: [item('a', 1, 3, 3), item('b', 2, 1, 3)] },
         { id: 2, title: 'Later', summary: 'Read elsewhere', lessons: [] },
@@ -168,7 +168,7 @@ describe('learning path', () => {
 
     it('shows an empty state for an empty path', () => {
         mockUser = null;
-        show(<LearnPageContent initial={{ signed_in: false, enrolled: false, stages: [], total: 0, completed: 0, next: null }} />);
+        show(<LearnPageContent initial={{ signed_in: false, following: null, enrolled: false, stages: [], total: 0, completed: 0, next: null }} />);
         expect(screen.getByText('Chưa có bài học nào.')).toBeInTheDocument();
     });
 
@@ -285,7 +285,7 @@ describe('learning tracks', () => {
         expect(screen.getByRole('link', { name: 'Chưa tới đó? Xem “Mới”' })).toHaveAttribute('href', '/learn/lo-trinh/start');
         expect(screen.getByRole('link', { name: '4 D' })).toHaveAttribute('href', '/learn/d?lt=hsg&muc=1');
         expect(screen.getByRole('link', { name: 'C' })).toHaveAttribute('href', '/learn/c');
-        expect(screen.getByRole('link', { name: '1 tháng: 2 bài' })).toHaveAttribute('aria-current', 'true');
+        expect(screen.getByRole('link', { name: 'Cốt lõi: 2 bài' })).toHaveAttribute('aria-current', 'true');
         expect(screen.queryByText('Học tiếp')).toBeNull();
         noProgress();
     });
@@ -297,6 +297,73 @@ describe('learning tracks', () => {
         expect(await screen.findByText('Đã hoàn thành 0/2 bài')).toBeInTheDocument();
         expect(screen.getByText('Học tiếp').closest('a')).toHaveAttribute('href', '/learn/b?lt=hsg&muc=2');
         expect(screen.queryByText('Cần học trước:')).toBeNull();
+    });
+
+    it('lights every lesson to learn first, however far up, and what builds on the one pointed at', () => {
+        mockUser = null;
+        const chain = { ...tracks, tracks: [{ ...tracks.tracks[1], after: null, items: ['a', 'b', 'c', 'd'].map((slug) => ({ slug, level: 1 })) }], requires: { b: ['a'], c: ['b'], d: ['a'] } };
+        show(<TrackPageContent slug="hsg" initialPath={{ ...trackPath, signed_in: false, enrolled: false }} initialTracks={chain} />);
+        const dimmed = () => [...document.querySelectorAll('ol > li')].filter((li) => li.className.includes('opacity-40')).map((li) => li.querySelector('a')!.title);
+        const box = (title: string) => document.querySelector(`ol a[title="${title}"]`)!.closest('li')!;
+        fireEvent.mouseEnter(box('C'));
+        expect(dimmed()).toEqual(['D']);
+        expect(screen.getAllByText('Học trước')).toHaveLength(2);
+        fireEvent.mouseEnter(box('A'));
+        expect(dimmed()).toEqual(['C']);
+        expect(screen.getAllByText('Học sau')).toHaveLength(2);
+        fireEvent.mouseLeave(document.querySelector('ol')!);
+        expect(dimmed()).toEqual([]);
+        // The keyboard's lesson comes back when the pointer leaves.
+        const link = box('C').querySelector('a')!;
+        const matches = jest.spyOn(link, 'matches').mockReturnValue(true);
+        fireEvent.focus(link);
+        fireEvent.mouseEnter(box('A'));
+        fireEvent.mouseLeave(document.querySelector('ol')!);
+        expect(dimmed()).toEqual(['D']);
+        matches.mockRestore();
+    });
+
+    it('points to the next lesson when it is beyond the level shown', async () => {
+        const done = trackPath.stages[0].lessons.map((l) => l.slug === 'c' ? { ...l, required_total: 1 } : { ...l, is_complete: true });
+        api.path.mockResolvedValue({ data: { ...trackPath, stages: [{ ...trackPath.stages[0], lessons: done }] } });
+        showTrack();
+        expect(await screen.findByRole('link', { name: 'Tiếp tục: Bài 3 · C' })).toHaveAttribute('href', '/learn/c?lt=hsg&muc=2');
+    });
+
+    it('follows and leaves a track', async () => {
+        api.path.mockResolvedValueOnce({ data: { ...trackPath, enrolled: false } }).mockResolvedValue({ data: { ...trackPath, following: { slug: 'hsg', title: 'HSG' } } });
+        api.follow.mockResolvedValue({});
+        api.unfollow.mockResolvedValue({});
+        showTrack();
+        fireEvent.click(await screen.findByRole('button', { name: 'Theo lộ trình này' }));
+        expect(await screen.findByText('Đang theo lộ trình này')).toBeInTheDocument();
+        expect(api.follow).toHaveBeenCalledWith('hsg');
+        fireEvent.click(screen.getByRole('button', { name: 'Bỏ theo' }));
+        await waitFor(() => expect(api.unfollow).toHaveBeenCalled());
+    });
+
+    it('names the track being left, and asks a guest to sign in', async () => {
+        api.path.mockResolvedValue({ data: { ...trackPath, following: { slug: 'start', title: 'Mới' } } });
+        showTrack();
+        expect(await screen.findByText(/Bạn đang theo “Mới”/)).toBeInTheDocument();
+        mockUser = null;
+        showTrack();
+        expect(screen.getByRole('link', { name: 'Đăng nhập để theo lộ trình này' })).toHaveAttribute('href', '/login');
+    });
+
+    it('leads a follower through the core first, then the rest, on the course page', async () => {
+        const at = (done: string[]) => ({ ...trackPath, following: { slug: 'hsg', title: 'HSG' }, stages: [{ ...trackPath.stages[0],
+            lessons: ['a', 'b', 'c', 'd'].map((slug, i) => item(slug, i + 1, done.includes(slug) ? 1 : 0, 1)) }] });
+        api.tracks.mockResolvedValue({ data: tracks });
+        api.path.mockResolvedValue({ data: at(['b']) });
+        const first = show(<LearnPageContent initial={null} tracks={tracks.tracks} />);
+        expect(await screen.findByRole('link', { name: /Tiếp tục: Bài 4 · D/ })).toHaveAttribute('href', '/learn/d?lt=hsg&muc=1');
+        expect(screen.getByRole('progressbar', { name: 'Cốt lõi' })).toHaveAttribute('aria-valuetext', '1/2 bài');
+        expect(screen.getByRole('progressbar', { name: 'Cả lộ trình' })).toHaveAttribute('aria-valuetext', '1/3 bài');
+        first.rerender(<div />);
+        api.path.mockResolvedValue({ data: at(['b', 'd']) });
+        show(<LearnPageContent initial={null} tracks={tracks.tracks} />);
+        expect(await screen.findByRole('link', { name: /Tiếp tục: Bài 3 · C/ })).toHaveAttribute('href', '/learn/c?lt=hsg&muc=2');
     });
 
     it('takes a lesson opened from a track on to the next lesson of that track', async () => {

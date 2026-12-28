@@ -2,6 +2,7 @@ package v2
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"testing"
 	"time"
@@ -118,6 +119,9 @@ type pathBody struct {
 	} `json:"stages"`
 	SignedIn  bool `json:"signed_in"`
 	Enrolled  bool `json:"enrolled"`
+	Following *struct {
+		Slug, Title string
+	} `json:"following"`
 	Total     int  `json:"total"`
 	Completed int  `json:"completed"`
 	Next      *struct {
@@ -195,6 +199,52 @@ func TestLessonEnrollment(t *testing.T) {
 
 	require.Equal(t, http.StatusOK, call(fx.user.ID, http.MethodDelete, LessonUnenroll))
 	require.False(t, getPath(t, fx.user.ID).Enrolled)
+}
+
+func TestLessonTrackFollow(t *testing.T) {
+	fx := setupLessonDB(t)
+	call := func(userID uint, method, body string, h gin.HandlerFunc) int {
+		return doRequest(cmsRouter(userID, method, "/t", h), method, "/t", body).Code
+	}
+	follow := func(slug string) int {
+		return call(fx.user.ID, http.MethodPut, fmt.Sprintf(`{"slug":%q}`, slug), LessonTrackFollow)
+	}
+	one := models.LessonTrack{Slug: "one", Title: "One", Kind: "exam", IsPublic: true}
+	two := models.LessonTrack{Slug: "two", Title: "Two", Kind: "topic", IsPublic: true}
+	require.NoError(t, db.DB.Create(&one).Error)
+	require.NoError(t, db.DB.Create(&two).Error)
+	require.NoError(t, db.DB.Create(&models.LessonTrack{Slug: "draft", Title: "Draft", Kind: "exam"}).Error)
+
+	require.Equal(t, http.StatusUnauthorized, call(0, http.MethodPut, `{"slug":"one"}`, LessonTrackFollow))
+	require.Equal(t, http.StatusUnauthorized, call(0, http.MethodDelete, "", LessonTrackUnfollow))
+	require.Equal(t, http.StatusNotFound, follow("draft"))
+	require.Equal(t, http.StatusBadRequest, follow(""))
+	require.False(t, getPath(t, fx.user.ID).Enrolled, "a refused call joins nothing")
+
+	require.Equal(t, http.StatusOK, follow("one"), "joins the path too")
+	path := getPath(t, fx.user.ID)
+	require.True(t, path.Enrolled)
+	require.Equal(t, "One", path.Following.Title)
+	require.Equal(t, http.StatusOK, follow("two"))
+	require.Equal(t, http.StatusOK, call(fx.user.ID, http.MethodPost, "", LessonEnroll), "joining again keeps the track")
+	path = getPath(t, fx.user.ID)
+	require.Equal(t, "two", path.Following.Slug)
+	require.Nil(t, getPath(t, fx.admin.ID).Following)
+
+	require.NoError(t, db.DB.Model(&two).Update("is_public", false).Error)
+	path = getPath(t, fx.user.ID)
+	require.True(t, path.Enrolled)
+	require.Nil(t, path.Following, "unpublished")
+	require.Equal(t, http.StatusOK, fx.callAs(t, publisher, http.MethodDelete, "/t/:id", fmt.Sprintf("/t/%d", two.ID), nil, AdminLessonTrackDelete).Code)
+	var e models.LessonEnrollment
+	require.NoError(t, db.DB.Take(&e, fx.profile.ID).Error)
+	require.Nil(t, e.TrackID, "deleted")
+
+	require.Equal(t, http.StatusOK, follow("one"))
+	require.Equal(t, http.StatusOK, call(fx.user.ID, http.MethodDelete, "", LessonTrackUnfollow))
+	path = getPath(t, fx.user.ID)
+	require.True(t, path.Enrolled, "still on the path")
+	require.Nil(t, path.Following)
 }
 
 func TestLessonPath_OnlyFullSolvesCount(t *testing.T) {

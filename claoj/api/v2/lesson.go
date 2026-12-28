@@ -123,12 +123,23 @@ func LessonPath(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
 		return
 	}
-	var enrolled int64
+	var enrolled []struct { // no row or one
+		Slug  *string
+		Title string
+	}
 	if signedIn {
-		if err := db.DB.Model(&models.LessonEnrollment{}).Where("profile_id = ?", profileID).Count(&enrolled).Error; err != nil {
+		// A track that was unpublished is not shown, but still followed if it comes back.
+		if err := db.DB.Table("lesson_enrollment").
+			Select("lesson_track.slug, COALESCE(lesson_track.title, '') AS title").
+			Joins("LEFT JOIN lesson_track ON lesson_track.id = lesson_enrollment.track_id AND lesson_track.is_public = ?", true).
+			Where("lesson_enrollment.profile_id = ?", profileID).Scan(&enrolled).Error; err != nil {
 			c.JSON(http.StatusInternalServerError, apiError(err.Error()))
 			return
 		}
+	}
+	var following gin.H
+	if len(enrolled) > 0 && enrolled[0].Slug != nil {
+		following = gin.H{"slug": *enrolled[0].Slug, "title": enrolled[0].Title}
 	}
 
 	// A lesson with nothing to solve cannot be completed, so it is not counted.
@@ -149,7 +160,8 @@ func LessonPath(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, gin.H{
 		"signed_in": signedIn,
-		"enrolled":  enrolled > 0,
+		"enrolled":  len(enrolled) > 0,
+		"following": following,
 		"stages":    stages,
 		"total":     total,
 		"completed": completed,
@@ -180,6 +192,54 @@ func LessonUnenroll(c *gin.Context) {
 		return
 	}
 	if err := db.DB.Where("profile_id = ?", profileID).Delete(&models.LessonEnrollment{}).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"success": true})
+}
+
+// LessonTrackFollow - PUT /api/me/learn/track. Joins the path too; one track at
+// a time, so following another replaces it.
+func LessonTrackFollow(c *gin.Context) {
+	profileID, ok := auth.CurrentProfileID(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, apiUserError("unauthorized"))
+		return
+	}
+	var req struct {
+		Slug string `json:"slug" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, apiUserError("slug is required"))
+		return
+	}
+	var ids []uint
+	if err := db.DB.Model(&models.LessonTrack{}).Where("slug = ? AND is_public = ?", req.Slug, true).Pluck("id", &ids).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return
+	}
+	if len(ids) == 0 {
+		c.JSON(http.StatusNotFound, apiUserError("track not found"))
+		return
+	}
+	if err := db.DB.Clauses(clause.OnConflict{
+		Columns:   []clause.Column{{Name: "profile_id"}},
+		DoUpdates: clause.AssignmentColumns([]string{"track_id"}),
+	}).Create(&models.LessonEnrollment{ProfileID: profileID, TrackID: &ids[0]}).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"success": true})
+}
+
+// LessonTrackUnfollow - DELETE /api/me/learn/track. The caller stays on the path.
+func LessonTrackUnfollow(c *gin.Context) {
+	profileID, ok := auth.CurrentProfileID(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, apiUserError("unauthorized"))
+		return
+	}
+	if err := db.DB.Model(&models.LessonEnrollment{}).Where("profile_id = ?", profileID).Update("track_id", nil).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
 		return
 	}

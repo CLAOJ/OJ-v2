@@ -20,14 +20,14 @@ let mockAuth: { user: { username: string } | null; loading: boolean };
 jest.mock('@/components/providers/AuthProvider', () => ({ useAuth: () => mockAuth }));
 jest.mock('@/lib/lessons', () => ({
     ...jest.requireActual('@/lib/lessons'),
-    lessonApi: { path: jest.fn() },
+    lessonApi: { path: jest.fn(), tracks: jest.fn() },
 }));
 
 const me = api_.get as jest.Mock;
 const fetchPath = lessonApi.path as jest.Mock;
 
 const path: LearnPath = {
-    signed_in: true, stages: [], enrolled: true, total: 31, completed: 12,
+    signed_in: true, following: null, stages: [], enrolled: true, total: 31, completed: 12,
     next: { slug: 'vong-lap', title: 'Vòng lặp', number: 2 },
 };
 const guestPath: LearnPath = { ...path, signed_in: false, enrolled: false, completed: 0 };
@@ -60,6 +60,20 @@ it('sends a reader who joined the path to the next lesson', async () => {
     show();
     const link = await screen.findByRole('link', { name: 'Tiếp tục: Bài 2 · Vòng lặp' });
     expect(link).toHaveAttribute('href', '/learn/vong-lap');
+});
+
+it('follows the chosen track, and falls back to the course when it cannot be loaded', async () => {
+    const lesson = (slug: string, number: number) => ({ slug, title: slug, summary: '', number, required_total: 1, required_solved: 0, is_complete: false });
+    fetchPath.mockResolvedValue({ data: {
+        ...path, following: { slug: 'voi', title: 'VOI' }, stages: [{ id: 1, title: '', summary: '', lessons: [lesson('vong-lap', 2), lesson('hld', 71)] }],
+    } });
+    const fetchTracks = lessonApi.tracks as jest.Mock;
+    fetchTracks.mockResolvedValue({ data: { requires: {}, tracks: [{ slug: 'voi', title: 'VOI', summary: '', note: '', kind: 'exam', after: null, items: [{ slug: 'hld', level: 1 }] }] } });
+    show();
+    expect(await screen.findByRole('link', { name: /Bài 71 · hld.*VOI/ })).toHaveAttribute('href', '/learn/hld?lt=voi&muc=1');
+    fetchTracks.mockRejectedValue(new Error('500'));
+    show();
+    expect(await screen.findByRole('link', { name: 'Tiếp tục: Bài 2 · Vòng lặp' })).toBeInTheDocument();
 });
 
 it.each([

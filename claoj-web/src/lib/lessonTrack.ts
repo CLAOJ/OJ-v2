@@ -29,6 +29,9 @@ export interface LessonTracks {
 /** The three choices of `?muc=`; anything else is the first. */
 export const trackLevel = (value: string | null): TrackLevel => (value === '2' ? 2 : value === '3' ? 3 : 1);
 
+/** The names of the three levels, as keys of the Learn messages. */
+export const LEVEL_LABELS = ['trackCore', 'trackMore', 'trackAll'] as const;
+
 export const trackLessonHref = (slug: string, track: string, level: TrackLevel) => `/learn/${slug}?lt=${track}&muc=${level}`;
 
 export interface TrackNode<L> {
@@ -40,6 +43,33 @@ export interface TrackNode<L> {
     parents: string[];
     /** Lessons it needs that are neither in the chart nor counted as known. */
     missing: L[];
+}
+
+/** Lessons done up to a level. Like the course totals, a lesson with nothing to solve is not counted. */
+export function trackCount(track: Pick<LessonTrack, 'items'>, lessons: LessonItem[], level: number) {
+    const inTrack = new Set(track.items.filter((it) => it.level <= level).map((it) => it.slug));
+    const counted = lessons.filter((l) => l.required_total > 0 && inTrack.has(l.slug));
+    return { done: counted.filter((l) => l.is_complete).length, total: counted.length };
+}
+
+/** What to learn next: the core first, then what each further level adds. */
+export function trackNext(track: Pick<LessonTrack, 'after' | 'items'>, lessons: LessonItem[], requires: Record<string, string[]>) {
+    for (const level of [1, 2, 3] as const) {
+        const node = buildTrack(track, lessons, requires, level).nodes.find((n) => n.lesson.required_total > 0 && !n.lesson.is_complete);
+        if (node) return { lesson: node.lesson, level };
+    }
+    return null;
+}
+
+/** Every lesson of the chart to learn before this one, however far up. */
+export function lessonsBefore<L extends Pick<LessonItem, 'slug'>>(nodes: TrackNode<L>[], slug: string): Set<string> {
+    const parents = new Map(nodes.map((n) => [n.lesson.slug, n.parents]));
+    const before = new Set<string>();
+    const walk = (of: string) => {
+        for (const p of parents.get(of) ?? []) if (!before.has(p)) { before.add(p); walk(p); }
+    };
+    walk(slug);
+    return before;
 }
 
 /**

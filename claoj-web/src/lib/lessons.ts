@@ -30,6 +30,8 @@ export interface LearnPath {
     signed_in: boolean;
     /** The reader joined the path; only then is progress shown. */
     enrolled: boolean;
+    /** The track the reader follows; one at a time. */
+    following: { slug: string; title: string } | null;
     stages: LessonStage[];
     total: number;
     completed: number;
@@ -66,6 +68,8 @@ export const lessonApi = {
     tracks: () => api.get<LessonTracks>('/lesson-tracks'),
     enroll: () => api.post('/me/learn'),
     unenroll: () => api.delete('/me/learn'),
+    follow: (slug: string) => api.put('/me/learn/track', { slug }),
+    unfollow: () => api.delete('/me/learn/track'),
     detail: (slug: string) => api.get<LessonDetail>(`/lesson/${encodeURIComponent(slug)}`),
 };
 

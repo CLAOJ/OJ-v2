@@ -48,6 +48,7 @@ func (LessonProblem) TableName() string { return "lesson_problem" }
 type LessonEnrollment struct {
 	ProfileID uint      `gorm:"primaryKey;autoIncrement:false;column:profile_id"`
 	CreatedAt time.Time `gorm:"column:created_at;not null"`
+	TrackID   *uint     `gorm:"column:track_id;index"` // the track they follow
 }
 
 func (LessonEnrollment) TableName() string { return "lesson_enrollment" }
