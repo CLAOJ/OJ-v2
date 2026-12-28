@@ -67,3 +67,21 @@ Deploy the web code before saving a lesson that uses a new kind of drawing; unti
 the raw block.
 
 Code: `claoj-web/src/lib/lessonVisual.ts` reads the block, `*Steps.ts` next to it work out the steps, and `components/lessons/*Visual.tsx` draw them.
+
+## Review questions
+
+A `quiz` block becomes review questions, shown one at a time. Nothing is saved or counted.
+
+````
+```quiz
+? What does BFS use?
+- A stack
++ A queue
+> The vertex reached first is left first.
+```
+````
+
+`?` starts a question, `+` is the right option, `-` a wrong one and `>` the explanation; other lines
+continue the part above them. Each question needs 2 to 5 options, exactly one of them right, and an
+explanation. All parts are Markdown; use a fence of four backticks when a question contains code.
+Read by `claoj-web/src/lib/lessonQuiz.ts`, drawn by `components/lessons/Quiz.tsx`.

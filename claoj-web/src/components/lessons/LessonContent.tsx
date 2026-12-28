@@ -11,11 +11,12 @@ import HanoiVisual from './HanoiVisual';
 import { LinesVisual, ThreeLinesVisual } from './LinesVisual';
 import NetVisual from './NetVisual';
 import { HullVisual, TurnVisual } from './PointsVisual';
+import Quiz from './Quiz';
 import SortVisual from './SortVisual';
 import TableVisual from './TableVisual';
 import TreeVisual from './TreeVisual';
 
-/** Lesson Markdown, with each adjacent C++/Python pair shown as tabs and each `visual` block as steps. */
+/** Lesson Markdown, with each adjacent C++/Python pair shown as tabs and each `visual` block as steps, each `quiz` block as questions. */
 export default function LessonContent({ content }: { content: string }) {
     return (
         <div className="space-y-5">
@@ -24,6 +25,7 @@ export default function LessonContent({ content }: { content: string }) {
                 if (segment.kind === 'tabs') return <CodeTabs key={i} cpp={segment.cpp} python={segment.python} />;
                 // The data is in the key so that an edited lesson starts over.
                 const key = `${i} ${segment.spec}`;
+                if (segment.kind === 'quiz') return <Quiz key={key} questions={segment.questions} />;
                 const { visual } = segment;
                 if (visual.type === 'sort') return <SortVisual key={key} sort={visual.sort} values={visual.values} />;
                 if (visual.type === 'array') return <ArrayVisual key={key} algo={visual.algo} text={visual.text} input={visual.input} />;
