@@ -18,7 +18,7 @@ inside the voter's transaction holds locks on several users at once and can dead
 
 ## R2. Changes that nobody triggers
 
-**Decision**: `RunContributionLoop` runs at start and every 2 minutes. `FixDrift` computes all
+**Decision**: `RunContributionLoop` runs at start and every 12 hours. `FixDrift` computes all
 totals without locks, compares them with the stored ones, and calls `Recalculate` for the users
 that differ, 500 at a time.
 
@@ -26,7 +26,7 @@ that differ, 500 at a time.
 written in more than ten places (`api/v2/admin.go`, `solution.go`, `admin_contest.go`,
 `service/problem`, `service/contest`, imports, clones), and a hook in each would be forgotten in
 the next one. The loop never writes a number it computed without the lock, so it cannot overwrite
-a newer vote. Two minutes leaves room below the 5 minutes in the spec. Several replicas only
+a newer vote. Several replicas only
 repeat the check.
 
 **Alternatives**: hooks everywhere (fragile); an asynq task (needs Redis and a scheduler, and
@@ -90,3 +90,30 @@ because it does not depend on the viewer.
 - Hidden and organization-only items are filtered in the query, so they are in no count.
 - A problem that is public while a contest still uses it counts at once. Its page already shows
   its authors, so this reveals nothing new about them. A curator or tester shows only as a count.
+
+## R9. Manual recalculation
+
+**Decision**: `POST /api/admin/contribution-values/recalculate` runs the same `RecalculateAll` that
+a save uses, for all users, and answers when it is done. It is not needed in normal use, because
+the loop corrects totals every 12 hours. It lets an admin fix and check totals at once, for
+example after editing the database or when the loop has a problem.
+
+**Rationale**: no second code path. Each batch is locked and gives the same result when run twice,
+so pressing the button twice only costs time.
+
+**Alternatives**: a background job with progress is more than needed if a run takes seconds; the
+speed test with 20,000 users checks that. One user at a time: the button already covers it.
+
+## R10. Saved problems
+
+**Finding**: only `CreateProblem` and `UpdateProblem` in `claoj/service/problem/problem_service.go`
+can make a problem public. Suggestions, clones and new drafts always start hidden.
+
+**Decision**: both recalculate, after their commit, everyone on the problem: suggester, authors,
+curators, testers and editorial authors, as they were before the save and as they are after it.
+So an accepted suggestion pays at once, and hiding a problem or removing a role takes points away
+at once. A failure is logged and does not fail the save.
+
+**Why the loop stays**: contest ends and publish dates have no request to hook into, and it
+is the safety net for any place without a hook. With profiles computed live, the delay is only
+visible in rankings. The project owner chose a check every 12 hours on 2026-12-28.

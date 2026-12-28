@@ -54,4 +54,5 @@ Only `contribution.Recalculate` writes it.
 |---|---|
 | Vote on a comment or post, ticket mark changed | before the request answers |
 | Values saved | before the request answers, or by the loop if that fails |
-| Anything else | next loop run, at most 2 minutes plus its duration |
+| Problem created or edited (suggestion accepted, hidden, roles) | before the request answers |
+| Anything else | next loop run, at most 12 hours plus its duration. Profiles do not wait: they compute the total live |

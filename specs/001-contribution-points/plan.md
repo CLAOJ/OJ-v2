@@ -7,9 +7,10 @@
 ## Summary
 
 One package, `claoj/contribution`, computes every source for a set of users and gives both the
-total and the breakdown. Votes, ticket changes and saved values recalculate the affected users at
-once. A loop finds and corrects every other difference every 2 minutes. That covers contests
-ending, publish dates, role and visibility edits, and the first run after release. Values are one
+total and the breakdown. Votes, ticket changes, saved problems and saved values recalculate the affected
+users at once. A loop finds and corrects every other difference every 12 hours. That covers contests
+ending, publish dates, contest and editorial edits, and the first run after release. Profiles
+compute the total live, so only rankings can be behind. Values are one
 JSON row in `judge_miscconfig`. There is no schema change. Reasons are in [research.md](research.md).
 
 ## Technical Context
@@ -30,7 +31,7 @@ JSON row in `judge_miscconfig`. There is no schema change. Reasons are in [resea
 
 **Constraints**: several API replicas; totals never left on old data; guest pages are cached
 
-**Scale/Scope**: 11 values, 7 sources, 1 new admin page, 1 new profile section, 2 new routes.
+**Scale/Scope**: 11 values, 7 sources, 1 new admin page, 1 new profile section, 3 new routes.
 The number of production users was not checked; the pass is measured with 20,000 local users.
 
 ## Constitution Check
@@ -44,7 +45,7 @@ The number of production users was not checked; the pass is measured with 20,000
 | III. Server decides access | Complies: routes need `judge.change_miscconfig` (read: or `view_miscconfig`). Only items any guest could see are counted. The rule does not depend on the viewer, so the per-viewer helpers in `claoj/auth` do not fit; it matches `publicProblemCondition` in `api/v2/lesson.go`, which moves to a shared place and is reused. |
 | IV. One rule, one place | Complies: this removes the second ticket constant and the `+= delta` update. |
 | V. Tests | Complies: each of the four bugs gets a test that fails first. Locking is tested on MariaDB, because SQLite has no row locks. |
-| VI. API contract | Complies: one field is added to an existing response, and both new routes go into `openapi.yaml`. |
+| VI. API contract | Complies: one field is added to an existing response, and the new routes go into `openapi.yaml`. |
 | VII. Languages, phones | Complies: `en.json` and `vi.json`; both screens are checked at 390 px, light and dark. |
 | Several replicas | Complies: a recalculation is locked and gives the same result when run twice. |
 
@@ -76,13 +77,14 @@ claoj/
 │   └── *_test.go             # new
 ├── jobs/contribution.go      # new: RunContributionLoop
 ├── main.go                   # starts the loop
-├── api/router.go             # 2 admin routes
+├── api/router.go             # 3 admin routes
 ├── api/v2/
-│   ├── admin_contribution.go # new: GET and PUT values
+│   ├── admin_contribution.go # new: GET and PUT values, POST recalculate
 │   ├── user.go               # UserDetail: live total and breakdown
 │   ├── comment.go            # recalculate after a vote, log errors
 │   ├── blog.go               # atomic score, recalculate after commit
 │   └── ticket.go             # recalculate after commit; constant and delta removed
+├── service/problem/problem_service.go  # recalculate the people on a problem after a save
 └── cmd/
     ├── contribution-report/  # new: read-only CSV of stored and new totals
     └── dev-seed/             # curators, testers, a suggestion; totals from the package
@@ -102,10 +104,10 @@ repository already uses for jobs, admin handlers and profile components.
 ## Order of Work
 
 1. **Correct totals (story 1)**: values with defaults, `Compute`, `Recalculate`, the loop, the
-   three callers. Can be released alone.
+   four callers. Can be released alone.
 2. **New sources (story 2)**: problem, contest and editorial roles in `Compute`; seed data; report.
 3. **Breakdown (story 3)**: the field on `UserDetail`, the profile section.
-4. **Admin page (story 4)**: the two routes and the page.
+4. **Admin page (story 4)**: the three routes and the page, with the "Recalculate all" button.
 
 Stories 3 and 4 do not depend on each other. Release 2 and 3 together, so that users can see why
 their total moved.

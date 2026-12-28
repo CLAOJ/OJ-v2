@@ -1,6 +1,6 @@
 # API Contract: Contribution Points
 
-The paths are as the browser calls them. All three go into `docs/openapi/openapi.yaml`.
+The paths are as the browser calls them. All four go into `docs/openapi/openapi.yaml`.
 
 ## GET /api/user/{user} (existing, one field added)
 
@@ -48,7 +48,18 @@ Needs `judge.change_miscconfig` and a CSRF token. The body holds all eleven keys
 | 400 `{"error": "contest_tester must be a whole number from 0 to 1000"}` | A value is missing, unknown or invalid. Nothing is saved |
 | 401 / 403 | Not signed in / no permission |
 
-Saving the same values again is allowed and changes nothing.
+Saving the same values again is allowed and changes no value.
+
+## POST /api/admin/contribution-values/recalculate
+
+Needs `judge.change_miscconfig` and a CSRF token. No body. Recalculates every user with the saved
+values.
+
+| Answer | When |
+|---|---|
+| 200 `{"updated": 3}` | Done. `updated` = users whose total changed; 0 means all were right |
+| 401 / 403 | Not signed in / no permission |
+| 500 `{"error": "…"}` | It failed part way. Finished batches stay correct, and the loop does the rest |
 
 ## Descriptions to correct
 
@@ -63,5 +74,7 @@ sign. With no contributions it shows how to earn points.
 
 **Admin, "Contribution points" under System**: eleven number fields grouped by source, each with
 its default. Saving asks for confirmation and says that totals and rankings will change. When a
-save fails, the typed values stay and the message is shown. Without the permission, the menu entry
+save fails, the typed values stay and the message is shown. A separate "Recalculate all" button asks
+for confirmation, is disabled while it runs and keeps unsaved values in the form. It then shows how
+many totals changed. Without the permission, the menu entry
 is hidden and the API refuses.
