@@ -698,4 +698,9 @@ describe('parseStatement: text that old statements put under another heading', (
         expect(parts?.limits).toBe('- ~n \\le 9~');
         expect(parts?.notes).toBe('<i>Nguồn: Trại hè 2019</i>');
     });
+
+    it('keeps the blank lines of the text after a sample, without its own label', () => {
+        const note = parseStatement(`${body}${sample}\n**Giải thích:** 2 + 3 = 5.\n\nMột đoạn nữa.\n\n---`)?.parts.examples[0].note;
+        expect(note).toBe('2 + 3 = 5.\n\nMột đoạn nữa.\n\n---');
+    });
 });

@@ -67,6 +67,8 @@ const FENCE_RUN = /^\s{0,3}(`{3,}|~{3,})/;
 /* A credit or a remark on the whole statement, written under the last sample. */
 const REMARK_LINE = /^(?:<\w+>|[\s*_+-])*(?:nguồn|problem credits|author|chú ý|lưu ý|ràng buộc)(?![\p{L}\p{N}])/iu;
 const CREDIT_LINE = /^(?:<\w+>|[\s*_+-])*(?:nguồn|problem credits)(?![\p{L}\p{N}])/iu;
+/* The heading of the box already says this. */
+const NOTE_LABEL = /^\*\*giải thích:?\*\*\s*:?\s*/i;
 const BR_LINE_END = /\s*(?:<\/?br\s*\/?>)+$/i;
 
 /* Markup that cannot live inside a code fence, so such a sample stays Markdown. */
@@ -321,7 +323,7 @@ function splitText(text: string, standard: boolean): Split {
         const own = (remark < 0 ? after : after.slice(0, remark)).join('\n').trim();
         if (own !== '') {
             if (example.note.trim() !== '') fail();
-            else example.note = own;
+            else example.note = own.replace(NOTE_LABEL, '');
         }
         if (remark >= 0) putText('notes', after.slice(remark));
     };
@@ -547,6 +549,7 @@ function codeBody(lines: string[]): { code: string; after: string } | null {
         // A blank line belongs to the block that is open.
         if (scan.text.trim() === '') {
             if (indented !== null) indented.push('');
+            else if (after.length > 0) after.push('');
             continue;
         }
         keepIndented();
@@ -699,5 +702,5 @@ function significantLines(text: string, kept: Set<string>): string[] {
 }
 
 function clean(line: string): string {
-    return line.trim().replace(BR_LINE_END, '');
+    return line.trim().replace(BR_LINE_END, '').replace(NOTE_LABEL, '');
 }
