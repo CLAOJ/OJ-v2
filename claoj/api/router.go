@@ -456,6 +456,8 @@ func NewRouter() *gin.Engine {
 			admin.PUT("/admin/contribution-values", auth.RequirePerm("judge.change_miscconfig"), v2.AdminContributionValuesUpdate)
 			admin.POST("/admin/contribution-values/recalculate", auth.RequirePerm("judge.change_miscconfig"), v2.AdminContributionRecalculate)
 			admin.PUT("/admin/name-styles", auth.RequirePerm("judge.change_miscconfig"), v2.AdminNameStylesUpdate)
+			admin.GET("/admin/site-theme", auth.RequireAnyPerm("judge.view_miscconfig", "judge.change_miscconfig"), v2.AdminSiteThemeGet)
+			admin.PUT("/admin/site-theme", auth.RequirePerm("judge.change_miscconfig"), v2.AdminSiteThemeUpdate)
 			// Streak freeze giveaways (streak_freeze_grant)
 			admin.GET("/admin/streak-freezes", auth.RequireAnyPerm("judge.view_miscconfig", "judge.change_miscconfig"), v2.AdminStreakFreezeList)
 			admin.POST("/admin/streak-freezes", auth.RequirePerm("judge.change_miscconfig"), v2.AdminStreakFreezeCreate)

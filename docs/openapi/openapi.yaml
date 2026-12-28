@@ -6117,6 +6117,128 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/admin/site-theme:
+    get:
+      tags:
+      - Admin-Config
+      summary: Read the site theme schedule
+      operationId: adminSiteThemeGet
+      description: 'The seasonal look of the whole site. `mode` is `manual` (one hand-picked `theme`) or `schedule` (a list of
+        booked runs), `today` is the day in Vietnam time the theme is worked out for, `active` is the theme that day is in, and
+        every row carries `from` and `until`, the run of days the row holds today. A missing row, a value the site cannot read
+        or a refused value reads as a schedule with nothing in it.'
+      x-required-permission:
+      - judge.view_miscconfig
+      - judge.change_miscconfig
+      security:
+      - AccessTokenCookie: []
+      - BearerToken: []
+      responses:
+        '200':
+          description: The stored schedule and the theme it gives today.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SiteThemeConfig'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    put:
+      tags:
+      - Admin-Config
+      summary: Save the site theme schedule
+      operationId: adminSiteThemeUpdate
+      description: 'Replaces the whole `site_theme` config with the submitted schedule, creating the config row on first use and
+        reusing the lowest row otherwise. Nothing is stored when the config is refused. The mode must be `manual` or `schedule`,
+        `theme` is one of `default`, `noel` or `tet` (an empty one reads as `default`) and never appears in a row, `schedule`
+        must be present, every row must name a themed look and real days between 2000 and 2099, and no two rows may share a
+        day.'
+      x-required-permission:
+      - judge.change_miscconfig
+      security:
+      - AccessTokenCookie: []
+      - BearerToken: []
+      - CSRFToken: []
+      requestBody:
+        required: true
+        description: The config to store. `schedule` is required, even when empty in manual mode.
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - mode
+              - schedule
+              properties:
+                mode:
+                  type: string
+                  enum:
+                  - manual
+                  - schedule
+                theme:
+                  type: string
+                  enum:
+                  - default
+                  - noel
+                  - tet
+                  description: The hand-picked theme; used only in manual mode, and read as `default` when left out.
+                schedule:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/ThemeSchedule'
+      responses:
+        '200':
+          description: Saved; the same body as a GET answers.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SiteThemeConfig'
+        '400':
+          description: The config is refused; `code` names the problem and `rows` the 1-based rows that caused it (empty when
+            the problem is in the config as a whole).
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - error
+                - code
+                - rows
+                properties:
+                  error:
+                    type: string
+                    example: schedule rows 1, 3 share a day
+                  code:
+                    type: string
+                    enum:
+                    - invalid
+                    - theme
+                    - date
+                    - order
+                    - too_long
+                    - overlap
+                  rows:
+                    type: array
+                    items:
+                      type: integer
+                    description: 1-based row numbers, `[]` when the problem names no row.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ForbiddenWrite'
+        '500':
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/admin/navigation-bar/{id}:
     get:
       tags:
@@ -19325,8 +19447,8 @@ paths:
       - Site-Theme
       summary: Seasonal theme of the site.
       operationId: siteTheme
-      description: 'Reads the `site_theme` row of `judge_miscconfig`, trimmed and lower-cased. A missing row, an unknown value
-        or a database error reads as `default`.'
+      description: 'Works the theme out of the `site_theme` config of `judge_miscconfig` for today in Vietnam time. A missing
+        row, a config the site cannot read and a database error all read as `default`.'
       security:
       - {}
       - AccessTokenCookie: []
@@ -34385,6 +34507,79 @@ components:
             `/post/<id>`, else `/`).
 
             '
+    SiteThemeConfig:
+      type: object
+      description: Body of `GET` and `PUT /api/admin/site-theme`, built as a `gin.H`.
+      required:
+      - mode
+      - theme
+      - today
+      - active
+      - schedule
+      properties:
+        mode:
+          type: string
+          enum:
+          - manual
+          - schedule
+          description: '`manual` keeps one hand-picked theme; `schedule` reads the booked runs.'
+        theme:
+          type: string
+          enum:
+          - default
+          - noel
+          - tet
+          description: The hand-picked theme, used in manual mode.
+        today:
+          type: string
+          format: date
+          description: Today in Vietnam time (`statsZone`), the day everything else is worked out for.
+        active:
+          type: string
+          enum:
+          - default
+          - noel
+          - tet
+          description: The theme `today` is in, `default` when no run holds it.
+        schedule:
+          type: array
+          description: The stored rows; empty, never null, in manual mode.
+          items:
+            $ref: '#/components/schemas/ThemeSchedule'
+    ThemeSchedule:
+      type: object
+      description: One booked run of a theme. `start` and `end` are days in Vietnam time, both included.
+      required:
+      - theme
+      - start
+      - end
+      - yearly
+      properties:
+        theme:
+          type: string
+          enum:
+          - noel
+          - tet
+          description: The themed look; `default` is the normal one and never appears here.
+        start:
+          type: string
+          format: date
+          description: First day, `YYYY-MM-DD`.
+        end:
+          type: string
+          format: date
+          description: Last day, included.
+        yearly:
+          type: boolean
+          description: Repeat the same dates every year.
+        from:
+          type: string
+          format: date
+          description: First day of the run that holds `today`; empty when the row has none left. Answer only.
+        until:
+          type: string
+          format: date
+          description: Last day of that run. Answer only.
     NameStylesResponse:
       type: object
       description: Body of `GET /api/name-styles`, built as a `gin.H`.

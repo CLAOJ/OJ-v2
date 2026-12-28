@@ -25,8 +25,8 @@ const (
 // picked by hand but never appears in a schedule row.
 var seasonalThemes = []string{"noel", "tet"}
 
-// siteYearBounds are the years a browser date input accepts, so a mistyped year
-// such as 0026 is refused instead of being read.
+// siteYearBounds are the years a date may name. Browser date inputs do accept a
+// mistyped year such as 0026, so the bounds refuse it instead of reading it.
 const siteYearLow, siteYearHigh = 2000, 2099
 
 // themeSchedule is one booked run of a theme. Start and End are YYYY-MM-DD days
@@ -49,6 +49,43 @@ type siteThemeConfig struct {
 type siteThemeError struct {
 	Code string // "invalid", "theme", "date", "order", "too_long", "overlap"
 	Rows []int
+}
+
+// siteThemeRefused is the body of a refused save: the sentence the admin page
+// shows, the code it branches on and the rows that caused it (empty, never null).
+func siteThemeRefused(err *siteThemeError) gin.H {
+	rows := err.Rows
+	if rows == nil {
+		rows = []int{}
+	}
+	numbered := make([]string, len(rows))
+	for i, row := range rows {
+		numbered[i] = strconv.Itoa(row)
+	}
+	body := apiUserError(siteThemeMessage(err.Code, strings.Join(numbered, ", ")))
+	body["code"] = err.Code
+	body["rows"] = rows
+	return body
+}
+
+// siteThemeMessage is the sentence the admin page shows. rows names the rows that
+// caused the problem, and is empty when the problem is the config as a whole.
+func siteThemeMessage(code, rows string) string {
+	switch code {
+	case "theme":
+		return "schedule rows " + rows + " carry an unknown theme"
+	case "date":
+		return "schedule rows " + rows + " are not days of a year between " + strconv.Itoa(siteYearLow) +
+			" and " + strconv.Itoa(siteYearHigh)
+	case "order":
+		return "schedule rows " + rows + " end before they start"
+	case "too_long":
+		return "schedule rows " + rows + " repeat for longer than a year"
+	case "overlap":
+		return "schedule rows " + rows + " share a day"
+	default:
+		return "the site theme mode, theme or schedule is not valid"
+	}
 }
 
 // siteToday is the day of now in Vietnam time.
@@ -122,7 +159,9 @@ func (c siteThemeConfig) validate() *siteThemeError {
 	if c.Mode != siteModeSchedule && c.Mode != siteModeManual {
 		return &siteThemeError{Code: "invalid"}
 	}
-	if c.Mode == siteModeManual && c.Theme != siteThemeDefault && !siteThemeKnown(c.Theme) {
+	// A theme the site does not know is refused in both modes, so a schedule row
+	// can never hide one the page has no look for.
+	if c.Theme != siteThemeDefault && !siteThemeKnown(c.Theme) {
 		return &siteThemeError{Code: "invalid"}
 	}
 	for i, s := range c.Schedule {
@@ -170,7 +209,13 @@ func parseSiteTheme(raw string) siteThemeConfig {
 		return siteThemeConfig{Mode: siteModeManual, Theme: v, Schedule: []themeSchedule{}}
 	}
 	var cfg siteThemeConfig
-	if err := json.Unmarshal([]byte(raw), &cfg); err != nil || cfg.validate() != nil {
+	if err := json.Unmarshal([]byte(raw), &cfg); err != nil {
+		return empty
+	}
+	if cfg.Theme == "" {
+		cfg.Theme = siteThemeDefault
+	}
+	if cfg.validate() != nil {
 		return empty
 	}
 	if cfg.Schedule == nil {
@@ -206,4 +251,57 @@ func SiteTheme(c *gin.Context) {
 		theme = cfg.themeOn(siteToday(time.Now()))
 	}
 	c.JSON(http.StatusOK, gin.H{"theme": theme})
+}
+
+// siteThemeAnswer is the JSON both admin endpoints answer with: the stored
+// config, the day it is read for, the theme that day is in, and every row with
+// the run of days it holds today.
+func siteThemeAnswer(cfg siteThemeConfig, now time.Time) gin.H {
+	today := siteToday(now)
+	rows := make([]gin.H, 0, len(cfg.Schedule))
+	for _, row := range cfg.Schedule {
+		from, until := row.occurrence(today)
+		rows = append(rows, gin.H{"theme": row.Theme, "start": row.Start, "end": row.End,
+			"yearly": row.Yearly, "from": from, "until": until})
+	}
+	return gin.H{"mode": cfg.Mode, "theme": cfg.Theme, "today": today,
+		"active": cfg.themeOn(today), "schedule": rows}
+}
+
+// AdminSiteThemeGet - GET /api/admin/site-theme
+func AdminSiteThemeGet(c *gin.Context) {
+	cfg, err := loadSiteTheme()
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return
+	}
+	c.JSON(http.StatusOK, siteThemeAnswer(cfg, time.Now()))
+}
+
+// AdminSiteThemeUpdate - PUT /api/admin/site-theme. Nothing is stored when the
+// config is refused; the site_theme row is reused, the lowest one.
+func AdminSiteThemeUpdate(c *gin.Context) {
+	var cfg siteThemeConfig
+	if err := c.ShouldBindJSON(&cfg); err != nil {
+		c.JSON(http.StatusBadRequest, siteThemeRefused(&siteThemeError{Code: "invalid"}))
+		return
+	}
+	if cfg.Schedule == nil {
+		c.JSON(http.StatusBadRequest, siteThemeRefused(&siteThemeError{Code: "invalid"}))
+		return
+	}
+	if cfg.Theme == "" {
+		cfg.Theme = siteThemeDefault
+	}
+	if err := cfg.validate(); err != nil {
+		c.JSON(http.StatusBadRequest, siteThemeRefused(err))
+		return
+	}
+	raw, _ := json.Marshal(cfg)
+	row := models.MiscConfig{Key: siteThemeKey}
+	if err := db.DB.Where("`key` = ?", siteThemeKey).Assign(models.MiscConfig{Value: string(raw)}).FirstOrCreate(&row).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return
+	}
+	c.JSON(http.StatusOK, siteThemeAnswer(cfg, time.Now()))
 }

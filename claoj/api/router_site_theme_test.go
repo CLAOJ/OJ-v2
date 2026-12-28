@@ -1,0 +1,173 @@
+package api
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"testing"
+
+	"github.com/CLAOJ/claoj/db"
+	"github.com/CLAOJ/claoj/models"
+	"github.com/stretchr/testify/require"
+)
+
+const (
+	adminSiteTheme  = "/api/admin/site-theme"
+	publicSiteTheme = "/api/site-theme"
+)
+
+// refusedSave is the body of a save the site turned down; rows are 1-based and
+// empty (never null) when the problem names no row.
+type refusedSave struct {
+	Error string `json:"error"`
+	Code  string `json:"code"`
+	Rows  []int  `json:"rows"`
+}
+
+// storeSiteTheme adds `site_theme` rows in id order.
+func storeSiteTheme(t *testing.T, values ...string) {
+	t.Helper()
+	for _, value := range values {
+		require.NoError(t, db.DB.Create(&models.MiscConfig{Key: "site_theme", Value: value}).Error)
+	}
+}
+
+// storedSiteTheme is the value of the lowest site_theme row, "" when there is none.
+func storedSiteTheme(t *testing.T) string {
+	t.Helper()
+	var value string
+	require.NoError(t, db.DB.Table("judge_miscconfig").Where("`key` = 'site_theme'").Order("id").Limit(1).
+		Pluck("value", &value).Error)
+	return value
+}
+
+func siteThemeRowCount(t *testing.T) int64 {
+	t.Helper()
+	var count int64
+	require.NoError(t, db.DB.Table("judge_miscconfig").Where("`key` = 'site_theme'").Count(&count).Error)
+	return count
+}
+
+func TestSiteTheme_Permissions(t *testing.T) {
+	api := setupContributionAPI(t)
+	for user, want := range map[string]int{
+		"plain": http.StatusForbidden, "view": http.StatusOK, "change": http.StatusOK,
+	} {
+		code, _ := api.call(user, http.MethodGet, adminSiteTheme, "")
+		require.Equal(t, want, code, "GET as %s", user)
+	}
+	body := `{"mode":"manual","theme":"noel","schedule":[]}`
+	for user, want := range map[string]int{
+		"plain": http.StatusForbidden, "view": http.StatusForbidden, "change": http.StatusOK,
+	} {
+		code, _ := api.call(user, http.MethodPut, adminSiteTheme, body)
+		require.Equal(t, want, code, "PUT as %s", user)
+	}
+}
+
+func TestSiteTheme_SaveAndRead(t *testing.T) {
+	api := setupContributionAPI(t)
+	storeSiteTheme(t, "noel")
+
+	code, body := api.call("change", http.MethodGet, adminSiteTheme, "")
+	require.Equal(t, http.StatusOK, code, body)
+	var read map[string]any
+	require.NoError(t, json.Unmarshal([]byte(body), &read), body)
+	require.Equal(t, "manual", read["mode"])
+	require.Equal(t, "noel", read["theme"])
+	require.Equal(t, "noel", read["active"])
+	require.Equal(t, []any{}, read["schedule"], "a hand-picked theme has no rows")
+	today, _ := read["today"].(string)
+	require.NotEmpty(t, today, "the answer names the day it works the theme out for")
+
+	put := fmt.Sprintf(`{"mode":"schedule","theme":"default","schedule":[{"theme":"noel","start":%q,"end":%q,"yearly":true}]}`, today, today)
+	code, saved := api.call("change", http.MethodPut, adminSiteTheme, put)
+	require.Equal(t, http.StatusOK, code, saved)
+
+	code, readBack := api.call("change", http.MethodGet, adminSiteTheme, "")
+	require.Equal(t, http.StatusOK, code, readBack)
+	require.JSONEq(t, saved, readBack, "the GET reads back what the PUT answered")
+
+	// The same save, read row by row.
+	require.NoError(t, json.Unmarshal([]byte(saved), &read), saved)
+	require.Equal(t, "schedule", read["mode"])
+	require.Equal(t, "default", read["theme"])
+	require.Equal(t, "noel", read["active"])
+	rows, ok := read["schedule"].([]any)
+	require.True(t, ok, "schedule is a list: %v", read["schedule"])
+	require.Len(t, rows, 1)
+	row, ok := rows[0].(map[string]any)
+	require.True(t, ok, "a row is an object: %v", rows[0])
+	require.Equal(t, map[string]any{"theme": "noel", "start": today, "end": today, "yearly": true,
+		"from": today, "until": today}, row)
+
+	code, theme := api.call("view", http.MethodGet, publicSiteTheme, "")
+	require.Equal(t, http.StatusOK, code, theme)
+	require.JSONEq(t, `{"theme":"noel"}`, theme, "the public endpoint shows the same theme")
+
+	require.EqualValues(t, 1, siteThemeRowCount(t), "the save reuses the one row")
+	var stored struct {
+		Mode     string `json:"mode"`
+		Schedule []any  `json:"schedule"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(storedSiteTheme(t)), &stored))
+	require.Equal(t, "schedule", stored.Mode)
+	require.Len(t, stored.Schedule, 1)
+}
+
+func TestSiteTheme_DuplicateRows(t *testing.T) {
+	api := setupContributionAPI(t)
+	storeSiteTheme(t, "noel", "tet")
+
+	put := `{"mode":"manual","theme":"tet","schedule":[]}`
+	code, saved := api.call("change", http.MethodPut, adminSiteTheme, put)
+	require.Equal(t, http.StatusOK, code, saved)
+
+	code, read := api.call("change", http.MethodGet, adminSiteTheme, "")
+	require.Equal(t, http.StatusOK, code, read)
+	var answer map[string]any
+	require.NoError(t, json.Unmarshal([]byte(saved), &answer))
+	require.JSONEq(t, saved, read, "the GET reads back what the PUT saved")
+	require.Equal(t, "manual", answer["mode"])
+	require.Equal(t, "tet", answer["theme"])
+	require.Equal(t, "tet", answer["active"])
+	require.Equal(t, []any{}, answer["schedule"])
+	require.EqualValues(t, 2, siteThemeRowCount(t), "no third row is created")
+}
+
+func TestSiteTheme_RefusedSavesNothing(t *testing.T) {
+	api := setupContributionAPI(t)
+	storeSiteTheme(t, "noel")
+
+	refused := func(body, code string, rows []int) {
+		status, raw := api.call("change", http.MethodPut, adminSiteTheme, body)
+		require.Equal(t, http.StatusBadRequest, status, body)
+		failed := refusedSave{}
+		require.NoError(t, json.Unmarshal([]byte(raw), &failed), raw)
+		require.NotEmpty(t, failed.Error, raw)
+		require.Equal(t, code, failed.Code, body)
+		require.Equal(t, rows, failed.Rows, body)
+		require.Equal(t, "noel", storedSiteTheme(t), "the stored value survives %s", body)
+	}
+
+	// Rows 1 and 3 share 2026-12-31; the Tet row between them is clear of both.
+	refused(`{"mode":"schedule","theme":"default","schedule":[`+
+		`{"theme":"noel","start":"2026-12-20","end":"2026-12-31"},`+
+		`{"theme":"tet","start":"2027-01-30","end":"2027-02-14"},`+
+		`{"theme":"noel","start":"2026-12-31","end":"2027-01-02"}]}`, "overlap", []int{1, 3})
+	refused(`{"mode":"schedule","theme":"default"}`, "invalid", []int{}) // no schedule
+	refused(`{"mode":"manual","theme":"halloween","schedule":[]}`, "invalid", []int{})
+	refused(`not json`, "invalid", []int{})
+}
+
+func TestSiteTheme_ReadErrorIs500(t *testing.T) {
+	api := setupContributionAPI(t)
+	require.NoError(t, db.DB.Migrator().DropTable("judge_miscconfig"))
+
+	code, body := api.call("change", http.MethodGet, adminSiteTheme, "")
+	require.Equal(t, http.StatusInternalServerError, code, body)
+
+	code, theme := api.call("plain", http.MethodGet, publicSiteTheme, "")
+	require.Equal(t, http.StatusOK, code, theme)
+	require.JSONEq(t, `{"theme":"default"}`, theme)
+}

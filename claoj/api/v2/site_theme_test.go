@@ -143,6 +143,7 @@ func TestSiteThemeValidate(t *testing.T) {
 	}{
 		{"mode", siteThemeConfig{Mode: "x", Theme: "default"}, "invalid", nil},
 		{"hand-picked theme", siteThemeConfig{Mode: "manual", Theme: "halloween"}, "invalid", nil},
+		{"schedule with a hand-picked theme", withTheme(siteThemeFixture(), "halloween"), "invalid", nil},
 		{"row default", firstRow(siteThemeFixture(), themeSchedule{Theme: "default", Start: "2026-12-20", End: "2026-12-20"}), "theme", []int{1}},
 		{"row halloween", firstRow(siteThemeFixture(), themeSchedule{Theme: "halloween", Start: "2026-12-20", End: "2026-12-20"}), "theme", []int{1}},
 		{"empty start", firstRow(siteThemeFixture(), themeSchedule{Theme: "noel", End: "2026-12-20"}), "date", []int{1}},
@@ -173,6 +174,12 @@ func firstRow(cfg siteThemeConfig, row themeSchedule) siteThemeConfig {
 	return cfg
 }
 
+// withTheme is cfg with the hand-picked theme replaced.
+func withTheme(cfg siteThemeConfig, theme string) siteThemeConfig {
+	cfg.Theme = theme
+	return cfg
+}
+
 func TestSiteThemeOn(t *testing.T) {
 	cfg := siteThemeFixture()
 	for day, want := range map[string]string{
@@ -197,4 +204,11 @@ func TestParseSiteTheme(t *testing.T) {
 	cfg := parseSiteTheme(`{"mode":"schedule","theme":"default","schedule":[{"theme":"noel","start":"2026-12-20","end":"2026-12-31","yearly":true}]}`)
 	require.Nil(t, cfg.validate())
 	require.Equal(t, []themeSchedule{{Theme: "noel", Start: "2026-12-20", End: "2026-12-31", Yearly: true}}, cfg.Schedule)
+
+	// A stored value that never named a theme reads as the normal look, the way
+	// the PUT reads an empty one.
+	require.Equal(t, siteThemeConfig{Mode: "manual", Theme: siteThemeDefault, Schedule: []themeSchedule{}},
+		parseSiteTheme(`{"mode":"manual"}`))
+	require.Equal(t, siteThemeConfig{Mode: "schedule", Theme: siteThemeDefault, Schedule: []themeSchedule{}},
+		parseSiteTheme(`{"mode":"schedule"}`))
 }
