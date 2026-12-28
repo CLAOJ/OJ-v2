@@ -201,6 +201,10 @@ func NewRouter() *gin.Engine {
 			editor.POST("/admin/lesson-stages", auth.RequirePerm("judge.publish_lesson"), v2.AdminLessonStageCreate)
 			editor.PATCH("/admin/lesson-stage/:id", auth.RequirePerm("judge.publish_lesson"), v2.AdminLessonStageUpdate)
 			editor.DELETE("/admin/lesson-stage/:id", auth.RequirePerm("judge.publish_lesson"), v2.AdminLessonStageDelete)
+			editor.GET("/admin/lesson-tracks", auth.RequireAnyPerm("judge.edit_lesson", "judge.publish_lesson"), v2.AdminLessonTrackList)
+			editor.POST("/admin/lesson-tracks", auth.RequireAnyPerm("judge.edit_lesson", "judge.publish_lesson"), v2.AdminLessonTrackCreate)
+			editor.PATCH("/admin/lesson-track/:id", auth.RequireAnyPerm("judge.edit_lesson", "judge.publish_lesson"), v2.AdminLessonTrackUpdate)
+			editor.DELETE("/admin/lesson-track/:id", auth.RequirePerm("judge.publish_lesson"), v2.AdminLessonTrackDelete)
 			editor.PUT("/admin/lesson-order", auth.RequirePerm("judge.publish_lesson"), v2.AdminLessonOrder)
 			editor.POST("/admin/markdown/image", auth.RequireImageUpload(), v2.AdminMarkdownImageUpload)
 			editor.POST("/admin/uploads/sign", v2.AdminUploadSign)
@@ -555,6 +559,7 @@ func NewRouter() *gin.Engine {
 		// Guided lessons
 		apiv2.GET("/lessons", v2.LessonPath)
 		apiv2.GET("/lesson/:slug", v2.LessonDetail)
+		apiv2.GET("/lesson-tracks", v2.LessonTracks)
 		apiv2.GET("/name-styles", v2.NameStyles)
 		apiv2.GET("/site-theme", v2.SiteTheme)
 		apiv2.GET("/blog/:id", v2.BlogDetail)

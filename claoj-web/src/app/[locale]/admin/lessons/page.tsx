@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { ArrowDown, ArrowUp, ChartColumn, Edit, Plus, Route, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChartColumn, Edit, Plus, Route, Trash2, Waypoints } from 'lucide-react';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { useConfirm } from '@/components/providers/ConfirmProvider';
 import { Badge } from '@/components/ui/Badge';
@@ -176,6 +176,11 @@ export default function LessonListPage() {
                         className="inline-flex h-11 sm:h-9 items-center gap-2 rounded-md border px-4 text-sm font-medium hover:bg-accent">
                         <ChartColumn className="h-4 w-4" />
                         {t('lessons.stats')}
+                    </Link>
+                    <Link href="/admin/lessons/tracks"
+                        className="inline-flex h-11 sm:h-9 items-center gap-2 rounded-md border px-4 text-sm font-medium hover:bg-accent">
+                        <Waypoints className="h-4 w-4" />
+                        {t('lessons.tracks')}
                     </Link>
                     {canPublish && (
                         <Button variant="outline" onClick={() => setStageDraft({ id: null, title: '', summary: '' })}>

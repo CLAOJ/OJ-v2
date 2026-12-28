@@ -2,6 +2,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { messagesFor } from '@/i18n/scope';
 import type { Metadata } from 'next';
 import type { LearnPath } from '@/lib/lessons';
+import type { LessonTracks } from '@/lib/lessonTrack';
 import { fetchPublic } from '@/lib/serverFetch';
 import { pageMetadata } from '@/lib/seo';
 import LearnPageContent from './LearnPageContent';
@@ -22,11 +23,15 @@ export default async function LearnPage({
 }) {
   const { locale } = await params;
   // Anonymous, so the HTML is safe to cache; progress is fetched in the browser.
-  const [messages, { data }] = await Promise.all([messagesFor(locale), fetchPublic<LearnPath>('/lessons')]);
+  const [messages, { data }, { data: tracks }] = await Promise.all([
+    messagesFor(locale),
+    fetchPublic<LearnPath>('/lessons'),
+    fetchPublic<LessonTracks>('/lesson-tracks'),
+  ]);
 
   return (
     <NextIntlClientProvider locale={locale} messages={messages}>
-      <LearnPageContent initial={data} />
+      <LearnPageContent initial={data} tracks={tracks?.tracks} />
     </NextIntlClientProvider>
   );
 }

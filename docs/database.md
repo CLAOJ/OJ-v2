@@ -32,7 +32,8 @@ Two ownership classes, and the difference matters:
    `user_achievement`, `profile_featured_achievement`, `contest_registration`,
    `judge_role`, `contest_judge`, `user_restriction`,
    `user_restriction_baseline`, `burst_flag`, `lesson_stage`, `lesson`,
-   `lesson_problem`, `lesson_enrollment`, `user_image`.
+   `lesson_problem`, `lesson_enrollment`, `lesson_requirement`, `lesson_track`,
+   `lesson_track_item`, `user_image`.
 
    A few other v2-only tables are **not** in that list and are provisioned only
    by `scripts/v2_runtime_tables.sql`: `notification`, `totp_device`,
@@ -1387,6 +1388,40 @@ card. Progress itself comes from submissions. AutoMigrated.
 |---|---|---|---|---|
 | profile_id | BIGINT UNSIGNED | N | PK, → `judge_profile.id` | |
 | created_at | DATETIME(3) | N | | |
+
+#### `lesson_requirement` — `models.LessonRequirement` · `claoj/models/lesson.go`
+
+Which lessons a lesson builds on; the API refuses cycles. AutoMigrated.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| lesson_id | BIGINT UNSIGNED | N | PK (composite), → `lesson.id` | |
+| requires_id | BIGINT UNSIGNED | N | PK (composite), IDX, → `lesson.id` | |
+
+#### `lesson_track` — `models.LessonTrack` · `claoj/models/lesson.go`
+
+A selection of lessons for one exam or one topic. AutoMigrated.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| slug | VARCHAR(100) | N | UQ | |
+| title | VARCHAR(150) | N | | |
+| summary | VARCHAR(300) | N | | default `''` |
+| note | TEXT | N | | Markdown |
+| kind | VARCHAR(10) | N | | `exam` or `topic` |
+| after_lesson_id | BIGINT UNSIGNED | Y | → `lesson.id` | everything up to it counts as known |
+| position | INT | N | | default 0 |
+| is_public | TINYINT(1) | N | | default 0 |
+| version | INT | N | | default 1; +1 per save |
+
+#### `lesson_track_item` — `models.LessonTrackItem` · `claoj/models/lesson.go`
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| track_id | BIGINT UNSIGNED | N | PK (composite), → `lesson_track.id` | |
+| lesson_id | BIGINT UNSIGNED | N | PK (composite), IDX, → `lesson.id` | |
+| level | INT | N | | 1 to 3: in the track from this level up |
 
 #### `user_image` — `models.UserImage` · `claoj/models/user_image.go`
 

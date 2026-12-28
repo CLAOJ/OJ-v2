@@ -12,9 +12,10 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { lessonApi, useLessonQuery, type LearnPath, type LessonItem, type LessonStage } from '@/lib/lessons';
+import type { LessonTrack } from '@/lib/lessonTrack';
 import { rememberLoginRedirect } from '@/lib/loginRedirect';
 
-export default function LearnPageContent({ initial }: { initial: LearnPath | null }) {
+export default function LearnPageContent({ initial, tracks = [] }: { initial: LearnPath | null; tracks?: LessonTrack[] }) {
     const t = useTranslations('Learn');
     const pathname = usePathname();
     const { data, personal: signedIn, guest, error, retry } = useLessonQuery('path', lessonApi.path, initial);
@@ -78,6 +79,7 @@ export default function LearnPageContent({ initial }: { initial: LearnPath | nul
                             {t('finished')}
                         </Card>
                     )}
+                    {tracks.length > 0 && <Tracks tracks={tracks} />}
                     {data.stages.map((stage, i) => (
                         <Stage
                             key={stage.id}
@@ -90,6 +92,32 @@ export default function LearnPageContent({ initial }: { initial: LearnPath | nul
                 </>
             )}
         </div>
+    );
+}
+
+function Tracks({ tracks }: { tracks: LessonTrack[] }) {
+    const t = useTranslations('Learn');
+    return (
+        <Card className="space-y-3 p-4">
+            <h2 className="text-lg font-semibold">{t('tracksTitle')}</h2>
+            {(['exam', 'topic'] as const).map((kind) => {
+                const own = tracks.filter((track) => track.kind === kind);
+                return own.length > 0 && (
+                    <div key={kind} className="space-y-2">
+                        <h3 className="text-sm text-muted-foreground">{t(kind === 'exam' ? 'tracksExam' : 'tracksTopic')}</h3>
+                        <ul className="flex flex-wrap gap-2">
+                            {own.map((track) => (
+                                <li key={track.slug}>
+                                    <Link href={`/learn/lo-trinh/${track.slug}`} className="inline-flex min-h-11 items-center rounded-lg border px-3 py-1.5 text-sm font-medium hover:border-primary hover:text-primary sm:min-h-9">
+                                        {track.title}
+                                    </Link>
+                                </li>
+                            ))}
+                        </ul>
+                    </div>
+                );
+            })}
+        </Card>
     );
 }
 

@@ -3,6 +3,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import api_ from '@/lib/api';
 import { lessonApi, type LearnPath, type LessonDetail } from '@/lib/lessons';
 import LearnPageContent from '../../app/[locale]/learn/LearnPageContent';
+import type { LessonTracks } from '@/lib/lessonTrack';
+import TrackPageContent from '../../app/[locale]/learn/lo-trinh/[slug]/TrackPageContent';
 import LessonPageContent from '../../app/[locale]/learn/[slug]/LessonPageContent';
 
 // The real Vietnamese catalog, so the required copy is what gets asserted.
@@ -14,9 +16,11 @@ jest.mock('next-intl', () => {
     };
 });
 jest.mock('@/navigation', () => ({
-    Link: ({ href, children, ...props }: { href: string; children: React.ReactNode }) => <a href={href} {...props}>{children}</a>,
+    Link: ({ href, children, replace: _r, scroll: _s, ...props }: { href: string; children: React.ReactNode; replace?: boolean; scroll?: boolean }) => <a href={href} {...props}>{children}</a>,
     usePathname: () => '/learn',
 }));
+let mockSearch = '';
+jest.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams(mockSearch) }));
 jest.mock('@/components/lessons/LessonContent', () => ({
     __esModule: true,
     default: ({ content }: { content: string }) => <div>{content}</div>,
@@ -26,11 +30,11 @@ let mockUser: { username: string } | null = null;
 jest.mock('@/components/providers/AuthProvider', () => ({ useAuth: () => ({ user: mockUser, loading: false }) }));
 jest.mock('@/lib/lessons', () => ({
     ...jest.requireActual('@/lib/lessons'),
-    lessonApi: { path: jest.fn(), detail: jest.fn(), enroll: jest.fn(), unenroll: jest.fn() },
+    lessonApi: { path: jest.fn(), detail: jest.fn(), tracks: jest.fn(), enroll: jest.fn(), unenroll: jest.fn() },
 }));
 
 const me = api_.get as jest.Mock;
-const api = lessonApi as unknown as Record<'path' | 'detail' | 'enroll' | 'unenroll', jest.Mock>;
+const api = lessonApi as unknown as Record<'path' | 'detail' | 'tracks' | 'enroll' | 'unenroll', jest.Mock>;
 
 const item = (slug: string, number: number, solved: number, total: number) => ({
     slug, title: slug.toUpperCase(), summary: '', number,
@@ -85,6 +89,7 @@ const links = () => screen.queryAllByRole('link').map((a) => a.getAttribute('hre
 beforeEach(() => {
     jest.resetAllMocks();
     mockUser = { username: 'u' };
+    mockSearch = '';
 });
 
 describe('learning path', () => {
@@ -249,5 +254,69 @@ describe('lesson', () => {
         api.detail.mockRejectedValue({ response: { status: 404 } });
         show(<LessonPageContent slug="gone" initial={null} />);
         expect(await screen.findByText('Không tìm thấy bài học.')).toBeInTheDocument();
+    });
+});
+
+describe('learning tracks', () => {
+    const lessons = [item('a', 1, 3, 3), item('b', 2, 1, 3), item('c', 3, 0, 0), item('d', 4, 0, 2)];
+    const trackPath: LearnPath = { ...path, stages: [{ ...path.stages[0], lessons }] };
+    const tracks: LessonTracks = {
+        tracks: [
+            { slug: 'start', title: 'Mới', summary: '', note: '', kind: 'exam', after: null, items: [{ slug: 'a', level: 1 }] },
+            { slug: 'hsg', title: 'HSG', summary: 'Tóm tắt', note: 'Vì sao', kind: 'exam', after: 'a',
+                items: [{ slug: 'b', level: 1 }, { slug: 'd', level: 1 }, { slug: 'c', level: 2 }] },
+        ],
+        requires: { d: ['c'] },
+    };
+    const showTrack = () => show(<TrackPageContent slug="hsg" initialPath={{ ...trackPath, signed_in: false, enrolled: false }} initialTracks={tracks} />);
+
+    it('lists tracks on the course page only when there are any', () => {
+        mockUser = null;
+        const { rerender } = show(<LearnPageContent initial={guestPath} tracks={[]} />);
+        expect(screen.queryByText('Bạn đang chuẩn bị cho điều gì?')).toBeNull();
+        rerender(<LearnPageContent initial={guestPath} tracks={tracks.tracks} />);
+        expect(screen.getByRole('link', { name: 'HSG' })).toHaveAttribute('href', '/learn/lo-trinh/hsg');
+        expect(screen.queryByText('Theo chủ đề')).toBeNull();
+    });
+
+    it('shows a guest the chart, the missing base and the way back to the start, without progress', () => {
+        mockUser = null;
+        showTrack();
+        expect(screen.getByRole('link', { name: 'Chưa tới đó? Xem “Mới”' })).toHaveAttribute('href', '/learn/lo-trinh/start');
+        expect(screen.getByRole('link', { name: '4 D' })).toHaveAttribute('href', '/learn/d?lt=hsg&muc=1');
+        expect(screen.getByRole('link', { name: 'C' })).toHaveAttribute('href', '/learn/c');
+        expect(screen.getByRole('link', { name: '1 tháng: 2 bài' })).toHaveAttribute('aria-current', 'true');
+        expect(screen.queryByText('Học tiếp')).toBeNull();
+        noProgress();
+    });
+
+    it('marks the next lesson and counts only lessons with exercises', async () => {
+        mockSearch = 'muc=2';
+        api.path.mockResolvedValue({ data: trackPath });
+        showTrack();
+        expect(await screen.findByText('Đã hoàn thành 0/2 bài')).toBeInTheDocument();
+        expect(screen.getByText('Học tiếp').closest('a')).toHaveAttribute('href', '/learn/b?lt=hsg&muc=2');
+        expect(screen.queryByText('Cần học trước:')).toBeNull();
+    });
+
+    it('takes a lesson opened from a track on to the next lesson of that track', async () => {
+        mockUser = null;
+        mockSearch = 'lt=hsg&muc=1';
+        api.tracks.mockResolvedValue({ data: tracks });
+        api.path.mockResolvedValue({ data: trackPath });
+        show(<LessonPageContent slug="b" initial={{ ...lesson, next: { slug: 'c', title: 'C' } }} />);
+        expect(await screen.findByRole('link', { name: /Bài tiếp theo/ })).toHaveAttribute('href', '/learn/d?lt=hsg&muc=1');
+        expect(screen.queryByRole('link', { name: /Bài trước/ })).toBeNull();
+        expect(screen.getByRole('link', { name: /Về sơ đồ “HSG”/ })).toHaveAttribute('href', '/learn/lo-trinh/hsg?muc=1');
+    });
+
+    it.each(['lt=gone', 'lt=start'])('keeps the course order for ?%s', async (search) => {
+        mockUser = null;
+        mockSearch = search;
+        api.tracks.mockResolvedValue({ data: tracks });
+        api.path.mockResolvedValue({ data: trackPath });
+        show(<LessonPageContent slug="b" initial={lesson} />);
+        expect(await screen.findByRole('link', { name: /Bài trước/ })).toHaveAttribute('href', '/learn/a');
+        expect(screen.getByRole('link', { name: /Khóa học/ })).toHaveAttribute('href', '/learn');
     });
 });

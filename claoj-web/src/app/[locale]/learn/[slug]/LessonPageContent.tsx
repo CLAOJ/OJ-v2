@@ -1,5 +1,7 @@
 'use client';
 
+import { useQuery } from '@tanstack/react-query';
+import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { BookOpen, CheckCircle2, Circle } from 'lucide-react';
 import { Link, usePathname } from '@/navigation';
@@ -8,8 +10,37 @@ import LessonContent from '@/components/lessons/LessonContent';
 import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
 import { ErrorState } from '@/components/ui/ErrorState';
-import { lessonApi, useLessonQuery, type LessonDetail, type LessonProblem } from '@/lib/lessons';
+import { lessonApi, useLessonQuery, type LessonDetail, type LessonLink, type LessonProblem } from '@/lib/lessons';
+import { buildTrack, trackLessonHref, trackLevel } from '@/lib/lessonTrack';
 import { rememberLoginRedirect } from '@/lib/loginRedirect';
+
+/** The neighbours of a lesson along the track in the URL (`?lt=<slug>&muc=<level>`), if it is on one. */
+function useTrackNav(slug: string) {
+    const params = useSearchParams();
+    const name = params.get('lt');
+    const level = trackLevel(params.get('muc'));
+    const { data, isLoading } = useQuery({
+        queryKey: ['lesson-tracks', 'nav'],
+        queryFn: async () => {
+            const [tracks, path] = await Promise.all([lessonApi.tracks(), lessonApi.path()]);
+            return { ...tracks.data, lessons: path.data.stages.flatMap((s) => s.lessons) };
+        },
+        enabled: !!name,
+        staleTime: 5 * 60 * 1000,
+    });
+    const track = data?.tracks.find((x) => x.slug === name);
+    const nodes = data && track ? buildTrack(track, data.lessons, data.requires, level).nodes : [];
+    const at = nodes.findIndex((n) => n.lesson.slug === slug);
+    if (!track || at < 0) return { loading: isLoading, nav: null };
+    const link = (i: number) => nodes[i] && {
+        title: nodes[i].lesson.title,
+        href: trackLessonHref(nodes[i].lesson.slug, track.slug, level),
+    };
+    return {
+        loading: false,
+        nav: { title: track.title, href: `/learn/lo-trinh/${track.slug}?muc=${level}`, prev: link(at - 1), next: link(at + 1) },
+    };
+}
 
 export default function LessonPageContent({ slug, initial }: { slug: string; initial: LessonDetail | null }) {
     const t = useTranslations('Learn');
@@ -19,9 +50,10 @@ export default function LessonPageContent({ slug, initial }: { slug: string; ini
         () => lessonApi.detail(slug),
         initial,
     );
+    const track = useTrackNav(slug);
     const back = (
-        <Link href="/learn" className="inline-block text-primary underline-offset-4 hover:underline">
-            &larr; {t('title')}
+        <Link href={track.nav?.href ?? '/learn'} className="inline-block text-primary underline-offset-4 hover:underline">
+            &larr; {track.nav ? t('trackBack', { title: track.nav.title }) : t('title')}
         </Link>
     );
 
@@ -46,6 +78,8 @@ export default function LessonPageContent({ slug, initial }: { slug: string; ini
 
     const required = lesson.problems.filter((p) => p.is_required);
     const optional = lesson.problems.filter((p) => !p.is_required);
+    const course = (l: LessonLink | null) => l && { title: l.title, href: `/learn/${l.slug}` };
+    const { prev, next } = track.nav ?? { prev: course(lesson.prev), next: course(lesson.next) };
     const list = (problems: LessonProblem[]) => (
         <ul className="divide-y">
             {problems.map((p) => <ProblemRow key={p.code} problem={p} personal={personal} />)}
@@ -94,20 +128,21 @@ export default function LessonPageContent({ slug, initial }: { slug: string; ini
                 </Card>
             )}
 
-            <nav className="flex flex-col gap-3 sm:flex-row sm:justify-between">
-                {lesson.prev && (
-                    <Link href={`/learn/${lesson.prev.slug}`} className="rounded-lg border bg-card px-4 py-3 hover:bg-muted/50">
+            {/* Not shown until it is known which way "next" goes. */}
+            {!track.loading && <nav className="flex flex-col gap-3 sm:flex-row sm:justify-between">
+                {prev && (
+                    <Link href={prev.href} className="rounded-lg border bg-card px-4 py-3 hover:bg-muted/50">
                         <span className="block text-sm text-muted-foreground">&larr; {t('previous')}</span>
-                        <span className="font-medium">{lesson.prev.title}</span>
+                        <span className="font-medium">{prev.title}</span>
                     </Link>
                 )}
-                {lesson.next && (
-                    <Link href={`/learn/${lesson.next.slug}`} className="rounded-lg border bg-card px-4 py-3 hover:bg-muted/50 sm:ml-auto sm:text-right">
+                {next && (
+                    <Link href={next.href} className="rounded-lg border bg-card px-4 py-3 hover:bg-muted/50 sm:ml-auto sm:text-right">
                         <span className="block text-sm text-muted-foreground">{t('nextLesson')} &rarr;</span>
-                        <span className="font-medium">{lesson.next.title}</span>
+                        <span className="font-medium">{next.title}</span>
                     </Link>
                 )}
-            </nav>
+            </nav>}
         </article>
     );
 }

@@ -51,3 +51,37 @@ type LessonEnrollment struct {
 }
 
 func (LessonEnrollment) TableName() string { return "lesson_enrollment" }
+
+// LessonRequirement says a lesson builds on another one.
+type LessonRequirement struct {
+	LessonID   uint `gorm:"primaryKey;autoIncrement:false;column:lesson_id"`
+	RequiresID uint `gorm:"primaryKey;autoIncrement:false;column:requires_id;index"`
+}
+
+func (LessonRequirement) TableName() string { return "lesson_requirement" }
+
+// LessonTrack is a selection of lessons for one exam or one topic. Everything
+// in the course up to AfterLessonID counts as known; null starts from zero.
+type LessonTrack struct {
+	ID            uint   `gorm:"primaryKey;column:id"`
+	Slug          string `gorm:"column:slug;size:100;not null;uniqueIndex"`
+	Title         string `gorm:"column:title;size:150;not null"`
+	Summary       string `gorm:"column:summary;size:300;not null;default:''"`
+	Note          string `gorm:"column:note;type:text;not null"`
+	Kind          string `gorm:"column:kind;size:10;not null"` // exam or topic
+	AfterLessonID *uint  `gorm:"column:after_lesson_id"`
+	Position      int    `gorm:"column:position;not null;default:0"`
+	IsPublic      bool   `gorm:"column:is_public;not null;default:0"`
+	Version       int    `gorm:"column:version;not null;default:1"` // +1 per save
+}
+
+func (LessonTrack) TableName() string { return "lesson_track" }
+
+// LessonTrackItem puts a lesson in a track from Level (1 to 3) up.
+type LessonTrackItem struct {
+	TrackID  uint `gorm:"primaryKey;autoIncrement:false;column:track_id"`
+	LessonID uint `gorm:"primaryKey;autoIncrement:false;column:lesson_id;index"`
+	Level    int  `gorm:"column:level;not null"`
+}
+
+func (LessonTrackItem) TableName() string { return "lesson_track_item" }

@@ -13,8 +13,9 @@ import { Input } from '@/components/ui/Input';
 import { Label } from '@/components/ui/Label';
 import { Select } from '@/components/ui/Select';
 import { Textarea } from '@/components/ui/Textarea';
-import { adminLessonApi, slugify, type AdminLesson, type AdminLessonProblem, type LessonInput } from '@/lib/lessons';
+import { adminLessonApi, slugify, type AdminLesson, type AdminLessonProblem, type AdminLessonStage, type LessonInput } from '@/lib/lessons';
 import { searchPublicProblems, searchPublicUsers } from '@/lib/publicSearch';
+import { useLeaveGuard } from '@/hooks/useLeaveGuard';
 import { apiErrorMessage } from '@/lib/apiError';
 import { Link, useRouter } from '@/navigation';
 
@@ -37,7 +38,7 @@ const toInput = ({ problems, ...fields }: Draft): LessonInput => ({
 interface LessonFormProps {
     /** null for a new lesson. */
     lesson: AdminLesson | null;
-    stages: { id: number; title: string }[];
+    stages: AdminLessonStage[];
 }
 
 export function LessonForm({ lesson, stages }: LessonFormProps) {
@@ -52,7 +53,10 @@ export function LessonForm({ lesson, stages }: LessonFormProps) {
         content: lesson?.content ?? '',
         author_id: lesson?.author_id ?? null,
         problems: lesson?.problems ?? [],
+        requires: lesson?.requires ?? [],
     }));
+    const others: EntityOption[] = stages.flatMap(s => s.lessons).filter(l => l.id !== lesson?.id)
+        .map(l => ({ id: l.id, label: l.title }));
     const published = !!lesson?.published_at;
     const [slugFollows, setSlugFollows] = useState(() => !published && draft.slug === slugify(draft.title));
     const [saved, setSaved] = useState(() => JSON.stringify(toInput(draft)));
@@ -63,30 +67,7 @@ export function LessonForm({ lesson, stages }: LessonFormProps) {
     const focusId = useRef<string | null>(null);
     const dirty = JSON.stringify(toInput(draft)) !== saved;
 
-    useEffect(() => {
-        if (!dirty) return;
-        const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-        // beforeunload misses in-app navigation. window.confirm, not useConfirm: the
-        // answer is needed before the click goes on.
-        const guard = (e: MouseEvent) => {
-            if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-            const a = (e.target as Element).closest?.('a[href]') as HTMLAnchorElement | null;
-            if (!a || (a.target && a.target !== '_self') || a.hasAttribute('download')) return;
-            const here = window.location;
-            // Another origin unloads the page, which beforeunload already covers.
-            if (a.origin !== here.origin) return;
-            if (a.hash && a.pathname === here.pathname && a.search === here.search) return;
-            if (window.confirm(t('lessons.leaveConfirm'))) return;
-            e.preventDefault();
-            e.stopPropagation();
-        };
-        window.addEventListener('beforeunload', warn);
-        document.addEventListener('click', guard, true);
-        return () => {
-            window.removeEventListener('beforeunload', warn);
-            document.removeEventListener('click', guard, true);
-        };
-    }, [dirty, t]);
+    useLeaveGuard(dirty, t('lessons.leaveConfirm'));
 
     // A moved or removed exercise row takes the focus with it; put it back.
     useEffect(() => {
@@ -213,6 +194,19 @@ export function LessonForm({ lesson, stages }: LessonFormProps) {
                         />
                         {!lesson && <p className="text-xs text-muted-foreground">{t('lessons.authorHelpNew')}</p>}
                     </div>
+                </div>
+
+                <div className="bg-card rounded-md border p-4 sm:p-6 space-y-1">
+                    <EntityPicker
+                        id="lesson-requires"
+                        label={t('lessons.requiresLabel')}
+                        value={draft.requires}
+                        onChange={requires => set({ requires })}
+                        search={async term => others.filter(o => slugify(o.label).includes(slugify(term)))}
+                        queryKey={`lessons-but-${lesson?.id ?? 0}`}
+                        initialOptions={others}
+                    />
+                    <p className="text-xs text-muted-foreground">{t('lessons.requiresHelp')}</p>
                 </div>
 
                 <div role="group" aria-labelledby="lesson-content-label" className="space-y-2">

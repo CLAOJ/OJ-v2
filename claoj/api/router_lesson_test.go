@@ -70,6 +70,9 @@ func TestLessonRoutes_Permissions(t *testing.T) {
 		{http.MethodGet, "/api/admin/lesson/1"},
 		{http.MethodPost, "/api/admin/lessons"},
 		{http.MethodPatch, "/api/admin/lesson/1"},
+		{http.MethodGet, "/api/admin/lesson-tracks"},
+		{http.MethodPost, "/api/admin/lesson-tracks"},
+		{http.MethodPatch, "/api/admin/lesson-track/1"},
 	}
 	publishRoutes := []struct{ method, path string }{
 		{http.MethodPost, "/api/admin/lesson/1/publish"},
@@ -79,6 +82,7 @@ func TestLessonRoutes_Permissions(t *testing.T) {
 		{http.MethodPatch, "/api/admin/lesson-stage/1"},
 		{http.MethodDelete, "/api/admin/lesson-stage/1"},
 		{http.MethodPut, "/api/admin/lesson-order"},
+		{http.MethodDelete, "/api/admin/lesson-track/1"},
 	}
 
 	// Past the gates: list answers, the empty create body fails validation.

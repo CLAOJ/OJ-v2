@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/components/providers/AuthProvider';
 import api from '@/lib/api';
+import type { LessonTracks } from '@/lib/lessonTrack';
 
 // The JSON of claoj/api/v2/lesson.go.
 export interface LessonItem {
@@ -62,6 +63,7 @@ export interface LessonDetail {
 
 export const lessonApi = {
     path: () => api.get<LearnPath>('/lessons'),
+    tracks: () => api.get<LessonTracks>('/lesson-tracks'),
     enroll: () => api.post('/me/learn'),
     unenroll: () => api.delete('/me/learn'),
     detail: (slug: string) => api.get<LessonDetail>(`/lesson/${encodeURIComponent(slug)}`),
@@ -137,6 +139,8 @@ export interface LessonInput {
     /** null credits the caller on create and clears the author on update. */
     author_id: number | null;
     problems: { problem_id: number; is_required: boolean }[];
+    /** Ids of the lessons to learn first. */
+    requires: number[];
 }
 
 export interface AdminLesson extends Omit<LessonInput, 'problems'> {
@@ -164,6 +168,28 @@ export interface LessonStats {
     }[];
 }
 
+export interface LessonTrackInput {
+    slug: string;
+    title: string;
+    summary: string;
+    note: string;
+    kind: 'exam' | 'topic';
+    after_lesson_id: number | null;
+    position: number;
+    is_public: boolean;
+    items: { lesson_id: number; level: number }[];
+}
+
+export interface AdminLessonTrack extends LessonTrackInput {
+    id: number;
+    version: number;
+}
+
+export interface AdminLessonTracks {
+    tracks: AdminLessonTrack[];
+    requires: { lesson_id: number; requires_id: number }[];
+}
+
 export type LessonOrder = { id: number; lessons: number[] }[];
 
 export const adminLessonApi = {
@@ -179,6 +205,11 @@ export const adminLessonApi = {
     createStage: (data: { title: string; summary: string }) => api.post<{ id: number }>('/admin/lesson-stages', data),
     updateStage: (id: number, data: { title: string; summary: string }) => api.patch(`/admin/lesson-stage/${id}`, data),
     removeStage: (id: number) => api.delete(`/admin/lesson-stage/${id}`),
+    tracks: () => api.get<AdminLessonTracks>('/admin/lesson-tracks'),
+    createTrack: (data: LessonTrackInput) => api.post<{ id: number }>('/admin/lesson-tracks', data),
+    updateTrack: (id: number, data: LessonTrackInput & { version: number }) =>
+        api.patch<{ version: number }>(`/admin/lesson-track/${id}`, data),
+    removeTrack: (id: number) => api.delete(`/admin/lesson-track/${id}`),
     /** The whole order: every stage and every lesson exactly once. */
     reorder: (stages: LessonOrder) => api.put('/admin/lesson-order', { stages }),
 };

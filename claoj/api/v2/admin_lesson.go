@@ -82,7 +82,9 @@ type lessonRequest struct {
 	Content  string               `json:"content"`
 	AuthorID *uint                `json:"author_id"`
 	Problems []lessonProblemInput `json:"problems"`
-	Version  int                  `json:"version"`
+	// Lessons to learn first. Left out (or null) keeps the stored list.
+	Requires []uint `json:"requires"`
+	Version  int    `json:"version"`
 }
 
 func bindLesson(c *gin.Context) (lessonRequest, bool) {
@@ -107,6 +109,13 @@ func bindLesson(c *gin.Context) (lessonRequest, bool) {
 			msg = "a problem is listed twice"
 		}
 		seen[p.ProblemID] = true
+	}
+	bases := map[uint]bool{}
+	for _, id := range req.Requires {
+		if bases[id] {
+			msg = "a required lesson is listed twice"
+		}
+		bases[id] = true
 	}
 	if msg != "" {
 		c.JSON(http.StatusBadRequest, apiUserError(msg))
@@ -388,13 +397,19 @@ func AdminLessonDetail(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
 		return
 	}
+	requires := []uint{}
+	if err := db.DB.Model(&models.LessonRequirement{}).Where("lesson_id = ?", l.ID).
+		Order("requires_id").Pluck("requires_id", &requires).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return
+	}
 	var author any
 	if l.AuthorID != nil {
 		author = lessonAuthor(l.AuthorID, loadProfileUsernames([]uint{*l.AuthorID}))
 	}
 	c.JSON(http.StatusOK, gin.H{
 		"id": l.ID, "stage_id": l.StageID, "slug": l.Slug, "title": l.Title, "summary": l.Summary,
-		"content": l.Content, "author_id": l.AuthorID, "author": author, "problems": problems,
+		"content": l.Content, "author_id": l.AuthorID, "author": author, "problems": problems, "requires": requires,
 		"is_public": l.IsPublic, "published_at": l.PublishedAt, "version": l.Version,
 	})
 }
@@ -431,8 +446,8 @@ func AdminLessonCreate(c *gin.Context) {
 		if err := tx.Create(&lesson).Error; err != nil {
 			return lessonWriteError(err)
 		}
-		if len(req.Problems) == 0 {
-			return nil
+		if err := saveLessonRequires(tx, lesson.ID, req.Requires); err != nil || len(req.Problems) == 0 {
+			return err
 		}
 		rows := lessonProblemRows(lesson.ID, req.Problems)
 		return tx.Create(&rows).Error
@@ -495,8 +510,8 @@ func AdminLessonUpdate(c *gin.Context) {
 				return err
 			}
 		}
-		if !l.IsPublic {
-			return nil
+		if err := saveLessonRequires(tx, l.ID, req.Requires); err != nil || !l.IsPublic {
+			return err
 		}
 		l.Content = req.Content
 		return requirePublishable(tx, l, rows, visSQL, visArgs)
@@ -570,6 +585,9 @@ func AdminLessonDelete(c *gin.Context) {
 			return refuse(http.StatusConflict, "unpublish the lesson before deleting it")
 		}
 		if err := deleteLessonProblems(tx, l.ID); err != nil {
+			return err
+		}
+		if err := removeLessonFromTracks(tx, l.ID); err != nil {
 			return err
 		}
 		return tx.Delete(&l).Error

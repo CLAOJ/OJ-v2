@@ -5,6 +5,8 @@ import { adminLessonApi, type AdminLesson, type AdminLessonStage } from '@/lib/l
 import LessonListPage from '../../app/[locale]/admin/lessons/page';
 import LessonStatsPage from '../../app/[locale]/admin/lessons/stats/page';
 import CreateLessonPage from '../../app/[locale]/admin/lessons/create/page';
+import TrackListPage from '../../app/[locale]/admin/lessons/tracks/page';
+import EditTrackPage from '../../app/[locale]/admin/lessons/tracks/[id]/page';
 import EditLessonPage from '../../app/[locale]/admin/lessons/[id]/edit/page';
 
 jest.mock('next-intl', () => {
@@ -17,11 +19,12 @@ jest.mock('next-intl', () => {
     };
 });
 const mockReplace = jest.fn();
+let mockId = '7';
 jest.mock('@/navigation', () => ({
     Link: ({ href, children, ...props }: { href: string; children: React.ReactNode }) => <a href={href} {...props}>{children}</a>,
     useRouter: () => ({ push: jest.fn(), replace: mockReplace }),
 }));
-jest.mock('next/navigation', () => ({ useParams: () => ({ id: '7' }) }));
+jest.mock('next/navigation', () => ({ useParams: () => ({ id: mockId }) }));
 let mockPerms: string[] = [];
 jest.mock('@/components/providers/AuthProvider', () => ({
     useAuth: () => ({ user: { username: 'teacher', permissions: mockPerms }, loading: false }),
@@ -39,6 +42,7 @@ jest.mock('@/lib/lessons', () => ({
         list: jest.fn(), detail: jest.fn(), create: jest.fn(), update: jest.fn(), publish: jest.fn(),
         unpublish: jest.fn(), remove: jest.fn(), createStage: jest.fn(), updateStage: jest.fn(),
         removeStage: jest.fn(), reorder: jest.fn(), stats: jest.fn(),
+        tracks: jest.fn(), createTrack: jest.fn(), updateTrack: jest.fn(), removeTrack: jest.fn(),
     },
 }));
 
@@ -62,7 +66,7 @@ const lesson: AdminLesson = {
         { problem_id: 3, code: 'aplusb', name: 'A + B', is_required: true },
         { problem_id: 9, code: '', name: '', is_required: false },
     ],
-    is_public: false, published_at: null, version: 4,
+    requires: [], is_public: false, published_at: null, version: 4,
 };
 
 // Five minutes, as in QueryProvider.
@@ -80,6 +84,7 @@ beforeEach(() => {
     mockPerms = ['judge.edit_lesson', 'judge.publish_lesson'];
     api.list.mockResolvedValue({ data: { stages } });
     api.detail.mockResolvedValue({ data: lesson });
+    mockId = '7';
 });
 
 describe('lesson list', () => {
@@ -491,5 +496,63 @@ describe('LessonStatsPage', () => {
 
         await userEvent.click(await screen.findByRole('button', { name: /retry|try again/i }));
         expect(await screen.findByRole('progressbar', { name: 'Completed: Loops' })).toBeInTheDocument();
+    });
+});
+
+describe('tracks', () => {
+    const track = {
+        id: 7, slug: 'exam', title: 'Exam', summary: '', note: '', kind: 'exam', after_lesson_id: null,
+        position: 1, is_public: true, version: 3, items: [{ lesson_id: 8, level: 1 }],
+    };
+    const live = [{ ...stages[0], lessons: [row(7, 'Loops', true), row(8, 'Arrays', true)] }, stages[1]];
+    beforeEach(() => {
+        api.list.mockResolvedValue({ data: { stages: live } });
+        api.tracks.mockResolvedValue({ data: { tracks: [track], requires: [{ lesson_id: 8, requires_id: 7 }] } });
+    });
+
+    it('warns about a missing base until it is added, and saves every field with the version read', async () => {
+        api.updateTrack.mockResolvedValue({ data: { version: 4 } });
+        show(<EditTrackPage />);
+        await screen.findByText('Arrays ← Loops');
+
+        await userEvent.selectOptions(screen.getByRole('combobox', { name: /Loops/ }), '1');
+        expect(screen.queryByText('Arrays ← Loops')).toBeNull();
+        await userEvent.click(button('Save'));
+
+        const { id: _id, ...fields } = track;
+        expect(api.updateTrack).toHaveBeenCalledWith(7, { ...fields, items: [{ lesson_id: 8, level: 1 }, { lesson_id: 7, level: 1 }] });
+        await userEvent.click(button('Save'));
+        expect(api.updateTrack.mock.lastCall![1].version).toBe(4);
+    });
+
+    it('keeps a public track from an author without the publish permission', async () => {
+        mockPerms = ['judge.edit_lesson'];
+        show(<EditTrackPage />);
+        expect(await screen.findByText(/only someone with the publish permission/)).toBeInTheDocument();
+        show(<TrackListPage />);
+        await screen.findByText('Exam');
+        expect(screen.queryByRole('link', { name: 'Edit “Exam”' })).toBeNull();
+        expect(screen.queryByRole('button', { name: /Delete/ })).toBeNull();
+    });
+
+    it('creates a track hidden and moves on to its edit page', async () => {
+        mockId = 'new';
+        mockPerms = ['judge.edit_lesson'];
+        api.createTrack.mockResolvedValue({ data: { id: 12 } });
+        show(<EditTrackPage />);
+        await userEvent.type(await screen.findByLabelText('Track name'), 'Đồ thị');
+        expect(screen.getByRole('checkbox', { name: 'Public' })).toBeDisabled();
+        await userEvent.click(button('Save'));
+        expect(api.createTrack).toHaveBeenCalledWith(expect.objectContaining({ slug: 'do-thi', position: 2, is_public: false, items: [] }));
+        await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/admin/lessons/tracks/12'));
+    });
+
+    it('saves the lessons to learn first', async () => {
+        api.update.mockResolvedValue({ data: { version: 5 } });
+        api.detail.mockResolvedValue({ data: { ...lesson, requires: [8] } });
+        show(<EditLessonPage />);
+        await userEvent.click(await screen.findByRole('button', { name: 'Remove Arrays' }));
+        await userEvent.click(button('Save'));
+        expect(api.update.mock.lastCall![1].requires).toEqual([]);
     });
 });

@@ -10628,6 +10628,231 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /api/admin/lesson-tracks:
+    get:
+      tags:
+      - Lessons
+      summary: "List learning tracks, hidden ones included"
+      operationId: "adminLessonTrackList"
+      description: "v2.AdminLessonTrackList (api/v2/lesson_track.go). Needs either permission. `requires` holds every prerequisite pair of the course."
+      x-required-permission:
+      - judge.edit_lesson
+      - judge.publish_lesson
+      security:
+      - AccessTokenCookie: []
+      - BearerToken: []
+      parameters: []
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/json:
+              schema:
+                type: "object"
+                required: [tracks, requires]
+                properties:
+                  tracks:
+                    type: "array"
+                    items:
+                      allOf:
+                      - $ref: "#/components/schemas/AdminLessonTrackRequest"
+                      - type: "object"
+                        required: [id]
+                        properties:
+                          id: {type: "integer", format: "uint64"}
+                  requires:
+                    type: "array"
+                    items:
+                      type: "object"
+                      required: [lesson_id, requires_id]
+                      properties:
+                        lesson_id: {type: "integer", format: "uint64"}
+                        requires_id: {type: "integer", format: "uint64"}
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '403':
+          $ref: "#/components/responses/Forbidden"
+        '500':
+          description: "A query failed (generic message)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    post:
+      tags:
+      - Lessons
+      summary: "Create a learning track"
+      operationId: "adminLessonTrackCreate"
+      description: "v2.AdminLessonTrackCreate (api/v2/lesson_track.go). Needs either permission; `is_public: true` needs judge.publish_lesson. `version` is ignored."
+      x-required-permission:
+      - judge.edit_lesson
+      - judge.publish_lesson
+      security:
+      - AccessTokenCookie: []
+        CSRFToken: []
+      - BearerToken: []
+        CSRFToken: []
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminLessonTrackRequest"
+      responses:
+        '201':
+          description: "OK."
+          content:
+            application/json:
+              schema:
+                type: "object"
+                required: [id]
+                properties:
+                  id: {type: "integer", format: "uint64"}
+        '400':
+          description: "Invalid field, unknown lesson, a lesson listed twice, or a public track without lessons."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '403':
+          description: "Missing permission, or the track is or would become public and the caller lacks judge.publish_lesson."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        '409':
+          description: "The slug is taken."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        '500':
+          description: "A query failed (generic message)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/admin/lesson-track/{id}:
+    patch:
+      tags:
+      - Lessons
+      summary: "Replace a learning track"
+      operationId: "adminLessonTrackUpdate"
+      description: "v2.AdminLessonTrackUpdate (api/v2/lesson_track.go). The body is the whole track, with the version it was read at. Needs either permission; a track that is or becomes public needs judge.publish_lesson."
+      x-required-permission:
+      - judge.edit_lesson
+      - judge.publish_lesson
+      security:
+      - AccessTokenCookie: []
+        CSRFToken: []
+      - BearerToken: []
+        CSRFToken: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: "integer", format: "uint64"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminLessonTrackRequest"
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/json:
+              schema:
+                type: "object"
+                required: [version]
+                properties:
+                  version: {type: "integer"}
+        '400':
+          description: "Invalid field, unknown lesson, a lesson listed twice, or a public track without lessons."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '403':
+          description: "Missing permission, or the track is or would become public and the caller lacks judge.publish_lesson."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        '404':
+          description: "No such track."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        '409':
+          description: "The slug is taken, or someone else saved first."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        '500':
+          description: "A query failed (generic message)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      tags:
+      - Lessons
+      summary: "Delete a hidden learning track"
+      operationId: "adminLessonTrackDelete"
+      description: "v2.AdminLessonTrackDelete (api/v2/lesson_track.go)."
+      x-required-permission:
+      - judge.publish_lesson
+      security:
+      - AccessTokenCookie: []
+        CSRFToken: []
+      - BearerToken: []
+        CSRFToken: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: "integer", format: "uint64"}
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/json:
+              schema:
+                type: "object"
+                required: [message]
+                properties:
+                  message: {type: "string"}
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '403':
+          $ref: "#/components/responses/Forbidden"
+        '404':
+          description: "No such track."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        '409':
+          description: "The track is public."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        '500':
+          description: "A query failed (generic message)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /api/admin/lessons:
     get:
       tags:
@@ -18244,6 +18469,59 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/lesson-tracks:
+    get:
+      tags:
+      - Lessons
+      summary: "Published learning tracks and lesson prerequisites"
+      operationId: "lessonTracks"
+      description: "v2.LessonTracks (api/v2/lesson_track.go). Lessons are named by slug, in course order; join with GET /api/lessons for titles and progress. Draft lessons are left out and their prerequisites pass to the lessons that need them. `after`: every lesson up to this one counts as known, null starts from zero. `level` 1 to 3: the lesson belongs to the track from this level up."
+      security:
+      - {}
+      - AccessTokenCookie: []
+      - BearerToken: []
+      parameters: []
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/json:
+              schema:
+                type: "object"
+                required: [tracks, requires]
+                properties:
+                  tracks:
+                    type: "array"
+                    items:
+                      type: "object"
+                      required: [slug, title, summary, note, kind, after, items]
+                      properties:
+                        slug: {type: "string"}
+                        title: {type: "string"}
+                        summary: {type: "string"}
+                        note: {type: "string", description: "Markdown."}
+                        kind: {type: "string", enum: [exam, topic]}
+                        after: {type: "string", nullable: true}
+                        items:
+                          type: "array"
+                          items:
+                            type: "object"
+                            required: [slug, level]
+                            properties:
+                              slug: {type: "string"}
+                              level: {type: "integer", minimum: 1, maximum: 3}
+                  requires:
+                    type: "object"
+                    description: "Lesson slug to the slugs of the lessons it builds on; lessons with none are absent."
+                    additionalProperties:
+                      type: "array"
+                      items: {type: "string"}
+        '500':
+          description: "A query failed (generic message)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /api/lessons:
     get:
       tags:
@@ -27087,6 +27365,12 @@ components:
       - published_at
       - version
       properties:
+        requires:
+          type: "array"
+          description: "Ids of the lessons to learn first. In a save: left out keeps the stored list; a cycle is refused with 400."
+          items:
+            type: "integer"
+            format: "uint64"
         id:
           type: "integer"
           format: "uint64"
@@ -27155,6 +27439,12 @@ components:
       - slug
       - title
       properties:
+        requires:
+          type: "array"
+          description: "Ids of the lessons to learn first. In a save: left out keeps the stored list; a cycle is refused with 400."
+          items:
+            type: "integer"
+            format: "uint64"
         stage_id:
           type: "integer"
           format: "uint64"
@@ -27199,6 +27489,12 @@ components:
       - problems
       - version
       properties:
+        requires:
+          type: "array"
+          description: "Ids of the lessons to learn first. In a save: left out keeps the stored list; a cycle is refused with 400."
+          items:
+            type: "integer"
+            format: "uint64"
         stage_id:
           type: "integer"
           format: "uint64"
@@ -27233,6 +27529,27 @@ components:
                 type: "boolean"
         version:
           type: "integer"
+    AdminLessonTrackRequest:
+      type: "object"
+      required: [slug, title, kind, items]
+      properties:
+        slug: {type: "string", maxLength: 100, pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"}
+        title: {type: "string", maxLength: 150}
+        summary: {type: "string", maxLength: 300}
+        note: {type: "string", description: "Markdown."}
+        kind: {type: "string", enum: [exam, topic]}
+        after_lesson_id: {type: "integer", format: "uint64", nullable: true}
+        position: {type: "integer"}
+        is_public: {type: "boolean"}
+        version: {type: "integer"}
+        items:
+          type: "array"
+          items:
+            type: "object"
+            required: [lesson_id, level]
+            properties:
+              lesson_id: {type: "integer", format: "uint64"}
+              level: {type: "integer", minimum: 1, maximum: 3}
     AdminLessonStageRequest:
       type: "object"
       required:
