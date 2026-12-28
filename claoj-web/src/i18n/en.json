@@ -3290,6 +3290,7 @@
       "yearly": "Every year",
       "status": "Status",
       "running": "Running",
+      "skipped": "Skipped",
       "upcoming": "Upcoming",
       "past": "Past",
       "unsaved": "Not saved",

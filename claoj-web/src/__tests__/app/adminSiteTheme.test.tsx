@@ -214,3 +214,19 @@ it('paints the preview boxes in the mode the site is in', async () => {
     expect(boxes[0]).toHaveClass('light');
     expect(boxes[2]).not.toHaveClass('light');
 });
+
+it('calls a row that a hand-picked look steps over skipped', async () => {
+    siteThemeApi.get.mockResolvedValue({ data: { ...config(), mode: 'manual', theme: 'tet', active: 'tet' } });
+    show();
+    await open();
+    expect(screen.getByText('skipped')).toBeInTheDocument();
+    expect(screen.queryByText('running')).not.toBeInTheDocument();
+});
+
+it('leaves the labels alone while the radio is only being changed', async () => {
+    show();
+    await open();
+    fireEvent.click(screen.getByRole('radio', { name: 'modeManual' }));
+    expect(screen.getByText('running')).toBeInTheDocument();
+    expect(screen.queryByText('skipped')).not.toBeInTheDocument();
+});

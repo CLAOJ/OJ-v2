@@ -37,10 +37,12 @@ const blankRow = (today: string): Row =>
 /**
  * `past` when the API left no run for the row, `running` when the run holding
  * today starts on it or before, `upcoming` otherwise. An edited row has lost its
- * run, so `dirty` is what still tells it apart from a row that is over.
+ * run, so `dirty` is what still tells it apart from a row that is over. A look
+ * picked by hand runs instead of the schedule, so a row that would be running is
+ * the one it steps over: `skipped` (`handPicked` is the saved mode).
  */
-const statusOf = (row: Row, today: string) =>
-    row.dirty ? 'unsaved' : row.from === '' ? 'past' : row.from <= today ? 'running' : 'upcoming';
+const statusOf = (row: Row, today: string, handPicked: boolean) =>
+    row.dirty ? 'unsaved' : row.from === '' ? 'past' : row.from <= today ? (handPicked ? 'skipped' : 'running') : 'upcoming';
 
 // Admin editor for the holiday themes: which days each one is on. Days are
 // Vietnam dates, the same ones the API works out `today` and `active` from.
@@ -252,7 +254,7 @@ function SiteThemeEditor({ config }: { config: SiteThemeConfig }) {
                                         />
                                     </label>
                                 </TableCell>
-                                <TableCell className="whitespace-nowrap text-sm">{t(statusOf(r, config.today))}</TableCell>
+                                <TableCell className="whitespace-nowrap text-sm">{t(statusOf(r, config.today, config.mode === 'manual'))}</TableCell>
                                 <TableCell>
                                     <Button
                                         variant="ghost"
