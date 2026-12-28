@@ -116,10 +116,10 @@ description: "Tasks for contribution points"
 
 ## Phase 7: Polish and release
 
-- [ ] T039 [P] Measure on the local MariaDB with 20,000 generated users: one pass under 5 s, a vote under 50 ms more, and "Recalculate all" with every total wrong under 30 s. Record numbers and query plans in `specs/001-contribution-points/research.md`; if a limit is missed, fix it before going on
-- [ ] T040 [P] Update `docs/database.md` (what `contribution_points` holds and who writes it) and `docs/local-testing.md` (new seed data, `CONTRIBUTION_TEST_DSN`)
-- [ ] T041 Run `scripts/dev.sh test`; `ui:check` must not show more than the 13 known hits
-- [ ] T042 Go through `specs/001-contribution-points/quickstart.md` in a browser, at 390 px and on desktop, light and dark, Vietnamese and English
+- [X] T039 [P] Measure on the local MariaDB with 20,000 generated users: one pass under 5 s, a vote under 50 ms more, and "Recalculate all" with every total wrong under 30 s. Record numbers and query plans in `specs/001-contribution-points/research.md`; if a limit is missed, fix it before going on
+- [X] T040 [P] Update `docs/database.md` (what `contribution_points` holds and who writes it) and `docs/local-testing.md` (new seed data, `CONTRIBUTION_TEST_DSN`)
+- [X] T041 Run `scripts/dev.sh test`; `ui:check` must not show more than the 13 known hits
+- [X] T042 Go through `specs/001-contribution-points/quickstart.md` in a browser, at 390 px and on desktop, light and dark, Vietnamese and English
 - [ ] T043 Before opening a pull request, run the `code-reviewer` subagent on the branch and fix blocking findings
 - [ ] T044 Before the release, a maintainer runs `cmd/contribution-report` on a copy of production data and approves the changes. After the merge, update the API description in claoj-mcp
 

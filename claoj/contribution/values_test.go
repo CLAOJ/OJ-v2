@@ -3,6 +3,7 @@ package contribution
 import (
 	"testing"
 
+	"github.com/CLAOJ/claoj/models"
 	"github.com/stretchr/testify/require"
 )
 
@@ -45,4 +46,38 @@ func TestLoadValues_ReportsDatabaseErrors(t *testing.T) {
 	require.NoError(t, f.db.Exec("DROP TABLE judge_miscconfig").Error)
 	_, err := LoadValues(f.db)
 	require.Error(t, err)
+}
+
+// The key has no unique index, so saving must not leave a second row behind.
+func TestSaveValues_Again(t *testing.T) {
+	for name, open := range map[string]func(*testing.T) *fixture{"sqlite": onSQLite, "mariadb": onMariaDB} {
+		t.Run(name, func(t *testing.T) {
+			f := open(t)
+			want := DefaultValues()
+			for _, n := range []int{7, 8, 8} {
+				want[Ticket] = n
+				require.NoError(t, SaveValues(f.db, want))
+				got, err := LoadValues(f.db)
+				require.NoError(t, err)
+				require.Equal(t, want, got)
+			}
+			var rows int64
+			require.NoError(t, f.db.Model(&models.MiscConfig{}).Count(&rows).Error)
+			require.EqualValues(t, 1, rows)
+		})
+	}
+}
+
+func TestSaveValues_FirstSavesTogetherOnMariaDB(t *testing.T) {
+	f := onMariaDB(t)
+	errs := make(chan error)
+	for range 6 {
+		go func() { errs <- SaveValues(f.db, DefaultValues()) }()
+	}
+	for range 6 {
+		require.NoError(t, <-errs)
+	}
+	var rows int64
+	require.NoError(t, f.db.Model(&models.MiscConfig{}).Count(&rows).Error)
+	require.EqualValues(t, 1, rows)
 }

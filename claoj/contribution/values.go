@@ -11,6 +11,7 @@ import (
 	"maps"
 	"slices"
 
+	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -81,10 +82,19 @@ func SaveValues(database *gorm.DB, values Values) error {
 	if err != nil {
 		return err
 	}
-	return database.Clauses(clause.OnConflict{
-		Columns:   []clause.Column{{Name: "key"}},
-		DoUpdates: clause.AssignmentColumns([]string{"value"}),
-	}).Create(&models.MiscConfig{Key: ValuesKey, Value: string(raw)}).Error
+	return db.InTx(database, func(tx *gorm.DB) error {
+		// The key is not unique, so an upsert would add a row each time. The lock
+		// also covers a missing row: of two first saves, one is retried.
+		var ids []uint
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Model(&models.MiscConfig{}).
+			Where("`key` = ?", ValuesKey).Pluck("id", &ids).Error; err != nil {
+			return err
+		}
+		if len(ids) == 0 {
+			return tx.Create(&models.MiscConfig{Key: ValuesKey, Value: string(raw)}).Error
+		}
+		return tx.Model(&models.MiscConfig{}).Where("id IN ?", ids).UpdateColumn("value", string(raw)).Error
+	})
 }
 
 // LoadValues reads the values in use. The generic config editor can store
@@ -93,7 +103,7 @@ func SaveValues(database *gorm.DB, values Values) error {
 func LoadValues(tx *gorm.DB) (Values, error) {
 	values := DefaultValues()
 	var row models.MiscConfig
-	if err := tx.Where("`key` = ?", ValuesKey).Limit(1).Find(&row).Error; err != nil {
+	if err := tx.Where("`key` = ?", ValuesKey).Order("id").Limit(1).Find(&row).Error; err != nil {
 		return nil, err
 	}
 	if row.ID == 0 {

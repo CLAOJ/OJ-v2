@@ -12,6 +12,7 @@ scripts/dev.sh judge   # optional, 5 GB image: grades submissions
 | Command | |
 |---|---|
 | `scripts/dev.sh test` | Go and web tests, schema parity and row locking on MariaDB, i18n, types; `ui:check` only warns |
+| `CONTRIBUTION_TEST_DSN` | server for the row locking tests in `claoj/contribution`; `dev.sh test` sets it, plain `go test` skips them |
 | `scripts/dev.sh restart` | rebuild the API after a Go change (the web app reloads by itself) |
 | `scripts/dev.sh reset` | delete the local data and seed again |
 | `scripts/dev.sh logs` / `sql` | API log / MariaDB shell |

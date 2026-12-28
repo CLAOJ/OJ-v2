@@ -199,7 +199,7 @@ Per-user extended state; one row per `auth_user`, keyed by its own id everywhere
 | language_id | BIGINT UNSIGNED | N | FK -> `judge_language.id` | |
 | points | DOUBLE | N | IDX | default 0; displayed rating |
 | performance_points | DOUBLE | N | IDX | default 0 |
-| contribution_points | INT | N | IDX | default 0 |
+| contribution_points | INT | N | IDX | default 0; computed, see `claoj/contribution`. Written only by `contribution.Recalculate`: after each change, at API start and every 12 hours. Never edit it by hand |
 | problem_count | INT | N | IDX | default 0 |
 | ace_theme | VARCHAR(30) | N | | default `'auto'` |
 | site_theme | VARCHAR(10) | N | | default `'auto'` |
@@ -1034,12 +1034,13 @@ Django's "general issue" link rows (external issue tracker URL).
 
 #### `judge_miscconfig` — `models.MiscConfig` · `claoj/models/interface.go`
 
-Key/value site configuration store.
+Key/value site configuration store. `contribution_values` holds the contribution point values as
+JSON; change them under Admin > Contribution points, which also recalculates every total.
 
 | Column | Type | Null | Key/FK -> target | Notes |
 |---|---|---|---|---|
 | id | BIGINT UNSIGNED | N | PK | |
-| key | VARCHAR(30) | N | UQ | |
+| key | VARCHAR(30) | N | IDX | not unique (v1 `db_index`) |
 | value | LONGTEXT | N | | |
 
 #### `judge_navigationbar` — `models.NavigationBar` · `claoj/models/interface.go`

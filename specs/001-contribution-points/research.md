@@ -117,3 +117,28 @@ at once. A failure is logged and does not fail the save.
 **Why the loop stays**: contest ends and publish dates have no request to hook into, and it
 is the safety net for any place without a hook. With profiles computed live, the delay is only
 visible in rankings. The project owner chose a check every 12 hours on 2026-12-28.
+
+## R11. Measured speed
+
+Local MariaDB, 20,000 generated users with 200,000 comments, 20,000 tickets, 5,000 problems and
+1,000 contests that all have an author, curator and tester. Several runs.
+
+| What | Time | Limit |
+|---|---|---|
+| Regular check, all totals right | 0.33 to 0.51 s | 5 s |
+| Regular check, most totals wrong | 1.7 to 2.2 s | 5 s |
+| "Recalculate all", most totals wrong | 1.9 s | 30 s |
+| One user, after a vote | 7 to 11 ms | 50 ms |
+| One user with 5,000 comments | 13 to 19 ms | 50 ms |
+
+Query plans for one user:
+
+| Source | Plan |
+|---|---|
+| Comments, tickets | lookup by index on the user column |
+| Problem and contest roles | locally a scan of the join table (5,000 and 1,000 rows), then the item by primary key |
+| Suggestions | locally a scan of `judge_problem` (5,000 rows) |
+
+The local schema lacks two kinds of index that v1's Django foreign keys normally create: `profile_id`
+in the role tables and `judge_problem.suggester_id`. The limits hold without them. Production should
+have them, but this was not checked. For all users at once, comments are read in full from the index.

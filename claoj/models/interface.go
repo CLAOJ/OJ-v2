@@ -39,7 +39,7 @@ func (BlogVote) TableName() string { return "judge_blogvote" }
 // MiscConfig mirrors judge_miscconfig (key-value config store).
 type MiscConfig struct {
 	ID    uint   `gorm:"primaryKey;column:id"`
-	Key   string `gorm:"column:key;size:30;not null;uniqueIndex"`
+	Key   string `gorm:"column:key;size:30;not null;index"` // not unique in v1 either
 	Value string `gorm:"column:value;type:longtext;not null"`
 }
 
