@@ -1,16 +1,19 @@
 // Package contribution computes contribution points: what a user earns for
 // making and testing problems and contests, for editorials, suggestions, bug
-// reports, comments and posts. It holds the only formula, and Recalculate is the only writer of
-// judge_profile.contribution_points.
+// reports, comments and posts. It holds the only formula, and Recalculate is
+// the only writer of judge_profile.contribution_points.
 package contribution
 
 import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"maps"
+	"slices"
 
 	"github.com/CLAOJ/claoj/models"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // ValuesKey is the judge_miscconfig key holding the point values as JSON.
@@ -51,6 +54,37 @@ func parseValue(key string, raw json.RawMessage) (int, error) {
 		return 0, fmt.Errorf("%s must be a whole number from 0 to %d", key, maxValue)
 	}
 	return *n, nil
+}
+
+// ParseValues reads a full set of values: every key once, nothing else. The
+// error names the first key that is wrong.
+func ParseValues(raw map[string]json.RawMessage) (Values, error) {
+	values := DefaultValues()
+	for _, key := range slices.Sorted(maps.Keys(raw)) {
+		if _, ok := values[key]; !ok {
+			return nil, fmt.Errorf("%q is not a contribution value", key)
+		}
+	}
+	for _, key := range slices.Sorted(maps.Keys(values)) {
+		n, err := parseValue(key, raw[key])
+		if err != nil {
+			return nil, err
+		}
+		values[key] = n
+	}
+	return values, nil
+}
+
+// SaveValues stores the values. Call RecalculateAll afterwards.
+func SaveValues(database *gorm.DB, values Values) error {
+	raw, err := json.Marshal(values)
+	if err != nil {
+		return err
+	}
+	return database.Clauses(clause.OnConflict{
+		Columns:   []clause.Column{{Name: "key"}},
+		DoUpdates: clause.AssignmentColumns([]string{"value"}),
+	}).Create(&models.MiscConfig{Key: ValuesKey, Value: string(raw)}).Error
 }
 
 // LoadValues reads the values in use. The generic config editor can store

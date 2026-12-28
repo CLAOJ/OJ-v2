@@ -1080,6 +1080,25 @@ export const adminMiscConfigApi = {
 };
 
 // ============================================================
+// ADMIN CONTRIBUTION POINTS API
+// ============================================================
+
+/** Points per source, such as { problem_author: 20 }. */
+export type ContributionValues = Record<string, number>;
+
+export const adminContributionApi = {
+    get: () =>
+        api.get<{ values: ContributionValues; defaults: ContributionValues }>('/admin/contribution-values'),
+
+    /** Needs every value. `pending`: saved, but the totals follow later. */
+    save: (values: ContributionValues) =>
+        api.put<{ values: ContributionValues; updated: number; pending: boolean }>('/admin/contribution-values', { values }),
+
+    recalculate: () =>
+        api.post<{ updated: number }>('/admin/contribution-values/recalculate'),
+};
+
+// ============================================================
 // ADMIN FLAT PAGE + REDIRECT API (v1 contrib tables)
 // ============================================================
 

@@ -108,3 +108,61 @@ func TestProblemPeople(t *testing.T) {
 	require.NoError(t, err)
 	require.Empty(t, ids)
 }
+
+func TestRecalculateAll(t *testing.T) {
+	f := onSQLite(t)
+	right, wrong, leftover := f.user(), f.user(), f.user()
+	f.ticket(right, true)
+	f.setStored(right, 10)
+	f.ticket(wrong, true)
+	f.setStored(leftover, 5)
+	for _, want := range []int{2, 0} {
+		changed, err := RecalculateAll(f.db)
+		require.NoError(t, err)
+		require.Equal(t, want, changed)
+		require.Equal(t, []int{10, 10, 0}, []int{f.stored(right), f.stored(wrong), f.stored(leftover)})
+	}
+}
+
+// A vote that read the old values may store its total after the new ones are
+// saved. Recalculating everyone waits for its lock and corrects it.
+func TestSaveValues_ParallelVotesOnMariaDB(t *testing.T) {
+	f := onMariaDB(t)
+	const users, votes = 5, 8
+	var authors []uint
+	var comments []models.Comment
+	for range users {
+		id := f.user()
+		authors, comments = append(authors, id), append(comments, f.comment(id, 0, false))
+	}
+	for value := 2; value <= 4; value++ {
+		var wg sync.WaitGroup
+		errs := make(chan error, users*votes+2)
+		for i, c := range comments {
+			for range votes {
+				wg.Add(1)
+				go func() {
+					defer wg.Done()
+					err := f.db.Model(&models.Comment{}).Where("id = ?", c.ID).UpdateColumn("score", gorm.Expr("score + 1")).Error
+					if err == nil {
+						_, err = Recalculate(f.db, authors[i])
+					}
+					errs <- err
+				}()
+			}
+		}
+		values := DefaultValues()
+		values[CommentVote] = value
+		errs <- SaveValues(f.db, values)
+		_, err := RecalculateAll(f.db)
+		errs <- err
+		wg.Wait()
+		close(errs)
+		for err := range errs {
+			require.NoError(t, err)
+		}
+		for _, id := range authors {
+			require.Equal(t, (value-1)*votes*value, f.stored(id))
+		}
+	}
+}

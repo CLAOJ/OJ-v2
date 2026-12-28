@@ -115,3 +115,15 @@ func FixDrift(database *gorm.DB) (changed int, err error) {
 	}
 	return Recalculate(database, ids...)
 }
+
+// RecalculateAll corrects every stored total and returns how many changed. It
+// locks every profile, where FixDrift locks only those that look wrong: a vote
+// that read the values before SaveValues may still be storing its total, and
+// waiting for its lock is the only way to see that.
+func RecalculateAll(database *gorm.DB) (changed int, err error) {
+	var ids []uint
+	if err := database.Model(&models.Profile{}).Pluck("id", &ids).Error; err != nil {
+		return 0, err
+	}
+	return Recalculate(database, ids...)
+}

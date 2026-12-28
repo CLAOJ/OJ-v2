@@ -10002,6 +10002,133 @@ paths:
         CSRFToken: []
       - AccessTokenCookie: []
         CSRFToken: []
+  /api/admin/contribution-values:
+    get:
+      tags:
+      - Admin-Config
+      summary: Read the contribution point values
+      operationId: adminContributionValuesGet
+      description: How many points each kind of contribution is worth. A value that is missing or invalid in the `contribution_values`
+        row of `judge_miscconfig` is reported as its default.
+      x-required-permission:
+      - judge.view_miscconfig
+      - judge.change_miscconfig
+      security:
+      - AccessTokenCookie: []
+      - BearerToken: []
+      responses:
+        '200':
+          description: Values in use and the defaults.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  values:
+                    $ref: '#/components/schemas/ContributionValues'
+                  defaults:
+                    $ref: '#/components/schemas/ContributionValues'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    put:
+      tags:
+      - Admin-Config
+      summary: Save the contribution point values
+      operationId: adminContributionValuesUpdate
+      description: Stores all eleven values, then recalculates every user's contribution_points. Nothing is stored when a value
+        is missing, unknown or invalid.
+      x-required-permission:
+      - judge.change_miscconfig
+      security:
+      - AccessTokenCookie: []
+      - BearerToken: []
+      - CSRFToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - values
+              properties:
+                values:
+                  $ref: '#/components/schemas/ContributionValues'
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  values:
+                    $ref: '#/components/schemas/ContributionValues'
+                  updated:
+                    type: integer
+                    description: Users whose total changed.
+                  pending:
+                    type: boolean
+                    description: True when the values are saved but recalculating failed; the 12-hour check finishes it.
+        '400':
+          description: A value is missing, unknown or invalid; the message names it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/admin/contribution-values/recalculate:
+    post:
+      tags:
+      - Admin-Config
+      summary: Recalculate every contribution total
+      operationId: adminContributionRecalculate
+      description: Recalculates every user's contribution_points with the saved values. After a failure, the users already done
+        stay correct and the 12-hour check does the rest.
+      x-required-permission:
+      - judge.change_miscconfig
+      security:
+      - AccessTokenCookie: []
+      - BearerToken: []
+      - CSRFToken: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  updated:
+                    type: integer
+                    description: Users whose total changed; 0 when all were right.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/admin/rating-decay:
     get:
       tags:
@@ -32764,6 +32891,66 @@ components:
           $ref: '#/components/schemas/ContributionPart'
         blogs:
           $ref: '#/components/schemas/ContributionPart'
+    ContributionValues:
+      type: object
+      additionalProperties: false
+      required:
+      - problem_author
+      - problem_curator
+      - problem_tester
+      - contest_author
+      - contest_curator
+      - contest_tester
+      - editorial_author
+      - suggestion
+      - ticket
+      - comment_vote
+      - blog_vote
+      properties:
+        problem_author:
+          type: integer
+          minimum: 0
+          maximum: 1000
+        problem_curator:
+          type: integer
+          minimum: 0
+          maximum: 1000
+        problem_tester:
+          type: integer
+          minimum: 0
+          maximum: 1000
+        contest_author:
+          type: integer
+          minimum: 0
+          maximum: 1000
+        contest_curator:
+          type: integer
+          minimum: 0
+          maximum: 1000
+        contest_tester:
+          type: integer
+          minimum: 0
+          maximum: 1000
+        editorial_author:
+          type: integer
+          minimum: 0
+          maximum: 1000
+        suggestion:
+          type: integer
+          minimum: 0
+          maximum: 1000
+        ticket:
+          type: integer
+          minimum: 0
+          maximum: 1000
+        comment_vote:
+          type: integer
+          minimum: 0
+          maximum: 1000
+        blog_vote:
+          type: integer
+          minimum: 0
+          maximum: 1000
     ContributionPart:
       type: object
       properties:

@@ -101,16 +101,16 @@ description: "Tasks for contribution points"
 
 ### Tests
 
-- [ ] T032 [P] [US4] Write `claoj/api/v2/admin_contribution_test.go` from contracts/api.md: reading and saving, 401 and 403, each kind of invalid value (nothing is saved, the message names the key), `updated`, `pending: true` when recalculating fails, an audit log entry. For the recalculate route: a wrong total is corrected, `updated` is right, a second call gives 0, values do not change, 401 and 403, an audit log entry
-- [ ] T033 [P] [US4] In `claoj/contribution/recalculate_test.go`, add the MariaDB test for saving values during parallel votes: afterwards no total is on the old values
-- [ ] T034 [P] [US4] Write `claoj-web/src/__tests__/app/adminContributionValues.test.tsx`: cancelling the confirmation sends nothing, a failed save keeps the typed values and shows the message, a failed load shows an error state. "Recalculate all" asks first, is disabled while running, shows the number of changed totals or the error, and keeps unsaved values
+- [X] T032 [P] [US4] Write `claoj/api/router_contribution_test.go` (through the whole router) from contracts/api.md: reading and saving, 401 and 403, each kind of invalid value (nothing is saved, the message names the key), `updated`, `pending: true` when recalculating fails, an audit log entry. For the recalculate route: a wrong total is corrected, `updated` is right, a second call gives 0, values do not change, 401 and 403, an audit log entry
+- [X] T033 [P] [US4] In `claoj/contribution/recalculate_test.go`, add the MariaDB test for saving values during parallel votes: afterwards no total is on the old values
+- [X] T034 [P] [US4] Write `claoj-web/src/__tests__/app/adminContributionValues.test.tsx`: cancelling the confirmation sends nothing, a failed save keeps the typed values and shows the message, a failed load shows an error state. "Recalculate all" asks first, is disabled while running, shows the number of changed totals or the error, and keeps unsaved values
 
 ### Implementation
 
-- [ ] T035 [US4] Add `SaveValues` to `claoj/contribution/values.go` and `RecalculateAll` to `recalculate.go`: commit the row first, then recalculate **all** users with locks (needs T033)
-- [ ] T036 [US4] Create `claoj/api/v2/admin_contribution.go` and mount the three routes in `claoj/api/router.go`: GET with `judge.view_miscconfig` or `judge.change_miscconfig`, PUT and POST `/recalculate` (which calls `RecalculateAll`) with `judge.change_miscconfig`. Add them to `docs/openapi/openapi.yaml` (needs T032, T035)
-- [ ] T037 [US4] Add the calls to `claoj-web/src/lib/adminApi.ts` and the texts to `claoj-web/src/i18n/en.json` and `claoj-web/src/i18n/vi.json`
-- [ ] T038 [US4] Create `claoj-web/src/app/[locale]/admin/contribution-values/page.tsx` (eleven number fields grouped by source, defaults shown, confirmation before saving, a "Recalculate all" button) and its entry under System in `AdminShell.tsx` with `perm: 'judge.change_miscconfig'` (needs T034, T036, T037)
+- [X] T035 [US4] Add `SaveValues` to `claoj/contribution/values.go` and `RecalculateAll` to `recalculate.go`: commit the row first, then recalculate **all** users with locks (needs T033)
+- [X] T036 [US4] Create `claoj/api/v2/admin_contribution.go` and mount the three routes in `claoj/api/router.go`: GET with `judge.view_miscconfig` or `judge.change_miscconfig`, PUT and POST `/recalculate` (which calls `RecalculateAll`) with `judge.change_miscconfig`. Add them to `docs/openapi/openapi.yaml` (needs T032, T035)
+- [X] T037 [US4] Add the calls to `claoj-web/src/lib/adminApi.ts` and the texts to `claoj-web/src/i18n/en.json` and `claoj-web/src/i18n/vi.json`
+- [X] T038 [US4] Create `claoj-web/src/app/[locale]/admin/contribution-values/page.tsx` (eleven number fields grouped by source, defaults shown, confirmation before saving, a "Recalculate all" button) and its entry under System in `AdminShell.tsx` with `perm: 'judge.change_miscconfig'` (needs T034, T036, T037)
 
 **Checkpoint**: quickstart part 4 passes.
 
