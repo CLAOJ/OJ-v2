@@ -49,6 +49,7 @@ Theme      Từ ngày      Đến ngày     Hằng năm
 - Lịch một lần đã qua được giữ lại với nhãn "Đã qua" cho đến khi admin xóa. Lịch hằng năm không có nhãn này, hết đợt thì về "Sắp tới".
 - Tích "Hằng năm" cho Tết thì trang nhắc rằng Tết đổi ngày dương mỗi năm. Vẫn cho lưu.
 - Nút Lưu ghi cả chế độ và danh sách lịch trong một lần.
+- **Xem trước (thêm ngày 28/12/2026):** mỗi theme có một thẻ gồm thanh điều hướng thu nhỏ với logo đã trang trí, một nút bấm, một chữ điểm nhấn và các hình sẽ rơi. Thẻ theo dark/light của người đang xem. Theme đang chạy có nhãn "Đang hiện". Màu của thẻ không bị theme đang chạy trên site làm lẫn.
 
 ## Quy tắc
 
@@ -78,7 +79,7 @@ Vẫn dùng dòng `site_theme`. Giá trị mới là JSON:
 | `GET /api/admin/site-theme` | Xem hoặc sửa Misc Configs | Trả về cấu hình và theme đang chạy |
 | `PUT /api/admin/site-theme` | Sửa Misc Configs | Kiểm tra rồi lưu |
 
-Phần web hiển thị theme (màu, logo, hiệu ứng rơi, bộ nhớ đệm 1 phút) không phải sửa.
+Phần web hiển thị theme (màu, logo, hiệu ứng rơi, bộ nhớ đệm 1 phút) giữ nguyên với người xem. CSS chỉ thêm bộ chọn cho thẻ xem trước.
 
 ## Các chỗ cần sửa
 
