@@ -120,7 +120,7 @@ description: "Tasks for contribution points"
 - [X] T040 [P] Update `docs/database.md` (what `contribution_points` holds and who writes it) and `docs/local-testing.md` (new seed data, `CONTRIBUTION_TEST_DSN`)
 - [X] T041 Run `scripts/dev.sh test`; `ui:check` must not show more than the 13 known hits
 - [X] T042 Go through `specs/001-contribution-points/quickstart.md` in a browser, at 390 px and on desktop, light and dark, Vietnamese and English
-- [ ] T043 Before opening a pull request, run the `code-reviewer` subagent on the branch and fix blocking findings
+- [X] T043 Before opening a pull request, run the `code-reviewer` subagent on the branch and fix blocking findings
 - [ ] T044 Before the release, a maintainer runs `cmd/contribution-report` on a copy of production data and approves the changes. After the merge, update the API description in claoj-mcp
 
 ## Dependencies
