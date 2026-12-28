@@ -60,6 +60,9 @@ func (s *ProblemServiceTestSuite) SetupTest() {
 		&models.CommentVote{},
 		&models.CommentRevision{},
 		&models.CommentLock{},
+		&models.BlogPost{},
+		&models.Ticket{},
+		&models.MiscConfig{},
 	)
 	s.Require().NoError(err)
 	// v1's point-vote table has no model, so AutoMigrate skips it.
@@ -1032,4 +1035,39 @@ func TestProblemInUseError_Message(t *testing.T) {
 	for _, tc := range cases {
 		assert.Equal(t, tc.want, tc.err.Error())
 	}
+}
+
+// An accepted suggestion pays its suggester when the problem is saved.
+func (s *ProblemServiceTestSuite) TestSaveProblem_UpdatesContributionPoints() {
+	s.Require().NoError(s.database.Create(&models.AuthUser{Username: "noprofile"}).Error)
+	first, second := s.createTestProfile("first"), s.createTestProfile("second")
+	group := s.createTestGroup("Group")
+	yes, no := true, false
+	points := func(want1, want2 int) {
+		s.T().Helper()
+		var p1, p2 models.Profile
+		s.Require().NoError(s.database.First(&p1, first.ID).Error)
+		s.Require().NoError(s.database.First(&p2, second.ID).Error)
+		s.Equal([]int{want1, want2}, []int{p1.ContributionPoints, p2.ContributionPoints})
+	}
+	update := func(req UpdateProblemRequest) {
+		s.T().Helper()
+		req.ProblemCode = "SUGGESTED"
+		_, err := s.service.UpdateProblem(req)
+		s.Require().NoError(err)
+	}
+
+	_, err := s.service.CreateProblem(CreateProblemRequest{Code: "SUGGESTED", Name: "x", GroupID: group.ID, Points: 1, SuggesterID: &first.ID})
+	s.Require().NoError(err)
+	points(0, 0)
+	update(UpdateProblemRequest{IsPublic: &yes})
+	points(20, 0)
+	update(UpdateProblemRequest{SuggesterID: &second.ID})
+	points(0, 20)
+	update(UpdateProblemRequest{IsPublic: &no})
+	points(0, 0)
+
+	_, err = s.service.CreateProblem(CreateProblemRequest{Code: "PUBLIC", Name: "x", GroupID: group.ID, Points: 1, IsPublic: true, SuggesterID: &first.ID})
+	s.Require().NoError(err)
+	points(20, 0)
 }

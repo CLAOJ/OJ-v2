@@ -14,6 +14,7 @@ import (
 	"github.com/CLAOJ/claoj/achievement"
 	"github.com/CLAOJ/claoj/auth"
 	"github.com/CLAOJ/claoj/contest_format"
+	"github.com/CLAOJ/claoj/contribution"
 	"github.com/CLAOJ/claoj/jobs"
 	"github.com/CLAOJ/claoj/lesson"
 	"github.com/CLAOJ/claoj/models"
@@ -623,6 +624,9 @@ func (s *seeder) scores() error {
 		}
 	}
 	if err := streak.Sweep(s.db, s.now); err != nil {
+		return err
+	}
+	if _, err := contribution.FixDrift(s.db); err != nil {
 		return err
 	}
 	return achievement.Backfill(s.db)

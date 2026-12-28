@@ -56,8 +56,9 @@ func setupAdminTickets(t *testing.T) ticketFixture {
 	require.NoError(t, db.DB.Omit(clause.Associations).Create(&f.creator).Error)
 	require.NotEqual(t, f.creator.ID, f.creator.UserID)
 
-	// Tables the ticket handlers read (live-contest lookup).
-	require.NoError(t, db.DB.AutoMigrate(&models.Submission{}, &models.ContestParticipation{}))
+	// Tables the ticket handlers read: live-contest lookup, contribution points.
+	require.NoError(t, db.DB.AutoMigrate(&models.Submission{}, &models.ContestParticipation{},
+		&models.MiscConfig{}, &models.Comment{}, &models.BlogPost{}))
 	seedSolve(t, f.plainProfile.ID)
 	seedSolve(t, f.creator.ID)
 	return f
@@ -467,9 +468,9 @@ func TestTicketSetContributive_V1Points(t *testing.T) {
 	require.Equal(t, http.StatusBadRequest, set(f.creator.UserID, true), "no self-vote")
 	require.Equal(t, 0, points())
 	require.Equal(t, http.StatusOK, set(f.root.ID, true))
-	require.Equal(t, ticketContributionPoints, points())
+	require.Equal(t, 10, points())
 	require.Equal(t, http.StatusOK, set(f.root.ID, true), "repeat is a no-op")
-	require.Equal(t, ticketContributionPoints, points())
+	require.Equal(t, 10, points())
 	require.Equal(t, http.StatusOK, set(f.root.ID, false))
 	require.Equal(t, 0, points())
 }

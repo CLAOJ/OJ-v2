@@ -1,0 +1,86 @@
+// Package contribution computes contribution points: what a user earns for
+// comments, posts, bug reports and accepted problem suggestions. It holds the
+// only formula, and Recalculate is the only writer of
+// judge_profile.contribution_points.
+package contribution
+
+import (
+	"encoding/json"
+	"fmt"
+	"log"
+
+	"github.com/CLAOJ/claoj/models"
+	"gorm.io/gorm"
+)
+
+// ValuesKey is the judge_miscconfig key holding the point values as JSON.
+const ValuesKey = "contribution_values"
+
+// Keys of the point values.
+const (
+	ProblemAuthor   = "problem_author"
+	ProblemCurator  = "problem_curator"
+	ProblemTester   = "problem_tester"
+	ContestAuthor   = "contest_author"
+	ContestCurator  = "contest_curator"
+	ContestTester   = "contest_tester"
+	EditorialAuthor = "editorial_author"
+	Suggestion      = "suggestion"
+	Ticket          = "ticket"
+	CommentVote     = "comment_vote"
+	BlogVote        = "blog_vote"
+)
+
+const maxValue = 1000
+
+// Values says how many points each source is worth. It always has every key.
+type Values map[string]int
+
+func DefaultValues() Values {
+	return Values{
+		ProblemAuthor: 20, ProblemCurator: 10, ProblemTester: 5,
+		ContestAuthor: 30, ContestCurator: 15, ContestTester: 10,
+		EditorialAuthor: 10, Suggestion: 20, Ticket: 10,
+		CommentVote: 1, BlogVote: 1,
+	}
+}
+
+func parseValue(key string, raw json.RawMessage) (int, error) {
+	var n *int
+	if err := json.Unmarshal(raw, &n); err != nil || n == nil || *n < 0 || *n > maxValue {
+		return 0, fmt.Errorf("%s must be a whole number from 0 to %d", key, maxValue)
+	}
+	return *n, nil
+}
+
+// LoadValues reads the values in use. The generic config editor can store
+// anything in the row, so each entry that is missing or invalid is replaced by
+// its default. Only a database error is returned.
+func LoadValues(tx *gorm.DB) (Values, error) {
+	values := DefaultValues()
+	var row models.MiscConfig
+	if err := tx.Where("`key` = ?", ValuesKey).Limit(1).Find(&row).Error; err != nil {
+		return nil, err
+	}
+	if row.ID == 0 {
+		return values, nil
+	}
+	var stored map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(row.Value), &stored); err != nil {
+		log.Printf("contribution: %s is not a JSON object, using the defaults: %v", ValuesKey, err)
+		return values, nil
+	}
+	for key := range values {
+		raw, ok := stored[key]
+		if !ok {
+			continue
+		}
+		n, err := parseValue(key, raw)
+		if err != nil {
+			log.Printf("contribution: %s: %v, using the default", ValuesKey, err)
+			continue
+		}
+		values[key] = n
+	}
+	return values, nil
+}

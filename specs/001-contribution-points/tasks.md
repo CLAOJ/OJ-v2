@@ -14,16 +14,16 @@ description: "Tasks for contribution points"
 
 ## Phase 1: Setup
 
-- [ ] T001 Run `scripts/dev.sh reset` and `scripts/dev.sh test`, and note the results as the baseline (known: 13 `ui:check` hits)
-- [ ] T002 Let `scripts/dev.sh test` run the MariaDB tests of `claoj/contribution`: add a step that sets `CONTRIBUTION_TEST_DSN` to the root login of the dev database server and runs `go test -count=1 ./contribution/`. The tests skip when it is unset, as in `claoj/oidcprovider/mariadb_test.go`
+- [X] T001 Run `scripts/dev.sh reset` and `scripts/dev.sh test`, and note the results as the baseline (known: 13 `ui:check` hits)
+- [X] T002 Let `scripts/dev.sh test` run the MariaDB tests of `claoj/contribution`: add a step that sets `CONTRIBUTION_TEST_DSN` to the root login of the dev database server and runs `go test -count=1 ./contribution/`. The tests skip when it is unset, as in `claoj/oidcprovider/mariadb_test.go`
 
 ## Phase 2: Foundational
 
 **Every story needs this phase.**
 
-- [ ] T003 [P] Write tests in `claoj/contribution/values_test.go`: defaults with no row; a missing, non-integer, negative or over-1000 entry falls back to its own default while valid ones are kept; damaged JSON gives all defaults; unknown keys are ignored
-- [ ] T004 [P] Write shared fixtures in `claoj/contribution/fixture_test.go`: an SQLite database and a MariaDB one (own database, dropped afterwards), with helpers that add users, comments, posts, tickets, problems, contests and editorials
-- [ ] T005 Implement `claoj/contribution/values.go`: the eleven keys and defaults from data-model.md, `LoadValues(tx)` and `Validate` ("whole numbers from 0 to 1000"), stored as JSON in the `judge_miscconfig` row `contribution_values`. Log each value that falls back (needs T003)
+- [X] T003 [P] Write tests in `claoj/contribution/values_test.go`: defaults with no row; a missing, non-integer, negative or over-1000 entry falls back to its own default while valid ones are kept; damaged JSON gives all defaults; unknown keys are ignored
+- [X] T004 [P] Write shared fixtures in `claoj/contribution/fixture_test.go`: an SQLite database and a MariaDB one (own database, dropped afterwards), with helpers that add users, comments, posts, tickets, problems, contests and editorials
+- [X] T005 Implement `claoj/contribution/values.go`: the eleven keys and defaults from data-model.md, `LoadValues(tx)` and `Validate` ("whole numbers from 0 to 1000"), stored as JSON in the `judge_miscconfig` row `contribution_values`. Log each value that falls back (needs T003)
 
 ## Phase 3: User Story 1 - Totals that are correct (P1) 🎯 MVP
 
@@ -33,23 +33,23 @@ description: "Tasks for contribution points"
 
 ### Tests
 
-- [ ] T006 [P] [US1] Write `claoj/contribution/compute_test.go`: comments (hidden ones excluded), posts (hidden, unpublished and organization ones excluded, full score for each co-author), tickets × 10, accepted suggestions × 20, negative totals, value 0, users without contributions
-- [ ] T007 [P] [US1] Write `claoj/contribution/recalculate_test.go`: a wrong stored total is corrected, a second run writes nothing, `FixDrift` touches only users that differ. On MariaDB: 20 parallel votes for one author, each followed by `Recalculate`, all count, with no deadlock
-- [ ] T008 [P] [US1] In `claoj/api/v2/ticket_status_test.go`, add the failing test for bug 1: mark a ticket contributive (total 10), upvote the creator's comment (total 11), remove the mark (total 1)
-- [ ] T009 [P] [US1] In `claoj/api/v2/blog_public_test.go`, add the failing test for bug 2: after one upvote, every author's stored total is already 1 higher
-- [ ] T010 [P] [US1] In `claoj/contribution/blog_vote_test.go`, add the failing MariaDB test for bug 4: parallel votes on one post leave `score` equal to the sum of the votes. Put the score update where both this test and the handler can call it
-- [ ] T011 [P] [US1] In `claoj/service/problem/problem_service_test.go`, add the failing test for bug 3: `UpdateProblem` making a suggestion public adds 20 to the suggester's stored total at once, hiding it takes them away, and changing the suggester moves them. Also write `claoj/jobs/contribution_test.go`: the first pass corrects old totals; a post whose publish date has passed is counted after a pass; the loop stops with its context
+- [X] T006 [P] [US1] Write `claoj/contribution/compute_test.go`: comments (hidden ones excluded), posts (hidden, unpublished and organization ones excluded, full score for each co-author), tickets × 10, accepted suggestions × 20, negative totals, value 0, users without contributions
+- [X] T007 [P] [US1] Write `claoj/contribution/recalculate_test.go`: a wrong stored total is corrected, a second run writes nothing, `FixDrift` touches only users that differ. On MariaDB: 20 parallel votes for one author, each followed by `Recalculate`, all count, with no deadlock
+- [X] T008 [P] [US1] In `claoj/api/v2/ticket_status_test.go`, add the failing test for bug 1: mark a ticket contributive (total 10), upvote the creator's comment (total 11), remove the mark (total 1)
+- [X] T009 [P] [US1] In `claoj/api/v2/blog_public_test.go`, add the failing test for bug 2: after one upvote, every author's stored total is already 1 higher
+- [X] T010 [P] [US1] In `claoj/contribution/blog_vote_test.go`, add the failing MariaDB test for bug 4: parallel votes on one post leave `score` equal to the sum of the votes. Put the score update where both this test and the handler can call it
+- [X] T011 [P] [US1] In `claoj/service/problem/problem_service_test.go`, add the failing test for bug 3: `UpdateProblem` making a suggestion public adds 20 to the suggester's stored total at once, hiding it takes them away, and changing the suggester moves them. Also write `claoj/jobs/contribution_test.go`: the first pass corrects old totals; a post whose publish date has passed is counted after a pass; the loop stops with its context
 
 ### Implementation
 
-- [ ] T012 [US1] Implement `claoj/contribution/compute.go`: `Compute(tx, ids, now)` returns, per user, `count` and `points` for each of the seven sources, and the total. A nil `ids` means everyone. This story fills comments, blogs, tickets and suggestions. Use set-based queries, never one per user (needs T005, T006)
-- [ ] T013 [US1] Implement `claoj/contribution/recalculate.go` as in research.md R1 and R2: `Recalculate(db, ids)` locks the profile rows in id order **before** any plain read, then computes and writes only differences, 500 users per transaction; `FixDrift(db)` compares without locks, then recalculates those that differ (needs T007, T012)
-- [ ] T014 [US1] In `claoj/api/v2/comment.go`, call `Recalculate` after the vote is stored and log a failure instead of ignoring it (needs T013)
-- [ ] T015 [US1] In `claoj/api/v2/blog.go`, change the score with `score = score + ?`, and call `Recalculate` for all authors after the commit (needs T009, T010, T013)
-- [ ] T016 [US1] In `claoj/api/v2/ticket.go`, remove `ticketContributionPoints` and the delta update from `applyTicketState`, call `Recalculate` after the commit, and update the constant's uses in `admin_ticket_test.go` and `ticket_status_test.go` (needs T008, T013)
-- [ ] T017 [US1] Implement `RunContributionLoop` in `claoj/jobs/contribution.go` (a pass at start, then every 12 hours, inside `Safely`, logging how many totals changed and how long it took) and start it in `claoj/main.go` (needs T011, T013)
-- [ ] T018 [US1] In `CreateProblem` and `UpdateProblem` (`claoj/service/problem/problem_service.go`), call `Recalculate` after the commit for everyone on the problem before and after the save, as in research.md R10; log a failure, do not fail the save (needs T011, T013)
-- [ ] T019 [US1] Delete `claoj/contribution/service.go` once nothing uses it, and make `claoj/cmd/dev-seed/seed.go` get its totals from `contribution.FixDrift` (needs T014–T018)
+- [X] T012 [US1] Implement `claoj/contribution/compute.go`: `Compute(tx, ids, now)` returns, per user, `count` and `points` for each of the seven sources, and the total. A nil `ids` means everyone. This story fills comments, blogs, tickets and suggestions. Use set-based queries, never one per user (needs T005, T006)
+- [X] T013 [US1] Implement `claoj/contribution/recalculate.go` as in research.md R1 and R2: `Recalculate(db, ids)` locks the profile rows in id order **before** any plain read, then computes and writes only differences, 500 users per transaction; `FixDrift(db)` compares without locks, then recalculates those that differ (needs T007, T012)
+- [X] T014 [US1] In `claoj/api/v2/comment.go`, call `Recalculate` after the vote is stored and log a failure instead of ignoring it (needs T013)
+- [X] T015 [US1] In `claoj/api/v2/blog.go`, change the score with `score = score + ?`, and call `Recalculate` for all authors after the commit (needs T009, T010, T013)
+- [X] T016 [US1] In `claoj/api/v2/ticket.go`, remove `ticketContributionPoints` and the delta update from `applyTicketState`, call `Recalculate` after the commit, and update the constant's uses in `admin_ticket_test.go` and `ticket_status_test.go` (needs T008, T013)
+- [X] T017 [US1] Implement `RunContributionLoop` in `claoj/jobs/contribution.go` (a pass at start, then every 12 hours, inside `Safely`, logging how many totals changed and how long it took) and start it in `claoj/main.go` (needs T011, T013)
+- [X] T018 [US1] In `CreateProblem` and `UpdateProblem` (`claoj/service/problem/problem_service.go`), call `Recalculate` after the commit for everyone on the problem before and after the save, as in research.md R10; log a failure, do not fail the save (needs T011, T013)
+- [X] T019 [US1] Delete `claoj/contribution/service.go` once nothing uses it, and make `claoj/cmd/dev-seed/seed.go` get its totals from `contribution.FixDrift` (needs T014–T018)
 
 **Checkpoint**: all four bugs are fixed. Quickstart part 1 passes. This can be released alone.
 

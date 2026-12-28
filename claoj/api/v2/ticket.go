@@ -10,6 +10,7 @@ import (
 
 	"github.com/CLAOJ/claoj/achievement"
 	"github.com/CLAOJ/claoj/auth"
+	"github.com/CLAOJ/claoj/contribution"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/CLAOJ/claoj/notify"
@@ -627,31 +628,19 @@ func AdminTicketAssign(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "ticket assigned successfully"})
 }
 
-// applyTicketState writes a ticket's open/contributive state in one
-// transaction, moving the creator's contribution points when is_contributive
-// flips, then re-runs the ticket achievement rules (a resolved ticket counts
+// applyTicketState writes a ticket's open/contributive state, recalculates the
+// creator's contribution points when is_contributive flips, then re-runs the ticket achievement rules (a resolved ticket counts
 // towards bug_hunter). An achievement failure is logged, never returned: the
 // state change is already committed.
 func applyTicketState(ticket *models.Ticket, isOpen, isContributive bool) error {
-	delta := 0
-	if isContributive != ticket.IsContributive {
-		delta = ticketContributionPoints
-		if !isContributive {
-			delta = -delta
-		}
-	}
+	flipped := isContributive != ticket.IsContributive
 	ticket.IsOpen = isOpen
 	ticket.IsContributive = isContributive
-	if err := db.DB.Transaction(func(tx *gorm.DB) error {
-		if delta != 0 {
-			if err := tx.Model(&models.Profile{}).Where("id = ?", ticket.UserID).
-				Update("contribution_points", gorm.Expr("contribution_points + ?", delta)).Error; err != nil {
-				return err
-			}
-		}
-		return tx.Save(ticket).Error
-	}); err != nil {
+	if err := db.DB.Save(ticket).Error; err != nil {
 		return err
+	}
+	if flipped {
+		contribution.Refresh(db.DB, ticket.UserID)
 	}
 
 	if err := achievement.Check(db.DB, ticket.UserID,
@@ -771,9 +760,8 @@ func AdminTicketSetContributive(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "you cannot vote your own ticket"})
 		return
 	}
-	// v1 TicketStatusChange: a contributive ticket is worth CLAOJ_CP_TICKET
-	// contribution points to its creator, taken back when unmarked; the
-	// transition itself lives in applyTicketState.
+	// v1 TicketStatusChange: a contributive ticket earns its creator contribution
+	// points, taken back when unmarked; the transition lives in applyTicketState.
 	if err := applyTicketState(&ticket, ticket.IsOpen, req.IsContributive); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update ticket"})
 		return
@@ -1095,9 +1083,6 @@ func RequireTicketAccess() gin.HandlerFunc {
 		c.Next()
 	}
 }
-
-// ticketContributionPoints is v1 CLAOJ_CP_TICKET.
-const ticketContributionPoints = 10
 
 func canAccessTicket(c *gin.Context, ticket *models.Ticket, profileID uint) bool {
 	if auth.HasPerm(c, "judge.change_ticket") || ticket.UserID == profileID {

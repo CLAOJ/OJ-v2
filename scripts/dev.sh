@@ -33,6 +33,8 @@ run_tests() {
   start go go_run api sh -c 'go vet ./... && go test ./...'
   start parity go_run -e 'CLAOJ_DJANGO_DB_DSN=claoj:claoj_dev@tcp(db:3306)/claoj_dev?parseTime=true' \
     api go test -count=1 ./integration/ -run TestSchemaParity
+  start locks go_run -e 'CONTRIBUTION_TEST_DSN=root:claoj_dev@tcp(db:3306)/' \
+    api go test -count=1 ./contribution/
   start web bash -c 'cd claoj-web && npm test -- --ci --maxWorkers=50%'
   start i18n bash -c 'cd claoj-web && npm run i18n:check'
   start types bash -c 'cd claoj-web && npx tsc --noEmit'

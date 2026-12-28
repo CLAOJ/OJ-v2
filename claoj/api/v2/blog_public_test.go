@@ -200,3 +200,25 @@ func TestBlogDetail_MarkdownRoundTripAndOgImage(t *testing.T) {
 	require.NoError(t, db.DB.First(&post, id).Error)
 	require.Equal(t, content+" edited", post.Content)
 }
+
+// Every author's total follows a vote at once, not at the next one.
+func TestBlogVote_UpdatesAuthorsAtOnce(t *testing.T) {
+	setupAdminBlogPostDB(t)
+	require.NoError(t, db.DB.AutoMigrate(&models.BlogVote{}, &models.Comment{}, &models.Ticket{}, &models.Problem{}, &models.MiscConfig{}))
+	require.NoError(t, db.DB.Create(&models.AuthUser{Username: "noprofile"}).Error)
+	_, first := seedAccount(t, "first", false, false)
+	_, second := seedAccount(t, "second", false, false)
+	voter, voterProfile := seedAccount(t, "voter", false, false)
+	require.NoError(t, db.DB.Model(&voterProfile).Update("problem_count", 1).Error)
+	post := seedBlogPost(t, "Post", "post", true, time.Now().Add(-time.Hour), &first, nil)
+	require.NoError(t, db.DB.Model(&post).Association("Authors").Append(&second))
+
+	r := authedRouter(voter.ID, http.MethodPost, "/blog/:id/vote", BlogVoteHandler)
+	w := doRequest(r, http.MethodPost, "/blog/"+strconv.Itoa(int(post.ID))+"/vote", `{"delta":1}`)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	for _, id := range []uint{first.ID, second.ID} {
+		var p models.Profile
+		require.NoError(t, db.DB.First(&p, id).Error)
+		require.Equal(t, 1, p.ContributionPoints)
+	}
+}
