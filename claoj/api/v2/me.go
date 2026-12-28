@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"log"
 	"net/http"
 	"sort"
 	"time"
@@ -110,6 +111,14 @@ func CurrentUser(c *gin.Context) {
 		})
 	}
 
+	// Only a look: a failed read must not sign the user out of the page.
+	occasions, err := vietnameseOccasions(profile.ID)
+	if err != nil {
+		log.Printf("user/me: preferences of profile %d: %v", profile.ID, err)
+	} else {
+		syncOccasionsCookie(c, occasions)
+	}
+
 	// We don't expose sensitive info like Password or TOTP keys.
 	// is_staff and is_admin drive the frontend admin surface: the admin gate
 	// (AdminAccessWrapper / AdminSidebar) hides all admin UI unless is_staff is
@@ -126,15 +135,16 @@ func CurrentUser(c *gin.Context) {
 		"date_joined":  authUser.DateJoined,
 		"avatar_url":   avatarURL,
 		"profile": gin.H{
-			"id":            profile.ID, // judge_profile id: what author pickers store
-			"points":        profile.Points,
-			"rating":        profile.Rating,
-			"about":         profile.About,
-			"timezone":      profile.Timezone,
-			"language_id":   profile.LanguageID,
-			"ace_theme":     profile.AceTheme,
-			"site_theme":    profile.SiteTheme,
-			"problem_count": profile.ProblemCount,
+			"id":                   profile.ID, // judge_profile id: what author pickers store
+			"points":               profile.Points,
+			"rating":               profile.Rating,
+			"about":                profile.About,
+			"timezone":             profile.Timezone,
+			"language_id":          profile.LanguageID,
+			"ace_theme":            profile.AceTheme,
+			"site_theme":           profile.SiteTheme,
+			"problem_count":        profile.ProblemCount,
+			"vietnamese_occasions": occasions,
 		},
 		"can_organization_admin": access.HasPerm("judge.organization_admin"),
 		"permissions":            perms,

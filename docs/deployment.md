@@ -620,6 +620,11 @@ nginx follows Watchtower's container recreates) and microcaches page HTML for
   settings, sub-pages such as `/problem/<code>/print`) bypasses the cache.
 - `$v2_logged_in` is part of the key, so logged-in and logged-out visitors get
   separate copies (the navbar differs).
+- `$v2_occasions` is part of the key too. The root layout renders the site theme into
+  the HTML, and a signed-in user may ask for the Vietnamese occasions on the site in
+  English. The API keeps that choice in the `vn_occasions` cookie (set by
+  `/api/user/me`), which the layout reads. **Deploy a `v2.conf` with this key before a
+  web app that reads the cookie**; otherwise users share each other's look for 15 s.
 - **`/login?next=…`** shares one copy for every `next`. nginx drops the query
   before Next.js sees it, because Next.js writes it into the HTML; the browser
   reads `next` from its own address bar.
@@ -635,7 +640,8 @@ The API also keeps some response bodies in Redis (`shared:*` keys,
 run on every request; `cache.Forget` drops a group after an admin edit.
 
 **Rule for that list:** a page may be on it only if its server render reads no
-per-user data — no `cookies()` / `headers()` and no cookie forwarding to the
+per-user data — no `cookies()` / `headers()` (other than the root layout's cookies,
+which are in the key) and no cookie forwarding to the
 API. Those pages fetch their data anonymously on the server and the client
 query refetches the visitor's own view on mount (`initialData` with
 `initialDataUpdatedAt: 0`), which is also how new problems, contests and

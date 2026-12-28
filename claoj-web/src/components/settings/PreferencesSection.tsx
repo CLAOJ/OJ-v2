@@ -10,11 +10,13 @@ import { Select } from '@/components/ui/Select';
 import { ACE_THEMES, timezones, withCurrent } from '@/lib/profileChoices';
 import { useEditorTheme } from '@/hooks/useEditorTheme';
 import { useTheme } from 'next-themes';
+import { useAuth } from '@/components/providers/AuthProvider';
 
 // Saved to the account with the Save button.
 interface Prefs {
     timezone: string;
     language_id: number;
+    vietnamese_occasions: boolean;
 }
 
 // Timezone and default submission language (v1's profile edit page), loaded
@@ -37,6 +39,7 @@ function PreferencesEditor({ initial }: { initial: Prefs }) {
     const queryClient = useQueryClient();
     const { theme: siteTheme, setTheme: setSiteTheme } = useTheme();
     const editor = useEditorTheme();
+    const { refresh } = useAuth();
     // Only the fields edited here; the rest show the saved profile.
     const [edits, setEdits] = useState<Partial<Prefs>>({});
     const prefs: Prefs = { ...initial, ...edits };
@@ -62,6 +65,8 @@ function PreferencesEditor({ initial }: { initial: Prefs }) {
             queryClient.setQueryData<Prefs>(['user-me-prefs'], old => old && { ...old, ...body });
             setEdits({});
             queryClient.invalidateQueries({ queryKey: ['user-me-prefs'] });
+            // OccasionSync then shows or hides the theme on this page.
+            if (body.vietnamese_occasions !== undefined) void refresh();
         },
         onError: (err) => toast.error((err as ApiError).response?.data?.error || t('updateProfileError')),
     });
@@ -104,6 +109,19 @@ function PreferencesEditor({ initial }: { initial: Prefs }) {
                     </Select>
                 ))}
                 <p className="md:col-span-2 -mt-3 text-xs text-muted-foreground">{t('themeLocalHint')}</p>
+                <div className="md:col-span-2">
+                    <label className="flex min-h-10 items-center gap-3 text-sm font-medium sm:min-h-0">
+                        <input
+                            type="checkbox"
+                            className="h-4 w-4 shrink-0 accent-primary"
+                            checked={prefs.vietnamese_occasions}
+                            aria-describedby="pref-occasions-hint"
+                            onChange={e => set({ vietnamese_occasions: e.target.checked })}
+                        />
+                        {t('vietnameseOccasions')}
+                    </label>
+                    <p id="pref-occasions-hint" className="text-xs text-muted-foreground">{t('vietnameseOccasionsHint')}</p>
+                </div>
             </div>
             <button
                 type="button"

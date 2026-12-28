@@ -112,5 +112,8 @@ Parked by the task reviews and the final review; none blocks the merge:
 
 ## 2026-12-28 — `occasion-themes` (site themes)
 
-- `claoj/api/v2/site_theme.go` (`tetDays`) — the dates of Tết end in 2040. After that Tết only shows
-  when turned on by hand; add years from the Vietnamese calendar (UTC+7), not the Chinese one.
+- `claoj/api/v2/site_theme.go` (`lunarDays`) — the dates of Tết, Giỗ Tổ and Trung Thu end in 2040.
+  After that they only show by hand or on days entered for one year; add years from the Vietnamese calendar (UTC+7), not the Chinese one.
+- `claoj/api/v2/site_theme.go` (`parseSiteTheme`) — every `GET /api/site-theme` checks the whole stored
+  schedule for overlaps again: about 2.5 ms with all fourteen themes. The web app asks once a minute
+  per worker, so it hardly matters; keeping the last parsed value by its raw text would remove it.

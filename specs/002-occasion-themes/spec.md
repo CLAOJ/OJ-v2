@@ -1,5 +1,8 @@
 # Feature Specification: Occasion Themes
 
+> **Extended (2026-12-29).** [003-remembrance-lunar-themes](../003-remembrance-lunar-themes/spec.md)
+> adds three themes, and people who use the site in English no longer see every theme.
+
 > **Merged with the theme schedule (2026-12-28).** The looks, pictures and visitor choice are as
 > described here. The admin page, its API and the stored settings are those of
 > `docs/superpowers/specs/2026-12-28-site-theme-schedule-design.md`.

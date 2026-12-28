@@ -3,6 +3,7 @@ package v2
 import (
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -28,33 +29,66 @@ const (
 // normal look: it may be picked by hand but never appears in a schedule row.
 var seasonalThemes = []themeSchedule{
 	{Theme: themeTet, Start: "2027-01-23", End: "2027-02-12", Yearly: true},
-	{Theme: themeValentine, Start: "2027-02-13", End: "2027-02-14", Yearly: true},  // 14/2
-	{Theme: "women-day", Start: "2027-03-06", End: "2027-03-08", Yearly: true},     // 8/3 International Women's Day
-	{Theme: "reunification", Start: "2027-04-28", End: "2027-05-01", Yearly: true}, // 30/4 Reunification Day, and 1/5
-	{Theme: "birthday", Start: "2027-06-20", End: "2027-06-22", Yearly: true},      // 22/6 the site's birthday
-	{Theme: "independence", Start: "2027-08-31", End: "2027-09-02", Yearly: true},  // 2/9 Independence Day
-	{Theme: "vn-women-day", Start: "2027-10-18", End: "2027-10-20", Yearly: true},  // 20/10 Vietnamese Women's Day
-	{Theme: "halloween", Start: "2027-10-25", End: "2027-10-31", Yearly: true},     // 31/10
-	{Theme: "teacher-day", Start: "2027-11-18", End: "2027-11-20", Yearly: true},   // 20/11 Vietnamese Teachers' Day
-	{Theme: "culture-day", Start: "2027-11-22", End: "2027-11-24", Yearly: true},   // 24/11 Vietnam Culture Day
+	{Theme: themeValentine, Start: "2027-02-13", End: "2027-02-14", Yearly: true},     // 14/2
+	{Theme: "women-day", Start: "2027-03-06", End: "2027-03-08", Yearly: true},        // 8/3 International Women's Day
+	{Theme: themeHungKings, Start: "2027-04-14", End: "2027-04-16", Yearly: true},     // 10/3 of the lunar year
+	{Theme: themeReunification, Start: "2027-04-28", End: "2027-05-01", Yearly: true}, // 30/4 Reunification Day, and 1/5
+	{Theme: "birthday", Start: "2027-06-20", End: "2027-06-22", Yearly: true},         // 22/6 the site's birthday
+	{Theme: "martyrs-day", Start: "2027-07-25", End: "2027-07-27", Yearly: true},      // 27/7 War Invalids and Martyrs Day
+	{Theme: "independence", Start: "2027-08-31", End: "2027-09-02", Yearly: true},     // 2/9 Independence Day
+	{Theme: themeMidAutumn, Start: "2027-09-10", End: "2027-09-15", Yearly: true},     // 15/8 of the lunar year
+	{Theme: "vn-women-day", Start: "2027-10-18", End: "2027-10-20", Yearly: true},     // 20/10 Vietnamese Women's Day
+	{Theme: "halloween", Start: "2027-10-25", End: "2027-10-31", Yearly: true},        // 31/10
+	{Theme: "teacher-day", Start: "2027-11-18", End: "2027-11-20", Yearly: true},      // 20/11 Vietnamese Teachers' Day
+	{Theme: "culture-day", Start: "2027-11-22", End: "2027-11-24", Yearly: true},      // 24/11 Vietnam Culture Day
 	{Theme: "noel", Start: "2027-12-15", End: "2027-12-26", Yearly: true},
 }
 
 const (
-	themeTet       = "tet"
-	themeValentine = "valentine"
+	themeTet           = "tet"
+	themeValentine     = "valentine"
+	themeHungKings     = "hung-kings"
+	themeReunification = "reunification"
+	themeMidAutumn     = "mid-autumn"
 )
 
-// tetDays is the first day of the lunar year, by the Vietnamese calendar (UTC+7),
-// which is a day before the Chinese one in 2030. A yearly Tet ends with the last
-// of them.
-var tetDays = []string{
-	"2027-02-06", "2028-01-26", "2029-02-13", "2030-02-02", "2031-01-23", "2032-02-11", "2033-01-31",
-	"2034-02-19", "2035-02-08", "2036-01-28", "2037-02-15", "2038-02-04", "2039-01-24", "2040-02-12",
+// lunarDays are the themes whose yearly schedule follows the lunar calendar, each
+// with the solar day of its festival in every year from 2027 to 2040: the first day
+// of the year, the 10th of the third month and the 15th of the eighth. They go by
+// the Vietnamese calendar (UTC+7); the Chinese Tet of 2030 is a day later. A yearly
+// schedule ends with the last of them.
+var lunarDays = map[string][]string{
+	themeTet: {
+		"2027-02-06", "2028-01-26", "2029-02-13", "2030-02-02", "2031-01-23", "2032-02-11", "2033-01-31",
+		"2034-02-19", "2035-02-08", "2036-01-28", "2037-02-15", "2038-02-04", "2039-01-24", "2040-02-12",
+	},
+	themeHungKings: {
+		"2027-04-16", "2028-04-04", "2029-04-23", "2030-04-12", "2031-04-01", "2032-04-19", "2033-04-09",
+		"2034-04-28", "2035-04-17", "2036-04-06", "2037-04-24", "2038-04-13", "2039-04-03", "2040-04-20",
+	},
+	themeMidAutumn: {
+		"2027-09-15", "2028-10-03", "2029-09-22", "2030-09-12", "2031-10-01", "2032-09-19", "2033-09-08",
+		"2034-09-26", "2035-09-16", "2036-10-04", "2037-09-24", "2038-09-13", "2039-10-02", "2040-09-20",
+	},
 }
 
-// maxTetOffset is how many days a yearly Tet may reach before and after its first day.
-const maxTetOffset = 30
+// The years lunarDays covers.
+const lunarYearLow, lunarYearHigh = "2027", "2040"
+
+// themeGivesWay names, for a theme that may share days with one other, the theme
+// that then shows. The lunar ones move, so they meet the others in some years only.
+var themeGivesWay = map[string]string{
+	themeValentine:     themeTet,
+	themeReunification: themeHungKings,
+}
+
+// usualEnglishThemes are shown to people who use the site in English until an admin
+// says otherwise; the rest are Vietnamese occasions.
+var usualEnglishThemes = []string{themeValentine, "women-day", "birthday", "halloween", "noel"}
+
+// maxLunarOffset is how many days a yearly lunar schedule may reach before and
+// after its festival.
+const maxLunarOffset = 30
 
 // siteYearLow and siteYearHigh are the years a date may name. Browser date inputs do accept a
 // mistyped year such as 0026, so the bounds refuse it instead of reading it.
@@ -62,7 +96,7 @@ const siteYearLow, siteYearHigh = 2000, 2099
 
 // themeSchedule is one booked run of a theme. Start and End are YYYY-MM-DD days
 // in Vietnam time, both included; Yearly repeats them on the same dates every year,
-// or for Tet as many days before and after the lunar new year.
+// or for a lunar theme as many days before and after its festival.
 type themeSchedule struct {
 	Theme  string `json:"theme"`
 	Start  string `json:"start"`
@@ -75,11 +109,14 @@ type siteThemeConfig struct {
 	Mode     string          `json:"mode"`     // "schedule" or "manual"
 	Theme    string          `json:"theme"`    // used in manual mode
 	Schedule []themeSchedule `json:"schedule"` // used in schedule mode
+	// English names the themes shown to people who use the site in English and did
+	// not ask for Vietnamese occasions. nil = never chosen.
+	English []string `json:"english"`
 }
 
 // siteThemeError is a config an admin may not save; Rows are 1-based.
 type siteThemeError struct {
-	Code string // "invalid", "theme", "date", "order", "tet", "too_long", "overlap"
+	Code string // "invalid", "theme", "date", "order", "tet", "lunar", "too_long", "overlap"
 	Rows []int
 }
 
@@ -112,8 +149,11 @@ func siteThemeMessage(code, rows string) string {
 	case "order":
 		return "schedule rows " + rows + " end before they start"
 	case "tet":
-		return "schedule rows " + rows + " repeat Tet without holding its first day (" + tetDays[0][:4] + " to " +
-			tetDays[len(tetDays)-1][:4] + "), or reach more than " + strconv.Itoa(maxTetOffset) + " days from it"
+		return "schedule rows " + rows + " repeat Tet without holding its first day (" + lunarYearLow + " to " +
+			lunarYearHigh + "), or reach more than " + strconv.Itoa(maxLunarOffset) + " days from it"
+	case "lunar":
+		return "schedule rows " + rows + " repeat a lunar festival without holding its day (" + lunarYearLow + " to " +
+			lunarYearHigh + "), or reach more than " + strconv.Itoa(maxLunarOffset) + " days from it"
 	case "too_long":
 		return "schedule rows " + rows + " repeat for longer than a year"
 	case "overlap":
@@ -145,35 +185,36 @@ func siteDayValid(day string) bool {
 
 // lunar reports whether s follows the lunar calendar.
 func (s themeSchedule) lunar() bool {
-	return s.Yearly && s.Theme == themeTet
+	return s.Yearly && lunarDays[s.Theme] != nil
 }
 
-// tetIndex is the place in tetDays of the first day of Tet s holds, or -1 when it
+// festivalIndex is the place in lunarDays of the festival s holds, or -1 when it
 // holds none or reaches too far from it.
-func (s themeSchedule) tetIndex() int {
-	for i, tet := range tetDays {
-		first := siteDay(tet)
-		if s.Start <= tet && tet <= s.End && !siteDay(s.Start).Before(first.AddDate(0, 0, -maxTetOffset)) &&
-			!siteDay(s.End).After(first.AddDate(0, 0, maxTetOffset)) {
+func (s themeSchedule) festivalIndex() int {
+	for i, festival := range lunarDays[s.Theme] {
+		day := siteDay(festival)
+		if s.Start <= festival && festival <= s.End && !siteDay(s.Start).Before(day.AddDate(0, 0, -maxLunarOffset)) &&
+			!siteDay(s.End).After(day.AddDate(0, 0, maxLunarOffset)) {
 			return i
 		}
 	}
 	return -1
 }
 
-// lunarOccurrence is occurrence for a yearly Tet: the same days counted from the
-// first day of each lunar year.
+// lunarOccurrence is occurrence for a yearly lunar theme: the same days counted
+// from its festival in each year.
 func (s themeSchedule) lunarOccurrence(day string) (from, until string) {
-	i := s.tetIndex()
+	i := s.festivalIndex()
 	if i < 0 {
 		return "", ""
 	}
-	before := siteDay(s.Start).Sub(siteDay(tetDays[i]))
-	after := siteDay(s.End).Sub(siteDay(tetDays[i]))
-	for _, tet := range tetDays[i:] {
-		until = siteDay(tet).Add(after).Format(time.DateOnly)
+	festivals := lunarDays[s.Theme][i:]
+	before := siteDay(s.Start).Sub(siteDay(festivals[0]))
+	after := siteDay(s.End).Sub(siteDay(festivals[0]))
+	for _, festival := range festivals {
+		until = siteDay(festival).Add(after).Format(time.DateOnly)
 		if day <= until {
-			return siteDay(tet).Add(before).Format(time.DateOnly), until
+			return siteDay(festival).Add(before).Format(time.DateOnly), until
 		}
 	}
 	return "", ""
@@ -214,7 +255,7 @@ func schedulesOverlap(a, b themeSchedule) bool {
 	day := max(a.Start, b.Start)
 	last := siteDay(day).AddDate(9, 0, 0).Format(time.DateOnly) // two 29 Februaries are at most 8 years apart
 	if a.lunar() || b.lunar() {
-		last = max(last, tetDays[len(tetDays)-1][:4]+"-12-31") // Tet moves, so every year it is known for counts
+		last = max(last, lunarYearHigh+"-12-31") // it moves, so every year it is known for counts
 	}
 	for day <= last {
 		af, au := a.occurrence(day)
@@ -241,6 +282,11 @@ func (c siteThemeConfig) validate() *siteThemeError {
 	if c.Theme != siteThemeDefault && !siteThemeKnown(c.Theme) {
 		return &siteThemeError{Code: "invalid"}
 	}
+	for _, name := range c.English {
+		if !siteThemeKnown(name) {
+			return &siteThemeError{Code: "invalid"}
+		}
+	}
 	for i, s := range c.Schedule {
 		row := []int{i + 1}
 		switch {
@@ -250,15 +296,19 @@ func (c siteThemeConfig) validate() *siteThemeError {
 			return &siteThemeError{Code: "date", Rows: row}
 		case s.End < s.Start:
 			return &siteThemeError{Code: "order", Rows: row}
-		case s.lunar() && s.tetIndex() < 0:
-			return &siteThemeError{Code: "tet", Rows: row}
+		case s.lunar() && s.festivalIndex() < 0:
+			if s.Theme == themeTet {
+				return &siteThemeError{Code: "tet", Rows: row}
+			}
+			return &siteThemeError{Code: "lunar", Rows: row}
 		case s.Yearly && !siteDay(s.End).Before(siteDay(s.Start).AddDate(1, 0, 0)):
 			return &siteThemeError{Code: "too_long", Rows: row}
 		}
 	}
 	for i := range c.Schedule {
 		for j := i + 1; j < len(c.Schedule); j++ {
-			if tetOverValentine(c.Schedule[i], c.Schedule[j]) {
+			a, b := c.Schedule[i].Theme, c.Schedule[j].Theme
+			if themeGivesWay[a] == b || themeGivesWay[b] == a {
 				continue
 			}
 			if schedulesOverlap(c.Schedule[i], c.Schedule[j]) {
@@ -269,34 +319,52 @@ func (c siteThemeConfig) validate() *siteThemeError {
 	return nil
 }
 
-// tetOverValentine reports whether a and b are the only two themes that may share
-// a day: in some years Tet covers 14 February, and then Tet shows.
-func tetOverValentine(a, b themeSchedule) bool {
-	return a.Theme == themeTet && b.Theme == themeValentine || a.Theme == themeValentine && b.Theme == themeTet
-}
-
 // themeOn is the theme of the site on day, and "default" when no schedule runs.
-func (c siteThemeConfig) themeOn(day string) string {
+// With english, it is the one for people who use the site in English and did not
+// ask for Vietnamese occasions: a theme hidden from them does not hide another.
+func (c siteThemeConfig) themeOn(day string, english bool) string {
+	hidden := func(theme string) bool { return english && !slices.Contains(c.English, theme) }
 	if c.Mode == siteModeManual {
+		if hidden(c.Theme) {
+			return siteThemeDefault
+		}
 		return c.Theme
 	}
 	theme := siteThemeDefault
 	for _, s := range c.Schedule {
-		// Two rows share a day only when one is Tet, which wins.
-		if from, _ := s.occurrence(day); from != "" && from <= day && theme != themeTet {
+		if hidden(s.Theme) {
+			continue
+		}
+		// Two rows share a day only when one gives way to the other.
+		if from, _ := s.occurrence(day); from != "" && from <= day && (theme == siteThemeDefault || themeGivesWay[theme] == s.Theme) {
 			theme = s.Theme
 		}
 	}
 	return theme
 }
 
+// englishThemes is chosen once each and in calendar order, or the usual ones when
+// nobody has chosen yet.
+func englishThemes(chosen []string) []string {
+	if chosen == nil {
+		chosen = usualEnglishThemes
+	}
+	themes := []string{}
+	for _, known := range seasonalThemes {
+		if slices.Contains(chosen, known.Theme) {
+			themes = append(themes, known.Theme)
+		}
+	}
+	return themes
+}
+
 // parseSiteTheme reads the stored value. A plain theme name, the old
 // format, means that look was picked by hand; anything unreadable or refused reads as a
 // schedule with nothing in it.
 func parseSiteTheme(raw string) siteThemeConfig {
-	empty := siteThemeConfig{Mode: siteModeSchedule, Theme: siteThemeDefault, Schedule: []themeSchedule{}}
+	empty := siteThemeConfig{Mode: siteModeSchedule, Theme: siteThemeDefault, Schedule: []themeSchedule{}, English: englishThemes(nil)}
 	if v := strings.ToLower(strings.TrimSpace(raw)); siteThemeKnown(v) {
-		return siteThemeConfig{Mode: siteModeManual, Theme: v, Schedule: []themeSchedule{}}
+		return siteThemeConfig{Mode: siteModeManual, Theme: v, Schedule: []themeSchedule{}, English: englishThemes(nil)}
 	}
 	var cfg siteThemeConfig
 	if err := json.Unmarshal([]byte(raw), &cfg); err != nil {
@@ -311,6 +379,7 @@ func parseSiteTheme(raw string) siteThemeConfig {
 	if cfg.Schedule == nil {
 		cfg.Schedule = []themeSchedule{}
 	}
+	cfg.English = englishThemes(cfg.English)
 	return cfg
 }
 
@@ -333,14 +402,16 @@ func siteThemeKnown(name string) bool {
 }
 
 // SiteTheme - GET /api/site-theme (public): one of seasonalThemes or "default", worked
-// out for today in Vietnam time. A missing row, a value the site cannot read or
-// a database error reads as "default".
+// out for today in Vietnam time. english_theme is the same for people who use the
+// site in English and did not ask for Vietnamese occasions. A missing row, a value
+// the site cannot read or a database error reads as "default".
 func SiteTheme(c *gin.Context) {
-	theme := siteThemeDefault
+	theme, english := siteThemeDefault, siteThemeDefault
 	if cfg, err := loadSiteTheme(); err == nil {
-		theme = cfg.themeOn(siteToday(time.Now()))
+		today := siteToday(time.Now())
+		theme, english = cfg.themeOn(today, false), cfg.themeOn(today, true)
 	}
-	c.JSON(http.StatusOK, gin.H{"theme": theme})
+	c.JSON(http.StatusOK, gin.H{"theme": theme, "english_theme": english})
 }
 
 // siteThemeAnswer is the JSON both admin endpoints answer with: the stored
@@ -362,7 +433,7 @@ func siteThemeAnswer(cfg siteThemeConfig, now time.Time) gin.H {
 		}
 	}
 	return gin.H{"mode": cfg.Mode, "theme": cfg.Theme, "today": today,
-		"active": cfg.themeOn(today), "schedule": rows, "suggested": suggested}
+		"active": cfg.themeOn(today, false), "schedule": rows, "suggested": suggested, "english": cfg.English}
 }
 
 // AdminSiteThemeGet - GET /api/admin/site-theme
@@ -394,6 +465,15 @@ func AdminSiteThemeUpdate(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, siteThemeRefused(err))
 		return
 	}
+	if cfg.English == nil { // a page from before the switches existed
+		stored, err := loadSiteTheme()
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+			return
+		}
+		cfg.English = stored.English
+	}
+	cfg.English = englishThemes(cfg.English)
 	raw, _ := json.Marshal(cfg)
 	if err := db.InTx(db.DB, func(tx *gorm.DB) error {
 		return miscconfig.Set(tx, siteThemeKey, string(raw))

@@ -70,7 +70,7 @@ func newOAuthSite(t *testing.T) *oauthSite {
 	require.NoError(t, database.AutoMigrate(&models.AuthUser{}, &models.Profile{}, &models.UserRestriction{},
 		&models.UserRestrictionBaseline{}, &models.Notification{}, &models.DjangoContentType{}, &models.AuthPermission{}, &models.AuthGroup{},
 		&models.AuthGroupPermission{}, &models.AuthUserGroup{}, &models.AuthUserPermission{}, &models.Organization{},
-		&models.WebAuthnCredential{}, &models.TotpDevice{}, &models.BackupCode{}, &models.Submission{}, &models.ProfileAvatar{}, &authHandlers.OAuthUserLink{},
+		&models.WebAuthnCredential{}, &models.TotpDevice{}, &models.BackupCode{}, &models.Submission{}, &models.ProfileAvatar{}, &models.UserPreference{}, &authHandlers.OAuthUserLink{},
 		&models.OAuthClient{}, &models.OAuthGrant{}, &models.OAuthToken{}, &models.OAuthKey{}))
 	db.DB = database
 	config.C.App.SecretKey = "oauth-test-secret"

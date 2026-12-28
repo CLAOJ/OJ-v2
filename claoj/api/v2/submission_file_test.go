@@ -57,7 +57,7 @@ func setupSubmitDB(t *testing.T) submitFixture {
 		&models.SubmissionSource{}, &models.Contest{}, &models.JudgeRole{}, &models.ContestJudge{}, &models.ContestProblem{},
 		&models.ContestParticipation{}, &models.ContestSubmission{},
 		&models.UserRestriction{}, &models.UserRestrictionBaseline{}, &models.Notification{},
-		&models.ProblemTestCase{}, &models.SubmissionTestCase{},
+		&models.ProblemTestCase{}, &models.SubmissionTestCase{}, &models.UserPreference{},
 	))
 	db.DB = database
 

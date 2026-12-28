@@ -26,7 +26,8 @@ import { cookies } from 'next/headers';
 import api from '@/lib/api';
 import type { NavigationItem } from '@/lib/navbar';
 import { SeasonalEffects } from '@/components/providers/SeasonalEffects';
-import { NORMAL_NAV_COLOR, SEASONS, SEASON_VIEW_SCRIPT, toSeason, type Season } from '@/lib/season';
+import { OccasionSync } from '@/components/providers/OccasionSync';
+import { NORMAL_NAV_COLOR, OCCASIONS_COOKIE, SEASONS, SEASON_VIEW_SCRIPT, visitorSeason, type SiteThemes } from '@/lib/season';
 
 // Navbar rows are public, site-wide and rarely edited (the API itself says
 // max-age=60), so each worker refetches at most once a minute. Rendering them on
@@ -45,16 +46,26 @@ async function getNavigation(): Promise<NavigationItem[] | null> {
 
 // Same once-a-minute cache: an admin's theme change shows on the next page load
 // after it expires, and the HTML already carries it, so no default-colour flash.
-let seasonCache: { at: number; season: Season | null } | null = null;
-async function getSeason(): Promise<Season | null> {
-  if (seasonCache && Date.now() - seasonCache.at < 60_000) return seasonCache.season;
+let themesCache: { at: number; themes: SiteThemes } | null = null;
+async function getThemes(): Promise<SiteThemes> {
+  if (themesCache && Date.now() - themesCache.at < 60_000) return themesCache.themes;
   try {
-    const res = await api.get<{ theme: string }>('/site-theme', { timeout: 2000 });
-    seasonCache = { at: Date.now(), season: toSeason(res.data?.theme) };
-    return seasonCache.season;
+    const res = await api.get<SiteThemes>('/site-theme', { timeout: 2000 });
+    themesCache = { at: Date.now(), themes: res.data ?? {} };
+    return themesCache.themes;
   } catch {
-    return seasonCache?.season ?? null;
+    return themesCache?.themes ?? {};
   }
+}
+
+// Page HTML is shared between visitors by nginx, so what is read here must be part
+// of its cache key: the session cookies and the occasions cookie are (v2.conf).
+async function getVisitor(locale: string) {
+  const [themes, cookieStore] = await Promise.all([getThemes(), cookies()]);
+  // Without a session cookie the visitor is certainly logged out, so the navbar
+  // can show Log in / Sign up in the HTML instead of after the /user/me probe.
+  const hasSession = cookieStore.has('access_token') || cookieStore.has('refresh_token');
+  return { hasSession, ...visitorSeason(themes, locale, hasSession, cookieStore.get(OCCASIONS_COOKIE)?.value) };
 }
 
 const beVietnamPro = Be_Vietnam_Pro({
@@ -134,8 +145,8 @@ export const metadata: Metadata = {
 };
 
 // The browser bar on phones matches the navbar.
-export async function generateViewport(): Promise<Viewport> {
-  const season = await getSeason();
+export async function generateViewport({ params }: { params: Promise<{ locale: string }> }): Promise<Viewport> {
+  const { season } = await getVisitor((await params).locale);
   return {
     themeColor: season ? SEASONS[season].navColor : NORMAL_NAV_COLOR,
     width: "device-width",
@@ -156,11 +167,7 @@ export default async function RootLayout({
   if (!hasLocale(routing.locales, locale)) notFound();
   const messages = await messagesFor(locale);
   const tCommon = await getTranslations({ locale, namespace: 'Common' });
-  const [navigation, season] = await Promise.all([getNavigation(), getSeason()]);
-  // Without a session cookie the visitor is certainly logged out, so the navbar
-  // can show Log in / Sign up in the HTML instead of after the /user/me probe.
-  const cookieStore = await cookies();
-  const hasSession = cookieStore.has('access_token') || cookieStore.has('refresh_token');
+  const [navigation, { hasSession, wantsAll, season, choiceMatters }] = await Promise.all([getNavigation(), getVisitor(locale)]);
 
   return (
     <html lang={locale} data-season={season ?? undefined} suppressHydrationWarning>
@@ -187,6 +194,7 @@ export default async function RootLayout({
                   <NameStyles />
                   <Navbar initialNavigation={navigation} hasSession={hasSession} season={season} />
                   {season && <SeasonalEffects season={season} />}
+                  {choiceMatters && <OccasionSync shown={wantsAll} />}
                   <ImpersonationBanner />
                   <RestrictionBanner />
                   <main id="main-content" tabIndex={-1} className="flex-grow container mx-auto px-4 py-5 lg:py-8 focus:outline-none">

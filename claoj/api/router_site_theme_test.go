@@ -78,7 +78,7 @@ func TestSiteTheme_SaveAndRead(t *testing.T) {
 	require.Equal(t, "noel", read["active"])
 	require.Equal(t, []any{}, read["schedule"], "a hand-picked theme has no rows")
 	today, _ := read["today"].(string)
-	require.Len(t, read["suggested"], 11, "every theme comes with its usual days")
+	require.Len(t, read["suggested"], 14, "every theme comes with its usual days")
 	require.NotEmpty(t, today, "the answer names the day it works the theme out for")
 
 	put := fmt.Sprintf(`{"mode":"schedule","theme":"default","schedule":[{"theme":"noel","start":%q,"end":%q,"yearly":true}]}`, today, today)
@@ -105,7 +105,7 @@ func TestSiteTheme_SaveAndRead(t *testing.T) {
 
 	code, theme := api.call("view", http.MethodGet, publicSiteTheme, "")
 	require.Equal(t, http.StatusOK, code, theme)
-	require.JSONEq(t, `{"theme":"noel"}`, theme, "the public endpoint shows the same theme")
+	require.JSONEq(t, `{"theme":"noel","english_theme":"noel"}`, theme, "the public endpoint shows the same theme")
 
 	require.EqualValues(t, 1, siteThemeRowCount(t), "the save reuses the one row")
 	var stored struct {
@@ -162,6 +162,35 @@ func TestSiteTheme_RefusedSavesNothing(t *testing.T) {
 	refused(`not json`, "invalid", []int{})
 }
 
+// The switches for English users are kept by a save that does not name them, as
+// from a page opened before they existed.
+func TestSiteTheme_English(t *testing.T) {
+	api := setupContributionAPI(t)
+	english := func(method, body string) []any {
+		code, raw := api.call("change", method, adminSiteTheme, body)
+		require.Equal(t, http.StatusOK, code, raw)
+		var answer map[string]any
+		require.NoError(t, json.Unmarshal([]byte(raw), &answer))
+		list, ok := answer["english"].([]any)
+		require.True(t, ok, "english is a list: %s", raw)
+		return list
+	}
+	usual := []any{"valentine", "women-day", "birthday", "halloween", "noel"}
+	require.Equal(t, usual, english(http.MethodGet, ""), "no row")
+	require.Equal(t, usual, english(http.MethodPut, `{"mode":"manual","theme":"martyrs-day","schedule":[]}`))
+
+	code, theme := api.call("plain", http.MethodGet, publicSiteTheme, "")
+	require.Equal(t, http.StatusOK, code)
+	require.JSONEq(t, `{"theme":"martyrs-day","english_theme":"default"}`, theme)
+
+	require.Equal(t, []any{"martyrs-day"}, english(http.MethodPut, `{"mode":"manual","theme":"martyrs-day","schedule":[],"english":["martyrs-day"]}`))
+	for _, body := range []string{`{"mode":"schedule","schedule":[]}`, `{"mode":"schedule","schedule":[],"english":null}`} {
+		require.Equal(t, []any{"martyrs-day"}, english(http.MethodPut, body), body)
+	}
+	require.Equal(t, []any{}, english(http.MethodPut, `{"mode":"schedule","schedule":[],"english":[]}`), "none is a choice")
+	require.Equal(t, []any{}, english(http.MethodGet, ""))
+}
+
 func TestSiteTheme_ReadErrorIs500(t *testing.T) {
 	api := setupContributionAPI(t)
 	require.NoError(t, db.DB.Migrator().DropTable("judge_miscconfig"))
@@ -171,5 +200,5 @@ func TestSiteTheme_ReadErrorIs500(t *testing.T) {
 
 	code, theme := api.call("plain", http.MethodGet, publicSiteTheme, "")
 	require.Equal(t, http.StatusOK, code, theme)
-	require.JSONEq(t, `{"theme":"default"}`, theme)
+	require.JSONEq(t, `{"theme":"default","english_theme":"default"}`, theme)
 }

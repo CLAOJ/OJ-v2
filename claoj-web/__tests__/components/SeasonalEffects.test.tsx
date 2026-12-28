@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import * as React from 'react';
+import { renderToString } from 'react-dom/server';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, it, expect, jest } from '@jest/globals';
 import { usePathname } from '@/navigation';
@@ -8,6 +9,9 @@ import EffectsToggle from '@/components/navbar/EffectsToggle';
 import { NORMAL_NAV_COLOR, SEASONS, SEASON_VIEW_KEY, SEASON_VIEW_SCRIPT, seasonImage, toSeason } from '@/lib/season';
 
 jest.mock('@/navigation', () => ({ usePathname: jest.fn() }));
+jest.mock('next-intl', () => ({
+    useTranslations: () => (key: string, args?: { state: string }) => (args ? `${key} ${args.state}` : key),
+}));
 
 const showsOn = (path: string) => {
     (usePathname as jest.MockedFunction<typeof usePathname>).mockReturnValue(path);
@@ -86,6 +90,35 @@ describe('SeasonalEffects', () => {
             } finally {
                 restore();
             }
+        });
+
+        it('has two steps for a theme with nothing falling, and keeps an earlier choice until a click', () => {
+            const showQuiet = () => {
+                document.body.innerHTML = '';
+                root.dataset.season = 'martyrs-day';
+                (usePathname as jest.MockedFunction<typeof usePathname>).mockReturnValue('/');
+                return render(<><SeasonalEffects season="martyrs-day" /><EffectsToggle season="martyrs-day" /></>);
+            };
+            const press = () => fireEvent.click(screen.getByRole('button'));
+
+            showQuiet();
+            expect(state()).toEqual(['martyrs-day', false, null]);
+            press();
+            expect(state()).toEqual([undefined, false, 'none']);
+            press();
+            expect(state()).toEqual(['martyrs-day', false, 'full']);
+
+            for (const saved of ['still', 'none']) {
+                localStorage.setItem(SEASON_VIEW_KEY, saved);
+                showQuiet();
+                expect(state()).toEqual([saved === 'none' ? undefined : 'martyrs-day', false, saved]);
+            }
+        });
+
+        it('names the right next step before the choice is known', () => {
+            const html = (season: 'martyrs-day' | 'mid-autumn') => renderToString(<EffectsToggle season={season} />);
+            expect(html('martyrs-day')).toContain('title="holidayThemeNext holidayThemeViews.none"');
+            expect(html('mid-autumn')).toContain('title="holidayThemeNext holidayThemeViews.still"');
         });
 
         it('takes the theme off before the first paint', () => {

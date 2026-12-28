@@ -26,6 +26,8 @@ import {
 } from '@/components/ui/Table';
 
 const THEMES = Object.keys(SEASONS) as Season[];
+/** Their yearly days follow the lunar calendar (lunarDays in the API). */
+const LUNAR: Season[] = ['tet', 'hung-kings', 'mid-autumn'];
 
 type Row = SiteThemeConfig['schedule'][number] & { dirty: boolean };
 
@@ -76,6 +78,7 @@ function SiteThemeEditor({ config }: { config: SiteThemeConfig }) {
     const [rows, setRows] = useState<Row[]>(() => config.schedule.map(toRow));
     const [mode, setMode] = useState<SiteThemeInput['mode']>(config.mode);
     const [theme, setTheme] = useState<SiteThemeInput['theme']>(config.theme);
+    const [english, setEnglish] = useState<Season[]>(config.english);
 
     const themeName = (name: SiteThemeInput['theme']) => t(`names.${name}`);
 
@@ -85,12 +88,14 @@ function SiteThemeEditor({ config }: { config: SiteThemeConfig }) {
                 mode,
                 theme,
                 schedule: rows.map((r) => ({ theme: r.theme, start: r.start, end: r.end, yearly: r.yearly })),
+                english,
             }),
         onSuccess: ({ data: saved }) => {
             queryClient.setQueryData<SiteThemeConfig>(queryKey, saved);
             setRows(saved.schedule.map(toRow));
             setMode(saved.mode);
             setTheme(saved.theme);
+            setEnglish(saved.english);
             toast.success(t('saved'));
         },
         onError: (err) => {
@@ -99,7 +104,7 @@ function SiteThemeEditor({ config }: { config: SiteThemeConfig }) {
             if (refused?.code) {
                 // The row codes always name a row, and overlap names two more.
                 const [row = 0, other = 0] = refused.rows ?? [];
-                toast.error(t(`error_${refused.code}`, { row, other }));
+                toast.error(t(`error_${refused.code}`, { row, other, theme: rows[row - 1] ? themeName(rows[row - 1].theme) : '' }));
             } else {
                 toast.error(apiErrorMessage(err, t('saveFailed')));
             }
@@ -165,6 +170,9 @@ function SiteThemeEditor({ config }: { config: SiteThemeConfig }) {
                         </Select>
                     </div>
                 </div>
+                {mode === 'manual' && theme !== 'default' && !english.includes(theme) && (
+                    <p className="mt-2 text-sm text-muted-foreground">{t('manualNotEnglish', { theme: themeName(theme) })}</p>
+                )}
                 {mode === 'manual' && (
                     <Alert variant="warning" className="mt-3">
                         <p className="text-sm">{t('manualWarning')}</p>
@@ -261,12 +269,33 @@ function SiteThemeEditor({ config }: { config: SiteThemeConfig }) {
                 </Table>
             </div>
 
-            {rows.some(r => r.theme === 'tet' && r.yearly) && (
-                <p className="text-xs text-muted-foreground">{t('tetYearlyHint')}</p>
+            {rows.some(r => LUNAR.includes(r.theme) && r.yearly) && (
+                <p className="text-xs text-muted-foreground">{t('lunarYearlyHint')}</p>
             )}
             {rows.some(r => r.theme === 'valentine') && (
                 <p className="text-xs text-muted-foreground">{t('valentineHint')}</p>
             )}
+            {rows.some(r => r.theme === 'hung-kings') && rows.some(r => r.theme === 'reunification') && (
+                <p className="text-xs text-muted-foreground">{t('hungKingsHint')}</p>
+            )}
+
+            <fieldset className="rounded-lg border p-4">
+                <legend className="px-1 text-sm font-semibold">{t('englishTitle')}</legend>
+                <p className="text-sm text-muted-foreground">{t('englishHint')}</p>
+                <div className="mt-2 grid gap-x-6 gap-y-1 sm:grid-cols-2 xl:grid-cols-3">
+                    {THEMES.map(s => (
+                        <label key={s} className="flex min-h-10 items-center gap-2 text-sm sm:min-h-8">
+                            <input
+                                type="checkbox"
+                                className="h-4 w-4 shrink-0 accent-primary"
+                                checked={english.includes(s)}
+                                onChange={e => setEnglish(on => (e.target.checked ? [...on, s] : on.filter(x => x !== s)))}
+                            />
+                            <span>{themeName(s)}</span>
+                        </label>
+                    ))}
+                </div>
+            </fieldset>
 
             <div className="flex flex-wrap gap-2">
                 <Button variant="outline" onClick={() => setRows(rs => [...rs, blankRow(config.today)])}>

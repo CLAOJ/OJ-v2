@@ -24,6 +24,7 @@ const (
 	ExtendedRefreshTokenDuration = 30 * 24 * 60 * 60 // 30 days
 	OAuthStateDuration   = 600 // 10 minutes
 	WebAuthnSessionDuration = 300 // 5 minutes
+	OccasionsDuration = 365 * 24 * 60 * 60 // a year
 )
 
 // Cookie names
@@ -33,6 +34,7 @@ const (
 	OAuthStateName   = "oauth_state"
 	WebAuthnRegistrationSession = "webauthn_registration_session"
 	WebAuthnLoginSession        = "webauthn_login_session"
+	OccasionsName               = "vn_occasions" // also read by claoj-web (lib/season.ts) and nginx (v2.conf)
 )
 
 // Helper returns a new CookieHelper instance
@@ -155,6 +157,16 @@ func (h *CookieHelper) SetWebAuthnLoginSession(c *gin.Context, sessionData strin
 // ClearWebAuthnLoginSession clears the WebAuthn login session cookie
 func (h *CookieHelper) ClearWebAuthnLoginSession(c *gin.Context) {
 	h.clearCookie(c, WebAuthnLoginSession)
+}
+
+// SetOccasions remembers in the browser that the user wants the themes of
+// Vietnamese occasions on the site in English, or forgets it. It only picks a look.
+func (h *CookieHelper) SetOccasions(c *gin.Context, on bool) {
+	value, maxAge := "1", OccasionsDuration
+	if !on {
+		value, maxAge = "", -1
+	}
+	h.setTokenCookie(c, OccasionsName, value, maxAge, SameSiteLax)
 }
 
 // setTokenCookie is a helper to set httpOnly, secure cookies with SameSite

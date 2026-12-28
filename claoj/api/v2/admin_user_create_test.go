@@ -29,7 +29,7 @@ func setupAdminUserCreateDB(t *testing.T) {
 		&models.AuthPermission{}, &models.AuthUserGroup{}, &models.AuthGroupPermission{},
 		&models.AuthUserPermission{}, &models.Profile{}, &models.Organization{}, &models.Language{},
 		&models.WebAuthnCredential{},
-		&models.TotpDevice{}, &models.BackupCode{},
+		&models.TotpDevice{}, &models.BackupCode{}, &models.UserPreference{},
 		&models.UserRestriction{}, &models.UserRestrictionBaseline{}, &models.Notification{},
 	))
 	db.DB = database
