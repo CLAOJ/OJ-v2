@@ -152,7 +152,7 @@ function SiteThemeEditor({ config }: { config: SiteThemeConfig }) {
                         />
                         <span>{t('modeManual')}</span>
                     </label>
-                    <div className="w-64">
+                    <div className="w-56">
                         <Select
                             value={theme}
                             aria-label={t('theme')}
@@ -204,7 +204,7 @@ function SiteThemeEditor({ config }: { config: SiteThemeConfig }) {
                             <TableRow key={i}>
                                 <TableCell className="font-mono text-sm">{i + 1}</TableCell>
                                 <TableCell>
-                                    <div className="w-64">
+                                    <div className="w-56">
                                         <Select
                                             value={r.theme}
                                             aria-label={`${t('theme')} ${i + 1}`}
@@ -288,7 +288,7 @@ function SiteThemeEditor({ config }: { config: SiteThemeConfig }) {
                             <div key={s} className="space-y-2 rounded-lg border p-3">
                                 <div className="flex min-h-9 items-center gap-2">
                                     <span className="text-sm font-medium">{themeName(s)}</span>
-                                    {config.active === s && <Badge>{t('showing')}</Badge>}
+                                    {config.active === s && <Badge className="shrink-0">{t('showing')}</Badge>}
                                     {usual && (
                                         <Button
                                             variant="outline"
