@@ -140,7 +140,7 @@ describe('the statement in the problem editor', () => {
 
         renderWithQuery(<EditProblemPage />);
 
-        const statement = await screen.findByRole('textbox', { name: /^descriptionLabel/ });
+        const statement = await screen.findByRole('textbox', { name: /^storyLabel/ });
         expect((statement as HTMLTextAreaElement).required).toBe(required);
         // The API stores a file name here, which a type="url" field would refuse to send.
         expect(screen.getByLabelText('problemForm.pdfUrlLabel')).toBeValid();
@@ -149,6 +149,6 @@ describe('the statement in the problem editor', () => {
     it('keeps the text required for a new problem, as the API does', () => {
         renderWithQuery(<ProblemForm onSubmit={jest.fn()} />);
         fireEvent.change(screen.getByLabelText('problemForm.pdfUrlLabel'), { target: { value: 'statement.pdf' } });
-        expect(screen.getByRole('textbox', { name: /^descriptionLabel/ })).toBeRequired();
+        expect(screen.getByRole('textbox', { name: /^storyLabel/ })).toBeRequired();
     });
 });

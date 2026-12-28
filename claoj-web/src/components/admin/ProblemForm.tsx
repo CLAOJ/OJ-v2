@@ -196,6 +196,7 @@ export default function ProblemForm({ initialData, initialAuthors, initialOption
                 }}
                 isEditMode={!!initialData?.code}
                 hasPdf={!!initialData?.code && !!watch('pdf_url')}
+                markdownOnly={!!initialData?.is_full_markup}
             />
 
             <ClassificationSection

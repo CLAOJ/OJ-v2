@@ -2,9 +2,8 @@
 
 import { UseFormRegister } from 'react-hook-form';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
 import { cn } from '@/lib/utils';
-import MathRenderer from '@/components/ui/MathRenderer';
+import { StatementEditor } from './StatementEditor';
 
 interface BasicInfo {
     code: string;
@@ -46,6 +45,8 @@ interface BasicInfoSectionProps {
     isEditMode: boolean;
     /** A PDF is a whole statement: the text may then stay empty. */
     hasPdf?: boolean;
+    /** Full-markup problems are always edited as Markdown. */
+    markdownOnly?: boolean;
 }
 
 export function BasicInfoSection({
@@ -54,14 +55,10 @@ export function BasicInfoSection({
     register,
     onDescriptionChange,
     isEditMode,
-    hasPdf
+    hasPdf,
+    markdownOnly
 }: BasicInfoSectionProps) {
     const t = useTranslations('Admin.problemForm');
-    const [preview, setPreview] = useState(false);
-    const tabClass = (on: boolean) => cn(
-        'px-3 py-1 rounded text-xs font-medium transition-colors',
-        on ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
-    );
 
     return (
         <div className="bg-card rounded-md border p-6 space-y-4">
@@ -110,45 +107,13 @@ export function BasicInfoSection({
                 </div>
             </div>
 
-            <div>
-                <div className="flex items-center justify-between gap-3 mb-2">
-                    <label htmlFor="problem-description" className="text-sm font-medium text-muted-foreground">
-                        {hasPdf ? t('descriptionLabel').replace(' *', '') : t('descriptionLabel')}
-                    </label>
-                    <div className="inline-flex rounded-md bg-muted p-0.5">
-                        <button type="button" aria-pressed={!preview} onClick={() => setPreview(false)} className={tabClass(!preview)}>
-                            {t('writeTab')}
-                        </button>
-                        <button type="button" aria-pressed={preview} onClick={() => setPreview(true)} className={tabClass(preview)}>
-                            {t('previewTab')}
-                        </button>
-                    </div>
-                </div>
-                {/* Kept mounted while previewing so the value and validation stay in one place. */}
-                <textarea
-                    id="problem-description"
-                    className={cn(
-                        "w-full px-3 py-2 rounded-lg bg-card border focus:ring-2 focus:ring-primary/20 outline-none min-h-[300px] font-mono text-base sm:text-sm",
-                        errors.description && "border-destructive",
-                        preview && "hidden"
-                    )}
-                    placeholder={t('descriptionPlaceholder')}
-                    value={formData.description}
-                    onChange={(e) => onDescriptionChange(e.target.value)}
-                    required={!preview && !hasPdf}
-                />
-                {preview && (
-                    <div className="min-h-[300px] rounded-lg border bg-background px-4 py-3">
-                        {formData.description.trim()
-                            ? <MathRenderer content={formData.description} copyable />
-                            : <p className="text-sm text-muted-foreground">{t('previewEmpty')}</p>}
-                    </div>
-                )}
-                <p className="text-xs text-muted-foreground mt-1.5">{t('markdownHint')}</p>
-                {errors.description && (
-                    <p className="text-destructive text-xs mt-1">{errors.description.message}</p>
-                )}
-            </div>
+            <StatementEditor
+                value={formData.description}
+                onChange={onDescriptionChange}
+                hasPdf={hasPdf}
+                markdownOnly={markdownOnly}
+                error={errors.description?.message}
+            />
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
