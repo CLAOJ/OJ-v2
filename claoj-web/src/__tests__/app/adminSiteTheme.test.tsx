@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { useTheme } from 'next-themes';
 import { toast } from 'sonner';
 import { adminSiteThemeApi } from '@/lib/adminApi';
 import { formatShortDate } from '@/lib/date';
@@ -11,8 +12,12 @@ jest.mock('next-intl', () => ({
 }));
 jest.mock('sonner', () => ({ toast: { success: jest.fn(), error: jest.fn(), warning: jest.fn() } }));
 jest.mock('@/lib/adminApi', () => ({ adminSiteThemeApi: { get: jest.fn(), save: jest.fn() } }));
+jest.mock('next-themes', () => ({ useTheme: jest.fn() }));
 
 const siteThemeApi = adminSiteThemeApi as unknown as Record<'get' | 'save', jest.Mock>;
+/** What the site itself is showing, so the preview boxes can follow it. */
+const inMode = (mode: string) =>
+    (useTheme as jest.MockedFunction<typeof useTheme>).mockReturnValue({ resolvedTheme: mode } as ReturnType<typeof useTheme>);
 
 const row = (theme: string, start: string, end: string, yearly: boolean, from: string, until: string) =>
     ({ theme, start, end, yearly, from, until });
@@ -45,16 +50,19 @@ const click = (name: string) => fireEvent.click(screen.getByRole('button', { nam
 const tick = (label: string) => fireEvent.click(screen.getByLabelText(label));
 const valueOf = (label: string) => (screen.getByLabelText(label) as HTMLInputElement).value;
 
+const previewBoxes = () =>
+    screen.getAllByText('previewButton').map(el => el.closest('[data-season]') as HTMLElement);
+
 beforeEach(() => {
     jest.clearAllMocks();
     siteThemeApi.get.mockResolvedValue({ data: config() });
+    inMode('light');
 });
 
 it('labels every row and names the theme that is running', async () => {
     show();
     expect(await screen.findByText('running')).toBeInTheDocument();
-    expect(screen.getByText('running')).toBeInTheDocument();
-    expect(await screen.findByText('upcoming')).toBeInTheDocument();
+    expect(screen.getByText('upcoming')).toBeInTheDocument();
     expect(screen.getByText('past')).toBeInTheDocument();
     expect(screen.getByText(`activeSchedule noel ${formatShortDate('2027-01-10')}`)).toBeInTheDocument();
     expect(screen.getAllByRole('row')).toHaveLength(4); // header + three rows
@@ -172,4 +180,37 @@ it('offers a retry and no Save when the load fails', async () => {
     expect(screen.queryByRole('button', { name: 'save' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'retry' }));
     await waitFor(() => expect(siteThemeApi.get).toHaveBeenCalledTimes(2));
+});
+it('previews both themes, each in its own colours', async () => {
+    show();
+    await open();
+    const boxes = previewBoxes();
+    expect(boxes.map(b => b.getAttribute('data-season'))).toEqual(['noel', 'tet']);
+    // The bar carries its own season, so a stronger rule can reach it however
+    // many [data-season] ancestors the page has.
+    expect(boxes.map(b => b.querySelector('.site-nav')?.getAttribute('data-season'))).toEqual(['noel', 'tet']);
+    expect(screen.getAllByText('previewAccent')).toHaveLength(2);
+});
+
+const cardOf = (el: HTMLElement) => el.parentElement?.parentElement as HTMLElement;
+
+it('marks only the theme that is running', async () => {
+    show();
+    await open();
+    const badges = screen.getAllByText('showing');
+    expect(badges).toHaveLength(1);
+    // The badge sits in the card of the theme the site is showing, here noel.
+    expect(cardOf(badges[0])).toContainElement(previewBoxes()[0]);
+});
+
+it('paints the preview boxes in the mode the site is in', async () => {
+    show();
+    await open();
+    inMode('dark');
+    show();
+    await waitFor(() => expect(screen.getAllByText('previewButton')).toHaveLength(4));
+    const boxes = previewBoxes();
+    // The first page was opened while the site was in light mode, the second in dark.
+    expect(boxes[0]).toHaveClass('light');
+    expect(boxes[2]).not.toHaveClass('light');
 });

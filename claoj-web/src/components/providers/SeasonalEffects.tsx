@@ -4,7 +4,7 @@ import { usePathname } from '@/navigation';
 import { useSeasonalEffects } from '@/hooks/useSeasonalEffects';
 import type { Season } from '@/lib/season';
 
-const IMAGES: Record<Season, string[]> = {
+export const SEASON_IMAGES: Record<Season, string[]> = {
     noel: ['snowflake'],
     tet: ['mai', 'dao'], // v1's tet_new.js blossoms
 };
@@ -17,7 +17,7 @@ export function SeasonalEffects({ season }: { season: Season }) {
     const { enabled } = useSeasonalEffects();
     const quiet = QUIET_PAGES.test(usePathname());
     if (!enabled || quiet) return null;
-    const images = IMAGES[season];
+    const images = SEASON_IMAGES[season];
 
     return (
         <div className="season-fall print:hidden" aria-hidden="true">

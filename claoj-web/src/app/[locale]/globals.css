@@ -188,7 +188,11 @@
     --sidebox-bg: #fff;
     --sidebox-header-bg: hsl(140 25% 94%);
   }
-  [data-season='noel'] .site-nav {
+  /* The second selector reaches a bar that carries `data-season` itself, as the
+     theme previews on the admin Theme schedule page do: an ancestor's rule would
+     match every such bar and the later theme would win over the wrong one. */
+  [data-season='noel'] .site-nav,
+  .site-nav.site-nav[data-season='noel'] {
     --card: 155 60% 14%;               /* SEASON_NAV_COLOR in lib/season.ts */
     --card-foreground: 140 25% 92%;
     --foreground: 140 25% 92%;
@@ -248,7 +252,8 @@
     --sidebox-bg: #fff;
     --sidebox-header-bg: hsl(42 55% 93%);
   }
-  [data-season='tet'] .site-nav {
+  [data-season='tet'] .site-nav,
+  .site-nav.site-nav[data-season='tet'] {
     --card: 0 74% 29%;                 /* SEASON_NAV_COLOR in lib/season.ts */
     --card-foreground: 43 70% 93%;
     --foreground: 43 70% 93%;
@@ -603,8 +608,11 @@
   }
 }
 
-/* Holiday trim along the bottom of the navbar: candy cane / gold. */
-[data-season] .site-nav::after {
+/* Holiday trim along the bottom of the navbar: candy cane / gold. The
+   `.site-nav.site-nav[data-season]` selectors do the same job as the navbar token
+   rules above: they out-rank an ancestor's season. */
+[data-season] .site-nav::after,
+.site-nav.site-nav[data-season]::after {
   content: '';
   position: absolute;
   inset: auto 0 0;
@@ -612,7 +620,8 @@
   pointer-events: none;
   background: hsl(45 95% 55%);
 }
-[data-season='noel'] .site-nav::after {
+[data-season='noel'] .site-nav::after,
+.site-nav.site-nav[data-season='noel']::after {
   background: repeating-linear-gradient(120deg, #dc2626 0 12px, #fff 12px 24px);
 }
 

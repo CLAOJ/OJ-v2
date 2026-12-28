@@ -10,7 +10,9 @@ import { apiErrorMessage } from '@/lib/apiError';
 import { formatShortDate } from '@/lib/date';
 import { SEASONS } from '@/lib/season';
 import { Alert } from '@/components/ui/Alert';
+import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { ThemePreview } from './ThemePreview';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
@@ -143,16 +145,18 @@ function SiteThemeEditor({ config }: { config: SiteThemeConfig }) {
                         />
                         <span>{t('modeManual')}</span>
                     </label>
-                    <Select
-                        value={theme}
-                        aria-label={t('theme')}
-                        disabled={mode !== 'manual'}
-                        onChange={e => setTheme(e.target.value as SiteThemeInput['theme'])}
-                        className="w-44"
-                    >
-                        <option value="default">{t('default')}</option>
-                        {SEASONS.map(s => <option key={s} value={s}>{t(s)}</option>)}
-                    </Select>
+                    <div className="w-44">
+                        <Select
+                            value={theme}
+                            aria-label={t('theme')}
+                            disabled={mode !== 'manual'}
+                            onChange={e => setTheme(e.target.value as SiteThemeInput['theme'])}
+                            className="sm:h-9"
+                        >
+                            <option value="default">{t('default')}</option>
+                            {SEASONS.map(s => <option key={s} value={s}>{t(s)}</option>)}
+                        </Select>
+                    </div>
                 </div>
                 {mode === 'manual' && (
                     <Alert variant="warning" className="mt-3">
@@ -169,6 +173,21 @@ function SiteThemeEditor({ config }: { config: SiteThemeConfig }) {
                     </Alert>
                 )}
             </fieldset>
+
+            <section className="space-y-3">
+                <h2 className="text-sm font-semibold">{t('previewTitle')}</h2>
+                <div className="grid gap-4 sm:grid-cols-2">
+                    {SEASONS.map(s => (
+                        <div key={s} className="space-y-2 rounded-lg border p-3">
+                            <div className="flex items-center gap-2">
+                                <span className="text-sm font-medium">{t(s)}</span>
+                                {config.active === s && <Badge>{t('showing')}</Badge>}
+                            </div>
+                            <ThemePreview season={s} />
+                        </div>
+                    ))}
+                </div>
+            </section>
 
             <div className="overflow-x-auto rounded-lg border">
                 <Table>
@@ -193,14 +212,16 @@ function SiteThemeEditor({ config }: { config: SiteThemeConfig }) {
                             <TableRow key={i}>
                                 <TableCell className="font-mono text-sm">{i + 1}</TableCell>
                                 <TableCell>
-                                    <Select
-                                        value={r.theme}
-                                        aria-label={`${t('theme')} ${i + 1}`}
-                                        onChange={e => update(i, { theme: e.target.value as Row['theme'] })}
-                                        className="sm:h-9 w-32"
-                                    >
-                                        {SEASONS.map(s => <option key={s} value={s}>{t(s)}</option>)}
-                                    </Select>
+                                    <div className="w-32">
+                                        <Select
+                                            value={r.theme}
+                                            aria-label={`${t('theme')} ${i + 1}`}
+                                            onChange={e => update(i, { theme: e.target.value as Row['theme'] })}
+                                            className="sm:h-9"
+                                        >
+                                            {SEASONS.map(s => <option key={s} value={s}>{t(s)}</option>)}
+                                        </Select>
+                                    </div>
                                 </TableCell>
                                 <TableCell>
                                     <Input
@@ -208,7 +229,7 @@ function SiteThemeEditor({ config }: { config: SiteThemeConfig }) {
                                         value={r.start}
                                         aria-label={`${t('start')} ${i + 1}`}
                                         onChange={e => update(i, { start: e.target.value })}
-                                        className="sm:h-9 w-36"
+                                        className="sm:h-9 w-44"
                                     />
                                 </TableCell>
                                 <TableCell>
@@ -217,7 +238,7 @@ function SiteThemeEditor({ config }: { config: SiteThemeConfig }) {
                                         value={r.end}
                                         aria-label={`${t('end')} ${i + 1}`}
                                         onChange={e => update(i, { end: e.target.value })}
-                                        className="sm:h-9 w-36"
+                                        className="sm:h-9 w-44"
                                     />
                                 </TableCell>
                                 <TableCell>
