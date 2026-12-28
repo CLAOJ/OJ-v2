@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import type { QuizQuestion } from '@/lib/lessonQuiz';
 import { cn } from '@/lib/utils';
+import LessonContent from './LessonContent'; // for the C++/Python tabs
 
 /** Review questions, one at a time. Nothing is saved: doing it again is the point. */
 export default function Quiz({ questions }: { questions: QuizQuestion[] }) {
@@ -38,7 +39,7 @@ export default function Quiz({ questions }: { questions: QuizQuestion[] }) {
             </div>
             {q && (
                 <>
-                    <Markdown content={q.question} />
+                    <LessonContent content={q.question} />
                     <ul className="space-y-2">
                         {q.options.map((option, i) => {
                             const good = answered && i === q.answer;
@@ -75,7 +76,7 @@ export default function Quiz({ questions }: { questions: QuizQuestion[] }) {
                 {q && answered && (
                     <>
                         <span className="sr-only">{picked === q.answer ? t('quizRight') : t('quizWrong')}</span>
-                        <Markdown content={q.explanation} />
+                        <LessonContent content={q.explanation} />
                     </>
                 )}
             </div>
