@@ -692,4 +692,10 @@ describe('parseStatement: text that old statements put under another heading', (
         expect(parts?.examples).toEqual([{ input: '2 3', output: '5', note: '2 + 3 = 5' }]);
         expect(parts?.notes).toBe('*Nguồn: COCI 2006*');
     });
+
+    it('puts a credit under the last part in Ghi chú', () => {
+        const parts = parseStatement(`${body}${sample}\n## Giới hạn\n\n- ~n \\le 9~\n\n<i>Nguồn: Trại hè 2019</i>`)?.parts;
+        expect(parts?.limits).toBe('- ~n \\le 9~');
+        expect(parts?.notes).toBe('<i>Nguồn: Trại hè 2019</i>');
+    });
 });

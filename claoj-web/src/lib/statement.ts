@@ -66,6 +66,7 @@ const BOLD_HEADING = /^\s{0,3}\*\*(.{1,40}?)\*\*\s*:?\s*$/;
 const FENCE_RUN = /^\s{0,3}(`{3,}|~{3,})/;
 /* A credit or a remark on the whole statement, written under the last sample. */
 const REMARK_LINE = /^(?:<\w+>|[\s*_+-])*(?:nguồn|problem credits|author|chú ý|lưu ý|ràng buộc)(?![\p{L}\p{N}])/iu;
+const CREDIT_LINE = /^(?:<\w+>|[\s*_+-])*(?:nguồn|problem credits)(?![\p{L}\p{N}])/iu;
 const BR_LINE_END = /\s*(?:<\/?br\s*\/?>)+$/i;
 
 /* Markup that cannot live inside a code fence, so such a sample stays Markdown. */
@@ -357,7 +358,10 @@ function splitText(text: string, standard: boolean): Split {
         } else if (section === 'exampleInput' || section === 'exampleOutput' || section === 'exampleNote') {
             putExample(section, lines);
         } else {
-            putText(section, lines);
+            // A credit written under the last part is about the whole statement.
+            const credit = standard || section === 'notes' ? -1 : lines.findIndex((line) => CREDIT_LINE.test(line));
+            putText(section, credit < 0 ? lines : lines.slice(0, credit));
+            if (credit >= 0) putText('notes', lines.slice(credit));
         }
     };
 
