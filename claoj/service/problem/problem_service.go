@@ -765,28 +765,7 @@ func (s *ProblemService) DeleteProblem(req DeleteProblemRequest) error {
 
 		// Comments and their locks are keyed by page, not by foreign key:
 		// "p:<code>" for the problem page, "s:<code>" for its editorial.
-		pages := []string{"p:" + code, "s:" + code}
-		var commentIDs []uint
-		if err := tx.Model(&models.Comment{}).Where("page IN ?", pages).Pluck("id", &commentIDs).Error; err != nil {
-			return err
-		}
-		if len(commentIDs) > 0 {
-			if err := tx.Where("comment_id IN ?", commentIDs).Delete(&models.CommentRevision{}).Error; err != nil {
-				return err
-			}
-			if err := tx.Where("comment_id IN ?", commentIDs).Delete(&models.CommentVote{}).Error; err != nil {
-				return err
-			}
-			// Replies point at their parent (django-mptt tree); clearing the
-			// self-reference inside the set keeps it from blocking the delete.
-			if err := tx.Model(&models.Comment{}).Where("id IN ?", commentIDs).Update("parent_id", nil).Error; err != nil {
-				return err
-			}
-			if err := tx.Where("id IN ?", commentIDs).Delete(&models.Comment{}).Error; err != nil {
-				return err
-			}
-		}
-		if err := tx.Where("page IN ?", pages).Delete(&models.CommentLock{}).Error; err != nil {
+		if err := models.DeleteCommentPages(tx, "p:"+code, "s:"+code); err != nil {
 			return err
 		}
 

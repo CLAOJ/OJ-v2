@@ -56,7 +56,7 @@ export default function CommentAdminPage() {
     const [editPage, setEditPage] = useState('');
     const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
     const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
-    const [pageTypeFilter, setPageTypeFilter] = useState<'all' | 'problem' | 'editorial' | 'contest' | 'blog'>('all');
+    const [pageTypeFilter, setPageTypeFilter] = useState<'all' | 'problem' | 'editorial' | 'contest' | 'blog' | 'lesson'>('all');
     const [selectedIds, setSelectedIds] = useState<number[]>([]);
     // null = bulk confirmation closed; true = hide, false = unhide.
     const [bulkHidden, setBulkHidden] = useState<boolean | null>(null);
@@ -67,7 +67,7 @@ export default function CommentAdminPage() {
         setLoading(true);
         setSelectedIds([]);
         try {
-            const filters: { search?: string; hidden?: 'true' | 'false'; page_type?: 'problem' | 'editorial' | 'contest' | 'blog' } = {};
+            const filters: { search?: string; hidden?: 'true' | 'false'; page_type?: 'problem' | 'editorial' | 'contest' | 'blog' | 'lesson' } = {};
             if (debouncedSearch) filters.search = debouncedSearch;
             if (hiddenFilter !== 'all') filters.hidden = hiddenFilter;
             if (pageTypeFilter !== 'all') filters.page_type = pageTypeFilter;
@@ -224,6 +224,7 @@ export default function CommentAdminPage() {
                     <option value="editorial">{t('comments.editorialCommentsOption')}</option>
                     <option value="contest">{t('comments.contestCommentsOption')}</option>
                     <option value="blog">{t('comments.blogCommentsOption')}</option>
+                    <option value="lesson">{t('comments.lessonCommentsOption')}</option>
                 </select>
                 <select
                     value={hiddenFilter}

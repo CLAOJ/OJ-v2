@@ -31,7 +31,7 @@ func (CommentRevision) TableName() string { return "judge_commentrevision" }
 
 // commentPageLink maps a comment page key to its v2 URL and a title. Keys use
 // v1's format (judge_comment is shared with v1): p:<problem>, s:<problem>
-// (editorial), c:<contest>, b:<blog id>.
+// (editorial), c:<contest>, b:<blog id>; and v2's own l:<lesson id>.
 func commentPageLink(page string) (link, title string) {
 	kind, key, _ := strings.Cut(page, ":")
 	switch kind {
@@ -43,6 +43,12 @@ func commentPageLink(page string) (link, title string) {
 		return "/contest/" + key, "Contest: " + key
 	case "b":
 		return "/post/" + key, "Blog: " + key
+	case "l":
+		// shortcut: one query per comment, batch it if a feed ever lists thousands.
+		var lesson struct{ Slug, Title string }
+		if db.DB.Table("lesson").Select("slug, title").Where("id = ?", key).Take(&lesson).Error == nil {
+			return "/learn/" + lesson.Slug, "Lesson: " + lesson.Title
+		}
 	}
 	return "/", page
 }
@@ -50,8 +56,8 @@ func commentPageLink(page string) (link, title string) {
 // commentPageVisible returns a SQL predicate on judge_comment.page that keeps
 // only comments whose owning page the caller may view, using the same rules as
 // the page endpoints: the problem visibility filter, a published editorial
-// (or judge.see_private_solution), the contest visibility filter, and a
-// visible, already published blog post. Unknown page kinds are dropped.
+// (or judge.see_private_solution), the contest visibility filter, a visible,
+// already published blog post, and a public lesson. Unknown page kinds are dropped.
 func commentPageVisible(c *gin.Context) (string, []any) {
 	probSQL, probArgs := auth.VisibleProblemFilterFor(c, "vp")
 	contSQL, contArgs := auth.VisibleContestFilterFor(c, "vc")
@@ -70,13 +76,14 @@ func commentPageVisible(c *gin.Context) (string, []any) {
 	sql := "((judge_comment.page LIKE 'p:%' AND EXISTS (SELECT 1 FROM judge_problem vp WHERE vp.code = " + key + " AND " + probSQL + "))" +
 		" OR (judge_comment.page LIKE 's:%' AND EXISTS (SELECT 1 FROM judge_problem vp JOIN judge_solution vs ON vs.problem_id = vp.id WHERE vp.code = " + key + " AND " + probSQL + " AND " + solution + "))" +
 		" OR (judge_comment.page LIKE 'c:%' AND EXISTS (SELECT 1 FROM judge_contest vc WHERE vc.`key` = " + key + " AND " + contSQL + "))" +
-		" OR (judge_comment.page LIKE 'b:%' AND EXISTS (SELECT 1 FROM judge_blogpost vb WHERE CAST(vb.id AS CHAR) = " + key + " AND vb.visible = ? AND vb.publish_on <= ?)))"
-	args := append(append(append(append(append([]any{}, probArgs...), probArgs...), solArgs...), contArgs...), true, now)
+		" OR (judge_comment.page LIKE 'b:%' AND EXISTS (SELECT 1 FROM judge_blogpost vb WHERE CAST(vb.id AS CHAR) = " + key + " AND vb.visible = ? AND vb.publish_on <= ?))" +
+		" OR (judge_comment.page LIKE 'l:%' AND EXISTS (SELECT 1 FROM lesson vl WHERE CAST(vl.id AS CHAR) = " + key + " AND vl.is_public = ?)))"
+	args := append(append(append(append(append([]any{}, probArgs...), probArgs...), solArgs...), contArgs...), true, now, true)
 	return sql, args
 }
 
 // commentPageAccessible reports whether the caller may view the comment page
-// key (p:/s:/c:/b:), using commentPageVisible over a one-row derived table so
+// key (p:/s:/c:/b:/l:), using commentPageVisible over a one-row derived table so
 // posting follows exactly the rule the comment list reads with.
 func commentPageAccessible(c *gin.Context, page string) bool {
 	visSQL, visArgs := commentPageVisible(c)

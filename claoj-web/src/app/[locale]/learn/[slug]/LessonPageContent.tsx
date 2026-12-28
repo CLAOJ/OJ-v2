@@ -4,12 +4,14 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
-import { BookOpen, CheckCircle2, Circle, Star } from 'lucide-react';
+import { BookOpen, CheckCircle2, Circle, MessageSquare, Star } from 'lucide-react';
 import { toast } from 'sonner';
 import { Link, usePathname } from '@/navigation';
+import Comments from '@/components/common/Comments';
 import LoadingSpinner from '@/components/common/LoadingSpinner';
 import LessonContent from '@/components/lessons/LessonContent';
 import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { formatStars, lessonApi, useLessonQuery, type LessonDetail, type LessonLink, type LessonProblem } from '@/lib/lessons';
@@ -149,6 +151,8 @@ export default function LessonPageContent({ slug, initial }: { slug: string; ini
                     </Link>
                 )}
             </nav>}
+
+            <LessonComments key={`comments-${slug}`} lesson={lesson} />
         </article>
     );
 }
@@ -200,6 +204,31 @@ function Rating({ lesson, personal, guest }: { lesson: LessonDetail; personal: b
                 </Link>
             )}
         </Card>
+    );
+}
+
+/** Hidden until asked for: comments may give a problem away. */
+function LessonComments({ lesson }: { lesson: LessonDetail }) {
+    const t = useTranslations('Learn');
+    const queryClient = useQueryClient();
+    const [open, setOpen] = useState(false);
+
+    return (
+        <section className="space-y-6">
+            <Button
+                variant="outline"
+                aria-expanded={open}
+                onClick={() => {
+                    // The count on the button may be old by now.
+                    if (open) queryClient.invalidateQueries({ queryKey: ['lessons'] });
+                    setOpen(!open);
+                }}
+            >
+                <MessageSquare size={18} aria-hidden />
+                {open ? t('hideComments') : t('showComments', { count: lesson.comments })}
+            </Button>
+            {open && <Comments page={`l:${lesson.id}`} />}
+        </section>
     );
 }
 

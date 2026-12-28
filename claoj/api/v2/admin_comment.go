@@ -50,8 +50,8 @@ func AdminCommentList(c *gin.Context) {
 		}
 	}
 
-	// Page codes: p:<problem>, s:<editorial>, c:<contest>, b:<blog post>.
-	if prefix, ok := map[string]string{"problem": "p:%", "editorial": "s:%", "contest": "c:%", "blog": "b:%"}[pageType]; ok {
+	// Page codes: p:<problem>, s:<editorial>, c:<contest>, b:<blog post>, l:<lesson id>.
+	if prefix, ok := map[string]string{"problem": "p:%", "editorial": "s:%", "contest": "c:%", "blog": "b:%", "lesson": "l:%"}[pageType]; ok {
 		query = query.Where("judge_comment.page LIKE ?", prefix)
 	}
 

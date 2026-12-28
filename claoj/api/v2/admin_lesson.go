@@ -601,6 +601,9 @@ func AdminLessonDelete(c *gin.Context) {
 		if err := tx.Where("lesson_id = ?", l.ID).Delete(&models.LessonRating{}).Error; err != nil {
 			return err
 		}
+		if err := models.DeleteCommentPages(tx, models.LessonCommentPage(l.ID)); err != nil {
+			return err
+		}
 		return tx.Delete(&l).Error
 	}) {
 		return

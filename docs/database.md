@@ -906,7 +906,7 @@ A comment thread node (django-mptt tree) attached to a page key.
 | id | BIGINT UNSIGNED | N | PK | |
 | author_id | BIGINT UNSIGNED | N | IDX, FK -> `judge_profile.id` | |
 | time | DATETIME(6) | N | | |
-| page | VARCHAR(30) | N | IDX | `p:<code>`, `s:<code>`, `c:<key>`, `b:<blog id>` |
+| page | VARCHAR(30) | N | IDX | `p:<code>`, `s:<code>`, `c:<key>`, `b:<blog id>`, `l:<lesson id>` |
 | score | INT | N | IDX | default 0 |
 | body | LONGTEXT | N | | |
 | hidden | TINYINT(1) | N | | default 0 |

@@ -20,7 +20,7 @@ func setupAdminLeftoversDB(t *testing.T) {
 	t.Helper()
 	setupAdminDetailDB(t)
 	require.NoError(t, db.DB.AutoMigrate(
-		&models.Class{}, &models.Comment{}, &models.CommentLock{},
+		&models.Class{}, &models.Comment{}, &models.CommentLock{}, &models.Lesson{},
 		&models.OrganizationRequest{},
 		&models.Judge{}, &models.RuntimeVersion{},
 	))

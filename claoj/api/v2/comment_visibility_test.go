@@ -16,7 +16,7 @@ import (
 // (audit finding comment-readers-skip-page-visibility).
 func TestCommentReaders_SkipInvisiblePages(t *testing.T) {
 	setupVisibilityDB(t)
-	require.NoError(t, db.DB.AutoMigrate(&models.Comment{}, &models.Solution{}, &models.BlogPost{}))
+	require.NoError(t, db.DB.AutoMigrate(&models.Comment{}, &models.Solution{}, &models.BlogPost{}, &models.Lesson{}))
 	u := models.AuthUser{Username: "w", IsActive: true}
 	require.NoError(t, db.DB.Create(&u).Error)
 	p := models.Profile{UserID: u.ID, Timezone: "UTC"}
@@ -36,7 +36,12 @@ func TestCommentReaders_SkipInvisiblePages(t *testing.T) {
 	require.NoError(t, db.DB.Omit(clause.Associations).Create(&blogPub).Error)
 	require.NoError(t, db.DB.Omit(clause.Associations).Create(&blogHid).Error)
 
-	pages := []string{"p:pub", "p:hid", "s:pub", "c:hc", "b:" + itoa(blogPub.ID), "b:" + itoa(blogHid.ID)}
+	lessonPub := models.Lesson{Slug: "bfs", Title: "BFS", IsPublic: true}
+	lessonHid := models.Lesson{Slug: "draft", Title: "D"}
+	require.NoError(t, db.DB.Create(&lessonPub).Error)
+	require.NoError(t, db.DB.Create(&lessonHid).Error)
+
+	pages := []string{models.LessonCommentPage(lessonPub.ID), models.LessonCommentPage(lessonHid.ID), "p:pub", "p:hid", "s:pub", "c:hc", "b:" + itoa(blogPub.ID), "b:" + itoa(blogHid.ID)}
 	for i, pg := range pages {
 		require.NoError(t, db.DB.Omit(clause.Associations).Create(&models.Comment{
 			AuthorID: p.ID, Time: now.Add(time.Duration(i) * time.Second), Page: pg, Body: "body " + pg,
@@ -55,13 +60,14 @@ func TestCommentReaders_SkipInvisiblePages(t *testing.T) {
 		require.Equal(t, 200, w.Code)
 		body.Results = nil
 		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
-		visible := pg == "p:pub" || pg == "b:"+itoa(blogPub.ID)
+		visible := pg == "p:pub" || pg == pages[0] || pg == "b:"+itoa(blogPub.ID)
 		require.Equal(t, visible, len(body.Results) == 1, "comments on %s", pg)
 	}
 
 	feed := getAnon(r, "/feed").Body.String()
 	require.Contains(t, feed, "body p:pub")
-	for _, pg := range []string{"p:hid", "s:pub", "c:hc", "b:" + itoa(blogHid.ID)} {
+	require.Contains(t, feed, "/learn/bfs#comment-")
+	for _, pg := range []string{pages[1], "p:hid", "s:pub", "c:hc", "b:" + itoa(blogHid.ID)} {
 		require.NotContains(t, feed, "body "+pg)
 	}
 }

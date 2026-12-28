@@ -339,7 +339,7 @@ func seedCommentPage(t *testing.T, code string) {
 	t.Helper()
 	require.NoError(t, db.DB.AutoMigrate(&models.ProblemGroup{}, &models.Problem{}, &models.Solution{},
 		&models.Contest{}, &models.JudgeRole{}, &models.ContestJudge{}, &models.BlogPost{}, &models.Organization{}, &models.Submission{},
-		&models.CommentLock{}, &models.CommentVote{}))
+		&models.CommentLock{}, &models.CommentVote{}, &models.Lesson{}))
 	group := models.ProblemGroup{Name: "g" + code, FullName: "Group"}
 	require.NoError(t, db.DB.Create(&group).Error)
 	require.NoError(t, db.DB.Omit(clause.Associations).Create(&models.Problem{

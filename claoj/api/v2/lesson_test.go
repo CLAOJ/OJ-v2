@@ -40,6 +40,7 @@ func setupLessonDB(t *testing.T) lessonFixture {
 		&models.Solution{}, &models.Submission{},
 		&models.LessonStage{}, &models.Lesson{}, &models.LessonProblem{}, &models.LessonEnrollment{},
 		&models.LessonRequirement{}, &models.LessonTrack{}, &models.LessonTrackItem{}, &models.LessonRating{},
+		&models.Comment{}, &models.CommentVote{}, &models.CommentRevision{}, &models.CommentLock{},
 	))
 	db.DB = database
 

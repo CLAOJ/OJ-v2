@@ -22,6 +22,7 @@ jest.mock('@/navigation', () => ({
 }));
 let mockSearch = '';
 jest.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams(mockSearch) }));
+jest.mock('@/components/common/Comments', () => ({ __esModule: true, default: ({ page }: { page: string }) => <p>comments of {page}</p> }));
 jest.mock('@/components/lessons/LessonContent', () => ({
     __esModule: true,
     default: ({ content }: { content: string }) => <div>{content}</div>,
@@ -62,7 +63,7 @@ const problem = (code: string, extra: Partial<LessonDetail['problems'][number]>)
     code, name: `Name ${code}`, points: 1, is_required: true, is_solved: false, has_editorial: false, ...extra,
 });
 const lesson: LessonDetail = {
-    signed_in: true,
+    signed_in: true, id: 12,
     slug: 'b', title: 'B', summary: 'S', content: 'Body', number: 2, is_complete: false,
     updated_at: '2026-12-24T00:00:00Z', author: 'teacher', stage: { id: 1, title: 'Basics' },
     problems: [
@@ -70,7 +71,7 @@ const lesson: LessonDetail = {
         problem('done', { is_solved: true, has_editorial: true }),
         problem('todo', {}),
     ],
-    rating: { average: null, count: 0 },
+    rating: { average: null, count: 0 }, comments: 3,
     prev: { slug: 'a', title: 'A' }, next: null,
 };
 
@@ -292,6 +293,16 @@ describe('stats and ratings', () => {
         expect(api.rate).toHaveBeenCalledWith('b', 4);
         expect(screen.getByRole('button', { name: '4 sao' })).toHaveAttribute('aria-pressed', 'true');
     });
+});
+
+it('keeps the comments of a lesson hidden until asked for', () => {
+    mockUser = null;
+    show(<LessonPageContent slug="b" initial={{ ...lesson, signed_in: false }} />);
+    expect(screen.queryByText('comments of l:12')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Xem bình luận (3)' }));
+    expect(screen.getByText('comments of l:12')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Ẩn bình luận' }));
+    expect(screen.queryByText('comments of l:12')).toBeNull();
 });
 
 describe('learning tracks', () => {

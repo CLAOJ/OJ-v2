@@ -64,6 +64,7 @@ export interface CourseStats {
 
 export interface LessonDetail {
     signed_in: boolean;
+    id: number;
     slug: string;
     title: string;
     summary: string;
@@ -75,6 +76,8 @@ export interface LessonDetail {
     stage: { id: number; title: string };
     problems: LessonProblem[];
     rating: LessonRating;
+    /** How many visible comments. */
+    comments: number;
     prev: LessonLink | null;
     next: LessonLink | null;
 }
