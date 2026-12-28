@@ -67,7 +67,8 @@ export function buildTrack<L extends Pick<LessonItem, 'slug'>>(
         const missing: L[] = [];
         const seen = new Set([slug]);
         const walk = (of: string) => {
-            for (const base of requires[of] ?? []) {
+            // hasOwn: "constructor" is a valid slug.
+            for (const base of Object.hasOwn(requires, of) ? requires[of] : []) {
                 if (seen.has(base)) continue;
                 seen.add(base);
                 if (inTrack.has(base)) {

@@ -19,7 +19,7 @@ function useTrackNav(slug: string) {
     const params = useSearchParams();
     const name = params.get('lt');
     const level = trackLevel(params.get('muc'));
-    const { data, isLoading } = useQuery({
+    const { data, isLoading, isError } = useQuery({
         queryKey: ['lesson-tracks', 'nav'],
         queryFn: async () => {
             const [tracks, path] = await Promise.all([lessonApi.tracks(), lessonApi.path()]);
@@ -28,6 +28,8 @@ function useTrackNav(slug: string) {
         enabled: !!name,
         staleTime: 5 * 60 * 1000,
     });
+    // Course order would lead off the track, so a failed load offers only the way back to it.
+    if (isError) return { loading: true, nav: null, back: `/learn/lo-trinh/${name}?muc=${level}` };
     const track = data?.tracks.find((x) => x.slug === name);
     const nodes = data && track ? buildTrack(track, data.lessons, data.requires, level).nodes : [];
     const at = nodes.findIndex((n) => n.lesson.slug === slug);
@@ -52,7 +54,7 @@ export default function LessonPageContent({ slug, initial }: { slug: string; ini
     );
     const track = useTrackNav(slug);
     const back = (
-        <Link href={track.nav?.href ?? '/learn'} className="inline-block text-primary underline-offset-4 hover:underline">
+        <Link href={track.nav?.href ?? track.back ?? '/learn'} className="inline-block text-primary underline-offset-4 hover:underline">
             &larr; {track.nav ? t('trackBack', { title: track.nav.title }) : t('title')}
         </Link>
     );
@@ -113,7 +115,7 @@ export default function LessonPageContent({ slug, initial }: { slug: string; ini
                     {guest && (
                         <p className="text-sm text-muted-foreground">
                             {t('signInPrompt')}{' '}
-                            <Link href="/login" onClick={() => rememberLoginRedirect(pathname)} className="font-medium text-primary hover:underline">
+                            <Link href="/login" onClick={() => rememberLoginRedirect(pathname + window.location.search)} className="font-medium text-primary hover:underline">
                                 {t('signIn')}
                             </Link>
                         </p>

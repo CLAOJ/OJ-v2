@@ -64,11 +64,12 @@ export function TrackForm({ track, position, stages, requires, canPublish }: Tra
         slug: l.slug, title: l.title, summary: '', number: i + 1, required_total: 0, required_solved: 0, is_complete: false,
     }));
     const numbers = new Map(lessons.map(l => [l.slug, l.number]));
-    const bases: Record<string, string[]> = {};
+    const bases: Record<string, string[]> = Object.create(null);
     for (const r of requires) (bases[slugs.get(r.lesson_id) ?? ''] ??= []).push(slugs.get(r.requires_id) ?? '');
     const preview = {
         slug: draft.slug,
-        after: draft.after_lesson_id === null ? null : slugs.get(draft.after_lesson_id) ?? null,
+        // As the server does: a draft start counts as the last published lesson before it.
+        after: all.slice(0, all.findIndex(l => l.id === draft.after_lesson_id) + 1).findLast(l => l.is_public)?.slug ?? null,
         items: draft.items.filter(it => numbers.has(slugs.get(it.lesson_id) ?? '')).map(it => ({ slug: slugs.get(it.lesson_id)!, level: it.level })),
     };
     const gaps = buildTrack(preview, lessons, bases, previewLevel).nodes.filter(n => n.missing.length > 0);

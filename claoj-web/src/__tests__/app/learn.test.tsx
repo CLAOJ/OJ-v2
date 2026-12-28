@@ -310,6 +310,16 @@ describe('learning tracks', () => {
         expect(screen.getByRole('link', { name: /Về sơ đồ “HSG”/ })).toHaveAttribute('href', '/learn/lo-trinh/hsg?muc=1');
     });
 
+    it('offers only the way back when the track cannot be loaded', async () => {
+        mockUser = null;
+        mockSearch = 'lt=hsg&muc=2';
+        api.tracks.mockRejectedValue(new Error('down'));
+        api.path.mockResolvedValue({ data: trackPath });
+        show(<LessonPageContent slug="b" initial={{ ...lesson, next: { slug: 'c', title: 'C' } }} />);
+        await waitFor(() => expect(document.querySelector('a[href="/learn/lo-trinh/hsg?muc=2"]')).toBeInTheDocument());
+        expect(screen.queryByRole('link', { name: /Bài tiếp theo/ })).not.toBeInTheDocument();
+    });
+
     it.each(['lt=gone', 'lt=start'])('keeps the course order for ?%s', async (search) => {
         mockUser = null;
         mockSearch = search;

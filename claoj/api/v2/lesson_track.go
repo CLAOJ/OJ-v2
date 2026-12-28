@@ -51,20 +51,25 @@ func LessonTracks(c *gin.Context) {
 	var tracks []models.LessonTrack
 	var items []models.LessonTrackItem
 	var lessons []models.Lesson
-	err := db.DB.Where("is_public = ?", true).Order("position, id").Find(&tracks).Error
-	if err == nil {
-		err = db.DB.Find(&items).Error
-	}
-	if err == nil {
-		err = db.DB.Table("lesson").Select("lesson.id, lesson.slug, lesson.is_public").
+	var bases map[uint][]uint
+	// One snapshot: a track unpublished between the reads must not show its new lessons.
+	err := db.DB.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Where("is_public = ?", true).Order("position, id").Find(&tracks).Error; err != nil {
+			return err
+		}
+		if err := tx.Find(&items).Error; err != nil {
+			return err
+		}
+		if err := tx.Table("lesson").Select("lesson.id, lesson.slug, lesson.is_public").
 			Joins("JOIN lesson_stage ON lesson_stage.id = lesson.stage_id").
 			Order("lesson_stage.position, lesson_stage.id, lesson.position, lesson.id").
-			Find(&lessons).Error
-	}
-	var bases map[uint][]uint
-	if err == nil {
-		bases, err = lessonBases(db.DB)
-	}
+			Find(&lessons).Error; err != nil {
+			return err
+		}
+		var err error
+		bases, err = lessonBases(tx)
+		return err
+	})
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
 		return
@@ -106,18 +111,24 @@ func LessonTracks(c *gin.Context) {
 		}
 		levels[it.TrackID][it.LessonID] = it.Level
 	}
-	out := make([]lessonTrackOut, len(tracks))
-	for i, t := range tracks {
-		out[i] = lessonTrackOut{Slug: t.Slug, Title: t.Title, Summary: t.Summary, Note: t.Note, Kind: t.Kind, Items: []lessonTrackItemOut{}}
+	out := []lessonTrackOut{}
+	for _, t := range tracks {
+		track := lessonTrackOut{Slug: t.Slug, Title: t.Title, Summary: t.Summary, Note: t.Note, Kind: t.Kind, Items: []lessonTrackItemOut{}}
 		if t.AfterLessonID != nil {
 			if s := reached[*t.AfterLessonID]; s != "" {
-				out[i].After = &s
+				track.After = &s
 			}
 		}
+		opens := false
 		for _, l := range lessons {
 			if level := levels[t.ID][l.ID]; l.IsPublic && level > 0 {
-				out[i].Items = append(out[i].Items, lessonTrackItemOut{l.Slug, level})
+				track.Items = append(track.Items, lessonTrackItemOut{l.Slug, level})
+				opens = opens || level == 1
 			}
+		}
+		// The page opens on level 1; with every lesson of it unpublished there is nothing to show.
+		if opens {
+			out = append(out, track)
 		}
 	}
 	c.JSON(http.StatusOK, gin.H{"tracks": out, "requires": requires})
@@ -160,8 +171,8 @@ func bindLessonTrack(c *gin.Context) (lessonTrackInput, bool) {
 		msg = "note is too long"
 	case req.Kind != "exam" && req.Kind != "topic":
 		msg = "kind must be exam or topic"
-	case req.IsPublic && len(req.Items) == 0:
-		msg = "a published track needs a lesson"
+	case req.IsPublic && !slices.ContainsFunc(req.Items, func(it lessonTrackItemInput) bool { return it.Level == 1 }):
+		msg = "a published track needs a lesson at level 1"
 	}
 	seen := map[uint]bool{}
 	for _, it := range req.Items {
@@ -180,16 +191,17 @@ func bindLessonTrack(c *gin.Context) (lessonTrackInput, bool) {
 	return req, true
 }
 
-// checkLessonsExist refuses an id that is no lesson. ids must be distinct.
+// checkLessonsExist refuses an id that is no lesson, and locks the lessons so
+// none is deleted before the caller's rows refer to it. ids must be distinct.
 func checkLessonsExist(tx *gorm.DB, ids []uint) error {
 	if len(ids) == 0 {
 		return nil
 	}
-	var n int64
-	if err := tx.Model(&models.Lesson{}).Where("id IN ?", ids).Count(&n).Error; err != nil {
+	var found []uint
+	if err := tx.Model(&models.Lesson{}).Clauses(forUpdate).Where("id IN ?", ids).Order("id").Pluck("id", &found).Error; err != nil {
 		return err
 	}
-	if int(n) != len(ids) {
+	if len(found) != len(ids) {
 		return refuse(http.StatusBadRequest, "lesson not found")
 	}
 	return nil

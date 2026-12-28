@@ -48,6 +48,8 @@ func TestLessonTracksHideDrafts(t *testing.T) {
 	public := map[string]any{"is_public": true, "after_lesson_id": d.ID, "items": []any{item(b, 1), item(d, 1), item(a, 2)}}
 	require.Equal(t, http.StatusCreated, fx.saveTrack(t, publisher, 0, public).Code)
 	require.Equal(t, http.StatusCreated, fx.saveTrack(t, editorOnly, 0, map[string]any{"slug": "hidden"}).Code)
+	onlyDraft := map[string]any{"slug": "empty", "is_public": true, "items": []any{item(d, 1), item(a, 2)}}
+	require.Equal(t, http.StatusCreated, fx.saveTrack(t, publisher, 0, onlyDraft).Code)
 
 	w := doRequest(cmsRouter(0, http.MethodGet, "/t", LessonTracks), http.MethodGet, "/t", "")
 	require.Equal(t, http.StatusOK, w.Code)
@@ -66,6 +68,7 @@ func TestLessonTrackWrites(t *testing.T) {
 		"unknown lesson": {"items": []any{map[string]any{"lesson_id": 999, "level": 1}}},
 		"unknown start":  {"after_lesson_id": 999},
 		"live but empty": {"is_public": true},
+		"no level 1":     {"is_public": true, "items": []any{item(a, 2)}},
 	} {
 		require.Equal(t, http.StatusBadRequest, fx.saveTrack(t, publisher, 0, change).Code, name)
 	}

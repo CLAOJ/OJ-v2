@@ -1,7 +1,7 @@
 import { buildTrack, trackLevel } from '@/lib/lessonTrack';
 
 const lessons = ['a', 'b', 'c', 'd', 'e', 'f'].map((slug) => ({ slug }));
-const items = (slugs: string, level = 1) => [...slugs].map((slug) => ({ slug, level }));
+const items = (slugs: string | string[], level = 1) => [...slugs].map((slug) => ({ slug, level }));
 const chart = (after: string | null, slugs: string, requires: Record<string, string[]>, cols = 4) =>
     buildTrack({ after, items: items(slugs) }, lessons, requires, 1, cols).nodes
         .map((n) => `${n.lesson.slug}@${n.row},${n.col}<${n.parents.join('')}${n.missing.length ? `!${n.missing.map((l) => l.slug).join('')}` : ''}`);
@@ -29,4 +29,9 @@ it('keeps to the chosen level', () => {
 it('orders a base first even when the course has it later, and survives a cycle', () => {
     expect(chart(null, 'ab', { a: ['b'] })).toEqual(['b@0,0<', 'a@1,0<b']);
     expect(chart(null, 'ab', { a: ['b'], b: ['a'] })).toHaveLength(2);
+});
+
+it('takes a slug that is also an Object method', () => {
+    const track = { after: null, items: items(['constructor']) };
+    expect(buildTrack(track, [{ slug: 'constructor' }], {}, 1).nodes).toHaveLength(1);
 });
