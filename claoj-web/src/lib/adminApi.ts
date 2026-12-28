@@ -1080,6 +1080,37 @@ export const adminMiscConfigApi = {
 };
 
 // ============================================================
+// ADMIN SITE THEMES API
+// ============================================================
+
+/** Yearly days as month*100+day, both included. For `tet`: days from the first day of the lunar year. */
+export interface SiteThemeDays {
+    auto: boolean;
+    from: number;
+    to: number;
+}
+
+export interface SiteThemeSettings {
+    /** The theme turned on by hand; '' = none. */
+    manual: string;
+    themes: Record<string, SiteThemeDays>;
+    /** The themes in calendar order. */
+    order: string[];
+    /** What visitors see now, or 'default'. */
+    showing: string;
+    /** First day of the current or next Tet (YYYY-MM-DD); '' = unknown. */
+    next_tet: string;
+}
+
+export const adminSiteThemeApi = {
+    get: () => api.get<SiteThemeSettings>('/admin/site-themes'),
+
+    /** Needs every theme. */
+    save: (settings: Pick<SiteThemeSettings, 'manual' | 'themes'>) =>
+        api.put<SiteThemeSettings>('/admin/site-themes', settings),
+};
+
+// ============================================================
 // ADMIN CONTRIBUTION POINTS API
 // ============================================================
 

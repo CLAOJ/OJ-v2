@@ -26,7 +26,7 @@ import { cookies } from 'next/headers';
 import api from '@/lib/api';
 import type { NavigationItem } from '@/lib/navbar';
 import { SeasonalEffects } from '@/components/providers/SeasonalEffects';
-import { SEASON_NAV_COLOR, toSeason, type Season } from '@/lib/season';
+import { NORMAL_NAV_COLOR, SEASONS, SEASON_VIEW_SCRIPT, toSeason, type Season } from '@/lib/season';
 
 // Navbar rows are public, site-wide and rarely edited (the API itself says
 // max-age=60), so each worker refetches at most once a minute. Rendering them on
@@ -137,7 +137,7 @@ export const metadata: Metadata = {
 export async function generateViewport(): Promise<Viewport> {
   const season = await getSeason();
   return {
-    themeColor: season ? SEASON_NAV_COLOR[season] : "#263238",
+    themeColor: season ? SEASONS[season].navColor : NORMAL_NAV_COLOR,
     width: "device-width",
     initialScale: 1,
   };
@@ -165,6 +165,7 @@ export default async function RootLayout({
   return (
     <html lang={locale} data-season={season ?? undefined} suppressHydrationWarning>
       <head>
+        {season && <script dangerouslySetInnerHTML={{ __html: SEASON_VIEW_SCRIPT }} />}
         <JsonLd data={generateWebSiteJsonLd()} />
         <JsonLd data={generateOrganizationJsonLd()} />
       </head>

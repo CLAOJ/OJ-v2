@@ -10003,6 +10003,90 @@ paths:
         CSRFToken: []
       - AccessTokenCookie: []
         CSRFToken: []
+  /api/admin/site-themes:
+    get:
+      tags:
+      - Admin-Config
+      summary: Read the seasonal theme settings
+      operationId: adminSiteThemesGet
+      description: The theme turned on by hand and the days each theme shows by itself. Themes never saved have their suggested
+        days with `auto` off.
+      x-required-permission:
+      - judge.view_miscconfig
+      - judge.change_miscconfig
+      security:
+      - AccessTokenCookie: []
+      - BearerToken: []
+      responses:
+        '200':
+          description: The settings in use.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SiteThemeSettings'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    put:
+      tags:
+      - Admin-Config
+      summary: Save the seasonal theme settings
+      operationId: adminSiteThemesUpdate
+      description: Needs every theme. Nothing is stored when a theme or day is invalid, or when two themes with `auto` on would
+        show on the same day of any year. Only `tet` and `valentine` may share days; `tet` then shows.
+      x-required-permission:
+      - judge.change_miscconfig
+      security:
+      - AccessTokenCookie: []
+      - BearerToken: []
+      - CSRFToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - manual
+              - themes
+              properties:
+                manual:
+                  type: string
+                  description: Theme to show whatever the date; empty for none.
+                themes:
+                  type: object
+                  additionalProperties:
+                    $ref: '#/components/schemas/SiteThemeDays'
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SiteThemeSettings'
+        '400':
+          description: Unknown theme, invalid days or overlapping themes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/admin/contribution-values:
     get:
       tags:
@@ -19325,8 +19409,9 @@ paths:
       - Site-Theme
       summary: Seasonal theme of the site.
       operationId: siteTheme
-      description: 'Reads the `site_theme` row of `judge_miscconfig`, trimmed and lower-cased. A missing row, an unknown value
-        or a database error reads as `default`.'
+      description: 'The theme an admin turned on by hand (the `site_theme` row of `judge_miscconfig`), else the one whose
+        days include today in Vietnam (the `site_theme_schedule` row), else `default`. Invalid rows or a database error also
+        read as `default`.'
       security:
       - {}
       - AccessTokenCookie: []
@@ -19347,6 +19432,15 @@ paths:
                     - default
                     - noel
                     - tet
+                    - valentine
+                    - women-day
+                    - reunification
+                    - birthday
+                    - independence
+                    - vn-women-day
+                    - halloween
+                    - teacher-day
+                    - culture-day
   /api/navigation:
     get:
       tags:
@@ -33021,6 +33115,44 @@ components:
           $ref: '#/components/schemas/ContributionPart'
         blogs:
           $ref: '#/components/schemas/ContributionPart'
+    SiteThemeDays:
+      type: object
+      required:
+      - auto
+      - from
+      - to
+      properties:
+        auto:
+          type: boolean
+          description: Show the theme by itself on these days, every year.
+        from:
+          type: integer
+          description: First day as month*100+day (306 = 6 March). For `tet`, days from the first day of the lunar year (-30 to
+            0).
+        to:
+          type: integer
+          description: Last day, included, written like `from` (0 to 30 for `tet`). Before `from`, the days run over New Year.
+    SiteThemeSettings:
+      type: object
+      properties:
+        manual:
+          type: string
+          description: The theme turned on by hand; empty for none.
+        themes:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/SiteThemeDays'
+        order:
+          type: array
+          description: The themes in calendar order.
+          items:
+            type: string
+        showing:
+          type: string
+          description: The theme visitors see now, or `default`.
+        next_tet:
+          type: string
+          description: First day of the current or next Tet (YYYY-MM-DD); empty when unknown.
     ContributionValues:
       type: object
       additionalProperties: false
