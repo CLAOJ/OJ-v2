@@ -463,6 +463,7 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
 
     const showMine = !!user && problem.is_attempted;
     const clarCount = clarificationsData?.length ?? 0;
+    const pdfFirst = !!problem.pdf_url && /^\s*##\s/.test(problem.description ?? '');
     // Wide screens have no Code tab; the editor is always on show there.
     const wideTab = tab === 'code' ? 'problem' : tab;
     const statusLabel = problem.is_solved ? t('solved') : problem.is_attempted ? t('attempted') : t('unsolved');
@@ -815,6 +816,9 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                             </div>
                         </header>
 
+                        {/* Text that opens with a section ("## Dữ liệu vào") has its story in
+                            the PDF, so the PDF goes first; corrections stay above it. */}
+                        {pdfFirst && <PdfStatementViewer code={code} />}
                         {/* Phones read the statement edge to edge: a card inside
                             the page padding costs two margins on a narrow screen. */}
                         {(problem.description?.trim() || !problem.pdf_url) && (
@@ -822,7 +826,7 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                                 <MathRenderer content={problem.description} copyable />
                             </div>
                         )}
-                        {problem.pdf_url && <PdfStatementViewer code={code} />}
+                        {problem.pdf_url && !pdfFirst && <PdfStatementViewer code={code} />}
 
                         {clarCount > 0 && (
                             <section id="clarifications" className="space-y-4 scroll-mt-36">
