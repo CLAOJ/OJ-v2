@@ -13,8 +13,8 @@ import (
 
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
+	"github.com/CLAOJ/claoj/service/miscconfig"
 	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 )
 
 // ValuesKey is the judge_miscconfig key holding the point values as JSON.
@@ -83,17 +83,7 @@ func SaveValues(database *gorm.DB, values Values) error {
 		return err
 	}
 	return db.InTx(database, func(tx *gorm.DB) error {
-		// The key is not unique, so an upsert would add a row each time. The lock
-		// also covers a missing row: of two first saves, one is retried.
-		var ids []uint
-		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Model(&models.MiscConfig{}).
-			Where("`key` = ?", ValuesKey).Pluck("id", &ids).Error; err != nil {
-			return err
-		}
-		if len(ids) == 0 {
-			return tx.Create(&models.MiscConfig{Key: ValuesKey, Value: string(raw)}).Error
-		}
-		return tx.Model(&models.MiscConfig{}).Where("id IN ?", ids).UpdateColumn("value", string(raw)).Error
+		return miscconfig.Set(tx, ValuesKey, string(raw))
 	})
 }
 

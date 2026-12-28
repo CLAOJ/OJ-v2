@@ -28,7 +28,7 @@ func TestSiteTheme(t *testing.T) {
 
 	cfg := models.MiscConfig{Key: siteThemeKey}
 	require.NoError(t, db.DB.Create(&cfg).Error)
-	for value, want := range map[string]string{"noel": "noel", " Tet\n": "tet", "": "default", "halloween": "default"} {
+	for value, want := range map[string]string{"noel": "noel", " Tet\n": "tet", "": "default", "halloween": "halloween", "easter": "default"} {
 		require.NoError(t, db.DB.Model(&cfg).Update("value", value).Error)
 		require.JSONEq(t, `{"theme":"`+want+`"}`, get(), "value %q", value)
 	}
@@ -36,7 +36,7 @@ func TestSiteTheme(t *testing.T) {
 	// Broken or refused JSON reads as an empty schedule, so no theme is on.
 	for _, value := range []string{
 		`{"mode":"schedule"`,
-		`{"mode":"schedule","theme":"default","schedule":[{"theme":"halloween","start":"2026-12-20","end":"2026-12-20"}]}`,
+		`{"mode":"schedule","theme":"default","schedule":[{"theme":"easter","start":"2026-12-20","end":"2026-12-20"}]}`,
 	} {
 		require.NoError(t, db.DB.Model(&cfg).Update("value", value).Error)
 		require.JSONEq(t, `{"theme":"default"}`, get(), "value %q", value)
@@ -110,6 +110,45 @@ func TestSchedulesOverlap(t *testing.T) {
 	}
 }
 
+// A yearly Tet keeps its days around the lunar new year, up to the last known one.
+func TestYearlyTetFollowsTheLunarYear(t *testing.T) {
+	tet := themeSchedule{Theme: "tet", Start: "2027-01-23", End: "2027-02-12", Yearly: true}
+	for day, want := range map[string][2]string{
+		"2026-12-28": {"2027-01-23", "2027-02-12"}, "2027-02-12": {"2027-01-23", "2027-02-12"},
+		"2027-02-13": {"2028-01-12", "2028-02-01"},
+		"2030-01-01": {"2030-01-19", "2030-02-08"}, // 2 February in Vietnam, 3 February in China
+		"2040-02-18": {"2040-01-29", "2040-02-18"}, "2040-02-19": {"", ""},
+	} {
+		from, until := tet.occurrence(day)
+		require.Equal(t, want, [2]string{from, until}, day)
+	}
+	// Days before Tet can fall in the year before it.
+	early := themeSchedule{Theme: "tet", Start: "2027-01-07", End: "2027-02-06", Yearly: true}
+	from, _ := early.occurrence("2027-12-27")
+	require.Equal(t, "2027-12-27", from)
+	// Not repeated, it is a plain range.
+	once := themeSchedule{Theme: "tet", Start: "2027-03-01", End: "2027-03-02"}
+	from, until := once.occurrence("2027-01-01")
+	require.Equal(t, [2]string{"2027-03-01", "2027-03-02"}, [2]string{from, until})
+}
+
+// The suggested days can all be on at once, and Tet takes Valentine's place.
+func TestSuggestedThemes(t *testing.T) {
+	cfg := siteThemeConfig{Mode: "schedule", Theme: "default", Schedule: seasonalThemes}
+	require.Nil(t, cfg.validate())
+	for day, want := range map[string]string{
+		"2027-01-22": "default", "2027-02-06": "tet", "2027-02-13": "valentine", "2027-02-15": "default",
+		"2029-02-14": "tet", "2035-02-14": "tet", "2035-02-15": "default",
+		"2027-03-08": "women-day", "2027-05-01": "reunification", "2027-06-22": "birthday", "2027-09-02": "independence",
+		"2027-10-20": "vn-women-day", "2027-10-31": "halloween", "2027-11-20": "teacher-day", "2027-11-21": "default",
+		"2027-11-24": "culture-day", "2027-12-25": "noel", "2027-12-27": "default",
+	} {
+		require.Equal(t, want, cfg.themeOn(day), day)
+	}
+	valentineFirst := siteThemeConfig{Mode: "schedule", Theme: "default", Schedule: []themeSchedule{seasonalThemes[1], seasonalThemes[0]}}
+	require.Equal(t, "tet", valentineFirst.themeOn("2029-02-14"), "whatever the order of the rows")
+}
+
 // siteThemeFixture is a config the admin page would accept: a yearly noel run
 // that repeats every December, and one Tet in 2027.
 func siteThemeFixture() siteThemeConfig {
@@ -142,16 +181,23 @@ func TestSiteThemeValidate(t *testing.T) {
 		rows []int
 	}{
 		{"mode", siteThemeConfig{Mode: "x", Theme: "default"}, "invalid", nil},
-		{"hand-picked theme", siteThemeConfig{Mode: "manual", Theme: "halloween"}, "invalid", nil},
-		{"schedule with a hand-picked theme", withTheme(siteThemeFixture(), "halloween"), "invalid", nil},
+		{"hand-picked theme", siteThemeConfig{Mode: "manual", Theme: "easter"}, "invalid", nil},
+		{"schedule with a hand-picked theme", withTheme(siteThemeFixture(), "easter"), "invalid", nil},
 		{"row default", firstRow(siteThemeFixture(), themeSchedule{Theme: "default", Start: "2026-12-20", End: "2026-12-20"}), "theme", []int{1}},
-		{"row halloween", firstRow(siteThemeFixture(), themeSchedule{Theme: "halloween", Start: "2026-12-20", End: "2026-12-20"}), "theme", []int{1}},
+		{"row easter", firstRow(siteThemeFixture(), themeSchedule{Theme: "easter", Start: "2026-12-20", End: "2026-12-20"}), "theme", []int{1}},
 		{"empty start", firstRow(siteThemeFixture(), themeSchedule{Theme: "noel", End: "2026-12-20"}), "date", []int{1}},
 		{"no 30 February", firstRow(siteThemeFixture(), themeSchedule{Theme: "noel", Start: "2026-02-30", End: "2026-03-01"}), "date", []int{1}},
 		{"year 26", firstRow(siteThemeFixture(), themeSchedule{Theme: "noel", Start: "0026-12-20", End: "2026-12-20"}), "date", []int{1}},
 		{"year 2100", firstRow(siteThemeFixture(), themeSchedule{Theme: "noel", Start: "2100-01-01", End: "2100-01-02"}), "date", []int{1}},
 		{"end before start", firstRow(siteThemeFixture(), themeSchedule{Theme: "noel", Start: "2026-12-24", End: "2026-12-20"}), "order", []int{1}},
 		{"yearly too long", firstRow(siteThemeFixture(), themeSchedule{Theme: "noel", Start: "2026-12-20", End: "2027-12-20", Yearly: true}), "too_long", []int{1}},
+		{"yearly tet without its first day", firstRow(siteThemeFixture(), themeSchedule{Theme: "tet", Start: "2027-01-20", End: "2027-02-05", Yearly: true}), "tet", []int{1}},
+		{"yearly tet too early", firstRow(siteThemeFixture(), themeSchedule{Theme: "tet", Start: "2027-01-06", End: "2027-02-06", Yearly: true}), "tet", []int{1}},
+		{"yearly tet too late", firstRow(siteThemeFixture(), themeSchedule{Theme: "tet", Start: "2027-02-06", End: "2027-03-09", Yearly: true}), "tet", []int{1}},
+		// Only in 2034, when Tet is as late as 19 February.
+		{"overlap with a late tet", siteThemeConfig{Mode: "schedule", Theme: "default", Schedule: []themeSchedule{
+			{Theme: "tet", Start: "2027-02-06", End: "2027-02-21", Yearly: true},
+			{Theme: "women-day", Start: "2027-03-06", End: "2027-03-08", Yearly: true}}}, "overlap", []int{1, 2}},
 		// Row 3 shares a day with row 1; the Tet row in between is clear.
 		{"overlap", withRow(siteThemeFixture(), themeSchedule{Theme: "noel", Start: "2026-12-31", End: "2027-01-02"}), "overlap", []int{1, 3}},
 	} {
@@ -196,7 +242,7 @@ func TestParseSiteTheme(t *testing.T) {
 	legacy := parseSiteTheme(" Tet\n")
 	require.Equal(t, siteThemeConfig{Mode: "manual", Theme: "tet", Schedule: []themeSchedule{}}, legacy)
 
-	for _, raw := range []string{"", "halloween", `{"mode":"schedule"`, `{"mode":"x"}`, `{"theme":"noel"}`} {
+	for _, raw := range []string{"", "easter", `{"mode":"schedule"`, `{"mode":"x"}`, `{"theme":"noel"}`} {
 		cfg := parseSiteTheme(raw)
 		require.Equal(t, siteThemeConfig{Mode: "schedule", Theme: "default", Schedule: []themeSchedule{}}, cfg, "raw %q", raw)
 	}

@@ -6156,11 +6156,11 @@ paths:
       - Admin-Config
       summary: Save the site theme schedule
       operationId: adminSiteThemeUpdate
-      description: 'Replaces the whole `site_theme` config with the submitted schedule, creating the config row on first use and
-        reusing the lowest row otherwise. Nothing is stored when the config is refused. The mode must be `manual` or `schedule`,
-        `theme` is one of `default`, `noel` or `tet` (an empty one reads as `default`) and never appears in a row, `schedule`
-        must be present, every row must name a themed look and real days between 2000 and 2099, a yearly row must be shorter
-        than a year, and no two rows may share a day - counting the later years a yearly row repeats into.'
+      description: 'Replaces the whole `site_theme` config with the submitted schedule, creating the config row on first use. Nothing is stored when the config is refused. The mode must be `manual` or `schedule`,
+        `theme` is a theme or `default` (an empty one reads as `default`; rows cannot use it), `schedule` must be present, every row must name a themed look and real days between 2000 and 2099, a yearly row must be shorter
+        than a year, and no two rows may share a day - counting the later years a yearly row repeats into. A yearly `tet` row
+        must hold the first day of a known lunar year and reach at most 30 days from it. Only `tet` and `valentine` may share
+        days; `tet` then shows.'
       x-required-permission:
       - judge.change_miscconfig
       security:
@@ -6189,6 +6189,15 @@ paths:
                   - default
                   - noel
                   - tet
+                  - valentine
+                  - women-day
+                  - reunification
+                  - birthday
+                  - independence
+                  - vn-women-day
+                  - halloween
+                  - teacher-day
+                  - culture-day
                   description: The hand-picked theme; used only in manual mode, and read as `default` when left out.
                 schedule:
                   type: array
@@ -6223,6 +6232,7 @@ paths:
                     - theme
                     - date
                     - order
+                    - tet
                     - too_long
                     - overlap
                   rows:
@@ -19470,6 +19480,15 @@ paths:
                     - default
                     - noel
                     - tet
+                    - valentine
+                    - women-day
+                    - reunification
+                    - birthday
+                    - independence
+                    - vn-women-day
+                    - halloween
+                    - teacher-day
+                    - culture-day
   /api/navigation:
     get:
       tags:
@@ -34517,6 +34536,7 @@ components:
       - today
       - active
       - schedule
+      - suggested
       properties:
         mode:
           type: string
@@ -34530,6 +34550,15 @@ components:
           - default
           - noel
           - tet
+          - valentine
+          - women-day
+          - reunification
+          - birthday
+          - independence
+          - vn-women-day
+          - halloween
+          - teacher-day
+          - culture-day
           description: The hand-picked theme, used in manual mode.
         today:
           type: string
@@ -34541,12 +34570,40 @@ components:
           - default
           - noel
           - tet
+          - valentine
+          - women-day
+          - reunification
+          - birthday
+          - independence
+          - vn-women-day
+          - halloween
+          - teacher-day
+          - culture-day
           description: The theme `today` is in, `default` when no run holds it.
         schedule:
           type: array
           description: The stored rows. `[]` when there are none, never null; a manual mode keeps its rows, they just do not run.
           items:
             $ref: '#/components/schemas/ThemeSchedule'
+        suggested:
+          type: array
+          description: The next run of the usual days of each theme, in calendar order. Tet is left out after the last known
+            lunar year.
+          items:
+            type: object
+            required:
+            - theme
+            - start
+            - end
+            properties:
+              theme:
+                type: string
+              start:
+                type: string
+                format: date
+              end:
+                type: string
+                format: date
     ThemeSchedule:
       type: object
       description: One booked run of a theme. `start` and `end` are days in Vietnam time, both included.
@@ -34561,6 +34618,15 @@ components:
           enum:
           - noel
           - tet
+          - valentine
+          - women-day
+          - reunification
+          - birthday
+          - independence
+          - vn-women-day
+          - halloween
+          - teacher-day
+          - culture-day
           description: The themed look; `default` is the normal one and never appears here.
         start:
           type: string
@@ -34572,7 +34638,7 @@ components:
           description: Last day, included.
         yearly:
           type: boolean
-          description: Repeat the same dates every year.
+          description: Repeat the same dates every year; for `tet`, the same days counted from the lunar new year.
         from:
           type: string
           format: date

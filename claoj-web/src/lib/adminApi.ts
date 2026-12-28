@@ -1110,12 +1110,14 @@ export type SiteThemeInput = { mode: 'schedule' | 'manual'; theme: Season | 'def
  * What both admin site-theme endpoints answer: the stored config plus the day it
  * was read for. Every row carries `from`/`until` -- the run holding today, or else
  * its next one, both empty when none is left -- so the page can tell a row that is
- * running from one that is over.
+ * running from one that is over. `suggested` is the next run of each theme's usual
+ * days; Tet has none after the last lunar year the server knows.
  */
 export type SiteThemeConfig = Omit<SiteThemeInput, 'schedule'> & {
     schedule: (ThemeSchedule & { from: string; until: string })[];
     active: Season | 'default';
     today: string;
+    suggested: Omit<ThemeSchedule, 'yearly'>[];
 };
 
 export const adminSiteThemeApi = {

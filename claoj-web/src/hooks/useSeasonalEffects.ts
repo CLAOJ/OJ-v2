@@ -1,14 +1,17 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { SEASON_VIEW_KEY } from '@/lib/season';
 
-// Falling snow/petals on or off, kept in this browser only. On when unset.
+/** How much of the holiday theme a visitor sees: all of it, all but the falling pictures, or the normal look. */
+export type SeasonView = 'full' | 'still' | 'none';
 
-const KEY = 'claoj:seasonal-effects';
+// Kept in this browser only. Full when unset.
 
 const listeners = new Set<() => void>();
 // Used when the browser refuses storage (private mode): lasts until the page is left.
-let unsaved: string | null = null;
+let unsaved: SeasonView | null = null;
 
 function subscribe(fn: () => void) {
     listeners.add(fn);
@@ -20,26 +23,37 @@ function subscribe(fn: () => void) {
     };
 }
 
-function read(): boolean {
+function read(): SeasonView {
+    if (unsaved) return unsaved;
+    let saved: string | null = null;
     try {
-        return (localStorage.getItem(KEY) ?? unsaved) !== 'off';
+        saved = localStorage.getItem(SEASON_VIEW_KEY);
     } catch {
-        return unsaved !== 'off';
+        // Nothing chosen yet.
     }
+    if (saved === 'none') return 'none';
+    // 'off' was saved when the button only stopped the falling pictures.
+    return saved === 'still' || saved === 'off' ? 'still' : 'full';
 }
 
-function setEnabled(on: boolean) {
-    unsaved = on ? 'on' : 'off';
+function setView(view: SeasonView) {
     try {
-        localStorage.setItem(KEY, unsaved);
+        localStorage.setItem(SEASON_VIEW_KEY, view);
+        unsaved = null;
     } catch {
-        // Kept in `unsaved` instead.
+        unsaved = view;
     }
     listeners.forEach(fn => fn());
 }
 
 export function useSeasonalEffects() {
-    // Off on the server, so a visitor who turned it off never sees it flash.
-    const enabled = useSyncExternalStore(subscribe, read, () => false);
-    return { enabled, setEnabled };
+    // Not known on the server and during hydration. Nothing falls until then, so a
+    // visitor who turned the pictures off never sees them flash.
+    const known = useSyncExternalStore<SeasonView | null>(subscribe, read, () => null);
+    const saved = known ?? 'still';
+    // Nothing falls for reduced motion (globals.css), so there are only two steps.
+    const reduced = useMediaQuery('(prefers-reduced-motion: reduce)');
+    const view: SeasonView = reduced && saved === 'full' ? 'still' : saved;
+    const next: SeasonView = view === 'full' ? 'still' : view === 'still' ? 'none' : 'full';
+    return { ready: known !== null, view, next: reduced && next === 'full' ? 'still' as const : next, cycle: () => setView(next) };
 }

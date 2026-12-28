@@ -96,3 +96,11 @@ Phần web hiển thị theme (màu, logo, hiệu ứng rơi, bộ nhớ đệm 
 ## Để người làm tự quyết
 
 Cách chia hàm, câu chữ cụ thể trên giao diện, và biểu tượng trong menu.
+
+## Ghép với PR 2 (28/12/2026)
+
+Giao diện của 11 dịp, hình ảnh và nút cho người xem tự chọn lấy từ PR 2 (`specs/002-occasion-themes/`). Trang admin và cách lưu lịch theo tài liệu này, thêm:
+
+- Lịch hằng năm của Tết theo âm lịch: giữ nguyên số ngày trước và sau mùng 1. Lịch phải có mùng 1 Tết và không quá 30 ngày trước hoặc sau. Bảng ngày Tết có đến năm 2040.
+- Tết và Lễ Tình nhân được phép trùng ngày, khi đó giao diện Tết hiện. Các theme khác vẫn không được trùng.
+- Mỗi thẻ xem trước có nút "Đặt lịch", thêm một dòng hằng năm với ngày thường dùng của dịp đó.

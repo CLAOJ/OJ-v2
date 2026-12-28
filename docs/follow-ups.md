@@ -109,3 +109,8 @@ Parked by the task reviews and the final review; none blocks the merge:
   few pixels and, on phones, covers the end of long lines.
 - `claoj-web/src/components/common/CodeBlock.tsx` — in the dark theme a highlighted block
   (`#1e1e1e`, no border) barely stands out from the page (`#1b2427`).
+
+## 2026-12-28 — `occasion-themes` (site themes)
+
+- `claoj/api/v2/site_theme.go` (`tetDays`) — the dates of Tết end in 2040. After that Tết only shows
+  when turned on by hand; add years from the Vietnamese calendar (UTC+7), not the Chinese one.

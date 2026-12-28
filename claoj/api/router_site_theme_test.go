@@ -78,6 +78,7 @@ func TestSiteTheme_SaveAndRead(t *testing.T) {
 	require.Equal(t, "noel", read["active"])
 	require.Equal(t, []any{}, read["schedule"], "a hand-picked theme has no rows")
 	today, _ := read["today"].(string)
+	require.Len(t, read["suggested"], 11, "every theme comes with its usual days")
 	require.NotEmpty(t, today, "the answer names the day it works the theme out for")
 
 	put := fmt.Sprintf(`{"mode":"schedule","theme":"default","schedule":[{"theme":"noel","start":%q,"end":%q,"yearly":true}]}`, today, today)
@@ -87,6 +88,7 @@ func TestSiteTheme_SaveAndRead(t *testing.T) {
 	code, readBack := api.call("change", http.MethodGet, adminSiteTheme, "")
 	require.Equal(t, http.StatusOK, code, readBack)
 	require.JSONEq(t, saved, readBack, "the GET reads back what the PUT answered")
+	api.requireLogged("UPDATE", adminSiteTheme)
 
 	// The same save, read row by row.
 	require.NoError(t, json.Unmarshal([]byte(saved), &read), saved)
@@ -156,7 +158,7 @@ func TestSiteTheme_RefusedSavesNothing(t *testing.T) {
 		`{"theme":"tet","start":"2027-01-30","end":"2027-02-14"},`+
 		`{"theme":"noel","start":"2026-12-31","end":"2027-01-02"}]}`, "overlap", []int{1, 3})
 	refused(`{"mode":"schedule","theme":"default"}`, "invalid", []int{}) // no schedule
-	refused(`{"mode":"manual","theme":"halloween","schedule":[]}`, "invalid", []int{})
+	refused(`{"mode":"manual","theme":"easter","schedule":[]}`, "invalid", []int{})
 	refused(`not json`, "invalid", []int{})
 }
 

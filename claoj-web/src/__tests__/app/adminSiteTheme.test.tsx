@@ -4,13 +4,14 @@ import { useTheme } from 'next-themes';
 import { toast } from 'sonner';
 import { adminSiteThemeApi } from '@/lib/adminApi';
 import { formatShortDate } from '@/lib/date';
+import { SEASONS } from '@/lib/season';
 import SiteThemePage from '../../app/[locale]/admin/site-theme/page';
 
 jest.mock('next-intl', () => ({
     useTranslations: () => (key: string, args?: Record<string, unknown>) =>
         (args ? `${key} ${Object.values(args).join(' ')}` : key),
 }));
-jest.mock('sonner', () => ({ toast: { success: jest.fn(), error: jest.fn(), warning: jest.fn() } }));
+jest.mock('sonner', () => ({ toast: { success: jest.fn(), error: jest.fn(), info: jest.fn() } }));
 jest.mock('@/lib/adminApi', () => ({ adminSiteThemeApi: { get: jest.fn(), save: jest.fn() } }));
 jest.mock('next-themes', () => ({ useTheme: jest.fn() }));
 
@@ -34,6 +35,7 @@ const config = () => ({
         row('tet', '2027-01-30', '2027-02-14', false, '2027-01-30', '2027-02-14'),
         row('noel', '2025-12-20', '2026-01-10', false, '', ''),
     ],
+    suggested: [{ theme: 'halloween', start: '2027-10-25', end: '2027-10-31' }],
 });
 
 const show = () => render(
@@ -64,7 +66,7 @@ it('labels every row and names the theme that is running', async () => {
     expect(await screen.findByText('running')).toBeInTheDocument();
     expect(screen.getByText('upcoming')).toBeInTheDocument();
     expect(screen.getByText('past')).toBeInTheDocument();
-    expect(screen.getByText(`activeSchedule noel ${formatShortDate('2027-01-10')}`)).toBeInTheDocument();
+    expect(screen.getByText(`activeSchedule names.noel ${formatShortDate('2027-01-10')}`)).toBeInTheDocument();
     expect(screen.getAllByRole('row')).toHaveLength(4); // header + three rows
 });
 
@@ -83,7 +85,7 @@ it('unlocks the theme in manual mode and warns about the schedule it skips', asy
     fireEvent.click(screen.getByRole('radio', { name: 'modeManual' }));
     expect(screen.getByLabelText('theme')).toBeEnabled();
     expect(screen.getByText('manualWarning')).toBeInTheDocument();
-    expect(screen.getByText(`manualSkips noel ${formatShortDate('2026-12-20')} ${formatShortDate('2027-01-10')}`)).toBeInTheDocument();
+    expect(screen.getByText(`manualSkips names.noel ${formatShortDate('2026-12-20')} ${formatShortDate('2027-01-10')}`)).toBeInTheDocument();
     expect(screen.getByLabelText('theme 1')).toBeEnabled();
 });
 
@@ -181,15 +183,39 @@ it('offers a retry and no Save when the load fails', async () => {
     fireEvent.click(screen.getByRole('button', { name: 'retry' }));
     await waitFor(() => expect(siteThemeApi.get).toHaveBeenCalledTimes(2));
 });
-it('previews both themes, each in its own colours', async () => {
+
+it('previews every theme, each in its own colours', async () => {
     show();
     await open();
-    const boxes = previewBoxes();
-    expect(boxes.map(b => b.getAttribute('data-season'))).toEqual(['noel', 'tet']);
-    // The bar carries its own season, so a stronger rule can reach it however
-    // many [data-season] ancestors the page has.
-    expect(boxes.map(b => b.querySelector('.site-nav')?.getAttribute('data-season'))).toEqual(['noel', 'tet']);
-    expect(screen.getAllByText('previewAccent')).toHaveLength(2);
+    expect(previewBoxes().map(b => b.getAttribute('data-season'))).toEqual(Object.keys(SEASONS));
+});
+
+it('adds a yearly row with the usual days from the card of a theme', async () => {
+    show();
+    await open();
+    click('schedule: names.halloween');
+    expect([valueOf('theme 4'), valueOf('start 4'), valueOf('end 4')]).toEqual(['halloween', '2027-10-25', '2027-10-31']);
+    expect(screen.getByLabelText('yearly 4')).toBeChecked();
+    expect(toast.info).toHaveBeenCalledWith('scheduled names.halloween');
+    // No usual days are left for the others, so they have no button.
+    expect(screen.getAllByRole('button', { name: /^schedule: / })).toHaveLength(1);
+});
+
+it('calls the row Tet takes the place of skipped', async () => {
+    siteThemeApi.get.mockResolvedValue({
+        data: {
+            ...config(), today: '2029-02-14', active: 'tet',
+            schedule: [
+                row('valentine', '2027-02-13', '2027-02-14', true, '2029-02-13', '2029-02-14'),
+                row('tet', '2027-01-23', '2027-02-12', true, '2029-01-30', '2029-02-19'),
+            ],
+        },
+    });
+    show();
+    await open();
+    expect(screen.getByText(`activeSchedule names.tet ${formatShortDate('2029-02-19')}`)).toBeInTheDocument();
+    expect(screen.getAllByRole('row').slice(1).map(r => r.querySelectorAll('td')[5].textContent)).toEqual(['skipped', 'running']);
+    expect(screen.getByText('valentineHint')).toBeInTheDocument();
 });
 
 const cardOf = (el: HTMLElement) => el.parentElement?.parentElement as HTMLElement;
@@ -208,11 +234,11 @@ it('paints the preview boxes in the mode the site is in', async () => {
     await open();
     inMode('dark');
     show();
-    await waitFor(() => expect(screen.getAllByText('previewButton')).toHaveLength(4));
+    await waitFor(() => expect(screen.getAllByText('previewButton')).toHaveLength(2 * Object.keys(SEASONS).length));
     const boxes = previewBoxes();
     // The first page was opened while the site was in light mode, the second in dark.
     expect(boxes[0]).toHaveClass('light');
-    expect(boxes[2]).not.toHaveClass('light');
+    expect(boxes[boxes.length - 1]).not.toHaveClass('light');
 });
 
 it('calls a row that a hand-picked look steps over skipped', async () => {

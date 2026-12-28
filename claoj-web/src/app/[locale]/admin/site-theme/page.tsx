@@ -8,7 +8,7 @@ import { toast } from 'sonner';
 import { adminSiteThemeApi, type SiteThemeConfig, type SiteThemeInput } from '@/lib/adminApi';
 import { apiErrorMessage } from '@/lib/apiError';
 import { formatShortDate } from '@/lib/date';
-import { SEASONS } from '@/lib/season';
+import { SEASONS, type Season } from '@/lib/season';
 import { Alert } from '@/components/ui/Alert';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -25,6 +25,8 @@ import {
     TableRow,
 } from '@/components/ui/Table';
 
+const THEMES = Object.keys(SEASONS) as Season[];
+
 type Row = SiteThemeConfig['schedule'][number] & { dirty: boolean };
 
 const toRow = (s: SiteThemeConfig['schedule'][number]): Row =>
@@ -37,12 +39,15 @@ const blankRow = (today: string): Row =>
 /**
  * `past` when the API left no run for the row, `running` when the run holding
  * today starts on it or before, `upcoming` otherwise. An edited row has lost its
- * run, so `dirty` is what still tells it apart from a row that is over. A look
- * picked by hand runs instead of the schedule, so a row that would be running is
- * the one it steps over: `skipped` (`handPicked` is the saved mode).
+ * run, so `dirty` is what still tells it apart from a row that is over. A row that
+ * would be running is `skipped` when the saved mode is a look picked by hand, or
+ * when Tet shows instead of it.
  */
-const statusOf = (row: Row, today: string, handPicked: boolean) =>
-    row.dirty ? 'unsaved' : row.from === '' ? 'past' : row.from <= today ? (handPicked ? 'skipped' : 'running') : 'upcoming';
+const statusOf = (row: Row, { today, mode, active }: SiteThemeConfig) =>
+    row.dirty ? 'unsaved'
+        : row.from === '' ? 'past'
+            : row.from > today ? 'upcoming'
+                : mode === 'schedule' && row.theme === active ? 'running' : 'skipped';
 
 // Admin editor for the holiday themes: which days each one is on. Days are
 // Vietnam dates, the same ones the API works out `today` and `active` from.
@@ -72,7 +77,7 @@ function SiteThemeEditor({ config }: { config: SiteThemeConfig }) {
     const [mode, setMode] = useState<SiteThemeInput['mode']>(config.mode);
     const [theme, setTheme] = useState<SiteThemeInput['theme']>(config.theme);
 
-    const themeName = (name: SiteThemeInput['theme']) => t(name);
+    const themeName = (name: SiteThemeInput['theme']) => t(`names.${name}`);
 
     const save = useMutation({
         mutationFn: () =>
@@ -107,7 +112,7 @@ function SiteThemeEditor({ config }: { config: SiteThemeConfig }) {
     // The nearest schedule the manual look steps over, by the run that starts first.
     const skipped = rows.filter(r => r.from !== '').reduce<Row | null>((best, r) => (!best || r.from < best.from ? r : best), null);
     // The run that holds today, so the "now showing" line can say until when.
-    const running = config.schedule.find(r => r.from !== '' && r.from <= config.today);
+    const running = config.schedule.find(r => r.theme === config.active && r.from !== '' && r.from <= config.today);
 
     return (
         <div className="space-y-6">
@@ -147,7 +152,7 @@ function SiteThemeEditor({ config }: { config: SiteThemeConfig }) {
                         />
                         <span>{t('modeManual')}</span>
                     </label>
-                    <div className="w-44">
+                    <div className="w-64">
                         <Select
                             value={theme}
                             aria-label={t('theme')}
@@ -155,8 +160,8 @@ function SiteThemeEditor({ config }: { config: SiteThemeConfig }) {
                             onChange={e => setTheme(e.target.value as SiteThemeInput['theme'])}
                             className="sm:h-9"
                         >
-                            <option value="default">{t('default')}</option>
-                            {SEASONS.map(s => <option key={s} value={s}>{t(s)}</option>)}
+                            <option value="default">{themeName('default')}</option>
+                            {THEMES.map(s => <option key={s} value={s}>{themeName(s)}</option>)}
                         </Select>
                     </div>
                 </div>
@@ -175,21 +180,6 @@ function SiteThemeEditor({ config }: { config: SiteThemeConfig }) {
                     </Alert>
                 )}
             </fieldset>
-
-            <section className="space-y-3">
-                <h2 className="text-sm font-semibold">{t('previewTitle')}</h2>
-                <div className="grid gap-4 sm:grid-cols-2">
-                    {SEASONS.map(s => (
-                        <div key={s} className="space-y-2 rounded-lg border p-3">
-                            <div className="flex items-center gap-2">
-                                <span className="text-sm font-medium">{t(s)}</span>
-                                {config.active === s && <Badge>{t('showing')}</Badge>}
-                            </div>
-                            <ThemePreview season={s} />
-                        </div>
-                    ))}
-                </div>
-            </section>
 
             <div className="overflow-x-auto rounded-lg border">
                 <Table>
@@ -214,14 +204,14 @@ function SiteThemeEditor({ config }: { config: SiteThemeConfig }) {
                             <TableRow key={i}>
                                 <TableCell className="font-mono text-sm">{i + 1}</TableCell>
                                 <TableCell>
-                                    <div className="w-32">
+                                    <div className="w-64">
                                         <Select
                                             value={r.theme}
                                             aria-label={`${t('theme')} ${i + 1}`}
                                             onChange={e => update(i, { theme: e.target.value as Row['theme'] })}
                                             className="sm:h-9"
                                         >
-                                            {SEASONS.map(s => <option key={s} value={s}>{t(s)}</option>)}
+                                            {THEMES.map(s => <option key={s} value={s}>{themeName(s)}</option>)}
                                         </Select>
                                     </div>
                                 </TableCell>
@@ -254,7 +244,7 @@ function SiteThemeEditor({ config }: { config: SiteThemeConfig }) {
                                         />
                                     </label>
                                 </TableCell>
-                                <TableCell className="whitespace-nowrap text-sm">{t(statusOf(r, config.today, config.mode === 'manual'))}</TableCell>
+                                <TableCell className="whitespace-nowrap text-sm">{t(statusOf(r, config))}</TableCell>
                                 <TableCell>
                                     <Button
                                         variant="ghost"
@@ -274,6 +264,9 @@ function SiteThemeEditor({ config }: { config: SiteThemeConfig }) {
             {rows.some(r => r.theme === 'tet' && r.yearly) && (
                 <p className="text-xs text-muted-foreground">{t('tetYearlyHint')}</p>
             )}
+            {rows.some(r => r.theme === 'valentine') && (
+                <p className="text-xs text-muted-foreground">{t('valentineHint')}</p>
+            )}
 
             <div className="flex flex-wrap gap-2">
                 <Button variant="outline" onClick={() => setRows(rs => [...rs, blankRow(config.today)])}>
@@ -285,6 +278,38 @@ function SiteThemeEditor({ config }: { config: SiteThemeConfig }) {
                     {t('save')}
                 </Button>
             </div>
+
+            <section className="space-y-3">
+                <h2 className="text-sm font-semibold">{t('previewTitle')}</h2>
+                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                    {THEMES.map(s => {
+                        const usual = config.suggested.find(u => u.theme === s);
+                        return (
+                            <div key={s} className="space-y-2 rounded-lg border p-3">
+                                <div className="flex min-h-9 items-center gap-2">
+                                    <span className="text-sm font-medium">{themeName(s)}</span>
+                                    {config.active === s && <Badge>{t('showing')}</Badge>}
+                                    {usual && (
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            className="ml-auto shrink-0"
+                                            aria-label={`${t('schedule')}: ${themeName(s)}`}
+                                            onClick={() => {
+                                                setRows(rs => [...rs, { ...usual, yearly: true, from: '', until: '', dirty: true }]);
+                                                toast.info(t('scheduled', { theme: themeName(s) }));
+                                            }}
+                                        >
+                                            {t('schedule')}
+                                        </Button>
+                                    )}
+                                </div>
+                                <ThemePreview season={s} />
+                            </div>
+                        );
+                    })}
+                </div>
+            </section>
         </div>
     );
 }
