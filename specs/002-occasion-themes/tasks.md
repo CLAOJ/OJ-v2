@@ -10,6 +10,10 @@ description: "Tasks for occasion themes"
 
 **Format**: `[P]` = can run beside other `[P]` tasks of the same group (different files, nothing unfinished needed). `[US1]` = belongs to user story 1.
 
+> **Merged with the theme schedule (2026-12-28).** The tasks below are the record of what was built
+> before the merge. T011 to T014, T016 and T018 to T020 name an admin page, routes and settings that the
+> [theme schedule](../../docs/superpowers/specs/2026-12-28-site-theme-schedule-design.md) has replaced.
+
 **State**: much of this was built before the tasks were written. A task is ticked only where the work exists and its check was run.
 
 ## Phase 1: Setup

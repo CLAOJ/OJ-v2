@@ -227,6 +227,21 @@
     --primary: 272 55% 42%;
     --accent: 36 92% 29%;
   }
+  /* Gio To Hung Vuong: the forest of Nghia Linh mountain, with gold. */
+  [data-season='hung-kings'] {
+    --tint: 105;
+    --pretest: #4a2d6b;
+    --primary: 108 48% 60%;
+    --accent: 44 88% 62%;
+    --nav: 126 44% 19%;
+    --nav-hover: 126 36% 27%;
+    --nav-accent: 45 92% 64%;
+    --nav-trim: repeating-linear-gradient(90deg, #e9b949 0 20px, #7fb25a 20px 24px);
+  }
+  .light[data-season='hung-kings'] {
+    --primary: 122 58% 23%;
+    --accent: 38 95% 26%;
+  }
   /* 30/4: red on the navbar only, like Tet and 2/9; blue first below it, and a
      little yellow. The flag on the logo is the National Liberation Front's. */
   [data-season='reunification'] {
@@ -264,6 +279,21 @@
     --primary: 178 85% 23%;
     --accent: 325 70% 40%;
   }
+  /* 27/7: candlelight on a dark night. One plain line, nothing bright. */
+  [data-season='martyrs-day'] {
+    --tint: 160;
+    --pretest: #1f4a63;
+    --primary: 158 28% 62%;
+    --accent: 42 62% 66%;
+    --nav: 165 32% 9%;
+    --nav-hover: 165 22% 19%;
+    --nav-accent: 42 72% 70%;
+    --nav-trim: #d9b45f;
+  }
+  .light[data-season='martyrs-day'] {
+    --primary: 164 42% 22%;
+    --accent: 38 70% 27%;
+  }
   /* 2/9: flag red on the navbar only, like Tet. */
   [data-season='independence'] {
     --tint: 40;
@@ -278,6 +308,21 @@
   .light[data-season='independence'] {
     --primary: 32 95% 30%;
     --accent: 203 85% 32%;
+  }
+  /* Trung Thu: a full moon night with paper lanterns. */
+  [data-season='mid-autumn'] {
+    --tint: 228;
+    --pretest: #5a2a63;
+    --primary: 226 88% 79%;
+    --accent: 44 92% 66%;
+    --nav: 228 52% 22%;
+    --nav-hover: 228 42% 32%;
+    --nav-accent: 46 95% 68%;
+    --nav-trim: repeating-linear-gradient(90deg, #ef4136 0 14px, #ffd166 14px 28px);
+  }
+  .light[data-season='mid-autumn'] {
+    --primary: 228 58% 38%;
+    --accent: 34 92% 28%;
   }
   /* 20/10: lotus pink. */
   [data-season='vn-women-day'] {

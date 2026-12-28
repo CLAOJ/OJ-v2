@@ -9,15 +9,17 @@ import (
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
 type ProfileUpdateRequest struct {
-	About           *string `json:"about"`
-	UsernameDisplay *string `json:"display_name"`
-	Timezone        *string `json:"timezone"`
-	LanguageID      *uint   `json:"language_id"`
-	AceTheme        *string `json:"ace_theme"`
-	SiteTheme       *string `json:"site_theme"`
+	About               *string `json:"about"`
+	UsernameDisplay     *string `json:"display_name"`
+	Timezone            *string `json:"timezone"`
+	LanguageID          *uint   `json:"language_id"`
+	AceTheme            *string `json:"ace_theme"`
+	SiteTheme           *string `json:"site_theme"`
+	VietnameseOccasions *bool   `json:"vietnamese_occasions"`
 }
 
 // v1 judge/models/choices.py ACE_THEMES / SITE_THEMES (judge_profile is shared).
@@ -102,11 +104,22 @@ func UpdateProfile(c *gin.Context) {
 		updates["username_display_override"] = *req.UsernameDisplay
 	}
 
-	if len(updates) > 0 {
-		if err := db.DB.Model(profile).Updates(updates).Error; err != nil {
-			c.JSON(http.StatusInternalServerError, apiError(err.Error()))
-			return
+	if err := db.InTx(db.DB, func(tx *gorm.DB) error {
+		if req.VietnameseOccasions != nil {
+			if err := saveVietnameseOccasions(tx, profile.ID, *req.VietnameseOccasions); err != nil {
+				return err
+			}
 		}
+		if len(updates) == 0 {
+			return nil
+		}
+		return tx.Model(profile).Updates(updates).Error
+	}); err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return
+	}
+	if req.VietnameseOccasions != nil {
+		syncOccasionsCookie(c, *req.VietnameseOccasions)
 	}
 
 	c.JSON(http.StatusOK, gin.H{"message": "profile updated"})

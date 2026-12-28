@@ -3,6 +3,7 @@ package v2
 import (
 	"fmt"
 	"net/http"
+	"slices"
 	"testing"
 	"time"
 
@@ -24,13 +25,17 @@ func TestSiteTheme(t *testing.T) {
 		require.Equal(t, http.StatusOK, w.Code)
 		return w.Body.String()
 	}
-	require.JSONEq(t, `{"theme":"default"}`, get(), "no row")
+	answer := func(theme, english string) string {
+		return fmt.Sprintf(`{"theme":%q,"english_theme":%q}`, theme, english)
+	}
+	require.JSONEq(t, answer("default", "default"), get(), "no row")
 
 	cfg := models.MiscConfig{Key: siteThemeKey}
 	require.NoError(t, db.DB.Create(&cfg).Error)
-	for value, want := range map[string]string{"noel": "noel", " Tet\n": "tet", "": "default", "halloween": "halloween", "easter": "default"} {
+	for value, want := range map[string][2]string{"noel": {"noel", "noel"}, " Tet\n": {"tet", "default"}, "": {"default", "default"},
+		"halloween": {"halloween", "halloween"}, "martyrs-day": {"martyrs-day", "default"}, "easter": {"default", "default"}} {
 		require.NoError(t, db.DB.Model(&cfg).Update("value", value).Error)
-		require.JSONEq(t, `{"theme":"`+want+`"}`, get(), "value %q", value)
+		require.JSONEq(t, answer(want[0], want[1]), get(), "value %q", value)
 	}
 
 	// Broken or refused JSON reads as an empty schedule, so no theme is on.
@@ -39,7 +44,7 @@ func TestSiteTheme(t *testing.T) {
 		`{"mode":"schedule","theme":"default","schedule":[{"theme":"easter","start":"2026-12-20","end":"2026-12-20"}]}`,
 	} {
 		require.NoError(t, db.DB.Model(&cfg).Update("value", value).Error)
-		require.JSONEq(t, `{"theme":"default"}`, get(), "value %q", value)
+		require.JSONEq(t, answer("default", "default"), get(), "value %q", value)
 	}
 
 	// A one-off row holding today is on; the same rows in manual mode are not.
@@ -49,11 +54,11 @@ func TestSiteTheme(t *testing.T) {
 	}
 	live := storage("schedule", "default", fmt.Sprintf(row, siteToday(time.Now().AddDate(0, 0, -1)), siteToday(time.Now().AddDate(0, 0, 1))))
 	require.NoError(t, db.DB.Model(&cfg).Update("value", live).Error)
-	require.JSONEq(t, `{"theme":"noel"}`, get(), live)
+	require.JSONEq(t, answer("noel", "noel"), get(), live)
 
 	off := storage("manual", "default", fmt.Sprintf(row, siteToday(time.Now().AddDate(0, 0, -1)), siteToday(time.Now().AddDate(0, 0, 1))))
 	require.NoError(t, db.DB.Model(&cfg).Update("value", off).Error)
-	require.JSONEq(t, `{"theme":"default"}`, get(), off)
+	require.JSONEq(t, answer("default", "default"), get(), off)
 }
 
 func TestSiteToday(t *testing.T) {
@@ -140,13 +145,21 @@ func TestSuggestedThemes(t *testing.T) {
 		"2027-01-22": "default", "2027-02-06": "tet", "2027-02-13": "valentine", "2027-02-15": "default",
 		"2029-02-14": "tet", "2035-02-14": "tet", "2035-02-15": "default",
 		"2027-03-08": "women-day", "2027-05-01": "reunification", "2027-06-22": "birthday", "2027-09-02": "independence",
+		"2027-04-13": "default", "2027-04-14": "hung-kings", "2027-04-16": "hung-kings", "2027-04-17": "default",
+		"2027-07-24": "default", "2027-07-25": "martyrs-day", "2027-07-27": "martyrs-day", "2027-07-28": "default",
+		"2027-09-09": "default", "2027-09-10": "mid-autumn", "2027-09-15": "mid-autumn", "2027-09-16": "default",
+		"2028-09-27": "default", "2028-09-28": "mid-autumn", "2028-10-03": "mid-autumn",
+		// The one new meeting through 2040.
+		"2034-04-26": "hung-kings", "2034-04-28": "hung-kings", "2034-04-29": "reunification", "2034-05-01": "reunification",
 		"2027-10-20": "vn-women-day", "2027-10-31": "halloween", "2027-11-20": "teacher-day", "2027-11-21": "default",
 		"2027-11-24": "culture-day", "2027-12-25": "noel", "2027-12-27": "default",
 	} {
-		require.Equal(t, want, cfg.themeOn(day), day)
+		require.Equal(t, want, cfg.themeOn(day, false), day)
 	}
-	valentineFirst := siteThemeConfig{Mode: "schedule", Theme: "default", Schedule: []themeSchedule{seasonalThemes[1], seasonalThemes[0]}}
-	require.Equal(t, "tet", valentineFirst.themeOn("2029-02-14"), "whatever the order of the rows")
+	backwards := siteThemeConfig{Mode: "schedule", Theme: "default", Schedule: slices.Clone(seasonalThemes)}
+	slices.Reverse(backwards.Schedule)
+	require.Equal(t, "tet", backwards.themeOn("2029-02-14", false), "whatever the order of the rows")
+	require.Equal(t, "hung-kings", backwards.themeOn("2034-04-28", false), "whatever the order of the rows")
 }
 
 // siteThemeFixture is a config the admin page would accept: a yearly noel run
@@ -194,6 +207,17 @@ func TestSiteThemeValidate(t *testing.T) {
 		{"yearly tet without its first day", firstRow(siteThemeFixture(), themeSchedule{Theme: "tet", Start: "2027-01-20", End: "2027-02-05", Yearly: true}), "tet", []int{1}},
 		{"yearly tet too early", firstRow(siteThemeFixture(), themeSchedule{Theme: "tet", Start: "2027-01-06", End: "2027-02-06", Yearly: true}), "tet", []int{1}},
 		{"yearly tet too late", firstRow(siteThemeFixture(), themeSchedule{Theme: "tet", Start: "2027-02-06", End: "2027-03-09", Yearly: true}), "tet", []int{1}},
+		{"yearly hung kings without its day", firstRow(siteThemeFixture(), themeSchedule{Theme: "hung-kings", Start: "2027-04-10", End: "2027-04-15", Yearly: true}), "lunar", []int{1}},
+		{"yearly hung kings too early", firstRow(siteThemeFixture(), themeSchedule{Theme: "hung-kings", Start: "2027-03-16", End: "2027-04-16", Yearly: true}), "lunar", []int{1}},
+		{"yearly mid-autumn too late", firstRow(siteThemeFixture(), themeSchedule{Theme: "mid-autumn", Start: "2027-09-15", End: "2027-10-16", Yearly: true}), "lunar", []int{1}},
+		// Only in 2033, when the festival is as early as 8 September.
+		{"mid-autumn from six days before meets 2/9", siteThemeConfig{Mode: "schedule", Theme: "default", Schedule: []themeSchedule{
+			{Theme: "independence", Start: "2027-08-31", End: "2027-09-02", Yearly: true},
+			{Theme: "mid-autumn", Start: "2027-09-09", End: "2027-09-15", Yearly: true}}}, "overlap", []int{1, 2}},
+		{"hung kings gives no other theme its days", siteThemeConfig{Mode: "schedule", Theme: "default", Schedule: []themeSchedule{
+			{Theme: "hung-kings", Start: "2027-04-16", End: "2027-04-16"},
+			{Theme: "birthday", Start: "2027-04-16", End: "2027-04-16"}}}, "overlap", []int{1, 2}},
+		{"unknown theme for English", siteThemeConfig{Mode: "schedule", Theme: "default", English: []string{"noel", "easter"}}, "invalid", nil},
 		// Only in 2034, when Tet is as late as 19 February.
 		{"overlap with a late tet", siteThemeConfig{Mode: "schedule", Theme: "default", Schedule: []themeSchedule{
 			{Theme: "tet", Start: "2027-02-06", End: "2027-02-21", Yearly: true},
@@ -231,20 +255,21 @@ func TestSiteThemeOn(t *testing.T) {
 	for day, want := range map[string]string{
 		"2026-12-31": "noel", "2027-12-25": "noel", "2027-01-01": "default", "2027-02-14": "tet", "2028-02-14": "default",
 	} {
-		require.Equal(t, want, cfg.themeOn(day), "day %s", day)
+		require.Equal(t, want, cfg.themeOn(day, false), "day %s", day)
 	}
 
 	cfg.Mode, cfg.Theme = "manual", "tet"
-	require.Equal(t, "tet", cfg.themeOn("2026-12-31"))
+	require.Equal(t, "tet", cfg.themeOn("2026-12-31", false))
 }
 
 func TestParseSiteTheme(t *testing.T) {
+	usualEnglish := []string{"valentine", "women-day", "birthday", "halloween", "noel"}
 	legacy := parseSiteTheme(" Tet\n")
-	require.Equal(t, siteThemeConfig{Mode: "manual", Theme: "tet", Schedule: []themeSchedule{}}, legacy)
+	require.Equal(t, siteThemeConfig{Mode: "manual", Theme: "tet", Schedule: []themeSchedule{}, English: usualEnglish}, legacy)
 
 	for _, raw := range []string{"", "easter", `{"mode":"schedule"`, `{"mode":"x"}`, `{"theme":"noel"}`} {
 		cfg := parseSiteTheme(raw)
-		require.Equal(t, siteThemeConfig{Mode: "schedule", Theme: "default", Schedule: []themeSchedule{}}, cfg, "raw %q", raw)
+		require.Equal(t, siteThemeConfig{Mode: "schedule", Theme: "default", Schedule: []themeSchedule{}, English: usualEnglish}, cfg, "raw %q", raw)
 	}
 
 	cfg := parseSiteTheme(`{"mode":"schedule","theme":"default","schedule":[{"theme":"noel","start":"2026-12-20","end":"2026-12-31","yearly":true}]}`)
@@ -253,8 +278,56 @@ func TestParseSiteTheme(t *testing.T) {
 
 	// A stored value that never named a theme reads as the normal look, the way
 	// the PUT reads an empty one.
-	require.Equal(t, siteThemeConfig{Mode: "manual", Theme: siteThemeDefault, Schedule: []themeSchedule{}},
+	require.Equal(t, siteThemeConfig{Mode: "manual", Theme: siteThemeDefault, Schedule: []themeSchedule{}, English: usualEnglish},
 		parseSiteTheme(`{"mode":"manual"}`))
-	require.Equal(t, siteThemeConfig{Mode: "schedule", Theme: siteThemeDefault, Schedule: []themeSchedule{}},
+	require.Equal(t, siteThemeConfig{Mode: "schedule", Theme: siteThemeDefault, Schedule: []themeSchedule{}, English: usualEnglish},
 		parseSiteTheme(`{"mode":"schedule"}`))
+}
+
+// The festivals by the Vietnamese calendar, as in FR-009 of specs/003.
+func TestLunarFestivals(t *testing.T) {
+	kings := themeSchedule{Theme: "hung-kings", Start: "2027-04-16", End: "2027-04-16", Yearly: true}
+	moon := themeSchedule{Theme: "mid-autumn", Start: "2027-09-15", End: "2027-09-15", Yearly: true}
+	for _, days := range [][2]string{
+		{"2027-04-16", "2027-09-15"}, {"2028-04-04", "2028-10-03"}, {"2029-04-23", "2029-09-22"}, {"2030-04-12", "2030-09-12"},
+		{"2031-04-01", "2031-10-01"}, {"2032-04-19", "2032-09-19"}, {"2033-04-09", "2033-09-08"}, {"2034-04-28", "2034-09-26"},
+		{"2035-04-17", "2035-09-16"}, {"2036-04-06", "2036-10-04"}, {"2037-04-24", "2037-09-24"}, {"2038-04-13", "2038-09-13"},
+		{"2039-04-03", "2039-10-02"}, {"2040-04-20", "2040-09-20"},
+	} {
+		for i, s := range []themeSchedule{kings, moon} {
+			from, until := s.occurrence(days[i][:4] + "-03-01")
+			require.Equal(t, [2]string{days[i], days[i]}, [2]string{from, until}, s.Theme)
+		}
+	}
+	from, until := kings.occurrence("2040-04-21")
+	require.Equal(t, [2]string{"", ""}, [2]string{from, until}, "no day is known after 2040")
+
+	// Not repeated, any days will do.
+	once := siteThemeConfig{Mode: "schedule", Theme: "default", Schedule: []themeSchedule{{Theme: "mid-autumn", Start: "2027-06-01", End: "2027-06-02"}}}
+	require.Nil(t, once.validate())
+}
+
+// Who uses the site in English, and did not ask for Vietnamese occasions, sees
+// only the themes that are on for them.
+func TestEnglishThemes(t *testing.T) {
+	cfg := siteThemeConfig{Mode: "schedule", Theme: "default", Schedule: seasonalThemes, English: []string{"valentine", "noel"}}
+	for day, want := range map[string]string{
+		"2027-12-25": "noel", "2027-07-27": "default", "2027-10-31": "default",
+		"2029-02-14": "valentine", // Tet is on too, but hidden from them
+		"2029-02-10": "default",
+	} {
+		require.Equal(t, want, cfg.themeOn(day, true), day)
+	}
+	require.Equal(t, "tet", cfg.themeOn("2029-02-14", false))
+
+	// By hand: hidden means the normal look, not the schedule's theme.
+	cfg.Mode, cfg.Theme = "manual", "martyrs-day"
+	require.Equal(t, "default", cfg.themeOn("2027-12-25", true))
+	require.Equal(t, "martyrs-day", cfg.themeOn("2027-12-25", false))
+	cfg.Theme = "noel"
+	require.Equal(t, "noel", cfg.themeOn("2027-07-27", true))
+
+	require.Equal(t, []string{}, parseSiteTheme(`{"mode":"schedule","english":[]}`).English, "none is a choice")
+	require.Equal(t, []string{"tet", "noel"}, parseSiteTheme(`{"mode":"schedule","english":["noel","tet","noel"]}`).English,
+		"once each, in calendar order")
 }

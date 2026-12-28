@@ -4,7 +4,7 @@ import { useTranslations } from 'next-intl';
 import { Flower2, Palette, Snowflake, Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useSeasonalEffects } from '@/hooks/useSeasonalEffects';
-import type { Season } from '@/lib/season';
+import { SEASONS, type Season } from '@/lib/season';
 
 interface EffectsToggleProps {
     season: Season;
@@ -14,12 +14,13 @@ interface EffectsToggleProps {
 /** Steps through the whole holiday theme, the theme with nothing falling, and the normal look. */
 export default function EffectsToggle({ season, variant = 'default' }: EffectsToggleProps) {
     const t = useTranslations('Navbar');
-    const { ready, view: known, next, cycle } = useSeasonalEffects();
-    const view = ready ? known : 'full'; // what most visitors have
+    const { ready, view: known, next, cycle } = useSeasonalEffects(season);
+    const falls = SEASONS[season].falling.length > 0;
+    const view = ready ? known : falls ? 'full' : 'still'; // what most visitors have
     const mobile = variant === 'mobile';
     const Icon = view === 'still' ? Palette : season === 'noel' ? Snowflake : season === 'tet' ? Flower2 : Sparkles;
     const label = t('holidayTheme', { state: t(`holidayThemeViews.${view}`) });
-    const nextLabel = t('holidayThemeNext', { state: t(`holidayThemeViews.${ready ? next : 'still'}`) });
+    const nextLabel = t('holidayThemeNext', { state: t(`holidayThemeViews.${ready ? next : falls ? 'still' : 'none'}`) });
 
     return (
         <button

@@ -33,7 +33,7 @@ Two ownership classes, and the difference matters:
    `judge_role`, `contest_judge`, `user_restriction`,
    `user_restriction_baseline`, `burst_flag`, `lesson_stage`, `lesson`,
    `lesson_problem`, `lesson_enrollment`, `lesson_requirement`, `lesson_track`,
-   `lesson_track_item`, `lesson_rating`, `user_image`.
+   `lesson_track_item`, `lesson_rating`, `user_image`, `user_preference`.
 
    A few other v2-only tables are **not** in that list and are provisioned only
    by `scripts/v2_runtime_tables.sql`: `notification`, `totp_device`,
@@ -1449,6 +1449,16 @@ before this table existed have no row. AutoMigrated.
 | url | VARCHAR(255) | N | | public URL or `/api/media/<name>` |
 | name | VARCHAR(100) | N | | file name as uploaded, only a label |
 | created_at | DATETIME(3) | N | | |
+
+#### `user_preference` — `models.UserPreference` · `claoj/models/user_preference.go`
+
+Choices of a user that have no column in `judge_profile`. No row means every
+default. AutoMigrated; read and written through `/api/user/me`.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| profile_id | BIGINT UNSIGNED | N | PK, → `judge_profile.id` | not auto-increment |
+| vietnamese_occasions | TINYINT(1) | N | | default 0; show the themes of Vietnamese occasions on the site in English |
 
 ### 3.9 Other
 

@@ -6158,9 +6158,11 @@ paths:
       operationId: adminSiteThemeUpdate
       description: 'Replaces the whole `site_theme` config with the submitted schedule, creating the config row on first use. Nothing is stored when the config is refused. The mode must be `manual` or `schedule`,
         `theme` is a theme or `default` (an empty one reads as `default`; rows cannot use it), `schedule` must be present, every row must name a themed look and real days between 2000 and 2099, a yearly row must be shorter
-        than a year, and no two rows may share a day - counting the later years a yearly row repeats into. A yearly `tet` row
-        must hold the first day of a known lunar year and reach at most 30 days from it. Only `tet` and `valentine` may share
-        days; `tet` then shows.'
+        than a year, and no two rows may share a day - counting the later years a yearly row repeats into. A yearly `tet`,
+        `hung-kings` or `mid-autumn` row follows the lunar calendar: it must hold its festival day (the first day of the lunar
+        year, the 10th of the third month, the 15th of the eighth) in a year from 2027 to 2040 and reach at most 30 days from
+        it. Two pairs may share days: `tet` shows instead of `valentine`, and `hung-kings` instead of `reunification`.
+        `english` may be left out; the stored list is then kept.'
       x-required-permission:
       - judge.change_miscconfig
       security:
@@ -6191,9 +6193,12 @@ paths:
                   - tet
                   - valentine
                   - women-day
+                  - hung-kings
                   - reunification
                   - birthday
+                  - martyrs-day
                   - independence
+                  - mid-autumn
                   - vn-women-day
                   - halloween
                   - teacher-day
@@ -6203,6 +6208,28 @@ paths:
                   type: array
                   items:
                     $ref: '#/components/schemas/ThemeSchedule'
+                english:
+                  type: array
+                  nullable: true
+                  description: The themes shown to people who use the site in English and did not ask for Vietnamese occasions.
+                    `[]` means none; left out or null keeps the stored list. An unknown name is refused as `invalid`.
+                  items:
+                    type: string
+                    enum:
+                    - tet
+                    - valentine
+                    - women-day
+                    - hung-kings
+                    - reunification
+                    - birthday
+                    - martyrs-day
+                    - independence
+                    - mid-autumn
+                    - vn-women-day
+                    - halloween
+                    - teacher-day
+                    - culture-day
+                    - noel
       responses:
         '200':
           description: Saved; the same body as a GET answers.
@@ -6233,6 +6260,7 @@ paths:
                     - date
                     - order
                     - tet
+                    - lunar
                     - too_long
                     - overlap
                   rows:
@@ -19459,7 +19487,8 @@ paths:
       summary: Seasonal theme of the site.
       operationId: siteTheme
       description: 'Works the theme out of the `site_theme` config of `judge_miscconfig` for today in Vietnam time. A missing
-        row, a config the site cannot read and a database error all read as `default`.'
+        row, a config the site cannot read and a database error all read as `default`. `english_theme` is the same for someone
+        who uses the site in English and did not ask for Vietnamese occasions.'
       security:
       - {}
       - AccessTokenCookie: []
@@ -19473,6 +19502,7 @@ paths:
                 type: object
                 required:
                 - theme
+                - english_theme
                 properties:
                   theme:
                     type: string
@@ -19482,9 +19512,30 @@ paths:
                     - tet
                     - valentine
                     - women-day
+                    - hung-kings
                     - reunification
                     - birthday
+                    - martyrs-day
                     - independence
+                    - mid-autumn
+                    - vn-women-day
+                    - halloween
+                    - teacher-day
+                    - culture-day
+                  english_theme:
+                    type: string
+                    enum:
+                    - default
+                    - noel
+                    - tet
+                    - valentine
+                    - women-day
+                    - hung-kings
+                    - reunification
+                    - birthday
+                    - martyrs-day
+                    - independence
+                    - mid-autumn
                     - vn-women-day
                     - halloween
                     - teacher-day
@@ -34537,6 +34588,7 @@ components:
       - active
       - schedule
       - suggested
+      - english
       properties:
         mode:
           type: string
@@ -34552,9 +34604,12 @@ components:
           - tet
           - valentine
           - women-day
+          - hung-kings
           - reunification
           - birthday
+          - martyrs-day
           - independence
+          - mid-autumn
           - vn-women-day
           - halloween
           - teacher-day
@@ -34572,23 +34627,32 @@ components:
           - tet
           - valentine
           - women-day
+          - hung-kings
           - reunification
           - birthday
+          - martyrs-day
           - independence
+          - mid-autumn
           - vn-women-day
           - halloween
           - teacher-day
           - culture-day
-          description: The theme `today` is in, `default` when no run holds it.
+          description: The theme `today` is in, `default` when no run holds it. People using the site in Vietnamese see it.
         schedule:
           type: array
           description: The stored rows. `[]` when there are none, never null; a manual mode keeps its rows, they just do not run.
           items:
             $ref: '#/components/schemas/ThemeSchedule'
+        english:
+          type: array
+          description: The themes shown to people who use the site in English and did not ask for Vietnamese occasions, in
+            calendar order. Until an admin chooses, `valentine`, `women-day`, `birthday`, `halloween` and `noel`.
+          items:
+            type: string
         suggested:
           type: array
-          description: The next run of the usual days of each theme, in calendar order. Tet is left out after the last known
-            lunar year.
+          description: The next run of the usual days of each theme, in calendar order. A lunar theme is left out after the
+            last known year.
           items:
             type: object
             required:
@@ -34620,9 +34684,12 @@ components:
           - tet
           - valentine
           - women-day
+          - hung-kings
           - reunification
           - birthday
+          - martyrs-day
           - independence
+          - mid-autumn
           - vn-women-day
           - halloween
           - teacher-day
@@ -34638,7 +34705,8 @@ components:
           description: Last day, included.
         yearly:
           type: boolean
-          description: Repeat the same dates every year; for `tet`, the same days counted from the lunar new year.
+          description: Repeat the same dates every year; for `tet`, `hung-kings` and `mid-autumn`, the same days counted from the
+            festival of the lunar calendar.
         from:
           type: string
           format: date
@@ -35099,6 +35167,9 @@ components:
           type: string
         problem_count:
           type: integer
+        vietnamese_occasions:
+          type: boolean
+          description: Whether the themes of Vietnamese occasions show on the site in English; false until chosen.
     CurrentUserResponse:
       type: object
       description: Inline gin.H written by CurrentUser - the front-end session object for the signed-in user.
@@ -35576,6 +35647,10 @@ components:
           - auto
           - light
           - dark
+        vietnamese_occasions:
+          type: boolean
+          description: Show the themes of Vietnamese occasions when the site is in English. Saved in user_preference; the
+            answer also sets or clears the `vn_occasions` cookie the web server reads.
     PublicBlogPostCreateRequest:
       type: object
       required:

@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from 'react';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
-import { SEASON_VIEW_KEY } from '@/lib/season';
+import { SEASONS, SEASON_VIEW_KEY, type Season } from '@/lib/season';
 
 /** How much of the holiday theme a visitor sees: all of it, all but the falling pictures, or the normal look. */
 export type SeasonView = 'full' | 'still' | 'none';
@@ -46,13 +46,14 @@ function setView(view: SeasonView) {
     listeners.forEach(fn => fn());
 }
 
-export function useSeasonalEffects() {
+export function useSeasonalEffects(season: Season) {
     // Not known on the server and during hydration. Nothing falls until then, so a
     // visitor who turned the pictures off never sees them flash.
     const known = useSyncExternalStore<SeasonView | null>(subscribe, read, () => null);
     const saved = known ?? 'still';
-    // Nothing falls for reduced motion (globals.css), so there are only two steps.
-    const reduced = useMediaQuery('(prefers-reduced-motion: reduce)');
+    // Nothing falls for reduced motion (globals.css) or in some themes, so there are only two steps.
+    const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
+    const reduced = reducedMotion || SEASONS[season].falling.length === 0;
     const view: SeasonView = reduced && saved === 'full' ? 'still' : saved;
     const next: SeasonView = view === 'full' ? 'still' : view === 'still' ? 'none' : 'full';
     return { ready: known !== null, view, next: reduced && next === 'full' ? 'still' as const : next, cycle: () => setView(next) };

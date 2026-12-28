@@ -184,6 +184,8 @@ export interface User {
         about?: string | null;
         timezone?: string;
         problem_count?: number;
+        /** Show the themes of Vietnamese occasions on the site in English. */
+        vietnamese_occasions?: boolean;
     };
     /** GET /user/me: organizations the caller administers (post-as choices). */
     admin_of?: { id: number; name: string; slug: string }[];

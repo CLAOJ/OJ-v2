@@ -36,6 +36,7 @@ const config = () => ({
         row('noel', '2025-12-20', '2026-01-10', false, '', ''),
     ],
     suggested: [{ theme: 'halloween', start: '2027-10-25', end: '2027-10-31' }],
+    english: ['valentine', 'noel'],
 });
 
 const show = () => render(
@@ -127,6 +128,7 @@ it('saves the rows that are left and then shows what the API answered', async ()
             { theme: 'noel', start: '2025-12-20', end: '2026-01-10', yearly: false },
             { theme: 'tet', start: '2027-03-01', end: '2027-03-07', yearly: true },
         ],
+        english: ['valentine', 'noel'],
     }));
     expect(toast.success).toHaveBeenCalledWith('saved');
     expect(await screen.findByText('upcoming')).toBeInTheDocument();
@@ -139,9 +141,9 @@ it('hints about a yearly tet row and saves it anyway', async () => {
     siteThemeApi.save.mockResolvedValue({ data: config() });
     show();
     await open();
-    expect(screen.queryByText('tetYearlyHint')).not.toBeInTheDocument();
+    expect(screen.queryByText('lunarYearlyHint')).not.toBeInTheDocument();
     tick('yearly 2');
-    expect(screen.getByText('tetYearlyHint')).toBeInTheDocument();
+    expect(screen.getByText('lunarYearlyHint')).toBeInTheDocument();
     click('save');
     await waitFor(() => expect(siteThemeApi.save).toHaveBeenCalledWith({
         mode: 'schedule',
@@ -151,6 +153,7 @@ it('hints about a yearly tet row and saves it anyway', async () => {
             { theme: 'tet', start: '2027-01-30', end: '2027-02-14', yearly: true },
             { theme: 'noel', start: '2025-12-20', end: '2026-01-10', yearly: false },
         ],
+        english: ['valentine', 'noel'],
     }));
 });
 
@@ -160,7 +163,7 @@ it('keeps the unsaved rows when the API names the rows it refused', async () => 
     await open();
     type('start 1', '2026-12-29');
     click('save');
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('error_overlap 1 3'));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('error_overlap 1 3 names.noel'));
     expect(screen.getByText('unsaved')).toBeInTheDocument();
     expect(valueOf('start 1')).toBe('2026-12-29');
 });
@@ -226,7 +229,7 @@ it('marks only the theme that is running', async () => {
     const badges = screen.getAllByText('showing');
     expect(badges).toHaveLength(1);
     // The badge sits in the card of the theme the site is showing, here noel.
-    expect(cardOf(badges[0])).toContainElement(previewBoxes()[0]);
+    expect(cardOf(badges[0])).toContainElement(previewBoxes().find(b => b.dataset.season === 'noel')!);
 });
 
 it('paints the preview boxes in the mode the site is in', async () => {
@@ -255,4 +258,67 @@ it('leaves the labels alone while the radio is only being changed', async () => 
     fireEvent.click(screen.getByRole('radio', { name: 'modeManual' }));
     expect(screen.getByText('running')).toBeInTheDocument();
     expect(screen.queryByText('skipped')).not.toBeInTheDocument();
+});
+
+it('explains the days of each lunar theme, and of Giỗ Tổ beside 30/4', async () => {
+    const withRows = (...themes: string[]) => siteThemeApi.get.mockResolvedValue({
+        data: { ...config(), schedule: themes.map(theme => row(theme, '2027-04-14', '2027-04-16', true, '2027-04-14', '2027-04-16')) },
+    });
+    for (const theme of ['tet', 'hung-kings', 'mid-autumn']) {
+        withRows(theme);
+        const { unmount } = show();
+        await open();
+        expect(screen.getByText('lunarYearlyHint')).toBeInTheDocument();
+        expect(screen.queryByText('hungKingsHint')).not.toBeInTheDocument();
+        unmount();
+    }
+    withRows('reunification', 'hung-kings');
+    show();
+    await open();
+    expect(screen.getByText('hungKingsHint')).toBeInTheDocument();
+});
+
+it('names the festival a refused lunar row misses, and keeps the row', async () => {
+    siteThemeApi.get.mockResolvedValue({
+        data: { ...config(), schedule: [row('mid-autumn', '2027-09-10', '2027-09-15', true, '2027-09-10', '2027-09-15')] },
+    });
+    siteThemeApi.save.mockRejectedValue({ response: { data: { code: 'lunar', rows: [1] } } });
+    show();
+    await open();
+    type('end 1', '2027-09-14');
+    click('save');
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('error_lunar 1 0 names.mid-autumn'));
+    expect(valueOf('end 1')).toBe('2027-09-14');
+});
+
+it('lists the themes in calendar order, 27/7 without falling pictures', async () => {
+    show();
+    await open();
+    const order = previewBoxes().map(b => b.dataset.season);
+    expect(order).toEqual(['tet', 'valentine', 'women-day', 'hung-kings', 'reunification', 'birthday', 'martyrs-day', 'independence',
+        'mid-autumn', 'vn-women-day', 'halloween', 'teacher-day', 'culture-day', 'noel']);
+    const falling = (season: string) => previewBoxes()[order.indexOf(season)].querySelectorAll('img.size-5').length;
+    expect([falling('martyrs-day'), falling('mid-autumn')]).toEqual([0, 2]);
+});
+
+it('ticks the themes for English users, saves them and says when the chosen one is not among them', async () => {
+    siteThemeApi.save.mockResolvedValue({ data: { ...config(), english: ['valentine', 'tet'] } });
+    show();
+    await open();
+    const box = (theme: string) => screen.getByRole('checkbox', { name: `names.${theme}` }) as HTMLInputElement;
+    expect([box('noel').checked, box('tet').checked]).toEqual([true, false]);
+    fireEvent.click(box('noel'));
+    fireEvent.click(box('tet'));
+
+    fireEvent.click(screen.getByRole('radio', { name: 'modeManual' }));
+    expect(screen.queryByText(/^manualNotEnglish/)).not.toBeInTheDocument(); // the normal look
+    type('theme', 'noel');
+    expect(screen.getByText('manualNotEnglish names.noel')).toBeInTheDocument();
+    type('theme', 'tet');
+    expect(screen.queryByText(/^manualNotEnglish/)).not.toBeInTheDocument();
+
+    click('save');
+    await waitFor(() => expect(siteThemeApi.save).toHaveBeenCalledWith(expect.objectContaining({ english: ['valentine', 'tet'] })));
+    await waitFor(() => expect(toast.success).toHaveBeenCalled());
+    expect([box('valentine').checked, box('tet').checked, box('noel').checked]).toEqual([true, true, false]);
 });

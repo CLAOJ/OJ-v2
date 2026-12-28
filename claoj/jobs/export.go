@@ -108,26 +108,32 @@ func createUserExportZIP(userID uint, zipPath string) error {
 	w := zip.NewWriter(zipFile)
 	defer w.Close()
 
+	var pref models.UserPreference // the defaults when there is no row
+	if err := db.DB.Where("profile_id = ?", profile.ID).Limit(1).Find(&pref).Error; err != nil {
+		return fmt.Errorf("failed to fetch preferences: %w", err)
+	}
+
 	// 1. User Info (profile.json)
 	if err := writeJSONFile(w, "profile.json", map[string]interface{}{
-		"username":            profile.User.Username,
-		"email":               profile.User.Email,
-		"first_name":          profile.User.FirstName,
-		"last_name":           profile.User.LastName,
-		"date_joined":         profile.User.DateJoined,
-		"is_superuser":        profile.User.IsSuperuser,
-		"is_staff":            profile.User.IsStaff,
-		"about":               profile.About,
-		"points":              profile.Points,
-		"performance_points":  profile.PerformancePoints,
-		"contribution_points": profile.ContributionPoints,
-		"rating":              profile.Rating,
-		"problem_count":       profile.ProblemCount,
-		"display_rank":        profile.DisplayRank,
-		"language":            profile.Language.Key,
-		"timezone":            profile.Timezone,
-		"site_theme":          profile.SiteTheme,
-		"ace_theme":           profile.AceTheme,
+		"username":             profile.User.Username,
+		"email":                profile.User.Email,
+		"first_name":           profile.User.FirstName,
+		"last_name":            profile.User.LastName,
+		"date_joined":          profile.User.DateJoined,
+		"is_superuser":         profile.User.IsSuperuser,
+		"is_staff":             profile.User.IsStaff,
+		"about":                profile.About,
+		"points":               profile.Points,
+		"performance_points":   profile.PerformancePoints,
+		"contribution_points":  profile.ContributionPoints,
+		"rating":               profile.Rating,
+		"problem_count":        profile.ProblemCount,
+		"display_rank":         profile.DisplayRank,
+		"language":             profile.Language.Key,
+		"timezone":             profile.Timezone,
+		"site_theme":           profile.SiteTheme,
+		"ace_theme":            profile.AceTheme,
+		"vietnamese_occasions": pref.VietnameseOccasions,
 	}); err != nil {
 		return err
 	}

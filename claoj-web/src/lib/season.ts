@@ -3,7 +3,7 @@
 interface SeasonLook {
     /** `.site-nav` background, for the phone browser bar. */
     navColor: string;
-    /** What drifts down the page: files in public/static/seasonal. */
+    /** What drifts down the page: files in public/static/seasonal. Empty: nothing does. */
     falling: string[];
     /** Rock the falling images instead of turning them over. */
     upright?: boolean;
@@ -13,12 +13,8 @@ interface SeasonLook {
 
 const look = (l: SeasonLook) => l;
 
+// In calendar order, as the admin page lists them.
 export const SEASONS = {
-    noel: look({
-        navColor: '#0e3927',
-        falling: ['snowflake'],
-        logo: [{ image: 'santa-hat', className: '-left-2.5 -top-2.5 w-8 -rotate-12' }],
-    }),
     tet: look({
         navColor: '#811313',
         falling: ['mai', 'dao'], // v1's tet_new.js blossoms
@@ -47,6 +43,13 @@ export const SEASONS = {
             { image: 'violet', className: '-bottom-1.5 left-5 w-4' },
         ],
     }),
+    // 10/3 of the lunar year
+    'hung-kings': look({
+        navColor: '#1b461f',
+        falling: ['lac-bird', 'leaf'],
+        upright: true,
+        logo: [{ image: 'lac-bird', className: '-left-3 -top-2.5 w-7' }],
+    }),
     // 30/4
     reunification: look({
         navColor: '#9d151a',
@@ -60,12 +63,25 @@ export const SEASONS = {
         falling: ['confetti-pink', 'confetti-gold', 'confetti-teal'],
         logo: [{ image: 'party-hat', className: '-left-2 -top-3 w-6 -rotate-12' }],
     }),
+    // 27/7: a day of remembrance, so nothing falls
+    'martyrs-day': look({
+        navColor: '#101e1b',
+        falling: [],
+        logo: [{ image: 'candle-lotus', className: '-left-3 -top-2.5 w-7' }],
+    }),
     // 2/9
     independence: look({
         navColor: '#9f1814',
         falling: ['star'],
         upright: true,
         logo: [{ image: 'star', className: '-left-2.5 -top-2 w-6' }],
+    }),
+    // 15/8 of the lunar year
+    'mid-autumn': look({
+        navColor: '#1b2755',
+        falling: ['star-lantern', 'mooncake'],
+        upright: true,
+        logo: [{ image: 'star-lantern', className: '-left-3 -top-2 w-7' }],
     }),
     // 20/10
     'vn-women-day': look({
@@ -95,6 +111,11 @@ export const SEASONS = {
         upright: true,
         logo: [{ image: 'bronze-drum', className: '-left-2.5 -top-2 w-6' }],
     }),
+    noel: look({
+        navColor: '#0e3927',
+        falling: ['snowflake'],
+        logo: [{ image: 'santa-hat', className: '-left-2.5 -top-2.5 w-8 -rotate-12' }],
+    }),
 };
 
 /** `.site-nav` without a theme. */
@@ -116,3 +137,32 @@ export const seasonImage = (name: string) => `/static/seasonal/${name}.svg`;
 /** The theme from GET /site-theme; null = the normal look. */
 export const toSeason = (theme: unknown): Season | null =>
     typeof theme === 'string' && Object.hasOwn(SEASONS, theme) ? (theme as Season) : null;
+
+/** Set by the API (claoj/cookie) for a user who wants the Vietnamese occasions on the site in English too. */
+export const OCCASIONS_COOKIE = 'vn_occasions';
+
+/** What GET /site-theme answers. */
+export interface SiteThemes {
+    theme?: string;
+    /** For the site in English without the Vietnamese occasions. */
+    english_theme?: string;
+}
+
+/**
+ * The theme a page is rendered with. In Vietnamese every occasion shows; in English
+ * only those for English, unless a signed-in user asked for all. Session and cookie
+ * must stay in step with $v2_occasions in scripts/v2-nginx/v2.conf, which keeps the
+ * cached pages of the two choices apart.
+ */
+export function visitorSeason(themes: SiteThemes, locale: string, hasSession: boolean, cookie: string | undefined) {
+    const inEnglish = locale === 'en';
+    const wantsAll = hasSession && cookie === '1';
+    const every = toSeason(themes.theme);
+    const english = toSeason(themes.english_theme ?? themes.theme); // an older API sends only `theme`
+    return {
+        season: !inEnglish || wantsAll ? every : english,
+        wantsAll,
+        /** Whether the choice changes anything on this page. */
+        choiceMatters: inEnglish && every !== english,
+    };
+}

@@ -14,7 +14,7 @@ const QUIET_PAGES = /^\/(problem|contest|submission|admin)(\/|$)/;
  * takes the theme's colours off the page for a visitor who chose the normal look.
  */
 export function SeasonalEffects({ season }: { season: Season }) {
-    const { ready, view } = useSeasonalEffects();
+    const { ready, view } = useSeasonalEffects(season);
     const pathname = usePathname();
     const themed = view !== 'none';
 
