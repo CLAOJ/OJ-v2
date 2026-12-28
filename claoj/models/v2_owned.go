@@ -13,7 +13,7 @@ var V2OwnedModels = []any{
 	&BurstFlag{},
 	&OAuthClient{}, &OAuthGrant{}, &OAuthToken{}, &OAuthKey{},
 	&LessonStage{}, &Lesson{}, &LessonProblem{}, &LessonEnrollment{},
-	&LessonRequirement{}, &LessonTrack{}, &LessonTrackItem{},
+	&LessonRequirement{}, &LessonTrack{}, &LessonTrackItem{}, &LessonRating{},
 	&UserImage{},
 }
 

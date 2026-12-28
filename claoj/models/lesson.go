@@ -53,6 +53,16 @@ type LessonEnrollment struct {
 
 func (LessonEnrollment) TableName() string { return "lesson_enrollment" }
 
+// LessonRating is one reader's 1 to 5 stars for a lesson; rating again replaces it.
+type LessonRating struct {
+	LessonID  uint      `gorm:"primaryKey;autoIncrement:false;column:lesson_id"`
+	ProfileID uint      `gorm:"primaryKey;autoIncrement:false;column:profile_id"`
+	Stars     int       `gorm:"column:stars;not null"`
+	UpdatedAt time.Time `gorm:"column:updated_at;not null"`
+}
+
+func (LessonRating) TableName() string { return "lesson_rating" }
+
 // LessonRequirement says a lesson builds on another one.
 type LessonRequirement struct {
 	LessonID   uint `gorm:"primaryKey;autoIncrement:false;column:lesson_id"`

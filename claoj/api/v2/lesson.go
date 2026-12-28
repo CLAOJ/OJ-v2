@@ -319,9 +319,29 @@ find:
 	for i := range problems {
 		problems[i].IsSolved = solved[problems[i].ID]
 	}
+	rating, err := lessonRating(db.DB.Where("lesson_id = ?", item.id))
+	var mine []int // empty or one
+	if err == nil && signedIn {
+		err = db.DB.Model(&models.LessonRating{}).Where("lesson_id = ? AND profile_id = ?", item.id, profileID).Pluck("stars", &mine).Error
+	}
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return
+	}
+	if len(mine) > 0 {
+		rating.Mine = &mine[0]
+	}
+
+	var comments int64
+	if err := db.DB.Model(&models.Comment{}).Where("page = ? AND hidden = ?", models.LessonCommentPage(item.id), false).
+		Count(&comments).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return
+	}
 
 	c.JSON(http.StatusOK, gin.H{
 		"signed_in":   signedIn,
+		"id":          item.id,
 		"slug":        item.Slug,
 		"title":       item.Title,
 		"summary":     item.Summary,
@@ -332,6 +352,8 @@ find:
 		"author":      lesson.Author,
 		"stage":       gin.H{"id": stage.ID, "title": stage.Title},
 		"problems":    problems,
+		"rating":      rating,
+		"comments":    comments,
 		"prev":        prev,
 		"next":        next,
 	})

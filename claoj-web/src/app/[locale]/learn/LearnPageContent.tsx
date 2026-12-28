@@ -1,8 +1,8 @@
 'use client';
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useTranslations } from 'next-intl';
-import { ArrowRight, CheckCircle2, ChevronDown, Circle, CircleDot } from 'lucide-react';
+import { useLocale, useTranslations } from 'next-intl';
+import { ArrowRight, CheckCircle2, ChevronDown, Circle, CircleDot, Star, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import { Link, usePathname } from '@/navigation';
 import LoadingSpinner from '@/components/common/LoadingSpinner';
@@ -12,12 +12,13 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { useFollowedTrack } from '@/hooks/useFollowedTrack';
-import { lessonApi, useLessonQuery, type LearnPath, type LessonItem, type LessonStage } from '@/lib/lessons';
+import { formatStars, lessonApi, useLessonQuery, type CourseStats, type LearnPath, type LessonItem, type LessonStage } from '@/lib/lessons';
 import type { LessonTrack } from '@/lib/lessonTrack';
 import { rememberLoginRedirect } from '@/lib/loginRedirect';
 
-export default function LearnPageContent({ initial, tracks = [] }: { initial: LearnPath | null; tracks?: LessonTrack[] }) {
+export default function LearnPageContent({ initial, tracks = [], stats }: { initial: LearnPath | null; tracks?: LessonTrack[]; stats?: CourseStats | null }) {
     const t = useTranslations('Learn');
+    const locale = useLocale();
     const pathname = usePathname();
     const { data, personal: signedIn, guest, error, retry } = useLessonQuery('path', lessonApi.path, initial);
     const queryClient = useQueryClient();
@@ -43,6 +44,17 @@ export default function LearnPageContent({ initial, tracks = [] }: { initial: Le
                     <Button variant="outline" size="sm" onClick={() => enrollment.mutate(false)} loading={enrollment.isPending}>{t('unenroll')}</Button>
                 )}
             </div>
+            {stats && stats.enrolled > 0 && (
+                <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
+                    <span className="flex items-center gap-1.5"><Users size={16} aria-hidden />{t('enrolledCount', { count: stats.enrolled })}</span>
+                    {stats.rating.average !== null && (
+                        <span className="flex items-center gap-1.5">
+                            <Star size={16} className="fill-current text-primary" aria-hidden />
+                            {t('ratingAverage', { average: formatStars(stats.rating.average, locale), count: stats.rating.count })}
+                        </span>
+                    )}
+                </p>
+            )}
             {personal && data.total > 0 && <Progress label={t('progress')} done={data.completed} total={data.total} />}
 
             {error && <ErrorState onRetry={retry} />}
@@ -103,9 +115,37 @@ export default function LearnPageContent({ initial, tracks = [] }: { initial: Le
                             current={stage.lessons.some((l) => l.slug === currentSlug)}
                         />
                     ))}
+                    {stats?.histogram && <Histogram counts={stats.histogram} />}
                 </>
             )}
         </div>
+    );
+}
+
+function Histogram({ counts }: { counts: number[] }) {
+    const t = useTranslations('Learn');
+    const most = Math.max(...counts, 1);
+    const labels = ['0%', '1–24%', '25–49%', '50–74%', '75–99%', '100%'];
+    return (
+        <Card className="space-y-3 p-4">
+            <div>
+                <h2 className="text-lg font-semibold">{t('histogramTitle')}</h2>
+                <p className="text-sm text-muted-foreground">{t('histogramHint')}</p>
+            </div>
+            <dl className="space-y-2 text-sm tabular-nums">
+                {counts.map((count, i) => (
+                    <div key={labels[i]} className="flex items-center gap-3">
+                        <dt className="w-16 shrink-0 text-muted-foreground">{labels[i]}</dt>
+                        <dd className="flex min-w-0 flex-1 items-center gap-2">
+                            <span className="min-w-0 flex-1" aria-hidden>
+                                <span className="block h-4 rounded-r bg-primary" style={{ width: `${(count * 100) / most}%` }} />
+                            </span>
+                            <span className="w-20 shrink-0 text-right">{t('people', { count })}</span>
+                        </dd>
+                    </div>
+                ))}
+            </dl>
+        </Card>
     );
 }
 

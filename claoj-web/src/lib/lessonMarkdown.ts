@@ -1,9 +1,11 @@
+import { parseQuiz, type QuizQuestion } from './lessonQuiz';
 import { parseVisual, type LessonVisual } from './lessonVisual';
 
 export type LessonSegment =
     | { kind: 'md'; text: string }
     | { kind: 'tabs'; cpp: string; python: string }
-    | { kind: 'visual'; spec: string; visual: LessonVisual };
+    | { kind: 'visual'; spec: string; visual: LessonVisual }
+    | { kind: 'quiz'; spec: string; questions: QuizQuestion[] };
 
 interface Fence {
     lang: string;
@@ -16,7 +18,7 @@ const TAG = /<(\/?)(blockquote|details|div)(?![\w-])/gi;
 const CODE_SPAN = /(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)/g;
 
 /**
- * The closed code fences that may become tabs or a visual: in column 0, outside HTML blocks
+ * The closed code fences that may become tabs, a visual or a quiz: in column 0, outside HTML blocks
  * and comments, because splitting a `<blockquote class="spoiler">` would show
  * its text. When in doubt a fence is left out: lost tabs are harmless.
  */
@@ -63,7 +65,7 @@ function topFences(lines: string[]): Fence[] {
     return fences;
 }
 
-/** Cuts a lesson at each adjacent C++/Python pair of code blocks and each `visual` block. */
+/** Cuts a lesson at each adjacent C++/Python pair of code blocks and each `visual` or `quiz` block. */
 export function splitLessonMarkdown(source: string): LessonSegment[] {
     // shortcut: each segment renders on its own, so a reference-style link or
     // footnote defined across a pair does not resolve; join the definitions if authors use them.
@@ -85,6 +87,12 @@ export function splitLessonMarkdown(source: string): LessonSegment[] {
         if (visual) {
             markdown(a.start);
             segments.push({ kind: 'visual', spec: code(a), visual });
+            from = a.end + 1;
+        }
+        const questions = a.lang === 'quiz' ? parseQuiz(code(a)) : null;
+        if (questions) {
+            markdown(a.start);
+            segments.push({ kind: 'quiz', spec: code(a), questions });
             from = a.end + 1;
         }
         if (!b) break;

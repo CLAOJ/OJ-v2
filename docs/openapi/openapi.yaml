@@ -1696,7 +1696,7 @@ paths:
       operationId: adminCommentList
       description: 'Paginated comment list (newest first) over judge_comment joined to the author''s profile and auth_user,
         with a free-text search over body, username and page code, a hidden filter and a page-type filter. Page codes use
-        the prefix form p:, s:, c: or b:, so page_type maps problem/editorial/contest/blog to those prefixes.'
+        the prefix form p:, s:, c:, b: or l:, so page_type maps problem/editorial/contest/blog/lesson to those prefixes.'
       x-required-permission:
       - judge.view_comment
       - judge.change_comment
@@ -1734,7 +1734,7 @@ paths:
           - 'false'
       - name: page_type
         in: query
-        description: 'Restrict to a kind of page code: problem (p:), editorial (s:), contest (c:) or blog (b:).'
+        description: 'Restrict to a kind of page code: problem (p:), editorial (s:), contest (c:), blog (b:) or lesson (l:).'
         schema:
           type: string
           enum:
@@ -1742,6 +1742,7 @@ paths:
           - editorial
           - contest
           - blog
+          - lesson
       responses:
         '200':
           description: One page of comments plus the total count.
@@ -16933,11 +16934,11 @@ paths:
         -> `s:%`, `blog` -> `b:%` - and any other value is silently ignored (no prefix filter); a concrete `page` (v1 key,
         e.g. `p:aplusb`, `c:<contest key>`, `b:<blog id>`) takes precedence and is ANDed with the kind filter when both are
         sent. Rows are always limited to `hidden = 0` and to pages the caller may view (`commentPageVisible`): comments on
-        hidden problems, on unpublished editorials, on private/org-private contests and on unpublished or hidden blog posts
-        are dropped. Logging in can only widen that set - problem and contest visibility follow the normal filters, and `judge.see_private_solution`
+        hidden problems, on unpublished editorials, on private/org-private contests, on unpublished or hidden blog posts
+        and on draft lessons are dropped. Logging in can only widen that set - problem and contest visibility follow the normal filters, and `judge.see_private_solution`
         holders also see comments on unpublished editorials; while the caller is taking part in a live contest, editorial
         (`s:`) comments are hidden altogether (v1 `ProblemSolution`). Each row carries the v1 page key (`page`), a derived
-        `page_title` (`Problem: <code>`, `Editorial: <code>`, `Contest: <key>`, `Blog: <id>`, else the bare key) and a `link`
+        `page_title` (`Problem: <code>`, `Editorial: <code>`, `Contest: <key>`, `Blog: <id>`, `Lesson: <title>`, else the bare key) and a `link`
         to the v2 page. There is no total in the envelope, so the client cannot page past what it has seen.'
       security:
       - {}
@@ -16948,7 +16949,7 @@ paths:
         in: query
         required: false
         description: 'The exact v1 comment page key (`p:<problem code>`, `s:<problem code>`, `c:<contest key>`, `b:<blog post
-          id>`); unknown kinds match nothing because the visibility predicate keeps only those four forms. NOTE: this is the
+          id>`, `l:<lesson id>`); unknown kinds match nothing because the visibility predicate keeps only those five forms. NOTE: this is the
           same query string key `parsePagination` reads as the page NUMBER, so a `page` that is a page key is never a valid
           number - the returned page is then always page 1. Pagination beyond the first page is only reachable with `?page_type=`
           alone (leaving `page` numeric or absent).
@@ -18596,6 +18597,48 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/lesson-stats:
+    get:
+      tags:
+      - Lessons
+      summary: Public figures about the course
+      operationId: lessonStats
+      description: 'v2.LessonStats (api/v2/lesson_stats.go). Unlisted profiles are left out. `rating` covers every published
+        lesson. The figures can be up to 5 minutes old.'
+      security:
+      - {}
+      - AccessTokenCookie: []
+      - BearerToken: []
+      parameters: []
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [enrolled, histogram, rating]
+                properties:
+                  enrolled:
+                    type: integer
+                    description: People who joined the course.
+                  histogram:
+                    type: array
+                    nullable: true
+                    minItems: 6
+                    maxItems: 6
+                    description: 'How many of them completed none, under 25%, under 50%, under 75%, under 100% and all of the
+                      lessons. Null below 20 people.'
+                    items:
+                      type: integer
+                  rating:
+                    $ref: '#/components/schemas/LessonRating'
+        '500':
+          description: A query failed (generic message, JSON envelope).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/lesson-tracks:
     get:
       tags:
@@ -18843,6 +18886,69 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           description: CSRF check failed, or the caller holds an active full restriction.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: The write failed (generic message, JSON envelope).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/me/lesson/{slug}/rating:
+    put:
+      tags:
+      - Lessons
+      summary: Rate a lesson
+      operationId: lessonRate
+      description: 'v2.LessonRate (api/v2/lesson_stats.go). One rating per reader and lesson; rating again replaces it.'
+      security:
+      - AccessTokenCookie: []
+        CSRFToken: []
+      - BearerToken: []
+        CSRFToken: []
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [stars]
+              properties:
+                stars:
+                  type: integer
+                  minimum: 1
+                  maximum: 5
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminSuccessResponse'
+        '400':
+          description: 'stars is not a whole number from 1 to 5.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: CSRF check failed, or the caller holds an active full restriction.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: No published lesson has this slug.
           content:
             application/json:
               schema:
@@ -26987,10 +27093,25 @@ components:
           type: boolean
         has_editorial:
           type: boolean
+    LessonRating:
+      type: object
+      description: Ratings of 1 to 5 stars, unlisted profiles left out.
+      required: [average, count]
+      properties:
+        average:
+          type: number
+          nullable: true
+          description: Null below 5 ratings.
+        count:
+          type: integer
+        mine:
+          type: integer
+          description: The viewer's own stars; absent when they have not rated, and in course-wide figures.
     LessonDetail:
       type: object
       required:
       - signed_in
+      - id
       - slug
       - title
       - summary
@@ -27001,12 +27122,16 @@ components:
       - author
       - stage
       - problems
+      - rating
+      - comments
       - prev
       - next
       properties:
         signed_in:
           type: boolean
           description: True when the request carried a valid signed-in user; false means any progress shown is a guest's.
+        id:
+          type: integer
         slug:
           type: string
         title:
@@ -27031,6 +27156,11 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/LessonProblemItem'
+        rating:
+          $ref: '#/components/schemas/LessonRating'
+        comments:
+          type: integer
+          description: 'Visible comments of the lesson; read them with `GET /comments?page=l:<id>`.'
         prev:
           nullable: true
           allOf:
@@ -29716,7 +29846,7 @@ components:
           description: Author username; empty when the author has no account.
         page:
           type: string
-          description: Page code such as p:<problem>, s:<editorial>, c:<contest> or b:<blog post>.
+          description: Page code such as p:<problem>, s:<editorial>, c:<contest>, b:<blog post> or l:<lesson id>.
         body:
           type: string
         score:
@@ -34240,12 +34370,12 @@ components:
         page:
           type: string
           description: 'The v1 page key the comment lives on: `p:<problem code>`, `s:<problem code>` (editorial), `c:<contest
-            key>` or `b:<blog post id>`.
+            key>`, `b:<blog post id>` or `l:<lesson id>`.
 
             '
         page_title:
           type: string
-          description: 'Derived label: `Problem: <code>`, `Editorial: <code>`, `Contest: <key>`, `Blog: <id>`; for an unknown
+          description: 'Derived label: `Problem: <code>`, `Editorial: <code>`, `Contest: <key>`, `Blog: <id>`, `Lesson: <title>`; for an unknown
             kind the bare page key.
 
             '
@@ -34501,7 +34631,7 @@ components:
         page:
           type: string
           description: 'v1 page key of the thing being commented on: "p:<problem code>", "s:<problem code>" (editorial), "c:<contest
-            key>" or "b:<blog post id>". Must belong to a page the caller can view, otherwise 404.'
+            key>", "b:<blog post id>" or "l:<lesson id>". Must belong to a page the caller can view, otherwise 404.'
         body:
           type: string
           description: Comment text. Stored after sanitization.SanitizeComment.

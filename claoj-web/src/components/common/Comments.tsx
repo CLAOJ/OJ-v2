@@ -33,10 +33,10 @@ export default function Comments({ page, problemName, contextType }: CommentsPro
 
     const getTypeFromPage = (): 'problem' | 'editorial' | 'blog' => {
         if (contextType) return contextType;
-        // Page keys use v1's format (the comment table is shared): p:, s:, c:, b:.
+        // Page keys use v1's format (the comment table is shared): p:, s:, c:, b:; lessons are l:.
         if (page.startsWith('s:')) return 'editorial';
         if (page.startsWith('p:')) return 'problem';
-        if (page.startsWith('b:')) return 'blog';
+        if (page.startsWith('b:') || page.startsWith('l:')) return 'blog';
         return 'problem';
     };
 

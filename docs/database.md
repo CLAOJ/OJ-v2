@@ -33,7 +33,7 @@ Two ownership classes, and the difference matters:
    `judge_role`, `contest_judge`, `user_restriction`,
    `user_restriction_baseline`, `burst_flag`, `lesson_stage`, `lesson`,
    `lesson_problem`, `lesson_enrollment`, `lesson_requirement`, `lesson_track`,
-   `lesson_track_item`, `user_image`.
+   `lesson_track_item`, `lesson_rating`, `user_image`.
 
    A few other v2-only tables are **not** in that list and are provisioned only
    by `scripts/v2_runtime_tables.sql`: `notification`, `totp_device`,
@@ -906,7 +906,7 @@ A comment thread node (django-mptt tree) attached to a page key.
 | id | BIGINT UNSIGNED | N | PK | |
 | author_id | BIGINT UNSIGNED | N | IDX, FK -> `judge_profile.id` | |
 | time | DATETIME(6) | N | | |
-| page | VARCHAR(30) | N | IDX | `p:<code>`, `s:<code>`, `c:<key>`, `b:<blog id>` |
+| page | VARCHAR(30) | N | IDX | `p:<code>`, `s:<code>`, `c:<key>`, `b:<blog id>`, `l:<lesson id>` |
 | score | INT | N | IDX | default 0 |
 | body | LONGTEXT | N | | |
 | hidden | TINYINT(1) | N | | default 0 |
@@ -1390,6 +1390,18 @@ card. Progress itself comes from submissions. AutoMigrated.
 | profile_id | BIGINT UNSIGNED | N | PK, → `judge_profile.id` | |
 | created_at | DATETIME(3) | N | | |
 | track_id | BIGINT UNSIGNED | Y | IDX, → `lesson_track.id` | The track they follow, one at a time |
+
+#### `lesson_rating` — `models.LessonRating` · `claoj/models/lesson.go`
+
+A reader's stars for a lesson, one row each; rating again replaces it. Unlisted
+profiles are stored but left out of the averages. AutoMigrated.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| lesson_id | BIGINT UNSIGNED | N | PK (composite), → `lesson.id` | |
+| profile_id | BIGINT UNSIGNED | N | PK (composite), → `judge_profile.id` | |
+| stars | BIGINT | N | | 1 to 5 |
+| updated_at | DATETIME(3) | N | | |
 
 #### `lesson_requirement` — `models.LessonRequirement` · `claoj/models/lesson.go`
 

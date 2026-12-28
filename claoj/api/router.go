@@ -563,6 +563,7 @@ func NewRouter() *gin.Engine {
 		apiv2.GET("/lessons", v2.LessonPath)
 		apiv2.GET("/lesson/:slug", v2.LessonDetail)
 		apiv2.GET("/lesson-tracks", v2.LessonTracks)
+		apiv2.GET("/lesson-stats", v2.LessonStats)
 		apiv2.GET("/name-styles", v2.NameStyles)
 		apiv2.GET("/site-theme", v2.SiteTheme)
 		apiv2.GET("/blog/:id", v2.BlogDetail)
@@ -741,6 +742,7 @@ func NewRouter() *gin.Engine {
 			protected.DELETE("/me/learn", v2.LessonUnenroll)
 			protected.PUT("/me/learn/track", v2.LessonTrackFollow)
 			protected.DELETE("/me/learn/track", v2.LessonTrackUnfollow)
+			protected.PUT("/me/lesson/:slug/rating", v2.LessonRate)
 		}
 	}
 

@@ -1,6 +1,7 @@
 package models
 
 import (
+	"fmt"
 	"time"
 
 	"gorm.io/gorm"
@@ -65,6 +66,34 @@ func MoveCommentPage(tx *gorm.DB, from, to string) error {
 		}
 	}
 	return nil
+}
+
+// LessonCommentPage is the page key of a lesson's comments.
+func LessonCommentPage(id uint) string { return fmt.Sprintf("l:%d", id) }
+
+// DeleteCommentPages removes the comments and locks of pages that are going away.
+func DeleteCommentPages(tx *gorm.DB, pages ...string) error {
+	var ids []uint
+	if err := tx.Model(&Comment{}).Where("page IN ?", pages).Pluck("id", &ids).Error; err != nil {
+		return err
+	}
+	if len(ids) > 0 {
+		if err := tx.Where("comment_id IN ?", ids).Delete(&CommentRevision{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("comment_id IN ?", ids).Delete(&CommentVote{}).Error; err != nil {
+			return err
+		}
+		// Replies point at their parent (django-mptt tree); clearing the
+		// self-reference inside the set keeps it from blocking the delete.
+		if err := tx.Model(&Comment{}).Where("id IN ?", ids).Update("parent_id", nil).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("id IN ?", ids).Delete(&Comment{}).Error; err != nil {
+			return err
+		}
+	}
+	return tx.Where("page IN ?", pages).Delete(&CommentLock{}).Error
 }
 
 // CommentRevision mirrors judge_commentrevision for tracking comment edits
