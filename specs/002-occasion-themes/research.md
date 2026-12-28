@@ -2,13 +2,15 @@
 
 ## 1. Where the settings live
 
-- **Decision**: two rows in `judge_miscconfig`: `site_theme` (the theme on by hand) and
-  `site_theme_schedule` (JSON with the days of each theme).
-- **Rationale**: no schema change; `site_theme` keeps its meaning, so a site set to Tết stays so on
-  release; an older version still reads it after a rollback.
-- **Alternatives considered**: a new table (migration for ten small records); one JSON row (would
-  change what `site_theme` means); a value `auto` in `site_theme` (was built, then dropped: it could
-  not hold days).
+- **Decision**: one row in `judge_miscconfig`, `site_theme`, holding JSON: the mode (`schedule` or
+  `manual`), the look picked by hand and the schedule.
+- **Rationale**: no schema change, and one save changes everything together. A plain `noel` or `tet`
+  from before reads as picked by hand, so a site set to Tết stays so on release.
+- **Cost**: a version from before the schedule cannot read the JSON, so after a rollback it shows the
+  normal look until the row is set again.
+- **Alternatives considered**: a new table (too much for a few rows a year); a second row
+  `site_theme_schedule` (this feature's first version; replaced when it was merged with the
+  theme schedule).
 
 ## 2. Who decides which theme shows
 
@@ -21,23 +23,27 @@
 
 ## 3. Yearly days
 
-- **Decision**: whole numbers, month × 100 + day; both ends count; a first day after the last day
-  runs over New Year.
-- **Rationale**: compares without dates or time zones, and has no year to go stale.
-- **Alternatives considered**: full dates (admins would enter them each year).
+- **Decision**: a schedule row has two full dates, both included, and may repeat every year. A
+  range may run over New Year; a yearly one must be shorter than a year.
+- **Rationale**: one kind of row covers a single event and a yearly occasion, and one theme can have
+  several rows. The API suggests the usual days of each theme, so an admin need not type them.
+- **Alternatives considered**: month × 100 + day, one range per theme (this feature's first version:
+  no single events, no second range).
 
 ## 4. The date of Tết
 
-- **Decision**: a table for 2027–2040, by the Vietnamese calendar; days are counted from it.
+- **Decision**: a table for 2027–2040, by the Vietnamese calendar. A yearly Tết row must hold the first
+  day of a lunar year and keeps its number of days before and after it, at most 30 each.
 - **Rationale**: computed with Hồ Ngọc Đức's algorithm at UTC+7. The Chinese calendar gives another
   day in 2030 (3 February instead of 2), so a common library would be wrong. A table is easy to check.
 - **Alternatives considered**: the algorithm in the API (a hundred lines for one day a year).
 
 ## 5. Two themes on one day
 
-- **Decision**: refused on saving, checked for every day of 2027–2040.
+- **Decision**: refused on saving, naming the two rows. Yearly rows are compared run by run, through
+  2040 when one of them is Tết.
 - **Rationale**: Tết moves, so some overlaps happen only in some years (a late Tết in 2034 reaches
-  6 March). About 5,000 days × 11 themes take milliseconds.
+  6 March).
 - **Alternatives considered**: a priority order (an admin would wonder why a theme does not show).
 - **Exception**: Tết with Valentine's Day. With the suggested days they meet in 6 of the 14 years, so
   refusing would make it impossible to schedule both. Tết shows, and the page says so.
