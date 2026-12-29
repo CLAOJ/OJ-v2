@@ -103,6 +103,7 @@ export function StartExam({ exam }: { exam: ExamDetail }) {
                             <li>{t(`rules.${mode}`)}</li>
                             <li>{t('rules.clock')}</li>
                             <li>{t('rules.closed')}</li>
+                            {mode === 'exam' && <li>{t('rules.locked')}</li>}
                         </ul>
                         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
                         <DialogFooter>

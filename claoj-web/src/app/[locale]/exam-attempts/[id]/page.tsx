@@ -12,6 +12,7 @@ import { Card } from '@/components/ui/Card';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { formatDateTime, formatDuration } from '@/lib/date';
 import { examAttemptApi, type AttemptProblem } from '@/lib/examAttempts';
+import { useExamLock } from '@/lib/examLock';
 import { formatPts } from '@/lib/utils';
 import { Link } from '@/navigation';
 
@@ -27,7 +28,8 @@ export default function ExamAttemptPage({ params }: { params: Promise<{ id: stri
         // Completes itself once the judge is done.
         refetchInterval: query => (query.state.data?.pending && !query.state.data.running ? 3000 : false),
     });
-    const back = <Link href="/exam-attempts" className={link}>&larr; {t('mine')}</Link>;
+    const lock = useExamLock();
+    const back = !lock && <Link href="/exam-attempts" className={link}>&larr; {t('mine')}</Link>;
 
     if (!attempt) {
         const missing = (error as { response?: { status?: number } } | null)?.response?.status === 404;
@@ -107,6 +109,12 @@ function ProblemRow({ problem: p }: { problem: AttemptProblem }) {
                         <Link href={`/problem/${p.code}/editorial`} prefetch={false} className={link}><BookOpen size={14} aria-hidden />{t('editorial')}</Link>
                     )}
                 </div>
+                {p.submission_ids.length > 0 && (
+                    <p className="flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
+                        {t('allSubmissions')}
+                        {p.submission_ids.map(id => <Link key={id} href={`/submission/${id}`} prefetch={false} className={link}>#{id}</Link>)}
+                    </p>
+                )}
             </div>
             <span className="shrink-0 whitespace-nowrap pt-2 font-semibold tabular-nums sm:pt-0">
                 {p.score === null ? <span className="text-sm font-normal text-muted-foreground">{t('judging')}</span> : formatPts(p.score)}

@@ -63,6 +63,8 @@ export interface AttemptProblem {
     pending: boolean;
     submissions: number;
     submission_id: number | null;
+    /** Everything submitted in the attempt, oldest first, compile errors too. */
+    submission_ids: number[];
     seconds: number | null;
     solved_before: boolean;
     has_editorial: boolean;

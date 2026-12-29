@@ -378,9 +378,11 @@ type attemptProblemOut struct {
 	Pending      bool     `json:"pending"`
 	Submissions  int      `json:"submissions"`
 	SubmissionID *uint    `json:"submission_id"`
-	Seconds      *int     `json:"seconds"`
-	SolvedBefore bool     `json:"solved_before"`
-	HasEditorial bool     `json:"has_editorial"`
+	// Everything submitted in the attempt, oldest first, compile errors too.
+	SubmissionIDs []uint `json:"submission_ids"`
+	Seconds       *int   `json:"seconds"`
+	SolvedBefore  bool   `json:"solved_before"`
+	HasEditorial  bool   `json:"has_editorial"`
 }
 
 // ExamAttemptDetail - GET /api/exam-attempt/:id, for the student and for
@@ -443,7 +445,7 @@ func ExamAttemptDetail(c *gin.Context) {
 	}
 	problems := make([]attemptProblemOut, len(results[0].Problems))
 	for i, r := range results[0].Problems {
-		p := attemptProblemOut{MaxScore: r.MaxScore, Pending: r.Pending, Submissions: r.Submissions,
+		p := attemptProblemOut{MaxScore: r.MaxScore, Pending: r.Pending, Submissions: r.Submissions, SubmissionIDs: append([]uint{}, r.SubmissionIDs...),
 			SolvedBefore: slices.Contains(solvedBefore, r.ProblemID)}
 		if info, ok := infos[r.ProblemID]; ok {
 			p.Code, p.Name = &info.Code, &info.Name

@@ -20,6 +20,8 @@ export interface NavLink {
     regex?: string;
     /** DB children, rendered as a dropdown (v1's nested mptt_tree). */
     children?: NavLink[];
+    /** The exams tab, or a menu that holds it, during a mock exam. */
+    running?: boolean;
 }
 
 // v1's routes that v2 serves elsewhere. Everything else keeps its path minus
@@ -111,6 +113,20 @@ export function buildNavLinks(
         if (add(extra)) links.push(extra);
     }
     return links;
+}
+
+/** Marks the exams tab and the menu it is in, for a visitor in a mock exam. */
+export function markRunningExam(links: NavLink[]): NavLink[] {
+    return links.map(link => {
+        const children = link.children && markRunningExam(link.children);
+        const running = link.href === '/exams' || !!children?.some(c => c.running);
+        return running ? { ...link, children, running } : link;
+    });
+}
+
+/** The exams tab alone, wherever it is; exam mode closes everything else. */
+export function onlyExams(links: NavLink[]): NavLink[] {
+    return links.flatMap(link => link.href === '/exams' ? [{ ...link, children: undefined }] : onlyExams(link.children ?? []));
 }
 
 function isExternal(href: string): boolean {

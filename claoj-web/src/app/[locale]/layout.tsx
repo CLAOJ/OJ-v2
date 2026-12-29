@@ -17,6 +17,7 @@ import { IosInputZoomFix } from "@/components/providers/IosInputZoomFix";
 import Navbar from "@/components/layout/Navbar";
 import { NameStyles } from "@/components/providers/NameStyles";
 import { ImpersonationBanner } from "@/components/admin/ImpersonationBanner";
+import { ExamGuard } from '@/components/exams/ExamGuard';
 import { RestrictionBanner } from "@/components/RestrictionBanner";
 import Footer from "@/components/layout/Footer";
 import { SITE_URL, TITLE_TEMPLATE, generateWebSiteJsonLd, generateOrganizationJsonLd } from '@/lib/seo';
@@ -198,7 +199,7 @@ export default async function RootLayout({
                   <ImpersonationBanner />
                   <RestrictionBanner />
                   <main id="main-content" tabIndex={-1} className="flex-grow container mx-auto px-4 py-5 lg:py-8 focus:outline-none">
-                    {children}
+                    <ExamGuard>{children}</ExamGuard>
                   </main>
                   <Footer />
                   {/* Ten components call sonner's toast() for success and

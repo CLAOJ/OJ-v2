@@ -37,6 +37,7 @@ import {
     Server
 } from 'lucide-react';
 import { cn, getStatusColor, getStatusVariant } from '@/lib/utils';
+import { attemptHome, useExamLock, useLeaveFor } from '@/lib/examLock';
 import { statusKey } from '@/lib/submissionStatus';
 import { formatMemoryMb, summarizeTestScore } from '@/lib/submissionDetail';
 import { problemResubmitPath } from '@/lib/submissionFile';
@@ -181,6 +182,12 @@ export default function SubmissionPageContent({ params, initial }: { params: Pro
         }
     });
 
+    // Exam mode keeps only what the student submitted in it open.
+    const lock = useExamLock();
+    const closed = !!lock && !!sub && !(sub.user === user?.username && lock.problems.some(p => p.code === sub.problem)
+        && Date.parse(sub.date) >= Date.parse(lock.started_at));
+    useLeaveFor(closed ? attemptHome(lock) : null, closed);
+
     // Live grading progress (bridge publishes to the submission's secret channel).
     useEventChannel(sub?.event_channel, () => {
         queryClient.invalidateQueries({ queryKey: ['submission', id] });
@@ -250,6 +257,8 @@ export default function SubmissionPageContent({ params, initial }: { params: Pro
         );
     }
 
+    if (closed) return null;
+
     const forbidden = (loadError as ApiError | null)?.response?.status === 403;
     if (!sub) return (
         <div className="flex items-center justify-center min-h-[60vh]">
@@ -258,7 +267,7 @@ export default function SubmissionPageContent({ params, initial }: { params: Pro
                 <h2 className="text-2xl font-semibold">{t(forbidden ? 'noPermission' : 'notFound')}</h2>
                 <p className="text-muted-foreground">{t(forbidden ? 'noPermissionDesc' : 'notFoundDesc')}</p>
                 <Link
-                    href="/submissions"
+                    href={lock ? `/exam-attempts/${lock.id}` : '/submissions'}
                     className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-primary text-primary-foreground font-medium hover:opacity-90 transition-opacity"
                 >
                     <ArrowLeft size={18} />
@@ -274,7 +283,7 @@ export default function SubmissionPageContent({ params, initial }: { params: Pro
             <AttemptBar current={sub.problem} />
             {/* Breadcrumb */}
             <nav className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Link href="/submissions" className="hover:text-foreground transition-colors">
+                <Link href={lock ? `/exam-attempts/${lock.id}` : '/submissions'} className="hover:text-foreground transition-colors">
                     {t('title')}
                 </Link>
                 <ChevronRight size={14} />
@@ -452,7 +461,7 @@ export default function SubmissionPageContent({ params, initial }: { params: Pro
                 )}
 
                 {/* Compare Actions */}
-                <div className="mt-4 pt-4 lg:mt-6 lg:pt-6 border-t flex items-center gap-3 flex-wrap">
+                {!lock && <div className="mt-4 pt-4 lg:mt-6 lg:pt-6 border-t flex items-center gap-3 flex-wrap">
                     <span className="text-sm text-muted-foreground font-medium">{t('compare')}:</span>
                     <div className="flex items-center gap-2">
                         <input
@@ -475,7 +484,7 @@ export default function SubmissionPageContent({ params, initial }: { params: Pro
                             {t('compare')}
                         </Link>
                     </div>
-                </div>
+                </div>}
             </motion.header>
 
             {/* Main Content */}

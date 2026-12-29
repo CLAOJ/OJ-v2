@@ -29199,7 +29199,7 @@ components:
             type: "array"
             items:
               type: "object"
-              required: [code, name, max_score, score, pending, submissions, submission_id, seconds, solved_before, has_editorial]
+              required: [code, name, max_score, score, pending, submissions, submission_id, submission_ids, seconds, solved_before, has_editorial]
               properties:
                 code: {type: "string", nullable: true, description: "null when the caller may not see the problem now; so for `name`."}
                 name: {type: "string", nullable: true}
@@ -29208,6 +29208,7 @@ components:
                 pending: {type: "boolean"}
                 submissions: {type: "integer"}
                 submission_id: {type: "integer", format: "uint64", nullable: true, description: "The one that counts."}
+                submission_ids: {type: "array", items: {type: "integer", format: "uint64"}, description: "Everything submitted in the attempt, oldest first, compile errors too."}
                 seconds: {type: "integer", nullable: true, description: "From the start to that submission."}
                 solved_before: {type: "boolean"}
                 has_editorial: {type: "boolean"}

@@ -140,6 +140,8 @@
     "editProfile": "Chỉnh sửa hồ sơ",
     "examAttempts": "Bài thi thử của tôi",
     "logout": "Đăng xuất",
+    "examRunning": "Bạn đang thi",
+    "logoutLocked": "Nộp bài thi rồi mới đăng xuất được.",
     "mainNavigation": "Điều hướng chính",
     "randomProblem": "Bài tập ngẫu nhiên",
     "toggleTheme": "Đổi giao diện",
@@ -5020,6 +5022,8 @@
     "maxScore": "{points} điểm trong đề"
   },
   "ExamAttempts": {
+    "pageClosed": "Trang này tạm đóng cho đến khi bạn nộp bài thi.",
+    "allSubmissions": "Các lần nộp:",
     "commentsClosed": "Bình luận được ẩn cho đến khi bài thi thử kết thúc.",
     "start": "Thi thử",
     "startNow": "Bắt đầu tính giờ",
@@ -5044,7 +5048,8 @@
       "exam": "Điểm mỗi bài lấy từ lần nộp cuối cùng. Bài không biên dịch được thì không tính và bạn sẽ được báo ngay.",
       "practice": "Điểm mỗi bài lấy từ lần nộp tốt nhất.",
       "clock": "Đồng hồ chạy liên tục, không tạm dừng được, kể cả khi bạn đóng trang hoặc máy chấm bị chậm.",
-      "closed": "Trong lúc thi, lời giải, bình luận, dạng bài và bài nộp của người khác ở các bài này được ẩn đi."
+      "closed": "Trong lúc thi, lời giải, bình luận, dạng bài và bài nộp của người khác ở các bài này được ẩn đi.",
+      "locked": "Trước khi nộp bài thi, bạn chỉ mở được đề này, các bài trong đề, bài nộp của mình trong lần thi và phần cài đặt tài khoản. Bạn cũng chưa thể đăng xuất."
     },
     "inContest": "Bạn đang ở trong một kỳ thi. Hãy rời kỳ thi đó trước.",
     "alreadyRunning": "Bạn đang làm một đề khác. Hãy nộp bài thi đó trước.",

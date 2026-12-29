@@ -24,6 +24,8 @@ Words used below:
 
 - Q: Does an attempt at an exam of several days cover one day or the whole exam? → A: One day. The duration is per day, and the exam page adds up the best score of each day to compare with the cutoffs.
 - Q: Which submission gives a problem's score? → A: The last one in exam mode, the best one in practice mode.
+- Q: Do the page limits of exam mode apply only to the website, or does the server also refuse other requests? → A: Only to the website. The server keeps hiding what FR-010 to FR-012 name.
+- Q: Do staff have the same page limits when they sit an exam in exam mode? → A: Yes, exactly the same as students, including the admin pages and logging out.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -64,7 +66,8 @@ A student preparing for HSG wants the pressure of the real exam. They choose exa
 4. **Given** the same attempt, **When** a submission does not compile, **Then** the student sees the compile error.
 5. **Given** the attempt ends, **When** the student opens any of those places, **Then** results, solved marks and points are as they would have been without the attempt.
 6. **Given** an exam mode attempt in which a problem's first submission was better than its last, **When** the attempt ends, **Then** the last one gives the score, and the start screen had said so.
-7. **Given** time runs out while submissions are still being judged, **When** the student opens the result page, **Then** it says which problems are still being judged and completes itself.
+7. **Given** a running exam mode attempt, **When** the student opens another page, such as the problem list, a contest or another problem, **Then** they are led back to the exam, and logging out is not offered until they finish.
+8. **Given** time runs out while submissions are still being judged, **When** the student opens the result page, **Then** it says which problems are still being judged and completes itself.
 
 ---
 
@@ -109,10 +112,10 @@ A publisher enters the scores that earned each prize in the real exam. After an 
 - **Contests**: a student who is in a contest cannot start an attempt, and a student in an attempt cannot join a contest until it ends. Registering ahead for a contest stays possible.
 - **A submission in the last second**: it counts if the server received it before the end, however long judging takes.
 - **A problem shared with another exam or a lesson**: submissions to it from any page during the attempt count in the attempt and are hidden in exam mode.
-- **Submissions to problems outside the exam** during an attempt: allowed, not counted, not hidden.
+- **Submissions to problems outside the exam** during an attempt: allowed, not counted, not hidden. In exam mode the website does not lead to those problems, but other tools may still submit to them.
 - **Submissions made before the attempt, still being judged at the start**: they do not count and are not hidden.
 - **The exam changes during an attempt** (a problem added, removed or reordered, or its maximum score changed): the attempt keeps the problems, maximum scores and duration it started with.
-- **The exam is unpublished or deleted, or a problem becomes private**: the running attempt can be finished. The student keeps their past attempts; a problem they may no longer see appears without its name or link.
+- **The exam is unpublished or deleted, or a problem becomes private**: the running attempt can be finished. Where FR-033 and FR-035 lead to the exam, they lead to the attempt's own page instead. The student keeps their past attempts; a problem they may no longer see appears without its name or link.
 - **A rejudge** changes a score: the result page shows the new score. During exam mode it stays hidden.
 - **The judge is down or slow**: the clock does not stop. The rules shown before the start say so, and the result page completes itself later.
 - **The device's clock is wrong**: the remaining time follows the server.
@@ -140,6 +143,9 @@ A publisher enters the scores that earned each prize in the real exam. After an 
 - **FR-008**: Every submission by the student to a problem of the attempt, received between its start and its end, MUST count in it, from whichever page or tool it was sent.
 - **FR-009**: Submitting MUST work as it does outside an attempt: same languages, limits and checks.
 - **FR-010**: During an attempt in either mode, the student MUST NOT see editorials, comments, topics, or other people's submissions for its problems, nor which other exams they belong to. All of these MUST return when the attempt ends.
+- **FR-033**: During an exam mode attempt, the website MUST let the student open only their account settings, the page of the exam, the statements of the attempt's problems, and their own submissions in the attempt. Any other page MUST lead back to the exam. This is a limit of the website only: the server MUST NOT refuse other requests because of it. It applies to staff as to everyone else, the admin pages included.
+- **FR-034**: During an exam mode attempt, the website MUST NOT let the student log out, and MUST say that finishing the exam makes it possible again.
+- **FR-035**: During an attempt in either mode, opening the list of exams MUST lead to the exam of the attempt, and the exams tab of the navigation MUST be marked, on phones too.
 
 **Hiding results in exam mode**
 

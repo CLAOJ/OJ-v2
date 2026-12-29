@@ -16,6 +16,7 @@ import { Badge } from '@/components/ui/Badge';
 import { AttemptBar } from '@/components/exams/AttemptBar';
 import { ProblemTimeLeft } from '@/components/exams/TimeLeft';
 import { useRunningAttempt } from '@/lib/examAttempts';
+import { useExamLock } from '@/lib/examLock';
 import { ContestBar } from '@/components/contests/ContestBar';
 import { useTopicName } from '@/lib/topicName';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -143,6 +144,8 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
     const tAuth = useTranslations('Auth');
     const tAttempts = useTranslations('ExamAttempts');
     const commentsClosed = !!useRunningAttempt()?.problems.some(p => p.code === code);
+    // Exam mode closes every page these would lead to.
+    const lock = useExamLock();
     const { requireAuth } = useRequireAuth();
     const { value: codeValue, revision, replace: replaceCode, onChange: editCode } = useCodeDraft();
     // Types hint at the solution, so they stay folded until asked for, on
@@ -482,7 +485,7 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
 
     const links = {
         all: `/submissions?problem=${problem.code}`,
-        mine: user ? `/submissions?problem=${problem.code}&user=${encodeURIComponent(user.username)}` : '',
+        mine: lock ? `/exam-attempts/${lock.id}` : user ? `/submissions?problem=${problem.code}&user=${encodeURIComponent(user.username)}` : '',
         best: `/submissions?problem=${problem.code}&best=1`,
     };
 
@@ -612,7 +615,7 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                             <Fact icon={<UserIcon size={15} />} label={t('authors')}>
                                 {problem.authors.length ? (
                                     <span className="flex flex-wrap justify-end gap-x-2">
-                                        {problem.authors.map(a => (
+                                        {problem.authors.map(a => lock ? <span key={a.username}>{a.username}</span> : (
                                             <Link key={a.username} href={`/user/${a.username}`} className="text-primary hover:underline">
                                                 {a.username}
                                             </Link>
@@ -624,9 +627,11 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                             {/* v1 problem.html: license link labelled display or name. */}
                             {problem.license && (
                                 <Fact icon={<Scale size={15} />} label={t('license')}>
-                                    <Link href={`/license/${problem.license.key}`} className="text-primary hover:underline">
-                                        {problem.license.display || problem.license.name}
-                                    </Link>
+                                    {lock ? problem.license.display || problem.license.name : (
+                                        <Link href={`/license/${problem.license.key}`} className="text-primary hover:underline">
+                                            {problem.license.display || problem.license.name}
+                                        </Link>
+                                    )}
                                 </Fact>
                             )}
                         </dl>
@@ -634,12 +639,12 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
 
                     <Section label={t('activity')}>
                         <nav aria-label={t('activity')}>
-                            <Link href={links.all} className={rowCls}><Activity size={16} />{t('allSubmissions')}</Link>
+                            {!lock && <Link href={links.all} className={rowCls}><Activity size={16} />{t('allSubmissions')}</Link>}
                             {showMine && (
                                 <Link href={links.mine} className={rowCls}><History size={16} />{t('mySubmissions')}</Link>
                             )}
-                            <Link href={links.best} className={rowCls}><Trophy size={16} />{t('bestSolutions')}</Link>
-                            {editorialData?.exists && (
+                            {!lock && <Link href={links.best} className={rowCls}><Trophy size={16} />{t('bestSolutions')}</Link>}
+                            {!lock && editorialData?.exists && (
                                 <Link href={`/problem/${code}/editorial`} className={rowCls}>
                                     <BookOpen size={16} />{t('editorial')}
                                     {!editorialData.published && (
@@ -667,15 +672,15 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                                 <Printer size={16} />{t('downloadPdf')}<ArrowUpRight size={14} className="ml-auto opacity-60" />
                             </Link>
                         )}
-                        <Link href={problemReportPath(problem.code)} className={rowCls}><Flag size={16} />{t('reportProblem')}</Link>
+                        {!lock && <Link href={problemReportPath(problem.code)} className={rowCls}><Flag size={16} />{t('reportProblem')}</Link>}
                         {/* v1 problem.html: "My tickets" for users who already have one here. */}
-                        {!problem.can_edit && problem.has_tickets && (
+                        {!lock && !problem.can_edit && problem.has_tickets && (
                             <Link href={problemTicketsPath(problem.code)} className={rowCls}><MessageSquare size={16} />{t('myTickets')}</Link>
                         )}
                     </Section>
 
                     {/* v1 problem.html: tickets, problem and test data for editors. */}
-                    {problem.can_edit && (
+                    {!lock && problem.can_edit && (
                         <Section label={t('layout.admin')}>
                             <Link href={problemTicketsPath(problem.code)} className={rowCls}><MessageSquare size={16} />{t('manageTickets')}</Link>
                             <Link href={`/admin/problems/${problem.code}/edit`} className={rowCls}><Pencil size={16} />{t('editProblem')}</Link>
@@ -715,12 +720,12 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                             <PanelLeftOpen size={16} />
                         </button>
                         <hr className="my-1 w-5" />
-                        <Link href={links.all} className={ibCls} title={t('allSubmissions')} aria-label={t('allSubmissions')}><Activity size={16} /></Link>
+                        {!lock && <Link href={links.all} className={ibCls} title={t('allSubmissions')} aria-label={t('allSubmissions')}><Activity size={16} /></Link>}
                         {showMine && (
                             <Link href={links.mine} className={ibCls} title={t('mySubmissions')} aria-label={t('mySubmissions')}><History size={16} /></Link>
                         )}
-                        <Link href={links.best} className={ibCls} title={t('bestSolutions')} aria-label={t('bestSolutions')}><Trophy size={16} /></Link>
-                        <Link href={problemReportPath(problem.code)} className={ibCls} title={t('reportProblem')} aria-label={t('reportProblem')}><Flag size={16} /></Link>
+                        {!lock && <Link href={links.best} className={ibCls} title={t('bestSolutions')} aria-label={t('bestSolutions')}><Trophy size={16} /></Link>}
+                        {!lock && <Link href={problemReportPath(problem.code)} className={ibCls} title={t('reportProblem')} aria-label={t('reportProblem')}><Flag size={16} /></Link>}
                         <button type="button" onClick={() => toggleSide('l')} title={t('layout.showDetails')}
                             className="mt-2 whitespace-nowrap text-[13px] font-medium text-muted-foreground [writing-mode:vertical-rl] rotate-180">
                             <b className="font-semibold text-foreground">{problem.code}</b> · {problem.time_limit}s · {formatMemoryLimit(problem.memory_limit)}
@@ -807,7 +812,7 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                                                 {problem.organizations.map((o, i) => (
                                                     <span key={o.id}>
                                                         {i > 0 && ', '}
-                                                        <Link href={`/organization/${o.id}-${o.slug}`} className="text-primary hover:underline">{o.name}</Link>
+                                                        {lock ? o.name : <Link href={`/organization/${o.id}-${o.slug}`} className="text-primary hover:underline">{o.name}</Link>}
                                                     </span>
                                                 ))}
                                             </span>

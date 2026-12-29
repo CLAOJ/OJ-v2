@@ -52,6 +52,8 @@ type ProblemResult struct {
 	Submissions  int
 	SubmissionID uint      // the one that counts; the last one while pending
 	At           time.Time // when that one was made
+	// Everything submitted in the attempt, oldest first, compile errors too.
+	SubmissionIDs []uint
 }
 
 // Result is how an attempt went. Score means nothing while Pending.
@@ -120,9 +122,7 @@ func Results(db *gorm.DB, profileID uint, attempts []models.ExamAttempt) ([]Resu
 	}
 	byProblem := map[uint][]attemptSubmission{}
 	for _, s := range subs {
-		if s.counts() {
-			byProblem[s.ProblemID] = append(byProblem[s.ProblemID], s)
-		}
+		byProblem[s.ProblemID] = append(byProblem[s.ProblemID], s)
 	}
 	for i, a := range attempts {
 		for _, p := range a.Problems {
@@ -141,6 +141,10 @@ func problemResult(a models.ExamAttempt, p models.ExamAttemptProblem, subs []att
 	r := ProblemResult{ExamAttemptProblem: p}
 	for _, s := range subs {
 		if s.Date.Before(a.StartedAt) || !s.Date.Before(a.EndsAt) {
+			continue
+		}
+		r.SubmissionIDs = append(r.SubmissionIDs, s.ID)
+		if !s.counts() {
 			continue
 		}
 		r.Submissions++

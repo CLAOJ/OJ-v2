@@ -140,6 +140,8 @@
     "editProfile": "Edit profile",
     "examAttempts": "My mock exams",
     "logout": "Log out",
+    "examRunning": "You are taking an exam",
+    "logoutLocked": "Log out after you finish the exam.",
     "mainNavigation": "Main navigation",
     "randomProblem": "Random Problem",
     "toggleTheme": "Toggle theme",
@@ -5020,6 +5022,8 @@
     "maxScore": "{points, plural, one {# point} other {# points}} in the exam"
   },
   "ExamAttempts": {
+    "pageClosed": "This page is closed until you finish the exam.",
+    "allSubmissions": "Submissions:",
     "commentsClosed": "Comments are hidden until your mock exam ends.",
     "start": "Mock exam",
     "startNow": "Start the clock",
@@ -5044,7 +5048,8 @@
       "exam": "Your last submission to each problem counts. One that does not compile is left out, and you are told right away.",
       "practice": "Your best submission to each problem counts.",
       "clock": "The clock never stops, even if you close the page or judging is slow.",
-      "closed": "During the exam, editorials, comments, topics and other people’s submissions for these problems are hidden."
+      "closed": "During the exam, editorials, comments, topics and other people’s submissions for these problems are hidden.",
+      "locked": "Until you finish, you can only open this exam, its problems, your submissions in it and your account settings. You cannot log out."
     },
     "inContest": "You are in a contest. Leave it first.",
     "alreadyRunning": "You are taking another exam. Finish it first.",

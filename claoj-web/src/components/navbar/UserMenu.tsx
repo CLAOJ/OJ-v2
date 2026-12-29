@@ -18,6 +18,8 @@ interface UserMenuProps {
     isStaff: boolean;
     /** v1 /problems/create needs only judge.add_problem, not is_staff. */
     canAddProblem?: boolean;
+    /** In an exam mode attempt: only the settings, and no logging out. */
+    locked?: boolean;
     isOpen: boolean;
     onToggle: () => void;
     onClose: () => void;
@@ -30,6 +32,7 @@ export default function UserMenu({
     avatarUrl,
     isStaff,
     canAddProblem,
+    locked = false,
     isOpen,
     onToggle,
     onClose,
@@ -105,6 +108,7 @@ export default function UserMenu({
                         role="menu"
                         aria-orientation="vertical"
                     >
+                        {!locked && (<>
                         <Link
                             href={`/user/${username}`}
                             className="flex items-center gap-2 px-4 py-2 text-sm hover:bg-muted transition-colors"
@@ -196,6 +200,7 @@ export default function UserMenu({
                                 <span>{t('manageExams')}</span>
                             </Link>
                         )}
+                        </>)}
                         <Link
                             href="/settings"
                             className="flex items-center gap-2 px-4 py-2 text-sm hover:bg-muted transition-colors"
@@ -208,12 +213,15 @@ export default function UserMenu({
                         <hr className="my-1 border-border" />
                         <button
                             onClick={handleLogout}
-                            className="w-full flex items-center gap-2 px-4 py-2 text-sm text-red-400 hover:bg-red-500/10 transition-colors"
+                            disabled={locked}
+                            aria-describedby={locked ? 'logout-locked' : undefined}
+                            className="w-full flex items-center gap-2 px-4 py-2 text-sm text-red-400 hover:bg-red-500/10 transition-colors disabled:pointer-events-none disabled:opacity-50"
                             role="menuitem"
                         >
                             <LogOut size={16} />
                             <span>{t('logout')}</span>
                         </button>
+                        {locked && <p id="logout-locked" className="px-4 pb-2 text-xs text-muted-foreground">{t('logoutLocked')}</p>}
                     </motion.div>
                 )}
             </AnimatePresence>

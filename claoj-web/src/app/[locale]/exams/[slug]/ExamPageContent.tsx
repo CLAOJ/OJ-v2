@@ -13,6 +13,7 @@ import Markdown from '@/components/common/Markdown';
 import { Card } from '@/components/ui/Card';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { useRunningAttempt } from '@/lib/examAttempts';
+import { useExamLock } from '@/lib/examLock';
 import { examApi, formatExamDate, groupByDay, lastExamList, type ExamDetail, type ExamProblem, type ExamTopics } from '@/lib/exams';
 import { usePersonalQuery } from '@/lib/personalQuery';
 import { useTopicName } from '@/lib/topicName';
@@ -38,10 +39,13 @@ export default function ExamPageContent({ slug, initial }: { slug: string; initi
     });
 
     // The API gives no topics during a mock exam, so there is nothing to ask for.
-    const sitting = useRunningAttempt()?.exam.slug === slug;
+    const attempt = useRunningAttempt();
+    const sitting = attempt?.exam.slug === slug;
+    const lock = useExamLock();
 
     const listHref = useSyncExternalStore(noSubscription, lastExamList, () => '/exams');
-    const back = (
+    // During an attempt the list leads straight back here.
+    const back = !attempt && (
         <Link href={listHref} className="inline-flex min-h-10 items-center text-primary underline-offset-4 hover:underline sm:min-h-0">
             &larr; {t('back')}
         </Link>
@@ -67,7 +71,7 @@ export default function ExamPageContent({ slug, initial }: { slug: string; initi
 
     const days = groupByDay(exam.problems);
     const partial = exam.original_count !== null && exam.original_count > exam.problem_count;
-    const filterLink = (name: string, value: string | number, label: string | number) => (
+    const filterLink = (name: string, value: string | number, label: string | number) => attempt ? label : (
         <Link href={`/exams?${name}=${value}`} className="text-primary underline-offset-4 hover:underline">{label}</Link>
     );
     const facts: [string, React.ReactNode][] = [
@@ -119,7 +123,7 @@ export default function ExamPageContent({ slug, initial }: { slug: string; initi
                 <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
                     {option(t('showAcRate'), showAcRate, setShowAcRate)}
                     {!sitting && option(t('showPoints'), showPoints, setShowPoints)}
-                    {exam.problems.some(p => p.has_editorial) && option(t('showEditorials'), showEditorials, setShowEditorials)}
+                    {!lock && exam.problems.some(p => p.has_editorial) && option(t('showEditorials'), showEditorials, setShowEditorials)}
                     {!sitting && option(t('showTopics'), showTopics, setShowTopics, 'topics-warning')}
                     {!sitting && <span id="topics-warning" className="text-xs text-muted-foreground">{t('topicsWarning')}</span>}
                 </div>
@@ -130,8 +134,9 @@ export default function ExamPageContent({ slug, initial }: { slug: string; initi
                         {day > 0 && <h3 className="font-semibold">{t('day', { day })}</h3>}
                         <ol className="divide-y rounded-md border bg-card">
                             {problems.map(p => (
-                                <ProblemRow key={p.code} problem={p} personal={personal} sitting={sitting} showAcRate={showAcRate} showPoints={showPoints}
-                                    showEditorial={showEditorials}
+                                <ProblemRow key={p.code} problem={p} personal={personal} sitting={sitting} closed={!!lock && !lock.problems.some(x => x.code === p.code)}
+                                    showAcRate={showAcRate} showPoints={showPoints}
+                                    showEditorial={showEditorials && !lock}
                                     topics={showTopics ? topics.data : undefined} />
                             ))}
                         </ol>
@@ -145,13 +150,14 @@ export default function ExamPageContent({ slug, initial }: { slug: string; initi
                     {showCutoffs && <CutoffList cutoffs={exam.cutoffs} />}
                 </section>
             )}
-            <MyAttempts slug={exam.slug} dayCount={exam.problems[0]?.day ? days.length : 0} />
+            {!lock && <MyAttempts slug={exam.slug} dayCount={exam.problems[0]?.day ? days.length : 0} />}
         </article>
     );
 }
 
-function ProblemRow({ problem: p, personal, sitting, showAcRate, showPoints, showEditorial, topics }: {
+function ProblemRow({ problem: p, personal, sitting, closed, showAcRate, showPoints, showEditorial, topics }: {
     problem: ExamProblem; personal: boolean; /** In a mock exam: only what the problem is worth there. */ sitting: boolean;
+    /** Of another day, while exam mode closes everything else. */ closed: boolean;
     showAcRate: boolean; showPoints: boolean; showEditorial: boolean; topics?: ExamTopics;
 }) {
     const t = useTranslations('Exams');
@@ -175,10 +181,12 @@ function ProblemRow({ problem: p, personal, sitting, showAcRate, showPoints, sho
                 </span>
             )}
             <div className="min-w-0 flex-1">
-                <Link href={`/problem/${p.code}`} prefetch={false}
-                    className="inline-flex min-h-10 items-center font-medium underline-offset-4 [overflow-wrap:anywhere] hover:text-primary hover:underline sm:min-h-0">
-                    {p.name}
-                </Link>
+                {closed ? <span className="inline-flex min-h-10 items-center text-muted-foreground [overflow-wrap:anywhere] sm:min-h-0">{p.name}</span> : (
+                    <Link href={`/problem/${p.code}`} prefetch={false}
+                        className="inline-flex min-h-10 items-center font-medium underline-offset-4 [overflow-wrap:anywhere] hover:text-primary hover:underline sm:min-h-0">
+                        {p.name}
+                    </Link>
+                )}
                 {facts && <p className="text-xs text-muted-foreground">{facts}</p>}
             </div>
             {showEditorial && p.has_editorial && (

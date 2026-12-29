@@ -3,12 +3,15 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import ExamAttemptPage from '@/app/[locale]/exam-attempts/[id]/page';
 import { AttemptBar } from '@/components/exams/AttemptBar';
+import { ExamGuard } from '@/components/exams/ExamGuard';
 import { Comparison } from '@/components/exams/Cutoffs';
 import { MyAttempts } from '@/components/exams/MyAttempts';
 import { StartExam } from '@/components/exams/StartExam';
 import { ProblemTimeLeft } from '@/components/exams/TimeLeft';
 import api from '@/lib/api';
 import { timeMark, toLocalEnd, type AttemptDetail, type AttemptSummary, type RunningAttempt } from '@/lib/examAttempts';
+import { openInExamMode } from '@/lib/examLock';
+import { toast } from 'sonner';
 import type { ExamDetail } from '@/lib/exams';
 
 jest.mock('next-intl', () => {
@@ -23,13 +26,16 @@ jest.mock('next-intl', () => {
     return { useTranslations, useLocale: () => 'vi' };
 });
 const mockPush = jest.fn();
+const mockReplace = jest.fn();
+let mockPath = '/';
 jest.mock('@/navigation', () => ({
     Link: ({ href, children, prefetch: _, ...rest }: any) => createElement('a', { href, ...rest }, children),
-    useRouter: () => ({ push: mockPush }),
+    useRouter: () => ({ push: mockPush, replace: mockReplace }),
+    usePathname: () => mockPath,
     routing: { locales: ['vi', 'en'] },
 }));
 jest.mock('@/lib/api', () => ({ __esModule: true, default: { get: jest.fn(), post: jest.fn() } }));
-let mockUser: { username: string } | null;
+let mockUser: { username: string; impersonator_username?: string } | null;
 jest.mock('@/components/providers/AuthProvider', () => ({ useAuth: () => ({ user: mockUser, loading: false }) }));
 const mockConfirm = jest.fn();
 jest.mock('@/components/providers/ConfirmProvider', () => ({ useConfirm: () => mockConfirm }));
@@ -43,15 +49,20 @@ const running: RunningAttempt = {
 };
 /** What the API answers: an attempt with `left` milliseconds to go, or none. */
 let left: number | null;
+let mode: RunningAttempt['mode'];
+let slug: string | null;
 const answers: Record<string, unknown> = {};
 beforeEach(() => {
     jest.clearAllMocks();
     mockUser = { username: 'student' };
     left = null;
+    mode = 'exam';
+    slug = 'hsg';
+    mockPath = '/';
     for (const k of Object.keys(answers)) delete answers[k];
     get.mockImplementation(async (url: string) => {
         if (url === '/me/exam-attempt') {
-            return { data: left === null ? { now: running.ends_at, attempt: null } : { now: new Date(Date.parse(running.ends_at) - left).toISOString(), attempt: running } };
+            return { data: left === null ? { now: running.ends_at, attempt: null } : { now: new Date(Date.parse(running.ends_at) - left).toISOString(), attempt: { ...running, mode, exam: { ...running.exam, slug } } } };
         }
         if (!(url in answers)) throw Object.assign(new Error(url), { response: { status: 404 } });
         return { data: answers[url] };
@@ -156,8 +167,10 @@ describe('starting', () => {
         const dialog = await open();
         expect(dialog.getByText(/lần nộp cuối cùng/)).toBeInTheDocument();
         expect(dialog.getByText(/3\/4 bài/)).toBeInTheDocument();
+        expect(dialog.getByText(/chưa thể đăng xuất/)).toBeInTheDocument();
         fireEvent.click(dialog.getByRole('radio', { name: /Luyện tập/ }));
         expect(dialog.getByText(/lần nộp tốt nhất/)).toBeInTheDocument();
+        expect(dialog.queryByText(/chưa thể đăng xuất/)).toBeNull();
         fireEvent.change(dialog.getByLabelText('Ngày thi'), { target: { value: '2' } });
         expect(dialog.getByText('2 bài, tổng 200 điểm.')).toBeInTheDocument();
         fireEvent.change(dialog.getByLabelText('Thời gian làm bài (phút)'), { target: { value: '60' } });
@@ -198,10 +211,10 @@ const summary: AttemptSummary = {
 };
 
 describe('a result', () => {
-    const row = { max_score: 7, score: 7, pending: false, submissions: 1, submission_id: 9, seconds: 600, solved_before: false, has_editorial: false };
+    const row = { max_score: 7, score: 7, pending: false, submissions: 1, submission_id: 9, submission_ids: [8, 9], seconds: 600, solved_before: false, has_editorial: false };
     const detail: AttemptDetail = {
         ...summary, now: '', ends_at: '', running: false, comparison: null,
-        problems: [{ ...row, code: 'a', name: 'Bài A', solved_before: true, has_editorial: true }, { ...row, code: null, name: null, score: 0, submissions: 0, submission_id: null, seconds: null }],
+        problems: [{ ...row, code: 'a', name: 'Bài A', solved_before: true, has_editorial: true }, { ...row, code: null, name: null, score: 0, submissions: 0, submission_id: null, submission_ids: [], seconds: null }],
     };
     const open = async () => { await act(async () => { show(<ExamAttemptPage params={Promise.resolve({ id: '7' })} />); }); };
 
@@ -212,6 +225,7 @@ describe('a result', () => {
         expect(screen.getByText('7.5')).toBeInTheDocument();
         expect(screen.getByRole('link', { name: 'Bài A' })).toHaveAttribute('href', '/problem/a');
         expect(screen.getByRole('link', { name: /Bài nộp được tính/ })).toHaveAttribute('href', '/submission/9');
+        expect(screen.getByRole('link', { name: '#8' })).toHaveAttribute('href', '/submission/8');
         expect(screen.getByRole('link', { name: 'Lời giải' })).toHaveAttribute('href', '/problem/a/editorial');
         expect(screen.getByText('Đã giải trước đó')).toBeInTheDocument();
         expect(screen.getByText('Bài này hiện không còn công khai')).toBeInTheDocument();
@@ -260,4 +274,60 @@ it.each([
     show(<Comparison comparison={{ ...c, cutoffs: [{ name: 'Nhất', score: 12 }, { name: 'Nhì', score: 9.5 }] }} />);
     expect(screen.getByText(text)).toBeInTheDocument();
     expect(screen.getAllByRole('term').map(x => x.textContent)).toEqual(['Nhất', 'Nhì']);
+});
+
+it.each([
+    ['/exams/hsg', true], ['/exam-attempts/7', true], ['/problem/a', true], ['/problem/b/print', true], ['/submission/9', true],
+    ['/settings', true], ['/email/change/confirm', true], ['/auth/renew', true],
+    ['/', false], ['/exams/other', false], ['/exam-attempts', false], ['/exam-attempts/70', false], ['/problem/zzz', false], ['/problem/a/editorial', false],
+    ['/problem/a/tickets', false], ['/submissions', false], ['/submissions/diff/9', false], ['/admin', false], ['/settingsx', false], ['/problem/%', false],
+])('exam mode: %s stays open: %s', (path, open) => expect(openInExamMode(path, running)).toBe(open));
+
+describe('the guard around every page', () => {
+    const settle = () => act(async () => { await new Promise(r => setTimeout(r, 20)); });
+    const visit = async (path: string) => { mockPath = path; show(<ExamGuard>the page</ExamGuard>); await settle(); };
+
+    it('leads from a closed page back to the exam', async () => {
+        left = 60 * MIN;
+        await visit('/problems');
+        expect(mockReplace).toHaveBeenCalledWith('/exams/hsg');
+        expect(toast.info).toHaveBeenCalledTimes(1);
+        expect(screen.queryByText('the page')).toBeNull();
+    });
+
+    it('leads to the attempt when the exam is no longer public', async () => {
+        left = 60 * MIN;
+        slug = null;
+        await visit('/exams');
+        expect(mockReplace).toHaveBeenCalledWith('/exam-attempts/7');
+    });
+
+    it.each(['practice', 'exam'] as const)('leads from the list to the exam, without a warning, in %s mode', async m => {
+        left = 60 * MIN;
+        mode = m;
+        await visit('/exams');
+        expect(mockReplace).toHaveBeenCalledWith('/exams/hsg');
+        expect(toast.info).not.toHaveBeenCalled();
+    });
+
+    it('leaves other pages alone in practice mode, without an attempt, and for staff viewing as the student', async () => {
+        left = 60 * MIN;
+        mode = 'practice';
+        await visit('/problems');
+        left = null;
+        await visit('/exams');
+        left = 60 * MIN;
+        mode = 'exam';
+        mockUser = { username: 'student', impersonator_username: 'admin' };
+        await visit('/problems');
+        expect(screen.getAllByText('the page')).toHaveLength(3);
+        expect(mockReplace).not.toHaveBeenCalled();
+    });
+
+    it('puts the clock on the settings', async () => {
+        left = 60 * MIN;
+        await visit('/settings');
+        expect(screen.getByRole('timer')).toBeInTheDocument();
+        expect(screen.getByText('the page')).toBeInTheDocument();
+    });
 });

@@ -43,7 +43,7 @@ Ended attempts, newest first: `{"data": [AttemptSummary], "total": 12, "comparis
 
 ```json
 "problems": [{"code": "…"|null, "name": "…"|null, "max_score": 100, "score": 60|null, "pending": false,
-  "submissions": 3, "submission_id": 91|null, "seconds": 2710|null, "solved_before": false, "has_editorial": true}]
+  "submissions": 3, "submission_id": 91|null, "submission_ids": [88, 90, 91], "seconds": 2710|null, "solved_before": false, "has_editorial": true}]
 ```
 
 `code` and `name` are null for a problem the viewer may not see. While an exam mode attempt runs, `score` is null everywhere and `submission_id` is the last one.

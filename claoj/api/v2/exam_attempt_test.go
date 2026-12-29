@@ -176,6 +176,7 @@ func TestExamAttemptResults(t *testing.T) {
 	require.NoError(t, db.DB.Exec("UPDATE exam_problem SET max_score = 7 WHERE exam_id = ?", fx.exams["ts10"]).Error)
 	id := fx.started(t, "student", "ts10", gin.H{"mode": "practice", "minutes": 60})
 	right := fx.addSub(t, "student", "a1", "AC", 10, 0)
+	broken := fx.addSub(t, "student", "a1", "CE", 0, 0)
 	fx.addSub(t, "student", "a5", "AC", 10, 0) // not in the exam
 	fx.addSub(t, "member", "a2", "AC", 10, 0)
 
@@ -185,7 +186,11 @@ func TestExamAttemptResults(t *testing.T) {
 	require.Equal(t, right, *got.Problems[0].SubmissionID)
 	require.False(t, got.Problems[0].SolvedBefore)
 	require.True(t, got.Problems[1].SolvedBefore)
+	require.Equal(t, 1, got.Problems[0].Submissions) // the compile error does not count, but is listed
+	require.Equal(t, []uint{right, broken}, got.Problems[0].SubmissionIDs)
 	require.Nil(t, got.Problems[1].SubmissionID)
+	require.NotNil(t, got.Problems[1].SubmissionIDs)
+	require.Empty(t, got.Problems[1].SubmissionIDs)
 	require.Equal(t, 0.0, *got.Problems[1].Score)
 
 	for as, want := range map[string]int{"member": 404, "editor": 404, "staff": 200} {
