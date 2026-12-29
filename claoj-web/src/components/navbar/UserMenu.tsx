@@ -4,6 +4,7 @@ import { Link } from '@/navigation';
 import { useTranslations } from 'next-intl';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { canEditExams, canWriteLessons } from '@/lib/permissions';
+import { useOwnLinks } from './useOwnLinks';
 import { useNewAchievements } from '@/hooks/useNewAchievements';
 import { User, LogOut, ChevronDown, Crown, Settings, Award, Timer } from 'lucide-react';
 import type { RunningKind } from '@/lib/navbar';
@@ -47,6 +48,8 @@ export default function UserMenu({
     // The URL that failed to load, so a new avatar gets its own try.
     const [failedAvatar, setFailedAvatar] = useState<string | null>(null);
     const showAvatar = !!avatarUrl && avatarUrl !== failedAvatar;
+
+    const ownLinks = useOwnLinks(isOpen && !locked);
 
     // Click outside to close user menu
     useEffect(() => {
@@ -139,6 +142,18 @@ export default function UserMenu({
                             <Timer size={16} />
                             <span>{t('examAttempts')}</span>
                         </Link>
+                        {ownLinks.map(({ href, key, Icon }) => (
+                            <Link
+                                key={key}
+                                href={href}
+                                className="flex items-center gap-2 px-4 py-2 text-sm hover:bg-muted transition-colors"
+                                onClick={onClose}
+                                role="menuitem"
+                            >
+                                <Icon size={16} />
+                                <span>{t(key)}</span>
+                            </Link>
+                        ))}
                         {isStaff && (
                             <>
                                 <Link

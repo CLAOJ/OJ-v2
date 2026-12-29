@@ -2,7 +2,7 @@
 
 import { Link } from '@/navigation';
 import { useAuth } from '@/components/providers/AuthProvider';
-import { Ticket } from 'lucide-react';
+import { CircleHelp } from 'lucide-react';
 import NotificationBell from '@/components/notifications/NotificationBell';
 import { useEffect, useState } from 'react';
 import { useMessages, useTranslations } from 'next-intl';
@@ -94,14 +94,14 @@ export default function Navbar({
 
                         {/* Right Side Actions */}
                         <div className="flex items-center gap-3">
-                            {/* Report Issue Button (ticket icon, as before the nav port) */}
+                            {/* Support */}
                             {user && !lock && (
                                 <Link prefetch={false}
                                     href="/ticket/create"
                                     className="hidden xl:flex items-center gap-1.5 px-3 py-1.5 rounded bg-warning/10 text-warning hover:bg-warning/20 transition-colors text-xs font-bold"
                                     title={t('report')}
                                 >
-                                    <Ticket size={14} />
+                                    <CircleHelp size={14} />
                                     <span className="hidden 2xl:inline">{t('reportShort')}</span>
                                 </Link>
                             )}

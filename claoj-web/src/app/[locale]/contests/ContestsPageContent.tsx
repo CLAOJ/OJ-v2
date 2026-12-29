@@ -178,8 +178,8 @@ export default function ContestsPageContent({ initialTag = '' }: { initialTag?: 
                                                         {dayjs(c.start_time).format('D MMM, HH:mm')}
                                                     </span>
                                                     {countdown && (
-                                                        <span className="md:mt-1 flex items-center gap-1 text-xs font-medium text-primary whitespace-nowrap">
-                                                            <Clock size={12} />
+                                                        <span className="md:mt-1 flex items-center gap-1 text-xs font-medium text-primary max-md:basis-full md:whitespace-nowrap">
+                                                            <Clock size={12} className="shrink-0" />
                                                             {countdown.label} {formatCountdown(countdown.ms)}
                                                         </span>
                                                     )}

@@ -64,6 +64,7 @@ export default function Footer() {
                             <h4 className="font-semibold mb-2 md:mb-4">{t('platform')}</h4>
                             <ul className="space-y-2 text-sm text-muted-foreground">
                                 <li><Link href="/problems" prefetch={false} className="hover:text-primary transition-colors">{t('problems')}</Link></li>
+                                <li><Link href="/learn" prefetch={false} className="hover:text-primary transition-colors">{t('courses')}</Link></li>
                                 <li><Link href="/contests" prefetch={false} className="hover:text-primary transition-colors">{t('contests')}</Link></li>
                                 <li><Link href="/submissions" prefetch={false} className="hover:text-primary transition-colors">{t('submissions')}</Link></li>
                                 <li><Link href="/organizations" prefetch={false} className="hover:text-primary transition-colors">{t('organizations')}</Link></li>

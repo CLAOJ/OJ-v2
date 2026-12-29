@@ -3,8 +3,9 @@
 import { useEffect } from 'react';
 import { Link, usePathname } from '@/navigation';
 import { useAuth } from '@/components/providers/AuthProvider';
-import { User, LogOut, Menu, X, Shuffle, Crown, Settings as SettingsIcon, Ticket, Route, ScrollText, Timer } from 'lucide-react';
+import { User, LogOut, Menu, X, Shuffle, Crown, Settings as SettingsIcon, CircleHelp, Route, ScrollText, Timer } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useOwnLinks } from './useOwnLinks';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { useTranslations } from 'next-intl';
@@ -29,6 +30,7 @@ interface MobileMenuProps {
 export default function MobileMenu({ isOpen, onToggle, links, season = null, locked }: MobileMenuProps) {
     const { user, loading, logout } = useAuth();
     const pathname = usePathname();
+    const ownLinks = useOwnLinks(isOpen && !locked);
     const t = useTranslations('Navbar');
     const reduceMotion = useReducedMotion();
     const activeKeys = findActiveKeys(links, pathname);
@@ -174,7 +176,7 @@ export default function MobileMenu({ isOpen, onToggle, links, season = null, loc
                                         onClick={onToggle}
                                         className="flex h-11 items-center gap-2.5 rounded-md px-3 text-base font-semibold text-warning transition-colors hover:bg-muted"
                                     >
-                                        <Ticket size={18} />
+                                        <CircleHelp size={18} />
                                         <span>{t('report')}</span>
                                     </Link>
                                 )}
@@ -221,6 +223,18 @@ export default function MobileMenu({ isOpen, onToggle, links, season = null, loc
                                                 <User size={20} />
                                                 <span data-name>{user.username}</span>
                                             </Link>
+
+                                            {ownLinks.map(({ href, key, Icon }) => (
+                                                <Link prefetch={false}
+                                                    key={key}
+                                                    href={href}
+                                                    className="flex items-center gap-3 px-4 py-3 rounded bg-muted/50 font-medium"
+                                                    onClick={onToggle}
+                                                >
+                                                    <Icon size={20} />
+                                                    <span>{t(key)}</span>
+                                                </Link>
+                                            ))}
 
                                             {/* Admin Section for Mobile */}
                                             {(user.is_staff || user.is_admin) && (

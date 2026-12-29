@@ -135,7 +135,7 @@ describe('the bar', () => {
         left = minutes * MIN;
         mockConfirm.mockResolvedValue(false);
         show(<AttemptBar />);
-        const button = await screen.findByRole('button', { name: 'Nộp bài thi' });
+        const button = await screen.findByRole('button', { name: 'Kết thúc bài thi' });
         await act(async () => { fireEvent.click(button); });
         expect(/mới làm bài được 29 phút: bài thi dưới 30 phút/.test(mockConfirm.mock.calls[0][0])).toBe(warns);
     });
@@ -145,7 +145,7 @@ describe('the bar', () => {
         mockConfirm.mockResolvedValueOnce(false).mockResolvedValue(true);
         post.mockResolvedValue({ data: { id: 7 } });
         show(<AttemptBar />);
-        const button = await screen.findByRole('button', { name: 'Nộp bài thi' });
+        const button = await screen.findByRole('button', { name: 'Kết thúc bài thi' });
         await act(async () => { fireEvent.click(button); });
         expect(post).not.toHaveBeenCalled();
         fireEvent.click(button);

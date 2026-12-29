@@ -49,10 +49,18 @@ beforeEach(() => {
     mockAuth = signedIn;
 });
 
-it.each([['a guest', guest], ['a visitor whose session is loading', { user: null, loading: true }]])('renders and requests nothing for %s', (_, auth) => {
-    mockAuth = auth;
+it('renders and requests nothing while the session is loading', () => {
+    mockAuth = { user: null, loading: true };
     expect(show().container).toBeEmptyDOMElement();
     expect(fetchPath).not.toHaveBeenCalled();
+});
+
+it.each([['a guest', guest, guestPath], ['a reader who has not joined', signedIn, { ...path, enrolled: false }]])('sends %s to the first lesson', async (_, auth, data) => {
+    mockAuth = auth;
+    const lesson = { slug: 'nhap-xuat', title: 'Nhập xuất', summary: '', number: 1, required_total: 1, required_solved: 0, is_complete: false };
+    fetchPath.mockResolvedValue({ data: { ...data, stages: [{ id: 1, title: '', summary: '', lessons: [lesson] }] } });
+    show();
+    expect(await screen.findByRole('link', { name: /Bắt đầu từ Bài 1 · Nhập xuất/ })).toHaveAttribute('href', '/learn/nhap-xuat');
 });
 
 it('sends a reader who joined the path to the next lesson', async () => {
@@ -77,7 +85,7 @@ it('follows the chosen track, and falls back to the course when it cannot be loa
 });
 
 it.each([
-    ['a reader who has not joined', { ...path, enrolled: false }],
+    ['a course without lessons', { ...path, enrolled: false }],
     ['an expired session answered as a guest', guestPath],
     ['a reader who has finished', { ...path, next: null }],
 ])('renders nothing for %s', async (_, data) => {

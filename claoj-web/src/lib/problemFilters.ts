@@ -55,3 +55,65 @@ export function addProblemType(ids: number[], id: number): number[] {
 export function removeProblemType(ids: number[], id: number): number[] {
     return ids.filter(x => x !== id);
 }
+
+/** Slider ceiling: at it no upper bound is sent, so problems worth more still show. */
+export const POINTS_MAX = 100;
+export const PROBLEM_PAGE_SIZES = [10, 20, 50];
+const SORTS = ['date', 'name', 'points', 'ac_rate', 'user_count', 'solved'];
+
+/** What the reader chose on the problems page. */
+export interface ProblemFilters {
+    search: string;
+    status: string;
+    group: string;
+    types: number[];
+    hasEditorial: boolean;
+    pointsMax: number;
+    sort: string;
+    order: 'asc' | 'desc';
+    page: number;
+    pageSize: number;
+}
+
+const positive = (value: string | null) => {
+    const n = Number(value);
+    return Number.isInteger(n) && n > 0 ? n : 0;
+};
+
+/** Reads /problems?…; anything unknown falls back to the default. The profile links to ?type=ID&sort=solved. */
+export function filtersFromAddress(params: { get(name: string): string | null }): ProblemFilters {
+    const sort = params.get('sort') ?? '';
+    const known = SORTS.includes(sort);
+    const status = params.get('status') ?? '';
+    const points = params.get('points_max');
+    const pageSize = positive(params.get('page_size'));
+    return {
+        search: params.get('search') ?? '',
+        status: ['solved', 'unsolved'].includes(status) ? status : 'all',
+        group: String(positive(params.get('group')) || ''),
+        types: (params.get('type') ?? '').split(',').map(positive).filter(Boolean),
+        hasEditorial: params.get('has_editorial') === '1',
+        pointsMax: points !== null && /^\d+$/.test(points) ? Math.min(Number(points), POINTS_MAX) : POINTS_MAX,
+        sort: known ? sort : 'date',
+        order: known && params.get('order') !== 'desc' ? 'asc' : 'desc',
+        page: positive(params.get('page')) || 1,
+        pageSize: PROBLEM_PAGE_SIZES.includes(pageSize) ? pageSize : DEFAULT_PROBLEM_PAGE_SIZE,
+    };
+}
+
+/** The other way round. Defaults are left out, so the plain list keeps the plain address. */
+export function filtersToAddress(f: ProblemFilters): string {
+    const byDefault = f.sort === 'date' && f.order === 'desc';
+    return buildProblemListParams({
+        search: f.search,
+        status: f.status === 'all' ? '' : f.status,
+        group: f.group,
+        types: f.types,
+        hasEditorial: f.hasEditorial,
+        pointsMax: f.pointsMax >= POINTS_MAX ? null : f.pointsMax,
+        sort: byDefault ? undefined : f.sort,
+        order: byDefault ? undefined : f.order,
+        page: f.page > 1 ? f.page : undefined,
+        pageSize: f.pageSize === DEFAULT_PROBLEM_PAGE_SIZE ? undefined : f.pageSize,
+    }).toString();
+}

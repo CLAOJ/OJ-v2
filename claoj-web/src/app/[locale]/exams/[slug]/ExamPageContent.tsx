@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useLocale, useTranslations } from 'next-intl';
 import { BookOpen, CheckCircle2, CircleDot } from 'lucide-react';
@@ -16,6 +16,7 @@ import { useRunningAttempt } from '@/lib/examAttempts';
 import { useLock } from '@/lib/examLock';
 import { examApi, formatExamDate, groupByDay, lastExamList, type ExamDetail, type ExamProblem, type ExamTopics } from '@/lib/exams';
 import { usePersonalQuery } from '@/lib/personalQuery';
+import { saveTrail } from '@/lib/problemTrail';
 import { useTopicName } from '@/lib/topicName';
 import { formatPts } from '@/lib/utils';
 import { Link } from '@/navigation';
@@ -42,6 +43,12 @@ export default function ExamPageContent({ slug, initial }: { slug: string; initi
     const attempt = useRunningAttempt();
     const sitting = attempt?.exam.slug === slug;
     const lock = useLock();
+    // In a mock exam what counts is what was sent in it, not what was solved before.
+    const sent = sitting ? new Map(attempt.problems.map(p => [p.code, p.submissions])) : undefined;
+
+    useEffect(() => {
+        if (exam) saveTrail({ name: exam.name, items: exam.problems.map(p => ({ code: p.code, name: p.name, solved: p.is_solved })) });
+    }, [exam]);
 
     const listHref = useSyncExternalStore(noSubscription, lastExamList, () => '/exams');
     // During an attempt the list leads straight back here.
@@ -117,7 +124,7 @@ export default function ExamPageContent({ slug, initial }: { slug: string; initi
                     <h2 className="text-xl font-semibold">{t('problems')}</h2>
                     <p className="text-sm text-muted-foreground">
                         {partial ? t('partialLong', { count: exam.problem_count, total: exam.original_count! }) : t('problemCount', { count: exam.problem_count })}
-                        {personal && ` · ${t('solvedOf', { solved: exam.solved_count, total: exam.problem_count })}`}
+                        {personal && !sitting && ` · ${t('solvedOf', { solved: exam.solved_count, total: exam.problem_count })}`}
                     </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
@@ -134,7 +141,7 @@ export default function ExamPageContent({ slug, initial }: { slug: string; initi
                         {day > 0 && <h3 className="font-semibold">{t('day', { day })}</h3>}
                         <ol className="divide-y rounded-md border bg-card">
                             {problems.map(p => (
-                                <ProblemRow key={p.code} problem={p} personal={personal} sitting={sitting} closed={!!lock && !lock.problems.includes(p.code)}
+                                <ProblemRow key={p.code} problem={p} personal={personal} sitting={sitting} sent={sent?.get(p.code)} closed={!!lock && !lock.problems.includes(p.code)}
                                     showAcRate={showAcRate} showPoints={showPoints}
                                     showEditorial={showEditorials && !lock}
                                     topics={showTopics ? topics.data : undefined} />
@@ -155,12 +162,14 @@ export default function ExamPageContent({ slug, initial }: { slug: string; initi
     );
 }
 
-function ProblemRow({ problem: p, personal, sitting, closed, showAcRate, showPoints, showEditorial, topics }: {
+function ProblemRow({ problem: p, personal, sitting, sent, closed, showAcRate, showPoints, showEditorial, topics }: {
     problem: ExamProblem; personal: boolean; /** In a mock exam: only what the problem is worth there. */ sitting: boolean;
+    /** Submissions made in it; undefined for a problem of another day. */ sent?: number;
     /** Of another day, while exam mode closes everything else. */ closed: boolean;
     showAcRate: boolean; showPoints: boolean; showEditorial: boolean; topics?: ExamTopics;
 }) {
     const t = useTranslations('Exams');
+    const tAttempt = useTranslations('ExamAttempts');
     const topicName = useTopicName();
     const names = topics?.[p.code]?.map(topicName).join(', ');
     const facts = [
@@ -170,10 +179,11 @@ function ProblemRow({ problem: p, personal, sitting, closed, showAcRate, showPoi
         sitting ? t('maxScore', { points: formatPts(p.max_score ?? 100) })
             : showPoints && p.max_score !== null && t('maxScore', { points: formatPts(p.max_score) }),
         names,
+        sent !== undefined && (sent > 0 ? tAttempt('submissions', { count: sent }) : tAttempt('nothingSubmitted')),
     ].filter(Boolean).join(' · ');
     return (
         <li className="flex items-center gap-3 px-4 py-2">
-            {personal && (
+            {personal && !sitting && (
                 <span className="w-4 shrink-0">
                     {p.is_solved ? <CheckCircle2 size={16} className="text-success" role="img" aria-label={t('solved')} />
                         : p.is_attempted ? <CircleDot size={16} className="text-warning" role="img" aria-label={t('attempted')} />
