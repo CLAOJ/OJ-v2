@@ -288,14 +288,14 @@ export default function OrganizationManagePage() {
                                                 <button
                                                     onClick={() => handleRequest(request.id, 'approve')}
                                                     disabled={handleRequestMutation.isPending}
-                                                    className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
+                                                    className="inline-flex min-h-10 flex-1 whitespace-nowrap items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
                                                 >
                                                     <Check size={16} aria-hidden /> {t('approve')}
                                                 </button>
                                                 <button
                                                     onClick={() => handleRequest(request.id, 'reject')}
                                                     disabled={handleRequestMutation.isPending}
-                                                    className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg border px-4 text-sm font-medium text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-50"
+                                                    className="inline-flex min-h-10 flex-1 whitespace-nowrap items-center justify-center gap-1.5 rounded-lg border px-4 text-sm font-medium text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-50"
                                                 >
                                                     <X size={16} aria-hidden /> {t('reject')}
                                                 </button>

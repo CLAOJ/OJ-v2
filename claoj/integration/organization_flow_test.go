@@ -114,13 +114,12 @@ func TestUpdateOrganization_AdminAllowed_NonAdminForbidden(t *testing.T) {
 	ginAdmin.Use(auth.RequiredMiddleware())
 	ginAdmin.PATCH("/organization/:id", v2.UpdateOrganization)
 
-	// v1 OrganizationForm: an org admin without judge.change_organization
-	// may edit only about/logo/admins, not is_open.
+	// Without judge.change_organization an org admin may not rename it.
 	resp := integration.MakeRequest(t, ginAdmin, integration.HTTPRequest{
 		Method:  "PATCH",
 		Path:    fmt.Sprintf("/organization/%d", org.ID),
 		Headers: map[string]string{"Authorization": "Bearer " + adminToken},
-		Body:    map[string]interface{}{"is_open": false, "about": "Updated about"},
+		Body:    map[string]interface{}{"name": "Other", "about": "Updated about"},
 	})
 	require.Equal(t, http.StatusForbidden, resp.Code)
 
@@ -128,13 +127,14 @@ func TestUpdateOrganization_AdminAllowed_NonAdminForbidden(t *testing.T) {
 		Method:  "PATCH",
 		Path:    fmt.Sprintf("/organization/%d", org.ID),
 		Headers: map[string]string{"Authorization": "Bearer " + adminToken},
-		Body:    map[string]interface{}{"about": "Updated about"},
+		Body:    map[string]interface{}{"is_open": false, "about": "Updated about"},
 	})
 	require.Equal(t, http.StatusOK, resp.Code)
 
 	var updated models.Organization
 	require.NoError(t, testDB.DB.First(&updated, org.ID).Error)
-	assert.True(t, updated.IsOpen)
+	assert.False(t, updated.IsOpen)
+	assert.Equal(t, "Test Org", updated.Name)
 	assert.Equal(t, "Updated about", updated.About)
 
 	// A non-admin is forbidden.
@@ -153,5 +153,5 @@ func TestUpdateOrganization_AdminAllowed_NonAdminForbidden(t *testing.T) {
 
 	// The forbidden request did not change anything.
 	require.NoError(t, testDB.DB.First(&updated, org.ID).Error)
-	assert.True(t, updated.IsOpen)
+	assert.False(t, updated.IsOpen)
 }

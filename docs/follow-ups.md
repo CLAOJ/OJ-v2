@@ -178,3 +178,12 @@ Not done:
   256 MB of tests has not been timed; if one takes that long, raise `proxy_read_timeout` for this route.
 - If the server stops in the middle of accepting, the suggestion waits again after 15 minutes, but the
   hidden problems made until then stay and keep their codes. Delete them, or accept with other codes.
+
+## Ways through the site (spec 009)
+
+- The administrator of an accepted organization manages its members and page, but cannot create problems
+  or contests for it until site staff grants `judge.create_organization_problem` and
+  `judge.create_private_contest`. Decide whether accepting a request should grant them.
+- Not changed: the default of 100 points for a new problem, although most problems are worth less, and
+  the order of the side column on the problem page.
+- "Next problem" follows the page of the list that was open. On its last problem it leads back to the list.
