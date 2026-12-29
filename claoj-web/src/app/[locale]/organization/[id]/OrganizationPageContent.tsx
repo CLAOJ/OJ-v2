@@ -50,6 +50,7 @@ import {
     Settings,
     FilePlus,
     PenLine,
+    BarChart3
 } from 'lucide-react';
 import { cn, getRankColor, getStatusVariant, formatPts } from '@/lib/utils';
 import dayjs from 'dayjs';
@@ -424,6 +425,15 @@ export default function OrganizationPageContent({
                         </div>
 
                         <div className="flex flex-wrap gap-3">
+                            {isOrgAdmin && (
+                                <Link
+                                    href={`/organization/${org.id}-${org.slug}/overview`}
+                                    className="px-4 py-3 rounded-xl border font-medium hover:bg-muted transition-colors flex items-center gap-2"
+                                >
+                                    <BarChart3 size={18} />
+                                    {t('overview')}
+                                </Link>
+                            )}
                             {isOrgAdmin && (
                                 <Link
                                     href={`/organization/${org.id}-${org.slug}/manage`}

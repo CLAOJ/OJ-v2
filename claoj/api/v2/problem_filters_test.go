@@ -40,7 +40,7 @@ func setupProblemListDB(t *testing.T) problemListFixture {
 		&models.AuthUser{}, &models.AuthGroup{}, &models.DjangoContentType{},
 		&models.AuthPermission{}, &models.AuthUserGroup{}, &models.AuthGroupPermission{},
 		&models.AuthUserPermission{}, &models.Profile{}, &models.Organization{},
-		&models.ProblemGroup{}, &models.ProblemType{}, &models.Problem{},
+		&models.ProblemGroup{}, &models.ProblemType{}, &models.Problem{}, &models.SuggestionDraft{},
 		&models.Solution{},
 	))
 	db.DB = database

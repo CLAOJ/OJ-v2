@@ -10,6 +10,7 @@ import (
 	v2 "github.com/CLAOJ/claoj/api/v2"
 	authHandlers "github.com/CLAOJ/claoj/api/v2/auth"
 	"github.com/CLAOJ/claoj/auditlog"
+	"github.com/CLAOJ/claoj/auth"
 	"github.com/CLAOJ/claoj/auth/tokenstore"
 	"github.com/CLAOJ/claoj/bridge"
 	"github.com/CLAOJ/claoj/burst"
@@ -21,8 +22,10 @@ import (
 	"github.com/CLAOJ/claoj/jobs"
 	"github.com/CLAOJ/claoj/lesson"
 	"github.com/CLAOJ/claoj/models"
+	"github.com/CLAOJ/claoj/notice"
 	"github.com/CLAOJ/claoj/oidcprovider"
 	"github.com/CLAOJ/claoj/restriction"
+	"github.com/CLAOJ/claoj/suggestion"
 	"github.com/gin-gonic/gin"
 )
 
@@ -46,6 +49,9 @@ func main() {
 		}
 		if err := exam.Seed(db.DB); err != nil {
 			log.Fatalf("db: seed exam library: %v", err)
+		}
+		if err := auth.SeedSuggestionPermission(db.DB); err != nil {
+			log.Fatalf("db: seed suggestion permission: %v", err)
 		}
 		if n, err := restriction.MigrateLegacy(db.DB, time.Now()); err != nil {
 			log.Fatalf("db: migrate legacy bans: %v", err)
@@ -106,6 +112,9 @@ func main() {
 	go jobs.RunContributionLoop(context.Background(), 12*time.Hour)
 	// Start reminders for registered users, within a minute of the start.
 	go jobs.RunContestStartLoop(context.Background(), time.Minute)
+	// Notices to the administrators, and files of old suggestions.
+	go notice.RunLoop(context.Background(), db.DB, 15*time.Second)
+	go suggestion.RunCleanLoop(context.Background(), db.DB, time.Hour)
 	// Timed restrictions end on their own, within a minute of their end time.
 	go jobs.RunRestrictionExpiryLoop(context.Background(), time.Minute)
 

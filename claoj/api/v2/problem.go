@@ -350,7 +350,9 @@ func problemTypeIDs(c *gin.Context) (ids []uint, requested bool) {
 // @Failure 403 {object} map[string]interface{} "judge.suggest_new_problem required"
 // @Router /problems/suggest [get]
 func SuggestProblemList(c *gin.Context) {
-	if !auth.HasPerm(c, "judge.suggest_new_problem") {
+	reviewer := auth.HasPerm(c, auth.PermManageSuggestions)
+	profileID, ok := auth.CurrentProfileID(c)
+	if !ok || (!reviewer && !auth.HasPerm(c, "judge.suggest_new_problem")) {
 		c.JSON(http.StatusForbidden, apiUserError("you do not have permission to view problem suggestions"))
 		return
 	}
@@ -359,6 +361,12 @@ func SuggestProblemList(c *gin.Context) {
 	// v1: Q(is_public=False) & ~Q(suggester=None).
 	q := db.DB.Model(&models.Problem{}).
 		Where("is_public = ? AND suggester_id IS NOT NULL", false)
+	if reviewer {
+		// Drafts made from a suggestion are found through it.
+		q = q.Where("id NOT IN (SELECT object_id FROM suggestion_draft WHERE kind = ?)", models.SuggestProblem)
+	} else {
+		q = q.Where("suggester_id = ?", profileID)
+	}
 
 	var total int64
 	if err := q.Session(&gorm.Session{}).Count(&total).Error; err != nil {

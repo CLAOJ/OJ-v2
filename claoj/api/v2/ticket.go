@@ -13,6 +13,7 @@ import (
 	"github.com/CLAOJ/claoj/contribution"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
+	"github.com/CLAOJ/claoj/notice"
 	"github.com/CLAOJ/claoj/notify"
 	"github.com/CLAOJ/claoj/restriction"
 	"github.com/CLAOJ/claoj/sanitization"
@@ -262,6 +263,8 @@ func TicketCreate(c *gin.Context) {
 		Author:   user.Username,
 		Body:     createdBody,
 	})
+
+	notice.Add(db.DB, notice.Ticket, createdTitle, user.Username, "/admin/tickets/"+strconv.Itoa(int(ticketID)))
 
 	c.JSON(http.StatusCreated, gin.H{"message": "ticket created successfully", "id": ticketID})
 }

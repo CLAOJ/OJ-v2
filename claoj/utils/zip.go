@@ -45,44 +45,34 @@ var (
 	maxZipEntries            = 5000
 )
 
-// ExtractZIP extracts test cases and problem data from a ZIP file.
-// It supports standard DMOJ format and common variants. An archive without
-// complete input/answer pairs is an error: callers replace the current tests.
-func ExtractZIP(zipData []byte) (*ProblemDataArchive, error) {
-	reader, err := zip.NewReader(bytes.NewReader(zipData), int64(len(zipData)))
-	if err != nil {
-		return nil, fmt.Errorf("failed to open zip: %w", err)
-	}
+type zipFile struct {
+	path string
+	data []byte
+}
 
-	result := &ProblemDataArchive{
-		OtherFiles: make(map[string][]byte),
-	}
+// ZipPath is the name of an entry with forward slashes, since some Windows tools
+// store backslashes, and whether it is a file of the sender: not a folder, nor
+// macOS metadata (__MACOSX/._1.in).
+func ZipPath(f *zip.File) (string, bool) {
+	name := strings.ReplaceAll(f.Name, "\\", "/")
+	return name, !f.FileInfo().IsDir() && !strings.HasPrefix(path.Base(name), "._")
+}
 
-	// First pass: collect all files
-	type fileEntry struct {
-		path string
-		data []byte
-	}
-	var files []fileEntry
-
+// readZipFiles reads the wanted files into memory, within the expansion budget.
+func readZipFiles(reader *zip.Reader, want func(name string) bool) ([]zipFile, error) {
 	if len(reader.File) > maxZipEntries {
 		return nil, fmt.Errorf("zip has %d entries, limit is %d", len(reader.File), maxZipEntries)
 	}
+	var files []zipFile
 	remaining := maxZipUncompressed
 	for _, f := range reader.File {
-		if f.FileInfo().IsDir() {
+		name, ok := ZipPath(f)
+		if !ok || !want(name) {
 			continue
 		}
 		if f.UncompressedSize64 > uint64(remaining) {
 			return nil, fmt.Errorf("zip expands beyond the %d byte limit", maxZipUncompressed)
 		}
-
-		// Some Windows tools store backslashes.
-		normalizedPath := strings.ReplaceAll(f.Name, "\\", "/")
-		if strings.HasPrefix(path.Base(normalizedPath), "._") {
-			continue // macOS metadata (__MACOSX/._1.in), not a test
-		}
-
 		rc, err := f.Open()
 		if err != nil {
 			return nil, fmt.Errorf("cannot read %s in the zip: %w", f.Name, err)
@@ -97,8 +87,43 @@ func ExtractZIP(zipData []byte) (*ProblemDataArchive, error) {
 		if remaining -= int64(len(data)); remaining < 0 {
 			return nil, fmt.Errorf("zip expands beyond the %d byte limit", maxZipUncompressed)
 		}
+		files = append(files, zipFile{path: name, data: data})
+	}
+	return files, nil
+}
 
-		files = append(files, fileEntry{path: normalizedPath, data: data})
+// ReadTests reads the test cases in one folder of a zip, or in all of it for "".
+func ReadTests(reader *zip.Reader, folder string) ([]TestCaseFile, error) {
+	files, err := readZipFiles(reader, func(name string) bool {
+		return strings.HasPrefix(name, folder) && (IsTestInput(name) || IsTestOutput(name))
+	})
+	if err != nil {
+		return nil, err
+	}
+	byName := make(map[string][]byte, len(files))
+	for _, f := range files {
+		byName[f.path] = f.data
+	}
+	return PairTestCases(byName)
+}
+
+// ExtractZIP extracts test cases and problem data from a ZIP file.
+// It supports standard DMOJ format and common variants. An archive without
+// complete input/answer pairs is an error: callers replace the current tests.
+func ExtractZIP(zipData []byte) (*ProblemDataArchive, error) {
+	reader, err := zip.NewReader(bytes.NewReader(zipData), int64(len(zipData)))
+	if err != nil {
+		return nil, fmt.Errorf("failed to open zip: %w", err)
+	}
+
+	result := &ProblemDataArchive{
+		OtherFiles: make(map[string][]byte),
+	}
+
+	// First pass: collect all files
+	files, err := readZipFiles(reader, func(string) bool { return true })
+	if err != nil {
+		return nil, err
 	}
 
 	// Second pass: categorize files

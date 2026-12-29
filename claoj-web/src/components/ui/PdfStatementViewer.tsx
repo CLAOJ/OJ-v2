@@ -9,13 +9,16 @@ import '@/components/ui/pdfSetup';
 
 interface PdfStatementViewerProps {
     code: string;
+    /** Another PDF to show instead of the statement of `code`: its API path and full address. */
+    path?: string;
+    fileUrl?: string;
     // 'inline' (default): sits in the page flow, scroll area capped at 80vh.
     // 'modal': fills its parent's height and scrolls internally (the parent must
     // establish a height, e.g. h-full inside a fixed-size modal).
     variant?: 'inline' | 'modal';
 }
 
-export default function PdfStatementViewer({ code, variant = 'inline' }: PdfStatementViewerProps) {
+export default function PdfStatementViewer({ code, path = `/problem/${code}/pdf`, fileUrl, variant = 'inline' }: PdfStatementViewerProps) {
     const t = useTranslations('Problems');
     const [objectUrl, setObjectUrl] = useState<string | null>(null);
     const [status, setStatus] = useState<'loading' | 'error' | 'ready'>('loading');
@@ -24,12 +27,12 @@ export default function PdfStatementViewer({ code, variant = 'inline' }: PdfStat
     const [width, setWidth] = useState(0);
     const containerRef = useRef<HTMLDivElement>(null);
 
-    const downloadUrl = problemPdfApi.getPdfUrl(code);
+    const downloadUrl = fileUrl ?? problemPdfApi.getPdfUrl(code);
 
     // Another problem: start over (adjusted during render, before the fetch effect).
-    const [pdfFor, setPdfFor] = useState(code);
-    if (pdfFor !== code) {
-        setPdfFor(code);
+    const [pdfFor, setPdfFor] = useState(path);
+    if (pdfFor !== path) {
+        setPdfFor(path);
         setStatus('loading');
         setNumPages(0);
         setObjectUrl(null);
@@ -40,7 +43,7 @@ export default function PdfStatementViewer({ code, variant = 'inline' }: PdfStat
     useEffect(() => {
         let created: string | null = null;
         let cancelled = false;
-        api.get(`/problem/${code}/pdf`, { params: { url: 1 }, responseType: 'blob' })
+        api.get(path, { params: { url: 1 }, responseType: 'blob' })
             .then(async (res) => {
                 let blob = res.data as Blob;
                 if (blob.type.includes('json')) {
@@ -60,7 +63,7 @@ export default function PdfStatementViewer({ code, variant = 'inline' }: PdfStat
             cancelled = true;
             if (created) URL.revokeObjectURL(created);
         };
-    }, [code]);
+    }, [path]);
 
     // Measure container width so pages fit; re-measure on window resize.
     useEffect(() => {

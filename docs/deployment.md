@@ -121,6 +121,9 @@ SITE_URL=https://beta.claoj.edu.vn
 EMAIL_NO_REPLY=true
 # Mailbox that gets every question asked in a contest ("off" for none)
 # CONTEST_QUESTION_EMAIL=claoj.edu.vn@gmail.com
+# Mailbox told of new tickets, cheating reports, suggestions and organization
+# requests ("off" for none). Discord uses DISCORD_TICKET_WEBHOOK_URL.
+# ADMIN_NOTICE_EMAIL=claoj.edu.vn@gmail.com
 
 # OAuth (optional)
 # OAUTH_GOOGLE_CLIENT_ID / _SECRET / _REDIRECT_URL / _ENABLED

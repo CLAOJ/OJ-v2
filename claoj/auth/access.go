@@ -44,9 +44,25 @@ func isProblemEditor(problem *models.Problem, profileID uint) bool {
 	return problem.SuggesterID != nil && *problem.SuggesterID == profileID
 }
 
-// CanEditProblem mirrors Problem.is_editable_by (OJ problem.py:229-238).
+// CanEditProblem reports whether the viewer may edit the problem: by v1's rule, or
+// as a reviewer of suggestions or the suggester of the unpublished draft it still is.
 // The problem must be loaded with Preload("Authors").Preload("Curators").
 func CanEditProblem(c *gin.Context, problem *models.Problem) bool {
+	if editsProblem(c, problem) {
+		return true
+	}
+	if problem.IsPublic {
+		return false
+	}
+	// Hidden problems suggested the old way have no draft row.
+	if problem.SuggesterID != nil && HasPerm(c, PermManageSuggestions) {
+		return true
+	}
+	return editsDraft(c, models.SuggestProblem, problem.ID)
+}
+
+// editsProblem mirrors Problem.is_editable_by (OJ problem.py:229-238).
+func editsProblem(c *gin.Context, problem *models.Problem) bool {
 	access := GetAccess(c)
 	if access.IsSuperuser && access.IsActive {
 		return true

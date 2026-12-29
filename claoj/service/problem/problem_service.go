@@ -573,6 +573,12 @@ func (s *ProblemService) UpdateProblem(req UpdateProblemRequest) (*ProblemProfil
 				return err
 			}
 		}
+		// Published once, it is no longer its suggester's draft, even if hidden again.
+		if req.IsPublic != nil && *req.IsPublic {
+			if err := models.EndDraft(tx, models.SuggestProblem, problem.ID); err != nil {
+				return err
+			}
+		}
 		if renaming {
 			if err := renameReferences(tx, problem.ID, oldCode, *req.Code); err != nil {
 				return err
@@ -783,6 +789,10 @@ func (s *ProblemService) DeleteProblem(req DeleteProblemRequest) error {
 			if err := tx.Exec("DELETE FROM "+table+" WHERE problem_id = ?", id).Error; err != nil {
 				return err
 			}
+		}
+
+		if err := models.EndDraft(tx, models.SuggestProblem, id); err != nil {
+			return err
 		}
 
 		// Comments and their locks are keyed by page, not by foreign key:

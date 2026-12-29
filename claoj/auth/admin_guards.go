@@ -39,8 +39,15 @@ func RequireAnyPerm(codenames ...string) gin.HandlerFunc {
 
 // RequireProblemEdit loads the problem named by the :code path param with its
 // author/curator associations and aborts unless the request user may edit it
-// (auth.CanEditProblem). 404 if the problem does not exist.
-func RequireProblemEdit() gin.HandlerFunc {
+// (auth.CanEditProblem). 404 if the problem does not exist. The suggester of an
+// unpublished draft is refused; RequireProblemDraftEdit lets them in.
+func RequireProblemEdit() gin.HandlerFunc { return requireProblemEdit(false) }
+
+// RequireProblemDraftEdit is RequireProblemEdit for what the suggester of an
+// unpublished draft may do too. The handler asks DraftSuggesterOnly for the rest.
+func RequireProblemDraftEdit() gin.HandlerFunc { return requireProblemEdit(true) }
+
+func requireProblemEdit(suggester bool) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		var problem models.Problem
 		if err := db.DB.Preload("Authors").Preload("Curators").
@@ -52,9 +59,13 @@ func RequireProblemEdit() gin.HandlerFunc {
 			c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "database error"})
 			return
 		}
-		if !CanEditProblem(c, &problem) {
-			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "you do not have permission to edit this problem"})
-			return
+		if !editsProblem(c, &problem) {
+			only := !HasPerm(c, PermManageSuggestions)
+			if !CanEditProblem(c, &problem) || (only && !suggester) {
+				c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "you do not have permission to edit this problem"})
+				return
+			}
+			c.Set(draftOnlyKey, only)
 		}
 		c.Next()
 	}

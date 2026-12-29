@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/CLAOJ/claoj/auth"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/CLAOJ/claoj/problemdata"
@@ -133,6 +134,11 @@ func AdminProblemDataUpload(c *gin.Context) {
 
 	if strings.HasPrefix(c.ContentType(), "multipart/") {
 		adminProblemDataUploadForm(c, problem)
+		return
+	}
+	// The JSON form also names checkers and graders, which run on the judges.
+	if auth.DraftSuggesterOnly(c) {
+		c.JSON(http.StatusForbidden, gin.H{"error": "only a reviewer may change the grading of a suggested problem"})
 		return
 	}
 
@@ -386,6 +392,10 @@ func adminProblemDataUploadForm(c *gin.Context, problem models.Problem) {
 
 	switch c.PostForm("type") {
 	case "config":
+		if auth.DraftSuggesterOnly(c) {
+			c.JSON(http.StatusForbidden, gin.H{"error": "only a reviewer may change the grading of a suggested problem"})
+			return
+		}
 		saveGradingForm(c, form, pd, problem.Code)
 		return
 	case "single":

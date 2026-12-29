@@ -43,11 +43,15 @@ func AdminProblemDataChunk(c *gin.Context) {
 }
 
 // saveChunk stores the slice of the request under owner, a problem code or a user.
-func saveChunk(c *gin.Context, owner string) {
+func saveChunk(c *gin.Context, owner string) { SaveChunk(c, owner, maxChunks, 0) }
+
+// SaveChunk is saveChunk with limits for people the site does not know well: the
+// slices of one upload, and the uploads in progress (0 for no limit).
+func SaveChunk(c *gin.Context, owner string, slices, uploads int) {
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxChunkBytes+1<<20)
 	id := c.PostForm("upload_id")
 	idx, err := strconv.Atoi(c.PostForm("index"))
-	if !uploadIDRe.MatchString(id) || err != nil || idx < 0 || idx >= maxChunks {
+	if !uploadIDRe.MatchString(id) || err != nil || idx < 0 || idx >= min(slices, maxChunks) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid upload_id or index"})
 		return
 	}
@@ -57,6 +61,14 @@ func saveChunk(c *gin.Context, owner string) {
 		return
 	}
 	dir := chunkDir(owner, id)
+	if uploads > 0 {
+		if _, err := os.Stat(dir); errors.Is(err, os.ErrNotExist) {
+			if open, _ := filepath.Glob(chunkDir(owner, "*")); len(open) >= uploads {
+				c.JSON(http.StatusTooManyRequests, gin.H{"error": "too many uploads in progress; try again tomorrow or use a link", "code": "too_many_uploads"})
+				return
+			}
+		}
+	}
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
@@ -128,6 +140,17 @@ func joinChunks(owner, id string, n int) (path string, err error) {
 		return "", err
 	}
 	return out.Name(), nil
+}
+
+// JoinUpload joins the slices of a finished upload into one file and drops them.
+// The caller calls cleanup when the file is moved or no longer needed.
+func JoinUpload(owner, id string, n int) (path string, cleanup func(), err error) {
+	path, err = joinChunks(owner, id, n)
+	if err != nil {
+		return "", nil, err
+	}
+	os.RemoveAll(chunkDir(owner, id))
+	return path, func() { os.RemoveAll(filepath.Dir(path)) }, nil
 }
 
 func appendFile(out io.Writer, name string) error {

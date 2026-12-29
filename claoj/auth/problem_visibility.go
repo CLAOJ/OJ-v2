@@ -34,7 +34,7 @@ func VisibleProblemFilterFor(c *gin.Context, t string) (string, []any) {
 
 	authorCuratorTester := "EXISTS (SELECT 1 FROM judge_problem_authors a WHERE a.problem_id = " + t + ".id AND a.profile_id = ?) " +
 		"OR EXISTS (SELECT 1 FROM judge_problem_curators cu WHERE cu.problem_id = " + t + ".id AND cu.profile_id = ?) " +
-		"OR EXISTS (SELECT 1 FROM judge_problem_testers te WHERE te.problem_id = " + t + ".id AND te.profile_id = ?)"
+		"OR EXISTS (SELECT 1 FROM judge_problem_testers te WHERE te.problem_id = " + t + ".id AND te.profile_id = ?) "
 
 	profileID, ok := CurrentProfileID(c)
 	if !ok {
@@ -70,8 +70,11 @@ func VisibleProblemFilterFor(c *gin.Context, t string) (string, []any) {
 	}
 
 	// Authors, curators, and testers always see their own problems (even hidden).
-	expr := "((" + publicPart + ") OR " + authorCuratorTester + ")"
-	args = append(args, profileID, profileID, profileID)
+	// So do suggesters, and all reviewers, with the drafts made from suggestions.
+	drafts := "OR EXISTS (SELECT 1 FROM suggestion_draft sd WHERE sd.kind = 'problem' AND sd.object_id = " + t + ".id AND sd.author_id = ?) " +
+		"OR (? AND " + t + ".is_public = 0 AND " + t + ".suggester_id IS NOT NULL)"
+	expr := "((" + publicPart + ") OR " + authorCuratorTester + drafts + ")"
+	args = append(args, profileID, profileID, profileID, profileID, access.HasPerm(PermManageSuggestions))
 	return expr, args
 }
 

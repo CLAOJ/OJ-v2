@@ -38,7 +38,7 @@ func TestContestPublicStats_HiddenScoreboardWithholdsAggregates(t *testing.T) {
 // its editors (scoreboard_hidden), and open to all once it has ended.
 func TestContestPublicStats_RunningContestWithheldUntilEnd(t *testing.T) {
 	setupParticipationDB(t)
-	require.NoError(t, db.DB.AutoMigrate(&models.ProblemGroup{}, &models.Problem{}, &models.ContestSubmission{}))
+	require.NoError(t, db.DB.AutoMigrate(&models.ProblemGroup{}, &models.Problem{}, &models.SuggestionDraft{}, &models.ContestSubmission{}))
 	require.NoError(t, db.DB.Migrator().DropTable(&models.ContestProblem{}))
 	require.NoError(t, db.DB.Migrator().CreateTable(&models.ContestProblem{}))
 	ct := createParticipationContest(t, "live", "V", time.Now().Add(-time.Hour), time.Now().Add(time.Hour))
@@ -72,7 +72,7 @@ func TestContestPublicStats_RunningContestWithheldUntilEnd(t *testing.T) {
 // the stats page calls .map on every list.
 func TestContestPublicStats_EmptyListsAreArrays(t *testing.T) {
 	setupParticipationDB(t)
-	require.NoError(t, db.DB.AutoMigrate(&models.ProblemGroup{}, &models.Problem{}, &models.ContestSubmission{}))
+	require.NoError(t, db.DB.AutoMigrate(&models.ProblemGroup{}, &models.Problem{}, &models.SuggestionDraft{}, &models.ContestSubmission{}))
 	require.NoError(t, db.DB.Migrator().DropTable(&models.ContestProblem{}))
 	require.NoError(t, db.DB.Migrator().CreateTable(&models.ContestProblem{}))
 	createParticipationContest(t, "empty", "E", time.Now().Add(-2*time.Hour), time.Now().Add(-time.Hour))
