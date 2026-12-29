@@ -5,7 +5,12 @@ import { useTranslations } from 'next-intl';
 import { useConfirm } from '@/components/providers/ConfirmProvider';
 import api from '@/lib/api';
 import { useSpreadRefetch } from '@/hooks/useSpreadRefetch';
-import { isInMockExam, joinContest as joinContestRequest } from '@/lib/contestJoin';
+import { useJoinContest } from '@/hooks/useJoinContest';
+import { fetchContest, useAskAtEnd } from '@/lib/activeContest';
+import { contestSubmissions, useLock } from '@/lib/examLock';
+import { ContestClarificationList } from '@/components/contests/ClarificationList';
+import { AccessIcons } from '@/components/contests/AccessIcons';
+import { ModeBadges } from '@/components/contests/ModeBadges';
 import { RegisterButton } from '@/components/contests/RegisterButton';
 import { ContestDetail, RankingResponse, ContestParticipation } from '@/types';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -18,7 +23,7 @@ import {
     formatClock,
     formatCountdown,
     parseContestTab,
-    type ContestTab,
+    type ContestTab, serverNow,
 } from '@/lib/contestView';
 import { useState, useEffect, use } from 'react';
 import { useSearchParams } from 'next/navigation';
@@ -36,6 +41,7 @@ import {
     Activity,
     Wifi,
     Megaphone,
+    MessageCircleQuestion,
     Users,
     Download,
     FileText,
@@ -52,11 +58,11 @@ import MathRenderer from '@/components/ui/MathRenderer';
 import { useWebSocketContext, useEventChannel } from '@/contexts/WebSocketContext';
 import { useRequireAuth } from '@/hooks/useRequireAuth';
 import { toast } from 'sonner';
-import type { ApiError } from '@/lib/api';
 
 dayjs.extend(relativeTime);
 
 const PARTICIPATION_PAGE_SIZE = 50;
+const CONTEST_QUERIES = ['contest'];
 
 export default function ContestPageContent({ params, initial }: { params: Promise<{ key: string }>; initial?: ContestDetail | null }) {
     const { key } = use(params);
@@ -68,9 +74,15 @@ export default function ContestPageContent({ params, initial }: { params: Promis
     const searchParams = useSearchParams();
     const router = useRouter();
     const pathname = usePathname();
-    // Deep-linkable tabs: ?tab=participation etc. Read once on mount, then the
-    // URL follows every tab change.
-    const [activeTab, setActiveTab] = useState<ContestTab>(() => parseContestTab(searchParams.get('tab')));
+    // Deep-linkable tabs: ?tab=participation etc. The URL follows every tab
+    // change, and the tab a link to this page that is opened from it (the bell).
+    const urlTab = searchParams.get('tab');
+    const [activeTab, setActiveTab] = useState<ContestTab>(() => parseContestTab(urlTab));
+    const [seenUrlTab, setSeenUrlTab] = useState(urlTab);
+    if (urlTab !== seenUrlTab) {
+        setSeenUrlTab(urlTab);
+        setActiveTab(parseContestTab(urlTab));
+    }
     const [timeLeft, setTimeLeft] = useState<string>('');
     const [includeVirtual, setIncludeVirtual] = useState(false);
     const [showNames, setShowNames] = useState(true);
@@ -101,10 +113,7 @@ export default function ContestPageContent({ params, initial }: { params: Promis
         queryKey: ['contest', key],
         initialData: initial ?? undefined,
         initialDataUpdatedAt: 0,
-        queryFn: async () => {
-            const res = await api.get<ContestDetail>(`/contest/${key}`);
-            return res.data;
-        }
+        queryFn: () => fetchContest(key),
     });
 
     const { data: ranking, isLoading: isRankingFetching, dataUpdatedAt: rankingUpdatedAt } = useQuery({
@@ -120,9 +129,9 @@ export default function ContestPageContent({ params, initial }: { params: Promis
             if (activeTab !== 'scoreboard') return false;
             const contestData = queryClient.getQueryData<ContestDetail>(['contest', key]);
             if (!contestData) return false;
-            const now = dayjs();
+            const now = serverNow(contestData.clock);
             const isRunning = now.isAfter(contestData.start_time) && now.isBefore(contestData.end_time);
-            return isRunning ? 10000 : false;
+            return isRunning || query.state.data?.results_pending ? 10000 : false;
         }
     });
 
@@ -153,28 +162,21 @@ export default function ContestPageContent({ params, initial }: { params: Promis
         router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
     };
 
-    const { mutate: joinContest, isPending: isJoining } = useMutation({
-        mutationFn: async () => {
-            await joinContestRequest(key, t('accessCodePrompt'));
-        },
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['contest', key] });
-        },
-        // Without this, React Query absorbed the rejection and a failed join
-        // looked identical to no click at all.
-        onError: (err: ApiError) => {
-            toast.error(isInMockExam(err) ? t('inMockExam') : err.response?.data?.error || t('joinFailed'));
-        }
-    });
+    const { join, isJoining, dialog } = useJoinContest();
+    const lock = useLock();
+    // What the contest closed, and the way back in, change when the time is up.
+    useAskAtEnd(contest?.participation_end && serverNow(contest.clock).isBefore(contest.participation_end)
+        ? Date.parse(contest.participation_end) - (contest.clock ?? 0) : undefined, CONTEST_QUERIES);
 
-    // v1 ContestLeave only detaches the current-contest pointer; the scoreboard
-    // row stays, so a later join resumes the same participation.
+    // The scoreboard row stays, so a later join resumes the same participation,
+    // except in a strict contest and in a virtual run, which end here.
     const { mutate: leaveContest, isPending: isLeaving } = useMutation({
         mutationFn: async () => {
             await api.post(`/contest/${key}/leave`);
         },
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['contest', key] });
+            // A strict contest had closed much of what was loaded.
+            queryClient.invalidateQueries();
         },
         onError: (err: unknown) => {
             const message = (err as { response?: { data?: { error?: string } } }).response?.data?.error;
@@ -189,9 +191,11 @@ export default function ContestPageContent({ params, initial }: { params: Promis
         // In the contest, count the viewer's own window: a virtual run (or a
         // time-limited one) starts at join, not at the contest's start.
         const start = dayjs(contest.participation_start ?? contest.start_time);
-        const end = dayjs(contest.participation_end ?? contest.end_time);
+        // Their own time may be over while the contest still runs.
+        const own = contest.participation_end && serverNow(contest.clock).isBefore(contest.participation_end);
+        const end = dayjs(own ? contest.participation_end : contest.end_time);
         const tick = () => {
-            const now = dayjs();
+            const now = serverNow(contest.clock);
 
             if (now.isBefore(start)) {
                 setTimeLeft(`${t('startIn')} ${formatCountdown(start.diff(now))}`);
@@ -204,7 +208,7 @@ export default function ContestPageContent({ params, initial }: { params: Promis
         };
         // Fill the badge right away; it used to stay empty for the first second.
         tick();
-        if (dayjs().isBefore(end)) interval = setInterval(tick, 1000);
+        if (serverNow(contest.clock).isBefore(end)) interval = setInterval(tick, 1000);
 
         return () => clearInterval(interval);
     }, [contest, t]);
@@ -224,8 +228,14 @@ export default function ContestPageContent({ params, initial }: { params: Promis
     if (isFetching) return <div className="p-8 max-w-7xl mx-auto"><Skeleton className="h-[60vh] w-full rounded-md" /></div>;
     if (!contest) return <div className="p-8 text-center text-muted-foreground">{t('notFound')}</div>;
 
-    const isRunning = dayjs().isAfter(contest.start_time) && dayjs().isBefore(contest.end_time);
-    const isPast = dayjs().isAfter(contest.end_time);
+    const now = serverNow(contest.clock);
+    const isRunning = now.isAfter(contest.start_time) && now.isBefore(contest.end_time);
+    const isPast = now.isAfter(contest.end_time);
+    // Also between the end on this page's clock and the server's answer.
+    const timeUp = isRunning && !!(contest.time_up || (contest.participation_end && now.isAfter(contest.participation_end)));
+    // The pointer may stay on a participation whose time is over.
+    const inRun = !!contest.is_in_contest && !(contest.participation_end && now.isAfter(contest.participation_end));
+    const leaveText = contest.is_virtual ? 'leaveConfirmVirtual' : contest.strict_run ? 'leaveConfirmStrict' : 'leaveConfirm';
     const limitSeconds = contestTimeLimitSeconds(contest.time_limit);
     const totalAc = ranking ? countTotalAc(ranking.rankings.filter(r => !r.is_disqualified), ranking.problems) : [];
 
@@ -250,6 +260,7 @@ export default function ContestPageContent({ params, initial }: { params: Promis
 
     return (
         <div className="max-w-7xl mx-auto space-y-4 pb-20 mt-4">
+            {dialog}
             {/* Contest Header */}
             <div className="relative overflow-hidden rounded-md border bg-card">
                 <div className="absolute top-0 right-0 p-16 opacity-5 pointer-events-none rotate-12">
@@ -268,6 +279,9 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                                 <Clock size={14} className="text-primary" />
                                 {timeLeft}
                             </div>
+                            {inRun && contest.is_virtual && <Badge variant="secondary">{t('bar.virtual')}</Badge>}
+                            <ModeBadges contest={contest} />
+                            <AccessIcons contest={contest} size={18} />
                         </div>
                         <h1 className="text-2xl sm:text-4xl md:text-6xl font-semibold tracking-tight md:tracking-tighter leading-tight md:leading-none">
                             {contest.name}
@@ -275,10 +289,10 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 md:gap-4 md:pt-4">
-                        {contest.is_in_contest ? (
+                        {inRun ? (
                             <button
                                 onClick={() => requireAuth(async () => {
-                                    if (await confirm(t('leaveConfirm'))) leaveContest();
+                                    if (await confirm(t(leaveText), { title: t('leaveContest'), confirmText: t('leaveContest') })) leaveContest();
                                 }, tAuth('loginToJoinContest'))}
                                 disabled={isLeaving}
                                 className="px-4 h-10 rounded-md font-medium transition-all flex items-center gap-3 bg-muted/40 border hover:bg-muted disabled:opacity-50"
@@ -286,9 +300,9 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                                 <LogOut size={18} />
                                 {t('leaveContest')}
                             </button>
-                        ) : dayjs().isBefore(contest.start_time) ? (
+                        ) : now.isBefore(contest.start_time) ? (
                             <>
-                                <RegisterButton contestKey={key} registered={!!contest.is_registered} />
+                                <RegisterButton contest={contest} registered={!!contest.is_registered} />
                                 {!!contest.registered_count && (
                                     <span className="flex items-center gap-2 text-sm text-muted-foreground">
                                         <Users size={16} />
@@ -296,9 +310,22 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                                     </span>
                                 )}
                             </>
+                        ) : contest.left ? (
+                            <p className="text-sm text-muted-foreground">{t('leftNote')}</p>
+                        ) : timeUp ? (
+                            <>
+                                <p className="w-full text-sm text-muted-foreground">{t('timeUpNote')}</p>
+                                <button
+                                    onClick={() => join({ ...contest, strict: false })}
+                                    disabled={isJoining}
+                                    className="px-4 h-10 rounded-md border bg-muted/40 font-medium transition-colors hover:bg-muted disabled:opacity-50"
+                                >
+                                    {t('spectate')}
+                                </button>
+                            </>
                         ) : (isRunning || isPast) && (
                             <button
-                                onClick={() => requireAuth(() => joinContest(), tAuth('loginToJoinContest'))}
+                                onClick={() => join(contest)}
                                 disabled={isJoining}
                                 className="px-4 h-10 rounded-md font-medium transition-all flex items-center gap-3 bg-primary text-primary-foreground"
                             >
@@ -323,6 +350,12 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                     </div>
                 </div>
 
+                {contest.results_at && (
+                    <p className="px-4 pb-4 text-sm text-muted-foreground md:px-6">
+                        {t('resultsAt', { time: dayjs(contest.results_at).format('ll HH:mm') })} {t(`notice.counted.${contest.counted ?? 'last'}`)}
+                    </p>
+                )}
+
                 {/* Navigation Tabs */}
                 <div className="relative px-4 md:px-6 border-t bg-muted/10">
                     <div className="flex gap-6 md:gap-10 overflow-x-auto no-scrollbar whitespace-nowrap">
@@ -331,7 +364,8 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                             { id: 'problems', label: t('problems'), icon: ListOrdered, href: null },
                             { id: 'scoreboard', label: t('scoreboard'), icon: BarChart3, href: null },
                             { id: 'participation', label: t('participation'), icon: Users, href: null },
-                            { id: 'submissions', label: t('submissions'), icon: FileText, href: `/submissions?contest=${key}`, external: true },
+                            ...(contest.use_clarifications ? [{ id: 'clarifications', label: t('qa.title'), icon: MessageCircleQuestion, href: null }] : []),
+                            { id: 'submissions', label: t('submissions'), icon: FileText, href: contestSubmissions(key, lock), external: true },
                             { id: 'stats', label: t('statistics'), icon: Activity, href: `/contest/${key}/stats`, external: true }
                         ].map((tab) => (
                             <button
@@ -420,7 +454,7 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                                                     href={`/problem/${prob.code}?contest=${key}`}
                                                     className="flex items-center gap-3 px-4 py-2.5 hover:bg-muted/40 transition-colors"
                                                 >
-                                                    <span className="w-6 font-mono text-sm text-muted-foreground">{String.fromCharCode(65 + idx)}</span>
+                                                    <span className="w-6 font-mono text-sm text-muted-foreground">{prob.label ?? idx + 1}</span>
                                                     <span className="flex-1 font-medium">{prob.name}</span>
                                                     {prob.is_solved && <CheckCircle2 size={16} className="text-success" aria-label={t('solved')} />}
                                                     <span className="text-sm tabular-nums text-muted-foreground">{formatPts(prob.points)}</span>
@@ -432,7 +466,7 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                             </section>
 
                             <section className="pt-4">
-                                <Comments page={`c:${key}`} />
+                                <Comments page={`c:${key}`} closed={contest.comments_locked && (isRunning || inRun) ? t('commentsClosed') : undefined} />
                             </section>
                         </div>
 
@@ -456,13 +490,15 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                                         </p>
                                     </div>
                                     <div className="pt-4 border-t space-y-4">
-                                        <div className="flex items-center justify-between text-sm font-medium">
+                                        <div className="flex items-center justify-between gap-3 text-sm font-medium">
                                             <span className="text-muted-foreground">{t('scoreboard')}</span>
-                                            <span className="text-success">{tCommon('public')}</span>
+                                            {isPast || (contest.scoreboard_visibility ?? 'V') === 'V'
+                                                ? <span className="text-success">{tCommon('public')}</span>
+                                                : <span className="text-right">{t(contest.scoreboard_visibility === 'P' ? 'scoreboardHiddenP' : 'scoreboardHiddenC')}</span>}
                                         </div>
                                         <div className="flex items-center justify-between text-sm font-medium">
                                             <span className="text-muted-foreground">{t('clars')}</span>
-                                            <span className="text-primary">{tCommon('enabled')}</span>
+                                            <span className={contest.use_clarifications ? 'text-primary' : 'text-muted-foreground'}>{tCommon(contest.use_clarifications ? 'enabled' : 'disabled')}</span>
                                         </div>
                                     </div>
                                 </div>
@@ -515,7 +551,7 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                                             <tr key={prob.code} className="group hover:bg-muted/10 transition-colors">
                                                 <td className="px-2 py-2.5 xl:px-10 xl:py-6 text-center">
                                                     <div className="mx-auto size-8 md:size-10 rounded-lg md:rounded-xl bg-primary/5 flex items-center justify-center font-medium text-sm text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-all">
-                                                        {String.fromCharCode(65 + idx)}
+                                                        {prob.label ?? idx + 1}
                                                     </div>
                                                 </td>
                                                 <td className="px-2 py-2.5 xl:px-6 xl:py-6">
@@ -630,6 +666,11 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                                 )}
                             </div>
                         </div>
+                        {(ranking?.results_hidden || ranking?.results_pending) && (
+                            <p role="status" className="border-b bg-muted/30 px-4 py-3 text-sm md:px-6">
+                                {ranking.results_hidden ? t('resultsHidden', { time: dayjs(contest.end_time).format('ll HH:mm') }) : t('resultsPending')}
+                            </p>
+                        )}
                         <div className="overflow-x-auto custom-scrollbar">
                             <table className="w-full text-left border-collapse">
                                 <thead>
@@ -664,13 +705,13 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                                             <td className="px-2 py-2.5 xl:px-10 xl:py-8 text-center">
                                                 <span className={cn(
                                                     "inline-flex items-center justify-center w-9 h-9 rounded-xl font-medium text-sm",
-                                                    row.is_disqualified ? "bg-muted text-muted-foreground" :
+                                                    row.is_disqualified || ranking.results_hidden ? "bg-muted text-muted-foreground" :
                                                     row.rank === 1 ? "bg-amber-700 text-white" :
                                                         row.rank === 2 ? "bg-zinc-400 text-white" :
                                                             row.rank === 3 ? "bg-orange-600 text-white" :
                                                                 "bg-muted text-muted-foreground"
                                                 )}>
-                                                    {row.rank}
+                                                    {(!ranking.results_hidden && row.rank) || '?'}
                                                 </span>
                                             </td>
                                             <td className="px-2 py-2.5 xl:px-8 xl:py-8">
@@ -720,7 +761,7 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                                                 </div>
                                             </td>
                                             <td className={cn("px-2 py-2.5 xl:px-8 xl:py-8 text-center font-semibold text-xl tracking-tighter", row.is_disqualified ? "text-muted-foreground line-through" : "text-primary")}>
-                                                {formatPts(row.score)}
+                                                {ranking.results_hidden ? '-' : formatPts(row.score)}
                                             </td>
                                             {row.breakdown.map((b, i) => {
                                             const problemCode = ranking?.problems[i]?.code;
@@ -751,7 +792,7 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                                                                 <div className={scoreClass}>{b.submitted ? t('submitted') : formatPts(b.points)}</div>
                                                             )}
                                                             <div className="text-xs text-muted-foreground font-medium opacity-50">
-                                                                {b.time != null ? formatClock(b.time) : '-'}
+                                                                {b.time ? formatClock(b.time) : '-'}{b.bonus ? <span title={t('bonus')}> +{formatPts(b.bonus)}</span> : null}
                                                             </div>
                                                         </div>
                                                     ) : <span className="text-muted-foreground/30 text-lg">·</span>}
@@ -759,7 +800,7 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                                             );
                                         })}
                                             <td className="px-2 py-2.5 xl:px-10 xl:py-8 text-center font-medium font-mono text-xs text-muted-foreground">
-                                                {formatClock(row.cumtime)}
+                                                {row.cumtime ? formatClock(row.cumtime) : '-'}
                                             </td>
                                         </tr>
                                     ))}
@@ -792,6 +833,11 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                                 </div>
                             )}
                         </div>
+                    </motion.div>
+                )}
+                {activeTab === 'clarifications' && (
+                    <motion.div key="clarifications" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                        <ContestClarificationList contestKey={key} canCreate={inRun && isRunning && !!contest.use_clarifications} live={isRunning} />
                     </motion.div>
                 )}
             {activeTab === 'participation' && (
@@ -863,10 +909,10 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                                                 </div>
                                             </td>
                                             <td className="px-2 py-2.5 xl:px-6 xl:py-4 text-center font-semibold text-primary">
-                                                {formatPts(row.score)}
+                                                {contest.results_at && !row.is_virtual ? '-' : formatPts(row.score)}
                                             </td>
                                             <td className="hidden sm:table-cell px-2 py-2.5 xl:px-6 xl:py-4 text-center font-mono text-xs text-muted-foreground">
-                                                {formatClock(row.cumtime)}
+                                                {row.cumtime ? formatClock(row.cumtime) : '-'}
                                             </td>
                                             <td className="px-2 py-2.5 xl:px-8 xl:py-4 text-center">
                                                 {row.is_disqualified ? (

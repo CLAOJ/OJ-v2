@@ -64,6 +64,7 @@ beforeEach(() => {
         if (url === '/me/exam-attempt') {
             return { data: left === null ? { now: running.ends_at, attempt: null } : { now: new Date(Date.parse(running.ends_at) - left).toISOString(), attempt: { ...running, mode, exam: { ...running.exam, slug } } } };
         }
+        if (url === '/me/contest') return { data: { now: running.ends_at, contest: null } };
         if (!(url in answers)) throw Object.assign(new Error(url), { response: { status: 404 } });
         return { data: answers[url] };
     });
@@ -163,7 +164,7 @@ const problem = { day: 0, points: 7, max_score: null, ac_rate: 50, user_count: 4
 const exam: ExamDetail = {
     slug: 'hsg', name: 'HSG 2026', category: { slug: 'x', name: 'X' }, year: 2026, date: null, scope: '', place: null, problem_count: 3,
     original_count: 4, solved_count: 0, points_min: 1, points_max: 2, signed_in: true, duration: null, source: '', note: '', cutoffs: [],
-    problems: [{ ...problem, code: 'a', name: 'A', day: 1 }, { ...problem, code: 'b', name: 'B', day: 2 }, { ...problem, code: 'c', name: 'C', day: 2 }],
+    problems: [{ ...problem, id: 1, code: 'a', name: 'A', day: 1 }, { ...problem, id: 2, code: 'b', name: 'B', day: 2 }, { ...problem, id: 3, code: 'c', name: 'C', day: 2 }],
 };
 
 describe('starting', () => {

@@ -2178,7 +2178,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '409':
-          description: A problem being removed still has submissions.
+          description: A problem being removed still has submissions, or `delayed_results` or `counted` changes after the first
+            submission.
           content:
             application/json:
               schema:
@@ -3307,6 +3308,12 @@ paths:
           $ref: '#/components/responses/ForbiddenWrite'
         '404':
           description: No contest with this key.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Some results of the contest are still held back.
           content:
             application/json:
               schema:
@@ -11604,7 +11611,32 @@ paths:
           content:
             application/json:
               schema:
-                {type: "object", required: [error, code], properties: {error: {type: "string"}, code: {type: "string", enum: [attempt_running, in_contest]}, id: {type: "integer", format: "uint64", description: "The running attempt."}}}
+                {type: "object", required: [error, code], properties: {error: {type: "string"}, code: {type: "string", enum: [attempt_running, in_contest]}, id: {type: "integer", format: "uint64", description: "The running attempt."}, contest: {type: "object", description: "The contest that runs.", required: [key, name], properties: {key: {type: "string"}, name: {type: "string"}}}}}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          description: "A query failed (generic message)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/me/contest:
+    get:
+      tags:
+      - Contests
+      summary: "Read the active contest"
+      operationId: "myContest"
+      description: "v2.MyContest (api/v2/contest_join.go). The contest the caller is in now, live, in a virtual run or spectating; for the clock and the way back. Only one contest or mock exam can be active."
+      security:
+      - AccessTokenCookie: []
+      - BearerToken: []
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActiveContestResponse"
         '401':
           $ref: '#/components/responses/Unauthorized'
         '500':
@@ -17745,7 +17777,8 @@ paths:
         (superusers pass HasPerm); anyone else gets 403 "permission denied". The comment is loaded through loadVisibleComment,
         so a hidden comment - and any comment whose page the caller cannot view - is 404. A judge_commentrevision row is written
         first holding the OLD body plus the optional `reason`, then the body is replaced with the new text (stored as written) and judge_comment.revisions
-        is incremented in the same UPDATE (no lost revision under concurrent edits).
+        is incremented in the same UPDATE (no lost revision under concurrent edits). 403 as well while a contest closes the comments
+        of the page (see commentCreate).
       x-required-permission:
       - judge.change_comment
       security:
@@ -18092,7 +18125,8 @@ paths:
         - hidden while the viewer is inside a contest unless judge.see_private_solution - the contest visibility filter and
         a visible, published blog post): an inaccessible page is 404, so page keys cannot be probed. Posting is refused for
         muted accounts, and for non-staff accounts without one fully solved submission (`has_any_solves`); a page with a judge_commentlock
-        row refuses new comments unless the caller holds judge.override_comment_lock. With `parent_id` the parent must be
+        row refuses new comments unless the caller holds judge.override_comment_lock. So does the page of a contest with use_clarifications
+        while it runs or the caller is in it, and the pages of its problems for whoever is in it. With `parent_id` the parent must be
         a visible comment on the same page (404 otherwise) and, without judge.change_comment, younger than 365 days (v1 DMOJ_COMMENT_REPLY_TIMEFRAME,
         403 otherwise); level/tree_id/lft/rght are computed to stay MPTT-compatible. The body is stored as written (cut at 10000 bytes); clients must not render raw HTML in it.
         resolveUserProfile answers 401 when the token''s user or profile row is gone, 500 when user_id is absent.'
@@ -18431,8 +18465,8 @@ paths:
         rights via auth.CanEditContest (superuser, judge.edit_all_contest, or judge.edit_own_contest plus being an author/curator
         of this contest), otherwise 403 "admin access required". Sets answer, is_answered = true and is_inlined = !is_public:
         a private answer (is_public false) stays between its author and the staff in the list endpoint. The clarification
-        is looked up scoped to the contest in the path, so a foreign id is 404. The UPDATE error is only logged, not reported
-        - a failed write still answers 200.'
+        is looked up scoped to the contest in the path, so a foreign id is 404. The asker gets a notification; a public
+        answer while the contest runs notifies every participant.'
       x-required-permission:
       - judge.edit_all_contest
       - judge.edit_own_contest
@@ -18486,6 +18520,12 @@ paths:
                 - $ref: '#/components/schemas/CSRFError'
         '404':
           description: Contest not found, or no clarification with that id in this contest.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: The answer could not be saved.
           content:
             application/json:
               schema:
@@ -18553,8 +18593,9 @@ paths:
         The contest is looked up by its public key and must be viewable by the caller (auth.CanViewContest enforces the organization-private
         and private-contestant rules); anything else is 404. Only a participant who is taking part in THIS contest right now
         may ask (auth.CurrentLiveContest, i.e. judge_profile.current_contest_id), otherwise 403 "you are not taking part in
-        this contest". The question is stored unanswered and not inlined; the author is not exposed to other participants
-        by the list endpoint.
+        this contest". 403 also after the end of the contest (a virtual run) and when the contest does not use clarifications.
+        The question is stored unanswered and not inlined; the author is not exposed to other participants by the list endpoint.
+        The contest's authors and curators get a notification, unless they have an unread one of an earlier question. CONTEST_QUESTION_EMAIL gets every question by mail.
       security:
       - AccessTokenCookie: []
         CSRFToken: []
@@ -18591,7 +18632,7 @@ paths:
                     format: int64
                     description: judge_contestclarification id.
         '400':
-          description: Body failed validation (missing question).
+          description: The question is missing, blank or longer than 2000 characters.
           content:
             application/json:
               schema:
@@ -18599,8 +18640,8 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
-          description: CSRF token rejected, timed-full ban, active "comment" restriction, or the caller is not taking part
-            in this contest.
+          description: CSRF token rejected, timed-full ban, active "comment" restriction, the caller is not taking part in
+            this contest, or it takes no questions now.
           content:
             application/json:
               schema:
@@ -18610,6 +18651,12 @@ paths:
                 - $ref: '#/components/schemas/RestrictedError'
         '404':
           description: Contest not found or not viewable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Ten questions of the caller in this contest are waiting for an answer.
           content:
             application/json:
               schema:
@@ -18636,7 +18683,9 @@ paths:
         a code-protected contest needs access_code; and when limit_join_organizations is set, a new live participation requires
         membership in one of judge_contest_join_organizations. The body is optional and its bind error is ignored; "virtual"
         is accepted for compatibility but has no effect — the contest''s own state decides. Side effects: profile.current_contest_id
-        is pointed at the participation and the contest''s user count is refreshed (a failure there is only logged).'
+        is pointed at the participation and the contest''s user count is refreshed (a failure there is only logged). Joining
+        the active contest again changes nothing and answers like the first time. A user who left a strict contest cannot come
+        back before it ends (403, `code` is `contest_left`).'
       security:
       - AccessTokenCookie: []
         CSRFToken: []
@@ -18700,11 +18749,12 @@ paths:
                   - message
                   - spectate
         '409':
-          description: A mock exam of the caller is running (`code` is `attempt_running`).
+          description: A mock exam (`code` is `attempt_running`, with `exam`) or another contest of the caller (`contest_running`,
+            with `contest`) is running. Nothing changes.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ContestConflictResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -18735,8 +18785,9 @@ paths:
       - Contests
       summary: Leave the currently viewed contest
       operationId: contestLeave
-      description: api/v2/contest_join.go.ContestLeave. Detaches profile.current_contest_id only. The participation row (scoreboard
-        entry, contest submissions, rating) is left intact so a re-join resumes it. Refused with 404 when the contest does
+      description: api/v2/contest_join.go.ContestLeave. Detaches profile.current_contest_id. The participation row (scoreboard
+        entry, contest submissions, rating) is left intact so a re-join resumes it. Leaving a running rated or strict contest
+        is final, and leaving a virtual run ends it. Refused with 404 when the contest does
         not exist or when the caller has no current contest pointing at this contest. Never refuses mid-contest, mirroring
         v1.
       security:
@@ -18993,7 +19044,7 @@ paths:
         true` and `rankings` contains only the caller''s own live row with `rank: 0` - guests match no user and get an empty
         list. Superusers, holders of `judge.see_private_contest` / `judge.edit_all_contest`, contest authors/curators and
         per-contest scoreboard viewers always see everything. Ordering is `is_disqualified ASC, score DESC, cumtime ASC, tiebreaker
-        DESC`; equal score/cumtime/tiebreaker/disqualification keeps the same rank. Disqualified participants are listed last,
+        ASC`; equal score/cumtime/tiebreaker/disqualification keeps the same rank. Disqualified participants are listed last,
         never dropped. Without `include_virtual` only live rows (`virtual = 0`) are returned; with it, `virtual >= 0` adds
         virtual rows (spectators, `virtual = -1`, are never listed). Problem headers hide the problem `code` for viewers who
         may not see the problem list yet (guests and users outside a running contest) - they get the format `label` only,
@@ -19390,6 +19441,10 @@ paths:
                     type: integer
                     format: int64
                     description: Total number of contests matching the visibility/search/tag filters, before paging.
+                  now:
+                    type: string
+                    format: date-time
+                    description: The server's time, for countdowns on a device whose clock is wrong.
         '500':
           description: Count or page query failed; the raw DB error text is returned.
           content:
@@ -27219,6 +27274,19 @@ components:
           nullable: true
         points_precision:
           type: integer
+        strict:
+          type: boolean
+          description: Strict mode. A rated contest is strict without it.
+        unlisted:
+          type: boolean
+          description: Left out of lists for whoever has not joined it. Its address still works.
+        delayed_results:
+          type: boolean
+          description: Results come out only when the contest, or the virtual run, is over. Pretests do not apply.
+        counted:
+          type: string
+          enum: [last, best]
+          description: Which submission of a problem counts. Always `best` without `delayed_results`.
         author_ids:
           type: array
           items:
@@ -27439,6 +27507,19 @@ components:
         points_precision:
           type: integer
           nullable: true
+        strict:
+          type: boolean
+          description: Strict mode. A rated contest is strict without it.
+        unlisted:
+          type: boolean
+          description: Left out of lists for whoever has not joined it. Its address still works.
+        delayed_results:
+          type: boolean
+          description: Results come out only when the contest, or the virtual run, is over. Pretests do not apply.
+        counted:
+          type: string
+          enum: [last, best]
+          description: Which submission of a problem counts. Only with `delayed_results`; `last` by default.
         format_name:
           type: string
         format_config:
@@ -27559,6 +27640,19 @@ components:
           description: Requires judge.create_private_contest; otherwise ignored.
         points_precision:
           type: integer
+        strict:
+          type: boolean
+          description: Strict mode. A rated contest is strict without it.
+        unlisted:
+          type: boolean
+          description: Left out of lists for whoever has not joined it. Its address still works.
+        delayed_results:
+          type: boolean
+          description: Results come out only when the contest, or the virtual run, is over. Pretests do not apply.
+        counted:
+          type: string
+          enum: [last, best]
+          description: Which submission of a problem counts. Only with `delayed_results`; `last` by default. Neither can change after the first submission.
         rating_floor:
           type: integer
         rating_ceiling:
@@ -29114,8 +29208,9 @@ components:
             type: "array"
             items:
               type: "object"
-              required: [code, name, day, points, max_score, ac_rate, user_count, has_editorial, is_solved, is_attempted]
+              required: [id, code, name, day, points, max_score, ac_rate, user_count, has_editorial, is_solved, is_attempted]
               properties:
+                id: {type: "integer"}
                 code: {type: "string"}
                 name: {type: "string"}
                 day: {type: "integer", description: "0 when the exam has no days."}
@@ -29128,6 +29223,34 @@ components:
                 is_attempted: {type: "boolean", description: "Submitted at least once, solved or not."}
     ExamCutoff: {type: "object", required: [name, score], properties: {name: {type: "string", maxLength: 50}, score: {type: "number", minimum: 0}}}
     AttemptExam: {type: "object", required: [slug, name], properties: {slug: {type: "string", nullable: true, description: "null when the exam is no longer public."}, name: {type: "string"}}}
+    ActiveContestResponse:
+      type: "object"
+      required: [now, contest]
+      properties:
+        now: {type: "string", format: "date-time", description: "The server's clock."}
+        contest:
+          type: "object"
+          nullable: true
+          required: [key, name, virtual, spectating, strict, delayed_results, use_clarifications, started_at, ends_at, problems]
+          properties:
+            key: {type: "string"}
+            name: {type: "string"}
+            virtual: {type: "boolean"}
+            spectating: {type: "boolean", description: "An editor or tester, or someone whose own time is over."}
+            strict: {type: "boolean", description: "Other pages are closed until the end, and leaving is final."}
+            delayed_results: {type: "boolean"}
+            use_clarifications: {type: "boolean"}
+            started_at: {type: "string", format: "date-time"}
+            ends_at: {type: "string", format: "date-time", description: "The end of the caller's own time."}
+            problems: {type: "array", items: {type: "string"}, description: "Codes, in the contest's order."}
+    ContestConflictResponse:
+      type: "object"
+      required: [error, code]
+      properties:
+        error: {type: "string"}
+        code: {type: "string", enum: [attempt_running, contest_running]}
+        exam: {$ref: "#/components/schemas/AttemptExam"}
+        contest: {type: "object", required: [key, name], properties: {key: {type: "string"}, name: {type: "string"}}}
     RunningExamAttemptResponse:
       type: "object"
       required: [now, attempt]
@@ -31116,7 +31239,12 @@ components:
       properties:
         held:
           type: boolean
-          description: The result is held back until a mock exam in exam mode ends; the status is `SB` once judging begins.
+          description: The result is held back until a mock exam in exam mode or a contest with delayed results ends; the status is `SB` once judging begins.
+        held_for:
+          type: string
+          nullable: true
+          enum: [exam, contest]
+          description: What the result waits for; null when it is not held back.
         id:
           type: integer
           format: uint32
@@ -33340,6 +33468,32 @@ components:
         registered_count:
           type: integer
           description: Number of registrations for this contest.
+        strict:
+          type: boolean
+          description: Participants stay inside the contest, because it is rated or in strict mode.
+        has_access_code:
+          type: boolean
+          description: Joining takes an access code.
+        left:
+          type: boolean
+          description: The caller left this strict contest and cannot come back before it ends.
+        time_up:
+          type: boolean
+          description: The caller's own time in it is over (a contest with a time limit) while the contest still runs.
+        is_private:
+          type: boolean
+          description: Only for certain people or organizations.
+        unlisted:
+          type: boolean
+          description: Left out of lists for whoever has not joined it.
+        delayed_results:
+          type: boolean
+          description: Results come out only when the contest, or the virtual run, is over.
+        counted:
+          type: string
+          nullable: true
+          enum: [last, best]
+          description: Which submission of a problem counts; null without `delayed_results`.
     ContestListTagItem:
       type: object
       required:
@@ -33519,6 +33673,54 @@ components:
         registered_count:
           type: integer
           format: int64
+        strict:
+          type: boolean
+          description: Participants stay inside the contest, because it is rated or in strict mode.
+        has_access_code:
+          type: boolean
+          description: Joining takes an access code.
+        is_private:
+          type: boolean
+          description: Only for certain people or organizations.
+        unlisted:
+          type: boolean
+          description: Left out of lists for whoever has not joined it.
+        delayed_results:
+          type: boolean
+          description: Results come out only when the contest, or the virtual run, is over.
+        strict_run:
+          type: boolean
+          description: The caller is in a strict participation now.
+        counted:
+          type: string
+          nullable: true
+          enum: [last, best]
+          description: Which submission of a problem counts; null without `delayed_results`.
+        results_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the results the caller waits for are due, while they are hidden.
+        left:
+          type: boolean
+          description: The caller left this strict contest and cannot come back before it ends.
+        time_up:
+          type: boolean
+          description: The caller's own time in it is over (a contest with a time limit) while the contest still runs.
+        use_clarifications:
+          type: boolean
+          description: Participants may ask the organizers while the contest runs (POST /api/contest/{key}/clarifications).
+        comments_locked:
+          type: boolean
+          description: The caller may not comment on the contest's page now, because the contest uses clarifications.
+        scoreboard_visibility:
+          type: string
+          enum: [V, C, P]
+          description: V visible, C hidden until the contest ends, P hidden until the end of one's own participation.
+        now:
+          type: string
+          format: date-time
+          description: The server's time, for countdowns on a device whose clock is wrong.
         is_in_contest:
           type: boolean
           description: 'True when `judge_profile.current_contest_id` points at this contest''s participation - v1''s "in contest"
@@ -33585,6 +33787,9 @@ components:
         is_solved:
           type: boolean
           description: True when the caller has an AC submission for this problem in this contest. False for anonymous callers.
+        label:
+          type: string
+          description: The problem's label on the scoreboard, a letter or a number by the contest's format.
     ContestAnnouncementPublicItem:
       type: object
       required:
@@ -33725,6 +33930,12 @@ components:
         scoreboard_hidden:
           type: boolean
           description: Present and true only when `scoreboard_visibility` withholds the standings from this viewer.
+        results_hidden:
+          type: boolean
+          description: Present and true until a contest with delayed results ends. Cells then only say that something was submitted.
+        results_pending:
+          type: boolean
+          description: Present and true after the end while some results are still being worked out.
     ContestRankingPdfHiddenResponse:
       type: object
       required:
@@ -34113,6 +34324,7 @@ components:
       - answer
       - create_time
       - is_answered
+      - is_public
       - author
       properties:
         id:
@@ -34129,6 +34341,9 @@ components:
           format: date-time
         is_answered:
           type: boolean
+        is_public:
+          type: boolean
+          description: Answered for everyone; false while unanswered or when only the asker and the staff see the answer.
         author:
           type: string
           description: Username of the asker, filled in only for contest staff and for the question's own author; "" for every
@@ -34263,7 +34478,12 @@ components:
       properties:
         held:
           type: boolean
-          description: The result is held back until a mock exam in exam mode ends; the status is `SB` once judging begins.
+          description: The result is held back until a mock exam in exam mode or a contest with delayed results ends; the status is `SB` once judging begins.
+        held_for:
+          type: string
+          nullable: true
+          enum: [exam, contest]
+          description: What the result waits for; null when it is not held back.
         id:
           type: integer
           format: uint
@@ -36335,7 +36555,8 @@ components:
       properties:
         question:
           type: string
-          description: The question text. No length limit is enforced by the handler.
+          description: The question as plain text; spaces around it are dropped.
+          maxLength: 2000
     ContestJoinRequest:
       type: object
       description: 'Body of api/v2/contest_join.go.ContestJoin. Optional: the handler ignores a binding failure, and "virtual"
@@ -36348,6 +36569,9 @@ components:
           type: string
           description: judge_contest.access_code, compared in constant time. Required for a new participation of a code-protected
             contest unless the caller can edit the contest.
+        strict:
+          type: boolean
+          description: Starts a virtual run of a rated or strict contest as a strict one. Ignored otherwise.
     ContestLeaveResponse:
       type: object
       description: Body of api/v2/contest_join.go.ContestLeave.
@@ -37139,7 +37363,12 @@ components:
       properties:
         held:
           type: boolean
-          description: The result is held back until a mock exam in exam mode ends; the status is `SB` once judging begins.
+          description: The result is held back until a mock exam in exam mode or a contest with delayed results ends; the status is `SB` once judging begins.
+        held_for:
+          type: string
+          nullable: true
+          enum: [exam, contest]
+          description: What the result waits for; null when it is not held back.
         message:
           type: string
           example: submitted successfully

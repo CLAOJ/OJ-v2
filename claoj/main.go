@@ -97,7 +97,7 @@ func main() {
 	go jobs.RunJudgeStatusLoop(context.Background(), 30*time.Second)
 	// Submissions whose judge task got lost (Redis down or restored) go back in the queue.
 	go jobs.RunLostSubmissionLoop(context.Background(), time.Minute)
-	// Results of mock exams in exam mode, held back until the attempt has ended.
+	// Results of mock exams in exam mode and of contests with delayed results, held back until the end.
 	go bridge.RunExamReleaseLoop(context.Background(), 5*time.Second)
 	// Daily streaks: hourly replay of the rows that can change without a solve,
 	// the first-run backfill, and the 20:00 local reminder.

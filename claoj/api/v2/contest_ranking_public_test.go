@@ -33,6 +33,7 @@ func setupRankingDB(t *testing.T) rankingFixture {
 	require.NoError(t, err)
 	sqlDB.SetMaxOpenConns(1)
 	require.NoError(t, database.AutoMigrate(
+		&models.ExamHeldSubmission{}, &models.ContestMode{}, &models.ContestParticipationState{},
 		&models.AuthUser{}, &models.AuthGroup{}, &models.DjangoContentType{},
 		&models.AuthPermission{}, &models.AuthUserGroup{}, &models.AuthGroupPermission{},
 		&models.AuthUserPermission{}, &models.Profile{}, &models.Organization{}, &models.Language{},

@@ -233,6 +233,21 @@ export interface Contest {
     /** Signed up for the start reminder (upcoming contests). */
     is_registered?: boolean;
     registered_count?: number;
+    /** Participants stay inside it, because it is rated or in strict mode. */
+    strict?: boolean;
+    has_access_code?: boolean;
+    /** Only for certain people or organizations. */
+    is_private?: boolean;
+    /** Not in lists for whoever has not joined it. */
+    unlisted?: boolean;
+    /** They left this strict contest and cannot come back before it ends. */
+    left?: boolean;
+    /** Their own time in it is over while it still runs. */
+    time_up?: boolean;
+    /** Results come out only at the end. */
+    delayed_results?: boolean;
+    /** Which submission counts; null without delayed results. */
+    counted?: 'last' | 'best' | null;
 }
 
 export interface ContestCalendarItem {
@@ -260,6 +275,16 @@ export interface ContestDetail extends Contest {
     is_joined: boolean;
     /** v1 profile.current_contest points at this contest (join/leave session). */
     is_in_contest?: boolean;
+    is_virtual?: boolean;
+    /** The viewer is in a strict participation now. */
+    strict_run?: boolean;
+    /** When the results the viewer waits for are due, while they are hidden. */
+    results_at?: string | null;
+    /** Participants may ask the organizers while it runs. */
+    use_clarifications?: boolean;
+    /** The viewer may not comment on its page now. */
+    comments_locked?: boolean;
+    scoreboard_visibility?: ScoreboardVisibility;
     /** The viewer's own window while in the contest (a virtual run starts at join). */
     participation_start?: string | null;
     participation_end?: string | null;
@@ -274,7 +299,12 @@ export interface ContestDetail extends Contest {
         order: number;
         ac_rate: number;
         is_solved: boolean;
+        /** As on the scoreboard: letters or numbers, by the format. */
+        label?: string;
     }[];
+    now?: string;
+    /** Added by fetchContest: how far the server's clock is ahead of this device's. */
+    clock?: number;
     announcements?: {
         id: number;
         title: string;
@@ -302,6 +332,8 @@ export interface RankingRow {
 export interface BreakdownItem {
     points: number;
     penalty?: number;
+    /** Points on top of `points` (ECOO). */
+    bonus?: number;
     solved?: boolean;
     label?: string;
     /** Seconds from the participation start (judge_contestparticipation.format_data). */
@@ -316,6 +348,9 @@ export interface RankingResponse {
     rankings: RankingRow[];
     /** Set when scoreboard_visibility hides the standings for now. */
     scoreboard_hidden?: boolean;
+    /** Delayed results: not out before the end, or some not yet after it. */
+    results_hidden?: boolean;
+    results_pending?: boolean;
 }
 
 /** One row of GET /contest/:key/rank/:problem (v1 ContestRankedSubmission). */
@@ -842,6 +877,10 @@ export interface AdminContestDetail {
     hide_problem_tags: boolean;
     hide_problem_authors: boolean;
     run_pretests_only: boolean;
+    strict: boolean;
+    unlisted: boolean;
+    delayed_results: boolean;
+    counted: 'last' | 'best';
     show_short_display: boolean;
     use_clarifications: boolean;
     push_announcements: boolean;
@@ -910,6 +949,10 @@ export interface AdminContestUpdateRequest {
     hide_problem_tags?: boolean;
     hide_problem_authors?: boolean;
     run_pretests_only?: boolean;
+    strict?: boolean;
+    unlisted?: boolean;
+    delayed_results?: boolean;
+    counted?: 'last' | 'best';
     show_short_display?: boolean;
     use_clarifications?: boolean;
     push_announcements?: boolean;
@@ -1222,6 +1265,10 @@ export interface AdminContestCreateRequest {
     hide_problem_tags?: boolean;
     hide_problem_authors?: boolean;
     run_pretests_only?: boolean;
+    strict?: boolean;
+    unlisted?: boolean;
+    delayed_results?: boolean;
+    counted?: 'last' | 'best';
     show_short_display?: boolean;
     use_clarifications?: boolean;
     push_announcements?: boolean;

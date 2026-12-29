@@ -29,12 +29,12 @@ type ContestCalendarItem struct {
 
 // ContestCalendarResponse contains calendar data for a specific month
 type ContestCalendarResponse struct {
-	Year      int                 `json:"year"`
-	Month     int                 `json:"month"`
-	MonthName string              `json:"month_name"`
-	DaysInMonth int               `json:"days_in_month"`
-	FirstDayOfWeek int            `json:"first_day_of_week"` // 0=Sunday, 1=Monday, etc.
-	Contests  []ContestCalendarItem `json:"contests"`
+	Year           int                   `json:"year"`
+	Month          int                   `json:"month"`
+	MonthName      string                `json:"month_name"`
+	DaysInMonth    int                   `json:"days_in_month"`
+	FirstDayOfWeek int                   `json:"first_day_of_week"` // 0=Sunday, 1=Monday, etc.
+	Contests       []ContestCalendarItem `json:"contests"`
 }
 
 // ContestCalendar – GET /api/v2/contests/calendar
@@ -65,7 +65,7 @@ func ContestCalendar(c *gin.Context) {
 	// Use raw SQL to handle reserved word 'key'. Restrict to contests the
 	// requesting user may see so organization-private contests do not appear on
 	// everyone's calendar.
-	visExpr, visArgs := auth.VisibleContestFilter(c)
+	visExpr, visArgs := auth.ListedContestFilterFor(c, "judge_contest")
 	sql := `SELECT * FROM judge_contest
 		WHERE ` + visExpr + `
 		AND (

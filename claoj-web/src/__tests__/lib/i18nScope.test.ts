@@ -35,7 +35,6 @@ const ALLOWED_OUTSIDE_SECTIONS: Record<string, string> = {
     'components/problems/SuggestProblemForm.tsx': 'problems/suggest/new/page.tsx',
     'components/admin/problem-form/BasicInfoSection.tsx': 'problems/suggest/new + organization/[id]/problem/new',
     'components/admin/ProblemForm.tsx': 'problems/suggest/new ships Admin.problemForm (its submit row lives here)',
-    'components/contests/ClarificationList.tsx': 'only imported by admin/contests/[key]/clarifications',
 };
 // Folders whose layout provides the full section namespaces.
 const SCOPED_DIRS = [

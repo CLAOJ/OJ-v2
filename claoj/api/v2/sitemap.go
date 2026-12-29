@@ -226,6 +226,7 @@ func SitemapContests(c *gin.Context) {
 	// Sitemaps are served to anonymous crawlers, so only include fully public
 	// contests (never organization-private or private ones).
 	if err := db.DB.Where("is_visible = ? AND is_organization_private = ? AND is_private = ?", true, false, false).
+		Where("NOT " + models.ContestUnlistedSQL("judge_contest")).
 		Select("`key`").
 		Find(&contests).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))

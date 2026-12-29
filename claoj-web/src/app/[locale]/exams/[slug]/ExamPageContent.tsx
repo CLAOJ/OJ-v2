@@ -13,7 +13,7 @@ import Markdown from '@/components/common/Markdown';
 import { Card } from '@/components/ui/Card';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { useRunningAttempt } from '@/lib/examAttempts';
-import { useExamLock } from '@/lib/examLock';
+import { useLock } from '@/lib/examLock';
 import { examApi, formatExamDate, groupByDay, lastExamList, type ExamDetail, type ExamProblem, type ExamTopics } from '@/lib/exams';
 import { usePersonalQuery } from '@/lib/personalQuery';
 import { useTopicName } from '@/lib/topicName';
@@ -41,7 +41,7 @@ export default function ExamPageContent({ slug, initial }: { slug: string; initi
     // The API gives no topics during a mock exam, so there is nothing to ask for.
     const attempt = useRunningAttempt();
     const sitting = attempt?.exam.slug === slug;
-    const lock = useExamLock();
+    const lock = useLock();
 
     const listHref = useSyncExternalStore(noSubscription, lastExamList, () => '/exams');
     // During an attempt the list leads straight back here.
@@ -134,7 +134,7 @@ export default function ExamPageContent({ slug, initial }: { slug: string; initi
                         {day > 0 && <h3 className="font-semibold">{t('day', { day })}</h3>}
                         <ol className="divide-y rounded-md border bg-card">
                             {problems.map(p => (
-                                <ProblemRow key={p.code} problem={p} personal={personal} sitting={sitting} closed={!!lock && !lock.problems.some(x => x.code === p.code)}
+                                <ProblemRow key={p.code} problem={p} personal={personal} sitting={sitting} closed={!!lock && !lock.problems.includes(p.code)}
                                     showAcRate={showAcRate} showPoints={showPoints}
                                     showEditorial={showEditorials && !lock}
                                     topics={showTopics ? topics.data : undefined} />

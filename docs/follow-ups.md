@@ -157,3 +157,13 @@ Not done:
   submission, like ordinary grading. 1,600 submissions of 200 attempts took 17 seconds with about
   850 submissions per problem; when problems reach some 50,000, do both once per round instead
   (two achievement rules read `ac_rate` and `user_count`, and would then see older values).
+
+## Contests
+
+- `ioi`, `ioi16` and `ecoo` used to differ from v1. Decided: ended contests are not recomputed. Their
+  stored scores stay as they are, so avoid rejudging or rescoring single submissions in them; that
+  would score those participants by the corrected rules and leave the others.
+- A new announcement or answer reaches a contestant on another page only as a number on the bell, up to 30
+  seconds later.
+- A contest page that is open while an organizer moves the end keeps the old time until it is
+  focused or loaded again; the bar above problems follows within a minute.

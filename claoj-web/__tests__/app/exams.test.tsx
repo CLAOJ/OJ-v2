@@ -58,7 +58,7 @@ const list = (signed_in: boolean, data = [item]): ExamList => ({
 const problem = { day: 0, points: 7, max_score: null, ac_rate: 50, user_count: 4, has_editorial: false, is_solved: false, is_attempted: false };
 const detail = (signed_in: boolean): ExamDetail => ({
     ...item, signed_in, duration: null, source: '', note: '', cutoffs: [{ name: 'Gold', score: 180 }],
-    problems: [{ ...problem, code: 'a', name: 'A', is_solved: true, has_editorial: true }, { ...problem, code: 'b', name: 'B', is_attempted: true }],
+    problems: [{ ...problem, id: 1, code: 'a', name: 'A', is_solved: true, has_editorial: true }, { ...problem, id: 2, code: 'b', name: 'B', is_attempted: true }],
 });
 const show = (page: React.ReactElement) => render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{page}</QueryClientProvider>,

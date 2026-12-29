@@ -29,8 +29,8 @@ export default function AdminContestClarificationsPage() {
             <div className="bg-card border rounded-xl p-6">
                 <ContestClarificationList
                     contestKey={contestKey}
-                    canCreate={false}
-                    isAdmin={true}
+                    isAdmin
+                    live
                 />
             </div>
         </div>

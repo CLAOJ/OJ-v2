@@ -93,7 +93,7 @@ func buildRanking(ct models.Contest, q *gorm.DB, hidden, showCodes bool) ([]byte
 	// rather than dropping them.
 	var participations []models.ContestParticipation
 	if err := q.
-		Order("is_disqualified ASC, score DESC, cumtime ASC, tiebreaker DESC").
+		Order("is_disqualified ASC, score DESC, cumtime ASC, tiebreaker ASC, id ASC").
 		Find(&participations).Error; err != nil {
 		return nil, err
 	}
@@ -102,10 +102,16 @@ func buildRanking(ct models.Contest, q *gorm.DB, hidden, showCodes bool) ([]byte
 	var contestProblems []models.ContestProblem
 	db.DB.Preload("Problem").Where("contest_id = ?", ct.ID).Order("`order` ASC").Find(&contestProblems)
 
-	// Submissions of a pretest-only problem without pretests are never graded, so
-	// they have no format_data; the cell only says that something was submitted.
+	mode, err := models.ContestModeOf(db.DB, ct.ID)
+	if err != nil {
+		return nil, err
+	}
+
+	// Submissions of a pretest-only problem without pretests are never graded,
+	// and those of a contest with delayed results have no result yet, so they have
+	// no format_data; the cell only says that something was submitted.
 	var waiting []struct{ ParticipationID, ProblemID uint }
-	if ct.RunPretestsOnly {
+	if ct.RunPretestsOnly || mode.DelayedResults {
 		if err := db.DB.Table("judge_contestsubmission cs").
 			Distinct("cs.participation_id, cs.problem_id").
 			Joins("JOIN judge_submission s ON s.id = cs.submission_id").
@@ -168,8 +174,8 @@ func buildRanking(ct models.Contest, q *gorm.DB, hidden, showCodes bool) ([]byte
 	}
 
 	// Fetch ratings for all participants
-	ratingsMap := make(map[uint]int)    // user_id -> current rating
-	ratingChangeMap := make(map[uint]int) // user_id -> rating change in this contest
+	ratingsMap := make(map[uint]int)         // user_id -> current rating
+	ratingChangeMap := make(map[uint]int)    // user_id -> rating change in this contest
 	performanceMap := make(map[uint]float64) // user_id -> performance in this contest
 
 	// Current ratings first. userIDs holds judge_profile ids (participation.user_id
@@ -304,10 +310,10 @@ func buildRanking(ct models.Contest, q *gorm.DB, hidden, showCodes bool) ([]byte
 			code = contestProblems[i].Problem.Code
 		}
 		headers[i] = ProblemHeader{
-			Code:   code,
-			Label:  cf.GetLabelForProblem(i),
-			Points: contestProblems[i].Points,
-			IsPretested: ct.RunPretestsOnly && contestProblems[i].IsPretested,
+			Code:        code,
+			Label:       cf.GetLabelForProblem(i),
+			Points:      contestProblems[i].Points,
+			IsPretested: ct.RunPretestsOnly && !mode.DelayedResults && contestProblems[i].IsPretested,
 		}
 	}
 
@@ -321,6 +327,15 @@ func buildRanking(ct models.Contest, q *gorm.DB, hidden, showCodes bool) ([]byte
 	}
 	if hidden {
 		resp["scoreboard_hidden"] = true
+	}
+	if mode.DelayedResults {
+		if time.Now().Before(ct.EndTime) {
+			resp["results_hidden"] = true
+		} else if held, err := models.HeldLiveResults(db.DB, ct.ID); err != nil {
+			return nil, err
+		} else if held > 0 {
+			resp["results_pending"] = true
+		}
 	}
 	return json.Marshal(resp)
 }
@@ -580,7 +595,7 @@ func ContestRankingPDF(c *gin.Context) {
 	var participations []models.ContestParticipation
 	if err := db.DB.
 		Where("contest_id = ? AND virtual = 0 AND is_disqualified = 0", ct.ID).
-		Order("score DESC, cumtime ASC, tiebreaker DESC").
+		Order("score DESC, cumtime ASC, tiebreaker ASC").
 		Find(&participations).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to load rankings"})
 		return

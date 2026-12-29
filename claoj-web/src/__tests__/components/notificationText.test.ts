@@ -39,7 +39,9 @@ describe('notificationText', () => {
         expect(keys(en)).toEqual([
             'achievementUnlocked',
             'contestAnnouncement',
+            'contestAnswer',
             'contestJoined',
+            'contestQuestion',
             'contestStarted',
             'restrictionEnded',
             'restrictionIssued',

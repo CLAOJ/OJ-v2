@@ -17,14 +17,14 @@ import (
 
 // CommentRevision mirrors judge_commentrevision for tracking edits
 type CommentRevision struct {
-	ID        uint      `gorm:"primaryKey;column:id"`
-	CommentID uint      `gorm:"column:comment_id;not null;index"`
-	EditorID  uint      `gorm:"column:editor_id;not null;index"`
-	Time      time.Time `gorm:"column:time;not null"`
-	Body      string    `gorm:"column:body;type:longtext;not null"`
-	Reason    string    `gorm:"column:reason;size:200"`
-	Comment   models.Comment   `gorm:"foreignKey:CommentID"`
-	Editor    models.Profile   `gorm:"foreignKey:EditorID"`
+	ID        uint           `gorm:"primaryKey;column:id"`
+	CommentID uint           `gorm:"column:comment_id;not null;index"`
+	EditorID  uint           `gorm:"column:editor_id;not null;index"`
+	Time      time.Time      `gorm:"column:time;not null"`
+	Body      string         `gorm:"column:body;type:longtext;not null"`
+	Reason    string         `gorm:"column:reason;size:200"`
+	Comment   models.Comment `gorm:"foreignKey:CommentID"`
+	Editor    models.Profile `gorm:"foreignKey:EditorID"`
 }
 
 func (CommentRevision) TableName() string { return "judge_commentrevision" }
@@ -58,9 +58,13 @@ func commentPageLink(page string) (link, title string) {
 // the page endpoints: the problem visibility filter, a published editorial
 // (or judge.see_private_solution), the contest visibility filter, a visible,
 // already published blog post, and a public lesson. Unknown page kinds are dropped.
-func commentPageVisible(c *gin.Context) (string, []any) {
+// With listed, contests that a list may not show are left out too.
+func commentPageVisible(c *gin.Context, listed bool) (string, []any) {
 	probSQL, probArgs := auth.VisibleProblemFilterFor(c, "vp")
 	contSQL, contArgs := auth.VisibleContestFilterFor(c, "vc")
+	if listed {
+		contSQL, contArgs = auth.ListedContestFilterFor(c, "vc")
+	}
 	now := time.Now()
 	key := "SUBSTR(judge_comment.page, 3)"
 	solution := "vs.is_public = ? AND vs.publish_on <= ?"
@@ -74,7 +78,7 @@ func commentPageVisible(c *gin.Context) (string, []any) {
 		solution, solArgs = "1 = 0", nil
 	}
 	// So are the comments on the problems of the running mock exam.
-	if ids := auth.AttemptProblemIDs(c); len(ids) > 0 {
+	if ids := auth.ClosedProblemIDs(c); len(ids) > 0 {
 		probSQL = "(" + probSQL + " AND vp.id NOT IN ?)"
 		probArgs = append(append([]any{}, probArgs...), ids)
 	}
@@ -91,7 +95,7 @@ func commentPageVisible(c *gin.Context) (string, []any) {
 // key (p:/s:/c:/b:/l:), using commentPageVisible over a one-row derived table so
 // posting follows exactly the rule the comment list reads with.
 func commentPageAccessible(c *gin.Context, page string) bool {
-	visSQL, visArgs := commentPageVisible(c)
+	visSQL, visArgs := commentPageVisible(c, false)
 	var n int64
 	db.DB.Raw("SELECT COUNT(*) FROM (SELECT ? AS page) judge_comment WHERE "+visSQL,
 		append([]any{page}, visArgs...)...).Scan(&n)
@@ -181,7 +185,7 @@ func CommentList(c *gin.Context) {
 	}
 
 	// Filter out hidden comments and comments on pages the caller can't view.
-	visSQL, visArgs := commentPageVisible(c)
+	visSQL, visArgs := commentPageVisible(c, pageFilter == "")
 	query = query.Where("hidden = ?", false).Where(visSQL, visArgs...)
 
 	if err := query.
@@ -194,16 +198,16 @@ func CommentList(c *gin.Context) {
 	}
 
 	type Item struct {
-		ID          uint      `json:"id"`
-		Body        string    `json:"body"`
-		Score       int       `json:"score"`
-		Time        time.Time `json:"time"`
-		ParentID    *uint     `json:"parent_id,omitempty"`
-		Author      string    `json:"author"`
-		AuthorName  string    `json:"author_name"`
-		Page        string    `json:"page"`
-		PageTitle   string    `json:"page_title"`
-		Link        string    `json:"link"`
+		ID         uint      `json:"id"`
+		Body       string    `json:"body"`
+		Score      int       `json:"score"`
+		Time       time.Time `json:"time"`
+		ParentID   *uint     `json:"parent_id,omitempty"`
+		Author     string    `json:"author"`
+		AuthorName string    `json:"author_name"`
+		Page       string    `json:"page"`
+		PageTitle  string    `json:"page_title"`
+		Link       string    `json:"link"`
 	}
 
 	items := make([]Item, len(comments))
@@ -446,7 +450,6 @@ type CommentUpdateRequest struct {
 	Reason string `json:"reason"` // Optional edit reason
 }
 
-
 // CommentUpdateRequest - PATCH /api/v2/comment/:id
 
 // CommentUpdate - PATCH /api/v2/comment/:id
@@ -477,6 +480,11 @@ func CommentUpdate(c *gin.Context) {
 
 	if !isAuthor && !isAdmin {
 		c.JSON(http.StatusForbidden, gin.H{"error": "permission denied"})
+		return
+	}
+	// Else an old comment could carry a message during the contest.
+	if !auth.HasPerm(c, "judge.override_comment_lock") && contestCommentsLocked(c, comment.Page) {
+		c.JSON(http.StatusForbidden, gin.H{"error": "comments are locked on this page"})
 		return
 	}
 

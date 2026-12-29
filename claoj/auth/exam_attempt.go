@@ -44,7 +44,20 @@ func AttemptProblemIDs(c *gin.Context) []uint {
 	return ids
 }
 
-// InAttempt reports whether the problem is in the viewer's running mock exam.
-func InAttempt(c *gin.Context, problemID uint) bool {
-	return slices.Contains(AttemptProblemIDs(c), problemID)
+// ClosedProblemIDs are the problems of the viewer's running mock exam or strict
+// contest: the same is closed to them, except that lists of submissions in a
+// contest follow its scoreboard setting.
+func ClosedProblemIDs(c *gin.Context) []uint {
+	if ids := AttemptProblemIDs(c); ids != nil {
+		return ids
+	}
+	if contest := CurrentContest(c); contest != nil && contest.Strict {
+		return contest.ProblemIDs
+	}
+	return nil
+}
+
+// ProblemClosed reports whether the problem is one of ClosedProblemIDs.
+func ProblemClosed(c *gin.Context, problemID uint) bool {
+	return slices.Contains(ClosedProblemIDs(c), problemID)
 }

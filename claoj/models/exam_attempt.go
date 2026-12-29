@@ -39,12 +39,18 @@ type ExamAttemptProblem struct {
 
 func (ExamAttemptProblem) TableName() string { return "exam_attempt_problem" }
 
-// ExamHeldSubmission marks a submission of an attempt in exam mode. While the
-// row exists the bridge writes no result to judge_submission, so none can leak.
+// ExamHeldSubmission marks a submission whose result waits: for the end of an
+// attempt in exam mode, or of a contest that shows results only at the end.
+// While the row exists the bridge writes no result to judge_submission, so none
+// can leak. A row with both ids waits for both.
 type ExamHeldSubmission struct {
-	SubmissionID uint `gorm:"primaryKey;autoIncrement:false;column:submission_id"`
-	AttemptID    uint `gorm:"column:attempt_id;not null;index"`
-	Judged       bool `gorm:"column:judged;not null;default:0"` // the result waits for the end
+	SubmissionID    uint `gorm:"primaryKey;autoIncrement:false;column:submission_id"`
+	AttemptID       uint `gorm:"column:attempt_id;not null;index"`                 // 0 when only a contest holds it
+	ParticipationID uint `gorm:"column:participation_id;not null;default:0;index"` // judge_contestparticipation.id; 0 for exams
+	Judged          bool `gorm:"column:judged;not null;default:0"`                 // the result waits for the end
+	// ReleasingAt is when an API replica began to release it; only used for
+	// contests, an attempt has its own.
+	ReleasingAt *time.Time `gorm:"column:releasing_at;precision:6"`
 }
 
 // NotHeldSQL picks the test cases that may be shown.

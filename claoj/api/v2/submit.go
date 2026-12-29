@@ -217,6 +217,12 @@ func Submit(c *gin.Context) {
 		}
 	}
 
+	holdFor, err := contestHold(c, problem.ID, time.Now())
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "database error"})
+		return
+	}
+
 	// 3. Validate the source for the language's submission mode
 	sourceValue := req.Source
 	storedPath := ""
@@ -273,8 +279,8 @@ func Submit(c *gin.Context) {
 	// can reject the submit runs before the insert: a rolled-back insert still
 	// burns an auto-increment id, leaving gaps that look like deleted rows.
 	var sub models.Submission
-	held := false
-	err := db.DB.Transaction(func(tx *gorm.DB) error {
+	var held models.ExamHeldSubmission
+	err = db.DB.Transaction(func(tx *gorm.DB) error {
 		now := time.Now()
 		statusStr := "QU"
 		zeroFloat := 0.0
@@ -345,10 +351,13 @@ func Submit(c *gin.Context) {
 		if err != nil {
 			return err
 		}
-		held = attempt != nil && attempt.Mode == models.ExamModeExam &&
-			slices.ContainsFunc(attempt.Problems, func(p models.ExamAttemptProblem) bool { return p.ProblemID == problem.ID })
-		if held {
-			if err := tx.Create(&models.ExamHeldSubmission{SubmissionID: sub.ID, AttemptID: attempt.ID}).Error; err != nil {
+		held = models.ExamHeldSubmission{SubmissionID: sub.ID, ParticipationID: holdFor}
+		if attempt != nil && attempt.Mode == models.ExamModeExam &&
+			slices.ContainsFunc(attempt.Problems, func(p models.ExamAttemptProblem) bool { return p.ProblemID == problem.ID }) {
+			held.AttemptID = attempt.ID
+		}
+		if held.AttemptID != 0 || held.ParticipationID != 0 {
+			if err := tx.Create(&held).Error; err != nil {
 				return err
 			}
 		}
@@ -390,8 +399,48 @@ func Submit(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{
 		"message":       "submitted successfully",
 		"submission_id": sub.ID,
-		"held":          held,
+		"held":          held.AttemptID != 0 || held.ParticipationID != 0,
+		"held_for":      heldFor(held),
 	})
+}
+
+// contestHold is the participation whose end a new submission's result waits
+// for, 0 for none: the active one in a contest with delayed results, or the
+// user's live entry in such a contest that still runs. The second covers those
+// who left or only spectate after their own time: their results would tell what
+// their earlier submissions got. Editors and testers have no live entry.
+func contestHold(c *gin.Context, problemID uint, now time.Time) (uint, error) {
+	profileID, ok := auth.CurrentProfileID(c)
+	if !ok {
+		return 0, nil
+	}
+	if a := auth.CurrentContest(c); a != nil && a.Participation.Virtual >= 0 && slices.Contains(a.ProblemIDs, problemID) && a.Mode.DelayedResults {
+		return a.Participation.ID, nil
+	}
+	var ids []uint
+	err := db.DB.Table("judge_contestparticipation cp").
+		Joins("JOIN contest_mode m ON m.contest_id = cp.contest_id AND m.delayed_results = ?", true).
+		Joins("JOIN judge_contest ct ON ct.id = cp.contest_id").
+		Joins("JOIN judge_contestproblem q ON q.contest_id = cp.contest_id").
+		Where("cp.user_id = ? AND cp.virtual = ? AND q.problem_id = ? AND ct.end_time > ?", profileID, models.ParticipationLive, problemID, now).
+		Order("ct.end_time DESC").Limit(1).Pluck("cp.id", &ids).Error
+	if err != nil || len(ids) == 0 {
+		return 0, err
+	}
+	return ids[0], nil
+}
+
+// heldFor names what the result waits for: exam, contest, or nil.
+func heldFor(held models.ExamHeldSubmission) *string {
+	what := "exam"
+	switch {
+	case held.AttemptID != 0:
+	case held.ParticipationID != 0:
+		what = "contest"
+	default:
+		return nil
+	}
+	return &what
 }
 
 // firstFormValue reads the first value of a multipart form field.

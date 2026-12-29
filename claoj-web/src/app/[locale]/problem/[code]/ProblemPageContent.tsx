@@ -16,8 +16,9 @@ import { ProblemExams } from '@/components/problems/ProblemExams';
 import { Badge } from '@/components/ui/Badge';
 import { AttemptBar } from '@/components/exams/AttemptBar';
 import { ProblemTimeLeft } from '@/components/exams/TimeLeft';
+import { useActiveContest } from '@/lib/activeContest';
 import { useRunningAttempt } from '@/lib/examAttempts';
-import { useExamLock } from '@/lib/examLock';
+import { useLock } from '@/lib/examLock';
 import { ContestBar } from '@/components/contests/ContestBar';
 import { useTopicName } from '@/lib/topicName';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -139,10 +140,16 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
     const tAuth = useTranslations('Auth');
     const tAttempts = useTranslations('ExamAttempts');
     const running = useRunningAttempt();
-    const attemptId = running && (running.problems.some(p => p.code === code) ? running.id : null);
+    const contest = useActiveContest();
+    const tContest = useTranslations('Contest');
+    const inStrict = !!contest?.strict && contest.problems.includes(code);
+    // Names the attempt or the strict contest that starts with an empty editor.
+    const attemptId = running === undefined || contest === undefined ? undefined
+        : running?.problems.some(p => p.code === code) ? running.id
+            : inStrict ? `contest:${contest.key}:${contest.started_at}` : null;
     const commentsClosed = !!attemptId;
-    // Exam mode closes every page these would lead to.
-    const lock = useExamLock();
+    // Exam mode and strict contests close every page these would lead to.
+    const lock = useLock();
     const { requireAuth } = useRequireAuth();
     const { value: codeValue, revision, replace: replaceCode, onChange: editCode } = useCodeDraft();
     // Types hint at the solution, so they stay folded until asked for, on
@@ -504,7 +511,7 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
 
     const links = {
         all: `/submissions?problem=${problem.code}`,
-        mine: lock ? `/exam-attempts/${lock.id}` : user ? `/submissions?problem=${problem.code}&user=${encodeURIComponent(user.username)}` : '',
+        mine: lock ? lock.mine : user ? `/submissions?problem=${problem.code}&user=${encodeURIComponent(user.username)}` : '',
         best: `/submissions?problem=${problem.code}&best=1`,
     };
 
@@ -522,7 +529,7 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
     return (
         <>
         {/* Phones: the workspace has no top padding of its own. */}
-        <div className="max-lg:pt-4 empty:hidden">{contestKey && <ContestBar contestKey={contestKey} />}<AttemptBar current={problem.code} className="mb-4" /></div>
+        <div className="max-lg:pt-4 empty:hidden"><ContestBar contestKey={contestKey} problem={problem.code} /><AttemptBar current={problem.code} className="mb-4" /></div>
         <div
             ref={gridRef}
             data-problem-workspace
@@ -892,8 +899,9 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
 
                     <div id="panel-comments" role="tabpanel" aria-labelledby={isWide === false ? 'm-tab-comments' : 'tab-comments'} hidden={tab !== 'comments'} className="max-lg:pt-3">
                         {commentsClosed
-                                ? <p className="py-6 text-sm text-muted-foreground">{tAttempts('commentsClosed')}</p>
-                                : <Comments page={`p:${problem.code}`} problemName={problem.name} contextType="problem" />}
+                                ? <p className="py-6 text-sm text-muted-foreground">{tAttempts(inStrict ? 'commentsClosedContest' : 'commentsClosed')}</p>
+                                : <Comments page={`p:${problem.code}`} problemName={problem.name} contextType="problem"
+                                    closed={contest?.use_clarifications && contest.problems.includes(code) ? tContest('commentsClosed') : undefined} />}
                     </div>
                 </div>
             </section>

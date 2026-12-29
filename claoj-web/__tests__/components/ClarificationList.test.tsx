@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ContestClarificationList } from '@/components/contests/ClarificationList';
 import api from '@/lib/api';
 
+jest.mock('sonner', () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
 jest.mock('@/lib/api', () => ({
     __esModule: true,
     default: { get: jest.fn(), post: jest.fn() },
@@ -97,5 +98,37 @@ describe('contest clarification answer drafts', () => {
             answer: 'First answer',
             is_public: false,
         });
+    });
+});
+
+describe('for contestants', () => {
+    const show = (canCreate: boolean) => render(
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+            <ContestClarificationList contestKey="c1" canCreate={canCreate} />
+        </QueryClientProvider>,
+    );
+
+    it('shows questions and answers without opening them, and who alone sees one', async () => {
+        apiGet.mockResolvedValue({ data: { results: [
+            { ...clarifications[0], is_answered: true, answer: 'Yes', is_public: false, author: 'me' },
+            { ...clarifications[1], is_answered: true, answer: 'No', is_public: true, author: '' },
+        ] } });
+        show(false);
+        expect(await screen.findByText('First question?')).toBeInTheDocument();
+        expect(screen.getByText('No')).toBeInTheDocument();
+        expect(screen.getAllByText('privateAnswer')).toHaveLength(1);
+        expect(screen.getAllByText('authored_by')).toHaveLength(1);
+        expect(screen.queryByText('answer_clarification')).toBeNull();
+        expect(screen.queryByRole('button', { name: 'ask_clarification' })).toBeNull();
+        expect(screen.getByText('askWhen')).toBeInTheDocument();
+    });
+
+    it('sends a question', async () => {
+        show(true);
+        fireEvent.click(await screen.findByRole('button', { name: 'ask_clarification' }));
+        fireEvent.change(screen.getByLabelText('new_clarification_question'), { target: { value: ' Is n > 0? ' } });
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'submit_question' })); });
+        expect(apiPost).toHaveBeenCalledWith('/contest/c1/clarifications', { question: 'Is n > 0?' });
+        expect(screen.queryByLabelText('new_clarification_question')).toBeNull();
     });
 });

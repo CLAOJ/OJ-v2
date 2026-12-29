@@ -78,6 +78,7 @@ func OverallStats(c *gin.Context) {
 		db.DB.Model(&models.Submission{}).Where("user_id NOT IN (?)", unlistedProfiles()).Count(&stats.TotalSubmissions).Error,
 		db.DB.Model(&models.Contest{}).
 			Where("is_visible = ? AND is_organization_private = ? AND is_private = ?", true, false, false).
+			Where("NOT " + models.ContestUnlistedSQL("judge_contest")).
 			Count(&stats.TotalContests).Error,
 		db.DB.Model(&models.Organization{}).Where("is_unlisted = ?", false).Count(&stats.TotalOrganizations).Error,
 		db.DB.Model(&models.Judge{}).Where("online = ?", true).Count(&stats.ActiveJudges).Error,
@@ -204,6 +205,7 @@ func ContestStatsList(c *gin.Context) {
 		LEFT JOIN judge_contestparticipation cp ON c.id = cp.contest_id
 		LEFT JOIN judge_contestsubmission cs ON cs.participation_id = cp.id
 		WHERE c.is_visible = true AND c.is_organization_private = false AND c.is_private = false
+		  AND NOT `+models.ContestUnlistedSQL("c")+`
 		GROUP BY c.id, c.key, c.name, c.start_time, c.end_time
 		ORDER BY c.start_time DESC
 		LIMIT 50

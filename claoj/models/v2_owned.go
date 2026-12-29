@@ -17,6 +17,7 @@ var V2OwnedModels = []any{
 	&UserImage{}, &UserPreference{},
 	&ExamCategory{}, &Exam{}, &ExamProblem{}, &ExamSlug{}, &ExamSuggestionDismissal{},
 	&ExamAttempt{}, &ExamAttemptProblem{}, &ExamHeldSubmission{},
+	&ContestMode{}, &ContestParticipationState{},
 }
 
 // MigrateV2Owned creates or updates the v2-owned tables.

@@ -914,7 +914,7 @@ func OrganizationContestList(c *gin.Context) {
 	}
 	page, pageSize := parsePagination(c)
 
-	visExpr, visArgs := auth.VisibleContestFilter(c)
+	visExpr, visArgs := auth.ListedContestFilterFor(c, "judge_contest")
 	q := db.DB.Model(&models.Contest{}).
 		Where(visExpr, visArgs...).
 		Where("id IN (SELECT contest_id FROM judge_contest_organizations WHERE organization_id = ?)", org.ID).

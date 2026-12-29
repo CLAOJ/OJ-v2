@@ -35,7 +35,8 @@ Two ownership classes, and the difference matters:
    `lesson_problem`, `lesson_enrollment`, `lesson_requirement`, `lesson_track`,
    `lesson_track_item`, `lesson_rating`, `user_image`, `user_preference`,
    `exam_category`, `exam`, `exam_problem`, `exam_slug`, `exam_suggestion_dismissal`,
-   `exam_attempt`, `exam_attempt_problem`, `exam_held_submission`.
+   `exam_attempt`, `exam_attempt_problem`, `exam_held_submission`,
+   `contest_mode`, `contest_participation_state`.
 
    A few other v2-only tables are **not** in that list and are provisioned only
    by `scripts/v2_runtime_tables.sql`: `notification`, `totp_device`,
@@ -1522,16 +1523,42 @@ The problems and maximum scores an attempt began with. AutoMigrated.
 
 #### `exam_held_submission` — `models.ExamHeldSubmission` · `claoj/models/exam_attempt.go`
 
-Submissions whose result nobody may see until an exam mode attempt ends. Their
-status is `SB` with no result; `claoj/bridge/exam_release.go` finishes them and
-removes the row. While there is one, the test cases are shown to nobody, whatever
+Submissions whose result nobody may see until an exam mode attempt, or a contest
+with delayed results, ends. Their status is `SB` with no result;
+`claoj/bridge/exam_release.go` and `contest_release.go` finish them and remove the
+row. While there is one, the test cases are shown to nobody, whatever
 the status. AutoMigrated.
 
 | Column | Type | Null | Key/FK -> target | Notes |
 |---|---|---|---|---|
 | submission_id | BIGINT UNSIGNED | N | PK, → `judge_submission.id` | |
-| attempt_id | BIGINT UNSIGNED | N | IDX, → `exam_attempt.id` | |
+| attempt_id | BIGINT UNSIGNED | N | IDX, → `exam_attempt.id` | 0 when only a contest holds it |
+| participation_id | BIGINT UNSIGNED | N | IDX, → `judge_contestparticipation.id` | 0 when only an exam holds it |
 | judged | TINYINT(1) | N | | the judge has finished |
+| releasing_at | DATETIME(6) | Y | | an API replica is releasing it (contests only) |
+
+#### `contest_mode` — `models.ContestMode` · `claoj/models/contest_mode.go`
+
+Settings that `judge_contest` does not have. No row means none of them.
+AutoMigrated.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| contest_id | BIGINT UNSIGNED | N | PK, → `judge_contest.id` | |
+| strict | TINYINT(1) | N | | rated contests are strict without it |
+| delayed_results | TINYINT(1) | N | | |
+| counted | VARCHAR(4) | N | | `last` or `best`; `best` without delayed_results |
+| unlisted | TINYINT(1) | N | | left out of lists for whoever has not joined |
+
+#### `contest_participation_state` — `models.ContestParticipationState` · `claoj/models/contest_mode.go`
+
+What `judge_contestparticipation` does not have. AutoMigrated.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| participation_id | BIGINT UNSIGNED | N | PK, → `judge_contestparticipation.id` | |
+| strict | TINYINT(1) | N | | of a virtual run, fixed at its start |
+| left_at | DATETIME(6) | Y | | left a strict contest for good, or ended a virtual run |
 
 #### `exam_slug` — `models.ExamSlug` · `claoj/models/exam.go`
 

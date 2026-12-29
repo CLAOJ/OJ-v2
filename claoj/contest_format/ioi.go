@@ -13,6 +13,11 @@ type IOI16ContestFormat struct {
 }
 
 func (f *IOI16ContestFormat) UpdateParticipation(p *models.ContestParticipation) error {
+	counted, err := onlyCounted(p.ContestID, p.ID)
+	if err != nil {
+		return err
+	}
+
 	var results []struct {
 		ProblemID uint
 		Batch     int
@@ -21,27 +26,30 @@ func (f *IOI16ContestFormat) UpdateParticipation(p *models.ContestParticipation)
 	}
 
 	// This query replicates the complex IOI subtask scoring logic:
-	// For each problem and batch, find the max points attained across all submissions.
+	// A submission has the lowest points of a batch's cases for that batch; for each
+	// problem and batch, find the most of that across all submissions.
 	// We also need the date of the FIRST submission that achieved that max points for the batch.
 
 	// First, find the max points for each (problem, batch)
-	err := db.DB.Raw(`
+	err = db.DB.Raw(`
 		SELECT q.prob as problem_id, q.batch, q.batch_points as max_points, MIN(q.date_unix) as min_date
 		FROM (
-			SELECT cp.id as prob, tc.batch, tc.points as batch_points, CEILING(UNIX_TIMESTAMP(sub.date)) as date_unix
+			SELECT cp.id as prob, tc.batch, MIN(tc.points) as batch_points, CEILING(UNIX_TIMESTAMP(sub.date)) as date_unix
 			FROM judge_contestproblem cp
-			INNER JOIN judge_contestsubmission cs ON cs.problem_id = cp.id AND cs.participation_id = ?
+			INNER JOIN judge_contestsubmission cs ON cs.problem_id = cp.id AND cs.participation_id = ?`+counted("cs")+`
 			INNER JOIN judge_submission sub ON sub.id = cs.submission_id AND sub.status = 'D'
 			INNER JOIN judge_submissiontestcase tc ON sub.id = tc.submission_id
+			GROUP BY cp.id, tc.batch, sub.id, sub.date
 		) q
 		INNER JOIN (
 			SELECT q2.prob, q2.batch, MAX(q2.batch_points) as max_batch_points
 			FROM (
-				SELECT cp.id as prob, tc.batch, tc.points as batch_points
+				SELECT cp.id as prob, tc.batch, MIN(tc.points) as batch_points
 				FROM judge_contestproblem cp
-				INNER JOIN judge_contestsubmission cs ON cs.problem_id = cp.id AND cs.participation_id = ?
+				INNER JOIN judge_contestsubmission cs ON cs.problem_id = cp.id AND cs.participation_id = ?`+counted("cs")+`
 				INNER JOIN judge_submission sub ON sub.id = cs.submission_id AND sub.status = 'D'
 				INNER JOIN judge_submissiontestcase tc ON sub.id = tc.submission_id
+				GROUP BY cp.id, tc.batch, sub.id
 			) q2
 			GROUP BY q2.prob, q2.batch
 		) p ON p.prob = q.prob AND (p.batch = q.batch OR (p.batch IS NULL AND q.batch IS NULL))

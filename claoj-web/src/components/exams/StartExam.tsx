@@ -12,8 +12,10 @@ import { Select } from '@/components/ui/Select';
 import { useRequireAuth } from '@/hooks/useRequireAuth';
 import { apiErrorMessage } from '@/lib/apiError';
 import { examAttemptApi, useRunningAttempt, type ExamMode } from '@/lib/examAttempts';
+import { joinConflict } from '@/lib/contestJoin';
 import { groupByDay, type ExamDetail } from '@/lib/exams';
 import { formatPts } from '@/lib/utils';
+import { Link } from '@/navigation';
 
 /** The button, and the rules to read before the clock starts. Hidden during an attempt. */
 export function StartExam({ exam }: { exam: ExamDetail }) {
@@ -28,7 +30,7 @@ export function StartExam({ exam }: { exam: ExamDetail }) {
     const [day, setDay] = useState(days[0]?.day ?? 0);
     const [minutes, setMinutes] = useState('150');
     const [starting, setStarting] = useState(false);
-    const [error, setError] = useState('');
+    const [error, setError] = useState<React.ReactNode>('');
 
     if (running) return null;
 
@@ -50,7 +52,10 @@ export function StartExam({ exam }: { exam: ExamDetail }) {
         } catch (err) {
             const code = (err as { response?: { data?: { code?: string } } }).response?.data?.code;
             if (code === 'attempt_running') await queryClient.invalidateQueries();
-            setError(code === 'in_contest' ? t('inContest') : code === 'attempt_running' ? t('alreadyRunning')
+            const contest = joinConflict(err);
+            setError(code === 'in_contest' ? (contest?.name
+                ? t.rich('inContestNamed', { name: contest.name, link: text => <Link href={contest.href} className="font-medium underline">{text}</Link> })
+                : t('inContest')) : code === 'attempt_running' ? t('alreadyRunning')
                 : apiErrorMessage(err, t('startError')));
         }
         setStarting(false);

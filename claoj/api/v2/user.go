@@ -321,7 +321,7 @@ func UserRatingHistory(c *gin.Context) {
 	// Scope both kinds to contests the viewer may see, so an
 	// organization-private contest's name is not revealed on a participant's
 	// public profile.
-	visExpr, visArgs := auth.VisibleContestFilterFor(c, "jc")
+	visExpr, visArgs := auth.ListedContestFilterFor(c, "jc")
 
 	var entries []historyEntry
 	db.DB.Table("judge_rating").
@@ -510,7 +510,7 @@ func UserAnalytics(c *gin.Context) {
 	var contestHistory []ContestHistory
 	// Scope the contest history to contests the viewer may see (organization-
 	// private contests must not surface on a participant's public profile).
-	histVisExpr, histVisArgs := auth.VisibleContestFilterFor(c, "jc")
+	histVisExpr, histVisArgs := auth.ListedContestFilterFor(c, "jc")
 	db.DB.Table("judge_contestparticipation").
 		Select("jc.key as contest_key, jc.name as contest_name, judge_contestparticipation.score, judge_contestparticipation.cumtime, jc.start_time as date").
 		Joins("JOIN judge_contest jc ON jc.id = judge_contestparticipation.contest_id").

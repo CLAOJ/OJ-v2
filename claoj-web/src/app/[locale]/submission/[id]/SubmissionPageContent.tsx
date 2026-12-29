@@ -18,7 +18,6 @@ import {
     ChevronRight,
     Clock,
     HardDrive,
-    Hash,
     User,
     Calendar,
     Cpu,
@@ -32,12 +31,11 @@ import {
     RefreshCw,
     Loader2,
     ArrowLeft,
-    ExternalLink,
     GitCompare,
     Server
 } from 'lucide-react';
 import { cn, getStatusColor, getStatusVariant } from '@/lib/utils';
-import { attemptHome, useExamLock, useLeaveFor } from '@/lib/examLock';
+import { useLeaveFor, useLock } from '@/lib/examLock';
 import { statusKey } from '@/lib/submissionStatus';
 import { formatMemoryMb, summarizeTestScore } from '@/lib/submissionDetail';
 import { problemResubmitPath } from '@/lib/submissionFile';
@@ -82,8 +80,9 @@ export interface SubmissionDetail {
     case_total: number;
     test_cases: TestCase[];
     error?: string;
-    /** The result waits for the end of a mock exam. */
+    /** The result waits for the end of a mock exam or a contest. */
     held?: boolean;
+    held_for?: 'exam' | 'contest' | null;
     /** Contest it was made in; null outside one or when the viewer may not open it. */
     contest_key?: string | null;
 }
@@ -182,11 +181,11 @@ export default function SubmissionPageContent({ params, initial }: { params: Pro
         }
     });
 
-    // Exam mode keeps only what the student submitted in it open.
-    const lock = useExamLock();
-    const closed = !!lock && !!sub && !(sub.user === user?.username && lock.problems.some(p => p.code === sub.problem)
-        && Date.parse(sub.date) >= Date.parse(lock.started_at));
-    useLeaveFor(closed ? attemptHome(lock) : null, closed);
+    // Exam mode and strict contests keep only what the student submitted in them open.
+    const lock = useLock();
+    const closed = !!lock && !!sub && !(sub.user === user?.username && lock.problems.includes(sub.problem)
+        && Date.parse(sub.date) >= Date.parse(lock.startedAt));
+    useLeaveFor(closed ? lock.home : null, closed ? lock.kind : null);
 
     // Live grading progress (bridge publishes to the submission's secret channel).
     useEventChannel(sub?.event_channel, () => {
@@ -267,7 +266,7 @@ export default function SubmissionPageContent({ params, initial }: { params: Pro
                 <h2 className="text-2xl font-semibold">{t(forbidden ? 'noPermission' : 'notFound')}</h2>
                 <p className="text-muted-foreground">{t(forbidden ? 'noPermissionDesc' : 'notFoundDesc')}</p>
                 <Link
-                    href={lock ? `/exam-attempts/${lock.id}` : '/submissions'}
+                    href={lock ? lock.mine : '/submissions'}
                     className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-primary text-primary-foreground font-medium hover:opacity-90 transition-opacity"
                 >
                     <ArrowLeft size={18} />
@@ -279,11 +278,11 @@ export default function SubmissionPageContent({ params, initial }: { params: Pro
 
     return (
         <div className="max-w-7xl mx-auto space-y-4 pb-20 lg:p-4">
-            {sub.contest_key && <ContestBar contestKey={sub.contest_key} />}
-            <AttemptBar current={sub.problem} />
+            <ContestBar contestKey={sub.contest_key} problem={sub.problem} />
+            <AttemptBar current={sub.problem} onlyIfPart />
             {/* Breadcrumb */}
             <nav className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Link href={lock ? `/exam-attempts/${lock.id}` : '/submissions'} className="hover:text-foreground transition-colors">
+                <Link href={lock ? lock.mine : '/submissions'} className="hover:text-foreground transition-colors">
                     {t('title')}
                 </Link>
                 <ChevronRight size={14} />
@@ -299,10 +298,19 @@ export default function SubmissionPageContent({ params, initial }: { params: Pro
                 <div className="flex flex-col lg:flex-row justify-between gap-4 lg:gap-6">
                     {/* Left: Title & Info */}
                     <div className="space-y-3 lg:space-y-4 min-w-0">
+                        <h1 className="text-xl sm:text-3xl font-semibold tracking-tight [overflow-wrap:anywhere]">
+                            <Link
+                                href={`/problem/${sub.problem}${sub.contest_key ? `?contest=${sub.contest_key}` : ''}`}
+                                className="underline-offset-4 hover:text-primary hover:underline transition-colors"
+                            >
+                                {sub.problem_name || sub.problem}
+                            </Link>
+                            {sub.problem_name && (
+                                <span className="ml-2 font-mono text-sm sm:text-base font-normal tracking-normal text-muted-foreground">{sub.problem}</span>
+                            )}
+                        </h1>
                         <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
-                            <h1 className="text-xl sm:text-3xl md:text-4xl font-semibold tracking-tight">
-                                {t('submissionNumber')}{id}
-                            </h1>
+                            <span className="font-medium text-muted-foreground">{t('submissionNumber')}{id}</span>
                             {sub.result && (
                                 <Badge
                                     variant={getStatusVariant(sub.result)}
@@ -334,14 +342,6 @@ export default function SubmissionPageContent({ params, initial }: { params: Pro
                                 <User size={16} />
                                 <span data-name className="font-medium">@{sub.user}</span>
                             </Link>
-                            <Link
-                                href={`/problem/${sub.problem}${sub.contest_key ? `?contest=${sub.contest_key}` : ''}`}
-                                className="flex items-center gap-1.5 text-muted-foreground hover:text-primary transition-colors"
-                            >
-                                <Hash size={16} />
-                                <span className="font-medium">{sub.problem}</span>
-                                <ExternalLink size={12} />
-                            </Link>
                             <span className="flex items-center gap-1.5 text-muted-foreground">
                                 <Calendar size={16} />
                                 {dayjs(sub.date).format('ll HH:mm:ss')}
@@ -359,7 +359,7 @@ export default function SubmissionPageContent({ params, initial }: { params: Pro
                         </div>
 
                         {(sub.status === 'SB' || (sub.is_pretested && sub.status === 'D')) && (
-                            <p className="text-sm text-muted-foreground">{t(sub.held ? 'heldNote' : sub.status === 'SB' ? 'submittedNote' : 'pretestNote')}</p>
+                            <p className="text-sm text-muted-foreground">{t(sub.held ? (sub.held_for === 'contest' ? 'heldNoteContest' : 'heldNote') : sub.status === 'SB' ? 'submittedNote' : 'pretestNote')}</p>
                         )}
 
                         {rejudgeError && (

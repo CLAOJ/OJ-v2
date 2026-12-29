@@ -2,6 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { Timer } from 'lucide-react';
+import { useActiveContest } from '@/lib/activeContest';
 import { formatCountdown } from '@/lib/countdown';
 import { timeMark, useRunningAttempt, useTimeLeft } from '@/lib/examAttempts';
 import { cn } from '@/lib/utils';
@@ -23,9 +24,10 @@ export function TimeLeft({ end, announce = false }: { end: number; announce?: bo
     );
 }
 
-/** The clock beside the submit button; nothing without an attempt that has this problem. */
+/** The clock beside the submit button; nothing without an attempt or contest that has this problem. */
 export function ProblemTimeLeft({ code }: { code: string }) {
     const attempt = useRunningAttempt();
-    if (!attempt?.problems.some(p => p.code === code)) return null;
-    return <TimeLeft end={attempt.localEnd} />;
+    const contest = useActiveContest();
+    const running = attempt?.problems.some(p => p.code === code) ? attempt : contest?.problems.includes(code) ? contest : null;
+    return running && <TimeLeft end={running.localEnd} />;
 }

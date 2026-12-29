@@ -21,7 +21,7 @@ func CanSeeSubmissionDetail(c *gin.Context, sub *models.Submission) bool {
 		return false
 	}
 	p := &sub.Problem
-	if sub.UserID != profileID && InAttempt(c, sub.ProblemID) {
+	if sub.UserID != profileID && ProblemClosed(c, sub.ProblemID) {
 		return false
 	}
 	if CanEditProblem(c, p) || HasPerm(c, "judge.view_all_submission") {

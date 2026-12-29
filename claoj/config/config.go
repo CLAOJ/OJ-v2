@@ -38,6 +38,7 @@ type Config struct {
 // NotifyConfig: outbound notifications. Empty webhook = feature off.
 type NotifyConfig struct {
 	DiscordTicketWebhook string `mapstructure:"discord_ticket_webhook"`
+	ContestQuestionEmail string `mapstructure:"contest_question_email"` // gets every question of a contestant; "off" for none
 }
 
 // R2Config: Cloudflare R2 (S3 API). Empty = uploads stay on local disk.
@@ -233,6 +234,7 @@ func Load() {
 
 	// Notify defaults
 	v.SetDefault("notify.discord_ticket_webhook", "")
+	v.SetDefault("notify.contest_question_email", "claoj.edu.vn@gmail.com")
 
 	// bind environment variables - support both plain names and CLAOJ_* prefix
 	v.SetEnvPrefix("CLAOJ")
@@ -286,6 +288,7 @@ func Load() {
 
 	// Notify
 	v.BindEnv("notify.discord_ticket_webhook", "DISCORD_TICKET_WEBHOOK_URL", "CLAOJ_DISCORD_TICKET_WEBHOOK_URL")
+	v.BindEnv("notify.contest_question_email", "CONTEST_QUESTION_EMAIL", "CLAOJ_CONTEST_QUESTION_EMAIL")
 
 	// Secret file paths (for Docker secrets)
 	v.BindEnv("app.secret_key_file", "SECRET_KEY_FILE", "CLAOJ_SECRET_KEY_FILE")

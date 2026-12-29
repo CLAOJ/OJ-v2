@@ -56,7 +56,10 @@ func ParticipationList(c *gin.Context) {
 
 	// Only expose participations of contests the requesting user may see, so
 	// organization-private contests do not leak via their participant lists.
-	visExpr, visArgs := auth.VisibleContestFilter(c)
+	visExpr, visArgs := auth.ListedContestFilterFor(c, "judge_contest")
+	if contestKey != "" { // asked for by its address
+		visExpr, visArgs = auth.VisibleContestFilter(c)
+	}
 	virtualCond := "judge_contestparticipation.virtual = 0"
 	if includeVirtual {
 		// virtual >= 0: live participants plus virtual ones; spectate (-1) stays
@@ -88,9 +91,9 @@ func ParticipationList(c *gin.Context) {
 
 	var rows []struct {
 		models.ContestParticipation
-		ContestKey   string
-		Username     string
-		DisplayName  string
+		ContestKey  string
+		Username    string
+		DisplayName string
 	}
 	if err := base.Session(&gorm.Session{}).
 		Select("judge_contestparticipation.*, judge_contest.`key` as contest_key, " +

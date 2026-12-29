@@ -35,7 +35,7 @@ func setupSitemapDB(t *testing.T) {
 	require.NoError(t, database.AutoMigrate(
 		&models.AuthUser{}, &models.Profile{}, &models.Organization{}, &models.Language{},
 		&models.ProblemGroup{}, &models.ProblemType{}, &models.Problem{}, &models.Contest{}, &models.JudgeRole{}, &models.ContestJudge{},
-		&models.BlogPost{}, &models.Solution{}, &models.Lesson{},
+		&models.BlogPost{}, &models.Solution{}, &models.Lesson{}, &models.ContestMode{},
 	))
 	db.DB = database
 }

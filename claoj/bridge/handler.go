@@ -237,7 +237,7 @@ func onGradingEnd(subID uint) error {
 		return err
 	}
 	if held {
-		// ReleaseHeldResults finishes it once the attempt has ended.
+		// ReleaseHeldResults finishes it once the attempt or contest has ended.
 		return db.DB.Model(&models.ExamHeldSubmission{}).Where("submission_id = ?", subID).Update("judged", true).Error
 	}
 	return finishGrading(subID, false)

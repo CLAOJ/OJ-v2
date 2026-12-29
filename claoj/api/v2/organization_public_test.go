@@ -38,6 +38,7 @@ func setupOrgTabsDB(t *testing.T) orgTabsFixture {
 	t.Helper()
 	setupAdminUserCreateDB(t)
 	require.NoError(t, db.DB.AutoMigrate(
+		&models.ContestRegistration{}, &models.ExamHeldSubmission{}, &models.ContestMode{}, &models.ContestParticipationState{},
 		&models.ProblemGroup{}, &models.Problem{}, &models.Contest{}, &models.JudgeRole{}, &models.ContestJudge{}, &models.ContestTag{},
 		&models.Submission{}, &models.ContestParticipation{},
 	))

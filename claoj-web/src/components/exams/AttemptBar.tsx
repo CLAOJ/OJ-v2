@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { useConfirm } from '@/components/providers/ConfirmProvider';
 import { Button } from '@/components/ui/Button';
+import { useAskAtEnd } from '@/lib/activeContest';
 import { apiErrorMessage } from '@/lib/apiError';
 import { CURRENT_ATTEMPT, examAttemptApi, MIN_COUNTED_MINUTES, minutesSpent, useRunningAttempt } from '@/lib/examAttempts';
 import { cn } from '@/lib/utils';
@@ -17,12 +18,19 @@ import { TimeLeft } from './TimeLeft';
  * The running mock exam: time left, its problems, and the way to finish. Says so
  * when it ends while the page is open; nothing for everyone else.
  */
-export function AttemptBar({ current, className }: { /** Code of the problem on the page. */ current?: string; className?: string }) {
+export function AttemptBar({ current, onlyIfPart = false, className }: {
+    /** Code of the problem on the page. */
+    current?: string;
+    /** Nothing on a page about a problem that the exam does not have. */
+    onlyIfPart?: boolean;
+    className?: string;
+}) {
     const t = useTranslations('ExamAttempts');
     const confirm = useConfirm();
     const router = useRouter();
     const queryClient = useQueryClient();
-    const attempt = useRunningAttempt();
+    const running = useRunningAttempt();
+    const attempt = running && onlyIfPart && !running.problems.some(p => p.code === current) ? null : running;
     const { user } = useAuth();
     const [finishing, setFinishing] = useState(false);
     const [endedId, setEndedId] = useState<number | null>(null);
@@ -46,13 +54,7 @@ export function AttemptBar({ current, className }: { /** Code of the problem on 
         // eslint-disable-next-line react-hooks/exhaustive-deps -- only when another attempt, or none, is running
     }, [id, attempt === undefined]);
 
-    // Ask the server when the time is up; it decides.
-    useEffect(() => {
-        if (localEnd === undefined) return;
-        const ask = () => queryClient.invalidateQueries({ queryKey: CURRENT_ATTEMPT });
-        const timer = setTimeout(ask, Math.max(1000, localEnd - Date.now() + 500));
-        return () => clearTimeout(timer);
-    }, [localEnd, queryClient]);
+    useAskAtEnd(localEnd, CURRENT_ATTEMPT);
 
     const box = cn('flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md border bg-card px-4 py-2 text-sm shadow-sm', className);
     const link = 'inline-flex min-h-10 items-center font-medium text-primary underline-offset-4 hover:underline sm:min-h-8';

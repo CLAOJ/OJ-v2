@@ -154,7 +154,7 @@ func NewRouter() *gin.Engine {
 			editor.DELETE("/admin/problem/:code/pdf", auth.RequireProblemEdit(), adminHandlers.AdminProblemPdfDelete)
 			editor.PATCH("/admin/problem/:code/data/reorder", auth.RequireProblemEdit(), adminHandlers.AdminProblemDataReorder)
 			editor.GET("/admin/problem/:code/data/download", auth.RequireProblemEdit(), adminHandlers.AdminProblemDataDownload)
-			editor.GET("/admin/problem/:code/data/files",auth.RequireProblemEdit(), adminHandlers.AdminProblemDataFiles)
+			editor.GET("/admin/problem/:code/data/files", auth.RequireProblemEdit(), adminHandlers.AdminProblemDataFiles)
 			editor.GET("/admin/problem/:code/data/file/*path", auth.RequireProblemEdit(), adminHandlers.AdminProblemDataFileContent)
 			editor.DELETE("/admin/problem/:code/data/file/*path", auth.RequireProblemEdit(), adminHandlers.AdminProblemDataFileDelete)
 			editor.GET("/admin/problem/:code/data/testcase/:id/content", auth.RequireProblemEdit(), adminHandlers.AdminProblemDataTestCaseContent)
@@ -760,6 +760,7 @@ func NewRouter() *gin.Engine {
 			// Join or leave the learning path.
 			// Mock exams.
 			protected.POST("/exam/:slug/attempts", v2.ExamAttemptStart)
+			protected.GET("/me/contest", v2.MyContest)
 			protected.GET("/me/exam-attempt", v2.MyExamAttempt)
 			protected.POST("/me/exam-attempt/:id/finish", v2.ExamAttemptFinish)
 			protected.GET("/me/exam-attempts", v2.MyExamAttempts)

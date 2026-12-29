@@ -119,6 +119,8 @@ SITE_URL=https://beta.claoj.edu.vn
 
 # Email (optional; set EMAIL_NO_REPLY=false and SMTP_* to actually send)
 EMAIL_NO_REPLY=true
+# Mailbox that gets every question asked in a contest ("off" for none)
+# CONTEST_QUESTION_EMAIL=claoj.edu.vn@gmail.com
 
 # OAuth (optional)
 # OAUTH_GOOGLE_CLIENT_ID / _SECRET / _REDIRECT_URL / _ENABLED

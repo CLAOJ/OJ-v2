@@ -6,6 +6,7 @@ import { useAuth } from '@/components/providers/AuthProvider';
 import { canEditExams, canWriteLessons } from '@/lib/permissions';
 import { useNewAchievements } from '@/hooks/useNewAchievements';
 import { User, LogOut, ChevronDown, Crown, Settings, Award, Timer } from 'lucide-react';
+import type { RunningKind } from '@/lib/navbar';
 import { cn } from '@/lib/utils';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useRef, useEffect, useState } from 'react';
@@ -18,8 +19,8 @@ interface UserMenuProps {
     isStaff: boolean;
     /** v1 /problems/create needs only judge.add_problem, not is_staff. */
     canAddProblem?: boolean;
-    /** In an exam mode attempt: only the settings, and no logging out. */
-    locked?: boolean;
+    /** Only the settings, and no logging out during an exam mode attempt. */
+    locked?: RunningKind;
     isOpen: boolean;
     onToggle: () => void;
     onClose: () => void;
@@ -32,7 +33,7 @@ export default function UserMenu({
     avatarUrl,
     isStaff,
     canAddProblem,
-    locked = false,
+    locked,
     isOpen,
     onToggle,
     onClose,
@@ -213,15 +214,15 @@ export default function UserMenu({
                         <hr className="my-1 border-border" />
                         <button
                             onClick={handleLogout}
-                            disabled={locked}
-                            aria-describedby={locked ? 'logout-locked' : undefined}
+                            disabled={locked === 'exam'}
+                            aria-describedby={locked === 'exam' ? 'logout-locked' : undefined}
                             className="w-full flex items-center gap-2 px-4 py-2 text-sm text-red-400 hover:bg-red-500/10 transition-colors disabled:pointer-events-none disabled:opacity-50"
                             role="menuitem"
                         >
                             <LogOut size={16} />
                             <span>{t('logout')}</span>
                         </button>
-                        {locked && <p id="logout-locked" className="px-4 pb-2 text-xs text-muted-foreground">{t('logoutLocked')}</p>}
+                        {locked === 'exam' && <p id="logout-locked" className="px-4 pb-2 text-xs text-muted-foreground">{t('logoutLocked')}</p>}
                     </motion.div>
                 )}
             </AnimatePresence>

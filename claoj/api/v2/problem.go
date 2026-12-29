@@ -97,7 +97,7 @@ func ProblemList(c *gin.Context) {
 		} else {
 			q = q.Where("judge_problem.id IN (SELECT problem_id FROM judge_problem_types WHERE problemtype_id IN ?)", typeIDs)
 			// Matching would tell the topic of a problem of the running mock exam.
-			if ids := auth.AttemptProblemIDs(c); len(ids) > 0 {
+			if ids := auth.ClosedProblemIDs(c); len(ids) > 0 {
 				q = q.Where("judge_problem.id NOT IN ?", ids)
 			}
 		}
@@ -220,7 +220,7 @@ func problemListItems(c *gin.Context, problems []models.Problem, profileID uint)
 	items := make([]problemListItem, len(problems))
 	for i, p := range problems {
 		types := typesByProblem[p.ID]
-		if types == nil || auth.InAttempt(c, p.ID) {
+		if types == nil || auth.ProblemClosed(c, p.ID) {
 			types = []problemTypeItem{}
 		}
 		orgs := orgsByProblem[p.ID]
@@ -516,7 +516,7 @@ func ProblemDetail(c *gin.Context) {
 	for i, t := range p.Types {
 		types[i] = problemTypeItem{Slug: t.Name, Name: t.FullName}
 	}
-	if auth.InAttempt(c, p.ID) {
+	if auth.ProblemClosed(c, p.ID) {
 		types = []problemTypeItem{}
 	}
 

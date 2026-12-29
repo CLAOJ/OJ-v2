@@ -19,9 +19,11 @@ interface CommentsProps {
     page: string;
     problemName?: string;
     contextType?: 'problem' | 'editorial';
+    /** Why nobody may write here now; the comments stay readable. */
+    closed?: string;
 }
 
-export default function Comments({ page, problemName, contextType }: CommentsProps) {
+export default function Comments({ page, problemName, contextType, closed }: CommentsProps) {
     const t = useTranslations('Comments');
     const { user } = useAuth();
     const isAdmin = user?.is_admin || false;
@@ -36,7 +38,7 @@ export default function Comments({ page, problemName, contextType }: CommentsPro
         // Page keys use v1's format (the comment table is shared): p:, s:, c:, b:; lessons are l:.
         if (page.startsWith('s:')) return 'editorial';
         if (page.startsWith('p:')) return 'problem';
-        if (page.startsWith('b:') || page.startsWith('l:')) return 'blog';
+        if (page.startsWith('b:') || page.startsWith('l:') || page.startsWith('c:')) return 'blog';
         return 'problem';
     };
 
@@ -125,7 +127,7 @@ export default function Comments({ page, problemName, contextType }: CommentsPro
                     </h3>
                     {/* Empty thread: say so up top, next to the composer, rather
                         than as faint text below it that nobody scrolls to. */}
-                    {tree.length === 0 && (
+                    {tree.length === 0 && !closed && (
                         <p className="text-sm text-muted-foreground">{contextTranslations('noComments')}</p>
                     )}
                 </div>
@@ -136,7 +138,9 @@ export default function Comments({ page, problemName, contextType }: CommentsPro
                 )}
             </div>
 
-            {user ? (
+            {closed ? (
+                <p className="rounded-md border border-dashed bg-muted/30 p-6 text-sm text-muted-foreground">{closed}</p>
+            ) : user ? (
                 <div className="space-y-4">
                     {renderContextHeader()}
                     <div className="p-8 rounded-md bg-card border border-dashed hover:border-primary/50 transition-colors space-y-4">
@@ -173,6 +177,7 @@ export default function Comments({ page, problemName, contextType }: CommentsPro
                             user={user}
                             isAdmin={isAdmin}
                             t={t}
+                            closed={!!closed}
                             onReply={setReplyTo}
                             replyTo={replyTo}
                             onPost={handlePost}

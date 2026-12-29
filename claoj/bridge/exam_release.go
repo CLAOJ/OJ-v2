@@ -25,7 +25,8 @@ import (
 // stored as usual, and finishGrading makes the result from them; whoever shows
 // test cases leaves out those of a submission with such a row (NotHeldSQL).
 // The row stays until the attempt has ended whatever happens, so a rejudge
-// after an internal error is hidden as well.
+// after an internal error is hidden as well. Contests with delayed results use
+// the same rows (contest_release.go).
 // ============================================================
 
 const (
@@ -51,7 +52,7 @@ func dropSettledHolds(now time.Time) error {
 	if err := db.DB.Table("exam_held_submission h").
 		Joins("LEFT JOIN exam_attempt a ON a.id = h.attempt_id").
 		Joins("LEFT JOIN judge_submission s ON s.id = h.submission_id").
-		Where("s.id IS NULL OR (s.status IN ? AND (a.id IS NULL OR a.ends_at <= ?))", []string{"CE", "IE", "AB", "D"}, now).
+		Where("s.id IS NULL OR (h.participation_id = 0 AND s.status IN ? AND (a.id IS NULL OR a.ends_at <= ?))", settledStatuses, now).
 		Limit(1000).Pluck("h.submission_id", &ids).Error; err != nil || len(ids) == 0 {
 		return err
 	}
@@ -64,10 +65,11 @@ func releaseReady(now time.Time) *gorm.DB {
 	return db.DB.Table("exam_held_submission h").
 		Joins("JOIN exam_attempt a ON a.id = h.attempt_id").
 		Joins("JOIN judge_submission s ON s.id = h.submission_id").
-		Where("h.judged = ? AND a.ends_at <= ? AND s.status = ?", true, now, models.StatusSubmitted)
+		Where("h.participation_id = 0 AND h.judged = ? AND a.ends_at <= ? AND s.status = ?", true, now, models.StatusSubmitted)
 }
 
-// ReleaseHeldResults finishes the held submissions of every ended attempt.
+// ReleaseHeldResults finishes the held submissions of every ended attempt and of
+// every contest participation whose results are due.
 // Any number of replicas may run it at the same time.
 func ReleaseHeldResults(now time.Time) error {
 	if err := dropSettledHolds(now); err != nil {
@@ -75,22 +77,41 @@ func ReleaseHeldResults(now time.Time) error {
 	}
 	var attempts []uint
 	if err := releaseReady(now).Where("a.releasing_at IS NULL OR a.releasing_at < ?", now.Add(-releaseTimeout)).
-		Distinct().Order("a.id").Pluck("a.id", &attempts).Error; err != nil || len(attempts) == 0 {
+		Distinct().Order("a.id").Pluck("a.id", &attempts).Error; err != nil {
 		return err
 	}
-	work := make(chan uint)
+	participations, err := dueParticipations(now)
+	if err != nil {
+		return err
+	}
+	type group struct {
+		name    string
+		id      uint
+		release func(id uint, now time.Time) ([]releasedSubmission, error)
+	}
+	var groups []group
+	for _, id := range attempts {
+		groups = append(groups, group{"attempt", id, releaseAttempt})
+	}
+	for _, id := range participations {
+		groups = append(groups, group{"participation", id, releaseParticipation})
+	}
+	if len(groups) == 0 {
+		return nil
+	}
+	work := make(chan group)
 	var wg sync.WaitGroup
 	var mu sync.Mutex
 	users, problems := map[uint]bool{}, map[uint]bool{}
-	for range min(releaseWorkers, len(attempts)) {
+	for range min(releaseWorkers, len(groups)) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			for id := range work {
-				jobs.Safely("bridge: release attempt", func() {
-					released, err := releaseAttempt(id, now)
+			for g := range work {
+				jobs.Safely("bridge: release "+g.name, func() {
+					released, err := g.release(g.id, now)
 					if err != nil {
-						log.Printf("bridge: release attempt %d: %v", id, err)
+						log.Printf("bridge: release %s %d: %v", g.name, g.id, err)
 					}
 					mu.Lock()
 					defer mu.Unlock()
@@ -101,8 +122,8 @@ func ReleaseHeldResults(now time.Time) error {
 			}
 		}()
 	}
-	for _, id := range attempts {
-		work <- id
+	for _, g := range groups {
+		work <- g
 	}
 	close(work)
 	wg.Wait()
@@ -141,17 +162,7 @@ func releaseAttempt(id uint, now time.Time) (done []releasedSubmission, err erro
 	if err := releaseReady(now).Where("a.id = ?", id).Select("s.id, s.user_id, s.problem_id").Order("s.id").Scan(&subs).Error; err != nil {
 		return nil, err
 	}
-	for _, s := range subs {
-		one := finishGrading(s.ID, true)
-		if one == nil {
-			one = dropHold(s.ID)
-		}
-		if one != nil { // stays held for the next round; the others go on
-			err = errors.Join(err, one)
-			continue
-		}
-		done = append(done, s)
-	}
+	done, err = finishHeld(subs)
 	if len(done) > 0 {
 		who := done[0].UserID
 		if err := achievement.Check(db.DB, who, achievement.EventExam{ProfileID: who}, true); err != nil {
