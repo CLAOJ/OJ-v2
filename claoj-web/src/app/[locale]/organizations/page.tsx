@@ -175,7 +175,8 @@ export default function OrganizationsListPage() {
                                     )}
                                     {org.about && (
                                         <p className="text-sm text-muted-foreground line-clamp-2">
-                                            {plainText(org.about)}
+                                            {/* Two lines show; the text itself has no limit. */}
+                                            {plainText(org.about.slice(0, 1000))}
                                         </p>
                                     )}
                                 </div>

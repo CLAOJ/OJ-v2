@@ -39,6 +39,7 @@ import {
     Server
 } from 'lucide-react';
 import { cn, getStatusColor, getStatusVariant } from '@/lib/utils';
+import { useRunningAttempt } from '@/lib/examAttempts';
 import { useLeaveFor, useLock } from '@/lib/examLock';
 import { statusKey } from '@/lib/submissionStatus';
 import { formatMemoryMb, summarizeTestScore } from '@/lib/submissionDetail';
@@ -233,7 +234,9 @@ export default function SubmissionPageContent({ params, initial }: { params: Pro
     const canResubmit = !!sub && (isOwner || !!user?.permissions?.includes('judge.resubmit_other'));
 
     // The way on after the reader's own solution; not where a contest or an exam leads.
-    const solved = isOwner && !lock && !sub?.contest_key && !sub?.held && sub?.result === 'AC';
+    // A mock exam that locks nothing counts too, and so does not knowing yet.
+    const attempt = useRunningAttempt();
+    const solved = isOwner && !lock && attempt === null && !sub?.contest_key && !sub?.held && sub?.result === 'AC';
     const failed = isOwner && !!sub?.result && sub.result !== 'AC' && sub.status !== 'IE';
     const trail = useSyncExternalStore(noSubscription, readTrail, () => null);
     const after = solved ? afterSolving(trail, sub.problem) : null;

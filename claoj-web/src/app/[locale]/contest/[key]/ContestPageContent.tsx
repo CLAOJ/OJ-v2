@@ -262,7 +262,7 @@ export default function ContestPageContent({ params, initial }: { params: Promis
     return (
         <div className="max-w-7xl mx-auto space-y-4 pb-20 mt-4">
             {dialog}
-            {contest.can_edit && contest.is_visible === false && <HiddenNotice kind="contest" editHref={`/admin/contests/${key}/edit`} />}
+            <HiddenNotice kind="contest" canEdit={contest.can_edit} visible={contest.is_visible} editHref={`/admin/contests/${key}/edit`} />
             {/* Contest Header */}
             <div className="relative overflow-hidden rounded-md border bg-card">
                 <div className="absolute top-0 right-0 p-16 opacity-5 pointer-events-none rotate-12">

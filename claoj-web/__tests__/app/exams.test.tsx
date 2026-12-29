@@ -173,6 +173,23 @@ describe('an exam page', () => {
         for (const name of ['Show points', 'Show editorials', 'Show topics']) expect(screen.queryByRole('checkbox', { name })).toBeNull();
     });
 
+    it('shows what was sent in the running attempt, not what was solved before', async () => {
+        mockUser = { username: 'student' };
+        const end = new Date(Date.now() + 3_600_000).toISOString();
+        get.mockImplementation(async (url: string) => ({
+            data: url === '/me/exam-attempt' ? {
+                now: new Date().toISOString(),
+                attempt: { id: 1, exam: { slug: 'ts10', name: 'TS10 2025' }, day: 0, mode: 'practice', started_at: end, ends_at: end,
+                    problems: [{ code: 'a', name: 'A', submissions: 0 }, { code: 'b', name: 'B', submissions: 2 }] },
+            } : url.startsWith('/me/') ? { data: [], total: 0, comparison: null, best: [] } : detail(true),
+        }));
+        show(<ExamPageContent slug="ts10" initial={detail(true)} />);
+        const row = (name: string) => screen.getAllByRole('link', { name }).map(a => a.closest('li')).find(li => li?.textContent?.includes('in the exam'));
+        await waitFor(() => expect(row('A')).toHaveTextContent(/nothing/i));
+        expect(row('B')).toHaveTextContent(/2 submissions/);
+        expect(screen.queryByRole('img', { name: 'Solved' })).toBeNull();
+    });
+
     it('marks solved and tried problems for the reader, never for a guest', async () => {
         const guest = show(<ExamPageContent slug="ts10" initial={detail(false)} />);
         expect(screen.queryByRole('img', { name: 'Solved' })).toBeNull();

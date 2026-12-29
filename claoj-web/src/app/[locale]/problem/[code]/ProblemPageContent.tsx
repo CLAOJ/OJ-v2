@@ -801,8 +801,8 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                     </div>
 
                     <div id="panel-problem" role="tabpanel" aria-labelledby={isWide === false ? 'm-tab-problem' : 'tab-problem'} hidden={tab === 'comments'} className="space-y-4">
-                        {!lock && problem.can_edit && problem.is_public === false && (
-                            <HiddenNotice kind="problem" editHref={`/admin/problems/${problem.code}/edit`} />
+                        {!lock && (
+                            <HiddenNotice kind="problem" canEdit={problem.can_edit} visible={problem.is_public} editHref={`/admin/problems/${problem.code}/edit`} />
                         )}
                         <header className="space-y-2 max-lg:pt-3">
                             <h1 className="text-2xl sm:text-3xl lg:text-4xl font-semibold tracking-tight leading-tight text-balance">

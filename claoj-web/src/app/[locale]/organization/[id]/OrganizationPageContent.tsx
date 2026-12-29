@@ -308,6 +308,8 @@ export default function OrganizationPageContent({
     const isMember = org?.viewer_is_member ?? false;
     const isOrgAdmin = org?.viewer_is_admin ?? false;
     const requestPending = org?.viewer_request?.state === 'P';
+    // For its administrator, managing comes first.
+    const joinStyle = isOrgAdmin ? 'border hover:bg-muted' : 'bg-primary text-primary-foreground hover:bg-primary/90';
 
     // Mirrors the API gate: create permission + org-admin membership (or the
     // edit-all bypass).
@@ -480,11 +482,11 @@ export default function OrganizationPageContent({
                                     {t('newBlogPost')}
                                 </Link>
                             )}
-                            {isAuthenticated && !isMember && !isOrgAdmin && org.is_open && (
+                            {isAuthenticated && !isMember && org.is_open && (
                                 <button
                                     onClick={handleJoin}
                                     disabled={joinMutation.isPending}
-                                    className="px-6 py-3 rounded-xl bg-primary text-primary-foreground font-medium hover:bg-primary/90 transition-colors flex items-center gap-2 disabled:opacity-50"
+                                    className={cn('px-6 py-3 rounded-xl font-medium transition-colors flex items-center gap-2 disabled:opacity-50', joinStyle)}
                                 >
                                     <UserPlus size={18} />
                                     {t('joinOrganization')}
@@ -506,10 +508,10 @@ export default function OrganizationPageContent({
                                     {t('requestPending')}
                                 </Badge>
                             )}
-                            {!org.is_open && !isMember && !isOrgAdmin && !requestPending && isAuthenticated && (
+                            {!org.is_open && !isMember && !requestPending && isAuthenticated && (
                                 <button
                                     onClick={() => setShowRequestForm(open => !open)}
-                                    className="px-6 py-3 rounded-xl bg-primary text-primary-foreground font-medium hover:bg-primary/90 transition-colors flex items-center gap-2"
+                                    className={cn('px-6 py-3 rounded-xl font-medium transition-colors flex items-center gap-2', joinStyle)}
                                 >
                                     <UserPlus size={18} />
                                     {t('requestJoin')}

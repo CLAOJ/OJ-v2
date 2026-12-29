@@ -69,11 +69,13 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
     // Phones fold the filters behind a button so the list starts on screen one.
     const [filtersOpen, setFiltersOpen] = useState(false);
     // Typing and slider drags fire per step; query once the input settles.
-    const debouncedSearch = useDebounce(search, 300);
-    const debouncedPointsMax = useDebounce(pointsMax, 300);
+    // Going to page 1 waits with them, or it would load page 1 of the old filter.
+    const [debouncedSearch, debouncedPointsMax, debouncedPage] = JSON.parse(
+        useDebounce(JSON.stringify([search, pointsMax, page]), 300)) as [string, number, number];
+    const queryPage = debouncedSearch === search && debouncedPointsMax === pointsMax ? page : debouncedPage;
 
     // The address keeps the filters, so going back from a problem finds the same list.
-    const address = filtersToAddress({ search: debouncedSearch, status, group, types: problemTypes, hasEditorial, pointsMax: debouncedPointsMax, sort, order, page, pageSize });
+    const address = filtersToAddress({ search: debouncedSearch, status, group, types: problemTypes, hasEditorial, pointsMax: debouncedPointsMax, sort, order, page: queryPage, pageSize });
     const written = useRef(address);
     useEffect(() => {
         if (written.current === address) return;
@@ -112,13 +114,13 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
         pointsMax: debouncedPointsMax >= POINTS_MAX ? null : debouncedPointsMax,
         sort,
         order,
-        page,
+        page: queryPage,
         pageSize,
     }).toString();
     const isDefaultView = listParams === defaultProblemListParams().toString();
 
     const { data: problemData, isLoading } = useQuery({
-        queryKey: ['problems', debouncedSearch, status, group, problemTypes, hasEditorial, debouncedPointsMax, sort, order, page, pageSize],
+        queryKey: ['problems', debouncedSearch, status, group, problemTypes, hasEditorial, debouncedPointsMax, sort, order, queryPage, pageSize],
         queryFn: async () => {
             const res = await api.get<PaginatedList<Problem>>(`/problems?${listParams}`);
             return res.data;

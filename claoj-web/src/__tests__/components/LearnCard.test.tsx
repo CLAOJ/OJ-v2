@@ -34,9 +34,10 @@ const guestPath: LearnPath = { ...path, signed_in: false, enrolled: false, compl
 const signedIn = { user: { username: 'student' }, loading: false };
 const guest = { user: null, loading: false };
 
+const first = { slug: 'nhap-xuat', title: 'Nhập xuất', number: 1 };
 const show = () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const view = render(<QueryClientProvider client={client}><LearnCard /></QueryClientProvider>);
+    const view = render(<QueryClientProvider client={client}><LearnCard first={first} /></QueryClientProvider>);
     return { container: view.container, client };
 };
 const settled = (client: QueryClient) => waitFor(() => {
@@ -49,18 +50,27 @@ beforeEach(() => {
     mockAuth = signedIn;
 });
 
-it('renders and requests nothing while the session is loading', () => {
+it('only keeps its place while the session is loading', () => {
     mockAuth = { user: null, loading: true };
-    expect(show().container).toBeEmptyDOMElement();
+    expect(show().container.firstChild).toHaveClass('invisible');
     expect(fetchPath).not.toHaveBeenCalled();
 });
 
-it.each([['a guest', guest, guestPath], ['a reader who has not joined', signedIn, { ...path, enrolled: false }]])('sends %s to the first lesson', async (_, auth, data) => {
-    mockAuth = auth;
-    const lesson = { slug: 'nhap-xuat', title: 'Nhập xuất', summary: '', number: 1, required_total: 1, required_solved: 0, is_complete: false };
-    fetchPath.mockResolvedValue({ data: { ...data, stages: [{ id: 1, title: '', summary: '', lessons: [lesson] }] } });
+it('sends a guest to the first lesson without a request', () => {
+    mockAuth = guest;
     show();
-    expect(await screen.findByRole('link', { name: /Bắt đầu từ Bài 1 · Nhập xuất/ })).toHaveAttribute('href', '/learn/nhap-xuat');
+    expect(screen.getByRole('link', { name: /Bắt đầu từ Bài 1 · Nhập xuất/ })).toHaveAttribute('href', '/learn/nhap-xuat');
+    expect(fetchPath).not.toHaveBeenCalled();
+});
+
+it('sends a reader who has not joined to the first lesson', async () => {
+    const lesson = { ...first, summary: '', required_total: 1, required_solved: 0, is_complete: false };
+    fetchPath.mockResolvedValue({ data: { ...path, enrolled: false, stages: [{ id: 1, title: '', summary: '', lessons: [lesson] }] } });
+    const view = show();
+    expect(view.container.firstChild).toHaveClass('invisible');
+    await settled(view.client);
+    expect(view.container.firstChild).not.toHaveClass('invisible');
+    expect(screen.getByRole('link', { name: /Bắt đầu từ Bài 1 · Nhập xuất/ })).toHaveAttribute('href', '/learn/nhap-xuat');
 });
 
 it('sends a reader who joined the path to the next lesson', async () => {

@@ -5,28 +5,39 @@ import { ArrowRight, BookOpen } from 'lucide-react';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { Link } from '@/navigation';
 import { useFollowedTrack } from '@/hooks/useFollowedTrack';
-import { lessonApi, useLessonQuery } from '@/lib/lessons';
+import { lessonApi, useLessonQuery, type LessonItem } from '@/lib/lessons';
+
+type FirstLesson = Pick<LessonItem, 'slug' | 'title' | 'number'>;
 
 // Home page pointer to the next lesson, or to the first one for a newcomer.
-export default function LearnCard() {
-    const { loading } = useAuth();
-    return loading ? null : <NextLesson />;
+// The server sends the first one, so a guest needs no request.
+export default function LearnCard({ first }: { first: FirstLesson | null }) {
+    const { user, loading } = useAuth();
+    if (loading) return <Reserved first={first} />;
+    return user ? <NextLesson first={first} /> : <Start first={first} />;
 }
 
-function NextLesson() {
+function Start({ first }: { first: FirstLesson | null }) {
     const t = useTranslations('Learn');
-    const { data, personal } = useLessonQuery('path', lessonApi.path, null);
+    return first && <LessonLink href={`/learn/${first.slug}`} title={t('startPrompt', { number: first.number, title: first.title })} />;
+}
 
-    const { user } = useAuth();
+/** Keeps the place of the card, so that the feed does not jump when it is known. */
+function Reserved({ first }: { first: FirstLesson | null }) {
+    return first && <div className="invisible" aria-hidden><Start first={first} /></div>;
+}
+
+function NextLesson({ first }: { first: FirstLesson | null }) {
+    const t = useTranslations('Learn');
+    const { data, personal, error } = useLessonQuery('path', lessonApi.path, null);
     const { loading, followed } = useFollowedTrack(personal && data?.enrolled ? data : null);
     const next = followed?.next ?? (data?.next && { ...data.next, href: `/learn/${data.next.slug}` });
 
-    const first = data?.stages.flatMap(stage => stage.lessons)[0];
-    // A signed-in reader's own state comes a moment after the public path.
-    if (data && !data.enrolled && first && (personal || !user)) {
-        return <LessonLink href={`/learn/${first.slug}`} title={t('startPrompt', { number: first.number, title: first.title })} />;
-    }
-    if (!personal || !data?.enrolled || loading || !next) return null;
+    if (!data && !error) return <Reserved first={first} />;
+    if (!personal || !data) return null;
+    if (!data.enrolled) return <Start first={data.stages.flatMap(stage => stage.lessons)[0] ?? null} />;
+    if (loading) return <Reserved first={first} />;
+    if (!next) return null;
     return (
         <LessonLink
             href={next.href}
