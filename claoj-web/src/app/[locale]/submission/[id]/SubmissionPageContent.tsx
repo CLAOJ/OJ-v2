@@ -450,6 +450,7 @@ export default function SubmissionPageContent({ params, initial }: { params: Pro
                     Abort stops the submitter's own queued or running submission. */}
                 {(canAbort || canResubmit) && (
                     <div className="mt-4 pt-4 lg:mt-6 lg:pt-6 border-t flex items-center gap-3 flex-wrap max-sm:flex-col max-sm:items-stretch">
+                        {after && !after.next && <p className="w-full text-sm font-medium text-success">{t('listDone')}</p>}
                         {solved && after?.next && (
                             <Link href={`/problem/${after.next.code}`} className={cn(buttonVariants(), 'h-auto min-h-11 whitespace-normal sm:min-h-10')}>
                                 {t('nextProblem', { name: after.next.name })}

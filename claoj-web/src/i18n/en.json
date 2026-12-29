@@ -625,6 +625,7 @@
     "clearUserFilter": "Show everyone"
   },
   "Submissions": {
+    "listDone": "All the problems that follow in the list are solved.",
     "testsPassed": "Tests passed",
     "compareWith": "Compare with another submission",
     "fixAndResubmit": "Fix and submit again",

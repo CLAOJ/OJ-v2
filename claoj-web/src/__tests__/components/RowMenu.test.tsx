@@ -26,6 +26,11 @@ it('names every action, with the dangerous one last', () => {
     expect(screen.getByRole('menuitem', { name: 'View' })).toHaveAttribute('href', '/problem/a');
 });
 
+it('is not there without actions', () => {
+    const { container } = render(<RowMenu label="More" items={[]} />);
+    expect(container).toBeEmptyDOMElement();
+});
+
 it('runs an action and closes', () => {
     show();
     fireEvent.click(screen.getByRole('menuitem', { name: 'Copy' }));

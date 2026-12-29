@@ -625,6 +625,7 @@
     "clearUserFilter": "Xem tất cả"
   },
   "Submissions": {
+    "listDone": "Các bài phía sau trong danh sách đều đã giải xong.",
     "testsPassed": "Test đúng",
     "compareWith": "So sánh với bài nộp khác",
     "fixAndResubmit": "Sửa và nộp lại",

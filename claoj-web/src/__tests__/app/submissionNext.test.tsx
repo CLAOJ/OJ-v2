@@ -45,8 +45,16 @@ beforeEach(() => {
 it('leads from a solved problem to the next unsolved one and back to the list', async () => {
     await show();
     expect(nextLink()).toBeInTheDocument();
+    expect(screen.queryByText('listDone')).toBeNull();
     expect(listLink()).toBeInTheDocument();
     expect(resubmit('resubmit')).toBeInTheDocument();
+});
+
+it('says so when all that follow are solved, and leads back to the list', async () => {
+    sessionStorage.setItem('problemTrail', JSON.stringify({ href: '/problems?group=2', items: [{ code: 'a', name: 'A', solved: false }, { code: 'b', name: 'B', solved: true }] }));
+    await show();
+    expect(screen.getByText('listDone')).toBeInTheDocument();
+    expect(listLink()).toHaveClass('bg-primary');
 });
 
 it('asks to fix a wrong solution, and leads nowhere else', async () => {

@@ -72,6 +72,7 @@ export function RowMenu({ label, items }: { label: string; items: RowMenuItem[] 
 
     const ordered = [...items.filter(i => !i.danger), ...items.filter(i => i.danger)];
     const firstDanger = ordered.findIndex(i => i.danger);
+    if (items.length === 0) return null;
 
     return (
         <>

@@ -64,6 +64,7 @@ func TestSubmissionFlow_ViewProblemDetails(t *testing.T) {
 	assert.Equal(t, float64(problem.ID), resp.JSONBody["id"].(float64))
 	assert.Equal(t, "Test Problem 1", resp.JSONBody["name"])
 	assert.Equal(t, "TEST1", resp.JSONBody["code"])
+	assert.Equal(t, true, resp.JSONBody["is_public"])
 }
 
 // TestSubmissionFlow_ViewProblemNotFound tests viewing a non-existent problem
