@@ -414,8 +414,13 @@ func contestHold(c *gin.Context, problemID uint, now time.Time) (uint, error) {
 	if !ok {
 		return 0, nil
 	}
-	if a := auth.CurrentContest(c); a != nil && a.Participation.Virtual >= 0 && slices.Contains(a.ProblemIDs, problemID) && a.Mode.DelayedResults {
-		return a.Participation.ID, nil
+	if a := auth.CurrentContest(c); a != nil {
+		if a.Err != nil { // it may delay results
+			return 0, a.Err
+		}
+		if a.Participation.Virtual >= 0 && slices.Contains(a.ProblemIDs, problemID) && a.Mode.DelayedResults {
+			return a.Participation.ID, nil
+		}
 	}
 	var ids []uint
 	err := db.DB.Table("judge_contestparticipation cp").

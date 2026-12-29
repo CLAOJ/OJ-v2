@@ -77,6 +77,7 @@ type ActiveContest struct {
 	Mode          models.ContestMode
 	Strict        bool
 	ProblemIDs    []uint // in the contest's order
+	Err           error  // the rest could not be read
 }
 
 // CurrentContest is the viewer's active contest, nil without one. It is read
@@ -99,6 +100,7 @@ func CurrentContest(c *gin.Context) *ActiveContest {
 		}
 		if err != nil {
 			log.Printf("auth: active contest %s: %v", ct.Key, err)
+			a.Err = err
 		}
 		a.Strict = StrictParticipation(ct, part, a.Mode, state)
 		active = &a

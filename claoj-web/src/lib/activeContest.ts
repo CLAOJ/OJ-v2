@@ -51,14 +51,17 @@ export function useActiveContest() {
     return user ? data : null;
 }
 
-/** Asks the server again when the time is up; it decides. */
+/**
+ * Asks the server again when the time is up; it decides. At a random moment in
+ * the next 3 seconds, as a contest ends for everyone at once.
+ */
 export function useAskAtEnd(localEnd: number | undefined, queryKey: QueryKey) {
     const queryClient = useQueryClient();
     useEffect(() => {
         if (localEnd === undefined) return;
         const timer = setTimeout(() => queryClient.invalidateQueries({ queryKey }),
             // A timer cannot be longer than this; the query asks every minute anyway.
-            Math.min(2 ** 31 - 1, Math.max(1000, localEnd - Date.now() + 500)));
+            Math.min(2 ** 31 - 1, Math.max(1000, localEnd - Date.now() + 500 + Math.random() * 3000)));
         return () => clearTimeout(timer);
         // eslint-disable-next-line react-hooks/exhaustive-deps -- the key is a constant
     }, [localEnd, queryClient]);

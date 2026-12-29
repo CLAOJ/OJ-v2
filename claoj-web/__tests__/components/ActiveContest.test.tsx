@@ -50,6 +50,7 @@ let contest: ActiveContest | null;
 let left = 60 * MIN;
 beforeEach(() => {
     jest.clearAllMocks();
+    jest.spyOn(Math, 'random').mockReturnValue(0); // no wait of up to 3 s at the end
     window.scrollTo = jest.fn();
     mockUser = { username: 'student' };
     contest = live;

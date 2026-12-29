@@ -646,7 +646,7 @@ export default function ContestPageContent({ params, initial }: { params: Promis
                                 </label>
                                 <button
                                     onClick={downloadScoreboardCsv}
-                                    disabled={!ranking}
+                                    disabled={!ranking || ranking.results_hidden}
                                     className="flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors hover:bg-muted disabled:opacity-40"
                                 >
                                     <Download size={14} />

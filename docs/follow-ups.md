@@ -165,5 +165,8 @@ Not done:
   would score those participants by the corrected rules and leave the others.
 - A new announcement or answer reaches a contestant on another page only as a number on the bell, up to 30
   seconds later.
+- When a contest with delayed results ends, all its results are released at once, with the updates per
+  submission described above. At the measured speed 5,000 submissions take about a minute, and
+  results of mock exams that are due then wait. Do the updates once per round before such a contest.
 - A contest page that is open while an organizer moves the end keeps the old time until it is
   focused or loaded again; the bar above problems follows within a minute.

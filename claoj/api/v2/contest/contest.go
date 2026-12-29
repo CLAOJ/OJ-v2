@@ -242,6 +242,8 @@ func ContestList(c *gin.Context) {
 		Unlisted      bool `json:"unlisted"`
 		Left          bool `json:"left"`
 		TimeUp        bool `json:"time_up"`
+
+		TimeLimit *int64 `json:"time_limit"` // microseconds
 	}
 	items := make([]Item, len(contests))
 	for i, ct := range contests {
@@ -269,6 +271,7 @@ func ContestList(c *gin.Context) {
 			modes[ct.ID].Unlisted,
 			left[ct.ID] && time.Now().Before(ct.EndTime),
 			timeUp[ct.ID] && time.Now().Before(ct.EndTime),
+			ct.TimeLimit,
 		}
 	}
 	c.JSON(http.StatusOK, gin.H{"results": items, "total": total, "now": time.Now()})

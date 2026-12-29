@@ -268,6 +268,7 @@ An organizer gives a contest only to people who get its address, so it stays out
 - **FR-060**: While a contest that uses clarifications runs, nobody without the right to override comment locks may write or edit comments on its page; those who are in it, also in a virtual run, may not on the pages of its problems either. Existing comments stay readable where they were. The page MUST say so and point to the clarifications.
 - **FR-061**: Every question MUST also be sent by mail to a configured mailbox. One person may have at most 10 unanswered questions in a contest.
 - **FR-062**: The contest's page MUST say when others can see the scoreboard, as the contest is set.
+- **FR-063**: The formats `ioi`, `ioi16` and `ecoo` and the order of ties MUST follow v1. Stored scores of ended contests are not recomputed; a contest in one of these formats that runs during the release needs all its submissions rescored, or its participants are scored by different rules.
 - **FR-044**: The page of any submission MUST show the problem's name as its most prominent heading, linked to the problem, with the problem's code beside it. The submission's number and result MUST remain visible without scrolling on a phone.
 - **FR-045**: The link to the problem MUST keep the contest it was submitted in, as today.
 
@@ -327,5 +328,5 @@ Out of scope:
 
 - Supervision such as full-screen checks, camera, or detecting a change of window.
 - Finishing a live contest early to see results sooner.
-- Changes to rating calculation, contest formats, or pretests in contests without delayed results.
+- Changes to rating calculation, or to pretests in contests without delayed results. Contest formats change only where they differed from v1 (`ioi`, `ioi16`, `ecoo` and the order of ties, FR-063).
 - Changes to the modes or scoring of mock exams.

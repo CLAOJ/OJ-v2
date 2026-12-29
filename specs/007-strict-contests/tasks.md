@@ -60,7 +60,7 @@
 ## Phase 9: Polish
 
 - [X] T021 `docs/openapi/openapi.yaml`, `docs/local-testing.md` as needed
-- [ ] T022 `scripts/dev.sh test`; quickstart with the real judge and a browser
+- [X] T022 `scripts/dev.sh test`; quickstart with the real judge and a browser. Not tried: the load of 300 people with 3,000 submissions
 
 ## Dependencies
 

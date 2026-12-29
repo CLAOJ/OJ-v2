@@ -1,6 +1,7 @@
 package contest
 
 import (
+	"errors"
 	"log"
 	"net/http"
 	"strings"
@@ -14,6 +15,7 @@ import (
 	"github.com/CLAOJ/claoj/models"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // ContestClarificationList – GET /api/v2/contest/:key/clarifications
@@ -88,6 +90,8 @@ const maxQuestionRunes = 2000
 // contest. Each sends a mail, from the account that also sends sign-up mails.
 const maxWaitingQuestions = 10
 
+var errTooManyQuestions = errors.New("too many of your questions are waiting for an answer")
+
 // sendQuestionMail is replaced in tests.
 var sendQuestionMail = email.SendContestQuestion
 
@@ -138,29 +142,34 @@ func ContestClarificationCreate(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, apiError("the question must have 1 to 2000 characters"))
 		return
 	}
-	var waiting int64
-	if err := db.DB.Model(&models.ContestClarification{}).
-		Where("contest_id = ? AND author_id = ? AND is_answered = ?", contest.ID, profile.ID, false).Count(&waiting).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, apiError("database error"))
-		return
-	}
-	if waiting >= maxWaitingQuestions {
-		c.JSON(http.StatusTooManyRequests, apiError("too many of your questions are waiting for an answer"))
-		return
-	}
-
 	clarification := models.ContestClarification{
 		ContestID:  contest.ID,
 		Question:   req.Question,
-		Answer:     nil,
 		CreateTime: now,
-		IsAnswered: false,
-		IsInlined:  false,
 		AuthorID:   profile.ID,
 	}
-
-	if err := db.DB.Create(&clarification).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create clarification"})
+	err := db.DB.Transaction(func(tx *gorm.DB) error {
+		// Under a lock, so that questions sent at once count each other.
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id").First(&models.Profile{}, profile.ID).Error; err != nil {
+			return err
+		}
+		var waiting int64
+		if err := tx.Model(&models.ContestClarification{}).
+			Where("contest_id = ? AND author_id = ? AND is_answered = ?", contest.ID, profile.ID, false).Count(&waiting).Error; err != nil {
+			return err
+		}
+		if waiting >= maxWaitingQuestions {
+			return errTooManyQuestions
+		}
+		return tx.Create(&clarification).Error
+	})
+	if errors.Is(err, errTooManyQuestions) {
+		c.JSON(http.StatusTooManyRequests, apiError(err.Error()))
+		return
+	}
+	if err != nil {
+		log.Printf("contest %s: save question: %v", contest.Key, err)
+		c.JSON(http.StatusInternalServerError, apiError("failed to create clarification"))
 		return
 	}
 

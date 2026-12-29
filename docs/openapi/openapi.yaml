@@ -33471,6 +33471,11 @@ components:
         strict:
           type: boolean
           description: Participants stay inside the contest, because it is rated or in strict mode.
+        time_limit:
+          type: integer
+          format: int64
+          nullable: true
+          description: Each participant's own time in microseconds, null for the whole contest.
         has_access_code:
           type: boolean
           description: Joining takes an access code.

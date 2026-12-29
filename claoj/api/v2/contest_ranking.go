@@ -112,12 +112,19 @@ func buildRanking(ct models.Contest, q *gorm.DB, hidden, showCodes bool) ([]byte
 	// no format_data; the cell only says that something was submitted.
 	var waiting []struct{ ParticipationID, ProblemID uint }
 	if ct.RunPretestsOnly || mode.DelayedResults {
-		if err := db.DB.Table("judge_contestsubmission cs").
+		w := db.DB.Table("judge_contestsubmission cs").
 			Distinct("cs.participation_id, cs.problem_id").
 			Joins("JOIN judge_submission s ON s.id = cs.submission_id").
 			Joins("JOIN judge_contestproblem cp ON cp.id = cs.problem_id").
-			Where("cp.contest_id = ? AND s.status = ?", ct.ID, models.StatusSubmitted).
-			Scan(&waiting).Error; err != nil {
+			Where("cp.contest_id = ? AND s.status = ?", ct.ID, models.StatusSubmitted)
+		if hidden { // only the viewer's own row, built for each viewer
+			ids := make([]uint, len(participations))
+			for i, p := range participations {
+				ids[i] = p.ID
+			}
+			w = w.Where("cs.participation_id IN ?", ids)
+		}
+		if err := w.Scan(&waiting).Error; err != nil {
 			return nil, err
 		}
 	}
