@@ -62,6 +62,8 @@ export interface ProblemFormProps {
     };
     onSubmit: (data: ProblemFormData) => Promise<void>;
     isLoading?: boolean;
+    /** Leave out what the suggester of a draft does not decide on. */
+    draftOnly?: boolean;
 }
 
 interface ProblemGroup {
@@ -80,7 +82,7 @@ interface Language {
     key: string;
 }
 
-export default function ProblemForm({ initialData, initialAuthors, initialOptions, onSubmit, isLoading }: ProblemFormProps) {
+export default function ProblemForm({ initialData, initialAuthors, initialOptions, onSubmit, isLoading, draftOnly }: ProblemFormProps) {
     const t = useTranslations('Admin.problemForm');
     const { register, handleSubmit, formState: { errors }, setValue, watch } = useForm<ProblemFormData>({
         defaultValues: {
@@ -196,10 +198,12 @@ export default function ProblemForm({ initialData, initialAuthors, initialOption
                 }}
                 isEditMode={!!initialData?.code}
                 hasPdf={!!initialData?.code && !!watch('pdf_url')}
+                codeFixed={draftOnly}
                 markdownOnly={!!initialData?.is_full_markup}
             />
 
             <ClassificationSection
+                typesOnly={draftOnly}
                 groups={groups}
                 types={types}
                 selectedGroup={selectedGroup}
@@ -208,6 +212,7 @@ export default function ProblemForm({ initialData, initialAuthors, initialOption
                 onTypeToggle={(typeId, checked) => handleMultiSelect('type_ids', typeId, checked)}
             />
 
+            {!draftOnly && <>
             <AuthorsSection
                 languages={languages}
                 selectedAuthors={selectedAuthors}
@@ -266,6 +271,7 @@ export default function ProblemForm({ initialData, initialAuthors, initialOption
                 }}
                 register={register}
             />
+            </>}
 
             <div className="flex justify-end gap-3">
                 <button

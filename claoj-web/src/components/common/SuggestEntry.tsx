@@ -40,16 +40,18 @@ export function SuggestEntry({ kind, className, popover = false }: {
     // The limits on sending are explained on the page itself, beside what was typed.
     const closed = !user || (!!mine && !mine.ok && ['sign_in', 'not_eligible', 'restricted', 'admin_limit'].includes(mine.reason));
     const label = <><Icon size={16} aria-hidden className="shrink-0" />{t(kind)}</>;
-    const look = 'inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-md border border-dashed px-3 text-sm font-medium transition-colors sm:min-h-9';
+    const look = 'inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-md border border-dashed px-3 text-sm font-medium transition-colors sm:min-h-9' + (popover ? ' max-sm:w-auto' : '');
+    // On a phone the button has a row of its own, so that the explanation starts at the edge.
+    const row = popover && 'max-sm:basis-full';
 
     if (user && (isError || (mine && !closed && !needsProof))) {
-        return <div className={className}><Link href={SUGGEST_HREF[kind]} className={cn(look, 'bg-card hover:bg-muted')}>{label}</Link></div>;
+        return <div className={cn(row, className)}><Link href={SUGGEST_HREF[kind]} className={cn(look, 'bg-card hover:bg-muted')}>{label}</Link></div>;
     }
 
     const rating = kind === 'organization' ? rules.organization_rating : rules.min_rating;
     return (
         <div
-            className={cn('relative', className)}
+            className={cn('relative', row, className)}
             onMouseEnter={() => setOpen(true)}
             onMouseLeave={() => setOpen(false)}
             onFocus={() => setOpen(true)}
@@ -63,7 +65,7 @@ export function SuggestEntry({ kind, className, popover = false }: {
             <div id={id} role="note" className={cn(
                 'rounded-md border bg-popover p-3 text-sm text-popover-foreground',
                 open ? 'block' : 'hidden',
-                popover ? 'absolute right-0 top-full z-30 w-72 max-w-[calc(100vw-2rem)] shadow-md' : 'mt-2',
+                popover ? 'absolute left-0 top-full sm:left-auto sm:right-0 z-30 w-72 max-w-[calc(100vw-2rem)] shadow-md' : 'mt-2',
             )}>
                 {loading || (user && !mine) ? <p>{t('checking')}</p> : (
                     <>

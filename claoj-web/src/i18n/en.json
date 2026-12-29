@@ -5496,6 +5496,7 @@
       "code_taken": "A problem already has this code.",
       "files_exist": "This code still has files of a deleted problem. Choose another.",
       "code_twice": "Two problems have this code.",
+      "bad_group": "Choose a group.",
       "bad_options": "Check the points and the group.",
       "no_language": "The site has no language for new problems.",
       "bad_pages": "Write the pages like 2-3 or 1,4-5."

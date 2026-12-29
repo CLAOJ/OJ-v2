@@ -19,6 +19,7 @@ import (
 	"github.com/CLAOJ/claoj/exam"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/CLAOJ/claoj/service/organization"
+	"github.com/CLAOJ/claoj/service/problem"
 	"github.com/CLAOJ/claoj/suggestion"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -318,6 +319,9 @@ func AdminSuggestionAccept(c *gin.Context) {
 			at := ""
 			if errors.As(err, &field) {
 				at = field.at
+			}
+			if errors.Is(err, problem.ErrInvalidGroup) {
+				code, at, text = "bad_group", "group_id", "choose a problem group"
 			}
 			err = &suggestion.Refusal{Code: code, Field: at, Text: text}
 		}

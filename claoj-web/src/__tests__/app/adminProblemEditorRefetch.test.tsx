@@ -152,3 +152,16 @@ describe('the statement in the problem editor', () => {
         expect(screen.getByRole('textbox', { name: /^storyLabel/ })).toBeRequired();
     });
 });
+
+it('shows the suggester of a draft only what they may change', async () => {
+    apiGet.mockResolvedValue({ data: { data: [] } });
+    problemApi.detail.mockResolvedValue({ data: { ...problem, is_public: false, suggester_id: 7, draft_only: true } });
+    const { container } = renderWithQuery(<EditProblemPage />);
+    await screen.findByDisplayValue('A plus B');
+    expect(container.querySelector('#problem-code')).toHaveAttribute('readonly');
+    for (const id of ['#problem-group', '#problem-authors', '#allowed-languages', 'input[name=is_public]', 'input[name=source]']) {
+        expect(container.querySelector(id)).toBeNull();
+    }
+    const links = screen.getAllByRole('link').map(a => a.getAttribute('href'));
+    expect(links).toEqual(['/suggest', '/admin/problems/aplusb/data']);
+});

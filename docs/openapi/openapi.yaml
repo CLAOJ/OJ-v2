@@ -27381,6 +27381,10 @@ components:
     ProblemProfile:
       type: object
       properties:
+        draft_only:
+          type: boolean
+          description: Present and true when the caller edits the problem only as the suggester of its draft, so that only the
+            name, statement, summary, points, limits and types are saved.
         id:
           type: integer
         code:

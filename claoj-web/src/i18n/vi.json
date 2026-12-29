@@ -5496,6 +5496,7 @@
       "code_taken": "Đã có bài dùng mã này.",
       "files_exist": "Mã này còn file của một bài đã xóa. Hãy chọn mã khác.",
       "code_twice": "Hai bài trùng mã.",
+      "bad_group": "Hãy chọn nhóm bài.",
       "bad_options": "Kiểm tra lại điểm và nhóm.",
       "no_language": "Hệ thống chưa có ngôn ngữ cho bài mới.",
       "bad_pages": "Ghi số trang dạng 2-3 hoặc 1,4-5."

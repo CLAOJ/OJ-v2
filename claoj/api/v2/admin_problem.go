@@ -105,7 +105,11 @@ func AdminProblemDetail(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, profile)
+	c.JSON(http.StatusOK, struct {
+		*problem.ProblemProfile
+		// The caller only fills in the draft of an own suggestion: see AdminProblemUpdate.
+		DraftOnly bool `json:"draft_only,omitempty"`
+	}{profile, auth.DraftSuggesterOnly(c)})
 }
 
 // adminProblemCreateInput is the body of POST /admin/problems and of the

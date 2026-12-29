@@ -253,6 +253,9 @@ func TestExamSuggestion_ProblemLife(t *testing.T) {
 	require.Equal(t, "bad_code", fx.do(t, "staff", http.MethodPost, "/admin/suggestion/"+id+"/accept", obj{"version": 2, "code": "a b"}, http.StatusBadRequest)["code"])
 	require.Equal(t, models.SuggestionWaiting, suggestionState(t, id).State)
 
+	refused := fx.do(t, "staff", http.MethodPost, "/admin/suggestion/"+id+"/accept", obj{"version": 2, "code": "tong", "group_id": 999}, http.StatusBadRequest)
+	require.Equal(t, []any{"bad_group", "group_id"}, []any{refused["code"], refused["field"]})
+
 	fx.do(t, "staff", http.MethodPost, "/admin/suggestion/"+id+"/accept", obj{"version": 2, "code": "tong"}, http.StatusOK)
 	fx.do(t, "staff", http.MethodPost, "/admin/suggestion/"+id+"/accept", obj{"version": 2, "code": "tong2"}, http.StatusConflict)
 	var p models.Problem
@@ -276,7 +279,8 @@ func TestExamSuggestion_ProblemLife(t *testing.T) {
 	require.Equal(t, fx.profiles["staff"].ID, *accepted.DecidedBy, "a profile id")
 
 	// The suggester edits the draft, but not all of it, until it is published.
-	fx.do(t, "student", http.MethodGet, "/admin/problem/tong", nil, http.StatusOK)
+	require.Equal(t, true, fx.do(t, "student", http.MethodGet, "/admin/problem/tong", nil, http.StatusOK)["draft_only"])
+	require.NotContains(t, fx.do(t, "staff", http.MethodGet, "/admin/problem/tong", nil, http.StatusOK), "draft_only")
 	fx.do(t, "member", http.MethodGet, "/admin/problem/tong", nil, http.StatusForbidden)
 	fx.do(t, "student", http.MethodPatch, "/admin/problem/tong", obj{"name": "Tổng"}, http.StatusOK)
 	fx.do(t, "student", http.MethodPatch, "/admin/problem/tong", obj{"is_public": true, "author_ids": []uint{fx.profiles["student"].ID}}, http.StatusOK)

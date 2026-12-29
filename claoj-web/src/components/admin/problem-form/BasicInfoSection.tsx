@@ -43,6 +43,7 @@ interface BasicInfoSectionProps {
     register: UseFormRegister<ProblemFormData>;
     onDescriptionChange: (value: string) => void;
     isEditMode: boolean;
+    codeFixed?: boolean;
     /** A PDF is a whole statement: the text may then stay empty. */
     hasPdf?: boolean;
     /** Full-markup problems are always edited as Markdown. */
@@ -55,6 +56,7 @@ export function BasicInfoSection({
     register,
     onDescriptionChange,
     isEditMode,
+    codeFixed,
     hasPdf,
     markdownOnly
 }: BasicInfoSectionProps) {
@@ -71,15 +73,17 @@ export function BasicInfoSection({
                     </label>
                     <input
                         id="problem-code"
+                        readOnly={codeFixed}
                         type="text"
                         className={cn(
                             "w-full px-3 py-2 rounded-lg bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base",
+                            codeFixed && "text-muted-foreground",
                             errors.code && "border-destructive"
                         )}
                         placeholder={t('problemCodePlaceholder')}
                         {...register('code', { required: t('problemCodeRequired') })}
                     />
-                    {isEditMode && (
+                    {isEditMode && !codeFixed && (
                         <p className="text-muted-foreground text-xs mt-1">{t('codeChangeHint')}</p>
                     )}
                     {errors.code && (
