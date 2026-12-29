@@ -32,7 +32,8 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
   const { locale } = await params;
   const messages = await messagesFor(locale, ["Admin.banner", "Admin.dashboard.newProblem", "Admin.dashboard.newContest", "Admin.nav.tickets"]);
   // Server-render the feed's first screen so it paints before hydration. A slow
-  // or dead API leaves them null and the client fetches as it always did.
+  // or dead API leaves them null: the client then fetches the feed as it always did, and a
+  // guest sees no pointer to the first lesson.
   const [blogs, contests, lessons] = await Promise.all([
     fetchPublic<{ data: BlogPost[] }>('/blogs?page_size=5&page=1'),
     fetchPublic<{ results: Contest[] }>('/contests?page_size=100'),

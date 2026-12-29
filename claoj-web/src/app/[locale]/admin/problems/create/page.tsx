@@ -21,9 +21,9 @@ export default function CreateProblemPage() {
 
     const createMutation = useMutation({
         mutationFn: (data: ProblemFormData) => adminProblemApi.create(problemFormToCreate(data)),
-        onSuccess: (response) => {
+        onSuccess: (response, sent) => {
             if (response.data.problem?.code) {
-                toast.success(t('problems.createdNext'));
+                toast.success(t(sent.is_public ? 'problems.createdPublic' : 'problems.createdNext'));
                 router.push(`/admin/problems/${response.data.problem.code}/data`);
             }
         },

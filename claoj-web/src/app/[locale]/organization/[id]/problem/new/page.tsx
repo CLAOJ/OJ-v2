@@ -39,7 +39,9 @@ export default function OrganizationProblemCreatePage() {
         },
         onSuccess: (data) => {
             toast.success(t('created'));
-            router.push(`/problem/${data.problem.code}`);
+            // On to its tests, for who may edit problems.
+            const editor = hasPerm(user, 'judge.edit_own_problem') || hasPerm(user, 'judge.edit_all_problem');
+            router.push(editor ? `/admin/problems/${data.problem.code}/data` : `/problem/${data.problem.code}`);
         },
         onError: (error) => {
             toast.error(isAxiosError(error) ? error.response?.data?.error : tCommon('error'));

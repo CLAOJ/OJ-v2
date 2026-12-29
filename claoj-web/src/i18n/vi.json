@@ -2639,6 +2639,7 @@
       "logout": "Đăng xuất"
     },
     "contests": {
+      "createdVisible": "Đã tạo kỳ thi và cho hiển thị.",
       "createdNext": "Đã tạo kỳ thi, hiện đang ẩn. Hãy xem lại rồi cho hiển thị.",
       "title": "Kỳ thi",
       "subtitle": "Quản lý kỳ thi và cài đặt của chúng",
@@ -2750,6 +2751,7 @@
       "loadDetailFailed": "Không tải được thông tin thẻ"
     },
     "problems": {
+      "createdPublic": "Đã tạo bài tập và cho công khai. Tiếp theo, hãy tải test lên.",
       "createdNext": "Đã tạo bài tập, hiện đang ẩn. Tiếp theo, hãy tải test lên.",
       "importPolygon": "Nhập từ Polygon",
       "createError": "Không thể tạo bài tập.",

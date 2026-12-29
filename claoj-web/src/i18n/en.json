@@ -2639,6 +2639,7 @@
       "logout": "Log out"
     },
     "contests": {
+      "createdVisible": "Contest created and visible.",
       "createdNext": "Contest created, still hidden. Check it, then make it visible.",
       "title": "Contests",
       "subtitle": "Manage contests and their settings",
@@ -2750,6 +2751,7 @@
       "loadDetailFailed": "Failed to load tag details"
     },
     "problems": {
+      "createdPublic": "Problem created and public. Now add its tests.",
       "createdNext": "Problem created, still hidden. Now add its tests.",
       "importPolygon": "Import from Polygon",
       "createError": "Could not create the problem.",

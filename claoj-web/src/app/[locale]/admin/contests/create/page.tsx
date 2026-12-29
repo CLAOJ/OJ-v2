@@ -17,9 +17,9 @@ export default function CreateContestPage() {
 
     const createMutation = useMutation({
         mutationFn: (data: ContestFormData) => adminContestApi.create(contestFormToCreate(data)),
-        onSuccess: (response) => {
+        onSuccess: (response, sent) => {
             if (response.data.contest?.key) {
-                toast.success(t('contests.createdNext'));
+                toast.success(t(sent.is_visible ? 'contests.createdVisible' : 'contests.createdNext'));
                 router.push(`/contest/${response.data.contest.key}`);
             }
         },
