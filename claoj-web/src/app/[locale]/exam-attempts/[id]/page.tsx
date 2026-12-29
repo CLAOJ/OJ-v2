@@ -18,6 +18,9 @@ import { Link } from '@/navigation';
 
 const link = 'inline-flex min-h-10 items-center gap-1.5 text-primary underline-offset-4 hover:underline sm:min-h-0';
 
+/** A lower percentage would only discourage. */
+const MIN_STANDING = 20;
+
 export default function ExamAttemptPage({ params }: { params: Promise<{ id: string }> }) {
     const { id } = use(params);
     const t = useTranslations('ExamAttempts');
@@ -69,7 +72,7 @@ export default function ExamAttemptPage({ params }: { params: Promise<{ id: stri
                         <p className="text-xs text-muted-foreground">{t(attempt.own_minutes ? 'ofOwnMinutes' : 'ofMinutes', { count: attempt.minutes })}</p>
                     </div>
                 )}
-                {attempt.standing && (
+                {attempt.standing && attempt.standing.higher_than >= MIN_STANDING && (
                     <p className="basis-full text-sm">{t('standing', { percent: attempt.standing.higher_than, count: attempt.standing.attempts })}</p>
                 )}
                 {attempt.pending && (

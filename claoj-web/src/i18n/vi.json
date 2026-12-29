@@ -5042,7 +5042,7 @@
     "day": "Ngày {day}",
     "dayOption": "Ngày {day} ({count} bài)",
     "minutesLabel": "Thời gian làm bài (phút)",
-    "minutesHelp": "Đề này chưa ghi thời gian làm bài. Bạn chọn từ 15 đến 300 phút.",
+    "minutesHelp": "Đề này chưa ghi thời gian làm bài. Bạn chọn từ 15 đến 300 phút. Dưới 30 phút thì không được tính vào thành tích.",
     "rules": {
       "duration": "Thời gian làm bài: {count} phút.",
       "problems": "{count} bài, tổng {points} điểm.",
@@ -5063,6 +5063,7 @@
     "finish": "Nộp bài thi",
     "finishTitle": "Nộp bài thi?",
     "finishConfirm": "Bài thi sẽ kết thúc ngay và không thể làm tiếp.",
+    "finishTooShort": "Bạn mới làm bài được {spent} phút: bài thi dưới {min} phút không được tính vào thành tích.",
     "finishError": "Chưa kết thúc được bài thi. Hãy thử lại.",
     "ended": "Bài thi thử đã kết thúc.",
     "seeResult": "Xem kết quả",

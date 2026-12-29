@@ -116,6 +116,13 @@ export function useRunningAttempt() {
     return user ? data : null;
 }
 
+/** A shorter attempt does not count towards achievements (minExamTime in claoj/achievement/rules_exam.go). */
+export const MIN_COUNTED_MINUTES = 30;
+
+/** Whole minutes since the attempt began. */
+export const minutesSpent = (a: RunningAttempt & { localEnd: number }, now = Date.now()) =>
+    Math.max(0, Math.floor((now - a.localEnd + Date.parse(a.ends_at) - Date.parse(a.started_at)) / 60_000));
+
 /** Milliseconds until `end`, every second. */
 export function useTimeLeft(end: number): number {
     const [now, setNow] = useState(() => Date.now());

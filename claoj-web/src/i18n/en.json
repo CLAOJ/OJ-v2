@@ -5042,7 +5042,7 @@
     "day": "Day {day}",
     "dayOption": "Day {day} ({count, plural, one {# problem} other {# problems}})",
     "minutesLabel": "Duration (minutes)",
-    "minutesHelp": "The duration of this exam is not known. Choose from 15 to 300 minutes.",
+    "minutesHelp": "The duration of this exam is not known. Choose from 15 to 300 minutes. Under 30 minutes does not count towards achievements.",
     "rules": {
       "duration": "Duration: {count, plural, one {# minute} other {# minutes}}.",
       "problems": "{count, plural, one {# problem} other {# problems}}, {points} points in total.",
@@ -5063,6 +5063,7 @@
     "finish": "Finish exam",
     "finishTitle": "Finish the exam?",
     "finishConfirm": "The exam ends now and you cannot continue it.",
+    "finishTooShort": "You have only spent {spent, plural, one {# minute} other {# minutes}} on it: an exam shorter than {min} minutes does not count towards achievements.",
     "finishError": "Could not finish the exam. Please try again.",
     "ended": "Your mock exam has ended.",
     "seeResult": "See the result",

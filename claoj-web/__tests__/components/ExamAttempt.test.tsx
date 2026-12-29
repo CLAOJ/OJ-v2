@@ -130,6 +130,15 @@ describe('the bar', () => {
         }
     });
 
+    it.each([[121, true], [120, false]])('warns that a short exam does not count: %d minutes left of 150', async (minutes, warns) => {
+        left = minutes * MIN;
+        mockConfirm.mockResolvedValue(false);
+        show(<AttemptBar />);
+        const button = await screen.findByRole('button', { name: 'Nộp bài thi' });
+        await act(async () => { fireEvent.click(button); });
+        expect(/mới làm bài được 29 phút: bài thi dưới 30 phút/.test(mockConfirm.mock.calls[0][0])).toBe(warns);
+    });
+
     it('finishes only when confirmed', async () => {
         left = 90 * MIN;
         mockConfirm.mockResolvedValueOnce(false).mockResolvedValue(true);
@@ -231,6 +240,13 @@ describe('a result', () => {
         expect(screen.getByText('Đã giải trước đó')).toBeInTheDocument();
         expect(screen.getByText('Bài này hiện không còn công khai')).toBeInTheDocument();
         expect(screen.getByText('Chưa nộp')).toBeInTheDocument();
+    });
+
+    it.each([[19, 0], [20, 1]])('compares with the others from 20%% on: %d%%', async (higher_than, shown) => {
+        answers['/exam-attempt/7'] = { ...detail, standing: { higher_than, attempts: 12 } };
+        await open();
+        await screen.findByRole('heading', { name: 'HSG 2026' });
+        expect(screen.queryAllByText(/lượt thi khác/)).toHaveLength(shown);
     });
 
     it('never shows a score while something is missing', async () => {

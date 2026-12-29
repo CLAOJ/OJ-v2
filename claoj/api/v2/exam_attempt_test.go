@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/CLAOJ/claoj/achievement"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/exam"
 	"github.com/CLAOJ/claoj/models"
@@ -442,4 +443,37 @@ func TestExamAttemptStanding(t *testing.T) {
 	fx.addSub(t, "student", "a4", "AC", 10, 0)
 	got, _ = fx.attempt(t, "student", running)
 	require.Nil(t, got.Standing, "not over")
+}
+
+func TestExamFinishAchievements(t *testing.T) {
+	fx := setupExamDB(t)
+	require.NoError(t, db.DB.AutoMigrate(&models.Achievement{}, &models.UserAchievement{}, &models.Notification{}))
+	for _, key := range []string{achievement.ExamTakerKey, achievement.ExamStrictKey} {
+		require.NoError(t, db.DB.Create(&models.Achievement{Key: key, Builtin: true, Kind: "builtin", Active: true, Levels: "[1,5]", CreatedAt: time.Now()}).Error)
+	}
+	unlocked := func(as string) (keys []string) {
+		require.NoError(t, db.DB.Table("user_achievement ua").Joins("JOIN achievement a ON a.id = ua.achievement_id").
+			Where("ua.user_id = ?", fx.profiles[as].ID).Order("a.id").Pluck("a.key", &keys).Error)
+		return keys
+	}
+	sit := func(as, mode string, held bool, minutes int) {
+		id := fx.started(t, as, "tn", gin.H{"mode": mode, "minutes": 60})
+		heldBy := uint(0)
+		if held {
+			heldBy = id
+		}
+		fx.addSub(t, as, "a5", "AC", 10, heldBy)
+		require.Empty(t, unlocked(as), "not before the end")
+		require.NoError(t, db.DB.Model(&models.ExamAttempt{}).Where("id = ?", id).
+			UpdateColumn("started_at", time.Now().Add(-time.Duration(minutes)*time.Minute)).Error)
+		require.Equal(t, http.StatusOK, fx.finish(t, as, id))
+	}
+	sit("student", "practice", false, 29)
+	require.Empty(t, unlocked("student"), "too short")
+	sit("student", "practice", false, 31)
+	require.Equal(t, []string{achievement.ExamTakerKey}, unlocked("student"))
+	sit("member", "exam", true, 31)
+	require.Empty(t, unlocked("member"), "its result is still held back")
+	sit("editor", "exam", false, 31)
+	require.Equal(t, []string{achievement.ExamTakerKey, achievement.ExamStrictKey}, unlocked("editor"))
 }

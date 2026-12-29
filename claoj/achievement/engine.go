@@ -19,6 +19,7 @@ type (
 	EventStreak       struct{ ProfileID uint }
 	EventContestEnded struct{ ContestID uint }
 	EventTicket       struct{ ProfileID uint }
+	EventExam         struct{ ProfileID uint } // a mock exam ended
 	EventBackfill     struct{}
 )
 
@@ -27,6 +28,7 @@ func (EventRated) isEvent()        {}
 func (EventStreak) isEvent()       {}
 func (EventContestEnded) isEvent() {}
 func (EventTicket) isEvent()       {}
+func (EventExam) isEvent()         {}
 func (EventBackfill) isEvent()     {}
 
 // Rule computes a profile's current value for one badge.
@@ -65,6 +67,8 @@ func eventKind(ev Event) string {
 		return "ended"
 	case EventTicket:
 		return "ticket"
+	case EventExam:
+		return "exam"
 	case EventBackfill:
 		return "backfill"
 	}

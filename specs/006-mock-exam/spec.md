@@ -147,6 +147,7 @@ A publisher enters the scores that earned each prize in the real exam. After an 
 - **FR-033**: During an exam mode attempt, the website MUST let the student open only their account settings, the page of the exam, the statements of the attempt's problems, and their own submissions in the attempt. Any other page MUST lead back to the exam. This is a limit of the website only: the server MUST NOT refuse other requests because of it. It applies to staff as to everyone else, the admin pages included.
 - **FR-034**: During an exam mode attempt, the website MUST NOT let the student log out, and MUST say that finishing the exam makes it possible again.
 - **FR-035**: During an attempt in either mode, opening the list of exams MUST lead to the exam of the attempt, and the exams tab of the navigation MUST be marked, on phones too.
+- **FR-038**: Opening a problem MUST NOT put code the student submitted before in the editor, during an attempt or not. Only "Resubmit" on a submission brings it back. Code that was typed and not submitted MUST still be there on the next visit; submitting it MUST remove it from the browser. During an attempt, the editor MUST start empty (with the usual template) for each of its problems whatever was typed before the start, and keep what is typed from then on.
 
 **Hiding results in exam mode**
 
@@ -173,9 +174,10 @@ A publisher enters the scores that earned each prize in the real exam. After an 
 - **FR-021**: Problems solved before the start of the attempt MUST be marked on the result page.
 - **FR-022**: The exam page MUST list the student's own ended attempts, newest first, with date, mode, total and time spent, and mark the best one. For an exam of several days the list MUST be per day, with the total of the best score of each day. The student MUST also find all their attempts across exams in one place.
 - **FR-023**: Attempts and their scores MUST be visible only to the student and to staff who may see all submissions. To anyone else they MUST appear not to exist.
-- **FR-036**: The result page MUST say what percentage of the other attempts at the same exam and day had a lower score, and how many attempts that is, without telling whose they are. Attempts of both modes count, the student's own earlier ones too; attempts that submitted nothing or still wait for a result do not. Nothing is said when there is no other attempt.
+- **FR-036**: The result page MUST say what percentage of the other attempts at the same exam and day had a lower score, and how many attempts that is, without telling whose they are. Attempts of both modes count, the student's own earlier ones too; attempts that submitted nothing or still wait for a result do not. Nothing is said when there is no other attempt, or when the percentage is below 20.
 - **FR-024**: Students MUST be able to sit an exam as often as they like. An attempt cannot be deleted by the student.
-- **FR-025**: Attempts MUST NOT add points, ratings or achievements of their own. Their submissions count as ordinary submissions, as in FR-015.
+- **FR-025**: Attempts MUST NOT add points or ratings of their own. Their submissions count as ordinary submissions, as in FR-015.
+- **FR-037**: Two achievements with levels MUST count the different exams a student has finished with at least some points: one in either mode, one in exam mode alone. Sitting the same exam again, or another day of it, adds nothing. An attempt MUST have lasted at least 30 minutes to count; finishing sooner MUST warn about that before the student confirms, and so MUST the choice of a time limit. An achievement MUST NOT appear before the results of the attempt may be seen, and MUST appear within a few minutes of the student finishing, or within two hours when time ran out.
 
 **Exam details for mock exams**
 
@@ -222,7 +224,7 @@ Chosen as defaults:
 
 - The Vietnamese names are "Thi thử" for a mock exam, "Luyện tập" for practice mode and "Như thi thật" for exam mode.
 - The clock never pauses, as in the real exam.
-- Attempts are private. Students can compare with their own past attempts and with cutoffs, not with each other.
+- Attempts are private. Students can compare with their own past attempts, with cutoffs, and with the others only as a percentage (FR-036).
 - The mode is honest practice, not a supervised exam: nothing stops a student from using a second account or reading a statement beforehand.
 - The best attempt, in either mode, is the one with the highest total; for equal totals, the shorter one.
 - Exams that CLAOJ has only in part can be sat; the start screen says so.

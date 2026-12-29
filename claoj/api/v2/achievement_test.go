@@ -28,6 +28,7 @@ func setupAchievementAPI(t *testing.T) {
 		&models.UserStreak{}, &models.StreakFreezeGrant{}, &models.Notification{},
 		&models.Achievement{}, &models.UserAchievement{}, &models.FeaturedAchievement{}, &models.MiscConfig{},
 		&models.Ticket{}, // the bug_hunter rule reads judge_ticket
+		&models.ExamAttempt{}, &models.ExamAttemptProblem{},
 	))
 	require.NoError(t, achievement.Seed(db.DB))
 }

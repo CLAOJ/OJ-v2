@@ -27,6 +27,7 @@ func setupAdminBurstDB(t *testing.T) (admin, target models.Profile) {
 		&models.Achievement{}, &models.UserAchievement{}, &models.FeaturedAchievement{},
 		&models.BurstFlag{}, &models.PlagiarismAIReference{},
 		&models.Ticket{}, // the bug_hunter rule reads judge_ticket
+		&models.ExamAttempt{}, &models.ExamAttemptProblem{},
 	))
 	admin = seedRestrictionUser(t, "burst-admin", true)
 	target = seedRestrictionUser(t, "burst-target", false)

@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/CLAOJ/claoj/achievement"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/jobs"
 	"github.com/CLAOJ/claoj/models"
@@ -150,6 +151,12 @@ func releaseAttempt(id uint, now time.Time) (done []releasedSubmission, err erro
 			continue
 		}
 		done = append(done, s)
+	}
+	if len(done) > 0 {
+		who := done[0].UserID
+		if err := achievement.Check(db.DB, who, achievement.EventExam{ProfileID: who}, true); err != nil {
+			log.Printf("bridge: release: achievements of profile %d: %v", who, err)
+		}
 	}
 	return done, err
 }

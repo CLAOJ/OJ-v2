@@ -4,10 +4,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"slices"
 	"time"
 
+	"github.com/CLAOJ/claoj/achievement"
 	"github.com/CLAOJ/claoj/auth"
 	"github.com/CLAOJ/claoj/cache"
 	"github.com/CLAOJ/claoj/db"
@@ -250,7 +252,14 @@ func ExamAttemptFinish(c *gin.Context) {
 	err := mine().Count(&n).Error
 	if err == nil && n > 0 {
 		now := time.Now().Truncate(time.Microsecond)
-		err = mine().Where("ends_at > ?", now).UpdateColumn("ends_at", now).Error
+		ended := mine().Where("ends_at > ?", now).UpdateColumn("ends_at", now)
+		err = ended.Error
+		if ended.RowsAffected > 0 {
+			// Held results earn theirs once released (bridge.releaseAttempt).
+			if err := achievement.Check(db.DB, profileID, achievement.EventExam{ProfileID: profileID}, true); err != nil {
+				log.Printf("exam: achievements of profile %d: %v", profileID, err)
+			}
+		}
 	}
 	switch {
 	case err != nil:

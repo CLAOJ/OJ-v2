@@ -8,7 +8,7 @@ import { useAuth } from '@/components/providers/AuthProvider';
 import { useConfirm } from '@/components/providers/ConfirmProvider';
 import { Button } from '@/components/ui/Button';
 import { apiErrorMessage } from '@/lib/apiError';
-import { CURRENT_ATTEMPT, examAttemptApi, useRunningAttempt } from '@/lib/examAttempts';
+import { CURRENT_ATTEMPT, examAttemptApi, MIN_COUNTED_MINUTES, minutesSpent, useRunningAttempt } from '@/lib/examAttempts';
 import { cn } from '@/lib/utils';
 import { Link, useRouter } from '@/navigation';
 import { TimeLeft } from './TimeLeft';
@@ -70,7 +70,10 @@ export function AttemptBar({ current, className }: { /** Code of the problem on 
     }
 
     const finish = async () => {
-        if (!(await confirm(t('finishConfirm'), { title: t('finishTitle'), confirmText: t('finish') }))) return;
+        const spent = minutesSpent(attempt);
+        const text = spent < MIN_COUNTED_MINUTES
+            ? `${t('finishConfirm')} ${t('finishTooShort', { spent, min: MIN_COUNTED_MINUTES })}` : t('finishConfirm');
+        if (!(await confirm(text, { title: t('finishTitle'), confirmText: t('finish') }))) return;
         setFinishing(true);
         try {
             await examAttemptApi.finish(attempt.id);

@@ -11644,7 +11644,7 @@ paths:
       - Exams
       summary: "Finish a mock exam early"
       operationId: "examAttemptFinish"
-      description: "v2.ExamAttemptFinish (api/v2/exam_attempt.go). Not an error when it has already ended; its end then stays."
+      description: "v2.ExamAttemptFinish (api/v2/exam_attempt.go). Not an error when it has already ended; its end then stays. Can unlock the exam_taker and exam_strict achievements; those that depend on held results follow their release."
       security:
       - AccessTokenCookie: []
         CSRFToken: []

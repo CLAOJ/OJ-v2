@@ -69,6 +69,8 @@ var builtinRules = []*rule{
 	{key: "dark_horse", events: []string{"rated", "backfill"}, value: darkHorseValue},
 	{key: "reverse_sweep", events: []string{"rated", "backfill"}, value: reverseSweepValue},
 	{key: BugHunterKey, events: []string{"ticket", "backfill"}, value: bugHunterValue},
+	{key: ExamTakerKey, events: []string{"exam", "backfill"}, value: examsFinished(models.ExamModePractice, models.ExamModeExam)},
+	{key: ExamStrictKey, events: []string{"exam", "backfill"}, value: examsFinished(models.ExamModeExam)},
 	{key: LegacyKey, events: []string{"backfill"}, value: legacyValue},
 }
 

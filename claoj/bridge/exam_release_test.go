@@ -292,3 +292,25 @@ func TestReleaseAfterMidnightKeepsTheStreak(t *testing.T) {
 	require.Equal(t, today.Add(-24*time.Hour).Format(time.DateOnly), streak.LastSolveDay.Format(time.DateOnly))
 	require.Equal(t, 1, streak.Current)
 }
+
+func TestReleaseUnlocksTheExamAchievements(t *testing.T) {
+	setupEventDB(t)
+	require.NoError(t, db.DB.AutoMigrate(&models.Achievement{}, &models.UserAchievement{}, &models.ProblemType{}, &models.ExamAttemptProblem{}, &models.Notification{}))
+	for _, key := range []string{"exam_taker", "exam_strict"} {
+		require.NoError(t, db.DB.Create(&models.Achievement{Key: key, Builtin: true, Kind: "builtin", Active: true, Levels: "[1]"}).Error)
+	}
+	require.NoError(t, db.DB.Create(&models.ExamAttemptProblem{AttemptID: 3, ProblemID: 1, MaxScore: 100}).Error)
+	require.NoError(t, db.DB.Model(&models.Submission{}).Where("id = 7").Update("date", time.Now().Add(-time.Minute)).Error)
+	holdSubmission(t, 7, time.Now().Add(time.Minute))
+	grade(t, 7, 0)
+	unlocked := func() (n int64) {
+		require.NoError(t, db.DB.Model(&models.UserAchievement{}).Count(&n).Error)
+		return n
+	}
+	require.NoError(t, ReleaseHeldResults(time.Now()))
+	require.Zero(t, unlocked(), "the attempt is running")
+
+	require.NoError(t, db.DB.Model(&models.ExamAttempt{}).Where("id = 3").Update("ends_at", time.Now()).Error)
+	require.NoError(t, ReleaseHeldResults(time.Now()))
+	require.EqualValues(t, 2, unlocked())
+}
