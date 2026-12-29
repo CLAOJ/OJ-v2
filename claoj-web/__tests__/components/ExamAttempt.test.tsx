@@ -9,7 +9,7 @@ import { MyAttempts } from '@/components/exams/MyAttempts';
 import { StartExam } from '@/components/exams/StartExam';
 import { ProblemTimeLeft } from '@/components/exams/TimeLeft';
 import api from '@/lib/api';
-import { timeMark, toLocalEnd, type AttemptDetail, type AttemptSummary, type RunningAttempt } from '@/lib/examAttempts';
+import { timeMark, toLocalEnd, useRecountAttempt, type AttemptDetail, type AttemptSummary, type RunningAttempt } from '@/lib/examAttempts';
 import { openInExamMode } from '@/lib/examLock';
 import { toast } from 'sonner';
 import type { ExamDetail } from '@/lib/exams';
@@ -93,6 +93,21 @@ describe('the bar', () => {
         expect(screen.getByRole('link', { name: 'Bài B' })).toHaveAttribute('href', '/problem/b');
         expect(screen.getByText('(2 lần nộp)')).toBeInTheDocument();
         expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    });
+
+    it('counts a submission at once', async () => {
+        left = 90 * MIN;
+        const Submit = () => <button onClick={useRecountAttempt()}>submit</button>;
+        show(<><AttemptBar current="a" /><Submit /></>);
+        expect(await screen.findByText('(2 lần nộp)')).toBeInTheDocument();
+        const { problems } = running;
+        running.problems = [{ ...problems[0], submissions: 3 }, problems[1]];
+        try {
+            fireEvent.click(screen.getByRole('button', { name: 'submit' }));
+            expect(await screen.findByText('(3 lần nộp)')).toBeInTheDocument();
+        } finally {
+            running.problems = problems;
+        }
     });
 
     it('is not there for a guest, who is not even asked about', async () => {

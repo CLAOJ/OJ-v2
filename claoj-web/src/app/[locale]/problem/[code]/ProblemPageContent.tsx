@@ -18,7 +18,7 @@ import { Badge } from '@/components/ui/Badge';
 import { AttemptBar } from '@/components/exams/AttemptBar';
 import { ProblemTimeLeft } from '@/components/exams/TimeLeft';
 import { useActiveContest } from '@/lib/activeContest';
-import { useRunningAttempt } from '@/lib/examAttempts';
+import { useRecountAttempt, useRunningAttempt } from '@/lib/examAttempts';
 import { useLock } from '@/lib/examLock';
 import { ContestBar } from '@/components/contests/ContestBar';
 import { useTopicName } from '@/lib/topicName';
@@ -409,6 +409,7 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
         return () => clearTimeout(id);
     }, [code, language, codeValue, isFileOnly, attemptId]);
 
+    const recountAttempt = useRecountAttempt();
     const { mutate: submitSolution, isPending: isSubmitting } = useMutation({
         mutationFn: async () => {
             const body = isFileOnly
@@ -423,6 +424,7 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                 // Not what was typed while the submission was on its way.
                 if (sent.source === codeRef.current) dropDraft(code, sent.language);
             }
+            recountAttempt();
             router.push(`/submission/${sent.id}`);
         },
         onError: (err) => {

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/components/providers/AuthProvider';
 import api from '@/lib/api';
 
@@ -114,6 +114,12 @@ export function useRunningAttempt() {
         refetchOnWindowFocus: true,
     });
     return user ? data : null;
+}
+
+/** To call after a submission: the attempt counts it, and must not say that nothing was sent. */
+export function useRecountAttempt() {
+    const queryClient = useQueryClient();
+    return () => { queryClient.invalidateQueries({ queryKey: CURRENT_ATTEMPT }); };
 }
 
 /** A shorter attempt does not count towards achievements (minExamTime in claoj/achievement/rules_exam.go). */
