@@ -574,7 +574,8 @@ func viewerOutputPrefix(c *gin.Context, sub *models.Submission) *int {
 // SubmissionResubmitSource – GET /api/v2/submission/:id/resubmit
 // The prefill for v1's /problem/<p>/resubmit/<submission>: source + language
 // of an earlier submission. Only the owner may copy it; judge.resubmit_other
-// may copy anyone's (v1 ProblemSubmit.dispatch). File-only languages have no
+// may copy anyone's (v1 ProblemSubmit.dispatch), except for the problems of a
+// mock exam they are sitting. File-only languages have no
 // source to prefill and 404 like v1.
 func SubmissionResubmitSource(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
@@ -596,7 +597,7 @@ func SubmissionResubmitSource(c *gin.Context) {
 		c.JSON(http.StatusNotFound, apiUserError("submission not found"))
 		return
 	}
-	if sub.UserID != profile.ID && !auth.HasPerm(c, "judge.resubmit_other") {
+	if sub.UserID != profile.ID && (!auth.HasPerm(c, "judge.resubmit_other") || auth.InAttempt(c, sub.ProblemID)) {
 		c.JSON(http.StatusForbidden, apiUserError("not allowed to resubmit this submission"))
 		return
 	}
@@ -624,7 +625,7 @@ func SubmissionAbort(c *gin.Context) {
 	}
 
 	var sub models.Submission
-	if err := db.DB.Select("id", "user_id", "rejudged_date").First(&sub, id).Error; err != nil {
+	if err := db.DB.Select("id", "user_id", "rejudged_date", "status").First(&sub, id).Error; err != nil {
 		c.JSON(http.StatusNotFound, apiUserError("submission not found"))
 		return
 	}
@@ -633,6 +634,12 @@ func SubmissionAbort(c *gin.Context) {
 	profileID, _ := auth.CurrentProfileID(c)
 	if !canAbortAny && (profileID == 0 || profileID != sub.UserID || sub.RejudgedDate != nil) {
 		c.JSON(http.StatusForbidden, apiUserError("you do not have permission to abort this submission"))
+		return
+	}
+	// Held for a mock exam: whether it can still be aborted would tell the
+	// student how long the judging took.
+	if !canAbortAny && sub.Status == models.StatusSubmitted {
+		c.JSON(http.StatusBadRequest, apiUserError("submission is not being processed"))
 		return
 	}
 

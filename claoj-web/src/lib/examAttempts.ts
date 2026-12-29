@@ -111,7 +111,7 @@ export function useRunningAttempt() {
         staleTime: 30_000,
         // Another device may finish it; and a clock that was wrong gets corrected.
         refetchInterval: query => (query.state.data ? 60_000 : false),
-        refetchOnWindowFocus: 'always',
+        refetchOnWindowFocus: true,
     });
     return user ? data : null;
 }

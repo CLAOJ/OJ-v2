@@ -6,8 +6,10 @@ import (
 	"time"
 
 	"github.com/CLAOJ/claoj/db"
+	"github.com/CLAOJ/claoj/exam"
 	"github.com/CLAOJ/claoj/models"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // contestStartWindow is how late a start notification may still go out. Past
@@ -30,8 +32,8 @@ type dueRegistration struct {
 // NotifyContestStarts handles every registration of a contest that is running
 // at now, once. Registering approves joining, so the user is entered as v1
 // Join enters them (a live participation, current contest, user count) unless the contest asks for an access code,
-// has a personal time window, or the user is banned or outside its joining
-// organizations; those who can join on their own get a reminder instead.
+// has a personal time window, or the user is sitting a mock exam, banned or
+// outside its joining organizations; those who can join on their own get a reminder instead.
 // Users who turned off web_on_contest_start, and contests that started over
 // contestStartWindow ago, get no notification.
 func NotifyContestStarts(database *gorm.DB, now time.Time) error {
@@ -74,6 +76,18 @@ func handleContestStart(database *gorm.DB, d dueRegistration, now time.Time) err
 			Where("id = ? AND notified_at IS NULL", d.ID).Update("notified_at", now)
 		if res.Error != nil || res.RowsAffected == 0 {
 			return res.Error // 0 rows: another replica already handled it
+		}
+		autoJoin := autoJoin
+		if autoJoin {
+			// Starting an exam takes the same lock, so neither misses the other.
+			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id").Take(&models.Profile{}, d.ProfileID).Error; err != nil {
+				return err
+			}
+			attempt, err := exam.Running(tx, d.ProfileID, now)
+			if err != nil {
+				return err
+			}
+			autoJoin = attempt == nil // they can join when it has ended
 		}
 		key := "contestStarted"
 		if autoJoin {

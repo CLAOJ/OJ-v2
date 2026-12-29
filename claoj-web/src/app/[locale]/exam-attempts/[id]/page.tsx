@@ -28,8 +28,10 @@ export default function ExamAttemptPage({ params }: { params: Promise<{ id: stri
         queryKey: ['exam-attempts', 'one', id],
         queryFn: async () => (await examAttemptApi.detail(id)).data,
         retry: (count, err) => (err as { response?: { status?: number } }).response?.status !== 404 && count < 3,
-        // Completes itself once the judge is done.
-        refetchInterval: query => (query.state.data?.pending && !query.state.data.running ? 3000 : false),
+        // Completes itself once the judge is done. Slower after half a minute: a
+        // whole class may be waiting for its results.
+        refetchInterval: query => (query.state.data?.pending && !query.state.data.running
+            ? (query.state.dataUpdateCount > 10 ? 10_000 : 3000) : false),
     });
     const lock = useExamLock();
     const back = !lock && <Link href="/exam-attempts" className={link}>&larr; {t('mine')}</Link>;

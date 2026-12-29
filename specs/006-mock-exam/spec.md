@@ -110,7 +110,7 @@ A publisher enters the scores that earned each prize in the real exam. After an 
 
 - **Two devices**: starting twice at once gives one attempt, not two.
 - **Another attempt is running**: a student cannot start a second one, for any exam. They are pointed to the running one.
-- **Contests**: a student who is in a contest cannot start an attempt, and a student in an attempt cannot join a contest until it ends. Registering ahead for a contest stays possible.
+- **Contests**: a student who is in a contest cannot start an attempt, and a student in an attempt cannot join a contest until it ends. Registering ahead for a contest stays possible. If that contest starts during the attempt, the student is not entered but gets the reminder, and can join once the attempt has ended.
 - **A submission in the last second**: it counts if the server received it before the end, however long judging takes.
 - **A problem shared with another exam or a lesson**: submissions to it from any page during the attempt count in the attempt and are hidden in exam mode.
 - **Submissions to problems outside the exam** during an attempt: allowed, not counted, not hidden. In exam mode the website does not lead to those problems, but other tools may still submit to them.

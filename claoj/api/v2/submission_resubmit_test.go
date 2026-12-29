@@ -67,6 +67,16 @@ func TestSubmissionResubmitSource_OwnershipGate(t *testing.T) {
 	require.Equal(t, http.StatusOK, code)
 	require.Equal(t, "int main(){}", body["source"])
 
+	// Not while they sit a mock exam with that problem.
+	require.NoError(t, db.DB.AutoMigrate(&models.ExamAttempt{}, &models.ExamAttemptProblem{}))
+	var modProfile models.Profile
+	require.NoError(t, db.DB.Where("user_id = ?", moderator.ID).First(&modProfile).Error)
+	attempt := models.ExamAttempt{UserID: modProfile.ID, ExamID: 1, Mode: "practice", StartedAt: time.Now().Add(-time.Minute), EndsAt: time.Now().Add(time.Hour)}
+	require.NoError(t, db.DB.Omit(clause.Associations).Create(&attempt).Error)
+	require.NoError(t, db.DB.Create(&models.ExamAttemptProblem{AttemptID: attempt.ID, ProblemID: problem.ID, MaxScore: 100}).Error)
+	code, _ = call(moderator, sub.ID)
+	require.Equal(t, http.StatusForbidden, code)
+
 	// File-only languages have no source to prefill (v1 raises 404).
 	code, _ = call(owner, fileSub.ID)
 	require.Equal(t, http.StatusNotFound, code)
@@ -74,4 +84,27 @@ func TestSubmissionResubmitSource_OwnershipGate(t *testing.T) {
 	// A missing submission is a 404, not a panic.
 	code, _ = call(owner, 999999)
 	require.Equal(t, http.StatusNotFound, code)
+}
+
+// Whether a held submission can still be aborted tells how long the judging
+// took, so only staff may.
+func TestSubmissionAbort_HeldForAnExam(t *testing.T) {
+	setupAdminSubmissionDB(t)
+	require.NoError(t, db.DB.AutoMigrate(&models.ExamHeldSubmission{}))
+	owner, moderator := newSubmissionUser(t, "owner", false), newSubmissionUser(t, "moderator", false)
+	grantSubmissionPerm(t, moderator.ID, "abort_any_submission")
+	var profile models.Profile
+	require.NoError(t, db.DB.Where("user_id = ?", owner.ID).First(&profile).Error)
+	sub := models.Submission{UserID: profile.ID, ProblemID: 1, LanguageID: 1, Date: time.Now(), Status: models.StatusSubmitted}
+	require.NoError(t, db.DB.Omit(clause.Associations).Create(&sub).Error)
+	require.NoError(t, db.DB.Create(&models.ExamHeldSubmission{SubmissionID: sub.ID, AttemptID: 1}).Error)
+
+	abort := func(user models.AuthUser) string {
+		w := httptest.NewRecorder()
+		authedRouter(user.ID, http.MethodPost, "/submission/:id/abort", SubmissionAbort).
+			ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/submission/"+itoa(sub.ID)+"/abort", nil))
+		return w.Body.String()
+	}
+	require.Contains(t, abort(owner), "submission is not being processed")
+	require.NotContains(t, abort(moderator), "submission is not being processed")
 }

@@ -12,7 +12,7 @@ import (
 func setupContestStartDB(t *testing.T) *gorm.DB {
 	t.Helper()
 	database := setupRatingDB(t)
-	require.NoError(t, database.AutoMigrate(&models.Notification{}, &models.NotificationPreference{}))
+	require.NoError(t, database.AutoMigrate(&models.Notification{}, &models.NotificationPreference{}, &models.ExamAttempt{}, &models.ExamAttemptProblem{}))
 	for _, ddl := range []string{
 		"CREATE TABLE IF NOT EXISTS judge_contest_banned_users (contest_id INTEGER NOT NULL, profile_id INTEGER NOT NULL)",
 		"CREATE TABLE IF NOT EXISTS judge_contest_join_organizations (contest_id INTEGER NOT NULL, organization_id INTEGER NOT NULL)",
@@ -133,4 +133,34 @@ func TestNotifyContestStarts_AutoJoins(t *testing.T) {
 	var pending int64
 	database.Model(&models.ContestRegistration{}).Where("notified_at IS NULL").Count(&pending)
 	require.EqualValues(t, 1, pending, "only the upcoming contest's registration is left")
+}
+
+// A contest that starts during a mock exam does not pull the student into it.
+func TestNotifyContestStarts_LeavesStudentsInTheirExam(t *testing.T) {
+	database := setupContestStartDB(t)
+	now := time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)
+	contest := mkContest(t, database, "open", now.Add(55*time.Minute))
+	want := map[uint]string{}
+	for name, ends := range map[string]time.Time{"sitting": now.Add(time.Minute), "finished": now} {
+		p := mkUser(t, database, name)
+		require.NoError(t, database.Create(&models.ExamAttempt{UserID: p.ID, ExamID: 1, Mode: "exam", StartedAt: now.Add(-time.Hour), EndsAt: ends}).Error)
+		require.NoError(t, database.Create(&models.ContestRegistration{ContestID: contest.ID, ProfileID: p.ID}).Error)
+		want[p.UserID] = map[bool]string{true: "@contestStarted", false: "@contestJoined"}[ends.After(now)]
+	}
+	require.NoError(t, NotifyContestStarts(database, now))
+
+	var notes []models.Notification
+	require.NoError(t, database.Find(&notes).Error)
+	got := map[uint]string{}
+	for _, n := range notes {
+		got[n.UserID] = n.Title
+	}
+	require.Equal(t, want, got)
+	var in []string
+	require.NoError(t, database.Table("judge_profile p").Joins("JOIN auth_user u ON u.id = p.user_id").
+		Where("p.current_contest_id IS NOT NULL").Pluck("u.username", &in).Error)
+	require.Equal(t, []string{"finished"}, in)
+	var entries int64
+	require.NoError(t, database.Model(&models.ContestParticipation{}).Count(&entries).Error)
+	require.EqualValues(t, 1, entries)
 }

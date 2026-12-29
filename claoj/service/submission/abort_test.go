@@ -88,3 +88,21 @@ func TestAbort_QueueErrorLeavesRowUntouched(t *testing.T) {
 	assert.Error(t, NewSubmissionService(bridge).Abort(AbortRequest{SubmissionID: 7}))
 	assert.Equal(t, "QU", loadAbortSub(t).Status)
 }
+
+// A submission of a mock exam shows no sign of being judged while its result
+// is held, and can be aborted until the judge is done.
+func TestAbort_HeldForAnExam(t *testing.T) {
+	for judged, want := range map[bool]string{false: "AB", true: models.StatusSubmitted} {
+		setupAbortDB(t, models.StatusSubmitted)
+		require.NoError(t, db.DB.AutoMigrate(&models.ExamHeldSubmission{}))
+		require.NoError(t, db.DB.Create(&models.ExamHeldSubmission{SubmissionID: 7, AttemptID: 1}).Error)
+		require.NoError(t, db.DB.Model(&models.ExamHeldSubmission{}).Where("submission_id = 7").Update("judged", judged).Error)
+		err := NewSubmissionService(&fakeBridge{}).Abort(AbortRequest{SubmissionID: 7})
+		if judged {
+			require.ErrorIs(t, err, ErrSubmissionNotProcessing)
+		} else {
+			require.NoError(t, err)
+		}
+		assert.Equal(t, want, loadAbortSub(t).Status)
+	}
+}
