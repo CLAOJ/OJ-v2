@@ -26,6 +26,7 @@ export default function ExamPageContent({ slug, initial }: { slug: string; initi
     const locale = useLocale();
     const { data: exam, personal, error, retry } = usePersonalQuery(['exam', slug], () => examApi.detail(slug), initial);
     // All of these hint at the problems, so they start hidden on every visit.
+    const [showAcRate, setShowAcRate] = useState(false);
     const [showPoints, setShowPoints] = useState(false);
     const [showEditorials, setShowEditorials] = useState(false);
     const [showTopics, setShowTopics] = useState(false);
@@ -116,7 +117,8 @@ export default function ExamPageContent({ slug, initial }: { slug: string; initi
                     </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
-                    {option(t('showPoints'), showPoints, setShowPoints)}
+                    {option(t('showAcRate'), showAcRate, setShowAcRate)}
+                    {!sitting && option(t('showPoints'), showPoints, setShowPoints)}
                     {exam.problems.some(p => p.has_editorial) && option(t('showEditorials'), showEditorials, setShowEditorials)}
                     {!sitting && option(t('showTopics'), showTopics, setShowTopics, 'topics-warning')}
                     {!sitting && <span id="topics-warning" className="text-xs text-muted-foreground">{t('topicsWarning')}</span>}
@@ -128,7 +130,8 @@ export default function ExamPageContent({ slug, initial }: { slug: string; initi
                         {day > 0 && <h3 className="font-semibold">{t('day', { day })}</h3>}
                         <ol className="divide-y rounded-md border bg-card">
                             {problems.map(p => (
-                                <ProblemRow key={p.code} problem={p} personal={personal} showPoints={showPoints} showEditorial={showEditorials}
+                                <ProblemRow key={p.code} problem={p} personal={personal} sitting={sitting} showAcRate={showAcRate} showPoints={showPoints}
+                                    showEditorial={showEditorials}
                                     topics={showTopics ? topics.data : undefined} />
                             ))}
                         </ol>
@@ -147,12 +150,21 @@ export default function ExamPageContent({ slug, initial }: { slug: string; initi
     );
 }
 
-function ProblemRow({ problem: p, personal, showPoints, showEditorial, topics }: {
-    problem: ExamProblem; personal: boolean; showPoints: boolean; showEditorial: boolean; topics?: ExamTopics;
+function ProblemRow({ problem: p, personal, sitting, showAcRate, showPoints, showEditorial, topics }: {
+    problem: ExamProblem; personal: boolean; /** In a mock exam: only what the problem is worth there. */ sitting: boolean;
+    showAcRate: boolean; showPoints: boolean; showEditorial: boolean; topics?: ExamTopics;
 }) {
     const t = useTranslations('Exams');
     const topicName = useTopicName();
     const names = topics?.[p.code]?.map(topicName).join(', ');
+    const facts = [
+        showAcRate && t('acRate', { rate: Math.round(p.ac_rate) }),
+        showAcRate && t('solvers', { count: p.user_count }),
+        !sitting && showPoints && t('points', { points: formatPts(p.points) }),
+        sitting ? t('maxScore', { points: formatPts(p.max_score ?? 100) })
+            : showPoints && p.max_score !== null && t('maxScore', { points: formatPts(p.max_score) }),
+        names,
+    ].filter(Boolean).join(' · ');
     return (
         <li className="flex items-center gap-3 px-4 py-2">
             {personal && (
@@ -167,15 +179,7 @@ function ProblemRow({ problem: p, personal, showPoints, showEditorial, topics }:
                     className="inline-flex min-h-10 items-center font-medium underline-offset-4 [overflow-wrap:anywhere] hover:text-primary hover:underline sm:min-h-0">
                     {p.name}
                 </Link>
-                <p className="text-xs text-muted-foreground">
-                    {[
-                        t('acRate', { rate: Math.round(p.ac_rate) }),
-                        t('solvers', { count: p.user_count }),
-                        showPoints && t('points', { points: formatPts(p.points) }),
-                        showPoints && p.max_score !== null && t('maxScore', { points: formatPts(p.max_score) }),
-                        names,
-                    ].filter(Boolean).join(' · ')}
-                </p>
+                {facts && <p className="text-xs text-muted-foreground">{facts}</p>}
             </div>
             {showEditorial && p.has_editorial && (
                 <Link href={`/problem/${p.code}/editorial`} prefetch={false} aria-label={t('editorialOf', { name: p.name })}

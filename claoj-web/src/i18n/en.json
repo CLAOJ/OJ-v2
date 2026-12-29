@@ -4974,6 +4974,7 @@
     "formerPlace": "{name} (now {into})",
     "found": "{count, plural, one {# exam} other {# exams}}",
     "showPoints": "Show points",
+    "showAcRate": "Show AC rate",
     "showEditorials": "Show editorials",
     "showTopics": "Show topics",
     "topicsWarning": "Topics may give away the solution.",

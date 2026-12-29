@@ -207,7 +207,7 @@ A student who reaches a problem from search or the problem list sees that it bel
 **Progress, difficulty, editorials and topics**
 
 - **FR-016**: Signed-in users MUST see solved and total problems for each exam, in the list and on the exam page, and on the exam page the state of each problem: solved, attempted or not tried. "Solved" MUST mean the same as in the problem list.
-- **FR-017**: The exam page MUST show each problem's acceptance rate, and its points on request. The list MUST show, on request, the lowest and highest points in each exam. Points start hidden, as on the problem list, because they hint at the difficulty. No new measure of difficulty is introduced.
+- **FR-017**: The exam page MUST show, each on request, a problem's acceptance rate with its number of solvers, and its points. Both start hidden on every visit; the acceptance rate can also be shown during a mock exam. The list MUST show, on request, the lowest and highest points in each exam. Points start hidden, as on the problem list, because they hint at the difficulty. No new measure of difficulty is introduced.
 - **FR-018**: The exam page MUST link to a problem's editorial when it is published and the viewer may read it. The links stay hidden on every visit until the visitor ticks "Show editorials", a choice that is offered only when the exam has such an editorial.
 - **FR-019**: Topics MUST be hidden when the exam page opens and shown only after the viewer asks. The page MUST say, before that, that they may give away the solution.
 

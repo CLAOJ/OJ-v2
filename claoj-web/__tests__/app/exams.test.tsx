@@ -17,7 +17,8 @@ jest.mock('next-intl', () => {
     const useTranslations = (ns?: string) => {
         const full = (key: string) => (ns ? `${ns}.${key}` : key);
         const t = (key: string, values?: Record<string, string | number>) => {
-            const s = get(full(key)) ?? full(key);
+            const s = (get(full(key)) ?? full(key)).replace(/\{(\w+), plural, one \{([^}]*)\} other \{([^}]*)\}\}/g,
+                (_, k, one, other) => (Number(values?.[k]) === 1 ? one : other).replace('#', String(values?.[k])));
             return values ? s.replace(/\{(\w+)\}/g, (_, k) => String(values[k] ?? `{${k}}`)) : s;
         };
         t.has = (key: string) => get(full(key)) !== undefined;
@@ -133,6 +134,13 @@ describe('an exam page', () => {
         expect(screen.getAllByText(/7 points/)).toHaveLength(2);
     });
 
+    it('hides the AC rate and the number of solvers until asked', () => {
+        show(<ExamPageContent slug="ts10" initial={detail(false)} />);
+        expect(screen.queryByText(/AC rate 50%|4 solvers/)).toBeNull();
+        fireEvent.click(screen.getByRole('checkbox', { name: 'Show AC rate' }));
+        expect(screen.getAllByText('AC rate 50% · 4 solvers')).toHaveLength(2);
+    });
+
     it('hides editorials until asked, and offers them only when there are any', () => {
         const exam = detail(false);
         const { unmount } = show(<ExamPageContent slug="ts10" initial={exam} />);
@@ -143,6 +151,26 @@ describe('an exam page', () => {
         unmount();
         show(<ExamPageContent slug="ts10" initial={{ ...exam, problems: exam.problems.map(p => ({ ...p, has_editorial: false })) }} />);
         expect(screen.queryByRole('checkbox', { name: 'Show editorials' })).toBeNull();
+    });
+
+    it('always shows what each problem is worth during a mock exam, without asking', async () => {
+        mockUser = { username: 'student' };
+        const exam = { ...detail(true), problems: detail(true).problems.map((p, i) => ({ ...p, max_score: i ? null : 3.5, has_editorial: false })) };
+        const end = new Date(Date.now() + 3_600_000).toISOString();
+        get.mockImplementation(async (url: string) => ({
+            data: url === '/me/exam-attempt' ? {
+                now: new Date().toISOString(),
+                attempt: { id: 1, exam: { slug: 'ts10', name: 'TS10 2025' }, day: 0, mode: 'exam', started_at: end, ends_at: end, problems: [] },
+            } : url.startsWith('/me/') ? { data: [], total: 0, comparison: null, best: [] } : exam,
+        }));
+        show(<ExamPageContent slug="ts10" initial={exam} />);
+        expect(await screen.findByText(/3\.5 points in the exam/)).toBeInTheDocument();
+        expect(screen.getByText(/100 points in the exam/)).toBeInTheDocument();
+        expect(screen.queryByText(/7 points/)).toBeNull();
+        expect(screen.queryByText(/AC rate 50%/)).toBeNull();
+        fireEvent.click(screen.getByRole('checkbox', { name: 'Show AC rate' }));
+        expect(screen.getAllByText(/AC rate 50%.*4 solvers.*in the exam/)).toHaveLength(2);
+        for (const name of ['Show points', 'Show editorials', 'Show topics']) expect(screen.queryByRole('checkbox', { name })).toBeNull();
     });
 
     it('marks solved and tried problems for the reader, never for a guest', async () => {
