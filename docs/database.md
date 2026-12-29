@@ -34,7 +34,8 @@ Two ownership classes, and the difference matters:
    `user_restriction_baseline`, `burst_flag`, `lesson_stage`, `lesson`,
    `lesson_problem`, `lesson_enrollment`, `lesson_requirement`, `lesson_track`,
    `lesson_track_item`, `lesson_rating`, `user_image`, `user_preference`,
-   `exam_category`, `exam`, `exam_problem`, `exam_slug`, `exam_suggestion_dismissal`.
+   `exam_category`, `exam`, `exam_problem`, `exam_slug`, `exam_suggestion_dismissal`,
+   `exam_attempt`, `exam_attempt_problem`, `exam_held_submission`.
 
    A few other v2-only tables are **not** in that list and are provisioned only
    by `scripts/v2_runtime_tables.sql`: `notification`, `totp_device`,
@@ -1464,10 +1465,11 @@ One paper of a real exam, made of existing problems. AutoMigrated.
 | date | DATE | Y | | |
 | scope | VARCHAR(15) | N | | empty, `province`, `national` or `international` |
 | place | VARCHAR(40) | N | | province code from `claoj/exam/places.go`, only with scope `province` |
-| duration | BIGINT | Y | | minutes |
+| duration | BIGINT | Y | | minutes; of one day when the exam has several |
 | source | VARCHAR(200) | N | | default `''` |
 | note | TEXT | N | | Markdown |
 | original_count | BIGINT | Y | | problems the real exam had, if known |
+| cutoffs | TEXT | Y | | JSON list of `{name, score}`, highest first |
 | is_public | TINYINT(1) | N | | default 0 |
 | published_at | DATETIME(3) | Y | | first publish; never cleared |
 | version | BIGINT | N | | default 1; +1 per save |
@@ -1485,6 +1487,51 @@ The problems of an exam, in order; removed with the problem. AutoMigrated.
 | problem_id | BIGINT UNSIGNED | N | IDX, UQ (composite above), → `judge_problem.id` | |
 | position | BIGINT | N | | default 0 |
 | day | BIGINT | N | | 0 when the exam has no days |
+| max_score | DOUBLE | Y | | in the real exam; mock exams count 100 for NULL |
+
+#### `exam_attempt` — `models.ExamAttempt` · `claoj/models/exam_attempt.go`
+
+A student's mock exam. It runs while now is before `ends_at`; at most one per
+student does. Scores are not stored: they are worked out from the submissions
+between start and end (`claoj/exam/attempt.go`). AutoMigrated.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| user_id | BIGINT UNSIGNED | N | IDX (user_id, ends_at), → `judge_profile.id` | **holds `judge_profile.id`** |
+| exam_id | BIGINT UNSIGNED | N | IDX, → `exam.id` | the exam may be gone |
+| exam_name | VARCHAR(150) | N | | at the start |
+| day | BIGINT | N | | 0 when the exam has no days |
+| mode | VARCHAR(8) | N | | `practice` or `exam` |
+| minutes | BIGINT | N | | time limit |
+| own_minutes | TINYINT(1) | N | | the student chose the limit |
+| started_at | DATETIME(6) | N | | |
+| ends_at | DATETIME(6) | N | IDX (composite above) | finishing early moves it to that moment |
+| releasing_at | DATETIME(3) | Y | | when an API replica took over the release of held results |
+
+#### `exam_attempt_problem` — `models.ExamAttemptProblem` · `claoj/models/exam_attempt.go`
+
+The problems and maximum scores an attempt began with. AutoMigrated.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| attempt_id | BIGINT UNSIGNED | N | PK (attempt_id, problem_id), → `exam_attempt.id` | |
+| problem_id | BIGINT UNSIGNED | N | PK (composite above), IDX, → `judge_problem.id` | the problem may be gone |
+| position | BIGINT | N | | |
+| max_score | DOUBLE | N | | |
+
+#### `exam_held_submission` — `models.ExamHeldSubmission` · `claoj/models/exam_attempt.go`
+
+Submissions whose result nobody may see until an exam mode attempt ends. Their
+status is `SB` with no result; `claoj/bridge/exam_release.go` finishes them and
+removes the row. While there is one, the test cases are shown to nobody, whatever
+the status. AutoMigrated.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| submission_id | BIGINT UNSIGNED | N | PK, → `judge_submission.id` | |
+| attempt_id | BIGINT UNSIGNED | N | IDX, → `exam_attempt.id` | |
+| judged | TINYINT(1) | N | | the judge has finished |
 
 #### `exam_slug` — `models.ExamSlug` · `claoj/models/exam.go`
 

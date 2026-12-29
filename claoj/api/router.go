@@ -758,6 +758,12 @@ func NewRouter() *gin.Engine {
 			protected.POST("/me/achievements/seen", v2.MarkAchievementsSeen)
 
 			// Join or leave the learning path.
+			// Mock exams.
+			protected.POST("/exam/:slug/attempts", v2.ExamAttemptStart)
+			protected.GET("/me/exam-attempt", v2.MyExamAttempt)
+			protected.POST("/me/exam-attempt/:id/finish", v2.ExamAttemptFinish)
+			protected.GET("/me/exam-attempts", v2.MyExamAttempts)
+			protected.GET("/exam-attempt/:id", v2.ExamAttemptDetail)
 			protected.POST("/me/learn", v2.LessonEnroll)
 			protected.DELETE("/me/learn", v2.LessonUnenroll)
 			protected.PUT("/me/learn/track", v2.LessonTrackFollow)

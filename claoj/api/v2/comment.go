@@ -73,6 +73,11 @@ func commentPageVisible(c *gin.Context) (string, []any) {
 	if _, inContest := auth.CurrentLiveContest(c); inContest {
 		solution, solArgs = "1 = 0", nil
 	}
+	// So are the comments on the problems of the running mock exam.
+	if ids := auth.AttemptProblemIDs(c); len(ids) > 0 {
+		probSQL = "(" + probSQL + " AND vp.id NOT IN ?)"
+		probArgs = append(append([]any{}, probArgs...), ids)
+	}
 	sql := "((judge_comment.page LIKE 'p:%' AND EXISTS (SELECT 1 FROM judge_problem vp WHERE vp.code = " + key + " AND " + probSQL + "))" +
 		" OR (judge_comment.page LIKE 's:%' AND EXISTS (SELECT 1 FROM judge_problem vp JOIN judge_solution vs ON vs.problem_id = vp.id WHERE vp.code = " + key + " AND " + probSQL + " AND " + solution + "))" +
 		" OR (judge_comment.page LIKE 'c:%' AND EXISTS (SELECT 1 FROM judge_contest vc WHERE vc.`key` = " + key + " AND " + contSQL + "))" +

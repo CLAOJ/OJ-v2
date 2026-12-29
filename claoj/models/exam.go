@@ -26,14 +26,22 @@ type Exam struct {
 	Source        string     `gorm:"column:source;size:200;not null;default:''"`
 	Note          string     `gorm:"column:note;type:text;not null"`
 	OriginalCount *int       `gorm:"column:original_count"` // problems the real exam had, if known
-	IsPublic      bool       `gorm:"column:is_public;not null;default:0"`
-	PublishedAt   *time.Time `gorm:"column:published_at"`               // first publish; never cleared
-	Version       int        `gorm:"column:version;not null;default:1"` // +1 per save
-	CreatedAt     time.Time  `gorm:"column:created_at;not null"`
-	UpdatedAt     time.Time  `gorm:"column:updated_at;not null"`
+	// Cutoffs are the lowest scores that earned each prize, highest first.
+	Cutoffs     []ExamCutoff `gorm:"column:cutoffs;type:text;serializer:json"`
+	IsPublic    bool         `gorm:"column:is_public;not null;default:0"`
+	PublishedAt *time.Time   `gorm:"column:published_at"`               // first publish; never cleared
+	Version     int          `gorm:"column:version;not null;default:1"` // +1 per save
+	CreatedAt   time.Time    `gorm:"column:created_at;not null"`
+	UpdatedAt   time.Time    `gorm:"column:updated_at;not null"`
 }
 
 func (Exam) TableName() string { return "exam" }
+
+// ExamCutoff is a prize of the real exam and the lowest score that earned it.
+type ExamCutoff struct {
+	Name  string  `json:"name"`
+	Score float64 `json:"score"`
+}
 
 // ExamProblem puts a problem in an exam. Day is 0 when the exam has no days.
 type ExamProblem struct {
@@ -42,6 +50,8 @@ type ExamProblem struct {
 	ProblemID uint `gorm:"column:problem_id;not null;uniqueIndex:idx_exam_problem;index"`
 	Position  int  `gorm:"column:position;not null;default:0"`
 	Day       int  `gorm:"column:day;not null;default:0"`
+	// MaxScore is set for every problem of an exam or for none.
+	MaxScore *float64 `gorm:"column:max_score"`
 }
 
 func (ExamProblem) TableName() string { return "exam_problem" }

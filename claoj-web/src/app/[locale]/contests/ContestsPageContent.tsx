@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import { useRequireAuth } from '@/hooks/useRequireAuth';
 import { RegisterButton } from '@/components/contests/RegisterButton';
 import api from '@/lib/api';
-import { joinContest } from '@/lib/contestJoin';
+import { isInMockExam, joinContest } from '@/lib/contestJoin';
 import { Contest } from '@/types';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Badge } from '@/components/ui/Badge';
@@ -95,7 +95,7 @@ export default function ContestsPageContent({ initialTag = '' }: { initialTag?: 
         // Without this, React Query absorbed the rejection and a failed join
         // looked identical to no click at all.
         onError: (err: ApiError) => {
-            toast.error(err.response?.data?.error || t('joinFailed'));
+            toast.error(isInMockExam(err) ? t('inMockExam') : err.response?.data?.error || t('joinFailed'));
         }
     });
 

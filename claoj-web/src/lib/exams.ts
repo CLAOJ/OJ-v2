@@ -1,4 +1,5 @@
 import api from '@/lib/api';
+import type { ExamCutoff } from '@/lib/examAttempts';
 
 // The JSON of claoj/api/v2/exam.go.
 export interface ExamListItem {
@@ -33,6 +34,8 @@ export interface ExamProblem {
     /** 0 when the exam has no days. */
     day: number;
     points: number;
+    /** In the exam; null when the editor gave none (then 100 counts). */
+    max_score: number | null;
     ac_rate: number;
     user_count: number;
     has_editorial: boolean;
@@ -45,6 +48,7 @@ export interface ExamDetail extends ExamListItem {
     duration: number | null;
     source: string;
     note: string;
+    cutoffs: ExamCutoff[];
     problems: ExamProblem[];
 }
 
@@ -129,6 +133,7 @@ export interface AdminExamRow {
 export interface AdminExamProblem {
     problem_id: number;
     day: number;
+    max_score?: number | null;
     code: string;
     name: string;
     /** Left out for a problem that was just added. */
@@ -147,11 +152,12 @@ export interface ExamFields {
     source: string;
     note: string;
     original_count: number | null;
+    cutoffs: ExamCutoff[];
     is_public: boolean;
 }
 
 export interface ExamInput extends ExamFields {
-    problems: { problem_id: number; day: number }[];
+    problems: { problem_id: number; day: number; max_score: number | null }[];
 }
 
 export interface AdminExam extends ExamFields {

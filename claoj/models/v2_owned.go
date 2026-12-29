@@ -16,6 +16,7 @@ var V2OwnedModels = []any{
 	&LessonRequirement{}, &LessonTrack{}, &LessonTrackItem{}, &LessonRating{},
 	&UserImage{}, &UserPreference{},
 	&ExamCategory{}, &Exam{}, &ExamProblem{}, &ExamSlug{}, &ExamSuggestionDismissal{},
+	&ExamAttempt{}, &ExamAttemptProblem{}, &ExamHeldSubmission{},
 }
 
 // MigrateV2Owned creates or updates the v2-owned tables.

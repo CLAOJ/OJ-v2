@@ -4,10 +4,15 @@ import { useState, useSyncExternalStore } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useLocale, useTranslations } from 'next-intl';
 import { BookOpen, CheckCircle2, CircleDot } from 'lucide-react';
+import { AttemptBar } from '@/components/exams/AttemptBar';
+import { CutoffList } from '@/components/exams/Cutoffs';
+import { MyAttempts } from '@/components/exams/MyAttempts';
+import { StartExam } from '@/components/exams/StartExam';
 import LoadingSpinner from '@/components/common/LoadingSpinner';
 import Markdown from '@/components/common/Markdown';
 import { Card } from '@/components/ui/Card';
 import { ErrorState } from '@/components/ui/ErrorState';
+import { useRunningAttempt } from '@/lib/examAttempts';
 import { examApi, formatExamDate, groupByDay, lastExamList, type ExamDetail, type ExamProblem, type ExamTopics } from '@/lib/exams';
 import { usePersonalQuery } from '@/lib/personalQuery';
 import { useTopicName } from '@/lib/topicName';
@@ -23,11 +28,15 @@ export default function ExamPageContent({ slug, initial }: { slug: string; initi
     // Both hint at the problems, so both start hidden on every visit.
     const [showPoints, setShowPoints] = useState(false);
     const [showTopics, setShowTopics] = useState(false);
+    const [showCutoffs, setShowCutoffs] = useState(false);
     const topics = useQuery({
         queryKey: ['exam-topics', slug],
         queryFn: async () => (await examApi.topics(slug)).data.data,
         enabled: showTopics,
     });
+
+    // The API gives no topics during a mock exam, so there is nothing to ask for.
+    const sitting = useRunningAttempt()?.exam.slug === slug;
 
     const listHref = useSyncExternalStore(noSubscription, lastExamList, () => '/exams');
     const back = (
@@ -54,6 +63,7 @@ export default function ExamPageContent({ slug, initial }: { slug: string; initi
         );
     }
 
+    const days = groupByDay(exam.problems);
     const partial = exam.original_count !== null && exam.original_count > exam.problem_count;
     const filterLink = (name: string, value: string | number, label: string | number) => (
         <Link href={`/exams?${name}=${value}`} className="text-primary underline-offset-4 hover:underline">{label}</Link>
@@ -65,7 +75,7 @@ export default function ExamPageContent({ slug, initial }: { slug: string; initi
     if (exam.place) facts.push([t('place'), filterLink('place', exam.place.code, exam.place.name)]);
     else if (exam.scope) facts.push([t('scopeLabel'), t(`scope.${exam.scope}`)]);
     if (exam.date) facts.push([t('date'), formatExamDate(exam.date, locale)]);
-    if (exam.duration) facts.push([t('duration'), t('minutes', { count: exam.duration })]);
+    if (exam.duration) facts.push([t('duration'), t(days.length > 1 ? 'minutesEachDay' : 'minutes', { count: exam.duration })]);
     if (exam.source) facts.push([t('source'), exam.source]);
 
     const option = (label: string, checked: boolean, set: (on: boolean) => void, describedBy?: string) => (
@@ -89,7 +99,9 @@ export default function ExamPageContent({ slug, initial }: { slug: string; initi
                         </div>
                     ))}
                 </dl>
+                <StartExam exam={exam} />
             </header>
+            <AttemptBar />
 
             {error && <ErrorState message={t('loadError')} onRetry={retry} />}
             {exam.note && <Markdown content={exam.note} />}
@@ -104,12 +116,12 @@ export default function ExamPageContent({ slug, initial }: { slug: string; initi
                 </div>
                 <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
                     {option(t('showPoints'), showPoints, setShowPoints)}
-                    {option(t('showTopics'), showTopics, setShowTopics, 'topics-warning')}
-                    <span id="topics-warning" className="text-xs text-muted-foreground">{t('topicsWarning')}</span>
+                    {!sitting && option(t('showTopics'), showTopics, setShowTopics, 'topics-warning')}
+                    {!sitting && <span id="topics-warning" className="text-xs text-muted-foreground">{t('topicsWarning')}</span>}
                 </div>
                 {showTopics && topics.error && <ErrorState message={t('topicsError')} onRetry={() => topics.refetch()} />}
 
-                {groupByDay(exam.problems).map(({ day, problems }) => (
+                {days.map(({ day, problems }) => (
                     <div key={day} className="space-y-2">
                         {day > 0 && <h3 className="font-semibold">{t('day', { day })}</h3>}
                         <ol className="divide-y rounded-md border bg-card">
@@ -121,6 +133,14 @@ export default function ExamPageContent({ slug, initial }: { slug: string; initi
                     </div>
                 ))}
             </section>
+
+            {exam.cutoffs.length > 0 && (
+                <section className="space-y-2">
+                    {option(t('showCutoffs'), showCutoffs, setShowCutoffs)}
+                    {showCutoffs && <CutoffList cutoffs={exam.cutoffs} />}
+                </section>
+            )}
+            <MyAttempts slug={exam.slug} dayCount={exam.problems[0]?.day ? days.length : 0} />
         </article>
     );
 }
@@ -150,6 +170,7 @@ function ProblemRow({ problem: p, personal, showPoints, topics }: {
                         t('acRate', { rate: Math.round(p.ac_rate) }),
                         t('solvers', { count: p.user_count }),
                         showPoints && t('points', { points: formatPts(p.points) }),
+                        showPoints && p.max_score !== null && t('maxScore', { points: formatPts(p.max_score) }),
                         names,
                     ].filter(Boolean).join(' · ')}
                 </p>

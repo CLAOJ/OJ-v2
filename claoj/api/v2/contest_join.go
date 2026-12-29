@@ -9,6 +9,7 @@ import (
 
 	"github.com/CLAOJ/claoj/auth"
 	"github.com/CLAOJ/claoj/db"
+	"github.com/CLAOJ/claoj/exam"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/CLAOJ/claoj/restriction"
 	"github.com/gin-gonic/gin"
@@ -76,6 +77,11 @@ func ContestJoin(c *gin.Context) {
 	// / hidden). 404 to avoid revealing its existence.
 	if !auth.CanViewContest(c, &ct) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "contest not found"})
+		return
+	}
+
+	if auth.CurrentAttempt(c) != nil {
+		c.JSON(http.StatusConflict, attemptRunningError())
 		return
 	}
 
@@ -195,11 +201,32 @@ func refreshUserCount(contestID uint) {
 	}
 }
 
+func attemptRunningError() gin.H {
+	body := apiUserError("finish your mock exam before you join a contest")
+	body["code"] = "attempt_running"
+	return body
+}
+
 // setCurrentContest points profile.current_contest at the participation, as
 // v1 ContestJoin does; it writes the error response and returns false on failure.
 func setCurrentContest(c *gin.Context, profileID, participationID uint) bool {
-	if err := db.DB.Model(&models.Profile{}).Where("id = ?", profileID).
-		Update("current_contest_id", participationID).Error; err != nil {
+	err := db.InTx(db.DB, func(tx *gorm.DB) error {
+		// Starting a mock exam takes the same lock (ExamAttemptStart).
+		if err := lockRow(tx, &models.Profile{}, profileID, http.StatusNotFound, "profile not found"); err != nil {
+			return err
+		}
+		if running, err := exam.Running(tx, profileID, time.Now()); err != nil {
+			return err
+		} else if running != nil {
+			return errAttemptConflict
+		}
+		return tx.Model(&models.Profile{}).Where("id = ?", profileID).Update("current_contest_id", participationID).Error
+	})
+	if errors.Is(err, errAttemptConflict) {
+		c.JSON(http.StatusConflict, attemptRunningError())
+		return false
+	}
+	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to join contest"})
 		return false
 	}

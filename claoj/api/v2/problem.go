@@ -96,6 +96,10 @@ func ProblemList(c *gin.Context) {
 			q = q.Where("1 = 0")
 		} else {
 			q = q.Where("judge_problem.id IN (SELECT problem_id FROM judge_problem_types WHERE problemtype_id IN ?)", typeIDs)
+			// Matching would tell the topic of a problem of the running mock exam.
+			if ids := auth.AttemptProblemIDs(c); len(ids) > 0 {
+				q = q.Where("judge_problem.id NOT IN ?", ids)
+			}
 		}
 	}
 	switch c.Query("has_editorial") {
@@ -172,7 +176,7 @@ func ProblemList(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, apiListWithTotal(problemListItems(problems, profileID), total))
+	c.JSON(http.StatusOK, apiListWithTotal(problemListItems(c, problems, profileID), total))
 }
 
 // problemListItem is the public problem-list row shape, shared with the
@@ -197,7 +201,7 @@ type problemListItem struct {
 
 // problemListItems builds those rows, flagging what profileID already solved
 // (0 = anonymous, nothing is flagged).
-func problemListItems(problems []models.Problem, profileID uint) []problemListItem {
+func problemListItems(c *gin.Context, problems []models.Problem, profileID uint) []problemListItem {
 	solvedIDs := make(map[uint]bool)
 	if profileID > 0 {
 		var solved []uint
@@ -216,7 +220,7 @@ func problemListItems(problems []models.Problem, profileID uint) []problemListIt
 	items := make([]problemListItem, len(problems))
 	for i, p := range problems {
 		types := typesByProblem[p.ID]
-		if types == nil {
+		if types == nil || auth.InAttempt(c, p.ID) {
 			types = []problemTypeItem{}
 		}
 		orgs := orgsByProblem[p.ID]
@@ -419,7 +423,7 @@ func TrendingProblems(c *gin.Context) {
 		return
 	}
 	pid, _ := auth.CurrentProfileID(c)
-	c.JSON(http.StatusOK, apiListWithTotal(problemListItems(problems, pid), int64(len(problems))))
+	c.JSON(http.StatusOK, apiListWithTotal(problemListItems(c, problems, pid), int64(len(problems))))
 }
 
 // RandomProblem – GET /api/v2/problems/random
@@ -511,6 +515,9 @@ func ProblemDetail(c *gin.Context) {
 	types := make([]problemTypeItem, len(p.Types))
 	for i, t := range p.Types {
 		types[i] = problemTypeItem{Slug: t.Name, Name: t.FullName}
+	}
+	if auth.InAttempt(c, p.ID) {
+		types = []problemTypeItem{}
 	}
 
 	authors := make([]problemAuthorItem, len(p.Authors))

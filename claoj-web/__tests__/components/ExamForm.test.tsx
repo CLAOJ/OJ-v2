@@ -41,7 +41,7 @@ const post = api.post as jest.Mock;
 
 const exam: AdminExam = {
     id: 7, version: 3, name: 'HSG 2024', slug: 'hsg-2024', category_id: 2, year: 2024, date: null, scope: '', place: '', duration: null,
-    source: '', note: '', original_count: null, is_public: false,
+    source: '', note: '', original_count: null, cutoffs: [], is_public: false,
     problems: [
         { problem_id: 11, day: 1, code: 'one', name: 'One', is_public: true },
         { problem_id: 12, day: 1, code: 'two', name: 'Two', is_public: false },
@@ -77,13 +77,30 @@ it('saves the whole exam with its version, days in order', async () => {
     expect(problems).toHaveLength(3);
     expect(patch).toHaveBeenCalledWith(`/admin/exam/${id}`, {
         ...sent, name: 'HSG quốc gia 2024', version: 3,
-        problems: [{ problem_id: 12, day: 1 }, { problem_id: 13, day: 1 }],
+        problems: [{ problem_id: 12, day: 1, max_score: null }, { problem_id: 13, day: 1, max_score: null }],
     });
     // The next save goes out with the new version.
     await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled());
     save();
     await waitFor(() => expect(patch).toHaveBeenCalledTimes(2));
     expect(patch.mock.calls[1][1].version).toBe(4);
+});
+
+it('saves maximum scores and cutoffs', async () => {
+    patch.mockResolvedValue({ data: { version: 4 } });
+    show();
+    for (const [title, score] of [['one — One', '7'], ['two — Two', '6.5'], ['Problem #13 (you cannot view it)', '6.5']]) {
+        fireEvent.change(screen.getByLabelText(`Maximum score of ${title}`), { target: { value: score } });
+    }
+    const add = screen.getByRole('button', { name: 'Add a cutoff' });
+    fireEvent.click(add);
+    fireEvent.click(add);
+    fireEvent.change(screen.getByLabelText('Name of cutoff 2'), { target: { value: 'Gold' } });
+    fireEvent.change(screen.getByLabelText('Score of cutoff 2'), { target: { value: '18.5' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Remove cutoff 1' }));
+    save();
+    await waitFor(() => expect(patch).toHaveBeenCalled());
+    expect(patch.mock.calls[0][1]).toMatchObject({ cutoffs: [{ name: 'Gold', score: 18.5 }], problems: [{ max_score: 7 }, { max_score: 6.5 }, { max_score: 6.5 }] });
 });
 
 it('marks problems that are not public', () => {
@@ -94,6 +111,8 @@ it('marks problems that are not public', () => {
 
 it.each([
     [409, 'version', /Someone else saved this exam/],
+    [400, 'max_score', /Check the maximum scores/],
+    [400, 'cutoffs', /Check the cutoffs/],
     [409, 'slug', /Another exam uses this address/],
     [400, 'original_count', /Check the original number of problems/],
     [500, undefined, /Your text is still here/],
@@ -134,7 +153,7 @@ it('fills in a new exam from a suggestion, leaving out what is unknown', async (
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/admin/exams/9'));
     expect(post.mock.calls[0][1]).toMatchObject({
         name: 'TS10 Long An 2023', slug: 'ts10-long-an-2023', category_id: 1, year: 2023, scope: 'province', place: 'long-an', is_public: false,
-        problems: [{ problem_id: 21, day: 0 }, { problem_id: 22, day: 0 }],
+        problems: [{ problem_id: 21, day: 0, max_score: null }, { problem_id: 22, day: 0, max_score: null }],
     });
 });
 

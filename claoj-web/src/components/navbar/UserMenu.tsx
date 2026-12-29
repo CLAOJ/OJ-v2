@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { canEditExams, canWriteLessons } from '@/lib/permissions';
 import { useNewAchievements } from '@/hooks/useNewAchievements';
-import { User, LogOut, ChevronDown, Crown, Settings, Award } from 'lucide-react';
+import { User, LogOut, ChevronDown, Crown, Settings, Award, Timer } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useRef, useEffect, useState } from 'react';
@@ -125,6 +125,15 @@ export default function UserMenu({
                                 <span>{t('newAchievements', { n: newCount })}</span>
                             </Link>
                         )}
+                        <Link
+                            href="/exam-attempts"
+                            className="flex items-center gap-2 px-4 py-2 text-sm hover:bg-muted transition-colors"
+                            onClick={onClose}
+                            role="menuitem"
+                        >
+                            <Timer size={16} />
+                            <span>{t('examAttempts')}</span>
+                        </Link>
                         {isStaff && (
                             <>
                                 <Link

@@ -13,6 +13,9 @@ import EditorThemeSelect from '@/components/ui/EditorThemeSelect';
 import { isStockSource, templateFor } from '@/lib/codeLanguage';
 import { ProblemExams } from '@/components/problems/ProblemExams';
 import { Badge } from '@/components/ui/Badge';
+import { AttemptBar } from '@/components/exams/AttemptBar';
+import { ProblemTimeLeft } from '@/components/exams/TimeLeft';
+import { useRunningAttempt } from '@/lib/examAttempts';
 import { ContestBar } from '@/components/contests/ContestBar';
 import { useTopicName } from '@/lib/topicName';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -138,6 +141,8 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
     const t = useTranslations('Problems');
     const topicName = useTopicName();
     const tAuth = useTranslations('Auth');
+    const tAttempts = useTranslations('ExamAttempts');
+    const commentsClosed = !!useRunningAttempt()?.problems.some(p => p.code === code);
     const { requireAuth } = useRequireAuth();
     const { value: codeValue, revision, replace: replaceCode, onChange: editCode } = useCodeDraft();
     // Types hint at the solution, so they stay folded until asked for, on
@@ -495,7 +500,7 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
     return (
         <>
         {/* Phones: the workspace has no top padding of its own. */}
-        <div className="max-lg:pt-4 empty:hidden">{contestKey && <ContestBar contestKey={contestKey} />}</div>
+        <div className="max-lg:pt-4 empty:hidden">{contestKey && <ContestBar contestKey={contestKey} />}<AttemptBar current={problem.code} className="mb-4" /></div>
         <div
             ref={gridRef}
             data-problem-workspace
@@ -862,7 +867,9 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                     </div>
 
                     <div id="panel-comments" role="tabpanel" aria-labelledby={isWide === false ? 'm-tab-comments' : 'tab-comments'} hidden={tab !== 'comments'} className="max-lg:pt-3">
-                        <Comments page={`p:${problem.code}`} problemName={problem.name} contextType="problem" />
+                        {commentsClosed
+                                ? <p className="py-6 text-sm text-muted-foreground">{tAttempts('commentsClosed')}</p>
+                                : <Comments page={`p:${problem.code}`} problemName={problem.name} contextType="problem" />}
                     </div>
                 </div>
             </section>
@@ -998,6 +1005,7 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                                         {isReadingFile ? <Loader2 size={16} className="animate-spin" /> : <Upload size={16} />}
                                     </button>
                                 )}
+                                <span className="text-sm"><ProblemTimeLeft code={problem.code} /></span>
                                 {submitButton}
                                 <button type="button" className={cn(ibCls, 'hidden lg:inline-grid')} onClick={() => toggleSide('r')}
                                     title={`${t('layout.hideEditor')}  ]`} aria-label={t('layout.hideEditor')} aria-expanded>

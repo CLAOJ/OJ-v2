@@ -11550,6 +11550,223 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /api/exam/{slug}/attempts:
+    post:
+      tags:
+      - Exams
+      summary: "Start a mock exam"
+      operationId: "examAttemptStart"
+      description: "v2.ExamAttemptStart (api/v2/exam_attempt.go). One attempt covers one day of an exam. While it runs, the caller cannot join a contest, and topics, editorials, comments, exam links and other people's submissions of its problems are closed to them. In exam mode no result of its submissions is shown to anyone until it ends."
+      security:
+      - AccessTokenCookie: []
+        CSRFToken: []
+      - BearerToken: []
+        CSRFToken: []
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        description: "Address of the exam, or a former one."
+        schema: {type: "string"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              {type: "object", required: [mode], properties: {mode: {type: "string", enum: [practice, exam]}, day: {type: "integer", description: "Required for an exam of several days, otherwise 0."}, minutes: {type: "integer", minimum: 15, maximum: 300, description: "Only when the exam has no duration of its own."}}}
+      responses:
+        '201':
+          description: "Started."
+          content:
+            application/json:
+              schema:
+                {type: "object", required: [id], properties: {id: {type: "integer", format: "uint64"}}}
+        '400':
+          description: "Wrong mode, day or minutes."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        '403':
+          description: "CSRF check failed, or the caller holds an active full restriction."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        '404':
+          description: "No such exam."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        '409':
+          description: "Another attempt or a contest is running."
+          content:
+            application/json:
+              schema:
+                {type: "object", required: [error, code], properties: {error: {type: "string"}, code: {type: "string", enum: [attempt_running, in_contest]}, id: {type: "integer", format: "uint64", description: "The running attempt."}}}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          description: "A query failed (generic message)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/me/exam-attempt:
+    get:
+      tags:
+      - Exams
+      summary: "Read the running mock exam"
+      operationId: "myExamAttempt"
+      description: "v2.MyExamAttempt (api/v2/exam_attempt.go). For the clock. Never says how a submission did."
+      security:
+      - AccessTokenCookie: []
+      - BearerToken: []
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunningExamAttemptResponse"
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          description: "A query failed (generic message)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/me/exam-attempt/{id}/finish:
+    post:
+      tags:
+      - Exams
+      summary: "Finish a mock exam early"
+      operationId: "examAttemptFinish"
+      description: "v2.ExamAttemptFinish (api/v2/exam_attempt.go). Not an error when it has already ended; its end then stays."
+      security:
+      - AccessTokenCookie: []
+        CSRFToken: []
+      - BearerToken: []
+        CSRFToken: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: "Id of the attempt."
+        schema: {type: "integer", format: "uint64"}
+      responses:
+        '200':
+          description: "Ended."
+          content:
+            application/json:
+              schema:
+                {type: "object", required: [id], properties: {id: {type: "integer", format: "uint64"}}}
+        '403':
+          description: "CSRF check failed, or the caller holds an active full restriction."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        '404':
+          description: "Not an attempt of the caller."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          description: "A query failed (generic message)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/me/exam-attempts:
+    get:
+      tags:
+      - Exams
+      summary: "List own mock exams"
+      operationId: "myExamAttempts"
+      description: "v2.MyExamAttempts (api/v2/exam_attempt.go). Ended attempts, newest first."
+      security:
+      - AccessTokenCookie: []
+      - BearerToken: []
+      parameters:
+      - name: exam
+        in: query
+        required: false
+        description: "Address of an exam. Adds `best` and `comparison`."
+        schema: {type: "string"}
+      - name: page
+        in: query
+        required: false
+        description: "Page."
+        schema: {type: "integer", default: 1}
+      - name: page_size
+        in: query
+        required: false
+        description: "Rows per page, up to 1000."
+        schema: {type: "integer", default: 100}
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExamAttemptListResponse"
+        '404':
+          description: "No such exam."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          description: "A query failed (generic message)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/exam-attempt/{id}:
+    get:
+      tags:
+      - Exams
+      summary: "Read a mock exam"
+      operationId: "examAttemptDetail"
+      description: "v2.ExamAttemptDetail (api/v2/exam_attempt.go). The caller's own; anyone's with judge.view_all_submission. The last submission of each problem counts in exam mode, the best one in practice mode."
+      security:
+      - AccessTokenCookie: []
+      - BearerToken: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: "Id of the attempt."
+        schema: {type: "integer", format: "uint64"}
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExamAttemptResponse"
+        '404':
+          description: "No such attempt, or not of the caller."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          description: "A query failed (generic message)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /api/admin/lesson-stats:
     get:
       tags:
@@ -18482,6 +18699,12 @@ paths:
                   required:
                   - message
                   - spectate
+        '409':
+          description: A mock exam of the caller is running (`code` is `attempt_running`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -28880,27 +29103,114 @@ components:
       allOf:
       - $ref: "#/components/schemas/ExamListItem"
       - type: "object"
-        required: [duration, source, note, problems, signed_in]
+        required: [duration, source, note, cutoffs, problems, signed_in]
         properties:
           duration: {type: "integer", nullable: true, description: "Minutes."}
           source: {type: "string"}
           note: {type: "string", description: "Markdown."}
+          cutoffs: {type: "array", items: {$ref: "#/components/schemas/ExamCutoff"}}
           signed_in: {type: "boolean"}
           problems:
             type: "array"
             items:
               type: "object"
-              required: [code, name, day, points, ac_rate, user_count, has_editorial, is_solved, is_attempted]
+              required: [code, name, day, points, max_score, ac_rate, user_count, has_editorial, is_solved, is_attempted]
               properties:
                 code: {type: "string"}
                 name: {type: "string"}
                 day: {type: "integer", description: "0 when the exam has no days."}
                 points: {type: "number"}
+                max_score: {type: "number", nullable: true, description: "In the real exam; mock exams count 100 for null."}
                 ac_rate: {type: "number"}
                 user_count: {type: "integer"}
-                has_editorial: {type: "boolean", description: "A published editorial; false while the caller is in a contest."}
+                has_editorial: {type: "boolean", description: "A published editorial; false while the caller is in a contest or a mock exam with it."}
                 is_solved: {type: "boolean"}
                 is_attempted: {type: "boolean", description: "Submitted at least once, solved or not."}
+    ExamCutoff: {type: "object", required: [name, score], properties: {name: {type: "string", maxLength: 50}, score: {type: "number", minimum: 0}}}
+    AttemptExam: {type: "object", required: [slug, name], properties: {slug: {type: "string", nullable: true, description: "null when the exam is no longer public."}, name: {type: "string"}}}
+    RunningExamAttemptResponse:
+      type: "object"
+      required: [now, attempt]
+      properties:
+        now: {type: "string", format: "date-time", description: "The server's clock."}
+        attempt:
+          type: "object"
+          nullable: true
+          required: [id, exam, day, mode, started_at, ends_at, problems]
+          properties:
+            id: {type: "integer", format: "uint64"}
+            exam: {$ref: "#/components/schemas/AttemptExam"}
+            day: {type: "integer", description: "0 when the exam has no days."}
+            mode: {type: "string", enum: [practice, exam]}
+            started_at: {type: "string", format: "date-time"}
+            ends_at: {type: "string", format: "date-time"}
+            problems:
+              type: "array"
+              items: {type: "object", required: [code, name, submissions], properties: {code: {type: "string"}, name: {type: "string"}, submissions: {type: "integer"}}}
+    ExamAttemptSummary:
+      type: "object"
+      required: [id, exam, day, mode, minutes, own_minutes, started_at, seconds, score, max_score, pending, best]
+      properties:
+        id: {type: "integer", format: "uint64"}
+        exam: {$ref: "#/components/schemas/AttemptExam"}
+        day: {type: "integer", description: "0 when the exam has no days."}
+        mode: {type: "string", enum: [practice, exam]}
+        minutes: {type: "integer", description: "The time limit."}
+        own_minutes: {type: "boolean", description: "The student chose the time limit."}
+        started_at: {type: "string", format: "date-time"}
+        seconds: {type: "integer", description: "From the start to the end."}
+        score: {type: "number", nullable: true, description: "null while pending."}
+        max_score: {type: "number"}
+        pending: {type: "boolean", description: "Something is not judged yet, or held back."}
+        best: {type: "boolean", description: "The best of its day; only set in a list of one exam."}
+    ExamComparison:
+      type: "object"
+      nullable: true
+      description: "null for an exam without cutoffs."
+      required: [cutoffs, comparable, score, missing_days, reached]
+      properties:
+        cutoffs: {type: "array", items: {$ref: "#/components/schemas/ExamCutoff"}}
+        comparable: {type: "boolean", description: "false when problems or maximum scores are missing, or the exam has changed since."}
+        score: {type: "number", nullable: true, description: "The best of each day added up; null until every day has one."}
+        missing_days: {type: "array", items: {type: "integer"}}
+        reached: {type: "string", nullable: true, description: "Name of the highest cutoff reached."}
+    ExamAttemptListResponse:
+      type: "object"
+      required: [data, total, comparison]
+      properties:
+        data: {type: "array", items: {$ref: "#/components/schemas/ExamAttemptSummary"}}
+        total: {type: "integer"}
+        comparison: {$ref: "#/components/schemas/ExamComparison"}
+        best:
+          type: "array"
+          description: "The best attempt of each day; only with `exam`."
+          items: {type: "object", required: [day, score, max_score], properties: {day: {type: "integer"}, score: {type: "number"}, max_score: {type: "number"}}}
+    ExamAttemptResponse:
+      allOf:
+      - $ref: "#/components/schemas/ExamAttemptSummary"
+      - type: "object"
+        required: [now, ends_at, running, comparison, problems]
+        properties:
+          now: {type: "string", format: "date-time"}
+          ends_at: {type: "string", format: "date-time"}
+          running: {type: "boolean"}
+          comparison: {$ref: "#/components/schemas/ExamComparison"}
+          problems:
+            type: "array"
+            items:
+              type: "object"
+              required: [code, name, max_score, score, pending, submissions, submission_id, seconds, solved_before, has_editorial]
+              properties:
+                code: {type: "string", nullable: true, description: "null when the caller may not see the problem now; so for `name`."}
+                name: {type: "string", nullable: true}
+                max_score: {type: "number"}
+                score: {type: "number", nullable: true}
+                pending: {type: "boolean"}
+                submissions: {type: "integer"}
+                submission_id: {type: "integer", format: "uint64", nullable: true, description: "The one that counts."}
+                seconds: {type: "integer", nullable: true, description: "From the start to that submission."}
+                solved_before: {type: "boolean"}
+                has_editorial: {type: "boolean"}
     ProblemExamsResponse:
       type: "object"
       required: [data, signed_in]
@@ -28934,10 +29244,11 @@ components:
         date: {type: "string", format: "date", nullable: true}
         scope: {type: "string", enum: ["", province, national, international]}
         place: {type: "string", description: "Province code; required for scope province and empty otherwise."}
-        duration: {type: "integer", minimum: 1, maximum: 1440, nullable: true, description: "Minutes."}
+        duration: {type: "integer", minimum: 1, maximum: 1440, nullable: true, description: "Minutes; of one day when the exam has several."}
         source: {type: "string", maxLength: 200}
         note: {type: "string", description: "Markdown."}
         original_count: {type: "integer", maximum: 100, nullable: true, description: "Not lower than the number of problems."}
+        cutoffs: {type: "array", maxItems: 10, description: "From highest to lowest. Every problem needs a maximum score.", items: {$ref: "#/components/schemas/ExamCutoff"}}
         is_public: {type: "boolean"}
         version: {type: "integer"}
         problems:
@@ -28949,6 +29260,7 @@ components:
             properties:
               problem_id: {type: "integer", format: "uint64"}
               day: {type: "integer", minimum: 0, maximum: 9, description: "0 for every problem, or 1 to 9 for every problem, in order."}
+              max_score: {type: "number", maximum: 1000, nullable: true, description: "Above 0; for every problem or for none."}
     AdminExamResponse:
       allOf:
       - $ref: "#/components/schemas/AdminExamRequest"
@@ -28964,6 +29276,7 @@ components:
               properties:
                 problem_id: {type: "integer", format: "uint64"}
                 day: {type: "integer"}
+                max_score: {type: "number", nullable: true}
                 code: {type: "string", description: "Empty when the caller may not see the problem."}
                 name: {type: "string"}
                 is_public: {type: "boolean"}
@@ -30792,6 +31105,9 @@ components:
       type: object
       description: Inline gin.H envelope of AdminSubmissionDetail - staff-readable submission record.
       properties:
+        held:
+          type: boolean
+          description: The result is held back until a mock exam in exam mode ends; the status is `SB` once judging begins.
         id:
           type: integer
           format: uint32
@@ -33936,6 +34252,9 @@ components:
       type: object
       description: Submission detail as filtered by the caller's access rights.
       properties:
+        held:
+          type: boolean
+          description: The result is held back until a mock exam in exam mode ends; the status is `SB` once judging begins.
         id:
           type: integer
           format: uint
@@ -36809,6 +37128,9 @@ components:
       type: object
       description: Inline gin.H written by api/v2/submit.go Submit after the judge job is enqueued.
       properties:
+        held:
+          type: boolean
+          description: The result is held back until a mock exam in exam mode ends; the status is `SB` once judging begins.
         message:
           type: string
           example: submitted successfully

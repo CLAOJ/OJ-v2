@@ -1,5 +1,7 @@
 package main
 
+import "github.com/CLAOJ/claoj/models"
+
 // Everything here is invented. Names are common Vietnamese given names, not
 // real accounts.
 
@@ -168,20 +170,23 @@ type mockExam struct {
 	year, original, duration          int
 	note                              string
 	days                              [][]string
+	scores                            []float64 // of the problems, in order
+	cutoffs                           []models.ExamCutoff
 	draft                             bool
 }
 
 var exams = []mockExam{
 	{category: "tuyen-sinh-10", slug: "ts10-dak-lak-2025", name: "TS10 Đắk Lắk 2025", place: "dak-lak", date: "2025-06-06", year: 2025,
-		original: 5, duration: 150, note: "Dữ liệu giả. Xem [đề gốc](https://example.com/).", days: [][]string{{"aplusb", "maxarray", "prefixsum"}}},
+		original: 3, duration: 150, scores: []float64{3, 3.5, 3.5}, cutoffs: []models.ExamCutoff{{Name: "Chuyên Tin", Score: 7.5}, {Name: "Đạt", Score: 5}}, note: "Dữ liệu giả. Xem [đề gốc](https://example.com/).", days: [][]string{{"aplusb", "maxarray", "prefixsum"}}},
 	{category: "tuyen-sinh-10", slug: "ts10-tp-hcm-2023", name: "TS10 TP.HCM 2023", place: "tp-ho-chi-minh", year: 2023,
 		days: [][]string{{"palin", "fibmod"}}},
 	{category: "hsg-thcs", slug: "hsg9-long-an-2024", name: "HSG9 Long An 2024", place: "long-an", year: 2024, original: 4, duration: 150,
 		days: [][]string{{"maxarray", "palin", "orgonly"}}},
 	{category: "hsg-thcs", slug: "hsg9-tay-ninh-2026", name: "HSG9 Tây Ninh 2026", place: "tay-ninh", year: 2026,
 		days: [][]string{{"prefixsum", "mazebfs"}}},
-	{category: "hsg-quoc-gia", slug: "hsg-quoc-gia-2024", name: "HSG quốc gia 2024", year: 2024, original: 6, duration: 180,
-		days: [][]string{{"fibmod", "mazebfs", "knapsack"}, {"prefixsum", "lis"}}},
+	{category: "hsg-quoc-gia", slug: "hsg-quoc-gia-2024", name: "HSG quốc gia 2024", year: 2024, original: 5, duration: 180, scores: []float64{6, 7, 7, 10, 10},
+		cutoffs: []models.ExamCutoff{{Name: "Giải Nhất", Score: 34}, {Name: "Giải Nhì", Score: 28}, {Name: "Giải Ba", Score: 20}},
+		days:    [][]string{{"fibmod", "mazebfs", "knapsack"}, {"prefixsum", "lis"}}},
 	{category: "olympic-30-4", slug: "olympic-30-4-2019-khoi-10", name: "Olympic 30/4 - năm 2019 - Khối 10", year: 2019,
 		days: [][]string{{"aplusb", "knapsack", "lis"}}},
 	{category: "trai-he", slug: "trai-he-phuong-nam-2025", name: "Trại hè Phương Nam 2025", year: 2025, draft: true,

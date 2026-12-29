@@ -3,7 +3,7 @@
 import { useEffect } from 'react';
 import { Link, usePathname } from '@/navigation';
 import { useAuth } from '@/components/providers/AuthProvider';
-import { User, LogOut, Menu, X, Shuffle, Crown, Settings as SettingsIcon, Ticket, Route, ScrollText } from 'lucide-react';
+import { User, LogOut, Menu, X, Shuffle, Crown, Settings as SettingsIcon, Ticket, Route, ScrollText, Timer } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
@@ -282,6 +282,14 @@ export default function MobileMenu({ isOpen, onToggle, links, season = null }: M
                                                 </Link>
                                             )}
 
+                                            <Link prefetch={false}
+                                                href="/exam-attempts"
+                                                className="flex items-center gap-3 px-4 py-3 rounded bg-muted font-medium"
+                                                onClick={onToggle}
+                                            >
+                                                <Timer size={20} />
+                                                <span>{t('examAttempts')}</span>
+                                            </Link>
                                             <Link prefetch={false}
                                                 href="/settings"
                                                 className="flex items-center gap-3 px-4 py-3 rounded bg-muted font-medium"

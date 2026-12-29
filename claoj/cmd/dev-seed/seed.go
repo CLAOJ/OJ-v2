@@ -817,7 +817,7 @@ func (s *seeder) addExams() error {
 	}
 	for _, m := range exams {
 		row := models.Exam{Slug: m.slug, Name: m.name, CategoryID: categoryIDs[m.category], Year: m.year, Place: m.place, Note: m.note,
-			IsPublic: !m.draft, Version: 1, CreatedAt: s.ago(10 * day), UpdatedAt: s.ago(9 * day)}
+			Cutoffs: m.cutoffs, IsPublic: !m.draft, Version: 1, CreatedAt: s.ago(10 * day), UpdatedAt: s.ago(9 * day)}
 		switch {
 		case m.place != "":
 			row.Scope = "province"
@@ -855,9 +855,48 @@ func (s *seeder) addExams() error {
 				if len(m.days) > 1 {
 					item.Day = d + 1
 				}
+				if m.scores != nil {
+					item.MaxScore = &m.scores[position-1]
+				}
 				if err := s.create(&item); err != nil {
 					return err
 				}
+			}
+		}
+	}
+	return s.addExamAttempts()
+}
+
+// addExamAttempts gives the student two ended mock exams: one around a
+// submission that is already there, and an empty one the day before.
+func (s *seeder) addExamAttempts() error {
+	var e models.Exam
+	if err := s.db.Where("slug = ?", "ts10-dak-lak-2025").Take(&e).Error; err != nil {
+		return err
+	}
+	var problems []models.ExamProblem
+	if err := s.db.Where("exam_id = ?", e.ID).Order("position").Find(&problems).Error; err != nil {
+		return err
+	}
+	ids := make([]uint, len(problems))
+	for i, p := range problems {
+		ids[i] = p.ProblemID
+	}
+	student := s.profiles["student"].ID
+	var last models.Submission
+	if err := s.db.Where("user_id = ? AND problem_id IN ? AND date < ?", student, ids, s.ago(4*time.Hour)).Order("date DESC").Take(&last).Error; err != nil {
+		return err
+	}
+	for i, mode := range []string{models.ExamModeExam, models.ExamModePractice} {
+		start := last.Date.Add(-40*time.Minute - time.Duration(i)*day).Truncate(time.Second)
+		a := models.ExamAttempt{UserID: student, ExamID: e.ID, ExamName: e.Name, Mode: mode, Minutes: 150,
+			StartedAt: start, EndsAt: start.Add(time.Duration(150-60*i) * time.Minute)}
+		if err := s.create(&a); err != nil {
+			return err
+		}
+		for _, p := range problems {
+			if err := s.create(&models.ExamAttemptProblem{AttemptID: a.ID, ProblemID: p.ProblemID, Position: p.Position, MaxScore: *p.MaxScore}); err != nil {
+				return err
 			}
 		}
 	}

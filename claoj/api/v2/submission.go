@@ -189,8 +189,13 @@ func submissionListQuery(c *gin.Context) (q *gorm.DB, scoped bool, ok bool) {
 
 // hideUnlistedSubmitters drops unlisted profiles' rows from a submission list
 // (q joins judge_profile as jp). The submitter still sees their own, and
-// view_all_submission holders see everything.
+// view_all_submission holders see everything. During a mock exam it also drops
+// other people's submissions to its problems.
 func hideUnlistedSubmitters(c *gin.Context, q *gorm.DB) *gorm.DB {
+	if ids := auth.AttemptProblemIDs(c); len(ids) > 0 {
+		viewer, _ := auth.CurrentProfileID(c)
+		q = q.Where("(judge_submission.problem_id NOT IN ? OR judge_submission.user_id = ?)", ids, viewer)
+	}
 	if auth.HasPerm(c, "judge.view_all_submission") {
 		return q
 	}
@@ -373,7 +378,7 @@ func countTests(ids []uint) (map[uint]testCount, error) {
 	if len(ids) > 0 {
 		if err := db.DB.Model(&models.SubmissionTestCase{}).
 			Select("submission_id, SUM(status = 'AC') AS passed, COUNT(*) AS total").
-			Where("submission_id IN ?", ids).
+			Where("submission_id IN ?", ids).Where(models.NotHeldSQL).
 			Group("submission_id").Scan(&counts).Error; err != nil {
 			return nil, err
 		}
@@ -383,6 +388,17 @@ func countTests(ids []uint) (map[uint]testCount, error) {
 		byID[n.SubmissionID] = n
 	}
 	return byID, nil
+}
+
+// resultHeld reports whether the submission was judged, or is being judged,
+// with its result held back until its mock exam ends (bridge/exam_release.go).
+func resultHeld(sub *models.Submission) (bool, error) {
+	if sub.Status != models.StatusSubmitted {
+		return false, nil
+	}
+	var n int64
+	err := db.DB.Model(&models.ExamHeldSubmission{}).Where("submission_id = ?", sub.ID).Count(&n).Error
+	return n > 0, err
 }
 
 // SubmissionDetail – GET /api/v2/submission/:id
@@ -401,7 +417,7 @@ func SubmissionDetail(c *gin.Context) {
 		Preload("Language").
 		Preload("Source").
 		Preload("JudgedOn").
-		Preload("TestCases", "1=1 ORDER BY `case` ASC").
+		Preload("TestCases", models.NotHeldSQL+" ORDER BY `case` ASC").
 		Where("id = ?", id).First(&sub).Error; err != nil {
 		c.JSON(http.StatusNotFound, apiUserError("submission not found"))
 		return
@@ -417,6 +433,12 @@ func SubmissionDetail(c *gin.Context) {
 			return
 		}
 		c.JSON(http.StatusForbidden, apiUserError("you do not have permission to view this submission"))
+		return
+	}
+
+	held, err := resultHeld(&sub)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
 		return
 	}
 
@@ -502,6 +524,7 @@ func SubmissionDetail(c *gin.Context) {
 		"date":               sub.Date,
 		"language":           sub.Language.Key,
 		"status":             sub.Status,
+		"held":               held,
 		"result":             sub.Result,
 		"points":             sub.Points,
 		"time":               sub.Time,

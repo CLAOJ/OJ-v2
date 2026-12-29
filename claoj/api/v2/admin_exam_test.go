@@ -56,6 +56,16 @@ func TestAdminExamValidation(t *testing.T) {
 	days := func(first, second int) []any {
 		return []any{map[string]any{"problem_id": a1, "day": first}, map[string]any{"problem_id": a2, "day": second}}
 	}
+	scored := func(first, second any) []any {
+		return []any{map[string]any{"problem_id": a1, "max_score": first}, map[string]any{"problem_id": a2, "max_score": second}}
+	}
+	cutoffs := func(scores ...float64) []any {
+		out := []any{}
+		for i, s := range scores {
+			out = append(out, map[string]any{"name": fmt.Sprint("Giải ", i+1), "score": s})
+		}
+		return out
+	}
 	for _, tc := range []struct {
 		field  string
 		change map[string]any
@@ -80,6 +90,17 @@ func TestAdminExamValidation(t *testing.T) {
 		{"problems", map[string]any{"problems": days(1, 0)}},
 		{"problems", map[string]any{"problems": days(0, 1)}},
 		{"problems", map[string]any{"is_public": true}},
+		{"max_score", map[string]any{"problems": scored(7, nil)}},
+		{"max_score", map[string]any{"problems": scored(7, 0)}},
+		{"max_score", map[string]any{"problems": scored(7, 1000.5)}},
+		{"max_score", map[string]any{"problems": scored(7, 1.005)}},
+		{"cutoffs", map[string]any{"problems": fx.in("a1", "a2"), "cutoffs": cutoffs(5)}},
+		{"cutoffs", map[string]any{"problems": scored(7, 6), "cutoffs": cutoffs(5, 5)}},
+		{"cutoffs", map[string]any{"problems": scored(7, 6), "cutoffs": cutoffs(5, -1)}},
+		{"cutoffs", map[string]any{"problems": scored(7, 6), "cutoffs": []any{map[string]any{"name": "A", "score": 5}, map[string]any{"name": "a ", "score": 4}}}},
+		{"cutoffs", map[string]any{"problems": scored(7, 6), "cutoffs": []any{map[string]any{"name": " ", "score": 5}}}},
+		{"cutoffs", map[string]any{"problems": scored(7, 6), "cutoffs": cutoffs(11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1)}},
+		{"cutoffs", map[string]any{"problems": scored(7, 6), "original_count": 2, "cutoffs": cutoffs(13.5)}},
 	} {
 		w := fx.create(t, "publisher", tc.change)
 		require.Equal(t, http.StatusBadRequest, w.Code, "%v", tc.change)
@@ -90,7 +111,7 @@ func TestAdminExamValidation(t *testing.T) {
 	require.Zero(t, n, "a refused save leaves nothing")
 
 	w := fx.create(t, "editor", map[string]any{"name": " New ", "date": "2020-03-05", "scope": "province", "place": "hue",
-		"duration": 150, "original_count": 2, "problems": days(1, 2)})
+		"duration": 150, "original_count": 2, "problems": scored(7, 6.25), "cutoffs": cutoffs(13.25, 0)})
 	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
 	var e models.Exam
 	require.NoError(t, db.DB.Where("slug = ?", "new").Take(&e).Error)
@@ -101,6 +122,8 @@ func TestAdminExamValidation(t *testing.T) {
 	got := fx.body(t, "new", nil)
 	require.Equal(t, "2020-03-05", got["date"])
 	require.Len(t, got["problems"], 2)
+	require.Equal(t, 6.25, got["problems"].([]any)[1].(map[string]any)["max_score"])
+	require.Equal(t, cutoffs(13.25, 0), got["cutoffs"])
 }
 
 func TestAdminExamPermissions(t *testing.T) {

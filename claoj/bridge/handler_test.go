@@ -37,6 +37,7 @@ func setupEventDB(t *testing.T) *models.Judge {
 	require.NoError(t, err)
 	sqlDB.SetMaxOpenConns(1)
 	require.NoError(t, database.AutoMigrate(
+		&models.ExamAttempt{}, &models.ExamAttemptProblem{}, &models.ExamHeldSubmission{},
 		&models.Judge{}, &models.Problem{}, &models.Profile{},
 		&models.Submission{}, &models.SubmissionTestCase{},
 		&models.Language{}, &models.RuntimeVersion{}, &models.UserStreak{}, &models.StreakFreezeGrant{},

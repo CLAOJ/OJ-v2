@@ -263,17 +263,23 @@ func ExamList(c *gin.Context) {
 }
 
 type examProblemRow struct {
-	ID           uint    `json:"-"`
-	Code         string  `json:"code"`
-	Name         string  `json:"name"`
-	Day          int     `json:"day"`
-	Points       float64 `json:"points"`
-	AcRate       float64 `json:"ac_rate"`
-	UserCount    int     `json:"user_count"`
-	HasEditorial bool    `json:"has_editorial"`
-	IsSolved     bool    `json:"is_solved" gorm:"-"`
-	IsAttempted  bool    `json:"is_attempted" gorm:"-"`
+	ID           uint     `json:"-"`
+	Code         string   `json:"code"`
+	Name         string   `json:"name"`
+	Day          int      `json:"day"`
+	MaxScore     *float64 `json:"max_score"`
+	Points       float64  `json:"points"`
+	AcRate       float64  `json:"ac_rate"`
+	UserCount    int      `json:"user_count"`
+	HasEditorial bool     `json:"has_editorial"`
+	IsSolved     bool     `json:"is_solved" gorm:"-"`
+	IsAttempted  bool     `json:"is_attempted" gorm:"-"`
 }
+
+// openEditorialSQL tells whether the problem has an editorial that readers can
+// open. It takes the present time twice.
+const openEditorialSQL = "(" + hasPublicEditorialSQL +
+	" AND NOT EXISTS (SELECT 1 FROM judge_solution o WHERE o.problem_id = judge_problem.id AND o.valid_until < ?))"
 
 // visibleExamProblems lists the problems of an exam that the viewer may see.
 func visibleExamProblems(c *gin.Context, examID uint) ([]examProblemRow, error) {
@@ -281,8 +287,7 @@ func visibleExamProblems(c *gin.Context, examID uint) ([]examProblemRow, error) 
 	rows := []examProblemRow{}
 	err := db.DB.Table("exam_problem").
 		Select("judge_problem.id, judge_problem.code, judge_problem.name, exam_problem.day, judge_problem.points, "+
-			"judge_problem.ac_rate, judge_problem.user_count, ("+hasPublicEditorialSQL+
-			" AND NOT EXISTS (SELECT 1 FROM judge_solution o WHERE o.problem_id = judge_problem.id AND o.valid_until < ?)) AS has_editorial", time.Now(), time.Now()).
+			"exam_problem.max_score, judge_problem.ac_rate, judge_problem.user_count, "+openEditorialSQL+" AS has_editorial", time.Now(), time.Now()).
 		Joins("JOIN judge_problem ON judge_problem.id = exam_problem.problem_id").
 		Where("exam_problem.exam_id = ?", examID).
 		Where(visSQL, visArgs...).
@@ -352,8 +357,9 @@ func ExamDetail(c *gin.Context) {
 		}
 	}
 	// Editorials are closed during a contest, as in ProblemSolutionExists.
-	if _, live := auth.CurrentLiveContest(c); live {
-		for i := range problems {
+	_, live := auth.CurrentLiveContest(c)
+	for i := range problems {
+		if live || auth.InAttempt(c, problems[i].ID) {
 			problems[i].HasEditorial = false
 		}
 	}
@@ -369,12 +375,13 @@ func ExamDetail(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, struct {
 		examOut
-		Duration *int             `json:"duration"`
-		Source   string           `json:"source"`
-		Note     string           `json:"note"`
-		Problems []examProblemRow `json:"problems"`
-		SignedIn bool             `json:"signed_in"`
-	}{out, e.Duration, e.Source, e.Note, problems, signedIn})
+		Duration *int                `json:"duration"`
+		Source   string              `json:"source"`
+		Note     string              `json:"note"`
+		Cutoffs  []models.ExamCutoff `json:"cutoffs"`
+		Problems []examProblemRow    `json:"problems"`
+		SignedIn bool                `json:"signed_in"`
+	}{out, e.Duration, e.Source, e.Note, append([]models.ExamCutoff{}, e.Cutoffs...), problems, signedIn})
 }
 
 // ExamTopics - GET /api/exam/:slug/topics. Apart from ExamDetail, because the
@@ -391,7 +398,11 @@ func ExamTopics(c *gin.Context) {
 	types := problemTypesByID(problems)
 	out := gin.H{}
 	for _, p := range rows {
-		out[p.Code] = append([]problemTypeItem{}, types[p.ID]...)
+		shown := []problemTypeItem{}
+		if !auth.InAttempt(c, p.ID) {
+			shown = append(shown, types[p.ID]...)
+		}
+		out[p.Code] = shown
 	}
 	c.JSON(http.StatusOK, apiList(out))
 }
@@ -424,7 +435,7 @@ func ProblemExams(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
 		return
 	}
-	if problem.ID == 0 {
+	if problem.ID == 0 || auth.InAttempt(c, problem.ID) {
 		answer()
 		return
 	}

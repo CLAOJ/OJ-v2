@@ -143,7 +143,7 @@ A publisher enters the scores that earned each prize in the real exam. After an 
 
 **Hiding results in exam mode**
 
-- **FR-011**: While an exam mode attempt runs, no result of its submissions MUST be visible or possible to work out, for the student or for anyone else, except the people in FR-014.
+- **FR-011**: While an exam mode attempt runs, no result of its submissions MUST be visible or possible to work out, for the student or for anyone else, staff included.
 - **FR-012**: FR-011 MUST hold everywhere, including:
   - the submission page, its source and test case views, comparisons of submissions, and live updates;
   - submission lists, their filters, sorting and counts (filtering by "accepted" must not reveal which ones were);
@@ -153,7 +153,7 @@ A publisher enters the scores that earned each prize in the real exam. After an 
   - notifications, e-mails, data exports, and access with an API token;
   - rights that come with solving a problem, such as reading other people's solutions.
 - **FR-013**: A compile error MUST be shown, as contestants can compile in the real exam. The system MUST also show that a submission was received, when, for which problem and in which language.
-- **FR-014**: Staff who may see all submissions, and people who may edit the problem, MUST still see the results, except for their own attempts.
+- **FR-014**: Staff who may see all submissions, and people who may edit the problem, MUST still see such a submission and its source code, and that its result is held back until the attempt ends.
 - **FR-015**: When the attempt ends, every result MUST appear within one minute, and marks, points, streaks, achievements and statistics MUST be exactly what they would have been without the hiding, dated by when the submission was made.
 - **FR-016**: Problem statistics MUST NOT let anyone infer a result while it is hidden. Counting hidden submissions only after the attempt ends is enough.
 

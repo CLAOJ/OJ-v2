@@ -137,3 +137,23 @@ Parked:
   and the editorial tab offer an expired editorial that then answers 404. Exam pages leave it out.
 - `claoj/exam/suggest.go` reads every problem name on each request: about 40 ms for today's 290.
   Cache `parse` if problems with an exam name reach the thousands.
+
+## 2026-12-29 — `specs/006-mock-exam` (timed mock exams)
+
+To do at release:
+
+- Released with or after the exam library. Deploy the API first (it adds three tables and two
+  columns), then the web app. **All API replicas must be new before the web app**: an old one does
+  not know held submissions and would show their results.
+- Before going back to an older API, wait until `exam_held_submission` is empty (nobody may start
+  or be in an exam mode attempt); the older one would leave those submissions at status `SB` (a
+  rejudge fixes them).
+- Enter durations, maximum scores and cutoffs for the exams that matter most (`/admin/exams`).
+- Copy the new routes to the API description that claoj-mcp holds.
+
+Not done:
+
+- Releasing held results updates a problem's statistics and the student's organizations after every
+  submission, like ordinary grading. 1,600 submissions of 200 attempts took 17 seconds with about
+  850 submissions per problem; when problems reach some 50,000, do both once per round instead
+  (two achievement rules read `ac_rate` and `user_count`, and would then see older values).

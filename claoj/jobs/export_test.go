@@ -27,7 +27,7 @@ func TestHandleUserExportTask_KeepsNotesAndPrunesStaleArchives(t *testing.T) {
 		&models.AuthUser{}, &models.Profile{}, &models.Organization{}, &models.Language{}, &models.Problem{},
 		&models.Submission{}, &models.SubmissionSource{}, &models.Comment{}, &models.BlogPost{},
 		&models.Ticket{}, &models.TicketMessage{}, &models.Contest{}, &models.ContestParticipation{},
-		&models.UserPreference{},
+		&models.UserPreference{}, &models.ExamAttempt{}, &models.ExamAttemptProblem{},
 	))
 	db.DB = database
 	u := models.AuthUser{Username: "exp", IsActive: true, DateJoined: time.Now()}

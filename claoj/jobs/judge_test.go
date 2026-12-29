@@ -25,7 +25,7 @@ func setupJudgeDB(t *testing.T) {
 	t.Helper()
 	database, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{DisableForeignKeyConstraintWhenMigrating: true})
 	require.NoError(t, err)
-	require.NoError(t, database.AutoMigrate(
+	require.NoError(t, database.AutoMigrate(&models.ExamHeldSubmission{},
 		&models.Language{}, &models.Problem{}, &models.Submission{},
 		&models.SubmissionSource{}, &models.LanguageLimit{}, &models.Judge{},
 		&models.Contest{}, &models.ContestParticipation{}, &models.ContestSubmission{},

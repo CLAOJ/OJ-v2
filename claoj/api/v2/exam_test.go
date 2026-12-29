@@ -66,7 +66,7 @@ type examFixture struct {
 }
 
 var examPerms = map[string][]string{
-	"editor": {"judge.edit_exam"}, "publisher": {"judge.publish_exam"},
+	"editor": {"judge.edit_exam"}, "publisher": {"judge.publish_exam"}, "staff": {"judge.view_all_submission"},
 }
 
 // setupExamDB seeds problems a1 to a5 (public), org (organization-private, seen
@@ -88,14 +88,22 @@ func setupExamDB(t *testing.T) examFixture {
 		&models.ProblemGroup{}, &models.ProblemType{}, &models.Problem{},
 		&models.Solution{}, &models.Submission{}, &models.Contest{}, &models.ContestProblem{}, &models.ContestParticipation{},
 		&models.ExamCategory{}, &models.Exam{}, &models.ExamProblem{}, &models.ExamSlug{}, &models.ExamSuggestionDismissal{},
+		&models.ExamAttempt{}, &models.ExamAttemptProblem{}, &models.ExamHeldSubmission{},
+		&models.Language{}, &models.LanguageLimit{}, &models.Judge{}, &models.SubmissionSource{}, &models.SubmissionTestCase{}, &models.ContestSubmission{},
+		&models.UserRestriction{}, &models.UserRestrictionBaseline{}, &models.Comment{}, &models.BlogPost{}, &models.Lesson{}, &models.ProblemTestCase{},
 	))
 	db.DB = database
+	for _, table := range []string{"testers", "view_contest_submissions"} {
+		if !database.Migrator().HasTable("judge_contest_" + table) {
+			require.NoError(t, database.Exec("CREATE TABLE judge_contest_"+table+" (contest_id INT, profile_id INT)").Error)
+		}
+	}
 
 	// An account without a profile, so that no profile id equals its user id.
 	require.NoError(t, db.DB.Create(&models.AuthUser{Username: "noprofile"}).Error)
 	fx := examFixture{map[string]models.AuthUser{}, map[string]models.Profile{}, map[string]models.Problem{},
 		map[string]uint{}, map[string]uint{}}
-	for _, name := range []string{"student", "member", "tester", "editor", "publisher"} {
+	for _, name := range []string{"student", "member", "tester", "editor", "publisher", "staff", "admin"} {
 		fx.users[name], fx.profiles[name] = seedAccount(t, name, false, false)
 	}
 
@@ -156,7 +164,7 @@ func (fx examFixture) call(t *testing.T, as, method, route, target string, body 
 	if as == "" {
 		return doRequest(cmsRouter(0, method, route, h), method, target, raw)
 	}
-	access := &auth.UserAccess{UserID: fx.users[as].ID, IsActive: true, Perms: auth.PermSet{}}
+	access := &auth.UserAccess{UserID: fx.users[as].ID, IsActive: true, IsSuperuser: as == "admin", Perms: auth.PermSet{}}
 	for _, p := range examPerms[as] {
 		access.Perms[p] = struct{}{}
 	}

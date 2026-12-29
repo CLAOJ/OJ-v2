@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { useConfirm } from '@/components/providers/ConfirmProvider';
 import api from '@/lib/api';
 import { Badge } from '@/components/ui/Badge';
+import { AttemptBar } from '@/components/exams/AttemptBar';
 import { ContestBar } from '@/components/contests/ContestBar';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useAuth } from '@/components/providers/AuthProvider';
@@ -80,6 +81,8 @@ export interface SubmissionDetail {
     case_total: number;
     test_cases: TestCase[];
     error?: string;
+    /** The result waits for the end of a mock exam. */
+    held?: boolean;
     /** Contest it was made in; null outside one or when the viewer may not open it. */
     contest_key?: string | null;
 }
@@ -172,6 +175,8 @@ export default function SubmissionPageContent({ params, initial }: { params: Pro
             if (['QU', 'P', 'G'].includes(submission.status)) {
                 return wsStatus === 'connected' ? 15000 : 2000;
             }
+            // The release sends an event too; polling is the fallback again.
+            if (submission.held) return wsStatus === 'connected' ? 60000 : 10000;
             return false;
         }
     });
@@ -266,6 +271,7 @@ export default function SubmissionPageContent({ params, initial }: { params: Pro
     return (
         <div className="max-w-7xl mx-auto space-y-4 pb-20 lg:p-4">
             {sub.contest_key && <ContestBar contestKey={sub.contest_key} />}
+            <AttemptBar current={sub.problem} />
             {/* Breadcrumb */}
             <nav className="flex items-center gap-2 text-sm text-muted-foreground">
                 <Link href="/submissions" className="hover:text-foreground transition-colors">
@@ -344,7 +350,7 @@ export default function SubmissionPageContent({ params, initial }: { params: Pro
                         </div>
 
                         {(sub.status === 'SB' || (sub.is_pretested && sub.status === 'D')) && (
-                            <p className="text-sm text-muted-foreground">{t(sub.status === 'SB' ? 'submittedNote' : 'pretestNote')}</p>
+                            <p className="text-sm text-muted-foreground">{t(sub.held ? 'heldNote' : sub.status === 'SB' ? 'submittedNote' : 'pretestNote')}</p>
                         )}
 
                         {rejudgeError && (

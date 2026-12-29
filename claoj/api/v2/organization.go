@@ -900,7 +900,7 @@ func OrganizationProblemList(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, apiListWithTotal(problemListItems(problems, profileID), total))
+	c.JSON(http.StatusOK, apiListWithTotal(problemListItems(c, problems, profileID), total))
 }
 
 // OrganizationContestList – GET /api/v2/organization/:id/contests

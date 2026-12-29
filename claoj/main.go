@@ -11,6 +11,7 @@ import (
 	authHandlers "github.com/CLAOJ/claoj/api/v2/auth"
 	"github.com/CLAOJ/claoj/auditlog"
 	"github.com/CLAOJ/claoj/auth/tokenstore"
+	"github.com/CLAOJ/claoj/bridge"
 	"github.com/CLAOJ/claoj/burst"
 	"github.com/CLAOJ/claoj/cache"
 	"github.com/CLAOJ/claoj/config"
@@ -96,6 +97,8 @@ func main() {
 	go jobs.RunJudgeStatusLoop(context.Background(), 30*time.Second)
 	// Submissions whose judge task got lost (Redis down or restored) go back in the queue.
 	go jobs.RunLostSubmissionLoop(context.Background(), time.Minute)
+	// Results of mock exams in exam mode, held back until the attempt has ended.
+	go bridge.RunExamReleaseLoop(context.Background(), 5*time.Second)
 	// Daily streaks: hourly replay of the rows that can change without a solve,
 	// the first-run backfill, and the 20:00 local reminder.
 	go jobs.RunStreakSweepLoop(context.Background(), time.Hour)

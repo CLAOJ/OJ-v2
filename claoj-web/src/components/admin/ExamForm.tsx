@@ -23,13 +23,14 @@ import { searchVisibleProblems } from '@/lib/publicSearch';
 import { Link, useRouter } from '@/navigation';
 
 /** The form's state: what may still be empty is null. */
-interface Draft extends Omit<ExamFields, 'category_id' | 'year'> {
+interface Draft extends Omit<ExamFields, 'category_id' | 'year' | 'cutoffs'> {
     category_id: number | null;
     year: number | null;
+    cutoffs: { name: string; score: number | null }[];
     problems: AdminExamProblem[];
 }
 
-const FIELDS = ['name', 'slug', 'category_id', 'year', 'date', 'scope', 'place', 'duration', 'source', 'note', 'original_count', 'problems'];
+const FIELDS = ['name', 'slug', 'category_id', 'year', 'date', 'scope', 'place', 'duration', 'source', 'note', 'original_count', 'problems', 'max_score', 'cutoffs'];
 
 function toDraft(exam: AdminExam | null): Draft {
     return {
@@ -44,6 +45,7 @@ function toDraft(exam: AdminExam | null): Draft {
         source: exam?.source ?? '',
         note: exam?.note ?? '',
         original_count: exam?.original_count ?? null,
+        cutoffs: exam?.cutoffs ?? [],
         is_public: exam?.is_public ?? false,
         problems: exam?.problems ?? [],
     };
@@ -100,6 +102,10 @@ export function ExamForm({ exam, suggestion, canPublish, categories, places }: E
         if (!picked || draft.problems.some(p => p.problem_id === picked.id)) return;
         set({ problems: [...draft.problems, { problem_id: picked.id, code: picked.label, name: picked.detail ?? '', day: lastDay }] });
     };
+    const setMaxScore = (id: number, max_score: number | null) =>
+        set({ problems: draft.problems.map(p => (p.problem_id === id ? { ...p, max_score } : p)) });
+    const setCutoff = (i: number, changes: Partial<Draft['cutoffs'][number]>) =>
+        set({ cutoffs: draft.cutoffs.map((c, j) => (i === j ? { ...c, ...changes } : c)) });
     const move = (i: number, by: 1 | -1) => {
         focusId.current = `exam-problem-${draft.problems[i].problem_id}-${by < 0 ? 'up' : 'down'}`;
         set({ problems: moveExamProblem(draft.problems, i, by) });
@@ -123,7 +129,8 @@ export function ExamForm({ exam, suggestion, canPublish, categories, places }: E
             ...draft,
             category_id: draft.category_id ?? 0,
             year: draft.year ?? 0,
-            problems: draft.problems.map(({ problem_id, day }) => ({ problem_id, day })),
+            cutoffs: draft.cutoffs.map(c => ({ ...c, score: c.score ?? 0 })),
+            problems: draft.problems.map(({ problem_id, day, max_score }) => ({ problem_id, day, max_score: max_score ?? null })),
         };
         try {
             if (exam) {
@@ -223,7 +230,7 @@ export function ExamForm({ exam, suggestion, canPublish, categories, places }: E
                     {field('exam-duration', t('exams.duration'), (
                         <Input id="exam-duration" type="number" min={1} max={1440} value={draft.duration ?? ''} {...wrong('duration')}
                             onChange={e => set({ duration: number(e.target.value) })} />
-                    ))}
+                    ), t('exams.durationHelp'))}
                     {field('exam-source', t('exams.source'), (
                         <Input id="exam-source" value={draft.source} maxLength={200} {...wrong('source')} onChange={e => set({ source: e.target.value })} />
                     ))}
@@ -257,6 +264,9 @@ export function ExamForm({ exam, suggestion, canPublish, categories, places }: E
                                             {i + 1}. {title}{' '}
                                             {p.is_public === false && <Badge variant="warning">{t('exams.notPublic')}</Badge>}
                                         </span>
+                                        <Input type="number" min={0.01} max={1000} step={0.01} className="w-28" value={p.max_score ?? ''}
+                                            placeholder={t('exams.maxScore')} aria-label={t('exams.maxScoreOf', { title })} {...wrong('max_score')}
+                                            onChange={e => setMaxScore(p.problem_id, number(e.target.value))} />
                                         {hasDays && (
                                             <Select id={`${id}-day`} className="w-28" value={p.day} aria-label={t('exams.dayOf', { title })}
                                                 onChange={e => setDay(p.problem_id, Number(e.target.value))}>
@@ -282,9 +292,34 @@ export function ExamForm({ exam, suggestion, canPublish, categories, places }: E
                             })}
                         </ol>
                     )}
+                    {draft.problems.length > 0 && <p className="text-xs text-muted-foreground">{t('exams.maxScoreHelp')}</p>}
                     {!locked && (
                         <EntityPicker id="exam-add-problem" label={t('exams.addProblem')} value={[]} onChange={addProblem}
                             search={searchVisibleProblems} queryKey="visible-problems" single />
+                    )}
+                </div>
+
+                <div role="group" aria-labelledby="exam-cutoffs-label" className="space-y-3 rounded-md border bg-card p-4 sm:p-6">
+                    <h2 id="exam-cutoffs-label" className="text-lg font-semibold">{t('exams.cutoffs')}</h2>
+                    <p className="text-xs text-muted-foreground">{t('exams.cutoffsHelp')}</p>
+                    {draft.cutoffs.map((c, i) => (
+                        <div key={i} className="flex items-center gap-2">
+                            <Input required maxLength={50} value={c.name} className="min-w-0 flex-1" aria-label={t('exams.cutoffName', { n: i + 1 })}
+                                {...wrong('cutoffs')} onChange={e => setCutoff(i, { name: e.target.value })} />
+                            <Input required type="number" min={0} step={0.01} value={c.score ?? ''} className="w-28" aria-label={t('exams.cutoffScore', { n: i + 1 })}
+                                {...wrong('cutoffs')} onChange={e => setCutoff(i, { score: number(e.target.value) })} />
+                            <Button type="button" variant="ghost" size="icon" className="shrink-0 text-destructive" aria-label={t('exams.removeCutoff', { n: i + 1 })}
+                                onClick={() => {
+                                    set({ cutoffs: draft.cutoffs.filter((_, j) => j !== i) });
+                                    document.getElementById('exam-add-cutoff')?.focus();
+                                }}>
+                                <X className="h-4 w-4" />
+                            </Button>
+                        </div>
+                    ))}
+                    {draft.cutoffs.length < 10 && (
+                        <Button type="button" variant="outline" size="sm" id="exam-add-cutoff"
+                            onClick={() => set({ cutoffs: [...draft.cutoffs, { name: '', score: null }] })}>{t('exams.addCutoff')}</Button>
                     )}
                 </div>
 

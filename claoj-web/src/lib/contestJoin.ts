@@ -24,3 +24,7 @@ export async function joinContest(
         await post(url, { access_code: code });
     }
 }
+
+/** The API refuses to join while a mock exam is running. */
+export const isInMockExam = (err: unknown) =>
+    (err as { response?: { data?: { code?: string } } }).response?.data?.code === 'attempt_running';

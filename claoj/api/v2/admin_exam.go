@@ -2,6 +2,7 @@ package v2
 
 import (
 	"errors"
+	"math"
 	"net/http"
 	"slices"
 	"strconv"
@@ -24,28 +25,33 @@ import (
 // judge.publish_exam. Lock order, to avoid deadlocks: category before exam.
 // ============================================================
 
-const maxExamProblems = 100
+const (
+	maxExamProblems = 100
+	maxExamCutoffs  = 10
+)
 
 type examProblemInput struct {
-	ProblemID uint `json:"problem_id"`
-	Day       int  `json:"day"`
+	ProblemID uint     `json:"problem_id"`
+	Day       int      `json:"day"`
+	MaxScore  *float64 `json:"max_score"`
 }
 
 type examRequest struct {
-	Name          string             `json:"name"`
-	Slug          string             `json:"slug"`
-	CategoryID    uint               `json:"category_id"`
-	Year          int                `json:"year"`
-	Date          *string            `json:"date"`
-	Scope         string             `json:"scope"`
-	Place         string             `json:"place"`
-	Duration      *int               `json:"duration"`
-	Source        string             `json:"source"`
-	Note          string             `json:"note"`
-	OriginalCount *int               `json:"original_count"`
-	IsPublic      bool               `json:"is_public"`
-	Problems      []examProblemInput `json:"problems"`
-	Version       int                `json:"version"`
+	Name          string              `json:"name"`
+	Slug          string              `json:"slug"`
+	CategoryID    uint                `json:"category_id"`
+	Year          int                 `json:"year"`
+	Date          *string             `json:"date"`
+	Scope         string              `json:"scope"`
+	Place         string              `json:"place"`
+	Duration      *int                `json:"duration"`
+	Source        string              `json:"source"`
+	Note          string              `json:"note"`
+	OriginalCount *int                `json:"original_count"`
+	Cutoffs       []models.ExamCutoff `json:"cutoffs"`
+	IsPublic      bool                `json:"is_public"`
+	Problems      []examProblemInput  `json:"problems"`
+	Version       int                 `json:"version"`
 
 	date *time.Time
 }
@@ -98,6 +104,48 @@ func (r *examRequest) check() (field, msg string) {
 			return "problems", "days must be 1 to 9, in order, and set for every problem or for none"
 		}
 		day = p.Day
+		if (p.MaxScore == nil) != (r.Problems[0].MaxScore == nil) {
+			return "max_score", "give every problem a maximum score, or none"
+		}
+		if p.MaxScore != nil && (*p.MaxScore <= 0 || *p.MaxScore > 1000 || !twoDecimals(*p.MaxScore)) {
+			return "max_score", "a maximum score is above 0, at most 1000, with at most 2 decimals"
+		}
+	}
+	return r.checkCutoffs()
+}
+
+func twoDecimals(x float64) bool { return math.Abs(x*100-math.Round(x*100)) < 1e-6 }
+
+func (r *examRequest) checkCutoffs() (field, msg string) {
+	if len(r.Cutoffs) == 0 {
+		return "", ""
+	}
+	if len(r.Problems) == 0 || r.Problems[0].MaxScore == nil {
+		return "cutoffs", "cutoffs need the maximum score of every problem"
+	}
+	if len(r.Cutoffs) > maxExamCutoffs {
+		return "cutoffs", "an exam has at most 10 cutoffs"
+	}
+	total := 0.0
+	for _, p := range r.Problems {
+		total += *p.MaxScore
+	}
+	complete := r.OriginalCount != nil && *r.OriginalCount == len(r.Problems)
+	for i := range r.Cutoffs {
+		cut := &r.Cutoffs[i]
+		cut.Name = strings.TrimSpace(cut.Name)
+		switch {
+		case cut.Name == "" || utf8.RuneCountInString(cut.Name) > 50:
+			return "cutoffs", "a cutoff needs a name (max 50 characters)"
+		case cut.Score < 0 || cut.Score > 1e6 || !twoDecimals(cut.Score):
+			return "cutoffs", "a cutoff is a score of 0 or more, with at most 2 decimals"
+		case slices.ContainsFunc(r.Cutoffs[:i], func(c models.ExamCutoff) bool { return strings.EqualFold(c.Name, cut.Name) }):
+			return "cutoffs", "each cutoff needs its own name"
+		case i > 0 && cut.Score >= r.Cutoffs[i-1].Score:
+			return "cutoffs", "each cutoff must be lower than the one before it"
+		case complete && cut.Score > total+1e-6:
+			return "cutoffs", "a cutoff is above the highest possible score"
+		}
 	}
 	return "", ""
 }
@@ -120,7 +168,7 @@ func bindExam(c *gin.Context) (examRequest, bool) {
 func (r examRequest) apply(e *models.Exam) {
 	e.Name, e.Slug, e.CategoryID, e.Year, e.Date = r.Name, r.Slug, r.CategoryID, r.Year, r.date
 	e.Scope, e.Place, e.Duration, e.Source, e.Note = r.Scope, r.Place, r.Duration, r.Source, r.Note
-	e.OriginalCount, e.IsPublic = r.OriginalCount, r.IsPublic
+	e.OriginalCount, e.Cutoffs, e.IsPublic = r.OriginalCount, r.Cutoffs, r.IsPublic
 	if r.IsPublic && e.PublishedAt == nil {
 		now := time.Now()
 		e.PublishedAt = &now
@@ -141,7 +189,7 @@ func saveExamProblems(tx *gorm.DB, examID uint, in []examProblemInput, visSQL st
 	rows := make([]models.ExamProblem, len(in))
 	added := []uint{}
 	for i, p := range in {
-		rows[i] = models.ExamProblem{ExamID: examID, ProblemID: p.ProblemID, Position: i + 1, Day: p.Day}
+		rows[i] = models.ExamProblem{ExamID: examID, ProblemID: p.ProblemID, Position: i + 1, Day: p.Day, MaxScore: p.MaxScore}
 		if !had[p.ProblemID] {
 			added = append(added, p.ProblemID)
 		}
@@ -274,16 +322,17 @@ func AdminExamDetail(c *gin.Context) {
 		return
 	}
 	problems := []struct {
-		ProblemID uint   `json:"problem_id"`
-		Day       int    `json:"day"`
-		Code      string `json:"code"`
-		Name      string `json:"name"`
-		IsPublic  bool   `json:"is_public"`
+		ProblemID uint     `json:"problem_id"`
+		Day       int      `json:"day"`
+		MaxScore  *float64 `json:"max_score"`
+		Code      string   `json:"code"`
+		Name      string   `json:"name"`
+		IsPublic  bool     `json:"is_public"`
 	}{}
 	// A problem the viewer may not see keeps its row, without code and name.
 	visSQL, visArgs := auth.VisibleProblemFilter(c)
 	if err := db.DB.Table("exam_problem").
-		Select("exam_problem.problem_id, exam_problem.day, "+
+		Select("exam_problem.problem_id, exam_problem.day, exam_problem.max_score, "+
 			"CASE WHEN "+visSQL+" THEN judge_problem.code ELSE '' END AS code, "+
 			"CASE WHEN "+visSQL+" THEN judge_problem.name ELSE '' END AS name, "+
 			"CASE WHEN "+models.PublicProblemSQL+" THEN 1 ELSE 0 END AS is_public",
@@ -298,7 +347,8 @@ func AdminExamDetail(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{
 		"id": e.ID, "slug": e.Slug, "name": e.Name, "category_id": e.CategoryID, "year": e.Year, "date": examDate(e.Date),
 		"scope": e.Scope, "place": e.Place, "duration": e.Duration, "source": e.Source, "note": e.Note,
-		"original_count": e.OriginalCount, "is_public": e.IsPublic, "version": e.Version, "problems": problems,
+		"original_count": e.OriginalCount, "cutoffs": append([]models.ExamCutoff{}, e.Cutoffs...),
+		"is_public": e.IsPublic, "version": e.Version, "problems": problems,
 	})
 }
 

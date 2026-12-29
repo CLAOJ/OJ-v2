@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 import { useConfirm } from '@/components/providers/ConfirmProvider';
 import api from '@/lib/api';
 import { useSpreadRefetch } from '@/hooks/useSpreadRefetch';
-import { joinContest as joinContestRequest } from '@/lib/contestJoin';
+import { isInMockExam, joinContest as joinContestRequest } from '@/lib/contestJoin';
 import { RegisterButton } from '@/components/contests/RegisterButton';
 import { ContestDetail, RankingResponse, ContestParticipation } from '@/types';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -163,7 +163,7 @@ export default function ContestPageContent({ params, initial }: { params: Promis
         // Without this, React Query absorbed the rejection and a failed join
         // looked identical to no click at all.
         onError: (err: ApiError) => {
-            toast.error(err.response?.data?.error || t('joinFailed'));
+            toast.error(isInMockExam(err) ? t('inMockExam') : err.response?.data?.error || t('joinFailed'));
         }
     });
 

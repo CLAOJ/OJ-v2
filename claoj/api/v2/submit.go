@@ -7,11 +7,13 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/CLAOJ/claoj/auth"
 	"github.com/CLAOJ/claoj/db"
+	"github.com/CLAOJ/claoj/exam"
 	"github.com/CLAOJ/claoj/jobs"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/CLAOJ/claoj/restriction"
@@ -271,6 +273,7 @@ func Submit(c *gin.Context) {
 	// can reject the submit runs before the insert: a rolled-back insert still
 	// burns an auto-increment id, leaving gaps that look like deleted rows.
 	var sub models.Submission
+	held := false
 	err := db.DB.Transaction(func(tx *gorm.DB) error {
 		now := time.Now()
 		statusStr := "QU"
@@ -338,6 +341,17 @@ func Submit(c *gin.Context) {
 		if err := tx.Create(&models.SubmissionSource{SubmissionID: sub.ID, Source: sourceValue}).Error; err != nil {
 			return err
 		}
+		attempt, err := exam.Running(tx, submitter.ID, now)
+		if err != nil {
+			return err
+		}
+		held = attempt != nil && attempt.Mode == models.ExamModeExam &&
+			slices.ContainsFunc(attempt.Problems, func(p models.ExamAttemptProblem) bool { return p.ProblemID == problem.ID })
+		if held {
+			if err := tx.Create(&models.ExamHeldSubmission{SubmissionID: sub.ID, AttemptID: attempt.ID}).Error; err != nil {
+				return err
+			}
+		}
 		if inContestProblem {
 			csub := models.ContestSubmission{
 				SubmissionID:    sub.ID,
@@ -376,6 +390,7 @@ func Submit(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{
 		"message":       "submitted successfully",
 		"submission_id": sub.ID,
+		"held":          held,
 	})
 }
 

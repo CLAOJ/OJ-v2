@@ -25,7 +25,9 @@ jest.mock('next-intl', () => {
     };
     return { useTranslations, useLocale: () => 'en', NextIntlClientProvider: ({ children }: any) => children };
 });
-jest.mock('@/navigation', () => ({ Link: ({ href, children, prefetch: _, ...rest }: any) => createElement('a', { href, ...rest }, children) }));
+jest.mock('@/hooks/useRequireAuth', () => ({ useRequireAuth: () => ({ requireAuth: jest.fn() }) }));
+jest.mock('@/components/providers/ConfirmProvider', () => ({ useConfirm: () => jest.fn() }));
+jest.mock('@/navigation', () => ({ useRouter: () => ({}), Link: ({ href, children, prefetch: _, ...rest }: any) => createElement('a', { href, ...rest }, children) }));
 jest.mock('@/lib/api', () => ({ __esModule: true, default: { get: jest.fn() } }));
 jest.mock('@/components/common/Markdown', () => ({ __esModule: true, default: ({ content }: any) => content }));
 let mockUser: { username: string } | null = null;
@@ -52,9 +54,9 @@ const list = (signed_in: boolean, data = [item]): ExamList => ({
     signed_in, data, total: data.length, years: [{ year: 2025, count: 1 }], places: [],
     categories: data.length ? [{ slug: 'tuyen-sinh-10', name: 'Tuyển sinh 10', count: 1, first_year: 2025, last_year: 2025 }] : [],
 });
-const problem = { day: 0, points: 7, ac_rate: 50, user_count: 4, has_editorial: false, is_solved: false, is_attempted: false };
+const problem = { day: 0, points: 7, max_score: null, ac_rate: 50, user_count: 4, has_editorial: false, is_solved: false, is_attempted: false };
 const detail = (signed_in: boolean): ExamDetail => ({
-    ...item, signed_in, duration: null, source: '', note: '',
+    ...item, signed_in, duration: null, source: '', note: '', cutoffs: [{ name: 'Gold', score: 180 }],
     problems: [{ ...problem, code: 'a', name: 'A', is_solved: true, has_editorial: true }, { ...problem, code: 'b', name: 'B', is_attempted: true }],
 });
 const show = (page: React.ReactElement) => render(
@@ -111,6 +113,13 @@ describe('the exam list', () => {
 });
 
 describe('an exam page', () => {
+    it('hides the cutoffs until asked', () => {
+        show(<ExamPageContent slug="ts10" initial={detail(false)} />);
+        expect(screen.queryByText('Gold')).toBeNull();
+        fireEvent.click(screen.getByRole('checkbox', { name: 'Show cutoffs' }));
+        expect(screen.getByText('Gold')).toBeInTheDocument();
+    });
+
     it('hides points and topics until asked, and only then loads the topics', async () => {
         get.mockResolvedValue({ data: { data: { a: [{ slug: 'nope', name: 'Tham lam' }] } } });
         show(<ExamPageContent slug="ts10" initial={detail(false)} />);
