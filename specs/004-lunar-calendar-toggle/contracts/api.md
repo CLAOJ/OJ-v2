@@ -7,7 +7,8 @@ Permissions of the existing routes are unchanged. `GET /api/site-theme` is uncha
 - Rows carry `lunar`. In a yearly row, `start` and `end` may be `MM-DD`. `from` and `until` stay solar dates.
 - `suggested` rows carry `lunar`, and their `start` and `end` are now `MM-DD` in the theme's own calendar.
 - `lunar_last_year` (new): the last lunar year the site knows, 2099.
-- Rows without `lunar` are accepted as before the release (see data-model.md).
+- Rows without `lunar` are accepted as before the release (see data-model.md). Those may be reordered, and
+  answers, here and in the preview, count the rows in the new order.
 - 400 codes are now `invalid`, `theme`, `date`, `order` and `too_long`.
 
 ```json
@@ -35,6 +36,7 @@ Request: `{"schedule": [row, …]}`. Answer, with one entry per row in the same 
 - `switched`: that run in the other calendar, without years in a yearly row. Empty if not known there.
 - `clashes`: pairs of rows (1-based, the one that goes first is first) with the days they share from today
   through 12 months. Refused rows are left out.
+- A solar run from a month into its leap month is switched to end with the regular month.
 
 400 `invalid` when the body has no schedule. Both this route and the PUT take at most 100 rows.
 

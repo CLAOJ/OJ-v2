@@ -216,11 +216,17 @@ func TestThemePreview(t *testing.T) {
 			From: "2027-02-06", Until: "2027-02-06", Dated: themeDays{"2027-01-01", "2027-01-01"}, Switched: themeDays{"2027-02-06", "2027-02-06"}}},
 		{"in a leap month, taken as the regular one", themeSchedule{Theme: "noel", Start: "2028-06-27", End: "2028-06-27"}, themePreview{
 			From: "2028-06-27", Until: "2028-06-27", Dated: themeDays{"2028-06-27", "2028-06-27"}, Switched: themeDays{"2028-05-05", "2028-05-05"}}},
+		{"from a month into its leap month", themeSchedule{Theme: "noel", Start: "06-20", End: "06-25", Yearly: true}, themePreview{
+			From: "2028-06-20", Until: "2028-06-25", Dated: themeDays{"2028-06-20", "2028-06-25"}, Switched: themeDays{"05-28", "05-30"}}},
 		{"before the lunar table", themeSchedule{Theme: "noel", Start: "2000-01-01", End: "2000-01-02"}, themePreview{
 			From: "2000-01-01", Until: "2000-01-02", Dated: themeDays{"2000-01-01", "2000-01-02"}}},
 		{"refused", themeSchedule{Theme: "tet", Start: "13-01", End: "13-02", Yearly: true, Lunar: true}, themePreview{Code: "date"}},
 	} {
-		require.Equal(t, tc.want, tc.row.preview(today), tc.name)
+		day := today
+		if tc.want.From == "2028-06-20" {
+			day = "2028-01-01"
+		}
+		require.Equal(t, tc.want, tc.row.preview(day), tc.name)
 	}
 }
 

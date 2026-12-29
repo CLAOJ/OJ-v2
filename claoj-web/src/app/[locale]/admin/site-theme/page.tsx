@@ -30,13 +30,14 @@ import {
 
 const THEMES = Object.keys(SEASONS) as Season[];
 
-/** `id` follows a row when it moves. `fresh` is a row that was never saved. */
-type Row = SiteThemeConfig['schedule'][number] & { id: number; dirty: boolean; fresh: boolean };
+/** `id` follows a row when it moves. `fresh` is a row that was never
+ * saved, and `touched` one whose days were set by hand. */
+type Row = SiteThemeConfig['schedule'][number] & { id: number; dirty: boolean; fresh: boolean; touched: boolean };
 
 let lastId = 0;
-const toRow = (s: SiteThemeConfig['schedule'][number]): Row => ({ ...s, id: ++lastId, dirty: false, fresh: false });
+const toRow = (s: SiteThemeConfig['schedule'][number]): Row => ({ ...s, id: ++lastId, dirty: false, fresh: false, touched: false });
 
-const newRow = (s: ThemeSchedule): Row => ({ ...s, from: '', until: '', id: ++lastId, dirty: true, fresh: true });
+const newRow = (s: ThemeSchedule): Row => ({ ...s, from: '', until: '', id: ++lastId, dirty: true, fresh: true, touched: false });
 
 /** What the API takes for a row. */
 const toSchedule = ({ theme, start, end, yearly, lunar }: Row): ThemeSchedule => ({ theme, start, end, yearly, lunar });
@@ -123,13 +124,17 @@ function SiteThemeEditor({ config }: { config: SiteThemeConfig }) {
     // Changed days of a yearly row lose the year of its first run: it is then on every year.
     const setDays = (r: Row, days: { start?: string; end?: string }) => {
         const { start, end } = { ...r, ...days };
-        change(r.id, r.yearly ? { start: start.slice(-5), end: end.slice(-5) } : { start, end });
+        change(r.id, { touched: true, ...(r.yearly ? { start: start.slice(-5), end: end.slice(-5) } : { start, end }) });
     };
 
-    // A new row takes the usual days along when its theme goes by the other calendar.
+    // A new row goes over to the calendar of its theme: with the usual days, or with the
+    // ones typed in.
     const setRowTheme = (r: Row, name: Season) => {
         const usual = config.suggested.find(u => u.theme === name);
-        change(r.id, r.fresh && usual && usual.lunar !== r.lunar ? { ...usual, yearly: true } : { theme: name });
+        const other = r.fresh && usual !== undefined && usual.lunar !== r.lunar;
+        const named: Row = { ...r, theme: name, ...(other && !r.touched ? { ...usual, yearly: true } : {}), from: '', until: '', dirty: true };
+        setRows(rs => rs.map(x => (x.id === r.id ? named : x)));
+        if (other && r.touched) void convert(named, 'lunar');
     };
 
     // The API turns the days of a row over. A row that was edited meanwhile is left alone.
@@ -143,11 +148,11 @@ function SiteThemeEditor({ config }: { config: SiteThemeConfig }) {
         }
         const days = to === 'lunar' ? row.switched : row.dated;
         if (row.code || !days.start) {
-            toast.error(t(`error_${row.code || 'date'}`, { row: rows.indexOf(r) + 1 }));
+            toast.error(t(`error_${row.code || 'date'}`, { row: rows.findIndex(x => x.id === r.id) + 1 }));
             return;
         }
         const patch = to === 'lunar' ? { lunar: !r.lunar } : { yearly: false };
-        setRows(rs => rs.map(x => (x === r ? { ...r, ...patch, ...days, from: '', until: '', dirty: true } : x)));
+        setRows(rs => rs.map(x => (x === r ? { ...r, ...patch, ...days, from: '', until: '', dirty: true, touched: true } : x)));
     };
 
     const move = (i: number, by: 1 | -1, button: HTMLButtonElement) => {
@@ -206,6 +211,11 @@ function SiteThemeEditor({ config }: { config: SiteThemeConfig }) {
     const skipped = rows.filter(r => r.from !== '').reduce<Row | null>((best, r) => (!best || r.from < best.from ? r : best), null);
     // The run that holds today, so the "now showing" line can say until when.
     const running = config.schedule.find(r => r.theme === config.active && r.from !== '' && r.from <= config.today);
+    // It ends early when a row above it starts before its last day.
+    const runningUntil = running && config.schedule.slice(0, config.schedule.indexOf(running))
+        .filter(r => r.from > config.today && r.from <= running.until)
+        .map(r => new Date(Date.parse(r.from) - 86_400_000).toISOString().slice(0, 10))
+        .reduce((first, day) => (day < first ? day : first), running.until);
 
     return (
         <div className="space-y-6">
@@ -219,7 +229,7 @@ function SiteThemeEditor({ config }: { config: SiteThemeConfig }) {
                     ? t('activeDefault')
                     : config.mode === 'manual'
                         ? t('activeManual', { theme: themeName(config.active) })
-                        : t('activeSchedule', { theme: themeName(config.active), until: running ? showDay(running.until, running.yearly) : '' })}
+                        : t('activeSchedule', { theme: themeName(config.active), until: running && runningUntil ? showDay(runningUntil, running.yearly) : '' })}
             </p>
 
             <fieldset className="rounded-lg border p-4">
@@ -345,7 +355,7 @@ function SiteThemeEditor({ config }: { config: SiteThemeConfig }) {
                                             checked={r.yearly}
                                             aria-label={`${t('yearly')} ${i + 1}`}
                                             onChange={e => (e.target.checked
-                                                ? change(r.id, { yearly: true, start: r.start.slice(-5), end: r.end.slice(-5) })
+                                                ? change(r.id, { touched: true, yearly: true, start: r.start.slice(-5), end: r.end.slice(-5) })
                                                 : convert(r, 'dated'))}
                                             className="h-4 w-4"
                                         />
@@ -380,6 +390,7 @@ function SiteThemeEditor({ config }: { config: SiteThemeConfig }) {
                 </Table>
             </div>
 
+            {wanted === asked && preview.isError && <p className="text-sm text-destructive">{t('clashFailed')}</p>}
             {answer && answer.clashes.length > 0 && (
                 <Alert variant="warning">
                     <p className="text-sm font-medium">{t('clashTitle')}</p>

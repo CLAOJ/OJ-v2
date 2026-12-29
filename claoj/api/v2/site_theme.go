@@ -108,10 +108,8 @@ func (c *siteThemeConfig) UnmarshalJSON(raw []byte) error {
 		} else {
 			old = true
 			if s.Yearly && siteThemeLunar(s.Theme) {
-				start, okStart := lunar.FromSolar(siteDay(s.Start))
-				end, okEnd := lunar.FromSolar(siteDay(s.End))
-				if okStart && okEnd {
-					s.Start, s.End, s.Lunar = lunarDay(start), lunarDay(end), true
+				if days, ok := lunarDays(s.Start, s.End); ok {
+					s.Start, s.End, s.Lunar = days.Start, days.End, true
 				}
 			}
 		}
@@ -193,13 +191,24 @@ func siteDay(day string) time.Time {
 	return d
 }
 
-// lunarDay writes d the way a schedule row holds it.
-func lunarDay(d lunar.Date) string {
-	return themeDay{year: d.Year, month: d.Month, day: d.Day}.String()
+// lunarDays are the days of a solar run in the lunar calendar, as a schedule row holds
+// them. It is false when the lunar table does not have them.
+func lunarDays(from, until string) (themeDays, bool) {
+	start, okStart := lunar.FromSolar(siteDay(from))
+	end, okEnd := lunar.FromSolar(siteDay(until))
+	if !okStart || !okEnd {
+		return themeDays{}, false
+	}
+	// A run from a month into its leap month, such as 28/5 to 3/5, would read as almost a
+	// year. Rows know regular months only, so it ends with the regular one.
+	if start.Year == end.Year && start.Month == end.Month && end.Day < start.Day {
+		end.Day = 30
+	}
+	return themeDays{themeDay(start).String(), themeDay(end).String()}, true
 }
 
 // themeDay is the Start or End of a row; year is 0 when it has none.
-type themeDay struct{ year, month, day int }
+type themeDay struct{ Year, Month, Day int }
 
 var themeDayFormat = regexp.MustCompile(`^(?:(\d{4})-)?(\d{2})-(\d{2})$`)
 
@@ -215,31 +224,31 @@ func parseThemeDay(raw string) (themeDay, bool) {
 }
 
 func (d themeDay) String() string {
-	if d.year == 0 {
-		return fmt.Sprintf("%02d-%02d", d.month, d.day)
+	if d.Year == 0 {
+		return fmt.Sprintf("%02d-%02d", d.Month, d.Day)
 	}
-	return fmt.Sprintf("%04d-%02d-%02d", d.year, d.month, d.day)
+	return fmt.Sprintf("%04d-%02d-%02d", d.Year, d.Month, d.Day)
 }
 
 // before compares the places in a year of d and other.
 func (d themeDay) before(other themeDay) bool {
-	return d.month < other.month || d.month == other.month && d.day < other.day
+	return d.Month < other.Month || d.Month == other.Month && d.Day < other.Day
 }
 
 // exists reports whether d is a real day of its calendar and names an accepted year, or none.
 func (d themeDay) exists(isLunar bool) bool {
-	if d.year != 0 && (d.year < siteYearLow || d.year > siteYearHigh) {
+	if d.Year != 0 && (d.Year < siteYearLow || d.Year > siteYearHigh) {
 		return false
 	}
 	if isLunar {
-		return d.month >= 1 && d.month <= 12 && d.day >= 1 && d.day <= 30
+		return d.Month >= 1 && d.Month <= 12 && d.Day >= 1 && d.Day <= 30
 	}
-	year := d.year
+	year := d.Year
 	if year == 0 {
 		year = 2000 // a leap year: 29/02 is a day
 	}
-	at := time.Date(year, time.Month(d.month), d.day, 0, 0, 0, 0, time.UTC)
-	return int(at.Month()) == d.month && at.Day() == d.day
+	at := time.Date(year, time.Month(d.Month), d.Day, 0, 0, 0, 0, time.UTC)
+	return int(at.Month()) == d.Month && at.Day() == d.Day
 }
 
 // themeSpan is a row that passed check, ready to work out its runs.
@@ -257,12 +266,12 @@ func (s themeSchedule) check() (themeSpan, string) {
 	start, okStart := parseThemeDay(s.Start)
 	end, okEnd := parseThemeDay(s.End)
 	if !okStart || !okEnd || !start.exists(s.Lunar) || !end.exists(s.Lunar) ||
-		(start.year == 0) != (end.year == 0) || start.year == 0 && !s.Yearly {
+		(start.Year == 0) != (end.Year == 0) || start.Year == 0 && !s.Yearly {
 		return themeSpan{}, "date"
 	}
-	span := themeSpan{start: start, end: end, years: end.year - start.year, yearly: s.Yearly, lunar: s.Lunar}
+	span := themeSpan{start: start, end: end, years: end.Year - start.Year, yearly: s.Yearly, lunar: s.Lunar}
 	switch {
-	case start.year == 0:
+	case start.Year == 0:
 		if end.before(start) {
 			span.years = 1
 		}
@@ -288,16 +297,16 @@ func (s themeSpan) in(year int) (themeRun, bool) {
 		// earlier month begins on the last such day before its end, so that it does not
 		// last a month longer when a leap month lies between.
 		var okFrom, okUntil bool
-		from, okFrom = lunar.Date{Year: year - s.years, Month: s.start.month, Day: s.start.day}.Solar(s.years > 0 || s.start.month != s.end.month)
-		until, okUntil = lunar.Date{Year: year, Month: s.end.month, Day: s.end.day}.Solar(false)
+		from, okFrom = lunar.Date{Year: year - s.years, Month: s.start.Month, Day: s.start.Day}.Solar(s.years > 0 || s.start.Month != s.end.Month)
+		until, okUntil = lunar.Date{Year: year, Month: s.end.Month, Day: s.end.Day}.Solar(false)
 		if !okFrom || !okUntil {
 			return themeRun{}, false
 		}
 	} else {
 		// Without a 29 February, a start moves to 1 March and an end to the 28th.
-		from = time.Date(year-s.years, time.Month(s.start.month), s.start.day, 0, 0, 0, 0, time.UTC)
-		until = time.Date(year, time.Month(s.end.month), s.end.day, 0, 0, 0, 0, time.UTC)
-		if until.Day() != s.end.day {
+		from = time.Date(year-s.years, time.Month(s.start.Month), s.start.Day, 0, 0, 0, 0, time.UTC)
+		until = time.Date(year, time.Month(s.end.Month), s.end.Day, 0, 0, 0, 0, time.UTC)
+		if until.Day() != s.end.Day {
 			until = until.AddDate(0, 0, -1)
 		}
 	}
@@ -310,14 +319,14 @@ func (s themeSpan) in(year int) (themeRun, bool) {
 // next is the run that holds day, or else the next one. It is false when none is left.
 func (s themeSpan) next(day string) (themeRun, bool) {
 	if !s.yearly {
-		run, ok := s.in(s.end.year)
+		run, ok := s.in(s.end.Year)
 		return run, ok && day <= run.until
 	}
 	year, _ := strconv.Atoi(day[:4])
 	if s.lunar {
 		year-- // the lunar year begins later
 	}
-	year = max(year, s.end.year)
+	year = max(year, s.end.Year)
 	// Two 29 Februaries are at most 8 years apart; a lunar row ends with the table.
 	for last := year + 9; year <= last; year++ {
 		if run, ok := s.in(year); ok && day <= run.until {
@@ -514,7 +523,7 @@ func (s themeSchedule) preview(today string) themePreview {
 	}
 	run, ok := span.next(today)
 	if !s.Yearly {
-		run, ok = span.in(span.end.year) // also when it is over
+		run, ok = span.in(span.end.Year) // also when it is over
 	}
 	if !ok {
 		return themePreview{}
@@ -523,15 +532,11 @@ func (s themeSchedule) preview(today string) themePreview {
 	solar := themeDays{run.from, run.until}
 	if s.Lunar {
 		start, end := span.start, span.end
-		start.year, end.year = run.year-span.years, run.year
+		start.Year, end.Year = run.year-span.years, run.year
 		p.Dated, p.Switched = themeDays{start.String(), end.String()}, solar
 	} else {
 		p.Dated = solar
-		start, okStart := lunar.FromSolar(siteDay(run.from))
-		end, okEnd := lunar.FromSolar(siteDay(run.until))
-		if okStart && okEnd {
-			p.Switched = themeDays{lunarDay(start), lunarDay(end)}
-		}
+		p.Switched, _ = lunarDays(run.from, run.until)
 	}
 	if s.Yearly && p.Switched.Start != "" {
 		p.Switched.Start, p.Switched.End = p.Switched.Start[5:], p.Switched.End[5:]

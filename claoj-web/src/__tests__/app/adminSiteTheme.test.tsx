@@ -230,6 +230,7 @@ it('says why the solar days are missing and keeps what was typed', async () => {
     show();
     await open();
     expect(await screen.findByText('previewFailed')).toBeInTheDocument();
+    expect(screen.getByText('clashFailed')).toBeInTheDocument();
     expect(dayOf('start 1')).toBe('08/03');
 });
 
@@ -279,6 +280,32 @@ it('turns the switch on when a lunar theme is chosen in a new row', async () => 
     type('theme 4', 'halloween');
     expect(screen.getByLabelText('lunar 4')).not.toBeChecked();
     expect(dayOf('start 4')).toBe('25/10');
+});
+
+it('turns typed days over when a new row gets a lunar theme, instead of replacing them', async () => {
+    show();
+    await open();
+    click('add');
+    type('start 4', '2027-04-10');
+    type('end 4', '2027-04-16');
+    previewAnswers({ switched: { start: '2027-03-04', end: '2027-03-10' } });
+    type('theme 4', 'hung-kings');
+    await waitFor(() => expect(screen.getByLabelText('lunar 4')).toBeChecked());
+    expect(siteThemeApi.preview).toHaveBeenCalledWith([{ theme: 'hung-kings', start: '2027-04-10', end: '2027-04-16', yearly: false, lunar: false }]);
+    expect([dayOf('start 4'), dayOf('end 4'), valueOf('start 4 year')]).toEqual(['04/03', '10/03', '2027']);
+    expect(screen.getByLabelText('yearly 4')).not.toBeChecked();
+});
+
+it('says until when the theme shows when a row above takes over', async () => {
+    siteThemeApi.get.mockResolvedValue({
+        data: { ...config(), schedule: [
+            row('tet', '2027-01-05', '2027-01-08', false, '2027-01-05', '2027-01-08'),
+            row('noel', '12-20', '01-10', true, '2026-12-20', '2027-01-10'),
+        ] },
+    });
+    show();
+    await open();
+    expect(screen.getByText('activeSchedule names.noel 04/01')).toBeInTheDocument();
 });
 
 it('moves a row with its button, which keeps the focus', async () => {

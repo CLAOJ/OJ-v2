@@ -3327,6 +3327,7 @@
       "orderHint": "When several schedules hold the same day, the one higher in the list shows. Use the arrows to change the order.",
       "lunarHint": "Lunar days follow the Vietnamese calendar and are known up to the lunar year {year}. In a year with a leap month, the regular month counts.",
       "solarFestival": "Row {rows}: this festival follows the lunar calendar, so its solar date changes every year. Turn on \"Use lunar calendar\" to follow it.",
+      "clashFailed": "Could not check whether schedules share days.",
       "clashTitle": "Schedules that share days in the next 12 months",
       "clash": "Rows {row} ({theme}) and {other} ({otherTheme}) share {days}. Row {row} goes first.",
       "previewFailed": "Could not work out the solar days.",

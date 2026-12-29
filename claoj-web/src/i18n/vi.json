@@ -3327,6 +3327,7 @@
       "orderHint": "Nếu nhiều lịch trùng ngày, lịch nằm trên trong danh sách sẽ hiện. Dùng mũi tên để đổi thứ tự.",
       "lunarHint": "Ngày âm tính theo âm lịch Việt Nam, có đến hết năm âm lịch {year}. Năm nhuận thì tính theo tháng chính, không tính tháng nhuận.",
       "solarFestival": "Dòng {rows}: ngày lễ này theo âm lịch nên ngày dương thay đổi mỗi năm. Bật \"Dùng âm lịch\" để lịch chạy đúng ngày.",
+      "clashFailed": "Không kiểm tra được các lịch có trùng ngày hay không.",
       "clashTitle": "Các lịch trùng ngày trong 12 tháng tới",
       "clash": "Dòng {row} ({theme}) và dòng {other} ({otherTheme}) trùng ngày {days}. Dòng {row} được ưu tiên.",
       "previewFailed": "Không tính được ngày dương lịch.",
