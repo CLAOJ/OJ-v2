@@ -4974,6 +4974,7 @@
     "formerPlace": "{name} (nay thuộc {into})",
     "found": "{count} đề",
     "showPoints": "Hiện điểm",
+    "showEditorials": "Hiện lời giải",
     "showTopics": "Hiện dạng bài",
     "topicsWarning": "Dạng bài có thể làm lộ hướng giải.",
     "topicsError": "Không tải được dạng bài.",

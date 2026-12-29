@@ -133,10 +133,21 @@ describe('an exam page', () => {
         expect(screen.getAllByText(/7 points/)).toHaveLength(2);
     });
 
+    it('hides editorials until asked, and offers them only when there are any', () => {
+        const exam = detail(false);
+        const { unmount } = show(<ExamPageContent slug="ts10" initial={exam} />);
+        expect(screen.queryByRole('link', { name: 'Editorial of A' })).toBeNull();
+        fireEvent.click(screen.getByRole('checkbox', { name: 'Show editorials' }));
+        expect(screen.getByRole('link', { name: 'Editorial of A' })).toHaveAttribute('href', '/problem/a/editorial');
+        expect(screen.queryByRole('link', { name: 'Editorial of B' })).toBeNull();
+        unmount();
+        show(<ExamPageContent slug="ts10" initial={{ ...exam, problems: exam.problems.map(p => ({ ...p, has_editorial: false })) }} />);
+        expect(screen.queryByRole('checkbox', { name: 'Show editorials' })).toBeNull();
+    });
+
     it('marks solved and tried problems for the reader, never for a guest', async () => {
         const guest = show(<ExamPageContent slug="ts10" initial={detail(false)} />);
         expect(screen.queryByRole('img', { name: 'Solved' })).toBeNull();
-        expect(screen.getByRole('link', { name: 'Editorial of A' })).toHaveAttribute('href', '/problem/a/editorial');
         guest.unmount();
         mockUser = { username: 'student' };
         get.mockResolvedValue({ data: detail(true) });

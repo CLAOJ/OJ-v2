@@ -25,8 +25,9 @@ export default function ExamPageContent({ slug, initial }: { slug: string; initi
     const t = useTranslations('Exams');
     const locale = useLocale();
     const { data: exam, personal, error, retry } = usePersonalQuery(['exam', slug], () => examApi.detail(slug), initial);
-    // Both hint at the problems, so both start hidden on every visit.
+    // All of these hint at the problems, so they start hidden on every visit.
     const [showPoints, setShowPoints] = useState(false);
+    const [showEditorials, setShowEditorials] = useState(false);
     const [showTopics, setShowTopics] = useState(false);
     const [showCutoffs, setShowCutoffs] = useState(false);
     const topics = useQuery({
@@ -116,6 +117,7 @@ export default function ExamPageContent({ slug, initial }: { slug: string; initi
                 </div>
                 <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
                     {option(t('showPoints'), showPoints, setShowPoints)}
+                    {exam.problems.some(p => p.has_editorial) && option(t('showEditorials'), showEditorials, setShowEditorials)}
                     {!sitting && option(t('showTopics'), showTopics, setShowTopics, 'topics-warning')}
                     {!sitting && <span id="topics-warning" className="text-xs text-muted-foreground">{t('topicsWarning')}</span>}
                 </div>
@@ -126,7 +128,7 @@ export default function ExamPageContent({ slug, initial }: { slug: string; initi
                         {day > 0 && <h3 className="font-semibold">{t('day', { day })}</h3>}
                         <ol className="divide-y rounded-md border bg-card">
                             {problems.map(p => (
-                                <ProblemRow key={p.code} problem={p} personal={personal} showPoints={showPoints}
+                                <ProblemRow key={p.code} problem={p} personal={personal} showPoints={showPoints} showEditorial={showEditorials}
                                     topics={showTopics ? topics.data : undefined} />
                             ))}
                         </ol>
@@ -145,8 +147,8 @@ export default function ExamPageContent({ slug, initial }: { slug: string; initi
     );
 }
 
-function ProblemRow({ problem: p, personal, showPoints, topics }: {
-    problem: ExamProblem; personal: boolean; showPoints: boolean; topics?: ExamTopics;
+function ProblemRow({ problem: p, personal, showPoints, showEditorial, topics }: {
+    problem: ExamProblem; personal: boolean; showPoints: boolean; showEditorial: boolean; topics?: ExamTopics;
 }) {
     const t = useTranslations('Exams');
     const topicName = useTopicName();
@@ -175,7 +177,7 @@ function ProblemRow({ problem: p, personal, showPoints, topics }: {
                     ].filter(Boolean).join(' · ')}
                 </p>
             </div>
-            {p.has_editorial && (
+            {showEditorial && p.has_editorial && (
                 <Link href={`/problem/${p.code}/editorial`} prefetch={false} aria-label={t('editorialOf', { name: p.name })}
                     className="inline-flex min-h-10 shrink-0 items-center gap-1.5 text-sm text-primary underline-offset-4 hover:underline">
                     <BookOpen size={16} aria-hidden />
