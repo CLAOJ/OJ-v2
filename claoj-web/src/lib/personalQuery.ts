@@ -30,6 +30,8 @@ export function usePersonalQuery<T extends { signed_in: boolean }>(
             return (await fetch()).data;
         },
         initialData: user ? undefined : initial ?? undefined,
+        // Until the reader is known, a request would be a guest's and be sent again.
+        enabled: !loading,
         placeholderData: keepPrevious ? keepPreviousData : undefined,
         ...(gcTime === undefined ? {} : { gcTime }),
         // Progress changes with every submission.

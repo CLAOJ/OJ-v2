@@ -25,11 +25,12 @@ jest.mock('next-intl', () => {
 });
 jest.mock('@/navigation', () => ({ Link: ({ href, children, prefetch: _, ...rest }: any) => createElement('a', { href, ...rest }, children) }));
 jest.mock('@/lib/api', () => ({ __esModule: true, default: { get: jest.fn() } }));
-jest.mock('@/components/providers/AuthProvider', () => ({ useAuth: () => ({ user: mockUser, loading: false }) }));
+jest.mock('@/components/providers/AuthProvider', () => ({ useAuth: () => ({ user: mockUser, loading: mockLoading }) }));
 
 let mockUser: { username: string } | null = null;
+let mockLoading = false;
 const get = api.get as jest.Mock;
-beforeEach(() => { get.mockReset(); mockUser = null; });
+beforeEach(() => { get.mockReset(); mockUser = null; mockLoading = false; });
 const show = () => render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <ProblemExams code="b" />
@@ -80,4 +81,18 @@ describe('for a signed-in reader whose access token has expired', () => {
         await new Promise(done => setTimeout(done, 0));
         expect(container).toBeEmptyDOMElement();
     });
+});
+
+it('waits until the reader is known, and then asks once', async () => {
+    mockLoading = true;
+    get.mockResolvedValue({ data: { signed_in: true, data: [{ slug: 'x', name: 'Exam X', problems: [{ code: 'b', name: 'B' }] }] } });
+    const client = new QueryClient();
+    const page = () => <QueryClientProvider client={client}><ProblemExams code="b" /></QueryClientProvider>;
+    const { rerender } = render(page());
+    expect(get).not.toHaveBeenCalled();
+    mockLoading = false;
+    mockUser = { username: 'student' };
+    rerender(page());
+    expect(await screen.findByRole('link', { name: 'Exam X' })).toBeInTheDocument();
+    expect(get).toHaveBeenCalledTimes(1);
 });
