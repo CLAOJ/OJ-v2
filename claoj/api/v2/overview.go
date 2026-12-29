@@ -167,7 +167,9 @@ func trends(days int, orgID uint) (json.RawMessage, error) {
 			q := db.DB.Model(&models.Submission{}).Select("COUNT(*) AS submissions, COUNT(DISTINCT user_id) AS active").
 				Where("date > ? AND date <= ? AND user_id NOT IN (?)", from, to, unlistedProfiles())
 			if orgID != 0 {
-				q = q.Where("user_id IN (SELECT profile_id FROM judge_profile_organizations WHERE organization_id = ?)", orgID)
+				// "+ 0" keeps MariaDB from reading all that each member ever sent, by the
+				// index on user_id; it reads the period by the index on date instead.
+				q = q.Where("user_id + 0 IN (SELECT profile_id FROM judge_profile_organizations WHERE organization_id = ?)", orgID)
 			}
 			var n struct{ Submissions, Active int64 }
 			err = q.Scan(&n).Error

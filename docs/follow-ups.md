@@ -170,3 +170,9 @@ Not done:
   results of mock exams that are due then wait. Do the updates once per round before such a contest.
 - A contest page that is open while an organizer moves the end keeps the old time until it is
   focused or loaded again; the bar above problems follows within a minute.
+
+## Suggestions
+
+- Accepting an exam makes all its drafts within one request, and nginx cuts a request after 60 seconds
+  by default. Nothing stays behind then, but a retry fails the same way. An exam near the limit of
+  256 MB of tests has not been timed; if one takes that long, raise `proxy_read_timeout` for this route.

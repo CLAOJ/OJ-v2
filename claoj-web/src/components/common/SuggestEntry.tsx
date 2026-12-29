@@ -31,7 +31,7 @@ export function SuggestEntry({ kind, className, popover = false }: {
         queryKey: ['suggestion-eligibility'],
         queryFn: suggestionApi.eligibility,
         enabled: !!user,
-        staleTime: 60_000,
+        staleTime: 300_000,
     });
     const Icon = ICONS[kind];
     const rules = data?.rules ?? RULES;
