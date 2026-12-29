@@ -594,6 +594,7 @@ func ProblemDetail(c *gin.Context) {
 		"pdf_url":        p.PdfURL,
 		"license":        licensePayload,
 		"can_edit":       canEdit,
+		"is_public":      p.IsPublic, // tells an editor that others cannot see it yet
 		// v1 problem.html hides "Edit test data" for these; editors only.
 		"is_manually_managed": canEdit && p.IsManuallyManaged,
 		"has_tickets":         hasTickets,

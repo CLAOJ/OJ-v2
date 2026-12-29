@@ -187,6 +187,25 @@ func (s *ProblemServiceTestSuite) TestListProblems() {
 	s.Equal(1, resp.Page)
 }
 
+func (s *ProblemServiceTestSuite) TestListProblems_NewOnesWithoutDateFirst() {
+	group := s.createTestGroup("Test Group")
+	for i, code := range []string{"OLD", "NEW", "DRAFT"} {
+		p := s.createTestProblem(code, code, group.ID)
+		var date any
+		if code != "DRAFT" {
+			date = time.Date(2020+i, 1, 1, 0, 0, 0, 0, time.UTC)
+		}
+		s.Require().NoError(s.database.Model(&models.Problem{}).Where("id = ?", p.ID).Update("date", date).Error)
+	}
+	resp, err := s.service.ListProblems(ListProblemsRequest{Page: 1, PageSize: 10})
+	s.Require().NoError(err)
+	codes := []string{}
+	for _, p := range resp.Problems {
+		codes = append(codes, p.Code)
+	}
+	s.Equal([]string{"DRAFT", "NEW", "OLD"}, codes)
+}
+
 func (s *ProblemServiceTestSuite) TestGetProblem() {
 	group := s.createTestGroup("Test Group")
 	problem := s.createTestProblem("TEST001", "Test Problem", group.ID)

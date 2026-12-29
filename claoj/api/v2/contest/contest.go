@@ -501,6 +501,8 @@ func ContestDetail(c *gin.Context) {
 		"can_virtual":           canVirtual,
 		// v1 contest-tabs.html: "Edit" tab for Contest.is_editable_by.
 		"can_edit": auth.CanEditContest(c, &ct),
+		// Tells an editor that others cannot see it yet.
+		"is_visible": ct.IsVisible,
 	})
 }
 

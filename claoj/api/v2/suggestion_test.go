@@ -44,7 +44,7 @@ var suggestionPerms = map[string][]string{
 func setupSuggestionDB(t *testing.T) suggestionFixture {
 	t.Helper()
 	fx := suggestionFixture{examFixture: setupExamDB(t)}
-	require.NoError(t, db.DB.AutoMigrate(&models.Rating{}, &models.License{}, &models.ProblemData{}, &models.Notification{},
+	require.NoError(t, db.DB.AutoMigrate(&models.OrganizationRequest{}, &models.Rating{}, &models.License{}, &models.ProblemData{}, &models.Notification{},
 		&models.Suggestion{}, &models.SuggestionFile{}, &models.SuggestionEvent{}, &models.AdminNotice{}, &models.BurstFlag{}, &models.Ticket{},
 		&models.ContestClarification{}, &models.ContestMoss{}, &models.PlagiarismResult{}, models.ContestMoss{}, &models.PlagiarismResult{}, &models.CommentLock{}, &models.ProblemTranslation{}, &models.ProblemClarification{}, &models.PlagiarismAIReference{}, &models.CommentVote{}, &models.CommentRevision{}, &models.MiscConfig{}, &models.LessonProblem{},
 
@@ -556,7 +556,13 @@ func TestExamSuggestion_Organization(t *testing.T) {
 	require.Len(t, org.Admins, 1)
 	require.Equal(t, fx.profiles["member"].ID, org.Admins[0].ID)
 
-	fx.do(t, "member", http.MethodGet, fmt.Sprintf("/organization/%d/overview", org.ID), nil, http.StatusOK)
+	join := models.OrganizationRequest{UserID: fx.profiles["student"].ID, OrganizationID: org.ID, Time: time.Now(), State: "P", Reason: "lớp 9A"}
+	require.NoError(t, db.DB.Omit(clause.Associations).Create(&join).Error)
+	require.NoError(t, db.DB.Omit(clause.Associations).Create(&models.OrganizationRequest{UserID: join.UserID, OrganizationID: org.ID + 1, Time: time.Now(), State: "P"}).Error)
+	waits := fx.do(t, "member", http.MethodGet, fmt.Sprintf("/organization/%d/overview", org.ID), nil, http.StatusOK)["waiting"].([]any)[0].(obj)
+	require.Equal(t, "join_request", waits["kind"])
+	require.EqualValues(t, 1, waits["count"])
+	require.Equal(t, "student", waits["items"].([]any)[0].(obj)["title"])
 	fx.do(t, "student", http.MethodGet, fmt.Sprintf("/organization/%d/overview", org.ID), nil, http.StatusForbidden)
 	require.False(t, fx.do(t, "member", http.MethodGet, "/suggestions/slug/TRUONG", nil, http.StatusOK)["valid"].(bool))
 	require.False(t, fx.do(t, "member", http.MethodGet, "/suggestions/slug/truong-a", nil, http.StatusOK)["free"].(bool))
@@ -638,7 +644,7 @@ func TestExamSuggestion_Overview(t *testing.T) {
 
 	require.NoError(t, db.DB.Table("judge_organization_admins").Create(obj{"organization_id": 1, "profile_id": fx.profiles["member"].ID}).Error)
 	ofTheOrg := fx.do(t, "member", http.MethodGet, "/organization/1/overview", nil, http.StatusOK)
-	require.Equal(t, map[string]float64{"clarification": 1}, waiting(ofTheOrg))
+	require.Equal(t, map[string]float64{"join_request": 0, "clarification": 1}, waiting(ofTheOrg))
 	require.EqualValues(t, 0, ofTheOrg["trends"].(obj)["submissions"].(obj)["now"], "only its members count")
 }
 

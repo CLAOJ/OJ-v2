@@ -1372,6 +1372,22 @@
     "judge_load_percent": "{load}% tải"
   },
   "Organization": {
+    "createNeedsPermission": "Bạn quản lý thành viên và trang của tổ chức này. Muốn tạo bài tập, kỳ thi riêng cho tổ chức thì cần ban quản trị cấp thêm quyền.",
+    "stateClosed": "Cần được duyệt",
+    "stateOpen": "Mở",
+    "askStaff": "Gửi yêu cầu cho ban quản trị",
+    "lockedFields": "Tên, tên viết tắt và số suất thành viên chỉ ban quản trị CLAOJ đổi được.",
+    "saveFailed": "Chưa lưu được tổ chức. Bạn thử lại nhé.",
+    "saved": "Đã lưu tổ chức.",
+    "copyFailed": "Chưa sao chép được. Bạn hãy chọn địa chỉ rồi tự sao chép.",
+    "copyAddress": "Sao chép địa chỉ",
+    "inviteClosed": "Gửi địa chỉ này cho họ. Họ đăng nhập, mở địa chỉ và bấm “Yêu cầu tham gia”; sau đó bạn chấp nhận ở trang này.",
+    "inviteOpen": "Gửi địa chỉ này cho họ. Họ đăng nhập, mở địa chỉ và bấm “Tham gia tổ chức”.",
+    "inviteTitle": "Mời thành viên",
+    "kickNamed": "Loại {username} khỏi tổ chức",
+    "kick": "Loại",
+    "kickFailed": "Chưa loại được thành viên. Bạn thử lại nhé.",
+    "requestHandleFailed": "Chưa lưu được quyết định. Bạn thử lại nhé.",
     "title": "Tổ chức",
     "name": "Tên tổ chức",
     "description": "Mô tả",
@@ -1821,7 +1837,8 @@
   },
   "Notification": {
     "title": "Thông báo",
-    "templates": {      "suggestedProblem": {
+    "templates": {
+      "organizationJoinRequest": {"title": "Có yêu cầu tham gia mới", "message": "{user} muốn tham gia {organization}."},      "suggestedProblem": {
         "title": "Đề xuất bài tập mới",
         "message": "{user} đề xuất “{title}”."
       },
@@ -5393,7 +5410,7 @@
     "reviewerSays": "Lời nhắn của người duyệt",
     "acceptedDraft": "Đề xuất đã thành bản nháp. Bạn vẫn chỉnh sửa được cho đến khi bài được công khai hoặc đưa vào kỳ thi.",
     "acceptedPublic": "Đã có trên CLAOJ. Cảm ơn bạn!",
-    "acceptedOrganization": "Tổ chức của bạn đã sẵn sàng. Hiện tổ chức chưa hiện trong danh sách cho đến khi bạn thay đổi.",
+    "acceptedOrganization": "Tổ chức của bạn đã sẵn sàng. Hãy mở trang tổ chức để nhận thành viên. Tổ chức chưa hiện trong danh sách chung; bạn bật ở mục “Quản lý tổ chức”.",
     "openDraft": "Mở bản nháp",
     "openResult": "Mở",
     "toReview": "Đến trang duyệt",
@@ -5570,7 +5587,8 @@
     "all": "Xem tất cả",
     "allOf": "Xem tất cả: {kind}",
     "kinds": {
-      "ticket": "Ticket",
+      "join_request": "Yêu cầu tham gia",
+      "ticket": "Yêu cầu hỗ trợ",
       "cheating": "Báo cáo gian lận",
       "clarification": "Câu hỏi trong kỳ thi",
       "problem": "Bài tập được đề xuất",

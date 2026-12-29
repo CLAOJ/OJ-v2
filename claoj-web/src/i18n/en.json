@@ -1372,6 +1372,22 @@
     "judge_load_percent": "{load}% load"
   },
   "Organization": {
+    "createNeedsPermission": "You manage the members and the page of this organization. Creating problems and contests for it needs a further permission from site staff.",
+    "stateClosed": "By request",
+    "stateOpen": "Open to all",
+    "askStaff": "Send a request",
+    "lockedFields": "Name, short name and number of members can only be changed by site staff.",
+    "saveFailed": "Could not save the organization. Try again.",
+    "saved": "Organization saved.",
+    "copyFailed": "Could not copy. Select the address and copy it by hand.",
+    "copyAddress": "Copy address",
+    "inviteClosed": "Send them this address. They sign in, open it and press “Request to Join”; you then accept them here.",
+    "inviteOpen": "Send them this address. They sign in, open it and press “Join Organization”.",
+    "inviteTitle": "Invite members",
+    "kickNamed": "Remove {username} from the organization",
+    "kick": "Remove",
+    "kickFailed": "Could not remove the member. Try again.",
+    "requestHandleFailed": "Could not save the decision. Try again.",
     "title": "Organization",
     "name": "Organization Name",
     "description": "Description",
@@ -1821,7 +1837,8 @@
   },
   "Notification": {
     "title": "Notifications",
-    "templates": {      "suggestedProblem": {
+    "templates": {
+      "organizationJoinRequest": {"title": "New request to join", "message": "{user} wants to join {organization}."},      "suggestedProblem": {
         "title": "New problem suggestion",
         "message": "{user} suggested “{title}”."
       },
@@ -5393,7 +5410,7 @@
     "reviewerSays": "From the reviewer",
     "acceptedDraft": "It is now a draft. You can still improve it until it is published or used in a contest.",
     "acceptedPublic": "It is on CLAOJ. Thank you!",
-    "acceptedOrganization": "Your organization is ready. It is unlisted until you change that.",
+    "acceptedOrganization": "Your organization is ready. Open it to let members in. It is not in the public list until you turn that on under “Manage organization”.",
     "openDraft": "Open the draft",
     "openResult": "Open",
     "toReview": "Go to the review",
@@ -5570,7 +5587,8 @@
     "all": "View all",
     "allOf": "View all: {kind}",
     "kinds": {
-      "ticket": "Tickets",
+      "join_request": "Requests to join",
+      "ticket": "Support requests",
       "cheating": "Cheating reports",
       "clarification": "Contest questions",
       "problem": "Suggested problems",

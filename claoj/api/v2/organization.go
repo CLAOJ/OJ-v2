@@ -3,6 +3,7 @@ package v2
 import (
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -368,10 +369,10 @@ func UpdateOrganization(c *gin.Context) {
 		return
 	}
 
-	// v1 OrganizationForm lets organization admins edit only the about text
-	// (plus logo and admins); name, short name, open/unlisted and member
-	// slots are site settings (judge.change_organization). Values sent back
-	// unchanged by the edit form are accepted.
+	// Organization admins edit the about text (as in v1 OrganizationForm) and
+	// whether the organization is open and listed; it starts closed and unlisted.
+	// Name, short name and member slots are site settings
+	// (judge.change_organization). Values sent back unchanged are accepted.
 	if !auth.HasPerm(c, "judge.change_organization") {
 		slotsChanged := false
 		if req.Slots != nil {
@@ -382,10 +383,8 @@ func UpdateOrganization(c *gin.Context) {
 			slotsChanged = *req.Slots != cur && !(*req.Slots <= 0 && cur <= 0)
 		}
 		if (req.Name != nil && *req.Name != org.Name) ||
-			(req.ShortName != nil && *req.ShortName != org.ShortName) ||
-			(req.IsOpen != nil && *req.IsOpen != org.IsOpen) ||
-			(req.IsUnlisted != nil && *req.IsUnlisted != org.IsUnlisted) || slotsChanged {
-			c.JSON(http.StatusForbidden, apiUserError("only site staff can change the organization's name, access or slots"))
+			(req.ShortName != nil && *req.ShortName != org.ShortName) || slotsChanged {
+			c.JSON(http.StatusForbidden, apiUserError("only site staff can change the organization's name or slots"))
 			return
 		}
 	}
@@ -535,7 +534,7 @@ func RequestJoinOrganization(c *gin.Context) {
 	if !ok {
 		return
 	}
-	_, profile, ok := resolveUserProfile(c)
+	user, profile, ok := resolveUserProfile(c)
 	if !ok {
 		return
 	}
@@ -548,8 +547,8 @@ func RequestJoinOrganization(c *gin.Context) {
 		return
 	}
 
+	var org models.Organization
 	err := db.DB.Transaction(func(tx *gorm.DB) error {
-		var org models.Organization
 		if err := tx.First(&org, id).Error; err != nil {
 			return errors.New("organization not found")
 		}
@@ -591,7 +590,27 @@ func RequestJoinOrganization(c *gin.Context) {
 		return
 	}
 
+	notifyJoinRequest(org, user.Username)
 	c.JSON(http.StatusOK, gin.H{"message": "request sent successfully"})
+}
+
+// notifyJoinRequest tells the organization's administrators. Best effort: the
+// request is saved, and the organization's overview counts it.
+func notifyJoinRequest(org models.Organization, username string) {
+	var admins []uint
+	err := db.DB.Table("judge_organization_admins a").Joins("JOIN judge_profile p ON p.id = a.profile_id").
+		Where("a.organization_id = ?", org.ID).Pluck("p.user_id", &admins).Error
+	rows := make([]models.Notification, len(admins))
+	for i, id := range admins {
+		rows[i] = models.TemplatedNotification(id, "organization", "organizationJoinRequest",
+			map[string]any{"user": username, "organization": org.Name}, fmt.Sprintf("/organization/%d/manage", org.ID), time.Now())
+	}
+	if err == nil && len(rows) > 0 {
+		err = db.DB.Create(&rows).Error
+	}
+	if err != nil {
+		log.Printf("organization %d: notify of a join request: %v", org.ID, err)
+	}
 }
 
 // OrganizationRequestList – GET /api/v2/organization/:id/requests (Admin only)
@@ -634,14 +653,14 @@ func OrganizationRequestList(c *gin.Context) {
 		return
 	}
 
-	var items []struct {
+	items := []struct {
 		ID       uint      `json:"id"`
 		UserID   uint      `json:"user_id"`
 		Username string    `json:"username"`
 		Time     time.Time `json:"time"`
 		Reason   string    `json:"reason"`
 		State    string    `json:"state"`
-	}
+	}{} // not nil: the page expects a list
 	if err := q.Order("r.time DESC, r.id DESC").Scan(&items).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
 		return

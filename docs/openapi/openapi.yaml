@@ -11939,7 +11939,7 @@ paths:
       - Organizations
       summary: "What waits in an organization, and its trends"
       operationId: "organizationOverview"
-      description: "v2.OrganizationOverview (api/v2/overview.go). For those who may edit the organization."
+      description: "v2.OrganizationOverview (api/v2/overview.go). For those who may edit the organization. `waiting` holds the groups `join_request` and `clarification`."
       security:
       - AccessTokenCookie: []
       - BearerToken: []
@@ -22066,7 +22066,7 @@ paths:
       description: 'Go handler: `api/v2/organization.go UpdateOrganization` — the organization-admin counterpart of the staff
         endpoint at `/api/admin/organization/{id}`. Membership gate: the caller must be an administrator of the organization
         (`judge_organization_admins`), otherwise 403 "access denied: not an organization administrator". Without `judge.change_organization`
-        the caller may only change `about`; sending a *changed* `name`, `short_name`, `is_open`, `is_unlisted` or `slots`
+        the caller may change `about`, `is_open` and `is_unlisted`; sending a *changed* `name`, `short_name` or `slots`
         is refused with 403 (values identical to the current ones are accepted, so the v1 edit form round-trips). Text fields
         pass through `sanitization.SanitizeTitle` / `SanitizeBlogContent`; a `slots` value <= 0 stores NULL (unlimited). Returns
         400 for a non-numeric `:id`.'
@@ -33616,6 +33616,7 @@ components:
       - is_attempted
       - license
       - can_edit
+      - is_public
       - is_manually_managed
       - has_tickets
       - is_organization_private
@@ -33697,6 +33698,9 @@ components:
           description: License display fields, or null when the problem has no license.
           allOf:
           - $ref: '#/components/schemas/ProblemPublicLicense'
+        is_public:
+          type: boolean
+          description: False while only editors and testers see it.
         can_edit:
           type: boolean
           description: '`auth.CanEditProblem` — superuser, or an author/curator, or `judge.edit_all_problem`, or `judge.edit_public_problem`
@@ -34316,6 +34320,7 @@ components:
       - has_ended
       - can_virtual
       - can_edit
+      - is_visible
       properties:
         key:
           type: string
@@ -34453,6 +34458,9 @@ components:
         can_virtual:
           type: boolean
           description: True only after the contest has ended.
+        is_visible:
+          type: boolean
+          description: False while only editors and testers see it.
         can_edit:
           type: boolean
           description: 'v1 contest-tabs "Edit" tab. True for superusers, `judge.edit_all_contest` holders, and editors of

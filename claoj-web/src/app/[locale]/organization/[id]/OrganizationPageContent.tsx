@@ -437,7 +437,7 @@ export default function OrganizationPageContent({
                             {isOrgAdmin && (
                                 <Link
                                     href={`/organization/${org.id}-${org.slug}/manage`}
-                                    className="px-4 py-3 rounded-xl border font-medium hover:bg-muted transition-colors flex items-center gap-2"
+                                    className="px-4 py-3 rounded-xl bg-primary text-primary-foreground font-medium hover:bg-primary/90 transition-colors flex items-center gap-2"
                                 >
                                     <Settings size={18} />
                                     {t('manage')}
@@ -480,7 +480,7 @@ export default function OrganizationPageContent({
                                     {t('newBlogPost')}
                                 </Link>
                             )}
-                            {isAuthenticated && !isMember && org.is_open && (
+                            {isAuthenticated && !isMember && !isOrgAdmin && org.is_open && (
                                 <button
                                     onClick={handleJoin}
                                     disabled={joinMutation.isPending}
@@ -506,7 +506,7 @@ export default function OrganizationPageContent({
                                     {t('requestPending')}
                                 </Badge>
                             )}
-                            {!org.is_open && !isMember && !requestPending && isAuthenticated && (
+                            {!org.is_open && !isMember && !isOrgAdmin && !requestPending && isAuthenticated && (
                                 <button
                                     onClick={() => setShowRequestForm(open => !open)}
                                     className="px-6 py-3 rounded-xl bg-primary text-primary-foreground font-medium hover:bg-primary/90 transition-colors flex items-center gap-2"
@@ -556,6 +556,14 @@ export default function OrganizationPageContent({
                         </form>
                     )}
 
+                    {/* An accepted request makes an administrator, but creating content is a permission of its own. */}
+                    {isOrgAdmin && !canCreateProblem && !canCreateContest && (
+                        <p className="mb-4 rounded-md border bg-muted/30 px-4 py-3 text-sm">
+                            {t('createNeedsPermission')}{' '}
+                            <Link href="/ticket/create" className="font-medium text-primary underline underline-offset-4">{t('askStaff')}</Link>
+                        </p>
+                    )}
+
                     {org.about && (
                         <div className="prose prose-sm dark:prose-invert max-w-none bg-muted/30 rounded-md p-4 md:p-6 border border-dashed">
                             <Markdown content={org.about} safe className="prose-sm prose-img:my-1 prose-img:inline break-words text-muted-foreground" />
@@ -600,7 +608,7 @@ export default function OrganizationPageContent({
                                 <Shield size={16} />
                                 <span className="text-xs font-medium ">{tCommon('status')}</span>
                             </div>
-                            <div className="text-lg font-semibold text-success">{org.is_open ? 'Open' : 'Private'}</div>
+                            <div className="text-lg font-semibold text-success">{t(org.is_open ? 'stateOpen' : 'stateClosed')}</div>
                         </div>
                         <div className="bg-muted/30 rounded-md p-4 border border-dashed">
                             <div className="flex items-center gap-2 text-muted-foreground mb-2">
