@@ -120,6 +120,8 @@ tags:
 - name: Language-Limits
   description: Per-language source/size limits.
 - name: Languages
+- name: Exams
+  description: The library of real exams made of existing problems.
 - name: Lessons
   description: The guided learning path (public).
 - name: Markdown
@@ -10859,6 +10861,695 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/admin/exams:
+    get:
+      tags:
+      - Exams
+      summary: "List all exams, drafts included"
+      operationId: "adminExamList"
+      description: "v2.AdminExamList (api/v2/admin_exam.go). Needs either permission. In library order. `problem_count` counts every problem of the exam. Also returns the categories and provinces to choose from."
+      x-required-permission:
+      - judge.edit_exam
+      - judge.publish_exam
+      security:
+      - AccessTokenCookie: []
+      - BearerToken: []
+      parameters: []
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminExamListResponse"
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '403':
+          $ref: "#/components/responses/Forbidden"
+        '500':
+          description: "A query failed (generic message)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    post:
+      tags:
+      - Exams
+      summary: "Create an exam"
+      operationId: "adminExamCreate"
+      description: "v2.AdminExamCreate (api/v2/admin_exam.go). Needs either permission; `is_public: true` needs judge.publish_exam. The order of `problems` is the exam order. `version` is ignored."
+      x-required-permission:
+      - judge.edit_exam
+      - judge.publish_exam
+      security:
+      - AccessTokenCookie: []
+        CSRFToken: []
+      - BearerToken: []
+        CSRFToken: []
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminExamRequest"
+      responses:
+        '201':
+          description: "Created."
+          content:
+            application/json:
+              schema:
+                {type: "object", required: [id], properties: {id: {type: "integer", format: "uint64"}}}
+        '400':
+          description: "Invalid field, unknown category, or a problem the caller may not see."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExamFieldError"
+        '409':
+          description: "The address is or was used by another exam."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExamFieldError"
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '403':
+          $ref: "#/components/responses/Forbidden"
+        '500':
+          description: "A query failed (generic message)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/admin/exam/{id}:
+    get:
+      tags:
+      - Exams
+      summary: "Read one exam for editing"
+      operationId: "adminExamDetail"
+      description: "v2.AdminExamDetail (api/v2/admin_exam.go). Needs either permission. A problem the caller may not see has an empty code and name."
+      x-required-permission:
+      - judge.edit_exam
+      - judge.publish_exam
+      security:
+      - AccessTokenCookie: []
+      - BearerToken: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: "Id."
+        schema: {type: "integer", format: "uint64"}
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminExamResponse"
+        '404':
+          description: "No such exam."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '403':
+          $ref: "#/components/responses/Forbidden"
+        '500':
+          description: "A query failed (generic message)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    patch:
+      tags:
+      - Exams
+      summary: "Replace an exam"
+      operationId: "adminExamUpdate"
+      description: "v2.AdminExamUpdate (api/v2/admin_exam.go). The body is the whole exam, with the version it was read at. Needs either permission; an exam that is or becomes public needs judge.publish_exam. When the address of an exam that was once public changes, the old one keeps leading to it."
+      x-required-permission:
+      - judge.edit_exam
+      - judge.publish_exam
+      security:
+      - AccessTokenCookie: []
+        CSRFToken: []
+      - BearerToken: []
+        CSRFToken: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: "Id."
+        schema: {type: "integer", format: "uint64"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminExamRequest"
+      responses:
+        '200':
+          description: "Saved; the new version."
+          content:
+            application/json:
+              schema:
+                {type: "object", required: [version], properties: {version: {type: "integer"}}}
+        '400':
+          description: "Invalid field, unknown category, or an added problem the caller may not see."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExamFieldError"
+        '404':
+          description: "No such exam."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        '409':
+          description: "Another save came first, or the address is or was used by another exam."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExamFieldError"
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '403':
+          $ref: "#/components/responses/Forbidden"
+        '500':
+          description: "A query failed (generic message)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      tags:
+      - Exams
+      summary: "Delete an exam"
+      operationId: "adminExamDelete"
+      description: "v2.AdminExamDelete (api/v2/admin_exam.go). Its problems stay."
+      x-required-permission:
+      - judge.publish_exam
+      security:
+      - AccessTokenCookie: []
+        CSRFToken: []
+      - BearerToken: []
+        CSRFToken: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: "Id."
+        schema: {type: "integer", format: "uint64"}
+      responses:
+        '200':
+          description: "Deleted."
+          content:
+            application/json:
+              schema:
+                {type: "object", properties: {message: {type: "string"}}}
+        '404':
+          description: "No such exam."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '403':
+          $ref: "#/components/responses/Forbidden"
+        '500':
+          description: "A query failed (generic message)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/admin/exam-categories:
+    post:
+      tags:
+      - Exams
+      summary: "Create an exam category"
+      operationId: "adminExamCategoryCreate"
+      description: "v2.AdminExamCategoryCreate (api/v2/admin_exam.go). Placed last."
+      x-required-permission:
+      - judge.publish_exam
+      security:
+      - AccessTokenCookie: []
+        CSRFToken: []
+      - BearerToken: []
+        CSRFToken: []
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminExamCategoryRequest"
+      responses:
+        '201':
+          description: "Created."
+          content:
+            application/json:
+              schema:
+                {type: "object", required: [id], properties: {id: {type: "integer", format: "uint64"}}}
+        '400':
+          description: "Invalid field."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExamFieldError"
+        '409':
+          description: "The address is taken."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExamFieldError"
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '403':
+          $ref: "#/components/responses/Forbidden"
+        '500':
+          description: "A query failed (generic message)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/admin/exam-category/{id}:
+    patch:
+      tags:
+      - Exams
+      summary: "Rename an exam category"
+      operationId: "adminExamCategoryUpdate"
+      description: "v2.AdminExamCategoryUpdate (api/v2/admin_exam.go)."
+      x-required-permission:
+      - judge.publish_exam
+      security:
+      - AccessTokenCookie: []
+        CSRFToken: []
+      - BearerToken: []
+        CSRFToken: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: "Id."
+        schema: {type: "integer", format: "uint64"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminExamCategoryRequest"
+      responses:
+        '200':
+          description: "Saved."
+          content:
+            application/json:
+              schema:
+                {type: "object", properties: {message: {type: "string"}}}
+        '400':
+          description: "Invalid field."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExamFieldError"
+        '404':
+          description: "No such category."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        '409':
+          description: "The address is taken."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExamFieldError"
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '403':
+          $ref: "#/components/responses/Forbidden"
+        '500':
+          description: "A query failed (generic message)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      tags:
+      - Exams
+      summary: "Delete an exam category"
+      operationId: "adminExamCategoryDelete"
+      description: "v2.AdminExamCategoryDelete (api/v2/admin_exam.go)."
+      x-required-permission:
+      - judge.publish_exam
+      security:
+      - AccessTokenCookie: []
+        CSRFToken: []
+      - BearerToken: []
+        CSRFToken: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: "Id."
+        schema: {type: "integer", format: "uint64"}
+      responses:
+        '200':
+          description: "Deleted."
+          content:
+            application/json:
+              schema:
+                {type: "object", properties: {message: {type: "string"}}}
+        '404':
+          description: "No such category."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        '409':
+          description: "Exams still use it; the message has their number."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExamFieldError"
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '403':
+          $ref: "#/components/responses/Forbidden"
+        '500':
+          description: "A query failed (generic message)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/admin/exam-category-order:
+    put:
+      tags:
+      - Exams
+      summary: "Reorder the exam categories"
+      operationId: "adminExamCategoryOrder"
+      description: "v2.AdminExamCategoryOrder (api/v2/admin_exam.go). The body names every category exactly once."
+      x-required-permission:
+      - judge.publish_exam
+      security:
+      - AccessTokenCookie: []
+        CSRFToken: []
+      - BearerToken: []
+        CSRFToken: []
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              {type: "object", required: [ids], properties: {ids: {type: "array", items: {type: "integer", format: "uint64"}}}}
+      responses:
+        '200':
+          description: "Saved."
+          content:
+            application/json:
+              schema:
+                {type: "object", properties: {message: {type: "string"}}}
+        '400':
+          description: "Invalid body."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExamFieldError"
+        '409':
+          description: "The list of categories has changed."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExamFieldError"
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '403':
+          $ref: "#/components/responses/Forbidden"
+        '500':
+          description: "A query failed (generic message)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/admin/exam-suggestions:
+    get:
+      tags:
+      - Exams
+      summary: "Suggest exams from problem names"
+      operationId: "adminExamSuggestions"
+      description: "v2.AdminExamSuggestions (api/v2/exam_suggestion.go). Needs either permission. Worked out from the problems the caller may see that are in no exam. Nothing is saved: confirm one with POST /api/admin/exams, or PATCH /api/admin/exam/{id} when `exam` is set."
+      x-required-permission:
+      - judge.edit_exam
+      - judge.publish_exam
+      security:
+      - AccessTokenCookie: []
+      - BearerToken: []
+      parameters: []
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminExamSuggestionsResponse"
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '403':
+          $ref: "#/components/responses/Forbidden"
+        '500':
+          description: "A query failed (generic message)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/admin/exam-suggestions/dismiss:
+    post:
+      tags:
+      - Exams
+      summary: "Dismiss an exam suggestion"
+      operationId: "adminExamSuggestionDismiss"
+      description: "v2.AdminExamSuggestionDismiss (api/v2/exam_suggestion.go). It comes back by itself when another problem joins it."
+      x-required-permission:
+      - judge.edit_exam
+      - judge.publish_exam
+      security:
+      - AccessTokenCookie: []
+        CSRFToken: []
+      - BearerToken: []
+        CSRFToken: []
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              {type: "object", required: [key], properties: {key: {type: "string", maxLength: 64}}}
+      responses:
+        '200':
+          description: "Dismissed."
+          content:
+            application/json:
+              schema:
+                {type: "object", properties: {message: {type: "string"}}}
+        '400':
+          description: "No key."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExamFieldError"
+        '404':
+          description: "No such suggestion."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '403':
+          $ref: "#/components/responses/Forbidden"
+        '500':
+          description: "A query failed (generic message)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/admin/exam-suggestions/restore:
+    post:
+      tags:
+      - Exams
+      summary: "Bring back a dismissed exam suggestion"
+      operationId: "adminExamSuggestionRestore"
+      description: "v2.AdminExamSuggestionRestore (api/v2/exam_suggestion.go)."
+      x-required-permission:
+      - judge.edit_exam
+      - judge.publish_exam
+      security:
+      - AccessTokenCookie: []
+        CSRFToken: []
+      - BearerToken: []
+        CSRFToken: []
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              {type: "object", required: [key], properties: {key: {type: "string", maxLength: 64}}}
+      responses:
+        '200':
+          description: "Restored."
+          content:
+            application/json:
+              schema:
+                {type: "object", properties: {message: {type: "string"}}}
+        '400':
+          description: "No key."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExamFieldError"
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '403':
+          $ref: "#/components/responses/Forbidden"
+        '500':
+          description: "A query failed (generic message)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/exams:
+    get:
+      tags:
+      - Exams
+      summary: "List published exams"
+      operationId: "examList"
+      description: "v2.ExamList (api/v2/exam.go). Exams with at least one problem the caller may see, newest year first. `problem_count` and `solved_count` cover only those problems. `categories`, `years` and `places` hold the values of each filter that match the search and the other filters, plus the chosen value."
+      security:
+      - {}
+      - AccessTokenCookie: []
+      - BearerToken: []
+      parameters:
+      - name: search
+        in: query
+        required: false
+        description: "Words in any order, without regard to case and accents. Each must start a word of the name, category, year or place."
+        schema: {type: "string"}
+      - name: category
+        in: query
+        required: false
+        description: "Category address."
+        schema: {type: "string"}
+      - name: year
+        in: query
+        required: false
+        description: "Year."
+        schema: {type: "integer"}
+      - name: place
+        in: query
+        required: false
+        description: "Province code. A present province includes those merged into it."
+        schema: {type: "string"}
+      - name: page
+        in: query
+        required: false
+        description: "Page."
+        schema: {type: "integer", default: 1}
+      - name: page_size
+        in: query
+        required: false
+        description: "Page size."
+        schema: {type: "integer", default: 20, maximum: 100}
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExamListResponse"
+        '500':
+          description: "A query failed (generic message)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/exam/{slug}:
+    get:
+      tags:
+      - Exams
+      summary: "Read a published exam"
+      operationId: "examDetail"
+      description: "v2.ExamDetail (api/v2/exam.go). For a former address, `slug` in the answer is the present one. A draft and an exam without a problem the caller may see answer 404."
+      security:
+      - {}
+      - AccessTokenCookie: []
+      - BearerToken: []
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        description: "Address of the exam, or a former one."
+        schema: {type: "string"}
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExamDetailResponse"
+        '404':
+          description: "No such exam."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        '500':
+          description: "A query failed (generic message)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/exam/{slug}/topics:
+    get:
+      tags:
+      - Exams
+      summary: "Read the topics of the problems of an exam"
+      operationId: "examTopics"
+      description: "v2.ExamTopics (api/v2/exam.go). Keyed by problem code."
+      security:
+      - {}
+      - AccessTokenCookie: []
+      - BearerToken: []
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        description: "Address of the exam, or a former one."
+        schema: {type: "string"}
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/json:
+              schema:
+                {type: "object", required: [data], properties: {data: {type: "object", additionalProperties: {type: "array", items: {type: "object", required: [slug, name], properties: {slug: {type: "string"}, name: {type: "string"}}}}}}}
+        '404':
+          description: "No such exam."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        '500':
+          description: "A query failed (generic message)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /api/admin/lesson-stats:
     get:
       tags:
@@ -21959,6 +22650,36 @@ paths:
                 solutionNotFound:
                   value:
                     error: solution not found
+  /api/problem/{code}/exams:
+    get:
+      tags:
+      - Exams
+      summary: "List the published exams that contain a problem"
+      operationId: "problemExams"
+      description: "v2.ProblemExams (api/v2/exam.go). Each with its problems the caller may see. Empty for an unknown or hidden problem, and while the caller is in a contest that contains it."
+      security:
+      - {}
+      - AccessTokenCookie: []
+      - BearerToken: []
+      parameters:
+      - name: code
+        in: path
+        required: true
+        description: "Problem code."
+        schema: {type: "string"}
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemExamsResponse"
+        '500':
+          description: "A query failed (generic message)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /api/problem/{code}/solution/exists:
     get:
       tags:
@@ -22843,6 +23564,31 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
               example:
                 error: An error occurred. Please try again.
+  /api/sitemap-exams.xml:
+    get:
+      tags:
+      - Sitemaps
+      summary: Sitemap of published exams
+      operationId: sitemapExams
+      description: 'One `<url>` per published exam that a guest can open, `<site>/exams/<slug>`, `lastmod` = `updated_at` as `YYYY-MM-DD`,
+        `changefreq` `monthly`, `priority` `0.7`. Drafts never appear.'
+      security:
+      - {}
+      - AccessTokenCookie: []
+      - BearerToken: []
+      responses:
+        '200':
+          description: The exams sitemap.
+          content:
+            application/xml:
+              schema:
+                type: string
+        '500':
+          description: A query failed (generic message, JSON envelope).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/sitemap-lessons.xml:
     get:
       tags:
@@ -28077,6 +28823,230 @@ components:
                 type: "boolean"
         version:
           type: "integer"
+    ExamFieldError:
+      type: "object"
+      required: [error]
+      properties:
+        error: {type: "string"}
+        field: {type: "string", description: "The input at fault, when it is known."}
+    ExamListItem:
+      type: "object"
+      required: [slug, name, category, year, date, scope, place, problem_count, original_count, solved_count, points_min, points_max]
+      properties:
+        slug: {type: "string"}
+        name: {type: "string"}
+        category: {type: "object", required: [slug, name], properties: {slug: {type: "string"}, name: {type: "string"}}}
+        year: {type: "integer"}
+        date: {type: "string", format: "date", nullable: true}
+        scope: {type: "string", enum: ["", province, national, international]}
+        place: {type: "object", nullable: true, required: [code, name], properties: {code: {type: "string"}, name: {type: "string"}}}
+        problem_count: {type: "integer", description: "Problems the caller may see."}
+        original_count: {type: "integer", nullable: true, description: "Problems the real exam had, if known."}
+        solved_count: {type: "integer", description: "0 for a guest."}
+        points_min: {type: "number"}
+        points_max: {type: "number"}
+    ExamListResponse:
+      type: "object"
+      required: [data, total, categories, years, places, signed_in]
+      properties:
+        data: {type: "array", items: {$ref: "#/components/schemas/ExamListItem"}}
+        total: {type: "integer"}
+        signed_in: {type: "boolean"}
+        categories:
+          type: "array"
+          items:
+            type: "object"
+            required: [slug, name, count, first_year, last_year]
+            properties:
+              slug: {type: "string"}
+              name: {type: "string"}
+              count: {type: "integer"}
+              first_year: {type: "integer"}
+              last_year: {type: "integer"}
+        years:
+          type: "array"
+          items: {type: "object", required: [year, count], properties: {year: {type: "integer"}, count: {type: "integer"}}}
+        places:
+          type: "array"
+          items:
+            type: "object"
+            required: [code, name, count, merged_into]
+            properties:
+              code: {type: "string"}
+              name: {type: "string"}
+              count: {type: "integer"}
+              merged_into: {type: "string", description: "Name of the present province, for a former one."}
+    ExamDetailResponse:
+      allOf:
+      - $ref: "#/components/schemas/ExamListItem"
+      - type: "object"
+        required: [duration, source, note, problems, signed_in]
+        properties:
+          duration: {type: "integer", nullable: true, description: "Minutes."}
+          source: {type: "string"}
+          note: {type: "string", description: "Markdown."}
+          signed_in: {type: "boolean"}
+          problems:
+            type: "array"
+            items:
+              type: "object"
+              required: [code, name, day, points, ac_rate, user_count, has_editorial, is_solved, is_attempted]
+              properties:
+                code: {type: "string"}
+                name: {type: "string"}
+                day: {type: "integer", description: "0 when the exam has no days."}
+                points: {type: "number"}
+                ac_rate: {type: "number"}
+                user_count: {type: "integer"}
+                has_editorial: {type: "boolean", description: "A published editorial; false while the caller is in a contest."}
+                is_solved: {type: "boolean"}
+                is_attempted: {type: "boolean", description: "Submitted at least once, solved or not."}
+    ProblemExamsResponse:
+      type: "object"
+      required: [data, signed_in]
+      properties:
+        signed_in: {type: "boolean"}
+        data:
+          type: "array"
+          items:
+            type: "object"
+            required: [slug, name, problems]
+            properties:
+              slug: {type: "string"}
+              name: {type: "string"}
+              problems:
+                type: "array"
+                items: {type: "object", required: [code, name], properties: {code: {type: "string"}, name: {type: "string"}}}
+    AdminExamCategoryRequest:
+      type: "object"
+      required: [name, slug]
+      properties:
+        name: {type: "string", maxLength: 100}
+        slug: {type: "string", maxLength: 100, pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"}
+    AdminExamRequest:
+      type: "object"
+      required: [name, slug, category_id, year]
+      properties:
+        name: {type: "string", maxLength: 150}
+        slug: {type: "string", maxLength: 100, pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"}
+        category_id: {type: "integer", format: "uint64"}
+        year: {type: "integer", minimum: 1980, maximum: 2100}
+        date: {type: "string", format: "date", nullable: true}
+        scope: {type: "string", enum: ["", province, national, international]}
+        place: {type: "string", description: "Province code; required for scope province and empty otherwise."}
+        duration: {type: "integer", minimum: 1, maximum: 1440, nullable: true, description: "Minutes."}
+        source: {type: "string", maxLength: 200}
+        note: {type: "string", description: "Markdown."}
+        original_count: {type: "integer", maximum: 100, nullable: true, description: "Not lower than the number of problems."}
+        is_public: {type: "boolean"}
+        version: {type: "integer"}
+        problems:
+          type: "array"
+          maxItems: 100
+          items:
+            type: "object"
+            required: [problem_id]
+            properties:
+              problem_id: {type: "integer", format: "uint64"}
+              day: {type: "integer", minimum: 0, maximum: 9, description: "0 for every problem, or 1 to 9 for every problem, in order."}
+    AdminExamResponse:
+      allOf:
+      - $ref: "#/components/schemas/AdminExamRequest"
+      - type: "object"
+        required: [id, problems]
+        properties:
+          id: {type: "integer", format: "uint64"}
+          problems:
+            type: "array"
+            items:
+              type: "object"
+              required: [problem_id, day, code, name, is_public]
+              properties:
+                problem_id: {type: "integer", format: "uint64"}
+                day: {type: "integer"}
+                code: {type: "string", description: "Empty when the caller may not see the problem."}
+                name: {type: "string"}
+                is_public: {type: "boolean"}
+    AdminExamChoices:
+      type: "object"
+      required: [categories, places]
+      properties:
+        categories:
+          type: "array"
+          items: {type: "object", required: [id, slug, name], properties: {id: {type: "integer", format: "uint64"}, slug: {type: "string"}, name: {type: "string"}}}
+        places:
+          type: "array"
+          items: {type: "object", required: [code, name, merged_into], properties: {code: {type: "string"}, name: {type: "string"}, merged_into: {type: "string"}}}
+    AdminExamListResponse:
+      allOf:
+      - $ref: "#/components/schemas/AdminExamChoices"
+      - type: "object"
+        required: [data]
+        properties:
+          data:
+            type: "array"
+            items:
+              type: "object"
+              required: [id, slug, name, category_id, year, place, is_public, problem_count, original_count, updated_at]
+              properties:
+                id: {type: "integer", format: "uint64"}
+                slug: {type: "string"}
+                name: {type: "string"}
+                category_id: {type: "integer", format: "uint64"}
+                year: {type: "integer"}
+                place: {type: "string", description: "Name of the province, or empty."}
+                is_public: {type: "boolean"}
+                problem_count: {type: "integer"}
+                original_count: {type: "integer", nullable: true}
+                updated_at: {type: "string", format: "date-time"}
+    AdminExamSuggestion:
+      type: "object"
+      required: [key, name, category_id, year, scope, place, problems, exam]
+      properties:
+        key: {type: "string"}
+        name: {type: "string"}
+        category_id: {type: "integer", format: "uint64", nullable: true, description: "null when the names do not tell."}
+        year: {type: "integer", nullable: true}
+        scope: {type: "string"}
+        place: {type: "string"}
+        problems:
+          type: "array"
+          items:
+            type: "object"
+            required: [problem_id, code, name, day]
+            properties:
+              problem_id: {type: "integer", format: "uint64"}
+              code: {type: "string"}
+              name: {type: "string"}
+              day: {type: "integer"}
+        exam:
+          type: "object"
+          nullable: true
+          description: "The exam to add the problems to; null suggests a new one."
+          required: [id, name, is_public]
+          properties:
+            id: {type: "integer", format: "uint64"}
+            name: {type: "string"}
+            is_public: {type: "boolean"}
+    AdminExamSuggestionsResponse:
+      allOf:
+      - $ref: "#/components/schemas/AdminExamChoices"
+      - type: "object"
+        required: [data, dismissed, unmatched]
+        properties:
+          data: {type: "array", items: {$ref: "#/components/schemas/AdminExamSuggestion"}}
+          dismissed: {type: "array", items: {$ref: "#/components/schemas/AdminExamSuggestion"}}
+          unmatched:
+            type: "array"
+            description: "Problems of an exam group whose name gives no exam."
+            items:
+              type: "object"
+              required: [problem_id, code, name, group]
+              properties:
+                problem_id: {type: "integer", format: "uint64"}
+                code: {type: "string"}
+                name: {type: "string"}
+                group: {type: "string"}
     AdminLessonTrackRequest:
       type: "object"
       required: [slug, title, kind, items]

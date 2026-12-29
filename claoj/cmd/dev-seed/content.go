@@ -67,7 +67,7 @@ var groupPermissions = map[string][]string{
 	"Problem Setters": {
 		"add_problem", "edit_own_problem", "create_private_problem", "clone_problem", "suggest_new_problem", "problem_full_markup",
 		"add_contest", "edit_own_contest", "create_private_contest", "clone_contest", "upload_image_server", "rejudge_submission",
-		"edit_lesson",
+		"edit_lesson", "edit_exam",
 	},
 	"Moderators": {
 		"change_comment", "view_comment", "add_commentlock", "change_commentlock", "delete_commentlock", "view_commentlock",
@@ -102,6 +102,7 @@ var navigation = [][4]string{
 	{"submit", "Bài nộp", "/submissions/", "^/submi|^/src/"},
 	{"user", "Thành viên", "/users/", "^/user"},
 	{"contest", "Kỳ thi", "/contests/", "^/contest"},
+	{"exam", "Đề thi", "/exams/", "^/exam"},
 	{"about", "Giới thiệu", "/about/", "^/about/$"},
 }
 
@@ -148,4 +149,41 @@ var lessons = []mockLesson{
 		problems: []string{"knapsack", "lis", "fibmod"},
 	},
 	{stage: 1, slug: "ban-nhap", title: "Bài học đang viết", summary: "Bản nháp, chỉ người soạn thấy.", content: "Chưa xong.", draft: true},
+}
+
+// Problems whose names say which exam they are from, for the suggestions on
+// /admin/exams/suggestions. Statements only; no exam below holds them.
+var examProblems = [][2]string{
+	{"ts10hn_22_1", "TS10 Hà Nội 2022 - Bài 1"},
+	{"ts10hn_22_2", "TS10 Hà Nội 2022 - Bài 2"},
+	{"ts10hn_22_3", "TS10 Hà Nội 2022 – Bài 3"},
+	{"olp24_10_1", "Olympic 30/4 - năm 2024 - Khối 10 - Đường đi ngắn"},
+	{"olp24_10_2", "Olympic 30/4 - năm 2024 - Khối 10 - Bảng điện tử"},
+	{"hsg9la_24_4", "HSG9 Long An 2024 - Bài 4"},
+	{"dicu", "Di cư"},
+}
+
+type mockExam struct {
+	category, slug, name, place, date string
+	year, original, duration          int
+	note                              string
+	days                              [][]string
+	draft                             bool
+}
+
+var exams = []mockExam{
+	{category: "tuyen-sinh-10", slug: "ts10-dak-lak-2025", name: "TS10 Đắk Lắk 2025", place: "dak-lak", date: "2025-06-06", year: 2025,
+		original: 5, duration: 150, note: "Dữ liệu giả. Xem [đề gốc](https://example.com/).", days: [][]string{{"aplusb", "maxarray", "prefixsum"}}},
+	{category: "tuyen-sinh-10", slug: "ts10-tp-hcm-2023", name: "TS10 TP.HCM 2023", place: "tp-ho-chi-minh", year: 2023,
+		days: [][]string{{"palin", "fibmod"}}},
+	{category: "hsg-thcs", slug: "hsg9-long-an-2024", name: "HSG9 Long An 2024", place: "long-an", year: 2024, original: 4, duration: 150,
+		days: [][]string{{"maxarray", "palin", "orgonly"}}},
+	{category: "hsg-thcs", slug: "hsg9-tay-ninh-2026", name: "HSG9 Tây Ninh 2026", place: "tay-ninh", year: 2026,
+		days: [][]string{{"prefixsum", "mazebfs"}}},
+	{category: "hsg-quoc-gia", slug: "hsg-quoc-gia-2024", name: "HSG quốc gia 2024", year: 2024, original: 6, duration: 180,
+		days: [][]string{{"fibmod", "mazebfs", "knapsack"}, {"prefixsum", "lis"}}},
+	{category: "olympic-30-4", slug: "olympic-30-4-2019-khoi-10", name: "Olympic 30/4 - năm 2019 - Khối 10", year: 2019,
+		days: [][]string{{"aplusb", "knapsack", "lis"}}},
+	{category: "trai-he", slug: "trai-he-phuong-nam-2025", name: "Trại hè Phương Nam 2025", year: 2025, draft: true,
+		days: [][]string{{"lis"}}},
 }

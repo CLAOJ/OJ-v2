@@ -33,7 +33,7 @@ func SitemapIndex(c *gin.Context) {
 
 	xml := `<?xml version="1.0" encoding="UTF-8"?>
 <sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`
-	for _, name := range []string{"static", "problems", "editorials", "contests", "lessons"} {
+	for _, name := range []string{"static", "problems", "editorials", "contests", "lessons", "exams"} {
 		xml += sitemapIndexEntry(baseURL+"/sitemap-"+name+".xml", "")
 	}
 	for page := 1; page <= userPages; page++ {
@@ -97,6 +97,7 @@ func SitemapStatic(c *gin.Context) {
 		{"/problems", "daily", "0.9"},
 		{"/contests", "hourly", "0.9"},
 		{"/learn", "weekly", "0.8"},
+		{"/exams", "weekly", "0.8"},
 		{"/users", "daily", "0.8"},
 		{"/ratings", "daily", "0.8"},
 		{"/organizations", "weekly", "0.7"},

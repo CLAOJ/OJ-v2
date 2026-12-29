@@ -33,7 +33,8 @@ Two ownership classes, and the difference matters:
    `judge_role`, `contest_judge`, `user_restriction`,
    `user_restriction_baseline`, `burst_flag`, `lesson_stage`, `lesson`,
    `lesson_problem`, `lesson_enrollment`, `lesson_requirement`, `lesson_track`,
-   `lesson_track_item`, `lesson_rating`, `user_image`, `user_preference`.
+   `lesson_track_item`, `lesson_rating`, `user_image`, `user_preference`,
+   `exam_category`, `exam`, `exam_problem`, `exam_slug`, `exam_suggestion_dismissal`.
 
    A few other v2-only tables are **not** in that list and are provisioned only
    by `scripts/v2_runtime_tables.sql`: `notification`, `totp_device`,
@@ -1436,6 +1437,74 @@ A selection of lessons for one exam or one topic. AutoMigrated.
 | track_id | BIGINT UNSIGNED | N | PK (composite), → `lesson_track.id` | |
 | lesson_id | BIGINT UNSIGNED | N | PK (composite), IDX, → `lesson.id` | |
 | level | INT | N | | 1 to 3: in the track from this level up |
+
+#### `exam_category` — `models.ExamCategory` · `claoj/models/exam.go`
+
+A kind of exam in the library. The starting ones are created together with the
+permissions `judge.edit_exam` and `judge.publish_exam` (`exam.Seed`). AutoMigrated.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| slug | VARCHAR(100) | N | UQ | |
+| name | VARCHAR(100) | N | | |
+| position | BIGINT | N | | default 0 |
+
+#### `exam` — `models.Exam` · `claoj/models/exam.go`
+
+One paper of a real exam, made of existing problems. AutoMigrated.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| slug | VARCHAR(100) | N | UQ | |
+| name | VARCHAR(150) | N | | |
+| category_id | BIGINT UNSIGNED | N | IDX, → `exam_category.id` | |
+| year | BIGINT | N | | the year in the exam's name |
+| date | DATE | Y | | |
+| scope | VARCHAR(15) | N | | empty, `province`, `national` or `international` |
+| place | VARCHAR(40) | N | | province code from `claoj/exam/places.go`, only with scope `province` |
+| duration | BIGINT | Y | | minutes |
+| source | VARCHAR(200) | N | | default `''` |
+| note | TEXT | N | | Markdown |
+| original_count | BIGINT | Y | | problems the real exam had, if known |
+| is_public | TINYINT(1) | N | | default 0 |
+| published_at | DATETIME(3) | Y | | first publish; never cleared |
+| version | BIGINT | N | | default 1; +1 per save |
+| created_at | DATETIME(3) | N | | |
+| updated_at | DATETIME(3) | N | | |
+
+#### `exam_problem` — `models.ExamProblem` · `claoj/models/exam.go`
+
+The problems of an exam, in order; removed with the problem. AutoMigrated.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| exam_id | BIGINT UNSIGNED | N | UQ `idx_exam_problem(exam_id, problem_id)`, → `exam.id` | |
+| problem_id | BIGINT UNSIGNED | N | IDX, UQ (composite above), → `judge_problem.id` | |
+| position | BIGINT | N | | default 0 |
+| day | BIGINT | N | | 0 when the exam has no days |
+
+#### `exam_slug` — `models.ExamSlug` · `claoj/models/exam.go`
+
+Former addresses of published exams; they redirect. AutoMigrated.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| slug | VARCHAR(100) | N | PK | never also in `exam.slug` |
+| exam_id | BIGINT UNSIGNED | N | IDX, → `exam.id` | |
+
+#### `exam_suggestion_dismissal` — `models.ExamSuggestionDismissal` · `claoj/models/exam.go`
+
+Suggested exams that an editor hid. The suggestions themselves are worked out
+from problem names on request. AutoMigrated.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| suggestion_key | VARCHAR(64) | N | PK | SHA-256 of the exam name the problems share |
+| problem_ids | TEXT | N | | comma-separated; another problem opens the suggestion again |
+| created_at | DATETIME(3) | N | | |
 
 #### `user_image` — `models.UserImage` · `claoj/models/user_image.go`
 

@@ -3,7 +3,7 @@
 import { Link } from '@/navigation';
 import { useTranslations } from 'next-intl';
 import { useAuth } from '@/components/providers/AuthProvider';
-import { canWriteLessons } from '@/lib/permissions';
+import { canEditExams, canWriteLessons } from '@/lib/permissions';
 import { useNewAchievements } from '@/hooks/useNewAchievements';
 import { User, LogOut, ChevronDown, Crown, Settings, Award } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -175,6 +175,16 @@ export default function UserMenu({
                                 role="menuitem"
                             >
                                 <span>{t('manageLessons')}</span>
+                            </Link>
+                        )}
+                        {!isStaff && canEditExams(user) && (
+                            <Link
+                                href="/admin/exams"
+                                className="flex items-center gap-2 px-4 py-2 text-sm hover:bg-muted transition-colors"
+                                onClick={onClose}
+                                role="menuitem"
+                            >
+                                <span>{t('manageExams')}</span>
                             </Link>
                         )}
                         <Link

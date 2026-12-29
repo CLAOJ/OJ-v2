@@ -11,6 +11,7 @@ import CodeEditor from '@/components/ui/CodeEditor';
 import { useCodeDraft } from '@/hooks/useCodeDraft';
 import EditorThemeSelect from '@/components/ui/EditorThemeSelect';
 import { isStockSource, templateFor } from '@/lib/codeLanguage';
+import { ProblemExams } from '@/components/problems/ProblemExams';
 import { Badge } from '@/components/ui/Badge';
 import { ContestBar } from '@/components/contests/ContestBar';
 import { useTopicName } from '@/lib/topicName';
@@ -814,6 +815,8 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                                     </Badge>
                                 )}
                             </div>
+                            {/* Not in the details panel, which folds away below 1400px. */}
+                            <ProblemExams code={problem.code} />
                         </header>
 
                         {/* Text that opens with a section ("## Dữ liệu vào") has its story in

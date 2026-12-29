@@ -767,6 +767,7 @@ func (s *ProblemService) DeleteProblem(req DeleteProblemRequest) error {
 			&models.Solution{},
 			&models.ProblemData{},
 			&models.LessonProblem{},
+			&models.ExamProblem{},
 		} {
 			if err := tx.Where("problem_id = ?", id).Delete(model).Error; err != nil {
 				return err

@@ -7,7 +7,7 @@ import { Link, usePathname, useRouter } from '@/navigation';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { adminBurstApi } from '@/lib/adminApi';
 import { cn } from '@/lib/utils';
-import { canWriteLessons, hasPerm, LESSON_PERMS } from '@/lib/permissions';
+import { canEditExams, canWriteLessons, EXAM_PERMS, hasPerm, LESSON_PERMS } from '@/lib/permissions';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import {
     BarChart3,
@@ -29,6 +29,7 @@ import {
     Terminal,
     BookOpen,
     Route,
+    ScrollText,
     Scale,
     FolderTree,
     Code2,
@@ -68,6 +69,7 @@ const NAV_GROUPS: { key: string; items: NavItem[] }[] = [
             { href: '/admin/taxonomy', key: 'taxonomy', icon: FolderTree },
             { href: '/admin/blog-posts', key: 'blogPosts', icon: BookOpen },
             { href: '/admin/lessons', key: 'lessons', icon: Route, perm: LESSON_PERMS },
+            { href: '/admin/exams', key: 'exams', icon: ScrollText, perm: EXAM_PERMS },
             { href: '/admin/licenses', key: 'licenses', icon: Scale },
         ],
     },
@@ -148,12 +150,14 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     // Lesson authors and publishers need not be staff.
     const lessonAuthor = canWriteLessons(user);
     const onLessonPages = pathname === '/admin/lessons' || pathname.startsWith('/admin/lessons/');
+    const examEditor = canEditExams(user);
+    const onExamPages = pathname === '/admin/exams' || pathname.startsWith('/admin/exams/');
     // Suggesters reach their own suggestion's pages (the backend checks it is theirs).
     const suggester = hasPerm(user, 'judge.suggest_new_problem');
     const suggesterPage = suggester && pathname.startsWith('/admin/problems/') && pathname !== '/admin/problems/create'
         && pathname !== '/admin/problems/import';
     const allowed = isStaff || (problemSetter && onProblemPages) || suggesterPage || (contestEditor && onContestPages)
-        || (lessonAuthor && onLessonPages);
+        || (lessonAuthor && onLessonPages) || (examEditor && onExamPages);
 
     // On phones the drawer is the whole admin navigation, so it behaves like a
     // dialog: named, closed by Escape, page scroll locked behind it, focus moved
@@ -239,6 +243,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             {!isStaff && (hasPerm(user, 'judge.edit_own_contest') || hasPerm(user, 'judge.edit_all_contest')) &&
                 navLink('/admin/contests', t('nav.contests'), Globe)}
             {!isStaff && lessonAuthor && navLink('/admin/lessons', t('nav.lessons'), Route)}
+            {!isStaff && examEditor && navLink('/admin/exams', t('nav.exams'), ScrollText)}
             {isStaff && NAV_GROUPS.map(group => (
                 <div key={group.key}>
                     <h2 className="px-2.5 mb-1 text-xs font-semibold text-muted-foreground">

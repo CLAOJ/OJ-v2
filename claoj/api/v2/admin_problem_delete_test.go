@@ -39,7 +39,7 @@ func setupProblemDeleteDB(t *testing.T) {
 		&models.Solution{}, &models.ContestMoss{}, &models.PlagiarismResult{},
 		&models.PlagiarismAIReference{}, &models.Submission{},
 		&models.Comment{}, &models.CommentVote{}, &models.CommentRevision{}, &models.CommentLock{},
-		&models.LessonProblem{},
+		&models.LessonProblem{}, &models.ExamProblem{},
 	))
 	// v1's point-vote table has no GORM model, so AutoMigrate skips it; the
 	// delete still has to clear its rows.

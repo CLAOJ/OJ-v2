@@ -117,3 +117,23 @@ Parked by the task reviews and the final review; none blocks the merge:
 - `claoj/api/v2/site_theme.go` (`parseSiteTheme`) — every `GET /api/site-theme` checks the whole stored
   schedule for overlaps again: about 2.5 ms with all fourteen themes. The web app asks once a minute
   per worker, so it hardly matters; keeping the last parsed value by its raw text would remove it.
+
+## 2026-12-29 — `specs/005-exam-library` (exam library)
+
+To do at release, in this order:
+
+- Check `claoj/exam/places.go` against the National Assembly's 2025 resolution on merging
+  provinces: the table was written from general knowledge.
+- Deploy the API first (it creates the tables, the permissions and the starting categories),
+  then the web app, then `scripts/v2-nginx/v2.conf`.
+- Give `judge.edit_exam` and `judge.publish_exam` to the groups that need them (`/admin/groups`).
+- Make and publish exams from `/admin/exams/suggestions`; the goal for launch is 60 (SC-001).
+- Add the navigation item "Đề thi", path `/exams/`, regex `^/exam` (`/admin/navigation-bars`).
+- Copy the new routes to the API description that claoj-mcp holds.
+
+Parked:
+
+- `claoj/api/v2/problem.go` (`publicEditorialCondition`) ignores `valid_until`, so the problem list
+  and the editorial tab offer an expired editorial that then answers 404. Exam pages leave it out.
+- `claoj/exam/suggest.go` reads every problem name on each request: about 40 ms for today's 290.
+  Cache `parse` if problems with an exam name reach the thousands.

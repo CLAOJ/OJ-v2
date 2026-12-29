@@ -215,7 +215,10 @@ describe('AdminLayout drawer (phones)', () => {
     });
 });
 
-describe.each(['judge.edit_lesson', 'judge.publish_lesson'])('AdminLayout for a non-staff holder of %s', (perm) => {
+describe.each([
+    ['judge.edit_lesson', '/admin/lessons'], ['judge.publish_lesson', '/admin/lessons'],
+    ['judge.edit_exam', '/admin/exams'], ['judge.publish_exam', '/admin/exams'],
+])('AdminLayout for a non-staff holder of %s', (perm, page) => {
     const g = globalThis as any;
     const push = jest.fn();
     beforeEach(() => {
@@ -229,12 +232,12 @@ describe.each(['judge.edit_lesson', 'judge.publish_lesson'])('AdminLayout for a 
         delete g.__mockAdminPathname;
     });
 
-    it('opens the lesson pages and links to them', () => {
-        g.__mockAdminPathname = '/admin/lessons';
+    it('opens the pages for it and links to them', () => {
+        g.__mockAdminPathname = page;
         renderShell();
 
         expect(screen.getByText('admin body')).toBeInTheDocument();
-        expect(screen.getByRole('link', { current: 'page' })).toHaveAttribute('href', '/admin/lessons');
+        expect(screen.getByRole('link', { current: 'page' })).toHaveAttribute('href', page);
         expect(push).not.toHaveBeenCalled();
     });
 

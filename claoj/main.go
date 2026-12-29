@@ -16,6 +16,7 @@ import (
 	"github.com/CLAOJ/claoj/config"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/events"
+	"github.com/CLAOJ/claoj/exam"
 	"github.com/CLAOJ/claoj/jobs"
 	"github.com/CLAOJ/claoj/lesson"
 	"github.com/CLAOJ/claoj/models"
@@ -41,6 +42,9 @@ func main() {
 		}
 		if err := lesson.SeedPermissions(db.DB); err != nil {
 			log.Fatalf("db: seed lesson permissions: %v", err)
+		}
+		if err := exam.Seed(db.DB); err != nil {
+			log.Fatalf("db: seed exam library: %v", err)
 		}
 		if n, err := restriction.MigrateLegacy(db.DB, time.Now()); err != nil {
 			log.Fatalf("db: migrate legacy bans: %v", err)

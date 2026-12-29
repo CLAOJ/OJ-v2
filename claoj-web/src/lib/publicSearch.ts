@@ -33,6 +33,13 @@ export async function searchPublicProblems(term: string): Promise<EntityOption[]
     return rows.map(p => ({ id: p.id, label: p.code, detail: p.name }));
 }
 
+/** Problems the user may see, for the exam editor: it takes hidden ones too, and is open to non-staff. */
+export async function searchVisibleProblems(term: string): Promise<EntityOption[]> {
+    const res = await api.get('/problems', { params: { search: term, page_size: LIMIT } });
+    const rows = res.data.data as { id: number; code: string; name: string }[];
+    return rows.map(p => ({ id: p.id, label: p.code, detail: p.name }));
+}
+
 /** Public user list search (excludes unlisted profiles), for staff pickers. */
 export async function searchPublicUsers(term: string): Promise<EntityOption[]> {
     const res = await api.get('/users', {

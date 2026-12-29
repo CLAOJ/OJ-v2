@@ -9,3 +9,8 @@ export function hasPerm(user: User | null | undefined, codename: string): boolea
 export const LESSON_PERMS = ['judge.edit_lesson', 'judge.publish_lesson'];
 
 export const canWriteLessons = (user: User | null | undefined) => LESSON_PERMS.some(p => hasPerm(user, p));
+
+/** Either one opens the exam editing pages. */
+export const EXAM_PERMS = ['judge.edit_exam', 'judge.publish_exam'];
+
+export const canEditExams = (user: User | null | undefined) => EXAM_PERMS.some(p => hasPerm(user, p));

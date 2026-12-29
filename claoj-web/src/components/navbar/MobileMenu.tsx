@@ -3,7 +3,7 @@
 import { useEffect } from 'react';
 import { Link, usePathname } from '@/navigation';
 import { useAuth } from '@/components/providers/AuthProvider';
-import { User, LogOut, Menu, X, Shuffle, Crown, Settings as SettingsIcon, Ticket, Route } from 'lucide-react';
+import { User, LogOut, Menu, X, Shuffle, Crown, Settings as SettingsIcon, Ticket, Route, ScrollText } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
@@ -11,7 +11,7 @@ import { useTranslations } from 'next-intl';
 import ThemeToggle from './ThemeToggle';
 import EffectsToggle from './EffectsToggle';
 import LanguageSwitcher from './LanguageSwitcher';
-import { canWriteLessons } from '@/lib/permissions';
+import { canEditExams, canWriteLessons } from '@/lib/permissions';
 import { rememberLoginRedirect } from '@/lib/loginRedirect';
 import { findActiveKeys, NAV_GROUP_PATH, type NavLink } from '@/lib/navbar';
 import type { Season } from '@/lib/season';
@@ -268,6 +268,17 @@ export default function MobileMenu({ isOpen, onToggle, links, season = null }: M
                                                 >
                                                     <Route size={20} />
                                                     <span>{t('manageLessons')}</span>
+                                                </Link>
+                                            )}
+
+                                            {!(user.is_staff || user.is_admin) && canEditExams(user) && (
+                                                <Link prefetch={false}
+                                                    href="/admin/exams"
+                                                    className="flex items-center gap-3 px-4 py-3 rounded bg-muted font-medium"
+                                                    onClick={onToggle}
+                                                >
+                                                    <ScrollText size={20} />
+                                                    <span>{t('manageExams')}</span>
                                                 </Link>
                                             )}
 

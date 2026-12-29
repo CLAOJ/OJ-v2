@@ -15,6 +15,7 @@ import (
 	"github.com/CLAOJ/claoj/auth"
 	"github.com/CLAOJ/claoj/contest_format"
 	"github.com/CLAOJ/claoj/contribution"
+	"github.com/CLAOJ/claoj/exam"
 	"github.com/CLAOJ/claoj/jobs"
 	"github.com/CLAOJ/claoj/lesson"
 	"github.com/CLAOJ/claoj/models"
@@ -80,7 +81,7 @@ func seed(database *gorm.DB) error {
 		{"permissions", s.permissions}, {"languages and taxonomy", s.taxonomy}, {"users", s.users},
 		{"problems", s.addProblems}, {"organizations", s.organizations}, {"practice", s.practice},
 		{"contests", s.contests}, {"submissions", s.submissions}, {"scores", s.scores},
-		{"posts, comments and tickets", s.community}, {"lessons", s.addLessons},
+		{"posts, comments and tickets", s.community}, {"lessons", s.addLessons}, {"exams", s.addExams},
 	} {
 		if err := step.run(); err != nil {
 			return fmt.Errorf("%s: %w", step.name, err)
@@ -154,6 +155,9 @@ func (s *seeder) permissions() error {
 		return err
 	}
 	if err := lesson.SeedPermissions(s.db); err != nil {
+		return err
+	}
+	if err := exam.Seed(s.db); err != nil {
 		return err
 	}
 	for name, codenames := range groupPermissions {
@@ -788,4 +792,74 @@ func (s *seeder) addLessons() error {
 		}
 	}
 	return s.create(&models.LessonEnrollment{ProfileID: s.profiles["student"].ID, CreatedAt: s.ago(6 * day)})
+}
+
+func (s *seeder) addExams() error {
+	group := models.ProblemGroup{Name: "exam", FullName: "HSG Tỉnh"}
+	if err := s.create(&group); err != nil {
+		return err
+	}
+	for i, p := range examProblems {
+		row := models.Problem{Code: p[0], Name: p[1], Description: "Đề bài giả, không có bộ test.", GroupID: group.ID, TimeLimit: 1,
+			MemoryLimit: 262144, Points: float64(i + 1), IsPublic: true, Date: ptr(s.ago(5 * day)), Source: "Dữ liệu giả"}
+		if err := s.create(&row); err != nil {
+			return err
+		}
+	}
+
+	var categories []models.ExamCategory
+	if err := s.db.Find(&categories).Error; err != nil {
+		return err
+	}
+	categoryIDs := map[string]uint{}
+	for _, c := range categories {
+		categoryIDs[c.Slug] = c.ID
+	}
+	for _, m := range exams {
+		row := models.Exam{Slug: m.slug, Name: m.name, CategoryID: categoryIDs[m.category], Year: m.year, Place: m.place, Note: m.note,
+			IsPublic: !m.draft, Version: 1, CreatedAt: s.ago(10 * day), UpdatedAt: s.ago(9 * day)}
+		switch {
+		case m.place != "":
+			row.Scope = "province"
+		case m.category == "hsg-quoc-gia":
+			row.Scope = "national"
+		}
+		if m.date != "" {
+			date, err := time.Parse(time.DateOnly, m.date)
+			if err != nil {
+				return err
+			}
+			row.Date = &date
+		}
+		if m.original > 0 {
+			row.OriginalCount = ptr(m.original)
+		}
+		if m.duration > 0 {
+			row.Duration = ptr(m.duration)
+		}
+		if !m.draft {
+			row.PublishedAt = ptr(s.ago(9 * day))
+		}
+		if err := s.create(&row); err != nil {
+			return err
+		}
+		position := 0
+		for d, codes := range m.days {
+			for _, code := range codes {
+				id := s.problems[code].ID
+				if code == "orgonly" {
+					id = s.orgProblem
+				}
+				position++
+				item := models.ExamProblem{ExamID: row.ID, ProblemID: id, Position: position}
+				if len(m.days) > 1 {
+					item.Day = d + 1
+				}
+				if err := s.create(&item); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	return nil
 }
