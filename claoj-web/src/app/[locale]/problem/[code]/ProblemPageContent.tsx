@@ -13,6 +13,7 @@ import EditorThemeSelect from '@/components/ui/EditorThemeSelect';
 import { dropDraft, isStaleDraft, loadDraft, saveDraft, store } from '@/lib/codeDraft';
 import { isStockSource, templateFor } from '@/lib/codeLanguage';
 import { ProblemExams } from '@/components/problems/ProblemExams';
+import { HiddenNotice } from '@/components/common/HiddenNotice';
 import { Badge } from '@/components/ui/Badge';
 import { AttemptBar } from '@/components/exams/AttemptBar';
 import { ProblemTimeLeft } from '@/components/exams/TimeLeft';
@@ -800,6 +801,9 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                     </div>
 
                     <div id="panel-problem" role="tabpanel" aria-labelledby={isWide === false ? 'm-tab-problem' : 'tab-problem'} hidden={tab === 'comments'} className="space-y-4">
+                        {!lock && problem.can_edit && problem.is_public === false && (
+                            <HiddenNotice kind="problem" editHref={`/admin/problems/${problem.code}/edit`} />
+                        )}
                         <header className="space-y-2 max-lg:pt-3">
                             <h1 className="text-2xl sm:text-3xl lg:text-4xl font-semibold tracking-tight leading-tight text-balance">
                                 {problem.name}

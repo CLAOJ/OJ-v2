@@ -5,7 +5,7 @@ import { TagSelect } from '@/components/ui/TagSelect';
 
 interface ProblemGroup {
     id: number;
-    name: string;
+    full_name: string;
 }
 
 interface ProblemType {
@@ -51,7 +51,7 @@ export function ClassificationSection({
                 >
                     <option value="">{tProblems('selectGroupPlaceholder')}</option>
                     {groups?.data.map(g => (
-                        <option key={g.id} value={g.id}>{g.name}</option>
+                        <option key={g.id} value={g.id}>{g.full_name}</option>
                     ))}
                 </select>
             </div>}

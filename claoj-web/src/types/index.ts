@@ -72,6 +72,7 @@ export interface ProblemDetail extends Problem {
     license?: LicenseRef | null;
     /** The viewer may edit this problem (v1 Problem.is_editable_by). */
     can_edit?: boolean;
+    is_public?: boolean;
     /** The viewer has at least one ticket on this problem (see /tickets?problem=). */
     has_tickets?: boolean;
     /** Input/output file names when the judge uses file I/O; null for standard I/O. */
@@ -290,6 +291,7 @@ export interface ContestDetail extends Contest {
     participation_end?: string | null;
     /** v1 Contest.is_editable_by: shows the Edit button. */
     can_edit?: boolean;
+    is_visible?: boolean;
     problem_count?: number;
     is_active?: boolean;
     problems: {

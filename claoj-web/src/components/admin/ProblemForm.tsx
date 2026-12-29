@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslations } from 'next-intl';
 import { useQuery } from '@tanstack/react-query';
@@ -64,11 +64,13 @@ export interface ProblemFormProps {
     isLoading?: boolean;
     /** Leave out what the suggester of a draft does not decide on. */
     draftOnly?: boolean;
+    /** false for a new problem that starts with some fields filled in. */
+    editing?: boolean;
 }
 
 interface ProblemGroup {
     id: number;
-    name: string;
+    full_name: string;
 }
 
 interface ProblemType {
@@ -82,7 +84,7 @@ interface Language {
     key: string;
 }
 
-export default function ProblemForm({ initialData, initialAuthors, initialOptions, onSubmit, isLoading, draftOnly }: ProblemFormProps) {
+export default function ProblemForm({ initialData, initialAuthors, initialOptions, onSubmit, isLoading, draftOnly, editing = !!initialData?.code }: ProblemFormProps) {
     const t = useTranslations('Admin.problemForm');
     const { register, handleSubmit, formState: { errors }, setValue, watch } = useForm<ProblemFormData>({
         defaultValues: {
@@ -147,6 +149,14 @@ export default function ProblemForm({ initialData, initialAuthors, initialOption
         }
     });
 
+    // A new problem accepts every language: with none ticked nobody could submit.
+    const languagesSet = useRef(editing);
+    useEffect(() => {
+        if (languagesSet.current || !languages) return;
+        languagesSet.current = true;
+        setValue('allowed_lang_ids', languages.data.map(l => l.id));
+    }, [languages, setValue]);
+
     const { data: licenses } = useQuery<{ data: AdminLicense[] }>({
         queryKey: ['public-licenses'],
         queryFn: fetchPublicLicenses
@@ -196,7 +206,7 @@ export default function ProblemForm({ initialData, initialAuthors, initialOption
                     setDescription(value);
                     setValue('description', value);
                 }}
-                isEditMode={!!initialData?.code}
+                isEditMode={editing}
                 hasPdf={!!initialData?.code && !!watch('pdf_url')}
                 codeFixed={draftOnly}
                 markdownOnly={!!initialData?.is_full_markup}
@@ -281,7 +291,7 @@ export default function ProblemForm({ initialData, initialAuthors, initialOption
                 >
                     {isLoading
                         ? t('submitSave')
-                        : initialData?.code
+                        : editing
                             ? t('submitUpdate')
                             : t('submitCreate')}
                 </button>

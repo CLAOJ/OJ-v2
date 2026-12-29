@@ -23,7 +23,8 @@ export default function CreateProblemPage() {
         mutationFn: (data: ProblemFormData) => adminProblemApi.create(problemFormToCreate(data)),
         onSuccess: (response) => {
             if (response.data.problem?.code) {
-                router.push(`/admin/problems`);
+                toast.success(t('problems.createdNext'));
+                router.push(`/admin/problems/${response.data.problem.code}/data`);
             }
         },
         onError: (err) => toast.error(apiErrorMessage(err, t('problems.createError'))),

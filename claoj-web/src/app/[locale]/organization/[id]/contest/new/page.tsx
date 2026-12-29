@@ -99,6 +99,7 @@ export default function OrganizationContestCreatePage() {
             </div>
 
             <ContestForm
+                editing={false}
                 initialData={{
                     key: keyPrefix,
                     name: '',

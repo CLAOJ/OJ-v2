@@ -1,4 +1,5 @@
 {
+  "HiddenNotice": {"problem": "This problem is hidden: only its editors and testers can see it.", "contest": "This contest is hidden: only its editors and testers can see it.", "edit": "Change this"},
   "SEO": {
     "exams": {"title": "Exams", "description": "Real informatics exams of past years on CLAOJ: grade 10 entrance, HSG, Olympic 30/4 and more, with online judging."},
     "exam": {"title": "{name}", "description": "{name}: {count, plural, one {# problem} other {# problems}} to solve on CLAOJ, with online judging."},
@@ -2258,6 +2259,7 @@
       "loadFailed": "Could not load the apps"
     },
     "common": {
+      "moreFor": "More actions for {name}",
       "import": "Import",
       "save": "Save",
       "cancel": "Cancel",
@@ -2527,9 +2529,6 @@
       "manage": "Manage",
       "noJudges": "No judges have connected.",
       "load": "load {load}",
-      "openTickets": "Open tickets · {count}",
-      "noOpenTickets": "No open tickets.",
-      "unassigned": "unassigned",
       "recentChanges": "Recent changes",
       "noChanges": "No changes recorded yet.",
       "offlineJudges": "{count, plural, one {# offline judge} other {# offline judges}}"
@@ -2641,6 +2640,7 @@
       "logout": "Log out"
     },
     "contests": {
+      "createdNext": "Contest created, still hidden. Check it, then make it visible.",
       "title": "Contests",
       "subtitle": "Manage contests and their settings",
       "searchPlaceholder": "Search contests...",
@@ -2751,6 +2751,7 @@
       "loadDetailFailed": "Failed to load tag details"
     },
     "problems": {
+      "createdNext": "Problem created, still hidden. Now add its tests.",
       "importPolygon": "Import from Polygon",
       "createError": "Could not create the problem.",
       "title": "Problems",
@@ -2785,7 +2786,7 @@
       "autoManaged": "Auto",
       "editTitle": "Edit problem",
       "viewTitle": "View problem",
-      "manageDataTitle": "Manage data",
+      "manageDataTitle": "Tests",
       "cloneTitle": "Clone problem",
       "deleteTitle": "Delete problem",
       "deleted": "Problem deleted",
@@ -2802,7 +2803,7 @@
       "cloneSuccess": "Problem cloned successfully! New problem: {name} ({code})",
       "cloneError": "Failed to clone problem",
       "createTitle": "Create Problem",
-      "createSubtitle": "Create a new problem with test cases",
+      "createSubtitle": "Fill in the statement first; the tests come in the next step.",
       "loadingProblem": "Loading problem...",
       "loadFailed": "Could not load the problem.",
       "editProblemTitle": "Edit Problem",
@@ -3791,6 +3792,7 @@
       "parentReadOnlyHint": "The parent cannot change after posting; moving a comment in the reply tree is not supported."
     },
     "Tickets": {
+      "detailsTitle": "Details",
       "notFoundTitle": "Ticket Not Found",
       "notFoundDesc": "The ticket you're looking for doesn't exist or has been removed.",
       "backToTickets": "Back to Tickets",
@@ -3876,6 +3878,8 @@
       "remove": "Remove {label}"
     },
     "contestForm": {
+      "moreHint": "Rating, scoreboard, pictures, tags, organizers. A contest works without changing these.",
+      "moreTitle": "More settings",
       "unlistedLabel": "Unlisted",
       "unlistedHint": "Only people who joined or registered find this contest in lists. Others need its address, and the access code if there is one.",
       "modeTitle": "Taking part and results",

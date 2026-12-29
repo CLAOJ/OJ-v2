@@ -5,6 +5,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { adminErrorMessage, adminProblemApi, adminProblemGroupApi } from '@/lib/adminApi';
+import { RowMenu } from '@/components/ui/RowMenu';
 import { Badge } from '@/components/ui/Badge';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Link } from '@/navigation';
@@ -16,6 +17,7 @@ import { formatShortDate } from '@/lib/date';
 import { toggleSort, yearOptions, type ProblemSort, type SortOrder } from '@/lib/listSort';
 import {
     Search,
+    Edit,
     Code2,
     ExternalLink,
     Trash2,
@@ -32,6 +34,7 @@ import { useAuth } from '@/components/providers/AuthProvider';
 
 const FILTER_KEYS = ['search', 'is_public', 'group_id', 'creator', 'year', 'sort', 'order'] as const;
 const PAGE_SIZE = 50;
+const rowAction = 'inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-sm font-medium text-primary transition-colors hover:bg-primary/10 sm:min-h-8';
 const DEFAULT_SORT: ProblemSort = 'date';
 
 export default function AdminProblemPage() {
@@ -130,7 +133,7 @@ export default function AdminProblemPage() {
                         onChange={(e) => setFilters({ group_id: e.target.value })}
                     >
                         <option value="">{t('problems.groupAll')}</option>
-                        {groups?.data.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
+                        {groups?.data.map(g => <option key={g.id} value={g.id}>{g.full_name}</option>)}
                     </select>
                     <input
                         type="text"
@@ -268,43 +271,21 @@ export default function AdminProblemPage() {
                                                 {problem.group_name || t('problems.uncategorized')} · {problem.is_manually_managed ? t('problems.manuallyManaged') : t('problems.autoManaged')}
                                             </td>
                                             <td className="px-4 py-2 text-right md:sticky md:right-0 bg-card border-l group-hover:bg-card-muted transition-colors">
-                                                <div className="flex justify-end gap-1">
-                                                    <Link
-                                                        href={`/problem/${problem.code}`}
-                                                        className="p-1.5 min-h-10 min-w-10 sm:min-h-0 sm:min-w-0 max-sm:inline-flex max-sm:items-center max-sm:justify-center hover:bg-primary/10 text-primary rounded-lg transition-colors"
-                                                        title={t('problems.viewTitle')}
-                                                        aria-label={t('problems.viewTitle')}
-                                                    >
-                                                        <ExternalLink size={16} />
+                                                <div className="flex items-center justify-end gap-1">
+                                                    <Link href={`/admin/problems/${problem.code}/edit`} className={rowAction}>
+                                                        <Edit size={16} aria-hidden /> {t('common.edit')}
                                                     </Link>
-                                                    <Link
-                                                        href={`/admin/problems/${problem.code}/data`}
-                                                        className="p-1.5 min-h-10 min-w-10 sm:min-h-0 sm:min-w-0 max-sm:inline-flex max-sm:items-center max-sm:justify-center hover:bg-primary/10 text-primary rounded-lg transition-colors"
-                                                        title={t('problems.manageDataTitle')}
-                                                        aria-label={t('problems.manageDataTitle')}
-                                                    >
-                                                        <Database size={16} />
+                                                    <Link href={`/admin/problems/${problem.code}/data`} className={rowAction}>
+                                                        <Database size={16} aria-hidden /> {t('problems.manageDataTitle')}
                                                     </Link>
-                                                    <button
-                                                        onClick={() => {
-                                                            setProblemToClone({ code: problem.code, name: problem.name });
-                                                            setCloneModalOpen(true);
-                                                        }}
-                                                        className="p-1.5 min-h-10 min-w-10 sm:min-h-0 sm:min-w-0 max-sm:inline-flex max-sm:items-center max-sm:justify-center hover:bg-primary/10 text-primary rounded-lg transition-colors"
-                                                        title={t('problems.cloneTitle')}
-                                                        aria-label={t('problems.cloneTitle')}
-                                                    >
-                                                        <Copy size={16} />
-                                                    </button>
-                                                    <button
-                                                        onClick={() => setDeleteTarget(problem.code)}
-                                                        disabled={deleteMutation.isPending}
-                                                        className="p-1.5 min-h-10 min-w-10 sm:min-h-0 sm:min-w-0 max-sm:inline-flex max-sm:items-center max-sm:justify-center hover:bg-destructive/10 text-destructive rounded-lg transition-colors"
-                                                        title={t('problems.deleteTitle')}
-                                                        aria-label={t('problems.deleteTitle')}
-                                                    >
-                                                        <Trash2 size={16} />
-                                                    </button>
+                                                    <RowMenu
+                                                        label={t('common.moreFor', { name: problem.name })}
+                                                        items={[
+                                                            { label: t('problems.viewTitle'), Icon: ExternalLink, href: `/problem/${problem.code}` },
+                                                            { label: t('problems.cloneTitle'), Icon: Copy, onSelect: () => { setProblemToClone({ code: problem.code, name: problem.name }); setCloneModalOpen(true); } },
+                                                            { label: t('problems.deleteTitle'), Icon: Trash2, danger: true, disabled: deleteMutation.isPending, onSelect: () => setDeleteTarget(problem.code) },
+                                                        ]}
+                                                    />
                                                 </div>
                                             </td>
                                         </tr>

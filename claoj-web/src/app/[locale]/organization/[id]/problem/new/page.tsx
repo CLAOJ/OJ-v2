@@ -97,6 +97,7 @@ export default function OrganizationProblemCreatePage() {
             </div>
 
             <ProblemForm
+                editing={false}
                 initialData={{
                     code: codePrefix,
                     name: '',

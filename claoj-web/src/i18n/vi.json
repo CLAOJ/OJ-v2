@@ -1,4 +1,5 @@
 {
+  "HiddenNotice": {"problem": "Bài tập này đang ẩn: chỉ người soạn và người kiểm thử xem được.", "contest": "Kỳ thi này đang ẩn: chỉ người tổ chức và người kiểm thử xem được.", "edit": "Chỉnh sửa"},
   "SEO": {
     "exams": {"title": "Đề thi", "description": "Đề thi Tin học các năm trên CLAOJ: tuyển sinh 10, HSG, Olympic 30/4 và nhiều kỳ thi khác, nộp bài chấm tự động."},
     "exam": {"title": "{name}", "description": "Đề {name}: {count} bài, làm và nộp chấm tự động trên CLAOJ."},
@@ -2258,6 +2259,7 @@
       "loadFailed": "Không tải được danh sách ứng dụng"
     },
     "common": {
+      "moreFor": "Thao tác khác với {name}",
       "import": "Nhập bài",
       "save": "Lưu",
       "cancel": "Hủy",
@@ -2527,9 +2529,6 @@
       "manage": "Quản lý",
       "noJudges": "Chưa có máy chấm nào kết nối.",
       "load": "tải {load}",
-      "openTickets": "Yêu cầu đang mở · {count}",
-      "noOpenTickets": "Không có yêu cầu nào đang mở.",
-      "unassigned": "chưa phân công",
       "recentChanges": "Thay đổi gần đây",
       "noChanges": "Chưa ghi nhận thay đổi nào.",
       "offlineJudges": "{count} máy chấm đang ngoại tuyến"
@@ -2641,6 +2640,7 @@
       "logout": "Đăng xuất"
     },
     "contests": {
+      "createdNext": "Đã tạo kỳ thi, hiện đang ẩn. Hãy xem lại rồi cho hiển thị.",
       "title": "Kỳ thi",
       "subtitle": "Quản lý kỳ thi và cài đặt của chúng",
       "searchPlaceholder": "Tìm kiếm kỳ thi...",
@@ -2751,6 +2751,7 @@
       "loadDetailFailed": "Không tải được thông tin thẻ"
     },
     "problems": {
+      "createdNext": "Đã tạo bài tập, hiện đang ẩn. Tiếp theo, hãy tải test lên.",
       "importPolygon": "Nhập từ Polygon",
       "createError": "Không thể tạo bài tập.",
       "title": "Bài tập",
@@ -2785,7 +2786,7 @@
       "autoManaged": "Tự động",
       "editTitle": "Sửa bài tập",
       "viewTitle": "Xem bài tập",
-      "manageDataTitle": "Quản lý dữ liệu",
+      "manageDataTitle": "Test",
       "cloneTitle": "Nhân bản bài tập",
       "deleteTitle": "Xóa bài tập",
       "deleted": "Đã xóa bài tập",
@@ -2802,7 +2803,7 @@
       "cloneSuccess": "Nhân bản bài tập thành công! Bài tập mới: {name} ({code})",
       "cloneError": "Nhân bản bài tập thất bại",
       "createTitle": "Tạo bài tập",
-      "createSubtitle": "Tạo một bài tập mới với test",
+      "createSubtitle": "Nhập đề bài trước, tải test lên ở bước sau.",
       "loadingProblem": "Đang tải bài tập...",
       "loadFailed": "Không tải được bài tập.",
       "editProblemTitle": "Sửa bài tập",
@@ -3791,6 +3792,7 @@
       "parentReadOnlyHint": "Không thể đổi bình luận cha sau khi đăng; việc di chuyển bình luận trong cây trả lời không được hỗ trợ."
     },
     "Tickets": {
+      "detailsTitle": "Thông tin yêu cầu",
       "notFoundTitle": "Không tìm thấy yêu cầu",
       "notFoundDesc": "Yêu cầu bạn đang tìm không tồn tại hoặc đã bị xóa.",
       "backToTickets": "Quay lại danh sách yêu cầu",
@@ -3876,6 +3878,8 @@
       "remove": "Bỏ {label}"
     },
     "contestForm": {
+      "moreHint": "Tính rating, bảng xếp hạng, hình ảnh, nhãn, người tổ chức. Không cần chỉnh vẫn tổ chức được kỳ thi.",
+      "moreTitle": "Cài đặt khác",
       "unlistedLabel": "Không liệt kê",
       "unlistedHint": "Chỉ người đã tham gia hoặc đăng ký mới thấy kỳ thi này trong danh sách. Người khác cần có đường dẫn, và mã truy cập nếu có.",
       "modeTitle": "Cách tham gia và kết quả",

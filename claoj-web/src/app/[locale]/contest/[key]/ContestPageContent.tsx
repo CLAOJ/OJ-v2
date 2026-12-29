@@ -14,6 +14,7 @@ import { ModeBadges } from '@/components/contests/ModeBadges';
 import { RegisterButton } from '@/components/contests/RegisterButton';
 import { ContestDetail, RankingResponse, ContestParticipation } from '@/types';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { HiddenNotice } from '@/components/common/HiddenNotice';
 import { Badge } from '@/components/ui/Badge';
 import { PaginationBar } from '@/components/ui/PaginationBar';
 import {
@@ -261,6 +262,7 @@ export default function ContestPageContent({ params, initial }: { params: Promis
     return (
         <div className="max-w-7xl mx-auto space-y-4 pb-20 mt-4">
             {dialog}
+            {contest.can_edit && contest.is_visible === false && <HiddenNotice kind="contest" editHref={`/admin/contests/${key}/edit`} />}
             {/* Contest Header */}
             <div className="relative overflow-hidden rounded-md border bg-card">
                 <div className="absolute top-0 right-0 p-16 opacity-5 pointer-events-none rotate-12">

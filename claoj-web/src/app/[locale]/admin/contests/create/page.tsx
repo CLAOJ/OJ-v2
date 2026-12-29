@@ -19,7 +19,8 @@ export default function CreateContestPage() {
         mutationFn: (data: ContestFormData) => adminContestApi.create(contestFormToCreate(data)),
         onSuccess: (response) => {
             if (response.data.contest?.key) {
-                router.push(`/admin/contests`);
+                toast.success(t('contests.createdNext'));
+                router.push(`/contest/${response.data.contest.key}`);
             }
         },
         onError: (error) => toast.error(adminErrorMessage(error, t('contests.createFailed'))),
