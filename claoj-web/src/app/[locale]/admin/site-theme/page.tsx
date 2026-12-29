@@ -1,17 +1,20 @@
 'use client';
 
 import { useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
-import { Plus, Save, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Plus, Save, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { adminSiteThemeApi, type SiteThemeConfig, type SiteThemeInput } from '@/lib/adminApi';
+import { adminSiteThemeApi, type SiteThemeConfig, type SiteThemeInput, type ThemeSchedule } from '@/lib/adminApi';
 import { apiErrorMessage } from '@/lib/apiError';
 import { formatShortDate } from '@/lib/date';
 import { SEASONS, type Season } from '@/lib/season';
+import { useDebounce } from '@/hooks/useDebounce';
 import { Alert } from '@/components/ui/Alert';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { DayMonthField } from './DayMonthField';
 import { ThemePreview } from './ThemePreview';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { Input } from '@/components/ui/Input';
@@ -26,24 +29,28 @@ import {
 } from '@/components/ui/Table';
 
 const THEMES = Object.keys(SEASONS) as Season[];
-/** Their yearly days follow the lunar calendar (lunarDays in the API). */
-const LUNAR: Season[] = ['tet', 'hung-kings', 'mid-autumn'];
 
-type Row = SiteThemeConfig['schedule'][number] & { dirty: boolean };
+/** `id` follows a row when it moves. `fresh` is a row that was never saved. */
+type Row = SiteThemeConfig['schedule'][number] & { id: number; dirty: boolean; fresh: boolean };
 
-const toRow = (s: SiteThemeConfig['schedule'][number]): Row =>
-    ({ theme: s.theme, start: s.start, end: s.end, yearly: s.yearly, from: s.from, until: s.until, dirty: false });
+let lastId = 0;
+const toRow = (s: SiteThemeConfig['schedule'][number]): Row => ({ ...s, id: ++lastId, dirty: false, fresh: false });
 
-/** A new row starts today, today, not yearly -- and is unsaved by definition. */
-const blankRow = (today: string): Row =>
-    ({ theme: 'noel', start: today, end: today, yearly: false, from: '', until: '', dirty: true });
+const newRow = (s: ThemeSchedule): Row => ({ ...s, from: '', until: '', id: ++lastId, dirty: true, fresh: true });
+
+/** What the API takes for a row. */
+const toSchedule = ({ theme, start, end, yearly, lunar }: Row): ThemeSchedule => ({ theme, start, end, yearly, lunar });
+
+const dayMonth = (day: string) => `${day.slice(-2)}/${day.slice(-5, -3)}`;
+/** A yearly row shows no year. */
+const showDay = (day: string, yearly: boolean) => (yearly ? dayMonth(day) : formatShortDate(day));
 
 /**
  * `past` when the API left no run for the row, `running` when the run holding
  * today starts on it or before, `upcoming` otherwise. An edited row has lost its
  * run, so `dirty` is what still tells it apart from a row that is over. A row that
  * would be running is `skipped` when the saved mode is a look picked by hand, or
- * when Tet shows instead of it.
+ * when a row above it shows instead.
  */
 const statusOf = (row: Row, { today, mode, active }: SiteThemeConfig) =>
     row.dirty ? 'unsaved'
@@ -87,7 +94,7 @@ function SiteThemeEditor({ config }: { config: SiteThemeConfig }) {
             adminSiteThemeApi.save({
                 mode,
                 theme,
-                schedule: rows.map((r) => ({ theme: r.theme, start: r.start, end: r.end, yearly: r.yearly })),
+                schedule: rows.map(toSchedule),
                 english,
             }),
         onSuccess: ({ data: saved }) => {
@@ -102,17 +109,98 @@ function SiteThemeEditor({ config }: { config: SiteThemeConfig }) {
             // A 400 names the problem with a `code` and the 1-based rows behind it.
             const refused = (err as { response?: { data?: { code?: string; rows?: number[] } } })?.response?.data;
             if (refused?.code) {
-                // The row codes always name a row, and overlap names two more.
-                const [row = 0, other = 0] = refused.rows ?? [];
-                toast.error(t(`error_${refused.code}`, { row, other, theme: rows[row - 1] ? themeName(rows[row - 1].theme) : '' }));
+                const [row = 0] = refused.rows ?? [];
+                toast.error(t(`error_${refused.code}`, { row }));
             } else {
                 toast.error(apiErrorMessage(err, t('saveFailed')));
             }
         },
     });
 
-    const update = (i: number, patch: Partial<Row>) =>
-        setRows(rs => rs.map((r, j) => (j === i ? { ...r, ...patch, from: '', until: '', dirty: true } : r)));
+    const change = (id: number, patch: Partial<Row>) =>
+        setRows(rs => rs.map(r => (r.id === id ? { ...r, ...patch, from: '', until: '', dirty: true } : r)));
+
+    // Changed days of a yearly row lose the year of its first run: it is then on every year.
+    const setDays = (r: Row, days: { start?: string; end?: string }) => {
+        const { start, end } = { ...r, ...days };
+        change(r.id, r.yearly ? { start: start.slice(-5), end: end.slice(-5) } : { start, end });
+    };
+
+    // A new row takes the usual days along when its theme goes by the other calendar.
+    const setRowTheme = (r: Row, name: Season) => {
+        const usual = config.suggested.find(u => u.theme === name);
+        change(r.id, r.fresh && usual && usual.lunar !== r.lunar ? { ...usual, yearly: true } : { theme: name });
+    };
+
+    // The API turns the days of a row over. A row that was edited meanwhile is left alone.
+    const convert = async (r: Row, to: 'lunar' | 'dated') => {
+        let row;
+        try {
+            row = (await adminSiteThemeApi.preview([toSchedule(r)])).data.rows[0];
+        } catch (err) {
+            toast.error(apiErrorMessage(err, t('previewFailed')));
+            return;
+        }
+        const days = to === 'lunar' ? row.switched : row.dated;
+        if (row.code || !days.start) {
+            toast.error(t(`error_${row.code || 'date'}`, { row: rows.indexOf(r) + 1 }));
+            return;
+        }
+        const patch = to === 'lunar' ? { lunar: !r.lunar } : { yearly: false };
+        setRows(rs => rs.map(x => (x === r ? { ...r, ...patch, ...days, from: '', until: '', dirty: true } : x)));
+    };
+
+    const move = (i: number, by: 1 | -1, button: HTMLButtonElement) => {
+        flushSync(() => setRows(rs => {
+            const next = [...rs];
+            [next[i], next[i + by]] = [{ ...rs[i + by], dirty: true }, { ...rs[i], dirty: true }];
+            return next;
+        }));
+        button.focus(); // the row takes its button along, which can drop the focus
+    };
+
+    // What the unsaved rows come to, a moment after the last change. While the answer is
+    // for other rows than the ones on the page, there is none.
+    const wanted = JSON.stringify(rows.map(toSchedule));
+    const asked = useDebounce(wanted, 300);
+    const preview = useQuery({
+        queryKey: ['admin-site-theme-preview', asked],
+        queryFn: async () => (await adminSiteThemeApi.preview(JSON.parse(asked))).data,
+        enabled: asked !== '[]',
+    });
+    const answer = wanted === asked ? preview.data : undefined;
+
+    /** The solar day under a day of a lunar row, or why there is none. */
+    const solarDay = (r: Row, i: number, side: 'from' | 'until') => {
+        const row = answer?.rows[i];
+        if (!r.lunar) return null;
+        if (wanted === asked && preview.isError) return side === 'from' ? t('previewFailed') : null;
+        if (row?.code) return side === 'from' ? t(`error_${row.code}`, { row: i + 1 }) : null;
+        return row?.[side] ? t('solarDay', { day: showDay(row[side], r.yearly) }) : null;
+    };
+
+    const dayCell = (r: Row, i: number, side: 'start' | 'end') => {
+        const label = `${t(side)} ${i + 1}`;
+        return (
+            <TableCell className="align-top">
+                {r.lunar || r.yearly ? (
+                    <DayMonthField value={r[side]} label={label} lunar={r.lunar} withYear={!r.yearly} onChange={day => setDays(r, { [side]: day })} />
+                ) : (
+                    <Input
+                        type="date"
+                        value={r[side]}
+                        aria-label={label}
+                        onChange={e => setDays(r, { [side]: e.target.value })}
+                        className="sm:h-9 w-44 sm:w-36 sm:px-2"
+                    />
+                )}
+                {r.lunar && <p className="mt-1 min-h-4 max-w-56 text-xs text-muted-foreground">{solarDay(r, i, side === 'start' ? 'from' : 'until')}</p>}
+            </TableCell>
+        );
+    };
+
+    /** Yearly rows of a lunar festival that go by the solar calendar. */
+    const solarFestivals = rows.filter(r => r.yearly && !r.lunar && config.suggested.some(u => u.theme === r.theme && u.lunar));
 
     // The nearest schedule the manual look steps over, by the run that starts first.
     const skipped = rows.filter(r => r.from !== '').reduce<Row | null>((best, r) => (!best || r.from < best.from ? r : best), null);
@@ -131,7 +219,7 @@ function SiteThemeEditor({ config }: { config: SiteThemeConfig }) {
                     ? t('activeDefault')
                     : config.mode === 'manual'
                         ? t('activeManual', { theme: themeName(config.active) })
-                        : t('activeSchedule', { theme: themeName(config.active), until: running ? formatShortDate(running.until) : '' })}
+                        : t('activeSchedule', { theme: themeName(config.active), until: running ? showDay(running.until, running.yearly) : '' })}
             </p>
 
             <fieldset className="rounded-lg border p-4">
@@ -180,8 +268,8 @@ function SiteThemeEditor({ config }: { config: SiteThemeConfig }) {
                             <p className="text-sm">
                                 {t('manualSkips', {
                                     theme: themeName(skipped.theme),
-                                    from: formatShortDate(skipped.from),
-                                    until: formatShortDate(skipped.until),
+                                    from: showDay(skipped.from, skipped.yearly),
+                                    until: showDay(skipped.until, skipped.yearly),
                                 })}
                             </p>
                         )}
@@ -190,7 +278,7 @@ function SiteThemeEditor({ config }: { config: SiteThemeConfig }) {
             </fieldset>
 
             <div className="overflow-x-auto rounded-lg border">
-                <Table>
+                <Table className="sm:[&_td]:px-2 sm:[&_th]:px-2">
                     <TableHeader>
                         <TableRow>
                             <TableHead>#</TableHead>
@@ -198,6 +286,7 @@ function SiteThemeEditor({ config }: { config: SiteThemeConfig }) {
                             <TableHead>{t('start')}</TableHead>
                             <TableHead>{t('end')}</TableHead>
                             <TableHead>{t('yearly')}</TableHead>
+                            <TableHead>{t('lunar')}</TableHead>
                             <TableHead>{t('status')}</TableHead>
                             <TableHead />
                         </TableRow>
@@ -205,60 +294,82 @@ function SiteThemeEditor({ config }: { config: SiteThemeConfig }) {
                     <TableBody>
                         {rows.length === 0 && (
                             <TableRow>
-                                <TableCell colSpan={7} className="py-8 text-center text-muted-foreground">{t('empty')}</TableCell>
+                                <TableCell colSpan={8} className="py-8 text-center text-muted-foreground">{t('empty')}</TableCell>
                             </TableRow>
                         )}
                         {rows.map((r, i) => (
-                            <TableRow key={i}>
-                                <TableCell className="font-mono text-sm">{i + 1}</TableCell>
-                                <TableCell>
+                            <TableRow key={r.id}>
+                                <TableCell className="align-top">
+                                    <div className="flex min-h-10 items-center gap-1 sm:min-h-9">
+                                        <span className="w-5 font-mono text-sm">{i + 1}</span>
+                                        <Button
+                                            variant="ghost"
+                                            size="sm"
+                                            className="sm:px-1.5"
+                                            aria-label={`${t('moveUp')} ${i + 1}`}
+                                            disabled={i === 0}
+                                            onClick={e => move(i, -1, e.currentTarget)}
+                                        >
+                                            <ArrowUp className="h-4 w-4" />
+                                        </Button>
+                                        <Button
+                                            variant="ghost"
+                                            size="sm"
+                                            className="sm:px-1.5"
+                                            aria-label={`${t('moveDown')} ${i + 1}`}
+                                            disabled={i === rows.length - 1}
+                                            onClick={e => move(i, 1, e.currentTarget)}
+                                        >
+                                            <ArrowDown className="h-4 w-4" />
+                                        </Button>
+                                    </div>
+                                </TableCell>
+                                <TableCell className="align-top">
                                     <div className="w-56">
                                         <Select
                                             value={r.theme}
                                             aria-label={`${t('theme')} ${i + 1}`}
-                                            onChange={e => update(i, { theme: e.target.value as Row['theme'] })}
+                                            onChange={e => setRowTheme(r, e.target.value as Season)}
                                             className="sm:h-9"
                                         >
                                             {THEMES.map(s => <option key={s} value={s}>{themeName(s)}</option>)}
                                         </Select>
                                     </div>
                                 </TableCell>
-                                <TableCell>
-                                    <Input
-                                        type="date"
-                                        value={r.start}
-                                        aria-label={`${t('start')} ${i + 1}`}
-                                        onChange={e => update(i, { start: e.target.value })}
-                                        className="sm:h-9 w-44"
-                                    />
-                                </TableCell>
-                                <TableCell>
-                                    <Input
-                                        type="date"
-                                        value={r.end}
-                                        aria-label={`${t('end')} ${i + 1}`}
-                                        onChange={e => update(i, { end: e.target.value })}
-                                        className="sm:h-9 w-44"
-                                    />
-                                </TableCell>
-                                <TableCell>
-                                    <label className="flex min-h-10 items-center sm:min-h-0">
+                                {dayCell(r, i, 'start')}
+                                {dayCell(r, i, 'end')}
+                                <TableCell className="align-top">
+                                    <label className="flex min-h-10 min-w-10 items-center sm:min-h-9">
                                         <input
                                             type="checkbox"
                                             checked={r.yearly}
                                             aria-label={`${t('yearly')} ${i + 1}`}
-                                            onChange={e => update(i, { yearly: e.target.checked })}
+                                            onChange={e => (e.target.checked
+                                                ? change(r.id, { yearly: true, start: r.start.slice(-5), end: r.end.slice(-5) })
+                                                : convert(r, 'dated'))}
                                             className="h-4 w-4"
                                         />
                                     </label>
                                 </TableCell>
-                                <TableCell className="whitespace-nowrap text-sm">{t(statusOf(r, config))}</TableCell>
+                                <TableCell className="align-top">
+                                    <label className="flex min-h-10 min-w-10 items-center sm:min-h-9">
+                                        <input
+                                            type="checkbox"
+                                            role="switch"
+                                            checked={r.lunar}
+                                            aria-label={`${t('lunar')} ${i + 1}`}
+                                            onChange={() => convert(r, 'lunar')}
+                                            className="h-4 w-4"
+                                        />
+                                    </label>
+                                </TableCell>
+                                <TableCell className="whitespace-nowrap align-top text-sm"><span className="flex min-h-10 items-center sm:min-h-9">{t(statusOf(r, config))}</span></TableCell>
                                 <TableCell>
                                     <Button
                                         variant="ghost"
                                         size="sm"
                                         aria-label={`${t('remove')} ${i + 1}`}
-                                        onClick={() => setRows(rs => rs.filter((_, j) => j !== i))}
+                                        onClick={() => setRows(rs => rs.filter(x => x.id !== r.id))}
                                     >
                                         <Trash2 className="h-4 w-4" />
                                     </Button>
@@ -269,15 +380,33 @@ function SiteThemeEditor({ config }: { config: SiteThemeConfig }) {
                 </Table>
             </div>
 
-            {rows.some(r => LUNAR.includes(r.theme) && r.yearly) && (
-                <p className="text-xs text-muted-foreground">{t('lunarYearlyHint')}</p>
+            {answer && answer.clashes.length > 0 && (
+                <Alert variant="warning">
+                    <p className="text-sm font-medium">{t('clashTitle')}</p>
+                    <ul className="list-disc pl-5 text-sm">
+                        {answer.clashes.map(({ rows: [a, b], from, until }) => (
+                            <li key={`${a}-${b}-${from}`}>
+                                {t('clash', {
+                                    row: a,
+                                    theme: themeName(rows[a - 1].theme),
+                                    other: b,
+                                    otherTheme: themeName(rows[b - 1].theme),
+                                    days: from === until ? dayMonth(from) : `${dayMonth(from)} – ${dayMonth(until)}`,
+                                })}
+                            </li>
+                        ))}
+                    </ul>
+                </Alert>
             )}
-            {rows.some(r => r.theme === 'valentine') && (
-                <p className="text-xs text-muted-foreground">{t('valentineHint')}</p>
+            {solarFestivals.length > 0 && (
+                <Alert variant="warning">
+                    <p className="text-sm">{t('solarFestival', { rows: solarFestivals.map(r => rows.indexOf(r) + 1).join(', ') })}</p>
+                </Alert>
             )}
-            {rows.some(r => r.theme === 'hung-kings') && rows.some(r => r.theme === 'reunification') && (
-                <p className="text-xs text-muted-foreground">{t('hungKingsHint')}</p>
-            )}
+            <div className="space-y-1 text-xs text-muted-foreground">
+                <p>{t('orderHint')}</p>
+                <p>{t('lunarHint', { year: String(config.lunar_last_year) })}</p>
+            </div>
 
             <fieldset className="rounded-lg border p-4">
                 <legend className="px-1 text-sm font-semibold">{t('englishTitle')}</legend>
@@ -298,7 +427,7 @@ function SiteThemeEditor({ config }: { config: SiteThemeConfig }) {
             </fieldset>
 
             <div className="flex flex-wrap gap-2">
-                <Button variant="outline" onClick={() => setRows(rs => [...rs, blankRow(config.today)])}>
+                <Button variant="outline" onClick={() => setRows(rs => [...rs, newRow({ theme: 'noel', start: config.today, end: config.today, yearly: false, lunar: false })])}>
                     <Plus className="mr-2 h-4 w-4" />
                     {t('add')}
                 </Button>
@@ -325,7 +454,7 @@ function SiteThemeEditor({ config }: { config: SiteThemeConfig }) {
                                             className="ml-auto shrink-0"
                                             aria-label={`${t('schedule')}: ${themeName(s)}`}
                                             onClick={() => {
-                                                setRows(rs => [...rs, { ...usual, yearly: true, from: '', until: '', dirty: true }]);
+                                                setRows(rs => [...rs, newRow({ ...usual, yearly: true })]);
                                                 toast.info(t('scheduled', { theme: themeName(s) }));
                                             }}
                                         >

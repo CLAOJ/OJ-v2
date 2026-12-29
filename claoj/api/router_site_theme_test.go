@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/CLAOJ/claoj/db"
@@ -100,7 +101,7 @@ func TestSiteTheme_SaveAndRead(t *testing.T) {
 	require.Len(t, rows, 1)
 	row, ok := rows[0].(map[string]any)
 	require.True(t, ok, "a row is an object: %v", rows[0])
-	require.Equal(t, map[string]any{"theme": "noel", "start": today, "end": today, "yearly": true,
+	require.Equal(t, map[string]any{"theme": "noel", "start": today, "end": today, "yearly": true, "lunar": false,
 		"from": today, "until": today}, row)
 
 	code, theme := api.call("view", http.MethodGet, publicSiteTheme, "")
@@ -152,11 +153,10 @@ func TestSiteTheme_RefusedSavesNothing(t *testing.T) {
 		require.Equal(t, "noel", storedSiteTheme(t), "the stored value survives %s", body)
 	}
 
-	// Rows 1 and 3 share 2026-12-31; the Tet row between them is clear of both.
+	// Row 2 ends before it starts.
 	refused(`{"mode":"schedule","theme":"default","schedule":[`+
 		`{"theme":"noel","start":"2026-12-20","end":"2026-12-31"},`+
-		`{"theme":"tet","start":"2027-01-30","end":"2027-02-14"},`+
-		`{"theme":"noel","start":"2026-12-31","end":"2027-01-02"}]}`, "overlap", []int{1, 3})
+		`{"theme":"tet","start":"2027-02-14","end":"2027-01-30"}]}`, "order", []int{2})
 	refused(`{"mode":"schedule","theme":"default"}`, "invalid", []int{}) // no schedule
 	refused(`{"mode":"manual","theme":"easter","schedule":[]}`, "invalid", []int{})
 	refused(`not json`, "invalid", []int{})
@@ -201,4 +201,38 @@ func TestSiteTheme_ReadErrorIs500(t *testing.T) {
 	code, theme := api.call("plain", http.MethodGet, publicSiteTheme, "")
 	require.Equal(t, http.StatusOK, code, theme)
 	require.JSONEq(t, `{"theme":"default","english_theme":"default"}`, theme)
+}
+
+// The preview answers for unsaved rows, to whoever may read the schedule, and stores nothing.
+func TestSiteTheme_Preview(t *testing.T) {
+	api := setupContributionAPI(t)
+	storeSiteTheme(t, "noel")
+	const path = adminSiteTheme + "/preview"
+	body := `{"schedule":[{"theme":"tet","start":"2027-01-01","end":"2027-01-01","yearly":false,"lunar":true},` +
+		`{"theme":"noel","start":"12-40","end":"12-41","yearly":true,"lunar":false}]}`
+	for user, want := range map[string]int{
+		"plain": http.StatusForbidden, "view": http.StatusOK, "change": http.StatusOK,
+	} {
+		code, raw := api.call(user, http.MethodPost, path, body)
+		require.Equal(t, want, code, user)
+		if code == http.StatusOK {
+			require.JSONEq(t, `{"rows":[
+				{"code":"","from":"2027-02-06","until":"2027-02-06","dated":{"start":"2027-01-01","end":"2027-01-01"},"switched":{"start":"2027-02-06","end":"2027-02-06"}},
+				{"code":"date","from":"","until":"","dated":{"start":"","end":""},"switched":{"start":"","end":""}}],"clashes":[]}`, raw)
+		}
+	}
+	// Neither route takes more than 100 rows.
+	rows := func(n int) string {
+		row := `{"theme":"noel","start":"12-24","end":"12-24","yearly":true,"lunar":false}`
+		return `{"mode":"schedule","schedule":[` + strings.TrimSuffix(strings.Repeat(row+",", n), ",") + `]}`
+	}
+	for _, refused := range []string{`{}`, rows(101)} {
+		code, _ := api.call("change", http.MethodPost, path, refused)
+		require.Equal(t, http.StatusBadRequest, code)
+		code, _ = api.call("change", http.MethodPut, adminSiteTheme, refused)
+		require.Equal(t, http.StatusBadRequest, code)
+	}
+	code, _ := api.call("change", http.MethodPost, path, rows(100))
+	require.Equal(t, http.StatusOK, code)
+	require.Equal(t, "noel", storedSiteTheme(t))
 }

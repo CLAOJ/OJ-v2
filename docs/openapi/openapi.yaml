@@ -6157,12 +6157,11 @@ paths:
       summary: Save the site theme schedule
       operationId: adminSiteThemeUpdate
       description: 'Replaces the whole `site_theme` config with the submitted schedule, creating the config row on first use. Nothing is stored when the config is refused. The mode must be `manual` or `schedule`,
-        `theme` is a theme or `default` (an empty one reads as `default`; rows cannot use it), `schedule` must be present, every row must name a themed look and real days between 2000 and 2099, a yearly row must be shorter
-        than a year, and no two rows may share a day - counting the later years a yearly row repeats into. A yearly `tet`,
-        `hung-kings` or `mid-autumn` row follows the lunar calendar: it must hold its festival day (the first day of the lunar
-        year, the 10th of the third month, the 15th of the eighth) in a year from 2027 to 2040 and reach at most 30 days from
-        it. Two pairs may share days: `tet` shows instead of `valentine`, and `hung-kings` instead of `reunification`.
-        `english` may be left out; the stored list is then kept.'
+        `theme` is a theme or `default` (an empty one reads as `default`; rows cannot use it), `schedule` must be present with
+        at most 100 rows, and every row must name a themed look and real days between 2000 and 2099 of its calendar. A yearly or lunar row must be
+        shorter than a year. Rows may share days: the one that comes first shows, so their order matters. A row without `lunar`
+        is read as before that field existed: a yearly `tet`, `hung-kings` or `mid-autumn` row becomes a lunar one, and `tet`
+        moves above `valentine` and `hung-kings` above `reunification`. `english` may be left out; the stored list is then kept.'
       x-required-permission:
       - judge.change_miscconfig
       security:
@@ -6251,7 +6250,7 @@ paths:
                 properties:
                   error:
                     type: string
-                    example: schedule rows 1, 3 share a day
+                    example: schedule rows 2 end before they start
                   code:
                     type: string
                     enum:
@@ -6259,10 +6258,7 @@ paths:
                     - theme
                     - date
                     - order
-                    - tet
-                    - lunar
                     - too_long
-                    - overlap
                   rows:
                     type: array
                     items:
@@ -6278,6 +6274,111 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/admin/site-theme/preview:
+    post:
+      tags:
+      - Admin-Config
+      summary: Work out unsaved rows of the site theme schedule
+      operationId: adminSiteThemePreview
+      description: 'What the submitted rows come to: their solar days, the same days in the other calendar, and the days that two
+        rows share in the next 12 months. Stores nothing. A row that a save would refuse says why and does not affect the others.'
+      x-required-permission:
+      - judge.view_miscconfig
+      - judge.change_miscconfig
+      security:
+      - AccessTokenCookie: []
+      - BearerToken: []
+      - CSRFToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - schedule
+              properties:
+                schedule:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/ThemeSchedule'
+      responses:
+        '200':
+          description: One entry per row, in the same order, and the shared days.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - rows
+                - clashes
+                properties:
+                  rows:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - code
+                      - from
+                      - until
+                      - dated
+                      - switched
+                      properties:
+                        code:
+                          type: string
+                          enum:
+                          - ''
+                          - theme
+                          - date
+                          - order
+                          - too_long
+                          description: Why a save would refuse the row, or empty. The rest of a refused row is empty.
+                        from:
+                          type: string
+                          description: First solar day of the current or next run, or of the only run of a row that is not yearly.
+                        until:
+                          type: string
+                          description: Last solar day of that run.
+                        dated:
+                          allOf:
+                          - $ref: '#/components/schemas/ThemeDays'
+                          description: That run in the calendar of the row, with its years.
+                        switched:
+                          allOf:
+                          - $ref: '#/components/schemas/ThemeDays'
+                          description: That run in the other calendar, without a year in a yearly row; empty when not known there.
+                  clashes:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - rows
+                      - from
+                      - until
+                      properties:
+                        rows:
+                          type: array
+                          minItems: 2
+                          maxItems: 2
+                          items:
+                            type: integer
+                          description: Two 1-based rows; the first of them goes first.
+                        from:
+                          type: string
+                          format: date
+                        until:
+                          type: string
+                          format: date
+        '400':
+          description: The body cannot be read, has no `schedule` or has more than 100 rows; `code` is `invalid`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /api/admin/navigation-bar/{id}:
     get:
       tags:
@@ -34589,6 +34690,7 @@ components:
       - schedule
       - suggested
       - english
+      - lunar_last_year
       properties:
         mode:
           type: string
@@ -34649,28 +34751,45 @@ components:
             calendar order. Until an admin chooses, `valentine`, `women-day`, `birthday`, `halloween` and `noel`.
           items:
             type: string
+        lunar_last_year:
+          type: integer
+          description: The last year of the lunar calendar the site knows.
         suggested:
           type: array
-          description: The next run of the usual days of each theme, in calendar order. A lunar theme is left out after the
-            last known year.
+          description: The usual days of each theme, in calendar order.
           items:
             type: object
             required:
             - theme
             - start
             - end
+            - lunar
             properties:
               theme:
                 type: string
               start:
                 type: string
-                format: date
+                description: '`MM-DD`, in the lunar calendar when `lunar` is true.'
               end:
                 type: string
-                format: date
+                description: '`MM-DD`'
+              lunar:
+                type: boolean
+    ThemeDays:
+      type: object
+      description: First and last day of a run, `YYYY-MM-DD` or `MM-DD`.
+      required:
+      - start
+      - end
+      properties:
+        start:
+          type: string
+        end:
+          type: string
     ThemeSchedule:
       type: object
       description: One booked run of a theme. `start` and `end` are days in Vietnam time, both included.
+        Of the rows that hold a day, the first shows.
       required:
       - theme
       - start
@@ -34697,16 +34816,18 @@ components:
           description: The themed look; `default` is the normal one and never appears here.
         start:
           type: string
-          format: date
-          description: First day, `YYYY-MM-DD`.
+          description: First day, `YYYY-MM-DD`; a yearly row may leave out the year of both days (`MM-DD`) and is then on in every
+            year. A lunar day is not always a solar date, such as `2027-02-30`.
         end:
           type: string
-          format: date
-          description: Last day, included.
+          description: Last day, included, in the same form. Day 30 of a lunar month with 29 days is its last day.
         yearly:
           type: boolean
-          description: Repeat the same dates every year; for `tet`, `hung-kings` and `mid-autumn`, the same days counted from the
-            festival of the lunar calendar.
+          description: Repeat the days every year of their calendar, from the run they name.
+        lunar:
+          type: boolean
+          description: '`start` and `end` are days of the Vietnamese lunar calendar (UTC+7), in the regular month when the year
+            has a leap one. Always in answers.'
         from:
           type: string
           format: date

@@ -2,13 +2,16 @@ package v2
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/CLAOJ/claoj/db"
+	"github.com/CLAOJ/claoj/lunar"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/CLAOJ/claoj/service/miscconfig"
 	"github.com/gin-gonic/gin"
@@ -28,95 +31,119 @@ const (
 // calendar order, each with the yearly days suggested to admins. "default" is the
 // normal look: it may be picked by hand but never appears in a schedule row.
 var seasonalThemes = []themeSchedule{
-	{Theme: themeTet, Start: "2027-01-23", End: "2027-02-12", Yearly: true},
-	{Theme: themeValentine, Start: "2027-02-13", End: "2027-02-14", Yearly: true},     // 14/2
-	{Theme: "women-day", Start: "2027-03-06", End: "2027-03-08", Yearly: true},        // 8/3 International Women's Day
-	{Theme: themeHungKings, Start: "2027-04-14", End: "2027-04-16", Yearly: true},     // 10/3 of the lunar year
-	{Theme: themeReunification, Start: "2027-04-28", End: "2027-05-01", Yearly: true}, // 30/4 Reunification Day, and 1/5
-	{Theme: "birthday", Start: "2027-06-20", End: "2027-06-22", Yearly: true},         // 22/6 the site's birthday
-	{Theme: "martyrs-day", Start: "2027-07-25", End: "2027-07-27", Yearly: true},      // 27/7 War Invalids and Martyrs Day
-	{Theme: "independence", Start: "2027-08-31", End: "2027-09-02", Yearly: true},     // 2/9 Independence Day
-	{Theme: themeMidAutumn, Start: "2027-09-10", End: "2027-09-15", Yearly: true},     // 15/8 of the lunar year
-	{Theme: "vn-women-day", Start: "2027-10-18", End: "2027-10-20", Yearly: true},     // 20/10 Vietnamese Women's Day
-	{Theme: "halloween", Start: "2027-10-25", End: "2027-10-31", Yearly: true},        // 31/10
-	{Theme: "teacher-day", Start: "2027-11-18", End: "2027-11-20", Yearly: true},      // 20/11 Vietnamese Teachers' Day
-	{Theme: "culture-day", Start: "2027-11-22", End: "2027-11-24", Yearly: true},      // 24/11 Vietnam Culture Day
-	{Theme: "noel", Start: "2027-12-15", End: "2027-12-26", Yearly: true},
-}
-
-const (
-	themeTet           = "tet"
-	themeValentine     = "valentine"
-	themeHungKings     = "hung-kings"
-	themeReunification = "reunification"
-	themeMidAutumn     = "mid-autumn"
-)
-
-// lunarDays are the themes whose yearly schedule follows the lunar calendar, each
-// with the solar day of its festival in every year from 2027 to 2040: the first day
-// of the year, the 10th of the third month and the 15th of the eighth. They go by
-// the Vietnamese calendar (UTC+7); the Chinese Tet of 2030 is a day later. A yearly
-// schedule ends with the last of them.
-var lunarDays = map[string][]string{
-	themeTet: {
-		"2027-02-06", "2028-01-26", "2029-02-13", "2030-02-02", "2031-01-23", "2032-02-11", "2033-01-31",
-		"2034-02-19", "2035-02-08", "2036-01-28", "2037-02-15", "2038-02-04", "2039-01-24", "2040-02-12",
-	},
-	themeHungKings: {
-		"2027-04-16", "2028-04-04", "2029-04-23", "2030-04-12", "2031-04-01", "2032-04-19", "2033-04-09",
-		"2034-04-28", "2035-04-17", "2036-04-06", "2037-04-24", "2038-04-13", "2039-04-03", "2040-04-20",
-	},
-	themeMidAutumn: {
-		"2027-09-15", "2028-10-03", "2029-09-22", "2030-09-12", "2031-10-01", "2032-09-19", "2033-09-08",
-		"2034-09-26", "2035-09-16", "2036-10-04", "2037-09-24", "2038-09-13", "2039-10-02", "2040-09-20",
-	},
-}
-
-// The years lunarDays covers.
-const lunarYearLow, lunarYearHigh = "2027", "2040"
-
-// themeGivesWay names, for a theme that may share days with one other, the theme
-// that then shows. The lunar ones move, so they meet the others in some years only.
-var themeGivesWay = map[string]string{
-	themeValentine:     themeTet,
-	themeReunification: themeHungKings,
+	{Theme: "tet", Start: "12-16", End: "01-07", Yearly: true, Lunar: true},
+	{Theme: "valentine", Start: "02-13", End: "02-14", Yearly: true},               // 14/2
+	{Theme: "women-day", Start: "03-06", End: "03-08", Yearly: true},               // 8/3 International Women's Day
+	{Theme: "hung-kings", Start: "03-08", End: "03-10", Yearly: true, Lunar: true}, // 10/3 of the lunar year
+	{Theme: "reunification", Start: "04-28", End: "05-01", Yearly: true},           // 30/4 Reunification Day, and 1/5
+	{Theme: "birthday", Start: "06-20", End: "06-22", Yearly: true},                // 22/6 the site's birthday
+	{Theme: "martyrs-day", Start: "07-25", End: "07-27", Yearly: true},             // 27/7 War Invalids and Martyrs Day
+	{Theme: "independence", Start: "08-31", End: "09-02", Yearly: true},            // 2/9 Independence Day
+	{Theme: "mid-autumn", Start: "08-10", End: "08-15", Yearly: true, Lunar: true}, // 15/8 of the lunar year
+	{Theme: "vn-women-day", Start: "10-18", End: "10-20", Yearly: true},            // 20/10 Vietnamese Women's Day
+	{Theme: "halloween", Start: "10-25", End: "10-31", Yearly: true},               // 31/10
+	{Theme: "teacher-day", Start: "11-18", End: "11-20", Yearly: true},             // 20/11 Vietnamese Teachers' Day
+	{Theme: "culture-day", Start: "11-22", End: "11-24", Yearly: true},             // 24/11 Vietnam Culture Day
+	{Theme: "noel", Start: "12-15", End: "12-26", Yearly: true},
 }
 
 // usualEnglishThemes are shown to people who use the site in English until an admin
 // says otherwise; the rest are Vietnamese occasions.
-var usualEnglishThemes = []string{themeValentine, "women-day", "birthday", "halloween", "noel"}
+var usualEnglishThemes = []string{"valentine", "women-day", "birthday", "halloween", "noel"}
 
-// maxLunarOffset is how many days a yearly lunar schedule may reach before and
-// after its festival.
-const maxLunarOffset = 30
-
-// siteYearLow and siteYearHigh are the years a date may name. Browser date inputs do accept a
+// siteYearLow and siteYearHigh are the years a date may name, those of the lunar table. Browser date inputs do accept a
 // mistyped year such as 0026, so the bounds refuse it instead of reading it.
-const siteYearLow, siteYearHigh = 2000, 2099
+const siteYearLow, siteYearHigh = lunar.FirstYear, lunar.LastYear
 
-// themeSchedule is one booked run of a theme. Start and End are YYYY-MM-DD days
-// in Vietnam time, both included; Yearly repeats them on the same dates every year,
-// or for a lunar theme as many days before and after its festival.
+// maxScheduleRows is how many rows a request may carry; the preview compares every two.
+const maxScheduleRows = 100
+
+// themeSchedule is one booked run of a theme. Start and End are its first and last day,
+// in Vietnam time, as YYYY-MM-DD of the solar or, with Lunar, the Vietnamese lunar
+// calendar. Yearly repeats them every year of that calendar, from that run on; written
+// MM-DD, without a year, they are on in every year.
 type themeSchedule struct {
 	Theme  string `json:"theme"`
 	Start  string `json:"start"`
 	End    string `json:"end"`
 	Yearly bool   `json:"yearly"`
+	Lunar  bool   `json:"lunar"`
 }
 
 // siteThemeConfig is the value of the site_theme row.
 type siteThemeConfig struct {
 	Mode     string          `json:"mode"`     // "schedule" or "manual"
 	Theme    string          `json:"theme"`    // used in manual mode
-	Schedule []themeSchedule `json:"schedule"` // used in schedule mode
+	Schedule []themeSchedule `json:"schedule"` // used in schedule mode; of the rows on one day, the first shows
 	// English names the themes shown to people who use the site in English and did
 	// not ask for Vietnamese occasions. nil = never chosen.
 	English []string `json:"english"`
 }
 
+// UnmarshalJSON also reads the rows of before the lunar switch, which have no "lunar".
+// Yearly Tet, Gio To and Trung Thu rows followed the lunar calendar by themselves then,
+// and Tet and Gio To took the place of Valentine's Day and 30/4 whatever the order was.
+func (c *siteThemeConfig) UnmarshalJSON(raw []byte) error {
+	type plain siteThemeConfig
+	var in struct {
+		plain
+		Schedule []struct {
+			themeSchedule
+			Lunar *bool `json:"lunar"`
+		} `json:"schedule"`
+	}
+	if err := json.Unmarshal(raw, &in); err != nil {
+		return err
+	}
+	*c = siteThemeConfig(in.plain)
+	if in.Schedule == nil {
+		return nil
+	}
+	c.Schedule = make([]themeSchedule, 0, len(in.Schedule))
+	old := false
+	for _, row := range in.Schedule {
+		s := row.themeSchedule
+		if row.Lunar != nil {
+			s.Lunar = *row.Lunar
+		} else {
+			old = true
+			if s.Yearly && siteThemeLunar(s.Theme) {
+				start, okStart := lunar.FromSolar(siteDay(s.Start))
+				end, okEnd := lunar.FromSolar(siteDay(s.End))
+				if okStart && okEnd {
+					s.Start, s.End, s.Lunar = lunarDay(start), lunarDay(end), true
+				}
+			}
+		}
+		c.Schedule = append(c.Schedule, s)
+	}
+	if old {
+		c.moveAbove("tet", "valentine")
+		c.moveAbove("hung-kings", "reunification")
+	}
+	return nil
+}
+
+// moveAbove puts every row of theme that comes after a row of other right before it.
+func (c *siteThemeConfig) moveAbove(theme, other string) {
+	first := slices.IndexFunc(c.Schedule, func(s themeSchedule) bool { return s.Theme == other })
+	if first < 0 {
+		return
+	}
+	var moved, rest []themeSchedule
+	for _, s := range c.Schedule[first:] {
+		if s.Theme == theme {
+			moved = append(moved, s)
+		} else {
+			rest = append(rest, s)
+		}
+	}
+	c.Schedule = slices.Concat(c.Schedule[:first], moved, rest)
+}
+
 // siteThemeError is a config an admin may not save; Rows are 1-based.
 type siteThemeError struct {
-	Code string // "invalid", "theme", "date", "order", "tet", "lunar", "too_long", "overlap"
+	Code string // "invalid", "theme", "date", "order", "too_long"
 	Rows []int
 }
 
@@ -148,16 +175,8 @@ func siteThemeMessage(code, rows string) string {
 			" and " + strconv.Itoa(siteYearHigh)
 	case "order":
 		return "schedule rows " + rows + " end before they start"
-	case "tet":
-		return "schedule rows " + rows + " repeat Tet without holding its first day (" + lunarYearLow + " to " +
-			lunarYearHigh + "), or reach more than " + strconv.Itoa(maxLunarOffset) + " days from it"
-	case "lunar":
-		return "schedule rows " + rows + " repeat a lunar festival without holding its day (" + lunarYearLow + " to " +
-			lunarYearHigh + "), or reach more than " + strconv.Itoa(maxLunarOffset) + " days from it"
 	case "too_long":
-		return "schedule rows " + rows + " repeat for longer than a year"
-	case "overlap":
-		return "schedule rows " + rows + " share a day"
+		return "schedule rows " + rows + " last a year or longer"
 	default:
 		return "the site theme mode, theme or schedule is not valid"
 	}
@@ -174,101 +193,152 @@ func siteDay(day string) time.Time {
 	return d
 }
 
-// siteDayValid reports whether day is a real day inside the accepted years.
-func siteDayValid(day string) bool {
-	d, err := time.Parse(time.DateOnly, day)
-	if err != nil {
+// lunarDay writes d the way a schedule row holds it.
+func lunarDay(d lunar.Date) string {
+	return themeDay{year: d.Year, month: d.Month, day: d.Day}.String()
+}
+
+// themeDay is the Start or End of a row; year is 0 when it has none.
+type themeDay struct{ year, month, day int }
+
+var themeDayFormat = regexp.MustCompile(`^(?:(\d{4})-)?(\d{2})-(\d{2})$`)
+
+func parseThemeDay(raw string) (themeDay, bool) {
+	parts := themeDayFormat.FindStringSubmatch(raw)
+	if parts == nil {
+		return themeDay{}, false
+	}
+	year, _ := strconv.Atoi(parts[1])
+	month, _ := strconv.Atoi(parts[2])
+	day, _ := strconv.Atoi(parts[3])
+	return themeDay{year, month, day}, parts[1] != "0000"
+}
+
+func (d themeDay) String() string {
+	if d.year == 0 {
+		return fmt.Sprintf("%02d-%02d", d.month, d.day)
+	}
+	return fmt.Sprintf("%04d-%02d-%02d", d.year, d.month, d.day)
+}
+
+// before compares the places in a year of d and other.
+func (d themeDay) before(other themeDay) bool {
+	return d.month < other.month || d.month == other.month && d.day < other.day
+}
+
+// exists reports whether d is a real day of its calendar and names an accepted year, or none.
+func (d themeDay) exists(isLunar bool) bool {
+	if d.year != 0 && (d.year < siteYearLow || d.year > siteYearHigh) {
 		return false
 	}
-	return d.Year() >= siteYearLow && d.Year() <= siteYearHigh
+	if isLunar {
+		return d.month >= 1 && d.month <= 12 && d.day >= 1 && d.day <= 30
+	}
+	year := d.year
+	if year == 0 {
+		year = 2000 // a leap year: 29/02 is a day
+	}
+	at := time.Date(year, time.Month(d.month), d.day, 0, 0, 0, 0, time.UTC)
+	return int(at.Month()) == d.month && at.Day() == d.day
 }
 
-// lunar reports whether s follows the lunar calendar.
-func (s themeSchedule) lunar() bool {
-	return s.Yearly && lunarDays[s.Theme] != nil
+// themeSpan is a row that passed check, ready to work out its runs.
+type themeSpan struct {
+	start, end    themeDay
+	years         int // from the start to the end of a run: 1 when it goes over a new year
+	yearly, lunar bool
 }
 
-// festivalIndex is the place in lunarDays of the festival s holds, or -1 when it
-// holds none or reaches too far from it.
-func (s themeSchedule) festivalIndex() int {
-	for i, festival := range lunarDays[s.Theme] {
-		day := siteDay(festival)
-		if s.Start <= festival && festival <= s.End && !siteDay(s.Start).Before(day.AddDate(0, 0, -maxLunarOffset)) &&
-			!siteDay(s.End).After(day.AddDate(0, 0, maxLunarOffset)) {
-			return i
+// check is "" and the span of s, or the code of what is wrong with s.
+func (s themeSchedule) check() (themeSpan, string) {
+	if !siteThemeKnown(s.Theme) {
+		return themeSpan{}, "theme"
+	}
+	start, okStart := parseThemeDay(s.Start)
+	end, okEnd := parseThemeDay(s.End)
+	if !okStart || !okEnd || !start.exists(s.Lunar) || !end.exists(s.Lunar) ||
+		(start.year == 0) != (end.year == 0) || start.year == 0 && !s.Yearly {
+		return themeSpan{}, "date"
+	}
+	span := themeSpan{start: start, end: end, years: end.year - start.year, yearly: s.Yearly, lunar: s.Lunar}
+	switch {
+	case start.year == 0:
+		if end.before(start) {
+			span.years = 1
+		}
+	case span.years < 0 || span.years == 0 && end.before(start):
+		return themeSpan{}, "order"
+	case (s.Yearly || s.Lunar) && (span.years > 1 || span.years == 1 && !end.before(start)):
+		return themeSpan{}, "too_long"
+	}
+	return span, ""
+}
+
+// themeRun is one run in solar days. Year is the one it ends in, in its row's calendar.
+type themeRun struct {
+	year        int
+	from, until string // YYYY-MM-DD
+}
+
+// in is the run that ends in year. It is false when that year has none.
+func (s themeSpan) in(year int) (themeRun, bool) {
+	var from, until time.Time
+	if s.lunar {
+		// A festival is in the regular month, never the leap one. A run that begins in an
+		// earlier month begins on the last such day before its end, so that it does not
+		// last a month longer when a leap month lies between.
+		var okFrom, okUntil bool
+		from, okFrom = lunar.Date{Year: year - s.years, Month: s.start.month, Day: s.start.day}.Solar(s.years > 0 || s.start.month != s.end.month)
+		until, okUntil = lunar.Date{Year: year, Month: s.end.month, Day: s.end.day}.Solar(false)
+		if !okFrom || !okUntil {
+			return themeRun{}, false
+		}
+	} else {
+		// Without a 29 February, a start moves to 1 March and an end to the 28th.
+		from = time.Date(year-s.years, time.Month(s.start.month), s.start.day, 0, 0, 0, 0, time.UTC)
+		until = time.Date(year, time.Month(s.end.month), s.end.day, 0, 0, 0, 0, time.UTC)
+		if until.Day() != s.end.day {
+			until = until.AddDate(0, 0, -1)
 		}
 	}
-	return -1
+	if until.Before(from) {
+		return themeRun{}, false
+	}
+	return themeRun{year, from.Format(time.DateOnly), until.Format(time.DateOnly)}, true
 }
 
-// lunarOccurrence is occurrence for a yearly lunar theme: the same days counted
-// from its festival in each year.
-func (s themeSchedule) lunarOccurrence(day string) (from, until string) {
-	i := s.festivalIndex()
-	if i < 0 {
+// next is the run that holds day, or else the next one. It is false when none is left.
+func (s themeSpan) next(day string) (themeRun, bool) {
+	if !s.yearly {
+		run, ok := s.in(s.end.year)
+		return run, ok && day <= run.until
+	}
+	year, _ := strconv.Atoi(day[:4])
+	if s.lunar {
+		year-- // the lunar year begins later
+	}
+	year = max(year, s.end.year)
+	// Two 29 Februaries are at most 8 years apart; a lunar row ends with the table.
+	for last := year + 9; year <= last; year++ {
+		if run, ok := s.in(year); ok && day <= run.until {
+			return run, true
+		}
+	}
+	return themeRun{}, false
+}
+
+// occurrence is the run of s that holds day, or else its next one. Both are empty when
+// none is left or s may not be saved.
+func (s themeSchedule) occurrence(day string) (from, until string) {
+	span, code := s.check()
+	if code != "" {
 		return "", ""
 	}
-	festivals := lunarDays[s.Theme][i:]
-	before := siteDay(s.Start).Sub(siteDay(festivals[0]))
-	after := siteDay(s.End).Sub(siteDay(festivals[0]))
-	for _, festival := range festivals {
-		until = siteDay(festival).Add(after).Format(time.DateOnly)
-		if day <= until {
-			return siteDay(festival).Add(before).Format(time.DateOnly), until
-		}
+	run, ok := span.next(day)
+	if !ok {
+		return "", ""
 	}
-	return "", ""
-}
-
-// occurrence is the run of s that holds day, or else its next one. Both are
-// empty when none is left.
-func (s themeSchedule) occurrence(day string) (from, until string) {
-	if !s.Yearly {
-		if day > s.End {
-			return "", ""
-		}
-		return s.Start, s.End
-	}
-	if s.lunar() {
-		return s.lunarOccurrence(day)
-	}
-	start, _ := time.Parse(time.DateOnly, s.Start)
-	end, _ := time.Parse(time.DateOnly, s.End)
-	year, _ := strconv.Atoi(day[:4])
-	for shift := max(0, year-end.Year()); ; shift++ {
-		// Without a 29 February, a start moves to 1 March and an end to the 28th.
-		f := time.Date(start.Year()+shift, start.Month(), start.Day(), 0, 0, 0, 0, time.UTC)
-		u := time.Date(end.Year()+shift, end.Month(), end.Day(), 0, 0, 0, 0, time.UTC)
-		if u.Day() != end.Day() {
-			u = u.AddDate(0, 0, -1)
-		}
-		from, until = f.Format(time.DateOnly), u.Format(time.DateOnly)
-		if from <= until && day <= until {
-			return from, until
-		}
-	}
-}
-
-// schedulesOverlap reports whether a and b share a day, counting the later years
-// of a yearly schedule.
-func schedulesOverlap(a, b themeSchedule) bool {
-	day := max(a.Start, b.Start)
-	last := siteDay(day).AddDate(9, 0, 0).Format(time.DateOnly) // two 29 Februaries are at most 8 years apart
-	if a.lunar() || b.lunar() {
-		last = max(last, lunarYearHigh+"-12-31") // it moves, so every year it is known for counts
-	}
-	for day <= last {
-		af, au := a.occurrence(day)
-		bf, bu := b.occurrence(day)
-		if af == "" || bf == "" {
-			return false
-		}
-		if max(af, bf) <= min(au, bu) {
-			return true
-		}
-		day = siteDay(min(au, bu)).AddDate(0, 0, 1).Format(time.DateOnly)
-	}
-	return false
+	return run.from, run.until
 }
 
 // validate is nil when the config may be saved, and otherwise names the first
@@ -288,32 +358,8 @@ func (c siteThemeConfig) validate() *siteThemeError {
 		}
 	}
 	for i, s := range c.Schedule {
-		row := []int{i + 1}
-		switch {
-		case !siteThemeKnown(s.Theme):
-			return &siteThemeError{Code: "theme", Rows: row}
-		case !siteDayValid(s.Start) || !siteDayValid(s.End):
-			return &siteThemeError{Code: "date", Rows: row}
-		case s.End < s.Start:
-			return &siteThemeError{Code: "order", Rows: row}
-		case s.lunar() && s.festivalIndex() < 0:
-			if s.Theme == themeTet {
-				return &siteThemeError{Code: "tet", Rows: row}
-			}
-			return &siteThemeError{Code: "lunar", Rows: row}
-		case s.Yearly && !siteDay(s.End).Before(siteDay(s.Start).AddDate(1, 0, 0)):
-			return &siteThemeError{Code: "too_long", Rows: row}
-		}
-	}
-	for i := range c.Schedule {
-		for j := i + 1; j < len(c.Schedule); j++ {
-			a, b := c.Schedule[i].Theme, c.Schedule[j].Theme
-			if themeGivesWay[a] == b || themeGivesWay[b] == a {
-				continue
-			}
-			if schedulesOverlap(c.Schedule[i], c.Schedule[j]) {
-				return &siteThemeError{Code: "overlap", Rows: []int{i + 1, j + 1}}
-			}
+		if _, code := s.check(); code != "" {
+			return &siteThemeError{Code: code, Rows: []int{i + 1}}
 		}
 	}
 	return nil
@@ -330,17 +376,15 @@ func (c siteThemeConfig) themeOn(day string, english bool) string {
 		}
 		return c.Theme
 	}
-	theme := siteThemeDefault
 	for _, s := range c.Schedule {
 		if hidden(s.Theme) {
 			continue
 		}
-		// Two rows share a day only when one gives way to the other.
-		if from, _ := s.occurrence(day); from != "" && from <= day && (theme == siteThemeDefault || themeGivesWay[theme] == s.Theme) {
-			theme = s.Theme
+		if from, _ := s.occurrence(day); from != "" && from <= day {
+			return s.Theme
 		}
 	}
-	return theme
+	return siteThemeDefault
 }
 
 // englishThemes is chosen once each and in calendar order, or the usual ones when
@@ -401,6 +445,11 @@ func siteThemeKnown(name string) bool {
 	return false
 }
 
+// siteThemeLunar reports whether the festival of a theme is a day of the lunar calendar.
+func siteThemeLunar(name string) bool {
+	return slices.ContainsFunc(seasonalThemes, func(s themeSchedule) bool { return s.Theme == name && s.Lunar })
+}
+
 // SiteTheme - GET /api/site-theme (public): one of seasonalThemes or "default", worked
 // out for today in Vietnam time. english_theme is the same for people who use the
 // site in English and did not ask for Vietnamese occasions. A missing row, a value
@@ -417,23 +466,126 @@ func SiteTheme(c *gin.Context) {
 // siteThemeAnswer is the JSON both admin endpoints answer with: the stored
 // config, the day it is read for, the theme that day is in, and every row with the
 // run of days that holds today, or else its next one (both empty when none is left).
-// suggested is the next run of the usual days of each theme, in calendar order.
+// suggested has the usual days of each theme, in calendar order.
 func siteThemeAnswer(cfg siteThemeConfig, now time.Time) gin.H {
 	today := siteToday(now)
 	rows := make([]gin.H, 0, len(cfg.Schedule))
 	for _, row := range cfg.Schedule {
 		from, until := row.occurrence(today)
 		rows = append(rows, gin.H{"theme": row.Theme, "start": row.Start, "end": row.End,
-			"yearly": row.Yearly, "from": from, "until": until})
+			"yearly": row.Yearly, "lunar": row.Lunar, "from": from, "until": until})
 	}
 	suggested := make([]gin.H, 0, len(seasonalThemes))
 	for _, usual := range seasonalThemes {
-		if from, until := usual.occurrence(today); from != "" {
-			suggested = append(suggested, gin.H{"theme": usual.Theme, "start": from, "end": until})
-		}
+		suggested = append(suggested, gin.H{"theme": usual.Theme, "start": usual.Start, "end": usual.End, "lunar": usual.Lunar})
 	}
 	return gin.H{"mode": cfg.Mode, "theme": cfg.Theme, "today": today,
-		"active": cfg.themeOn(today, false), "schedule": rows, "suggested": suggested, "english": cfg.English}
+		"active": cfg.themeOn(today, false), "schedule": rows, "suggested": suggested, "english": cfg.English,
+		"lunar_last_year": lunar.LastYear}
+}
+
+// themeDays are the first and last day of a run as a schedule row holds them.
+type themeDays struct {
+	Start string `json:"start"`
+	End   string `json:"end"`
+}
+
+// themePreview is what an unsaved row comes to.
+type themePreview struct {
+	Code     string    `json:"code"` // why it may not be saved, or empty; the rest is then empty
+	From     string    `json:"from"` // solar days of the current or next run, or of the only one
+	Until    string    `json:"until"`
+	Dated    themeDays `json:"dated"`    // that run with its years, in the calendar of the row
+	Switched themeDays `json:"switched"` // that run in the other calendar, for the row to change to
+}
+
+// themeClash is two rows (1-based, the one that goes first is first) and days they share.
+type themeClash struct {
+	Rows  [2]int `json:"rows"`
+	From  string `json:"from"`
+	Until string `json:"until"`
+}
+
+// preview works out s for the admin page.
+func (s themeSchedule) preview(today string) themePreview {
+	span, code := s.check()
+	if code != "" {
+		return themePreview{Code: code}
+	}
+	run, ok := span.next(today)
+	if !s.Yearly {
+		run, ok = span.in(span.end.year) // also when it is over
+	}
+	if !ok {
+		return themePreview{}
+	}
+	p := themePreview{From: run.from, Until: run.until}
+	solar := themeDays{run.from, run.until}
+	if s.Lunar {
+		start, end := span.start, span.end
+		start.year, end.year = run.year-span.years, run.year
+		p.Dated, p.Switched = themeDays{start.String(), end.String()}, solar
+	} else {
+		p.Dated = solar
+		start, okStart := lunar.FromSolar(siteDay(run.from))
+		end, okEnd := lunar.FromSolar(siteDay(run.until))
+		if okStart && okEnd {
+			p.Switched = themeDays{lunarDay(start), lunarDay(end)}
+		}
+	}
+	if s.Yearly && p.Switched.Start != "" {
+		p.Switched.Start, p.Switched.End = p.Switched.Start[5:], p.Switched.End[5:]
+	}
+	return p
+}
+
+// themeClashes are the days that two rows share from today through 12 months.
+func themeClashes(rows []themeSchedule, today string) []themeClash {
+	last := siteDay(today).AddDate(1, 0, 0).Format(time.DateOnly)
+	runs := make([][]themeRun, len(rows))
+	for i, row := range rows {
+		span, code := row.check()
+		if code != "" {
+			continue
+		}
+		for day := today; day <= last; {
+			run, ok := span.next(day)
+			if !ok || run.from > last {
+				break
+			}
+			runs[i] = append(runs[i], run)
+			day = siteDay(run.until).AddDate(0, 0, 1).Format(time.DateOnly)
+		}
+	}
+	clashes := []themeClash{}
+	for i := range runs {
+		for j := i + 1; j < len(runs); j++ {
+			for _, a := range runs[i] {
+				for _, b := range runs[j] {
+					if from, until := max(a.from, b.from, today), min(a.until, b.until, last); from <= until {
+						clashes = append(clashes, themeClash{Rows: [2]int{i + 1, j + 1}, From: from, Until: until})
+					}
+				}
+			}
+		}
+	}
+	return clashes
+}
+
+// AdminSiteThemePreview - POST /api/admin/site-theme/preview: what unsaved rows come to,
+// so that the page has no calendar of its own. It stores nothing.
+func AdminSiteThemePreview(c *gin.Context) {
+	var cfg siteThemeConfig
+	if err := c.ShouldBindJSON(&cfg); err != nil || cfg.Schedule == nil || len(cfg.Schedule) > maxScheduleRows {
+		c.JSON(http.StatusBadRequest, siteThemeRefused(&siteThemeError{Code: "invalid"}))
+		return
+	}
+	today := siteToday(time.Now())
+	rows := make([]themePreview, 0, len(cfg.Schedule))
+	for _, row := range cfg.Schedule {
+		rows = append(rows, row.preview(today))
+	}
+	c.JSON(http.StatusOK, gin.H{"rows": rows, "clashes": themeClashes(cfg.Schedule, today)})
 }
 
 // AdminSiteThemeGet - GET /api/admin/site-theme
@@ -454,7 +606,7 @@ func AdminSiteThemeUpdate(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, siteThemeRefused(&siteThemeError{Code: "invalid"}))
 		return
 	}
-	if cfg.Schedule == nil {
+	if cfg.Schedule == nil || len(cfg.Schedule) > maxScheduleRows {
 		c.JSON(http.StatusBadRequest, siteThemeRefused(&siteThemeError{Code: "invalid"}))
 		return
 	}
