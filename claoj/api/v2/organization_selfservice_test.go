@@ -290,6 +290,11 @@ func TestOrganizationUpdate_WhatAdminsMayChange(t *testing.T) {
 	}
 	require.NoError(t, db.DB.Model(&fx.org).Updates(map[string]any{"is_open": false, "is_unlisted": true}).Error)
 	require.Equal(t, http.StatusForbidden, patch(fx.strangerUser.ID, `{"is_open":true}`))
+	// A member limit does not count for joining an open organization.
+	require.NoError(t, db.DB.Model(&fx.org).Update("slots", 5).Error)
+	require.Equal(t, http.StatusForbidden, patch(fx.adminUser.ID, `{"is_open":true}`))
+	require.Equal(t, http.StatusOK, patch(fx.adminUser.ID, `{"is_open":false,"slots":5}`), "nothing is opened")
+	require.NoError(t, db.DB.Model(&fx.org).Update("slots", nil).Error)
 	for _, body := range []string{`{"name":"x"}`, `{"short_name":"x"}`, `{"slots":5}`, `{"is_open":true,"name":"x"}`} {
 		require.Equal(t, http.StatusForbidden, patch(fx.adminUser.ID, body), body)
 	}

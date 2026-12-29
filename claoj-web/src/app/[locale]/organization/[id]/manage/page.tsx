@@ -482,6 +482,8 @@ function EditOrganizationForm({ organization, onSuccess }: { organization: Organ
     const { user } = useAuth();
     // The API refuses these from anyone else.
     const locked = !hasPerm(user, 'judge.change_organization');
+    // Joining an open organization passes the limit that staff set.
+    const openLocked = locked && !organization.is_open && !!organization.slots;
     const [formData, setFormData] = useState({
         name: organization.name,
         short_name: organization.short_name || '',
@@ -571,6 +573,8 @@ function EditOrganizationForm({ organization, onSuccess }: { organization: Organ
                             type="checkbox"
                             checked={formData.is_open}
                             onChange={(e) => setFormData(prev => ({ ...prev, is_open: e.target.checked }))}
+                            disabled={openLocked}
+                            aria-describedby={openLocked ? 'org-open-locked' : undefined}
                             className="rounded w-5 h-5"
                         />
                         <span className="text-sm font-medium">{t('openForJoining')}</span>
@@ -586,6 +590,7 @@ function EditOrganizationForm({ organization, onSuccess }: { organization: Organ
                         <span className="text-sm font-medium">{t('unlistedHide')}</span>
                     </label>
                 </div>
+                {openLocked && <p id="org-open-locked" className="text-sm text-muted-foreground">{t('openLocked')}</p>}
 
                 <div>
                     <label htmlFor="org-manage-slots" className="block text-sm font-medium mb-2">{t('memberSlots')}</label>

@@ -107,7 +107,7 @@ An older teacher creates a problem and a contest, answers a request for help and
 
 - **FR-001**: Lists that are empty MUST be answered and shown as empty, not as an error.
 - **FR-002**: Organizations a person administers MUST be reachable from the list of organizations and the user menu, whether listed or not.
-- **FR-003**: Administrators of an organization MUST be able to change whether it is listed and open. Changing its name, short name or number of members MUST stay with site staff.
+- **FR-003**: Administrators of an organization MUST be able to change whether it is listed and open. Changing its name, short name or number of members MUST stay with site staff, and so does opening one with a member limit, as joining an open one passes the limit.
 - **FR-004**: Administrators of an organization MUST be notified of a request to join, and its overview MUST count waiting requests.
 - **FR-005**: A request to join MUST show its reason and named actions; the address for pupils MUST be copyable from the member list.
 - **FR-006**: The organization MUST tell an administrator without the permission to create content that it is separate, and where to ask.

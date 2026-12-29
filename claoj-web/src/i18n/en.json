@@ -625,7 +625,7 @@
     "clearUserFilter": "Show everyone"
   },
   "Submissions": {
-    "listDone": "All the problems that follow in the list are solved.",
+    "listDone": "All the problems after this one on the page you came from are solved.",
     "testsPassed": "Tests passed",
     "compareWith": "Compare with another submission",
     "fixAndResubmit": "Fix and submit again",
@@ -1389,6 +1389,7 @@
     "judge_load_percent": "{load}% load"
   },
   "Organization": {
+    "openLocked": "The organization has a member limit, so only CLAOJ staff can open it to everyone.",
     "createNeedsPermission": "You manage the members and the page of this organization. Creating problems and contests for it needs a further permission from site staff.",
     "stateClosed": "By request",
     "stateOpen": "Open to all",

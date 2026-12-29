@@ -625,7 +625,7 @@
     "clearUserFilter": "Xem tất cả"
   },
   "Submissions": {
-    "listDone": "Các bài phía sau trong danh sách đều đã giải xong.",
+    "listDone": "Các bài phía sau trong trang danh sách bạn vừa mở đều đã giải xong.",
     "testsPassed": "Test đúng",
     "compareWith": "So sánh với bài nộp khác",
     "fixAndResubmit": "Sửa và nộp lại",
@@ -1389,6 +1389,7 @@
     "judge_load_percent": "{load}% tải"
   },
   "Organization": {
+    "openLocked": "Tổ chức có giới hạn số thành viên nên chỉ ban quản trị CLAOJ mới mở cho mọi người tham gia được.",
     "createNeedsPermission": "Bạn quản lý thành viên và trang của tổ chức này. Muốn tạo bài tập, kỳ thi riêng cho tổ chức thì cần ban quản trị cấp thêm quyền.",
     "stateClosed": "Cần được duyệt",
     "stateOpen": "Mở",

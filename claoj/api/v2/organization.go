@@ -387,6 +387,12 @@ func UpdateOrganization(c *gin.Context) {
 			c.JSON(http.StatusForbidden, apiUserError("only site staff can change the organization's name or slots"))
 			return
 		}
+		// The limit counts when a request is accepted, not when someone joins an
+		// open organization, so opening one would lift it.
+		if req.IsOpen != nil && *req.IsOpen && !org.IsOpen && org.Slots != nil && *org.Slots > 0 {
+			c.JSON(http.StatusForbidden, apiUserError("only site staff can open an organization with a member limit"))
+			return
+		}
 	}
 
 	updates := map[string]any{}

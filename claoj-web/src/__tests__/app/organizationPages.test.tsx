@@ -106,6 +106,15 @@ describe('managing an organization', () => {
         expect(patch).toHaveBeenCalledWith('/organization/4', expect.objectContaining({ is_open: true, name: 'Lớp Tin' }));
     });
 
+    it('cannot open an organization with a member limit', async () => {
+        org = { ...org, slots: 40 };
+        show(<OrganizationManagePage />);
+        fireEvent.click(await screen.findByRole('button', { name: 'edit' }));
+        expect(screen.getByLabelText('openForJoining')).toBeDisabled();
+        expect(screen.getByLabelText('unlistedHide')).toBeEnabled();
+        expect(screen.getByText('openLocked')).toBeInTheDocument();
+    });
+
     it('locks nothing for site staff', async () => {
         mockUser = { username: 'thay', permissions: ['judge.change_organization'] };
         show(<OrganizationManagePage />);
