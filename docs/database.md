@@ -1507,7 +1507,7 @@ between start and end (`claoj/exam/attempt.go`). AutoMigrated.
 | own_minutes | TINYINT(1) | N | | the student chose the limit |
 | started_at | DATETIME(6) | N | | |
 | ends_at | DATETIME(6) | N | IDX (composite above) | finishing early moves it to that moment |
-| releasing_at | DATETIME(3) | Y | | when an API replica took over the release of held results |
+| releasing_at | DATETIME(6) | Y | | when an API replica took over the release of held results |
 
 #### `exam_attempt_problem` — `models.ExamAttemptProblem` · `claoj/models/exam_attempt.go`
 
