@@ -29,7 +29,8 @@ const (
 
 // What the suggester of a draft may upload: anyone with a cyan rating can become one.
 const (
-	draftChunks    = 32        // 256 MiB, as for a suggestion
+	draftChunks    = 64        // the data page sends 4 MiB in each
+	draftZipBytes  = 256 << 20 // as for a suggestion
 	draftUploads   = 2         // in progress for one problem
 	draftFormBytes = 64 << 20  // tests sent without slices
 	draftTestBytes = 512 << 20 // all tests of the problem, unpacked
@@ -76,7 +77,7 @@ func SaveChunk(c *gin.Context, owner string, slices, uploads int) {
 	dir := chunkDir(owner, id)
 	if uploads > 0 {
 		if _, err := os.Stat(dir); errors.Is(err, os.ErrNotExist) {
-			if open, _ := filepath.Glob(chunkDir(owner, "*")); len(open) >= uploads {
+			if open, _ := filepath.Glob(chunkDir(owner, strings.Repeat("[0-9a-f]", 32))); len(open) >= uploads {
 				c.JSON(http.StatusTooManyRequests, gin.H{"error": "too many uploads in progress; try again tomorrow or use a link", "code": "too_many_uploads"})
 				return
 			}

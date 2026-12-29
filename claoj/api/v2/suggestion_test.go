@@ -102,6 +102,7 @@ func setupSuggestionDB(t *testing.T) suggestionFixture {
 	r.GET("/admin/problem/:code", auth.RequireProblemDraftEdit(), AdminProblemDetail)
 	r.PATCH("/admin/problem/:code", auth.RequireProblemDraftEdit(), AdminProblemUpdate)
 	r.POST("/admin/problem/:code/data", auth.RequireProblemDraftEdit(), admin.AdminProblemDataUpload)
+	r.PATCH("/admin/problem/:code/data/testcase/:id", auth.RequireProblemDraftEdit(), admin.AdminProblemDataTestCaseUpdate)
 	r.POST("/admin/problem/:code/data/chunk", auth.RequireProblemDraftEdit(), admin.AdminProblemDataChunk)
 	r.GET("/admin/exam/:id", auth.RequireExamEdit(), AdminExamDetail)
 	r.PATCH("/admin/exam/:id", auth.RequireExamEdit(), AdminExamUpdate)
@@ -326,9 +327,12 @@ func TestExamSuggestion_ProblemLife(t *testing.T) {
 	require.NoError(t, db.DB.Where("object_id = ? AND kind = ?", p.ID, models.SuggestProblem).First(&draft).Error)
 	require.NoError(t, db.DB.Where("object_id = ? AND kind = ?", p.ID, models.SuggestProblem).Delete(&models.SuggestionDraft{}).Error)
 	require.False(t, sees("staff"))
+	queued := func() any { return fx.do(t, "staff", http.MethodGet, "/problems/suggest", nil, http.StatusOK)["total"] }
+	before := queued()
 	require.False(t, auth.CanSeeSubmissionDetail(as("staff"), &theirs))
 	require.NoError(t, db.DB.Delete(&entry).Error)
 	require.True(t, sees("staff"), "suggested the old way")
+	require.Equal(t, before.(float64)+1, queued())
 	require.NoError(t, db.DB.Create(&draft).Error)
 	require.True(t, sees("student"))
 	fx.do(t, "student", http.MethodGet, "/admin/problem/tong", nil, http.StatusOK)
@@ -718,11 +722,37 @@ func TestExamSuggestion_DraftGradingIsForReviewers(t *testing.T) {
 	slice := func(as string, upload, index int) int {
 		return send(as, "/data/chunk", map[string]string{"upload_id": fmt.Sprintf("%032x", upload), "index": fmt.Sprint(index), "field": "chunk"}, "blob", []byte("x"))
 	}
-	require.Equal(t, http.StatusBadRequest, slice("student", 1, 32))
-	require.Equal(t, http.StatusOK, slice("student", 1, 31))
+	require.Equal(t, http.StatusBadRequest, slice("student", 1, 64))
+	require.Equal(t, http.StatusOK, slice("student", 1, 63))
 	require.Equal(t, http.StatusOK, slice("student", 2, 0))
 	require.Equal(t, http.StatusTooManyRequests, slice("student", 3, 0))
-	require.Equal(t, http.StatusOK, slice("staff", 3, 32))
+	require.Equal(t, http.StatusOK, slice("staff", 3, 64))
+	big := func(size int64, path ...string) string {
+		name := filepath.Join(append([]string{"data"}, path...)...)
+		require.NoError(t, os.WriteFile(name, nil, 0o600))
+		require.NoError(t, os.Truncate(name, size))
+		return name
+	}
+	big(256<<20, "uploads", "tong_"+fmt.Sprintf("%032x", 1), "0")
 	require.Equal(t, http.StatusRequestEntityTooLarge, send("student", "/data",
-		map[string]string{"type": "batch", "upload_id": fmt.Sprintf("%032x", 1), "chunks": "33", "filename": "t.zip"}, "", nil))
+		map[string]string{"type": "batch", "upload_id": fmt.Sprintf("%032x", 1), "chunks": "64", "filename": "t.zip"}, "", nil))
+
+	// All tests together have a limit, but new ones may take the place of the old.
+	old := big(512<<20, "problems", "tong", "testcase", "77.in")
+	single := map[string]string{"type": "single", "input": "1", "output": "1"}
+	require.Equal(t, http.StatusRequestEntityTooLarge, send("student", "/data", single, "", nil))
+	var tc models.ProblemTestCase
+	require.NoError(t, db.DB.First(&tc).Error)
+	fx.do(t, "student", http.MethodPatch, fmt.Sprintf("/admin/problem/tong/data/testcase/%d", tc.ID), obj{"input_data": "2"}, http.StatusRequestEntityTooLarge)
+	require.Equal(t, http.StatusRequestEntityTooLarge, send("student", "/data", map[string]string{"type": "batch", "field": "file", "subtask_points": "5"}, "t.zip", evil))
+	require.Equal(t, http.StatusOK, send("student", "/data", batch, "t.zip", evil))
+	require.NoFileExists(t, old)
+	require.Equal(t, http.StatusOK, send("student", "/data", single, "", nil))
+
+	// The limits of the problem do not let them keep a judge busy.
+	fx.do(t, "student", http.MethodPatch, "/admin/problem/tong", obj{"time_limit": 100}, http.StatusBadRequest)
+	fx.do(t, "student", http.MethodPatch, "/admin/problem/tong", obj{"memory_limit": 8 << 20}, http.StatusBadRequest)
+	fx.do(t, "student", http.MethodPatch, "/admin/problem/tong", obj{"time_limit": 5, "memory_limit": 1 << 20}, http.StatusOK)
+	fx.do(t, "admin", http.MethodPatch, "/admin/problem/tong", obj{"time_limit": 20}, http.StatusOK)
+	fx.do(t, "student", http.MethodPatch, "/admin/problem/tong", obj{"time_limit": 20, "name": "Tổng"}, http.StatusOK)
 }

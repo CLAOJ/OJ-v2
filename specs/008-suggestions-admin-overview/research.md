@@ -27,7 +27,7 @@
 
 - **Decision**: `suggestion_draft` names each problem or exam that an accepted suggestion made and its suggester. The row is deleted when the object is published, so that hiding it again later gives nothing back. `CanEditProblem` and the exam routes ask one function.
 - **Rationale**: the suggester column of a problem stays forever and today's rule needs a permission.
-- **Limits for such a person**: name, statement, limits, points, types and tests. Not publishing, deleting, renaming, changing people or organizations, nor **custom checkers, graders and their files**: a Python checker runs on the judge outside the sandbox. Holders of today's permission keep what they have. While a contest uses the problem, the suggester neither sees nor edits it, nor submits to it. Uploads are limited to 256 MB at a time and 512 MB of tests for one problem.
+- **Limits for such a person**: name, statement, limits, points, types and tests. Not publishing, deleting, renaming, changing people or organizations, nor **custom checkers, graders and their files**: a Python checker runs on the judge outside the sandbox. Holders of today's permission keep what they have. While a contest uses the problem, the suggester neither sees nor edits it, nor submits to it. Uploads are limited to a zip of 256 MB and 512 MB of tests for one problem, and the limits of the problem to 10 seconds and 1 GB.
 - **Reviewers** (`judge.manage_suggestions`) edit every draft, and hidden problems with a suggester that no contest uses. The latter are suggestions made the old way, which have no draft row; a problem that was suggested, published and hidden again cannot be told apart from them, and is included.
 
 ## R6. Reading test archives

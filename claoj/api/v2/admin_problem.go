@@ -293,6 +293,12 @@ type problemUpdateInput struct {
 	ClearSuggesterID               bool       `json:"clear_suggester_id"`
 }
 
+// The highest limits the suggester of a draft may set.
+const (
+	draftMaxTime   = 10.0        // seconds
+	draftMaxMemory = 1024 * 1024 // KB
+)
+
 // AdminProblemUpdate - PATCH /api/v2/admin/problem/:code
 func AdminProblemUpdate(c *gin.Context) {
 	code := c.Param("code")
@@ -308,7 +314,7 @@ func AdminProblemUpdate(c *gin.Context) {
 	// ignored without their perm; a public problem needs change_public_visibility
 	// or (org-private and create_private_problem).
 	var cur models.Problem
-	if err := db.DB.Select("id", "is_public", "is_organization_private", "is_full_markup").
+	if err := db.DB.Select("id", "is_public", "is_organization_private", "is_full_markup", "time_limit", "memory_limit").
 		Where("code = ?", code).First(&cur).Error; err != nil {
 		c.JSON(http.StatusNotFound, apiUserError("problem not found"))
 		return
@@ -316,6 +322,13 @@ func AdminProblemUpdate(c *gin.Context) {
 	// The suggester of a draft fills it in; the rest of the form is left as it is.
 	if auth.DraftSuggesterOnly(c) {
 		kept := input
+		// They may submit to it, so the limits may not keep a judge busy for long. What a
+		// reviewer or a package set stays allowed.
+		if (kept.TimeLimit != nil && *kept.TimeLimit > max(draftMaxTime, cur.TimeLimit)) ||
+			(kept.MemoryLimit != nil && *kept.MemoryLimit > max(draftMaxMemory, cur.MemoryLimit)) {
+			c.JSON(http.StatusBadRequest, apiUserError("the limits of a suggested problem are at most 10 seconds and 1 GB; ask a reviewer for more"))
+			return
+		}
 		input = problemUpdateInput{
 			Name: kept.Name, Description: kept.Description, Points: kept.Points, Partial: kept.Partial,
 			TimeLimit: kept.TimeLimit, MemoryLimit: kept.MemoryLimit, Summary: kept.Summary,

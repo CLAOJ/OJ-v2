@@ -72,12 +72,16 @@ func VisibleProblemFilterFor(c *gin.Context, t string) (string, []any) {
 	// Authors, curators, and testers always see their own problems (even hidden).
 	// So do suggesters with their drafts until a contest uses them (fillsDraft), and
 	// reviewers with what was suggested (CanEditProblem).
-	draft := "EXISTS (SELECT 1 FROM suggestion_draft sd WHERE sd.kind = 'problem' AND sd.object_id = " + t + ".id"
-	unused := "NOT EXISTS (SELECT 1 FROM judge_contestproblem dcp WHERE dcp.problem_id = " + t + ".id)"
-	drafts := "OR (" + draft + " AND sd.author_id = ?) AND " + unused + ") " +
-		"OR (? AND " + t + ".is_public = 0 AND " + t + ".suggester_id IS NOT NULL AND (" + draft + ") OR " + unused + "))"
+	// Both forms keep MariaDB from reading all of judge_contestproblem first.
+	drafts := "OR EXISTS (SELECT 1 FROM suggestion_draft sd LEFT JOIN judge_contestproblem dcp ON dcp.problem_id = sd.object_id " +
+		"WHERE sd.kind = 'problem' AND sd.object_id = " + t + ".id AND sd.author_id = ? AND dcp.problem_id IS NULL)"
+	args = append(args, profileID, profileID, profileID, profileID)
+	if access.HasPerm(PermManageSuggestions) {
+		drafts += " OR (" + t + ".is_public = 0 AND " + t + ".suggester_id IS NOT NULL AND (" +
+			"EXISTS (SELECT 1 FROM suggestion_draft rd WHERE rd.kind = 'problem' AND rd.object_id = " + t + ".id) OR " +
+			"(SELECT COUNT(*) FROM judge_contestproblem rcp WHERE rcp.problem_id = " + t + ".id) = 0))"
+	}
 	expr := "((" + publicPart + ") OR " + authorCuratorTester + drafts + ")"
-	args = append(args, profileID, profileID, profileID, profileID, access.HasPerm(PermManageSuggestions))
 	return expr, args
 }
 

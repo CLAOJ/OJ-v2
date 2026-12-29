@@ -445,7 +445,8 @@ func adminProblemDataUploadForm(c *gin.Context, problem models.Problem) {
 				return
 			}
 			defer leave()
-			if n, _ := strconv.Atoi(c.PostForm("chunks")); n > draftChunks {
+			if id := c.PostForm("upload_id"); uploadIDRe.MatchString(id) && folderSize(chunkDir(problem.Code, id)) > draftZipBytes {
+				os.RemoveAll(chunkDir(problem.Code, id))
 				c.JSON(http.StatusRequestEntityTooLarge, gin.H{"error": errDraftFull})
 				return
 			}
@@ -462,7 +463,10 @@ func adminProblemDataUploadForm(c *gin.Context, problem models.Problem) {
 		if draftOnly {
 			// What an archive says about grading is left to a reviewer.
 			archive.Checker, archive.Grader, archive.Header, archive.InitYML = nil, nil, nil, nil
-			size := folderSize(testCaseDir)
+			var size int64
+			if c.PostForm("subtask_points") != "" { // added to the tests there are
+				size = folderSize(testCaseDir)
+			}
 			for _, tc := range archive.TestCases {
 				size += int64(len(tc.InputData) + len(tc.OutputData))
 			}
@@ -487,6 +491,9 @@ func adminProblemDataUploadForm(c *gin.Context, problem models.Problem) {
 		err = db.DB.Transaction(func(tx *gorm.DB) error {
 			return saveArchive(tx, archive, testCaseDir, problem.ID, pd.Checker, pd.CheckerArgs, dataDir, pd.Grader, pd.GraderArgs)
 		})
+		if err == nil && draftOnly {
+			dropOtherTests(testCaseDir, len(archive.TestCases)) // they would count against the limit
+		}
 	default:
 		c.JSON(http.StatusBadRequest, gin.H{"error": "type must be single or batch"})
 		return
@@ -633,7 +640,21 @@ func appendSubtask(tx *gorm.DB, archive *utils.ProblemDataArchive, testCaseDir s
 	return row(models.ProblemTestCase{Type: "E"})
 }
 
-const errDraftFull = "the tests of a suggested problem may take up to 512 MB; ask a reviewer to add more"
+const errDraftFull = "a suggested problem may have 256 MB of tests in one zip and 512 MB unpacked; ask a reviewer to add more"
+
+// dropOtherTests removes the files of a test folder that saveArchive did not write.
+func dropOtherTests(dir string, tests int) {
+	written := map[string]bool{}
+	for i := range tests {
+		written[fmt.Sprintf("%d.in", i)], written[fmt.Sprintf("%d.out", i)] = true, true
+	}
+	entries, _ := os.ReadDir(dir)
+	for _, e := range entries {
+		if !e.IsDir() && !written[e.Name()] {
+			os.Remove(filepath.Join(dir, e.Name()))
+		}
+	}
+}
 
 // folderSize sums the files right in a folder.
 func folderSize(dir string) (size int64) {

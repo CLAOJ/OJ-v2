@@ -32,6 +32,7 @@ const (
 	claimFor    = 5 * time.Minute
 	maxAttempts = 5
 	keepDone    = 30 * 24 * time.Hour
+	showFailed  = 7 * 24 * time.Hour
 	maxListed   = 20
 )
 
@@ -69,10 +70,10 @@ func cut(s string, limit int) string {
 	return s
 }
 
-// Failed lists the notices that were given up.
+// Failed lists the notices that were given up in the last days.
 func Failed(database *gorm.DB) ([]models.AdminNotice, error) {
 	rows := []models.AdminNotice{}
-	err := database.Where("done_at IS NULL AND attempts >= ?", maxAttempts).Order("id DESC").Limit(20).Find(&rows).Error
+	err := database.Where("done_at IS NULL AND attempts >= ? AND created_at > ?", maxAttempts, time.Now().Add(-showFailed)).Order("id DESC").Limit(20).Find(&rows).Error
 	return rows, err
 }
 
@@ -186,7 +187,7 @@ func RunLoop(ctx context.Context, database *gorm.DB, every time.Duration) {
 		}
 		if now.Sub(cleaned) > time.Hour {
 			cleaned = now
-			if err := database.Where("done_at < ?", now.Add(-keepDone)).Delete(&models.AdminNotice{}).Error; err != nil {
+			if err := database.Where("done_at < ? OR (done_at IS NULL AND attempts >= ? AND created_at < ?)", now.Add(-keepDone), maxAttempts, now.Add(-keepDone)).Delete(&models.AdminNotice{}).Error; err != nil {
 				log.Printf("notice: clean up: %v", err)
 			}
 		}

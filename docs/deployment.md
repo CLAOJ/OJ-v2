@@ -681,7 +681,8 @@ are both plain replicated services with the same shape on k3s and Swarm:
   backend Service), `JUDGE_NAME`, `JUDGE_KEY`. No Service or ports.
 - `problems`: the single v1 problems folder, mounted read-only on judges.
   Multi-node: NFS-export it from the host that owns it.
-- backend `/app/data` (v2 PDFs): one shared RWX volume across backend replicas.
+- backend `/app/data` (v2 PDFs, and the files of suggestions in `suggestions/`): one shared RWX volume
+  across backend replicas. Back it up; the files of waiting suggestions are nowhere else.
 - The backend refuses to start without Redis.
 - Scale judges with replicas; there is no per-judge admin step (all share one
   `judge_judge` row).

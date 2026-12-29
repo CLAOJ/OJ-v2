@@ -362,8 +362,10 @@ func SuggestProblemList(c *gin.Context) {
 	q := db.DB.Model(&models.Problem{}).
 		Where("is_public = ? AND suggester_id IS NOT NULL", false)
 	if reviewer {
-		// Drafts made from a suggestion are found through it.
-		q = q.Where("id NOT IN (SELECT object_id FROM suggestion_draft WHERE kind = ?)", models.SuggestProblem)
+		// Drafts made from a suggestion are found through it, and one that a contest
+		// uses is not a matter of suggestions (auth.CanEditProblem).
+		q = q.Where("id NOT IN (SELECT object_id FROM suggestion_draft WHERE kind = ?)", models.SuggestProblem).
+			Where("NOT EXISTS (SELECT 1 FROM judge_contestproblem cp WHERE cp.problem_id = judge_problem.id)")
 	} else {
 		q = q.Where("suggester_id = ?", profileID)
 	}

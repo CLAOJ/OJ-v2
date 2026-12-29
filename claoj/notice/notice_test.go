@@ -79,6 +79,11 @@ func TestSendRetriesOnlyWhatFailed(t *testing.T) {
 	require.Equal(t, maxAttempts, failed[0].Attempts)
 	require.Equal(t, "mailbox full", failed[0].Error)
 	require.Empty(t, *mails)
+
+	require.NoError(t, database.Model(&models.AdminNotice{}).Where("1 = 1").Update("created_at", now.Add(-8*24*time.Hour)).Error)
+	failed, err = Failed(database)
+	require.NoError(t, err)
+	require.Empty(t, failed, "the warning goes away")
 }
 
 func TestSendAfterFailure(t *testing.T) {
