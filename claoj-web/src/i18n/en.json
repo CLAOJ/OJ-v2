@@ -5388,7 +5388,7 @@
     "withdrawConfirm": "Withdraw this suggestion? Nobody reviews it then, and you cannot undo it.",
     "sentAt": "sent {date}",
     "reviewerSays": "From the reviewer",
-    "acceptedDraft": "It is now a draft. You can still improve it until it is published.",
+    "acceptedDraft": "It is now a draft. You can still improve it until it is published or used in a contest.",
     "acceptedPublic": "It is on CLAOJ. Thank you!",
     "acceptedOrganization": "Your organization is ready. It is unlisted until you change that.",
     "openDraft": "Open the draft",

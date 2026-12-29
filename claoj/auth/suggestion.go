@@ -68,9 +68,8 @@ func (s Standing) MaySuggest() bool {
 // NeedsProof reports whether an organization request must carry a proof.
 func (s Standing) NeedsProof() bool { return s.Rating < OrganizationRating }
 
-// editsDraft reports whether the viewer may edit the unpublished problem or exam
-// because it came from a suggestion: as its suggester, or as a reviewer.
-func editsDraft(c *gin.Context, kind string, id uint) bool {
+// ownsDraft reports whether the viewer suggested the unpublished problem or exam.
+func ownsDraft(c *gin.Context, kind string, id uint) bool {
 	if !GetAccess(c).IsActive {
 		return false
 	}
@@ -79,10 +78,13 @@ func editsDraft(c *gin.Context, kind string, id uint) bool {
 		return false
 	}
 	var draft models.SuggestionDraft
-	if err := db.DB.Where("kind = ? AND object_id = ?", kind, id).Limit(1).Find(&draft).Error; err != nil || draft.ObjectID == 0 {
-		return false
-	}
-	return draft.AuthorID == profileID || HasPerm(c, PermManageSuggestions)
+	err := db.DB.Where("kind = ? AND object_id = ?", kind, id).Limit(1).Find(&draft).Error
+	return err == nil && draft.ObjectID != 0 && draft.AuthorID == profileID
+}
+
+func isDraft(kind string, id uint) bool {
+	var draft models.SuggestionDraft
+	return db.DB.Where("kind = ? AND object_id = ?", kind, id).Limit(1).Find(&draft).Error == nil && draft.ObjectID != 0
 }
 
 // draftOnlyKey is set on a request that may edit a problem only as the suggester
@@ -107,7 +109,7 @@ func RequireExamEdit() gin.HandlerFunc {
 			c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "database error"})
 			return
 		}
-		if exam.ID == 0 || !editsDraft(c, models.SuggestExam, exam.ID) {
+		if exam.ID == 0 || !(ownsDraft(c, models.SuggestExam, exam.ID) || (HasPerm(c, PermManageSuggestions) && isDraft(models.SuggestExam, exam.ID))) {
 			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "permission denied"})
 			return
 		}

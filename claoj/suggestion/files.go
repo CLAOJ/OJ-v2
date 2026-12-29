@@ -213,19 +213,24 @@ func Attach(tx *gorm.DB, s *models.Suggestion, content *Content) error {
 				Args: map[string]any{"id": other[0], "file": f.Name}}
 		}
 	}
-	// Files let go are unused from now on; the clean-up deletes them.
-	free := tx.Model(&models.SuggestionFile{}).Where("suggestion_id = ?", s.ID)
-	if len(ids) > 0 {
-		free = free.Where("id NOT IN ?", ids)
-	}
-	if err := free.Update("suggestion_id", nil).Error; err != nil || len(ids) == 0 {
+	if err := Release(tx, s.ID, ids); err != nil || len(ids) == 0 {
 		return err
 	}
 	return tx.Model(&models.SuggestionFile{}).Where("id IN ?", ids).Update("suggestion_id", s.ID).Error
 }
 
+// Release lets go of the files of a suggestion but those to keep. They count as
+// unused from then on, for the space of their owner and for the clean-up.
+func Release(tx *gorm.DB, suggestionID uint, keep []string) error {
+	free := tx.Model(&models.SuggestionFile{}).Where("suggestion_id = ?", suggestionID)
+	if len(keep) > 0 {
+		free = free.Where("id NOT IN ?", keep)
+	}
+	return free.Update("suggestion_id", nil).Error
+}
+
 // CleanFiles deletes files whose time is over: unused ones after a day, proofs 30
-// days after the decision, and the rest 90 days after declining or withdrawing.
+// days after the decision, and the rest 90 days after declining. Withdrawing releases them at once.
 func CleanFiles(database *gorm.DB, now time.Time) error {
 	decided := func(states []string, before time.Time) *gorm.DB {
 		return database.Model(&models.Suggestion{}).Select("id").Where("state IN ? AND decided_at < ?", states, before)

@@ -45,20 +45,29 @@ func isProblemEditor(problem *models.Problem, profileID uint) bool {
 }
 
 // CanEditProblem reports whether the viewer may edit the problem: by v1's rule, or
-// as a reviewer of suggestions or the suggester of the unpublished draft it still is.
+// as a reviewer of suggestions while it is hidden. The suggester of a draft is not
+// among them, see CanFillDraft: an editor also reads everyone's submissions and tickets.
 // The problem must be loaded with Preload("Authors").Preload("Curators").
 func CanEditProblem(c *gin.Context, problem *models.Problem) bool {
 	if editsProblem(c, problem) {
 		return true
 	}
-	if problem.IsPublic {
-		return false
-	}
 	// Hidden problems suggested the old way have no draft row.
-	if problem.SuggesterID != nil && HasPerm(c, PermManageSuggestions) {
-		return true
+	return !problem.IsPublic && problem.SuggesterID != nil && HasPerm(c, PermManageSuggestions)
+}
+
+// CanFillDraft also lets in the suggester of an unpublished draft, for its statement
+// and tests, until a contest uses it: they may take part in that contest.
+func CanFillDraft(c *gin.Context, problem *models.Problem) (bool, error) {
+	if CanEditProblem(c, problem) {
+		return true, nil
 	}
-	return editsDraft(c, models.SuggestProblem, problem.ID)
+	if problem.IsPublic || !ownsDraft(c, models.SuggestProblem, problem.ID) {
+		return false, nil
+	}
+	var used []uint
+	err := db.DB.Model(&models.ContestProblem{}).Where("problem_id = ?", problem.ID).Limit(1).Pluck("id", &used).Error
+	return err == nil && len(used) == 0, err
 }
 
 // editsProblem mirrors Problem.is_editable_by (OJ problem.py:229-238).
@@ -132,7 +141,7 @@ func CanViewProblem(c *gin.Context, problem *models.Problem) bool {
 	if access.HasPerm("judge.see_private_problem") {
 		return true
 	}
-	if CanEditProblem(c, problem) {
+	if CanEditProblem(c, problem) || (!problem.IsPublic && ownsDraft(c, models.SuggestProblem, problem.ID)) {
 		return true
 	}
 	profileID, ok := CurrentProfileID(c)

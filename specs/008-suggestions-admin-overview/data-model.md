@@ -46,7 +46,7 @@ All tables are owned by v2. Every person is a `judge_profile.id`.
 | report | text | JSON: what was recognised |
 | created_at | datetime | |
 
-Deleted: without a suggestion after 1 day; no longer named by its suggestion, at once; `proof` 30 days and all others 90 days after declining or withdrawing. Proof goes 30 days after accepting too.
+Deleted: without a suggestion after 1 day; no longer named by its suggestion, or the suggestion withdrawn, like one without a suggestion; `proof` 30 days and all others 90 days after declining. Proof goes 30 days after accepting too.
 
 ## suggestion_event
 

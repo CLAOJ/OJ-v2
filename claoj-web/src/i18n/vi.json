@@ -5388,7 +5388,7 @@
     "withdrawConfirm": "Rút lại đề xuất này? Đề xuất sẽ không được duyệt nữa và không thể hoàn tác.",
     "sentAt": "gửi {date}",
     "reviewerSays": "Lời nhắn của người duyệt",
-    "acceptedDraft": "Đề xuất đã thành bản nháp. Bạn vẫn chỉnh sửa được cho đến khi công khai.",
+    "acceptedDraft": "Đề xuất đã thành bản nháp. Bạn vẫn chỉnh sửa được cho đến khi bài được công khai hoặc đưa vào kỳ thi.",
     "acceptedPublic": "Đã có trên CLAOJ. Cảm ơn bạn!",
     "acceptedOrganization": "Tổ chức của bạn đã sẵn sàng. Hiện tổ chức chưa hiện trong danh sách cho đến khi bạn thay đổi.",
     "openDraft": "Mở bản nháp",

@@ -10,6 +10,7 @@ import (
 
 const (
 	maxPerDay       = 30
+	maxOrgPerDay    = 3 // requests for organizations, withdrawn ones too
 	spamWindow      = 90 * 24 * time.Hour
 	spamBlock       = 30 * 24 * time.Hour
 	organizationGap = 7 * 24 * time.Hour
@@ -29,7 +30,7 @@ type Usage struct {
 	TodayUntil   *time.Time `json:"today_until"`   // when the next may be sent, at the daily limit
 	BlockedUntil *time.Time `json:"blocked_until"` // after repeated spam
 	OrgWaiting   bool       `json:"organization_waiting"`
-	OrgAgain     *time.Time `json:"organization_again"` // when to ask again after a refusal
+	OrgAgain     *time.Time `json:"organization_again"` // when to ask again after a refusal, or after too many requests
 }
 
 // UsageOf counts what the person sent. trusted is Standing.Trusted.
@@ -96,6 +97,17 @@ func UsageOf(tx *gorm.DB, profileID uint, trusted bool, now time.Time) (Usage, e
 			u.OrgAgain = &again
 		}
 	}
+	var asked []time.Time
+	if err := tx.Model(&models.Suggestion{}).
+		Where("author_id = ? AND kind = ? AND created_at > ?", profileID, models.SuggestOrganization, now.Add(-24*time.Hour)).
+		Order("created_at DESC").Limit(maxOrgPerDay).Pluck("created_at", &asked).Error; err != nil {
+		return u, err
+	}
+	if len(asked) == maxOrgPerDay {
+		if again := asked[maxOrgPerDay-1].Add(24 * time.Hour); u.OrgAgain == nil || again.After(*u.OrgAgain) {
+			u.OrgAgain = &again
+		}
+	}
 	return u, nil
 }
 
@@ -112,7 +124,7 @@ func (u Usage) Refused(kind string) *Refusal {
 			return limit("organization_waiting", "your request is still waiting", nil)
 		}
 		if u.OrgAgain != nil {
-			return limit("organization_again", "you can ask again 7 days after a refusal", map[string]any{"until": u.OrgAgain})
+			return limit("organization_again", "you cannot ask again yet", map[string]any{"until": u.OrgAgain})
 		}
 		return nil
 	}

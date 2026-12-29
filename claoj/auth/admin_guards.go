@@ -59,13 +59,20 @@ func requireProblemEdit(suggester bool) gin.HandlerFunc {
 			c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "database error"})
 			return
 		}
-		if !editsProblem(c, &problem) {
-			only := !HasPerm(c, PermManageSuggestions)
-			if !CanEditProblem(c, &problem) || (only && !suggester) {
+		if !CanEditProblem(c, &problem) {
+			fills := false
+			if suggester {
+				var err error
+				if fills, err = CanFillDraft(c, &problem); err != nil {
+					c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "database error"})
+					return
+				}
+			}
+			if !fills {
 				c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "you do not have permission to edit this problem"})
 				return
 			}
-			c.Set(draftOnlyKey, only)
+			c.Set(draftOnlyKey, true)
 		}
 		c.Next()
 	}

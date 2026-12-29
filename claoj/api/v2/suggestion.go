@@ -565,7 +565,8 @@ func SuggestionMine(c *gin.Context) {
 }
 
 // openDrafts tells which suggestions made something that is still a draft: the
-// problem of a problem suggestion, the exam of an exam suggestion.
+// problem of a problem suggestion, unless a contest uses it (auth.CanFillDraft), or the
+// exam of an exam suggestion.
 func openDrafts(rows []models.Suggestion) (map[uint]bool, error) {
 	ids := []uint{}
 	for _, s := range rows {
@@ -579,7 +580,9 @@ func openDrafts(rows []models.Suggestion) (map[uint]bool, error) {
 	}
 	var found []uint
 	err := db.DB.Table("suggestion_draft d").Joins("JOIN suggestion s ON s.id = d.suggestion_id AND s.kind = d.kind").
-		Where("s.id IN ?", ids).Pluck("s.id", &found).Error
+		Where("s.id IN ?", ids).
+		Where("NOT (d.kind = ? AND EXISTS (SELECT 1 FROM judge_contestproblem cp WHERE cp.problem_id = d.object_id))", models.SuggestProblem).
+		Pluck("s.id", &found).Error
 	for _, id := range found {
 		open[id] = true
 	}
@@ -773,6 +776,10 @@ func SuggestionWithdraw(c *gin.Context) {
 		}
 		now := time.Now()
 		cur.State, cur.DecidedAt, cur.DecidedBy, cur.ClaimedAt = models.SuggestionWithdrawn, &now, &cur.AuthorID, nil
+		if err := suggestion.Release(tx, s.ID, nil); err != nil {
+			return err
+		}
+		cur.FilesDeletedAt = &now
 		if err := tx.Save(&cur).Error; err != nil {
 			return err
 		}

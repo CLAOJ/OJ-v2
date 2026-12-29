@@ -248,7 +248,7 @@ An organization's administrator sees whether their members are active, and which
 - **FR-021**: The solution and sample code MUST NOT become visible to the public by accepting; they stay drafts for the reviewer.
 - **FR-022**: Whatever could not be read automatically MUST be listed for the reviewer, and MUST NOT block accepting. Accepting MUST happen completely or not at all, and at most once.
 - **FR-023**: Accepting MUST NOT publish anything. Publishing keeps its own permissions and pages. The suggester MUST be recorded on the problem, so that contribution points work as today.
-- **FR-055**: Until it is published, the suggester MUST be able to see and edit the draft made from their suggestion: a problem with its statement and tests, or an exam with its new problems. This holds without any special permission and after their rating drops. It MUST NOT include publishing, deleting, or any right on existing problems that the exam links to. It ends when the draft is published, unless a reviewer makes them an author.
+- **FR-055**: Until it is published, the suggester MUST be able to see and edit the draft made from their suggestion: a problem with its statement and tests, or an exam with its new problems. This holds without any special permission and after their rating drops. It MUST NOT include publishing, deleting, or any right on existing problems that the exam links to. It ends when the draft is published, unless a reviewer makes them an author, and pauses while a contest uses the problem. It MUST NOT open other people's submissions or tickets.
 - **FR-024**: Suggestions and their files MUST be visible only to their author and to reviewers, and MUST NOT appear in any public list, search, count or feed. For everyone else they do not exist.
 - **FR-025**: Hidden problems suggested the old way MUST remain reachable for reviewers in the same queue. Suggesters, including holders of today's permission to suggest, MUST see and manage only what they suggested themselves, not each other's as today. This covers lists, addresses opened directly, files, and the drafts of FR-055.
 
@@ -290,13 +290,13 @@ An organization's administrator sees whether their members are active, and which
   | 5 or more accepted, or holder of today's permission | 100 |
 
   An exam counts as one, whatever its number of problems. Suggestions with changes requested do not count.
-- **FR-038**: Besides, one person MUST NOT send more than 30 suggestions in 24 hours. A person may have one waiting organization request, and may ask again 7 days after one was declined.
+- **FR-038**: Besides, one person MUST NOT send more than 30 suggestions in 24 hours. A person may have one waiting organization request, may ask again 7 days after one was declined, and MUST NOT send more than 3 in 24 hours.
 - **FR-039**: Declining MUST NOT count against a suggester. Only "spam" does: the second within 90 days stops the person from sending for 30 days. Reviewers MUST be able to undo both.
 - **FR-040**: A person who reaches a limit MUST be told which one and when they can go on, and MUST keep what they typed. No captcha or approval step is added before sending. An identical file sent by the same person while the first still waits MUST be refused, with a link to the first.
 - **FR-041**: A PDF MUST be at most 20 MB. For a larger one the form MUST ask for a link from Google Drive, OneDrive, Dropbox or another cloud drive, and remind the user to open it to anyone with the link. Links MUST be secure web addresses.
 - **FR-042**: Other limits MUST be: 5 MB for a proof photo, 2 MB for a logo, 100 KB for a Markdown statement (what the site stores), 256 MB for a test archive or package, and 1 GB for all files of one person's undecided suggestions. A link may replace archives and packages too. Limits MUST be shown beside the field and checked before uploading and again on arrival.
 - **FR-043**: Files MUST be checked by content, not by name. Archives MUST be protected against excessive unpacked size, and unsafe paths. Nothing sent by a user may run or be shown as an active page on the site.
-- **FR-044**: Files of declined and withdrawn suggestions MUST be deleted after 90 days; the text and the decision remain.
+- **FR-044**: Files of declined suggestions MUST be deleted after 90 days and those of withdrawn ones within about a day; the text and the decision remain.
 
 **Admin overview**
 

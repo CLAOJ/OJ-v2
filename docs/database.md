@@ -1721,7 +1721,7 @@ A problem, exam or organization that a user proposed. AutoMigrated.
 #### `suggestion_file` — `models.SuggestionFile` · `claoj/models/suggestion.go`
 
 Files of suggestions, stored as `data/suggestions/<id>`. Unused ones are deleted
-after a day, proofs 30 days after the decision, those of declined and withdrawn
+after a day, withdrawn ones too, proofs 30 days after the decision, those of declined
 suggestions after 90 days. AutoMigrated.
 
 | Column | Type | Null | Key/FK -> target | Notes |

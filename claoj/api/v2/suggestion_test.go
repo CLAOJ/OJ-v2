@@ -287,6 +287,31 @@ func TestExamSuggestion_ProblemLife(t *testing.T) {
 	require.NoError(t, db.DB.Preload("Authors").First(&p, p.ID).Error)
 	require.False(t, p.IsPublic, "fields a suggester does not decide on are left alone, as for others without the permission")
 	require.Empty(t, p.Authors)
+
+	// But not what others did with it, nor once a contest uses it.
+	as := func(name string) *gin.Context {
+		c, _ := gin.CreateTestContext(httptest.NewRecorder())
+		c.Set("user_id", fx.users[name].ID)
+		access := &auth.UserAccess{UserID: fx.users[name].ID, IsActive: true, Perms: auth.PermSet{}}
+		for _, perm := range suggestionPerms[name] {
+			access.Perms[perm] = struct{}{}
+		}
+		c.Set("django_access", access)
+		return c
+	}
+	theirs := models.Submission{UserID: fx.profiles["member"].ID, ProblemID: p.ID, Problem: p}
+	require.False(t, auth.CanEditProblem(as("student"), &p))
+	require.False(t, auth.CanSeeSubmissionDetail(as("student"), &theirs))
+	require.True(t, auth.CanSeeSubmissionDetail(as("staff"), &theirs))
+	require.True(t, auth.CanViewProblem(as("student"), &p))
+	entry := models.ContestProblem{ProblemID: p.ID, ContestID: 1, Points: 1}
+	require.NoError(t, db.DB.Omit(clause.Associations).Create(&entry).Error)
+	fx.do(t, "student", http.MethodGet, "/admin/problem/tong", nil, http.StatusForbidden)
+	fx.do(t, "staff", http.MethodGet, "/admin/problem/tong", nil, http.StatusOK)
+	require.False(t, fx.do(t, "student", http.MethodGet, "/suggestion/"+id, nil, http.StatusOK)["suggestion"].(obj)["editable"].(bool))
+	require.NoError(t, db.DB.Delete(&entry).Error)
+	fx.do(t, "student", http.MethodGet, "/admin/problem/tong", nil, http.StatusOK)
+
 	fx.do(t, "admin", http.MethodPatch, "/admin/problem/tong", obj{"is_public": true}, http.StatusOK)
 	fx.do(t, "student", http.MethodGet, "/admin/problem/tong", nil, http.StatusForbidden)
 }
@@ -469,6 +494,19 @@ func TestExamSuggestion_Organization(t *testing.T) {
 	require.Equal(t, "organization_waiting", fx.do(t, "member", http.MethodPost, "/suggestions", organizationRequest("truong-b", photo), http.StatusTooManyRequests)["code"])
 
 	// The permission for problems and exams does not open it, nor the proof.
+	// Withdrawing lets go of the photo, but does not allow asking without end.
+	for range 2 {
+		fx.do(t, "member", http.MethodPost, "/suggestion/"+id+"/withdraw", nil, http.StatusOK)
+		var left int64
+		require.NoError(t, db.DB.Model(&models.SuggestionFile{}).Where("suggestion_id = ?", id).Count(&left).Error)
+		require.Zero(t, left)
+		id = fx.suggest(t, "member", organizationRequest("truong-a", photo))
+	}
+	fx.do(t, "member", http.MethodPost, "/suggestion/"+id+"/withdraw", nil, http.StatusOK)
+	require.Equal(t, "organization_again", fx.do(t, "member", http.MethodPost, "/suggestions", organizationRequest("truong-a", photo), http.StatusTooManyRequests)["code"])
+	require.NoError(t, db.DB.Model(&models.Suggestion{}).Where("kind = 'organization'").UpdateColumn("created_at", time.Now().Add(-25*time.Hour)).Error)
+	id = fx.suggest(t, "member", organizationRequest("truong-a", photo))
+
 	fx.do(t, "staff", http.MethodGet, "/suggestion/"+id, nil, http.StatusNotFound)
 	fx.do(t, "staff", http.MethodGet, "/suggestions/file/"+photo, nil, http.StatusNotFound)
 	fx.do(t, "publisher", http.MethodGet, "/suggestions/file/"+photo, nil, http.StatusOK)
