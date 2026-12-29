@@ -1,12 +1,15 @@
 package v2
 
 import (
+	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"slices"
 	"time"
 
 	"github.com/CLAOJ/claoj/auth"
+	"github.com/CLAOJ/claoj/cache"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/exam"
 	"github.com/CLAOJ/claoj/models"
@@ -439,6 +442,10 @@ func ExamAttemptDetail(c *gin.Context) {
 			comparison, err = attemptComparison(e, problems, found, results)
 		}
 	}
+	var standing *exam.Standing
+	if err == nil && !running && !results[0].Pending {
+		standing, err = attemptStanding(a, results[0])
+	}
 	if err != nil {
 		fail(err)
 		return
@@ -466,8 +473,26 @@ func ExamAttemptDetail(c *gin.Context) {
 		EndsAt     time.Time           `json:"ends_at"`
 		Running    bool                `json:"running"`
 		Comparison *exam.Comparison    `json:"comparison"`
+		Standing   *exam.Standing      `json:"standing"`
 		Problems   []attemptProblemOut `json:"problems"`
-	}{newAttemptOut(a, results[0], exams), now, a.EndsAt, running, comparison, problems})
+	}{newAttemptOut(a, results[0], exams), now, a.EndsAt, running, comparison, standing, problems})
+}
+
+// attemptStanding compares the attempt with everyone's at the same exam and day,
+// in either mode. Their scores are read again at most once a minute.
+func attemptStanding(a models.ExamAttempt, r exam.Result) (*exam.Standing, error) {
+	body, err := cache.Shared("exam-shares", fmt.Sprintf("%d:%d", a.ExamID, a.Day), time.Minute, func() ([]byte, error) {
+		shares, err := exam.Shares(db.DB, a.ExamID, a.Day, time.Now())
+		if err != nil {
+			return nil, err
+		}
+		return json.Marshal(shares)
+	})
+	var shares []exam.AttemptShare
+	if err == nil {
+		err = json.Unmarshal(body, &shares)
+	}
+	return exam.Stand(a.ID, r, shares), err
 }
 
 // attemptComparison is about this attempt; for an exam of several days, about

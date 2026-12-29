@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/CLAOJ/claoj/db"
+	"github.com/CLAOJ/claoj/exam"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
@@ -44,6 +45,7 @@ func decode[T any](t *testing.T, w *httptest.ResponseRecorder) T {
 type attemptBody struct {
 	attemptOut
 	Running    bool
+	Standing   *exam.Standing
 	Comparison *struct {
 		Comparable  bool
 		Score       *float64
@@ -404,4 +406,40 @@ func TestSubmitHoldsBackInExamMode(t *testing.T) {
 		require.NoError(t, db.DB.Model(&a).Update("ends_at", time.Now()).Error)
 		require.False(t, submit(), "after the end")
 	}
+}
+
+func TestExamAttemptStanding(t *testing.T) {
+	fx := setupExamDB(t)
+	sit := func(as, mode string, points ...float64) uint {
+		id := fx.started(t, as, "la", gin.H{"mode": mode, "minutes": 60, "day": 2})
+		for _, p := range points {
+			fx.addSub(t, as, "a4", "WA", p, 0)
+		}
+		time.Sleep(2 * time.Millisecond)
+		require.Equal(t, http.StatusOK, fx.finish(t, as, id))
+		return id
+	}
+	require.NoError(t, db.DB.Model(&models.Problem{}).Where("code = ?", "a4").Update("partial", true).Error)
+	first := sit("member", "practice", 3, 1) // the best: 3
+	got, _ := fx.attempt(t, "member", first)
+	require.Nil(t, got.Standing, "nobody to compare with")
+
+	sit("member", "exam", 9, 5) // the last: 5
+	sit("editor", "exam", 5)
+	sit("editor", "exam") // nothing submitted
+	waiting := fx.started(t, "staff", "la", gin.H{"mode": "exam", "minutes": 60, "day": 2})
+	fx.addSub(t, "staff", "a4", "AC", 10, waiting)
+	fx.finish(t, "staff", waiting)
+	other := fx.started(t, "staff", "la", gin.H{"mode": "practice", "minutes": 60, "day": 1})
+	fx.finish(t, "staff", other)
+
+	mine := sit("student", "exam", 5)
+	got, _ = fx.attempt(t, "student", mine)
+	require.Equal(t, &exam.Standing{HigherThan: 33, Attempts: 3}, got.Standing, "an equal score is not lower")
+	got, _ = fx.attempt(t, "staff", waiting)
+	require.Nil(t, got.Standing, "no result yet")
+	running := fx.started(t, "student", "la", gin.H{"mode": "practice", "minutes": 60, "day": 2})
+	fx.addSub(t, "student", "a4", "AC", 10, 0)
+	got, _ = fx.attempt(t, "student", running)
+	require.Nil(t, got.Standing, "not over")
 }

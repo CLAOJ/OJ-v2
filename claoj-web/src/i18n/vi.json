@@ -5022,6 +5022,7 @@
     "maxScore": "{points} điểm trong đề"
   },
   "ExamAttempts": {
+    "standing": "Điểm của bạn cao hơn {percent}% trong số {count} lượt thi khác của đề này.",
     "pageClosed": "Trang này tạm đóng cho đến khi bạn nộp bài thi.",
     "allSubmissions": "Các lần nộp:",
     "commentsClosed": "Bình luận được ẩn cho đến khi bài thi thử kết thúc.",

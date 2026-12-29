@@ -86,6 +86,7 @@ After an attempt the student sees the score and time for each problem and the to
 3. **Given** a finished attempt, **When** another student or a guest tries to open it, **Then** it is not found.
 4. **Given** a finished attempt, **When** the student opens the result page, **Then** each problem links to the problem, to the submission that counted and to its editorial if there is one.
 5. **Given** a student who had already solved some of the problems before starting, **When** they see the result, **Then** those problems are marked as solved before.
+6. **Given** other finished attempts at the same exam and day, **When** the student opens the result page, **Then** they see what percentage of those attempts their score beats.
 
 ---
 
@@ -172,6 +173,7 @@ A publisher enters the scores that earned each prize in the real exam. After an 
 - **FR-021**: Problems solved before the start of the attempt MUST be marked on the result page.
 - **FR-022**: The exam page MUST list the student's own ended attempts, newest first, with date, mode, total and time spent, and mark the best one. For an exam of several days the list MUST be per day, with the total of the best score of each day. The student MUST also find all their attempts across exams in one place.
 - **FR-023**: Attempts and their scores MUST be visible only to the student and to staff who may see all submissions. To anyone else they MUST appear not to exist.
+- **FR-036**: The result page MUST say what percentage of the other attempts at the same exam and day had a lower score, and how many attempts that is, without telling whose they are. Attempts of both modes count, the student's own earlier ones too; attempts that submitted nothing or still wait for a result do not. Nothing is said when there is no other attempt.
 - **FR-024**: Students MUST be able to sit an exam as often as they like. An attempt cannot be deleted by the student.
 - **FR-025**: Attempts MUST NOT add points, ratings or achievements of their own. Their submissions count as ordinary submissions, as in FR-015.
 

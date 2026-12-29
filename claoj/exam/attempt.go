@@ -65,12 +65,16 @@ type Result struct {
 
 type attemptSubmission struct {
 	ID, ProblemID         uint
+	AttemptID             uint // only set by Shares
 	Date                  time.Time
 	Status                string
 	Result                *string
 	CasePoints, CaseTotal float64
 	Partial               bool
 }
+
+// submissionColumns fill an attemptSubmission from judge_submission s and judge_problem p.
+const submissionColumns = "s.id, s.problem_id, s.date, s.status, s.result, s.case_points, s.case_total, p.partial"
 
 func (s attemptSubmission) pending() bool {
 	return slices.Contains([]string{"QU", "P", "G", models.StatusSubmitted}, s.Status)
@@ -114,7 +118,7 @@ func Results(db *gorm.DB, profileID uint, attempts []models.ExamAttempt) ([]Resu
 	slices.Sort(ids)
 	var subs []attemptSubmission
 	if err := db.Table("judge_submission s").
-		Select("s.id, s.problem_id, s.date, s.status, s.result, s.case_points, s.case_total, p.partial").
+		Select(submissionColumns).
 		Joins("JOIN judge_problem p ON p.id = s.problem_id").
 		Where("s.user_id = ? AND s.problem_id IN ? AND s.date >= ? AND s.date < ?", profileID, slices.Compact(ids), from, to).
 		Order("s.date, s.id").Scan(&subs).Error; err != nil {
@@ -125,16 +129,23 @@ func Results(db *gorm.DB, profileID uint, attempts []models.ExamAttempt) ([]Resu
 		byProblem[s.ProblemID] = append(byProblem[s.ProblemID], s)
 	}
 	for i, a := range attempts {
-		for _, p := range a.Problems {
-			r := problemResult(a, p, byProblem[p.ProblemID])
-			out[i].Problems = append(out[i].Problems, r)
-			out[i].Score += r.Score
-			out[i].MaxScore += r.MaxScore
-			out[i].Pending = out[i].Pending || r.Pending
-		}
-		out[i].Score, out[i].MaxScore = round2(out[i].Score), round2(out[i].MaxScore)
+		out[i] = result(a, byProblem)
 	}
 	return out, nil
+}
+
+// result adds up an attempt from its student's submissions by problem, in order of time.
+func result(a models.ExamAttempt, byProblem map[uint][]attemptSubmission) Result {
+	var out Result
+	for _, p := range a.Problems {
+		r := problemResult(a, p, byProblem[p.ProblemID])
+		out.Problems = append(out.Problems, r)
+		out.Score += r.Score
+		out.MaxScore += r.MaxScore
+		out.Pending = out.Pending || r.Pending
+	}
+	out.Score, out.MaxScore = round2(out.Score), round2(out.MaxScore)
+	return out
 }
 
 func problemResult(a models.ExamAttempt, p models.ExamAttemptProblem, subs []attemptSubmission) ProblemResult {

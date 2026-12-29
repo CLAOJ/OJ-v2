@@ -213,7 +213,7 @@ const summary: AttemptSummary = {
 describe('a result', () => {
     const row = { max_score: 7, score: 7, pending: false, submissions: 1, submission_id: 9, submission_ids: [8, 9], seconds: 600, solved_before: false, has_editorial: false };
     const detail: AttemptDetail = {
-        ...summary, now: '', ends_at: '', running: false, comparison: null,
+        ...summary, now: '', ends_at: '', running: false, comparison: null, standing: { higher_than: 80, attempts: 12 },
         problems: [{ ...row, code: 'a', name: 'Bài A', solved_before: true, has_editorial: true }, { ...row, code: null, name: null, score: 0, submissions: 0, submission_id: null, submission_ids: [], seconds: null }],
     };
     const open = async () => { await act(async () => { show(<ExamAttemptPage params={Promise.resolve({ id: '7' })} />); }); };
@@ -223,6 +223,7 @@ describe('a result', () => {
         await open();
         expect(await screen.findByRole('heading', { name: 'HSG 2026' })).toBeInTheDocument();
         expect(screen.getByText('7.5')).toBeInTheDocument();
+        expect(screen.getByText('Điểm của bạn cao hơn 80% trong số 12 lượt thi khác của đề này.')).toBeInTheDocument();
         expect(screen.getByRole('link', { name: 'Bài A' })).toHaveAttribute('href', '/problem/a');
         expect(screen.getByRole('link', { name: /Bài nộp được tính/ })).toHaveAttribute('href', '/submission/9');
         expect(screen.getByRole('link', { name: '#8' })).toHaveAttribute('href', '/submission/8');
@@ -233,10 +234,11 @@ describe('a result', () => {
     });
 
     it('never shows a score while something is missing', async () => {
-        answers['/exam-attempt/7'] = { ...detail, score: null, pending: true, problems: [{ ...detail.problems[0], score: null, pending: true }] };
+        answers['/exam-attempt/7'] = { ...detail, standing: null, score: null, pending: true, problems: [{ ...detail.problems[0], score: null, pending: true }] };
         await open();
         expect(await screen.findByText(/tự cập nhật/)).toBeInTheDocument();
         expect(screen.getByText('Đang chờ')).toBeInTheDocument();
+        expect(screen.queryByText(/lượt thi khác/)).toBeNull();
     });
 
     it('is not found for someone else', async () => {

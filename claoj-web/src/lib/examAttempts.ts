@@ -75,6 +75,8 @@ export interface AttemptDetail extends AttemptSummary {
     ends_at: string;
     running: boolean;
     comparison: ExamComparison | null;
+    /** Next to the other attempts at the same exam and day; null when there is nothing to compare. */
+    standing: { higher_than: number; attempts: number } | null;
     problems: AttemptProblem[];
 }
 

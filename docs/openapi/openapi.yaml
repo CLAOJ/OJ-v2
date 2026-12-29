@@ -29189,12 +29189,20 @@ components:
       allOf:
       - $ref: "#/components/schemas/ExamAttemptSummary"
       - type: "object"
-        required: [now, ends_at, running, comparison, problems]
+        required: [now, ends_at, running, comparison, standing, problems]
         properties:
           now: {type: "string", format: "date-time"}
           ends_at: {type: "string", format: "date-time"}
           running: {type: "boolean"}
           comparison: {$ref: "#/components/schemas/ExamComparison"}
+          standing:
+            type: "object"
+            nullable: true
+            description: "Next to the other ended attempts at the same exam and day (the newest 500, in either mode) that submitted something. null while this one runs or waits for a result, when it submitted nothing, and without others. Up to a minute old."
+            required: [higher_than, attempts]
+            properties:
+              higher_than: {type: "integer", description: "Percent of them with a lower score, rounded down."}
+              attempts: {type: "integer", description: "How many others."}
           problems:
             type: "array"
             items:

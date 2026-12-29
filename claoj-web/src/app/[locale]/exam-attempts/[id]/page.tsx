@@ -69,6 +69,9 @@ export default function ExamAttemptPage({ params }: { params: Promise<{ id: stri
                         <p className="text-xs text-muted-foreground">{t(attempt.own_minutes ? 'ofOwnMinutes' : 'ofMinutes', { count: attempt.minutes })}</p>
                     </div>
                 )}
+                {attempt.standing && (
+                    <p className="basis-full text-sm">{t('standing', { percent: attempt.standing.higher_than, count: attempt.standing.attempts })}</p>
+                )}
                 {attempt.pending && (
                     <p role="status" className="basis-full text-sm">{t(attempt.running ? 'pendingRunning' : 'pendingEnded')}</p>
                 )}

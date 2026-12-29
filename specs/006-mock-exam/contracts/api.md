@@ -39,7 +39,7 @@ Ended attempts, newest first: `{"data": [AttemptSummary], "total": 12, "comparis
 
 `404` unless it is the viewer's own, or the viewer has `judge.view_all_submission`.
 
-`AttemptSummary` plus `running`, `ends_at`, `now`, `comparison` and
+`AttemptSummary` plus `running`, `ends_at`, `now`, `comparison`, `standing` (`{"higher_than": 80, "attempts": 12}|null`: percent of the other attempts at the same exam and day with a lower score) and
 
 ```json
 "problems": [{"code": "…"|null, "name": "…"|null, "max_score": 100, "score": 60|null, "pending": false,

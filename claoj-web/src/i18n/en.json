@@ -5022,6 +5022,7 @@
     "maxScore": "{points, plural, one {# point} other {# points}} in the exam"
   },
   "ExamAttempts": {
+    "standing": "You have a higher score than {percent}% of the {count, plural, one {# other attempt} other {# other attempts}} at this exam.",
     "pageClosed": "This page is closed until you finish the exam.",
     "allSubmissions": "Submissions:",
     "commentsClosed": "Comments are hidden until your mock exam ends.",
