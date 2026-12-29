@@ -27,10 +27,6 @@ func CanSeeSubmissionDetail(c *gin.Context, sub *models.Submission) bool {
 	if CanEditProblem(c, p) || HasPerm(c, "judge.view_all_submission") {
 		return true
 	}
-	// v1 opens these to everyone who may suggest; here only to reviewers.
-	if !p.IsPublic && p.SuggesterID != nil && HasPerm(c, PermManageSuggestions) {
-		return true
-	}
 	if sub.UserID == profileID {
 		return true
 	}

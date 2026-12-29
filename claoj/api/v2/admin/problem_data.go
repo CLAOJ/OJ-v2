@@ -367,6 +367,10 @@ func handleCustomFileUploads(customCheckerData, customGraderData, customHeaderDa
 // type=single appends one test case from the input/output fields; type=batch
 // replaces all test cases with those in a .zip or in loose .in/.inp/.out/.ans files.
 func adminProblemDataUploadForm(c *gin.Context, problem models.Problem) {
+	draftOnly := auth.DraftSuggesterOnly(c)
+	if draftOnly {
+		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, draftFormBytes)
+	}
 	form, err := c.MultipartForm()
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid form: " + err.Error()})
@@ -392,7 +396,7 @@ func adminProblemDataUploadForm(c *gin.Context, problem models.Problem) {
 
 	switch c.PostForm("type") {
 	case "config":
-		if auth.DraftSuggesterOnly(c) {
+		if draftOnly {
 			c.JSON(http.StatusForbidden, gin.H{"error": "only a reviewer may change the grading of a suggested problem"})
 			return
 		}
@@ -404,6 +408,10 @@ func adminProblemDataUploadForm(c *gin.Context, problem models.Problem) {
 		input, output := crlf.Replace(c.PostForm("input")), crlf.Replace(c.PostForm("output"))
 		if strings.TrimSpace(input) == "" || strings.TrimSpace(output) == "" {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "input and output are required"})
+			return
+		}
+		if draftOnly && folderSize(testCaseDir)+int64(len(input)+len(output)) > draftTestBytes {
+			c.JSON(http.StatusRequestEntityTooLarge, gin.H{"error": errDraftFull})
 			return
 		}
 		err = db.DB.Transaction(func(tx *gorm.DB) error {
@@ -430,6 +438,18 @@ func adminProblemDataUploadForm(c *gin.Context, problem models.Problem) {
 		})
 	case "batch":
 		var archive *utils.ProblemDataArchive
+		if draftOnly {
+			leave, err := TakePlace()
+			if err != nil {
+				c.JSON(http.StatusServiceUnavailable, gin.H{"error": err.Error()})
+				return
+			}
+			defer leave()
+			if n, _ := strconv.Atoi(c.PostForm("chunks")); n > draftChunks {
+				c.JSON(http.StatusRequestEntityTooLarge, gin.H{"error": errDraftFull})
+				return
+			}
+		}
 		if id := c.PostForm("upload_id"); id != "" {
 			archive, err = archiveFromChunks(problem.Code, id, c.PostForm("chunks"), c.PostForm("filename"))
 		} else {
@@ -438,6 +458,18 @@ func adminProblemDataUploadForm(c *gin.Context, problem models.Problem) {
 		if err != nil {
 			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 			return
+		}
+		if draftOnly {
+			// What an archive says about grading is left to a reviewer.
+			archive.Checker, archive.Grader, archive.Header, archive.InitYML = nil, nil, nil, nil
+			size := folderSize(testCaseDir)
+			for _, tc := range archive.TestCases {
+				size += int64(len(tc.InputData) + len(tc.OutputData))
+			}
+			if size > draftTestBytes {
+				c.JSON(http.StatusRequestEntityTooLarge, gin.H{"error": errDraftFull})
+				return
+			}
 		}
 		// subtask_points > 0 appends the files as one new batch (subtask)
 		// instead of replacing every test case.
@@ -599,6 +631,19 @@ func appendSubtask(tx *gorm.DB, archive *utils.ProblemDataArchive, testCaseDir s
 		}
 	}
 	return row(models.ProblemTestCase{Type: "E"})
+}
+
+const errDraftFull = "the tests of a suggested problem may take up to 512 MB; ask a reviewer to add more"
+
+// folderSize sums the files right in a folder.
+func folderSize(dir string) (size int64) {
+	entries, _ := os.ReadDir(dir)
+	for _, e := range entries {
+		if info, err := e.Info(); err == nil && info.Mode().IsRegular() {
+			size += info.Size()
+		}
+	}
+	return size
 }
 
 // archiveFromForm reads a batch upload: one .zip, or loose test files.

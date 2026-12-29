@@ -5,6 +5,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SuggestEntry } from '@/components/common/SuggestEntry';
 import { SuggestForm } from '@/components/suggestions/SuggestForm';
 import { AcceptForm, codesOf } from '@/components/suggestions/AcceptForm';
+import { OrganizationForm } from '@/components/suggestions/OrganizationForm';
+import ReviewPage from '@/app/[locale]/admin/suggestions/[id]/page';
+import OrganizationOverviewPage from '@/app/[locale]/organization/[id]/overview/page';
 import { AdminOverview } from '@/components/admin/AdminOverview';
 import api from '@/lib/api';
 import type { Eligibility, SuggestionDetail } from '@/lib/suggestions';
@@ -27,6 +30,7 @@ jest.mock('next-intl', () => {
         useLocale: () => 'en',
     };
 });
+jest.mock('next/navigation', () => ({ useParams: () => ({ id: '9' }) }));
 jest.mock('@/navigation', () => ({
     Link: ({ href, children, prefetch: _, ...rest }: { href: string; prefetch?: boolean; children?: React.ReactNode }) => createElement('a', { href, ...rest }, children),
     useRouter: () => ({ push: jest.fn() }),
@@ -34,6 +38,8 @@ jest.mock('@/navigation', () => ({
 jest.mock('@/components/providers/AuthProvider', () => ({ useAuth: () => ({ user: mockUser, loading: false }) }));
 const mockConfirm = jest.fn();
 jest.mock('@/components/providers/ConfirmProvider', () => ({ useConfirm: () => mockConfirm }));
+// react-markdown ships ESM only and is not transformed here.
+jest.mock('@/components/common/Markdown', () => ({ __esModule: true, default: ({ content }: { content: string }) => createElement('div', null, content) }));
 jest.mock('sonner', () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
 jest.mock('@/components/common/MarkdownEditor', () => ({
     MarkdownEditor: ({ value, onChange, textareaProps }: { value: string; onChange: (v: string) => void; textareaProps: object }) =>
@@ -235,5 +241,62 @@ describe('AdminOverview', () => {
         show(<AdminOverview />);
         expect(await screen.findByText(en.Overview.nothing)).toBeInTheDocument();
         expect(screen.queryByText(en.Overview.trends)).not.toBeInTheDocument();
+    });
+});
+
+describe('OrganizationOverviewPage', () => {
+    it('shows the trends and questions of the organization', async () => {
+        answers['/organization/9/overview'] = {
+            name: 'CLB Tin', trends: { days: 7, submissions: { now: 12, before: 10 }, active: { now: 3, before: 3 } },
+            waiting: [{ kind: 'clarification', count: 1, items: [{ title: 'Đề sai?', sender: 'lan', since: '2026-12-01T00:00:00Z', link: '/contest/x' }], link: '' }],
+        };
+        show(<OrganizationOverviewPage />);
+        expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('CLB Tin');
+        expect(screen.getByText('Đề sai?')).toBeInTheDocument();
+        expect(screen.getByText('up 20%')).toBeInTheDocument();
+    });
+    it('tells others that it is not for them', async () => {
+        get.mockRejectedValue({ response: { status: 403 } });
+        show(<OrganizationOverviewPage />);
+        expect(await screen.findByText(en.Overview.notAllowed)).toBeInTheDocument();
+    });
+});
+
+describe('OrganizationForm', () => {
+    it('derives the address, asks for the proof and keeps the text when it is refused', async () => {
+        post.mockRejectedValueOnce({ response: { status: 400, data: { error: 'x', code: 'proof_required', field: 'proof' } } });
+        show(<OrganizationForm user="lan" eligibility={eligibility()} onSent={jest.fn()} />);
+        const fill = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+        fill(en.Suggest.fields.organizationName, 'Lớp Tin');
+        expect(screen.getByLabelText(en.Suggest.fields.slug)).toHaveValue('lop-tin');
+        fill(en.Suggest.fields.about, 'a'.repeat(50));
+        fill(en.Suggest.fields.purpose, 'b'.repeat(30));
+        await act(async () => { fireEvent.submit(screen.getByLabelText(en.Suggest.fields.slug).closest('form')!); });
+        expect(post).toHaveBeenCalledWith('/suggestions', expect.objectContaining({ kind: 'organization', content: { organization: expect.objectContaining({ name: 'Lớp Tin', slug: 'lop-tin' }) } }));
+        expect(screen.getAllByText(en.Suggest.errors.proof_required).length).toBeGreaterThan(0);
+        expect(screen.getByLabelText(en.Suggest.fields.organizationName)).toHaveValue('Lớp Tin');
+    });
+});
+
+describe('ReviewPage', () => {
+    const detail = (version: number) => ({
+        version, mine: false, reviewer: true, files: {}, files_deleted: false, events: [], contacts: [{ type: 'zalo', value: '0900' }],
+        suggestion: { id: 9, kind: 'problem', state: 'waiting', title: 'Chia kẹo', author: 'lan', sent_at: '2026-12-01T00:00:00Z', comment: '', editable: false, public: false, spam: false },
+        content: { problem: { name: 'Chia kẹo', statement: 'Task', statement_file: {}, archive: {} } },
+    });
+    it('sends the decision with the message and the version, and keeps the message when the suggestion changed', async () => {
+        mockUser = { username: 'setter', permissions: [] };
+        answers['/suggestion/9'] = detail(1);
+        post.mockRejectedValueOnce({ response: { status: 409, data: { error: 'x', code: 'changed' } } }).mockResolvedValueOnce({ data: {} });
+        show(<ReviewPage />);
+        fireEvent.change(await screen.findByLabelText(en.Suggest.review.comment), { target: { value: 'No tests' } });
+        answers['/suggestion/9'] = detail(2);
+        const decline = () => act(async () => { fireEvent.click(screen.getByRole('button', { name: en.Suggest.review.decline })); });
+        await decline();
+        expect(post).toHaveBeenLastCalledWith('/admin/suggestion/9/decision', expect.objectContaining({ action: 'decline', comment: 'No tests', version: 1 }));
+        await waitFor(() => expect(get.mock.calls.filter(([url]) => url === '/suggestion/9').length).toBeGreaterThan(1));
+        expect(screen.getByLabelText(en.Suggest.review.comment)).toHaveValue('No tests');
+        await decline();
+        expect(post).toHaveBeenLastCalledWith('/admin/suggestion/9/decision', expect.objectContaining({ version: 2 }));
     });
 });

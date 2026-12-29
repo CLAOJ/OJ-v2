@@ -176,3 +176,5 @@ Not done:
 - Accepting an exam makes all its drafts within one request, and nginx cuts a request after 60 seconds
   by default. Nothing stays behind then, but a retry fails the same way. An exam near the limit of
   256 MB of tests has not been timed; if one takes that long, raise `proxy_read_timeout` for this route.
+- If the server stops in the middle of accepting, the suggestion waits again after 15 minutes, but the
+  hidden problems made until then stay and keep their codes. Delete them, or accept with other codes.

@@ -42,7 +42,7 @@ type ProblemDataArchive struct {
 // ponytail: fixed constants; make them config if real test sets outgrow them.
 var (
 	maxZipUncompressed int64 = 512 << 20
-	maxZipEntries            = 5000
+	MaxZipEntries            = 5000
 )
 
 type zipFile struct {
@@ -60,8 +60,8 @@ func ZipPath(f *zip.File) (string, bool) {
 
 // readZipFiles reads the wanted files into memory, within the expansion budget.
 func readZipFiles(reader *zip.Reader, want func(name string) bool) ([]zipFile, error) {
-	if len(reader.File) > maxZipEntries {
-		return nil, fmt.Errorf("zip has %d entries, limit is %d", len(reader.File), maxZipEntries)
+	if len(reader.File) > MaxZipEntries {
+		return nil, fmt.Errorf("zip has %d entries, limit is %d", len(reader.File), MaxZipEntries)
 	}
 	var files []zipFile
 	remaining := maxZipUncompressed
@@ -229,7 +229,11 @@ func PairTestCases(files map[string][]byte) ([]TestCaseFile, error) {
 		}
 		return pad(digitsRe.FindString(path.Base(name))) + "|" + pad(strings.ToLower(name)) + "|" + name
 	}
-	sort.Slice(names, func(i, j int) bool { return order(names[i]) < order(names[j]) })
+	orders := make(map[string]string, len(names))
+	for _, name := range names {
+		orders[name] = order(name)
+	}
+	sort.Slice(names, func(i, j int) bool { return orders[names[i]] < orders[names[j]] })
 
 	var unmatched []string
 	for _, key := range pairKeys {

@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/CLAOJ/claoj/api/v2/admin"
 	"github.com/CLAOJ/claoj/auth"
 	"github.com/CLAOJ/claoj/config"
 	"github.com/CLAOJ/claoj/db"
@@ -100,6 +101,8 @@ func setupSuggestionDB(t *testing.T) suggestionFixture {
 	r.GET("/problems/suggest", SuggestProblemList)
 	r.GET("/admin/problem/:code", auth.RequireProblemDraftEdit(), AdminProblemDetail)
 	r.PATCH("/admin/problem/:code", auth.RequireProblemDraftEdit(), AdminProblemUpdate)
+	r.POST("/admin/problem/:code/data", auth.RequireProblemDraftEdit(), admin.AdminProblemDataUpload)
+	r.POST("/admin/problem/:code/data/chunk", auth.RequireProblemDraftEdit(), admin.AdminProblemDataChunk)
 	r.GET("/admin/exam/:id", auth.RequireExamEdit(), AdminExamDetail)
 	r.PATCH("/admin/exam/:id", auth.RequireExamEdit(), AdminExamUpdate)
 	return fx
@@ -308,8 +311,26 @@ func TestExamSuggestion_ProblemLife(t *testing.T) {
 	require.NoError(t, db.DB.Omit(clause.Associations).Create(&entry).Error)
 	fx.do(t, "student", http.MethodGet, "/admin/problem/tong", nil, http.StatusForbidden)
 	fx.do(t, "staff", http.MethodGet, "/admin/problem/tong", nil, http.StatusOK)
+	sees := func(name string) bool {
+		where, args := auth.VisibleProblemFilter(as(name))
+		var n int64
+		require.NoError(t, db.DB.Model(&models.Problem{}).Where("id = ?", p.ID).Where(where, args...).Count(&n).Error)
+		require.Equal(t, n == 1, auth.CanViewProblem(as(name), &p), "the list and the page agree")
+		return n == 1
+	}
+	require.False(t, sees("student"), "they may take part in the contest")
+	require.True(t, sees("staff"))
 	require.False(t, fx.do(t, "student", http.MethodGet, "/suggestion/"+id, nil, http.StatusOK)["suggestion"].(obj)["editable"].(bool))
+	// Without a draft row it was published once, and is now hidden for the contest.
+	var draft models.SuggestionDraft
+	require.NoError(t, db.DB.Where("object_id = ? AND kind = ?", p.ID, models.SuggestProblem).First(&draft).Error)
+	require.NoError(t, db.DB.Where("object_id = ? AND kind = ?", p.ID, models.SuggestProblem).Delete(&models.SuggestionDraft{}).Error)
+	require.False(t, sees("staff"))
+	require.False(t, auth.CanSeeSubmissionDetail(as("staff"), &theirs))
 	require.NoError(t, db.DB.Delete(&entry).Error)
+	require.True(t, sees("staff"), "suggested the old way")
+	require.NoError(t, db.DB.Create(&draft).Error)
+	require.True(t, sees("student"))
 	fx.do(t, "student", http.MethodGet, "/admin/problem/tong", nil, http.StatusOK)
 
 	result := func() (editable, public bool) {
@@ -632,4 +653,76 @@ func TestExamSuggestion_AcceptUndoesOnFailure(t *testing.T) {
 	require.Equal(t, models.SuggestionWaiting, suggestionState(t, id).State)
 	require.NoDirExists(t, filepath.Join("data", "problems", "undo"))
 	fx.do(t, "staff", http.MethodPost, "/admin/suggestion/"+id+"/accept", obj{"version": 1, "code": "undo"}, http.StatusOK)
+}
+
+// A checker runs on the judges, so the suggester of a draft fills in tests only.
+func TestExamSuggestion_DraftGradingIsForReviewers(t *testing.T) {
+	fx := setupSuggestionDB(t)
+	id := fx.suggest(t, "student", problemSuggestion("Tổng", nil))
+	fx.do(t, "staff", http.MethodPost, "/admin/suggestion/"+id+"/accept", obj{"version": 1, "code": "tong"}, http.StatusOK)
+	send := func(as, path string, fields map[string]string, file string, content []byte) int {
+		var buf bytes.Buffer
+		form := multipart.NewWriter(&buf)
+		for k, v := range fields {
+			require.NoError(t, form.WriteField(k, v))
+		}
+		if file != "" {
+			part, err := form.CreateFormFile(fields["field"], file)
+			require.NoError(t, err)
+			_, err = part.Write(content)
+			require.NoError(t, err)
+		}
+		require.NoError(t, form.Close())
+		req := httptest.NewRequest(http.MethodPost, "/admin/problem/tong"+path, &buf)
+		req.Header.Set("Content-Type", form.FormDataContentType())
+		req.Header.Set("X-As", as)
+		w := httptest.NewRecorder()
+		fx.router.ServeHTTP(w, req)
+		return w.Code
+	}
+	grading := func() models.ProblemData {
+		var p models.Problem
+		require.NoError(t, db.DB.Where("code = ?", "tong").First(&p).Error)
+		var pd models.ProblemData
+		require.NoError(t, db.DB.Where("problem_id = ?", p.ID).Limit(1).Find(&pd).Error)
+		return pd
+	}
+	judged := func() string {
+		content, err := os.ReadFile(filepath.Join(config.C.App.ProblemDataRoot, "tong", "init.yml"))
+		require.NoError(t, err)
+		return string(content)
+	}
+
+	batch := map[string]string{"type": "batch", "field": "file"}
+	evil := testZip(t, map[string]string{"1.in": "1", "1.out": "1", "checker.cpp": "int main(){}", "grader.cpp": "x", "header.h": "x",
+		"init.yml": "checker: evil.py\n"})
+	require.Equal(t, http.StatusOK, send("student", "/data", batch, "t.zip", evil))
+	before := grading()
+	require.NotContains(t, judged(), "evil")
+	require.NotContains(t, judged(), "checker.cpp")
+	for _, name := range []string{"checker.cpp", "grader.cpp", "header.h"} {
+		require.NoFileExists(t, filepath.Join("data", "problems", "tong", name))
+	}
+	own, err := os.ReadFile(filepath.Join("data", "problems", "tong", "init.yml"))
+	require.NoError(t, err)
+	require.NotContains(t, string(own), "evil")
+
+	custom := map[string]string{"type": "config", "checker": "bridged", "grader": "standard", "field": "custom_checker"}
+	require.Equal(t, http.StatusForbidden, send("student", "/data", custom, "evil.py", []byte("import os")))
+	fx.do(t, "student", http.MethodPost, "/admin/problem/tong/data", obj{"checker": "evil", "custom_checker_data": "aW1wb3J0IG9z"}, http.StatusForbidden)
+	require.Equal(t, before, grading())
+	require.NoFileExists(t, filepath.Join("data", "problems", "tong", "custom_checker.cpp"))
+	require.Equal(t, http.StatusOK, send("staff", "/data", custom, "ok.py", []byte("def check(): pass")))
+
+	// Uploads of a suggester are smaller, and few at a time.
+	slice := func(as string, upload, index int) int {
+		return send(as, "/data/chunk", map[string]string{"upload_id": fmt.Sprintf("%032x", upload), "index": fmt.Sprint(index), "field": "chunk"}, "blob", []byte("x"))
+	}
+	require.Equal(t, http.StatusBadRequest, slice("student", 1, 32))
+	require.Equal(t, http.StatusOK, slice("student", 1, 31))
+	require.Equal(t, http.StatusOK, slice("student", 2, 0))
+	require.Equal(t, http.StatusTooManyRequests, slice("student", 3, 0))
+	require.Equal(t, http.StatusOK, slice("staff", 3, 32))
+	require.Equal(t, http.StatusRequestEntityTooLarge, send("student", "/data",
+		map[string]string{"type": "batch", "upload_id": fmt.Sprintf("%032x", 1), "chunks": "33", "filename": "t.zip"}, "", nil))
 }

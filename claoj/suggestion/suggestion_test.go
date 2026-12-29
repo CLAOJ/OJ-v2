@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/CLAOJ/claoj/models"
+	"github.com/CLAOJ/claoj/utils"
 	"github.com/pdfcpu/pdfcpu/pkg/api"
 	"github.com/stretchr/testify/require"
 	"gorm.io/driver/sqlite"
@@ -386,4 +387,20 @@ func TestCleanFiles(t *testing.T) {
 	var noted int64
 	require.NoError(t, database.Model(&models.Suggestion{}).Where("files_deleted_at IS NOT NULL").Count(&noted).Error)
 	require.EqualValues(t, 3, noted)
+}
+
+func TestReportOfTooManyEntries(t *testing.T) {
+	old := utils.MaxZipEntries
+	t.Cleanup(func() { utils.MaxZipEntries = old })
+	utils.MaxZipEntries = 3
+	tests := map[string]string{"1.in": "", "1.out": "", "2.in": "", "2.out": ""}
+	report, err := readReport(upload(t, zipOf(t, tests)))
+	require.NoError(t, err)
+	require.Contains(t, report.Problem, "limit is 3")
+	require.Zero(t, report.Tests)
+
+	tests["problem.xml"] = "<problem/>"
+	report, err = readReport(upload(t, zipOf(t, tests)))
+	require.NoError(t, err)
+	require.True(t, report.Package, "a package has limits of its own")
 }

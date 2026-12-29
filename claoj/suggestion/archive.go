@@ -3,6 +3,7 @@ package suggestion
 import (
 	"archive/zip"
 	"encoding/xml"
+	"fmt"
 	"io"
 	"os"
 	"path"
@@ -67,6 +68,11 @@ func readReport(file string) (Report, error) {
 		if utils.IsTestInput(name) || utils.IsTestOutput(name) {
 			names[name] = nil
 		}
+	}
+	if len(reader.File) > utils.MaxZipEntries {
+		// ReadTests refuses it too. Pairing that many names takes seconds.
+		report.Problem = fmt.Sprintf("zip has %d entries, limit is %d", len(reader.File), utils.MaxZipEntries)
+		return report, nil
 	}
 	pairs, err := utils.PairTestCases(names)
 	if err != nil {

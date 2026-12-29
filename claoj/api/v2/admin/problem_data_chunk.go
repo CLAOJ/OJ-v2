@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/CLAOJ/claoj/auth"
 	"github.com/CLAOJ/claoj/utils"
 	"github.com/gin-gonic/gin"
 )
@@ -26,6 +27,14 @@ const (
 	maxChunks     = 128 // 1 GiB at 8 MiB
 )
 
+// What the suggester of a draft may upload: anyone with a cyan rating can become one.
+const (
+	draftChunks    = 32        // 256 MiB, as for a suggestion
+	draftUploads   = 2         // in progress for one problem
+	draftFormBytes = 64 << 20  // tests sent without slices
+	draftTestBytes = 512 << 20 // all tests of the problem, unpacked
+)
+
 var uploadIDRe = regexp.MustCompile(`^[0-9a-f]{32}$`)
 
 func chunkRoot() string { return filepath.Join("data", "uploads") }
@@ -37,6 +46,10 @@ func AdminProblemDataChunk(c *gin.Context) {
 	code := c.Param("code")
 	if _, err := GetProblemByCode(code); err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "problem not found"})
+		return
+	}
+	if auth.DraftSuggesterOnly(c) {
+		SaveChunk(c, code, draftChunks, draftUploads)
 		return
 	}
 	saveChunk(c, code)

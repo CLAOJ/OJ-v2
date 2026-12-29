@@ -234,6 +234,8 @@ func (d ProblemDraft) Create(ctx context.Context) (created Created, err error) {
 		}
 	}
 	finished = true
+	// Undo holds d for as long as the caller keeps it: an exam does so for all its problems.
+	d.saveTests, d.savePrograms, d.PDF = nil, nil, nil
 	return Created{ID: made.ID, Code: made.Code, Undo: undoAll}, nil
 }
 

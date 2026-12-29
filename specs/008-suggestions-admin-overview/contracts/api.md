@@ -34,7 +34,7 @@ Exams may create a category only with `judge.publish_exam`, as today; otherwise 
 | Route | |
 |---|---|
 | `GET /admin/overview?days=7\|30` | `{waiting: [{kind, count, items: [{title, sender, since, link}], link}], reminders: [...], trends?, failed_notices?}`; only the kinds the caller may handle; trends for superusers |
-| `GET /organization/:id/overview?days=` | those who may edit the organization: `{trends, clarifications, shortcuts}` |
+| `GET /organization/:id/overview?days=` | those who may edit the organization: `{name, trends, waiting}` |
 
 ## Changed
 
