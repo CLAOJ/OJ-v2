@@ -96,6 +96,9 @@ export function ExamForm({ exam, suggestion, canPublish, categories, places }: E
     const set = (changes: Partial<Draft>) => setDraft(d => ({ ...d, ...changes }));
     const number = (value: string) => (value === '' ? null : Number(value));
     const hasDays = draft.problems.some(p => p.day > 0);
+    // Allowed: the year is the one in the exam's name, and an olympiad may be held late in the year before.
+    const heldIn = Number(draft.date?.slice(0, 4));
+    const otherYear = !!heldIn && draft.year !== null && draft.year >= 1980 && heldIn !== draft.year;
     const lastDay = draft.problems.at(-1)?.day ?? 0;
 
     const addProblem = (_: number[], picked?: EntityOption) => {
@@ -225,7 +228,17 @@ export function ExamForm({ exam, suggestion, canPublish, categories, places }: E
                         </Select>
                     ), t('exams.placeHelp')) : <div className="max-sm:hidden" />}
                     {field('exam-date', t('exams.date'), (
-                        <Input id="exam-date" type="date" value={draft.date ?? ''} {...wrong('date')} onChange={e => set({ date: e.target.value || null })} />
+                        <>
+                            <Input id="exam-date" type="date" value={draft.date ?? ''} aria-describedby={otherYear ? 'exam-other-year' : undefined}
+                                {...wrong('date')} onChange={e => set({ date: e.target.value || null })} />
+                            <div role="status">
+                                {otherYear && (
+                                    <p id="exam-other-year" className="rounded-md border border-warning/50 bg-warning/10 px-3 py-2 text-sm">
+                                        {t('exams.otherYear', { held: String(heldIn), year: String(draft.year) })}
+                                    </p>
+                                )}
+                            </div>
+                        </>
                     ))}
                     {field('exam-duration', t('exams.duration'), (
                         <Input id="exam-duration" type="number" min={1} max={1440} value={draft.duration ?? ''} {...wrong('duration')}

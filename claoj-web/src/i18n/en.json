@@ -1918,6 +1918,7 @@
       "duration": "Duration (minutes)",
       "source": "Source",
       "note": "Note",
+      "otherYear": "The date is in {held}, not in the exam’s year ({year}). You can still save if that is right.",
       "durationHelp": "For an exam of several days: the duration of one day.",
       "maxScore": "Max. score",
       "maxScoreOf": "Maximum score of {title}",

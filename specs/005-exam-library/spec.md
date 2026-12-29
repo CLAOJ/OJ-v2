@@ -222,7 +222,7 @@ A student who reaches a problem from search or the problem list sees that it bel
   - **Edit exams**: see all exams, create and change drafts, and confirm, dismiss and bring back suggestions.
   - **Publish exams**: all of that, and publish, unpublish, change published exams, delete exams and manage categories.
 - **FR-023**: Exams MUST be created, changed, published, unpublished and deleted under these permissions. Deleting an exam MUST ask for confirmation and MUST NOT delete or change its problems.
-- **FR-024**: Name, address, category and year MUST be required. Date, place, duration, source, note and original number of problems are optional. An exam MUST have at least one problem to be published.
+- **FR-024**: Name, address, category and year MUST be required. Date, place, duration, source, note and original number of problems are optional. An exam MUST have at least one problem to be published. The editor MUST warn when the date is in another year than the exam, and still save it.
 - **FR-025**: Editors MUST be able to add problems by code or name, remove and reorder them, and assign them to days. They MUST only be able to add problems they may see themselves.
 - **FR-026**: Publishers MUST be able to add, rename, reorder and delete categories. Deleting one that is in use MUST be refused.
 - **FR-027**: A failed save MUST change nothing, name the field at fault and keep what was typed. A save based on an outdated copy MUST be refused.

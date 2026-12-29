@@ -1918,6 +1918,7 @@
       "duration": "Thời gian làm bài (phút)",
       "source": "Nguồn",
       "note": "Ghi chú",
+      "otherYear": "Ngày thi thuộc năm {held}, khác năm của đề ({year}). Vẫn lưu được nếu đúng là như vậy.",
       "durationHelp": "Đề nhiều ngày: ghi thời gian của một ngày.",
       "maxScore": "Điểm tối đa",
       "maxScoreOf": "Điểm tối đa của {title}",

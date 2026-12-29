@@ -86,6 +86,19 @@ it('saves the whole exam with its version, days in order', async () => {
     expect(patch.mock.calls[1][1].version).toBe(4);
 });
 
+it('warns about a date in another year, and still saves it', async () => {
+    patch.mockResolvedValue({ data: { version: 4 } });
+    show();
+    const date = screen.getByLabelText('Date');
+    fireEvent.change(date, { target: { value: '2024-03-01' } });
+    expect(screen.queryByText(/not in the exam’s year/)).toBeNull();
+    fireEvent.change(date, { target: { value: '2023-12-25' } });
+    expect(date).toHaveAccessibleDescription(/The date is in 2023, not in the exam’s year \(2024\)/);
+    save();
+    await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
+    expect(patch.mock.calls[0][1]).toMatchObject({ year: 2024, date: '2023-12-25' });
+});
+
 it('saves maximum scores and cutoffs', async () => {
     patch.mockResolvedValue({ data: { version: 4 } });
     show();
