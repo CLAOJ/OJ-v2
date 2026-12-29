@@ -10,6 +10,7 @@ import MathRenderer from '@/components/ui/MathRenderer';
 import CodeEditor from '@/components/ui/CodeEditor';
 import { useCodeDraft } from '@/hooks/useCodeDraft';
 import EditorThemeSelect from '@/components/ui/EditorThemeSelect';
+import { dropDraft, isStaleDraft, loadDraft, saveDraft, store } from '@/lib/codeDraft';
 import { isStockSource, templateFor } from '@/lib/codeLanguage';
 import { ProblemExams } from '@/components/problems/ProblemExams';
 import { Badge } from '@/components/ui/Badge';
@@ -83,15 +84,9 @@ const PdfStatementViewer = dynamic(() => import('@/components/ui/PdfStatementVie
     ),
 });
 
-// Per-browser conveniences only; every read/write tolerates blocked storage.
+// Per-browser conveniences only.
 const LAYOUT_KEY = 'claoj-problem-layout';
 const LANG_KEY = 'claoj-problem-lang';
-const draftKey = (problem: string, lang: string) => `claoj-draft:${problem}:${lang}`;
-const store = {
-    get: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } },
-    set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* storage blocked */ } },
-    del: (k: string) => { try { localStorage.removeItem(k); } catch { /* storage blocked */ } },
-};
 
 // Which side columns are open on a wide screen, and the editor width once dragged.
 type Layout = { l: boolean; r: boolean; rw?: number };
@@ -143,7 +138,9 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
     const topicName = useTopicName();
     const tAuth = useTranslations('Auth');
     const tAttempts = useTranslations('ExamAttempts');
-    const commentsClosed = !!useRunningAttempt()?.problems.some(p => p.code === code);
+    const running = useRunningAttempt();
+    const attemptId = running && (running.problems.some(p => p.code === code) ? running.id : null);
+    const commentsClosed = !!attemptId;
     // Exam mode closes every page these would lead to.
     const lock = useExamLock();
     const { requireAuth } = useRequireAuth();
@@ -295,8 +292,21 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
     // Load the saved draft for this problem and language if there is one;
     // otherwise swap in the starter template, but never clobber code the user
     // put in the editor.
-    const codeFor = (key: string) => (prev: string) =>
-        store.get(draftKey(code, key)) ?? (isStockSource(prev) ? templateFor(key) : prev);
+    // Code that was submitted, here or before "Resubmit": not a draft until changed.
+    const submitted = useRef<string | null>(null);
+    const attempted = !!problem?.is_attempted;
+    const codeFor = (key: string) => {
+        const draft = loadDraft(code, key, { attempted, attempt: attemptId });
+        return (prev: string) => draft ?? (isStockSource(prev) ? templateFor(key) : prev);
+    };
+
+    // The page may learn only after loading a draft that the visitor submitted
+    // here before, or that a mock exam has started: take that code back.
+    useEffect(() => {
+        if (codeValue === submitted.current || !isStaleDraft(code, language, codeValue, { attempted, attempt: attemptId })) return;
+        replaceCode(templateFor(language));
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- only when either becomes known
+    }, [attempted, attemptId]);
 
     // Keep the selected language pinned to something the problem allows. The
     // last language picked on any problem wins, then a C++ variant.
@@ -348,6 +358,7 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
             return;
         }
         setLanguage(resubmitData.language);
+        submitted.current = resubmitData.source;
         replaceCode(resubmitData.source);
         toast.success(t('resubmitLoaded', { id: resubmitId }));
     }, [resubmitId, resubmitData, problem, t, replaceCode]);
@@ -377,15 +388,18 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
     // DMOJ stores the extension without a dot ("zip"); tolerate either shape.
     const fileExtension = (selectedLanguage?.extension ?? '').replace(/^\./, '');
 
+    const codeRef = useRef(codeValue);
+    useEffect(() => { codeRef.current = codeValue; }, [codeValue]);
+
     // Save the draft shortly after typing stops; a stock template is not a draft.
     useEffect(() => {
         if (!language || isFileOnly) return;
         const id = setTimeout(() => {
-            if (isStockSource(codeValue)) store.del(draftKey(code, language));
-            else store.set(draftKey(code, language), codeValue);
+            if (isStockSource(codeValue) || codeValue === submitted.current) dropDraft(code, language);
+            else saveDraft(code, language, codeValue, attemptId);
         }, 400);
         return () => clearTimeout(id);
-    }, [code, language, codeValue, isFileOnly]);
+    }, [code, language, codeValue, isFileOnly, attemptId]);
 
     const { mutate: submitSolution, isPending: isSubmitting } = useMutation({
         mutationFn: async () => {
@@ -393,10 +407,15 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                 ? { language, file: submissionFile ?? undefined }
                 : { language, source: codeValue };
             const res = await problemSubmitApi.submit(code, body, contestKey);
-            return res.data;
+            return { id: res.data.submission_id, language, source: isFileOnly ? null : codeValue };
         },
-        onSuccess: (data) => {
-            router.push(`/submission/${data.submission_id}`);
+        onSuccess: (sent) => {
+            if (sent.source !== null) {
+                submitted.current = sent.source;
+                // Not what was typed while the submission was on its way.
+                if (sent.source === codeRef.current) dropDraft(code, sent.language);
+            }
+            router.push(`/submission/${sent.id}`);
         },
         onError: (err) => {
             const message = (err as { response?: { data?: { error?: string } } }).response?.data?.error;
