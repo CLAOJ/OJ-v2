@@ -5236,6 +5236,9 @@
     "withProof": "I am a teacher"
   },
   "Suggest": {
+    "replace": "Replace",
+    "replaceText": "Replace what you have written with the content of the file?",
+    "acceptedHidden": "It was accepted, but it is not public at the moment.",
     "heading": "Suggest a problem or an exam",
     "intro": "Send what you have. A reviewer completes the rest.",
     "organizationIntro": "An organization is a space for a class, school or team. Once your request is accepted, you administer it.",
@@ -5316,7 +5319,7 @@
       "contacts": "Only reviewers see this. They use it if something about the problem is unclear.",
       "examName": "Đồng Nai province selection exam 2026",
       "categoryFailed": "The categories could not be loaded. Type the name as a new one.",
-      "allTests": "One folder for each problem. You can check below which folder belongs to which problem.",
+      "allTests": "One folder for each problem. After uploading, you can check at each problem above which folder belongs to it.",
       "slug": "Lowercase letters, digits and hyphens, such as thpt-chuyen-luong-the-vinh.",
       "about": "Who is it for, and what do you do together?",
       "purpose": "Why do you need it on CLAOJ?",
@@ -5443,6 +5446,8 @@
     },
     "template": "## Task\n\nDescribe the task.\n\n## Input\n\n- The first line holds $n$ ($1 \\le n \\le 10^5$).\n\n## Output\n\n- Print the answer.\n\n## Example\n\n### Input\n\n```\n3\n```\n\n### Output\n\n```\n6\n```\n\n## Subtasks\n\n- 50% of the points: $n \\le 1000$.\n- 50% of the points: no other limits.",
     "errors": {
+      "pages_outside": "The paper has pages 1 to {max}.",
+      "bad_file_text": "This is not a text file.",
       "failed": "That did not work. What you typed is still here; please try again.",
       "offline": "No connection to the site. What you typed is still here; please try again.",
       "session": "You were signed out. Sign in again in another tab, then come back.",
@@ -5456,7 +5461,7 @@
       "paper_required": "Attach the PDF of the whole paper, or a link to it.",
       "bad_link": "Use a link that starts with https://.",
       "bad_date": "Choose the date of the exam.",
-      "bad_points": "Points are above 0 and at most 1000.",
+      "bad_points": "Points are above 0 and at most 1000, with at most 2 decimals.",
       "problem_count": "An exam has 1 to {max} problems.",
       "listed_twice": "This problem is listed twice.",
       "unknown_problem": "There is no such problem.",
@@ -5502,11 +5507,12 @@
       "bad_pages": "Write the pages like 2-3 or 1,4-5."
     },
     "notes": {
+      "statement_unread": "The PDF of the statement may be broken or locked with a password. Open it to check.",
       "statement_missing": "The statement file is missing.",
       "statement_link": "The statement is behind a link; add it by hand:",
       "archive_link": "The tests are behind a link; add them by hand:",
-      "package_unread": "The Polygon package could not be read:",
-      "tests_unread": "The tests were not recognised; download the zip and add them by hand:",
+      "package_unread": "The Polygon package could not be read. Download it and add the parts by hand.",
+      "tests_unread": "The tests were not recognised. Download the zip and add them by hand.",
       "no_tests": "No tests yet.",
       "default_limits": "Time and memory limits are the defaults (1 s, 256 MB); check them.",
       "no_statement": "No statement yet.",
@@ -5514,6 +5520,8 @@
       "pages_failed": "These pages could not be cut out, so the whole paper is shown:"
     },
     "review": {
+      "proof": "Proof of being a teacher",
+      "contacts": "Contact",
       "title": "Suggestions",
       "subtitle": "Problems, exams and organizations that wait for a decision. The oldest comes first.",
       "kind": "Kind",

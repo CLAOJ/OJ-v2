@@ -77,6 +77,13 @@ export function AcceptForm({ detail, onDone }: { detail: SuggestionDetail; onDon
         setBusy(true);
         setError(null);
         const problems = rows.map(r => ({ code: r.code.trim(), name: r.name.trim(), points: Number(r.points.replace(',', '.')) || 0, group_id: Number(group) || 0, pages: r.pages.trim() }));
+        const wrongPoints = rows.findIndex((r, i) => !exam?.problems[i]?.existing && r.points.trim() !== '' && !(Number(r.points.replace(',', '.')) > 0));
+        if (!organization && wrongPoints >= 0) {
+            setError({ code: 'bad_points', field: exam ? `problems.${wrongPoints}.points` : 'points', args: {} });
+            busyRef.current = false;
+            setBusy(false);
+            return;
+        }
         const input: AcceptInput = { version: detail.version };
         if (problem) Object.assign(input, problems[0]);
         else if (exam) Object.assign(input, { slug, problems, ...(category === 'new' ? { new_category: newCategory } : { category_id: Number(category) || 0 }) });

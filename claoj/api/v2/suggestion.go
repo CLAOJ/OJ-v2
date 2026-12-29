@@ -122,7 +122,11 @@ func SuggestionEligibility(c *gin.Context) {
 		answerSuggestionError(c, err)
 		return
 	}
-	out := gin.H{"signed_in": true, "rules": rules, "rating": standing.Rating, "rated": standing.Rated, "limits": usage}
+	var rating *int // null when unrated
+	if standing.Rating != 0 {
+		rating = &standing.Rating
+	}
+	out := gin.H{"signed_in": true, "rules": rules, "rating": rating, "rated": standing.Rated, "limits": usage}
 	for _, kind := range suggestionKinds {
 		e := eligibilityOut{OK: true, NeedsProof: kind == models.SuggestOrganization && standing.NeedsProof()}
 		refusal, err := suggestionRefusal(db.DB, profileID, kind, standing, usage)
@@ -517,13 +521,14 @@ type suggestionRow struct {
 	ResultID   *uint      `json:"result_id"`
 	ResultCode string     `json:"result_code"`
 	Editable   bool       `json:"editable"` // the draft made from it, by its suggester
+	Public     bool       `json:"public"`   // what was made can be opened by everybody
 	Spam       bool       `json:"spam"`
 	Author     string     `json:"author,omitempty"`
 }
 
-func suggestionRowOf(s models.Suggestion, author string, editable bool) suggestionRow {
+func suggestionRowOf(s models.Suggestion, author string, result suggestionResult) suggestionRow {
 	return suggestionRow{ID: s.ID, Kind: s.Kind, State: shownState(s.State), Title: s.Title, SentAt: s.SentAt, DecidedAt: s.DecidedAt,
-		Comment: s.Comment, ResultID: s.ResultID, ResultCode: s.ResultCode, Editable: editable, Spam: s.SpamAt != nil, Author: author}
+		Comment: s.Comment, ResultID: s.ResultID, ResultCode: s.ResultCode, Editable: result.editable, Public: result.public, Spam: s.SpamAt != nil, Author: author}
 }
 
 func shownState(state string) string {
@@ -550,43 +555,60 @@ func SuggestionMine(c *gin.Context) {
 		err = mine.Session(&gorm.Session{}).Omit("content", "contacts", "notes").Order("id DESC").
 			Offset((page - 1) * pageSize).Limit(pageSize).Find(&rows).Error
 	}
-	drafts := map[uint]bool{}
+	results := map[uint]suggestionResult{}
 	if err == nil {
-		drafts, err = openDrafts(rows)
+		results, err = suggestionResults(rows)
 	}
 	if !answerSuggestionError(c, err) {
 		return
 	}
 	out := make([]suggestionRow, len(rows))
 	for i, s := range rows {
-		out[i] = suggestionRowOf(s, "", drafts[s.ID])
+		out[i] = suggestionRowOf(s, "", results[s.ID])
 	}
 	c.JSON(http.StatusOK, apiListWithTotal(out, total))
 }
 
-// openDrafts tells which suggestions made something that is still a draft: the
-// problem of a problem suggestion, unless a contest uses it (auth.CanFillDraft), or the
-// exam of an exam suggestion.
-func openDrafts(rows []models.Suggestion) (map[uint]bool, error) {
+// suggestionResult is what became of the thing made from an accepted suggestion.
+type suggestionResult struct {
+	editable bool // a draft that its suggester may still work on (auth.CanFillDraft)
+	public   bool // everybody can open it
+}
+
+// suggestionResults looks up what became of accepted suggestions. A thing that was
+// hidden again or deleted is neither editable nor public.
+func suggestionResults(rows []models.Suggestion) (map[uint]suggestionResult, error) {
 	ids := []uint{}
 	for _, s := range rows {
 		if s.State == models.SuggestionAccepted {
 			ids = append(ids, s.ID)
 		}
 	}
-	open := map[uint]bool{}
+	out := map[uint]suggestionResult{}
 	if len(ids) == 0 {
-		return open, nil
+		return out, nil
 	}
-	var found []uint
+	var drafts, public []uint
 	err := db.DB.Table("suggestion_draft d").Joins("JOIN suggestion s ON s.id = d.suggestion_id AND s.kind = d.kind").
 		Where("s.id IN ?", ids).
 		Where("NOT (d.kind = ? AND EXISTS (SELECT 1 FROM judge_contestproblem cp WHERE cp.problem_id = d.object_id))", models.SuggestProblem).
-		Pluck("s.id", &found).Error
-	for _, id := range found {
-		open[id] = true
+		Pluck("s.id", &drafts).Error
+	exists := func(model any, where string, args ...any) *gorm.DB {
+		return db.DB.Model(model).Select("id").Where(where, args...)
 	}
-	return open, err
+	err = errors.Join(err, db.DB.Table("suggestion s").Where("s.id IN ?", ids).
+		Where("(s.kind = ? AND s.result_id IN (?)) OR (s.kind = ? AND s.result_id IN (?)) OR (s.kind = ? AND s.result_id IN (?))",
+			models.SuggestProblem, exists(&models.Problem{}, "is_public = ? AND is_organization_private = ?", true, false),
+			models.SuggestExam, exists(&models.Exam{}, "is_public = ?", true),
+			models.SuggestOrganization, exists(&models.Organization{}, "1 = 1")).
+		Pluck("s.id", &public).Error)
+	for _, id := range public {
+		out[id] = suggestionResult{public: true}
+	}
+	for _, id := range drafts {
+		out[id] = suggestionResult{editable: true, public: out[id].public}
+	}
+	return out, err
 }
 
 // loadSuggestion answers 404 unless the viewer is the author or a reviewer.
@@ -627,7 +649,7 @@ func SuggestionDetail(c *gin.Context) {
 		Username string
 		Rating   *int
 	}
-	drafts, err := openDrafts([]models.Suggestion{s})
+	results, err := suggestionResults([]models.Suggestion{s})
 	err = errors.Join(err,
 		db.DB.Where("suggestion_id = ?", s.ID).Find(&files).Error,
 		db.DB.Table("suggestion_event e").Select("e.action, e.comment, u.username AS actor, e.created_at").
@@ -643,7 +665,7 @@ func SuggestionDetail(c *gin.Context) {
 		shown[f.ID] = suggestionFileJSON(f)
 	}
 	out := gin.H{
-		"suggestion": suggestionRowOf(s, author.Username, drafts[s.ID]), "version": s.Version, "mine": mine, "reviewer": reviewer,
+		"suggestion": suggestionRowOf(s, author.Username, results[s.ID]), "version": s.Version, "mine": mine, "reviewer": reviewer,
 		"content": suggestion.Decode[suggestion.Content](s.Content), "contacts": append([]suggestion.Contact{}, suggestion.Decode[[]suggestion.Contact](s.Contacts)...),
 		"files": shown, "files_deleted": s.FilesDeletedAt != nil, "events": events,
 	}

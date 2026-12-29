@@ -312,8 +312,17 @@ func TestExamSuggestion_ProblemLife(t *testing.T) {
 	require.NoError(t, db.DB.Delete(&entry).Error)
 	fx.do(t, "student", http.MethodGet, "/admin/problem/tong", nil, http.StatusOK)
 
+	result := func() (editable, public bool) {
+		row := fx.do(t, "student", http.MethodGet, "/suggestion/"+id, nil, http.StatusOK)["suggestion"].(obj)
+		return row["editable"].(bool), row["public"].(bool)
+	}
 	fx.do(t, "admin", http.MethodPatch, "/admin/problem/tong", obj{"is_public": true}, http.StatusOK)
 	fx.do(t, "student", http.MethodGet, "/admin/problem/tong", nil, http.StatusForbidden)
+	editable, public := result()
+	require.True(t, !editable && public)
+	fx.do(t, "admin", http.MethodPatch, "/admin/problem/tong", obj{"is_public": false}, http.StatusOK)
+	editable, public = result()
+	require.False(t, editable || public, "hidden again: neither a draft nor on the site")
 }
 
 func TestExamSuggestion_ProblemMaterial(t *testing.T) {
@@ -321,6 +330,7 @@ func TestExamSuggestion_ProblemMaterial(t *testing.T) {
 	statement := fx.upload(t, "student", "pdf", "de.pdf", onePDF, http.StatusCreated)
 	broken := fx.upload(t, "student", "archive", "x.zip", testZip(t, map[string]string{"readme.txt": "?"}), http.StatusCreated)
 	fx.upload(t, "student", "pdf", "x.pdf", []byte("<script>"), http.StatusBadRequest)
+	fx.upload(t, "student", "pdf", "cut.pdf", []byte("%PDF-1.4\nnothing here"), http.StatusBadRequest)
 	fx.upload(t, "member", "pdf", "x.pdf", onePDF, http.StatusForbidden)
 
 	id := fx.suggest(t, "student", problemSuggestion("PDF", obj{"statement": "", "statement_file": obj{"file": statement}, "archive": obj{"file": broken}}))
@@ -333,7 +343,7 @@ func TestExamSuggestion_ProblemMaterial(t *testing.T) {
 	for _, n := range out["notes"].([]any) {
 		codes = append(codes, n.(obj)["code"].(string))
 	}
-	require.Equal(t, []string{"tests_unread", "default_limits"}, codes)
+	require.Equal(t, []string{"statement_unread", "tests_unread", "default_limits"}, codes)
 	var p models.Problem
 	require.NoError(t, db.DB.Where("code = ?", "frompdf").First(&p).Error)
 	require.NotEmpty(t, p.PdfURL)

@@ -32,6 +32,8 @@ jest.mock('@/navigation', () => ({
     useRouter: () => ({ push: jest.fn() }),
 }));
 jest.mock('@/components/providers/AuthProvider', () => ({ useAuth: () => ({ user: mockUser, loading: false }) }));
+const mockConfirm = jest.fn();
+jest.mock('@/components/providers/ConfirmProvider', () => ({ useConfirm: () => mockConfirm }));
 jest.mock('sonner', () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
 jest.mock('@/components/common/MarkdownEditor', () => ({
     MarkdownEditor: ({ value, onChange, textareaProps }: { value: string; onChange: (v: string) => void; textareaProps: object }) =>
@@ -89,8 +91,13 @@ describe('SuggestEntry', () => {
         mockUser = null;
         show(<SuggestEntry kind="problem" />);
         fireEvent.click(screen.getByRole('button'));
-        expect(screen.getByRole('link', { name: en.SuggestEntry.signIn })).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: en.SuggestEntry.signIn })).toHaveAttribute('href', '/login?next=%2Fsuggest%3Fkind%3Dproblem');
         expect(get).not.toHaveBeenCalled();
+    });
+    it('says that there is no rating yet instead of counting from 0', async () => {
+        answers['/suggestions/eligibility'] = eligibility({ rating: null, rated: false, problem: no });
+        show(<SuggestEntry kind="problem" />);
+        expect(await screen.findByText(en.SuggestEntry.unrated)).toBeInTheDocument();
     });
     it('shows a teacher below blue the way with a proof', async () => {
         show(<SuggestEntry kind="organization" />);
@@ -139,6 +146,26 @@ describe('SuggestForm', () => {
         expect(await screen.findByRole('alert')).toHaveTextContent('20 MB');
         expect(screen.getByPlaceholderText(/drive\.google/)).toBeInTheDocument();
         expect(post).not.toHaveBeenCalled();
+    });
+
+    it('replaces typed text by a file only when asked to, and takes no PDF', async () => {
+        const { container } = show(<SuggestForm kind="problem" user="lan" eligibility={eligibility()} onSent={jest.fn()} />);
+        fireEvent.click(screen.getByLabelText(en.Suggest.modes.text));
+        const box = screen.getByRole('textbox', { name: en.Suggest.fields.statement });
+        fireEvent.change(box, { target: { value: 'typed' } });
+        const open = async (text: string) => {
+            const file = new File([text], 'de.md');
+            Object.defineProperty(file, 'slice', { value: () => ({ text: async () => text }) });
+            await act(async () => { fireEvent.change(container.querySelector('input[accept*=markdown]')!, { target: { files: [file] } }); });
+        };
+        await open('%PDF-1.4');
+        expect(mockConfirm).not.toHaveBeenCalled();
+        mockConfirm.mockResolvedValueOnce(false);
+        await open('from the file');
+        expect(box).toHaveValue('typed');
+        mockConfirm.mockResolvedValueOnce(true);
+        await open('from the file');
+        expect(box).toHaveValue('from the file');
     });
 
     it('stops at a limit and says when to go on', () => {

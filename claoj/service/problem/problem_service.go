@@ -379,7 +379,7 @@ func (s *ProblemService) CreateProblem(req CreateProblemRequest) (*ProblemProfil
 		// No group chosen: fall back to the general practice group.
 		groupQ := tx.Model(&models.ProblemGroup{}).Where("id = ?", req.GroupID)
 		if req.GroupID == 0 {
-			groupQ = tx.Model(&models.ProblemGroup{}).Where("name = ?", DefaultGroupName)
+			groupQ = tx.Model(&models.ProblemGroup{}).Where("name = ? OR full_name = ?", DefaultGroupName, DefaultGroupName)
 		}
 		var group models.ProblemGroup
 		if err := groupQ.First(&group).Error; err != nil {
@@ -1091,7 +1091,8 @@ func getProfileIDs(profiles []models.Profile) []uint {
 	return ids
 }
 
-// DefaultGroupName is the group a new problem gets when none is chosen.
+// DefaultGroupName is the name or full name of the group a new problem gets when
+// none is chosen.
 const DefaultGroupName = "Luyện tập"
 
 // ensureProblemType gives a problem with no types the "uncategorized" type

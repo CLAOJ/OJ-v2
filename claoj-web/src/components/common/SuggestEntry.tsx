@@ -77,7 +77,7 @@ export function SuggestEntry({ kind, className, popover = false }: {
                                         : t('noContest')}
                             </p>
                         )}
-                        {!user && <Link href="/login" className="mt-2 inline-flex min-h-10 items-center font-medium text-primary underline underline-offset-4 sm:min-h-0">{t('signIn')}</Link>}
+                        {!user && <Link href={`/login?next=${encodeURIComponent(SUGGEST_HREF[kind])}`} className="mt-2 inline-flex min-h-10 items-center font-medium text-primary underline underline-offset-4 sm:min-h-0">{t('signIn')}</Link>}
                         {needsProof && <Link href={SUGGEST_HREF.organization} className="mt-2 inline-flex min-h-10 items-center font-medium text-primary underline underline-offset-4 sm:min-h-0">{t('withProof')}</Link>}
                     </>
                 )}

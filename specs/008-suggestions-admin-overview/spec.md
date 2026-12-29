@@ -196,7 +196,7 @@ An organization's administrator sees whether their members are active, and which
 - **Rating falls below cyan** (for example by decay) after sending: suggestions already sent stay valid and can still be edited and resent.
 - **Suggester is restricted, banned or deleted**: a restricted user cannot send; waiting items remain for review, and a deleted user is shown as such.
 - **PDF too large**: the form says so before uploading and offers the link field. A link that later stops working is something the reviewer can send back for changes.
-- **Encrypted or broken PDF, broken or hostile archive**: refused with a reason, without affecting other users.
+- **Broken PDF, broken or hostile archive**: refused with a reason, without affecting other users. A PDF that looks whole but cannot be read, for example because of a password, is accepted, and the reviewer is told.
 - **Upload interrupted** on a slow connection: it can be retried without starting the form again.
 - **Accepting fails halfway**, for example at the third problem of an exam: nothing is left behind and the suggestion still waits.
 - **Address of an organization taken** between request and acceptance: the reviewer must choose another before accepting.

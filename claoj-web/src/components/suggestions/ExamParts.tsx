@@ -72,7 +72,7 @@ export function ExamParts({ value, set }: {
                                 <option value="new">{t('newCategory')}</option>
                             </Select>
                             {newCategory && (
-                                <Input value={value.category_name} maxLength={100} aria-label={t('fields.newCategory')} placeholder={t('fields.newCategory')}
+                                <Input data-focus aria-invalid={input['aria-invalid']} value={value.category_name} maxLength={100} aria-label={t('fields.newCategory')} placeholder={t('fields.newCategory')}
                                     onChange={e => set({ category_name: e.target.value })} />
                             )}
                         </>

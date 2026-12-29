@@ -203,6 +203,13 @@ func TestCutPages(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, 3, pages)
 
+	n, err := PageCount("x")
+	require.NoError(t, err)
+	require.True(t, PagesWithin(fmt.Sprintf("1-2,%d", n), n))
+	for _, bad := range []string{fmt.Sprint(n + 1), fmt.Sprintf("2-%d", n+1), "0", "3-2"} {
+		require.False(t, PagesWithin(bad, n), bad)
+	}
+
 	_, err = CutPages("x", "all")
 	require.Error(t, err)
 	require.NoError(t, os.WriteFile(Path("bad"), []byte("%PDF-1.4\nnothing"), 0o600))

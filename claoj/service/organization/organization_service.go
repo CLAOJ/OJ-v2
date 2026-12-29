@@ -202,6 +202,7 @@ func CreateIn(tx *gorm.DB, req CreateOrganizationRequest) (*models.Organization,
 		Slots:             req.Slots,
 		AccessCode:        req.AccessCode,
 		LogoOverrideImage: req.LogoOverrideImage,
+		CreationDate:      time.Now(),
 	}
 
 	if err := tx.Omit("Admins", "Members").Create(&org).Error; err != nil {

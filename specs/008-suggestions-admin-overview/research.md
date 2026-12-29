@@ -37,7 +37,7 @@
 
 ## R7. Pages of a paper
 
-- **Decision**: `pdfcpu` cuts the chosen pages. A PDF it cannot read is used whole, with a note. An encrypted PDF is accepted on upload and falls under the same rule.
+- **Decision**: `pdfcpu` cuts the chosen pages. A PDF it cannot read is used whole, with a note. An encrypted PDF is accepted on upload and falls under the same rule; the reviewer is told when a statement cannot be read. The upload only looks for the end mark, since unpacking a hostile PDF takes far more memory than the file. Pages outside the paper are refused when accepting.
 - **Rationale**: already in the module graph; pure Go.
 
 ## R8. Notices

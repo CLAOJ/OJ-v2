@@ -124,7 +124,7 @@ function OrganizationView({ organization: o, show }: { organization: Organizatio
             </div>
             <Part title={t('fields.about')}><div className="rounded-md border p-4"><Markdown safe content={o.about} /></div></Part>
             <Part title={t('fields.purpose')}><Text>{o.purpose}</Text></Part>
-            <Part title={t('fields.proof')}>{o.proof ? show({ file: o.proof }) : <p className="text-sm text-muted-foreground">{t('noProof')}</p>}</Part>
+            <Part title={t('review.proof')}>{o.proof ? show({ file: o.proof }) : <p className="text-sm text-muted-foreground">{t('noProof')}</p>}</Part>
         </div>
     );
 }

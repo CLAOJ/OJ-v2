@@ -87,10 +87,10 @@ export default function SuggestionPageContent({ id }: { id: string }) {
             )}
             {s.state === 'accepted' && (
                 <div className="rounded-md border border-success/40 bg-success/10 px-4 py-3 text-sm">
-                    <p>{t(s.kind === 'organization' ? 'acceptedOrganization' : s.editable ? 'acceptedDraft' : 'acceptedPublic')}</p>
-                    <Link href={resultHref(s, s.editable)} className="mt-1 inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-4 sm:min-h-0">
+                    <p>{t(s.kind === 'organization' && s.public ? 'acceptedOrganization' : s.editable ? 'acceptedDraft' : s.public ? 'acceptedPublic' : 'acceptedHidden')}</p>
+                    {(s.editable || s.public) && <Link href={resultHref(s, s.editable)} className="mt-1 inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-4 sm:min-h-0">
                         {t(s.editable ? 'openDraft' : 'openResult')}
-                    </Link>
+                    </Link>}
                 </div>
             )}
             {open && !editing && (

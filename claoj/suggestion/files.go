@@ -1,6 +1,7 @@
 package suggestion
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -94,6 +95,13 @@ func Store(database *gorm.DB, ownerID uint, kind, name, source string) (*models.
 	if !allowed {
 		return nil, refuse("", "bad_file_"+kind, "this file is not of the expected type")
 	}
+	if kind == FilePDF {
+		if whole, err := endsLikePDF(source); err != nil {
+			return nil, err
+		} else if !whole {
+			return nil, refuse("", "bad_file_pdf", "this PDF is broken or cut off")
+		}
+	}
 	row := models.SuggestionFile{OwnerID: ownerID, Kind: kind, Name: cleanName(name), Size: info.Size(), CreatedAt: time.Now(), Report: "{}"}
 	if kind == FileArchive {
 		report, err := readReport(source)
@@ -140,6 +148,23 @@ func Store(database *gorm.DB, ownerID uint, kind, name, source string) (*models.
 		return nil, err
 	}
 	return &row, nil
+}
+
+// endsLikePDF finds the mark at the end of a PDF, which a file that was cut off or
+// only starts like one does not have. The content is not unpacked here: that takes
+// far more memory than the file, and a reviewer is told when it cannot be read.
+func endsLikePDF(file string) (bool, error) {
+	f, err := os.Open(file)
+	if err != nil {
+		return false, err
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil {
+		return false, err
+	}
+	tail, err := io.ReadAll(io.NewSectionReader(f, max(0, info.Size()-4096), 4096))
+	return bytes.Contains(tail, []byte("%%EOF")), err
 }
 
 func hashFile(file string) (string, error) {

@@ -4,6 +4,8 @@ import { useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { FileText, LayoutTemplate } from 'lucide-react';
+import { toast } from 'sonner';
+import { useConfirm } from '@/components/providers/ConfirmProvider';
 import { MarkdownEditor } from '@/components/common/MarkdownEditor';
 import { Button } from '@/components/ui/Button';
 import { Select } from '@/components/ui/Select';
@@ -39,6 +41,7 @@ export function ProblemParts({ value, set, at = '', modes }: {
     const { data: types } = useProblemTypes();
     const { data: languages } = useLanguages();
     const markdown = useRef<HTMLInputElement>(null);
+    const confirm = useConfirm();
     const text = value.statement ?? '';
 
     const takeName = (file: SuggestionFile) => {
@@ -46,6 +49,12 @@ export function ProblemParts({ value, set, at = '', modes }: {
     };
     const readMarkdown = async (file: File) => {
         const read = await file.slice(0, MAX_STATEMENT + 1).text();
+        // A PDF or another file that is not text.
+        if (read.startsWith('%PDF') || read.includes('\0')) {
+            toast.error(t('errors.bad_file_text'));
+            return;
+        }
+        if (text.trim() && !(await confirm(t('replaceText'), { variant: 'warning', confirmText: t('replace') }))) return;
         set({ statement: read });
     };
 

@@ -105,7 +105,7 @@ func AdminSuggestionList(c *gin.Context) {
 	}
 	out := make([]suggestionRow, len(rows))
 	for i, r := range rows {
-		out[i] = suggestionRowOf(r.Suggestion, r.Username, false)
+		out[i] = suggestionRowOf(r.Suggestion, r.Username, suggestionResult{})
 	}
 	c.JSON(http.StatusOK, gin.H{"data": out, "total": total, "waiting": counts})
 }
@@ -363,6 +363,10 @@ func makeDraft(ctx context.Context, s models.Suggestion, p suggestion.Problem, i
 		} else {
 			defer pdf.Close()
 			draft.PDF = pdf
+			if _, err := suggestion.PageCount(p.StatementFile.File); err != nil {
+				log.Printf("suggestion %d: statement %s: %v", s.ID, p.StatementFile.File, err)
+				note("statement_unread", "")
+			}
 		}
 	} else if p.StatementFile.Link != "" {
 		note("statement_link", p.StatementFile.Link)
@@ -508,6 +512,7 @@ func acceptSuggestedExam(c *gin.Context, s models.Suggestion, e *suggestion.Exam
 	if len([]rune(req.NewCategory)) > 100 {
 		return accepted{}, refuseField(http.StatusBadRequest, "category_id", "a category has at most 100 characters")
 	}
+	paperPages := -1 // not counted yet; 0 when the paper cannot be read
 	for i, p := range req.Problems {
 		if e.Problems[i].Existing != "" {
 			continue
@@ -515,6 +520,16 @@ func acceptSuggestedExam(c *gin.Context, s models.Suggestion, e *suggestion.Exam
 		pages := strings.ReplaceAll(p.Pages, " ", "")
 		if pages != "" && !suggestion.PagesRe.MatchString(pages) {
 			return accepted{}, &suggestion.Refusal{Code: "bad_pages", Field: fmt.Sprintf("problems.%d.pages", i), Text: "the pages must look like 2-3 or 1,4-5"}
+		}
+		if pages != "" && e.Paper.File != "" {
+			if paperPages < 0 {
+				paperPages, _ = suggestion.PageCount(e.Paper.File)
+			}
+			// Without this the draft would show the statements of the other problems too.
+			if paperPages > 0 && !suggestion.PagesWithin(pages, paperPages) {
+				return accepted{}, &suggestion.Refusal{Code: "pages_outside", Field: fmt.Sprintf("problems.%d.pages", i),
+					Text: fmt.Sprintf("the paper has pages 1 to %d", paperPages), Args: map[string]any{"max": paperPages}}
+			}
 		}
 		for _, q := range req.Problems[:i] {
 			if strings.EqualFold(q.Code, p.Code) {

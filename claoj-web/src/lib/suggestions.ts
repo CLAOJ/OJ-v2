@@ -94,6 +94,8 @@ export interface SuggestionRow {
     result_code: string;
     /** Its suggester may edit the draft made from it. */
     editable: boolean;
+    /** Everybody can open what was made; false once it is hidden or deleted. */
+    public: boolean;
     spam: boolean;
     author?: string;
 }

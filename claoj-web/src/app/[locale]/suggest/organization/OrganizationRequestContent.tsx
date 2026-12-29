@@ -2,11 +2,14 @@
 
 import { useTranslations } from 'next-intl';
 import { Eligible } from '@/components/suggestions/Eligible';
+import { MySuggestions } from '@/components/suggestions/MySuggestions';
 import { OrganizationForm } from '@/components/suggestions/OrganizationForm';
+import { useAuth } from '@/components/providers/AuthProvider';
 import { useRouter } from '@/navigation';
 
 export default function OrganizationRequestContent() {
     const t = useTranslations('Suggest');
+    const { user } = useAuth();
     const router = useRouter();
     return (
         <div className="mx-auto max-w-3xl space-y-5 pb-20 lg:mt-4">
@@ -17,6 +20,7 @@ export default function OrganizationRequestContent() {
             <Eligible kind="organization" next="/suggest/organization">
                 {(eligibility, username) => <OrganizationForm user={username} eligibility={eligibility} onSent={id => router.push(`/suggest/${id}`)} />}
             </Eligible>
+            {user && <MySuggestions />}
         </div>
     );
 }

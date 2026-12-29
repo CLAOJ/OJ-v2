@@ -123,7 +123,7 @@ export function useFocusError(error: SuggestionError | null) {
         const at = error.field && ref.current?.querySelector<HTMLElement>(`[data-field="${CSS.escape(error.field)}"]`);
         if (!at) return;
         for (let d = at.closest('details'); d; d = d.parentElement?.closest('details') ?? null) d.open = true;
-        at.querySelector<HTMLElement>('input, textarea, select, button')?.focus({ preventScroll: true });
+        (at.querySelector<HTMLElement>('[data-focus]') ?? at.querySelector<HTMLElement>('input, textarea, select, button'))?.focus({ preventScroll: true });
         at.scrollIntoView({ block: 'center' });
     }, [error]);
     return ref;

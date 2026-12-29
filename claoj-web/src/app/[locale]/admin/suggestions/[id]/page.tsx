@@ -56,10 +56,10 @@ export default function ReviewPage() {
                 <div className="grid min-w-0 gap-5">
                     {s.state === 'accepted' && <Result detail={data} />}
                     {open && <AcceptForm key={data.version} detail={data} onDone={reload} />}
-                    {(open || s.spam) && <Decide key={`${data.version}-${s.state}`} detail={data} onDone={reload} />}
+                    {(open || s.spam) && <Decide key={s.state} detail={data} onDone={reload} />}
                     {data.contacts.length > 0 && (
                         <section aria-labelledby="contacts" className="space-y-2 rounded-md border bg-card p-4">
-                            <h2 id="contacts" className="text-sm font-semibold">{t('fields.contacts')}</h2>
+                            <h2 id="contacts" className="text-sm font-semibold">{t('review.contacts')}</h2>
                             <dl className="space-y-1 text-sm">
                                 {data.contacts.map((c, i) => (
                                     <div key={i} className="flex gap-2">
@@ -98,7 +98,7 @@ function Result({ detail }: { detail: SuggestionDetail }) {
                             <li key={i} className="[overflow-wrap:anywhere]">
                                 {n.problem && s.kind === 'exam' && <span className="font-mono">{n.problem}: </span>}
                                 {t.has(`notes.${n.code}`) ? t(`notes.${n.code}`) : n.code}
-                                {n.detail && <span className="text-muted-foreground"> {n.detail}</span>}
+                                {n.detail && !['package_unread', 'tests_unread'].includes(n.code) && <span className="text-muted-foreground"> {n.detail}</span>}
                             </li>
                         ))}
                     </ul>
@@ -133,10 +133,12 @@ function Decide({ detail, onDone }: { detail: SuggestionDetail; onDone: () => vo
             onDone();
         } catch (err) {
             const wrong = suggestionError(err);
-            setError(wrong);
             if (wrong.code === 'changed') {
+                // The message stays, to be sent about the new version.
                 toast.error(text(wrong));
                 onDone();
+            } else {
+                setError(wrong);
             }
         } finally {
             setBusy(null);

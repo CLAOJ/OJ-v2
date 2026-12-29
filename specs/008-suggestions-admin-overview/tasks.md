@@ -57,7 +57,7 @@
 ## Phase 10: Polish
 
 - [X] T024 `docs/openapi/openapi.yaml`, `docs/local-testing.md`, sample data in `claoj/cmd/dev-seed/`
-- [ ] T025 `scripts/dev.sh test`, then the quickstart in a browser
+- [X] T025 `scripts/dev.sh test`, then the quickstart in a browser
 
 ## Dependencies
 

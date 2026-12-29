@@ -5236,6 +5236,9 @@
     "withProof": "Tôi là giáo viên"
   },
   "Suggest": {
+    "replace": "Thay",
+    "replaceText": "Thay nội dung bạn đã viết bằng nội dung trong file?",
+    "acceptedHidden": "Đề xuất đã được duyệt nhưng hiện chưa công khai.",
     "heading": "Đề xuất bài tập hoặc đề thi",
     "intro": "Có gì gửi nấy, phần còn lại người duyệt sẽ hoàn thiện.",
     "organizationIntro": "Tổ chức là không gian riêng cho lớp, trường hoặc đội tuyển. Khi yêu cầu được duyệt, bạn là quản trị viên.",
@@ -5443,6 +5446,8 @@
     },
     "template": "## Yêu cầu\n\nMô tả yêu cầu của bài.\n\n## Dữ liệu vào\n\n- Dòng đầu chứa số nguyên $n$ ($1 \\le n \\le 10^5$).\n\n## Kết quả\n\n- In ra đáp án.\n\n## Ví dụ\n\n### Input\n\n```\n3\n```\n\n### Output\n\n```\n6\n```\n\n## Giới hạn\n\n- 50% số điểm có $n \\le 1000$.\n- 50% số điểm không có ràng buộc gì thêm.",
     "errors": {
+      "pages_outside": "Đề chung có các trang từ 1 đến {max}.",
+      "bad_file_text": "Đây không phải file văn bản.",
       "failed": "Chưa thực hiện được. Nội dung bạn nhập vẫn còn, hãy thử lại.",
       "offline": "Không kết nối được. Nội dung bạn nhập vẫn còn, hãy thử lại.",
       "session": "Bạn đã bị đăng xuất. Hãy đăng nhập lại ở tab khác rồi quay lại.",
@@ -5456,7 +5461,7 @@
       "paper_required": "Đính kèm file PDF toàn bộ đề hoặc liên kết đến file.",
       "bad_link": "Dùng liên kết bắt đầu bằng https://.",
       "bad_date": "Chọn ngày diễn ra.",
-      "bad_points": "Điểm phải lớn hơn 0 và tối đa 1000.",
+      "bad_points": "Điểm phải lớn hơn 0, tối đa 1000 và có tối đa 2 chữ số thập phân.",
       "problem_count": "Đề thi có từ 1 đến {max} bài.",
       "listed_twice": "Bài này bị liệt kê hai lần.",
       "unknown_problem": "Không có bài này.",
@@ -5502,11 +5507,12 @@
       "bad_pages": "Ghi số trang dạng 2-3 hoặc 1,4-5."
     },
     "notes": {
+      "statement_unread": "File PDF đề bài có thể bị hỏng hoặc có mật khẩu, hãy mở để kiểm tra.",
       "statement_missing": "Thiếu file đề bài.",
       "statement_link": "Đề bài ở dạng liên kết, cần thêm thủ công:",
       "archive_link": "Bộ test ở dạng liên kết, cần thêm thủ công:",
-      "package_unread": "Không đọc được gói Polygon:",
-      "tests_unread": "Không tự nhận ra test, hãy tải file zip và thêm thủ công:",
+      "package_unread": "Không đọc được gói Polygon, hãy tải về và thêm thủ công.",
+      "tests_unread": "Không tự nhận ra test, hãy tải file zip và thêm thủ công.",
       "no_tests": "Chưa có test.",
       "default_limits": "Giới hạn thời gian và bộ nhớ là mặc định (1 giây, 256 MB), hãy kiểm tra.",
       "no_statement": "Chưa có đề bài.",
@@ -5514,6 +5520,8 @@
       "pages_failed": "Không tách được các trang này nên đang hiện toàn bộ đề:"
     },
     "review": {
+      "proof": "Minh chứng là giáo viên",
+      "contacts": "Thông tin liên lạc",
       "title": "Đề xuất",
       "subtitle": "Bài tập, đề thi và tổ chức đang chờ quyết định, cũ nhất trước.",
       "kind": "Loại",
