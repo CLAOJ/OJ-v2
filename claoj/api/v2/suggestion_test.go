@@ -722,7 +722,7 @@ func TestExamSuggestion_DraftGradingIsForReviewers(t *testing.T) {
 	slice := func(as string, upload, index int) int {
 		return send(as, "/data/chunk", map[string]string{"upload_id": fmt.Sprintf("%032x", upload), "index": fmt.Sprint(index), "field": "chunk"}, "blob", []byte("x"))
 	}
-	require.Equal(t, http.StatusBadRequest, slice("student", 1, 64))
+	require.Equal(t, http.StatusRequestEntityTooLarge, slice("student", 1, 64))
 	require.Equal(t, http.StatusOK, slice("student", 1, 63))
 	require.Equal(t, http.StatusOK, slice("student", 2, 0))
 	require.Equal(t, http.StatusTooManyRequests, slice("student", 3, 0))
@@ -743,7 +743,8 @@ func TestExamSuggestion_DraftGradingIsForReviewers(t *testing.T) {
 	require.Equal(t, http.StatusRequestEntityTooLarge, send("student", "/data", single, "", nil))
 	var tc models.ProblemTestCase
 	require.NoError(t, db.DB.First(&tc).Error)
-	fx.do(t, "student", http.MethodPatch, fmt.Sprintf("/admin/problem/tong/data/testcase/%d", tc.ID), obj{"input_data": "2"}, http.StatusRequestEntityTooLarge)
+	fx.do(t, "student", http.MethodPatch, fmt.Sprintf("/admin/problem/tong/data/testcase/%d", tc.ID), obj{"input_data": strings.Repeat("2", 100)}, http.StatusRequestEntityTooLarge)
+	fx.do(t, "student", http.MethodPatch, fmt.Sprintf("/admin/problem/tong/data/testcase/%d", tc.ID), obj{"output_data": "1"}, http.StatusOK)
 	require.Equal(t, http.StatusRequestEntityTooLarge, send("student", "/data", map[string]string{"type": "batch", "field": "file", "subtask_points": "5"}, "t.zip", evil))
 	require.Equal(t, http.StatusOK, send("student", "/data", batch, "t.zip", evil))
 	require.NoFileExists(t, old)
