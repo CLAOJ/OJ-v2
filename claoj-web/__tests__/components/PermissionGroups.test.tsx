@@ -61,7 +61,7 @@ const groupsApi = adminGroupsApi as unknown as Record<string, jest.Mock>;
 const usersApi = adminUserApi as unknown as Record<string, jest.Mock>;
 
 const perm = (id: number, codename: string, object: string, level: number, needs_admin = false) =>
-    ({ id, codename, name: codename, app_label: 'judge', model: 'x', object, level, danger: false, needs_admin });
+    ({ id, codename: `judge.${codename}`, name: codename, app_label: 'judge', model: 'x', object, level, danger: false, needs_admin });
 const permissions = {
     objects: [{ key: 'problems', area: 'content', levels: ['own', 'all'] }, { key: 'tickets', area: 'community', levels: ['view'] }],
     data: [perm(1, 'add_problem', 'problems', 1), perm(2, 'edit_all_problem', 'problems', 2), perm(3, 'delete_problem', 'problems', 0, true),

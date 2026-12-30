@@ -211,7 +211,7 @@ function GroupForm({ group, objects, permissions, canManage, onDirty, onClose, o
                 </section>
             </div>
 
-            <div className="sticky bottom-0 z-10 mt-6 space-y-3 border-t bg-popover pb-1 pt-3">
+            <div className="sticky -bottom-1 z-10 mt-6 space-y-3 border-t bg-popover pb-2 pt-3">
                 <p className="line-clamp-3 text-sm text-muted-foreground" data-testid="group-summary">
                     <PermissionSummary objects={objects} permissions={permissions} value={ids} />
                 </p>

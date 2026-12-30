@@ -1572,6 +1572,7 @@ export interface UserListItem {
 
 export interface PermissionInfo {
     id: number;
+    /** With its app, e.g. "judge.add_problem". */
     codename: string;
     name: string;
     app_label: string;

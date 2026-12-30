@@ -46,7 +46,7 @@ Tests come with each task (FR-034).
 ## Finish
 
 - [X] T018 docs/openapi/openapi.yaml, docs/database.md, docs/development.md, dev-seed; check that all changes are audited (FR-032)
-- [ ] T019 All tests on both databases; quickstart in a browser at 375 and 1280 px, light and dark; time SC-002 and SC-005
+- [X] T019 All tests on both databases; quickstart in a browser at 375 and 1280 px, light and dark; time SC-002 and SC-005
 - [ ] T020 Exploratory test, reviews, screenshots, pull request on top of pull request 11
 
 T001 to T004 come first, but T005 stands alone and ships first. US3 needs T008; US4 needs US2 and US3; US5 and US6 need T003; US7 needs only T002.

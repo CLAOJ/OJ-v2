@@ -17,6 +17,9 @@ interface PermissionPickerProps {
     disabled?: boolean;
 }
 
+/** The codename without its app, as the names are stored: a dot would be a path there. */
+const bare = (p: PermissionInfo) => p.codename.slice(p.codename.indexOf('.') + 1);
+
 type Names = { perm?: Record<string, string>; object?: Record<string, string> };
 
 /** Names of the other language, so that the search finds them too. Loaded once somebody searches. */
@@ -45,11 +48,11 @@ export function PermissionPicker({ objects, permissions, value, onChange, disabl
 
     const rows = useMemo(() => permissionRows(objects, permissions), [objects, permissions]);
     const selected = useMemo(() => new Set(value), [value]);
-    const nameOf = (p: PermissionInfo) => t.has(`perm.${p.codename}`) ? t(`perm.${p.codename}`) : p.name;
+    const nameOf = (p: PermissionInfo) => t.has(`perm.${bare(p)}`) ? t(`perm.${bare(p)}`) : p.name;
 
     const searching = term.trim() !== '';
     const objectMatches = (row: PermissionRow) => matches(term, [t(`object.${row.key}`), other.object?.[row.key] ?? '']);
-    const permMatches = (p: PermissionInfo) => matches(term, [nameOf(p), other.perm?.[p.codename] ?? '', p.codename]);
+    const permMatches = (p: PermissionInfo) => matches(term, [nameOf(p), other.perm?.[bare(p)] ?? '', p.codename]);
     const shown = rows.filter(row =>
         (!onlyOn || row.perms.some(p => selected.has(p.id))) &&
         (!searching || objectMatches(row) || row.perms.some(permMatches)));
