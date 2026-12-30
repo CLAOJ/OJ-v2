@@ -16,10 +16,12 @@ jest.mock('@/hooks/useNewAchievements', () => ({ useNewAchievements: () => ({ co
 jest.mock('@/components/navbar/ThemeToggle', () => ({ __esModule: true, default: () => null }));
 jest.mock('@/components/navbar/LanguageSwitcher', () => ({ __esModule: true, default: () => null }));
 
+let locked: 'exam' | 'contest' | undefined;
+afterEach(() => { locked = undefined; });
 const menus = {
     desktop: () => <UserMenu username="bob" isStaff={!!mockUser.is_staff} isOpen
-        onToggle={jest.fn()} onClose={jest.fn()} onLogout={jest.fn()} />,
-    mobile: () => <MobileMenu isOpen onToggle={jest.fn()} links={[]} />,
+        onToggle={jest.fn()} onClose={jest.fn()} onLogout={jest.fn()} locked={locked} />,
+    mobile: () => <MobileMenu isOpen onToggle={jest.fn()} links={[]} locked={locked} />,
 };
 const lessonLink = () => document.querySelector('a[href="/admin/lessons"]');
 
@@ -35,5 +37,23 @@ describe.each(Object.entries(menus))('%s menu', (_, menu) => {
         render(menu());
         expect(screen.getByText('logout')).toBeInTheDocument();
         expect(lessonLink()).toBeNull();
+    });
+
+    it('keeps only the settings during an exam mode attempt, for staff too', () => {
+        mockUser = { username: 'bob', permissions: ['judge.edit_lesson'], is_staff: true };
+        locked = 'exam';
+        render(menu());
+        expect(screen.getAllByRole(_ === 'desktop' ? 'menuitem' : 'link').filter(e => e.tagName === 'A').map(a => a.getAttribute('href'))).toEqual(['/settings']);
+        expect(screen.getByText('logout').closest('button')).toBeDisabled();
+        expect(screen.getByText('logoutLocked')).toBeInTheDocument();
+    });
+
+    it('keeps the settings and logging out in a strict contest', () => {
+        mockUser = { username: 'bob', permissions: ['judge.edit_lesson'], is_staff: true };
+        locked = 'contest';
+        render(menu());
+        expect(screen.getAllByRole(_ === 'desktop' ? 'menuitem' : 'link').filter(e => e.tagName === 'A').map(a => a.getAttribute('href'))).toEqual(['/settings']);
+        expect(screen.getByText('logout').closest('button')).toBeEnabled();
+        expect(screen.queryByText('logoutLocked')).toBeNull();
     });
 });

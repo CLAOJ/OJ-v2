@@ -32,13 +32,14 @@ test('includes whole namespaces, subtrees and single messages without mutating t
 const ALLOWED_OUTSIDE_SECTIONS: Record<string, string> = {
     'components/admin/ImpersonationBanner.tsx': 'root layout (ALWAYS_INCLUDED)',
     'components/admin/AdminWelcomeBanner.tsx': 'app/[locale]/page.tsx',
-    'components/problems/SuggestProblemForm.tsx': 'problems/suggest/new/page.tsx',
-    'components/admin/problem-form/BasicInfoSection.tsx': 'problems/suggest/new + organization/[id]/problem/new',
-    'components/admin/ProblemForm.tsx': 'problems/suggest/new ships Admin.problemForm (its submit row lives here)',
-    'components/contests/ClarificationList.tsx': 'only imported by admin/contests/[key]/clarifications',
+    'components/admin/problem-form/BasicInfoSection.tsx': 'organization/[id]/problem/new',
 };
 // Folders whose layout provides the full section namespaces.
 const SCOPED_DIRS = [
+    'app/[locale]/suggest/',
+    'components/suggestions/',
+    'components/overview/',
+    'app/[locale]/organization/[id]/overview/',
     'app/[locale]/admin/',
     'app/[locale]/settings/',
     'components/settings/',

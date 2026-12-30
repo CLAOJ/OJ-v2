@@ -5,9 +5,12 @@ import (
 	"log"
 	"time"
 
+	"github.com/CLAOJ/claoj/auth"
 	"github.com/CLAOJ/claoj/db"
+	"github.com/CLAOJ/claoj/exam"
 	"github.com/CLAOJ/claoj/models"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // contestStartWindow is how late a start notification may still go out. Past
@@ -30,8 +33,8 @@ type dueRegistration struct {
 // NotifyContestStarts handles every registration of a contest that is running
 // at now, once. Registering approves joining, so the user is entered as v1
 // Join enters them (a live participation, current contest, user count) unless the contest asks for an access code,
-// has a personal time window, or the user is banned or outside its joining
-// organizations; those who can join on their own get a reminder instead.
+// has a personal time window, or the user is in another contest or a mock exam, banned or
+// outside its joining organizations; those who can join on their own get a reminder instead.
 // Users who turned off web_on_contest_start, and contests that started over
 // contestStartWindow ago, get no notification.
 func NotifyContestStarts(database *gorm.DB, now time.Time) error {
@@ -75,6 +78,35 @@ func handleContestStart(database *gorm.DB, d dueRegistration, now time.Time) err
 		if res.Error != nil || res.RowsAffected == 0 {
 			return res.Error // 0 rows: another replica already handled it
 		}
+		autoJoin, joined := autoJoin, false
+		if autoJoin {
+			// Starting an exam takes the same lock, so neither misses the other.
+			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id").Take(&models.Profile{}, d.ProfileID).Error; err != nil {
+				return err
+			}
+			attempt, err := exam.Running(tx, d.ProfileID, now)
+			if err != nil {
+				return err
+			}
+			// They can join when it has ended, or when they have left the other
+			// contest. Someone who joined by hand and left does not come back.
+			other, _, err := auth.RunningParticipation(tx, d.ProfileID, now)
+			if err != nil {
+				return err
+			}
+			var left int64
+			if err := tx.Table("contest_participation_state s").
+				Joins("JOIN judge_contestparticipation cp ON cp.id = s.participation_id").
+				Where("cp.contest_id = ? AND cp.user_id = ? AND cp.virtual = ? AND s.left_at IS NOT NULL", d.ContestID, d.ProfileID, models.ParticipationLive).
+				Count(&left).Error; err != nil {
+				return err
+			}
+			if left > 0 {
+				return nil
+			}
+			joined = other != nil && other.ID == d.ContestID // by hand, or as an editor or tester
+			autoJoin = attempt == nil && other == nil
+		}
 		key := "contestStarted"
 		if autoJoin {
 			part := models.ContestParticipation{}
@@ -91,17 +123,16 @@ func handleContestStart(database *gorm.DB, d dueRegistration, now time.Time) err
 					return err
 				}
 			}
-			// Put them in the contest as v1 Join does, unless they are busy in
-			// another contest that is still running.
-			if err := tx.Exec("UPDATE judge_profile SET current_contest_id = ? WHERE id = ? AND "+
-				"(current_contest_id IS NULL OR current_contest_id IN (SELECT cp.id FROM judge_contestparticipation cp "+
-				"JOIN judge_contest jc ON jc.id = cp.contest_id WHERE jc.end_time <= ?))",
-				part.ID, d.ProfileID, now).Error; err != nil {
+			if err := tx.Model(&models.Profile{}).Where("id = ?", d.ProfileID).
+				Update("current_contest_id", part.ID).Error; err != nil {
 				return err
 			}
 			if err := models.RefreshContestUserCount(tx, d.ContestID); err != nil {
 				return err
 			}
+			joined = true
+		}
+		if joined {
 			key = "contestJoined"
 		}
 		if !send {

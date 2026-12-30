@@ -415,7 +415,7 @@ func ProblemSolution(c *gin.Context) {
 		c.JSON(http.StatusNotFound, apiUserError("solution not found"))
 		return
 	}
-	if _, inContest := auth.CurrentLiveContest(c); inContest {
+	if _, inContest := auth.CurrentLiveContest(c); inContest || auth.ProblemClosed(c, problem.ID) {
 		c.JSON(http.StatusNotFound, apiUserError("solution not found"))
 		return
 	}
@@ -464,7 +464,7 @@ func ProblemSolutionExists(c *gin.Context) {
 	// while the viewer is in a contest (v1 ProblemSolution).
 	_, inContest := auth.CurrentLiveContest(c)
 	if err := db.DB.Preload("Authors").Preload("Curators").Preload("Testers").Where("code = ?", code).First(&problem).Error; err != nil ||
-		!auth.CanViewProblem(c, &problem) || inContest {
+		!auth.CanViewProblem(c, &problem) || inContest || auth.ProblemClosed(c, problem.ID) {
 		c.JSON(http.StatusOK, gin.H{"exists": false, "published": false})
 		return
 	}

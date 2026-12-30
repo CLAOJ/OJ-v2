@@ -451,7 +451,7 @@ describe('who reaches the import', () => {
     it('keeps a suggester out and lets a setter in', async () => {
         mockUser = { username: 'suggester', permissions: ['judge.suggest_new_problem'] };
         const { unmount } = show(<AdminShell><p>import page</p></AdminShell>);
-        await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/problems/suggest'));
+        await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/'));
         expect(screen.queryByText('import page')).not.toBeInTheDocument();
         unmount();
 

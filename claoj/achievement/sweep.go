@@ -51,7 +51,7 @@ func backfillDone(db *gorm.DB) bool {
 }
 
 // Sweep runs from the hourly loop: it backfills until one run finishes, checks the
-// contests that ended since lastRun, and refreshes the rarity holders cache.
+// contests and mock exams that ended since lastRun, and refreshes the rarity holders cache.
 func Sweep(db *gorm.DB, now, lastRun time.Time) error {
 	if !backfillDone(db) {
 		if err := Backfill(db); err != nil {
@@ -80,6 +80,10 @@ func Sweep(db *gorm.DB, now, lastRun time.Time) error {
 				return err
 			}
 		}
+	}
+
+	if err := checkEndedExams(db, now, lastRun); err != nil {
+		return err
 	}
 
 	return recomputeRarity(db)

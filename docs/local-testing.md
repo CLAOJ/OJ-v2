@@ -41,8 +41,11 @@ The password of every account is `claoj123`.
   `orgonly`, private to an organization.
 - 6 contests: two rated, one ICPC, one private to an organization, one running (`live`, for
   7 days) and one upcoming (`round3`).
+- 7 exams, one of them a draft, two with cutoffs; `student` has two ended mock exams; and 7 problems without tests whose names give exam suggestions.
 - About 400 submissions, organizations, blog posts, comments, tickets, editorials, lessons with
   two tracks, and one draft lesson.
+- 3 suggestions that wait for a review: a problem by `an_nguyen`, an exam by `chi_le` and an
+  organization by `binh_tran`.
 
 Each seed gives the same data, with dates relative to the time of seeding. Run `reset` when the
 running contest is over. Profile ids are the auth ids plus 100, so code that mixes up the two

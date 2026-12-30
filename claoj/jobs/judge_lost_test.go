@@ -42,6 +42,22 @@ func TestRequeueLostSubmissions(t *testing.T) {
 	}
 }
 
+// A submission held back for a mock exam says SB while it is judged.
+func TestRequeueLostSubmissions_Held(t *testing.T) {
+	for judged, want := range map[bool]int{false: 1, true: 0} {
+		setupJudgeDB(t)
+		require.NoError(t, db.DB.Model(&models.Submission{}).Where("id = 7").
+			Updates(map[string]interface{}{"status": "SB", "date": time.Now().Add(-time.Hour)}).Error)
+		s := useStubQueue(t)
+		s.infoErr = asynq.ErrTaskNotFound
+		require.NoError(t, RequeueLostSubmissions())
+		assert.Empty(t, s.enqueues, "a contest's SB is final")
+		require.NoError(t, db.DB.Create(&models.ExamHeldSubmission{SubmissionID: 7, AttemptID: 1, Judged: judged}).Error)
+		require.NoError(t, RequeueLostSubmissions())
+		assert.Len(t, s.enqueues, want)
+	}
+}
+
 // A task left in the queue of a contest that is over moves to the shared one.
 func TestRequeueLostSubmissions_ContestQueueWithoutReaders(t *testing.T) {
 	setupJudgeDB(t)

@@ -3,9 +3,10 @@
 import { Link } from '@/navigation';
 import { useTranslations } from 'next-intl';
 import { useAuth } from '@/components/providers/AuthProvider';
-import { canWriteLessons } from '@/lib/permissions';
+import { canEditExams, canWriteLessons } from '@/lib/permissions';
 import { useNewAchievements } from '@/hooks/useNewAchievements';
-import { User, LogOut, ChevronDown, Crown, Settings, Award } from 'lucide-react';
+import { User, LogOut, ChevronDown, Crown, Settings, Award, Timer } from 'lucide-react';
+import type { RunningKind } from '@/lib/navbar';
 import { cn } from '@/lib/utils';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useRef, useEffect, useState } from 'react';
@@ -18,6 +19,8 @@ interface UserMenuProps {
     isStaff: boolean;
     /** v1 /problems/create needs only judge.add_problem, not is_staff. */
     canAddProblem?: boolean;
+    /** Only the settings, and no logging out during an exam mode attempt. */
+    locked?: RunningKind;
     isOpen: boolean;
     onToggle: () => void;
     onClose: () => void;
@@ -30,6 +33,7 @@ export default function UserMenu({
     avatarUrl,
     isStaff,
     canAddProblem,
+    locked,
     isOpen,
     onToggle,
     onClose,
@@ -105,6 +109,7 @@ export default function UserMenu({
                         role="menu"
                         aria-orientation="vertical"
                     >
+                        {!locked && (<>
                         <Link
                             href={`/user/${username}`}
                             className="flex items-center gap-2 px-4 py-2 text-sm hover:bg-muted transition-colors"
@@ -125,6 +130,15 @@ export default function UserMenu({
                                 <span>{t('newAchievements', { n: newCount })}</span>
                             </Link>
                         )}
+                        <Link
+                            href="/exam-attempts"
+                            className="flex items-center gap-2 px-4 py-2 text-sm hover:bg-muted transition-colors"
+                            onClick={onClose}
+                            role="menuitem"
+                        >
+                            <Timer size={16} />
+                            <span>{t('examAttempts')}</span>
+                        </Link>
                         {isStaff && (
                             <>
                                 <Link
@@ -177,6 +191,17 @@ export default function UserMenu({
                                 <span>{t('manageLessons')}</span>
                             </Link>
                         )}
+                        {!isStaff && canEditExams(user) && (
+                            <Link
+                                href="/admin/exams"
+                                className="flex items-center gap-2 px-4 py-2 text-sm hover:bg-muted transition-colors"
+                                onClick={onClose}
+                                role="menuitem"
+                            >
+                                <span>{t('manageExams')}</span>
+                            </Link>
+                        )}
+                        </>)}
                         <Link
                             href="/settings"
                             className="flex items-center gap-2 px-4 py-2 text-sm hover:bg-muted transition-colors"
@@ -189,12 +214,15 @@ export default function UserMenu({
                         <hr className="my-1 border-border" />
                         <button
                             onClick={handleLogout}
-                            className="w-full flex items-center gap-2 px-4 py-2 text-sm text-red-400 hover:bg-red-500/10 transition-colors"
+                            disabled={locked === 'exam'}
+                            aria-describedby={locked === 'exam' ? 'logout-locked' : undefined}
+                            className="w-full flex items-center gap-2 px-4 py-2 text-sm text-red-400 hover:bg-red-500/10 transition-colors disabled:pointer-events-none disabled:opacity-50"
                             role="menuitem"
                         >
                             <LogOut size={16} />
                             <span>{t('logout')}</span>
                         </button>
+                        {locked === 'exam' && <p id="logout-locked" className="px-4 pb-2 text-xs text-muted-foreground">{t('logoutLocked')}</p>}
                     </motion.div>
                 )}
             </AnimatePresence>

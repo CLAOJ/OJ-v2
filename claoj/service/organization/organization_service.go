@@ -180,6 +180,18 @@ func (s *OrganizationService) GetOrganization(req GetOrganizationRequest) (*Orga
 
 // CreateOrganization creates a new organization.
 func (s *OrganizationService) CreateOrganization(req CreateOrganizationRequest) (*OrganizationProfile, error) {
+	var org *models.Organization
+	if err := db.DB.Transaction(func(tx *gorm.DB) (err error) {
+		org, err = CreateIn(tx, req)
+		return err
+	}); err != nil {
+		return nil, err
+	}
+	return s.GetOrganization(GetOrganizationRequest{OrganizationID: org.ID})
+}
+
+// CreateIn creates the organization in the caller's transaction.
+func CreateIn(tx *gorm.DB, req CreateOrganizationRequest) (*models.Organization, error) {
 	org := models.Organization{
 		Name:              sanitization.SanitizeTitle(req.Name),
 		Slug:              req.Slug,
@@ -190,26 +202,23 @@ func (s *OrganizationService) CreateOrganization(req CreateOrganizationRequest) 
 		Slots:             req.Slots,
 		AccessCode:        req.AccessCode,
 		LogoOverrideImage: req.LogoOverrideImage,
+		CreationDate:      time.Now(),
 	}
 
-	if err := db.DB.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Omit("Admins", "Members").Create(&org).Error; err != nil {
-			return err
-		}
-		// is_unlisted has a DB default of 1, so GORM substitutes true for the
-		// zero value on Create; persist the requested value explicitly.
-		if err := tx.Model(&org).Update("is_unlisted", req.IsUnlisted).Error; err != nil {
-			return err
-		}
-		if len(req.AdminIDs) > 0 {
-			return relations.Sync[models.Profile](tx, &org, "Admins", &req.AdminIDs, nil, nil)
-		}
-		return nil
-	}); err != nil {
+	if err := tx.Omit("Admins", "Members").Create(&org).Error; err != nil {
 		return nil, err
 	}
-
-	return s.GetOrganization(GetOrganizationRequest{OrganizationID: org.ID})
+	// is_unlisted has a DB default of 1, so GORM substitutes true for the
+	// zero value on Create; persist the requested value explicitly.
+	if err := tx.Model(&org).Update("is_unlisted", req.IsUnlisted).Error; err != nil {
+		return nil, err
+	}
+	if len(req.AdminIDs) > 0 {
+		if err := relations.Sync[models.Profile](tx, &org, "Admins", &req.AdminIDs, nil, nil); err != nil {
+			return nil, err
+		}
+	}
+	return &org, nil
 }
 
 // UpdateOrganization updates an existing organization.

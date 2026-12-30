@@ -61,8 +61,8 @@ func setupOrgSelfServiceDB(t *testing.T) orgSelfServiceFixture {
 	t.Helper()
 	setupAdminUserCreateDB(t)
 	require.NoError(t, db.DB.AutoMigrate(
-		&models.ProblemGroup{}, &models.Problem{}, &models.ProblemType{},
-		&models.BlogPost{}, &models.Contest{}, &models.JudgeRole{}, &models.ContestJudge{}, &models.ContestTag{},
+		&models.ProblemGroup{}, &models.Problem{}, &models.SuggestionDraft{}, &models.ProblemType{},
+		&models.BlogPost{}, &models.Contest{}, &models.ContestMode{}, &models.JudgeRole{}, &models.ContestJudge{}, &models.ContestTag{},
 		&models.OrganizationRequest{},
 	))
 	// separate call: inside the batch above gorm skips the join-table model

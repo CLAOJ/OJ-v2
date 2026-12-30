@@ -14,9 +14,12 @@ import EffectsToggle from '@/components/navbar/EffectsToggle';
 import UserMenu from '@/components/navbar/UserMenu';
 import MobileMenu from '@/components/navbar/MobileMenu';
 import { rememberLoginRedirect } from '@/lib/loginRedirect';
-import { buildNavLinks, type NavigationItem } from '@/lib/navbar';
+import { buildNavLinks, markRunning, onlyRunningTab, type NavigationItem } from '@/lib/navbar';
 import api from '@/lib/api';
 import type { Season } from '@/lib/season';
+import { contestHome, useActiveContest } from '@/lib/activeContest';
+import { useRunningAttempt } from '@/lib/examAttempts';
+import { attemptHome, useLock } from '@/lib/examLock';
 import { hasPerm } from '@/lib/permissions';
 
 // The nav row mirrors v1's DB rows only: v2-only pages (Ratings) and the
@@ -57,7 +60,14 @@ export default function Navbar({
     // equivalent, and labels it lacks render verbatim.
     const messages = useMessages();
     const dbLabels = (messages.Navbar as { dbLabels?: Record<string, string> } | undefined)?.dbLabels;
-    const navLinks = buildNavLinks(navigation, [], dbLabels);
+    const allLinks = buildNavLinks(navigation, [], dbLabels);
+    // Exam mode and strict contests close the rest of the website, so nothing here leads there.
+    const lock = useLock();
+    const attempt = useRunningAttempt();
+    const contest = useActiveContest();
+    const open = lock ? onlyRunningTab(allLinks, lock.kind) : allLinks;
+    const navLinks = attempt ? markRunning(open, 'exam', attemptHome(attempt))
+        : contest ? markRunning(open, 'contest', contestHome(contest)) : open;
 
     const handleLoginRedirect = () => {
         // rememberLoginRedirect filters out the credential pages, so clicking
@@ -74,18 +84,18 @@ export default function Navbar({
                         {/* Logo and Nav Links */}
                         <div className="flex items-center gap-3 2xl:gap-6">
                             {/* Logo */}
-                            <Link prefetch={false} href="/" className="flex shrink-0 items-center gap-2 hover:opacity-80 transition-opacity">
+                            <Link prefetch={false} href={lock ? lock.home : '/'} className="flex shrink-0 items-center gap-2 hover:opacity-80 transition-opacity">
                                 <Logo season={season} />
                             </Link>
 
                             {/* Desktop Nav */}
-                            <DesktopNav links={navLinks} />
+                            <DesktopNav links={navLinks} locked={!!lock} />
                         </div>
 
                         {/* Right Side Actions */}
                         <div className="flex items-center gap-3">
                             {/* Report Issue Button (ticket icon, as before the nav port) */}
-                            {user && (
+                            {user && !lock && (
                                 <Link prefetch={false}
                                     href="/ticket/create"
                                     className="hidden xl:flex items-center gap-1.5 px-3 py-1.5 rounded bg-warning/10 text-warning hover:bg-warning/20 transition-colors text-xs font-bold"
@@ -112,7 +122,8 @@ export default function Navbar({
                             )}
 
                             {/* Notification Bell */}
-                            {user && <NotificationBell />}
+                            {/* In a strict contest announcements still have to arrive. */}
+                            {user && lock?.kind !== 'exam' && <NotificationBell />}
 
                             {/* User Menu */}
                             {user ? (
@@ -122,6 +133,7 @@ export default function Navbar({
                                         avatarUrl={user.avatar_url}
                                         isStaff={user.is_staff || user.is_admin}
                                         canAddProblem={hasPerm(user, 'judge.add_problem')}
+                                        locked={lock?.kind}
                                         isOpen={userMenuOpen}
                                         onToggle={() => setUserMenuOpen(!userMenuOpen)}
                                         onClose={() => setUserMenuOpen(false)}
@@ -146,7 +158,7 @@ export default function Navbar({
                             )}
 
                             {/* Mobile Menu Button */}
-                            <MobileMenu isOpen={mobileMenuOpen} onToggle={() => setMobileMenuOpen(!mobileMenuOpen)} links={navLinks} season={season} />
+                            <MobileMenu isOpen={mobileMenuOpen} onToggle={() => setMobileMenuOpen(!mobileMenuOpen)} links={navLinks} season={season} locked={lock?.kind} />
                         </div>
                     </div>
                 </div>

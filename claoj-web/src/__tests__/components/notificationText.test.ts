@@ -39,13 +39,15 @@ describe('notificationText', () => {
         expect(keys(en)).toEqual([
             'achievementUnlocked',
             'contestAnnouncement',
+            'contestAnswer',
             'contestJoined',
+            'contestQuestion',
             'contestStarted',
             'restrictionEnded',
             'restrictionIssued',
             'restrictionLifted',
             'streakReminder',
-        ]);
+        ].concat(['requestedOrganization', 'suggestedExam', 'suggestedProblem', 'suggestionAccepted', 'suggestionChanges', 'suggestionDeclined', 'suggestionSpam']).sort());
     });
 
     it('localises the restriction kind and turns a missing end into "none"', () => {

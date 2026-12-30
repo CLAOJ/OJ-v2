@@ -69,7 +69,10 @@ func requeueIfLost(subID uint) error {
 }
 
 func unfinished() *gorm.DB {
-	return db.DB.Model(&models.Submission{}).Where("status IN ?", []string{"QU", "P", "G"})
+	// A held submission (ExamHeldSubmission) looks finished while it is judged.
+	return db.DB.Model(&models.Submission{}).
+		Where("(status IN ? OR (status = ? AND id IN (SELECT submission_id FROM exam_held_submission WHERE judged = ?)))",
+			[]string{"QU", "P", "G"}, models.StatusSubmitted, false)
 }
 
 // RunLostSubmissionLoop calls RequeueLostSubmissions now and then every

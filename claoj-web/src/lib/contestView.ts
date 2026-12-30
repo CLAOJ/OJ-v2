@@ -1,3 +1,4 @@
+import dayjs from 'dayjs';
 import { formatUnit } from './date';
 
 /**
@@ -5,9 +6,16 @@ import { formatUnit } from './date';
  * scoreboard CSV. Kept out of the components so they can be unit-tested.
  */
 
-export type ContestTab = 'dashboard' | 'problems' | 'scoreboard' | 'participation';
+/** How far the server's clock is ahead of this device's, in milliseconds. */
+export const clockOffset = (serverNow: string | undefined, received = Date.now()) =>
+    serverNow ? Date.parse(serverNow) - received : 0;
 
-const CONTEST_TABS: ContestTab[] = ['dashboard', 'problems', 'scoreboard', 'participation'];
+/** The time by the server's clock; contests start and end by that one. */
+export const serverNow = (clock = 0) => dayjs(Date.now() + clock);
+
+export type ContestTab = 'dashboard' | 'problems' | 'scoreboard' | 'participation' | 'clarifications';
+
+const CONTEST_TABS: ContestTab[] = ['dashboard', 'problems', 'scoreboard', 'participation', 'clarifications'];
 
 /** `?tab=` value → a known tab; anything else (or nothing) is the dashboard. */
 export function parseContestTab(value: string | null | undefined): ContestTab {

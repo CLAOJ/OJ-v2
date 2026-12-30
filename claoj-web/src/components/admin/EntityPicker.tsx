@@ -6,12 +6,15 @@ import { useTranslations } from 'next-intl';
 import { X } from 'lucide-react';
 import { useDebounce } from '@/hooks/useDebounce';
 import { useOnClickOutside } from '@/hooks/useOnClickOutside';
+import { Badge } from '@/components/ui/Badge';
 import { cn } from '@/lib/utils';
 
 export interface EntityOption {
     id: number;
     label: string;
     detail?: string;
+    /** Set apart from the other results, e.g. "Exam · 5 problems". */
+    tag?: string;
 }
 
 interface EntityPickerProps {
@@ -150,6 +153,7 @@ export function EntityPicker({ id, label, value, onChange, search, queryKey, ini
                                 onClick={() => add(o)}
                                 className={cn('px-3 py-2 text-sm cursor-pointer hover:bg-muted flex items-baseline gap-2')}
                             >
+                                {o.tag && <Badge variant="secondary" className="shrink-0">{o.tag}</Badge>}
                                 <span className="font-medium">{o.label}</span>
                                 {o.detail && <span className="text-xs text-muted-foreground truncate">{o.detail}</span>}
                             </li>

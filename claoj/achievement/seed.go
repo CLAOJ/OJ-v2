@@ -86,6 +86,12 @@ func catalogue(db *gorm.DB) ([]builtin, error) {
 		{"bug_hunter", "Thợ săn bug", "Bug Hunter",
 			"Số báo lỗi của bạn được xác nhận là đúng", "Your bug reports confirmed as real",
 			"Bug", "#d10000", false, levels(1, 5, 15, 30)},
+		{ExamTakerKey, "Sĩ tử", "Exam Taker",
+			"Số đề thi bạn đã thi thử từ 30 phút trở lên và có điểm, ở chế độ bất kỳ", "Mock exams of at least 30 minutes finished with a score, in any mode",
+			"ScrollText", "#037d75", false, levels(1, 5, 10, 25, 50, 100)},
+		{ExamStrictKey, "Bản lĩnh trường thi", "Under Pressure",
+			"Số đề thi bạn đã thi thử từ 30 phút trở lên và có điểm, ở chế độ Như thi thật", "Mock exams of at least 30 minutes finished with a score, in exam mode",
+			"Timer", "#d10000", false, levels(1, 5, 10, 25, 50)},
 		// Hidden: an account made later can never earn it (see LegacyKey).
 		{LegacyKey, "Di sản", "Legacy",
 			"Đồng hành cùng CLAOJ từ phiên bản đầu tiên (tạo tài khoản trước 02/12/2026)", "With CLAOJ since the first version days (joined before 2 Dec 2026)",

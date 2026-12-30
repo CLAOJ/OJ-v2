@@ -115,3 +115,64 @@ Parked by the task reviews and the final review; none blocks the merge:
 - `claoj/lunar/lunar.go` — the table of the Vietnamese lunar calendar was checked against a published one, not yet
   against the calendar the state prints. Compare the coming years when it is at hand; 2054, 2072 and 2077 each have a
   month whose first day is uncertain (`specs/004-lunar-calendar-toggle/research.md` §1).
+
+## 2026-12-29 — `specs/005-exam-library` (exam library)
+
+To do at release, in this order:
+
+- Check `claoj/exam/places.go` against the National Assembly's 2025 resolution on merging
+  provinces: the table was written from general knowledge.
+- Deploy the API first (it creates the tables, the permissions and the starting categories),
+  then the web app, then `scripts/v2-nginx/v2.conf`.
+- Give `judge.edit_exam` and `judge.publish_exam` to the groups that need them (`/admin/groups`).
+- Make and publish exams from `/admin/exams/suggestions`; the goal for launch is 60 (SC-001).
+- Add the navigation item "Đề thi", path `/exams/`, regex `^/exam` (`/admin/navigation-bars`).
+- Copy the new routes to the API description that claoj-mcp holds.
+
+Parked:
+
+- `claoj/api/v2/problem.go` (`publicEditorialCondition`) ignores `valid_until`, so the problem list
+  and the editorial tab offer an expired editorial that then answers 404. Exam pages leave it out.
+- `claoj/exam/suggest.go` reads every problem name on each request: about 40 ms for today's 290.
+  Cache `parse` if problems with an exam name reach the thousands.
+
+## 2026-12-29 — `specs/006-mock-exam` (timed mock exams)
+
+To do at release:
+
+- Released with or after the exam library. Deploy the API first (it adds three tables and two
+  columns), then the web app. **All API replicas must be new before the web app**: an old one does
+  not know held submissions and would show their results.
+- Before going back to an older API, wait until `exam_held_submission` is empty (nobody may start
+  or be in an exam mode attempt); the older one would leave those submissions at status `SB` (a
+  rejudge fixes them).
+- Enter durations, maximum scores and cutoffs for the exams that matter most (`/admin/exams`).
+- Copy the new routes to the API description that claoj-mcp holds.
+
+Not done:
+
+- Releasing held results updates a problem's statistics and the student's organizations after every
+  submission, like ordinary grading. 1,600 submissions of 200 attempts took 17 seconds with about
+  850 submissions per problem; when problems reach some 50,000, do both once per round instead
+  (two achievement rules read `ac_rate` and `user_count`, and would then see older values).
+
+## Contests
+
+- `ioi`, `ioi16` and `ecoo` used to differ from v1. Decided: ended contests are not recomputed. Their
+  stored scores stay as they are, so avoid rejudging or rescoring single submissions in them; that
+  would score those participants by the corrected rules and leave the others.
+- A new announcement or answer reaches a contestant on another page only as a number on the bell, up to 30
+  seconds later.
+- When a contest with delayed results ends, all its results are released at once, with the updates per
+  submission described above. At the measured speed 5,000 submissions take about a minute, and
+  results of mock exams that are due then wait. Do the updates once per round before such a contest.
+- A contest page that is open while an organizer moves the end keeps the old time until it is
+  focused or loaded again; the bar above problems follows within a minute.
+
+## Suggestions
+
+- Accepting an exam makes all its drafts within one request, and nginx cuts a request after 60 seconds
+  by default. Nothing stays behind then, but a retry fails the same way. An exam near the limit of
+  256 MB of tests has not been timed; if one takes that long, raise `proxy_read_timeout` for this route.
+- If the server stops in the middle of accepting, the suggestion waits again after 15 minutes, but the
+  hidden problems made until then stay and keep their codes. Delete them, or accept with other codes.

@@ -15,6 +15,7 @@ import (
 	"github.com/CLAOJ/claoj/auth"
 	"github.com/CLAOJ/claoj/contest_format"
 	"github.com/CLAOJ/claoj/contribution"
+	"github.com/CLAOJ/claoj/exam"
 	"github.com/CLAOJ/claoj/jobs"
 	"github.com/CLAOJ/claoj/lesson"
 	"github.com/CLAOJ/claoj/models"
@@ -22,6 +23,7 @@ import (
 	"github.com/CLAOJ/claoj/restriction"
 	"github.com/CLAOJ/claoj/scoring"
 	"github.com/CLAOJ/claoj/streak"
+	"github.com/CLAOJ/claoj/suggestion"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
 )
@@ -80,7 +82,7 @@ func seed(database *gorm.DB) error {
 		{"permissions", s.permissions}, {"languages and taxonomy", s.taxonomy}, {"users", s.users},
 		{"problems", s.addProblems}, {"organizations", s.organizations}, {"practice", s.practice},
 		{"contests", s.contests}, {"submissions", s.submissions}, {"scores", s.scores},
-		{"posts, comments and tickets", s.community}, {"lessons", s.addLessons},
+		{"posts, comments and tickets", s.community}, {"lessons", s.addLessons}, {"exams", s.addExams}, {"suggestions", s.addSuggestions},
 	} {
 		if err := step.run(); err != nil {
 			return fmt.Errorf("%s: %w", step.name, err)
@@ -154,6 +156,12 @@ func (s *seeder) permissions() error {
 		return err
 	}
 	if err := lesson.SeedPermissions(s.db); err != nil {
+		return err
+	}
+	if err := exam.Seed(s.db); err != nil {
+		return err
+	}
+	if err := auth.SeedSuggestionPermission(s.db); err != nil {
 		return err
 	}
 	for name, codenames := range groupPermissions {
@@ -736,6 +744,39 @@ func (s *seeder) community() error {
 		Message: "Bạn có thể tham gia ngay bây giờ.", Link: "/contest/live", CreatedAt: s.ago(time.Hour)})
 }
 
+// addSuggestions leaves one of each kind waiting for a review.
+func (s *seeder) addSuggestions() error {
+	for i, x := range []struct {
+		from, kind string
+		content    suggestion.Content
+	}{
+		{"an_nguyen", models.SuggestProblem, suggestion.Content{Problem: &suggestion.Problem{Name: "Chia kẹo",
+			Statement: "Có $n$ viên kẹo chia đều cho $k$ bạn. In ra số kẹo còn thừa.\n\n## Input\n\nHai số nguyên $n$, $k$.\n\n## Output\n\nSố kẹo còn thừa.",
+			Solution:  "In ra n mod k."}}},
+		{"chi_le", models.SuggestExam, suggestion.Content{Exam: &suggestion.Exam{Name: "Chọn đội tuyển tỉnh 2026", Date: "2026-10-05",
+			CategoryName: "Chọn đội tuyển", Paper: suggestion.Material{Link: "https://drive.example.com/de-thi.pdf"},
+			Problems: []suggestion.ExamProblem{{Problem: suggestion.Problem{Name: "Dãy số"}, Points: 6}, {Problem: suggestion.Problem{Name: "A cộng B"}, Existing: "aplusb", Points: 4}}}}},
+		{"binh_tran", models.SuggestOrganization, suggestion.Content{Organization: &suggestion.Organization{Name: "CLB Tin học Trấn Biên", Slug: "clb-tin-tran-bien",
+			About:   "Câu lạc bộ Tin học của học sinh trường THPT Trấn Biên, sinh hoạt vào chiều thứ bảy hằng tuần.",
+			Purpose: "Tổ chức kỳ thi nội bộ hằng tháng cho thành viên.", Logo: "/org-icons/emoji-laptop.svg"}}},
+	} {
+		author, at := s.profiles[x.from].ID, s.ago(time.Duration(3-i)*day)
+		contacts := []suggestion.Contact{}
+		if x.kind != models.SuggestOrganization {
+			contacts = append(contacts, suggestion.Contact{Type: "email", Value: x.from + "@example.com"})
+		}
+		row := models.Suggestion{Kind: x.kind, AuthorID: author, State: models.SuggestionWaiting, Title: x.content.Title(), Version: 1,
+			Content: suggestion.JSON(x.content), Contacts: suggestion.JSON(contacts), Notes: "[]", SentAt: at, CreatedAt: at}
+		if err := s.create(&row); err != nil {
+			return err
+		}
+		if err := s.create(&models.SuggestionEvent{SuggestionID: row.ID, ActorID: author, Action: "sent", CreatedAt: at}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (s *seeder) addLessons() error {
 	stageIDs := make([]uint, len(stages))
 	for i, st := range stages {
@@ -788,4 +829,113 @@ func (s *seeder) addLessons() error {
 		}
 	}
 	return s.create(&models.LessonEnrollment{ProfileID: s.profiles["student"].ID, CreatedAt: s.ago(6 * day)})
+}
+
+func (s *seeder) addExams() error {
+	group := models.ProblemGroup{Name: "exam", FullName: "HSG Tỉnh"}
+	if err := s.create(&group); err != nil {
+		return err
+	}
+	for i, p := range examProblems {
+		row := models.Problem{Code: p[0], Name: p[1], Description: "Đề bài giả, không có bộ test.", GroupID: group.ID, TimeLimit: 1,
+			MemoryLimit: 262144, Points: float64(i + 1), IsPublic: true, Date: ptr(s.ago(5 * day)), Source: "Dữ liệu giả"}
+		if err := s.create(&row); err != nil {
+			return err
+		}
+	}
+
+	var categories []models.ExamCategory
+	if err := s.db.Find(&categories).Error; err != nil {
+		return err
+	}
+	categoryIDs := map[string]uint{}
+	for _, c := range categories {
+		categoryIDs[c.Slug] = c.ID
+	}
+	for _, m := range exams {
+		row := models.Exam{Slug: m.slug, Name: m.name, CategoryID: categoryIDs[m.category], Year: m.year, Place: m.place, Note: m.note,
+			Cutoffs: m.cutoffs, IsPublic: !m.draft, Version: 1, CreatedAt: s.ago(10 * day), UpdatedAt: s.ago(9 * day)}
+		switch {
+		case m.place != "":
+			row.Scope = "province"
+		case m.category == "hsg-quoc-gia":
+			row.Scope = "national"
+		}
+		if m.date != "" {
+			date, err := time.Parse(time.DateOnly, m.date)
+			if err != nil {
+				return err
+			}
+			row.Date = &date
+		}
+		if m.original > 0 {
+			row.OriginalCount = ptr(m.original)
+		}
+		if m.duration > 0 {
+			row.Duration = ptr(m.duration)
+		}
+		if !m.draft {
+			row.PublishedAt = ptr(s.ago(9 * day))
+		}
+		if err := s.create(&row); err != nil {
+			return err
+		}
+		position := 0
+		for d, codes := range m.days {
+			for _, code := range codes {
+				id := s.problems[code].ID
+				if code == "orgonly" {
+					id = s.orgProblem
+				}
+				position++
+				item := models.ExamProblem{ExamID: row.ID, ProblemID: id, Position: position}
+				if len(m.days) > 1 {
+					item.Day = d + 1
+				}
+				if m.scores != nil {
+					item.MaxScore = &m.scores[position-1]
+				}
+				if err := s.create(&item); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	return s.addExamAttempts()
+}
+
+// addExamAttempts gives the student two ended mock exams: one around a
+// submission that is already there, and an empty one the day before.
+func (s *seeder) addExamAttempts() error {
+	var e models.Exam
+	if err := s.db.Where("slug = ?", "ts10-dak-lak-2025").Take(&e).Error; err != nil {
+		return err
+	}
+	var problems []models.ExamProblem
+	if err := s.db.Where("exam_id = ?", e.ID).Order("position").Find(&problems).Error; err != nil {
+		return err
+	}
+	ids := make([]uint, len(problems))
+	for i, p := range problems {
+		ids[i] = p.ProblemID
+	}
+	student := s.profiles["student"].ID
+	var last models.Submission
+	if err := s.db.Where("user_id = ? AND problem_id IN ? AND date < ?", student, ids, s.ago(4*time.Hour)).Order("date DESC").Take(&last).Error; err != nil {
+		return err
+	}
+	for i, mode := range []string{models.ExamModeExam, models.ExamModePractice} {
+		start := last.Date.Add(-40*time.Minute - time.Duration(i)*day).Truncate(time.Second)
+		a := models.ExamAttempt{UserID: student, ExamID: e.ID, ExamName: e.Name, Mode: mode, Minutes: 150,
+			StartedAt: start, EndsAt: start.Add(time.Duration(150-60*i) * time.Minute)}
+		if err := s.create(&a); err != nil {
+			return err
+		}
+		for _, p := range problems {
+			if err := s.create(&models.ExamAttemptProblem{AttemptID: a.ID, ProblemID: p.ProblemID, Position: p.Position, MaxScore: *p.MaxScore}); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }

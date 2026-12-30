@@ -7,7 +7,7 @@ import api from '@/lib/api';
 import { Problem, PaginatedList, ProblemTaxonomy } from '@/types';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { StreakCalendar } from '@/components/streak/StreakCalendar';
-import { hasPerm } from '@/lib/permissions';
+import { SuggestEntry } from '@/components/common/SuggestEntry';
 import { buildProblemListParams, addProblemType, removeProblemType, defaultProblemListParams, DEFAULT_PROBLEM_PAGE_SIZE, TRENDING_LIMIT } from '@/lib/problemFilters';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Link } from '@/navigation';
@@ -24,7 +24,6 @@ import {
     Gamepad2,
     RefreshCw,
     SlidersHorizontal,
-    Lightbulb,
     X
 } from 'lucide-react';
 import { cn, formatPts } from '@/lib/utils';
@@ -223,20 +222,6 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
                         </span>
                         <span className="text-xs font-normal text-muted-foreground">{t('surpriseMeHint')}</span>
                     </Link>
-                    {/* v1 shows a "Suggest" tab in the problem list header
-                        for holders of judge.suggest_new_problem. */}
-                    {hasPerm(user, 'judge.suggest_new_problem') && (
-                        <Link
-                            href="/problems/suggest"
-                            className="w-full py-2 rounded-md bg-muted/50 hover:bg-muted border border-dashed text-sm font-medium flex flex-col items-center justify-center transition-all"
-                        >
-                            <span className="flex items-center gap-2">
-                                <Lightbulb size={16} />
-                                {t('suggestions')}
-                            </span>
-                            <span className="text-xs font-normal text-muted-foreground">{t('suggestionsHint')}</span>
-                        </Link>
-                    )}
                 </div>
 
                 {/* Hot Problems */}
@@ -262,6 +247,8 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
                         ))}
                     </ol>
                 </div>
+
+                <SuggestEntry kind="problem" />
             </aside>
 
             {/* Main Content: Problems Table */}

@@ -47,7 +47,7 @@ func strPtr(s string) *string { return &s }
 func TestAfterAccepted_NoRewardsArchivesNewAC(t *testing.T) {
 	setupNoRewards(t)
 	sub := acceptedSubmission(t)
-	afterAccepted(&sub)
+	afterAccepted(&sub, time.Now())
 
 	require.True(t, loadSub(t).IsArchived, "a practice AC made during no_rewards earns nothing")
 }
@@ -57,7 +57,7 @@ func TestAfterAccepted_NoRewardsKeepsOldACOnRejudge(t *testing.T) {
 		setupNoRewards(t)
 		sub := acceptedSubmission(t)
 		sub.Date = time.Now().Add(-2 * time.Hour) // older than the row's StartsAt
-		afterAccepted(&sub)
+		afterAccepted(&sub, time.Now())
 
 		require.False(t, loadSub(t).IsArchived, "an AC from before no_rewards keeps its rewards")
 	})
@@ -67,7 +67,7 @@ func TestAfterAccepted_NoRewardsKeepsOldACOnRejudge(t *testing.T) {
 		sub := acceptedSubmission(t)
 		rejudged := time.Now()
 		sub.RejudgedDate = &rejudged
-		afterAccepted(&sub)
+		afterAccepted(&sub, time.Now())
 
 		require.False(t, loadSub(t).IsArchived, "a rejudge is not a new solve")
 	})
@@ -89,7 +89,7 @@ func TestAfterAccepted_NoRewardsOlderActiveRowStillCounts(t *testing.T) {
 
 	sub := acceptedSubmission(t)
 	sub.Date = time.Now().Add(-5 * 24 * time.Hour) // covered by the permanent row only
-	afterAccepted(&sub)
+	afterAccepted(&sub, time.Now())
 
 	require.True(t, loadSub(t).IsArchived)
 }
@@ -113,7 +113,7 @@ func TestAfterAccepted_NoRewardsLeavesLiveContestAC(t *testing.T) {
 	}).Error)
 
 	sub := acceptedSubmission(t)
-	afterAccepted(&sub)
+	afterAccepted(&sub, time.Now())
 
 	require.False(t, loadSub(t).IsArchived, "a live contest AC keeps its rewards")
 }

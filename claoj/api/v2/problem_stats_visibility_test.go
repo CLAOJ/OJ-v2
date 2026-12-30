@@ -19,9 +19,10 @@ func setupVisibilityDB(t *testing.T) {
 	database, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{DisableForeignKeyConstraintWhenMigrating: true})
 	require.NoError(t, err)
 	require.NoError(t, database.AutoMigrate(
+		&models.ExamHeldSubmission{}, &models.ContestMode{}, &models.ContestParticipationState{},
 		&models.AuthUser{}, &models.AuthGroup{}, &models.DjangoContentType{}, &models.AuthPermission{},
 		&models.AuthUserGroup{}, &models.AuthGroupPermission{}, &models.AuthUserPermission{},
-		&models.Profile{}, &models.Problem{}, &models.Submission{}, &models.Contest{}, &models.JudgeRole{}, &models.ContestJudge{}, &models.Organization{},
+		&models.Profile{}, &models.Problem{}, &models.SuggestionDraft{}, &models.Submission{}, &models.Contest{}, &models.JudgeRole{}, &models.ContestJudge{}, &models.Organization{},
 	))
 	db.DB = database
 }

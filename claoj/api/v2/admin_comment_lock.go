@@ -1,6 +1,7 @@
 package v2
 
 import (
+	"log"
 	"net/http"
 	"strings"
 
@@ -161,12 +162,41 @@ func AdminCommentLockDelete(c *gin.Context) {
 
 // commentPageLocked reports whether comments are locked on page for this
 // caller. v1 judge/comments.py:62: a lock row for the page blocks everyone
-// without judge.override_comment_lock.
+// without judge.override_comment_lock; contestCommentsLocked does so in a contest.
 func commentPageLocked(c *gin.Context, page string) bool {
 	if auth.HasPerm(c, "judge.override_comment_lock") {
 		return false
 	}
 	var count int64
 	db.DB.Model(&models.CommentLock{}).Where("page = ?", page).Count(&count)
-	return count > 0
+	return count > 0 || contestCommentsLocked(c, page)
+}
+
+// contestCommentsLocked is the lock of a contest without comments: on its own
+// page (auth.ContestCommentsLocked), and on the pages of its problems for the
+// one who is in it (v1 ProblemDetail.is_comment_locked).
+func contestCommentsLocked(c *gin.Context, page string) bool {
+	kind, key, _ := strings.Cut(page, ":")
+	var err error
+	switch kind {
+	case "c":
+		var ct models.Contest
+		if err = db.DB.Where("`key` = ?", key).First(&ct).Error; err == nil {
+			return auth.ContestCommentsLocked(c, &ct)
+		}
+	case "p":
+		live, ok := auth.CurrentLiveContest(c)
+		if !ok || !live.UseClarifications {
+			return false
+		}
+		var n int64
+		if err = db.DB.Table("judge_contestproblem cp").Joins("JOIN judge_problem p ON p.id = cp.problem_id").
+			Where("cp.contest_id = ? AND p.code = ?", live.ID, key).Count(&n).Error; err == nil {
+			return n > 0
+		}
+	default:
+		return false
+	}
+	log.Printf("comments: lock of %q: %v", page, err)
+	return true
 }

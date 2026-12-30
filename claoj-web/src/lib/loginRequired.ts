@@ -3,10 +3,10 @@ import { routing } from '@/navigation';
 // Pages a guest can never use (account, admin, authoring, tickets, submission
 // source). Shared by proxy.ts (guest redirect) and logout (leave the page).
 const LOGIN_REQUIRED = new RegExp('^/(' + [
-    'admin', 'settings', 'oauth/authorize', 'notifications', 'tickets', 'ticket',
-    'problems/suggest', 'organizations/create', 'post/new',
+    'admin', 'settings', 'oauth/authorize', 'notifications', 'exam-attempts', 'tickets', 'ticket',
+    'organizations/create', 'suggest/[^/]+', 'post/new',
     'submissions/diff', 'submission/[^/]+',
-    'organization/[^/]+/(manage|blog/new|contest/new|problem/new)',
+    'organization/[^/]+/(manage|overview|blog/new|contest/new|problem/new)',
     'post/[^/]+/edit', 'problem/[^/]+/tickets',
 ].join('|') + ')(/|$)');
 

@@ -122,6 +122,14 @@ func ActiveAll(db *gorm.DB, profileID uint, now time.Time) ([]models.UserRestric
 	return rows, err
 }
 
+// ActiveAt returns the rows that were active at a moment that may have passed.
+func ActiveAt(db *gorm.DB, profileID uint, at time.Time) ([]models.UserRestriction, error) {
+	var rows []models.UserRestriction
+	err := db.Where("user_id = ? AND starts_at <= ? AND (ends_at IS NULL OR ends_at > ?) AND (lifted_at IS NULL OR lifted_at > ?)",
+		profileID, at, at, at).Order("id ASC").Find(&rows).Error
+	return rows, err
+}
+
 func activeQuery(db *gorm.DB, now time.Time) *gorm.DB {
 	return db.Model(&models.UserRestriction{}).
 		Where("lifted_at IS NULL AND starts_at <= ? AND (ends_at IS NULL OR ends_at > ?)", now, now)

@@ -219,7 +219,8 @@ func EnqueueJudgeSubmission(subID uint) error {
 
 // applyPretestMode sets is_pretested from the submission's contest problem. It
 // returns false when the problem is pretest-only but has no pretests: the
-// submission is then left as "submitted" and nothing is graded.
+// submission is then left as "submitted" and nothing is graded. A contest with
+// delayed results has no pretests, whatever its other settings say.
 func applyPretestMode(subID uint) (grade bool, err error) {
 	var rows []struct {
 		ParticipationID uint
@@ -230,6 +231,7 @@ func applyPretestMode(subID uint) (grade bool, err error) {
 		Joins("JOIN judge_contestproblem cp ON cp.id = cs.problem_id").
 		Joins("JOIN judge_contest c ON c.id = cp.contest_id").
 		Where("cs.submission_id = ? AND cp.is_pretested = ? AND c.run_pretests_only = ?", subID, true, true).
+		Where("NOT EXISTS (SELECT 1 FROM contest_mode m WHERE m.contest_id = c.id AND m.delayed_results = ?)", true).
 		Scan(&rows).Error; err != nil {
 		return false, err
 	}

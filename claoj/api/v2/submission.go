@@ -166,15 +166,15 @@ func submissionListQuery(c *gin.Context) (q *gorm.DB, scoped bool, ok bool) {
 		}
 		// v1 lists a contest's private problems to its live participants and
 		// its editors; everyone else (also after the contest ends) only sees
-		// rows for problems they may open.
+		// rows for problems they may open, and their own.
 		if !(inLiveContest && liveContest.ID == ct.ID) && !auth.CanEditContest(c, ct) {
-			visExpr, visArgs := auth.VisibleProblemFilterFor(c, "pr")
+			visExpr, visArgs := visibleOrOwn(c)
 			q = q.Where(visExpr, visArgs...)
 		}
 	} else {
 		// Only expose submissions to problems the requesting user may see, so
 		// private and organization-private problems do not leak.
-		visExpr, visArgs := auth.VisibleProblemFilterFor(c, "pr")
+		visExpr, visArgs := visibleOrOwn(c)
 		if inLiveContest {
 			// Its private problems are open to the viewer while they take part.
 			visExpr = "(" + visExpr + " OR judge_submission.contest_object_id = ?)"
@@ -187,10 +187,26 @@ func submissionListQuery(c *gin.Context) (q *gorm.DB, scoped bool, ok bool) {
 	return hideUnlistedSubmitters(c, q), userFilter != "" || problemFilter != "" || ct != nil || orgFilter != "", true
 }
 
+// visibleOrOwn limits a submission list (joined to judge_problem as pr) to the
+// problems the viewer may open and the viewer's own submissions. Those stay when
+// a contest with private problems ends: their pages stay open to the viewer, too.
+func visibleOrOwn(c *gin.Context) (string, []any) {
+	expr, args := auth.VisibleProblemFilterFor(c, "pr")
+	if profileID, ok := auth.CurrentProfileID(c); ok {
+		return "(" + expr + " OR judge_submission.user_id = ?)", append(args, profileID)
+	}
+	return expr, args
+}
+
 // hideUnlistedSubmitters drops unlisted profiles' rows from a submission list
 // (q joins judge_profile as jp). The submitter still sees their own, and
-// view_all_submission holders see everything.
+// view_all_submission holders see everything. During a mock exam it also drops
+// other people's submissions to its problems.
 func hideUnlistedSubmitters(c *gin.Context, q *gorm.DB) *gorm.DB {
+	if ids := auth.AttemptProblemIDs(c); len(ids) > 0 {
+		viewer, _ := auth.CurrentProfileID(c)
+		q = q.Where("(judge_submission.problem_id NOT IN ? OR judge_submission.user_id = ?)", ids, viewer)
+	}
 	if auth.HasPerm(c, "judge.view_all_submission") {
 		return q
 	}
@@ -373,7 +389,7 @@ func countTests(ids []uint) (map[uint]testCount, error) {
 	if len(ids) > 0 {
 		if err := db.DB.Model(&models.SubmissionTestCase{}).
 			Select("submission_id, SUM(status = 'AC') AS passed, COUNT(*) AS total").
-			Where("submission_id IN ?", ids).
+			Where("submission_id IN ?", ids).Where(models.NotHeldSQL).
 			Group("submission_id").Scan(&counts).Error; err != nil {
 			return nil, err
 		}
@@ -383,6 +399,18 @@ func countTests(ids []uint) (map[uint]testCount, error) {
 		byID[n.SubmissionID] = n
 	}
 	return byID, nil
+}
+
+// resultHeld tells what the result of a submission waits for, exam or contest
+// (bridge/exam_release.go). Nil when nothing is held back, also when the row is
+// still there but the status says all there is, as for a compile error.
+func resultHeld(sub *models.Submission) (*string, error) {
+	if sub.Status != models.StatusSubmitted {
+		return nil, nil
+	}
+	var held models.ExamHeldSubmission
+	err := db.DB.Where("submission_id = ?", sub.ID).Limit(1).Find(&held).Error
+	return heldFor(held), err
 }
 
 // SubmissionDetail – GET /api/v2/submission/:id
@@ -401,7 +429,7 @@ func SubmissionDetail(c *gin.Context) {
 		Preload("Language").
 		Preload("Source").
 		Preload("JudgedOn").
-		Preload("TestCases", "1=1 ORDER BY `case` ASC").
+		Preload("TestCases", models.NotHeldSQL+" ORDER BY `case` ASC").
 		Where("id = ?", id).First(&sub).Error; err != nil {
 		c.JSON(http.StatusNotFound, apiUserError("submission not found"))
 		return
@@ -417,6 +445,12 @@ func SubmissionDetail(c *gin.Context) {
 			return
 		}
 		c.JSON(http.StatusForbidden, apiUserError("you do not have permission to view this submission"))
+		return
+	}
+
+	held, err := resultHeld(&sub)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
 		return
 	}
 
@@ -502,6 +536,8 @@ func SubmissionDetail(c *gin.Context) {
 		"date":               sub.Date,
 		"language":           sub.Language.Key,
 		"status":             sub.Status,
+		"held":               held != nil,
+		"held_for":           held,
 		"result":             sub.Result,
 		"points":             sub.Points,
 		"time":               sub.Time,
@@ -551,7 +587,8 @@ func viewerOutputPrefix(c *gin.Context, sub *models.Submission) *int {
 // SubmissionResubmitSource – GET /api/v2/submission/:id/resubmit
 // The prefill for v1's /problem/<p>/resubmit/<submission>: source + language
 // of an earlier submission. Only the owner may copy it; judge.resubmit_other
-// may copy anyone's (v1 ProblemSubmit.dispatch). File-only languages have no
+// may copy anyone's (v1 ProblemSubmit.dispatch), except for the problems of a
+// mock exam they are sitting. File-only languages have no
 // source to prefill and 404 like v1.
 func SubmissionResubmitSource(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
@@ -573,7 +610,7 @@ func SubmissionResubmitSource(c *gin.Context) {
 		c.JSON(http.StatusNotFound, apiUserError("submission not found"))
 		return
 	}
-	if sub.UserID != profile.ID && !auth.HasPerm(c, "judge.resubmit_other") {
+	if sub.UserID != profile.ID && (!auth.HasPerm(c, "judge.resubmit_other") || auth.ProblemClosed(c, sub.ProblemID)) {
 		c.JSON(http.StatusForbidden, apiUserError("not allowed to resubmit this submission"))
 		return
 	}
@@ -601,7 +638,7 @@ func SubmissionAbort(c *gin.Context) {
 	}
 
 	var sub models.Submission
-	if err := db.DB.Select("id", "user_id", "rejudged_date").First(&sub, id).Error; err != nil {
+	if err := db.DB.Select("id", "user_id", "rejudged_date", "status").First(&sub, id).Error; err != nil {
 		c.JSON(http.StatusNotFound, apiUserError("submission not found"))
 		return
 	}
@@ -610,6 +647,12 @@ func SubmissionAbort(c *gin.Context) {
 	profileID, _ := auth.CurrentProfileID(c)
 	if !canAbortAny && (profileID == 0 || profileID != sub.UserID || sub.RejudgedDate != nil) {
 		c.JSON(http.StatusForbidden, apiUserError("you do not have permission to abort this submission"))
+		return
+	}
+	// Held for a mock exam: whether it can still be aborted would tell the
+	// student how long the judging took.
+	if !canAbortAny && sub.Status == models.StatusSubmitted {
+		c.JSON(http.StatusBadRequest, apiUserError("submission is not being processed"))
 		return
 	}
 

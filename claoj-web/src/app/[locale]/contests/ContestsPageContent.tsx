@@ -1,19 +1,20 @@
 'use client';
 
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
-import { toast } from 'sonner';
-import { useRequireAuth } from '@/hooks/useRequireAuth';
+import { useJoinContest } from '@/hooks/useJoinContest';
+import { AccessIcons } from '@/components/contests/AccessIcons';
+import { useStoredFlag } from '@/hooks/useStoredFlag';
+import { ModeBadges } from '@/components/contests/ModeBadges';
 import { RegisterButton } from '@/components/contests/RegisterButton';
 import api from '@/lib/api';
-import { joinContest } from '@/lib/contestJoin';
 import { Contest } from '@/types';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Badge } from '@/components/ui/Badge';
 import { PaginationBar, PAGE_SIZE_OPTIONS } from '@/components/ui/PaginationBar';
 import { useDebounce } from '@/hooks/useDebounce';
-import { formatCountdown, contestTagPath } from '@/lib/contestView';
-import { Link, useRouter } from '@/navigation';
+import { clockOffset, formatCountdown, contestTagPath } from '@/lib/contestView';
+import { Link } from '@/navigation';
 import { useSearchParams } from 'next/navigation';
 import { useState, useEffect } from 'react';
 import {
@@ -33,17 +34,13 @@ import duration from 'dayjs/plugin/duration';
 import { contestFormatLabel } from '@/lib/utils';
 import { formatDuration as formatSpan } from '@/lib/date';
 import type { LucideIcon } from 'lucide-react';
-import type { ApiError } from '@/lib/api';
 
 dayjs.extend(relativeTime);
 dayjs.extend(duration);
 
 export default function ContestsPageContent({ initialTag = '' }: { initialTag?: string } = {}) {
     const t = useTranslations('Contest');
-    const tAuth = useTranslations('Auth');
-    const { requireAuth } = useRequireAuth();
-    const queryClient = useQueryClient();
-    const router = useRouter();
+    const { join, isJoining, dialog } = useJoinContest();
     const searchParams = useSearchParams();
     const [search, setSearch] = useState('');
     // One request per pause in typing instead of one per keystroke.
@@ -54,8 +51,9 @@ export default function ContestsPageContent({ initialTag = '' }: { initialTag?: 
     const [tag, setTag] = useState(urlTag);
     const [seenTag, setSeenTag] = useState(urlTag);
     const [page, setPage] = useState(1);
+    const [showRestricted, setShowRestricted] = useStoredFlag('claoj:contests-restricted', true);
     const [pageSize, setPageSize] = useState<number>(PAGE_SIZE_OPTIONS[1]);
-    const [now, setNow] = useState(dayjs());
+    const [deviceNow, setNow] = useState(() => Date.now());
 
     if (urlTag !== seenTag) {
         setSeenTag(urlTag);
@@ -64,7 +62,7 @@ export default function ContestsPageContent({ initialTag = '' }: { initialTag?: 
     }
 
     useEffect(() => {
-        const timer = setInterval(() => setNow(dayjs()), 1000);
+        const timer = setInterval(() => setNow(Date.now()), 1000);
         return () => clearInterval(timer);
     }, []);
 
@@ -72,37 +70,28 @@ export default function ContestsPageContent({ initialTag = '' }: { initialTag?: 
     // list pages instead of requesting everything in one call and silently
     // dropping every contest past the cap.
     const { data: contestsData, isLoading } = useQuery({
-        queryKey: ['contests', debouncedSearch, tag, page, pageSize],
+        queryKey: ['contests', debouncedSearch, tag, showRestricted, page, pageSize],
         queryFn: async () => {
-            const res = await api.get<{ results: Contest[]; total: number }>('/contests', {
+            const res = await api.get<{ results: Contest[]; total: number; now?: string }>('/contests', {
                 params: {
                     search: debouncedSearch,
                     page,
                     page_size: pageSize,
-                    ...(tag ? { tag } : {})
+                    ...(tag ? { tag } : {}),
+                    ...(showRestricted ? {} : { restricted: 0 })
                 }
             });
-            return res.data;
-        }
-    });
-
-    const joinMutation = useMutation({
-        mutationFn: (key: string) => joinContest(key, t('accessCodePrompt')),
-        onSuccess: (_, key) => {
-            queryClient.invalidateQueries({ queryKey: ['contests'] });
-            router.push(`/contest/${key}`);
-        },
-        // Without this, React Query absorbed the rejection and a failed join
-        // looked identical to no click at all.
-        onError: (err: ApiError) => {
-            toast.error(err.response?.data?.error || t('joinFailed'));
+            return { ...res.data, clock: clockOffset(res.data.now) };
         }
     });
 
     const allContests = contestsData?.results || [];
+    const now = dayjs(deviceNow + (contestsData?.clock ?? 0));
+    // Nothing left for them to do in it while it runs.
+    const done = (c: Contest) => !!(c.left || c.time_up);
 
-    const active = allContests.filter(c => c.is_joined && now.isBefore(dayjs(c.end_time)));
-    const ongoing = allContests.filter(c => !c.is_joined && now.isAfter(dayjs(c.start_time)) && now.isBefore(dayjs(c.end_time)));
+    const active = allContests.filter(c => c.is_joined && !done(c) && now.isBefore(dayjs(c.end_time)));
+    const ongoing = allContests.filter(c => (!c.is_joined || done(c)) && now.isAfter(dayjs(c.start_time)) && now.isBefore(dayjs(c.end_time)));
     const upcoming = allContests.filter(c => now.isBefore(dayjs(c.start_time)));
     const past = allContests.filter(c => now.isAfter(dayjs(c.end_time)));
 
@@ -155,12 +144,16 @@ export default function ContestsPageContent({ initialTag = '' }: { initialTag?: 
                                         <tr key={c.key} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-2 px-4 py-3 md:table-row md:p-0 hover:bg-muted/30 transition-colors group">
                                             <td className="col-span-2 block md:table-cell md:px-3 md:py-2.5 xl:px-6 xl:py-4">
                                                 <div className="flex flex-col gap-1">
-                                                    <Link href={`/contest/${c.key}`} className="font-medium text-[15px] md:text-base hover:text-primary transition-colors">
-                                                        {c.name}
-                                                    </Link>
+                                                    <div className="flex items-center gap-1.5">
+                                                        <Link href={`/contest/${c.key}`} className="min-w-0 font-medium text-[15px] md:text-base hover:text-primary transition-colors">
+                                                            {c.name}
+                                                        </Link>
+                                                        <AccessIcons contest={c} />
+                                                    </div>
                                                     <div className="flex items-center gap-2 flex-wrap">
                                                         <span className="text-xs text-muted-foreground font-mono">{c.key}</span>
                                                         {c.is_rated && <Badge variant="warning" className="text-xs h-4 ">{t('rated')}</Badge>}
+                                                        <ModeBadges contest={c} className="h-4" />
                                                         {c.format && c.format !== 'default' && <Badge variant="outline" className="text-xs h-4 ">{contestFormatLabel(c.format, c.format)}</Badge>}
                                                         {c.tags && c.tags.map(tag => (
                                                             <Link key={tag.id} href={contestTagPath(tag.name)}>
@@ -204,13 +197,16 @@ export default function ContestsPageContent({ initialTag = '' }: { initialTag?: 
                                                 <div className="flex flex-wrap md:flex-nowrap md:justify-end gap-2">
                                                     {!c.is_joined && isRunning && (
                                                         <button
-                                                            onClick={() => requireAuth(() => joinMutation.mutate(c.key), tAuth('loginToJoinContest'))}
-                                                            className="bg-success hover:bg-success/90 text-success-foreground whitespace-nowrap px-4 py-1.5 min-h-10 sm:min-h-0 rounded-lg text-xs font-medium transition-all flex items-center gap-1 shadow-sm"
+                                                            onClick={() => join(c)}
+                                                            disabled={isJoining}
+                                                            className="disabled:opacity-50 bg-success hover:bg-success/90 text-success-foreground whitespace-nowrap px-4 py-1.5 min-h-10 sm:min-h-0 rounded-lg text-xs font-medium transition-all flex items-center gap-1 shadow-sm"
                                                         >
                                                             <Play size={14} fill="currentColor" /> {t('join')}
                                                         </button>
                                                     )}
-                                                    {c.is_joined && isRunning && (
+                                                    {c.left && isRunning && <span className="text-xs text-muted-foreground md:max-w-48">{t('leftNote')}</span>}
+                                                    {c.time_up && !c.left && isRunning && <span className="text-xs text-muted-foreground md:max-w-48">{t('timeUpNote')}</span>}
+                                                    {c.is_joined && !done(c) && isRunning && (
                                                         <Link
                                                             href={`/contest/${c.key}`}
                                                             className="bg-primary hover:bg-primary/90 text-primary-foreground whitespace-nowrap px-4 py-1.5 min-h-10 sm:min-h-0 rounded-lg text-xs font-medium transition-all flex items-center gap-1 shadow-sm "
@@ -219,7 +215,7 @@ export default function ContestsPageContent({ initialTag = '' }: { initialTag?: 
                                                         </Link>
                                                     )}
                                                     {now.isBefore(dayjs(c.start_time)) && (
-                                                        <RegisterButton contestKey={c.key} registered={!!c.is_registered} size="sm" />
+                                                        <RegisterButton contest={c} registered={!!c.is_registered} size="sm" />
                                                     )}
                                                     {!isRunning && !now.isAfter(dayjs(c.end_time)) && (
                                                         <Link
@@ -232,8 +228,8 @@ export default function ContestsPageContent({ initialTag = '' }: { initialTag?: 
                                                     {now.isAfter(dayjs(c.end_time)) && (
                                                         <>
                                                             <button
-                                                                onClick={() => requireAuth(() => joinMutation.mutate(c.key), tAuth('loginToJoinContest'))}
-                                                                disabled={joinMutation.isPending}
+                                                                onClick={() => join(c)}
+                                                                disabled={isJoining}
                                                                 className="text-primary hover:text-primary/80 whitespace-nowrap px-2 py-1 min-h-10 sm:min-h-0 max-sm:flex max-sm:items-center max-sm:justify-center text-xs font-medium transition-colors border rounded-md disabled:opacity-50"
                                                             >
                                                                 {t('virtualJoin')}
@@ -258,6 +254,7 @@ export default function ContestsPageContent({ initialTag = '' }: { initialTag?: 
 
     return (
         <div className="max-w-6xl mx-auto space-y-6 md:space-y-12 pb-20">
+            {dialog}
             <header className="space-y-4">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div>
@@ -288,6 +285,15 @@ export default function ContestsPageContent({ initialTag = '' }: { initialTag?: 
                         </div>
                     </div>
                 </div>
+                <label className="flex min-h-10 w-fit cursor-pointer items-center gap-2 text-sm sm:min-h-8">
+                    <input
+                        type="checkbox"
+                        className="size-5 rounded accent-primary sm:size-4"
+                        checked={showRestricted}
+                        onChange={e => { setShowRestricted(e.target.checked); setPage(1); }}
+                    />
+                    {t('showRestricted')}
+                </label>
             </header>
 
             {tag && (

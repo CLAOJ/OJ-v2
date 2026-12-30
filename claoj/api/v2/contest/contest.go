@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/CLAOJ/claoj/auth"
+	"github.com/CLAOJ/claoj/contest_format"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/gin-gonic/gin"
@@ -75,7 +76,10 @@ func ContestList(c *gin.Context) {
 	// belong to and the contests they run (Django parity:
 	// Contest.get_visible_contests). Without this, organization-limited contests
 	// leak to every user.
-	visExpr, visArgs := auth.VisibleContestFilter(c)
+	visExpr, visArgs := auth.ListedContestFilterFor(c, "judge_contest")
+	if c.Query("restricted") == "0" { // only what is open to everyone
+		visExpr += " AND access_code = '' AND is_private = 0 AND is_organization_private = 0"
+	}
 	sql := "SELECT * FROM judge_contest WHERE " + visExpr
 	args := append([]any{}, visArgs...)
 
@@ -139,6 +143,8 @@ func ContestList(c *gin.Context) {
 	// Get joined contests for the current user
 	// judge_contestparticipation.user_id is a judge_profile.id FK
 	joinedKeys := make(map[string]bool)
+	left := map[uint]bool{}   // strict contests, for good
+	timeUp := map[uint]bool{} // their own time is over
 	if profileID, ok := auth.CurrentProfileID(c); ok {
 		var joined []string
 		db.DB.Table("judge_contestparticipation").
@@ -147,6 +153,30 @@ func ContestList(c *gin.Context) {
 			Pluck("judge_contest.`key`", &joined)
 		for _, key := range joined {
 			joinedKeys[key] = true
+		}
+		var gone []uint
+		if err := db.DB.Table("contest_participation_state s").
+			Joins("JOIN judge_contestparticipation cp ON cp.id = s.participation_id").
+			Where("cp.user_id = ? AND cp.virtual = ? AND s.left_at IS NOT NULL AND cp.contest_id IN ?", profileID, models.ParticipationLive, contestIDs).
+			Pluck("cp.contest_id", &gone).Error; err != nil {
+			c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+			return
+		}
+		for _, id := range gone {
+			left[id] = true
+		}
+		var live []models.ContestParticipation
+		if err := db.DB.Where("user_id = ? AND virtual = ? AND contest_id IN ?", profileID, models.ParticipationLive, contestIDs).
+			Find(&live).Error; err != nil {
+			c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+			return
+		}
+		for i := range contests {
+			for j := range live {
+				if live[j].ContestID == contests[i].ID {
+					timeUp[live[j].ContestID] = !time.Now().Before(auth.ParticipationEnd(&contests[i], &live[j]))
+				}
+			}
 		}
 	}
 
@@ -177,6 +207,12 @@ func ContestList(c *gin.Context) {
 		}
 	}
 
+	modes, err := models.ContestModes(db.DB, ids...)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return
+	}
+
 	type Tag struct {
 		ID    uint   `json:"id"`
 		Name  string `json:"name"`
@@ -196,6 +232,18 @@ func ContestList(c *gin.Context) {
 
 		IsRegistered    bool `json:"is_registered"`
 		RegisteredCount int  `json:"registered_count"`
+
+		Strict         bool    `json:"strict"` // rated contests are, too
+		DelayedResults bool    `json:"delayed_results"`
+		Counted        *string `json:"counted"`
+
+		HasAccessCode bool `json:"has_access_code"`
+		IsPrivate     bool `json:"is_private"` // to people or organizations
+		Unlisted      bool `json:"unlisted"`
+		Left          bool `json:"left"`
+		TimeUp        bool `json:"time_up"`
+
+		TimeLimit *int64 `json:"time_limit"` // microseconds
 	}
 	items := make([]Item, len(contests))
 	for i, ct := range contests {
@@ -215,9 +263,18 @@ func ContestList(c *gin.Context) {
 			tags,
 			registered[ct.ID],
 			regCount[ct.ID],
+			ct.IsRated || modes[ct.ID].Strict,
+			modes[ct.ID].DelayedResults,
+			countedIn(modes[ct.ID]),
+			ct.AccessCode != "",
+			ct.IsPrivate || ct.IsOrganizationPrivate,
+			modes[ct.ID].Unlisted,
+			left[ct.ID] && time.Now().Before(ct.EndTime),
+			timeUp[ct.ID] && time.Now().Before(ct.EndTime),
+			ct.TimeLimit,
 		}
 	}
-	c.JSON(http.StatusOK, gin.H{"results": items, "total": total})
+	c.JSON(http.StatusOK, gin.H{"results": items, "total": total, "now": time.Now()})
 }
 
 // ContestDetail – GET /api/v2/contest/:key
@@ -244,6 +301,20 @@ func ContestDetail(c *gin.Context) {
 	now := time.Now()
 	isActive := now.After(ct.StartTime) && now.Before(ct.EndTime)
 	hasEnded := now.After(ct.EndTime)
+
+	mode, err := models.ContestModeOf(db.DB, ct.ID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return
+	}
+	// When the results that the viewer waits for come out, while they are hidden.
+	var resultsAt *time.Time
+	if mode.DelayedResults && !hasEnded {
+		resultsAt = &ct.EndTime
+	}
+	hasLeft := false // a strict contest, for good
+	timeUp := false  // their own time, while the contest runs
+	strictRun := false
 
 	// Get user participation and solve status
 	isJoined := false
@@ -278,7 +349,22 @@ func ContestDetail(c *gin.Context) {
 			if isInContest {
 				start, end := part.RealStart, auth.ParticipationEnd(&ct, &part)
 				partStart, partEnd = &start, &end
+				if mode.DelayedResults && isVirtual && now.Before(end) {
+					resultsAt = &end
+				}
 			}
+			if isActive && ct.TimeLimit != nil {
+				var live models.ContestParticipation
+				timeUp = db.DB.Where("contest_id = ? AND user_id = ? AND virtual = ?", ct.ID, profileID, models.ParticipationLive).
+					Take(&live).Error == nil && !now.Before(auth.ParticipationEnd(&ct, &live))
+			}
+			state, err := models.ParticipationState(db.DB, partID)
+			if err != nil {
+				c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+				return
+			}
+			hasLeft = part.Virtual == models.ParticipationLive && state.LeftAt != nil && !hasEnded
+			strictRun = isInContest && partEnd != nil && now.Before(*partEnd) && auth.StrictParticipation(&ct, &part, mode, state)
 			var codes []string
 			db.DB.Table("judge_contestsubmission").
 				Joins("JOIN judge_submission ON judge_submission.id = judge_contestsubmission.submission_id").
@@ -300,6 +386,7 @@ func ContestDetail(c *gin.Context) {
 		Order    uint    `json:"order"`
 		AcRate   float64 `json:"ac_rate"`
 		IsSolved bool    `json:"is_solved"`
+		Label    string  `json:"label"`
 	}
 	// v1 contest.html renders the problem list, clarifications and
 	// announcements only to viewers in the contest, everyone once it has
@@ -329,7 +416,8 @@ func ContestDetail(c *gin.Context) {
 			}
 		}
 	}
-	for _, cp := range ct.ContestProblems {
+	cf := contest_format.GetFormat(ct.FormatName, &ct, ct.FormatConfig)
+	for i, cp := range ct.ContestProblems {
 		if !canSeeProblems {
 			break
 		}
@@ -340,6 +428,7 @@ func ContestDetail(c *gin.Context) {
 			Order:    cp.Order,
 			AcRate:   acRates[cp.ID],
 			IsSolved: solvedCodes[cp.Problem.Code],
+			Label:    cf.GetLabelForProblem(i),
 		})
 	}
 
@@ -373,30 +462,52 @@ func ContestDetail(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{
-		"key":                 ct.Key,
-		"name":                ct.Name,
-		"description":         ct.Description,
-		"summary":             ct.Summary,
-		"start_time":          ct.StartTime,
-		"end_time":            ct.EndTime,
-		"time_limit":          ct.TimeLimit,
-		"is_rated":            ct.IsRated,
-		"format":              ct.FormatName,
-		"problems":            problems,
-		"problem_count":       len(ct.ContestProblems),
-		"can_see_problems":    canSeeProblems,
-		"announcements":       announcementItems,
-		"is_joined":           isJoined,
-		"is_registered":       isRegistered,
-		"registered_count":    registeredCount,
-		"is_in_contest":       isInContest,
-		"is_virtual":          isVirtual,
-		"participation_start": partStart,
-		"participation_end":   partEnd,
-		"is_active":           isActive,
-		"has_ended":           hasEnded,
-		"can_virtual":         canVirtual,
+		"strict":                ct.IsRated || mode.Strict,
+		"strict_run":            strictRun,
+		"has_access_code":       ct.AccessCode != "",
+		"unlisted":              mode.Unlisted,
+		"is_private":            ct.IsPrivate || ct.IsOrganizationPrivate,
+		"delayed_results":       mode.DelayedResults,
+		"counted":               countedIn(mode),
+		"results_at":            resultsAt,
+		"left":                  hasLeft,
+		"time_up":               timeUp,
+		"use_clarifications":    ct.UseClarifications,
+		"comments_locked":       auth.ContestCommentsLocked(c, &ct),
+		"scoreboard_visibility": ct.ScoreboardVisibility,
+		"now":                   time.Now(),
+		"key":                   ct.Key,
+		"name":                  ct.Name,
+		"description":           ct.Description,
+		"summary":               ct.Summary,
+		"start_time":            ct.StartTime,
+		"end_time":              ct.EndTime,
+		"time_limit":            ct.TimeLimit,
+		"is_rated":              ct.IsRated,
+		"format":                ct.FormatName,
+		"problems":              problems,
+		"problem_count":         len(ct.ContestProblems),
+		"can_see_problems":      canSeeProblems,
+		"announcements":         announcementItems,
+		"is_joined":             isJoined,
+		"is_registered":         isRegistered,
+		"registered_count":      registeredCount,
+		"is_in_contest":         isInContest,
+		"is_virtual":            isVirtual,
+		"participation_start":   partStart,
+		"participation_end":     partEnd,
+		"is_active":             isActive,
+		"has_ended":             hasEnded,
+		"can_virtual":           canVirtual,
 		// v1 contest-tabs.html: "Edit" tab for Contest.is_editable_by.
 		"can_edit": auth.CanEditContest(c, &ct),
 	})
+}
+
+// countedIn names the submission that counts, only where contests may differ.
+func countedIn(mode models.ContestMode) *string {
+	if !mode.DelayedResults {
+		return nil
+	}
+	return &mode.Counted
 }

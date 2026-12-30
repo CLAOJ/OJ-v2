@@ -23,11 +23,12 @@ func setupAchievementAPI(t *testing.T) {
 	t.Cleanup(func() { achievementBackfillAsync = true })
 	setupAdminUserCreateDB(t)
 	require.NoError(t, db.DB.AutoMigrate(
-		&models.ProblemGroup{}, &models.Problem{}, &models.Submission{}, &models.ProblemType{},
+		&models.ProblemGroup{}, &models.Problem{}, &models.SuggestionDraft{}, &models.Submission{}, &models.ProblemType{},
 		&models.Contest{}, &models.JudgeRole{}, &models.ContestJudge{}, &models.ContestParticipation{}, &models.Rating{},
 		&models.UserStreak{}, &models.StreakFreezeGrant{}, &models.Notification{},
 		&models.Achievement{}, &models.UserAchievement{}, &models.FeaturedAchievement{}, &models.MiscConfig{},
 		&models.Ticket{}, // the bug_hunter rule reads judge_ticket
+		&models.ExamAttempt{}, &models.ExamAttemptProblem{},
 	))
 	require.NoError(t, achievement.Seed(db.DB))
 }

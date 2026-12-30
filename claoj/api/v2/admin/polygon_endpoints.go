@@ -144,15 +144,24 @@ func AdminPolygonImport(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"success": true, "problem": gin.H{"code": input.Code}})
 }
 
+// TakePlace takes one of the places for unpacking archives, without waiting.
+func TakePlace() (leave func(), err error) {
+	select {
+	case polygonPlaces <- struct{}{}:
+		return func() { <-polygonPlaces }, nil
+	default:
+		return nil, errBusy
+	}
+}
+
 // withPolygonPackage unpacks the caller's upload for as long as use runs. It does not
 // wait for a place, and a caller who has left stops it between two steps.
 func withPolygonPackage(c *gin.Context, input polygonUploadInput, use func(dir string, pkg *polygon.Package) error) error {
-	select {
-	case polygonPlaces <- struct{}{}:
-		defer func() { <-polygonPlaces }()
-	default:
-		return errBusy
+	leave, err := TakePlace()
+	if err != nil {
+		return err
 	}
+	defer leave()
 	ctx := c.Request.Context()
 	zipPath, err := joinChunks(polygonOwner(c), input.UploadID, input.Chunks)
 	if err != nil {
@@ -201,26 +210,35 @@ func polygonRefuse(c *gin.Context, status int, code, text string, args map[strin
 }
 
 func polygonError(c *gin.Context, err error) {
+	if status, code, text, args := DraftRefusal(err); code != "" {
+		polygonRefuse(c, status, code, text, args)
+		return
+	}
+	log.Printf("polygon import: %v", err)
+	c.JSON(http.StatusInternalServerError, gin.H{"error": "the package could not be imported, try again later"})
+}
+
+// DraftRefusal is how to answer an error of a problem draft that the caller can do
+// something about. code is empty for any other error.
+func DraftRefusal(err error) (status int, code, text string, args map[string]string) {
 	var refusal *polygon.Refusal
 	switch {
 	case errors.As(err, &refusal):
-		polygonRefuse(c, http.StatusBadRequest, refusal.Code, refusal.Text, refusal.Args)
+		return http.StatusBadRequest, refusal.Code, refusal.Text, refusal.Args
 	case errors.Is(err, errBusy):
-		polygonRefuse(c, http.StatusServiceUnavailable, "busy", err.Error(), nil)
+		return http.StatusServiceUnavailable, "busy", err.Error(), nil
 	case errors.Is(err, errUploadMissing):
-		polygonRefuse(c, http.StatusBadRequest, "upload_missing", err.Error(), nil)
+		return http.StatusBadRequest, "upload_missing", err.Error(), nil
 	case errors.Is(err, errCodeTaken):
-		polygonRefuse(c, http.StatusConflict, "code_taken", err.Error(), nil)
+		return http.StatusConflict, "code_taken", err.Error(), nil
 	case errors.Is(err, errFilesExist):
-		polygonRefuse(c, http.StatusConflict, "files_exist", err.Error(), nil)
+		return http.StatusConflict, "files_exist", err.Error(), nil
 	case errors.Is(err, errBadCode):
-		polygonRefuse(c, http.StatusBadRequest, "bad_code", err.Error(), nil)
+		return http.StatusBadRequest, "bad_code", err.Error(), nil
 	case errors.Is(err, errNoLanguage):
-		polygonRefuse(c, http.StatusBadRequest, "no_language", err.Error(), nil)
+		return http.StatusBadRequest, "no_language", err.Error(), nil
 	case errors.Is(err, errBadOptions), errors.Is(err, problem.ErrInvalidGroup), errors.Is(err, relations.ErrUnknownID):
-		polygonRefuse(c, http.StatusBadRequest, "bad_options", errBadOptions.Error(), nil)
-	default:
-		log.Printf("polygon import: %v", err)
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "the package could not be imported, try again later"})
+		return http.StatusBadRequest, "bad_options", errBadOptions.Error(), nil
 	}
+	return 0, "", "", nil
 }

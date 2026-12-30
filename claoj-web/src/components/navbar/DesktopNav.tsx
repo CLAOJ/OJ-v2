@@ -6,12 +6,15 @@ import { ChevronDown, Shuffle } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { findActiveKeys, NAV_GROUP_PATH, type NavLink } from '@/lib/navbar';
+import { RunningMark } from './RunningMark';
 
 interface DesktopNavProps {
     links: NavLink[];
+    /** In an exam mode attempt or a strict contest: no random problem. */
+    locked?: boolean;
 }
 
-export default function DesktopNav({ links }: DesktopNavProps) {
+export default function DesktopNav({ links, locked = false }: DesktopNavProps) {
     const pathname = usePathname();
     const t = useTranslations('Navbar');
     // v1 marks the first matching row plus its ancestors, so a parent reads as
@@ -81,9 +84,10 @@ export default function DesktopNav({ links }: DesktopNavProps) {
                                 <Link prefetch={false}
                                     href={link.href}
                                     aria-current={active ? 'page' : undefined}
-                                    className={linkClass}
+                                    className={cn(linkClass, link.running && 'inline-flex items-center gap-1.5')}
                                 >
                                     {label}
+                                    {link.running && <RunningMark kind={link.running} />}
                                 </Link>
                             )}
                             {hasChildren && (
@@ -99,6 +103,7 @@ export default function DesktopNav({ links }: DesktopNavProps) {
                                         : "p-1 text-muted-foreground hover:text-foreground rounded transition-colors"}
                                 >
                                     {isGroup && label}
+                                    {isGroup && link.running && <RunningMark kind={link.running} />}
                                     <ChevronDown size={12} className={cn("transition-transform", open && "rotate-180")} />
                                 </button>
                             )}
@@ -118,13 +123,14 @@ export default function DesktopNav({ links }: DesktopNavProps) {
                                             onClick={() => setOpenKey(null)}
                                             aria-current={childActive ? 'page' : undefined}
                                             className={cn(
-                                                "block whitespace-nowrap px-4 py-2 text-sm transition-colors",
+                                                "flex items-center gap-1.5 whitespace-nowrap px-4 py-2 text-sm transition-colors",
                                                 childActive
                                                     ? "text-primary bg-muted/50"
                                                     : "text-muted-foreground hover:text-foreground hover:bg-muted"
                                             )}
                                         >
                                             {child.label ?? t(child.tKey ?? child.key)}
+                                            {child.running && <RunningMark kind={child.running} />}
                                         </Link>
                                     );
                                 })}
@@ -133,7 +139,7 @@ export default function DesktopNav({ links }: DesktopNavProps) {
                     </div>
                 );
             })}
-            <Link prefetch={false}
+            {!locked && <Link prefetch={false}
                 href="/problems/random"
                 className={cn(
                     "px-3 py-2 text-sm font-medium transition-colors rounded flex items-center gap-1",
@@ -144,7 +150,7 @@ export default function DesktopNav({ links }: DesktopNavProps) {
                 title={t('randomProblem')}
             >
                 <Shuffle size={14} />
-            </Link>
+            </Link>}
         </nav>
     );
 }

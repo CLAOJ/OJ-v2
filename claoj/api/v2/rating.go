@@ -164,7 +164,7 @@ func UserRatingDetail(c *gin.Context) {
 	var recentChanges []RatingChange
 	// Scope rating changes to contests the viewer may see, so organization-
 	// private contests are not revealed on a participant's public rating page.
-	visExpr, visArgs := auth.VisibleContestFilterFor(c, "jc")
+	visExpr, visArgs := auth.ListedContestFilterFor(c, "jc")
 	db.DB.Table("judge_rating").
 		Select("judge_rating.last_rated as date, jc.name as contest, jc.key as contest_key, judge_rating.rank, judge_rating.rating, judge_rating.performance").
 		Joins("JOIN judge_contest jc ON jc.id = judge_rating.contest_id").

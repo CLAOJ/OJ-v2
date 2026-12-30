@@ -22,6 +22,32 @@ func ParticipationStart(contest *models.Contest, p *models.ContestParticipation)
 	return p.RealStart
 }
 
+// ParticipationEnd mirrors v1 ContestParticipation.end_time: spectators end
+// with the contest, virtual participants get the contest's length (or time
+// limit) from their own start, and live participants end at the earlier of the
+// contest end and their time-limit window.
+func ParticipationEnd(contest *models.Contest, p *models.ContestParticipation) time.Time {
+	var limit time.Duration
+	if contest.TimeLimit != nil && *contest.TimeLimit > 0 {
+		limit = time.Duration(*contest.TimeLimit) * time.Microsecond
+	}
+	switch {
+	case p.Virtual < 0:
+		return contest.EndTime
+	case p.Virtual > 0:
+		if limit == 0 {
+			limit = contest.EndTime.Sub(contest.StartTime)
+		}
+		return p.RealStart.Add(limit)
+	}
+	if limit > 0 {
+		if windowEnd := p.RealStart.Add(limit); windowEnd.Before(contest.EndTime) {
+			return windowEnd
+		}
+	}
+	return contest.EndTime
+}
+
 // ContestFormat defines the interface for different contest scoring rules.
 type ContestFormat interface {
 	// UpdateParticipation calculates and updates scores for a participant.

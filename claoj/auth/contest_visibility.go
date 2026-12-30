@@ -4,6 +4,7 @@ package auth
 import (
 	"time"
 
+	"github.com/CLAOJ/claoj/contest_format"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/gin-gonic/gin"
@@ -78,6 +79,27 @@ func VisibleContestFilterFor(c *gin.Context, t string) (string, []any) {
 		profileID, profileID, profileID, // author / curator / tester
 	}
 	return expr, args
+}
+
+// ListedContestFilterFor is VisibleContestFilterFor for lists that show contests
+// to someone who did not ask for a certain one: it leaves out unlisted contests
+// unless the viewer has joined or registered for them, or runs them. t is the
+// name of judge_contest in the query.
+func ListedContestFilterFor(c *gin.Context, t string) (string, []any) {
+	visExpr, args := VisibleContestFilterFor(c, t)
+	if args == nil { // sees every contest
+		return visExpr, nil
+	}
+	listed := "NOT " + models.ContestUnlistedSQL(t)
+	if profileID, ok := CurrentProfileID(c); ok {
+		for _, table := range []string{"judge_contest_authors", "judge_contest_curators", "judge_contest_testers", "contest_registration"} {
+			listed += " OR EXISTS (SELECT 1 FROM " + table + " um WHERE um.contest_id = " + t + ".id AND um.profile_id = ?)"
+			args = append(args, profileID)
+		}
+		listed += " OR EXISTS (SELECT 1 FROM judge_contestparticipation up WHERE up.contest_id = " + t + ".id AND up.user_id = ?)"
+		args = append(args, profileID)
+	}
+	return "(" + visExpr + " AND (" + listed + "))", args
 }
 
 // contestHasMember reports whether profileID appears in one of a contest's
@@ -170,30 +192,9 @@ func hasEndedLiveParticipation(contest *models.Contest, profileID uint, now time
 	return false
 }
 
-// participationEnd mirrors v1 ContestParticipation.end_time: spectators end
-// with the contest, virtual participants get the contest's length (or time
-// limit) from their own start, and live participants end at the earlier of the
-// contest end and their time-limit window.
+// ParticipationEnd is when the time of a participation is over.
 func ParticipationEnd(contest *models.Contest, p *models.ContestParticipation) time.Time {
-	var limit time.Duration
-	if contest.TimeLimit != nil && *contest.TimeLimit > 0 {
-		limit = time.Duration(*contest.TimeLimit) * time.Microsecond
-	}
-	switch {
-	case p.Virtual < 0:
-		return contest.EndTime
-	case p.Virtual > 0:
-		if limit == 0 {
-			limit = contest.EndTime.Sub(contest.StartTime)
-		}
-		return p.RealStart.Add(limit)
-	}
-	if limit > 0 {
-		if windowEnd := p.RealStart.Add(limit); windowEnd.Before(contest.EndTime) {
-			return windowEnd
-		}
-	}
-	return contest.EndTime
+	return contest_format.ParticipationEnd(contest, p)
 }
 
 // CurrentLiveContest is v1's request.profile.current_contest after

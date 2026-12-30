@@ -8,6 +8,7 @@ import api from '@/lib/api';
 import { BasicInfoSection } from './contest-form/BasicInfoSection';
 import { ScheduleSection } from './contest-form/ScheduleSection';
 import { FormatSection } from './contest-form/FormatSection';
+import { ModeSection } from './contest-form/ModeSection';
 import { RatingSection } from './contest-form/RatingSection';
 import { ScoreboardSection } from './contest-form/ScoreboardSection';
 import { AccessSection } from './contest-form/AccessSection';
@@ -34,6 +35,10 @@ export interface ContestFormData {
     access_code?: string;
     hide_problem_tags: boolean;
     run_pretests_only: boolean;
+    strict?: boolean;
+    unlisted?: boolean;
+    delayed_results?: boolean;
+    counted?: 'last' | 'best';
     is_organization_private: boolean;
     author_ids?: number[];
     curator_ids?: number[];
@@ -124,6 +129,10 @@ export default function ContestForm({ initialData, initialOptions, search, onSub
             access_code: initialData?.access_code || '',
             hide_problem_tags: initialData?.hide_problem_tags ?? false,
             run_pretests_only: initialData?.run_pretests_only ?? false,
+            strict: initialData?.strict ?? false,
+            unlisted: initialData?.unlisted ?? false,
+            delayed_results: initialData?.delayed_results ?? false,
+            counted: initialData?.counted ?? 'last',
             is_organization_private: initialData?.is_organization_private ?? false,
             author_ids: initialData?.author_ids ?? [],
             curator_ids: initialData?.curator_ids ?? [],
@@ -166,6 +175,7 @@ export default function ContestForm({ initialData, initialOptions, search, onSub
     });
 
     const selectedFormat = watch('format_name');
+    const delayed = !!watch('delayed_results');
     // The org pages pass their own picker sources; keep their cached results
     // out of the staff pickers' namespace.
     const pickerScope = search?.key ? `${search.key}-` : '';
@@ -224,7 +234,10 @@ export default function ContestForm({ initialData, initialOptions, search, onSub
                 register={register}
                 setValue={setValue}
                 formatConfigError={(errors.format_config?.message as string | undefined)}
+                delayedResults={delayed}
             />
+
+            <ModeSection register={register} rated={watch('is_rated')} delayed={delayed} />
 
             <RatingSection register={register} />
 
@@ -260,6 +273,7 @@ export default function ContestForm({ initialData, initialOptions, search, onSub
                 problems={problems}
                 initialOptions={initialOptions?.problems}
                 onChange={(rows) => setValue('problems', rows)}
+                pretestsHidden={delayed}
                 pretestsOnly={watch('run_pretests_only')}
                 onPretestsOnlyChange={(on) => setValue('run_pretests_only', on)}
                 search={search?.problems}

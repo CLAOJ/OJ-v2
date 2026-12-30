@@ -34,12 +34,12 @@ func setupProblemDeleteDB(t *testing.T) {
 		// Contest.Problems' many2many (same table, join columns only), and
 		// migrating it first lets ContestProblem add the rest of the columns.
 		&models.Contest{}, &models.ContestProblem{},
-		&models.Problem{}, &models.ProblemData{}, &models.ProblemTestCase{},
+		&models.Problem{}, &models.SuggestionDraft{}, &models.ProblemData{}, &models.ProblemTestCase{},
 		&models.ProblemTranslation{}, &models.ProblemClarification{}, &models.LanguageLimit{},
 		&models.Solution{}, &models.ContestMoss{}, &models.PlagiarismResult{},
 		&models.PlagiarismAIReference{}, &models.Submission{},
 		&models.Comment{}, &models.CommentVote{}, &models.CommentRevision{}, &models.CommentLock{},
-		&models.LessonProblem{},
+		&models.LessonProblem{}, &models.ExamProblem{},
 	))
 	// v1's point-vote table has no GORM model, so AutoMigrate skips it; the
 	// delete still has to clear its rows.

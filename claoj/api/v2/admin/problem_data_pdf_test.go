@@ -26,7 +26,7 @@ func TestAdminProblemPdfDelete_RejectsTraversal(t *testing.T) {
 
 	database, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{DisableForeignKeyConstraintWhenMigrating: true})
 	require.NoError(t, err)
-	require.NoError(t, database.AutoMigrate(&models.Problem{}))
+	require.NoError(t, database.AutoMigrate(&models.Problem{}, &models.SuggestionDraft{}))
 	db.DB = database
 	require.NoError(t, db.DB.Omit(clause.Associations).Create(&models.Problem{Code: "P1", Name: "P1", PdfURL: "../P2/testcase/1.in"}).Error)
 
