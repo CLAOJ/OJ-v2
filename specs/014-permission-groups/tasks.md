@@ -45,16 +45,16 @@ Tests come with each task (FR-034).
 
 ## US7 New permissions (added 2026-12-31)
 
-- [ ] T021 [US7] Tables `known_permission` (`codename` varchar(150), primary key) and `permission_mark` (primary key of `group_id`, `user_id`, `permission_id`, each not null) in claoj/models/permission_group.go and claoj/models/v2_owned.go
-- [ ] T022 [US7] Notice, mark, grant and dismiss in claoj/service/group/new_permissions.go, called in claoj/main.go; answers in claoj/api/v2/admin_groups.go, admin_access.go, admin_users_roles.go; tests, also on MariaDB (FR-039, FR-040)
-- [ ] T023 [P] [US7] Keep the test in claoj-web/__tests__/lib/permissionLevels.test.ts that every permission, object and level has a name in both message files; `flatpages.view_flatpage` joins (FR-039)
-- [ ] T024 [US7] Mark, "Grant" and "Dismiss" in claoj-web/src/lib/permissionLevels.ts, PermissionPicker.tsx, GroupEditor.tsx, UserAccessTab.tsx and the groups page, with tests (FR-040)
+- [X] T021 [US7] Tables `known_permission` (`codename` varchar(150), primary key) and `permission_mark` (primary key of `group_id`, `user_id`, `permission_id`, each not null) in claoj/models/permission_group.go and claoj/models/v2_owned.go
+- [X] T022 [US7] Notice, mark, grant and dismiss in claoj/service/group/new_permissions.go, called in claoj/main.go; answers in claoj/api/v2/admin_groups.go, admin_access.go, admin_users_roles.go; tests, also on MariaDB (FR-039, FR-040)
+- [X] T023 [P] [US7] Keep the test in claoj-web/__tests__/lib/permissionLevels.test.ts that every permission, object and level has a name in both message files; `flatpages.view_flatpage` joins (FR-039)
+- [X] T024 [US7] Mark, "Grant" and "Dismiss" in claoj-web/src/lib/permissionLevels.ts, PermissionPicker.tsx, GroupEditor.tsx, UserAccessTab.tsx and the groups page, with tests (FR-040)
 
 ## US8 The admin menu shows only what one may see (added 2026-12-31)
 
-- [ ] T025 [US8] Pages and their permissions in claoj/auth/admin_pages.go, `admin_pages` in claoj/api/v2/me.go, flat pages in claoj/api/router.go; tests against the routes and against claoj-web/src/app/[locale]/admin/AdminShell.tsx (FR-035, FR-036)
-- [ ] T026 [US8] Menu from `admin_pages` in AdminShell.tsx, no empty headings, no count for others; test (FR-035, FR-037, FR-038)
-- [ ] T027 [US8] claoj-web/src/hooks/useFreshAccess.ts, AuthProvider.tsx and claoj-web/src/lib/api.ts: the menu follows a change, input stays; test (FR-041)
+- [X] T025 [US8] Pages and their permissions in claoj/auth/admin_pages.go, `admin_pages` in claoj/api/v2/me.go, flat pages in claoj/api/router.go; tests against the routes and against claoj-web/src/app/[locale]/admin/AdminShell.tsx (FR-035, FR-036)
+- [X] T026 [US8] Menu from `admin_pages` in AdminShell.tsx, no empty headings, no count for others; test (FR-035, FR-037, FR-038)
+- [X] T027 [US8] claoj-web/src/hooks/useFreshAccess.ts, AuthProvider.tsx and claoj-web/src/lib/api.ts: the menu follows a change, input stays; test (FR-041)
 
 ## Finish
 
@@ -66,7 +66,7 @@ T001 to T004 come first, but T005 stands alone and ships first. US3 needs T008; 
 
 ## Finish of the addition
 
-- [ ] T028 docs/openapi/openapi.yaml, docs/database.md, docs/development.md
+- [X] T028 docs/openapi/openapi.yaml, docs/database.md, docs/development.md
 - [ ] T029 All tests on both databases; quickstart 10 to 12 in a browser at 375 and 1280 px; reviews, screenshots, pull request 12
 
 T021 comes before T022, T022 before T024, T025 before T026. The two stories do not depend on each other.
