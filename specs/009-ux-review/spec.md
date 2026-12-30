@@ -21,6 +21,7 @@ Decided with sensible defaults, as the site's owner asked for this to be done wi
 - Q: May an organization with the right to create problems use its own checkers and graders? → A (the site's owner): Yes, and manage their files on its problems. Python checkers and `custom_judge` are left out for safety: the judge runs them in its own process as root, where they can read the tests of every problem and the judge's key.
 - Q: Who benefits from the right to create problems? → A: The organization has it, not a person: each of its administrators may use it, and loses it when they stop administering it.
 - Q: Which requests are not accepted by themselves although they do not ask for own problems? → A: Those of a person whose earlier request was declined, and those that a reviewer has sent back for changes. Otherwise a refusal could be passed by sending again.
+- Q: What does a suggested exam earn? → A (the site's owner): 5 points first, then each problem in it as a suggested problem; a problem that was already on the site earns nothing. The 5 count once the exam is public, as every other source does.
 - Q: Which problem is "the next one" after a correct answer? → A: The next unsolved problem of the list the person came from: a filtered problem list or an exam. Without such a list, the way back to the problems is offered.
 - Q: Which languages does a new problem allow? → A: All, as a problem without any cannot be solved. The author can remove some.
 - Q: Which fields of the contest form are "advanced"? → A: Everything a first contest does not need: rating, scoreboard, details, other settings, tags and staff. Nothing is removed.
@@ -172,6 +173,7 @@ An administrator puts the tabs of the header in order by dragging them, as with 
 - **FR-023**: Holders of today's site permissions MUST keep what they can do.
 - **FR-024**: Navigation tabs MUST be put in order by dragging or with the arrow keys, within their parent, and saved at once.
 - **FR-025**: The list of tabs MUST show the name visitors read in each language, and administrators MUST be able to change it for every tab, old or new.
+- **FR-027**: Whoever suggested an exam MUST earn contribution points for it: 5 for the exam while it is public, and for each new problem in it what a suggested problem earns. Problems that were already on the site MUST earn them nothing. Administrators can change the 5 with the other values.
 
 ## Success Criteria *(mandatory)*
 

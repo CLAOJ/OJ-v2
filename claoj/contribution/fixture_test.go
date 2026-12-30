@@ -30,7 +30,7 @@ func newFixture(t *testing.T, database *gorm.DB) *fixture {
 	t.Helper()
 	require.NoError(t, database.AutoMigrate(&models.AuthUser{}, &models.Profile{}, &models.MiscConfig{},
 		&models.Comment{}, &models.BlogPost{}, &models.BlogVote{}, &models.Ticket{}, &models.Problem{},
-		&models.Contest{}, &models.Solution{}))
+		&models.Contest{}, &models.Solution{}, &models.Suggestion{}, &models.Exam{}))
 	f := &fixture{T: t, db: database}
 	// Accounts without a profile, so no profile id equals its auth_user id.
 	for i := range 3 {

@@ -49,7 +49,7 @@ func setupContributionAPI(t *testing.T) *contributionAPI {
 	require.NoError(t, database.AutoMigrate(&models.AuthUser{}, &models.Profile{}, &models.AuthGroup{},
 		&models.DjangoContentType{}, &models.AuthPermission{}, &models.AuthUserGroup{}, &models.AuthGroupPermission{},
 		&models.AuthUserPermission{}, &models.MiscConfig{}, &models.Comment{}, &models.BlogPost{}, &models.Ticket{},
-		&models.Problem{}, &models.SuggestionDraft{}, &models.OrganizationRight{}, &models.Contest{}, &models.Solution{}))
+		&models.Problem{}, &models.SuggestionDraft{}, &models.OrganizationRight{}, &models.Contest{}, &models.Solution{}, &models.Suggestion{}, &models.Exam{}))
 	db.DB = database
 	config.C.App.JwtSecretKey = "router-contribution-secret"
 	config.C.App.SiteFullURL = "http://localhost:3000"

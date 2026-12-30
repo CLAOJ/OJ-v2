@@ -41,7 +41,7 @@ func (s *ProblemServiceTestSuite) SetupTest() {
 		&models.Organization{},
 		&models.License{},
 		&models.LessonProblem{},
-		&models.ExamProblem{},
+		&models.ExamProblem{}, &models.Exam{}, &models.Suggestion{},
 		&models.ProblemClarification{},
 		// DeleteProblem walks every table that holds a problem reference.
 		// Contest comes before ContestProblem so GORM's many2many join table

@@ -335,6 +335,9 @@ to be released, against a copy of the production database:
 cd claoj && go run ./cmd/contribution-report -dsn "user:pw@tcp(host:3306)/claoj" > report.csv
 ```
 
+The copy needs the tables `suggestion` and `exam`: start the version to be released on it once if they
+are missing.
+
 The API applies the changes by itself when it starts.
 
 ## 9. Combined compose (v1+v2, one project)

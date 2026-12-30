@@ -967,6 +967,7 @@
     "cancel": "Hủy"
   },
   "Users": {
+    "contributionExams": "Đề xuất đề thi được duyệt",
     "newAchievementsBanner": "Bạn có {n} thành tựu mới - được làm nổi bật bên dưới.",
     "title": "Thành viên",
     "rank": "Hạng",
@@ -999,7 +1000,7 @@
     "contributionTickets": "Báo lỗi hữu ích",
     "contributionComments": "Bình chọn cho bình luận",
     "contributionBlogs": "Bình chọn cho bài viết",
-    "contributionEmpty": "Chưa có đóng góp nào. Bạn nhận điểm khi ra đề hoặc kiểm tra đề bài và kỳ thi công khai, viết lời giải, đề xuất bài, báo lỗi, và khi bình luận hay bài viết của bạn được bình chọn.",
+    "contributionEmpty": "Chưa có đóng góp nào. Bạn nhận điểm khi ra đề hoặc kiểm tra đề bài và kỳ thi công khai, viết lời giải, đề xuất bài và đề thi, báo lỗi, và khi bình luận hay bài viết của bạn được bình chọn.",
     "solvedCount": "Số bài đã giải",
     "ratingRank": "Hạng Rating",
     "joinedOn": "Thành viên từ {date}",
@@ -3509,6 +3510,7 @@
       "tooLarge": "Ảnh phải có kích thước tối đa 2 MB"
     },
     "contributionValues": {
+      "exam_suggestion": "Đề xuất đề thi được duyệt (bài mới trong đề tính riêng)",
       "title": "Điểm đóng góp",
       "description": "Mỗi loại đóng góp được bao nhiêu điểm. Người có nhiều vai trò trong cùng một bài hoặc kỳ thi chỉ được tính vai trò cao điểm nhất.",
       "problems": "Đề bài",

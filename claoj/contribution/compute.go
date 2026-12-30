@@ -20,13 +20,14 @@ type Breakdown struct {
 	Contests    Part `json:"contests"`
 	Editorials  Part `json:"editorials"`
 	Suggestions Part `json:"suggestions"`
+	Exams       Part `json:"exams"` // suggested ones
 	Tickets     Part `json:"tickets"`
 	Comments    Part `json:"comments"`
 	Blogs       Part `json:"blogs"`
 }
 
 func (b Breakdown) Total() int {
-	return b.Problems.Points + b.Contests.Points + b.Editorials.Points + b.Suggestions.Points +
+	return b.Problems.Points + b.Contests.Points + b.Editorials.Points + b.Suggestions.Points + b.Exams.Points +
 		b.Tickets.Points + b.Comments.Points + b.Blogs.Points
 }
 
@@ -63,6 +64,12 @@ func Compute(tx *gorm.DB, ids []uint, now time.Time) (map[uint]Breakdown, error)
 				Joins("JOIN judge_problem ON judge_problem.id = s.problem_id AND "+models.PublicProblemSQL).
 				Where("s.is_public = ? AND (s.publish_on IS NULL OR s.publish_on <= ?)", true, now),
 			func(b *Breakdown) *Part { return &b.Editorials }},
+		// The exam itself. Its new problems count as suggested problems; those
+		// that were already on the site keep their own suggester.
+		{ExamSuggestion, "s.author_id", "COUNT(*)",
+			tx.Table("suggestion s").Joins("JOIN exam e ON e.id = s.result_id").
+				Where("s.kind = ? AND s.state = ? AND e.is_public = ?", models.SuggestExam, models.SuggestionAccepted, true),
+			func(b *Breakdown) *Part { return &b.Exams }},
 	} {
 		query := source.query
 		if ids != nil {
@@ -158,6 +165,15 @@ func addAwards(tx *gorm.DB, ids []uint, result map[uint]Breakdown, roles []role,
 		result[k.profile] = b
 	}
 	return nil
+}
+
+// ExamPeople lists who earns points through an exam, also after it was deleted:
+// the person whose suggestion it came from.
+func ExamPeople(tx *gorm.DB, examID string) ([]uint, error) {
+	var ids []uint
+	err := tx.Model(&models.Suggestion{}).Where("kind = ? AND state = ? AND result_id = ?", models.SuggestExam, models.SuggestionAccepted, examID).
+		Pluck("author_id", &ids).Error
+	return ids, err
 }
 
 // ProblemPeople lists the profiles that can earn points through a problem: its

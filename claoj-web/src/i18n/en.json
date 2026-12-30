@@ -967,6 +967,7 @@
     "cancel": "Cancel"
   },
   "Users": {
+    "contributionExams": "Accepted exam suggestions",
     "newAchievementsBanner": "{n, plural, one {You have # new achievement - highlighted below.} other {You have # new achievements - highlighted below.}}",
     "title": "Users",
     "rank": "Rank",
@@ -999,7 +1000,7 @@
     "contributionTickets": "Helpful tickets",
     "contributionComments": "Votes on comments",
     "contributionBlogs": "Votes on blog posts",
-    "contributionEmpty": "No contributions yet. Points are earned by making or testing public problems and contests, writing editorials, suggesting problems, reporting errors, and from votes on comments and blog posts.",
+    "contributionEmpty": "No contributions yet. Points are earned by making or testing public problems and contests, writing editorials, suggesting problems and exams, reporting errors, and from votes on comments and blog posts.",
     "solvedCount": "Solved Count",
     "ratingRank": "Rating Rank",
     "joinedOn": "Member since {date}",
@@ -3509,6 +3510,7 @@
       "tooLarge": "Image must be 2 MB or smaller"
     },
     "contributionValues": {
+      "exam_suggestion": "Accepted exam suggestion (its new problems count separately)",
       "title": "Contribution points",
       "description": "How many points each contribution is worth. Someone with several roles on one problem or contest gets only the highest one.",
       "problems": "Problems",

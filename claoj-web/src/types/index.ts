@@ -215,7 +215,7 @@ export interface UserDetail {
 }
 
 export type ContributionBreakdown = Record<
-    'problems' | 'contests' | 'editorials' | 'suggestions' | 'tickets' | 'comments' | 'blogs',
+    'problems' | 'contests' | 'editorials' | 'suggestions' | 'exams' | 'tickets' | 'comments' | 'blogs',
     { count: number; points: number }
 >;
 

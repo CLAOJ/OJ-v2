@@ -22,7 +22,7 @@ func TestRunContributionLoop(t *testing.T) {
 	sqlDB.SetMaxOpenConns(1)
 	db.DB = database
 	require.NoError(t, database.AutoMigrate(&models.AuthUser{}, &models.Profile{}, &models.MiscConfig{},
-		&models.Comment{}, &models.BlogPost{}, &models.Ticket{}, &models.Problem{}, &models.Contest{}, &models.Solution{}))
+		&models.Comment{}, &models.BlogPost{}, &models.Ticket{}, &models.Problem{}, &models.Contest{}, &models.Solution{}, &models.Suggestion{}, &models.Exam{}))
 	profile := models.Profile{UserID: 7, Timezone: "UTC", ContributionPoints: 5}
 	require.NoError(t, database.Create(&profile).Error)
 	points := func() int {

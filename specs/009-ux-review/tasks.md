@@ -58,3 +58,4 @@
 - [X] T029 Bring storage, constitution check and structure in `plan.md` in line with stories 6 and 7 per plan: Storage (contradicts)
 - [X] T030 Names of an organization's contests and problems start with its prefix, in `organization_create.go`, `admin_contest.go`, `admin_problem.go`; with tests per FR-026 (missing)
 - [X] T031 Checkers and graders of an organization's problems, except what runs without a sandbox, in `problem_data.go` and `ConfigTab.tsx`; with tests per FR-021 (missing)
+- [X] T032 Contribution points for a suggested exam, in `claoj/contribution/`, `admin_exam.go`, the values page and the profile; with tests, also on MariaDB per FR-027 (missing)

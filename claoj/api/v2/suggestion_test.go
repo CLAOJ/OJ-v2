@@ -114,6 +114,7 @@ func setupSuggestionDB(t *testing.T) suggestionFixture {
 	r.DELETE("/admin/problem/:code/data/file/*path", auth.RequireProblemEdit(), admin.AdminProblemDataFileDelete)
 	r.GET("/admin/exam/:id", auth.RequireExamEdit(), AdminExamDetail)
 	r.PATCH("/admin/exam/:id", auth.RequireExamEdit(), AdminExamUpdate)
+	r.DELETE("/admin/exam/:id", AdminExamDelete)
 	return fx
 }
 
@@ -465,6 +466,32 @@ func TestExamSuggestion_Exam(t *testing.T) {
 	fx.do(t, "student", http.MethodGet, "/admin/problem/hue1", nil, http.StatusOK)
 	fx.do(t, "student", http.MethodGet, "/admin/problem/a1", nil, http.StatusForbidden)
 	fx.do(t, "student", http.MethodGet, fmt.Sprint("/admin/exam/", fx.exams["draft"]), nil, http.StatusForbidden)
+
+	// Points: 5 for the exam and 20 for each new problem, once they are public.
+	// a1 was already on the site.
+	points := func() int {
+		t.Helper()
+		var p models.Profile
+		require.NoError(t, db.DB.Select("id", "contribution_points").First(&p, fx.profiles["student"].ID).Error)
+		return p.ContributionPoints
+	}
+	require.Zero(t, points())
+	var problems []obj
+	require.NoError(t, db.DB.Table("exam_problem").Select("problem_id, max_score").Where("exam_id = ?", e.ID).Order("position").Find(&problems).Error)
+	save := func(version int, public bool) {
+		t.Helper()
+		fx.do(t, "publisher", http.MethodPatch, exam, obj{"slug": e.Slug, "name": e.Name, "category_id": e.CategoryID, "year": e.Year, "is_public": public, "version": version, "problems": problems}, http.StatusOK)
+	}
+	save(1, true)
+	require.Equal(t, 5, points())
+	require.NoError(t, db.DB.Model(&models.Problem{}).Where("code IN ?", []string{"hue1", "a1", "hue3"}).Update("is_public", true).Error)
+	save(2, true)
+	require.Equal(t, 45, points())
+	save(3, false)
+	require.Equal(t, 40, points())
+	save(4, true)
+	fx.do(t, "publisher", http.MethodDelete, exam, nil, http.StatusOK)
+	require.Equal(t, 40, points(), "its problems stay")
 }
 
 func TestExamSuggestion_AcceptOnce(t *testing.T) {

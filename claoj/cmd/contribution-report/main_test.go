@@ -18,7 +18,7 @@ func TestReport(t *testing.T) {
 	require.NoError(t, err)
 	sqlDB.SetMaxOpenConns(1)
 	require.NoError(t, database.AutoMigrate(&models.AuthUser{}, &models.Profile{}, &models.MiscConfig{}, &models.Comment{},
-		&models.BlogPost{}, &models.Ticket{}, &models.Problem{}, &models.Contest{}, &models.Solution{}))
+		&models.BlogPost{}, &models.Ticket{}, &models.Problem{}, &models.Contest{}, &models.Solution{}, &models.Suggestion{}, &models.Exam{}))
 	for i, u := range []struct {
 		name   string
 		stored int

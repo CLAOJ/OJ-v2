@@ -35561,6 +35561,8 @@ components:
           $ref: '#/components/schemas/ContributionPart'
         suggestions:
           $ref: '#/components/schemas/ContributionPart'
+        exams:
+          $ref: '#/components/schemas/ContributionPart'
         tickets:
           $ref: '#/components/schemas/ContributionPart'
         comments:
@@ -35579,6 +35581,7 @@ components:
       - contest_tester
       - editorial_author
       - suggestion
+      - exam_suggestion
       - ticket
       - comment_vote
       - blog_vote
@@ -35612,6 +35615,10 @@ components:
           minimum: 0
           maximum: 1000
         suggestion:
+          type: integer
+          minimum: 0
+          maximum: 1000
+        exam_suggestion:
           type: integer
           minimum: 0
           maximum: 1000

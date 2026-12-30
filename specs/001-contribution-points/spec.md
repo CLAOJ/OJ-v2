@@ -75,7 +75,7 @@ An admin changes how much each source is worth on one page.
 
 **Acceptance Scenarios**:
 
-1. **Given** an admin with permission to change site settings, **When** they open the page, **Then** they see all eleven values now in use.
+1. **Given** an admin with permission to change site settings, **When** they open the page, **Then** they see all twelve values now in use.
 2. **Given** the tester value for problems is 5, **When** the admin saves 8 and confirms, **Then** each user's total rises by 3 for each problem that gives them the tester award, and other totals do not change.
 3. **Given** the confirmation is open, **When** the admin cancels, **Then** no value and no total changes.
 4. **Given** one invalid value among several edits, **When** the admin saves, **Then** nothing is saved and the page names the invalid value.
@@ -110,6 +110,7 @@ An admin changes how much each source is worth on one page.
   | Contest: author / curator / tester | 30 / 15 / 10 |
   | Editorial: author | 10 |
   | Accepted problem suggestion | 20 |
+  | Accepted exam suggestion (spec 009, FR-027) | 5 |
   | Ticket marked contributive | 10 |
   | Comment score, per point | 1 |
   | Blog post score, per point | 1 |
@@ -136,7 +137,7 @@ An admin changes how much each source is worth on one page.
 
 **Admin settings**
 
-- **FR-012**: Users with the permission that guards other site settings MUST be able to view and change all eleven values on one page. The system MUST refuse everyone else.
+- **FR-012**: Users with the permission that guards other site settings MUST be able to view and change all twelve values on one page. The system MUST refuse everyone else.
 - **FR-013**: The system MUST accept only whole numbers from 0 to 1000. If any value is invalid, it MUST save none of them and say which is wrong.
 - **FR-014**: Before saving, the page MUST warn that totals and rankings will change and ask for confirmation.
 - **FR-015**: Each saved change and each manual recalculation MUST appear in the audit log.

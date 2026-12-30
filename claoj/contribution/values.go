@@ -30,6 +30,7 @@ const (
 	ContestTester   = "contest_tester"
 	EditorialAuthor = "editorial_author"
 	Suggestion      = "suggestion"
+	ExamSuggestion  = "exam_suggestion"
 	Ticket          = "ticket"
 	CommentVote     = "comment_vote"
 	BlogVote        = "blog_vote"
@@ -44,7 +45,7 @@ func DefaultValues() Values {
 	return Values{
 		ProblemAuthor: 20, ProblemCurator: 10, ProblemTester: 5,
 		ContestAuthor: 30, ContestCurator: 15, ContestTester: 10,
-		EditorialAuthor: 10, Suggestion: 20, Ticket: 10,
+		EditorialAuthor: 10, Suggestion: 20, ExamSuggestion: 5, Ticket: 10,
 		CommentVote: 1, BlogVote: 1,
 	}
 }

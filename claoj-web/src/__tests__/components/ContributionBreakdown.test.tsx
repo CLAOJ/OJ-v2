@@ -9,9 +9,9 @@ jest.mock('next-intl', () => ({ useTranslations: () => (key: string) => mockText
 
 const none = { count: 0, points: 0 };
 const empty: Breakdown = {
-    problems: none, contests: none, editorials: none, suggestions: none, tickets: none, comments: none, blogs: none,
+    problems: none, contests: none, editorials: none, suggestions: none, exams: none, tickets: none, comments: none, blogs: none,
 };
-const some: Breakdown = { ...empty, tickets: { count: 1, points: 10 }, problems: { count: 3, points: 45 }, comments: { count: 12, points: -4 } };
+const some: Breakdown = { ...empty, tickets: { count: 1, points: 10 }, problems: { count: 3, points: 45 }, exams: { count: 3, points: 15 }, comments: { count: 12, points: -4 } };
 
 const open = (breakdown: Breakdown, total: number) => {
     render(<ContributionBreakdown breakdown={breakdown} total={total} />);
@@ -22,9 +22,10 @@ describe.each([['en', en.Users], ['vi', vi.Users]])('ContributionBreakdown (%s)'
     beforeEach(() => { mockTexts = texts as unknown as Record<string, string>; });
 
     it('lists the sources with something in them, most points first', () => {
-        open(some, 51);
+        open(some, 66);
         expect(screen.getAllByRole('row').slice(1).map((r) => r.textContent)).toEqual([
             `${mockTexts.contributionProblems}345`,
+            `${mockTexts.contributionExams}315`,
             `${mockTexts.contributionTickets}110`,
             `${mockTexts.contributionComments}12−4`,
         ]);

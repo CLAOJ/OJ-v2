@@ -38,7 +38,7 @@ func setupProfileDB(t *testing.T) profileFixture {
 	require.NoError(t, db.DB.AutoMigrate(
 		&models.ContestMode{}, &models.ContestRegistration{}, &models.ProblemGroup{}, &models.Problem{}, &models.SuggestionDraft{}, &models.OrganizationRight{}, &models.Submission{},
 		&models.Contest{}, &models.JudgeRole{}, &models.ContestJudge{}, &models.ContestParticipation{}, &models.BlogPost{},
-		&models.Comment{}, &models.Ticket{}, &models.Solution{}, &models.MiscConfig{},
+		&models.Comment{}, &models.Ticket{}, &models.Solution{}, &models.Suggestion{}, &models.Exam{}, &models.MiscConfig{},
 	))
 
 	user, profile := seedAccount(t, "solver", false, false)
@@ -388,7 +388,7 @@ func TestProfileContribution_BreakdownAddsUp(t *testing.T) {
 
 	part := func(count, points float64) map[string]any { return map[string]any{"count": count, "points": points} }
 	want := map[string]any{
-		"problems": part(1, 20), "contests": part(1, 10), "editorials": part(0, 0), "suggestions": part(0, 0),
+		"problems": part(1, 20), "contests": part(1, 10), "editorials": part(0, 0), "suggestions": part(0, 0), "exams": part(0, 0),
 		"tickets": part(0, 0), "comments": part(1, -3), "blogs": part(0, 0),
 	}
 	for _, viewer := range []uint{0, fx.profile.UserID} {

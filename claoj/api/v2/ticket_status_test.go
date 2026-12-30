@@ -268,7 +268,7 @@ func TestTicketStatus_LegacyEndpointsKeepShapes(t *testing.T) {
 // A vote after the ticket was marked must not change what the ticket is worth.
 func TestTicketPoints_SurviveACommentVote(t *testing.T) {
 	f := statusFixture(t)
-	require.NoError(t, db.DB.AutoMigrate(&models.Comment{}, &models.CommentVote{}, &models.BlogPost{}, &models.Solution{}, &models.MiscConfig{}))
+	require.NoError(t, db.DB.AutoMigrate(&models.Comment{}, &models.CommentVote{}, &models.BlogPost{}, &models.Solution{}, &models.Suggestion{}, &models.Exam{}, &models.MiscConfig{}))
 	p := f.problem(t, "p1", "Two Sum")
 	require.NoError(t, db.DB.Model(&p).Update("is_public", true).Error)
 	tk := f.ticket(t, "crash", f.problemCT.ID, p.ID)

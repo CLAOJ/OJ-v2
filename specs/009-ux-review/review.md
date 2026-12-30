@@ -22,7 +22,7 @@ Done in a browser on the local stack, in Vietnamese, at 1280x800 and 375x812, as
 |---|---|---|
 | F1 | "Manage organization" fails when no request waits | Story 1 |
 | F2 | The owner cannot find the organization again; its page tells them to join | Story 1 |
-| F3 | The owner cannot create problems, contests or classes, and no page says why | Story 1: explained; the permission is the site owner's decision |
+| F3 | The owner cannot create problems, contests or classes, and no page says why | Story 1: explained; who may create what is settled in story 6 |
 | F4 | The approval says the owner can list the organization, the site refuses, the form hangs | Story 1 |
 | F5 | Requests to join are not announced; no way to invite; reason hidden, icon-only buttons | Story 1 |
 | F6 | A new problem seems to vanish; its tests are behind an unnamed icon | Story 4 |
