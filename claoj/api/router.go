@@ -452,10 +452,10 @@ func NewRouter() *gin.Engine {
 			admin.PATCH("/admin/navigation-bar/:id", auth.RequirePerm("judge.change_navigationbar"), v2.AdminNavigationBarUpdate)
 			admin.DELETE("/admin/navigation-bar/:id", auth.RequirePerm("judge.change_navigationbar"), v2.AdminNavigationBarDelete)
 
-			// Flat pages + redirects (Django contrib tables, single site). Reads are
-			// staff-level; writes use the same codenames v1's Django admin checks.
-			admin.GET("/admin/flat-pages", v2.AdminFlatPageList)
-			admin.GET("/admin/flat-page/:id", v2.AdminFlatPageDetail)
+			// Flat pages + redirects (Django contrib tables, single site), with the
+			// codenames v1's Django admin checks.
+			admin.GET("/admin/flat-pages", auth.RequireAnyPerm("flatpages.view_flatpage", "flatpages.change_flatpage"), v2.AdminFlatPageList)
+			admin.GET("/admin/flat-page/:id", auth.RequireAnyPerm("flatpages.view_flatpage", "flatpages.change_flatpage"), v2.AdminFlatPageDetail)
 			admin.POST("/admin/flat-pages", auth.RequirePerm("flatpages.change_flatpage"), v2.AdminFlatPageCreate)
 			admin.PATCH("/admin/flat-page/:id", auth.RequirePerm("flatpages.change_flatpage"), v2.AdminFlatPageUpdate)
 			admin.DELETE("/admin/flat-page/:id", auth.RequirePerm("flatpages.change_flatpage"), v2.AdminFlatPageDelete)

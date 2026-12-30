@@ -94,26 +94,26 @@ func AdminUserList(c *gin.Context) {
 	}
 
 	type Item struct {
-		ID             uint                 `json:"id"`
-		Username       string               `json:"username"`
-		Email          string               `json:"email"`
-		Points         float64              `json:"points"`
-		PerformancePts float64              `json:"performance_points"`
-		ProblemCount   int                  `json:"problem_count"`
-		Rating         *int                 `json:"rating"`
-		IsStaff        bool                 `json:"is_staff"`
-		IsSuperuser    bool                 `json:"is_super_user"`
-		IsActive       bool                 `json:"is_active"`
-		IsUnlisted     bool                 `json:"is_unlisted"`
-		IsMuted        bool                 `json:"is_muted"`
-		DateJoined     time.Time            `json:"date_joined"`
-		LastAccess     time.Time            `json:"last_access"`
-		LastLogin      *time.Time           `json:"last_login"`
-		DisplayRank    string               `json:"display_rank"`
+		ID             uint       `json:"id"`
+		Username       string     `json:"username"`
+		Email          string     `json:"email"`
+		Points         float64    `json:"points"`
+		PerformancePts float64    `json:"performance_points"`
+		ProblemCount   int        `json:"problem_count"`
+		Rating         *int       `json:"rating"`
+		IsStaff        bool       `json:"is_staff"`
+		IsSuperuser    bool       `json:"is_super_user"`
+		IsActive       bool       `json:"is_active"`
+		IsUnlisted     bool       `json:"is_unlisted"`
+		IsMuted        bool       `json:"is_muted"`
+		DateJoined     time.Time  `json:"date_joined"`
+		LastAccess     time.Time  `json:"last_access"`
+		LastLogin      *time.Time `json:"last_login"`
+		DisplayRank    string     `json:"display_rank"`
 		// Access is "missing" or "extra" when admin area access does not fit the permissions.
-		Access string `json:"access"`
-		BanReason      *string              `json:"ban_reason"`
-		Groups         []adminUserGroupItem `json:"groups"`
+		Access    string               `json:"access"`
+		BanReason *string              `json:"ban_reason"`
+		Groups    []adminUserGroupItem `json:"groups"`
 	}
 	items := make([]Item, len(resp.Users))
 	for i, u := range resp.Users {
@@ -255,6 +255,11 @@ func AdminUserDetail(c *gin.Context) {
 	}
 	slices.Sort(styleOptions)
 
+	newPermissions, err := group.NewPermissionsOf(db.DB, group.Holder{UserID: profile.UserID})
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return
+	}
 	c.JSON(http.StatusOK, gin.H{
 		"id":                        profile.ID,
 		"username":                  profile.Username,
@@ -280,6 +285,7 @@ func AdminUserDetail(c *gin.Context) {
 		"name_style_shown":          rules.Show(profile.DisplayRank, profile.IsSuperuser, groupIDs),
 		"name_style_locked":         styleLocked,
 		"name_style_options":        styleOptions,
+		"new_permission_ids":        newPermissions,
 		"access_version":            group.AccessVersion(profile.IsSuperuser, profile.IsStaff, groupIDs, permissionIDs),
 		"is_staff":                  profile.IsStaff,
 		"is_super_user":             profile.IsSuperuser,

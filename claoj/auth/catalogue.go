@@ -120,7 +120,7 @@ func buildCatalogue() map[string]PermInfo {
 	add("languages", 1, true, "judge.view_language")
 	add("languages", 2, true, "judge.add_language", "judge.change_language", "judge.delete_language")
 
-	add("pages", 1, true, "judge.view_navigationbar", "redirects.view_redirect")
+	add("pages", 1, true, "judge.view_navigationbar", "flatpages.view_flatpage", "redirects.view_redirect")
 	add("pages", 2, true, "judge.change_navigationbar", "flatpages.change_flatpage", "redirects.change_redirect")
 	add("settings", 1, true, "judge.view_miscconfig")
 	add("settings", 2, true, "judge.add_miscconfig", "judge.change_miscconfig", "judge.delete_miscconfig")

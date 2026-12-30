@@ -20,6 +20,7 @@ var V2OwnedModels = append(append([]any{
 	&ContestMode{}, &ContestParticipationState{},
 	&Suggestion{}, &SuggestionFile{}, &SuggestionEvent{}, &SuggestionDraft{}, &AdminNotice{},
 	&OrganizationRight{}, &NavigationLabel{}, &PermissionGroupSetting{},
+	&KnownPermission{}, &PermissionMark{},
 }, OrganizationTables...), NotificationTables...)
 
 // MigrateV2Owned creates or updates the v2-owned tables.

@@ -6,13 +6,18 @@ import "gorm.io/gorm"
 // under the content type judge.<model>, and reports whether it created any.
 // Superusers hold them without a grant.
 func SeedPermissions(db *gorm.DB, model string, perms ...AuthPermission) (bool, error) {
+	return SeedAppPermissions(db, "judge", model, perms...)
+}
+
+// SeedAppPermissions is SeedPermissions for any Django app.
+func SeedAppPermissions(db *gorm.DB, app, model string, perms ...AuthPermission) (bool, error) {
 	var ct DjangoContentType
-	if err := db.Where("app_label = ? AND model = ?", "judge", model).
+	if err := db.Where("app_label = ? AND model = ?", app, model).
 		Limit(1).Find(&ct).Error; err != nil {
 		return false, err
 	}
 	if ct.ID == 0 {
-		ct = DjangoContentType{AppLabel: "judge", Model: model}
+		ct = DjangoContentType{AppLabel: app, Model: model}
 		if err := db.Create(&ct).Error; err != nil {
 			return false, err
 		}

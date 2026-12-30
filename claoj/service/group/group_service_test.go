@@ -20,7 +20,7 @@ func setupGroupDB(t *testing.T) {
 	require.NoError(t, database.AutoMigrate(
 		&models.AuthUser{}, &models.AuthGroup{}, &models.DjangoContentType{},
 		&models.AuthPermission{}, &models.AuthUserGroup{}, &models.AuthGroupPermission{},
-		&models.Profile{}, &models.PermissionGroupSetting{}, &models.AuthUserPermission{}, &models.MiscConfig{},
+		&models.Profile{}, &models.PermissionGroupSetting{}, &models.PermissionMark{}, &models.AuthUserPermission{}, &models.MiscConfig{},
 		&models.UserRestriction{}, &models.UserRestrictionBaseline{},
 	))
 	db.DB = database

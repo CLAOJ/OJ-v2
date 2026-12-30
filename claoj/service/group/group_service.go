@@ -60,11 +60,16 @@ func (s *GroupService) ListGroups() ([]GroupSummary, error) {
 	if err != nil {
 		return nil, err
 	}
+	marks, err := count(&models.PermissionMark{}, "group_id <> 0")
+	if err != nil {
+		return nil, err
+	}
 	result := make([]GroupSummary, len(groups))
 	for i, g := range groups {
 		result[i] = GroupSummary{
 			ID: g.GroupID, Name: g.Name, NameStyle: g.Style,
 			UserCount: users[g.GroupID], PermissionCount: perms[g.GroupID], NeedsAdmin: admin[g.GroupID] > 0,
+			NewPermissions: marks[g.GroupID],
 		}
 	}
 	return result, nil
@@ -108,6 +113,9 @@ func (s *GroupService) GetGroup(id uint) (*GroupDetail, error) {
 	detail := &GroupDetail{ID: g.ID, Name: g.Name, PermissionIDs: permIDs, Users: users}
 	var err error
 	if detail.NameStyle, err = styleOf(db.DB, id); err != nil {
+		return nil, err
+	}
+	if detail.NewPermissionIDs, err = NewPermissionsOf(db.DB, Holder{GroupID: id}); err != nil {
 		return nil, err
 	}
 	detail.Version = version(g.Name, detail.NameStyle, permIDs)

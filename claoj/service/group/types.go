@@ -11,6 +11,7 @@ type GroupSummary struct {
 	PermissionCount int
 	NameStyle       string // key of its style, "" for none
 	NeedsAdmin      bool   // holds a permission that needs the admin area
+	NewPermissions  int    // marks that wait for a decision
 }
 
 // GroupUser is a minimal user reference used in GroupDetail.Users.
@@ -33,6 +34,8 @@ type GroupDetail struct {
 	// Members whose admin area access does not fit (auth.AccessFit).
 	MissingAccess int64
 	ExtraAccess   int64
+	// NewPermissionIDs wait for a decision (models.PermissionMark).
+	NewPermissionIDs []uint
 }
 
 // GroupMember is one row of the paginated group member list.

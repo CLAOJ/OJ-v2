@@ -24,7 +24,8 @@ func TestCatalogueMatchesTheCode(t *testing.T) {
 		if d.IsDir() && (d.Name() == "cmd" || d.Name() == "data") {
 			return filepath.SkipDir
 		}
-		if !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") || strings.HasSuffix(path, "catalogue.go") {
+		if !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") || strings.HasSuffix(path, "catalogue.go") ||
+			strings.HasSuffix(path, "admin_pages.go") {
 			return nil
 		}
 		src, err := os.ReadFile(path)

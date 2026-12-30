@@ -3824,8 +3824,10 @@ paths:
       summary: Flat page detail
       operationId: adminFlatPageDetail
       description: Returns a single flat page including its raw HTML content and template name, not scoped to the v2 site.
-        Like the list route, it has no route-level permission guard - only the admin group middleware, so any active staff
-        or superuser account can read it.
+        Staff members holding flatpages.view_flatpage or flatpages.change_flatpage may read it.
+      x-required-permission:
+      - flatpages.view_flatpage
+      - flatpages.change_flatpage
       security:
       - AccessTokenCookie: []
       - BearerToken: []
@@ -3987,8 +3989,10 @@ paths:
       operationId: adminFlatPageList
       description: 'Paginated list of django_flatpage rows ordered by url, with an optional trimmed substring search on url/title.
         Rows are selected straight from the table (no site scoping) and only id/url/title/registration_required are loaded.
-        This route has NO route-level permission guard: the only gate is the admin group middleware, so any active staff or
-        superuser account can read it.'
+        Staff members holding flatpages.view_flatpage or flatpages.change_flatpage may read it.'
+      x-required-permission:
+      - flatpages.view_flatpage
+      - flatpages.change_flatpage
       security:
       - AccessTokenCookie: []
       - BearerToken: []
@@ -16101,6 +16105,12 @@ paths:
                 name_style:
                   type: string
                   description: '`user` for automatic, `none`, or the key of a style that this person may have.'
+                dismiss_permission_ids:
+                  type: array
+                  description: New permissions that this person shall not get.
+                  items:
+                    type: integer
+                    format: uint64
                 version:
                   type: string
                   description: '`access_version` of the user detail. With it, 409 `changed` answers when somebody else changed role, groups or permissions since.'
@@ -30778,6 +30788,12 @@ components:
         access_version:
           type: string
           description: Of role, admin area access, groups and own permissions, for `PUT /api/admin/user/{id}/access`.
+        new_permission_ids:
+          type: array
+          description: auth_permission ids that came with a release and wait for a superuser to grant or dismiss them.
+          items:
+            type: integer
+            format: uint64
     AdminUserUpdateRequest:
       type: object
       description: Partial update; only the keys actually sent are applied. display_name aliases username_display_override
@@ -32033,6 +32049,9 @@ components:
         needs_admin:
           type: boolean
           description: Holds a permission that has an effect only in the admin area.
+        new_permissions:
+          type: integer
+          description: How many new permissions wait for a decision (`new_permission_ids` of the detail).
     AdminGroupListResponse:
       type: object
       properties:
@@ -32082,6 +32101,12 @@ components:
         extra_access:
           type: integer
           description: Members who can enter the admin area and need it for nothing.
+        new_permission_ids:
+          type: array
+          description: auth_permission ids that came with a release and wait for a superuser to grant or dismiss them.
+          items:
+            type: integer
+            format: uint64
     AdminGroupCreateRequest:
       type: object
       required:
@@ -32126,6 +32151,12 @@ components:
         confirm:
           type: boolean
           description: Accepts that people outside the group lose the style.
+        dismiss_permission_ids:
+          type: array
+          description: New permissions that the group shall not get.
+          items:
+            type: integer
+            format: uint64
     AdminGroupMemberItem:
       type: object
       properties:
@@ -39018,6 +39049,11 @@ components:
         permissions:
           type: array
           description: The caller's own effective Django permission codenames, sorted (direct grants plus group grants).
+          items:
+            type: string
+        admin_pages:
+          type: array
+          description: Pages of the admin menu that open for the caller, by their path below /admin/ (`problems`, `contests/tags`). Empty without admin area access.
           items:
             type: string
         organizations:

@@ -33,6 +33,7 @@ func AdminUserSaveAccess(c *gin.Context) {
 		GroupIDs      *[]uint `json:"group_ids"`
 		PermissionIDs *[]uint `json:"permission_ids"`
 		NameStyle     *string `json:"name_style"`
+		Dismiss       []uint  `json:"dismiss_permission_ids"`
 		Version       string  `json:"version"`
 	}
 	if err := c.ShouldBindJSON(&input); err != nil {

@@ -153,6 +153,7 @@ func CurrentUser(c *gin.Context) {
 		},
 		"can_organization_admin": access.HasPerm("judge.organization_admin"),
 		"permissions":            perms,
+		"admin_pages":            auth.AdminPagesOf(access),
 		"admin_of":               adminOf,
 		"organizations":          organizations,
 		"is_impersonating":       impersonatorID != 0,

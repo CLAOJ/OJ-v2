@@ -26,6 +26,7 @@ import (
 	"github.com/CLAOJ/claoj/notice"
 	"github.com/CLAOJ/claoj/oidcprovider"
 	"github.com/CLAOJ/claoj/restriction"
+	"github.com/CLAOJ/claoj/service/group"
 	"github.com/CLAOJ/claoj/service/organization"
 	"github.com/CLAOJ/claoj/suggestion"
 	"github.com/gin-gonic/gin"
@@ -54,6 +55,10 @@ func main() {
 		}
 		if err := auth.SeedSuggestionPermission(db.DB); err != nil {
 			log.Fatalf("db: seed suggestion permission: %v", err)
+		}
+		// After the seeds, which create permissions of their own.
+		if err := group.NotePermissions(db.DB); err != nil {
+			log.Fatalf("db: note new permissions: %v", err)
 		}
 		if n, err := restriction.MigrateLegacy(db.DB, time.Now()); err != nil {
 			log.Fatalf("db: migrate legacy bans: %v", err)

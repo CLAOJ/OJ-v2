@@ -39,6 +39,7 @@ Two ownership classes, and the difference matters:
    `contest_mode`, `contest_participation_state`,
    `suggestion`, `suggestion_file`, `suggestion_event`, `suggestion_draft`,
    `admin_notice`, `organization_right`, `navigation_label`, `permission_group_setting`,
+   `known_permission`, `permission_mark`,
    `organization_deputy`, `organization_setting`, `organization_post_ban`,
    `organization_ignored`, `organization_invitation`, `organization_dissolution`,
    `organization_closed`,
@@ -1929,6 +1930,28 @@ style. A group without a row comes last, by name. AutoMigrated.
 | group_id | BIGINT UNSIGNED | N | PK, → `auth_group.id` | |
 | position | BIGINT | N | | 1 is the highest: its style wins |
 | style | VARCHAR(10) | N | IDX | key in `display_rank_styles` of `judge_miscconfig`, '' for none |
+
+#### `known_permission` — `models.KnownPermission` · `claoj/models/permission_group.go`
+
+The permissions (`judge.view_ticket`) that were in the catalogue of
+`claoj/auth/catalogue.go` when the API last started. One that is not here is new.
+AutoMigrated.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| codename | VARCHAR(150) | N | PK | |
+
+#### `permission_mark` — `models.PermissionMark` · `claoj/models/permission_group.go`
+
+New permissions that a superuser has yet to grant or dismiss, for groups and
+people at a level that includes them. Exactly one of the first two columns is
+not 0. AutoMigrated.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| group_id | BIGINT UNSIGNED | N | PK, → `auth_group.id` | or 0 |
+| user_id | BIGINT UNSIGNED | N | PK, → `auth_user.id` | or 0 |
+| permission_id | BIGINT UNSIGNED | N | PK, → `auth_permission.id` | |
 
 #### `admin_notice` — `models.AdminNotice` · `claoj/models/suggestion.go`
 

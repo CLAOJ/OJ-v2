@@ -50,7 +50,7 @@ func setupPermissionGroups(t *testing.T) *permFixture {
 		&models.Organization{}, &models.ProfileOrganization{}, &models.OrganizationRequest{}, &models.OrganizationRight{},
 		&models.Language{}, &models.WebAuthnCredential{}, &models.TotpDevice{}, &models.BackupCode{}, &models.UserPreference{},
 		&models.UserRestriction{}, &models.UserRestrictionBaseline{}, &models.Notification{},
-		&models.MiscConfig{}, &models.PermissionGroupSetting{}, &models.Rating{},
+		&models.MiscConfig{}, &models.PermissionGroupSetting{}, &models.KnownPermission{}, &models.PermissionMark{}, &models.Rating{},
 	))
 	fx := &permFixture{t: t, users: map[string]models.AuthUser{}, profiles: map[string]models.Profile{},
 		groups: map[string]uint{}, perms: map[string]uint{}}

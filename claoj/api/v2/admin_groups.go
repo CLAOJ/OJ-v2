@@ -86,6 +86,7 @@ func AdminGroupList(c *gin.Context) {
 		PermissionCount int    `json:"permission_count"`
 		NameStyle       string `json:"name_style"`
 		NeedsAdmin      bool   `json:"needs_admin"`
+		NewPermissions  int    `json:"new_permissions"`
 	}
 	items := make([]Item, len(groups))
 	for i, g := range groups {
@@ -122,15 +123,16 @@ func AdminGroupDetail(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{
-		"id":             detail.ID,
-		"name":           detail.Name,
-		"permission_ids": detail.PermissionIDs,
-		"users":          users,
-		"name_style":     detail.NameStyle,
-		"needs_admin":    detail.NeedsAdmin,
-		"version":        detail.Version,
-		"missing_access": detail.MissingAccess,
-		"extra_access":   detail.ExtraAccess,
+		"id":                 detail.ID,
+		"name":               detail.Name,
+		"permission_ids":     detail.PermissionIDs,
+		"users":              users,
+		"name_style":         detail.NameStyle,
+		"needs_admin":        detail.NeedsAdmin,
+		"version":            detail.Version,
+		"missing_access":     detail.MissingAccess,
+		"extra_access":       detail.ExtraAccess,
+		"new_permission_ids": detail.NewPermissionIDs,
 	})
 }
 
@@ -174,6 +176,7 @@ func AdminGroupUpdate(c *gin.Context) {
 		Name          *string `json:"name"`
 		PermissionIDs *[]uint `json:"permission_ids"`
 		NameStyle     *string `json:"name_style"`
+		Dismiss       []uint  `json:"dismiss_permission_ids"`
 		Version       string  `json:"version"`
 		Confirm       bool    `json:"confirm"`
 	}
@@ -184,7 +187,7 @@ func AdminGroupUpdate(c *gin.Context) {
 
 	if err := getGroupService().UpdateGroup(id, group.Edit{
 		Name: input.Name, PermissionIDs: input.PermissionIDs, NameStyle: input.NameStyle,
-		Version: input.Version, Confirm: input.Confirm,
+		Dismiss: input.Dismiss, Version: input.Version, Confirm: input.Confirm,
 	}); err != nil {
 		groupError(c, err)
 		return

@@ -185,6 +185,8 @@ type Edit struct {
 	Name          *string
 	PermissionIDs *[]uint
 	NameStyle     *string
+	// Dismiss are new permissions that the group shall not get.
+	Dismiss []uint
 	// Version, when not empty, must be that of GroupDetail, or ErrChanged is returned.
 	Version string
 	// Confirm accepts that people lose a style (namestyle.InUseError).
@@ -239,6 +241,9 @@ func (s *GroupService) UpdateGroup(id uint, edit Edit) error {
 			if err := tx.Model(&g).Association("Permissions").Replace(idsToPermissions(*edit.PermissionIDs)); err != nil {
 				return err
 			}
+		}
+		if err := settleMarks(tx, Holder{GroupID: id}, edit.Dismiss); err != nil {
+			return err
 		}
 		if edit.NameStyle != nil {
 			current, err := styleOf(tx, id)
@@ -338,8 +343,10 @@ func (s *GroupService) DeleteGroup(id uint, removeAccess bool) error {
 		if err := tx.Where("group_id = ?", id).Delete(&models.AuthUserGroup{}).Error; err != nil {
 			return err
 		}
-		if err := tx.Where("group_id = ?", id).Delete(&models.PermissionGroupSetting{}).Error; err != nil {
-			return err
+		for _, own := range []any{&models.PermissionGroupSetting{}, &models.PermissionMark{}} {
+			if err := tx.Where("group_id = ?", id).Delete(own).Error; err != nil {
+				return err
+			}
 		}
 		if err := tx.Delete(&g).Error; err != nil {
 			return err
@@ -429,6 +436,8 @@ type Access struct {
 	GroupIDs      *[]uint
 	PermissionIDs *[]uint
 	NameStyle     *string
+	// Dismiss are new permissions that the person shall not get.
+	Dismiss []uint
 	// Version, when not empty, must be that of AccessVersion, or ErrChanged is returned.
 	Version string
 }
@@ -495,6 +504,11 @@ func (s *GroupService) SaveAccess(profileID uint, a Access) (string, error) {
 		}
 		if a.PermissionIDs != nil {
 			if err := ReplacePermissions(tx, user.ID, *a.PermissionIDs); err != nil {
+				return err
+			}
+		}
+		if len(a.Dismiss) > 0 {
+			if err := settleMarks(tx, Holder{UserID: user.ID}, a.Dismiss); err != nil {
 				return err
 			}
 		}
@@ -593,7 +607,7 @@ func ReplacePermissions(tx *gorm.DB, authUserID uint, ids []uint) error {
 			return err
 		}
 	}
-	return nil
+	return settleMarks(tx, Holder{UserID: authUserID}, nil)
 }
 
 func unique(ids []uint) []uint {
