@@ -25,7 +25,7 @@ func setupAdminUserCreateDB(t *testing.T) {
 	require.NoError(t, err)
 	sqlDB.SetMaxOpenConns(1)
 	require.NoError(t, database.AutoMigrate(
-		&models.AuthUser{}, &models.AuthGroup{}, &models.DjangoContentType{},
+		&models.AuthUser{}, &models.OrganizationRight{}, &models.AuthGroup{}, &models.DjangoContentType{},
 		&models.AuthPermission{}, &models.AuthUserGroup{}, &models.AuthGroupPermission{},
 		&models.AuthUserPermission{}, &models.Profile{}, &models.Organization{}, &models.Language{},
 		&models.WebAuthnCredential{},

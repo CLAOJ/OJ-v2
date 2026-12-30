@@ -16,9 +16,10 @@ const orgOnlyKey = "organization_only"
 func OrganizationOnly(c *gin.Context) bool { return c.GetBool(orgOnlyKey) }
 
 // editsOrgContest: every organization may hold contests of its own, so its
-// administrators edit those they wrote or curate.
+// administrators edit those they wrote or curate. One that staff made rated is
+// theirs no longer: its times, problems and points decide ratings.
 func editsOrgContest(c *gin.Context, contest *models.Contest) bool {
-	if !contest.IsOrganizationPrivate || !GetAccess(c).IsActive {
+	if !contest.IsOrganizationPrivate || contest.IsRated || !GetAccess(c).IsActive {
 		return false
 	}
 	profileID, ok := CurrentProfileID(c)

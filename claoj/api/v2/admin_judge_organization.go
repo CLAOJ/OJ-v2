@@ -3,7 +3,6 @@ package v2
 import (
 	"errors"
 	"fmt"
-	"log"
 	"gorm.io/gorm"
 	"net/http"
 	"strconv"
@@ -405,17 +404,18 @@ func AdminOrganizationDetail(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, organizationDetailBody(profile))
+	sendOrganizationDetail(c, profile)
 }
 
-// organizationDetailBody is the flat admin organization payload shared by
+// sendOrganizationDetail answers with the flat admin organization payload shared by
 // detail, create and update so all three return one shape.
-func organizationDetailBody(profile *organization.OrganizationProfile) gin.H {
+func sendOrganizationDetail(c *gin.Context, profile *organization.OrganizationProfile) {
 	problems, err := models.OrganizationMayCreateProblems(db.DB, profile.ID)
 	if err != nil {
-		log.Printf("organization %d: its right: %v", profile.ID, err)
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return
 	}
-	return gin.H{
+	c.JSON(http.StatusOK, gin.H{
 		"can_create_problems": problems,
 		"id":                  profile.ID,
 		"name":                profile.Name,
@@ -431,7 +431,7 @@ func organizationDetailBody(profile *organization.OrganizationProfile) gin.H {
 		"member_count":        profile.MemberCount,
 		"performance_points":  profile.PerformancePoints,
 		"admins":              profile.Admins,
-	}
+	})
 }
 
 // AdminOrganizationCreate - POST /api/v2/admin/organizations
@@ -487,7 +487,7 @@ func AdminOrganizationCreate(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, organizationDetailBody(profile))
+	sendOrganizationDetail(c, profile)
 }
 
 // AdminOrganizationUpdate - PATCH /api/v2/admin/organization/:id
@@ -591,7 +591,7 @@ func AdminOrganizationUpdate(c *gin.Context) {
 		}
 	}
 
-	c.JSON(http.StatusOK, organizationDetailBody(profile))
+	sendOrganizationDetail(c, profile)
 }
 
 // AdminOrganizationRecalculate - POST /api/v2/admin/organization/:id/recalculate

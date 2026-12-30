@@ -1699,7 +1699,7 @@ A problem, exam or organization that a user proposed. AutoMigrated.
 | Column | Type | Null | Key/FK -> target | Notes |
 |---|---|---|---|---|
 | id | BIGINT UNSIGNED | N | PK | |
-| kind | VARCHAR(12) | N | IDX (kind, state, sent_at) | `problem`, `exam`, `organization` |
+| kind | VARCHAR(12) | N | IDX (kind, state, sent_at) | `problem`, `exam`, `organization`, `org_problems` (an organization asks for the right to create problems) |
 | author_id | BIGINT UNSIGNED | N | IDX, → `judge_profile.id` | |
 | state | VARCHAR(12) | N | | `waiting`, `accepting`, `changes`, `accepted`, `declined`, `withdrawn` |
 | title | VARCHAR(150) | N | | |
@@ -1712,7 +1712,7 @@ A problem, exam or organization that a user proposed. AutoMigrated.
 | comment | TEXT | N | | of the last decision |
 | spam_at | DATETIME(3) | Y | | two within 90 days stop the author for 30 days |
 | claimed_at | DATETIME(3) | Y | | while the draft is being made; void after 15 minutes |
-| result_id | BIGINT UNSIGNED | Y | | the problem, exam or organization made |
+| result_id | BIGINT UNSIGNED | Y | | the problem, exam or organization made; for `org_problems` the organization, from the start |
 | result_code | VARCHAR(128) | N | | its code or slug |
 | notes | LONGTEXT | N | | JSON: what accepting could not do |
 | files_deleted_at | DATETIME(3) | Y | | |
