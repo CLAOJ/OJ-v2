@@ -423,6 +423,9 @@ func (s *ProblemService) CreateProblem(req CreateProblemRequest) (*ProblemProfil
 		if err := relations.Sync[models.Organization](tx, &problem, "Organizations", fullList(req.OrganizationIDs), nil, nil); err != nil {
 			return err
 		}
+		if err := models.KeepVisibility(tx, models.ClosedProblem, problem.ID, models.ItemVisibility{}); err != nil {
+			return err
+		}
 		return relations.Sync[models.Profile](tx, &problem, "BannedUsers", fullList(req.BannedUserIDs), nil, nil)
 	})
 	if err != nil {
@@ -574,6 +577,10 @@ func (s *ProblemService) UpdateProblem(req UpdateProblemRequest) (*ProblemProfil
 	before := contributors(problem.ID)
 	moved := false
 	err := db.DB.Transaction(func(tx *gorm.DB) error {
+		seenBy, err := models.VisibilityOf(tx, models.ClosedProblem, problem.ID)
+		if err != nil {
+			return err
+		}
 		if len(updates) > 0 {
 			if err := tx.Model(&problem).Updates(updates).Error; err != nil {
 				return err
@@ -607,6 +614,9 @@ func (s *ProblemService) UpdateProblem(req UpdateProblemRequest) (*ProblemProfil
 			return err
 		}
 		if err := relations.Sync[models.Organization](tx, &problem, "Organizations", req.OrganizationIDs, nil, nil); err != nil {
+			return err
+		}
+		if err := models.KeepVisibility(tx, models.ClosedProblem, problem.ID, seenBy); err != nil {
 			return err
 		}
 		if err := relations.Sync[models.Profile](tx, &problem, "BannedUsers", req.BannedUserIDs, nil, nil); err != nil {

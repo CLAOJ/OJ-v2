@@ -120,6 +120,9 @@ func submissionListQuery(c *gin.Context) (q *gorm.DB, scoped bool, ok bool) {
 			c.JSON(http.StatusBadRequest, apiUserError("invalid organization id"))
 			return nil, false, false
 		}
+		if knows, err := viewerKnows(c, uint(orgID)); err != nil || knows != knowsAll {
+			q = q.Where("1 = 0") // as for an organization that does not exist
+		}
 		// Organization membership only; the problem visibility filter below
 		// still decides which submissions (and org-private problems) are listed.
 		q = q.Where("EXISTS (SELECT 1 FROM judge_profile_organizations po "+

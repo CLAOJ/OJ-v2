@@ -10,6 +10,7 @@ import (
 	"github.com/CLAOJ/claoj/sanitization"
 	"github.com/CLAOJ/claoj/service/relations"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // OrganizationProfile represents an organization with related data.
@@ -247,6 +248,12 @@ func (s *OrganizationService) UpdateOrganization(req UpdateOrganizationRequest) 
 	}
 
 	err := db.InTx(db.DB, func(tx *gorm.DB) error {
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&org, req.OrganizationID).Error; err != nil {
+			return err
+		}
+		if err := CheckLocked(tx, org, req.IsOpen, req.IsUnlisted); err != nil {
+			return err
+		}
 		updates := make(map[string]interface{})
 		if req.Name != nil {
 			updates["name"] = sanitization.SanitizeTitle(*req.Name)
@@ -303,11 +310,13 @@ func (s *OrganizationService) DeleteOrganization(req DeleteOrganizationRequest) 
 		return err
 	}
 
-	// Soft delete: mark as not open and unlisted
-	return db.DB.Model(&org).Updates(map[string]interface{}{
+	// Soft delete: mark as not open and unlisted, also for when it is private no longer.
+	return errors.Join(db.DB.Model(&org).Updates(map[string]interface{}{
 		"is_open":     false,
 		"is_unlisted": true,
-	}).Error
+	}).Error,
+		db.DB.Model(&models.OrganizationSetting{}).Where("organization_id = ?", org.ID).
+			Updates(map[string]any{"kept_open": false, "kept_unlisted": true}).Error)
 }
 
 func organizationToProfile(o models.Organization) OrganizationProfile {

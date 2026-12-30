@@ -84,13 +84,21 @@ func commentPageVisible(c *gin.Context, listed bool) (string, []any) {
 		probSQL = "(" + probSQL + " AND vp.id NOT IN ?)"
 		probArgs = append(append([]any{}, probArgs...), ids)
 	}
+	// The posts of an organization are for its members (canSeeOrgPosts).
+	post, postArgs := "1 = 1", []any(nil)
+	if !auth.HasPerm(c, "judge.edit_all_post") {
+		viewer, _ := auth.CurrentProfileID(c)
+		post = "(vb.organization_id IS NULL OR EXISTS (SELECT 1 FROM judge_profile_organizations vm WHERE vm.organization_id = vb.organization_id AND vm.profile_id = ?))"
+		postArgs = []any{viewer}
+	}
 	// Ids are compared as numbers for the index, and as text because "12abc" is 12 too.
 	sql := "((judge_comment.page LIKE 'p:%' AND EXISTS (SELECT 1 FROM judge_problem vp WHERE vp.code = " + key + " AND " + probSQL + "))" +
 		" OR (judge_comment.page LIKE 's:%' AND EXISTS (SELECT 1 FROM judge_problem vp JOIN judge_solution vs ON vs.problem_id = vp.id WHERE vp.code = " + key + " AND " + probSQL + " AND " + solution + "))" +
 		" OR (judge_comment.page LIKE 'c:%' AND EXISTS (SELECT 1 FROM judge_contest vc WHERE vc.`key` = " + key + " AND " + contSQL + "))" +
-		" OR (judge_comment.page LIKE 'b:%' AND EXISTS (SELECT 1 FROM judge_blogpost vb WHERE vb.id = CAST(" + key + " AS UNSIGNED) AND CAST(vb.id AS CHAR) = " + key + " AND vb.visible = ? AND vb.publish_on <= ?))" +
+		" OR (judge_comment.page LIKE 'b:%' AND EXISTS (SELECT 1 FROM judge_blogpost vb WHERE vb.id = CAST(" + key + " AS UNSIGNED) AND CAST(vb.id AS CHAR) = " + key + " AND vb.visible = ? AND vb.publish_on <= ? AND " + post + "))" +
 		" OR (judge_comment.page LIKE 'l:%' AND EXISTS (SELECT 1 FROM lesson vl WHERE vl.id = CAST(" + key + " AS UNSIGNED) AND CAST(vl.id AS CHAR) = " + key + " AND vl.is_public = ?)))"
-	args := append(append(append(append(append([]any{}, probArgs...), probArgs...), solArgs...), contArgs...), true, now, true)
+	args := append(append(append(append(append([]any{}, probArgs...), probArgs...), solArgs...), contArgs...), true, now)
+	args = append(append(args, postArgs...), true)
 	return sql, args
 }
 

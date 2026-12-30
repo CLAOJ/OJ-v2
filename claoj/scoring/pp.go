@@ -26,11 +26,14 @@ func init() {
 }
 
 // ppVisibility is v1's public-problem rule (Problem.get_public_problems) plus
-// its unarchived-submission rule (performance_points.get_pp_breakdown).
-const ppVisibility = "pr.is_public = 1 AND pr.is_organization_private = 0 AND s.is_archived = 0"
+// its unarchived-submission rule (performance_points.get_pp_breakdown). What somebody
+// solved before an organization closed the problem (models.OrganizationClosed) still counts.
+const ppVisibility = "s.is_archived = 0 AND (pr.is_public = 1 AND pr.is_organization_private = 0 OR " +
+	"EXISTS (SELECT 1 FROM organization_closed k WHERE k.kind = 'problem' AND k.item_id = pr.id AND s.date < k.closed_at))"
 
 // PPProblem is one problem's entry in a performance-points breakdown.
 type PPProblem struct {
+	ID           uint    `json:"-"`
 	Code         string  `json:"code"`
 	Name         string  `json:"name"`
 	Points       float64 `json:"points"`
@@ -55,12 +58,13 @@ type PPResult struct {
 func CalculatePP(db *gorm.DB, profileID uint) (*PPResult, error) {
 	// Best unarchived submission per visible public problem, highest first.
 	var rows []struct {
+		ID        uint    `gorm:"column:id"`
 		Code      string  `gorm:"column:code"`
 		Name      string  `gorm:"column:name"`
 		MaxPoints float64 `gorm:"column:max_points"`
 	}
 	if err := db.Raw(`
-		SELECT pr.code, pr.name, MAX(s.points) AS max_points
+		SELECT pr.id, pr.code, pr.name, MAX(s.points) AS max_points
 		FROM judge_submission s
 		JOIN judge_problem pr ON s.problem_id = pr.id
 		WHERE s.user_id = ? AND `+ppVisibility+` AND s.points IS NOT NULL
@@ -86,6 +90,7 @@ func CalculatePP(db *gorm.DB, profileID uint) (*PPResult, error) {
 		contribution := weight * row.MaxPoints
 		res.WeightedSum += contribution
 		res.Problems[i] = PPProblem{
+			ID:           row.ID,
 			Code:         row.Code,
 			Name:         row.Name,
 			Points:       row.MaxPoints,

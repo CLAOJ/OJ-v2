@@ -328,16 +328,15 @@ func userIsOrgAdmin(orgID, profileID uint) bool {
 // judge.edit_all_organization, OR the judge.organization_admin bypass, OR being
 // an administrator of this specific organization.
 func CanEditOrganization(c *gin.Context, orgID uint) bool {
-	access := GetAccess(c)
-	if access.IsSuperuser && access.IsActive {
-		return true
-	}
-	if access.HasPerm("judge.edit_all_organization") {
-		return true
-	}
-	if access.HasPerm("judge.organization_admin") {
+	if EditsAllOrganizations(c) {
 		return true
 	}
 	profileID, ok := CurrentProfileID(c)
 	return ok && userIsOrgAdmin(orgID, profileID)
+}
+
+// EditsAllOrganizations is the part of CanEditOrganization for site staff.
+func EditsAllOrganizations(c *gin.Context) bool {
+	access := GetAccess(c)
+	return access.IsSuperuser && access.IsActive || access.HasPerm("judge.edit_all_organization") || access.HasPerm("judge.organization_admin")
 }

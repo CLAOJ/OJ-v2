@@ -41,6 +41,7 @@ Two ownership classes, and the difference matters:
    `admin_notice`, `organization_right`, `navigation_label`,
    `organization_deputy`, `organization_setting`, `organization_post_ban`,
    `organization_ignored`, `organization_invitation`, `organization_dissolution`,
+   `organization_closed`,
    `notification_subject`, `notification_event`, `contest_notice`, `contest_score_change`, `site_update`.
 
    A few other v2-only tables are **not** in that list and are provisioned only
@@ -1838,6 +1839,24 @@ defaults. AutoMigrated.
 |---|---|---|---|---|
 | organization_id | BIGINT UNSIGNED | N | PK, → `judge_organization.id` | |
 | members_post | TINYINT(1) | N | | all members may write posts |
+| is_private | TINYINT(1) | N | | "Private group". Meanwhile `judge_organization.is_unlisted` is 1 and `is_open` is 0 |
+| requests_paused | TINYINT(1) | N | | "Do not accept requests to join"; a private one takes none either |
+| kept_open | TINYINT(1) | N | | `is_open` from before it became private |
+| kept_unlisted | TINYINT(1) | N | | `is_unlisted` from before it became private |
+
+#### `organization_closed` — `models.OrganizationClosed` · `claoj/models/organization_private.go`
+
+Problems and contests that were public until their organization became private.
+The row goes when the setting is turned off, or when somebody changes who sees
+the item. It outlives an erased organization: submissions older than
+`closed_at` keep their points (`scoring.CalculatePP`). AutoMigrated.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| kind | VARCHAR(8) | N | PK | `problem` or `contest` |
+| item_id | BIGINT UNSIGNED | N | PK, → `judge_problem.id` or `judge_contest.id` | |
+| organization_id | BIGINT UNSIGNED | N | IDX, → `judge_organization.id` | |
+| closed_at | DATETIME(3) | N | |  |
 
 #### `organization_post_ban` — `models.OrganizationPostBan` · `claoj/models/organization_role.go`
 

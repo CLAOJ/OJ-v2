@@ -38,21 +38,28 @@ var (
 	errNotOrgAdministrator = &orgRefusal{http.StatusForbidden, "not_admin", "access denied: not an organization administrator"}
 	errOrganizationFull    = &orgRefusal{http.StatusConflict, "organization_full", "organization is full"}
 	errAlreadyMember       = &orgRefusal{http.StatusBadRequest, "member", "you are already a member of this organization"}
+	errRequestsPaused      = &orgRefusal{http.StatusConflict, "requests_paused", "this organization accepts no requests to join at the moment"}
+	errPrivateLocks        = &orgRefusal{http.StatusConflict, "organization_private", organization.ErrLocked.Error()}
 	errUnknownUser         = &orgRefusal{http.StatusBadRequest, "unknown", "target user not found"}
 )
 
 // answerOrgError writes the answer to a failed change; true when there was none.
 func answerOrgError(c *gin.Context, err error) bool {
 	var refused *orgRefusal
+	var privacy *privacyRefusal
 	switch {
 	case err == nil:
 		return true
+	case errors.As(err, &privacy):
+		c.JSON(privacy.status, gin.H{"error": privacy.text, "code": privacy.code, "state": privacy.state})
 	case errors.As(err, &refused):
 		c.JSON(refused.status, gin.H{"error": refused.text, "code": refused.code})
 	case errors.Is(err, gorm.ErrRecordNotFound):
 		c.JSON(http.StatusNotFound, apiUserError("organization not found"))
 	case errors.Is(err, models.ErrLastAdmin):
 		c.JSON(http.StatusConflict, gin.H{"error": models.ErrLastAdmin.Error(), "code": "last_admin"})
+	case errors.Is(err, organization.ErrLocked):
+		c.JSON(errPrivateLocks.status, gin.H{"error": errPrivateLocks.text, "code": errPrivateLocks.code})
 	case errors.Is(err, organization.ErrNotMember):
 		c.JSON(http.StatusBadRequest, gin.H{"error": "this person is not a member of the organization", "code": "not_member"})
 	default:
@@ -61,20 +68,92 @@ func answerOrgError(c *gin.Context, err error) bool {
 	return false
 }
 
-// organizationTx runs a change with the organization locked and the viewer's role in
-// it. It writes the answer itself when the change fails.
-func organizationTx(c *gin.Context, orgID uint, change func(tx *gorm.DB, org models.Organization, role string) error) bool {
+// What a viewer may know of an organization. Only a private one is unknown to anybody.
+type knowledge int
+
+const (
+	knowsNothing      knowledge = iota // it does not exist for them
+	knowsIntroduction                  // invited: name, logo, description, number of members
+	knowsAll                           // what is not for members only is not limited further
+)
+
+// orgViewer is who asks, read before a transaction: SQLite has one connection only.
+type orgViewer struct {
+	profileID uint
+	staff     bool // may edit all organizations
+}
+
+func organizationViewer(c *gin.Context) orgViewer {
 	profileID, _ := auth.CurrentProfileID(c)
+	return orgViewer{profileID, auth.EditsAllOrganizations(c)}
+}
+
+// knowsOrganization is the one rule for who may know of an organization. role is the
+// viewer's in it.
+func knowsOrganization(tx *gorm.DB, viewer orgViewer, orgID uint, role string) (knowledge, error) {
+	if role != "" || viewer.staff {
+		return knowsAll, nil
+	}
+	s, err := models.OrganizationSettingOf(tx, orgID)
+	if err != nil {
+		return knowsNothing, err
+	}
+	if !s.IsPrivate {
+		return knowsAll, nil
+	}
+	if viewer.profileID == 0 {
+		return knowsNothing, nil
+	}
+	invitation, err := waitingInvitation(tx, orgID, viewer.profileID)
+	if err != nil || invitation == nil {
+		return knowsNothing, err
+	}
+	return knowsIntroduction, nil
+}
+
+// viewerKnows is knowsOrganization with the role looked up.
+func viewerKnows(c *gin.Context, orgID uint) (knowledge, error) {
+	viewer := organizationViewer(c)
+	role, err := models.OrganizationRoleOf(db.DB, orgID, viewer.profileID)
+	if err != nil {
+		return knowsNothing, err
+	}
+	return knowsOrganization(db.DB, viewer, orgID, role)
+}
+
+// organizationTx runs a change with the organization locked and the viewer's role in
+// it. It writes the answer itself when the change fails, and for a viewer who may not
+// know of the organization.
+func organizationTx(c *gin.Context, orgID uint, change func(tx *gorm.DB, org models.Organization, role string) error) bool {
+	return organizationTxFor(c, orgID, false, change)
+}
+
+// organizationTxFor also runs a change that is about the viewer's own request or
+// invitation (own). What it refuses then tells no more than an unknown organization.
+func organizationTxFor(c *gin.Context, orgID uint, own bool, change func(tx *gorm.DB, org models.Organization, role string) error) bool {
+	viewer := organizationViewer(c)
 	return answerOrgError(c, db.InTx(db.DB, func(tx *gorm.DB) error {
 		org, err := models.LockOrganization(tx, orgID)
 		if err != nil {
 			return err
 		}
-		role, err := models.OrganizationRoleOf(tx, orgID, profileID)
+		role, err := models.OrganizationRoleOf(tx, orgID, viewer.profileID)
 		if err != nil {
 			return err
 		}
-		return change(tx, org, role)
+		knows, err := knowsOrganization(tx, viewer, orgID, role)
+		if err != nil {
+			return err
+		}
+		if knows == knowsNothing && !own {
+			return gorm.ErrRecordNotFound
+		}
+		err = change(tx, org, role)
+		var refused *orgRefusal
+		if knows == knowsNothing && errors.As(err, &refused) {
+			return gorm.ErrRecordNotFound
+		}
+		return err
 	}))
 }
 

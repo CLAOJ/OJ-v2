@@ -75,13 +75,26 @@ func OrganizationList(c *gin.Context) {
 // ?sort=points|problem_count|rating|performance_points&order=asc|desc orders the
 // member table (v1 OrganizationUsers: all four sorts default to descending).
 func OrganizationDetail(c *gin.Context) {
-	org, ok := loadOrganization(c)
+	id, ok := numericParam(c, "id")
 	if !ok {
+		return
+	}
+	org, knows, ok := knownOrganization(c, id)
+	if !ok {
+		return
+	}
+	settings, err := models.OrganizationSettingOf(db.DB, org.ID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
 		return
 	}
 	// The requesting user's own profile id, so the client can tell whether the
 	// viewer is one of this organization's admins. 0 for anonymous requests.
 	viewerProfileID, _ := auth.CurrentProfileID(c)
+	if knows == knowsIntroduction {
+		organizationIntroduction(c, org, viewerProfileID)
+		return
+	}
 	viewerRole, err := models.OrganizationRoleOf(db.DB, org.ID, viewerProfileID)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
@@ -263,6 +276,9 @@ func OrganizationDetail(c *gin.Context) {
 		"logo_override_image": org.LogoOverrideImage,
 		"creation_date":       org.CreationDate,
 		"user_id":             viewerProfileID,
+		"is_private":          settings.IsPrivate,
+		"requests_paused":     settings.Paused(),
+		"viewer_introduction": false,
 		"viewer_is_member":    viewerIsMember,
 		"viewer_is_admin":     viewerIsAdmin,
 		"viewer_is_deputy":    viewerRole == models.OrgRoleDeputy,
@@ -273,6 +289,26 @@ func OrganizationDetail(c *gin.Context) {
 		"viewer_rights":       viewerRights,
 		"members":             members,
 		"admins":              admins,
+	})
+}
+
+// organizationIntroduction answers with what an invited person may know of a private
+// organization, in the shape of OrganizationDetail.
+func organizationIntroduction(c *gin.Context, org models.Organization, viewerProfileID uint) {
+	invitation, err := invitationOf(org.ID, viewerProfileID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{
+		"id": org.ID, "name": org.Name, "slug": org.Slug, "short_name": org.ShortName, "about": org.About,
+		"logo_override_image": org.LogoOverrideImage, "member_count": org.MemberCount,
+		"is_open": org.IsOpen, "is_unlisted": org.IsUnlisted, "is_private": true, "requests_paused": true,
+		"performance_points": 0, "creation_date": org.CreationDate, "user_id": viewerProfileID,
+		"viewer_introduction": true, "viewer_is_member": false, "viewer_is_admin": false, "viewer_is_deputy": false,
+		"viewer_can_post": false, "viewer_post_reason": "", "viewer_invitation": invitation, "viewer_request": nil,
+		"viewer_rights": gin.H{"problems": false, "contests": false},
+		"members":       []any{}, "admins": []any{},
 	})
 }
 
@@ -456,11 +492,13 @@ func UpdateOrganization(c *gin.Context) {
 		}
 	}
 
-	if len(updates) > 0 {
-		if err := db.DB.Model(&org).Updates(updates).Error; err != nil {
-			c.JSON(http.StatusInternalServerError, apiError(err.Error()))
-			return
+	if len(updates) > 0 && !organizationTx(c, org.ID, func(tx *gorm.DB, locked models.Organization, _ string) error {
+		if err := organization.CheckLocked(tx, locked, req.IsOpen, req.IsUnlisted); err != nil {
+			return err
 		}
+		return tx.Model(&locked).Updates(updates).Error
+	}) {
+		return
 	}
 
 	c.JSON(http.StatusOK, gin.H{"message": "organization updated"})
@@ -472,6 +510,20 @@ const maxOpenOrganizations = 3
 // requestWithdrawn is the state of a request to join that its sender took back.
 const requestWithdrawn = "W"
 
+// acceptsPeople refuses who comes on their own while requests to join are paused.
+// Invited people may.
+func acceptsPeople(tx *gorm.DB, orgID, profileID uint) error {
+	s, err := models.OrganizationSettingOf(tx, orgID)
+	if err != nil || !s.Paused() {
+		return err
+	}
+	invitation, err := waitingInvitation(tx, orgID, profileID)
+	if err == nil && invitation == nil {
+		err = errRequestsPaused
+	}
+	return err
+}
+
 // JoinOrganization – POST /api/v2/organization/:id/join
 func JoinOrganization(c *gin.Context) {
 	orgID, _, profile, ok := orgAndViewer(c)
@@ -479,6 +531,11 @@ func JoinOrganization(c *gin.Context) {
 		return
 	}
 	if !organizationTx(c, orgID, func(tx *gorm.DB, org models.Organization, role string) error {
+		if role == "" {
+			if err := acceptsPeople(tx, org.ID, profile.ID); err != nil {
+				return err
+			}
+		}
 		if !org.IsOpen {
 			return errors.New("this organization is not open; please request to join")
 		}
@@ -542,11 +599,14 @@ func RequestJoinOrganization(c *gin.Context) {
 	joined, ignored := false, int64(0)
 	if !organizationTx(c, orgID, func(tx *gorm.DB, locked models.Organization, role string) error {
 		org = locked
-		if org.IsOpen {
-			return errors.New("this organization is open; you can join directly")
-		}
 		if role != "" {
 			return errAlreadyMember
+		}
+		if err := acceptsPeople(tx, org.ID, profile.ID); err != nil {
+			return err
+		}
+		if org.IsOpen {
+			return errors.New("this organization is open; you can join directly")
 		}
 		var waiting int64
 		if err := tx.Model(&models.OrganizationRequest{}).
@@ -572,7 +632,15 @@ func RequestJoinOrganization(c *gin.Context) {
 		}
 		// Both sides have said yes. A full organization decides later.
 		invitation, err := waitingInvitation(tx, org.ID, profile.ID)
-		if err != nil || invitation == nil || organizationFull(org) {
+		if err != nil || invitation == nil {
+			return err
+		}
+		if organizationFull(org) {
+			// While requests are paused, none may be left waiting.
+			s, err := models.OrganizationSettingOf(tx, org.ID)
+			if err == nil && s.Paused() {
+				err = errOrganizationFull
+			}
 			return err
 		}
 		joined = true
@@ -596,7 +664,7 @@ func WithdrawOrganizationRequest(c *gin.Context) {
 	if !ok {
 		return
 	}
-	if !organizationTx(c, orgID, func(tx *gorm.DB, org models.Organization, _ string) error {
+	if !organizationTxFor(c, orgID, true, func(tx *gorm.DB, org models.Organization, _ string) error {
 		res := tx.Model(&models.OrganizationRequest{}).
 			Where("user_id = ? AND organization_id = ? AND state = ?", profile.ID, org.ID, "P").Update("state", requestWithdrawn)
 		if res.Error == nil && res.RowsAffected == 0 {
@@ -613,8 +681,7 @@ func WithdrawOrganizationRequest(c *gin.Context) {
 // saved, and the badges count it.
 func notifyJoinRequest(org models.Organization, username string) {
 	var staff []uint
-	err := db.DB.Raw("SELECT p.user_id FROM judge_profile p WHERE p.id IN (SELECT profile_id FROM judge_organization_admins WHERE organization_id = ? "+
-		"UNION SELECT profile_id FROM organization_deputy WHERE organization_id = ?)", org.ID, org.ID).Scan(&staff).Error
+	err := db.DB.Raw("SELECT p.user_id FROM judge_profile p WHERE p.id IN ("+models.OrganizationStaffOfSQL+")", org.ID, org.ID).Scan(&staff).Error
 	rows := make([]models.Notification, len(staff))
 	for i, id := range staff {
 		rows[i] = models.TemplatedNotification(id, "organization", "organizationJoinRequest",
@@ -695,7 +762,12 @@ func OrganizationRequestList(c *gin.Context) {
 		}
 	}
 	counts["log"] = counts["A"] + counts["R"]
-	c.JSON(http.StatusOK, gin.H{"data": items, "counts": counts})
+	s, err := models.OrganizationSettingOf(db.DB, org.ID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"data": items, "counts": counts, "paused": s.Paused()})
 }
 
 // HandleOrganizationRequest – POST /api/v2/organization/request/:rid/handle
@@ -717,6 +789,10 @@ func HandleOrganizationRequest(c *gin.Context) {
 	}
 	var req models.OrganizationRequest
 	if err := db.DB.First(&req, rid).Error; err != nil {
+		c.JSON(http.StatusBadRequest, apiUserError("request not found"))
+		return
+	}
+	if knows, err := viewerKnows(c, req.OrganizationID); err != nil || knows == knowsNothing {
 		c.JSON(http.StatusBadRequest, apiUserError("request not found"))
 		return
 	}
@@ -822,18 +898,37 @@ func KickUser(c *gin.Context) {
 // content for organizations with no other visible activity.
 // ============================================================
 
-// loadOrganization resolves the :id path param, writing 400/404 itself.
+// loadOrganization resolves the :id path param, writing 400/404 itself. A private
+// organization is not found by who may not see all of it.
 func loadOrganization(c *gin.Context) (models.Organization, bool) {
 	id, ok := numericParam(c, "id")
 	if !ok {
 		return models.Organization{}, false
 	}
-	var org models.Organization
-	if err := db.DB.Scopes(models.NotDissolved).First(&org, id).Error; err != nil {
+	org, knows, ok := knownOrganization(c, id)
+	if ok && knows != knowsAll {
 		c.JSON(http.StatusNotFound, apiUserError("organization not found"))
 		return models.Organization{}, false
 	}
-	return org, true
+	return org, ok
+}
+
+// knownOrganization finds the organization and what the viewer may know of it. It
+// answers 404 itself if that is nothing.
+func knownOrganization(c *gin.Context, id string) (org models.Organization, knows knowledge, ok bool) {
+	err := db.DB.Scopes(models.NotDissolved).First(&org, id).Error
+	if err == nil {
+		knows, err = viewerKnows(c, org.ID)
+	}
+	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return org, knows, false
+	}
+	if knows == knowsNothing {
+		c.JSON(http.StatusNotFound, apiUserError("organization not found"))
+		return org, knows, false
+	}
+	return org, knows, true
 }
 
 // orgTabAccess reports whether the viewer may read one of the organization's

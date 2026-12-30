@@ -101,7 +101,7 @@ func OrganizationPostingUpdate(c *gin.Context) {
 			return errNotOrgStaff
 		}
 		if req.MembersPost != nil {
-			if err := tx.Clauses(clause.OnConflict{UpdateAll: true}).
+			if err := tx.Clauses(clause.OnConflict{DoUpdates: clause.AssignmentColumns([]string{"members_post"})}).
 				Create(&models.OrganizationSetting{OrganizationID: org.ID, MembersPost: *req.MembersPost}).Error; err != nil {
 				return err
 			}

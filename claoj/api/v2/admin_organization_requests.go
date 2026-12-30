@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/CLAOJ/claoj/auth"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/gin-gonic/gin"
@@ -32,8 +33,12 @@ func AdminOrganizationRequestList(c *gin.Context) {
 
 	// A fresh chain per query: GORM's Count pollutes a reused chain so the
 	// following Find would silently skip its Preloads.
+	all := auth.EditsAllOrganizations(c)
 	build := func() *gorm.DB {
 		query := db.DB.Model(&models.OrganizationRequest{})
+		if !all {
+			query = query.Where("organization_id NOT IN (" + models.PrivateOrganizationsSQL + ")")
+		}
 		if state != "" {
 			query = query.Where("state = ?", state)
 		}

@@ -156,6 +156,17 @@ func TestDecay_Exemptions(t *testing.T) {
 	}
 }
 
+// A public contest that its organization closed later was open to everyone.
+func TestDecay_ContestOfOrganizationThatBecamePrivate(t *testing.T) {
+	database := setupRatingDB(t)
+	top := seedTop(t, database, 2400, ratingDay)
+	c := mkContest(t, database, "next", ratingDay.Add(24*time.Hour))
+	require.NoError(t, database.Model(&c).Update("is_organization_private", true).Error)
+	require.NoError(t, database.Create(&models.OrganizationClosed{Kind: models.ClosedContest, ItemID: c.ID, OrganizationID: 1, ClosedAt: time.Now()}).Error)
+	require.NoError(t, RateFrom(database, c.ID))
+	require.NotEmpty(t, decayRows(t, database, top.ID))
+}
+
 // Re-rating an older contest must reproduce the same decay amounts as the
 // original run (Review Focus 1, with decay rows in play).
 func TestDecay_RerateKeepsAmounts(t *testing.T) {

@@ -207,6 +207,7 @@ func OrganizationOverview(c *gin.Context) {
 	joins, errJoins := waiting("join_request", manage, manage+"?request=%s",
 		db.DB.Table("judge_organizationrequest r").Joins("JOIN judge_profile p ON p.id = r.user_id").Joins("JOIN auth_user u ON u.id = p.user_id").
 			Where("r.organization_id = ? AND r.state = ?", org.ID, "P").
+			Where("r.organization_id NOT IN ("+models.PausedOrganizationsSQL+")").
 			Where("NOT EXISTS (SELECT 1 FROM organization_ignored i WHERE i.organization_id = r.organization_id AND i.profile_id = r.user_id)"),
 		"u.username AS title, '' AS sender, r.time AS since, r.id AS ref", "r.time, r.id")
 	rights, errRights := viewerOrganizationRights(c, org.ID, role)

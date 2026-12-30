@@ -20,7 +20,7 @@ func setupRatingDB(t *testing.T) *gorm.DB {
 	require.NoError(t, database.AutoMigrate(
 		&models.ExamHeldSubmission{}, &models.ContestMode{}, &models.ContestParticipationState{},
 		&models.AuthUser{}, &models.Profile{}, &models.Contest{}, &models.ContestParticipation{},
-		&models.Rating{}, &models.RatingDecay{}, &models.MiscConfig{}, &models.ContestRegistration{},
+		&models.Rating{}, &models.RatingDecay{}, &models.MiscConfig{}, &models.ContestRegistration{}, &models.OrganizationClosed{},
 	))
 	require.NoError(t, database.AutoMigrate(append(models.NotificationTables, &models.Notification{}, &models.NotificationPreference{})...))
 	// Decay is off by default; the decay tests exercise it switched on.

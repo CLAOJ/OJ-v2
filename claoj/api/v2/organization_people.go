@@ -257,7 +257,7 @@ func OrganizationInvitationWithdraw(c *gin.Context) {
 
 var (
 	errNoInvitation      = &orgRefusal{http.StatusConflict, "no_invitation", "this invitation is no longer waiting"}
-	errInvitationExpired = &orgRefusal{http.StatusConflict, "expired", "this invitation has expired; you can ask to join instead"}
+	errInvitationExpired = &orgRefusal{http.StatusConflict, "expired", "this invitation has expired"}
 )
 
 // OrganizationInvitationAnswer - POST /api/organization/:id/invitation
@@ -273,7 +273,7 @@ func OrganizationInvitationAnswer(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, apiBindError(err))
 		return
 	}
-	if !organizationTx(c, orgID, func(tx *gorm.DB, org models.Organization, _ string) error {
+	if !organizationTxFor(c, orgID, true, func(tx *gorm.DB, org models.Organization, _ string) error {
 		var last []models.OrganizationInvitation
 		if err := tx.Where("organization_id = ? AND profile_id = ?", org.ID, profile.ID).Order("id DESC").Limit(1).Find(&last).Error; err != nil {
 			return err

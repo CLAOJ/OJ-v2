@@ -31,6 +31,11 @@ func (OrganizationDeputy) TableName() string { return "organization_deputy" }
 type OrganizationSetting struct {
 	OrganizationID uint `gorm:"primaryKey;autoIncrement:false;column:organization_id"`
 	MembersPost    bool `gorm:"column:members_post;not null;default:0"` // all members may write posts
+	IsPrivate      bool `gorm:"column:is_private;not null;default:0"`   // see organization_private.go
+	RequestsPaused bool `gorm:"column:requests_paused;not null;default:0"`
+	// v1's is_open and is_unlisted from before it became private.
+	KeptOpen     bool `gorm:"column:kept_open;not null;default:0"`
+	KeptUnlisted bool `gorm:"column:kept_unlisted;not null;default:0"`
 }
 
 func (OrganizationSetting) TableName() string { return "organization_setting" }
@@ -111,7 +116,7 @@ func (OrganizationDissolution) TableName() string { return "organization_dissolu
 // OrganizationTables are the tables of this file.
 var OrganizationTables = []any{
 	&OrganizationDeputy{}, &OrganizationSetting{}, &OrganizationPostBan{}, &OrganizationIgnored{},
-	&OrganizationInvitation{}, &OrganizationDissolution{},
+	&OrganizationInvitation{}, &OrganizationDissolution{}, &OrganizationClosed{},
 }
 
 // NotDissolved leaves out dissolved organizations. The query is on judge_organization.
@@ -145,6 +150,11 @@ func RunsOrganization(role string) bool { return role == OrgRoleAdmin || role ==
 // administrator or deputy. It has two placeholders, both for the judge_profile id.
 const OrganizationStaffSQL = "SELECT organization_id FROM judge_organization_admins WHERE profile_id = ? " +
 	"UNION SELECT organization_id FROM organization_deputy WHERE profile_id = ?"
+
+// OrganizationStaffOfSQL selects the judge_profile ids of who runs an organization. It
+// has two placeholders, both for the organization.
+const OrganizationStaffOfSQL = "SELECT profile_id FROM judge_organization_admins WHERE organization_id = ? " +
+	"UNION SELECT profile_id FROM organization_deputy WHERE organization_id = ?"
 
 // ErrLastAdmin refuses to leave an organization without an administrator.
 var ErrLastAdmin = errors.New("the organization needs another administrator first")
