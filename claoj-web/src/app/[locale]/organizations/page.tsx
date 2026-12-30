@@ -3,7 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import api from '@/lib/api';
-import { Organization, UserDetail } from '@/types';
+import { Organization } from '@/types';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Link } from '@/navigation';
 import { useState } from 'react';
@@ -14,15 +14,19 @@ import {
     Building2,
     RotateCcw,
     SlidersHorizontal,
-    Shield,
     TrendingUp
 } from 'lucide-react';
-import { cn } from '@/lib/utils';
 import { plainText } from '@/lib/plainText';
 import { formatPoints } from '@/lib/organizationView';
 import { PaginationBar, PAGE_SIZE_OPTIONS } from '@/components/ui/PaginationBar';
 import { SuggestEntry } from '@/components/common/SuggestEntry';
 import { useAuth } from '@/components/providers/AuthProvider';
+import { EarlierOrganizationRequests, PendingOrganizations } from '@/components/organization/PendingOrganizations';
+import { RoleBadge } from '@/components/organization/RoleBadge';
+import { CountBadge } from '@/components/ui/CountBadge';
+import { useBadges, waitingIn } from '@/lib/badges';
+
+const ROLES = ['admin', 'deputy', 'member'];
 
 export default function OrganizationsListPage() {
     const t = useTranslations('Organizations');
@@ -32,17 +36,6 @@ export default function OrganizationsListPage() {
     const [pageSize, setPageSize] = useState(PAGE_SIZE_OPTIONS[1]);
     const [search, setSearch] = useState('');
     const debouncedSearch = useDebounce(search, 300);
-
-    // "Your organizations" (v1 organization/list.html) reuses the public profile
-    // payload instead of a dedicated endpoint.
-    const { data: profile } = useQuery({
-        queryKey: ['user-profile', user?.username],
-        queryFn: async () => {
-            const res = await api.get<UserDetail>(`/user/${user?.username}`);
-            return res.data;
-        },
-        enabled: !!user?.username,
-    });
 
     const { data, isLoading } = useQuery({
         queryKey: ['organizations', page, pageSize, debouncedSearch],
@@ -58,9 +51,8 @@ export default function OrganizationsListPage() {
     });
 
     const organizations = data?.data || [];
-    // Also those they administer without being a member, listed or not.
-    const mine = [...(user?.admin_of ?? []), ...(profile?.organizations ?? [])]
-        .filter((org, i, all) => all.findIndex(o => o.id === org.id) === i);
+    const mine = [...(user?.organizations ?? [])].sort((a, b) => ROLES.indexOf(a.role) - ROLES.indexOf(b.role) || a.name.localeCompare(b.name));
+    const badges = useBadges();
 
     return (
         <div className="max-w-7xl mx-auto space-y-4 lg:mt-4 pb-20">
@@ -75,6 +67,35 @@ export default function OrganizationsListPage() {
 
                 <SuggestEntry kind="organization" popover />
             </div>
+
+            {user && (
+                <section id="mine" aria-labelledby="mine-title" className="scroll-mt-20 space-y-3 rounded-md border bg-card p-4 shadow-sm md:p-6">
+                    <h2 id="mine-title" className="font-semibold">{t('yourOrganizations')}</h2>
+                    <PendingOrganizations />
+                    {mine.length === 0 ? <p className="text-sm text-muted-foreground">{t('yoursEmpty')}</p> : (
+                        <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                            {mine.map(org => {
+                                const count = waitingIn(badges?.organizations.find(o => o.id === org.id));
+                                return (
+                                    <li key={org.id}>
+                                        {/* Whoever runs it comes for what waits. */}
+                                        <Link
+                                            href={`/organization/${org.id}-${org.slug}${count > 0 ? '/manage' : ''}`}
+                                            className="flex min-h-11 items-center gap-2 rounded-md border bg-muted/30 px-4 py-2 text-sm font-medium transition-colors hover:border-primary/30 hover:text-primary"
+                                        >
+                                            <Building2 size={16} className="shrink-0" aria-hidden />
+                                            <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{org.name}</span>
+                                            <RoleBadge role={org.role} />
+                                            <CountBadge count={count} label={t('waiting', { count })} />
+                                        </Link>
+                                    </li>
+                                );
+                            })}
+                        </ul>
+                    )}
+                    <EarlierOrganizationRequests />
+                </section>
+            )}
 
             {/* Search Bar */}
             <div className="grid grid-cols-1 gap-4 p-6 rounded-md bg-card border shadow-sm">
@@ -109,25 +130,6 @@ export default function OrganizationsListPage() {
                     </div>
                 </div>
             </div>
-
-            {/* Your organizations (logged-in shortcut, v1 parity) */}
-            {mine.length > 0 && (
-                <div className="p-6 rounded-md bg-card border shadow-sm space-y-3">
-                    <h2 className="text-xs font-medium text-muted-foreground ml-1">{t('yourOrganizations')}</h2>
-                    <div className="flex flex-wrap gap-2">
-                        {mine.map(org => (
-                            <Link
-                                key={org.id}
-                                href={`/organization/${org.id}`}
-                                className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-muted/30 border text-sm font-medium hover:border-primary/30 hover:text-primary transition-all"
-                            >
-                                <Building2 size={14} />
-                                {org.name}
-                            </Link>
-                        ))}
-                    </div>
-                </div>
-            )}
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {isLoading ? (

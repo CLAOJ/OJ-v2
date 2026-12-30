@@ -15,6 +15,7 @@ import (
 // on /organizations reads the same endpoint.
 func TestUserDetail_OrganizationsByNameHidingUnlisted(t *testing.T) {
 	fx := setupProfileDB(t)
+	require.NoError(t, db.DB.AutoMigrate(models.OrganizationTables...))
 	require.NoError(t, db.DB.AutoMigrate(&models.Organization{}))
 	viewer, _ := seedAccount(t, "viewer", false, false)
 

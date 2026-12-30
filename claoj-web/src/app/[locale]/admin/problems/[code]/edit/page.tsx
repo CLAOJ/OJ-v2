@@ -108,7 +108,7 @@ export default function EditProblemPage() {
             {/* Header */}
             <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
                 <Link
-                    href={problemData.draft_only ? '/suggest' : problemData.organization_only ? `/organization/${problemData.organization_ids[0]}` : '/admin/problems'}
+                    href={problemData.draft_only ? '/suggest/mine' : problemData.organization_only ? `/organization/${problemData.organization_ids[0]}` : '/admin/problems'}
                     aria-label={t('common.back')}
                     className="p-2 hover:bg-muted rounded-xl transition-colors max-sm:inline-flex max-sm:min-h-10 max-sm:min-w-10 max-sm:items-center max-sm:justify-center"
                 >

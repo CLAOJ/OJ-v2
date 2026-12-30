@@ -51,12 +51,12 @@ export default function BlogPostForm({ mode, postId, initial }: BlogPostFormProp
     });
     const [saving, setSaving] = useState(false);
 
-    const adminOf = user?.admin_of ?? [];
-    // Keep the post's current organization selectable for an author who is not
-    // its admin (the API accepts an unchanged value).
-    const orgOptions = values.organization_id && !adminOf.some(o => o.id === values.organization_id)
-        ? [...adminOf, { id: values.organization_id, name: values.organization_name ?? `#${values.organization_id}`, slug: '' }]
-        : adminOf;
+    const mayPostIn = (user?.organizations ?? []).filter(o => o.can_post);
+    // Keep the post's current organization selectable for an author who is no longer
+    // allowed to post there (the API accepts an unchanged value).
+    const orgOptions = values.organization_id && !mayPostIn.some(o => o.id === values.organization_id)
+        ? [...mayPostIn, { id: values.organization_id, name: values.organization_name ?? `#${values.organization_id}`, slug: '' }]
+        : mayPostIn;
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -154,7 +154,7 @@ export default function BlogPostForm({ mode, postId, initial }: BlogPostFormProp
             </div>
 
             <div className="flex justify-end gap-3">
-                <Button type="button" variant="outline" onClick={() => router.push('/post')}>
+                <Button type="button" variant="outline" onClick={() => router.back()}>
                     {t('cancel')}
                 </Button>
                 <Button type="submit" disabled={saving || !values.title.trim() || !values.content.trim()}>

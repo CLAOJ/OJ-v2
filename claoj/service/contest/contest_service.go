@@ -667,7 +667,7 @@ func (s *ContestService) CloneContest(req CloneContestRequest) (*ContestProfile,
 		EndTime:                endTime,
 		TimeLimit:              sourceContest.TimeLimit,
 		IsVisible:              false,
-		IsRated:                sourceContest.IsRated,
+		IsRated:                sourceContest.IsRated && !sourceContest.IsOrganizationPrivate, // no organization makes a rated contest
 		ScoreboardVisibility:   sourceContest.ScoreboardVisibility,
 		ScoreboardCacheTimeout: sourceContest.ScoreboardCacheTimeout,
 		UseClarifications:      sourceContest.UseClarifications,

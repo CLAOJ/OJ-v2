@@ -53,6 +53,7 @@ func setupPolygonTest(t *testing.T) (string, uint, uint) {
 	// Two imports of one code share this database, so one connection at a time
 	// keeps them from locking each other out.
 	sqlDB.SetMaxOpenConns(1)
+	require.NoError(t, database.AutoMigrate(models.OrganizationTables...))
 	require.NoError(t, database.AutoMigrate(&models.AuthUser{}, &models.Profile{}, &models.Language{},
 		&models.Problem{}, &models.SuggestionDraft{}, &models.OrganizationRight{}, &models.ProblemGroup{}, &models.ProblemType{}, &models.Organization{},
 		&models.License{}, &models.ProblemClarification{}, &models.Contest{}, &models.ContestProblem{},

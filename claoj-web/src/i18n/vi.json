@@ -95,6 +95,9 @@
     "suggest": {
       "title": "Đề xuất bài tập hoặc đề thi"
     },
+    "mySuggestions": {
+      "title": "Đề xuất của tôi"
+    },
     "suggestOrganization": {
       "title": "Xin tạo tổ chức"
     },
@@ -130,8 +133,10 @@
     "ticketCreate": { "title": "Gửi yêu cầu hỗ trợ" }
   },
   "Navbar": {
+    "myOrganizations": "Tổ chức của tôi",
+    "waiting": "{count, plural, other {# mục đang chờ}}",
+    "questionsIn": "Câu hỏi: {contest}",
     "mySuggestions": "Đề xuất của tôi",
-    "myOrganization": "Tổ chức của tôi",
     "contestRunning": "Bạn đang trong kỳ thi",
     "newAchievements": "{n} thành tựu mới",
     "home": "Trang chủ",
@@ -899,6 +904,10 @@
     "icon": "FileText"
   },
   "Blog": {
+    "deletePost": "Xóa bài viết",
+    "deleteConfirm": "Xóa bài viết {title}? Không khôi phục được.",
+    "deleted": "Đã xóa bài viết.",
+    "deleteFailed": "Chưa xóa được bài viết. Bạn thử lại nhé.",
     "title": "Blog",
     "noPosts": "Không có bài đăng nào",
     "readMore": "Đọc tiếp",
@@ -930,7 +939,7 @@
     "publishOn": "Xuất bản lúc",
     "organization": "Tổ chức",
     "noOrganization": "Không thuộc tổ chức",
-    "noOrganizationHint": "Bạn không phải quản trị viên của tổ chức nào.",
+    "noOrganizationHint": "Bạn chưa đăng bài được trong tổ chức nào.",
     "visible": "Hiển thị",
     "content": "Nội dung",
     "contentPlaceholder": "Nội dung Markdown",
@@ -1374,6 +1383,159 @@
     "judge_load_percent": "{load}% tải"
   },
   "Organization": {
+    "deputy": "Phó quản trị",
+    "waitingCount": "{count, plural, other {# mục đang chờ}}",
+    "left": "Bạn đã rời {name}.",
+    "leaveFailed": "Chưa rời được tổ chức. Bạn thử lại nhé.",
+    "leaveConfirm": "Rời {name}? Bạn có thể tham gia lại bất cứ lúc nào.",
+    "leaveConfirmClosed": "Rời {name}? Muốn vào lại, bạn phải xin và chờ duyệt.",
+    "joinFailed": "Chưa tham gia được. Bạn thử lại nhé.",
+    "lastAdmin": {
+      "title": "Bạn là quản trị viên duy nhất",
+      "text": "Tổ chức luôn cần ít nhất một quản trị viên. Hãy giao quyền cho một thành viên rồi rời đi, hoặc giải tán tổ chức.",
+      "handOver": "Giao quyền quản trị cho người khác"
+    },
+    "dissolve": {
+      "title": "Giải tán {name}?",
+      "button": "Giải tán tổ chức",
+      "hint": "Mất toàn bộ bài tập và kỳ thi của tổ chức. Chỉ quản trị viên cuối cùng làm được.",
+      "warning": "Toàn bộ bài tập, kỳ thi và bài viết của tổ chức sẽ biến mất ngay với mọi người. Sau 30 ngày chúng bị xóa hẳn, kể cả bài đã nộp. Trong 30 ngày đó chỉ ban quản trị CLAOJ khôi phục được.",
+      "problems": "{count, plural, other {# bài tập bị mất}}",
+      "contests": "{count, plural, other {# kỳ thi bị mất}}",
+      "members": "{count, plural, other {# thành viên không còn trong tổ chức}}",
+      "running": "{count, plural, other {# kỳ thi đang diễn ra sẽ dừng ngay}}",
+      "type": "Gõ lại tên tổ chức để xác nhận: {name}",
+      "done": "Đã giải tán {name}.",
+      "failed": "Chưa giải tán được. Bạn thử lại nhé.",
+      "loadFailed": "Chưa xem được những gì sẽ mất, nên chưa thể giải tán. Bạn đóng lại rồi thử lại nhé.",
+      "notLast": "Tổ chức còn quản trị viên khác nên chưa giải tán được. Bạn có thể rời tổ chức, hoặc đổi vai trò của họ trước ở mục"
+    },
+    "errors": {
+      "last_admin": "Tổ chức phải còn ít nhất một quản trị viên. Hãy giao quyền cho người khác trước.",
+      "not_last_admin": "Tổ chức vừa có thêm quản trị viên khác nên không giải tán được.",
+      "wrong_name": "Tên chưa khớp với tên tổ chức.",
+      "organization_full": "Tổ chức đã đủ số thành viên. Hãy nhờ ban quản trị CLAOJ tăng giới hạn.",
+      "member": "Người này đã là thành viên.",
+      "not_member": "Người này chưa là thành viên của tổ chức.",
+      "unknown": "Không có người dùng này. Hãy kiểm tra lại tên đăng nhập.",
+      "handled": "Yêu cầu này đã có người xử lý.",
+      "no_request": "Yêu cầu này không còn chờ nữa.",
+      "no_invitation": "Lời mời này không còn hiệu lực. Bạn vẫn có thể xin tham gia.",
+      "expired": "Lời mời đã hết hạn. Bạn vẫn có thể xin tham gia.",
+      "off": "Tổ chức chỉ cho quản trị viên và phó quản trị đăng bài.",
+      "banned": "Ban quản trị tổ chức không cho bạn đăng bài. Hãy liên hệ họ nếu bạn cần đăng.",
+      "not_ordinary_member": "Chỉ cấm đăng được thành viên thường của tổ chức.",
+      "not_admin": "Chỉ quản trị viên của tổ chức làm được việc này.",
+      "not_staff": "Chỉ quản trị viên và phó quản trị của tổ chức làm được việc này.",
+      "not_dissolved": "Tổ chức này không còn ở trạng thái giải tán.",
+      "erasing": "Tổ chức đang bị xóa hẳn nên không khôi phục được nữa."
+    },
+    "invitation": {
+      "text": "{user} mời bạn vào tổ chức này. Lời mời có hạn đến {date}.",
+      "expired": "Lời mời của {user} đã hết hạn ngày {date}. Bạn vẫn có thể xin tham gia.",
+      "accept": "Chấp nhận",
+      "decline": "Từ chối",
+      "accepted": "Bạn đã vào tổ chức.",
+      "declined": "Đã từ chối lời mời.",
+      "failed": "Chưa gửi được câu trả lời. Bạn thử lại nhé."
+    },
+    "invite": {
+      "tab": "Mời",
+      "label": "Mời theo tên đăng nhập",
+      "placeholder": "an_nguyen, binh_tran",
+      "hint": "Dán được cả danh sách, cách nhau bằng dấu phẩy, dấu cách hoặc xuống dòng. Lời mời hết hạn sau 30 ngày.",
+      "send": "{count, plural, =0 {Gửi lời mời} other {Gửi # lời mời}}",
+      "tooMany": "Mỗi lần mời tối đa {max} người.",
+      "sent": "Đã mời: {names}",
+      "joined": "Đã vào tổ chức vì trước đó họ đã xin tham gia: {names}",
+      "refused": {
+        "unknown": "không có tên đăng nhập này",
+        "member": "đã là thành viên",
+        "waiting": "đang có lời mời chờ trả lời",
+        "declined": "đã từ chối trong 30 ngày qua, chưa mời lại được",
+        "limit": "đã hết 200 lời mời trong 24 giờ, hãy thử lại sau",
+        "organization_full": "tổ chức đã đủ số thành viên"
+      },
+      "failed": "Chưa gửi được lời mời. Bạn thử lại nhé.",
+      "loadFailed": "Không tải được danh sách lời mời.",
+      "none": "Chưa có lời mời nào.",
+      "by": "{user} mời {date}",
+      "until": "hết hạn {date}",
+      "states": {
+        "waiting": "Đang chờ",
+        "accepted": "Đã vào",
+        "declined": "Đã từ chối",
+        "withdrawn": "Đã rút",
+        "expired": "Hết hạn"
+      },
+      "withdraw": "Rút lời mời",
+      "withdrawFailed": "Chưa rút được lời mời. Bạn thử lại nhé."
+    },
+    "posting": {
+      "tab": "Đăng bài",
+      "all": "Mọi thành viên được đăng bài",
+      "allOn": "Đang bật. Bài của thành viên chỉ hiện trong tổ chức.",
+      "allOff": "Đang tắt. Chỉ quản trị viên và phó quản trị đăng được bài.",
+      "banned": "Thành viên bị cấm đăng",
+      "bannedHint": "Họ vẫn xem được bài và tham gia bình thường.",
+      "banLabel": "Tên đăng nhập của thành viên",
+      "ban": "Cấm đăng",
+      "unban": "Cho đăng lại",
+      "nobody": "Chưa cấm ai.",
+      "youAreBanned": "Ban quản trị tổ chức không cho bạn đăng bài. Hãy liên hệ họ nếu bạn cần đăng.",
+      "failed": "Chưa lưu được. Bạn thử lại nhé.",
+      "loadFailed": "Không tải được phần đăng bài."
+    },
+    "roles": {
+      "admin": "Giao quyền quản trị viên",
+      "deputy": "Chọn làm phó quản trị",
+      "member": "Chuyển về thành viên thường",
+      "explainAdmin": "Phó quản trị duyệt và loại thành viên, tạo kỳ thi và quản lý bài viết. Quản trị viên làm được mọi việc. Mở nút ba chấm cạnh tên để đổi vai trò.",
+      "explainDeputy": "Bạn là phó quản trị nên loại được thành viên thường. Đổi vai trò do quản trị viên quyết định.",
+      "confirmAdmin": "Giao quyền quản trị viên cho {username}? Người này sẽ có mọi quyền như bạn, kể cả hạ quyền của bạn.",
+      "confirmOwn": "Bạn đang đổi vai trò của chính mình. Muốn lấy lại quyền, bạn phải nhờ quản trị viên khác. Tiếp tục?",
+      "done": {
+        "admin": "{username} giờ là quản trị viên.",
+        "deputy": "{username} giờ là phó quản trị.",
+        "member": "{username} giờ là thành viên thường."
+      },
+      "failed": "Chưa đổi được vai trò. Bạn thử lại nhé."
+    },
+    "kicked": "Đã loại {username} khỏi tổ chức.",
+    "actionsFor": "Thao tác với {username}",
+    "findMember": "Tìm thành viên",
+    "showMore": "Xem thêm",
+    "requestDone": {
+      "approve": "Đã chấp nhận. Người này giờ là thành viên.",
+      "reject": "Đã từ chối và báo cho người gửi.",
+      "ignore": "Đã chuyển sang mục Bỏ qua. Người gửi không được báo.",
+      "restore": "Đã đưa về danh sách đang chờ."
+    },
+    "requestIgnored": "Bỏ qua",
+    "ignore": "Bỏ qua",
+    "restore": "Đưa về đang chờ",
+    "ignoreHint": "Cất vào mục Bỏ qua, không báo cho người gửi",
+    "restoreHint": "Đưa lại vào danh sách đang chờ",
+    "ignoredHint": "Các yêu cầu ở đây không được tính vào số trên huy hiệu. Người gửi vẫn thấy yêu cầu đang chờ và không biết đã bị bỏ qua. Yêu cầu sau này của họ cũng vào đây.",
+    "ignoredBy": "{user} đã bỏ qua",
+    "rejectedBefore": "Từng bị từ chối",
+    "requestSent": "Đã gửi yêu cầu. Bạn sẽ nhận thông báo khi được duyệt.",
+    "requestWaiting": "Yêu cầu của bạn đang chờ ban quản trị tổ chức duyệt. Đã gửi {time}.",
+    "requestWasRejected": "Yêu cầu trước của bạn đã bị từ chối. Bạn có thể gửi yêu cầu mới, nên ghi rõ bạn là ai.",
+    "requestWithdrawn": "Đã rút",
+    "withdrawRequest": "Rút yêu cầu",
+    "withdrawFailed": "Chưa rút được yêu cầu. Bạn thử lại nhé.",
+    "signInToJoin": "Đăng nhập để tham gia",
+    "signInToRequest": "Đăng nhập để xin tham gia",
+    "posts": "Bài viết",
+    "noPosts": "Chưa có bài viết nào. Hãy đăng thông báo đầu tiên cho thành viên.",
+    "allPosts": "Xem tất cả {count} bài viết",
+    "firstSteps": {
+      "title": "Bắt đầu với tổ chức mới",
+      "invite": "Mời học sinh hoặc đồng nghiệp",
+      "contest": "Tạo kỳ thi đầu tiên từ các bài có sẵn",
+      "about": "Viết giới thiệu để người khác nhận ra tổ chức"
+    },
     "codePrefix": "Cần bắt đầu bằng \"{prefix}\", sau đó là chữ cái, chữ số hoặc _, tối đa 28 ký tự.",
     "right": {
       "sent": "Đã gửi. Bạn sẽ nhận thông báo khi có kết quả.",
@@ -1396,7 +1558,7 @@
     "copyAddress": "Sao chép địa chỉ",
     "inviteClosed": "Gửi địa chỉ này cho họ. Họ đăng nhập, mở địa chỉ và bấm “Yêu cầu tham gia”; sau đó bạn chấp nhận ở trang này.",
     "inviteOpen": "Gửi địa chỉ này cho họ. Họ đăng nhập, mở địa chỉ và bấm “Tham gia tổ chức”.",
-    "inviteTitle": "Mời thành viên",
+    "inviteTitle": "Gửi địa chỉ của tổ chức",
     "kickNamed": "Loại {username} khỏi tổ chức",
     "kick": "Loại",
     "kickFailed": "Chưa loại được thành viên. Bạn thử lại nhé.",
@@ -1416,7 +1578,6 @@
     "overview": "Tổng quan",
     "problems": "Bài tập",
     "contests": "Kỳ thi",
-    "blog": "Blog",
     "shortNamePlaceholder": "vd: CLA",
     "aboutPlaceholder": "Mô tả về tổ chức của bạn...",
     "notFound": "Không tìm thấy tổ chức",
@@ -1425,7 +1586,6 @@
     "adminBadge": "Quản trị viên",
     "joinedAgo": "Tham gia {time}",
     "joinOrganization": "Tham gia tổ chức",
-    "inviteOnly": "Chỉ theo lời mời",
     "idLabel": "ID",
     "membersCount": "Thành viên ({count})",
     "adminsCount": "Quản trị viên ({count})",
@@ -1496,6 +1656,19 @@
     "membersOnlyHint": "Hãy tham gia tổ chức để xem dữ liệu riêng tư."
   },
   "Organizations": {
+    "pending": {
+      "title": "Đang chờ",
+      "invited": "{user} mời bạn tham gia · hạn đến {date}",
+      "creation": "Xin tạo tổ chức",
+      "right": "Xin quyền tạo bài tập",
+      "joining": "Xin tham gia · gửi {date} · đang chờ duyệt",
+      "withdrawConfirm": "Rút yêu cầu tham gia {name}? Bạn vẫn có thể gửi lại sau.",
+      "withdrawn": "Đã rút yêu cầu.",
+      "earlier": "Yêu cầu trước đây ({count})",
+      "loadFailed": "Không tải được lời mời và yêu cầu của bạn."
+    },
+    "yoursEmpty": "Bạn chưa vào tổ chức nào. Tổ chức là nơi trường, lớp hoặc đội tuyển có bài tập và kỳ thi riêng. Hãy tìm tổ chức của bạn bên dưới để xin tham gia, hoặc tạo tổ chức mới.",
+    "waiting": "{count, plural, other {# mục đang chờ}}",
     "title": "Tổ chức",
     "searchPlaceholder": "Tên tổ chức hoặc tên viết tắt...",
     "subtitle": "Các trường, lớp và đội tuyển trên CLAOJ.",
@@ -1603,6 +1776,7 @@
     "loading": "Đang tải"
   },
   "Settings": {
+    "deleteAccountLastAdmin": "Bạn là quản trị viên duy nhất của các tổ chức dưới đây. Hãy giao quyền quản trị cho người khác hoặc giải tán tổ chức trước.",
     "connectedApps": "Ứng dụng đã kết nối",
     "connectedAppsDesc": "Các trang web và chương trình bạn cho phép dùng tài khoản CLAOJ của mình.",
     "connectedAppsEmpty": "Không có ứng dụng nào dùng tài khoản CLAOJ của bạn.",
@@ -1850,6 +2024,42 @@
   "Notification": {
     "title": "Thông báo",
     "templates": {
+      "organizationAccepted": {
+        "title": "Đã vào {organization}",
+        "message": "Yêu cầu tham gia của bạn đã được chấp nhận."
+      },
+      "organizationRejected": {
+        "title": "Yêu cầu tham gia bị từ chối",
+        "message": "{organization} đã từ chối yêu cầu của bạn. Bạn có thể gửi lại yêu cầu mới."
+      },
+      "organizationInvited": {
+        "title": "Lời mời vào {organization}",
+        "message": "{user} mời bạn tham gia. Lời mời có hạn 30 ngày."
+      },
+      "organizationRole": {
+        "title": "Vai trò mới trong {organization}",
+        "message": "Bạn giờ là {role, select, admin {quản trị viên} deputy {phó quản trị} other {thành viên}}."
+      },
+      "organizationRemoved": {
+        "title": "Bạn không còn trong {organization}",
+        "message": "Ban quản trị tổ chức đã loại bạn khỏi danh sách thành viên."
+      },
+      "organizationDissolved": {
+        "title": "{organization} đã giải tán",
+        "message": "Bài tập, kỳ thi và bài viết của tổ chức không còn xem được."
+      },
+      "organizationRightAccepted": {
+        "title": "{organization} được tạo bài tập riêng",
+        "message": "Yêu cầu của tổ chức đã được duyệt."
+      },
+      "organizationRightDeclined": {
+        "title": "{organization}: yêu cầu tạo bài tập bị từ chối",
+        "message": "{comment}"
+      },
+      "organizationRightChanges": {
+        "title": "{organization}: cần sửa yêu cầu tạo bài tập",
+        "message": "{comment}"
+      },
       "organizationCreated": {
         "message": "{user} đã tạo tổ chức “{title}”. Không cần duyệt.",
         "title": "Tổ chức mới"
@@ -3226,6 +3436,18 @@
       "hideKey": "Ẩn khóa xác thực"
     },
     "organizations": {
+      "dissolved": {
+        "title": "Tổ chức đã giải tán",
+        "hint": "Đang ẩn với mọi người. Khôi phục được cho đến ngày bị xóa hẳn.",
+        "by": "{user} giải tán ngày {date}",
+        "until": "Xóa hẳn ngày {date}",
+        "erasing": "Đang xóa hẳn, không khôi phục được nữa",
+        "restore": "Khôi phục",
+        "confirm": "Khôi phục {name} cùng thành viên, bài tập, kỳ thi và bài viết?",
+        "restored": "Đã khôi phục {name}.",
+        "withoutAdmin": "Đã khôi phục {name}, nhưng tổ chức không còn quản trị viên nào. Hãy chọn một người trong phần sửa tổ chức.",
+        "failed": "Chưa khôi phục được. Bạn thử lại nhé."
+      },
       "canCreateProblemsHint": "Mọi tổ chức đều tạo được kỳ thi riêng. Không có quyền này thì tổ chức chỉ dùng các bài có sẵn.",
       "canCreateProblems": "Được tạo bài tập riêng",
       "title": "Tổ chức",
@@ -5156,6 +5378,10 @@
     }
   },
   "Exams": {
+    "sort": "Sắp xếp",
+    "sortNewest": "Mới nhất",
+    "sortTakers": "Nhiều người làm nhất",
+    "takers": "{count, plural, other {# người đã làm}}",
     "title": "Đề thi",
     "subtitle": "Đề thi thật của các năm trước, làm và chấm ngay trên CLAOJ.",
     "categories": "Loại kỳ thi",
@@ -5313,6 +5539,7 @@
     "withProof": "Tôi là giáo viên"
   },
   "Suggest": {
+    "unseen": "Mới",
     "acceptedRight": "Tổ chức đã có quyền tạo bài tập riêng.",
     "organizationMade": "Đã tạo tổ chức.",
     "createNow": "Tạo tổ chức",
@@ -5469,11 +5696,21 @@
     "close": "Đóng",
     "openFirst": "Mở đề xuất trước",
     "mine": "Đề xuất của tôi",
-    "mineEmpty": "Bạn chưa đề xuất gì.",
+    "mineEmpty": "Bạn chưa đề xuất gì. Bạn có thể gửi bài tập hoặc đề thi cho CLAOJ, người duyệt sẽ phản hồi ở đây.",
     "loading": "Đang tải…",
     "loadFailed": "Không tải được dữ liệu.",
     "notFound": "Đề xuất này không tồn tại hoặc không phải của bạn.",
     "toContests": "Xem các kỳ thi",
+    "backOrganizations": "Tổ chức của tôi",
+    "organizationRequests": "Xem các yêu cầu đã gửi",
+    "suggestNew": "Đề xuất bài tập hoặc đề thi",
+    "mineSignIn": "Hãy đăng nhập để xem các đề xuất của bạn.",
+    "signIn": "Đăng nhập",
+    "unseenCount": "{count, plural, other {# phản hồi chưa xem}}",
+    "item": {
+      "sent": "gửi {date}",
+      "answered": "phản hồi {date}"
+    },
     "back": "Đề xuất của tôi",
     "saved": "Đã lưu",
     "edit": "Sửa",
@@ -5695,12 +5932,6 @@
     "before": "{count} trong {days} ngày trước đó",
     "failedNotices": "{count} thông báo chưa gửi được qua email hoặc Discord",
     "loading": "Đang tải…",
-    "loadFailed": "Không tải được phần tổng quan.",
-    "ofOrganization": "Tổng quan {name}",
-    "notAllowed": "Chỉ quản trị viên của tổ chức mới xem được phần này.",
-    "backToOrganization": "Về trang tổ chức",
-    "newProblem": "Tạo bài tập",
-    "newContest": "Tạo kỳ thi",
-    "manage": "Quản lý"
+    "loadFailed": "Không tải được phần tổng quan."
   }
 }

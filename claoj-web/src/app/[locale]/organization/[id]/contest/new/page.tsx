@@ -13,7 +13,6 @@ import { contestFormToCreate } from '@/lib/adminForms';
 import { searchOrganizationContestProblems, searchPublicOrganizations, searchPublicUsers } from '@/lib/publicSearch';
 import { parseLeadingId } from '@/utils/route';
 import { useAuth } from '@/components/providers/AuthProvider';
-import { hasPerm } from '@/lib/permissions';
 import type { OrganizationDetail } from '@/types';
 
 /** v1 ContestCreateOrganization: org admins create a private org contest. */
@@ -100,7 +99,7 @@ export default function OrganizationContestCreatePage() {
             <ContestForm
                 editing={false}
                 organizationOnly
-                unrated={!hasPerm(user, 'judge.contest_rating')}
+                unrated
                 initialData={{
                     key: org.viewer_rights?.prefix ?? '',
                     name: '',

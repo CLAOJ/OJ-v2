@@ -91,7 +91,7 @@ export default function ExamsPageContent({ initial, initialQuery }: { initial: E
                 )}
 
                 <div className="min-w-0 flex-1 space-y-4">
-                    <div className="grid grid-cols-2 gap-2 md:grid-cols-[minmax(0,1fr)_9rem_14rem]">
+                    <div className="grid grid-cols-2 gap-2 md:grid-cols-[minmax(0,1fr)_9rem_13rem]">
                         <div className="relative col-span-2 md:col-span-1">
                             <Search aria-hidden className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={16} />
                             <input type="search" enterKeyHint="search" value={search} onChange={e => setSearch(e.target.value)}
@@ -114,10 +114,19 @@ export default function ExamsPageContent({ initial, initialQuery }: { initial: E
 
                     <div className="flex flex-wrap items-center justify-between gap-x-4 text-sm text-muted-foreground">
                         <span role="status">{data && t('found', { count: data.total })}</span>
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                        <label className="flex items-center gap-2">
+                            <span className="whitespace-nowrap">{t('sort')}</span>
+                            <Select value={filters.sort ?? ''} onChange={e => setFilters({ sort: e.target.value })} className="w-auto">
+                                <option value="">{t('sortNewest')}</option>
+                                <option value="takers">{t('sortTakers')}</option>
+                            </Select>
+                        </label>
                         <label className="flex min-h-11 cursor-pointer items-center gap-2 sm:min-h-0">
                             <input type="checkbox" className="h-4 w-4 accent-primary" checked={showPoints} onChange={e => setShowPoints(e.target.checked)} />
                             {t('showPoints')}
                         </label>
+                        </div>
                     </div>
 
                     {error && <ErrorState message={t('loadError')} onRetry={retry} />}
@@ -170,6 +179,7 @@ function ExamRow({ exam, personal, showPoints }: { exam: ExamListItem; personal:
                         exam.year,
                         (partial ? t('partial', { count: exam.problem_count, total: exam.original_count! }) : t('problemCount', { count: exam.problem_count }))
                             .replaceAll(' ', '\u00a0'),
+                        !!exam.taker_count && t('takers', { count: exam.taker_count }),
                         showPoints && t('pointsRange', {
                             range: exam.points_min === exam.points_max ? formatPts(exam.points_min) : `${formatPts(exam.points_min)}–${formatPts(exam.points_max)}`,
                         }),

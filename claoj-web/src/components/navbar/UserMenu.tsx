@@ -4,9 +4,11 @@ import { Link } from '@/navigation';
 import { useTranslations } from 'next-intl';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { canEditExams, canWriteLessons } from '@/lib/permissions';
+import { CountBadge } from '@/components/ui/CountBadge';
+import { useBadges } from '@/lib/badges';
 import { useOwnLinks } from './useOwnLinks';
 import { useNewAchievements } from '@/hooks/useNewAchievements';
-import { User, LogOut, ChevronDown, Crown, Settings, Award, Timer } from 'lucide-react';
+import { User, LogOut, ChevronDown, Crown, Settings, Award, Timer, MessageCircleQuestion } from 'lucide-react';
 import type { RunningKind } from '@/lib/navbar';
 import { cn } from '@/lib/utils';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -49,7 +51,8 @@ export default function UserMenu({
     const [failedAvatar, setFailedAvatar] = useState<string | null>(null);
     const showAvatar = !!avatarUrl && avatarUrl !== failedAvatar;
 
-    const ownLinks = useOwnLinks(isOpen && !locked);
+    const { links: ownLinks, total } = useOwnLinks(!locked);
+    const questions = useBadges(!locked)?.contests ?? [];
 
     // Click outside to close user menu
     useEffect(() => {
@@ -80,8 +83,10 @@ export default function UserMenu({
                 aria-expanded={isOpen}
                 aria-haspopup="true"
                 aria-label={newCount > 0 ? t('newAchievements', { n: newCount }) : undefined}
+                aria-describedby={total > 0 ? 'avatar-waiting' : undefined}
             >
-                {newCount > 0 && (
+                {total > 0 && <span id="avatar-waiting" className="absolute -right-1 -top-1.5"><CountBadge count={total} label={t('waiting', { count: total })} /></span>}
+                {newCount > 0 && total === 0 && (
                     <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-warning ring-2 ring-background" aria-hidden />
                 )}
                 {showAvatar ? (
@@ -108,7 +113,7 @@ export default function UserMenu({
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: 10 }}
                         transition={{ duration: reduceMotion ? 0 : 0.15 }}
-                        className="absolute right-0 top-full mt-2 w-48 bg-card border rounded-lg shadow-xl py-1 z-50 max-h-[calc(100vh-80px)] overflow-y-auto"
+                        className="absolute right-0 top-full mt-2 w-60 bg-card border rounded-lg shadow-xl py-1 z-50 max-h-[calc(100vh-80px)] overflow-y-auto"
                         role="menu"
                         aria-orientation="vertical"
                     >
@@ -142,7 +147,7 @@ export default function UserMenu({
                             <Timer size={16} />
                             <span>{t('examAttempts')}</span>
                         </Link>
-                        {ownLinks.map(({ href, key, Icon }) => (
+                        {ownLinks.map(({ href, key, Icon, count }) => (
                             <Link
                                 key={key}
                                 href={href}
@@ -151,7 +156,21 @@ export default function UserMenu({
                                 role="menuitem"
                             >
                                 <Icon size={16} />
-                                <span>{t(key)}</span>
+                                <span className="flex-1">{t(key)}</span>
+                                <CountBadge count={count} label={t('waiting', { count })} />
+                            </Link>
+                        ))}
+                        {questions.map(c => (
+                            <Link
+                                key={c.key}
+                                href={`/contest/${c.key}?tab=clarifications`}
+                                className="flex items-center gap-2 px-4 py-2 text-sm hover:bg-muted transition-colors"
+                                onClick={onClose}
+                                role="menuitem"
+                            >
+                                <MessageCircleQuestion size={16} className="shrink-0" />
+                                <span className="min-w-0 flex-1 truncate">{t('questionsIn', { contest: c.name })}</span>
+                                <CountBadge count={c.questions} label={t('waiting', { count: c.questions })} />
                             </Link>
                         ))}
                         {isStaff && (

@@ -23,6 +23,7 @@ func setupIDParamDB(t *testing.T) models.AuthUser {
 	sqlDB, err := database.DB()
 	require.NoError(t, err)
 	sqlDB.SetMaxOpenConns(1)
+	require.NoError(t, database.AutoMigrate(models.OrganizationTables...))
 	require.NoError(t, database.AutoMigrate(
 		&models.AuthUser{}, &models.Profile{}, &models.Organization{}, &models.Language{},
 		&models.BlogPost{}, &models.Judge{}, &models.Ticket{}, &models.TicketMessage{},

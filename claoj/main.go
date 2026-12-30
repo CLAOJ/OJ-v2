@@ -25,6 +25,7 @@ import (
 	"github.com/CLAOJ/claoj/notice"
 	"github.com/CLAOJ/claoj/oidcprovider"
 	"github.com/CLAOJ/claoj/restriction"
+	"github.com/CLAOJ/claoj/service/organization"
 	"github.com/CLAOJ/claoj/suggestion"
 	"github.com/gin-gonic/gin"
 )
@@ -57,6 +58,11 @@ func main() {
 			log.Fatalf("db: migrate legacy bans: %v", err)
 		} else if n > 0 {
 			log.Printf("db: migrated %d legacy ban/mute rows to restrictions", n)
+		}
+		if n, err := organization.AdminsAreMembers(db.DB); err != nil {
+			log.Fatalf("db: administrators as members: %v", err)
+		} else if n > 0 {
+			log.Printf("db: made %d organization administrators members", n)
 		}
 		// One-off, guarded by a misc key: drop badges earned from submissions
 		// that were archived before the rules learned to ignore them.
@@ -114,6 +120,8 @@ func main() {
 	go jobs.RunContestStartLoop(context.Background(), time.Minute)
 	// Notices to the administrators, and files of old suggestions.
 	go notice.RunLoop(context.Background(), db.DB, 15*time.Second)
+	// Dissolved organizations, 30 days later.
+	go organization.RunEraseLoop(context.Background(), db.DB, time.Hour)
 	go suggestion.RunCleanLoop(context.Background(), db.DB, time.Hour)
 	// Timed restrictions end on their own, within a minute of their end time.
 	go jobs.RunRestrictionExpiryLoop(context.Background(), time.Minute)

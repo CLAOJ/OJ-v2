@@ -16,6 +16,7 @@ import (
 	"github.com/CLAOJ/claoj/cookie"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
+	"github.com/CLAOJ/claoj/service/organization"
 	"github.com/CLAOJ/claoj/storage"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -95,6 +96,15 @@ func DeleteAccount(c *gin.Context) {
 	}
 
 	profileID, err := deleteAccountTx(user.ID)
+	var stuck *lastAdminError
+	if errors.As(err, &stuck) {
+		names := make([]gin.H, len(stuck.organizations))
+		for i, o := range stuck.organizations {
+			names[i] = gin.H{"id": o.ID, "name": o.Name}
+		}
+		c.JSON(http.StatusConflict, gin.H{"error": stuck.Error(), "code": "last_admin", "organizations": names})
+		return
+	}
 	if err != nil {
 		// The one branch where a partial scrub or a constraint violation (a real
 		// "deleted_<id>" username) can happen is the branch that would leave
@@ -138,6 +148,13 @@ func hasUsablePassword(stored string) bool {
 	return stored != "" && !strings.HasPrefix(stored, "!")
 }
 
+// lastAdminError: these organizations would have no administrator any more.
+type lastAdminError struct{ organizations []models.Organization }
+
+func (*lastAdminError) Error() string {
+	return "you are the last administrator of an organization; appoint another one or dissolve it first"
+}
+
 // deleteAccountTx deactivates and anonymizes the account in one transaction so
 // a failure cannot leave a half-scrubbed account behind. It returns the id of
 // the scrubbed judge_profile row (0 when the account has none) so the caller
@@ -149,7 +166,8 @@ func deleteAccountTx(userID uint) (uint, error) {
 	}
 
 	profileID := uint(0)
-	err = db.DB.Transaction(func(tx *gorm.DB) error {
+	// Again after a deadlock: two administrators may close their accounts at once.
+	err = db.InTx(db.DB, func(tx *gorm.DB) error {
 		if err := tx.Model(&models.AuthUser{}).Where("id = ?", userID).Updates(map[string]any{
 			"is_active":  false,
 			"username":   auth.DeletedUsername(userID),
@@ -169,6 +187,14 @@ func deleteAccountTx(userID uint) (uint, error) {
 		}
 		if err != nil {
 			return err
+		}
+
+		stuck, err := organization.DropRoles(tx, profile.ID)
+		if err != nil {
+			return err
+		}
+		if len(stuck) > 0 {
+			return &lastAdminError{stuck}
 		}
 
 		if err := tx.Model(&models.Profile{}).Where("id = ?", profile.ID).Updates(map[string]any{

@@ -6,6 +6,7 @@ import (
 
 	"github.com/CLAOJ/claoj/auth"
 	"github.com/CLAOJ/claoj/db"
+	"github.com/CLAOJ/claoj/jobs"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/gin-gonic/gin"
 )
@@ -108,6 +109,8 @@ func RatingLeaderboard(c *gin.Context) {
 		"page":  page,
 		"limit": limit,
 		"data":  entries,
+		// The page explains the rule only while it holds.
+		"decay_enabled": jobs.DecayEnabled(db.DB),
 	})
 }
 

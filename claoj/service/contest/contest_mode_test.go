@@ -48,6 +48,14 @@ func TestContestMode(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, copied.Unlisted)
 
+	// A rated contest is not cloned into another one inside an organization.
+	for key, private := range map[string]bool{"open": false, "inside": true} {
+		require.NoError(t, db.DB.Model(&models.Contest{}).Where("id = ?", made.ID).Updates(map[string]any{"is_rated": true, "is_organization_private": private}).Error)
+		again, err := s.CloneContest(CloneContestRequest{SourceKey: "c", NewKey: key, NewName: key})
+		require.NoError(t, err)
+		require.Equal(t, !private, again.IsRated)
+	}
+
 	part := models.ContestParticipation{ContestID: made.ID, UserID: author.ID}
 	require.NoError(t, db.DB.Omit(clause.Associations).Create(&part).Error)
 	require.NoError(t, db.DB.Omit(clause.Associations).Create(&models.ContestSubmission{SubmissionID: 1, ProblemID: 1, ParticipationID: part.ID}).Error)

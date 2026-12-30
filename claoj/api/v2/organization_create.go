@@ -27,13 +27,19 @@ import (
 // orgCreateAccess applies the v1 gate: the create permission, and either
 // administration of this organization or the matching edit-all bypass. granted says
 // that the organization's administrators need no permission; limited is true for who
-// comes in by that alone. It writes the 403 itself.
-func orgCreateAccess(c *gin.Context, org models.Organization, perm, editAllPerm string, granted bool) (profile models.Profile, limited, ok bool) {
+// comes in by that alone. deputies says that a deputy may do what an administrator
+// may. It writes the 403 itself.
+func orgCreateAccess(c *gin.Context, org models.Organization, perm, editAllPerm string, granted, deputies bool) (profile models.Profile, limited, ok bool) {
 	_, found, ok := resolveUserProfile(c)
 	if !ok {
 		return models.Profile{}, false, false
 	}
-	admin, holds := isOrgAdmin(db.DB, org.ID, found.ID), auth.HasPerm(c, perm)
+	role, err := models.OrganizationRoleOf(db.DB, org.ID, found.ID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return models.Profile{}, false, false
+	}
+	admin, holds := role == models.OrgRoleAdmin || deputies && role == models.OrgRoleDeputy, auth.HasPerm(c, perm)
 	switch {
 	case holds && (admin || auth.HasPerm(c, editAllPerm)):
 		return *found, false, true
@@ -109,13 +115,14 @@ type organizationRights struct {
 	Contests bool `json:"contests"`
 }
 
-func viewerOrganizationRights(c *gin.Context, orgID uint, admin bool) (organizationRights, error) {
+func viewerOrganizationRights(c *gin.Context, orgID uint, role string) (organizationRights, error) {
+	admin := role == models.OrgRoleAdmin
 	may := func(perm, editAll string) bool {
 		return auth.HasPerm(c, perm) && (admin || auth.HasPerm(c, editAll))
 	}
 	r := organizationRights{
 		Problems: may("judge.create_organization_problem", "judge.edit_all_problem"),
-		Contests: admin || may("judge.create_private_contest", "judge.edit_all_contest"),
+		Contests: models.RunsOrganization(role) || may("judge.create_private_contest", "judge.edit_all_contest"),
 	}
 	if admin && !r.Problems {
 		var err error
@@ -174,7 +181,7 @@ func OrganizationProblemCreate(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
 		return
 	}
-	profile, limited, ok := orgCreateAccess(c, org, "judge.create_organization_problem", "judge.edit_all_problem", granted)
+	profile, limited, ok := orgCreateAccess(c, org, "judge.create_organization_problem", "judge.edit_all_problem", granted, false)
 	if !ok {
 		return
 	}
@@ -201,7 +208,7 @@ func OrganizationContestCreate(c *gin.Context) {
 	if !ok {
 		return
 	}
-	profile, limited, ok := orgCreateAccess(c, org, "judge.create_private_contest", "judge.edit_all_contest", true)
+	profile, limited, ok := orgCreateAccess(c, org, "judge.create_private_contest", "judge.edit_all_contest", true, true)
 	if !ok {
 		return
 	}
@@ -221,8 +228,9 @@ func OrganizationContestCreate(c *gin.Context) {
 		if !orgContestProblems(c, []uint{org.ID}, ids) {
 			return
 		}
-		input.IsRated, input.RateAll = false, false
 	}
+	// Ratings are the site's. Who may rate does so in the admin area.
+	input.IsRated, input.RateAll = false, false
 	createContestFromInput(c, input, &org, profile.ID)
 }
 
@@ -232,14 +240,18 @@ func OrganizationBlogPostCreate(c *gin.Context) {
 	if !ok {
 		return
 	}
-	profile, _, ok := orgCreateAccess(c, org, "judge.edit_organization_post", "judge.edit_all_post", false)
-	if !ok {
+	_, profile, ok := resolveUserProfile(c)
+	if !ok || !checkMayPost(c, org.ID, profile.ID) {
 		return
 	}
 	var req AdminBlogPostCreateRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, apiBindError(err))
 		return
+	}
+	if !auth.HasPerm(c, "judge.edit_all_post") {
+		req.AuthorIDs = nil // nobody writes in the name of others
+		req.Sticky = req.Sticky && runsOrg(org.ID, profile.ID)
 	}
 	createBlogPostFromInput(c, req, profile.ID, &org)
 }

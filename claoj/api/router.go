@@ -361,6 +361,8 @@ func NewRouter() *gin.Engine {
 			admin.POST("/admin/comment-locks", auth.RequirePerm("judge.add_commentlock"), v2.AdminCommentLockCreate)
 			admin.PATCH("/admin/comment-lock/:id", auth.RequirePerm("judge.change_commentlock"), v2.AdminCommentLockUpdate)
 			admin.DELETE("/admin/comment-lock/:id", auth.RequirePerm("judge.delete_commentlock"), v2.AdminCommentLockDelete)
+			admin.GET("/admin/organizations/dissolved", auth.RequirePerm("judge.edit_all_organization"), v2.AdminDissolvedOrganizations)
+			admin.POST("/admin/organization/:id/restore", auth.RequirePerm("judge.edit_all_organization"), v2.AdminOrganizationRestore)
 			admin.GET("/admin/organization/:id", auth.RequireAnyPerm("judge.view_organization", "judge.change_organization", "judge.edit_all_organization"), v2.AdminOrganizationDetail)
 			admin.POST("/admin/organizations", auth.RequirePerm("judge.add_organization"), v2.AdminOrganizationCreate)
 			admin.PATCH("/admin/organization/:id", auth.RequireOrgEdit(), v2.AdminOrganizationUpdate)
@@ -735,6 +737,7 @@ func NewRouter() *gin.Engine {
 			// Public blog authoring (v1 /post/new, /post/<id>/edit).
 			protected.POST("/blogs", auth.RequireUnrestricted(restriction.KindPost), v2.PublicBlogPostCreate)
 			protected.PATCH("/blog/:id", auth.RequireUnrestricted(restriction.KindPost), v2.PublicBlogPostUpdate)
+			protected.DELETE("/blog/:id", v2.OrganizationPostDelete)
 
 			// Organizations
 			// Suggestions of problems, exams and organizations. Handlers answer 404
@@ -752,11 +755,23 @@ func NewRouter() *gin.Engine {
 
 			protected.POST("/organizations", auth.RequireUnrestricted(restriction.KindPost), v2.PublicOrganizationCreate)
 			protected.PATCH("/organization/:id", v2.UpdateOrganization)
-			protected.GET("/organization/:id/overview", auth.RequireOrgEdit(), v2.OrganizationOverview)
+			protected.GET("/organization/:id/overview", auth.RequireOrgStaff(), v2.OrganizationOverview)
 			protected.POST("/organization/:id/join", v2.JoinOrganization)
 			protected.POST("/organization/:id/leave", v2.LeaveOrganization)
 			protected.POST("/organization/:id/request", v2.RequestJoinOrganization)
+			protected.DELETE("/organization/:id/request", v2.WithdrawOrganizationRequest)
 			protected.GET("/organization/:id/requests", v2.OrganizationRequestList)
+			protected.PUT("/organization/:id/role", v2.OrganizationSetRole)
+			protected.GET("/organization/:id/dissolve", v2.OrganizationLoss)
+			protected.POST("/organization/:id/dissolve", v2.OrganizationDissolve)
+			protected.GET("/organization/:id/invitations", v2.OrganizationInvitationList)
+			protected.POST("/organization/:id/invitations", v2.OrganizationInvite)
+			protected.DELETE("/organization/:id/invitation/:iid", v2.OrganizationInvitationWithdraw)
+			protected.POST("/organization/:id/invitation", v2.OrganizationInvitationAnswer)
+			protected.GET("/organization/:id/posting", v2.OrganizationPosting)
+			protected.PATCH("/organization/:id/posting", v2.OrganizationPostingUpdate)
+			protected.GET("/me/badges", v2.Badges)
+			protected.GET("/me/organizations/pending", v2.OrganizationsPending)
 			protected.POST("/organization/request/:rid/handle", v2.HandleOrganizationRequest)
 			protected.POST("/organization/:id/kick", v2.KickUser)
 			// Org-admin scoped content creation (v1 *CreateOrganization views):

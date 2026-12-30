@@ -786,7 +786,13 @@ func (s *ProblemService) DeleteProblem(req DeleteProblemRequest) error {
 		}
 
 		// judge_solution_authors points at the solutions cleared below.
-		if err := tx.Exec("DELETE FROM judge_solution_authors WHERE solution_id IN (SELECT id FROM judge_solution WHERE problem_id = ?)", id).Error; err != nil {
+		// Read first: MariaDB 10 scans the whole table for a DELETE with a subquery.
+		var solutions []uint
+		err := tx.Model(&models.Solution{}).Where("problem_id = ?", id).Pluck("id", &solutions).Error
+		if err == nil && len(solutions) > 0 {
+			err = tx.Exec("DELETE FROM judge_solution_authors WHERE solution_id IN ?", solutions).Error
+		}
+		if err != nil {
 			return err
 		}
 		for _, model := range []any{

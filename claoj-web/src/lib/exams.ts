@@ -15,6 +15,8 @@ export interface ExamListItem {
     /** Problems the real exam had, if known. */
     original_count: number | null;
     solved_count: number;
+    /** People who sat it for at least a quarter of its time. Absent from an API older than this page. */
+    taker_count?: number;
     points_min: number;
     points_max: number;
 }
@@ -63,7 +65,7 @@ export interface ProblemExam {
 }
 
 /** The filters that the address of /exams may hold, besides `page`. */
-export const EXAM_FILTERS = ['search', 'category', 'year', 'place'] as const;
+export const EXAM_FILTERS = ['search', 'category', 'year', 'place', 'sort'] as const;
 export const EXAM_PAGE_SIZE = 20;
 
 export const examApi = {

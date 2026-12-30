@@ -24,6 +24,7 @@ func setupAdminSubmissionDB(t *testing.T) {
 	sqlDB, err := database.DB()
 	require.NoError(t, err)
 	sqlDB.SetMaxOpenConns(1)
+	require.NoError(t, database.AutoMigrate(models.OrganizationTables...))
 	require.NoError(t, database.AutoMigrate(
 		&models.ExamAttempt{}, &models.ExamAttemptProblem{}, &models.ExamHeldSubmission{}, &models.ContestMode{}, &models.ContestParticipationState{},
 		&models.AuthUser{}, &models.Profile{}, &models.Organization{}, &models.Language{},
@@ -271,6 +272,7 @@ func TestAdminSubmissionUpdate_GatesAndValidation(t *testing.T) {
 func TestAdminSubmissionUpdate_ArchiveRecalculatesPoints(t *testing.T) {
 	setupAdminSubmissionDB(t)
 	f := seedAdminSubmission(t)
+	require.NoError(t, db.DB.AutoMigrate(models.OrganizationTables...))
 	require.NoError(t, db.DB.AutoMigrate(&models.Organization{}))
 	require.NoError(t, db.DB.Model(&models.Problem{}).Where("id = ?", f.problem.ID).
 		Updates(map[string]interface{}{"is_public": true, "partial": false, "points": 100}).Error)

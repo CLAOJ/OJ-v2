@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils';
 import Link from 'next/link';
 import { formatRelativeTime } from '@/lib/date';
 import { toast } from 'sonner';
+import { InvitationAnswer, invitedBy } from '@/components/organization/InvitationAnswer';
 import { useNotificationText } from './useNotificationText';
 
 interface Notification {
@@ -68,6 +69,7 @@ export default function NotificationBell() {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['notifications'] });
+            queryClient.invalidateQueries({ queryKey: ['me-badges'] });
             queryClient.invalidateQueries({ queryKey: ['notifications', 'unread-count'] });
         },
     });
@@ -79,6 +81,7 @@ export default function NotificationBell() {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['notifications'] });
+            queryClient.invalidateQueries({ queryKey: ['me-badges'] });
             queryClient.invalidateQueries({ queryKey: ['notifications', 'unread-count'] });
         },
     });
@@ -90,6 +93,7 @@ export default function NotificationBell() {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['notifications'] });
+            queryClient.invalidateQueries({ queryKey: ['me-badges'] });
             queryClient.invalidateQueries({ queryKey: ['notifications', 'unread-count'] });
         },
     });
@@ -137,6 +141,8 @@ export default function NotificationBell() {
                 return '🎫';
             case 'suggestion':
                 return '💡';
+            case 'organization':
+                return '🏫';
             default:
                 return '📢';
         }
@@ -245,6 +251,9 @@ export default function NotificationBell() {
                                                     {formatRelativeTime(notification.created_at)}
                                                 </p>
                                             </Link>
+                                            {invitedBy(notification) && (
+                                                <div className="mt-2"><InvitationAnswer organizationId={invitedBy(notification)!} onRefused={() => markAsRead.mutate(notification.id)} /></div>
+                                            )}
                                         </div>
                                         <div className="flex flex-col gap-1 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100 transition-opacity">
                                             {!notification.read && (

@@ -260,15 +260,7 @@ func PublicBlogPostCreate(c *gin.Context) {
 	}
 
 	if req.OrganizationID != nil {
-		var count int64
-		db.DB.Model(&models.Organization{}).Where("id = ?", *req.OrganizationID).Count(&count)
-		if count == 0 {
-			c.JSON(http.StatusBadRequest, apiUserError("organization not found"))
-			return
-		}
-		// v1 BlogPostCreateOrganization: org admins holding edit_organization_post.
-		if !isOrgAdmin(db.DB, *req.OrganizationID, profile.ID) || !auth.HasPerm(c, "judge.edit_organization_post") {
-			c.JSON(http.StatusForbidden, apiUserError("only the organization's administrators can post as it"))
+		if !organizationExists(c, *req.OrganizationID) || !checkMayPost(c, *req.OrganizationID, profile.ID) {
 			return
 		}
 	} else if profile.ProblemCount < blogMinProblemCount && !auth.GetAccess(c).IsSuperuser {
@@ -359,15 +351,20 @@ func PublicBlogPostUpdate(c *gin.Context) {
 	// admin may resubmit the form without tripping the gate.
 	changingOrg := clearOrganization || (organizationID != nil &&
 		(post.OrganizationID == nil || *post.OrganizationID != *organizationID))
-	if changingOrg && organizationID != nil && !staffEdit {
-		var count int64
-		db.DB.Model(&models.Organization{}).Where("id = ?", *organizationID).Count(&count)
-		if count == 0 {
-			c.JSON(http.StatusBadRequest, apiUserError("organization not found"))
+	if changingOrg && !staffEdit {
+		// Who runs the organization edits its posts, but does not take them elsewhere.
+		if post.OrganizationID != nil && !isBlogAuthor(post.ID, profile.ID) {
+			c.JSON(http.StatusForbidden, apiUserError("only the author can move a post out of the organization"))
 			return
 		}
-		if !isOrgAdmin(db.DB, *organizationID, profile.ID) {
-			c.JSON(http.StatusForbidden, apiUserError("only the organization's administrators can post as it"))
+		if organizationID != nil {
+			if !organizationExists(c, *organizationID) || !checkMayPost(c, *organizationID, profile.ID) {
+				return
+			}
+		} else if profile.ProblemCount < blogMinProblemCount {
+			// Or the organization would be a way around the rule for personal posts.
+			c.JSON(http.StatusForbidden, apiUserError("you need to solve at least "+
+				strconv.Itoa(blogMinProblemCount)+" problems to create a blog post"))
 			return
 		}
 	}
@@ -480,9 +477,33 @@ func canSeeOrgPosts(c *gin.Context, orgID uint) bool {
 	return n > 0
 }
 
-// canEditBlog mirrors v1 BlogPost.is_editable_by: edit_all_post holders, and
-// otherwise the post's authors. On an organization post an author must also
-// still administer the organization and hold edit_organization_post.
+func isBlogAuthor(postID, profileID uint) bool {
+	var n int64
+	db.DB.Table("judge_blogpost_authors").
+		Where("blogpost_id = ? AND profile_id = ?", postID, profileID).Count(&n)
+	return n > 0
+}
+
+// organizationExists answers 400 for an organization that does not exist.
+func organizationExists(c *gin.Context, orgID uint) bool {
+	var n int64
+	if err := db.DB.Model(&models.Organization{}).Scopes(models.NotDissolved).Where("judge_organization.id = ?", orgID).Count(&n).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return false
+	}
+	if n == 0 {
+		c.JSON(http.StatusBadRequest, apiUserError("organization not found"))
+	}
+	return n > 0
+}
+
+func runsOrg(orgID, profileID uint) bool {
+	role, err := models.OrganizationRoleOf(db.DB, orgID, profileID)
+	return err == nil && models.RunsOrganization(role)
+}
+
+// canEditBlog: edit_all_post holders and the post's authors. The posts of an
+// organization are edited by who runs it, and by their authors while they may post.
 func canEditBlog(c *gin.Context, post *models.BlogPost, profileID uint) bool {
 	if auth.HasPerm(c, "judge.edit_all_post") {
 		return true
@@ -490,16 +511,42 @@ func canEditBlog(c *gin.Context, post *models.BlogPost, profileID uint) bool {
 	if profileID == 0 {
 		return false
 	}
-	var n int64
-	db.DB.Table("judge_blogpost_authors").
-		Where("blogpost_id = ? AND profile_id = ?", post.ID, profileID).Count(&n)
-	if n == 0 {
+	if post.OrganizationID == nil {
+		return isBlogAuthor(post.ID, profileID)
+	}
+	role, err := models.OrganizationRoleOf(db.DB, *post.OrganizationID, profileID)
+	if err != nil || role == "" {
 		return false
 	}
-	if post.OrganizationID != nil {
-		return isOrgAdmin(db.DB, *post.OrganizationID, profileID) && auth.HasPerm(c, "judge.edit_organization_post")
+	if models.RunsOrganization(role) {
+		return true
 	}
-	return true
+	may, _, err := mayPost(c, *post.OrganizationID, profileID, role)
+	return err == nil && may && isBlogAuthor(post.ID, profileID)
+}
+
+// OrganizationPostDelete - DELETE /api/blog/:id
+// Takes a post of an organization off its pages, as the admin area does.
+func OrganizationPostDelete(c *gin.Context) {
+	id, ok := numericParam(c, "id")
+	if !ok {
+		return
+	}
+	user, profile, ok := resolveUserProfile(c)
+	if !ok {
+		return
+	}
+	var post models.BlogPost
+	if err := db.DB.First(&post, id).Error; err != nil || post.OrganizationID == nil || !canEditBlog(c, &post, profile.ID) {
+		c.JSON(http.StatusNotFound, apiUserError("blog post not found"))
+		return
+	}
+	if err := getBlogPostService().DeleteBlogPost(blogpost.DeleteBlogPostRequest{BlogPostID: post.ID}); err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return
+	}
+	auditOrganization(c, user, "REMOVE", *post.OrganizationID, gin.H{"post": post.ID, "title": post.Title})
+	c.JSON(http.StatusOK, gin.H{"message": "blog post deleted"})
 }
 
 // escapeXML escapes special XML characters using Go's built-in function

@@ -14,7 +14,8 @@ import {
     Share2,
     ArrowBigUp,
     ArrowBigDown,
-    FileEdit
+    FileEdit,
+    Trash2
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import dayjs from 'dayjs';
@@ -24,6 +25,7 @@ import { Link, useRouter } from '@/navigation';
 import MathRenderer from '@/components/ui/MathRenderer';
 import Comments from '@/components/common/Comments';
 import { toast } from 'sonner';
+import { useConfirm } from '@/components/providers/ConfirmProvider';
 import { blogVoteApi } from '@/lib/api';
 import { parseLeadingId } from '@/utils/route';
 import type { ApiError } from '@/lib/api';
@@ -34,6 +36,20 @@ export default function BlogPageContent({ params, initial }: { params: Promise<{
     const t = useTranslations('Blog');
     const router = useRouter();
     const queryClient = useQueryClient();
+
+    const confirm = useConfirm();
+    const remove = useMutation({
+        mutationFn: () => api.delete(`/blog/${id}`),
+        onSuccess: () => {
+            toast.success(t('deleted'));
+            queryClient.invalidateQueries({ queryKey: ['organization-blog'] });
+            router.push(`/organization/${post!.organization_id}`);
+        },
+        onError: () => toast.error(t('deleteFailed')),
+    });
+    const removePost = async () => {
+        if (await confirm(t('deleteConfirm', { title: post!.title }), { variant: 'danger', confirmText: t('deletePost') })) remove.mutate();
+    };
 
     const { data: post, isLoading } = useQuery({
         queryKey: ['blog', id],
@@ -80,6 +96,13 @@ export default function BlogPageContent({ params, initial }: { params: Promise<{
                         <FileEdit size={16} />
                         {t('editPost')}
                     </Link>
+                )}
+                {post.can_edit && !!post.organization_id && (
+                    <button type="button" onClick={removePost} disabled={remove.isPending}
+                        className="inline-flex min-h-10 items-center gap-2 text-sm font-medium text-muted-foreground transition-colors hover:text-destructive disabled:opacity-50">
+                        <Trash2 size={16} aria-hidden />
+                        {t('deletePost')}
+                    </button>
                 )}
             </div>
 

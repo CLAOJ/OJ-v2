@@ -397,10 +397,14 @@ func checkRight(tx *gorm.DB, authorID uint, r *suggestion.Right, current uint, n
 }
 
 // createsAtOnce reports whether a request for an organization needs no decision: it
-// does not ask for own problems, and no reviewer has refused its author before.
+// does not ask for own problems, does not rest on a proof that somebody has to look
+// at, and no reviewer has refused its author before.
 func createsAtOnce(tx *gorm.DB, s models.Suggestion, o *suggestion.Organization) (bool, error) {
 	if s.Kind != models.SuggestOrganization || o.Problems || s.DecidedAt != nil {
 		return false, nil
+	}
+	if proof, err := auth.OrganizationNeedsProof(tx, s.AuthorID); err != nil || proof {
+		return false, err
 	}
 	// One that was sent back counts too: it may have been withdrawn to send it anew.
 	var refused []uint
@@ -623,6 +627,7 @@ type suggestionRow struct {
 	Public     bool       `json:"public"`   // what was made can be opened by everybody
 	Spam       bool       `json:"spam"`
 	Author     string     `json:"author,omitempty"`
+	Unseen     bool       `json:"unseen,omitempty"` // its author has not looked at the last answer
 }
 
 func suggestionRowOf(s models.Suggestion, author string, result suggestionResult) suggestionRow {
@@ -646,26 +651,48 @@ func SuggestionMine(c *gin.Context) {
 		return
 	}
 	page, pageSize := parsePagination(c)
-	mine := db.DB.Model(&models.Suggestion{}).Where("author_id = ?", profileID)
+	mine := ownSuggestions(profileID)
+	if c.Query("organizations") == "false" {
+		mine = mine.Where("kind NOT IN ?", organizationKinds)
+	}
 	var total int64
 	var rows []models.Suggestion
 	err := mine.Session(&gorm.Session{}).Count(&total).Error
 	if err == nil {
-		err = mine.Session(&gorm.Session{}).Omit("content", "contacts", "notes").Order("id DESC").
-			Offset((page - 1) * pageSize).Limit(pageSize).Find(&rows).Error
+		err = mine.Offset((page - 1) * pageSize).Limit(pageSize).Find(&rows).Error
 	}
-	results := map[uint]suggestionResult{}
+	var out []suggestionRow
 	if err == nil {
-		results, err = suggestionResults(rows)
+		out, err = ownSuggestionRows(c, rows)
 	}
 	if !answerSuggestionError(c, err) {
 		return
 	}
+	c.JSON(http.StatusOK, apiListWithTotal(out, total))
+}
+
+// ownSuggestions are those of one author, what they have to change first.
+func ownSuggestions(profileID uint) *gorm.DB {
+	return db.DB.Model(&models.Suggestion{}).Omit("content", "contacts", "notes").Where("author_id = ?", profileID).
+		Order("CASE WHEN state = '" + models.SuggestionChanges + "' THEN 0 ELSE 1 END, sent_at DESC, id DESC")
+}
+
+// ownSuggestionRows are the viewer's own suggestions as their lists show them.
+func ownSuggestionRows(c *gin.Context, rows []models.Suggestion) ([]suggestionRow, error) {
+	results, err := suggestionResults(rows)
+	if err != nil {
+		return nil, err
+	}
+	unseen, err := unseenSuggestions(c.GetUint("user_id"), rows)
+	if err != nil {
+		log.Printf("suggestions: unseen of user %d: %v", c.GetUint("user_id"), err)
+	}
 	out := make([]suggestionRow, len(rows))
 	for i, s := range rows {
 		out[i] = suggestionRowOf(s, "", results[s.ID])
+		out[i].Unseen = unseen[s.ID]
 	}
-	c.JSON(http.StatusOK, apiListWithTotal(out, total))
+	return out, nil
 }
 
 // suggestionResult is what became of the thing made from an accepted suggestion.
@@ -699,7 +726,7 @@ func suggestionResults(rows []models.Suggestion) (map[uint]suggestionResult, err
 		Where("(s.kind = ? AND s.result_id IN (?)) OR (s.kind = ? AND s.result_id IN (?)) OR (s.kind IN ? AND s.result_id IN (?))",
 			models.SuggestProblem, exists(&models.Problem{}, "is_public = ? AND is_organization_private = ?", true, false),
 			models.SuggestExam, exists(&models.Exam{}, "is_public = ?", true),
-			[]string{models.SuggestOrganization, models.SuggestRight}, exists(&models.Organization{}, "1 = 1")).
+			[]string{models.SuggestOrganization, models.SuggestRight}, models.NotDissolved(exists(&models.Organization{}, "1 = 1"))).
 		Pluck("s.id", &public).Error)
 	for _, id := range public {
 		out[id] = suggestionResult{public: true}
@@ -758,6 +785,9 @@ func SuggestionDetail(c *gin.Context) {
 			Where("p.id = ?", s.AuthorID).Scan(&author).Error)
 	if !answerSuggestionError(c, err) {
 		return
+	}
+	if mine { // seen here is seen in the notifications too
+		readDecisions(c.GetUint("user_id"), s)
 	}
 	shown := map[string]suggestionFileOut{}
 	for _, f := range files {

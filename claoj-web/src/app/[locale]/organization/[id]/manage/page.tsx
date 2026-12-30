@@ -1,31 +1,45 @@
 'use client';
 
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
-import { useConfirm } from '@/components/providers/ConfirmProvider';
 import api from '@/lib/api';
-import { OrganizationDetail, OrganizationMember, OrganizationRequest } from '@/types';
+import { OrganizationDetail, OrganizationRequest } from '@/types';
 import { Link } from '@/navigation';
 import { useEffect, useState } from 'react';
 import { parseLeadingId } from '@/utils/route';
-import { parseOrgRequestTab, type OrgRequestTab } from '@/lib/organizationView';
+import { parseManageTab, parseOrgRequestTab, type ManageTab, type OrgRequestTab } from '@/lib/organizationView';
 import {
     Building2,
-    Users,
-    Shield,
-    Crown,
     ArrowLeft,
-    Settings,
-    Loader2,
+    BarChart3,
+    Bell,
     Check,
-    X,
     Copy,
+    EyeOff,
+    FilePlus,
+    Loader2,
     Lock,
-    UserX,
-    Bell
+    PenLine,
+    Settings,
+    Shield,
+    Trash2,
+    Trophy,
+    Undo2,
+    UserPlus,
+    Users,
+    X,
 } from 'lucide-react';
+import { DissolveDialog } from '@/components/organization/DissolveDialog';
+import { Invitations } from '@/components/organization/Invitations';
+import { LockedProblemButton } from '@/components/organization/LockedProblemButton';
+import { MemberList } from '@/components/organization/MemberList';
+import { OrganizationOverview } from '@/components/organization/OrganizationOverview';
+import { PostingSettings } from '@/components/organization/PostingSettings';
 import { ProblemRight } from '@/components/suggestions/ProblemRight';
+import { CountBadge } from '@/components/ui/CountBadge';
+import { useBadges } from '@/lib/badges';
+import { organizationError } from '@/lib/organizations';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/Badge';
 import {
@@ -44,14 +58,13 @@ import dayjs from 'dayjs';
 
 export default function OrganizationManagePage() {
     const t = useTranslations('Organization');
-    const confirm = useConfirm();
     const params = useParams();
     const router = useRouter();
     const searchParams = useSearchParams();
     const idParam = params.id as string;
     const id = parseLeadingId(idParam);
     const queryClient = useQueryClient();
-    const [activeTab, setActiveTab] = useState<'requests' | 'members' | 'edit'>('requests');
+    const activeTab = parseManageTab(searchParams);
     // v1 request tabs: pending / approved / rejected / log (approved+rejected).
     const [requestTab, setRequestTab] = useState<OrgRequestTab>(() => parseOrgRequestTab(searchParams.get('state')));
     const [selectedRequest, setSelectedRequest] = useState<OrganizationRequest | null>(null);
@@ -61,12 +74,12 @@ export default function OrganizationManagePage() {
         setRequestTab(parseOrgRequestTab(searchParams.get('state')));
     }, [searchParams]);
 
+    const selectTab = (tab: ManageTab) => router.replace(`?tab=${tab}`, { scroll: false });
     const selectRequestTab = (tab: OrgRequestTab) => {
         setRequestTab(tab);
-        const next = new URLSearchParams(searchParams.toString());
-        next.set('state', tab);
-        router.replace(`?${next.toString()}`, { scroll: false });
+        router.replace(`?tab=requests&state=${tab}`, { scroll: false });
     };
+    const badge = useBadges()?.organizations.find(o => o.id === Number(id));
 
     const { data: org, isLoading: orgLoading } = useQuery({
         queryKey: ['organization', id],
@@ -76,19 +89,29 @@ export default function OrganizationManagePage() {
         }
     });
 
-    const { data: requests, isLoading: requestsLoading } = useQuery({
+    // On a phone the chosen tab may be out of sight.
+    const tabLoaded = !!org;
+    useEffect(() => {
+        document.getElementById(`tab-${activeTab}`)?.scrollIntoView?.({ inline: 'center', block: 'nearest' });
+    }, [activeTab, tabLoaded]);
+
+    const { data: requests, isPending, isPlaceholderData } = useQuery({
         queryKey: ['organization-requests', id, requestTab],
         queryFn: async () => {
-            const res = await api.get<{ data: OrganizationRequest[] }>(`/organization/${id}/requests`, {
+            const res = await api.get<{ data: OrganizationRequest[]; counts?: Record<OrgRequestTab, number> }>(`/organization/${id}/requests`, {
                 params: { state: requestTab },
             });
             return res.data;
         },
-        enabled: !!org?.viewer_is_admin
+        enabled: activeTab === 'requests' && !!(org?.viewer_is_admin || org?.viewer_is_deputy),
+        staleTime: 0,
+        // The numbers beside the lists stay while another list loads.
+        placeholderData: keepPreviousData,
     });
+    const requestsLoading = isPending || isPlaceholderData;
 
     // The API used to answer null for an empty list.
-    const rows = requests?.data ?? [];
+    const rows = (!isPlaceholderData && requests?.data) || [];
     // A link from the overview opens its request.
     const linked = Number(searchParams.get('request'));
     const [opened, setOpened] = useState(0);
@@ -98,37 +121,23 @@ export default function OrganizationManagePage() {
         setSelectedRequest(target);
     }
 
-    const kickMutation = useMutation({
-        mutationFn: async (username: string) => {
-            const res = await api.post(`/organization/${id}/kick`, { username });
-            return res.data;
-        },
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['organization', id] });
-        },
-        onError: error => toast.error(apiErrorMessage(error, t('kickFailed'))),
-    });
-
     const handleRequestMutation = useMutation({
-        mutationFn: async ({ requestId, action }: { requestId: number; action: 'approve' | 'reject' }) => {
+        mutationFn: async ({ requestId, action }: { requestId: number; action: RequestAction }) => {
             const res = await api.post(`/organization/request/${requestId}/handle`, { action });
             return res.data;
         },
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['organization-requests', id] });
-            queryClient.invalidateQueries({ queryKey: ['organization', id] });
+        onSuccess: (_, { action }) => {
+            toast.success(t(`requestDone.${action}`));
             setSelectedRequest(null);
         },
-        onError: error => toast.error(apiErrorMessage(error, t('requestHandleFailed'))),
+        onError: error => toast.error(organizationError(error, t, t('requestHandleFailed'))),
+        // Also after a refusal: somebody else may have decided it.
+        onSettled: () => {
+            for (const key of ['organization-requests', 'organization', 'organization-overview', 'me-badges']) queryClient.invalidateQueries({ queryKey: [key] });
+        },
     });
 
-    const handleKick = async (member: OrganizationMember) => {
-        if (await confirm(t('kickConfirm', { username: member.username }), { variant: 'danger' })) {
-            kickMutation.mutate(member.username);
-        }
-    };
-
-    const handleRequest = (requestId: number, action: 'approve' | 'reject') => {
+    const handleRequest = (requestId: number, action: RequestAction) => {
         handleRequestMutation.mutate({ requestId, action });
     };
 
@@ -154,7 +163,7 @@ export default function OrganizationManagePage() {
 
     const isAdmin = org.viewer_is_admin ?? false;
 
-    if (!isAdmin) {
+    if (!isAdmin && !org.viewer_is_deputy) {
         return (
             <div className="max-w-2xl mx-auto text-center py-20">
                 <Shield size={64} className="mx-auto text-muted-foreground opacity-20 mb-4" />
@@ -166,6 +175,17 @@ export default function OrganizationManagePage() {
             </div>
         );
     }
+
+    const base = `/organization/${org.id}-${org.slug}`;
+    const shortcut = 'flex min-h-11 items-center gap-2 rounded-xl border px-4 py-3 font-medium transition-colors hover:bg-muted';
+    const tabs = ([
+        { key: 'overview', label: t('overview'), Icon: BarChart3, count: badge && badge.questions + badge.decisions },
+        { key: 'requests', label: t('joinRequests'), Icon: Bell, count: badge?.requests },
+        { key: 'members', label: t('members'), Icon: Users },
+        { key: 'invite', label: t('invite.tab'), Icon: UserPlus },
+        { key: 'posting', label: t('posting.tab'), Icon: PenLine },
+        { key: 'edit', label: t('settings'), Icon: Settings },
+    ] as { key: ManageTab; label: string; Icon: typeof Bell; count?: number }[]).filter(x => isAdmin || x.key !== 'edit');
 
     return (
         <div className="max-w-5xl mx-auto space-y-6 py-8">
@@ -182,56 +202,42 @@ export default function OrganizationManagePage() {
                         <Settings className="text-primary" size={32} />
                         {t('manage')}
                     </h1>
-                    <p className="text-muted-foreground mt-1">
+                    <p className="text-muted-foreground mt-1 [overflow-wrap:anywhere]">
                         {org.name}
                     </p>
                 </div>
             </div>
 
-            <ProblemRight organization={org} open={searchParams.get('ask') === 'problems'} />
+            <div className="flex flex-wrap gap-2">
+                {org.viewer_rights?.contests && <Link href={`${base}/contest/new`} className={shortcut}><Trophy size={18} aria-hidden />{t('newContest')}</Link>}
+                {org.viewer_rights?.problems ? <Link href={`${base}/problem/new`} className={shortcut}><FilePlus size={18} aria-hidden />{t('newProblem')}</Link>
+                    : isAdmin && <LockedProblemButton href={`${base}/manage?ask=problems`} waiting={!!org.viewer_rights?.request} />}
+                <Link href={`${base}/blog/new`} className={shortcut}><PenLine size={18} aria-hidden />{t('newBlogPost')}</Link>
+            </div>
 
             {/* Tabs */}
-            <div className="flex gap-2 border-b overflow-x-auto no-scrollbar whitespace-nowrap">
-                <button
-                    onClick={() => setActiveTab('requests')}
-                    className={cn(
-                        "px-4 py-2 min-h-10 sm:min-h-0 shrink-0 font-medium transition-colors border-b-2 flex items-center gap-2",
-                        activeTab === 'requests'
-                            ? "border-primary text-primary"
-                            : "border-transparent text-muted-foreground hover:text-foreground"
-                    )}
-                >
-                    <Bell size={18} />
-                    {t('joinRequests')}
-                    {requestTab === 'P' && rows.length ? (
-                        <Badge className="ml-1 bg-primary text-primary-foreground">{rows.length}</Badge>
-                    ) : null}
-                </button>
-                <button
-                    onClick={() => setActiveTab('members')}
-                    className={cn(
-                        "px-4 py-2 min-h-10 sm:min-h-0 shrink-0 font-medium transition-colors border-b-2 flex items-center gap-2",
-                        activeTab === 'members'
-                            ? "border-primary text-primary"
-                            : "border-transparent text-muted-foreground hover:text-foreground"
-                    )}
-                >
-                    <Users size={18} />
-                    {t('members')}
-                </button>
-                <button
-                    onClick={() => setActiveTab('edit')}
-                    className={cn(
-                        "px-4 py-2 min-h-10 sm:min-h-0 shrink-0 font-medium transition-colors border-b-2 flex items-center gap-2",
-                        activeTab === 'edit'
-                            ? "border-primary text-primary"
-                            : "border-transparent text-muted-foreground hover:text-foreground"
-                    )}
-                >
-                    <Settings size={18} />
-                    {t('edit')}
-                </button>
+            <div role="tablist" aria-label={t('manage')} className="flex gap-1 overflow-x-auto border-b no-scrollbar">
+                {tabs.map(({ key, label, Icon, count }) => (
+                    <button key={key} type="button" role="tab" id={`tab-${key}`} aria-selected={activeTab === key} onClick={() => selectTab(key)}
+                        className={cn('flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3 font-medium transition-colors',
+                            activeTab === key ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground')}>
+                        <Icon size={18} aria-hidden />{label}
+                        <CountBadge count={count ?? 0} label={t('waitingCount', { count: count ?? 0 })} />
+                    </button>
+                ))}
             </div>
+
+            {activeTab === 'overview' && (
+                <div className="space-y-6">
+                    {org.member_count <= 1 && <FirstSteps base={base} />}
+                    {searchParams.get('ask') === 'problems' && <ProblemRight organization={org} open />}
+                    <OrganizationOverview organizationId={org.id} />
+                    {searchParams.get('ask') !== 'problems' && <ProblemRight organization={org} />}
+                </div>
+            )}
+            {activeTab === 'members' && <MemberList organization={org} />}
+            {activeTab === 'invite' && <div className="space-y-4"><Invitations organizationId={org.id} /><InviteLink organization={org} /></div>}
+            {activeTab === 'posting' && <PostingSettings organizationId={org.id} members={org.members} />}
 
             {/* Requests Tab */}
             {activeTab === 'requests' && (
@@ -239,6 +245,7 @@ export default function OrganizationManagePage() {
                     <div className="flex gap-2 overflow-x-auto">
                         {([
                             ['P', t('requestPending')],
+                            ['ignored', t('requestIgnored')],
                             ['A', t('requestApproved')],
                             ['R', t('requestRejected')],
                             ['log', t('requestLog')],
@@ -247,16 +254,18 @@ export default function OrganizationManagePage() {
                                 key={tab}
                                 onClick={() => selectRequestTab(tab)}
                                 className={cn(
-                                    "px-3 py-1.5 rounded-xl text-sm font-medium border transition-colors",
+                                    "min-h-10 shrink-0 whitespace-nowrap px-3 py-1.5 rounded-xl text-sm font-medium border transition-colors",
                                     requestTab === tab
                                         ? "bg-primary text-primary-foreground border-primary"
                                         : "border-transparent text-muted-foreground hover:bg-muted"
                                 )}
                             >
                                 {label}
+                                {requests?.counts && <span className="ml-1.5 tabular-nums">({requests.counts[tab]})</span>}
                             </button>
                         ))}
                     </div>
+                    {requestTab === 'ignored' && <p className="text-sm text-muted-foreground">{t('ignoredHint')}</p>}
                     {requestsLoading ? (
                         <div className="flex items-center justify-center py-12">
                             <Loader2 size={32} className="animate-spin text-muted-foreground" />
@@ -284,10 +293,11 @@ export default function OrganizationManagePage() {
                                             <div className="text-sm text-muted-foreground">
                                                 {t('requestedAt', { time: dayjs(request.time).fromNow() })}
                                             </div>
+                                            <RequestNotes request={request} />
                                             {request.reason && <p className="mt-1 line-clamp-2 text-sm [overflow-wrap:anywhere]">{request.reason}</p>}
                                         </div>
                                         {request.state === 'P' && (
-                                            <div className="flex items-center gap-2 max-sm:w-full" onClick={e => e.stopPropagation()}>
+                                            <div className="flex flex-wrap items-center gap-2 max-sm:w-full" onClick={e => e.stopPropagation()}>
                                                 <button
                                                     onClick={() => handleRequest(request.id, 'approve')}
                                                     disabled={handleRequestMutation.isPending}
@@ -302,6 +312,7 @@ export default function OrganizationManagePage() {
                                                 >
                                                     <X size={16} aria-hidden /> {t('reject')}
                                                 </button>
+                                                <IgnoreButton request={request} busy={handleRequestMutation.isPending} onAct={handleRequest} />
                                             </div>
                                         )}
                                     </div>
@@ -346,6 +357,7 @@ export default function OrganizationManagePage() {
                                     <RequestStateBadge state={selectedRequest.state} />
                                 </div>
                             </div>
+                            <RequestNotes request={selectedRequest} />
                             <div>
                                 <div className="text-sm font-medium mb-1">{t('requestReason')}</div>
                                 <p className="whitespace-pre-wrap rounded-md border bg-muted/30 p-3 text-sm text-muted-foreground">
@@ -353,18 +365,19 @@ export default function OrganizationManagePage() {
                                 </p>
                             </div>
                             {selectedRequest.state === 'P' && (
-                                <div className="flex justify-end gap-3">
+                                <div className="flex flex-wrap justify-end gap-3">
+                                    <IgnoreButton request={selectedRequest} busy={handleRequestMutation.isPending} onAct={handleRequest} />
                                     <button
                                         onClick={() => handleRequest(selectedRequest.id, 'reject')}
                                         disabled={handleRequestMutation.isPending}
-                                        className="px-4 py-2 rounded-xl bg-destructive/10 text-destructive font-medium hover:bg-destructive/20 transition-colors disabled:opacity-50"
+                                        className="min-h-10 px-4 py-2 rounded-xl bg-destructive/10 text-destructive font-medium hover:bg-destructive/20 transition-colors disabled:opacity-50"
                                     >
                                         {t('reject')}
                                     </button>
                                     <button
                                         onClick={() => handleRequest(selectedRequest.id, 'approve')}
                                         disabled={handleRequestMutation.isPending}
-                                        className="px-4 py-2 rounded-xl bg-success/10 text-success font-medium hover:bg-success/20 transition-colors disabled:opacity-50"
+                                        className="min-h-10 px-4 py-2 rounded-xl bg-success/10 text-success font-medium hover:bg-success/20 transition-colors disabled:opacity-50"
                                     >
                                         {t('approve')}
                                     </button>
@@ -375,59 +388,71 @@ export default function OrganizationManagePage() {
                 </DialogContent>
             </Dialog>
 
-            {/* Members Tab */}
-            {activeTab === 'members' && <InviteLink organization={org} />}
-            {activeTab === 'members' && (
-                <div className="border rounded-xl overflow-hidden">
-                    <div className="bg-muted/30 px-4 py-3 border-b font-medium">
-                        {t('membersCount', { count: org.members?.length || 0 })}
-                    </div>
-                    <div className="divide-y">
-                        {org.members?.map((member) => (
-                            <div key={member.id} className="flex items-center gap-4 p-4 hover:bg-muted/30 transition-colors">
-                                <div className="w-12 h-12 shrink-0 rounded-lg bg-primary/10 flex items-center justify-center text-primary font-semibold">
-                                    {member.username[0]?.toUpperCase()}
-                                </div>
-                                <div className="min-w-0 flex-1">
-                                    <div className="flex flex-wrap items-center gap-x-2">
-                                        <span className="font-medium break-all">{member.username}</span>
-                                        {member.role === 'admin' && (
-                                            <Badge className="text-xs bg-amber-500/10 text-amber-500 border-amber-500/20">
-                                                <Crown size={12} className="inline mr-1" /> {t('admin')}
-                                            </Badge>
-                                        )}
-                                    </div>
-                                    <div className="text-sm text-muted-foreground">
-                                        {t('joinedAt', { time: dayjs(member.joined_at).fromNow() })}
-                                    </div>
-                                </div>
-                                {member.role !== 'admin' && (
-                                    <button
-                                        onClick={() => handleKick(member)}
-                                        disabled={kickMutation.isPending}
-                                        className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-destructive transition-colors hover:bg-destructive/10"
-                                        aria-label={t('kickNamed', { username: member.username })}
-                                    >
-                                        <UserX size={16} aria-hidden /> {t('kick')}
-                                    </button>
-                                )}
-                            </div>
-                        ))}
-                        {!org.members?.length && (
-                            <div className="p-8 text-center text-muted-foreground">
-                                <Users size={48} className="mx-auto mb-4 opacity-20" />
-                                <p className="font-medium">{t('noMembersYet')}</p>
-                            </div>
-                        )}
-                    </div>
-                </div>
-            )}
-
             {/* Edit Tab */}
-            {activeTab === 'edit' && (
-                <EditOrganizationForm organization={org} onSuccess={() => router.push(`/organization/${org.id}-${org.slug}`)} />
+            {activeTab === 'edit' && isAdmin && (
+                <>
+                    <EditOrganizationForm organization={org} onSuccess={() => router.push(base)} />
+                    <DangerZone organization={org} />
+                </>
             )}
         </div>
+    );
+}
+
+type RequestAction = 'approve' | 'reject' | 'ignore' | 'restore';
+
+/** What a new organization needs next, until its first member. */
+function FirstSteps({ base }: { base: string }) {
+    const t = useTranslations('Organization');
+    const steps = [['invite', `${base}/manage?tab=invite`], ['contest', `${base}/contest/new`], ['about', `${base}/manage?tab=edit`]] as const;
+    return (
+        <section aria-labelledby="first-steps" className="space-y-3 rounded-xl border border-primary/30 bg-primary/5 p-4">
+            <h2 id="first-steps" className="font-semibold">{t('firstSteps.title')}</h2>
+            <ol className="list-decimal space-y-1 pl-5 text-sm">
+                {steps.map(([key, href]) => (
+                    <li key={key}><Link href={href} className="inline-flex min-h-10 items-center font-medium text-primary underline underline-offset-4 sm:min-h-0">{t(`firstSteps.${key}`)}</Link></li>
+                ))}
+            </ol>
+        </section>
+    );
+}
+
+/** What those who decide should know about a request; the sender never sees it. */
+function RequestNotes({ request }: { request: OrganizationRequest }) {
+    const t = useTranslations('Organization');
+    if (request.state !== 'P' || (!request.rejected_before && !request.ignored_by)) return null;
+    return (
+        <p className="text-sm text-muted-foreground">
+            {[request.rejected_before && t('rejectedBefore'), request.ignored_by && t('ignoredBy', { user: request.ignored_by })].filter(Boolean).join(' · ')}
+        </p>
+    );
+}
+
+/** Puts a request aside, or takes it back into the waiting list. */
+function IgnoreButton({ request, busy, onAct }: { request: OrganizationRequest; busy: boolean; onAct: (id: number, action: RequestAction) => void }) {
+    const t = useTranslations('Organization');
+    const ignored = !!request.ignored_by;
+    const Icon = ignored ? Undo2 : EyeOff;
+    return (
+        <button type="button" onClick={() => onAct(request.id, ignored ? 'restore' : 'ignore')} disabled={busy} title={t(ignored ? 'restoreHint' : 'ignoreHint')}
+            className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-4 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted disabled:opacity-50">
+            <Icon size={16} aria-hidden /> {t(ignored ? 'restore' : 'ignore')}
+        </button>
+    );
+}
+
+function DangerZone({ organization }: { organization: OrganizationDetail }) {
+    const t = useTranslations('Organization');
+    const [open, setOpen] = useState(false);
+    return (
+        <section aria-labelledby="danger" className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-destructive/40 p-6">
+            <div className="min-w-0 flex-1 basis-64">
+                <h3 id="danger" className="text-lg font-semibold">{t('dissolve.button')}</h3>
+                <p className="text-sm text-muted-foreground">{t('dissolve.hint')}</p>
+            </div>
+            <Button type="button" variant="destructive" onClick={() => setOpen(true)}><Trash2 size={16} aria-hidden />{t('dissolve.button')}</Button>
+            <DissolveDialog id={organization.id} name={organization.name} open={open} onClose={() => setOpen(false)} />
+        </section>
     );
 }
 
@@ -469,7 +494,7 @@ function InviteLink({ organization }: { organization: OrganizationDetail }) {
 /** State badge shared by the request list and the detail dialog. */
 function RequestStateBadge({ state }: { state: OrganizationRequest['state'] }) {
     const t = useTranslations('Organization');
-    const label = state === 'A' ? t('requestApproved') : state === 'R' ? t('requestRejected') : t('requestPending');
+    const label = state === 'A' ? t('requestApproved') : state === 'R' ? t('requestRejected') : state === 'W' ? t('requestWithdrawn') : t('requestPending');
     const styles = state === 'A'
         ? 'bg-success/10 text-success border-success/20'
         : state === 'R'

@@ -57,6 +57,7 @@ func SetupIntegrationDB(t *testing.T) *TestDB {
 	require.NoError(t, err)
 
 	// Migrate all tables needed for integration tests
+	require.NoError(t, database.AutoMigrate(models.OrganizationTables...))
 	err = database.AutoMigrate(
 		&models.ExamAttempt{}, &models.ExamAttemptProblem{}, &models.ExamHeldSubmission{}, &models.ContestMode{}, &models.ContestParticipationState{},
 		&models.AuthUser{},
@@ -84,7 +85,7 @@ func SetupIntegrationDB(t *testing.T) *TestDB {
 		&models.ContestSubmission{},
 		&models.ProblemTestCase{},
 		&models.TotpDevice{},
-		&models.Organization{},
+		&models.Organization{}, &models.OrganizationRequest{}, &models.OrganizationRight{}, &models.Notification{},
 	)
 	require.NoError(t, err)
 

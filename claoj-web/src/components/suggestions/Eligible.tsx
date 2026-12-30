@@ -50,7 +50,7 @@ export function SentNote({ id, onClose }: { id: number; onClose: () => void }) {
     return (
         <div role="status" className="flex items-start gap-3 rounded-md border border-success/40 bg-success/10 px-4 py-3 text-sm">
             <CheckCircle2 size={18} aria-hidden className="mt-0.5 shrink-0 text-success" />
-            <p className="flex-1">{t('sent')} <Link href={`/suggest/${id}`} className="font-medium text-primary underline underline-offset-4">{t('viewSent')}</Link></p>
+            <p className="flex-1">{t('sent')} <Link href={`/suggest/${id}`} className="font-medium text-primary underline underline-offset-4">{t('viewSent')}</Link> · <Link href="/suggest/mine" className="font-medium text-primary underline underline-offset-4">{t('mine')}</Link></p>
             <Button type="button" variant="ghost" size="icon" className="-my-2 -mr-2" aria-label={t('close')} onClick={onClose}><X size={16} /></Button>
         </div>
     );

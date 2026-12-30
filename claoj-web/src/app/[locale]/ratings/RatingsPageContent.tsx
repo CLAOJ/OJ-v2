@@ -76,9 +76,11 @@ export default function RatingsPageContent() {
                         <p className="text-sm md:text-lg font-medium text-muted-foreground max-w-2xl">
                             {t('description')}
                         </p>
-                        <p className="text-xs md:text-sm text-muted-foreground max-w-2xl">
-                            {t('decayExplainer')}
-                        </p>
+                        {data?.decay_enabled && (
+                            <p className="text-xs md:text-sm text-muted-foreground max-w-2xl">
+                                {t('decayExplainer')}
+                            </p>
+                        )}
                     </div>
 
                     {/* Stats */}

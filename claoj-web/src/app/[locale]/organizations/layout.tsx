@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { sectionLayout } from '@/components/providers/ScopedIntl';
 import { pageMetadata } from '@/lib/seo';
 
 export async function generateMetadata({
@@ -10,6 +11,5 @@ export async function generateMetadata({
   return pageMetadata(locale, 'organizations', '/organizations');
 }
 
-export default function Layout({ children }: { children: React.ReactNode }) {
-  return children;
-}
+// The reader's requests look as on the pages of the Suggest section.
+export default sectionLayout(['Suggest.item', 'Suggest.states', 'Suggest.unseen']);

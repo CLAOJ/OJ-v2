@@ -1,3 +1,5 @@
+import type { OwnOrganization } from '@/lib/organizations';
+
 export interface APIResponse<T> {
     status: string;
     data: T;
@@ -190,6 +192,8 @@ export interface User {
     };
     /** GET /user/me: organizations the caller administers (post-as choices). */
     admin_of?: { id: number; name: string; slug: string }[];
+    /** GET /user/me: every organization the caller is in, unlisted ones too. */
+    organizations?: OwnOrganization[];
 }
 
 export interface UserDetail {
@@ -556,6 +560,8 @@ export interface RatingLeaderboardResponse {
     total: number;
     page: number;
     limit: number;
+    /** Whether high ratings fall without rated contests. */
+    decay_enabled?: boolean;
     data: RatingLeaderboardEntry[];
 }
 
@@ -1362,6 +1368,12 @@ export interface OrganizationDetail extends Organization {
     viewer_is_member?: boolean;
     /** True when the viewer administers this organization. */
     viewer_is_admin?: boolean;
+    viewer_is_deputy?: boolean;
+    viewer_can_post?: boolean;
+    /** Why a member may not write posts. */
+    viewer_post_reason?: '' | 'off' | 'banned';
+    /** The viewer's invitation, while it waits or once it expired. */
+    viewer_invitation?: { id: number; invited_by: string; sent_at: string; expires_at: string; state: 'waiting' | 'expired' } | null;
     /** What the viewer may create here. */
     viewer_rights?: {
         problems: boolean;
@@ -1387,8 +1399,11 @@ export interface OrganizationRequest {
     /** ISO timestamp of the request. */
     time: string;
     reason: string;
-    /** P = pending, A = approved, R = rejected. */
-    state: 'P' | 'A' | 'R';
+    /** P = pending, A = approved, R = rejected, W = withdrawn. */
+    state: 'P' | 'A' | 'R' | 'W';
+    rejected_before?: boolean;
+    /** Who put requests of this person aside; empty when nobody did. */
+    ignored_by?: string;
 }
 
 export interface OrganizationMember {

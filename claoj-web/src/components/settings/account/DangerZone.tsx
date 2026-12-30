@@ -18,7 +18,7 @@ import {
     DialogTitle,
 } from '@/components/ui/Dialog';
 import { useAuth } from '@/components/providers/AuthProvider';
-import { useRouter } from '@/navigation';
+import { Link, useRouter } from '@/navigation';
 
 // The reasons claoj/api/v2/auth/account_delete.go codes for this endpoint.
 const WRONG_PASSWORD = 'current password is incorrect';
@@ -35,6 +35,8 @@ export function DangerZone() {
     const [confirmUsername, setConfirmUsername] = useState('');
     const [password, setPassword] = useState('');
     const [error, setError] = useState<string | null>(null);
+    /** Organizations that would be left without an administrator. */
+    const [stuck, setStuck] = useState<{ id: number; name: string }[]>([]);
 
     const username = user?.username ?? '';
     // Typing the username is what turns a stray click into a decision; the
@@ -46,6 +48,7 @@ export function DangerZone() {
         setConfirmUsername('');
         setPassword('');
         setError(null);
+        setStuck([]);
     };
 
     const { mutate: deleteAccount, isPending } = useMutation({
@@ -73,6 +76,10 @@ export function DangerZone() {
                 setError(t('deleteAccountWrongPassword'));
             } else if (status === 403 && error === ADMIN_BLOCKED) {
                 setError(t('deleteAccountAdminBlocked'));
+            } else if (status === 409) {
+                const { organizations } = (err as { response: { data: { organizations?: { id: number; name: string }[] } } }).response.data;
+                setStuck(organizations ?? []);
+                setError(t('deleteAccountLastAdmin'));
             } else {
                 setError(t('deleteAccountError'));
             }
@@ -146,6 +153,11 @@ export function DangerZone() {
                             <p role="alert" className="text-sm text-destructive">
                                 {error}
                             </p>
+                        )}
+                        {error && stuck.length > 0 && (
+                            <ul className="list-disc pl-5 text-sm">
+                                {stuck.map(o => <li key={o.id}><Link href={`/organization/${o.id}/manage?tab=members`} className="text-primary underline underline-offset-4">{o.name}</Link></li>)}
+                            </ul>
                         )}
 
                         <DialogFooter>

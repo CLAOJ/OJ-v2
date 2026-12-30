@@ -2,6 +2,7 @@
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
+import { InvitationAnswer, invitedBy } from '@/components/organization/InvitationAnswer';
 import { useNotificationText } from '@/components/notifications/useNotificationText';
 import api from '@/lib/api';
 import { Bell, Check, Trash2, Loader2, Inbox } from 'lucide-react';
@@ -67,6 +68,7 @@ export default function NotificationsPage() {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['notifications'] });
+            queryClient.invalidateQueries({ queryKey: ['me-badges'] });
         },
     });
 
@@ -77,6 +79,7 @@ export default function NotificationsPage() {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['notifications'] });
+            queryClient.invalidateQueries({ queryKey: ['me-badges'] });
         },
     });
 
@@ -87,6 +90,7 @@ export default function NotificationsPage() {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['notifications'] });
+            queryClient.invalidateQueries({ queryKey: ['me-badges'] });
         },
     });
 
@@ -100,6 +104,10 @@ export default function NotificationsPage() {
                 return '🏆';
             case 'ticket':
                 return '🎫';
+            case 'suggestion':
+                return '💡';
+            case 'organization':
+                return '🏫';
             default:
                 return '📢';
         }
@@ -230,6 +238,9 @@ export default function NotificationsPage() {
                                         </div>
                                     </div>
                                 </Link>
+                                {invitedBy(notification) && (
+                                    <div className="mt-2"><InvitationAnswer organizationId={invitedBy(notification)!} onRefused={() => markAsRead.mutate(notification.id)} /></div>
+                                )}
                             </div>
                             <div className="flex flex-col gap-2 opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 focus-visible:opacity-100 transition-opacity">
                                 {!notification.read && (

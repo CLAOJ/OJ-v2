@@ -12,6 +12,7 @@ import { Link } from '@/navigation';
 import { useListParams } from '@/hooks/useListParams';
 import { useDebounce } from '@/hooks/useDebounce';
 import { PaginationBar } from '@/components/ui/PaginationBar';
+import { DissolvedOrganizations } from '@/components/admin/DissolvedOrganizations';
 import OrganizationEditModal from '@/components/admin/OrganizationEditModal';
 import { formatPts } from '@/lib/utils';
 import {
@@ -72,6 +73,8 @@ export default function AdminOrganizationsPage() {
                     </button>
                 </div>
             </div>
+
+            <DissolvedOrganizations />
 
             {isError && !data ? (
                 <ErrorState

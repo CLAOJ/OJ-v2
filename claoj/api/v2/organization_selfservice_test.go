@@ -278,7 +278,7 @@ func TestOrganizationRequestList_EmptyIsAList(t *testing.T) {
 	fx := setupOrgSelfServiceDB(t)
 	router := authedRouter(fx.adminUser.ID, http.MethodGet, "/organization/:id/requests", OrganizationRequestList)
 	w := doRequest(router, http.MethodGet, fmt.Sprintf("/organization/%d/requests", fx.org.ID), "")
-	require.JSONEq(t, `{"data":[]}`, w.Body.String())
+	require.JSONEq(t, `{"data":[],"counts":{"P":0,"ignored":0,"A":0,"R":0,"log":0}}`, w.Body.String())
 }
 
 // Its administrators open and list an organization; name and size are the staff's.
@@ -359,7 +359,7 @@ func TestOrganizationRequestHandle_Permissions(t *testing.T) {
 		return doRequest(router, http.MethodPost, handlePath, `{"action":"approve"}`).Code
 	}
 
-	require.Equal(t, http.StatusBadRequest, handle(fx.strangerUser.ID), "non-admins must not handle requests")
+	require.Equal(t, http.StatusForbidden, handle(fx.strangerUser.ID), "non-admins must not handle requests")
 	var count int64
 	require.NoError(t, db.DB.Table("judge_profile_organizations").
 		Where("profile_id = ? AND organization_id = ?", fx.stranger.ID, fx.org.ID).Count(&count).Error)
@@ -372,5 +372,5 @@ func TestOrganizationRequestHandle_Permissions(t *testing.T) {
 		Where("profile_id = ? AND organization_id = ?", fx.stranger.ID, fx.org.ID).Count(&count).Error)
 	require.EqualValues(t, 1, count)
 
-	require.Equal(t, http.StatusBadRequest, handle(fx.adminUser.ID), "an already handled request cannot be re-handled")
+	require.Equal(t, http.StatusConflict, handle(fx.adminUser.ID), "an already handled request cannot be re-handled")
 }

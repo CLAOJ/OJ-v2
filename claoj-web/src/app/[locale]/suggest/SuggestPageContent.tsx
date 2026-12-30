@@ -6,9 +6,11 @@ import { useTranslations } from 'next-intl';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { Eligible, SentNote } from '@/components/suggestions/Eligible';
 import { Guide } from '@/components/suggestions/Guide';
-import { MySuggestions } from '@/components/suggestions/MySuggestions';
 import { SuggestForm } from '@/components/suggestions/SuggestForm';
+import { CountBadge } from '@/components/ui/CountBadge';
+import { useBadges } from '@/lib/badges';
 import { cn } from '@/lib/utils';
+import { Link } from '@/navigation';
 
 const KINDS = ['problem', 'exam'] as const;
 
@@ -17,6 +19,7 @@ export default function SuggestPageContent() {
     const pathname = usePathname();
     const kind = useSearchParams().get('kind') === 'exam' ? 'exam' : 'problem';
     const { user } = useAuth();
+    const unseen = useBadges()?.suggestions ?? 0;
     const [sent, setSent] = useState<number | null>(null);
 
     return (
@@ -24,6 +27,11 @@ export default function SuggestPageContent() {
             <header className="space-y-1">
                 <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">{t('heading')}</h1>
                 <p className="text-sm text-muted-foreground">{t('intro')}</p>
+                {user && (
+                    <Link href="/suggest/mine" className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-primary underline-offset-4 hover:underline sm:min-h-0">
+                        {t('mine')}<CountBadge count={unseen} label={t('unseenCount', { count: unseen })} />
+                    </Link>
+                )}
             </header>
             <nav aria-label={t('switch')} className="grid grid-cols-2 gap-1 rounded-md bg-muted p-1">
                 {KINDS.map(k => (
@@ -48,7 +56,6 @@ export default function SuggestPageContent() {
                     </div>
                 ))}
             </Eligible>
-            {user && <MySuggestions />}
         </div>
     );
 }

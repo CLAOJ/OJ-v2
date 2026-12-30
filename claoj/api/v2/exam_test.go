@@ -83,6 +83,7 @@ func setupExamDB(t *testing.T) examFixture {
 	old := db.DB
 	t.Cleanup(func() { db.DB = old })
 	database := openExamDB(t)
+	require.NoError(t, database.AutoMigrate(models.OrganizationTables...))
 	require.NoError(t, database.AutoMigrate(
 		&models.AuthUser{}, &models.Profile{}, &models.Organization{},
 		&models.ProblemGroup{}, &models.ProblemType{}, &models.Problem{}, &models.SuggestionDraft{}, &models.OrganizationRight{},
@@ -247,6 +248,30 @@ func TestExamListOrderAndPages(t *testing.T) {
 	require.Equal(t, "ts10", got.slugs())
 	require.Equal(t, 4, got.Total)
 	require.Empty(t, fx.list(t, "", "page=9").Data)
+}
+
+// People count once, from a quarter of the time on, and one who finished early by
+// the time they took.
+func TestExamTakers(t *testing.T) {
+	fx := setupExamDB(t)
+	sit := func(exam, who string, began, lasted time.Duration, minutes int) {
+		t.Helper()
+		start := time.Now().UTC().Add(-began)
+		require.NoError(t, db.DB.Create(&models.ExamAttempt{ExamID: fx.exams[exam], UserID: fx.profiles[who].ID, ExamName: exam, Mode: "ioi", Minutes: minutes, StartedAt: start, EndsAt: start.Add(lasted)}).Error)
+	}
+	const day = 24 * time.Hour
+	sit("la", "student", day, 40*time.Minute, 150)
+	sit("la", "student", 2*day, 150*time.Minute, 150) // again
+	sit("la", "member", day, 37*time.Minute, 150)
+	sit("la", "editor", day, 37*time.Minute+30*time.Second, 150) // exactly a quarter
+	sit("ts10", "tester", 10*time.Minute, time.Hour, 60)         // runs, too short so far
+	sit("olp", "tester", 16*time.Minute, time.Hour, 60)          // runs
+
+	got := fx.list(t, "", "sort=takers")
+	require.Equal(t, "la olp tn ts10", got.slugs(), "equal ones keep the usual order")
+	require.Equal(t, []int{2, 1, 0, 0}, []int{got.Data[0].TakerCount, got.Data[1].TakerCount, got.Data[2].TakerCount, got.Data[3].TakerCount})
+	require.Equal(t, "tn la olp ts10", fx.list(t, "", "").slugs())
+	require.Equal(t, "tn", fx.list(t, "", "sort=takers&page=2&page_size=2").Data[0].Slug)
 }
 
 func TestExamVisibility(t *testing.T) {

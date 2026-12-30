@@ -336,8 +336,11 @@ func AdminOrganizationList(c *gin.Context) {
 		Page:     page,
 		PageSize: pageSize,
 		Search:   strings.TrimSpace(c.Query("search")),
-		// v1 OrganizationAdmin.get_queryset: organizations you administer.
-		Scope: func(q *gorm.DB) *gorm.DB { return auth.ScopeAdminOrganizations(c, q, "judge_organization.id") },
+		// v1 OrganizationAdmin.get_queryset: organizations you administer. Dissolved ones
+		// have a list of their own (AdminDissolvedOrganizations).
+		Scope: func(q *gorm.DB) *gorm.DB {
+			return auth.ScopeAdminOrganizations(c, q, "judge_organization.id").Scopes(models.NotDissolved)
+		},
 	})
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))

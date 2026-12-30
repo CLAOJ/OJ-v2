@@ -95,6 +95,9 @@
     "suggest": {
       "title": "Suggest a problem or an exam"
     },
+    "mySuggestions": {
+      "title": "My suggestions"
+    },
     "suggestOrganization": {
       "title": "Request an organization"
     },
@@ -130,8 +133,10 @@
     "ticketCreate": { "title": "Ask for support" }
   },
   "Navbar": {
+    "myOrganizations": "My organizations",
+    "waiting": "{count, plural, one {# item waiting} other {# items waiting}}",
+    "questionsIn": "Questions: {contest}",
     "mySuggestions": "My suggestions",
-    "myOrganization": "My organization",
     "contestRunning": "You are in a contest",
     "newAchievements": "{n, plural, one {# new achievement} other {# new achievements}}",
     "home": "Home",
@@ -899,6 +904,10 @@
     "icon": "FileText"
   },
   "Blog": {
+    "deletePost": "Delete post",
+    "deleteConfirm": "Delete the post {title}? This cannot be undone.",
+    "deleted": "Post deleted.",
+    "deleteFailed": "Could not delete the post. Try again.",
     "title": "Blog",
     "noPosts": "No blog posts available",
     "readMore": "Read More",
@@ -930,7 +939,7 @@
     "publishOn": "Publish on",
     "organization": "Organization",
     "noOrganization": "No organization",
-    "noOrganizationHint": "You are not an administrator of any organization.",
+    "noOrganizationHint": "There is no organization in which you may post.",
     "visible": "Visible",
     "content": "Content",
     "contentPlaceholder": "Markdown content",
@@ -1374,6 +1383,159 @@
     "judge_load_percent": "{load}% load"
   },
   "Organization": {
+    "deputy": "Deputy",
+    "waitingCount": "{count, plural, one {# item waiting} other {# items waiting}}",
+    "left": "You left {name}.",
+    "leaveFailed": "Could not leave. Try again.",
+    "leaveConfirm": "Leave {name}? You can join again at any time.",
+    "leaveConfirmClosed": "Leave {name}? To come back you have to ask and wait to be accepted.",
+    "joinFailed": "Could not join. Try again.",
+    "lastAdmin": {
+      "title": "You are the only administrator",
+      "text": "An organization always needs an administrator. Make a member one and then leave, or dissolve the organization.",
+      "handOver": "Hand over to a member"
+    },
+    "dissolve": {
+      "title": "Dissolve {name}?",
+      "button": "Dissolve organization",
+      "hint": "All problems and contests of the organization are lost. Only the last administrator can do this.",
+      "warning": "All problems, contests and posts of the organization disappear at once for everyone. After 30 days they are erased for good, with the submissions. Until then only the administrators of CLAOJ can restore them.",
+      "problems": "{count, plural, one {# problem is lost} other {# problems are lost}}",
+      "contests": "{count, plural, one {# contest is lost} other {# contests are lost}}",
+      "members": "{count, plural, one {# member is no longer in it} other {# members are no longer in it}}",
+      "running": "{count, plural, one {# contest that runs now stops at once} other {# contests that run now stop at once}}",
+      "type": "Type the name of the organization to confirm: {name}",
+      "done": "{name} was dissolved.",
+      "failed": "Could not dissolve it. Try again.",
+      "loadFailed": "Could not find out what would be lost, so it cannot be dissolved now. Close this and try again.",
+      "notLast": "The organization has other administrators, so it cannot be dissolved. You can leave it, or change their role first under"
+    },
+    "errors": {
+      "last_admin": "The organization needs an administrator. Hand over to somebody first.",
+      "not_last_admin": "The organization has another administrator, so it cannot be dissolved.",
+      "wrong_name": "This is not the name of the organization.",
+      "organization_full": "The organization is full. The administrators of CLAOJ can raise its limit.",
+      "member": "This person is a member already.",
+      "not_member": "This person is not a member of the organization.",
+      "unknown": "There is no such user. Check the username.",
+      "handled": "Somebody decided this request already.",
+      "no_request": "This request no longer waits.",
+      "no_invitation": "This invitation is no longer open. You can still ask to join.",
+      "expired": "The invitation has expired. You can still ask to join.",
+      "off": "Only administrators and deputies write posts in this organization.",
+      "banned": "Those who run the organization do not let you write posts. Talk to them if you need to.",
+      "not_ordinary_member": "Only ordinary members of the organization can be kept from posting.",
+      "not_admin": "Only administrators of the organization can do this.",
+      "not_staff": "Only administrators and deputies of the organization can do this.",
+      "not_dissolved": "This organization is no longer dissolved.",
+      "erasing": "The organization is being erased and cannot be restored any more."
+    },
+    "invitation": {
+      "text": "{user} invites you to this organization. The invitation is open until {date}.",
+      "expired": "The invitation from {user} expired on {date}. You can still ask to join.",
+      "accept": "Accept",
+      "decline": "Decline",
+      "accepted": "You are in the organization.",
+      "declined": "Invitation declined.",
+      "failed": "Could not send your answer. Try again."
+    },
+    "invite": {
+      "tab": "Invite",
+      "label": "Invite by username",
+      "placeholder": "an_nguyen, binh_tran",
+      "hint": "You can paste a list, separated by commas, spaces or lines. An invitation expires after 30 days.",
+      "send": "{count, plural, =0 {Send invitations} one {Send # invitation} other {Send # invitations}}",
+      "tooMany": "At most {max} people at a time.",
+      "sent": "Invited: {names}",
+      "joined": "In the organization now, as they had asked to join: {names}",
+      "refused": {
+        "unknown": "no such username",
+        "member": "is a member already",
+        "waiting": "has an invitation that waits",
+        "declined": "declined in the last 30 days and cannot be invited yet",
+        "limit": "the 200 invitations of 24 hours are used up, try later",
+        "organization_full": "the organization is full"
+      },
+      "failed": "Could not send the invitations. Try again.",
+      "loadFailed": "Could not load the invitations.",
+      "none": "No invitations yet.",
+      "by": "Invited by {user} {date}",
+      "until": "expires {date}",
+      "states": {
+        "waiting": "Waiting",
+        "accepted": "Accepted",
+        "declined": "Declined",
+        "withdrawn": "Withdrawn",
+        "expired": "Expired"
+      },
+      "withdraw": "Withdraw",
+      "withdrawFailed": "Could not withdraw it. Try again."
+    },
+    "posting": {
+      "tab": "Posts",
+      "all": "All members may write posts",
+      "allOn": "On. Posts of members show only inside the organization.",
+      "allOff": "Off. Only administrators and deputies write posts.",
+      "banned": "Members who may not post",
+      "bannedHint": "They still read the posts and take part as before.",
+      "banLabel": "Username of a member",
+      "ban": "Keep from posting",
+      "unban": "Allow again",
+      "nobody": "Nobody.",
+      "youAreBanned": "Those who run the organization do not let you write posts. Talk to them if you need to.",
+      "failed": "Could not save it. Try again.",
+      "loadFailed": "Could not load who may post."
+    },
+    "roles": {
+      "admin": "Make administrator",
+      "deputy": "Make deputy",
+      "member": "Make ordinary member",
+      "explainAdmin": "Deputies accept and remove members, create contests and look after posts. Administrators can do everything. Change a role with the button beside the name.",
+      "explainDeputy": "As a deputy you can remove ordinary members. Roles are up to the administrators.",
+      "confirmAdmin": "Make {username} an administrator? They get all rights that you have, also to take away yours.",
+      "confirmOwn": "You are changing your own role. Only another administrator can give it back. Go on?",
+      "done": {
+        "admin": "{username} is an administrator now.",
+        "deputy": "{username} is a deputy now.",
+        "member": "{username} is an ordinary member now."
+      },
+      "failed": "Could not change the role. Try again."
+    },
+    "kicked": "{username} was removed.",
+    "actionsFor": "Actions for {username}",
+    "findMember": "Find a member",
+    "showMore": "Show more",
+    "requestDone": {
+      "approve": "Accepted. This person is a member now.",
+      "reject": "Rejected, and the sender was told.",
+      "ignore": "Moved to Ignored. The sender is not told.",
+      "restore": "Moved back to the waiting ones."
+    },
+    "requestIgnored": "Ignored",
+    "ignore": "Ignore",
+    "restore": "Move back",
+    "ignoreHint": "Puts it aside without telling the sender",
+    "restoreHint": "Back into the list of waiting requests",
+    "ignoredHint": "Requests here do not count in the badges. The senders still see them as waiting and are not told. Later requests of theirs come here too.",
+    "ignoredBy": "Ignored by {user}",
+    "rejectedBefore": "Rejected before",
+    "requestSent": "Request sent. You get a notification when it is decided.",
+    "requestWaiting": "Your request is waiting for those who run the organization. Sent {time}.",
+    "requestWasRejected": "Your last request was rejected. You can ask again; say who you are.",
+    "requestWithdrawn": "Withdrawn",
+    "withdrawRequest": "Withdraw request",
+    "withdrawFailed": "Could not withdraw the request. Try again.",
+    "signInToJoin": "Sign in to join",
+    "signInToRequest": "Sign in to ask to join",
+    "posts": "Posts",
+    "noPosts": "No posts yet. Write the first news for your members.",
+    "allPosts": "All {count} posts",
+    "firstSteps": {
+      "title": "Your new organization",
+      "invite": "Invite pupils or colleagues",
+      "contest": "Create the first contest from existing problems",
+      "about": "Describe it, so that others recognise it"
+    },
     "codePrefix": "It has to start with \"{prefix}\", followed by letters, digits or _, at most 28 characters in all.",
     "right": {
       "sent": "Sent. You get a notification when it is decided.",
@@ -1396,7 +1558,7 @@
     "copyAddress": "Copy address",
     "inviteClosed": "Send them this address. They sign in, open it and press “Request to Join”; you then accept them here.",
     "inviteOpen": "Send them this address. They sign in, open it and press “Join Organization”.",
-    "inviteTitle": "Invite members",
+    "inviteTitle": "Send the address of the organization",
     "kickNamed": "Remove {username} from the organization",
     "kick": "Remove",
     "kickFailed": "Could not remove the member. Try again.",
@@ -1416,7 +1578,6 @@
     "overview": "Overview",
     "problems": "Problems",
     "contests": "Contests",
-    "blog": "Blog",
     "shortNamePlaceholder": "e.g., CLA",
     "aboutPlaceholder": "Describe your organization...",
     "notFound": "Organization Not Found",
@@ -1425,7 +1586,6 @@
     "adminBadge": "Admin",
     "joinedAgo": "Joined {time}",
     "joinOrganization": "Join Organization",
-    "inviteOnly": "Invite Only",
     "idLabel": "ID",
     "membersCount": "Members ({count})",
     "adminsCount": "Admins ({count})",
@@ -1496,6 +1656,19 @@
     "membersOnlyHint": "Join the organization to view its private data."
   },
   "Organizations": {
+    "pending": {
+      "title": "Pending",
+      "invited": "{user} invites you · open until {date}",
+      "creation": "New organization",
+      "right": "Right to create problems",
+      "joining": "Asked to join · sent {date} · waiting",
+      "withdrawConfirm": "Withdraw your request to join {name}? You can ask again later.",
+      "withdrawn": "Request withdrawn.",
+      "earlier": "Earlier requests ({count})",
+      "loadFailed": "Your invitations and requests could not be loaded."
+    },
+    "yoursEmpty": "You are not in an organization yet. A school, class or team has its own problems and contests there. Find yours below and ask to join, or create a new one.",
+    "waiting": "{count, plural, one {# item waiting} other {# items waiting}}",
     "title": "Organizations",
     "searchPlaceholder": "Organization name or short name...",
     "subtitle": "Schools, classes and teams on CLAOJ.",
@@ -1603,6 +1776,7 @@
     "loading": "Loading"
   },
   "Settings": {
+    "deleteAccountLastAdmin": "You are the only administrator of the organizations below. Hand them over or dissolve them first.",
     "connectedApps": "Connected apps",
     "connectedAppsDesc": "Sites and programs you let use your CLAOJ account.",
     "connectedAppsEmpty": "No app uses your CLAOJ account.",
@@ -1850,6 +2024,42 @@
   "Notification": {
     "title": "Notifications",
     "templates": {
+      "organizationAccepted": {
+        "title": "You are in {organization}",
+        "message": "Your request to join was accepted."
+      },
+      "organizationRejected": {
+        "title": "Request to join rejected",
+        "message": "{organization} rejected your request. You can ask again."
+      },
+      "organizationInvited": {
+        "title": "Invitation to {organization}",
+        "message": "{user} invites you to join. The invitation is open for 30 days."
+      },
+      "organizationRole": {
+        "title": "New role in {organization}",
+        "message": "You are now {role, select, admin {an administrator} deputy {a deputy} other {a member}}."
+      },
+      "organizationRemoved": {
+        "title": "You are no longer in {organization}",
+        "message": "Those who run the organization removed you from its members."
+      },
+      "organizationDissolved": {
+        "title": "{organization} was dissolved",
+        "message": "Its problems, contests and posts are no longer available."
+      },
+      "organizationRightAccepted": {
+        "title": "{organization} may create problems",
+        "message": "The request of the organization was accepted."
+      },
+      "organizationRightDeclined": {
+        "title": "{organization}: request for problems declined",
+        "message": "{comment}"
+      },
+      "organizationRightChanges": {
+        "title": "{organization}: change the request for problems",
+        "message": "{comment}"
+      },
       "organizationCreated": {
         "message": "{user} created the organization “{title}”. No decision is needed.",
         "title": "New organization"
@@ -3226,6 +3436,18 @@
       "hideKey": "Hide auth key"
     },
     "organizations": {
+      "dissolved": {
+        "title": "Dissolved organizations",
+        "hint": "Hidden from everyone. They can be restored until they are erased.",
+        "by": "Dissolved by {user} on {date}",
+        "until": "Erased on {date}",
+        "erasing": "Being erased; it can no longer be restored",
+        "restore": "Restore",
+        "confirm": "Restore {name} with its members, problems, contests and posts?",
+        "restored": "{name} is restored.",
+        "withoutAdmin": "{name} is restored, but has no administrator left. Appoint one by editing the organization.",
+        "failed": "Could not restore it. Try again."
+      },
       "canCreateProblemsHint": "Every organization can hold its own contests. Without this right it only uses problems that exist already.",
       "canCreateProblems": "May create its own problems",
       "title": "Organizations",
@@ -5156,6 +5378,10 @@
     }
   },
   "Exams": {
+    "sort": "Sort by",
+    "sortNewest": "Newest",
+    "sortTakers": "Most taken",
+    "takers": "{count, plural, one {# person took it} other {# people took it}}",
     "title": "Exams",
     "subtitle": "Real exams of past years, with their problems ready to solve.",
     "categories": "Kinds of exam",
@@ -5313,6 +5539,7 @@
     "withProof": "I am a teacher"
   },
   "Suggest": {
+    "unseen": "New",
     "acceptedRight": "The organization can create its own problems now.",
     "organizationMade": "The organization is ready.",
     "createNow": "Create the organization",
@@ -5469,11 +5696,21 @@
     "close": "Close",
     "openFirst": "Open the first one",
     "mine": "My suggestions",
-    "mineEmpty": "You have not suggested anything yet.",
+    "mineEmpty": "You have not suggested anything yet. You can send a problem or an exam to CLAOJ, and the reviewers answer here.",
     "loading": "Loading…",
     "loadFailed": "This could not be loaded.",
     "notFound": "This suggestion does not exist, or it is not yours.",
     "toContests": "See the contests",
+    "backOrganizations": "My organizations",
+    "organizationRequests": "See the requests you sent",
+    "suggestNew": "Suggest a problem or an exam",
+    "mineSignIn": "Sign in to see your suggestions.",
+    "signIn": "Sign in",
+    "unseenCount": "{count, plural, one {# unseen answer} other {# unseen answers}}",
+    "item": {
+      "sent": "sent {date}",
+      "answered": "answered {date}"
+    },
     "back": "All my suggestions",
     "saved": "Saved",
     "edit": "Edit",
@@ -5695,12 +5932,6 @@
     "before": "{count} in the {days} days before",
     "failedNotices": "{count, plural, one {# notice was} other {# notices were}} not sent by email or Discord",
     "loading": "Loading…",
-    "loadFailed": "The overview could not be loaded.",
-    "ofOrganization": "Overview of {name}",
-    "notAllowed": "Only administrators of this organization see its overview.",
-    "backToOrganization": "Back to the organization",
-    "newProblem": "New problem",
-    "newContest": "New contest",
-    "manage": "Manage"
+    "loadFailed": "The overview could not be loaded."
   }
 }

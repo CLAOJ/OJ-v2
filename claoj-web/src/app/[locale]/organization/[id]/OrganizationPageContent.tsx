@@ -35,22 +35,18 @@ import {
     Building2,
     Users,
     UserPlus,
-    UserMinus,
     UserCheck,
     Shield,
     Crown,
     TrendingUp,
     Hash,
     ArrowLeft,
-    FileText,
     Puzzle,
     Trophy,
     List,
     Lock,
     Settings,
-    FilePlus,
-    PenLine,
-    BarChart3
+    FilePlus
 } from 'lucide-react';
 import { cn, getRankColor, getStatusVariant, formatPts } from '@/lib/utils';
 import dayjs from 'dayjs';
@@ -59,6 +55,15 @@ import { motion } from 'framer-motion';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { hasPerm } from '@/lib/permissions';
 import { toast } from 'sonner';
+import { InvitationAnswer } from '@/components/organization/InvitationAnswer';
+import { LeaveButton } from '@/components/organization/LeaveButton';
+import { LockedProblemButton } from '@/components/organization/LockedProblemButton';
+import { OrganizationPosts } from '@/components/organization/OrganizationPosts';
+import { RoleBadge } from '@/components/organization/RoleBadge';
+import { CountBadge } from '@/components/ui/CountBadge';
+import { useBadges, waitingIn } from '@/lib/badges';
+import { formatDate } from '@/lib/date';
+import { organizationApi, organizationError } from '@/lib/organizations';
 
 dayjs.extend(relativeTime);
 
@@ -154,17 +159,8 @@ function MemberTable({ members, sort, onSort }: MemberTableProps) {
                                 <td className="px-3 xl:px-6 py-2.5 xl:py-4 text-center text-sm font-medium">{formatPoints(member.points)}</td>
                                 <td className="px-3 xl:px-6 py-2.5 xl:py-4 text-center text-sm font-semibold text-primary">{formatPoints(member.performance_points)}</td>
                                 <td className="px-3 xl:px-6 py-2.5 xl:py-4 text-right">
-                                    <Badge
-                                        className={cn(
-                                            'text-xs font-medium',
-                                            member.role === 'admin'
-                                                ? 'bg-amber-500/10 text-amber-500 border-amber-500/20'
-                                                : 'bg-muted text-muted-foreground border-transparent'
-                                        )}
-                                    >
-                                        {member.role === 'admin' ? <Crown size={12} className="inline mr-1" /> : null}
-                                        {member.role === 'admin' ? t('admin') : t('member')}
-                                    </Badge>
+                                    {member.role === 'admin' || member.role === 'deputy' ? <RoleBadge role={member.role} />
+                                        : <span className="text-xs text-muted-foreground">{t('member')}</span>}
                                 </td>
                             </tr>
                         ))}
@@ -193,7 +189,8 @@ export default function OrganizationPageContent({
     const router = useRouter();
     const pathname = usePathname();
     const searchParams = useSearchParams();
-    const { user } = useAuth();
+    const { user, refresh } = useAuth();
+    const badge = useBadges()?.organizations.find(o => o.id === Number(id));
     // Deep-linkable tabs: ?tab=problems etc. Read once on mount, then the URL
     // follows every tab change (same pattern as the contest page).
     const [activeTab, setActiveTab] = useState<OrgTab>(() => parseOrgTab(searchParams.get('tab')));
@@ -275,61 +272,50 @@ export default function OrganizationPageContent({
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['organization', id] });
-        }
+            void refresh();
+        },
+        onError: error => toast.error(organizationError(error, t, t('joinFailed'))),
     });
 
-    const leaveMutation = useMutation({
-        mutationFn: async () => {
-            const res = await api.post(`/organization/${id}/leave`);
-            return res.data;
-        },
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['organization', id] });
-        }
+    const withdrawMutation = useMutation({
+        mutationFn: () => organizationApi.withdrawRequest(Number(id)),
+        onError: error => toast.error(organizationError(error, t, t('withdrawFailed'))),
+        onSettled: () => queryClient.invalidateQueries({ queryKey: ['organization', id] }),
     });
 
     const requestMutation = useMutation({
         mutationFn: async (reason: string) => {
             const res = await api.post(`/organization/${id}/request`, { reason });
-            return res.data;
+            return res.data as { joined?: boolean };
         },
-        onSuccess: () => {
+        onSuccess: ({ joined }) => {
             setShowRequestForm(false);
             setReason('');
+            toast.success(t(joined ? 'invitation.accepted' : 'requestSent'));
             queryClient.invalidateQueries({ queryKey: ['organization', id] });
+            if (joined) void refresh();
         },
-        onError: (error) => {
-            const message = isAxiosError(error) ? error.response?.data?.error : null;
-            toast.error(message || t('requestFailed'));
-        }
+        onError: error => toast.error(organizationError(error, t, t('requestFailed'))),
     });
 
     // Unlisted members are absent from `members`, so use the viewer flags.
     const isMember = org?.viewer_is_member ?? false;
     const isOrgAdmin = org?.viewer_is_admin ?? false;
     const requestPending = org?.viewer_request?.state === 'P';
-    // For its administrator, managing comes first.
-    const joinStyle = isOrgAdmin ? 'border hover:bg-muted' : 'bg-primary text-primary-foreground hover:bg-primary/90';
+    const runsIt = isOrgAdmin || !!org?.viewer_is_deputy;
+    const invitation = isMember ? null : org?.viewer_invitation;
+    const invited = invitation?.state === 'waiting';
+    // For who runs it, managing comes first.
+    const joinStyle = runsIt ? 'border hover:bg-muted' : 'bg-primary text-primary-foreground hover:bg-primary/90';
 
     const canCreateProblem = !!org?.viewer_rights?.problems;
     const canCreateContest = !!org?.viewer_rights?.contests;
-    const canCreateBlog = hasPerm(user, 'judge.edit_organization_post')
-        && (isOrgAdmin || hasPerm(user, 'judge.edit_all_post'));
-
     const handleJoin = () => {
         if (!isAuthenticated) {
             router.push('/login');
             return;
         }
         joinMutation.mutate();
-    };
-
-    const handleLeave = () => {
-        if (!isAuthenticated) {
-            router.push('/login');
-            return;
-        }
-        leaveMutation.mutate();
     };
 
     const handleRequest = (e: React.FormEvent) => {
@@ -366,6 +352,7 @@ export default function OrganizationPageContent({
         );
     }
 
+    const base = `/organization/${org.id}-${org.slug}`;
     const tabButton = (tab: OrgTab, icon: React.ReactNode, label: string) => (
         <button
             onClick={() => selectTab(tab)}
@@ -423,22 +410,14 @@ export default function OrganizationPageContent({
                         </div>
 
                         <div className="flex flex-wrap gap-3">
-                            {isOrgAdmin && (
+                            {runsIt && (
                                 <Link
-                                    href={`/organization/${org.id}-${org.slug}/overview`}
-                                    className="px-4 py-3 rounded-xl border font-medium hover:bg-muted transition-colors flex items-center gap-2"
-                                >
-                                    <BarChart3 size={18} />
-                                    {t('overview')}
-                                </Link>
-                            )}
-                            {isOrgAdmin && (
-                                <Link
-                                    href={`/organization/${org.id}-${org.slug}/manage`}
+                                    href={`${base}/manage`}
                                     className="px-4 py-3 rounded-xl bg-primary text-primary-foreground font-medium hover:bg-primary/90 transition-colors flex items-center gap-2"
                                 >
-                                    <Settings size={18} />
+                                    <Settings size={18} aria-hidden />
                                     {t('manage')}
+                                    <CountBadge count={waitingIn(badge)} label={t('waitingCount', { count: waitingIn(badge) })} />
                                 </Link>
                             )}
                             {/* v1 organization/home.html "Admin organization" (change_organization; admin panel is staff-only). */}
@@ -460,6 +439,7 @@ export default function OrganizationPageContent({
                                     {t('newProblem')}
                                 </Link>
                             )}
+                            {isOrgAdmin && !canCreateProblem && <LockedProblemButton href={`${base}/manage?ask=problems`} waiting={!!org.viewer_rights?.request} />}
                             {canCreateContest && (
                                 <Link
                                     href={`/organization/${org.id}-${org.slug}/contest/new`}
@@ -469,16 +449,7 @@ export default function OrganizationPageContent({
                                     {t('newContest')}
                                 </Link>
                             )}
-                            {canCreateBlog && (
-                                <Link
-                                    href={`/organization/${org.id}-${org.slug}/blog/new`}
-                                    className="px-4 py-3 rounded-xl border font-medium hover:bg-muted transition-colors flex items-center gap-2"
-                                >
-                                    <PenLine size={18} />
-                                    {t('newBlogPost')}
-                                </Link>
-                            )}
-                            {isAuthenticated && !isMember && org.is_open && (
+                            {isAuthenticated && !isMember && !invited && org.is_open && (
                                 <button
                                     onClick={handleJoin}
                                     disabled={joinMutation.isPending}
@@ -488,23 +459,8 @@ export default function OrganizationPageContent({
                                     {t('joinOrganization')}
                                 </button>
                             )}
-                            {isMember && (
-                                <button
-                                    onClick={handleLeave}
-                                    disabled={leaveMutation.isPending}
-                                    className="px-6 py-3 rounded-xl bg-muted text-muted-foreground font-medium hover:bg-destructive/10 hover:text-destructive transition-colors flex items-center gap-2 disabled:opacity-50"
-                                >
-                                    <UserMinus size={18} />
-                                    {t('leave')}
-                                </button>
-                            )}
-                            {!org.is_open && !isMember && requestPending && (
-                                <Badge className="px-4 py-2 text-xs font-medium bg-warning/10 text-amber-500 border border-warning/20 flex items-center gap-2">
-                                    <UserCheck size={14} />
-                                    {t('requestPending')}
-                                </Badge>
-                            )}
-                            {!org.is_open && !isMember && !requestPending && isAuthenticated && (
+                            {isMember && <LeaveButton organization={org} />}
+                            {!org.is_open && !isMember && !invited && !requestPending && isAuthenticated && (
                                 <button
                                     onClick={() => setShowRequestForm(open => !open)}
                                     className={cn('px-6 py-3 rounded-xl font-medium transition-colors flex items-center gap-2', joinStyle)}
@@ -513,13 +469,34 @@ export default function OrganizationPageContent({
                                     {t('requestJoin')}
                                 </button>
                             )}
-                            {!org.is_open && !isMember && !isAuthenticated && (
-                                <Badge className="px-4 py-2 text-xs font-medium bg-muted text-muted-foreground border border-dashed">
-                                    {t('inviteOnly')}
-                                </Badge>
+                            {!isMember && !isAuthenticated && (
+                                <Link href={`/login?next=${encodeURIComponent(base)}`} className="flex items-center gap-2 rounded-xl bg-primary px-6 py-3 font-medium text-primary-foreground transition-colors hover:bg-primary/90">
+                                    <UserPlus size={18} aria-hidden />
+                                    {t(org.is_open ? 'signInToJoin' : 'signInToRequest')}
+                                </Link>
                             )}
                         </div>
                     </div>
+
+                    {invitation && (
+                        <section aria-labelledby="invited" className="mb-6 space-y-3 rounded-md border border-primary/40 bg-primary/5 p-4">
+                            <p id="invited" className="font-medium">
+                                {t(invited ? 'invitation.text' : 'invitation.expired', { user: invitation.invited_by, date: formatDate(invitation.expires_at, 'short') })}
+                            </p>
+                            {invited && <InvitationAnswer organizationId={org.id} />}
+                        </section>
+                    )}
+                    {!org.is_open && !isMember && requestPending && org.viewer_request && (
+                        <section aria-label={t('requestPending')} className="mb-6 flex flex-wrap items-center gap-3 rounded-md border bg-muted/30 p-4">
+                            <UserCheck size={20} aria-hidden className="shrink-0 text-primary" />
+                            <p className="min-w-0 flex-1 basis-56 text-sm">{t('requestWaiting', { time: dayjs(org.viewer_request.time).fromNow() })}</p>
+                            <button type="button" onClick={() => withdrawMutation.mutate()} disabled={withdrawMutation.isPending}
+                                className="min-h-10 rounded-lg border bg-card px-4 text-sm font-medium transition-colors hover:bg-muted disabled:opacity-50">{t('withdrawRequest')}</button>
+                        </section>
+                    )}
+                    {!org.is_open && !isMember && org.viewer_request?.state === 'R' && !showRequestForm && (
+                        <p className="mb-6 rounded-md border bg-muted/30 p-4 text-sm">{t('requestWasRejected')}</p>
+                    )}
 
                     {showRequestForm && !isMember && (
                         <form onSubmit={handleRequest} className="mb-6 rounded-md border border-dashed bg-muted/20 p-4 space-y-3">
@@ -554,13 +531,6 @@ export default function OrganizationPageContent({
                         </form>
                     )}
 
-                    {isOrgAdmin && !canCreateProblem && (
-                        <p className="mb-4 rounded-md border bg-muted/30 px-4 py-3 text-sm">
-                            {t('createNeedsPermission')}{' '}
-                            <Link href={`/organization/${org.id}-${org.slug}/manage?ask=problems`} className="font-medium text-primary underline underline-offset-4">{t(org.viewer_rights?.request ? 'right.view' : 'right.ask')}</Link>
-                        </p>
-                    )}
-
                     {org.about && (
                         <div className="prose prose-sm dark:prose-invert max-w-none bg-muted/30 rounded-md p-4 md:p-6 border border-dashed">
                             <Markdown content={org.about} safe className="prose-sm prose-img:my-1 prose-img:inline break-words text-muted-foreground" />
@@ -568,17 +538,7 @@ export default function OrganizationPageContent({
                     )}
 
                     {/* Stats */}
-                    <div className="grid grid-cols-2 md:grid-cols-6 gap-4 mt-8">
-                        <Link
-                            href={`/organization/${org.id}-${org.slug}/blog`}
-                            className="bg-muted/30 rounded-md p-4 border border-dashed hover:border-primary/30 hover:bg-muted/50 transition-all group"
-                        >
-                            <div className="flex items-center gap-2 text-muted-foreground mb-2">
-                                <FileText size={16} />
-                                <span className="text-xs font-medium ">{t('blog')}</span>
-                            </div>
-                            <div className="text-2xl md:text-3xl font-semibold group-hover:text-primary transition-colors">{tCommon('view')}</div>
-                        </Link>
+                    <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mt-8">
                         <div className="bg-muted/30 rounded-md p-4 border border-dashed">
                             <div className="flex items-center gap-2 text-muted-foreground mb-2">
                                 <Users size={16} />
@@ -617,6 +577,8 @@ export default function OrganizationPageContent({
                     </div>
                 </div>
             </div>
+
+            <OrganizationPosts organization={org} base={base} />
 
             {/* Tabs */}
             <div className="flex bg-card border p-1 rounded-md shadow-sm sticky top-4 z-10 overflow-x-auto">

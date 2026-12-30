@@ -47,7 +47,8 @@ describe('notificationText', () => {
             'restrictionIssued',
             'restrictionLifted',
             'streakReminder',
-        ].concat(['organizationCreated', 'organizationJoinRequest', 'requestedOrganization', 'requestedRight', 'suggestedExam', 'suggestedProblem', 'suggestionAccepted', 'suggestionChanges', 'suggestionDeclined', 'suggestionSpam']).sort());
+        ].concat(['organizationAccepted', 'organizationCreated', 'organizationDissolved', 'organizationInvited', 'organizationJoinRequest', 'organizationRejected', 'organizationRemoved',
+            'organizationRightAccepted', 'organizationRightChanges', 'organizationRightDeclined', 'organizationRole', 'requestedOrganization', 'requestedRight', 'suggestedExam', 'suggestedProblem', 'suggestionAccepted', 'suggestionChanges', 'suggestionDeclined', 'suggestionSpam']).sort());
     });
 
     it('localises the restriction kind and turns a missing end into "none"', () => {
