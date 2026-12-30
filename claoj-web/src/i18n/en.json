@@ -2919,6 +2919,16 @@
       }
     },
     "problemData": {
+      "removeGradingFile": "Delete {name}? If grading uses it, the problem goes back to the standard checker or grader.",
+      "gradingFileRemoved": "File deleted",
+      "removeFile": "Delete",
+      "gradingFile": {
+        "custom_header": "header",
+        "custom_grader": "grader",
+        "custom_checker": "checker"
+      },
+      "gradingFilesHint": "To replace a file, choose a new one above and save.",
+      "gradingFiles": "Uploaded files",
       "customCheckerCompiled": "custom (bridged: your checker file)",
       "checkerFileCompiled": "Checker file (such as .cpp)",
       "sandboxOnly": "You can upload checkers, interactors and graders written in C, C++, Pascal or Java. Python checkers and custom_judge run outside the sandbox of the judges, so ask the administrators of CLAOJ to set those.",

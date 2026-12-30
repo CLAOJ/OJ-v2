@@ -1608,9 +1608,8 @@ export interface ProblemData {
 export interface ProblemDataFile {
     name: string;
     path: string;
-    type: 'file' | 'directory';
+    is_dir: boolean;
     size?: number;
-    is_testcase?: boolean;
 }
 
 export interface ProblemDataUpdateRequest {

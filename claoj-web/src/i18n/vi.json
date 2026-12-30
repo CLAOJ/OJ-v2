@@ -2919,6 +2919,16 @@
       }
     },
     "problemData": {
+      "removeGradingFile": "Xoá {name}? Nếu bài đang dùng tệp này để chấm, bài sẽ quay về checker hoặc grader mặc định (standard).",
+      "gradingFileRemoved": "Đã xoá tệp",
+      "removeFile": "Xoá",
+      "gradingFile": {
+        "custom_header": "header",
+        "custom_grader": "grader",
+        "custom_checker": "checker"
+      },
+      "gradingFilesHint": "Muốn thay tệp, hãy chọn tệp mới ở trên rồi lưu.",
+      "gradingFiles": "Tệp đã tải lên",
       "customCheckerCompiled": "tùy chỉnh (bridged: tệp checker của bạn)",
       "checkerFileCompiled": "Tệp checker (ví dụ .cpp)",
       "sandboxOnly": "Bạn có thể tải lên checker, interactor và grader viết bằng C, C++, Pascal hoặc Java. Checker Python và custom_judge chạy ngoài sandbox của máy chấm, nên hãy nhờ ban quản trị CLAOJ đặt giúp.",

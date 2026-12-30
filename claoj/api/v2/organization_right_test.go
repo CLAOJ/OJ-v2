@@ -360,6 +360,24 @@ func TestExamOrganizationProblemWithRight(t *testing.T) {
 		require.Equal(t, http.StatusForbidden, run(), name)
 	}
 	require.Equal(t, "interactive", data().Grader)
+
+	// A file goes away when it is replaced or removed, unless grading needs it.
+	stored := func(name string) string { return filepath.Join(config.C.App.ProblemDataRoot, "org_tong", name) }
+	require.Equal(t, http.StatusOK, grading("member", map[string]string{"grader": "interactive"}, "custom_grader", "inter2.cpp"))
+	require.NoFileExists(t, stored("inter.cpp"))
+	require.FileExists(t, stored("inter2.cpp"))
+	require.Equal(t, http.StatusBadRequest, grading("member", map[string]string{"grader": "interactive", "remove": "custom_grader"}, "", ""))
+	require.FileExists(t, stored("inter2.cpp"))
+	require.Equal(t, http.StatusBadRequest, grading("member", map[string]string{"remove": "init"}, "", ""))
+	require.Equal(t, http.StatusOK, grading("member", map[string]string{"remove": "custom_grader"}, "", ""))
+	require.Empty(t, data().CustomGrader)
+	require.NoFileExists(t, stored("inter2.cpp"))
+	require.FileExists(t, stored("check.cpp"), "the other file stays")
+	require.Equal(t, http.StatusOK, grading("admin", nil, "custom_checker", "staff.py"))
+	require.NoFileExists(t, stored("check.cpp"))
+	require.Equal(t, http.StatusForbidden, grading("member", map[string]string{"remove": "custom_checker"}, "", ""))
+	require.FileExists(t, stored("staff.py"))
+
 	// Staff's own Python file cannot be replaced through another field.
 	require.Equal(t, http.StatusOK, grading("admin", map[string]string{"grader": "custom_judge"}, "custom_grader", "judge.cpp"))
 	require.Equal(t, http.StatusForbidden, grading("member", nil, "custom_header", "judge.cpp"))

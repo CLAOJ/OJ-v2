@@ -8389,6 +8389,12 @@ paths:
                 custom_grader:
                   type: string
                   format: binary
+                remove:
+                  type: array
+                  items:
+                    type: string
+                    enum: [custom_checker, custom_grader, custom_header]
+                  description: "config: uploaded files to delete. One that the chosen checker or grader needs answers 400."
                 custom_header:
                   type: string
                   format: binary

@@ -1,9 +1,12 @@
-import { render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { adminProblemDataApi } from '@/lib/adminApi';
+import { FilesTab } from '@/components/admin/problem-data/FilesTab';
 import { ConfigTab } from '@/components/admin/problem-data/ConfigTab';
 
 jest.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
-jest.mock('@/lib/adminApi', () => ({ adminProblemDataApi: { upload: jest.fn() } }));
+jest.mock('@/lib/adminApi', () => ({ adminProblemDataApi: { upload: jest.fn(() => Promise.resolve({ data: {} })), files: jest.fn() }, adminErrorMessage: jest.fn() }));
+jest.mock('@/components/providers/ConfirmProvider', () => ({ useConfirm: () => () => Promise.resolve(true) }));
 
 const show = (organizationOnly?: boolean, grader = 'standard') => render(
     <QueryClientProvider client={new QueryClient()}>
@@ -29,4 +32,20 @@ it('offers staff everything', () => {
     expect(screen.queryByText('sandboxOnly')).toBeNull();
     expect(screen.getByRole('option', { name: 'custom_judge' })).toBeInTheDocument();
     expect(file()).toContain('.py');
+});
+
+it('deletes an uploaded checker and goes back to the standard one', async () => {
+    render(<QueryClientProvider client={new QueryClient()}>
+        <ConfigTab code="a" organizationOnly data={{ checker: 'bridged', checker_args: '{"lang":"CPP17"}', custom_checker: 'a/check.cpp', grader: 'output_only' }} />
+    </QueryClientProvider>);
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'removeFile check.cpp' })); });
+    const sent = (adminProblemDataApi.upload as jest.Mock).mock.calls[0][1] as FormData;
+    expect(Object.fromEntries(sent.entries())).toEqual({ type: 'config', checker: 'standard', checker_args: '', grader: 'output_only', grader_args: '', remove: 'custom_checker' });
+});
+
+it('lets files be deleted, but no folder', async () => {
+    (adminProblemDataApi.files as jest.Mock).mockResolvedValue({ data: { files: [{ name: 'testcase', path: 'testcase', is_dir: true }, { name: 'init.yml', path: 'init.yml', is_dir: false }] } });
+    render(<QueryClientProvider client={new QueryClient()}><FilesTab code="a" /></QueryClientProvider>);
+    expect(await screen.findByRole('button', { name: 'common.delete init.yml' })).toBeInTheDocument();
+    expect(screen.getAllByRole('button')).toHaveLength(1);
 });

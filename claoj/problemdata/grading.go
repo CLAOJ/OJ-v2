@@ -235,6 +235,22 @@ func SaveFile(code, name string, data []byte) error {
 	return writeFileAtomic(filepath.Join(dir, name), data)
 }
 
+// RemoveFile deletes one checker/grader file from the problem's judge directory.
+// One that is not there is fine.
+func RemoveFile(code, name string) error {
+	dir, err := problemDir(code)
+	if err != nil {
+		return err
+	}
+	if name == "" || filepath.Base(name) != name || name == "init.yml" || strings.HasPrefix(name, ".") {
+		return fmt.Errorf("%w: bad file name %q", ErrGrading, name)
+	}
+	if err := os.Remove(filepath.Join(dir, name)); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	return nil
+}
+
 // SetGrading replaces the checker/grader keys of the problem's judge init.yml,
 // keeping the archive and test case lists.
 func SetGrading(code string, g Grading) error {

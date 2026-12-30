@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -537,6 +538,11 @@ func organizationGrading(c *gin.Context, form *multipart.Form, pd models.Problem
 	if c.PostForm("checker") == "bridged" && len(form.File["custom_checker"]) == 0 && isPython(pd.CustomChecker) {
 		return python
 	}
+	for _, field := range form.Value["remove"] {
+		if file := gradingFile(&pd, field); file != nil && isPython(*file) {
+			return python
+		}
+	}
 	for _, files := range form.File {
 		for _, fh := range files {
 			if isPython(fh.Filename) {
@@ -562,14 +568,53 @@ func organizationGrading(c *gin.Context, form *multipart.Form, pd models.Problem
 	return ""
 }
 
+// gradingFile is the column of an uploaded file, by the name of its form field.
+func gradingFile(pd *models.ProblemData, field string) *string {
+	switch field {
+	case "custom_checker":
+		return &pd.CustomChecker
+	case "custom_grader":
+		return &pd.CustomGrader
+	case "custom_header":
+		return &pd.CustomHeader
+	}
+	return nil
+}
+
+// dropGradingFiles deletes the files of old that now no longer names, removed or
+// replaced by one with another name.
+func dropGradingFiles(code string, old, now models.ProblemData) error {
+	kept := []string{now.CustomChecker, now.CustomGrader, now.CustomHeader, now.Generator}
+	for _, file := range []string{old.CustomChecker, old.CustomGrader, old.CustomHeader} {
+		name, ours := strings.CutPrefix(file, code+"/")
+		if !ours || slices.Contains(kept, file) {
+			continue
+		}
+		if err := problemdata.RemoveFile(code, name); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // saveGradingForm (type=config) sets the checker and grader: optional files
 // custom_checker / custom_grader / custom_header go to the judge directory,
 // the row keeps "<code>/<file>" as v1 did, and the judge init.yml is rewritten.
+// remove names the fields whose file goes away; one still in use is refused.
 func saveGradingForm(c *gin.Context, form *multipart.Form, pd models.ProblemData, code string) {
+	old := pd
 	pd.Checker, pd.Grader = c.PostForm("checker"), c.PostForm("grader")
 	pd.CheckerArgs, pd.GraderArgs = c.PostForm("checker_args"), c.PostForm("grader_args")
-	files := map[string]*string{"custom_checker": &pd.CustomChecker, "custom_grader": &pd.CustomGrader, "custom_header": &pd.CustomHeader}
-	for field, dst := range files {
+	for _, field := range form.Value["remove"] {
+		file := gradingFile(&pd, field)
+		if file == nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "remove must be custom_checker, custom_grader or custom_header"})
+			return
+		}
+		*file = ""
+	}
+	for _, field := range []string{"custom_checker", "custom_grader", "custom_header"} {
+		dst := gradingFile(&pd, field)
 		fhs := form.File[field]
 		if len(fhs) == 0 {
 			continue
@@ -629,6 +674,10 @@ func saveGradingForm(c *gin.Context, form *multipart.Form, pd models.ProblemData
 		"grader": pd.Grader, "grader_args": pd.GraderArgs, "custom_grader": pd.CustomGrader, "custom_header": pd.CustomHeader,
 	}).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "database error"})
+		return
+	}
+	if err := dropGradingFiles(code, old, pd); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"message": "grading updated", "problem": code})
