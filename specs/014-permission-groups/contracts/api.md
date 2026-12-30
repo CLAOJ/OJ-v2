@@ -20,7 +20,7 @@ All below `/api`, superusers only unless noted. Ids of people are `judge_profile
 | `PATCH /admin/user/:id` | `display_rank` follows the same rules |
 | `GET /admin/users` | + filter `access=mismatch\|missing\|extra`, + item `access` |
 | `GET /name-styles` (public) | same shape; `users` holds what shows |
-| `PUT /admin/name-styles` (`judge.change_miscconfig`) | refuses to leave out a built-in style or to save one without a mark |
+| `PUT /admin/name-styles` (`judge.change_miscconfig`) | refuses to leave out a built-in style or to save one without a mark; `?version=` of `GET /name-styles`: 409 `{code: "changed"}`; 403 `{code: "style_tied"}` when somebody other than a superuser leaves out a style of a group |
 | `PUT /admin/name-style/:key/groups` | `{group_ids, confirm}`; 409 as for a group |
 
 Languages, licences, problem groups and problem types: create, update and delete check `judge.add_…`, `judge.change_…` and `judge.delete_…`.

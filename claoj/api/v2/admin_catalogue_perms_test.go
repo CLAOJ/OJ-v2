@@ -1,11 +1,14 @@
 package v2
 
 import (
+	"encoding/json"
 	"fmt"
 	"maps"
+	"math/rand/v2"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -212,4 +215,41 @@ func TestExamPermissionGroups_MiscConfigLeavesNameStylesAlone(t *testing.T) {
 	fx.do(http.MethodDelete, fmt.Sprintf("/misc-config/%d", row.ID), nil, http.StatusBadRequest)
 	fx.do(http.MethodPatch, fmt.Sprintf("/misc-config/%d", other.ID), gin.H{"key": namestyle.ConfigKey, "value": "x"}, http.StatusBadRequest)
 	fx.do(http.MethodPatch, fmt.Sprintf("/misc-config/%d", other.ID), gin.H{"value": "2"}, http.StatusOK)
+}
+
+// Two people who save at the same moment with the same version: one of them is told.
+func TestExamPermissionGroups_SameVersionAtOnce(t *testing.T) {
+	fx := setupPermissionGroups(t)
+	groups := []uint{fx.group("A"), fx.group("B")}
+	put := func(path string, body any) int {
+		raw, _ := json.Marshal(body)
+		return doRequest(fx.router, http.MethodPut, path, string(raw)).Code
+	}
+	oneWins := func(try func(i int) int) {
+		t.Helper()
+		codes := make([]int, 2)
+		var wg sync.WaitGroup
+		for i := range codes {
+			wg.Add(1)
+			go func() { defer wg.Done(); codes[i] = try(i) }()
+		}
+		wg.Wait()
+		require.ElementsMatch(t, []int{http.StatusOK, http.StatusConflict}, codes)
+	}
+	for range 10 {
+		fx.access("ann", gin.H{"group_ids": []uint{}}, http.StatusOK)
+		version := fx.do(http.MethodGet, fx.at("ann", ""), nil, http.StatusOK)["access_version"]
+		oneWins(func(i int) int {
+			return put(fx.at("ann", "/access"), gin.H{"version": version, "group_ids": groups[i : i+1]})
+		})
+
+		got := fx.do(http.MethodGet, "/name-styles", nil, http.StatusOK)
+		oneWins(func(i int) int {
+			styles := maps.Clone(got["styles"].(map[string]any))
+			color := fmt.Sprintf("#%06d", rand.IntN(1000000))
+			styles[fmt.Sprintf("new%d", i)] = gin.H{"color": color}
+			styles["tst24"] = gin.H{"color": color}
+			return put("/name-styles?version="+got["version"].(string), styles)
+		})
+	}
 }

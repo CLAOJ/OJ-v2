@@ -21,6 +21,7 @@ import (
 
 	"github.com/CLAOJ/claoj/models"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 const (
@@ -400,7 +401,8 @@ func Save(tx *gorm.DB, styles map[string]Style, version string, mayUntie bool) e
 	if msg := Validate(styles); msg != "" {
 		return errors.New(msg)
 	}
-	before, err := Load(tx)
+	// Locked, so that of two at the same moment the second sees the first.
+	before, err := Load(tx.Clauses(clause.Locking{Strength: "UPDATE"}))
 	if err != nil {
 		return err
 	}

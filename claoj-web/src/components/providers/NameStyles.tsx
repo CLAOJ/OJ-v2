@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api';
 import { usePathname } from '@/navigation';
@@ -96,6 +96,7 @@ export function NameStyles() {
     useEffect(() => {
         queryClient.refetchQueries({ queryKey: ['name-styles'], type: 'active', stale: true });
     }, [pathname, queryClient]);
-    if (!data) return null;
-    return <style>{nameStylesCss(data)}</style>;
+    // Not on every page: it grows with the number of rated people.
+    const css = useMemo(() => (data ? nameStylesCss(data) : ''), [data]);
+    return css ? <style>{css}</style> : null;
 }

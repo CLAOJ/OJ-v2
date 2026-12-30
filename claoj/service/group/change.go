@@ -74,7 +74,7 @@ func placeAll(tx *gorm.DB) error {
 	return nil
 }
 
-// checkName wants a name without spaces around it.
+// checkName checks a name that is already trimmed.
 func checkName(name string) error {
 	if name == "" {
 		return ErrEmptyGroupName
@@ -540,13 +540,15 @@ func CheckNameStyle(tx *gorm.DB, profileID, authUserID uint, style string) error
 	return nil
 }
 
+// currentAccessVersion locks what it reads: a plain read would show the state of
+// when the transaction began, without a change that was saved while it waited.
 func currentAccessVersion(tx *gorm.DB, user models.AuthUser) (string, error) {
-	groupIDs, err := GroupIDsOf(tx, user.ID)
+	groupIDs, err := GroupIDsOf(tx.Clauses(forUpdate), user.ID)
 	if err != nil {
 		return "", err
 	}
 	var permissionIDs []uint
-	if err := tx.Model(&models.AuthUserPermission{}).Where("user_id = ?", user.ID).Pluck("permission_id", &permissionIDs).Error; err != nil {
+	if err := tx.Clauses(forUpdate).Model(&models.AuthUserPermission{}).Where("user_id = ?", user.ID).Pluck("permission_id", &permissionIDs).Error; err != nil {
 		return "", err
 	}
 	return AccessVersion(user.IsSuperuser, user.IsStaff, groupIDs, permissionIDs), nil
