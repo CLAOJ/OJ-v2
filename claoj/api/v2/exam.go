@@ -2,6 +2,7 @@ package v2
 
 import (
 	"cmp"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"slices"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"github.com/CLAOJ/claoj/auth"
+	"github.com/CLAOJ/claoj/cache"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/exam"
 	"github.com/CLAOJ/claoj/models"
@@ -48,6 +50,8 @@ type examOut struct {
 	SolvedCount   int             `json:"solved_count"`
 	PointsMin     float64         `json:"points_min"`
 	PointsMax     float64         `json:"points_max"`
+	// People with an attempt of at least a quarter of its time.
+	TakerCount int `json:"taker_count"`
 }
 
 func newExamOut(e models.Exam, category models.ExamCategory) examOut {
@@ -109,6 +113,10 @@ func visibleExams(c *gin.Context, profileID uint) ([]examOut, []models.ExamCateg
 	for i, t := range totals {
 		at[t.ExamID] = i
 	}
+	takers, err := examTakers()
+	if err != nil {
+		return nil, nil, err
+	}
 	out := []examOut{}
 	for _, e := range exams {
 		i, ok := at[e.ID]
@@ -117,10 +125,41 @@ func visibleExams(c *gin.Context, profileID uint) ([]examOut, []models.ExamCateg
 		}
 		row := newExamOut(e, byID[e.CategoryID])
 		row.ProblemCount, row.SolvedCount = totals[i].Problems, totals[i].Solved
+		row.TakerCount = takers[e.ID]
 		row.PointsMin, row.PointsMax = totals[i].PointsMin, totals[i].PointsMax
 		out = append(out, row)
 	}
 	return out, categories, nil
+}
+
+// examTakers counts, for each exam, the people who sat it for at least a quarter of
+// its time. An attempt that runs counts once that much of it has passed.
+func examTakers() (map[uint]int, error) {
+	body, err := cache.Shared("exams", "takers", time.Minute, func() ([]byte, error) {
+		// A quarter of the minutes, in seconds.
+		lasted := "TIMESTAMPDIFF(SECOND, started_at, LEAST(ends_at, ?))"
+		if db.DB.Dialector.Name() == "sqlite" {
+			lasted = "ROUND((julianday(MIN(ends_at, ?)) - julianday(started_at)) * 86400)"
+		}
+		var rows []struct {
+			ExamID uint
+			N      int
+		}
+		if err := db.DB.Table("exam_attempt").Select("exam_id, COUNT(DISTINCT user_id) AS n").
+			Where(lasted+" >= minutes * 15", time.Now().UTC()).Group("exam_id").Scan(&rows).Error; err != nil {
+			return nil, err
+		}
+		counts := map[uint]int{}
+		for _, r := range rows {
+			counts[r.ExamID] = r.N
+		}
+		return json.Marshal(counts)
+	})
+	counts := map[uint]int{}
+	if err == nil {
+		err = json.Unmarshal(body, &counts)
+	}
+	return counts, err
 }
 
 type examFilter struct {
@@ -173,6 +212,7 @@ type examPlaceFacet struct {
 
 // ExamList - GET /api/exams. Each filter's values count the exams that match
 // the search and the other filters, so none of them leads to an empty list.
+// ?sort=takers puts the exams that most people sat first.
 func ExamList(c *gin.Context) {
 	page, pageSize := parsePagination(c)
 	if c.Query("page_size") == "" {
@@ -256,6 +296,9 @@ func ExamList(c *gin.Context) {
 		placeFacets = append(placeFacets, examPlaceFacet{examPlaceOut{p.Code, p.Name}, places[p.Code], into.Name})
 	}
 
+	if c.Query("sort") == "takers" {
+		slices.SortStableFunc(matches, func(a, b examOut) int { return b.TakerCount - a.TakerCount })
+	}
 	from := min(min(page-1, len(matches))*pageSize, len(matches)) // no overflow for a huge page
 	body := apiListWithTotal(matches[from:min(from+pageSize, len(matches))], int64(len(matches)))
 	body["categories"], body["years"], body["places"], body["signed_in"] = categoryFacets, yearFacets, placeFacets, signedIn
