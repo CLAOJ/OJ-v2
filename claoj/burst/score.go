@@ -2,9 +2,11 @@ package burst
 
 import (
 	"encoding/json"
+	"fmt"
 	"time"
 
 	"github.com/CLAOJ/claoj/models"
+	"github.com/CLAOJ/claoj/notice"
 	"gorm.io/gorm"
 )
 
@@ -107,6 +109,12 @@ WHERE s.user_id = ? AND s.is_archived = 0 AND s.date > ? AND s.date <= ?
 	}
 	if err != nil {
 		return nil, err
+	}
+	if !extending {
+		var username string
+		db.Table("judge_profile p").Joins("JOIN auth_user u ON u.id = p.user_id").
+			Where("p.id = ?", profileID).Pluck("u.username", &username) // the link is enough without it
+		notice.Add(db, notice.Cheating, username, "hệ thống", fmt.Sprintf("/admin/burst-flags/%d", flag.ID))
 	}
 	return &flag, nil
 }

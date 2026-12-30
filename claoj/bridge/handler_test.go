@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/alicebob/miniredis/v2"
 	"github.com/CLAOJ/claoj/cache"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/CLAOJ/claoj/scoring"
+	"github.com/alicebob/miniredis/v2"
 	"github.com/gin-gonic/gin"
 	"github.com/redis/go-redis/v9"
 	"github.com/stretchr/testify/assert"
@@ -37,7 +37,7 @@ func setupEventDB(t *testing.T) *models.Judge {
 	require.NoError(t, err)
 	sqlDB.SetMaxOpenConns(1)
 	require.NoError(t, database.AutoMigrate(
-		&models.ExamAttempt{}, &models.ExamAttemptProblem{}, &models.ExamHeldSubmission{},
+		&models.ExamAttempt{}, &models.ExamAttemptProblem{}, &models.ExamHeldSubmission{}, &models.ContestMode{}, &models.ContestParticipationState{},
 		&models.Judge{}, &models.Problem{}, &models.Profile{},
 		&models.Submission{}, &models.SubmissionTestCase{},
 		&models.Language{}, &models.RuntimeVersion{}, &models.UserStreak{}, &models.StreakFreezeGrant{},
@@ -323,7 +323,7 @@ func TestEvent_SubtasksCountOnceWithTheirWorstTest(t *testing.T) {
 	for _, run := range []string{"first grading", "rejudge"} {
 		grade()
 		s := loadSub(t)
-		require.InDelta(t, 60.0, s.CasePoints, 1e-9, run)  // 10 + 30 + 0 + 20
+		require.InDelta(t, 60.0, s.CasePoints, 1e-9, run) // 10 + 30 + 0 + 20
 		require.InDelta(t, 100.0, s.CaseTotal, 1e-9, run) // 10 + 30 + 40 + 20
 		require.InDelta(t, 60.0, *s.Points, 1e-9, run)
 		require.Equal(t, "WA", *s.Result, run)

@@ -11,7 +11,7 @@ type Generator func(contest *models.Contest, config models.JSONField) ContestFor
 var registry = map[string]Generator{
 	"default": NewDefaultFormat,
 	"ioi16":   NewIOI16Format,
-	"ioi":     NewIOI16Format, // Alias
+	"ioi":     NewIOIFormat,
 	"icpc":    NewICPCFormat,
 	"atcoder": NewAtCoderFormat,
 	"ecoo":    NewECOOFormat,

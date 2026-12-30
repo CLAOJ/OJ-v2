@@ -263,7 +263,7 @@ func ExamList(c *gin.Context) {
 }
 
 type examProblemRow struct {
-	ID           uint     `json:"-"`
+	ID           uint     `json:"id"`
 	Code         string   `json:"code"`
 	Name         string   `json:"name"`
 	Day          int      `json:"day"`
@@ -359,7 +359,7 @@ func ExamDetail(c *gin.Context) {
 	// Editorials are closed during a contest, as in ProblemSolutionExists.
 	_, live := auth.CurrentLiveContest(c)
 	for i := range problems {
-		if live || auth.InAttempt(c, problems[i].ID) {
+		if live || auth.ProblemClosed(c, problems[i].ID) {
 			problems[i].HasEditorial = false
 		}
 	}
@@ -399,7 +399,7 @@ func ExamTopics(c *gin.Context) {
 	out := gin.H{}
 	for _, p := range rows {
 		shown := []problemTypeItem{}
-		if !auth.InAttempt(c, p.ID) {
+		if !auth.ProblemClosed(c, p.ID) {
 			shown = append(shown, types[p.ID]...)
 		}
 		out[p.Code] = shown
@@ -435,7 +435,7 @@ func ProblemExams(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
 		return
 	}
-	if problem.ID == 0 || auth.InAttempt(c, problem.ID) {
+	if problem.ID == 0 || auth.ProblemClosed(c, problem.ID) {
 		answer()
 		return
 	}

@@ -56,6 +56,26 @@ func (r *directoryReader) ReadAt(p []byte, off int64) (int, error) {
 	return n, err
 }
 
+// ZipReader opens a zip written by other people. Its list of entries, which
+// archive/zip holds in memory, has a limit; the names are not checked.
+func ZipReader(file *os.File) (*zip.Reader, error) {
+	info, err := file.Stat()
+	if err != nil {
+		return nil, err
+	}
+	list := &directoryReader{ReaderAt: file, left: maxDirectoryBytes}
+	reader, err := zip.NewReader(list, info.Size())
+	var fileErr *fs.PathError
+	if errors.As(err, &fileErr) {
+		return nil, err // the file cannot be read, which says nothing about the package
+	}
+	if err != nil {
+		return nil, badPackage(err.Error())
+	}
+	list.left = math.MaxInt64 // from here on only what the entries hold is read
+	return reader, nil
+}
+
 // Unpack unpacks a package into dest, which must not exist yet. A failure leaves
 // nothing behind, and so does a context that ends between two entries.
 func Unpack(ctx context.Context, zipPath, dest string) error {
@@ -64,20 +84,10 @@ func Unpack(ctx context.Context, zipPath, dest string) error {
 		return err
 	}
 	defer file.Close()
-	info, err := file.Stat()
+	reader, err := ZipReader(file)
 	if err != nil {
 		return err
 	}
-	list := &directoryReader{ReaderAt: file, left: maxDirectoryBytes}
-	reader, err := zip.NewReader(list, info.Size())
-	var fileErr *fs.PathError
-	if errors.As(err, &fileErr) {
-		return err // the file cannot be read, which says nothing about the package
-	}
-	if err != nil {
-		return badPackage(err.Error())
-	}
-	list.left = math.MaxInt64 // from here on only what the entries hold is read
 	names, err := checkEntries(reader.File)
 	if err != nil {
 		return err

@@ -12,7 +12,7 @@ import { Card } from '@/components/ui/Card';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { formatDateTime, formatDuration } from '@/lib/date';
 import { examAttemptApi, type AttemptProblem } from '@/lib/examAttempts';
-import { useExamLock } from '@/lib/examLock';
+import { useLock } from '@/lib/examLock';
 import { formatPts } from '@/lib/utils';
 import { Link } from '@/navigation';
 
@@ -33,7 +33,7 @@ export default function ExamAttemptPage({ params }: { params: Promise<{ id: stri
         refetchInterval: query => (query.state.data?.pending && !query.state.data.running
             ? (query.state.dataUpdateCount > 10 ? 10_000 : 3000) : false),
     });
-    const lock = useExamLock();
+    const lock = useLock();
     const back = !lock && <Link href="/exam-attempts" className={link}>&larr; {t('mine')}</Link>;
 
     if (!attempt) {

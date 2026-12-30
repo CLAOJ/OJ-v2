@@ -15,12 +15,12 @@ import {
     RotateCcw,
     SlidersHorizontal,
     Shield,
-    TrendingUp,
-    Plus
+    TrendingUp
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { formatPoints } from '@/lib/organizationView';
 import { PaginationBar, PAGE_SIZE_OPTIONS } from '@/components/ui/PaginationBar';
+import { SuggestEntry } from '@/components/common/SuggestEntry';
 import { useAuth } from '@/components/providers/AuthProvider';
 
 export default function OrganizationsListPage() {
@@ -69,18 +69,7 @@ export default function OrganizationsListPage() {
                     <p className="text-muted-foreground font-medium opacity-80">{t('subtitle')}</p>
                 </header>
 
-                <div className="flex flex-wrap items-center gap-3">
-                    {user && (
-                        (user.is_superuser === true || (user.permissions ?? []).includes('judge.add_organization')) && (
-                            <Link
-                                href="/organizations/create"
-                                className="h-9 px-6 rounded-md bg-primary text-primary-foreground hover:bg-primary/90 font-medium text-xs flex items-center gap-2"
-                            >
-                                <Plus size={14} /> {t('createTitle')}
-                            </Link>
-                        )
-                    )}
-                </div>
+                <SuggestEntry kind="organization" popover />
             </div>
 
             {/* Search Bar */}

@@ -268,3 +268,31 @@ func TestPostTicketServerError(t *testing.T) {
 		t.Fatal("expected an error for a 500 response, got nil")
 	}
 }
+
+func TestPostNotice(t *testing.T) {
+	srv, got := newRecorder(t, http.StatusNoContent)
+	old := config.C
+	t.Cleanup(func() { config.C = old })
+	config.C.Notify.DiscordTicketWebhook = ""
+	if err := PostNotice("x", "https://claoj.example", nil); err != nil {
+		t.Fatalf("without a webhook: %v", err)
+	}
+	config.C.Notify.DiscordTicketWebhook = srv.URL
+	if err := PostNotice("Mới: @everyone [x](https://evil.example)", "https://claoj.example/admin", []string{"**a** - ann"}); err != nil {
+		t.Fatal(err)
+	}
+	if len(*got) != 1 {
+		t.Fatalf("expected 1 request, got %d", len(*got))
+	}
+	payload := decodePayload(t, (*got)[0].body)
+	embed := firstEmbed(t, payload)
+	if title, _ := embed["title"].(string); strings.Contains(title, "[x](") {
+		t.Errorf("title %q holds a link of the user", title)
+	}
+	if embed["description"] != `\*\*a\*\* - ann` {
+		t.Errorf("description = %q", embed["description"])
+	}
+	if _, has := embed["author"]; has {
+		t.Error("an empty author is not sent")
+	}
+}

@@ -105,7 +105,11 @@ func AdminProblemDetail(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, profile)
+	c.JSON(http.StatusOK, struct {
+		*problem.ProblemProfile
+		// The caller only fills in the draft of an own suggestion: see AdminProblemUpdate.
+		DraftOnly bool `json:"draft_only,omitempty"`
+	}{profile, auth.DraftSuggesterOnly(c)})
 }
 
 // adminProblemCreateInput is the body of POST /admin/problems and of the
@@ -248,49 +252,58 @@ func createProblemFromInput(c *gin.Context, input adminProblemCreateInput, org *
 	})
 }
 
+// problemUpdateInput is the body of AdminProblemUpdate; a missing field is unchanged.
+type problemUpdateInput struct {
+	Code                           *string    `json:"code"`
+	Name                           *string    `json:"name"`
+	Description                    *string    `json:"description"`
+	Points                         *float64   `json:"points"`
+	Partial                        *bool      `json:"partial"`
+	IsPublic                       *bool      `json:"is_public"`
+	TimeLimit                      *float64   `json:"time_limit"`
+	MemoryLimit                    *uint      `json:"memory_limit"`
+	IsManuallyManaged              *bool      `json:"is_manually_managed"`
+	PdfURL                         *string    `json:"pdf_url"`
+	GroupID                        *uint      `json:"group_id"`
+	AuthorIDs                      *[]uint    `json:"author_ids"`
+	CuratorIDs                     *[]uint    `json:"curator_ids"`
+	TesterIDs                      *[]uint    `json:"tester_ids"`
+	TypeIDs                        *[]uint    `json:"type_ids"`
+	AllowedLangIDs                 *[]uint    `json:"allowed_lang_ids"`
+	AddTypeIDs                     []uint     `json:"add_type_ids"`
+	RemoveTypeIDs                  []uint     `json:"remove_type_ids"`
+	AddAuthorIDs                   []uint     `json:"add_author_ids"`
+	RemoveAuthorIDs                []uint     `json:"remove_author_ids"`
+	AddLangIDs                     []uint     `json:"add_lang_ids"`
+	RemoveLangIDs                  []uint     `json:"remove_lang_ids"`
+	Source                         *string    `json:"source"`
+	Date                           *time.Time `json:"date"`
+	LicenseID                      *uint      `json:"license_id"`
+	OgImage                        *string    `json:"og_image"`
+	Summary                        *string    `json:"summary"`
+	IsFullMarkup                   *bool      `json:"is_full_markup"`
+	SubmissionSourceVisibilityMode *string    `json:"submission_source_visibility_mode"`
+	TestcaseVisibilityMode         *string    `json:"testcase_visibility_mode"`
+	IsOrganizationPrivate          *bool      `json:"is_organization_private"`
+	OrganizationIDs                *[]uint    `json:"organization_ids"`
+	BannedUserIDs                  *[]uint    `json:"banned_user_ids"`
+	SuggesterID                    *uint      `json:"suggester_id"`
+	ClearDate                      bool       `json:"clear_date"`
+	ClearLicenseID                 bool       `json:"clear_license_id"`
+	ClearSuggesterID               bool       `json:"clear_suggester_id"`
+}
+
+// The highest limits the suggester of a draft may set.
+const (
+	draftMaxTime   = 10.0        // seconds
+	draftMaxMemory = 1024 * 1024 // KB
+)
+
 // AdminProblemUpdate - PATCH /api/v2/admin/problem/:code
 func AdminProblemUpdate(c *gin.Context) {
 	code := c.Param("code")
 
-	var input struct {
-		Code                           *string    `json:"code"`
-		Name                           *string    `json:"name"`
-		Description                    *string    `json:"description"`
-		Points                         *float64   `json:"points"`
-		Partial                        *bool      `json:"partial"`
-		IsPublic                       *bool      `json:"is_public"`
-		TimeLimit                      *float64   `json:"time_limit"`
-		MemoryLimit                    *uint      `json:"memory_limit"`
-		IsManuallyManaged              *bool      `json:"is_manually_managed"`
-		PdfURL                         *string    `json:"pdf_url"`
-		GroupID                        *uint      `json:"group_id"`
-		AuthorIDs                      *[]uint    `json:"author_ids"`
-		CuratorIDs                     *[]uint    `json:"curator_ids"`
-		TesterIDs                      *[]uint    `json:"tester_ids"`
-		TypeIDs                        *[]uint    `json:"type_ids"`
-		AllowedLangIDs                 *[]uint    `json:"allowed_lang_ids"`
-		AddTypeIDs                     []uint     `json:"add_type_ids"`
-		RemoveTypeIDs                  []uint     `json:"remove_type_ids"`
-		AddAuthorIDs                   []uint     `json:"add_author_ids"`
-		RemoveAuthorIDs                []uint     `json:"remove_author_ids"`
-		AddLangIDs                     []uint     `json:"add_lang_ids"`
-		RemoveLangIDs                  []uint     `json:"remove_lang_ids"`
-		Source                         *string    `json:"source"`
-		Date                           *time.Time `json:"date"`
-		LicenseID                      *uint      `json:"license_id"`
-		OgImage                        *string    `json:"og_image"`
-		Summary                        *string    `json:"summary"`
-		IsFullMarkup                   *bool      `json:"is_full_markup"`
-		SubmissionSourceVisibilityMode *string    `json:"submission_source_visibility_mode"`
-		TestcaseVisibilityMode         *string    `json:"testcase_visibility_mode"`
-		IsOrganizationPrivate          *bool      `json:"is_organization_private"`
-		OrganizationIDs                *[]uint    `json:"organization_ids"`
-		BannedUserIDs                  *[]uint    `json:"banned_user_ids"`
-		SuggesterID                    *uint      `json:"suggester_id"`
-		ClearDate                      bool       `json:"clear_date"`
-		ClearLicenseID                 bool       `json:"clear_license_id"`
-		ClearSuggesterID               bool       `json:"clear_suggester_id"`
-	}
+	var input problemUpdateInput
 
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, apiBindError(err))
@@ -301,10 +314,26 @@ func AdminProblemUpdate(c *gin.Context) {
 	// ignored without their perm; a public problem needs change_public_visibility
 	// or (org-private and create_private_problem).
 	var cur models.Problem
-	if err := db.DB.Select("id", "is_public", "is_organization_private", "is_full_markup").
+	if err := db.DB.Select("id", "is_public", "is_organization_private", "is_full_markup", "time_limit", "memory_limit").
 		Where("code = ?", code).First(&cur).Error; err != nil {
 		c.JSON(http.StatusNotFound, apiUserError("problem not found"))
 		return
+	}
+	// The suggester of a draft fills it in; the rest of the form is left as it is.
+	if auth.DraftSuggesterOnly(c) {
+		kept := input
+		// They may submit to it, so the limits may not keep a judge busy for long. What a
+		// reviewer or a package set stays allowed.
+		if (kept.TimeLimit != nil && *kept.TimeLimit > max(draftMaxTime, cur.TimeLimit)) ||
+			(kept.MemoryLimit != nil && *kept.MemoryLimit > max(draftMaxMemory, cur.MemoryLimit)) {
+			c.JSON(http.StatusBadRequest, apiUserError("the limits of a suggested problem are at most 10 seconds and 1 GB; ask a reviewer for more"))
+			return
+		}
+		input = problemUpdateInput{
+			Name: kept.Name, Description: kept.Description, Points: kept.Points, Partial: kept.Partial,
+			TimeLimit: kept.TimeLimit, MemoryLimit: kept.MemoryLimit, Summary: kept.Summary,
+			TypeIDs: kept.TypeIDs, AddTypeIDs: kept.AddTypeIDs, RemoveTypeIDs: kept.RemoveTypeIDs,
+		}
 	}
 	canVis := auth.HasPerm(c, "judge.change_public_visibility")
 	canPriv := auth.HasPerm(c, "judge.create_private_problem")

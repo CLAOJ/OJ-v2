@@ -16,6 +16,7 @@ interface ProblemType {
 interface ClassificationSectionProps {
     groups?: { data: ProblemGroup[] };
     types?: { data: ProblemType[] };
+    typesOnly?: boolean;
     selectedGroup?: number;
     selectedTypes: number[];
     onGroupChange: (groupId: number | undefined) => void;
@@ -25,6 +26,7 @@ interface ClassificationSectionProps {
 export function ClassificationSection({
     groups,
     types,
+    typesOnly,
     selectedGroup,
     selectedTypes,
     onGroupChange,
@@ -36,7 +38,7 @@ export function ClassificationSection({
         <div className="bg-card rounded-md border p-6 space-y-4">
             <h3 className="text-lg font-semibold">{tProblems('classification')}</h3>
 
-            <div>
+            {!typesOnly && <div>
                 <label htmlFor="problem-group" className="text-sm font-medium text-muted-foreground block mb-2">
                     {tProblems('problemGroup')}
                 </label>
@@ -52,7 +54,7 @@ export function ClassificationSection({
                         <option key={g.id} value={g.id}>{g.name}</option>
                     ))}
                 </select>
-            </div>
+            </div>}
 
             {/* v1 multi-select shape: chosen types as removable tags above one
                 closed "add" select, instead of a wall of ~90 checkboxes. */}

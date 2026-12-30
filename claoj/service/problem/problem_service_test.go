@@ -33,7 +33,7 @@ func (s *ProblemServiceTestSuite) SetupTest() {
 	// Migrate schema
 	err = database.AutoMigrate(
 		&models.AuthUser{},
-		&models.Problem{},
+		&models.Problem{}, &models.SuggestionDraft{},
 		&models.ProblemGroup{},
 		&models.ProblemType{},
 		&models.Profile{},

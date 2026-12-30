@@ -85,10 +85,10 @@ func setupExamDB(t *testing.T) examFixture {
 	database := openExamDB(t)
 	require.NoError(t, database.AutoMigrate(
 		&models.AuthUser{}, &models.Profile{}, &models.Organization{},
-		&models.ProblemGroup{}, &models.ProblemType{}, &models.Problem{},
+		&models.ProblemGroup{}, &models.ProblemType{}, &models.Problem{}, &models.SuggestionDraft{},
 		&models.Solution{}, &models.Submission{}, &models.Contest{}, &models.ContestProblem{}, &models.ContestParticipation{},
 		&models.ExamCategory{}, &models.Exam{}, &models.ExamProblem{}, &models.ExamSlug{}, &models.ExamSuggestionDismissal{},
-		&models.ExamAttempt{}, &models.ExamAttemptProblem{}, &models.ExamHeldSubmission{},
+		&models.ContestRegistration{}, &models.ExamAttempt{}, &models.ExamAttemptProblem{}, &models.ExamHeldSubmission{}, &models.ContestMode{}, &models.ContestParticipationState{},
 		&models.Language{}, &models.LanguageLimit{}, &models.Judge{}, &models.SubmissionSource{}, &models.SubmissionTestCase{}, &models.ContestSubmission{},
 		&models.UserRestriction{}, &models.UserRestrictionBaseline{}, &models.Comment{}, &models.BlogPost{}, &models.Lesson{}, &models.ProblemTestCase{},
 	))
@@ -297,6 +297,9 @@ func TestExamDaysAndFormerAddress(t *testing.T) {
 	require.Equal(t, http.StatusOK, code)
 	require.Equal(t, "la", got.Slug)
 	require.Equal(t, []int{1, 2}, []int{got.Problems[0].Day, got.Problems[1].Day})
+	var p models.Problem
+	require.NoError(t, db.DB.Where("code = ?", got.Problems[0].Code).First(&p).Error)
+	require.Equal(t, p.ID, got.Problems[0].ID, "for the contest form")
 	_, code = fx.detail(t, "", "old-draft")
 	require.Equal(t, http.StatusNotFound, code)
 }

@@ -107,9 +107,18 @@ func (s *ContestService) ListContests(req ListContestsRequest) (*ListContestsRes
 		return nil, err
 	}
 
+	ids := make([]uint, len(contests))
+	for i, c := range contests {
+		ids[i] = c.ID
+	}
+	modes, err := models.ContestModes(db.DB, ids...)
+	if err != nil {
+		return nil, err
+	}
 	result := make([]ContestProfile, len(contests))
 	for i, c := range contests {
 		result[i] = contestToProfile(c)
+		result[i].setMode(modes[c.ID])
 	}
 
 	return &ListContestsResponse{
@@ -150,8 +159,14 @@ func (s *ContestService) GetContest(req GetContestRequest) (*ContestDetailRespon
 		return nil, err
 	}
 
+	mode, err := models.ContestModeOf(db.DB, contest.ID)
+	if err != nil {
+		return nil, err
+	}
+	profile := contestToProfile(contest)
+	profile.setMode(mode)
 	return &ContestDetailResponse{
-		ContestProfile: contestToProfile(contest),
+		ContestProfile: profile,
 		Problems:       problems,
 		Rated:          ratedCount > 0,
 	}, nil
@@ -277,6 +292,9 @@ func (s *ContestService) CreateContest(req CreateContestRequest) (*ContestProfil
 			return err
 		}
 		if err := relations.Sync[models.Class](tx, &contest, "Classes", fullList(req.ClassIDs), nil, nil); err != nil {
+			return err
+		}
+		if err := saveMode(tx, contest.ID, modeChange{&req.Strict, &req.DelayedResults, &req.Unlisted, &req.Counted}); err != nil {
 			return err
 		}
 		update := UpdateContestRequest{AddProblemIDs: req.ProblemIDs}
@@ -529,6 +547,9 @@ func (s *ContestService) UpdateContest(req UpdateContestRequest) (*ContestProfil
 		if err := relations.Sync[models.Class](tx, &contest, "Classes", req.ClassIDs, nil, nil); err != nil {
 			return err
 		}
+		if err := saveMode(tx, contest.ID, modeChange{req.Strict, req.DelayedResults, req.Unlisted, req.Counted}); err != nil {
+			return err
+		}
 		return s.applyProblems(tx, contest.ID, req)
 	})
 	if err != nil {
@@ -670,10 +691,17 @@ func (s *ContestService) CloneContest(req CloneContestRequest) (*ContestProfile,
 		PointsPrecision:        sourceContest.PointsPrecision,
 	}
 
+	mode, err := models.ContestModeOf(db.DB, sourceContest.ID)
+	if err != nil {
+		return nil, err
+	}
 	if err := db.DB.Create(&newContest).Error; err != nil {
 		return nil, err
 	}
 	if err := models.AddNewContestJudges(db.DB, newContest.ID); err != nil {
+		return nil, err
+	}
+	if err := saveMode(db.DB, newContest.ID, modeChange{&mode.Strict, &mode.DelayedResults, &mode.Unlisted, &mode.Counted}); err != nil {
 		return nil, err
 	}
 

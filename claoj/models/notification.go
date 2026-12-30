@@ -3,6 +3,8 @@ package models
 import (
 	"encoding/json"
 	"time"
+
+	"gorm.io/gorm"
 )
 
 // Notification stores user notifications
@@ -37,4 +39,13 @@ func (NotificationPreference) TableName() string { return "notification_preferen
 func TemplatedNotification(userID uint, typ, key string, params map[string]any, link string, at time.Time) Notification {
 	values, _ := json.Marshal(params) // map[string]any of plain values never fails
 	return Notification{UserID: userID, Type: typ, Title: "@" + key, Message: string(values), Link: link, CreatedAt: at}
+}
+
+// NotifyParticipants stores a copy of n for everyone who takes or took part in
+// the contest.
+func NotifyParticipants(tx *gorm.DB, contestID uint, n Notification) error {
+	return tx.Exec("INSERT INTO notification (user_id, type, title, message, link, `read`, created_at) "+
+		"SELECT DISTINCT p.user_id, ?, ?, ?, ?, 0, ? FROM judge_contestparticipation cp "+
+		"JOIN judge_profile p ON p.id = cp.user_id WHERE cp.contest_id = ?",
+		n.Type, n.Title, n.Message, n.Link, n.CreatedAt, contestID).Error
 }

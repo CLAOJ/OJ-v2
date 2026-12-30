@@ -97,7 +97,7 @@ func ProblemList(c *gin.Context) {
 		} else {
 			q = q.Where("judge_problem.id IN (SELECT problem_id FROM judge_problem_types WHERE problemtype_id IN ?)", typeIDs)
 			// Matching would tell the topic of a problem of the running mock exam.
-			if ids := auth.AttemptProblemIDs(c); len(ids) > 0 {
+			if ids := auth.ClosedProblemIDs(c); len(ids) > 0 {
 				q = q.Where("judge_problem.id NOT IN ?", ids)
 			}
 		}
@@ -220,7 +220,7 @@ func problemListItems(c *gin.Context, problems []models.Problem, profileID uint)
 	items := make([]problemListItem, len(problems))
 	for i, p := range problems {
 		types := typesByProblem[p.ID]
-		if types == nil || auth.InAttempt(c, p.ID) {
+		if types == nil || auth.ProblemClosed(c, p.ID) {
 			types = []problemTypeItem{}
 		}
 		orgs := orgsByProblem[p.ID]
@@ -350,7 +350,9 @@ func problemTypeIDs(c *gin.Context) (ids []uint, requested bool) {
 // @Failure 403 {object} map[string]interface{} "judge.suggest_new_problem required"
 // @Router /problems/suggest [get]
 func SuggestProblemList(c *gin.Context) {
-	if !auth.HasPerm(c, "judge.suggest_new_problem") {
+	reviewer := auth.HasPerm(c, auth.PermManageSuggestions)
+	profileID, ok := auth.CurrentProfileID(c)
+	if !ok || (!reviewer && !auth.HasPerm(c, "judge.suggest_new_problem")) {
 		c.JSON(http.StatusForbidden, apiUserError("you do not have permission to view problem suggestions"))
 		return
 	}
@@ -359,6 +361,14 @@ func SuggestProblemList(c *gin.Context) {
 	// v1: Q(is_public=False) & ~Q(suggester=None).
 	q := db.DB.Model(&models.Problem{}).
 		Where("is_public = ? AND suggester_id IS NOT NULL", false)
+	if reviewer {
+		// Drafts made from a suggestion are found through it, and one that a contest
+		// uses is not a matter of suggestions (auth.CanEditProblem).
+		q = q.Where("id NOT IN (SELECT object_id FROM suggestion_draft WHERE kind = ?)", models.SuggestProblem).
+			Where("NOT EXISTS (SELECT 1 FROM judge_contestproblem cp WHERE cp.problem_id = judge_problem.id)")
+	} else {
+		q = q.Where("suggester_id = ?", profileID)
+	}
 
 	var total int64
 	if err := q.Session(&gorm.Session{}).Count(&total).Error; err != nil {
@@ -516,7 +526,7 @@ func ProblemDetail(c *gin.Context) {
 	for i, t := range p.Types {
 		types[i] = problemTypeItem{Slug: t.Name, Name: t.FullName}
 	}
-	if auth.InAttempt(c, p.ID) {
+	if auth.ProblemClosed(c, p.ID) {
 		types = []problemTypeItem{}
 	}
 

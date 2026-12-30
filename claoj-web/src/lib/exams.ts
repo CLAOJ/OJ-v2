@@ -29,6 +29,7 @@ export interface ExamList {
 }
 
 export interface ExamProblem {
+    id: number;
     code: string;
     name: string;
     /** 0 when the exam has no days. */

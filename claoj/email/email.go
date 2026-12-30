@@ -185,6 +185,69 @@ func SendPasswordResetEmail(to, username, resetLink string) error {
 	})
 }
 
+// SendContestQuestion tells the organizers' mailbox of a contestant's question.
+// In Vietnamese, as its readers are.
+func SendContestQuestion(to, contest, username, question, link string) error {
+	d := struct{ Contest, Username, Question, Link string }{contest, username, question, link}
+	var html, text bytes.Buffer
+	if err := questionHTML.Execute(&html, d); err != nil {
+		return err
+	}
+	if err := questionText.Execute(&text, d); err != nil {
+		return err
+	}
+	return SendEmail(to, "Câu hỏi mới trong kỳ thi "+contest+" - "+config.C.Email.FromName, html.String(), text.String())
+}
+
+var questionText = texttemplate.Must(texttemplate.New("text").Parse(`{{.Username}} hỏi trong kỳ thi {{.Contest}}:
+
+{{.Question}}
+
+Trả lời tại: {{.Link}}
+`))
+
+var questionHTML = template.Must(template.New("html").Parse(`<!DOCTYPE html>
+<html lang="vi"><head><meta charset="UTF-8"></head>
+<body style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#212121;">
+<p><strong>{{.Username}}</strong> hỏi trong kỳ thi <strong>{{.Contest}}</strong>:</p>
+<p style="white-space:pre-wrap;padding:12px 14px;background:#f5f5f5;border-left:3px solid #009688;">{{.Question}}</p>
+<p><a href="{{.Link}}">Trả lời câu hỏi</a></p>
+</body></html>
+`))
+
+// SendNotice tells the administrators' mailbox that something waits for them. In
+// Vietnamese, as its readers are.
+func SendNotice(to, heading, link string, lines []string) error {
+	d := struct {
+		Heading, Link string
+		Lines         []string
+	}{heading, link, lines}
+	var html, text bytes.Buffer
+	if err := noticeHTML.Execute(&html, d); err != nil {
+		return err
+	}
+	if err := noticeText.Execute(&text, d); err != nil {
+		return err
+	}
+	return SendEmail(to, heading+" - "+config.C.Email.FromName, html.String(), text.String())
+}
+
+var noticeText = texttemplate.Must(texttemplate.New("text").Parse(`{{.Heading}}
+{{range .Lines}}
+{{.}}{{end}}
+
+Xử lí tại: {{.Link}}
+`))
+
+var noticeHTML = template.Must(template.New("html").Parse(`<!DOCTYPE html>
+<html lang="vi"><head><meta charset="UTF-8"></head>
+<body style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#212121;">
+<p><strong>{{.Heading}}</strong></p>
+{{range .Lines}}<p style="margin:4px 0;">{{.}}</p>
+{{end}}<p><a href="{{.Link}}">Mở để xử lí</a></p>
+</body></html>
+`))
+
 // sendAction fills the site fields, renders both parts and sends.
 func sendAction(to, subject string, d EmailData) error {
 	d.SiteName = config.C.Email.FromName

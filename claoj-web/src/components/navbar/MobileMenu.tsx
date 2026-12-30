@@ -14,7 +14,7 @@ import EffectsToggle from './EffectsToggle';
 import LanguageSwitcher from './LanguageSwitcher';
 import { canEditExams, canWriteLessons } from '@/lib/permissions';
 import { rememberLoginRedirect } from '@/lib/loginRedirect';
-import { findActiveKeys, NAV_GROUP_PATH, type NavLink } from '@/lib/navbar';
+import { findActiveKeys, NAV_GROUP_PATH, type NavLink, type RunningKind } from '@/lib/navbar';
 import type { Season } from '@/lib/season';
 
 interface MobileMenuProps {
@@ -22,11 +22,11 @@ interface MobileMenuProps {
     onToggle: () => void;
     links: NavLink[];
     season?: Season | null;
-    /** In an exam mode attempt: only the settings, and no logging out. */
-    locked?: boolean;
+    /** Only the settings, and no logging out during an exam mode attempt. */
+    locked?: RunningKind;
 }
 
-export default function MobileMenu({ isOpen, onToggle, links, season = null, locked = false }: MobileMenuProps) {
+export default function MobileMenu({ isOpen, onToggle, links, season = null, locked }: MobileMenuProps) {
     const { user, loading, logout } = useAuth();
     const pathname = usePathname();
     const t = useTranslations('Navbar');
@@ -116,7 +116,7 @@ export default function MobileMenu({ isOpen, onToggle, links, season = null, loc
                                     <div key={link.key} className="flex flex-col">
                                         {link.href === NAV_GROUP_PATH ? (
                                             <span className="flex h-11 items-center gap-2 px-3 text-base font-semibold text-foreground">
-                                                {link.label ?? t(link.tKey ?? link.key)}{link.running && <RunningMark size={16} />}
+                                                {link.label ?? t(link.tKey ?? link.key)}{link.running && <RunningMark kind={link.running} size={16} />}
                                             </span>
                                         ) : (
                                             <Link prefetch={false}
@@ -128,7 +128,7 @@ export default function MobileMenu({ isOpen, onToggle, links, season = null, loc
                                                     activeKeys.has(link.key) ? "bg-primary/10 text-primary" : "text-foreground hover:bg-muted"
                                                 )}
                                             >
-                                                {link.label ?? t(link.tKey ?? link.key)}{link.running && <RunningMark size={16} />}
+                                                {link.label ?? t(link.tKey ?? link.key)}{link.running && <RunningMark kind={link.running} size={16} />}
                                             </Link>
                                         )}
                                         {link.children?.length ? (
@@ -146,7 +146,7 @@ export default function MobileMenu({ isOpen, onToggle, links, season = null, loc
                                                                 : "text-muted-foreground hover:bg-muted hover:text-foreground"
                                                         )}
                                                     >
-                                                        {child.label ?? t(child.tKey ?? child.key)}{child.running && <RunningMark size={16} />}
+                                                        {child.label ?? t(child.tKey ?? child.key)}{child.running && <RunningMark kind={child.running} size={16} />}
                                                     </Link>
                                                 ))}
                                             </div>
@@ -307,14 +307,14 @@ export default function MobileMenu({ isOpen, onToggle, links, season = null, loc
                                             </Link>
                                             <button
                                                 onClick={() => { logout(); onToggle(); }}
-                                                disabled={locked}
-                                                aria-describedby={locked ? 'logout-locked-mobile' : undefined}
+                                                disabled={locked === 'exam'}
+                                                aria-describedby={locked === 'exam' ? 'logout-locked-mobile' : undefined}
                                                 className="flex items-center gap-3 px-4 py-3 rounded bg-red-500/10 text-red-400 font-medium text-left disabled:opacity-50"
                                             >
                                                 <LogOut size={20} />
                                                 <span>{t('logout')}</span>
                                             </button>
-                                            {locked && <p id="logout-locked-mobile" className="px-4 text-sm text-muted-foreground">{t('logoutLocked')}</p>}
+                                            {locked === 'exam' && <p id="logout-locked-mobile" className="px-4 text-sm text-muted-foreground">{t('logoutLocked')}</p>}
                                         </div>
                                     )}
                                 </div>

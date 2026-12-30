@@ -1,14 +1,21 @@
 import { useState } from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { ProblemsSection } from '@/components/admin/contest-form/ProblemsSection';
+import { searchProblems } from '@/lib/adminSearch';
 import type { ContestProblemInput } from '@/types';
 
 jest.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
 jest.mock('@/lib/adminSearch', () => ({ searchProblems: jest.fn() }));
+const mockList = jest.fn();
+const mockDetail = jest.fn();
+jest.mock('@/lib/exams', () => ({ examApi: { list: (q: string) => mockList(q), detail: (slug: string) => mockDetail(slug) } }));
+interface Option { id: number; label: string; tag?: string }
+let picker: { search: (term: string) => Promise<Option[]>; onChange: (ids: number[], o?: object) => void };
 jest.mock('@/components/admin/EntityPicker', () => ({
-    EntityPicker: ({ value, onChange }: { value: number[]; onChange: (ids: number[], o?: object) => void }) => (
-        <button onClick={() => onChange([...value, 9], { id: 9, label: 'new' })}>add</button>
-    ),
+    EntityPicker: (props: { value: number[]; search: (term: string) => Promise<Option[]>; onChange: (ids: number[], o?: object) => void }) => {
+        picker = props;
+        return <button onClick={() => props.onChange([...props.value, 9], { id: 9, label: 'new' })}>add</button>;
+    },
 }));
 
 let rows: ContestProblemInput[];
@@ -59,4 +66,52 @@ test('marking a problem as pretest-only turns the contest switch on', () => {
     expect(screen.getByText('contestForm.problemPretestHint')).toBeTruthy();
     fireEvent.click(boxes()[1]);
     expect(rows[1].is_pretested).toBe(false);
+});
+
+describe('a whole exam', () => {
+    const found = async (term: string) => {
+        jest.mocked(searchProblems).mockResolvedValue([{ id: 5, label: 'hsg-a' }, { id: 6, label: 'hsg' }]);
+        mockList.mockResolvedValue({ data: { data: [{ slug: 'hsg', name: 'HSG 2026', problem_count: 3 }] } });
+        return picker.search(term);
+    };
+    const pick = async () => {
+        const exam = (await found('hsg')).find(o => o.tag);
+        await act(async () => { picker.onChange([], exam); });
+    };
+
+    test('is found with the problems, after the code that was typed', async () => {
+        render(<Harness />);
+        const options = await found('HSG');
+        expect(options.map(o => [o.label, o.tag])).toEqual([['hsg', undefined], ['HSG 2026', 'contestForm.examTag'], ['hsg-a', undefined]]);
+        mockList.mockRejectedValue(new Error());
+        expect(await picker.search('x')).toHaveLength(2);
+    });
+
+    test('adds what is missing with its scores, marks it, and can be undone', async () => {
+        render(<Harness />);
+        mockDetail.mockResolvedValue({ data: { problems: [{ id: 21, code: 'a', name: 'A', max_score: 300 }, { id: 2, code: 'b', name: 'B', max_score: 5 }, { id: 20, code: 'c', name: 'C', max_score: null }] } });
+        await pick();
+        expect(mockDetail).toHaveBeenCalledWith('hsg');
+        expect(rows).toEqual([{ problem_id: 1, points: 100, partial: false }, { problem_id: 2, points: 100 }, { problem_id: 3, points: 100 },
+            { problem_id: 21, points: 300 }, { problem_id: 20, points: 100 }]);
+        expect(screen.getAllByText('contestForm.fromExam')).toHaveLength(2);
+        expect(screen.getByText(/contestForm.examAlready/)).toBeTruthy();
+        fireEvent.click(screen.getByText('contestForm.examUndo'));
+        expect(rows.map(r => r.problem_id)).toEqual([1, 2, 3]);
+        expect(screen.queryByText(/contestForm.examAdded/)).toBeNull();
+    });
+
+    test('changes nothing when it cannot be loaded', async () => {
+        render(<Harness />);
+        mockDetail.mockRejectedValue(new Error());
+        await pick();
+        expect(screen.getAllByLabelText('contestForm.problemMoveLabel')).toHaveLength(3);
+        expect(screen.queryByText(/contestForm.examAdded/)).toBeNull();
+    });
+});
+
+test('delayed results hide the pretest marks and keep them', () => {
+    render(<ProblemsSection pretestsHidden pretestsOnly onPretestsOnlyChange={jest.fn()} problems={[{ problem_id: 1, points: 1, is_pretested: true }]} onChange={jest.fn()} />);
+    expect(screen.queryByLabelText('contestForm.problemPretestLabel')).toBeNull();
+    expect(screen.queryByText('contestForm.problemPretestHint')).toBeNull();
 });

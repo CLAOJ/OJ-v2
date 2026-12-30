@@ -261,3 +261,56 @@ func TestCommentCreate_RespectsCommentLockAndOverride(t *testing.T) {
 		http.MethodPost, "/comments", body)
 	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
 }
+
+// v1: a contest with "No comments" closes its page to everyone while it runs,
+// and its problems to whoever is in it.
+func TestComments_ClosedDuringContest(t *testing.T) {
+	setupAdminLeftoversDB(t)
+	seedCommentPage(t, "aplusb")
+	seedCommentPage(t, "ccc")
+	require.NoError(t, db.DB.AutoMigrate(&models.ContestProblem{}, &models.ContestParticipation{}, &models.CommentRevision{}))
+	author := createContestTestUser(t, "poster")
+	seedSolve(t, author.ID)
+	now := time.Now()
+	ct := models.Contest{Key: "run", Name: "Run", IsVisible: true, UseClarifications: true, StartTime: now.Add(-time.Hour), EndTime: now.Add(time.Hour)}
+	require.NoError(t, db.DB.Omit(clause.Associations).Create(&ct).Error)
+	var problem models.Problem
+	require.NoError(t, db.DB.Where("code = ?", "aplusb").First(&problem).Error)
+	require.NoError(t, db.DB.Omit(clause.Associations).Create(&models.ContestProblem{ContestID: ct.ID, ProblemID: problem.ID, Points: 100}).Error)
+	post := func(page string) int {
+		return doRequest(authedRouter(author.UserID, http.MethodPost, "/comments", CommentCreate),
+			http.MethodPost, "/comments", `{"page":"`+page+`","body":"hello"}`).Code
+	}
+	set := func(column string, value any) {
+		t.Helper()
+		require.NoError(t, db.DB.Model(&models.Contest{}).Where("id = ?", ct.ID).Update(column, value).Error)
+	}
+
+	set("start_time", now.Add(time.Minute))
+	require.Equal(t, http.StatusCreated, post("c:run"), "before the start")
+	set("start_time", now.Add(-time.Hour))
+	require.Equal(t, http.StatusForbidden, post("c:run"))
+	require.Equal(t, http.StatusCreated, post("p:aplusb"), "outside the contest")
+	var old models.Comment
+	require.NoError(t, db.DB.Where("page = ?", "c:run").First(&old).Error)
+	edit := func() int {
+		return doRequest(authedRouter(author.UserID, http.MethodPatch, "/comment/:id", CommentUpdate),
+			http.MethodPatch, "/comment/"+itoa(old.ID), `{"body":"the answer"}`).Code
+	}
+	require.Equal(t, http.StatusForbidden, edit())
+	set("use_clarifications", false)
+	require.Equal(t, http.StatusCreated, post("c:run"), "comments instead of clarifications")
+	set("use_clarifications", true)
+
+	part := models.ContestParticipation{ContestID: ct.ID, UserID: author.ID, RealStart: now.Add(-time.Minute), Virtual: 1}
+	require.NoError(t, db.DB.Omit(clause.Associations).Create(&part).Error)
+	require.NoError(t, db.DB.Model(&models.Profile{}).Where("id = ?", author.ID).Update("current_contest_id", part.ID).Error)
+	set("end_time", now.Add(-time.Second))
+	require.Equal(t, http.StatusForbidden, post("c:run"), "a virtual run after the end")
+	require.Equal(t, http.StatusForbidden, post("p:aplusb"))
+	require.Equal(t, http.StatusCreated, post("p:ccc"), "a problem of no contest")
+
+	require.NoError(t, db.DB.Model(&models.Profile{}).Where("id = ?", author.ID).Update("current_contest_id", nil).Error)
+	require.Equal(t, http.StatusCreated, post("c:run"), "after the end")
+	require.Equal(t, http.StatusOK, edit())
+}

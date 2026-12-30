@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import api from '@/lib/api';
@@ -16,16 +16,18 @@ export interface ContestClarification {
     answer?: string;
     is_answered: boolean;
     create_time: string;
-    author?: {
-        username: string;
-    };
+    /** Everyone sees the answer. */
+    is_public?: boolean;
+    /** Empty for who may not know. */
+    author?: string;
 }
 
 interface ContestClarificationListProps {
     contestKey: string;
     canCreate?: boolean;
     isAdmin?: boolean;
-    onClarificationCreated?: () => void;
+    /** Look for new ones while the page is open. */
+    live?: boolean;
 }
 
 interface AnswerDraft {
@@ -35,8 +37,20 @@ interface AnswerDraft {
 
 const emptyDraft: AnswerDraft = { text: '', isPublic: true };
 
-export function ContestClarificationList({ contestKey, canCreate, isAdmin, onClarificationCreated }: ContestClarificationListProps) {
-    const t = useTranslations('admin');
+/** The head of a question: opens it for staff, who may have many; contestants see all of it. */
+function Row({ onClick, open, children }: { onClick?: () => void; open: boolean; children: ReactNode }) {
+    if (!onClick) return <div className="px-4 pt-4 pb-3">{children}</div>;
+    const Chevron = open ? ChevronUp : ChevronDown;
+    return (
+        <button onClick={onClick} aria-expanded={open} className="w-full p-4 flex items-center justify-between gap-3 hover:bg-muted/30 transition-colors">
+            {children}
+            <Chevron size={20} className="shrink-0 text-muted-foreground" aria-hidden />
+        </button>
+    );
+}
+
+export function ContestClarificationList({ contestKey, canCreate, isAdmin, live }: ContestClarificationListProps) {
+    const t = useTranslations('Contest.qa');
     const tc = useTranslations('Common');
     const [showCreateForm, setShowCreateForm] = useState(false);
     const [expandedId, setExpandedId] = useState<number | null>(null);
@@ -60,7 +74,8 @@ export function ContestClarificationList({ contestKey, canCreate, isAdmin, onCla
                 `/contest/${contestKey}/clarifications`
             );
             return res.data.results || [];
-        }
+        },
+        refetchInterval: live ? 30_000 : false,
     });
 
     const createMutation = useMutation({
@@ -71,7 +86,7 @@ export function ContestClarificationList({ contestKey, canCreate, isAdmin, onCla
             queryClient.invalidateQueries({ queryKey: ['contest-clarifications', contestKey] });
             setShowCreateForm(false);
             setNewQuestion('');
-            onClarificationCreated?.();
+            toast.success(t('sent'));
         },
         onError: (error) => toast.error(apiErrorMessage(error, t('clarification_create_failed'))),
     });
@@ -116,24 +131,28 @@ export function ContestClarificationList({ contestKey, canCreate, isAdmin, onCla
 
     return (
         <div className="space-y-4">
-            {canCreate && (
-                <div className="flex justify-end">
-                    <button
+            {!isAdmin && (
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    <p className="max-w-prose text-sm text-muted-foreground">{t(canCreate ? 'hint' : 'askWhen')}</p>
+                    {canCreate && <button
+                        aria-expanded={showCreateForm}
                         onClick={() => setShowCreateForm(!showCreateForm)}
-                        className="px-4 py-2 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 transition-colors flex items-center gap-2"
+                        className="min-h-10 px-4 py-2 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 transition-colors flex items-center gap-2"
                     >
                         <MessageSquarePlus size={18} />
                         {t('ask_clarification')}
-                    </button>
+                    </button>}
                 </div>
             )}
 
-            {showCreateForm && (
+            {canCreate && showCreateForm && (
                 <div className="bg-card border rounded-xl p-4 space-y-3">
                     <h3 className="font-bold">{t('new_clarification_question')}</h3>
                     <textarea
                         className="w-full p-3 rounded-xl bg-muted border min-h-[100px] focus:ring-2 focus:ring-primary/20 outline-none resize-none max-sm:text-base"
                         placeholder={t('clarification_question_placeholder')}
+                        aria-label={t('new_clarification_question')}
+                        maxLength={2000}
                         value={newQuestion}
                         onChange={(e) => setNewQuestion(e.target.value)}
                         disabled={createMutation.isPending}
@@ -144,14 +163,14 @@ export function ContestClarificationList({ contestKey, canCreate, isAdmin, onCla
                                 setShowCreateForm(false);
                                 setNewQuestion('');
                             }}
-                            className="px-4 py-2 rounded-xl hover:bg-muted transition-colors"
+                            className="min-h-10 px-4 py-2 rounded-xl hover:bg-muted transition-colors"
                         >
                             {tc('cancel')}
                         </button>
                         <button
                             onClick={handleCreate}
                             disabled={!newQuestion.trim() || createMutation.isPending}
-                            className="px-4 py-2 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition-colors"
+                            className="min-h-10 px-4 py-2 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition-colors"
                         >
                             {t('submit_question')}
                         </button>
@@ -171,12 +190,11 @@ export function ContestClarificationList({ contestKey, canCreate, isAdmin, onCla
                             key={clarification.id}
                             className="bg-card border rounded-xl overflow-hidden"
                         >
-                            <button
-                                onClick={() => setExpandedId(expandedId === clarification.id ? null : clarification.id)}
-                                aria-expanded={expandedId === clarification.id}
-                                className="w-full p-4 flex items-center justify-between hover:bg-muted/30 transition-colors"
+                            <Row
+                                onClick={isAdmin ? () => setExpandedId(expandedId === clarification.id ? null : clarification.id) : undefined}
+                                open={expandedId === clarification.id}
                             >
-                                <div className="flex items-center gap-3">
+                                <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-left">
                                     <Badge variant={clarification.is_answered ? 'success' : 'warning'}>
                                         {clarification.is_answered ? t('answered') : t('pending')}
                                     </Badge>
@@ -185,28 +203,29 @@ export function ContestClarificationList({ contestKey, canCreate, isAdmin, onCla
                                     </span>
                                     {clarification.author && (
                                         <span className="text-muted-foreground text-sm">
-                                            {t('authored_by', { username: clarification.author.username })}
+                                            {t('authored_by', { username: clarification.author })}
                                         </span>
                                     )}
+                                    {!isAdmin && clarification.is_answered && !clarification.is_public && (
+                                        <span className="text-muted-foreground text-sm">{t('privateAnswer')}</span>
+                                    )}
+                                    {isAdmin && expandedId !== clarification.id && (
+                                        <span className="w-full truncate text-sm">{clarification.question}</span>
+                                    )}
                                 </div>
-                                {expandedId === clarification.id ? (
-                                    <ChevronUp size={20} className="text-muted-foreground" />
-                                ) : (
-                                    <ChevronDown size={20} className="text-muted-foreground" />
-                                )}
-                            </button>
+                            </Row>
 
-                            {expandedId === clarification.id && (
+                            {(!isAdmin || expandedId === clarification.id) && (
                                 <div className="px-4 pb-4 border-t">
                                     <div className="mt-4 space-y-4">
                                         <div>
                                             <div className="text-xs text-muted-foreground mb-1">{t('clarification_question')}:</div>
-                                            <p className="text-sm">{clarification.question}</p>
+                                            <p className="whitespace-pre-wrap break-words text-sm">{clarification.question}</p>
                                         </div>
                                         {clarification.answer && (
                                             <div>
                                                 <div className="text-xs text-muted-foreground mb-1">{t('clarification_answer')}:</div>
-                                                <p className="text-sm font-medium bg-success/10 p-3 rounded-lg">
+                                                <p className="whitespace-pre-wrap break-words text-sm font-medium bg-success/10 p-3 rounded-lg">
                                                     {clarification.answer}
                                                 </p>
                                             </div>
@@ -241,7 +260,7 @@ export function ContestClarificationList({ contestKey, canCreate, isAdmin, onCla
                                                     <button
                                                         onClick={() => handleAnswer(clarification.id)}
                                                         disabled={!draftFor(clarification.id).text.trim() || answerMutation.isPending}
-                                                        className="px-4 py-2 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition-colors flex items-center gap-2"
+                                                        className="min-h-10 px-4 py-2 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition-colors flex items-center gap-2"
                                                     >
                                                         {answerMutation.isPending && <Loader2 size={16} className="animate-spin" />}
                                                         {t('submit_answer')}

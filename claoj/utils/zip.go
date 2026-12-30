@@ -42,8 +42,70 @@ type ProblemDataArchive struct {
 // ponytail: fixed constants; make them config if real test sets outgrow them.
 var (
 	maxZipUncompressed int64 = 512 << 20
-	maxZipEntries            = 5000
+	MaxZipEntries            = 5000
 )
+
+type zipFile struct {
+	path string
+	data []byte
+}
+
+// ZipPath is the name of an entry with forward slashes, since some Windows tools
+// store backslashes, and whether it is a file of the sender: not a folder, nor
+// macOS metadata (__MACOSX/._1.in).
+func ZipPath(f *zip.File) (string, bool) {
+	name := strings.ReplaceAll(f.Name, "\\", "/")
+	return name, !f.FileInfo().IsDir() && !strings.HasPrefix(path.Base(name), "._")
+}
+
+// readZipFiles reads the wanted files into memory, within the expansion budget.
+func readZipFiles(reader *zip.Reader, want func(name string) bool) ([]zipFile, error) {
+	if len(reader.File) > MaxZipEntries {
+		return nil, fmt.Errorf("zip has %d entries, limit is %d", len(reader.File), MaxZipEntries)
+	}
+	var files []zipFile
+	remaining := maxZipUncompressed
+	for _, f := range reader.File {
+		name, ok := ZipPath(f)
+		if !ok || !want(name) {
+			continue
+		}
+		if f.UncompressedSize64 > uint64(remaining) {
+			return nil, fmt.Errorf("zip expands beyond the %d byte limit", maxZipUncompressed)
+		}
+		rc, err := f.Open()
+		if err != nil {
+			return nil, fmt.Errorf("cannot read %s in the zip: %w", f.Name, err)
+		}
+
+		// Read at most remaining+1 bytes so an understated header is caught too.
+		data, err := io.ReadAll(io.LimitReader(rc, remaining+1))
+		rc.Close()
+		if err != nil {
+			return nil, fmt.Errorf("cannot read %s in the zip: %w", f.Name, err)
+		}
+		if remaining -= int64(len(data)); remaining < 0 {
+			return nil, fmt.Errorf("zip expands beyond the %d byte limit", maxZipUncompressed)
+		}
+		files = append(files, zipFile{path: name, data: data})
+	}
+	return files, nil
+}
+
+// ReadTests reads the test cases in one folder of a zip, or in all of it for "".
+func ReadTests(reader *zip.Reader, folder string) ([]TestCaseFile, error) {
+	files, err := readZipFiles(reader, func(name string) bool {
+		return strings.HasPrefix(name, folder) && (IsTestInput(name) || IsTestOutput(name))
+	})
+	if err != nil {
+		return nil, err
+	}
+	byName := make(map[string][]byte, len(files))
+	for _, f := range files {
+		byName[f.path] = f.data
+	}
+	return PairTestCases(byName)
+}
 
 // ExtractZIP extracts test cases and problem data from a ZIP file.
 // It supports standard DMOJ format and common variants. An archive without
@@ -59,46 +121,9 @@ func ExtractZIP(zipData []byte) (*ProblemDataArchive, error) {
 	}
 
 	// First pass: collect all files
-	type fileEntry struct {
-		path string
-		data []byte
-	}
-	var files []fileEntry
-
-	if len(reader.File) > maxZipEntries {
-		return nil, fmt.Errorf("zip has %d entries, limit is %d", len(reader.File), maxZipEntries)
-	}
-	remaining := maxZipUncompressed
-	for _, f := range reader.File {
-		if f.FileInfo().IsDir() {
-			continue
-		}
-		if f.UncompressedSize64 > uint64(remaining) {
-			return nil, fmt.Errorf("zip expands beyond the %d byte limit", maxZipUncompressed)
-		}
-
-		// Some Windows tools store backslashes.
-		normalizedPath := strings.ReplaceAll(f.Name, "\\", "/")
-		if strings.HasPrefix(path.Base(normalizedPath), "._") {
-			continue // macOS metadata (__MACOSX/._1.in), not a test
-		}
-
-		rc, err := f.Open()
-		if err != nil {
-			return nil, fmt.Errorf("cannot read %s in the zip: %w", f.Name, err)
-		}
-
-		// Read at most remaining+1 bytes so an understated header is caught too.
-		data, err := io.ReadAll(io.LimitReader(rc, remaining+1))
-		rc.Close()
-		if err != nil {
-			return nil, fmt.Errorf("cannot read %s in the zip: %w", f.Name, err)
-		}
-		if remaining -= int64(len(data)); remaining < 0 {
-			return nil, fmt.Errorf("zip expands beyond the %d byte limit", maxZipUncompressed)
-		}
-
-		files = append(files, fileEntry{path: normalizedPath, data: data})
+	files, err := readZipFiles(reader, func(string) bool { return true })
+	if err != nil {
+		return nil, err
 	}
 
 	// Second pass: categorize files
@@ -204,7 +229,11 @@ func PairTestCases(files map[string][]byte) ([]TestCaseFile, error) {
 		}
 		return pad(digitsRe.FindString(path.Base(name))) + "|" + pad(strings.ToLower(name)) + "|" + name
 	}
-	sort.Slice(names, func(i, j int) bool { return order(names[i]) < order(names[j]) })
+	orders := make(map[string]string, len(names))
+	for _, name := range names {
+		orders[name] = order(name)
+	}
+	sort.Slice(names, func(i, j int) bool { return orders[names[i]] < orders[names[j]] })
 
 	var unmatched []string
 	for _, key := range pairKeys {

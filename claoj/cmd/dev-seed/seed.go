@@ -23,6 +23,7 @@ import (
 	"github.com/CLAOJ/claoj/restriction"
 	"github.com/CLAOJ/claoj/scoring"
 	"github.com/CLAOJ/claoj/streak"
+	"github.com/CLAOJ/claoj/suggestion"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
 )
@@ -81,7 +82,7 @@ func seed(database *gorm.DB) error {
 		{"permissions", s.permissions}, {"languages and taxonomy", s.taxonomy}, {"users", s.users},
 		{"problems", s.addProblems}, {"organizations", s.organizations}, {"practice", s.practice},
 		{"contests", s.contests}, {"submissions", s.submissions}, {"scores", s.scores},
-		{"posts, comments and tickets", s.community}, {"lessons", s.addLessons}, {"exams", s.addExams},
+		{"posts, comments and tickets", s.community}, {"lessons", s.addLessons}, {"exams", s.addExams}, {"suggestions", s.addSuggestions},
 	} {
 		if err := step.run(); err != nil {
 			return fmt.Errorf("%s: %w", step.name, err)
@@ -158,6 +159,9 @@ func (s *seeder) permissions() error {
 		return err
 	}
 	if err := exam.Seed(s.db); err != nil {
+		return err
+	}
+	if err := auth.SeedSuggestionPermission(s.db); err != nil {
 		return err
 	}
 	for name, codenames := range groupPermissions {
@@ -738,6 +742,39 @@ func (s *seeder) community() error {
 	// notification.user_id is an auth_user id.
 	return s.create(&models.Notification{UserID: s.profiles["student"].UserID, Type: "contest", Title: "Kỳ thi đang diễn ra",
 		Message: "Bạn có thể tham gia ngay bây giờ.", Link: "/contest/live", CreatedAt: s.ago(time.Hour)})
+}
+
+// addSuggestions leaves one of each kind waiting for a review.
+func (s *seeder) addSuggestions() error {
+	for i, x := range []struct {
+		from, kind string
+		content    suggestion.Content
+	}{
+		{"an_nguyen", models.SuggestProblem, suggestion.Content{Problem: &suggestion.Problem{Name: "Chia kẹo",
+			Statement: "Có $n$ viên kẹo chia đều cho $k$ bạn. In ra số kẹo còn thừa.\n\n## Input\n\nHai số nguyên $n$, $k$.\n\n## Output\n\nSố kẹo còn thừa.",
+			Solution:  "In ra n mod k."}}},
+		{"chi_le", models.SuggestExam, suggestion.Content{Exam: &suggestion.Exam{Name: "Chọn đội tuyển tỉnh 2026", Date: "2026-10-05",
+			CategoryName: "Chọn đội tuyển", Paper: suggestion.Material{Link: "https://drive.example.com/de-thi.pdf"},
+			Problems: []suggestion.ExamProblem{{Problem: suggestion.Problem{Name: "Dãy số"}, Points: 6}, {Problem: suggestion.Problem{Name: "A cộng B"}, Existing: "aplusb", Points: 4}}}}},
+		{"binh_tran", models.SuggestOrganization, suggestion.Content{Organization: &suggestion.Organization{Name: "CLB Tin học Trấn Biên", Slug: "clb-tin-tran-bien",
+			About:   "Câu lạc bộ Tin học của học sinh trường THPT Trấn Biên, sinh hoạt vào chiều thứ bảy hằng tuần.",
+			Purpose: "Tổ chức kỳ thi nội bộ hằng tháng cho thành viên.", Logo: "/org-icons/emoji-laptop.svg"}}},
+	} {
+		author, at := s.profiles[x.from].ID, s.ago(time.Duration(3-i)*day)
+		contacts := []suggestion.Contact{}
+		if x.kind != models.SuggestOrganization {
+			contacts = append(contacts, suggestion.Contact{Type: "email", Value: x.from + "@example.com"})
+		}
+		row := models.Suggestion{Kind: x.kind, AuthorID: author, State: models.SuggestionWaiting, Title: x.content.Title(), Version: 1,
+			Content: suggestion.JSON(x.content), Contacts: suggestion.JSON(contacts), Notes: "[]", SentAt: at, CreatedAt: at}
+		if err := s.create(&row); err != nil {
+			return err
+		}
+		if err := s.create(&models.SuggestionEvent{SuggestionID: row.ID, ActorID: author, Action: "sent", CreatedAt: at}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (s *seeder) addLessons() error {

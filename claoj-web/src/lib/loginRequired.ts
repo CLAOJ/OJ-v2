@@ -4,9 +4,9 @@ import { routing } from '@/navigation';
 // source). Shared by proxy.ts (guest redirect) and logout (leave the page).
 const LOGIN_REQUIRED = new RegExp('^/(' + [
     'admin', 'settings', 'oauth/authorize', 'notifications', 'exam-attempts', 'tickets', 'ticket',
-    'problems/suggest', 'organizations/create', 'post/new',
+    'organizations/create', 'suggest/[^/]+', 'post/new',
     'submissions/diff', 'submission/[^/]+',
-    'organization/[^/]+/(manage|blog/new|contest/new|problem/new)',
+    'organization/[^/]+/(manage|overview|blog/new|contest/new|problem/new)',
     'post/[^/]+/edit', 'problem/[^/]+/tickets',
 ].join('|') + ')(/|$)');
 

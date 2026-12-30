@@ -2,6 +2,7 @@ package burst
 
 import (
 	"encoding/json"
+	"fmt"
 	"testing"
 	"time"
 
@@ -68,6 +69,10 @@ func TestScore_ExtendsOpenFlag(t *testing.T) {
 	var n int64
 	require.NoError(t, db.Model(&models.BurstFlag{}).Count(&n).Error)
 	require.Equal(t, int64(1), n)
+	var notices []models.AdminNotice
+	require.NoError(t, db.Find(&notices).Error)
+	require.Len(t, notices, 1, "only a new flag is announced")
+	require.Equal(t, fmt.Sprintf("/admin/burst-flags/%d", first.ID), notices[0].Link)
 }
 
 func TestScore_DismissedNotReopened(t *testing.T) {

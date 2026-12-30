@@ -49,12 +49,12 @@ func setupSubmitDB(t *testing.T) submitFixture {
 	require.NoError(t, err)
 	sqlDB.SetMaxOpenConns(1)
 	require.NoError(t, database.AutoMigrate(
-		&models.ExamAttempt{}, &models.ExamAttemptProblem{}, &models.ExamHeldSubmission{},
+		&models.ExamAttempt{}, &models.ExamAttemptProblem{}, &models.ExamHeldSubmission{}, &models.ContestMode{}, &models.ContestParticipationState{},
 		&models.AuthUser{}, &models.AuthGroup{}, &models.DjangoContentType{},
 		&models.AuthPermission{}, &models.AuthUserGroup{}, &models.AuthGroupPermission{},
 		&models.AuthUserPermission{}, &models.Profile{}, &models.Organization{},
 		&models.ProblemGroup{}, &models.ProblemType{}, &models.Language{},
-		&models.LanguageLimit{}, &models.Problem{}, &models.Submission{},
+		&models.LanguageLimit{}, &models.Problem{}, &models.SuggestionDraft{}, &models.Submission{},
 		&models.SubmissionSource{}, &models.Contest{}, &models.JudgeRole{}, &models.ContestJudge{}, &models.ContestProblem{},
 		&models.ContestParticipation{}, &models.ContestSubmission{},
 		&models.UserRestriction{}, &models.UserRestrictionBaseline{}, &models.Notification{},

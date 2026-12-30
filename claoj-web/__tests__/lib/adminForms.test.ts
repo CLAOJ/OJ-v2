@@ -28,6 +28,7 @@ const contest: AdminContestDetail = {
     start_time: '2026-11-01T02:00:00Z', end_time: '2026-11-01T05:00:00Z', time_limit: 5400,
     is_visible: true, is_rated: true, format_name: 'ioi16', format_config: { cumtime: true },
     access_code: '', hide_problem_tags: false, hide_problem_authors: true, run_pretests_only: false,
+    strict: true, unlisted: true, delayed_results: true, counted: 'best',
     show_short_display: true, use_clarifications: false, push_announcements: true,
     scoreboard_visibility: 'C', scoreboard_cache_timeout: 600, points_precision: 5,
     rating_floor: 1200, rating_ceiling: 2400, performance_ceiling_override: 3000, rate_all: true,
@@ -303,6 +304,15 @@ describe('adminForms', () => {
         const req = contestFormToUpdate(f, contest);
         expect(req.points_precision).toBe(0);
         expect(req.scoreboard_cache_timeout).toBe(0);
+    });
+
+    it('keeps the modes, and sends which submission counts only with delayed results', () => {
+        expect(contestFormToUpdate(contestToFormData(contest), contest)).toMatchObject({ strict: true, unlisted: true, delayed_results: true, counted: 'best' });
+        const off = contestToFormData({ ...contest, delayed_results: false });
+        expect(off.counted).toBe('last');
+        const req = contestFormToCreate(off);
+        expect(req).toMatchObject({ delayed_results: false });
+        expect(req).not.toHaveProperty('counted');
     });
 
     it('contestFormToUpdate works without the existing detail', () => {

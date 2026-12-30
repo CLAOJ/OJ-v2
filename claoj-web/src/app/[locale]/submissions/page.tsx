@@ -4,7 +4,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { useSearchParams } from 'next/navigation';
 import api, { apiErrorMessage } from '@/lib/api';
-import { APIResponse, Submission, PaginatedList, ContestDetail } from '@/types';
+import { APIResponse, Submission, PaginatedList } from '@/types';
+import { ContestBar } from '@/components/contests/ContestBar';
 import { Badge } from '@/components/ui/Badge';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Link } from '@/navigation';
@@ -30,6 +31,7 @@ import { VERDICT_CODES, statusKey } from '@/lib/submissionStatus';
 import ResultChart from '@/components/submissions/ResultChart';
 import { formatMemoryMb } from '@/lib/submissionDetail';
 import { formatAgoShort } from '@/lib/date';
+import { useLeaveFor, useLock } from '@/lib/examLock';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { useConfirm } from '@/components/providers/ConfirmProvider';
 import { toast } from 'sonner';
@@ -66,6 +68,10 @@ export default function SubmissionListPage() {
     const searchParams = useSearchParams();
     const { user } = useAuth();
     const confirm = useConfirm();
+    // A strict contest leaves only the student's own submissions in it open.
+    const lock = useLock();
+    const closed = !!lock && !(searchParams.get('contest') === lock.contestKey && searchParams.get('user') === user?.username);
+    useLeaveFor(closed ? lock.home : null, closed ? lock.kind : null);
     const queryClient = useQueryClient();
     const isAdmin = !!(user?.is_admin || user?.is_staff);
 
@@ -151,22 +157,15 @@ export default function SubmissionListPage() {
     }
     // The text boxes update on every keystroke; the list, the chart and the
     // layout wait until typing pauses, so "abc" is one request, not three.
-    const userQuery = useDebounce(userFilter, 300);
+    const typedUser = useDebounce(userFilter, 300);
+    // Whatever is typed, a strict contest shows only their own.
+    const userQuery = lock && user ? user.username : typedUser;
     const problemQuery = useDebounce(problemFilter, 300);
     const canRankBySize = bestOnly && problemQuery !== '';
     const showSize = canRankBySize && bySize;
     // `?contest=<key>` scopes the list to one contest (v1's contest submission
     // pages). It is a mode like best: the visitor cannot edit it here.
     const contestFilter = urlContest;
-
-    const { data: contest } = useQuery({
-        queryKey: ['contest', contestFilter],
-        queryFn: async () => {
-            const res = await api.get<ContestDetail>(`/contest/${contestFilter}`);
-            return res.data;
-        },
-        enabled: !!contestFilter,
-    });
 
     const { data: languages } = useQuery({
         // Not ['languages']: the problem forms keep the whole response there, this is its list.
@@ -231,6 +230,7 @@ export default function SubmissionListPage() {
 
     return (
         <div className="max-w-7xl mx-auto space-y-3 lg:space-y-4 lg:mt-4 pb-20">
+            {contestFilter && <ContestBar contestKey={contestFilter} current="submissions" />}
             <div className="flex flex-col md:flex-row justify-between md:items-end gap-3 md:gap-6">
                 <header className="space-y-2 min-w-0">
                     <div className="flex items-center justify-between gap-3">
@@ -240,7 +240,7 @@ export default function SubmissionListPage() {
                         </h1>
                         {/* Phones: the two things people do here most, one tap each. */}
                         <div className="flex shrink-0 items-center gap-2 lg:hidden">
-                            {user && (
+                            {user && !lock && (
                                 <button
                                     type="button"
                                     aria-pressed={mine}
@@ -300,19 +300,6 @@ export default function SubmissionListPage() {
                             )}
                         </div>
                     )}
-                    {contestFilter && (
-                        <div className="flex flex-wrap items-center gap-2">
-                            <Badge variant="outline" title={t('contestModeHint')}>
-                                {t('contestModeBadge')}
-                            </Badge>
-                            <Link
-                                href={`/contest/${contestFilter}`}
-                                className="text-sm font-medium text-primary hover:underline"
-                            >
-                                {contest?.name ?? contestFilter}
-                            </Link>
-                        </div>
-                    )}
                 </header>
             </div>
 
@@ -355,7 +342,8 @@ export default function SubmissionListPage() {
                             type="text"
                             placeholder={t('searchUserPlaceholder')}
                             className="w-full h-10 lg:h-12 bg-muted/30 border border-transparent rounded-md pl-11 lg:pl-12 pr-4 text-base sm:text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:bg-background focus:border-muted-foreground/10 transition-all outline-none"
-                            value={userFilter}
+                            value={lock ? userQuery : userFilter}
+                            disabled={!!lock}
                             onChange={(e) => { setUserFilter(e.target.value); setPage(1); }}
                         />
                     </div>

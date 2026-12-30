@@ -18,6 +18,7 @@ func setupRatingDB(t *testing.T) *gorm.DB {
 	sqlDB, _ := database.DB()
 	sqlDB.SetMaxOpenConns(1)
 	require.NoError(t, database.AutoMigrate(
+		&models.ExamHeldSubmission{}, &models.ContestMode{}, &models.ContestParticipationState{},
 		&models.AuthUser{}, &models.Profile{}, &models.Contest{}, &models.ContestParticipation{},
 		&models.Rating{}, &models.RatingDecay{}, &models.MiscConfig{}, &models.ContestRegistration{},
 	))
@@ -27,7 +28,7 @@ func setupRatingDB(t *testing.T) *gorm.DB {
 		"CREATE TABLE judge_contest_rate_exclude (contest_id INTEGER NOT NULL, profile_id INTEGER NOT NULL)",
 	).Error)
 	require.NoError(t, database.Exec(
-		"CREATE TABLE judge_contestsubmission (id INTEGER PRIMARY KEY, participation_id INTEGER NOT NULL)",
+		"CREATE TABLE judge_contestsubmission (id INTEGER PRIMARY KEY, participation_id INTEGER NOT NULL, submission_id INTEGER)",
 	).Error)
 	return database
 }
@@ -223,4 +224,18 @@ func TestRateFrom_SkipsAutoJoinedNoShows(t *testing.T) {
 		rated[r.UserID] = true
 	}
 	require.Equal(t, map[uint]bool{u1.ID: true, u2.ID: true, worker.ID: true}, rated)
+}
+
+// A rating counted before every result is out would use wrong scores.
+func TestRateFrom_WaitsForHeldResults(t *testing.T) {
+	database := setupRatingDB(t)
+	c := mkContest(t, database, "c", time.Now().Add(-time.Hour))
+	u := mkUser(t, database, "u")
+	part := models.ContestParticipation{ContestID: c.ID, UserID: u.ID}
+	require.NoError(t, database.Create(&part).Error)
+	require.NoError(t, database.Exec("INSERT INTO judge_contestsubmission (participation_id, submission_id) VALUES (?, 5)", part.ID).Error)
+	require.NoError(t, database.Create(&models.ExamHeldSubmission{SubmissionID: 5, ParticipationID: part.ID}).Error)
+	require.ErrorContains(t, RateFrom(database, c.ID), "held")
+	require.NoError(t, database.Where("1 = 1").Delete(&models.ExamHeldSubmission{}).Error)
+	require.NoError(t, RateFrom(database, c.ID))
 }

@@ -74,6 +74,14 @@ export function AccessSection({ selected, initialOptions = {}, register, onChang
                 </label>
             </div>
 
+            <label className="flex min-h-10 cursor-pointer items-start gap-3">
+                <input type="checkbox" className="mt-0.5 size-5 shrink-0 rounded" {...register('unlisted')} />
+                <span>
+                    <span className="block text-sm font-medium">{t('contestForm.unlistedLabel')}</span>
+                    <span className="block text-sm text-muted-foreground">{t('contestForm.unlistedHint')}</span>
+                </span>
+            </label>
+
             <EntityPicker
                 id="contest-organizations"
                 label={t('contestForm.organizationsLabel')}

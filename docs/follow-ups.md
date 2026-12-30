@@ -157,3 +157,24 @@ Not done:
   submission, like ordinary grading. 1,600 submissions of 200 attempts took 17 seconds with about
   850 submissions per problem; when problems reach some 50,000, do both once per round instead
   (two achievement rules read `ac_rate` and `user_count`, and would then see older values).
+
+## Contests
+
+- `ioi`, `ioi16` and `ecoo` used to differ from v1. Decided: ended contests are not recomputed. Their
+  stored scores stay as they are, so avoid rejudging or rescoring single submissions in them; that
+  would score those participants by the corrected rules and leave the others.
+- A new announcement or answer reaches a contestant on another page only as a number on the bell, up to 30
+  seconds later.
+- When a contest with delayed results ends, all its results are released at once, with the updates per
+  submission described above. At the measured speed 5,000 submissions take about a minute, and
+  results of mock exams that are due then wait. Do the updates once per round before such a contest.
+- A contest page that is open while an organizer moves the end keeps the old time until it is
+  focused or loaded again; the bar above problems follows within a minute.
+
+## Suggestions
+
+- Accepting an exam makes all its drafts within one request, and nginx cuts a request after 60 seconds
+  by default. Nothing stays behind then, but a retry fails the same way. An exam near the limit of
+  256 MB of tests has not been timed; if one takes that long, raise `proxy_read_timeout` for this route.
+- If the server stops in the middle of accepting, the suggestion waits again after 15 minutes, but the
+  hidden problems made until then stay and keep their codes. Delete them, or accept with other codes.

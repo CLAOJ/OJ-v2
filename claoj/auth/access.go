@@ -44,9 +44,55 @@ func isProblemEditor(problem *models.Problem, profileID uint) bool {
 	return problem.SuggesterID != nil && *problem.SuggesterID == profileID
 }
 
-// CanEditProblem mirrors Problem.is_editable_by (OJ problem.py:229-238).
+// CanEditProblem reports whether the viewer may edit the problem: by v1's rule, or
+// as a reviewer of suggestions while it is hidden. The suggester of a draft is not
+// among them, see CanFillDraft: an editor also reads everyone's submissions and tickets.
 // The problem must be loaded with Preload("Authors").Preload("Curators").
 func CanEditProblem(c *gin.Context, problem *models.Problem) bool {
+	if editsProblem(c, problem) {
+		return true
+	}
+	if problem.IsPublic || problem.SuggesterID == nil || !HasPerm(c, PermManageSuggestions) {
+		return false
+	}
+	if isDraft(models.SuggestProblem, problem.ID) {
+		return true
+	}
+	// A problem suggested the old way has no draft row, and neither has one that was
+	// published and then hidden. The latter is mostly hidden for a contest, which is
+	// not a matter of suggestions.
+	used, err := usedByContest(problem.ID)
+	return err == nil && !used
+}
+
+func usedByContest(problemID uint) (bool, error) {
+	var used []uint
+	err := db.DB.Model(&models.ContestProblem{}).Where("problem_id = ?", problemID).Limit(1).Pluck("id", &used).Error
+	return len(used) > 0, err
+}
+
+// fillsDraft reports whether the viewer suggested the problem and it is still a draft
+// that no contest uses. They may take part in that contest, so from then on they
+// neither edit nor see the problem, nor submit to it.
+func fillsDraft(c *gin.Context, problem *models.Problem) (bool, error) {
+	if problem.IsPublic || !ownsDraft(c, models.SuggestProblem, problem.ID) {
+		return false, nil
+	}
+	used, err := usedByContest(problem.ID)
+	return err == nil && !used, err
+}
+
+// CanFillDraft also lets in the suggester of an unpublished draft, for its statement
+// and tests, until a contest uses it.
+func CanFillDraft(c *gin.Context, problem *models.Problem) (bool, error) {
+	if CanEditProblem(c, problem) {
+		return true, nil
+	}
+	return fillsDraft(c, problem)
+}
+
+// editsProblem mirrors Problem.is_editable_by (OJ problem.py:229-238).
+func editsProblem(c *gin.Context, problem *models.Problem) bool {
 	access := GetAccess(c)
 	if access.IsSuperuser && access.IsActive {
 		return true
@@ -117,6 +163,9 @@ func CanViewProblem(c *gin.Context, problem *models.Problem) bool {
 		return true
 	}
 	if CanEditProblem(c, problem) {
+		return true
+	}
+	if fills, err := fillsDraft(c, problem); err == nil && fills {
 		return true
 	}
 	profileID, ok := CurrentProfileID(c)

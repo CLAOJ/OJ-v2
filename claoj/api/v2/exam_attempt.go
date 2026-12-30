@@ -85,33 +85,37 @@ func ExamAttemptStart(c *gin.Context) {
 		return
 	}
 
-	inContest := func() gin.H {
-		body := apiUserError("leave the contest before you start an exam")
-		body["code"] = "in_contest"
-		return body
+	inContest := func(ct *models.Contest) gin.H {
+		return contestRunningError("in_contest", "leave the contest before you start an exam", ct)
 	}
 	var profile models.Profile
 	if err := db.DB.Select("id", "current_contest_id").Take(&profile, profileID).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
 		return
 	}
-	if _, live := auth.CurrentLiveContest(c); live {
-		c.JSON(http.StatusConflict, inContest())
+	if ct, live := auth.CurrentLiveContest(c); live {
+		c.JSON(http.StatusConflict, inContest(ct))
 		return
 	}
 	var attempt models.ExamAttempt
 	var conflict gin.H
 	err := db.InTx(db.DB, func(tx *gorm.DB) error {
-		// Joining a contest takes the same lock (setCurrentContest).
+		// Joining a contest takes the same lock (ContestJoin).
 		var locked models.Profile
 		if err := tx.Clauses(forUpdate).Select("id", "current_contest_id").Take(&locked, profileID).Error; err != nil {
 			return err
 		}
-		if locked.CurrentContestID != nil && (profile.CurrentContestID == nil || *profile.CurrentContestID != *locked.CurrentContestID) {
-			conflict = inContest() // joined since the check above
-			return errAttemptConflict
-		}
 		now := time.Now().Truncate(time.Microsecond)
+		if !sameID(locked.CurrentContestID, profile.CurrentContestID) { // joined or left since the check above
+			ct, _, err := auth.RunningParticipation(tx, profileID, now)
+			if err != nil {
+				return err
+			}
+			if ct != nil {
+				conflict = inContest(ct)
+				return errAttemptConflict
+			}
+		}
 		running, err := exam.Running(tx, profileID, now)
 		if err != nil {
 			return err
@@ -465,7 +469,7 @@ func ExamAttemptDetail(c *gin.Context) {
 			SolvedBefore: slices.Contains(solvedBefore, r.ProblemID)}
 		if info, ok := infos[r.ProblemID]; ok {
 			p.Code, p.Name = &info.Code, &info.Name
-			p.HasEditorial = info.HasEditorial && !auth.InAttempt(c, r.ProblemID)
+			p.HasEditorial = info.HasEditorial && !auth.ProblemClosed(c, r.ProblemID)
 		}
 		if !r.Pending {
 			p.Score = &r.Score

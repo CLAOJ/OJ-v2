@@ -119,6 +119,11 @@ SITE_URL=https://beta.claoj.edu.vn
 
 # Email (optional; set EMAIL_NO_REPLY=false and SMTP_* to actually send)
 EMAIL_NO_REPLY=true
+# Mailbox that gets every question asked in a contest ("off" for none)
+# CONTEST_QUESTION_EMAIL=claoj.edu.vn@gmail.com
+# Mailbox told of new tickets, cheating reports, suggestions and organization
+# requests ("off" for none). Discord uses DISCORD_TICKET_WEBHOOK_URL.
+# ADMIN_NOTICE_EMAIL=claoj.edu.vn@gmail.com
 
 # OAuth (optional)
 # OAUTH_GOOGLE_CLIENT_ID / _SECRET / _REDIRECT_URL / _ENABLED
@@ -676,7 +681,8 @@ are both plain replicated services with the same shape on k3s and Swarm:
   backend Service), `JUDGE_NAME`, `JUDGE_KEY`. No Service or ports.
 - `problems`: the single v1 problems folder, mounted read-only on judges.
   Multi-node: NFS-export it from the host that owns it.
-- backend `/app/data` (v2 PDFs): one shared RWX volume across backend replicas.
+- backend `/app/data` (v2 PDFs, and the files of suggestions in `suggestions/`): one shared RWX volume
+  across backend replicas. Back it up; the files of waiting suggestions are nowhere else.
 - The backend refuses to start without Redis.
 - Scale judges with replicas; there is no per-judge admin step (all share one
   `judge_judge` row).

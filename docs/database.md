@@ -35,7 +35,10 @@ Two ownership classes, and the difference matters:
    `lesson_problem`, `lesson_enrollment`, `lesson_requirement`, `lesson_track`,
    `lesson_track_item`, `lesson_rating`, `user_image`, `user_preference`,
    `exam_category`, `exam`, `exam_problem`, `exam_slug`, `exam_suggestion_dismissal`,
-   `exam_attempt`, `exam_attempt_problem`, `exam_held_submission`.
+   `exam_attempt`, `exam_attempt_problem`, `exam_held_submission`,
+   `contest_mode`, `contest_participation_state`,
+   `suggestion`, `suggestion_file`, `suggestion_event`, `suggestion_draft`,
+   `admin_notice`.
 
    A few other v2-only tables are **not** in that list and are provisioned only
    by `scripts/v2_runtime_tables.sql`: `notification`, `totp_device`,
@@ -1522,16 +1525,42 @@ The problems and maximum scores an attempt began with. AutoMigrated.
 
 #### `exam_held_submission` — `models.ExamHeldSubmission` · `claoj/models/exam_attempt.go`
 
-Submissions whose result nobody may see until an exam mode attempt ends. Their
-status is `SB` with no result; `claoj/bridge/exam_release.go` finishes them and
-removes the row. While there is one, the test cases are shown to nobody, whatever
+Submissions whose result nobody may see until an exam mode attempt, or a contest
+with delayed results, ends. Their status is `SB` with no result;
+`claoj/bridge/exam_release.go` and `contest_release.go` finish them and remove the
+row. While there is one, the test cases are shown to nobody, whatever
 the status. AutoMigrated.
 
 | Column | Type | Null | Key/FK -> target | Notes |
 |---|---|---|---|---|
 | submission_id | BIGINT UNSIGNED | N | PK, → `judge_submission.id` | |
-| attempt_id | BIGINT UNSIGNED | N | IDX, → `exam_attempt.id` | |
+| attempt_id | BIGINT UNSIGNED | N | IDX, → `exam_attempt.id` | 0 when only a contest holds it |
+| participation_id | BIGINT UNSIGNED | N | IDX, → `judge_contestparticipation.id` | 0 when only an exam holds it |
 | judged | TINYINT(1) | N | | the judge has finished |
+| releasing_at | DATETIME(6) | Y | | an API replica is releasing it (contests only) |
+
+#### `contest_mode` — `models.ContestMode` · `claoj/models/contest_mode.go`
+
+Settings that `judge_contest` does not have. No row means none of them.
+AutoMigrated.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| contest_id | BIGINT UNSIGNED | N | PK, → `judge_contest.id` | |
+| strict | TINYINT(1) | N | | rated contests are strict without it |
+| delayed_results | TINYINT(1) | N | | |
+| counted | VARCHAR(4) | N | | `last` or `best`; `best` without delayed_results |
+| unlisted | TINYINT(1) | N | | left out of lists for whoever has not joined |
+
+#### `contest_participation_state` — `models.ContestParticipationState` · `claoj/models/contest_mode.go`
+
+What `judge_contestparticipation` does not have. AutoMigrated.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| participation_id | BIGINT UNSIGNED | N | PK, → `judge_contestparticipation.id` | |
+| strict | TINYINT(1) | N | | of a virtual run, fixed at its start |
+| left_at | DATETIME(6) | Y | | left a strict contest for good, or ended a virtual run |
 
 #### `exam_slug` — `models.ExamSlug` · `claoj/models/exam.go`
 
@@ -1662,3 +1691,89 @@ Not part of the current schema; listed so nobody looks for them.
   `scripts/v2_runtime_tables.sql`.
 - **CMS is single-site:** `django_flatpage` has no `site` column in Django 4.2,
   and v2 hardcodes `models.CMSSiteID = 1` rather than modelling `django_site`.
+
+#### `suggestion` — `models.Suggestion` · `claoj/models/suggestion.go`
+
+A problem, exam or organization that a user proposed. AutoMigrated.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| kind | VARCHAR(12) | N | IDX (kind, state, sent_at) | `problem`, `exam`, `organization` |
+| author_id | BIGINT UNSIGNED | N | IDX, → `judge_profile.id` | |
+| state | VARCHAR(12) | N | | `waiting`, `accepting`, `changes`, `accepted`, `declined`, `withdrawn` |
+| title | VARCHAR(150) | N | | |
+| content | LONGTEXT | N | | JSON, `suggestion.Content` |
+| contacts | TEXT | N | | JSON; only for the author and reviewers |
+| version | BIGINT | N | | +1 per change of its author |
+| sent_at | DATETIME(3) | N | | first sent, or sent again after changes |
+| decided_by | BIGINT UNSIGNED | Y | → `judge_profile.id` | |
+| decided_at | DATETIME(3) | Y | | |
+| comment | TEXT | N | | of the last decision |
+| spam_at | DATETIME(3) | Y | | two within 90 days stop the author for 30 days |
+| claimed_at | DATETIME(3) | Y | | while the draft is being made; void after 15 minutes |
+| result_id | BIGINT UNSIGNED | Y | | the problem, exam or organization made |
+| result_code | VARCHAR(128) | N | | its code or slug |
+| notes | LONGTEXT | N | | JSON: what accepting could not do |
+| files_deleted_at | DATETIME(3) | Y | | |
+| created_at, updated_at | DATETIME(3) | N | | |
+
+#### `suggestion_file` — `models.SuggestionFile` · `claoj/models/suggestion.go`
+
+Files of suggestions, stored as `data/suggestions/<id>`. Unused ones are deleted
+after a day, withdrawn ones too, proofs 30 days after the decision, those of declined
+suggestions after 90 days. AutoMigrated.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | VARCHAR(32) | N | PK | random |
+| owner_id | BIGINT UNSIGNED | N | IDX, → `judge_profile.id` | |
+| suggestion_id | BIGINT UNSIGNED | Y | IDX, → `suggestion.id` | NULL until a suggestion names it |
+| kind | VARCHAR(12) | N | | `pdf`, `archive`, `proof` |
+| name | VARCHAR(150) | N | | as the user named it |
+| size | BIGINT | N | | |
+| sha256 | VARCHAR(64) | N | IDX | |
+| report | LONGTEXT | N | | JSON: what was recognised in an archive |
+| created_at | DATETIME(3) | N | IDX | |
+
+#### `suggestion_event` — `models.SuggestionEvent` · `claoj/models/suggestion.go`
+
+Who did what to a suggestion. AutoMigrated.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| suggestion_id | BIGINT UNSIGNED | N | IDX, → `suggestion.id` | |
+| actor_id | BIGINT UNSIGNED | N | → `judge_profile.id` | |
+| action | VARCHAR(16) | N | | |
+| comment | TEXT | N | | |
+| created_at | DATETIME(3) | N | | |
+
+#### `suggestion_draft` — `models.SuggestionDraft` · `claoj/models/suggestion.go`
+
+Problems and exams made from a suggestion that were never published. Their
+suggester may edit them; publishing or deleting removes the row. AutoMigrated.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| kind | VARCHAR(12) | N | PK | `problem`, `exam` |
+| object_id | BIGINT UNSIGNED | N | PK, → `judge_problem.id` or `exam.id` | |
+| suggestion_id | BIGINT UNSIGNED | N | IDX, → `suggestion.id` | |
+| author_id | BIGINT UNSIGNED | N | IDX, → `judge_profile.id` | |
+
+#### `admin_notice` — `models.AdminNotice` · `claoj/models/suggestion.go`
+
+Mail and Discord messages to the administrators that wait or were sent. Sent
+ones are deleted after 30 days. AutoMigrated.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| kind | VARCHAR(12) | N | IDX (kind, done_at) | `ticket`, `cheating`, or a kind of suggestion |
+| title, sender, link | VARCHAR | N | | all that a message holds |
+| created_at | DATETIME(3) | N | | |
+| claim, claimed_at | VARCHAR(16), DATETIME(3) | | | which replica is sending it; void after 5 minutes |
+| mailed_at, posted_at | DATETIME(3) | Y | | by mail, on Discord |
+| done_at | DATETIME(3) | Y | | |
+| attempts | BIGINT | N | | given up after 5 |
+| error | VARCHAR(500) | N | | of the last attempt |

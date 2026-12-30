@@ -93,9 +93,9 @@ export const examAttemptApi = {
 
 export const CURRENT_ATTEMPT = ['exam-attempt-running'];
 
-/** The attempt and its end by this device's clock, whatever that clock says. */
-export function toLocalEnd(now: string, attempt: RunningAttempt, received = Date.now()): RunningAttempt & { localEnd: number } {
-    return { ...attempt, localEnd: received + Date.parse(attempt.ends_at) - Date.parse(now) };
+/** The attempt or contest and its end by this device's clock, whatever that clock says. */
+export function toLocalEnd<T extends { ends_at: string }>(now: string, running: T, received = Date.now()): T & { localEnd: number } {
+    return { ...running, localEnd: received + Date.parse(running.ends_at) - Date.parse(now) };
 }
 
 /** The reader's running attempt; undefined until that is known, null for none. */

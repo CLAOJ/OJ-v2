@@ -415,6 +415,11 @@ func AdminExamUpdate(c *gin.Context) {
 		if err := tx.Save(&e).Error; err != nil {
 			return examWriteError(err)
 		}
+		if e.IsPublic { // no longer its suggester's draft, even if hidden again
+			if err := models.EndDraft(tx, models.SuggestExam, e.ID); err != nil {
+				return err
+			}
+		}
 		if e.Slug != oldSlug {
 			if err := checkExamSlug(tx, e); err != nil {
 				return err
@@ -447,6 +452,9 @@ func AdminExamDelete(c *gin.Context) {
 			return err
 		}
 		if err := tx.Where("exam_id = ?", e.ID).Delete(&models.ExamSlug{}).Error; err != nil {
+			return err
+		}
+		if err := models.EndDraft(tx, models.SuggestExam, e.ID); err != nil {
 			return err
 		}
 		return tx.Delete(&e).Error

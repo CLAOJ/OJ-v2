@@ -166,15 +166,15 @@ func submissionListQuery(c *gin.Context) (q *gorm.DB, scoped bool, ok bool) {
 		}
 		// v1 lists a contest's private problems to its live participants and
 		// its editors; everyone else (also after the contest ends) only sees
-		// rows for problems they may open.
+		// rows for problems they may open, and their own.
 		if !(inLiveContest && liveContest.ID == ct.ID) && !auth.CanEditContest(c, ct) {
-			visExpr, visArgs := auth.VisibleProblemFilterFor(c, "pr")
+			visExpr, visArgs := visibleOrOwn(c)
 			q = q.Where(visExpr, visArgs...)
 		}
 	} else {
 		// Only expose submissions to problems the requesting user may see, so
 		// private and organization-private problems do not leak.
-		visExpr, visArgs := auth.VisibleProblemFilterFor(c, "pr")
+		visExpr, visArgs := visibleOrOwn(c)
 		if inLiveContest {
 			// Its private problems are open to the viewer while they take part.
 			visExpr = "(" + visExpr + " OR judge_submission.contest_object_id = ?)"
@@ -185,6 +185,17 @@ func submissionListQuery(c *gin.Context) (q *gorm.DB, scoped bool, ok bool) {
 	}
 
 	return hideUnlistedSubmitters(c, q), userFilter != "" || problemFilter != "" || ct != nil || orgFilter != "", true
+}
+
+// visibleOrOwn limits a submission list (joined to judge_problem as pr) to the
+// problems the viewer may open and the viewer's own submissions. Those stay when
+// a contest with private problems ends: their pages stay open to the viewer, too.
+func visibleOrOwn(c *gin.Context) (string, []any) {
+	expr, args := auth.VisibleProblemFilterFor(c, "pr")
+	if profileID, ok := auth.CurrentProfileID(c); ok {
+		return "(" + expr + " OR judge_submission.user_id = ?)", append(args, profileID)
+	}
+	return expr, args
 }
 
 // hideUnlistedSubmitters drops unlisted profiles' rows from a submission list
@@ -390,15 +401,16 @@ func countTests(ids []uint) (map[uint]testCount, error) {
 	return byID, nil
 }
 
-// resultHeld reports whether the submission was judged, or is being judged,
-// with its result held back until its mock exam ends (bridge/exam_release.go).
-func resultHeld(sub *models.Submission) (bool, error) {
+// resultHeld tells what the result of a submission waits for, exam or contest
+// (bridge/exam_release.go). Nil when nothing is held back, also when the row is
+// still there but the status says all there is, as for a compile error.
+func resultHeld(sub *models.Submission) (*string, error) {
 	if sub.Status != models.StatusSubmitted {
-		return false, nil
+		return nil, nil
 	}
-	var n int64
-	err := db.DB.Model(&models.ExamHeldSubmission{}).Where("submission_id = ?", sub.ID).Count(&n).Error
-	return n > 0, err
+	var held models.ExamHeldSubmission
+	err := db.DB.Where("submission_id = ?", sub.ID).Limit(1).Find(&held).Error
+	return heldFor(held), err
 }
 
 // SubmissionDetail – GET /api/v2/submission/:id
@@ -524,7 +536,8 @@ func SubmissionDetail(c *gin.Context) {
 		"date":               sub.Date,
 		"language":           sub.Language.Key,
 		"status":             sub.Status,
-		"held":               held,
+		"held":               held != nil,
+		"held_for":           held,
 		"result":             sub.Result,
 		"points":             sub.Points,
 		"time":               sub.Time,
@@ -597,7 +610,7 @@ func SubmissionResubmitSource(c *gin.Context) {
 		c.JSON(http.StatusNotFound, apiUserError("submission not found"))
 		return
 	}
-	if sub.UserID != profile.ID && (!auth.HasPerm(c, "judge.resubmit_other") || auth.InAttempt(c, sub.ProblemID)) {
+	if sub.UserID != profile.ID && (!auth.HasPerm(c, "judge.resubmit_other") || auth.ProblemClosed(c, sub.ProblemID)) {
 		c.JSON(http.StatusForbidden, apiUserError("not allowed to resubmit this submission"))
 		return
 	}

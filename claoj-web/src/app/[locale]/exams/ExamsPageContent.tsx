@@ -6,6 +6,7 @@ import { CheckCircle2, Search } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { ErrorState } from '@/components/ui/ErrorState';
+import { SuggestEntry } from '@/components/common/SuggestEntry';
 import { PaginationBar } from '@/components/ui/PaginationBar';
 import { Select } from '@/components/ui/Select';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -73,9 +74,12 @@ export default function ExamsPageContent({ initial, initialQuery }: { initial: E
 
     return (
         <div className="space-y-4">
-            <header className="space-y-1">
-                <h1 className="text-3xl font-bold">{t('title')}</h1>
-                <p className="text-muted-foreground">{t('subtitle')}</p>
+            <header className="flex flex-wrap items-end justify-between gap-3">
+                <div className="space-y-1">
+                    <h1 className="text-3xl font-bold">{t('title')}</h1>
+                    <p className="text-muted-foreground">{t('subtitle')}</p>
+                </div>
+                <SuggestEntry kind="exam" popover />
             </header>
 
             <div className="flex flex-col gap-4 lg:flex-row lg:items-start">

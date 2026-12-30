@@ -509,7 +509,8 @@ func AdminSubmissionDetail(c *gin.Context) {
 		"contest_name":      contestName,
 		"source":            source,
 		"test_cases":        testCases,
-		"held":              held,
+		"held":              held != nil,
+		"held_for":          held,
 	})
 }
 
@@ -529,7 +530,7 @@ func AdminProblemSubmissionDiff(c *gin.Context) {
 		// payload bounded; add paging when a problem outgrows it.
 		Limit(200)
 	if username := strings.TrimSpace(c.Query("user")); username != "" {
-		q = q.Where("user_id IN (SELECT id FROM judge_profile WHERE user_id IN " +
+		q = q.Where("user_id IN (SELECT id FROM judge_profile WHERE user_id IN "+
 			"(SELECT id FROM auth_user WHERE username = ?))", username)
 	}
 

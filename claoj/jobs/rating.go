@@ -64,6 +64,11 @@ func RateFrom(database *gorm.DB, contestID uint) error {
 	if !first.IsRated {
 		return fmt.Errorf("jobs: contest %d is not rated", contestID)
 	}
+	if held, err := models.HeldLiveResults(database, contestID); err != nil {
+		return err
+	} else if held > 0 {
+		return fmt.Errorf("jobs: contest %d still has %d held results", contestID, held)
+	}
 
 	seq := []models.Contest{first}
 	var later []models.Contest

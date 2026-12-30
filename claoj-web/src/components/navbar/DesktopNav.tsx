@@ -10,7 +10,7 @@ import { RunningMark } from './RunningMark';
 
 interface DesktopNavProps {
     links: NavLink[];
-    /** In an exam mode attempt: no random problem. */
+    /** In an exam mode attempt or a strict contest: no random problem. */
     locked?: boolean;
 }
 
@@ -87,7 +87,7 @@ export default function DesktopNav({ links, locked = false }: DesktopNavProps) {
                                     className={cn(linkClass, link.running && 'inline-flex items-center gap-1.5')}
                                 >
                                     {label}
-                                    {link.running && <RunningMark />}
+                                    {link.running && <RunningMark kind={link.running} />}
                                 </Link>
                             )}
                             {hasChildren && (
@@ -103,7 +103,7 @@ export default function DesktopNav({ links, locked = false }: DesktopNavProps) {
                                         : "p-1 text-muted-foreground hover:text-foreground rounded transition-colors"}
                                 >
                                     {isGroup && label}
-                                    {isGroup && link.running && <RunningMark />}
+                                    {isGroup && link.running && <RunningMark kind={link.running} />}
                                     <ChevronDown size={12} className={cn("transition-transform", open && "rotate-180")} />
                                 </button>
                             )}
@@ -130,7 +130,7 @@ export default function DesktopNav({ links, locked = false }: DesktopNavProps) {
                                             )}
                                         >
                                             {child.label ?? t(child.tKey ?? child.key)}
-                                            {child.running && <RunningMark />}
+                                            {child.running && <RunningMark kind={child.running} />}
                                         </Link>
                                     );
                                 })}

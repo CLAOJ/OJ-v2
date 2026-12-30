@@ -149,6 +149,8 @@ tags:
 - name: Statistics
 - name: Submissions
   description: Batch rejudge/rescore of submissions.
+- name: Suggestions
+  description: Problems and exams suggested by users, and requests for organizations.
 - name: System
   description: Service health.
 - name: Taxonomy
@@ -2178,7 +2180,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '409':
-          description: A problem being removed still has submissions.
+          description: A problem being removed still has submissions, or `delayed_results` or `counted` changes after the first
+            submission.
           content:
             application/json:
               schema:
@@ -3307,6 +3310,12 @@ paths:
           $ref: '#/components/responses/ForbiddenWrite'
         '404':
           description: No contest with this key.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Some results of the contest are still held back.
           content:
             application/json:
               schema:
@@ -11296,6 +11305,674 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /api/suggestions/eligibility:
+    get:
+      tags:
+      - Suggestions
+      summary: "What the caller may suggest"
+      operationId: "suggestionEligibility"
+      description: "v2.SuggestionEligibility (api/v2/suggestion.go). Also for guests, who get only `signed_in`, `rules` and the three kinds."
+      security:
+      - {}
+      - AccessTokenCookie: []
+      - BearerToken: []
+      parameters: []
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/json:
+              schema:
+                {"type": "object", "properties": {"signed_in": {"type": "boolean"}, "rules": {"type": "object", "properties": {"min_rating": {"type": "integer"}, "organization_rating": {"type": "integer"}}}, "rating": {"type": "integer", "nullable": true, "description": "null when unrated"}, "rated": {"type": "boolean"}, "problem": {"type": "object", "properties": {"ok": {"type": "boolean"}, "reason": {"type": "string", "description": "Empty when ok; else sign_in, not_eligible, restricted, admin_limit or the code of a limit."}, "needs_proof": {"type": "boolean"}}}, "exam": {"type": "object", "properties": {"ok": {"type": "boolean"}, "reason": {"type": "string", "description": "Empty when ok; else sign_in, not_eligible, restricted, admin_limit or the code of a limit."}, "needs_proof": {"type": "boolean"}}}, "organization": {"type": "object", "properties": {"ok": {"type": "boolean"}, "reason": {"type": "string", "description": "Empty when ok; else sign_in, not_eligible, restricted, admin_limit or the code of a limit."}, "needs_proof": {"type": "boolean"}}}, "limits": {"type": "object", "properties": {"waiting": {"type": "integer"}, "waiting_max": {"type": "integer"}, "today": {"type": "integer"}, "today_max": {"type": "integer"}, "today_until": {"type": "string", "format": "date-time", "nullable": true}, "blocked_until": {"type": "string", "format": "date-time", "nullable": true}, "organization_waiting": {"type": "boolean"}, "organization_again": {"type": "string", "format": "date-time", "nullable": true}}}, "contacts": {"type": "array", "items": {"$ref": "#/components/schemas/SuggestionContact"}}}}
+        '500':
+          description: "A query failed (generic message)."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/ErrorResponse"}
+  /api/suggestions/files/chunk:
+    post:
+      tags:
+      - Suggestions
+      summary: "Upload one slice of a file"
+      operationId: "suggestionFileChunk"
+      description: "v2.SuggestionFileChunk. Slices of at most 8 MB; finish with POST /api/suggestions/files."
+      security:
+      - AccessTokenCookie: []
+        CSRFToken: []
+      - BearerToken: []
+        CSRFToken: []
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              {"type": "object", "properties": {"upload_id": {"type": "string", "pattern": "^[0-9a-f]{32}$"}, "index": {"type": "integer"}, "chunk": {"type": "string", "format": "binary"}}}
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/json:
+              schema:
+                {"type": "object", "properties": {"message": {"type": "string"}}}
+        '400':
+          description: "Something in it cannot be used; `field` says what."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionError"}
+        '403':
+          description: "The caller does not qualify, or is restricted."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionError"}
+        '429':
+          description: "Too many uploads in progress."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionError"}
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '500':
+          description: "A query failed (generic message)."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/ErrorResponse"}
+  /api/suggestions/files:
+    post:
+      tags:
+      - Suggestions
+      summary: "Finish an upload"
+      operationId: "suggestionFileCreate"
+      description: "v2.SuggestionFileCreate. Joins the slices, checks size and content (pdf 20 MB, archive 256 MB, proof 5 MB) and describes archives. A file that no suggestion names is deleted after a day."
+      security:
+      - AccessTokenCookie: []
+        CSRFToken: []
+      - BearerToken: []
+        CSRFToken: []
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              {"type": "object", "properties": {"upload_id": {"type": "string"}, "chunks": {"type": "integer"}, "name": {"type": "string"}, "kind": {"type": "string", "enum": ["pdf", "archive", "proof"]}}}
+      responses:
+        '201':
+          description: "OK."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionFile"}
+        '400':
+          description: "Something in it cannot be used; `field` says what."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionError"}
+        '403':
+          description: "The caller does not qualify, or is restricted."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionError"}
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '500':
+          description: "A query failed (generic message)."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/ErrorResponse"}
+  /api/suggestions/file/{id}:
+    get:
+      tags:
+      - Suggestions
+      summary: "Download a file"
+      operationId: "suggestionFileGet"
+      description: "v2.SuggestionFileGet. For its owner and the reviewers of its kind."
+      security:
+      - AccessTokenCookie: []
+      - BearerToken: []
+      parameters:
+      - {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/octet-stream:
+              schema:
+                {"type": "string", "format": "binary"}
+        '404':
+          description: "There is none, or the caller is neither its author nor a reviewer."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionError"}
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '500':
+          description: "A query failed (generic message)."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/ErrorResponse"}
+  /api/suggestions/slug/{slug}:
+    get:
+      tags:
+      - Suggestions
+      summary: "Is an organization address free"
+      operationId: "suggestionSlug"
+      description: "v2.SuggestionSlug."
+      security:
+      - AccessTokenCookie: []
+      - BearerToken: []
+      parameters:
+      - {"name": "slug", "in": "path", "required": true, "schema": {"type": "string"}}
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/json:
+              schema:
+                {"type": "object", "properties": {"free": {"type": "boolean"}, "valid": {"type": "boolean"}}}
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '500':
+          description: "A query failed (generic message)."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/ErrorResponse"}
+  /api/suggestions:
+    get:
+      tags:
+      - Suggestions
+      summary: "The caller's own suggestions"
+      operationId: "suggestionMine"
+      description: "v2.SuggestionMine. Newest first."
+      security:
+      - AccessTokenCookie: []
+      - BearerToken: []
+      parameters:
+      - {"name": "page", "in": "query", "schema": {"type": "integer"}}
+      - {"name": "page_size", "in": "query", "schema": {"type": "integer"}}
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/json:
+              schema:
+                {"type": "object", "properties": {"data": {"type": "array", "items": {"$ref": "#/components/schemas/SuggestionRow"}}, "total": {"type": "integer"}}}
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '500':
+          description: "A query failed (generic message)."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/ErrorResponse"}
+    post:
+      tags:
+      - Suggestions
+      summary: "Suggest a problem or exam, or request an organization"
+      operationId: "suggestionCreate"
+      description: "v2.SuggestionCreate. Problems and exams need a rated contest and a rating of 1400, or `judge.suggest_new_problem`; an organization needs 1600 or a proof."
+      security:
+      - AccessTokenCookie: []
+        CSRFToken: []
+      - BearerToken: []
+        CSRFToken: []
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              {"type": "object", "properties": {"kind": {"type": "string", "enum": ["problem", "exam", "organization"]}, "content": {"$ref": "#/components/schemas/SuggestionContent"}, "contacts": {"type": "array", "items": {"$ref": "#/components/schemas/SuggestionContact"}}, "version": {"type": "integer"}}}
+      responses:
+        '201':
+          description: "OK."
+          content:
+            application/json:
+              schema:
+                {"type": "object", "properties": {"id": {"type": "integer"}}}
+        '400':
+          description: "Something in it cannot be used; `field` says what."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionError"}
+        '403':
+          description: "The caller does not qualify, or is restricted."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionError"}
+        '409':
+          description: "It was changed or decided in the meantime, or the file, address or code is taken."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionError"}
+        '429':
+          description: "A limit is reached: `limit_waiting`, `limit_today`, `blocked`, `organization_waiting` or `organization_again`; `args.until` says when it ends."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionError"}
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '500':
+          description: "A query failed (generic message)."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/ErrorResponse"}
+  /api/suggestion/{id}:
+    get:
+      tags:
+      - Suggestions
+      summary: "One suggestion"
+      operationId: "suggestionDetail"
+      description: "v2.SuggestionDetail. For its author and the reviewers of its kind; only reviewers get `author_rating`, `notes` and `drafts`."
+      security:
+      - AccessTokenCookie: []
+      - BearerToken: []
+      parameters:
+      - {"name": "id", "in": "path", "required": true, "schema": {"type": "integer"}}
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/json:
+              schema:
+                {"type": "object", "properties": {"suggestion": {"$ref": "#/components/schemas/SuggestionRow"}, "version": {"type": "integer"}, "mine": {"type": "boolean"}, "reviewer": {"type": "boolean"}, "content": {"$ref": "#/components/schemas/SuggestionContent"}, "contacts": {"type": "array", "items": {"$ref": "#/components/schemas/SuggestionContact"}}, "files": {"type": "object", "additionalProperties": {"$ref": "#/components/schemas/SuggestionFile"}}, "files_deleted": {"type": "boolean"}, "events": {"type": "array", "items": {"type": "object", "properties": {"action": {"type": "string"}, "comment": {"type": "string"}, "actor": {"type": "string"}, "created_at": {"type": "string", "format": "date-time"}}}}, "author_rating": {"type": "integer", "nullable": true}, "notes": {"type": "array", "items": {"$ref": "#/components/schemas/SuggestionNote"}}, "drafts": {"type": "array", "items": {"type": "object", "properties": {"code": {"type": "string"}, "name": {"type": "string"}}}}}}
+        '404':
+          description: "There is none, or the caller is neither its author nor a reviewer."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionError"}
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '500':
+          description: "A query failed (generic message)."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/ErrorResponse"}
+    patch:
+      tags:
+      - Suggestions
+      summary: "Change one's own suggestion"
+      operationId: "suggestionUpdate"
+      description: "v2.SuggestionUpdate. While it waits or changes were requested; the latter sends it again. `version` is the one that was read."
+      security:
+      - AccessTokenCookie: []
+        CSRFToken: []
+      - BearerToken: []
+        CSRFToken: []
+      parameters:
+      - {"name": "id", "in": "path", "required": true, "schema": {"type": "integer"}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              {"type": "object", "properties": {"kind": {"type": "string", "enum": ["problem", "exam", "organization"]}, "content": {"$ref": "#/components/schemas/SuggestionContent"}, "contacts": {"type": "array", "items": {"$ref": "#/components/schemas/SuggestionContact"}}, "version": {"type": "integer"}}}
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/json:
+              schema:
+                {"type": "object", "properties": {"version": {"type": "integer"}}}
+        '400':
+          description: "Something in it cannot be used; `field` says what."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionError"}
+        '403':
+          description: "The caller does not qualify, or is restricted."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionError"}
+        '404':
+          description: "There is none, or the caller is neither its author nor a reviewer."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionError"}
+        '409':
+          description: "It was changed or decided in the meantime, or the file, address or code is taken."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionError"}
+        '429':
+          description: "A limit is reached: `limit_waiting`, `limit_today`, `blocked`, `organization_waiting` or `organization_again`; `args.until` says when it ends."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionError"}
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '500':
+          description: "A query failed (generic message)."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/ErrorResponse"}
+  /api/suggestion/{id}/withdraw:
+    post:
+      tags:
+      - Suggestions
+      summary: "Withdraw one's own suggestion"
+      operationId: "suggestionWithdraw"
+      description: "v2.SuggestionWithdraw."
+      security:
+      - AccessTokenCookie: []
+        CSRFToken: []
+      - BearerToken: []
+        CSRFToken: []
+      parameters:
+      - {"name": "id", "in": "path", "required": true, "schema": {"type": "integer"}}
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/json:
+              schema:
+                {"type": "object", "properties": {"message": {"type": "string"}}}
+        '403':
+          description: "The caller does not qualify, or is restricted."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionError"}
+        '404':
+          description: "There is none, or the caller is neither its author nor a reviewer."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionError"}
+        '409':
+          description: "It was changed or decided in the meantime, or the file, address or code is taken."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionError"}
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '500':
+          description: "A query failed (generic message)."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/ErrorResponse"}
+  /api/exam-choices:
+    get:
+      tags:
+      - Exams
+      summary: "Categories and provinces to choose from"
+      operationId: "examChoices"
+      description: "v2.ExamChoices (api/v2/suggestion.go)."
+      security:
+      - AccessTokenCookie: []
+      - BearerToken: []
+      parameters: []
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/json:
+              schema:
+                {"type": "object", "properties": {"categories": {"type": "array", "items": {"type": "object"}}, "places": {"type": "array", "items": {"type": "object"}}}}
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '500':
+          description: "A query failed (generic message)."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/ErrorResponse"}
+  /api/admin/suggestions:
+    get:
+      tags:
+      - Suggestions
+      summary: "The queue of suggestions"
+      operationId: "adminSuggestionList"
+      description: "v2.AdminSuggestionList (api/v2/suggestion_review.go). Waiting ones oldest first, others by the last change. Problems and exams need `judge.manage_suggestions`, organizations `judge.add_organization`."
+      x-required-permission:
+      - judge.manage_suggestions
+      - judge.add_organization
+      security:
+      - AccessTokenCookie: []
+      - BearerToken: []
+      parameters:
+      - {"name": "kind", "in": "query", "schema": {"type": "string"}}
+      - {"name": "state", "in": "query", "schema": {"type": "string", "enum": ["waiting", "changes", "accepted", "declined", "withdrawn"], "default": "waiting"}}
+      - {"name": "page", "in": "query", "schema": {"type": "integer"}}
+      - {"name": "page_size", "in": "query", "schema": {"type": "integer"}}
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/json:
+              schema:
+                {"type": "object", "properties": {"data": {"type": "array", "items": {"$ref": "#/components/schemas/SuggestionRow"}}, "total": {"type": "integer"}, "waiting": {"type": "object", "additionalProperties": {"type": "integer"}}}}
+        '403':
+          description: "The caller decides on no kind."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionError"}
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '500':
+          description: "A query failed (generic message)."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/ErrorResponse"}
+  /api/admin/suggestion/{id}/decision:
+    post:
+      tags:
+      - Suggestions
+      summary: "Ask for changes, decline, or mark as spam"
+      operationId: "adminSuggestionDecide"
+      description: "v2.AdminSuggestionDecide. `changes` and `decline` need a comment. The second spam mark within 90 days stops the author for 30 days; `undo_spam` takes a mark back. Problems and exams need `judge.manage_suggestions`, organizations `judge.add_organization`."
+      x-required-permission:
+      - judge.manage_suggestions
+      - judge.add_organization
+      security:
+      - AccessTokenCookie: []
+        CSRFToken: []
+      - BearerToken: []
+        CSRFToken: []
+      parameters:
+      - {"name": "id", "in": "path", "required": true, "schema": {"type": "integer"}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              {"type": "object", "properties": {"action": {"type": "string", "enum": ["changes", "decline", "spam", "undo_spam"]}, "comment": {"type": "string"}, "version": {"type": "integer"}}, "required": ["action"]}
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/json:
+              schema:
+                {"type": "object", "properties": {"message": {"type": "string"}}}
+        '400':
+          description: "Something in it cannot be used; `field` says what."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionError"}
+        '404':
+          description: "There is none, or the caller is neither its author nor a reviewer."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionError"}
+        '409':
+          description: "It was changed or decided in the meantime, or the file, address or code is taken."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionError"}
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '500':
+          description: "A query failed (generic message)."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/ErrorResponse"}
+  /api/admin/suggestion/{id}/accept:
+    post:
+      tags:
+      - Suggestions
+      summary: "Accept and make the draft"
+      operationId: "adminSuggestionAccept"
+      description: "v2.AdminSuggestionAccept. Makes a hidden problem, a draft exam with hidden problems, or an organization: all of it or nothing, and once. A problem uses `code`, `name`, `points` and `group_id`; an exam `slug`, `category_id` or `new_category` (needs `judge.publish_exam`), and one entry of `problems` for each of its problems; an organization `slug`. Problems and exams need `judge.manage_suggestions`, organizations `judge.add_organization`."
+      x-required-permission:
+      - judge.manage_suggestions
+      - judge.add_organization
+      security:
+      - AccessTokenCookie: []
+        CSRFToken: []
+      - BearerToken: []
+        CSRFToken: []
+      parameters:
+      - {"name": "id", "in": "path", "required": true, "schema": {"type": "integer"}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              {"type": "object", "properties": {"code": {"type": "string"}, "name": {"type": "string"}, "points": {"type": "number"}, "group_id": {"type": "integer"}, "pages": {"type": "string", "description": "Pages of the paper of an exam, such as 2-3."}, "version": {"type": "integer"}, "slug": {"type": "string"}, "category_id": {"type": "integer"}, "new_category": {"type": "string"}, "problems": {"type": "array", "items": {"type": "object", "properties": {"code": {"type": "string"}, "name": {"type": "string"}, "points": {"type": "number"}, "group_id": {"type": "integer"}, "pages": {"type": "string", "description": "Pages of the paper of an exam, such as 2-3."}}}}}}
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/json:
+              schema:
+                {"type": "object", "properties": {"result_id": {"type": "integer"}, "result_code": {"type": "string"}, "notes": {"type": "array", "items": {"$ref": "#/components/schemas/SuggestionNote"}}}}
+        '400':
+          description: "Something in it cannot be used; `field` says what."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionError"}
+        '403':
+          description: "No permission for a new category, or its requester administers too many organizations."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionError"}
+        '404':
+          description: "There is none, or the caller is neither its author nor a reviewer."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionError"}
+        '409':
+          description: "It was changed or decided in the meantime, or the file, address or code is taken."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionError"}
+        '503':
+          description: "Other archives are being unpacked; try again."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionError"}
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '500':
+          description: "A query failed (generic message)."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/ErrorResponse"}
+  /api/admin/overview:
+    get:
+      tags:
+      - Statistics
+      summary: "What waits for the caller"
+      operationId: "adminOverview"
+      description: "v2.AdminOverview (api/v2/overview.go). Holds only what the caller may handle: tickets (`judge.change_ticket`), cheating reports (`judge.restrict_user`), clarifications of rated contests they may edit, suggestions and organization requests. `reminders` need `judge.moss_contest`; `trends` and `failed_notices` are for superusers."
+      security:
+      - AccessTokenCookie: []
+      - BearerToken: []
+      parameters:
+      - {"name": "days", "in": "query", "schema": {"type": "integer", "enum": [7, 30], "default": 7}}
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/AdminOverview"}
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '500':
+          description: "A query failed (generic message)."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/ErrorResponse"}
+  /api/organization/{id}/overview:
+    get:
+      tags:
+      - Organizations
+      summary: "What waits in an organization, and its trends"
+      operationId: "organizationOverview"
+      description: "v2.OrganizationOverview (api/v2/overview.go). For those who may edit the organization."
+      security:
+      - AccessTokenCookie: []
+      - BearerToken: []
+      parameters:
+      - {"name": "id", "in": "path", "required": true, "schema": {"type": "integer"}}
+      - {"name": "days", "in": "query", "schema": {"type": "integer", "enum": [7, 30], "default": 7}}
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/json:
+              schema:
+                {"type": "object", "properties": {"name": {"type": "string"}, "trends": {"$ref": "#/components/schemas/OverviewTrends"}, "waiting": {"type": "array", "items": {"$ref": "#/components/schemas/OverviewGroup"}}}}
+        '403':
+          description: "The caller may not edit it."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionError"}
+        '404':
+          description: "There is no such organization."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionError"}
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '500':
+          description: "A query failed (generic message)."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/ErrorResponse"}
   /api/admin/exam-suggestions:
     get:
       tags:
@@ -11604,7 +12281,32 @@ paths:
           content:
             application/json:
               schema:
-                {type: "object", required: [error, code], properties: {error: {type: "string"}, code: {type: "string", enum: [attempt_running, in_contest]}, id: {type: "integer", format: "uint64", description: "The running attempt."}}}
+                {type: "object", required: [error, code], properties: {error: {type: "string"}, code: {type: "string", enum: [attempt_running, in_contest]}, id: {type: "integer", format: "uint64", description: "The running attempt."}, contest: {type: "object", description: "The contest that runs.", required: [key, name], properties: {key: {type: "string"}, name: {type: "string"}}}}}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          description: "A query failed (generic message)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/me/contest:
+    get:
+      tags:
+      - Contests
+      summary: "Read the active contest"
+      operationId: "myContest"
+      description: "v2.MyContest (api/v2/contest_join.go). The contest the caller is in now, live, in a virtual run or spectating; for the clock and the way back. Only one contest or mock exam can be active."
+      security:
+      - AccessTokenCookie: []
+      - BearerToken: []
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActiveContestResponse"
         '401':
           $ref: '#/components/responses/Unauthorized'
         '500':
@@ -17745,7 +18447,8 @@ paths:
         (superusers pass HasPerm); anyone else gets 403 "permission denied". The comment is loaded through loadVisibleComment,
         so a hidden comment - and any comment whose page the caller cannot view - is 404. A judge_commentrevision row is written
         first holding the OLD body plus the optional `reason`, then the body is replaced with the new text (stored as written) and judge_comment.revisions
-        is incremented in the same UPDATE (no lost revision under concurrent edits).
+        is incremented in the same UPDATE (no lost revision under concurrent edits). 403 as well while a contest closes the comments
+        of the page (see commentCreate).
       x-required-permission:
       - judge.change_comment
       security:
@@ -18092,7 +18795,8 @@ paths:
         - hidden while the viewer is inside a contest unless judge.see_private_solution - the contest visibility filter and
         a visible, published blog post): an inaccessible page is 404, so page keys cannot be probed. Posting is refused for
         muted accounts, and for non-staff accounts without one fully solved submission (`has_any_solves`); a page with a judge_commentlock
-        row refuses new comments unless the caller holds judge.override_comment_lock. With `parent_id` the parent must be
+        row refuses new comments unless the caller holds judge.override_comment_lock. So does the page of a contest with use_clarifications
+        while it runs or the caller is in it, and the pages of its problems for whoever is in it. With `parent_id` the parent must be
         a visible comment on the same page (404 otherwise) and, without judge.change_comment, younger than 365 days (v1 DMOJ_COMMENT_REPLY_TIMEFRAME,
         403 otherwise); level/tree_id/lft/rght are computed to stay MPTT-compatible. The body is stored as written (cut at 10000 bytes); clients must not render raw HTML in it.
         resolveUserProfile answers 401 when the token''s user or profile row is gone, 500 when user_id is absent.'
@@ -18431,8 +19135,8 @@ paths:
         rights via auth.CanEditContest (superuser, judge.edit_all_contest, or judge.edit_own_contest plus being an author/curator
         of this contest), otherwise 403 "admin access required". Sets answer, is_answered = true and is_inlined = !is_public:
         a private answer (is_public false) stays between its author and the staff in the list endpoint. The clarification
-        is looked up scoped to the contest in the path, so a foreign id is 404. The UPDATE error is only logged, not reported
-        - a failed write still answers 200.'
+        is looked up scoped to the contest in the path, so a foreign id is 404. The asker gets a notification; a public
+        answer while the contest runs notifies every participant.'
       x-required-permission:
       - judge.edit_all_contest
       - judge.edit_own_contest
@@ -18486,6 +19190,12 @@ paths:
                 - $ref: '#/components/schemas/CSRFError'
         '404':
           description: Contest not found, or no clarification with that id in this contest.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: The answer could not be saved.
           content:
             application/json:
               schema:
@@ -18553,8 +19263,9 @@ paths:
         The contest is looked up by its public key and must be viewable by the caller (auth.CanViewContest enforces the organization-private
         and private-contestant rules); anything else is 404. Only a participant who is taking part in THIS contest right now
         may ask (auth.CurrentLiveContest, i.e. judge_profile.current_contest_id), otherwise 403 "you are not taking part in
-        this contest". The question is stored unanswered and not inlined; the author is not exposed to other participants
-        by the list endpoint.
+        this contest". 403 also after the end of the contest (a virtual run) and when the contest does not use clarifications.
+        The question is stored unanswered and not inlined; the author is not exposed to other participants by the list endpoint.
+        The contest's authors and curators get a notification, unless they have an unread one of an earlier question. CONTEST_QUESTION_EMAIL gets every question by mail.
       security:
       - AccessTokenCookie: []
         CSRFToken: []
@@ -18591,7 +19302,7 @@ paths:
                     format: int64
                     description: judge_contestclarification id.
         '400':
-          description: Body failed validation (missing question).
+          description: The question is missing, blank or longer than 2000 characters.
           content:
             application/json:
               schema:
@@ -18599,8 +19310,8 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
-          description: CSRF token rejected, timed-full ban, active "comment" restriction, or the caller is not taking part
-            in this contest.
+          description: CSRF token rejected, timed-full ban, active "comment" restriction, the caller is not taking part in
+            this contest, or it takes no questions now.
           content:
             application/json:
               schema:
@@ -18610,6 +19321,12 @@ paths:
                 - $ref: '#/components/schemas/RestrictedError'
         '404':
           description: Contest not found or not viewable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Ten questions of the caller in this contest are waiting for an answer.
           content:
             application/json:
               schema:
@@ -18636,7 +19353,9 @@ paths:
         a code-protected contest needs access_code; and when limit_join_organizations is set, a new live participation requires
         membership in one of judge_contest_join_organizations. The body is optional and its bind error is ignored; "virtual"
         is accepted for compatibility but has no effect — the contest''s own state decides. Side effects: profile.current_contest_id
-        is pointed at the participation and the contest''s user count is refreshed (a failure there is only logged).'
+        is pointed at the participation and the contest''s user count is refreshed (a failure there is only logged). Joining
+        the active contest again changes nothing and answers like the first time. A user who left a strict contest cannot come
+        back before it ends (403, `code` is `contest_left`).'
       security:
       - AccessTokenCookie: []
         CSRFToken: []
@@ -18700,11 +19419,12 @@ paths:
                   - message
                   - spectate
         '409':
-          description: A mock exam of the caller is running (`code` is `attempt_running`).
+          description: A mock exam (`code` is `attempt_running`, with `exam`) or another contest of the caller (`contest_running`,
+            with `contest`) is running. Nothing changes.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ContestConflictResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -18735,8 +19455,9 @@ paths:
       - Contests
       summary: Leave the currently viewed contest
       operationId: contestLeave
-      description: api/v2/contest_join.go.ContestLeave. Detaches profile.current_contest_id only. The participation row (scoreboard
-        entry, contest submissions, rating) is left intact so a re-join resumes it. Refused with 404 when the contest does
+      description: api/v2/contest_join.go.ContestLeave. Detaches profile.current_contest_id. The participation row (scoreboard
+        entry, contest submissions, rating) is left intact so a re-join resumes it. Leaving a running rated or strict contest
+        is final, and leaving a virtual run ends it. Refused with 404 when the contest does
         not exist or when the caller has no current contest pointing at this contest. Never refuses mid-contest, mirroring
         v1.
       security:
@@ -18993,7 +19714,7 @@ paths:
         true` and `rankings` contains only the caller''s own live row with `rank: 0` - guests match no user and get an empty
         list. Superusers, holders of `judge.see_private_contest` / `judge.edit_all_contest`, contest authors/curators and
         per-contest scoreboard viewers always see everything. Ordering is `is_disqualified ASC, score DESC, cumtime ASC, tiebreaker
-        DESC`; equal score/cumtime/tiebreaker/disqualification keeps the same rank. Disqualified participants are listed last,
+        ASC`; equal score/cumtime/tiebreaker/disqualification keeps the same rank. Disqualified participants are listed last,
         never dropped. Without `include_virtual` only live rows (`virtual = 0`) are returned; with it, `virtual >= 0` adds
         virtual rows (spectators, `virtual = -1`, are never listed). Problem headers hide the problem `code` for viewers who
         may not see the problem list yet (guests and users outside a running contest) - they get the format `label` only,
@@ -19390,6 +20111,10 @@ paths:
                     type: integer
                     format: int64
                     description: Total number of contests matching the visibility/search/tag filters, before paging.
+                  now:
+                    type: string
+                    format: date-time
+                    description: The server's time, for countdowns on a device whose clock is wrong.
         '500':
           description: Count or page query failed; the raw DB error text is returned.
           content:
@@ -23359,11 +24084,13 @@ paths:
       operationId: suggestProblemList
       description: 'Returns problems that are still hidden (`judge_problem.is_public = 0`) but carry a suggester (`suggester_id
         IS NOT NULL`) — i.e. suggestions waiting for review (v1 `SuggestList` parity). Metadata only: no statement, description
-        or test data is returned. Rows are ordered `date DESC, id DESC`. The handler returns 403 unless the caller holds the
-        `judge.suggest_new_problem` permission (superusers pass `auth.HasPerm`); anonymous visitors therefore always get 403.
+        or test data is returned. Rows are ordered `date DESC, id DESC`. Holders of `judge.manage_suggestions` see all but the drafts made from newer suggestions, holders of
+        `judge.suggest_new_problem` only their own, and others get 403; anonymous visitors therefore always get 403.
         Responses are marked `Cache-Control: private, no-store` because the payload is per-user. Pagination comes from `parsePagination`
         (`page` default 1, `page_size` default 100, clamped to 1..1000, and any out-of-range `page_size` falls back to 100).'
-      x-required-permission: judge.suggest_new_problem
+      x-required-permission:
+      - judge.suggest_new_problem
+      - judge.manage_suggestions
       security:
       - {}
       - AccessTokenCookie: []
@@ -26325,6 +27052,24 @@ paths:
                 type: string
 components:
   schemas:
+    SuggestionError:
+      {"type": "object", "properties": {"error": {"type": "string"}, "code": {"type": "string"}, "field": {"type": "string"}, "args": {"type": "object", "nullable": true}}, "required": ["error"]}
+    SuggestionContact:
+      {"type": "object", "properties": {"type": {"type": "string", "enum": ["email", "discord", "facebook", "zalo", "other"]}, "value": {"type": "string"}}}
+    SuggestionNote:
+      {"type": "object", "properties": {"code": {"type": "string"}, "problem": {"type": "string"}, "detail": {"type": "string"}}}
+    SuggestionFile:
+      {"type": "object", "properties": {"id": {"type": "string"}, "kind": {"type": "string"}, "name": {"type": "string"}, "size": {"type": "integer"}, "report": {"type": "object", "properties": {"package": {"type": "boolean"}, "name": {"type": "string"}, "tests": {"type": "integer"}, "groups": {"type": "array", "items": {"type": "object", "properties": {"name": {"type": "string"}, "folder": {"type": "string"}, "tests": {"type": "integer"}}}}, "problem": {"type": "string"}}}}}
+    SuggestionRow:
+      {"type": "object", "properties": {"id": {"type": "integer"}, "kind": {"type": "string"}, "state": {"type": "string"}, "title": {"type": "string"}, "sent_at": {"type": "string", "format": "date-time"}, "decided_at": {"type": "string", "format": "date-time", "nullable": true}, "comment": {"type": "string"}, "result_id": {"type": "integer", "nullable": true}, "result_code": {"type": "string"}, "editable": {"type": "boolean"}, "public": {"type": "boolean", "description": "What was made can be opened by everybody; false once it is hidden or deleted"}, "spam": {"type": "boolean"}, "author": {"type": "string"}}}
+    SuggestionContent:
+      {"type": "object", "properties": {"problem": {"type": "object", "properties": {"name": {"type": "string"}, "statement": {"type": "string"}, "statement_file": {"type": "object", "properties": {"file": {"type": "string"}, "link": {"type": "string"}}}, "archive": {"type": "object", "properties": {"file": {"type": "string"}, "link": {"type": "string"}}}, "types": {"type": "array", "items": {"type": "integer"}}, "solution": {"type": "string"}, "code": {"type": "string"}, "language": {"type": "string"}, "note": {"type": "string"}}}, "exam": {"type": "object", "properties": {"name": {"type": "string"}, "date": {"type": "string", "format": "date"}, "category_id": {"type": "integer"}, "category_name": {"type": "string"}, "paper": {"type": "object", "properties": {"file": {"type": "string"}, "link": {"type": "string"}}}, "tests": {"type": "object", "properties": {"file": {"type": "string"}, "link": {"type": "string"}}}, "note": {"type": "string"}, "problems": {"type": "array", "items": {"type": "object", "properties": {"name": {"type": "string"}, "statement": {"type": "string"}, "statement_file": {"type": "object", "properties": {"file": {"type": "string"}, "link": {"type": "string"}}}, "archive": {"type": "object", "properties": {"file": {"type": "string"}, "link": {"type": "string"}}}, "types": {"type": "array", "items": {"type": "integer"}}, "solution": {"type": "string"}, "code": {"type": "string"}, "language": {"type": "string"}, "note": {"type": "string"}, "existing": {"type": "string"}, "points": {"type": "number"}, "folder": {"type": "string"}}}}}}, "organization": {"type": "object", "properties": {"name": {"type": "string"}, "slug": {"type": "string"}, "about": {"type": "string"}, "purpose": {"type": "string"}, "logo": {"type": "string"}, "proof": {"type": "string"}}}}}
+    OverviewGroup:
+      {"type": "object", "properties": {"kind": {"type": "string"}, "count": {"type": "integer"}, "link": {"type": "string"}, "items": {"type": "array", "items": {"type": "object", "properties": {"title": {"type": "string"}, "sender": {"type": "string"}, "since": {"type": "string", "format": "date-time"}, "link": {"type": "string"}}}}}}
+    OverviewTrends:
+      {"type": "object", "properties": {"days": {"type": "integer"}, "submissions": {"type": "object", "properties": {"now": {"type": "integer"}, "before": {"type": "integer"}}}, "active": {"type": "object", "properties": {"now": {"type": "integer"}, "before": {"type": "integer"}}}}}
+    AdminOverview:
+      {"type": "object", "properties": {"waiting": {"type": "array", "items": {"$ref": "#/components/schemas/OverviewGroup"}}, "reminders": {"type": "array", "items": {"$ref": "#/components/schemas/OverviewGroup"}}, "trends": {"$ref": "#/components/schemas/OverviewTrends"}, "failed_notices": {"type": "array", "items": {"type": "object", "properties": {"kind": {"type": "string"}, "title": {"type": "string"}, "link": {"type": "string"}, "error": {"type": "string"}, "created_at": {"type": "string", "format": "date-time"}}}}}}
     LoginRequest:
       type: object
       required:
@@ -26636,6 +27381,10 @@ components:
     ProblemProfile:
       type: object
       properties:
+        draft_only:
+          type: boolean
+          description: Present and true when the caller edits the problem only as the suggester of its draft, so that only the
+            name, statement, summary, points, limits and types are saved.
         id:
           type: integer
         code:
@@ -27219,6 +27968,19 @@ components:
           nullable: true
         points_precision:
           type: integer
+        strict:
+          type: boolean
+          description: Strict mode. A rated contest is strict without it.
+        unlisted:
+          type: boolean
+          description: Left out of lists for whoever has not joined it. Its address still works.
+        delayed_results:
+          type: boolean
+          description: Results come out only when the contest, or the virtual run, is over. Pretests do not apply.
+        counted:
+          type: string
+          enum: [last, best]
+          description: Which submission of a problem counts. Always `best` without `delayed_results`.
         author_ids:
           type: array
           items:
@@ -27439,6 +28201,19 @@ components:
         points_precision:
           type: integer
           nullable: true
+        strict:
+          type: boolean
+          description: Strict mode. A rated contest is strict without it.
+        unlisted:
+          type: boolean
+          description: Left out of lists for whoever has not joined it. Its address still works.
+        delayed_results:
+          type: boolean
+          description: Results come out only when the contest, or the virtual run, is over. Pretests do not apply.
+        counted:
+          type: string
+          enum: [last, best]
+          description: Which submission of a problem counts. Only with `delayed_results`; `last` by default.
         format_name:
           type: string
         format_config:
@@ -27559,6 +28334,19 @@ components:
           description: Requires judge.create_private_contest; otherwise ignored.
         points_precision:
           type: integer
+        strict:
+          type: boolean
+          description: Strict mode. A rated contest is strict without it.
+        unlisted:
+          type: boolean
+          description: Left out of lists for whoever has not joined it. Its address still works.
+        delayed_results:
+          type: boolean
+          description: Results come out only when the contest, or the virtual run, is over. Pretests do not apply.
+        counted:
+          type: string
+          enum: [last, best]
+          description: Which submission of a problem counts. Only with `delayed_results`; `last` by default. Neither can change after the first submission.
         rating_floor:
           type: integer
         rating_ceiling:
@@ -29114,8 +29902,9 @@ components:
             type: "array"
             items:
               type: "object"
-              required: [code, name, day, points, max_score, ac_rate, user_count, has_editorial, is_solved, is_attempted]
+              required: [id, code, name, day, points, max_score, ac_rate, user_count, has_editorial, is_solved, is_attempted]
               properties:
+                id: {type: "integer"}
                 code: {type: "string"}
                 name: {type: "string"}
                 day: {type: "integer", description: "0 when the exam has no days."}
@@ -29128,6 +29917,34 @@ components:
                 is_attempted: {type: "boolean", description: "Submitted at least once, solved or not."}
     ExamCutoff: {type: "object", required: [name, score], properties: {name: {type: "string", maxLength: 50}, score: {type: "number", minimum: 0}}}
     AttemptExam: {type: "object", required: [slug, name], properties: {slug: {type: "string", nullable: true, description: "null when the exam is no longer public."}, name: {type: "string"}}}
+    ActiveContestResponse:
+      type: "object"
+      required: [now, contest]
+      properties:
+        now: {type: "string", format: "date-time", description: "The server's clock."}
+        contest:
+          type: "object"
+          nullable: true
+          required: [key, name, virtual, spectating, strict, delayed_results, use_clarifications, started_at, ends_at, problems]
+          properties:
+            key: {type: "string"}
+            name: {type: "string"}
+            virtual: {type: "boolean"}
+            spectating: {type: "boolean", description: "An editor or tester, or someone whose own time is over."}
+            strict: {type: "boolean", description: "Other pages are closed until the end, and leaving is final."}
+            delayed_results: {type: "boolean"}
+            use_clarifications: {type: "boolean"}
+            started_at: {type: "string", format: "date-time"}
+            ends_at: {type: "string", format: "date-time", description: "The end of the caller's own time."}
+            problems: {type: "array", items: {type: "string"}, description: "Codes, in the contest's order."}
+    ContestConflictResponse:
+      type: "object"
+      required: [error, code]
+      properties:
+        error: {type: "string"}
+        code: {type: "string", enum: [attempt_running, contest_running]}
+        exam: {$ref: "#/components/schemas/AttemptExam"}
+        contest: {type: "object", required: [key, name], properties: {key: {type: "string"}, name: {type: "string"}}}
     RunningExamAttemptResponse:
       type: "object"
       required: [now, attempt]
@@ -31116,7 +31933,12 @@ components:
       properties:
         held:
           type: boolean
-          description: The result is held back until a mock exam in exam mode ends; the status is `SB` once judging begins.
+          description: The result is held back until a mock exam in exam mode or a contest with delayed results ends; the status is `SB` once judging begins.
+        held_for:
+          type: string
+          nullable: true
+          enum: [exam, contest]
+          description: What the result waits for; null when it is not held back.
         id:
           type: integer
           format: uint32
@@ -33340,6 +34162,37 @@ components:
         registered_count:
           type: integer
           description: Number of registrations for this contest.
+        strict:
+          type: boolean
+          description: Participants stay inside the contest, because it is rated or in strict mode.
+        time_limit:
+          type: integer
+          format: int64
+          nullable: true
+          description: Each participant's own time in microseconds, null for the whole contest.
+        has_access_code:
+          type: boolean
+          description: Joining takes an access code.
+        left:
+          type: boolean
+          description: The caller left this strict contest and cannot come back before it ends.
+        time_up:
+          type: boolean
+          description: The caller's own time in it is over (a contest with a time limit) while the contest still runs.
+        is_private:
+          type: boolean
+          description: Only for certain people or organizations.
+        unlisted:
+          type: boolean
+          description: Left out of lists for whoever has not joined it.
+        delayed_results:
+          type: boolean
+          description: Results come out only when the contest, or the virtual run, is over.
+        counted:
+          type: string
+          nullable: true
+          enum: [last, best]
+          description: Which submission of a problem counts; null without `delayed_results`.
     ContestListTagItem:
       type: object
       required:
@@ -33519,6 +34372,54 @@ components:
         registered_count:
           type: integer
           format: int64
+        strict:
+          type: boolean
+          description: Participants stay inside the contest, because it is rated or in strict mode.
+        has_access_code:
+          type: boolean
+          description: Joining takes an access code.
+        is_private:
+          type: boolean
+          description: Only for certain people or organizations.
+        unlisted:
+          type: boolean
+          description: Left out of lists for whoever has not joined it.
+        delayed_results:
+          type: boolean
+          description: Results come out only when the contest, or the virtual run, is over.
+        strict_run:
+          type: boolean
+          description: The caller is in a strict participation now.
+        counted:
+          type: string
+          nullable: true
+          enum: [last, best]
+          description: Which submission of a problem counts; null without `delayed_results`.
+        results_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the results the caller waits for are due, while they are hidden.
+        left:
+          type: boolean
+          description: The caller left this strict contest and cannot come back before it ends.
+        time_up:
+          type: boolean
+          description: The caller's own time in it is over (a contest with a time limit) while the contest still runs.
+        use_clarifications:
+          type: boolean
+          description: Participants may ask the organizers while the contest runs (POST /api/contest/{key}/clarifications).
+        comments_locked:
+          type: boolean
+          description: The caller may not comment on the contest's page now, because the contest uses clarifications.
+        scoreboard_visibility:
+          type: string
+          enum: [V, C, P]
+          description: V visible, C hidden until the contest ends, P hidden until the end of one's own participation.
+        now:
+          type: string
+          format: date-time
+          description: The server's time, for countdowns on a device whose clock is wrong.
         is_in_contest:
           type: boolean
           description: 'True when `judge_profile.current_contest_id` points at this contest''s participation - v1''s "in contest"
@@ -33585,6 +34486,9 @@ components:
         is_solved:
           type: boolean
           description: True when the caller has an AC submission for this problem in this contest. False for anonymous callers.
+        label:
+          type: string
+          description: The problem's label on the scoreboard, a letter or a number by the contest's format.
     ContestAnnouncementPublicItem:
       type: object
       required:
@@ -33725,6 +34629,12 @@ components:
         scoreboard_hidden:
           type: boolean
           description: Present and true only when `scoreboard_visibility` withholds the standings from this viewer.
+        results_hidden:
+          type: boolean
+          description: Present and true until a contest with delayed results ends. Cells then only say that something was submitted.
+        results_pending:
+          type: boolean
+          description: Present and true after the end while some results are still being worked out.
     ContestRankingPdfHiddenResponse:
       type: object
       required:
@@ -34113,6 +35023,7 @@ components:
       - answer
       - create_time
       - is_answered
+      - is_public
       - author
       properties:
         id:
@@ -34129,6 +35040,9 @@ components:
           format: date-time
         is_answered:
           type: boolean
+        is_public:
+          type: boolean
+          description: Answered for everyone; false while unanswered or when only the asker and the staff see the answer.
         author:
           type: string
           description: Username of the asker, filled in only for contest staff and for the question's own author; "" for every
@@ -34263,7 +35177,12 @@ components:
       properties:
         held:
           type: boolean
-          description: The result is held back until a mock exam in exam mode ends; the status is `SB` once judging begins.
+          description: The result is held back until a mock exam in exam mode or a contest with delayed results ends; the status is `SB` once judging begins.
+        held_for:
+          type: string
+          nullable: true
+          enum: [exam, contest]
+          description: What the result waits for; null when it is not held back.
         id:
           type: integer
           format: uint
@@ -36335,7 +37254,8 @@ components:
       properties:
         question:
           type: string
-          description: The question text. No length limit is enforced by the handler.
+          description: The question as plain text; spaces around it are dropped.
+          maxLength: 2000
     ContestJoinRequest:
       type: object
       description: 'Body of api/v2/contest_join.go.ContestJoin. Optional: the handler ignores a binding failure, and "virtual"
@@ -36348,6 +37268,9 @@ components:
           type: string
           description: judge_contest.access_code, compared in constant time. Required for a new participation of a code-protected
             contest unless the caller can edit the contest.
+        strict:
+          type: boolean
+          description: Starts a virtual run of a rated or strict contest as a strict one. Ignored otherwise.
     ContestLeaveResponse:
       type: object
       description: Body of api/v2/contest_join.go.ContestLeave.
@@ -37139,7 +38062,12 @@ components:
       properties:
         held:
           type: boolean
-          description: The result is held back until a mock exam in exam mode ends; the status is `SB` once judging begins.
+          description: The result is held back until a mock exam in exam mode or a contest with delayed results ends; the status is `SB` once judging begins.
+        held_for:
+          type: string
+          nullable: true
+          enum: [exam, contest]
+          description: What the result waits for; null when it is not held back.
         message:
           type: string
           example: submitted successfully
