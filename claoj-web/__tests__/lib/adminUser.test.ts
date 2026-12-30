@@ -4,10 +4,9 @@ import {
     userFlagGuard,
     userDetailToForm,
     formToPatch,
-    filterPermissions,
     sameIds,
     isReadOnlyTarget,
-    buildUserSavePlan,
+    formPatch,
 } from '@/lib/adminUser';
 
 const detail: AdminUserDetail = {
@@ -57,8 +56,8 @@ describe('visibleUserEditorTabs', () => {
         expect(visibleUserEditorTabs(true)).toEqual(['identity', 'access', 'profile', 'security']);
     });
 
-    it('hides the superuser-only tabs from everyone else', () => {
-        expect(visibleUserEditorTabs(false)).toEqual(['identity', 'profile']);
+    it('hides the security tab from everyone else', () => {
+        expect(visibleUserEditorTabs(false)).toEqual(['identity', 'access', 'profile']);
     });
 });
 
@@ -66,8 +65,6 @@ describe('userFlagGuard', () => {
     it('locks every status control on your own account, even as superuser', () => {
         expect(userFlagGuard(true, true)).toEqual({
             is_active: false,
-            is_staff: false,
-            is_superuser: false,
             hint: 'self',
         });
     });
@@ -75,8 +72,6 @@ describe('userFlagGuard', () => {
     it('locks status controls for a non-superuser editing someone else', () => {
         expect(userFlagGuard(false, false)).toMatchObject({
             is_active: false,
-            is_staff: false,
-            is_superuser: false,
             hint: 'superuser',
         });
     });
@@ -84,8 +79,6 @@ describe('userFlagGuard', () => {
     it('unlocks status controls for a superuser editing someone else', () => {
         expect(userFlagGuard(false, true)).toEqual({
             is_active: true,
-            is_staff: true,
-            is_superuser: true,
             hint: null,
         });
     });
@@ -112,7 +105,6 @@ describe('userDetailToForm', () => {
             timezone: null as unknown as string,
             ace_theme: null as unknown as string,
             site_theme: null as unknown as string,
-            display_rank: null as unknown as string,
         });
         for (const value of Object.values(form)) {
             if (typeof value === 'string') expect(value).not.toBeNull();
@@ -125,22 +117,23 @@ describe('userDetailToForm', () => {
 describe('formToPatch', () => {
     const form = userDetailToForm(detail);
 
-    it('omits the flag fields the guard locked', () => {
+    it('never sends roles: they belong to the access tab', () => {
+        const patch = formToPatch({ ...form, first_name: 'New' }, userFlagGuard(false, true), form);
+        for (const key of ['is_staff', 'is_superuser', 'display_rank']) expect(patch).not.toHaveProperty(key);
+    });
+
+    it('omits the status when the guard locked it', () => {
         const patch = formToPatch(
-            { ...form, is_active: false, is_staff: true, is_superuser: true },
+            { ...form, is_active: false },
             userFlagGuard(true, true),
             form
         );
         expect(patch).not.toHaveProperty('is_active');
-        expect(patch).not.toHaveProperty('is_staff');
-        expect(patch).not.toHaveProperty('is_superuser');
     });
 
-    it('sends the flag fields when the guard allows them', () => {
+    it('sends the status when the guard allows it', () => {
         const patch = formToPatch({ ...form, is_active: false }, userFlagGuard(false, true), form);
         expect(patch.is_active).toBe(false);
-        expect(patch.is_staff).toBe(false);
-        expect(patch.is_superuser).toBe(false);
     });
 
     it('trims identity fields and omits an unset language', () => {
@@ -170,38 +163,19 @@ describe('formToPatch', () => {
         const patch = formToPatch({ ...form, first_name: 'New' }, userFlagGuard(false, true), form);
         expect(patch).not.toHaveProperty('mute');
         expect(patch).not.toHaveProperty('is_unlisted');
-        expect(patch).not.toHaveProperty('display_rank');
         expect(patch).not.toHaveProperty('ban_reason');
         expect(patch.first_name).toBe('New');
     });
 
     it('sends moderation fields that changed', () => {
         const patch = formToPatch(
-            { ...form, mute: true, is_unlisted: true, display_rank: 'teacher', ban_reason: 'spam' },
+            { ...form, mute: true, is_unlisted: true, ban_reason: 'spam' },
             userFlagGuard(false, true),
             form
         );
         expect(patch.mute).toBe(true);
         expect(patch.is_unlisted).toBe(true);
-        expect(patch.display_rank).toBe('teacher');
         expect(patch.ban_reason).toBe('spam');
-    });
-});
-
-describe('filterPermissions', () => {
-    const permissions = [
-        { id: 1, codename: 'change_profile', name: 'Can change profile', app_label: 'judge' },
-        { id: 2, codename: 'add_contest', name: 'Can add contest', app_label: 'contest' },
-    ];
-
-    it('returns everything for a blank term', () => {
-        expect(filterPermissions(permissions, '   ')).toHaveLength(2);
-    });
-
-    it('matches name, codename or app label, case-insensitively', () => {
-        expect(filterPermissions(permissions, 'PROFILE').map(p => p.id)).toEqual([1]);
-        expect(filterPermissions(permissions, 'add_contest').map(p => p.id)).toEqual([2]);
-        expect(filterPermissions(permissions, 'contest').map(p => p.id)).toEqual([2]);
     });
 });
 
@@ -213,68 +187,19 @@ describe('sameIds', () => {
     });
 });
 
-describe('buildUserSavePlan', () => {
+describe('formPatch', () => {
     const guard = userFlagGuard(false, true);
 
-    it('sends the PATCH and both PUTs when every tab changed', () => {
-        const plan = buildUserSavePlan(
-            detail,
-            { ...userDetailToForm(detail), first_name: 'Alicia' },
-            guard,
-            [1, 2],
-            [9]
-        );
-        expect(plan.patch).toMatchObject({ first_name: 'Alicia' });
-        expect(plan.groupIds).toEqual([1, 2]);
-        expect(plan.permissionIds).toEqual([9]);
-    });
-
-    it('skips the PATCH when only groups/permissions changed', () => {
-        const plan = buildUserSavePlan(detail, userDetailToForm(detail), guard, [1], [9]);
-        expect(plan.patch).toBeNull();
-        expect(plan.groupIds).toEqual([1]);
-        expect(plan.permissionIds).toEqual([9]);
-    });
-
-    it('skips the PUTs when only identity/profile changed', () => {
-        const plan = buildUserSavePlan(
-            detail,
-            { ...userDetailToForm(detail), about: 'new bio' },
-            guard,
-            [...detail.group_ids],
-            [...detail.permission_ids]
-        );
-        expect(plan.patch).toMatchObject({ about: 'new bio' });
-        expect(plan.groupIds).toBeNull();
-        expect(plan.permissionIds).toBeNull();
+    it('is null when nothing changed', () => {
+        expect(formPatch(detail, userDetailToForm(detail), guard)).toBeNull();
     });
 
     it('does not echo an unchanged legacy username/email in a profile-only save', () => {
-        const legacy = {
-            ...detail,
-            username: 'old.user',
-            email: 'Old User <old@example.com>',
-        };
-        const plan = buildUserSavePlan(
-            legacy,
-            { ...userDetailToForm(legacy), about: 'new bio' },
-            guard,
-            [...legacy.group_ids],
-            [...legacy.permission_ids]
-        );
-        expect(plan.patch).not.toHaveProperty('username');
-        expect(plan.patch).not.toHaveProperty('email');
-    });
-
-    it('returns an empty plan when nothing changed', () => {
-        const plan = buildUserSavePlan(
-            detail,
-            userDetailToForm(detail),
-            guard,
-            [...detail.group_ids],
-            [...detail.permission_ids]
-        );
-        expect(plan).toEqual({ patch: null, groupIds: null, permissionIds: null });
+        const legacy = { ...detail, username: 'old.user', email: 'Old User <old@example.com>' };
+        const patch = formPatch(legacy, { ...userDetailToForm(legacy), about: 'new bio' }, guard);
+        expect(patch).toMatchObject({ about: 'new bio' });
+        expect(patch).not.toHaveProperty('username');
+        expect(patch).not.toHaveProperty('email');
     });
 });
 

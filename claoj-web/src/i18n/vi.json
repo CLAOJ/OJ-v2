@@ -1,11 +1,30 @@
 {
-  "HiddenNotice": {"problem": "Bài tập này đang ẩn: chỉ người soạn và người kiểm thử xem được.", "contest": "Kỳ thi này đang ẩn: chỉ người tổ chức và người kiểm thử xem được.", "edit": "Chỉnh sửa"},
+  "HiddenNotice": {
+    "problem": "Bài tập này đang ẩn: chỉ người soạn và người kiểm thử xem được.",
+    "contest": "Kỳ thi này đang ẩn: chỉ người tổ chức và người kiểm thử xem được.",
+    "edit": "Chỉnh sửa"
+  },
   "SEO": {
-    "exams": {"title": "Đề thi", "description": "Đề thi Tin học các năm trên CLAOJ: tuyển sinh 10, HSG, Olympic 30/4 và nhiều kỳ thi khác, nộp bài chấm tự động."},
-    "exam": {"title": "{name}", "description": "Đề {name}: {count} bài, làm và nộp chấm tự động trên CLAOJ."},
-    "learn": { "title": "Khóa học Lập trình thi đấu", "description": "Khóa học lập trình thi đấu từng bước trên CLAOJ: bài học và bài tập theo thứ tự." },
-    "lesson": { "title": "{title}", "description": "{summary}" },
-    "track": { "title": "Lộ trình {title}", "description": "{summary}" },
+    "exams": {
+      "title": "Đề thi",
+      "description": "Đề thi Tin học các năm trên CLAOJ: tuyển sinh 10, HSG, Olympic 30/4 và nhiều kỳ thi khác, nộp bài chấm tự động."
+    },
+    "exam": {
+      "title": "{name}",
+      "description": "Đề {name}: {count} bài, làm và nộp chấm tự động trên CLAOJ."
+    },
+    "learn": {
+      "title": "Khóa học Lập trình thi đấu",
+      "description": "Khóa học lập trình thi đấu từng bước trên CLAOJ: bài học và bài tập theo thứ tự."
+    },
+    "lesson": {
+      "title": "{title}",
+      "description": "{summary}"
+    },
+    "track": {
+      "title": "Lộ trình {title}",
+      "description": "{summary}"
+    },
     "siteName": "CLAOJ - Nền tảng Lập trình Thi đấu",
     "siteDescription": "Hệ thống chấm bài tự động CLAOJ, nơi học sinh trên cả nước rèn luyện Tin học cho các kỳ thi HSG, Tin học trẻ, Olympic 30/4.",
     "home": {
@@ -79,19 +98,37 @@
       "title": "Bài viết – {name}",
       "fallback": "Tổ chức"
     },
-    "contestsCalendar": { "title": "Lịch kỳ thi" },
-    "contributors": { "title": "Người đóng góp" },
-    "login": { "title": "Đăng nhập" },
-    "register": { "title": "Đăng ký" },
-    "forgotPassword": { "title": "Quên mật khẩu" },
-    "resetPassword": { "title": "Đặt lại mật khẩu" },
-    "verifyEmail": { "title": "Xác minh email" },
-    "resendVerification": { "title": "Gửi lại email xác minh" },
+    "contestsCalendar": {
+      "title": "Lịch kỳ thi"
+    },
+    "contributors": {
+      "title": "Người đóng góp"
+    },
+    "login": {
+      "title": "Đăng nhập"
+    },
+    "register": {
+      "title": "Đăng ký"
+    },
+    "forgotPassword": {
+      "title": "Quên mật khẩu"
+    },
+    "resetPassword": {
+      "title": "Đặt lại mật khẩu"
+    },
+    "verifyEmail": {
+      "title": "Xác minh email"
+    },
+    "resendVerification": {
+      "title": "Gửi lại email xác minh"
+    },
     "editorial": {
       "title": "Hướng dẫn giải {name}",
       "description": "Hướng dẫn giải bài {code}: {name} trên CLAOJ, hệ thống chấm bài tự động."
     },
-    "problemTickets": { "title": "Báo lỗi {code}" },
+    "problemTickets": {
+      "title": "Báo lỗi {code}"
+    },
     "suggest": {
       "title": "Đề xuất bài tập hoặc đề thi"
     },
@@ -107,32 +144,86 @@
     "orgOverview": {
       "title": "Tổng quan tổ chức"
     },
-    "problemsRandom": { "title": "Bài tập ngẫu nhiên" },
-    "runtimes": { "title": "Trình biên dịch" },
-    "status": { "title": "Trạng thái máy chấm" },
-    "userBlog": { "title": "Bài viết của {username}" },
-    "contestStats": { "title": "Thống kê – {name}" },
-    "contestRank": { "title": "Xếp hạng {problem} – {name}" },
-    "contestUserSubmissions": { "title": "Bài nộp của {user} – {name}" },
-    "notFound": { "title": "Không tìm thấy trang" },
-    "license": { "title": "Giấy phép {key}" },
-    "settings": { "title": "Cài đặt" },
-    "notifications": { "title": "Thông báo" },
-    "examAttempts": { "title": "Bài thi thử của tôi" },
-    "tickets": { "title": "Hỗ trợ" },
-    "ticket": { "title": "Yêu cầu hỗ trợ #{id}" },
-    "submission": { "title": "Bài nộp #{id}" },
-    "submissionDiff": { "title": "So sánh bài nộp" },
-    "postNew": { "title": "Viết bài" },
-    "postEdit": { "title": "Sửa bài viết" },
-    "orgManage": { "title": "Quản lý tổ chức" },
-    "orgNewProblem": { "title": "Tạo bài tập" },
-    "orgNewContest": { "title": "Tạo kỳ thi" },
-    "orgNewPost": { "title": "Viết bài" },
-    "orgCreate": { "title": "Tạo tổ chức" },
-    "ticketCreate": { "title": "Gửi yêu cầu hỗ trợ" },
-    "updates": {"title": "Có gì mới", "description": "Những thay đổi gần đây trên CLAOJ."},
-    "update": {"title": "{title}", "description": "Có gì mới trên CLAOJ: {title}"}
+    "problemsRandom": {
+      "title": "Bài tập ngẫu nhiên"
+    },
+    "runtimes": {
+      "title": "Trình biên dịch"
+    },
+    "status": {
+      "title": "Trạng thái máy chấm"
+    },
+    "userBlog": {
+      "title": "Bài viết của {username}"
+    },
+    "contestStats": {
+      "title": "Thống kê – {name}"
+    },
+    "contestRank": {
+      "title": "Xếp hạng {problem} – {name}"
+    },
+    "contestUserSubmissions": {
+      "title": "Bài nộp của {user} – {name}"
+    },
+    "notFound": {
+      "title": "Không tìm thấy trang"
+    },
+    "license": {
+      "title": "Giấy phép {key}"
+    },
+    "settings": {
+      "title": "Cài đặt"
+    },
+    "notifications": {
+      "title": "Thông báo"
+    },
+    "examAttempts": {
+      "title": "Bài thi thử của tôi"
+    },
+    "tickets": {
+      "title": "Hỗ trợ"
+    },
+    "ticket": {
+      "title": "Yêu cầu hỗ trợ #{id}"
+    },
+    "submission": {
+      "title": "Bài nộp #{id}"
+    },
+    "submissionDiff": {
+      "title": "So sánh bài nộp"
+    },
+    "postNew": {
+      "title": "Viết bài"
+    },
+    "postEdit": {
+      "title": "Sửa bài viết"
+    },
+    "orgManage": {
+      "title": "Quản lý tổ chức"
+    },
+    "orgNewProblem": {
+      "title": "Tạo bài tập"
+    },
+    "orgNewContest": {
+      "title": "Tạo kỳ thi"
+    },
+    "orgNewPost": {
+      "title": "Viết bài"
+    },
+    "orgCreate": {
+      "title": "Tạo tổ chức"
+    },
+    "ticketCreate": {
+      "title": "Gửi yêu cầu hỗ trợ"
+    },
+    "updates": {
+      "title": "Có gì mới",
+      "description": "Những thay đổi gần đây trên CLAOJ."
+    },
+    "update": {
+      "title": "{title}",
+      "description": "Có gì mới trên CLAOJ: {title}"
+    }
   },
   "Navbar": {
     "myOrganizations": "Tổ chức của tôi",
@@ -2177,7 +2268,11 @@
         "message": "{user} xin quyền tạo bài tập riêng cho “{title}”.",
         "title": "Tổ chức xin quyền tạo bài tập"
       },
-      "organizationJoinRequest": {"title": "Có yêu cầu tham gia mới", "message": "{user} muốn tham gia {organization}."},      "suggestedProblem": {
+      "organizationJoinRequest": {
+        "title": "Có yêu cầu tham gia mới",
+        "message": "{user} muốn tham gia {organization}."
+      },
+      "suggestedProblem": {
         "title": "Đề xuất bài tập mới",
         "message": "{user} đề xuất “{title}”."
       },
@@ -2205,7 +2300,6 @@
         "title": "Đã duyệt: {title}",
         "message": "Cảm ơn bạn! Mở để xem kết quả."
       },
-
       "contestQuestion": {
         "source": "Câu hỏi mới · {contest}",
         "title": "Thí sinh có câu hỏi",
@@ -2249,23 +2343,84 @@
         "title": "Một hạn chế đã hết hạn",
         "message": "Hạn chế {kind} của bạn đã hết hạn: {reason}."
       },
-      "ratingFirst": {"title": "Rating đầu tiên của bạn: {new}", "message": "Hạng {place} trong kỳ thi {name}."},
-      "ratingChanged": {"title": "Rating mới: {new} ({change})", "message": "Hạng {place} trong kỳ thi {name}. Rating cũ: {old}."},
-      "ratingCorrected": {"title": "Rating được tính lại: {new}", "message": "Kỳ thi {name} được tính lại.{place, select, 0 {} other { Hạng của bạn: {place}.}} Rating trước đó: {old}."},
-      "ratingRemoved": {"title": "Bạn không còn rating", "message": "Kỳ thi {name} được tính lại. Rating trước đó: {old}."},
-      "contestScore": {"source": "Điểm của bạn đã thay đổi", "title": "{name}", "message": "Điểm mới: {new}. Điểm cũ: {old}."},
-      "ratedContest": {"source": "Kỳ thi tính rating mới", "title": "{name}", "message": "Bắt đầu {start}, kéo dài {length}."},
-      "organizationContest": {"title": "{name}", "message": "Bắt đầu {start}, kéo dài {length}.", "source": "Kỳ thi mới trong tổ chức của bạn"},
-      "contestReminder": {"source": "Sắp bắt đầu", "title": "{name}", "message": "Bắt đầu lúc {start}, kéo dài {length}."},
-      "contestMoved": {"source": "Kỳ thi đổi giờ", "title": "{name}", "message": "Giờ mới: {start}, kéo dài {length}. Giờ cũ: {oldStart}, kéo dài {oldLength}."},
-      "contestCancelled": {"source": "Kỳ thi bị hủy", "title": "{name}", "message": "Kỳ thi dự kiến bắt đầu {start} sẽ không diễn ra."},
-      "contestRestored": {"source": "Kỳ thi vẫn diễn ra", "title": "{name}", "message": "Kỳ thi không còn bị hủy. Bắt đầu {start}, kéo dài {length}."},
-      "officialPost": {"title": "{name}", "message": "Mở để đọc bài viết.", "source": "Bài viết mới của CLAOJ"},
-      "organizationPost": {"title": "{name}", "message": "Mở để đọc bài viết.", "source": "Bài viết mới · {organization}"},
-      "commentReply": {"title": "{count, plural, =1 {{user} đã trả lời bình luận của bạn} other {# câu trả lời mới cho bình luận của bạn}}", "message": "{count, plural, =1 {Trong: {name}} other {Mới nhất từ {user}. Trong: {name}}}"},
-      "postComment": {"title": "{count, plural, =1 {{user} đã bình luận về bài viết của bạn} other {# bình luận mới về bài viết của bạn}}", "message": "{count, plural, =1 {{name}} other {Mới nhất từ {user}. {name}}}"},
-      "siteUpdate": {"title": "{name}", "message": "Mở để xem có gì thay đổi.", "source": "Có gì mới trên CLAOJ"},
-      "invitationExpires": {"title": "Lời mời vào {organization} sắp hết hạn", "message": "Bạn có thể trả lời đến {expires}."}
+      "ratingFirst": {
+        "title": "Rating đầu tiên của bạn: {new}",
+        "message": "Hạng {place} trong kỳ thi {name}."
+      },
+      "ratingChanged": {
+        "title": "Rating mới: {new} ({change})",
+        "message": "Hạng {place} trong kỳ thi {name}. Rating cũ: {old}."
+      },
+      "ratingCorrected": {
+        "title": "Rating được tính lại: {new}",
+        "message": "Kỳ thi {name} được tính lại.{place, select, 0 {} other { Hạng của bạn: {place}.}} Rating trước đó: {old}."
+      },
+      "ratingRemoved": {
+        "title": "Bạn không còn rating",
+        "message": "Kỳ thi {name} được tính lại. Rating trước đó: {old}."
+      },
+      "contestScore": {
+        "source": "Điểm của bạn đã thay đổi",
+        "title": "{name}",
+        "message": "Điểm mới: {new}. Điểm cũ: {old}."
+      },
+      "ratedContest": {
+        "source": "Kỳ thi tính rating mới",
+        "title": "{name}",
+        "message": "Bắt đầu {start}, kéo dài {length}."
+      },
+      "organizationContest": {
+        "title": "{name}",
+        "message": "Bắt đầu {start}, kéo dài {length}.",
+        "source": "Kỳ thi mới trong tổ chức của bạn"
+      },
+      "contestReminder": {
+        "source": "Sắp bắt đầu",
+        "title": "{name}",
+        "message": "Bắt đầu lúc {start}, kéo dài {length}."
+      },
+      "contestMoved": {
+        "source": "Kỳ thi đổi giờ",
+        "title": "{name}",
+        "message": "Giờ mới: {start}, kéo dài {length}. Giờ cũ: {oldStart}, kéo dài {oldLength}."
+      },
+      "contestCancelled": {
+        "source": "Kỳ thi bị hủy",
+        "title": "{name}",
+        "message": "Kỳ thi dự kiến bắt đầu {start} sẽ không diễn ra."
+      },
+      "contestRestored": {
+        "source": "Kỳ thi vẫn diễn ra",
+        "title": "{name}",
+        "message": "Kỳ thi không còn bị hủy. Bắt đầu {start}, kéo dài {length}."
+      },
+      "officialPost": {
+        "title": "{name}",
+        "message": "Mở để đọc bài viết.",
+        "source": "Bài viết mới của CLAOJ"
+      },
+      "organizationPost": {
+        "title": "{name}",
+        "message": "Mở để đọc bài viết.",
+        "source": "Bài viết mới · {organization}"
+      },
+      "commentReply": {
+        "title": "{count, plural, =1 {{user} đã trả lời bình luận của bạn} other {# câu trả lời mới cho bình luận của bạn}}",
+        "message": "{count, plural, =1 {Trong: {name}} other {Mới nhất từ {user}. Trong: {name}}}"
+      },
+      "postComment": {
+        "title": "{count, plural, =1 {{user} đã bình luận về bài viết của bạn} other {# bình luận mới về bài viết của bạn}}",
+        "message": "{count, plural, =1 {{name}} other {Mới nhất từ {user}. {name}}}"
+      },
+      "siteUpdate": {
+        "title": "{name}",
+        "message": "Mở để xem có gì thay đổi.",
+        "source": "Có gì mới trên CLAOJ"
+      },
+      "invitationExpires": {
+        "title": "Lời mời vào {organization} sắp hết hạn",
+        "message": "Bạn có thể trả lời đến {expires}."
+      }
     },
     "markAllRead": "Đánh dấu tất cả đã đọc",
     "markAsRead": "Đánh dấu đã đọc",
@@ -2311,19 +2466,58 @@
   },
   "AdminGroups": {
     "title": "Nhóm & Quyền hạn",
-    "subtitle": "Nhóm quyền: thành viên có mọi quyền của nhóm.",
+    "subtitle": "Thành viên có mọi quyền của nhóm mình.",
     "createGroup": "Tạo nhóm",
-    "editGroup": "Chỉnh sửa nhóm",
+    "editNamed": "Sửa nhóm {name}",
+    "viewNamed": "Xem nhóm {name}",
+    "deleteNamed": "Xóa nhóm {name}",
+    "moveNamed": "Kéo để đổi thứ tự {name}",
+    "moveUp": "Đưa {name} lên",
+    "moveDown": "Đưa {name} xuống",
+    "orderHint": "Người thuộc nhiều nhóm mang kiểu tên của nhóm đứng trên. Thứ tự không ảnh hưởng đến quyền.",
+    "orderChanged": "Danh sách nhóm vừa thay đổi. Hãy sắp xếp lại.",
     "groupName": "Tên nhóm",
     "groupNamePlaceholder": "vd: Người kiểm duyệt",
-    "members": "Thành viên",
+    "copyFrom": "Lấy quyền từ nhóm có sẵn",
+    "copyNone": "Không, chọn từ đầu",
+    "nameStyle": "Kiểu tên",
+    "noStyle": "Không có",
+    "exampleName": "tên_thành_viên",
     "permissions": "Quyền hạn",
+    "needsAdmin": "cần vào trang quản trị",
     "addMember": "Thêm thành viên",
-    "removeMember": "Xóa",
-    "removeMemberNamed": "Xóa {name} khỏi nhóm",
-    "membersApplyImmediately": "Thay đổi thành viên được áp dụng ngay.",
+    "removeMember": "Bỏ",
+    "removeMemberNamed": "Bỏ {name} khỏi nhóm",
+    "membersApplyImmediately": "Thêm hoặc bỏ thành viên có hiệu lực ngay.",
+    "membersFailed": "Không tải được danh sách thành viên",
+    "joinNeedsAccess": "Quyền của nhóm này chỉ dùng được trong trang quản trị, mà {name} chưa vào được.",
+    "joinWithAccess": "Thêm và cho vào trang quản trị",
+    "joinOnly": "Chỉ thêm vào nhóm",
+    "leaveNeedsNone": "Khi ra khỏi nhóm, {name} không còn quyền nào cần đến trang quản trị.",
+    "leaveWithAccess": "Bỏ khỏi nhóm và trang quản trị",
+    "leaveOnly": "Chỉ bỏ khỏi nhóm",
+    "giveAccessOnSave": "Nhóm này giờ cần trang quản trị: cho những thành viên chưa vào được cùng vào khi lưu",
+    "takeAccessOnSave": "Nhóm này không còn cần trang quản trị: khi lưu, bỏ quyền vào của những thành viên không còn cần",
+    "accessMissing": "{count} thành viên có quyền cần trang quản trị nhưng chưa vào được.",
+    "accessExtra": "{count} thành viên vào được trang quản trị nhưng không có quyền nào cần đến.",
+    "accessGive": "Cho vào",
+    "accessTake": "Bỏ quyền vào",
+    "accessChanged": "Đã đổi cho {count} người",
+    "accessFailed": "Không đổi được quyền vào trang quản trị",
+    "mismatch": "{count} người có quyền vào trang quản trị không khớp với quyền của họ.",
+    "mismatchShow": "Xem danh sách",
+    "unsaved": "Có thay đổi chưa lưu",
+    "unsavedPermissions": "Chưa lưu: thêm {added}, bỏ {removed} quyền",
+    "changedTitle": "Nhóm vừa được người khác sửa",
+    "changedByOther": "Có người đã sửa nhóm này sau khi bạn mở. Ghi đè bằng thay đổi của bạn? Bấm Hủy để giữ bản của họ.",
+    "overwrite": "Ghi đè",
+    "continue": "Tiếp tục",
+    "styleInUseTitle": "Có người sẽ mất kiểu tên này",
+    "styleInUse": "{count} người ngoài nhóm đang dùng kiểu tên này: {names}. Tên của họ sẽ về Tự động.",
     "deleteGroup": "Xóa nhóm",
-    "confirmDelete": "Xóa nhóm \"{name}\"? Thành viên sẽ mất các quyền của nhóm.",
+    "confirmDelete": "Xóa nhóm \"{name}\"? {count} thành viên sẽ mất các quyền của nhóm. Không thể hoàn tác.",
+    "deleteTakesAccess": "Bỏ luôn quyền vào trang quản trị của {count} người không còn cần",
+    "deleteFreesStyle": "Kiểu tên \"{style}\" sẽ không còn thuộc nhóm nào, nên ai cũng có thể được chọn kiểu này.",
     "saved": "Đã lưu nhóm",
     "deleted": "Đã xóa nhóm",
     "cancel": "Hủy",
@@ -2331,20 +2525,185 @@
     "create": "Tạo",
     "close": "Đóng",
     "loading": "Đang tải…",
-    "noGroups": "Không tìm thấy nhóm nào",
-    "noPermissions": "Không có quyền hạn nào",
+    "noGroups": "Chưa có nhóm nào",
     "noMembers": "Chưa có thành viên",
-    "searchUsersPlaceholder": "Tìm người dùng theo tên...",
-    "noUsersFound": "Không tìm thấy người dùng",
+    "searchUsersPlaceholder": "Tìm người để thêm…",
+    "noUsersFound": "Không tìm thấy ai để thêm",
     "memberCount": "{count} thành viên",
-    "membersShowing": "Hiển thị {shown} trên {total} thành viên",
-    "permissionCount": "{count} quyền hạn",
-    "loadFailed": "Không thể tải danh sách nhóm",
-    "saveFailed": "Không thể lưu nhóm",
-    "deleteFailed": "Không thể xóa nhóm",
-    "addMemberFailed": "Không thể thêm thành viên",
-    "removeMemberFailed": "Không thể xóa thành viên",
-    "nameRequired": "Tên nhóm là bắt buộc"
+    "membersShowing": "Đang hiện {shown} trên {total} thành viên.",
+    "permissionCount": "{count} quyền",
+    "loadFailed": "Không tải được nhóm và quyền",
+    "saveFailed": "Không lưu được nhóm",
+    "deleteFailed": "Không xóa được nhóm",
+    "addMemberFailed": "Không thêm được thành viên",
+    "removeMemberFailed": "Không bỏ được thành viên",
+    "nameRequired": "Hãy đặt tên cho nhóm"
+  },
+  "Permissions": {
+    "area": {
+      "content": "Nội dung",
+      "community": "Cộng đồng",
+      "judging": "Chấm bài",
+      "system": "Hệ thống"
+    },
+    "level": {
+      "none": "Không",
+      "own": "Của mình",
+      "all": "Tất cả",
+      "write": "Viết",
+      "publish": "Xuất bản",
+      "view": "Xem",
+      "manage": "Quản lý",
+      "custom": "Tùy chỉnh"
+    },
+    "search": "Tìm quyền, ví dụ: chấm lại",
+    "onlyOn": "Chỉ hiện quyền đang bật",
+    "noMatch": "Không có quyền nào khớp.",
+    "nothingOn": "Chưa bật quyền nào.",
+    "none": "Trang này không có quyền nào.",
+    "nothing": "Chưa có quyền nào.",
+    "levelOf": "Mức quyền: {object}",
+    "ordinary": "Theo mức",
+    "special": "Quyền đặc biệt, bật riêng từng quyền",
+    "specialOn": "Quyền đặc biệt đang bật: {names}",
+    "specialCount": "+{count} đặc biệt",
+    "danger": "Cẩn thận",
+    "needsAdmin": "Cần vào được trang quản trị",
+    "hidden": "Có thêm {count} quyền mà trang này không dùng. Chúng được giữ nguyên khi lưu.",
+    "object": {
+      "problems": "Bài tập",
+      "contests": "Kỳ thi",
+      "lessons": "Bài học",
+      "exams": "Đề thi",
+      "posts": "Bài đăng, cập nhật trang",
+      "taxonomy": "Dạng bài, nhóm bài, thẻ, giấy phép",
+      "suggestions": "Đề xuất",
+      "members": "Thành viên",
+      "organizations": "Tổ chức, lớp học",
+      "comments": "Bình luận",
+      "tickets": "Yêu cầu hỗ trợ",
+      "achievements": "Thành tựu",
+      "submissions": "Bài nộp",
+      "judges": "Máy chấm",
+      "languages": "Ngôn ngữ lập trình",
+      "pages": "Trang, menu, chuyển hướng",
+      "settings": "Cấu hình trang",
+      "audit": "Nhật ký quản trị"
+    },
+    "perm": {
+      "add_problem": "Tạo bài tập",
+      "edit_own_problem": "Sửa bài tập của mình",
+      "clone_problem": "Nhân bản bài tập",
+      "create_private_problem": "Tạo bài tập riêng tư",
+      "edit_all_problem": "Sửa mọi bài tập",
+      "edit_public_problem": "Sửa mọi bài tập công khai",
+      "see_private_problem": "Xem bài tập riêng tư",
+      "see_organization_problem": "Xem bài tập của mọi tổ chức",
+      "see_private_solution": "Xem lời giải chưa công khai",
+      "change_public_visibility": "Công khai hoặc ẩn bài tập",
+      "create_organization_problem": "Tạo bài tập cho tổ chức",
+      "suggest_new_problem": "Đề xuất bài tập mới",
+      "problem_full_markup": "Dùng mọi mã HTML trong đề bài",
+      "change_manually_managed": "Đặt bài chấm bằng tay",
+      "delete_problem": "Xóa bài tập",
+      "add_contest": "Tạo kỳ thi",
+      "edit_own_contest": "Sửa kỳ thi của mình",
+      "clone_contest": "Nhân bản kỳ thi",
+      "create_private_contest": "Tạo kỳ thi riêng tư",
+      "edit_all_contest": "Sửa mọi kỳ thi",
+      "see_private_contest": "Xem kỳ thi riêng tư",
+      "change_contest_visibility": "Công khai hoặc ẩn kỳ thi",
+      "contest_access_code": "Đặt mã vào kỳ thi",
+      "moss_contest": "Kiểm tra đạo mã trong kỳ thi",
+      "contest_problem_label": "Đặt cách đánh số bài trong kỳ thi",
+      "override_performance_ceiling": "Bỏ giới hạn hiệu suất khi tính rating",
+      "contest_rating": "Tính rating cho kỳ thi",
+      "lock_contest": "Khóa bài nộp của kỳ thi",
+      "delete_contest": "Xóa kỳ thi",
+      "edit_lesson": "Viết và sửa bài học",
+      "publish_lesson": "Xuất bản bài học",
+      "edit_exam": "Soạn và sửa đề thi",
+      "publish_exam": "Xuất bản đề thi",
+      "view_blogpost": "Xem danh sách bài đăng trong trang quản trị",
+      "change_blogpost": "Viết và sửa bài đăng trong trang quản trị",
+      "edit_all_post": "Sửa mọi bài đăng và cập nhật trang",
+      "upload_image_server": "Tải ảnh lên máy chủ",
+      "view_problemtype": "Xem dạng bài",
+      "view_problemgroup": "Xem nhóm bài",
+      "view_contesttag": "Xem thẻ kỳ thi",
+      "view_license": "Xem giấy phép",
+      "add_problemtype": "Thêm dạng bài",
+      "change_problemtype": "Sửa dạng bài",
+      "delete_problemtype": "Xóa dạng bài",
+      "add_problemgroup": "Thêm nhóm bài",
+      "change_problemgroup": "Sửa nhóm bài",
+      "delete_problemgroup": "Xóa nhóm bài",
+      "add_contesttag": "Thêm thẻ kỳ thi",
+      "change_contesttag": "Sửa thẻ kỳ thi",
+      "delete_contesttag": "Xóa thẻ kỳ thi",
+      "add_license": "Thêm giấy phép",
+      "change_license": "Sửa giấy phép",
+      "delete_license": "Xóa giấy phép",
+      "manage_suggestions": "Duyệt đề xuất bài tập và đề thi",
+      "view_profile": "Xem hồ sơ thành viên trong trang quản trị",
+      "view_user": "Xem tài khoản và email",
+      "change_profile": "Sửa hồ sơ thành viên",
+      "add_user": "Tạo tài khoản",
+      "restrict_user": "Hạn chế thành viên",
+      "deactivate_users": "Khóa tài khoản",
+      "change_user": "Đặt mật khẩu, đổi email và khóa tài khoản",
+      "view_group": "Xem nhóm quyền",
+      "view_organization": "Xem tổ chức trong trang quản trị",
+      "view_class": "Xem lớp học",
+      "view_organizationrequest": "Xem đơn xin vào tổ chức",
+      "add_organization": "Tạo và duyệt tổ chức",
+      "edit_all_organization": "Sửa mọi tổ chức",
+      "change_organization": "Sửa tổ chức trong trang quản trị",
+      "change_organizationrequest": "Duyệt đơn xin vào tổ chức",
+      "add_class": "Thêm lớp học",
+      "change_class": "Sửa lớp học",
+      "delete_class": "Xóa lớp học",
+      "organization_admin": "Đặt quản trị viên và số chỗ của tổ chức",
+      "view_comment": "Xem bình luận trong trang quản trị",
+      "view_commentlock": "Xem các trang bị khóa bình luận",
+      "change_comment": "Sửa và ẩn mọi bình luận",
+      "add_commentlock": "Khóa bình luận",
+      "change_commentlock": "Sửa khóa bình luận",
+      "delete_commentlock": "Mở khóa bình luận",
+      "override_comment_lock": "Bình luận ở nơi đã khóa",
+      "view_ticket": "Xem yêu cầu hỗ trợ trong trang quản trị",
+      "change_ticket": "Trả lời và xử lý mọi yêu cầu hỗ trợ",
+      "delete_ticket": "Xóa yêu cầu hỗ trợ",
+      "manage_achievements": "Quản lý thành tựu",
+      "view_all_submission": "Xem mã nguồn của mọi bài nộp",
+      "abort_any_submission": "Dừng chấm mọi bài nộp",
+      "change_submission": "Sửa bài nộp và chấm lại",
+      "rejudge_submission": "Chấm lại từng bài nộp",
+      "rejudge_submission_lot": "Chấm lại hàng loạt",
+      "resubmit_other": "Nộp lại bài của người khác",
+      "spam_submission": "Nộp bài không giới hạn số lần",
+      "lock_submission": "Khóa bài nộp",
+      "archive_submission": "Lưu trữ bài nộp",
+      "delete_submission": "Xóa bài nộp",
+      "view_judge": "Xem máy chấm",
+      "add_judge": "Thêm máy chấm",
+      "change_judge": "Sửa máy chấm",
+      "delete_judge": "Xóa máy chấm",
+      "view_language": "Xem ngôn ngữ trong trang quản trị",
+      "add_language": "Thêm ngôn ngữ",
+      "change_language": "Sửa ngôn ngữ",
+      "delete_language": "Xóa ngôn ngữ",
+      "view_navigationbar": "Xem menu",
+      "view_redirect": "Xem chuyển hướng",
+      "change_navigationbar": "Sửa menu",
+      "change_flatpage": "Sửa trang tĩnh",
+      "change_redirect": "Sửa chuyển hướng",
+      "view_miscconfig": "Xem cấu hình trang",
+      "add_miscconfig": "Thêm cấu hình trang",
+      "change_miscconfig": "Sửa cấu hình, giao diện mùa và kiểu tên",
+      "delete_miscconfig": "Xóa cấu hình trang",
+      "view_logentry": "Xem nhật ký quản trị"
+    }
   },
   "Admin": {
     "exams": {
@@ -2633,9 +2992,9 @@
       "deleteUserTitle": "Xóa người dùng",
       "back": "Quay lại"
     },
-    "nav": {      "suggestions": "Đề xuất",
+    "nav": {
+      "suggestions": "Đề xuất",
       "mySuggestions": "Đề xuất của tôi",
-
       "lessons": "Khóa học",
       "exams": "Đề thi",
       "oauthApps": "Ứng dụng đăng nhập",
@@ -2859,11 +3218,11 @@
       "closeMenu": "Đóng menu quản trị",
       "drawerTitle": "Menu quản trị"
     },
-    "dashboard": {      "newExam": "Tạo đề thi",
+    "dashboard": {
+      "newExam": "Tạo đề thi",
       "newOrganization": "Tạo tổ chức",
       "importPolygon": "Nhập từ Polygon",
       "site": "Hệ thống",
-
       "title": "Tổng quan",
       "welcome": "Đăng nhập với tên {username}",
       "newProblem": "Bài tập mới",
@@ -2904,7 +3263,7 @@
       "deactivated": "Đã vô hiệu hóa",
       "hidden": "Đã ẩn",
       "muted": "Bị cấm bình luận",
-      "staff": "Ban quản trị",
+      "staff": "Vào được trang quản trị",
       "superuser": "Quản trị viên cấp cao",
       "never": "Chưa bao giờ",
       "banReasonLabel": "Lý do cấm",
@@ -2940,20 +3299,15 @@
         "tabSecurity": "Bảo mật",
         "firstNameLabel": "Tên",
         "lastNameLabel": "Họ",
-        "selfGuardHint": "Bạn không thể tự vô hiệu hóa hoặc tự hạ quyền, nên các điều khiển này bị khóa.",
-        "superuserGuardHint": "Chỉ quản trị viên cấp cao mới có thể đổi trạng thái tài khoản hoặc vai trò quản trị.",
+        "selfGuardHint": "Bạn không thể tự vô hiệu hóa tài khoản của mình.",
+        "superuserGuardHint": "Chỉ quản trị viên cấp cao mới đổi được trạng thái tài khoản ở đây.",
         "readOnlyNotice": "Chỉ quản trị viên cấp cao mới có thể sửa tài khoản này. Các trường ở chế độ chỉ đọc.",
         "loadError": "Không tải được người dùng này. Vui lòng thử lại.",
-        "groupsLabel": "Nhóm",
-        "noGroups": "Chưa có nhóm nào.",
-        "permissionsLabel": "Quyền trực tiếp ({count})",
-        "permissionSearchPlaceholder": "Tìm kiếm quyền...",
         "displayNameLabel": "Tên hiển thị ghi đè",
         "timezoneLabel": "Múi giờ",
         "timezonePlaceholder": "vd. Asia/Ho_Chi_Minh",
         "languageLabel": "Ngôn ngữ",
         "languageUnset": "Chưa đặt",
-        "displayRankLabel": "Cấp hiển thị",
         "aceThemeLabel": "Giao diện Ace",
         "siteThemeLabel": "Giao diện trang",
         "aboutLabel": "Giới thiệu",
@@ -2969,14 +3323,56 @@
         "confirmDisableWebauthn": "Gỡ toàn bộ khóa bảo mật WebAuthn của {username}? Người dùng sẽ phải đăng ký lại.",
         "securityHint": "Chỉ người dùng có thể tự bật 2FA qua quy trình thiết lập của họ; quản trị viên chỉ có thể tắt.",
         "saved": "Đã cập nhật người dùng.",
-        "addGroupPlaceholder": "+ Thêm nhóm...",
-        "removeItem": "Bỏ {name}",
-        "permissionsPickerLabel": "Thêm quyền",
         "siteThemeAuto": "Theo hệ thống",
         "siteThemeLight": "Sáng",
         "siteThemeDark": "Tối",
         "aceThemeAuto": "Theo giao diện trang"
-      }
+      },
+      "access": {
+        "superuser": "Quản trị viên cấp cao",
+        "superuserHint": "Có mọi quyền trên trang, không cần nhóm nào.",
+        "superuserSelf": "Bạn không thể tự bỏ vai trò này của mình.",
+        "confirmGive": "Cho {username} làm quản trị viên cấp cao? Người này sẽ có mọi quyền, kể cả với tài khoản của bạn. Có hiệu lực khi bạn lưu.",
+        "confirmTake": "Bỏ vai trò quản trị viên cấp cao của {username}? Người này chỉ còn quyền từ các nhóm và quyền riêng. Có hiệu lực khi bạn lưu.",
+        "groups": "Nhóm",
+        "noGroups": "Chưa có nhóm nào.",
+        "addGroup": "+ Thêm nhóm…",
+        "removeGroup": "Bỏ nhóm {name}",
+        "staff": "Vào được trang quản trị",
+        "staffSuperuser": "Quản trị viên cấp cao luôn vào được.",
+        "staffNeeded": "Cần cho quyền của: {reason}.",
+        "staffNotNeeded": "Không quyền nào của người này cần đến trang quản trị.",
+        "staffTurnedOn": "Sẽ bật khi lưu, vì cần cho quyền của: {reason}. Bạn có thể tắt nếu không muốn.",
+        "staffTurnedOff": "Sẽ tắt khi lưu, vì không còn quyền nào cần đến. Bạn có thể bật lại.",
+        "staffMissing": "Chưa vào được trang quản trị, nên quyền của {reason} chưa dùng hết được.",
+        "staffExtra": "Vào được trang quản trị nhưng không có quyền nào cần đến.",
+        "staffGive": "Bật",
+        "staffTake": "Tắt",
+        "ownPermissions": "quyền riêng của người này",
+        "nameStyle": "Kiểu tên",
+        "styleAutomatic": "Tự động",
+        "styleNone": "Không có kiểu",
+        "styleDropped": "Kiểu \"{style}\" thuộc nhóm vừa bỏ, nên đã về Tự động.",
+        "styleBanned": "Đang bị cấm nên mang kiểu này. Kiểu cũ trở lại khi hết cấm.",
+        "styleRestricted": "Đang bị hạn chế nên mang kiểu này. Kiểu cũ trở lại khi hết hạn chế.",
+        "permissions": "Quyền riêng cho người này ({count})",
+        "permissionsHint": "Thêm vào quyền của nhóm. Nếu nhiều người cần giống nhau, hãy dùng nhóm.",
+        "loadFailed": "Không tải được nhóm và quyền.",
+        "last_superuser": "Trang cần ít nhất một quản trị viên cấp cao đang hoạt động.",
+        "style_not_allowed": "Người này không được dùng kiểu tên đã chọn. Hãy chọn kiểu khác."
+      },
+      "accessFilter": "Lọc theo quyền vào trang quản trị",
+      "accessAll": "Mọi quyền vào trang quản trị",
+      "accessFilters": {
+        "mismatch": "Quyền vào không khớp",
+        "missing": "Cần vào nhưng chưa vào được",
+        "extra": "Vào được nhưng không cần"
+      },
+      "accessMark": {
+        "missing": "Chưa vào được",
+        "extra": "Vào không cần"
+      },
+      "groupsFailed": "Không tải được nhóm. Thử lại"
     },
     "impersonation": {
       "viewingAs": "Đang xem với tư cách {username}",
@@ -3625,7 +4021,7 @@
       "title": "Ngôn ngữ",
       "subtitle": "Quản lý ngôn ngữ lập trình",
       "addButton": "Thêm ngôn ngữ",
-      "createHint": "Chỉ quản trị viên cấp cao mới có thể thêm ngôn ngữ.",
+      "createHint": "Bạn cần quyền thêm ngôn ngữ.",
       "searchPlaceholder": "Tìm kiếm ngôn ngữ...",
       "colKey": "Mã",
       "colName": "Tên",
@@ -4699,26 +5095,48 @@
     },
     "nameStyles": {
       "title": "Kiểu tên người dùng",
-      "description": "Cách hiển thị tên người dùng theo từng cấp (staff, giáo viên, admin…) trên toàn trang.",
-      "rank": "Cấp",
+      "description": "Cách tên người dùng hiện ra trên toàn trang.",
+      "exampleName": "tên_thành_viên",
+      "builtIn": "Luôn có",
+      "builtInHint": {
+        "banned": "Tự hiện khi một người bị cấm.",
+        "restricted": "Tự hiện khi một người bị hạn chế.",
+        "admin": "Tự hiện cho quản trị viên cấp cao, trừ khi họ chọn kiểu khác."
+      },
+      "key": "Mã",
+      "keyHint": "Chữ thường, số hoặc _, tối đa 10 ký tự. Không đổi được sau khi lưu.",
       "color": "Màu",
       "bold": "In đậm",
       "strike": "Gạch ngang",
       "italic": "In nghiêng",
       "underline": "Gạch chân",
-      "prefix": "Tiền tố",
-      "preview": "Xem trước",
-      "remove": "Xóa cấp",
-      "clearColor": "Màu theo rating",
-      "noColor": "Mặc định (màu theo rating)",
-      "loadFailed": "Không tải được kiểu tên hiển thị.",
-      "addRank": "Thêm cấp",
+      "prefix": "Trước tên",
+      "clearColor": "Dùng màu rating",
+      "noColor": "Theo rating",
+      "groups": "Của nhóm",
+      "addGroup": "+ Thêm nhóm…",
+      "removeGroup": "Bỏ nhóm {name}",
+      "groupsTied": "Thành viên của nhóm tự mang kiểu này. Người ngoài nhóm không được chọn.",
+      "groupsFree": "Không thuộc nhóm nào: có thể chọn cho bất kỳ ai trong trình sửa thành viên.",
+      "groupsAfterSave": "Lưu trước, rồi chọn nhóm cho kiểu này.",
+      "groupsSaved": "Đã đổi nhóm của kiểu tên",
+      "groupsFailed": "Không tải được các nhóm.",
+      "confirmMove": "Nhóm {group} đang dùng kiểu \"{from}\". Đổi sang \"{to}\"?",
+      "confirmInUse": "{count} người ngoài nhóm đang dùng kiểu này: {names}. Tên của họ sẽ về Tự động. Tiếp tục?",
+      "confirmRemove": "Xóa kiểu {styles}? {count} người đang mang kiểu này sẽ về Tự động.",
+      "add": "Thêm kiểu",
+      "newStyle": "kiểu mới",
+      "removeNamed": "Xóa kiểu {style}",
       "save": "Lưu",
       "saved": "Đã lưu kiểu tên",
       "saveFailed": "Không lưu được kiểu tên",
-      "loading": "Đang tải…",
-      "userCount": "{count, plural, =0 {chưa có ai} other {# người}}",
-      "hint": "Cấp phải trùng với cấp hiển thị của người dùng (đặt trong trình sửa người dùng). Không chọn màu sẽ giữ màu theo rating."
+      "unsaved": "Có thay đổi chưa lưu",
+      "leave": "Bạn chưa lưu các thay đổi. Rời trang này?",
+      "badKey": "Mã chỉ gồm chữ thường, số hoặc _, tối đa 10 ký tự, và không phải \"user\" hay \"none\".",
+      "doubleKey": "Hai kiểu đang có cùng một mã.",
+      "needsMark": "Kiểu \"{style}\" cần ít nhất một dấu hiệu để phân biệt.",
+      "loadFailed": "Không tải được kiểu tên hiển thị.",
+      "userCount": "{count, plural, =0 {chưa ai mang} other {# người}}"
     },
     "review": {
       "suggestion": "Gợi ý",

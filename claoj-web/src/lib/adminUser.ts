@@ -7,29 +7,27 @@ export type UserEditorTab = 'identity' | 'access' | 'profile' | 'security';
 const ALL_TABS: readonly UserEditorTab[] = ['identity', 'access', 'profile', 'security'];
 
 /**
- * Group/permission writes and the 2FA endpoint are superuser-only on the
- * backend, so those tabs are dropped for a non-superuser viewer.
+ * The 2FA endpoint is superuser-only on the backend, so its tab is dropped for
+ * everyone else. In the access tab they see only the name style.
  */
 export function visibleUserEditorTabs(isSuperuser: boolean): UserEditorTab[] {
-    return isSuperuser ? [...ALL_TABS] : ['identity', 'profile'];
+    return isSuperuser ? [...ALL_TABS] : ['identity', 'access', 'profile'];
 }
 
 export interface UserFlagGuard {
     is_active: boolean;
-    is_staff: boolean;
-    is_superuser: boolean;
-    /** Why the three flag controls are locked; null when they are editable. */
+    /** Why the control is locked; null when it is editable. */
     hint: 'self' | 'superuser' | null;
 }
 
 /**
- * Backend rules: nobody may deactivate or demote themselves, and only a
- * superuser may change staff/superuser/active on someone else.
+ * Backend rules: nobody may deactivate themselves, and only a superuser may
+ * change that on someone else.
  */
 export function userFlagGuard(isSelf: boolean, viewerIsSuperuser: boolean): UserFlagGuard {
-    if (isSelf) return { is_active: false, is_staff: false, is_superuser: false, hint: 'self' };
-    if (!viewerIsSuperuser) return { is_active: false, is_staff: false, is_superuser: false, hint: 'superuser' };
-    return { is_active: true, is_staff: true, is_superuser: true, hint: null };
+    if (isSelf) return { is_active: false, hint: 'self' };
+    if (!viewerIsSuperuser) return { is_active: false, hint: 'superuser' };
+    return { is_active: true, hint: null };
 }
 
 /** Editable fields of the Identity and Profile tabs. */
@@ -39,8 +37,6 @@ export interface UserEditorForm {
     first_name: string;
     last_name: string;
     is_active: boolean;
-    is_staff: boolean;
-    is_superuser: boolean;
     username_display_override: string;
     about: string;
     notes: string;
@@ -51,7 +47,6 @@ export interface UserEditorForm {
     site_theme: string;
     mute: boolean;
     is_unlisted: boolean;
-    display_rank: string;
     ban_reason: string;
 }
 
@@ -62,8 +57,6 @@ export function userDetailToForm(d: AdminUserDetail): UserEditorForm {
         first_name: d.first_name ?? '',
         last_name: d.last_name ?? '',
         is_active: d.is_active,
-        is_staff: d.is_staff,
-        is_superuser: d.is_superuser,
         username_display_override: d.username_display_override ?? '',
         about: d.about ?? '',
         notes: d.notes ?? '',
@@ -74,7 +67,6 @@ export function userDetailToForm(d: AdminUserDetail): UserEditorForm {
         site_theme: d.site_theme ?? '',
         mute: d.mute,
         is_unlisted: d.is_unlisted,
-        display_rank: d.display_rank ?? '',
         ban_reason: d.ban_reason ?? '',
     };
 }
@@ -106,31 +98,16 @@ export function formToPatch(
         site_theme: form.site_theme,
     };
     // Moderation columns are sent only when they changed: the backend derives
-    // mute/is_unlisted/display_rank/ban_reason from restrictions and refuses a
+    // mute/is_unlisted/ban_reason from restrictions and refuses a
     // different value it owns, while echoing the current one is a no-op.
     if (form.mute !== initial.mute) patch.mute = form.mute;
     if (form.is_unlisted !== initial.is_unlisted) patch.is_unlisted = form.is_unlisted;
-    if (form.display_rank !== initial.display_rank) patch.display_rank = form.display_rank;
     if (form.ban_reason !== initial.ban_reason) patch.ban_reason = form.ban_reason;
     if (form.username.trim() !== initial.username) patch.username = form.username.trim();
     if (form.email.trim() !== initial.email) patch.email = form.email.trim();
     if (form.language_id > 0) patch.language_id = form.language_id;
     if (guard.is_active) patch.is_active = form.is_active;
-    if (guard.is_staff) patch.is_staff = form.is_staff;
-    if (guard.is_superuser) patch.is_superuser = form.is_superuser;
     return patch;
-}
-
-/** Case-insensitive search over a permission's name, codename and app label. */
-export function filterPermissions<T extends { codename: string; name: string; app_label: string }>(
-    permissions: T[],
-    term: string
-): T[] {
-    const q = term.trim().toLowerCase();
-    if (!q) return permissions;
-    return permissions.filter(p =>
-        [p.name, p.codename, p.app_label].some(v => v.toLowerCase().includes(q))
-    );
 }
 
 /** Order-insensitive id-list comparison. */
@@ -153,29 +130,9 @@ export function isReadOnlyTarget(
     return target.is_staff || target.is_superuser;
 }
 
-export interface UserSavePlan {
-    /** Null when the identity/profile form matches the loaded detail. */
-    patch: AdminUserUpdateRequest | null;
-    /** Null when the group membership is unchanged. */
-    groupIds: number[] | null;
-    /** Null when the direct permissions are unchanged. */
-    permissionIds: number[] | null;
-}
-
-/** One Save covers every tab: include each part only when it changed. */
-export function buildUserSavePlan(
-    detail: AdminUserDetail,
-    form: UserEditorForm,
-    guard: UserFlagGuard,
-    groupIds: number[],
-    permissionIds: number[]
-): UserSavePlan {
+/** PATCH of the identity and profile tabs, or null when nothing changed. */
+export function formPatch(detail: AdminUserDetail, form: UserEditorForm, guard: UserFlagGuard): AdminUserUpdateRequest | null {
     const initial = userDetailToForm(detail);
-    const formChanged = (Object.keys(initial) as (keyof UserEditorForm)[])
-        .some(key => initial[key] !== form[key]);
-    return {
-        patch: formChanged ? formToPatch(form, guard, initial) : null,
-        groupIds: sameIds(groupIds, detail.group_ids) ? null : groupIds,
-        permissionIds: sameIds(permissionIds, detail.permission_ids) ? null : permissionIds,
-    };
+    const changed = (Object.keys(initial) as (keyof UserEditorForm)[]).some(key => initial[key] !== form[key]);
+    return changed ? formToPatch(form, guard, initial) : null;
 }

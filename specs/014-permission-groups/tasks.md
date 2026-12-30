@@ -11,29 +11,29 @@ Tests come with each task (FR-034).
 
 ## US1 Groups and permissions always show
 
-- [ ] T005 [US1] Hooks in claoj-web/src/hooks/useAdminGroups.ts, used by the groups page, the members page and claoj-web/src/components/admin/UserEditorModal.tsx; test that opens them in both orders (FR-001, FR-002)
+- [X] T005 [US1] Hooks in claoj-web/src/hooks/useAdminGroups.ts, used by the groups page, the members page and claoj-web/src/components/admin/UserEditorModal.tsx; test that opens them in both orders (FR-001, FR-002)
 
 ## US2 A group is set up in a minute
 
 - [X] T006 [US2] Group list, detail, version, order and catalogue in claoj/service/group and claoj/api/v2/admin_groups.go, routes in claoj/api/router.go (FR-008, FR-010, FR-012, FR-029)
-- [ ] T007 [P] [US2] Levels, summary and search in claoj-web/src/lib/permissionLevels.ts with tests (FR-004, FR-006)
-- [ ] T008 [US2] claoj-web/src/components/admin/PermissionPicker.tsx; names of all permissions in claoj-web/src/i18n/vi.json and en.json (FR-003, FR-005, FR-007, FR-009, FR-033)
-- [ ] T009 [US2] claoj-web/src/components/admin/GroupEditor.tsx and the groups page: copy, summary, unsaved changes, order, deletion (FR-007, FR-008, FR-010, FR-029)
+- [X] T007 [P] [US2] Levels, summary and search in claoj-web/src/lib/permissionLevels.ts with tests (FR-004, FR-006)
+- [X] T008 [US2] claoj-web/src/components/admin/PermissionPicker.tsx; names of all permissions in claoj-web/src/i18n/vi.json and en.json (FR-003, FR-005, FR-007, FR-009, FR-033)
+- [X] T009 [US2] claoj-web/src/components/admin/GroupEditor.tsx and the groups page: copy, summary, unsaved changes, order, deletion (FR-007, FR-008, FR-010, FR-029)
 
 ## US3 A person's access is in one place
 
 - [X] T010 [US3] `PUT /admin/user/:id/access` in claoj/api/v2/admin_access.go (FR-015, FR-016, FR-018)
-- [ ] T011 [US3] claoj-web/src/components/admin/UserAccessTab.tsx; the other tabs lose these settings (FR-014, FR-015, FR-017, FR-019)
+- [X] T011 [US3] claoj-web/src/components/admin/UserAccessTab.tsx; the other tabs lose these settings (FR-014, FR-015, FR-017, FR-019)
 
 ## US4 Admin area access is not forgotten
 
-- [ ] T012 [US4] Fit of access: filter and mark in claoj/service/user, numbers and changes for members in claoj/service/group (FR-020 to FR-022)
-- [ ] T013 [US4] Proposals and warnings in UserAccessTab.tsx, GroupEditor.tsx and the members page (FR-020 to FR-022)
+- [X] T012 [US4] Fit of access: filter and mark in claoj/service/user, numbers and changes for members in claoj/service/group (FR-020 to FR-022)
+- [X] T013 [US4] Proposals and warnings in UserAccessTab.tsx, GroupEditor.tsx and the members page (FR-020 to FR-022)
 
 ## US5 A name style stands for a group
 
 - [X] T014 [US5] Tying in claoj/service/group and claoj/api/v2/name_styles.go; rules in admin_users_roles.go and admin_user_access.go (FR-024 to FR-027, FR-030)
-- [ ] T015 [US5] Page of name styles, style in the group editor and in the tab (FR-023, FR-024, FR-026)
+- [X] T015 [US5] Page of name styles, style in the group editor and in the tab (FR-023, FR-024, FR-026)
 
 ## US6 Banned and restricted people are always recognizable
 
@@ -41,7 +41,7 @@ Tests come with each task (FR-034).
 
 ## US7 Every permission offered works
 
-- [ ] T017 [US7] Permissions in claoj/api/v2/admin_license.go, admin_language.go, admin_problem_group.go, admin_problem_type.go; button on the languages page; scripts/permission_groups_preflight.sql (FR-011 to FR-013)
+- [X] T017 [US7] Permissions in claoj/api/v2/admin_license.go, admin_language.go, admin_problem_group.go, admin_problem_type.go; button on the languages page; scripts/permission_groups_preflight.sql (FR-011 to FR-013)
 
 ## Finish
 

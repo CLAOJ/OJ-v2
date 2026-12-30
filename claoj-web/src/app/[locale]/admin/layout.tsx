@@ -11,7 +11,7 @@ export default async function AdminLayout({
 }) {
     const { locale } = await params;
     return (
-        <ScopedIntl locale={locale} include={['Admin', 'admin', 'AdminGroups', 'Overview']}>
+        <ScopedIntl locale={locale} include={['Admin', 'admin', 'AdminGroups', 'Permissions', 'Overview']}>
             <AdminShell>{children}</AdminShell>
         </ScopedIntl>
     );

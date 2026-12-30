@@ -3,6 +3,7 @@ import { uploadDirect } from './directUpload';
 import type { ContestSort, ProblemSort, SortOrder, UserSort } from './listSort';
 import type { TicketStatus } from './ticketStatus';
 import type { Season } from './season';
+import type { AccessDraft } from './memberAccess';
 import type {
     AdminUserDetail,
     AdminUserUpdateRequest,
@@ -32,6 +33,7 @@ import type {
     GroupDetail,
     GroupMembersResponse,
     PermissionInfo,
+    PermissionObject,
     ProblemData,
     ProblemDataFile,
     ProblemDataUpdateRequest,
@@ -289,6 +291,7 @@ export const adminUserApi = {
         superuser?: 'true' | 'false';
         active?: 'true' | 'false';
         group_id?: number;
+        access?: 'mismatch' | 'missing' | 'extra';
         sort?: UserSort;
         order?: SortOrder;
     } = {}) =>
@@ -300,11 +303,9 @@ export const adminUserApi = {
     update: (id: number, data: AdminUserUpdateRequest) =>
         api.patch(`/admin/user/${id}`, data),
 
-    replaceGroups: (id: number, groupIds: number[]) =>
-        api.put<{ success: boolean; group_ids: number[] }>(`/admin/user/${id}/groups`, { group_ids: groupIds }),
-
-    replacePermissions: (id: number, permissionIds: number[]) =>
-        api.put<{ success: boolean; permission_ids: number[] }>(`/admin/user/${id}/permissions`, { permission_ids: permissionIds }),
+    /** Role, groups, permissions and name style, all or nothing. */
+    saveAccess: (id: number, access: Partial<AccessDraft>) =>
+        api.put<{ success: boolean }>(`/admin/user/${id}/access`, access),
 
     /** Disable-only: enabling 2FA must go through the user's own setup flow. */
     setSecurity: (id: number, flags: { totp_enabled?: false; webauthn_enabled?: false }) =>
@@ -761,6 +762,12 @@ export interface GroupCreateRequest {
 export interface GroupUpdateRequest {
     name?: string;
     permission_ids?: number[];
+    /** Key of an optional style, '' for none. */
+    name_style?: string;
+    /** From the detail: 409 `changed` when somebody else changed the group since. */
+    version?: string;
+    /** Accepts that people outside the group lose the style (409 `style_in_use`). */
+    confirm?: boolean;
 }
 
 export const adminGroupsApi = {
@@ -776,22 +783,38 @@ export const adminGroupsApi = {
     update: (id: number, data: GroupUpdateRequest) =>
         api.patch<{ success: boolean }>(`/admin/group/${id}`, data),
 
-    delete: (id: number) =>
-        api.delete(`/admin/group/${id}`),
+    deletion: (id: number) =>
+        api.get<{ members: number; extra_access: number; freed_style: string }>(`/admin/group/${id}/deletion`),
+
+    delete: (id: number, removeAccess = false) =>
+        api.delete(`/admin/group/${id}${removeAccess ? '?remove_access=true' : ''}`),
+
+    /** All groups, the highest first. */
+    reorder: (ids: number[]) =>
+        api.put('/admin/group-order', { ids }),
+
+    /** Gives admin area access to members who miss it, or takes it from those who need it for nothing. */
+    fitAccess: (id: number, isStaff: boolean) =>
+        api.post<{ changed: number }>(`/admin/group/${id}/admin-access`, { is_staff: isStaff }),
+
+    /** Makes these the groups of an optional name style. */
+    setStyleGroups: (style: string, groupIds: number[], confirm = false) =>
+        api.put(`/admin/name-style/${style}/groups`, { group_ids: groupIds, confirm }),
 
     permissions: () =>
-        api.get<{ data: PermissionInfo[] }>('/admin/permissions'),
+        api.get<{ data: PermissionInfo[]; objects?: PermissionObject[] }>('/admin/permissions'),
 
     members: (id: number, page: number = 1, pageSize: number = 100, search: string = '') =>
         api.get<GroupMembersResponse>(
             `/admin/group/${id}/members?${qs({ page, page_size: pageSize, search })}`
         ),
 
-    addMember: (groupId: number, profileId: number) =>
-        api.post<void>(`/admin/group/${groupId}/members`, { user_id: profileId }),
+    /** `isStaff`, when given, also sets admin area access. */
+    addMember: (groupId: number, profileId: number, isStaff?: boolean) =>
+        api.post<void>(`/admin/group/${groupId}/members`, { user_id: profileId, is_staff: isStaff }),
 
-    removeMember: (groupId: number, profileId: number) =>
-        api.delete<void>(`/admin/group/${groupId}/members/${profileId}`),
+    removeMember: (groupId: number, profileId: number, isStaff?: boolean) =>
+        api.delete<void>(`/admin/group/${groupId}/members/${profileId}${isStaff === undefined ? '' : `?is_staff=${isStaff}`}`),
 };
 
 // ============================================================
