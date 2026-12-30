@@ -132,7 +132,7 @@ func SuggestionEligibility(c *gin.Context) {
 		rating = &standing.Rating
 	}
 	out := gin.H{"signed_in": true, "rules": rules, "rating": rating, "rated": standing.Rated, "limits": usage}
-	for _, kind := range suggestionKinds[:3] { // the right depends on the organization
+	for _, kind := range []string{models.SuggestProblem, models.SuggestExam, models.SuggestOrganization} { // the right depends on the organization
 		e := eligibilityOut{OK: true, NeedsProof: kind == models.SuggestOrganization && standing.NeedsProof()}
 		refusal, err := suggestionRefusal(db.DB, profileID, kind, standing, usage)
 		if err != nil {

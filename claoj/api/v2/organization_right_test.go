@@ -174,13 +174,19 @@ func (fx suggestionFixture) orgContest(key string, problems ...string) obj {
 
 func TestExamOrganizationContestWithoutPermission(t *testing.T) {
 	fx := setupSuggestionDB(t)
-	fx.do(t, "member", http.MethodPost, "/organization/1/contests", fx.orgContest("lop9", "a1"), http.StatusForbidden)
+	fx.do(t, "member", http.MethodPost, "/organization/1/contests", fx.orgContest("org_9", "a1"), http.StatusForbidden)
 	fx.administers(t, "member", 1)
-	require.Equal(t, "problem_not_allowed", fx.do(t, "member", http.MethodPost, "/organization/1/contests", fx.orgContest("lop9", "a1", "hid"), http.StatusForbidden)["code"])
-	fx.do(t, "member", http.MethodPost, "/organization/1/contests", fx.orgContest("lop9", "a1", "org"), http.StatusOK)
+	require.Equal(t, "problem_not_allowed", fx.do(t, "member", http.MethodPost, "/organization/1/contests", fx.orgContest("org_9", "a1", "hid"), http.StatusForbidden)["code"])
+	// Keys are shared by the whole site, so theirs start like the organization.
+	for _, key := range []string{"olp2027", "org_", "ORG_9", "org_a/b", "org_" + strings.Repeat("a", 25)} {
+		out := fx.do(t, "member", http.MethodPost, "/organization/1/contests", fx.orgContest(key, "a1"), http.StatusBadRequest)
+		require.Equal(t, "code_prefix", out["code"], key)
+		require.Equal(t, "org_", out["prefix"])
+	}
+	fx.do(t, "member", http.MethodPost, "/organization/1/contests", fx.orgContest("org_9", "a1", "org"), http.StatusOK)
 	read := func() models.Contest {
 		var c models.Contest
-		require.NoError(t, db.DB.Where("`key` = ?", "lop9").First(&c).Error)
+		require.NoError(t, db.DB.Where("`key` = ?", "org_9").First(&c).Error)
 		return c
 	}
 	// Its picker reads the problems of the organization, also for an administrator who did not join.
@@ -190,7 +196,7 @@ func TestExamOrganizationContestWithoutPermission(t *testing.T) {
 	require.True(t, c.IsOrganizationPrivate)
 	require.False(t, c.IsRated)
 
-	path := "/admin/contest/lop9"
+	path := "/admin/contest/org_9"
 	require.Equal(t, true, fx.do(t, "member", http.MethodGet, path, nil, http.StatusOK)["organization_only"])
 	fx.do(t, "member", http.MethodPatch, path, obj{"name": "Mới", "is_rated": true, "is_organization_private": false, "organization_ids": []uint{}, "is_visible": true}, http.StatusOK)
 	c = read()
@@ -198,6 +204,10 @@ func TestExamOrganizationContestWithoutPermission(t *testing.T) {
 	require.True(t, c.IsOrganizationPrivate, "it stays in the organization")
 	require.False(t, c.IsRated)
 	require.True(t, c.IsVisible)
+	require.Equal(t, "code_prefix", fx.do(t, "member", http.MethodPatch, path, obj{"key": "olp2027"}, http.StatusBadRequest)["code"])
+	fx.do(t, "member", http.MethodPatch, path, obj{"key": "org_9"}, http.StatusOK)
+	fx.do(t, "member", http.MethodPatch, path, obj{"key": "org_10"}, http.StatusOK)
+	fx.do(t, "member", http.MethodPatch, "/admin/contest/org_10", obj{"key": "org_9"}, http.StatusOK)
 	hidden := []obj{{"problem_id": fx.problems["a1"].ID, "points": 100}, {"problem_id": fx.problems["hid"].ID, "points": 100}}
 	require.Equal(t, "problem_not_allowed", fx.do(t, "member", http.MethodPatch, path, obj{"problems": hidden}, http.StatusForbidden)["code"])
 	fx.do(t, "member", http.MethodPatch, path, obj{"add_problem_ids": []uint{fx.problems["hid"].ID}}, http.StatusForbidden)
@@ -210,6 +220,12 @@ func TestExamOrganizationContestWithoutPermission(t *testing.T) {
 	fx.do(t, "tester", http.MethodGet, path, nil, http.StatusForbidden)
 	require.NoError(t, db.DB.Exec("DELETE FROM judge_organization_admins WHERE profile_id = ?", fx.profiles["member"].ID).Error)
 	fx.do(t, "member", http.MethodGet, path, nil, http.StatusForbidden)
+}
+
+func TestOrganizationPrefix(t *testing.T) {
+	for slug, want := range map[string]string{"lop-10a": "lopa_", "CLB-Tin": "clbtin_", "clb-tin-hoc-luong-the-vinh": "clbtinhocluongth_", "2027": "_"} {
+		require.Equal(t, want, organizationPrefix(slug))
+	}
 }
 
 // A request for the right has no files, so it does not open large uploads.
@@ -249,23 +265,24 @@ func TestExamOrganizationProblemWithRight(t *testing.T) {
 		return b
 	}
 	fx.administers(t, "member", 1)
-	fx.do(t, "member", http.MethodPost, "/organization/1/problems", body("tong", nil), http.StatusForbidden)
+	fx.do(t, "member", http.MethodPost, "/organization/1/problems", body("org_tong", nil), http.StatusForbidden)
 	require.NoError(t, models.SetOrganizationRight(db.DB, 1, fx.profiles["admin"].ID, true))
 	require.Equal(t, true, fx.do(t, "member", http.MethodGet, "/organization/1", nil, http.StatusOK)["viewer_rights"].(obj)["problems"])
-	fx.do(t, "member", http.MethodPost, "/organization/1/problems", body("tong", obj{"time_limit": 11}), http.StatusBadRequest)
+	fx.do(t, "member", http.MethodPost, "/organization/1/problems", body("org_tong", obj{"time_limit": 11}), http.StatusBadRequest)
 	fx.do(t, "member", http.MethodPost, "/organization/1/problems", body("..", nil), http.StatusBadRequest)
+	require.Equal(t, "code_prefix", fx.do(t, "member", http.MethodPost, "/organization/1/problems", body("tong", nil), http.StatusBadRequest)["code"])
 	// The tests of a deleted problem are not for whoever takes its code next.
 	for _, root := range []string{filepath.Join("data", "problems"), config.C.App.ProblemDataRoot} {
-		left := filepath.Join(root, "tong")
+		left := filepath.Join(root, "org_tong")
 		require.NoError(t, os.MkdirAll(left, 0o755))
-		fx.do(t, "member", http.MethodPost, "/organization/1/problems", body("tong", nil), http.StatusConflict)
+		fx.do(t, "member", http.MethodPost, "/organization/1/problems", body("org_tong", nil), http.StatusConflict)
 		require.NoError(t, os.Remove(left))
 	}
-	fx.do(t, "member", http.MethodPost, "/organization/1/problems", body("tong", nil), http.StatusOK)
-	require.Contains(t, fx.do(t, "member", http.MethodPost, "/organization/1/problems", body("tong", nil), http.StatusBadRequest)["error"], "already exists")
+	fx.do(t, "member", http.MethodPost, "/organization/1/problems", body("org_tong", nil), http.StatusOK)
+	require.Contains(t, fx.do(t, "member", http.MethodPost, "/organization/1/problems", body("org_tong", nil), http.StatusBadRequest)["error"], "already exists")
 	read := func() models.Problem {
 		var p models.Problem
-		require.NoError(t, db.DB.Preload("Organizations").Where("code = ?", "tong").First(&p).Error)
+		require.NoError(t, db.DB.Preload("Organizations").Where("code = ?", "org_tong").First(&p).Error)
 		return p
 	}
 	p := read()
@@ -273,7 +290,7 @@ func TestExamOrganizationProblemWithRight(t *testing.T) {
 	require.False(t, p.IsManuallyManaged)
 	require.False(t, p.IsFullMarkup)
 
-	path := "/admin/problem/tong"
+	path := "/admin/problem/org_tong"
 	out := fx.do(t, "member", http.MethodGet, path, nil, http.StatusOK)
 	require.Equal(t, true, out["organization_only"])
 	require.NotContains(t, out, "draft_only")
@@ -287,8 +304,17 @@ func TestExamOrganizationProblemWithRight(t *testing.T) {
 	require.False(t, p.IsFullMarkup)
 	require.False(t, p.IsManuallyManaged)
 
+	require.Equal(t, "code_prefix", fx.do(t, "member", http.MethodPatch, path, obj{"code": "tong"}, http.StatusBadRequest)["code"])
+
+	// What staff added for grading stays.
+	checker := filepath.Join("data", "problems", "org_tong", "checker.cpp")
+	require.NoError(t, os.MkdirAll(filepath.Dir(checker), 0o755))
+	require.NoError(t, os.WriteFile(checker, nil, 0o600))
+	fx.do(t, "member", http.MethodDelete, path+"/data/file/checker.cpp", nil, http.StatusForbidden)
+	fx.do(t, "admin", http.MethodDelete, path+"/data/file/checker.cpp", nil, http.StatusOK)
+
 	// Editing a test does not pass the limit on all tests together.
-	dir := filepath.Join("data", "problems", "tong", "testcase")
+	dir := filepath.Join("data", "problems", "org_tong", "testcase")
 	require.NoError(t, os.MkdirAll(dir, 0o755))
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "77.in"), nil, 0o600))
 	require.NoError(t, os.Truncate(filepath.Join(dir, "77.in"), 512<<20))

@@ -8633,7 +8633,8 @@ paths:
       - Editor-Problems
       summary: Delete one file from a problem's data directory
       operationId: adminProblemDataFileDelete
-      description: 'The testcase directory cannot be deleted through this endpoint.Permission: judge.edit_own_problem, plus
+      description: 'The testcase directory cannot be deleted through this endpoint. Who edits the problem only for its organization gets 403.
+        Permission: judge.edit_own_problem, plus
         judge.edit_all_problem, or judge.edit_public_problem when the problem is public, or author/curator of the problem;
         superuser always allowed. KNOWN SOURCE DEFECT: AdminProblemDataFileDelete strips the prefix "/api/v2/admin/problem/<code>/data/file/"
         from the request URL, but the route is mounted under "/api", so the strip is a no-op and the resolved path keeps the
@@ -22361,7 +22362,8 @@ paths:
       description: 'Go handler: `api/v2/organization_create.go OrganizationContestCreate`, reusing `api/v2/admin_contest.go
         createContestFromInput` and the `AdminContestCreateInput` body. Gate (`orgCreateAccess`): administration
         of this organization, or `judge.create_private_contest` with `judge.edit_all_contest`; otherwise 403. Without `judge.create_private_contest`
-        the contest is never rated and takes only public problems and those of the organization the caller may see (403, code `problem_not_allowed`). `requireElevatedContestFields`
+        the contest is never rated and takes only public problems and those of the organization the caller may see (403, code `problem_not_allowed`),
+        and its key has to start with `viewer_rights.prefix` (400, code `code_prefix`). `requireElevatedContestFields`
         still applies: a non-empty `problem_label_script` needs `judge.contest_problem_label` and a non-null `performance_ceiling_override`
         needs `judge.override_performance_ceiling`, both 403. The organization is forced (`is_organization_private = true`,
         `organization_ids = [<id>]`), unlike the staff route the other privileged-field stripping is NOT applied here, and
@@ -22769,7 +22771,8 @@ paths:
         otherwise 403. The organization is forced: `is_organization_private = true` and `organization_ids = [<id>]` are set regardless
         of what the body says (unlike the staff route, which strips those fields when `judge.create_private_problem` is missing),
         `date` defaults to now and the caller is always appended to `author_ids`. Body validation uses the admin create bindings
-        (`code`, `name`, `description`, `points`, `time_limit`, `memory_limit` required).'
+        (`code`, `name`, `description`, `points`, `time_limit`, `memory_limit` required). Without the permission, the code has to
+        start with `viewer_rights.prefix` of the organization (400, code `code_prefix`).'
       x-required-permission:
       - judge.create_organization_problem
       - judge.edit_all_problem
@@ -36156,6 +36159,9 @@ components:
               type: boolean
             contests:
               type: boolean
+            prefix:
+              type: string
+              description: What the problem codes and contest keys that its administrators choose have to start with.
             request:
               type: integer
               nullable: true

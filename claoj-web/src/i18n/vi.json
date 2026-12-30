@@ -1373,6 +1373,7 @@
     "judge_load_percent": "{load}% tải"
   },
   "Organization": {
+    "codePrefix": "Cần bắt đầu bằng \"{prefix}\", sau đó là chữ cái, chữ số hoặc _, tối đa 28 ký tự.",
     "right": {
       "sent": "Đã gửi. Bạn sẽ nhận thông báo khi có kết quả.",
       "again": "Yêu cầu gần nhất đã bị từ chối. Bạn có thể xin lại từ {until}.",

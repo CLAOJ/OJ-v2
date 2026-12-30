@@ -219,7 +219,7 @@ func OrganizationDetail(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
 		return
 	}
-	viewerRights := gin.H{"problems": rights.Problems, "contests": rights.Contests}
+	viewerRights := gin.H{"problems": rights.Problems, "contests": rights.Contests, "prefix": organizationPrefix(org.Slug)}
 	if viewerIsAdmin && !rights.Problems {
 		asked, err := suggestion.RightOf(db.DB, org.ID, time.Now())
 		if err != nil {

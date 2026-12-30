@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/CLAOJ/claoj/auth"
 	"github.com/CLAOJ/claoj/problemdata"
 	"github.com/gin-gonic/gin"
 )
@@ -181,6 +182,12 @@ func AdminProblemDataFileDelete(c *gin.Context) {
 	// Don't allow deleting testcase directory
 	if strings.HasPrefix(cleaned, "testcase"+string(os.PathSeparator)) || cleaned == "testcase" {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "cannot delete testcase directory via this endpoint"})
+		return
+	}
+
+	// What is left are checkers, graders and the judge's settings.
+	if auth.LimitedAuthor(c) {
+		c.JSON(http.StatusForbidden, gin.H{"error": "only site staff may delete the files that grading uses"})
 		return
 	}
 

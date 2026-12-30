@@ -20,9 +20,10 @@ let mockPerms: string[] = [];
 jest.mock('@/components/providers/AuthProvider', () => ({ useAuth: () => ({ user: { username: 'thay', permissions: mockPerms } }) }));
 // Each form is a button that sends what the test chose.
 let mockSent: object = {};
-const mockForm = ({ onSubmit }: { onSubmit: (data: object) => void }) => <button onClick={() => onSubmit(mockSent)}>send</button>;
+const mockProblemForm = jest.fn();
+const mockForm = ({ onSubmit }: { onSubmit: (data: object) => unknown }) => <button onClick={() => { Promise.resolve(onSubmit(mockSent)).catch(() => {}); }}>send</button>;
 jest.mock('@/components/admin/ContestForm', () => ({ __esModule: true, default: (props: Parameters<typeof mockForm>[0]) => mockForm(props) }));
-jest.mock('@/components/admin/ProblemForm', () => ({ __esModule: true, default: (props: Parameters<typeof mockForm>[0]) => mockForm(props) }));
+jest.mock('@/components/admin/ProblemForm', () => ({ __esModule: true, default: (props: Parameters<typeof mockForm>[0]) => { mockProblemForm(props); return mockForm(props); } }));
 
 const send = async (page: React.ReactElement, data: object = {}) => {
     mockSent = data;
@@ -55,4 +56,14 @@ it.each([
     (api.post as jest.Mock).mockResolvedValue({ data: { problem: { code: 'p1' } } });
     await send(<OrganizationProblemCreatePage />);
     expect(mockPush).toHaveBeenCalledWith(address);
+    // The form takes KB.
+    expect(mockProblemForm).toHaveBeenCalledWith(expect.objectContaining({ initialData: expect.objectContaining({ memory_limit: 262144 }) }));
+});
+
+it('says how the code of an organization has to start', async () => {
+    mockPerms = [];
+    (api.get as jest.Mock).mockResolvedValue({ data: { id: 4, slug: 'lop', name: 'Lớp', user_id: 1, viewer_is_admin: true, viewer_rights: { problems: true, contests: true, prefix: 'lop_' } } });
+    (api.post as jest.Mock).mockRejectedValue({ isAxiosError: true, response: { data: { code: 'code_prefix', prefix: 'lop_', error: 'x' } } });
+    await send(<OrganizationProblemCreatePage />);
+    expect(toast.error).toHaveBeenCalledWith('codePrefix');
 });

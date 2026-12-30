@@ -1,8 +1,11 @@
 package v2
 
 import (
+	"fmt"
 	"net/http"
+	"regexp"
 	"slices"
+	"strings"
 
 	"github.com/CLAOJ/claoj/auth"
 	"github.com/CLAOJ/claoj/db"
@@ -42,6 +45,62 @@ func orgCreateAccess(c *gin.Context, org models.Organization, perm, editAllPerm 
 		c.JSON(http.StatusForbidden, apiUserError("you do not have permission to create this in an organization"))
 	}
 	return models.Profile{}, false, false
+}
+
+// organizationPrefix starts the codes and keys that an organization's administrators
+// choose, as in v1: the letters of its slug. They are cut, as a code has 28
+// characters at most and needs some of its own.
+func organizationPrefix(slug string) string {
+	letters := strings.Map(func(r rune) rune {
+		if r < 'a' || r > 'z' {
+			return -1
+		}
+		return r
+	}, strings.ToLower(slug))
+	return letters[:min(len(letters), 16)] + "_"
+}
+
+var organizationCodeRe = regexp.MustCompile(`^[a-z]*_[A-Za-z0-9_]+$`)
+
+// checkOrganizationCode refuses a new problem code or contest key without the prefix
+// of one of the organizations: the names are shared by the whole site.
+func checkOrganizationCode(c *gin.Context, code string, slugs ...string) bool {
+	for _, slug := range slugs {
+		if strings.HasPrefix(code, organizationPrefix(slug)) && len(code) <= models.MaxPageCode && organizationCodeRe.MatchString(code) {
+			return true
+		}
+	}
+	prefix := ""
+	if len(slugs) > 0 {
+		prefix = organizationPrefix(slugs[0])
+	}
+	c.JSON(http.StatusBadRequest, gin.H{
+		"error": fmt.Sprintf("it has to start with %q, followed by letters, digits or _, and be at most %d characters", prefix, models.MaxPageCode),
+		"code":  "code_prefix", "prefix": prefix,
+	})
+	return false
+}
+
+// organizationSlugs are those of the organizations that a problem or contest is
+// private to.
+func organizationSlugs(table, column string, id uint) (slugs []string, err error) {
+	err = db.DB.Model(&models.Organization{}).
+		Joins("JOIN "+table+" o ON o.organization_id = judge_organization.id").
+		Where("o."+column+" = ?", id).Pluck("judge_organization.slug", &slugs).Error
+	return slugs, err
+}
+
+// checkOrganizationRename is checkOrganizationCode for a changed code or key.
+func checkOrganizationRename(c *gin.Context, old string, code *string, table, column string, id uint) bool {
+	if code == nil || *code == old {
+		return true
+	}
+	slugs, err := organizationSlugs(table, column, id)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return false
+	}
+	return checkOrganizationCode(c, *code, slugs...)
 }
 
 // organizationRights is what the viewer may create in the organization.
@@ -130,7 +189,7 @@ func OrganizationProblemCreate(c *gin.Context) {
 		}
 		input.IsManuallyManaged, input.IsFullMarkup, input.PdfURL, input.SuggesterID = false, false, "", nil
 	}
-	if limited && !answerCodeError(c, problem.CheckUnusedCode(input.Code)) {
+	if limited && (!checkOrganizationCode(c, input.Code, org.Slug) || !answerCodeError(c, problem.CheckUnusedCode(input.Code))) {
 		return
 	}
 	createProblemFromInput(c, input, &org, profile.ID)
@@ -152,6 +211,9 @@ func OrganizationContestCreate(c *gin.Context) {
 		return
 	}
 	if limited {
+		if !checkOrganizationCode(c, input.Key, org.Slug) {
+			return
+		}
 		ids := input.ProblemIDs
 		for _, p := range input.Problems {
 			ids = append(ids, p.ProblemID)

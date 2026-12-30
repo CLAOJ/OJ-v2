@@ -415,6 +415,9 @@ func AdminContestUpdate(c *gin.Context) {
 	canPriv := auth.HasPerm(c, "judge.create_private_contest")
 	orgOnly := auth.OrganizationOnly(c)
 	if orgOnly {
+		if !checkOrganizationRename(c, key, input.Key, "judge_contest_organizations", "contest_id", cur.ID) {
+			return
+		}
 		// The contest stays in its organization, where its author decides on the rest.
 		var added []uint
 		if input.Problems != nil {

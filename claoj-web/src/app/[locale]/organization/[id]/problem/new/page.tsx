@@ -44,7 +44,8 @@ export default function OrganizationProblemCreatePage() {
             router.push(editor ? `/admin/problems/${data.problem.code}/data` : `/problem/${data.problem.code}`);
         },
         onError: (error) => {
-            toast.error(isAxiosError(error) ? error.response?.data?.error : tCommon('error'));
+            const data = isAxiosError(error) ? error.response?.data : null;
+            toast.error(data?.code === 'code_prefix' ? t('codePrefix', { prefix: data.prefix }) : data?.error ?? tCommon('error'));
         }
     });
 
@@ -79,7 +80,6 @@ export default function OrganizationProblemCreatePage() {
         );
     }
 
-    const codePrefix = org.slug.toLowerCase().replace(/[^a-z]/g, '') + '_';
 
     return (
         <div className="max-w-5xl mx-auto space-y-6 py-8">
@@ -103,14 +103,14 @@ export default function OrganizationProblemCreatePage() {
                 editing={false}
                 organizationOnly={limited}
                 initialData={{
-                    code: codePrefix,
+                    code: org.viewer_rights?.prefix ?? '',
                     name: '',
                     description: '',
                     points: 100,
                     partial: true,
                     is_public: false,
                     time_limit: 1,
-                    memory_limit: 256,
+                    memory_limit: 262144, // KB
                     is_organization_private: true,
                     organization_ids: [org.id],
                     author_ids: [org.user_id],

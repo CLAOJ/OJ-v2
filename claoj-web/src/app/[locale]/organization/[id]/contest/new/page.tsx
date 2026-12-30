@@ -43,7 +43,8 @@ export default function OrganizationContestCreatePage() {
             router.push(`/contest/${data.contest.key}`);
         },
         onError: (error) => {
-            toast.error(isAxiosError(error) ? error.response?.data?.error : tCommon('error'));
+            const data = isAxiosError(error) ? error.response?.data : null;
+            toast.error(data?.code === 'code_prefix' ? t('codePrefix', { prefix: data.prefix }) : data?.error ?? tCommon('error'));
         }
     });
 
@@ -76,7 +77,6 @@ export default function OrganizationContestCreatePage() {
         );
     }
 
-    const keyPrefix = org.slug.toLowerCase().replace(/[^a-z]/g, '') + '_';
     const author = user ? [{ id: org.user_id, label: user.username }] : [];
 
     return (
@@ -102,7 +102,7 @@ export default function OrganizationContestCreatePage() {
                 organizationOnly
                 unrated={!hasPerm(user, 'judge.contest_rating')}
                 initialData={{
-                    key: keyPrefix,
+                    key: org.viewer_rights?.prefix ?? '',
                     name: '',
                     description: '',
                     start_time: '',

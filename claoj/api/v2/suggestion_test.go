@@ -111,6 +111,7 @@ func setupSuggestionDB(t *testing.T) suggestionFixture {
 	r.POST("/admin/problem/:code/data", auth.RequireProblemDraftEdit(), admin.AdminProblemDataUpload)
 	r.PATCH("/admin/problem/:code/data/testcase/:id", auth.RequireProblemDraftEdit(), admin.AdminProblemDataTestCaseUpdate)
 	r.POST("/admin/problem/:code/data/chunk", auth.RequireProblemDraftEdit(), admin.AdminProblemDataChunk)
+	r.DELETE("/admin/problem/:code/data/file/*path", auth.RequireProblemEdit(), admin.AdminProblemDataFileDelete)
 	r.GET("/admin/exam/:id", auth.RequireExamEdit(), AdminExamDetail)
 	r.PATCH("/admin/exam/:id", auth.RequireExamEdit(), AdminExamUpdate)
 	return fx

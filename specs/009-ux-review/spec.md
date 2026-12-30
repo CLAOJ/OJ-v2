@@ -166,6 +166,7 @@ An administrator puts the tabs of the header in order by dragging them, as with 
 - **FR-019**: Into such a contest they MUST only put problems that are public, or private to the same organization and visible to them.
 - **FR-020**: The right to create problems MUST belong to the organization. A reviewer of organization requests gives it when accepting the organization or a separate request with a reason of at least 30 characters, and can take it away.
 - **FR-021**: With that right, administrators MUST be able to create problems private to the organization and to edit those they wrote or curate: statement, tests and visibility to members. Checkers, graders, unfiltered HTML, the organizations of the problem and limits above 10 seconds or 1 GB MUST stay with site staff.
+- **FR-026**: Contest keys and problem codes that administrators of an organization choose without a permission of their own MUST start with the letters of its address and `_`, as in v1, because all share one list of names. The code of a deleted problem whose tests are still stored MUST be refused.
 - **FR-022**: An organization MUST have at most one waiting request for the right, may ask again 7 days after a refusal, and one person MUST NOT send more than 3 in 24 hours.
 - **FR-023**: Holders of today's site permissions MUST keep what they can do.
 - **FR-024**: Navigation tabs MUST be put in order by dragging or with the arrow keys, within their parent, and saved at once.

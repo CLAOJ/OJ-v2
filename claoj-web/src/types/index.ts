@@ -1366,6 +1366,8 @@ export interface OrganizationDetail extends Organization {
     viewer_rights?: {
         problems: boolean;
         contests: boolean;
+        /** What the codes and keys that its administrators choose start with. */
+        prefix?: string;
         /** For its administrators while it may not create problems: the request that waits, or when to ask again. */
         request?: number | null;
         request_mine?: boolean;

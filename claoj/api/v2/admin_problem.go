@@ -327,7 +327,7 @@ func AdminProblemUpdate(c *gin.Context) {
 	// ignored without their perm; a public problem needs change_public_visibility
 	// or (org-private and create_private_problem).
 	var cur models.Problem
-	if err := db.DB.Select("id", "is_public", "is_organization_private", "is_full_markup", "time_limit", "memory_limit").
+	if err := db.DB.Select("id", "code", "is_public", "is_organization_private", "is_full_markup", "time_limit", "memory_limit").
 		Where("code = ?", code).First(&cur).Error; err != nil {
 		c.JSON(http.StatusNotFound, apiUserError("problem not found"))
 		return
@@ -356,6 +356,9 @@ func AdminProblemUpdate(c *gin.Context) {
 	canVis := auth.HasPerm(c, "judge.change_public_visibility")
 	canPriv := auth.HasPerm(c, "judge.create_private_problem")
 	if auth.OrganizationOnly(c) {
+		if !checkOrganizationRename(c, cur.Code, input.Code, "judge_problem_organizations", "problem_id", cur.ID) {
+			return
+		}
 		// It stays in its organization, where they decide whether the members see it.
 		input.IsOrganizationPrivate, input.OrganizationIDs, input.PdfURL = nil, nil, nil
 		input.SuggesterID, input.ClearSuggesterID = nil, false

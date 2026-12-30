@@ -1373,6 +1373,7 @@
     "judge_load_percent": "{load}% load"
   },
   "Organization": {
+    "codePrefix": "It has to start with \"{prefix}\", followed by letters, digits or _, at most 28 characters in all.",
     "right": {
       "sent": "Sent. You get a notification when it is decided.",
       "again": "The last request was declined. You can ask again from {until}.",
