@@ -22,6 +22,7 @@ import { Input } from '@/components/ui/Input';
 import { Label } from '@/components/ui/Label';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { TagSelect } from '@/components/ui/TagSelect';
+import { hasPerm } from '@/lib/permissions';
 import type { Group } from '@/types';
 
 /** `saved` styles keep their key: groups and people refer to it. */
@@ -45,13 +46,14 @@ const same = (a: Row[], b: Row[]) => {
 
 export default function NameStylesAdminPage() {
     const t = useTranslations('Admin.nameStyles');
-    const { data, isError, error, refetch } = useNameStyles();
+    const { data, isError, error, refetch, isFetchedAfterMount } = useNameStyles(true);
     // The editor owns unsaved rows, so a failed background refetch keeps them:
     // only a read that never produced data becomes the error panel.
     if (isError && !data) {
         return <ErrorState message={(error as ApiError)?.response?.data?.error || t('loadFailed')} onRetry={() => refetch()} />;
     }
-    if (!data) return <Skeleton className="h-96 rounded-md" />;
+    // Not from an older answer: saving would then undo what others changed.
+    if (!data || !isFetchedAfterMount) return <Skeleton className="h-96 rounded-md" />;
     return <NameStylesEditor data={data} />;
 }
 
@@ -61,10 +63,12 @@ function NameStylesEditor({ data }: { data: NameStylesData }) {
     const confirm = useConfirm();
     const { user } = useAuth();
     const isSuperuser = !!user?.is_admin;
+    const canEdit = hasPerm(user, 'judge.change_miscconfig');
     const groups = useAdminGroups(isSuperuser);
     const [saved, setSaved] = useState<Row[]>(() => toRows(data.styles));
     const [rows, setRows] = useState<Row[]>(saved);
     const [error, setError] = useState('');
+    const [version, setVersion] = useState(data.version);
     const dirty = !same(rows, saved);
     useLeaveGuard(dirty, t('leave'));
 
@@ -72,15 +76,26 @@ function NameStylesEditor({ data }: { data: NameStylesData }) {
     for (const key of Object.values(data.users)) counts[key] = (counts[key] ?? 0) + 1;
 
     const save = useMutation({
-        mutationFn: (next: Row[]) => api.put('/admin/name-styles', toStyles(next)),
-        onSuccess: (_res, next) => {
+        mutationFn: async (next: Row[]) => {
+            const put = (v?: string) => api.put<{ version?: string }>('/admin/name-styles', toStyles(next), { params: { version: v } });
+            try {
+                return await put(version);
+            } catch (err) {
+                if (conflictOf(err)?.code !== 'changed') throw err;
+                if (!await confirm(t('changedByOther'), { variant: 'danger', title: t('changedTitle'), confirmText: t('overwrite') })) return null;
+                return put();
+            }
+        },
+        onSuccess: (res, next) => {
+            if (!res) return;
+            setVersion(res.data?.version);
             const kept = next.map(r => ({ ...r, key: r.key.trim(), saved: true }));
             setSaved(kept);
             setRows(kept);
             toast.success(t('saved'));
             invalidateAccess(queryClient);
         },
-        onError: err => setError(apiErrorMessage(err, t('saveFailed'))),
+        onError: err => setError((err as { response?: { data?: { code?: string } } }).response?.data?.code === 'style_tied' ? t('tied') : apiErrorMessage(err, t('saveFailed'))),
     });
 
     const submit = async () => {
@@ -124,7 +139,7 @@ function NameStylesEditor({ data }: { data: NameStylesData }) {
                                 {r.saved && <code className="text-sm text-muted-foreground">{r.key}</code>}
                                 {builtIn && <Badge variant="secondary">{t('builtIn')}</Badge>}
                                 {r.saved && <span className="text-sm text-muted-foreground">{t('userCount', { count: counts[r.key] ?? 0 })}</span>}
-                                {!builtIn && (
+                                {!builtIn && canEdit && (
                                     <Button variant="ghost" size="icon" className="ml-auto text-destructive hover:text-destructive"
                                         aria-label={t('removeNamed', { style: r.key || t('newStyle') })} onClick={() => setRows(rs => rs.filter(x => x.id !== r.id))}>
                                         <Trash2 className="h-4 w-4" />
@@ -132,7 +147,7 @@ function NameStylesEditor({ data }: { data: NameStylesData }) {
                                 )}
                             </div>
                             {builtIn && <p className="text-sm text-muted-foreground">{t(`builtInHint.${r.key}`)}</p>}
-                            <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
+                            <fieldset disabled={!canEdit} className="flex flex-wrap items-end gap-x-6 gap-y-3">
                                 {!r.saved && (
                                     <div className="space-y-1.5">
                                         <Label htmlFor={field('key')}>{t('key')}</Label>
@@ -168,7 +183,7 @@ function NameStylesEditor({ data }: { data: NameStylesData }) {
                                         </label>
                                     ))}
                                 </div>
-                            </div>
+                            </fieldset>
                             {!builtIn && isSuperuser && (r.saved
                                 ? groups.data && <StyleGroups style={r.key} groups={groups.data} />
                                 : <p className="text-sm text-muted-foreground">{t('groupsAfterSave')}</p>)}
@@ -177,7 +192,7 @@ function NameStylesEditor({ data }: { data: NameStylesData }) {
                 })}
             </ul>
 
-            <div className="sticky bottom-0 z-10 space-y-2 border-t bg-background py-3">
+            {canEdit && <div className="sticky bottom-0 z-10 space-y-2 border-t bg-background py-3">
                 {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
                 <div className="flex flex-wrap items-center gap-2">
                     <Button variant="outline" onClick={() => setRows(rs => [...rs, { id: nextId++, key: '', saved: false, color: '', bold: false, strike: false, italic: false, underline: false, prefix: '' }])}>
@@ -187,7 +202,7 @@ function NameStylesEditor({ data }: { data: NameStylesData }) {
                     <Button onClick={submit} loading={save.isPending} disabled={!dirty}>{t('save')}</Button>
                     {dirty && <span role="status" className="text-sm text-muted-foreground">{t('unsaved')}</span>}
                 </div>
-            </div>
+            </div>}
         </div>
     );
 }

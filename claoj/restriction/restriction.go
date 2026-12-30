@@ -10,6 +10,7 @@ import (
 
 	database "github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
+	"github.com/CLAOJ/claoj/namestyle"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -320,6 +321,12 @@ func syncFlags(tx *gorm.DB, profileID uint, want map[string]any) error {
 	if len(userUpd) > 0 {
 		if err := tx.Model(&models.AuthUser{}).Where("id = ?", p.UserID).
 			Updates(userUpd).Error; err != nil {
+			return err
+		}
+	}
+	// The style that comes back may belong to a group they left in the meantime.
+	if style, ok := profileUpd["display_rank"]; ok && want["display_rank"] == nil && style != namestyle.Automatic && style != namestyle.None {
+		if err := namestyle.Settle(tx, p.UserID); err != nil {
 			return err
 		}
 	}

@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import AdminContestTagsPage from '@/app/[locale]/admin/contests/tags/page';
 import api from '@/lib/api';
 
+jest.mock('@/components/providers/AuthProvider', () => ({ useAuth: () => ({ user: { is_superuser: true } }) }));
 jest.mock('next-intl', () => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports -- JSON, loaded lazily inside the mock factory
     const messages = require('../../src/i18n/en.json');

@@ -2,12 +2,18 @@ package v2
 
 import (
 	"fmt"
+	"maps"
 	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/CLAOJ/claoj/auth"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
+	"github.com/CLAOJ/claoj/namestyle"
+	"github.com/CLAOJ/claoj/restriction"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
 )
@@ -97,4 +103,113 @@ func TestExamPermissionGroups_CataloguePermissions(t *testing.T) {
 			require.Equal(t, before, count())
 		})
 	}
+}
+
+func TestExamPermissionGroups_AccessVersion(t *testing.T) {
+	fx := setupPermissionGroups(t)
+	a, b := fx.group("A"), fx.group("B")
+	version := func() any { return fx.do(http.MethodGet, fx.at("ann", ""), nil, http.StatusOK)["access_version"] }
+	first := version()
+	second := fx.access("ann", gin.H{"version": first, "group_ids": []uint{a}, "is_staff": true}, http.StatusOK)["version"]
+	require.NotEqual(t, first, second)
+	require.Equal(t, second, version(), "the answer has the new version")
+
+	// An editor that was opened before does not undo it, not even in part.
+	require.Equal(t, "changed", fx.access("ann", gin.H{"version": first, "group_ids": []uint{b}, "name_style": "tst24"}, http.StatusConflict)["code"])
+	u, rank := fx.account("ann")
+	require.True(t, u.IsStaff)
+	require.Equal(t, namestyle.Automatic, rank)
+	require.Equal(t, second, version())
+	fx.access("ann", gin.H{"group_ids": []uint{b}}, http.StatusOK)
+}
+
+func TestExamPermissionGroups_StyleSetVersionAndTies(t *testing.T) {
+	fx := setupPermissionGroups(t)
+	fx.group("A")
+	fx.do(http.MethodPut, "/name-style/teacher/groups", gin.H{"group_ids": []uint{fx.groups["A"]}}, http.StatusOK)
+	got := fx.do(http.MethodGet, "/name-styles", nil, http.StatusOK)
+	styles, version := got["styles"].(map[string]any), got["version"].(string)
+	without := func(key string) map[string]any { m := maps.Clone(styles); delete(m, key); return m }
+
+	// ann may change site settings, but a style of a group is for superusers.
+	fx.login("ann")
+	require.Equal(t, "style_tied", fx.do(http.MethodPut, "/name-styles", without("teacher"), http.StatusForbidden)["code"])
+	require.Equal(t, "teacher", fx.styleOf("A"))
+	after := fx.do(http.MethodPut, "/name-styles?version="+version, without("tst24"), http.StatusOK)["version"]
+	require.Equal(t, "changed", fx.do(http.MethodPut, "/name-styles?version="+version, styles, http.StatusConflict)["code"])
+	require.Equal(t, after, fx.do(http.MethodGet, "/name-styles", nil, http.StatusOK)["version"])
+	fx.login("root")
+	fx.do(http.MethodPut, "/name-styles", without("teacher"), http.StatusOK)
+	require.Equal(t, "", fx.styleOf("A"))
+}
+
+func (fx *permFixture) styleOf(groupName string) string {
+	fx.t.Helper()
+	return fx.do(http.MethodGet, fmt.Sprintf("/group/%d", fx.groups[groupName]), nil, http.StatusOK)["name_style"].(string)
+}
+
+func TestExamPermissionGroups_NameStylesAnswerIsNotSentTwice(t *testing.T) {
+	fx := setupPermissionGroups(t)
+	first := doRequest(fx.router, http.MethodGet, "/name-styles", "")
+	req := httptest.NewRequest(http.MethodGet, "/name-styles", nil)
+	req.Header.Set("If-None-Match", first.Header().Get("ETag"))
+	w := httptest.NewRecorder()
+	fx.router.ServeHTTP(w, req)
+	require.Equal(t, http.StatusNotModified, w.Code)
+	require.Empty(t, w.Body.String())
+}
+
+// The style chosen together with a mute is hidden by it, and comes back after.
+func TestExamPermissionGroups_StyleAndMuteInOneSave(t *testing.T) {
+	fx := setupPermissionGroups(t)
+	fx.do(http.MethodPatch, fx.at("ann", ""), gin.H{"mute": true, "display_rank": "tst24"}, http.StatusOK)
+	require.Equal(t, "restricted", fx.shown("ann"))
+	require.Equal(t, "restricted", fx.do(http.MethodGet, fx.at("ann", ""), nil, http.StatusOK)["name_style_locked"])
+	fx.do(http.MethodPatch, fx.at("ann", ""), gin.H{"mute": false}, http.StatusOK)
+	require.Equal(t, "tst24", fx.shown("ann"))
+}
+
+// Somebody who left the group during a ban does not get its style back with the next visit.
+func TestExamPermissionGroups_BanDoesNotKeepATiedStyle(t *testing.T) {
+	fx := setupPermissionGroups(t)
+	a := fx.group("A")
+	fx.do(http.MethodPut, "/name-style/teacher/groups", gin.H{"group_ids": []uint{a}}, http.StatusOK)
+	fx.access("ann", gin.H{"group_ids": []uint{a}, "name_style": "teacher"}, http.StatusOK)
+	ann := fx.profiles["ann"].ID
+	row, err := restriction.Issue(db.DB, restriction.IssueInput{ProfileID: ann, Kind: restriction.KindFull, Reason: "x"}, time.Now())
+	require.NoError(t, err)
+	fx.access("ann", gin.H{"group_ids": []uint{}}, http.StatusOK)
+	require.NoError(t, restriction.Lift(db.DB, row.ID, nil, time.Now()))
+	_, rank := fx.account("ann")
+	require.Equal(t, namestyle.Automatic, rank)
+}
+
+func TestExamPermissionGroups_NamesOfGroups(t *testing.T) {
+	fx := setupPermissionGroups(t)
+	one := fmt.Sprintf("/group/%d", fx.group("A"))
+	for _, name := range []string{"  ", strings.Repeat("é", 151)} {
+		fx.do(http.MethodPost, "/groups", gin.H{"name": name}, http.StatusBadRequest)
+		fx.do(http.MethodPatch, one, gin.H{"name": name}, http.StatusBadRequest)
+	}
+	require.Equal(t, "name_taken", fx.do(http.MethodPost, "/groups", gin.H{"name": " A "}, http.StatusBadRequest)["code"])
+	fx.do(http.MethodPatch, one, gin.H{"name": " B "}, http.StatusOK)
+	require.Equal(t, "B", fx.do(http.MethodGet, one, nil, http.StatusOK)["name"])
+}
+
+// Plain text would get around the checks of the styles.
+func TestExamPermissionGroups_MiscConfigLeavesNameStylesAlone(t *testing.T) {
+	fx := setupPermissionGroups(t)
+	r := fx.router
+	r.POST("/misc-configs", AdminMiscConfigCreate)
+	r.PATCH("/misc-config/:id", AdminMiscConfigUpdate)
+	r.DELETE("/misc-config/:id", AdminMiscConfigDelete)
+	row := models.MiscConfig{Key: namestyle.ConfigKey, Value: "{}"}
+	other := models.MiscConfig{Key: "other", Value: "1"}
+	require.NoError(t, db.DB.Create(&row).Error)
+	require.NoError(t, db.DB.Create(&other).Error)
+	fx.do(http.MethodPost, "/misc-configs", gin.H{"key": namestyle.ConfigKey, "value": "{}"}, http.StatusBadRequest)
+	fx.do(http.MethodPatch, fmt.Sprintf("/misc-config/%d", row.ID), gin.H{"value": "x"}, http.StatusBadRequest)
+	fx.do(http.MethodDelete, fmt.Sprintf("/misc-config/%d", row.ID), nil, http.StatusBadRequest)
+	fx.do(http.MethodPatch, fmt.Sprintf("/misc-config/%d", other.ID), gin.H{"key": namestyle.ConfigKey, "value": "x"}, http.StatusBadRequest)
+	fx.do(http.MethodPatch, fmt.Sprintf("/misc-config/%d", other.ID), gin.H{"value": "2"}, http.StatusOK)
 }

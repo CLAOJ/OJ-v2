@@ -155,16 +155,12 @@ describe('formToPatch', () => {
         expect(patch.first_name).toBe('New');
     });
 
-    it('sends a set language id', () => {
-        expect(formToPatch(form, userFlagGuard(false, true), form).language_id).toBe(3);
+    it('sends a language that changed', () => {
+        expect(formToPatch({ ...form, language_id: 4 }, userFlagGuard(false, true), form)).toEqual({ language_id: 4 });
     });
 
-    it('omits unchanged moderation fields', () => {
-        const patch = formToPatch({ ...form, first_name: 'New' }, userFlagGuard(false, true), form);
-        expect(patch).not.toHaveProperty('mute');
-        expect(patch).not.toHaveProperty('is_unlisted');
-        expect(patch).not.toHaveProperty('ban_reason');
-        expect(patch.first_name).toBe('New');
+    it('sends nothing that did not change, so that it undoes nothing', () => {
+        expect(formToPatch({ ...form, first_name: 'New' }, userFlagGuard(false, true), form)).toEqual({ first_name: 'New' });
     });
 
     it('sends moderation fields that changed', () => {

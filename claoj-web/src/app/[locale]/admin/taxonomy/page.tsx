@@ -2,6 +2,8 @@
 
 import { useState, useEffect } from 'react';
 import { useTranslations } from 'next-intl';
+import { useAuth } from '@/components/providers/AuthProvider';
+import { hasPerm } from '@/lib/permissions';
 import { adminProblemGroupApi, adminProblemTypeApi } from '@/lib/adminApi';
 import { searchProblems } from '@/lib/adminSearch';
 import { EntityPicker, EntityOption } from '@/components/admin/EntityPicker';
@@ -38,6 +40,7 @@ type TabType = 'groups' | 'types';
 
 export default function ProblemTaxonomyAdminPage() {
     const t = useTranslations('Admin');
+    const { user } = useAuth();
     const [activeTab, setActiveTab] = useState<TabType>('groups');
 
     // Problem Groups state
@@ -334,10 +337,12 @@ export default function ProblemTaxonomyAdminPage() {
                                 aria-label={t('taxonomy.searchGroupsPlaceholder')}
                             />
                         </div>
-                        <Button onClick={openCreateGroupDialog}>
-                            <Plus className="h-4 w-4 mr-2" />
-                            {t('taxonomy.addGroupButton')}
-                        </Button>
+                        {hasPerm(user, 'judge.add_problemgroup') && (
+                            <Button onClick={openCreateGroupDialog}>
+                                <Plus className="h-4 w-4 mr-2" />
+                                {t('taxonomy.addGroupButton')}
+                            </Button>
+                        )}
                     </div>
 
                     <div className="border rounded-lg overflow-hidden">
@@ -369,25 +374,29 @@ export default function ProblemTaxonomyAdminPage() {
                                             <TableCell>{group.full_name}</TableCell>
                                             <TableCell className="text-right">
                                                 <div className="flex justify-end gap-2">
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="sm"
-                                                        onClick={() => openEditGroupDialog(group)}
-                                                        title={t('common.edit')}
-                                                        aria-label={t('common.edit')}
-                                                    >
-                                                        <Edit className="h-4 w-4" />
-                                                    </Button>
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="sm"
-                                                        onClick={() => setDeleteGroupConfirmId(group.id)}
-                                                        className="text-destructive hover:text-destructive"
-                                                        title={t('common.delete')}
-                                                        aria-label={t('common.delete')}
-                                                    >
-                                                        <Trash2 className="h-4 w-4" />
-                                                    </Button>
+                                                    {hasPerm(user, 'judge.change_problemgroup') && (
+                                                        <Button
+                                                            variant="ghost"
+                                                            size="sm"
+                                                            onClick={() => openEditGroupDialog(group)}
+                                                            title={t('common.edit')}
+                                                            aria-label={t('common.edit')}
+                                                        >
+                                                            <Edit className="h-4 w-4" />
+                                                        </Button>
+                                                    )}
+                                                    {hasPerm(user, 'judge.delete_problemgroup') && (
+                                                        <Button
+                                                            variant="ghost"
+                                                            size="sm"
+                                                            onClick={() => setDeleteGroupConfirmId(group.id)}
+                                                            className="text-destructive hover:text-destructive"
+                                                            title={t('common.delete')}
+                                                            aria-label={t('common.delete')}
+                                                        >
+                                                            <Trash2 className="h-4 w-4" />
+                                                        </Button>
+                                                    )}
                                                 </div>
                                             </TableCell>
                                         </TableRow>
@@ -441,10 +450,12 @@ export default function ProblemTaxonomyAdminPage() {
                                 aria-label={t('taxonomy.searchTypesPlaceholder')}
                             />
                         </div>
-                        <Button onClick={openCreateTypeDialog}>
-                            <Plus className="h-4 w-4 mr-2" />
-                            {t('taxonomy.addTypeButton')}
-                        </Button>
+                        {hasPerm(user, 'judge.add_problemtype') && (
+                            <Button onClick={openCreateTypeDialog}>
+                                <Plus className="h-4 w-4 mr-2" />
+                                {t('taxonomy.addTypeButton')}
+                            </Button>
+                        )}
                     </div>
 
                     <div className="border rounded-lg overflow-hidden">
@@ -480,25 +491,29 @@ export default function ProblemTaxonomyAdminPage() {
                                             </TableCell>
                                             <TableCell className="text-right">
                                                 <div className="flex justify-end gap-2">
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="sm"
-                                                        onClick={() => openEditTypeDialog(ptype)}
-                                                        title={t('common.edit')}
-                                                        aria-label={t('common.edit')}
-                                                    >
-                                                        <Edit className="h-4 w-4" />
-                                                    </Button>
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="sm"
-                                                        onClick={() => setDeleteTypeConfirmId(ptype.id)}
-                                                        className="text-destructive hover:text-destructive"
-                                                        title={t('common.delete')}
-                                                        aria-label={t('common.delete')}
-                                                    >
-                                                        <Trash2 className="h-4 w-4" />
-                                                    </Button>
+                                                    {hasPerm(user, 'judge.change_problemtype') && (
+                                                        <Button
+                                                            variant="ghost"
+                                                            size="sm"
+                                                            onClick={() => openEditTypeDialog(ptype)}
+                                                            title={t('common.edit')}
+                                                            aria-label={t('common.edit')}
+                                                        >
+                                                            <Edit className="h-4 w-4" />
+                                                        </Button>
+                                                    )}
+                                                    {hasPerm(user, 'judge.delete_problemtype') && (
+                                                        <Button
+                                                            variant="ghost"
+                                                            size="sm"
+                                                            onClick={() => setDeleteTypeConfirmId(ptype.id)}
+                                                            className="text-destructive hover:text-destructive"
+                                                            title={t('common.delete')}
+                                                            aria-label={t('common.delete')}
+                                                        >
+                                                            <Trash2 className="h-4 w-4" />
+                                                        </Button>
+                                                    )}
                                                 </div>
                                             </TableCell>
                                         </TableRow>

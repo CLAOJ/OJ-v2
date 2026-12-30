@@ -72,42 +72,23 @@ export function userDetailToForm(d: AdminUserDetail): UserEditorForm {
 }
 
 /**
- * Form → PATCH body. Flags are only sent when the guard allows them, so the
- * disabled controls never trip the backend's self-demotion/403 guards.
- * `language_id` 0 means "unset", which PATCH cannot express (it validates the
- * id exists), so it is omitted rather than rejected.
+ * Form → PATCH body with only the fields that changed. An unchanged one must
+ * not be echoed: it would undo what somebody else changed meanwhile, e.g. make
+ * an account active that was just banned, and a legacy username or email that
+ * the rules reject today would fail the whole save.
  *
- * username/email are sent only when they changed: a legacy account may hold a
- * value the current rules reject, and echoing it back unchanged would fail the
- * whole save.
+ * The status is left out when the guard locked it. `language_id` 0 means
+ * "unset", which PATCH cannot express (it validates the id exists).
  */
 export function formToPatch(
     form: UserEditorForm,
     guard: UserFlagGuard,
     initial: UserEditorForm
 ): AdminUserUpdateRequest {
-    const patch: AdminUserUpdateRequest = {
-        first_name: form.first_name,
-        last_name: form.last_name,
-        username_display_override: form.username_display_override,
-        about: form.about,
-        notes: form.notes,
-        user_script: form.user_script,
-        timezone: form.timezone,
-        ace_theme: form.ace_theme,
-        site_theme: form.site_theme,
-    };
-    // Moderation columns are sent only when they changed: the backend derives
-    // mute/is_unlisted/ban_reason from restrictions and refuses a
-    // different value it owns, while echoing the current one is a no-op.
-    if (form.mute !== initial.mute) patch.mute = form.mute;
-    if (form.is_unlisted !== initial.is_unlisted) patch.is_unlisted = form.is_unlisted;
-    if (form.ban_reason !== initial.ban_reason) patch.ban_reason = form.ban_reason;
-    if (form.username.trim() !== initial.username) patch.username = form.username.trim();
-    if (form.email.trim() !== initial.email) patch.email = form.email.trim();
-    if (form.language_id > 0) patch.language_id = form.language_id;
-    if (guard.is_active) patch.is_active = form.is_active;
-    return patch;
+    const next = { ...form, username: form.username.trim(), email: form.email.trim() };
+    const changed = (Object.keys(initial) as (keyof UserEditorForm)[]).filter(key =>
+        next[key] !== initial[key] && (key !== 'is_active' || guard.is_active) && (key !== 'language_id' || next.language_id > 0));
+    return Object.fromEntries(changed.map(key => [key, next[key]]));
 }
 
 /** Order-insensitive id-list comparison. */
@@ -132,7 +113,6 @@ export function isReadOnlyTarget(
 
 /** PATCH of the identity and profile tabs, or null when nothing changed. */
 export function formPatch(detail: AdminUserDetail, form: UserEditorForm, guard: UserFlagGuard): AdminUserUpdateRequest | null {
-    const initial = userDetailToForm(detail);
-    const changed = (Object.keys(initial) as (keyof UserEditorForm)[]).some(key => initial[key] !== form[key]);
-    return changed ? formToPatch(form, guard, initial) : null;
+    const patch = formToPatch(form, guard, userDetailToForm(detail));
+    return Object.keys(patch).length > 0 ? patch : null;
 }

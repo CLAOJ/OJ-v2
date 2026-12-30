@@ -28,9 +28,10 @@ export function useAdminPermissions(enabled = true) {
     });
 }
 
-/** After a change of groups, members or their access. */
-export function invalidateAccess(queryClient: QueryClient) {
-    for (const key of ['admin-groups', 'admin-group', 'admin-group-members', 'admin-users', 'admin-user-detail', 'name-styles']) {
+/** After a change of groups, members or their access. `styles` false: no name can look different now. */
+export function invalidateAccess(queryClient: QueryClient, styles = true) {
+    const keys = ['admin-groups', 'admin-group', 'admin-group-members', 'admin-users', 'admin-user-detail'];
+    for (const key of styles ? [...keys, 'name-styles'] : keys) {
         queryClient.invalidateQueries({ queryKey: [key] });
     }
 }

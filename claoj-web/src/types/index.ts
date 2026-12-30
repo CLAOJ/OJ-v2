@@ -717,6 +717,8 @@ export interface AdminUserDetail {
     name_style_locked?: string;
     /** Styles that may be given now. */
     name_style_options?: string[];
+    /** Of role, admin area access, groups and own permissions. */
+    access_version?: string;
     is_staff: boolean;
     is_super_user: boolean;
     is_superuser: boolean;

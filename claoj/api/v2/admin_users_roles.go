@@ -280,6 +280,7 @@ func AdminUserDetail(c *gin.Context) {
 		"name_style_shown":          rules.Show(profile.DisplayRank, profile.IsSuperuser, groupIDs),
 		"name_style_locked":         styleLocked,
 		"name_style_options":        styleOptions,
+		"access_version":            group.AccessVersion(profile.IsSuperuser, profile.IsStaff, groupIDs, permissionIDs),
 		"is_staff":                  profile.IsStaff,
 		"is_super_user":             profile.IsSuperuser,
 		"is_superuser":              profile.IsSuperuser,
@@ -505,9 +506,61 @@ func AdminUserUpdate(c *gin.Context) {
 		}
 	}
 
+	if err := getUserService().UpdateUser(user.UpdateUserRequest{
+		UserID:                  uint(userID),
+		Username:                input.Username,
+		FirstName:               input.FirstName,
+		LastName:                input.LastName,
+		Email:                   input.Email,
+		DisplayName:             input.UsernameDisplayOverride,
+		About:                   input.About,
+		Notes:                   input.Notes,
+		UserScript:              input.UserScript,
+		Timezone:                input.Timezone,
+		LanguageID:              input.LanguageID,
+		AceTheme:                input.AceTheme,
+		SiteTheme:               input.SiteTheme,
+		IsActive:                input.IsActive,
+		IsStaff:                 input.IsStaff,
+		IsSuperuser:             input.IsSuperuser,
+		IsUnlisted:              input.IsUnlisted,
+		DisplayRank:             input.DisplayRank,
+		BanReason:               input.BanReason,
+		RemoveOrganizationIDs:   input.RemoveOrganizationIDs,
+		AddOrganizationIDs:      input.AddOrganizationIDs,
+		RemoveOrganizationAdmin: input.RemoveOrganizationAdmin,
+		AddOrganizationAdmin:    input.AddOrganizationAdmin,
+	}); err != nil {
+		if errors.Is(err, user.ErrUserNotFound) {
+			c.JSON(http.StatusNotFound, apiUserError("user not found"))
+			return
+		}
+		if errors.Is(err, user.ErrUsernameReserved) {
+			c.JSON(http.StatusBadRequest, apiUserError(err.Error()))
+			return
+		}
+		if errors.Is(err, user.ErrUsernameTaken) || errors.Is(err, user.ErrEmailTaken) {
+			c.JSON(http.StatusConflict, apiUserError(err.Error()))
+			return
+		}
+		if errors.Is(err, restriction.ErrLastSuperuser) {
+			lastSuperuser(c)
+			return
+		}
+		if errors.Is(err, models.ErrLastAdmin) {
+			c.JSON(http.StatusConflict, gin.H{"error": err.Error(), "code": "last_admin"})
+			return
+		}
+		// Anything else is an unexpected write failure; never echo DB text.
+		c.JSON(http.StatusInternalServerError, apiError("failed to update user: "+err.Error()))
+		return
+	}
+
 	// Mute is a `comment` restriction now, so the profile flag only mirrors the
 	// active rows; the service must not write it directly. Only an actual change
 	// may issue or lift a row: the editor sends the current value on every save.
+	// It comes after the fields, so that a style chosen in the same save is the one
+	// that the restriction hides and later gives back.
 	if input.Mute != nil && *input.Mute != target.Mute {
 		if *input.Mute {
 			row, err := restriction.Active(db.DB, uint(userID), restriction.KindComment, time.Now())
@@ -542,63 +595,11 @@ func AdminUserUpdate(c *gin.Context) {
 			}
 		}
 	}
-	input.Mute = nil
-
-	if err := getUserService().UpdateUser(user.UpdateUserRequest{
-		UserID:                  uint(userID),
-		Username:                input.Username,
-		FirstName:               input.FirstName,
-		LastName:                input.LastName,
-		Email:                   input.Email,
-		DisplayName:             input.UsernameDisplayOverride,
-		About:                   input.About,
-		Notes:                   input.Notes,
-		UserScript:              input.UserScript,
-		Timezone:                input.Timezone,
-		LanguageID:              input.LanguageID,
-		AceTheme:                input.AceTheme,
-		SiteTheme:               input.SiteTheme,
-		IsActive:                input.IsActive,
-		IsStaff:                 input.IsStaff,
-		IsSuperuser:             input.IsSuperuser,
-		IsUnlisted:              input.IsUnlisted,
-		IsMuted:                 input.Mute,
-		DisplayRank:             input.DisplayRank,
-		BanReason:               input.BanReason,
-		RemoveOrganizationIDs:   input.RemoveOrganizationIDs,
-		AddOrganizationIDs:      input.AddOrganizationIDs,
-		RemoveOrganizationAdmin: input.RemoveOrganizationAdmin,
-		AddOrganizationAdmin:    input.AddOrganizationAdmin,
-	}); err != nil {
-		if errors.Is(err, user.ErrUserNotFound) {
-			c.JSON(http.StatusNotFound, apiUserError("user not found"))
-			return
-		}
-		if errors.Is(err, user.ErrUsernameReserved) {
-			c.JSON(http.StatusBadRequest, apiUserError(err.Error()))
-			return
-		}
-		if errors.Is(err, user.ErrUsernameTaken) || errors.Is(err, user.ErrEmailTaken) {
-			c.JSON(http.StatusConflict, apiUserError(err.Error()))
-			return
-		}
-		if errors.Is(err, restriction.ErrLastSuperuser) {
-			lastSuperuser(c)
-			return
-		}
-		if errors.Is(err, models.ErrLastAdmin) {
-			c.JSON(http.StatusConflict, gin.H{"error": err.Error(), "code": "last_admin"})
-			return
-		}
-		// Anything else is an unexpected write failure; never echo DB text.
-		c.JSON(http.StatusInternalServerError, apiError("failed to update user: "+err.Error()))
-		return
-	}
 
 	// Only a real status change warrants the cache bump and the session
 	// revocation; the editor sends the current value on every save.
 	activeChanged := input.IsActive != nil && *input.IsActive != target.User.IsActive
-	if input.IsSuperuser != nil || input.DisplayRank != nil || input.Username != nil {
+	if input.IsSuperuser != nil || input.DisplayRank != nil || input.Username != nil || input.Mute != nil {
 		cache.Forget(namestyle.ConfigKey)
 	}
 	if input.IsStaff != nil || input.IsSuperuser != nil || activeChanged {

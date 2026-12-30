@@ -1,9 +1,11 @@
 import { createElement } from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import GroupsPage from '@/app/[locale]/admin/groups/page';
 import UsersPage from '@/app/[locale]/admin/users/page';
 import { UserEditorModal } from '@/components/admin/UserEditorModal';
+import { toast } from 'sonner';
+import en from '@/i18n/en.json';
 import { adminGroupsApi, adminUserApi, adminLanguageApi } from '@/lib/adminApi';
 
 jest.mock('next-intl', () => {
@@ -49,13 +51,15 @@ jest.mock('@/components/providers/NameStyles', () => ({
     useNameStyles: () => ({ data: { styles: { admin: look, banned: look, restricted: look, staff: look, free: look }, users: {} } }),
 }));
 jest.mock('@/navigation', () => ({ Link: ({ children, href }: any) => <a href={href}>{children}</a>, useRouter: () => ({}) }));
+let mockFilters: Record<string, string> = {};
+const mockSetFilters = jest.fn();
 jest.mock('@/hooks/useListParams', () => ({
-    useListParams: () => ({ page: 1, filters: {}, setFilters: jest.fn(), setPage: jest.fn() }),
+    useListParams: () => ({ page: 1, filters: mockFilters, setFilters: mockSetFilters, setPage: jest.fn() }),
 }));
 const mockSearch = jest.fn();
 jest.mock('@/lib/adminSearch', () => ({ searchUsers: (term: string) => mockSearch(term) }));
 jest.mock('@/hooks/useDebounce', () => ({ useDebounce: (v: unknown) => v }));
-jest.mock('sonner', () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
+jest.mock('sonner', () => ({ toast: { success: jest.fn(), error: jest.fn(), warning: jest.fn() } }));
 
 const groupsApi = adminGroupsApi as unknown as Record<string, jest.Mock>;
 const usersApi = adminUserApi as unknown as Record<string, jest.Mock>;
@@ -78,10 +82,11 @@ const groupDetail = {
 const alice = {
     id: 107, username: 'alice', email: 'a@example.com', is_active: true, is_staff: false, is_superuser: false, mute: false, is_unlisted: false,
     group_ids: [], permission_ids: [], groups: [], permissions: [], display_rank: 'user', name_style: 'user', name_style_locked: '',
-    name_style_options: ['free'], rating: null, webauthn_credential_count: 0,
+    name_style_options: ['free'], access_version: 'v1', rating: null, webauthn_credential_count: 0,
 };
 const conflict = (data: object) => ({ response: { status: 409, data } });
 
+const messages = en.Admin.users.accessFilters;
 const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 300_000 } } });
 const show = (page: React.ReactNode, client = newClient()) => render(<QueryClientProvider client={client}>{page}</QueryClientProvider>);
 
@@ -99,7 +104,7 @@ beforeEach(() => {
     usersApi.list.mockResolvedValue({ data: { data: [], total: 0 } });
     usersApi.detail.mockResolvedValue({ data: alice });
     usersApi.update.mockResolvedValue({});
-    usersApi.saveAccess.mockResolvedValue({});
+    usersApi.saveAccess.mockResolvedValue({ data: { version: 'v2' } });
     (adminLanguageApi.list as jest.Mock).mockResolvedValue({ data: { data: [] } });
 });
 
@@ -108,7 +113,7 @@ describe('groups on every page', () => {
     const pages: Record<string, [React.ReactNode, () => Promise<unknown>]> = {
         groups: [<GroupsPage key="g" />, () => screen.findByRole('button', { name: 'Setters' })],
         users: [<UsersPage key="u" />, () => screen.findByRole('option', { name: 'Setters' })],
-        editor: [editor, async () => { fireEvent.click(await screen.findByRole('tab', { name: 'Groups & Permissions' })); await screen.findByRole('option', { name: 'Setters' }); }],
+        editor: [editor, async () => { fireEvent.click(await screen.findByRole('tab', { name: 'Groups & Permissions' })); await screen.findByRole('checkbox', { name: 'Setters' }); }],
     };
     const orders = Object.keys(pages).flatMap(a => Object.keys(pages).filter(b => b !== a).map(b => [a, b]));
 
@@ -127,6 +132,22 @@ describe('groups on every page', () => {
         show(<GroupsPage />);
         fireEvent.click(within(await screen.findByRole('alert')).getByRole('button'));
         expect(await screen.findByRole('button', { name: 'Setters' })).toBeInTheDocument();
+    });
+});
+
+describe('members whose access does not fit', () => {
+    afterEach(() => { mockFilters = {}; });
+
+    it('are marked, and the filter goes to the server', async () => {
+        mockFilters = { access: 'missing' };
+        usersApi.list.mockResolvedValue({ data: { data: [{ ...alice, access: 'missing' }, { ...alice, id: 108, username: 'bob', access: '' }], total: 2 } });
+        show(<UsersPage />);
+        const marked = (await screen.findAllByRole('row')).filter(r => within(r).queryByTitle(messages.missing));
+        expect(marked).toHaveLength(1);
+        expect(marked[0]).toHaveTextContent('alice');
+        expect(usersApi.list.mock.calls[0]).toEqual(expect.arrayContaining([expect.objectContaining({ access: 'missing' })]));
+        fireEvent.change(screen.getByDisplayValue(messages.missing), { target: { value: 'extra' } });
+        expect(mockSetFilters).toHaveBeenCalledWith({ access: 'extra' });
     });
 });
 
@@ -219,28 +240,29 @@ describe('access tab', () => {
         fireEvent.click(await screen.findByRole('tab', { name: 'Groups & Permissions' }));
         await screen.findByRole('radio', { name: /Automatic/ });
     };
-    const addGroup = (id: number) => fireEvent.change(screen.getByLabelText('Groups'), { target: { value: String(id) } });
+    /** Ticks or unticks it. */
+    const toggleMods = () => fireEvent.click(screen.getByRole('checkbox', { name: 'Mods' }));
     const staff = () => screen.getByRole('switch', { name: 'Admin area access' });
     const save = () => fireEvent.click(screen.getByRole('button', { name: /Save/ }));
 
     it('switches access on with a group that needs it, says why, and saves both at once', async () => {
         await openTab();
-        addGroup(1);
+        toggleMods();
         expect(staff()).toBeChecked();
         expect(screen.getByText(/needed for: Mods/)).toBeInTheDocument();
         save();
-        await waitFor(() => expect(usersApi.saveAccess).toHaveBeenCalledWith(107, { group_ids: [1], is_staff: true }));
+        await waitFor(() => expect(usersApi.saveAccess).toHaveBeenCalledWith(107, { group_ids: [1], is_staff: true, version: 'v1' }));
         expect(usersApi.update).not.toHaveBeenCalled();
     });
 
     it('leaves the decision to the superuser and offers one tap to correct', async () => {
         await openTab();
-        addGroup(1);
+        toggleMods();
         fireEvent.click(staff());
         expect(staff()).not.toBeChecked();
         fireEvent.click(screen.getByRole('button', { name: 'Switch on' }));
         expect(staff()).toBeChecked();
-        fireEvent.click(screen.getByRole('button', { name: 'Remove group Mods' }));
+        toggleMods();
         expect(staff()).not.toBeChecked();
     });
 
@@ -261,9 +283,9 @@ describe('access tab', () => {
         await openTab();
         expect(screen.queryByRole('radio', { name: /^staff/ })).toBeNull();
         expect(screen.queryByRole('radio', { name: /^(banned|admin)/ })).toBeNull();
-        addGroup(1);
+        toggleMods();
         fireEvent.click(screen.getByRole('radio', { name: /^staff/ }));
-        fireEvent.click(screen.getByRole('button', { name: 'Remove group Mods' }));
+        toggleMods();
         expect(screen.getByRole('radio', { name: /Automatic/ })).toBeChecked();
         expect(screen.getByText(/belongs to a group they left/)).toBeInTheDocument();
     });
@@ -271,11 +293,68 @@ describe('access tab', () => {
     it('keeps the input when saving fails', async () => {
         usersApi.saveAccess.mockRejectedValue(conflict({ code: 'last_superuser' }));
         await openTab();
-        addGroup(1);
+        toggleMods();
         save();
         await waitFor(() => expect(usersApi.saveAccess).toHaveBeenCalled());
-        expect(screen.getByRole('button', { name: 'Remove group Mods' })).toBeInTheDocument();
+        expect(screen.getByRole('checkbox', { name: 'Mods' })).toBeChecked();
         expect(staff()).toBeChecked();
+    });
+
+    it('never undoes what somebody else changed meanwhile', async () => {
+        const client = newClient();
+        show(<UserEditorModal userId={107} viewer={{ username: 'root', isSuperuser: true }} onClose={jest.fn()} />, client);
+        fireEvent.click(await screen.findByRole('tab', { name: 'Profile' }));
+        // Somebody gives a group, and the detail loads again by itself.
+        usersApi.detail.mockResolvedValue({ data: { ...alice, group_ids: [1], is_staff: true, access_version: 'v9' } });
+        await act(() => client.refetchQueries({ queryKey: ['admin-user-detail'] }));
+        expect(usersApi.detail).toHaveBeenCalledTimes(2);
+        fireEvent.change(screen.getByLabelText('Notes'), { target: { value: 'x' } });
+        save();
+        await waitFor(() => expect(usersApi.update).toHaveBeenCalledWith(107, { notes: 'x' }));
+        expect(usersApi.saveAccess).not.toHaveBeenCalled();
+    });
+
+    it('asks before it overwrites the rights that somebody else changed', async () => {
+        usersApi.saveAccess.mockRejectedValueOnce(conflict({ code: 'changed' })).mockRejectedValueOnce(conflict({ code: 'changed' }));
+        mockConfirm.mockResolvedValueOnce(false);
+        await openTab();
+        toggleMods();
+        save();
+        await waitFor(() => expect(mockConfirm).toHaveBeenCalledTimes(1));
+        expect(usersApi.saveAccess).toHaveBeenCalledTimes(1);
+        await waitFor(() => expect(screen.getByRole('button', { name: /Save/ })).toBeEnabled());
+        save();
+        await waitFor(() => expect(usersApi.saveAccess).toHaveBeenCalledTimes(3));
+        expect(usersApi.saveAccess.mock.calls[2][1].version).toBeUndefined();
+    });
+
+    it('says that the rights are saved when the rest fails, and does not send them again', async () => {
+        usersApi.update.mockRejectedValueOnce(conflict({}));
+        await openTab();
+        toggleMods();
+        fireEvent.click(screen.getByRole('tab', { name: 'Profile' }));
+        fireEvent.change(screen.getByLabelText('Notes'), { target: { value: 'x' } });
+        save();
+        await waitFor(() => expect(toast.warning).toHaveBeenCalledWith(en.Admin.users.access.onlyAccessSaved));
+        await waitFor(() => expect(screen.getByRole('button', { name: /Save/ })).toBeEnabled());
+        save();
+        await waitFor(() => expect(usersApi.update).toHaveBeenCalledTimes(2));
+        expect(usersApi.saveAccess).toHaveBeenCalledTimes(1);
+    });
+
+    it('asks before it drops changes', async () => {
+        const onClose = jest.fn();
+        mockConfirm.mockResolvedValueOnce(false);
+        show(<UserEditorModal userId={107} viewer={{ username: 'root', isSuperuser: true }} onClose={onClose} />);
+        fireEvent.click(await screen.findByRole('tab', { name: 'Groups & Permissions' }));
+        fireEvent.click(await screen.findByRole('checkbox', { name: 'Mods' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+        await waitFor(() => expect(mockConfirm).toHaveBeenCalledTimes(1));
+        expect(onClose).not.toHaveBeenCalled();
+        toggleMods();
+        fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+        await waitFor(() => expect(onClose).toHaveBeenCalled());
+        expect(mockConfirm).toHaveBeenCalledTimes(1);
     });
 
     it('gives others only the name style, which goes with the profile', async () => {

@@ -168,7 +168,7 @@ function GroupForm({ group, objects, permissions, canManage, onDirty, onClose, o
             if (group) onClose();
             else onCreated(id);
         },
-        onError: err => setError(apiErrorMessage(err, t('saveFailed'))),
+        onError: err => setError(conflictOf(err)?.code === 'name_taken' ? t('nameTaken') : apiErrorMessage(err, t('saveFailed'))),
     });
 
     return (
@@ -338,7 +338,7 @@ function GroupMembersEditor({ group, canManage, permissions }: { group: GroupDet
             setProposal(asks);
             if (asks) return;
             setTerm('');
-            invalidateAccess(queryClient);
+            invalidateAccess(queryClient, !!group.name_style);
         },
         onError: (err, { join }) => toast.error(apiErrorMessage(err, join ? t('addMemberFailed') : t('removeMemberFailed'))),
     });

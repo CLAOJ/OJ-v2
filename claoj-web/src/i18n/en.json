@@ -2537,7 +2537,8 @@
     "deleteFailed": "Could not delete the group",
     "addMemberFailed": "Could not add the member",
     "removeMemberFailed": "Could not remove the member",
-    "nameRequired": "Give the group a name"
+    "nameRequired": "Give the group a name",
+    "nameTaken": "There is already a group with this name."
   },
   "Permissions": {
     "area": {
@@ -3336,8 +3337,6 @@
         "confirmTake": "End the superuser role of {username}? They keep only the permissions of their groups and their own. It takes effect when you save.",
         "groups": "Groups",
         "noGroups": "There are no groups yet.",
-        "addGroup": "+ Add a group…",
-        "removeGroup": "Remove group {name}",
         "staff": "Admin area access",
         "staffSuperuser": "Superusers always have it.",
         "staffNeeded": "Needed for: {reason}.",
@@ -3359,7 +3358,11 @@
         "permissionsHint": "They come on top of those of the groups. Use a group when several people need the same.",
         "loadFailed": "Could not load groups and permissions.",
         "last_superuser": "The site needs at least one active superuser.",
-        "style_not_allowed": "This person may not have the chosen name style. Choose another."
+        "style_not_allowed": "This person may not have the chosen name style. Choose another.",
+        "changedTitle": "Somebody else just changed the rights",
+        "changedByOther": "Somebody changed the rights of this person after you opened them. Overwrite with your changes? Cancel keeps theirs.",
+        "overwrite": "Overwrite",
+        "onlyAccessSaved": "Groups and permissions are saved, the other details are not."
       },
       "accessFilter": "Admin area access filter",
       "accessAll": "Any admin area access",
@@ -5136,7 +5139,11 @@
       "doubleKey": "Two styles have the same key.",
       "needsMark": "The style \"{style}\" needs at least one mark that sets it apart.",
       "loadFailed": "Could not load name styles.",
-      "userCount": "{count, plural, =0 {nobody has it} one {# person} other {# people}}"
+      "userCount": "{count, plural, =0 {nobody has it} one {# person} other {# people}}",
+      "changedTitle": "Somebody else just changed the styles",
+      "changedByOther": "Somebody changed the name styles after you opened this page. Overwrite with yours? Styles they added will be lost. To keep theirs, cancel and reload the page.",
+      "overwrite": "Overwrite",
+      "tied": "Only superusers can delete a style that belongs to a group."
     },
     "review": {
       "suggestion": "Suggestion",

@@ -8,6 +8,8 @@
 package namestyle
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -377,14 +379,44 @@ func CheckOutsiders(tx *gorm.DB, styles ...string) error {
 	return nil
 }
 
-// Save stores the looks. Styles that are gone are also taken from groups and people.
-func Save(tx *gorm.DB, styles map[string]Style) error {
+var (
+	// ErrChanged refuses to replace styles that somebody else changed since they were read.
+	ErrChanged = errors.New("somebody else changed the styles in the meantime")
+	// ErrTied refuses to delete a style of a group for somebody who may not tie styles.
+	ErrTied = errors.New("only superusers can delete a style that belongs to a group")
+)
+
+// Version tells whether the styles are still those that somebody read.
+func Version(styles map[string]Style) string {
+	raw, _ := json.Marshal(styles) // sorts the keys
+	sum := sha256.Sum256(raw)
+	return hex.EncodeToString(sum[:8])
+}
+
+// Save stores the looks. Styles that are gone are also taken from groups and
+// people. version, when not empty, is that of the styles the change began with;
+// mayUntie allows deleting styles that belong to a group.
+func Save(tx *gorm.DB, styles map[string]Style, version string, mayUntie bool) error {
 	if msg := Validate(styles); msg != "" {
 		return errors.New(msg)
 	}
 	before, err := Load(tx)
 	if err != nil {
 		return err
+	}
+	if version != "" && version != Version(before) {
+		return ErrChanged
+	}
+	if !mayUntie {
+		groups, err := tied(tx)
+		if err != nil {
+			return err
+		}
+		for key := range before {
+			if _, kept := styles[key]; !kept && len(groups[key]) > 0 {
+				return ErrTied
+			}
+		}
 	}
 	raw, err := json.Marshal(styles)
 	if err != nil {

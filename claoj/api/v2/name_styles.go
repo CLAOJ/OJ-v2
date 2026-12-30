@@ -1,10 +1,15 @@
 package v2
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"net/http"
+	"strings"
 	"time"
 
+	"github.com/CLAOJ/claoj/auth"
 	"github.com/CLAOJ/claoj/cache"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/namestyle"
@@ -23,6 +28,14 @@ func NameStyles(c *gin.Context) {
 		return
 	}
 	c.Header("Cache-Control", "no-cache") // admin edits must show up at once; React Query caches per tab
+	// Open tabs ask often and it rarely changes: then the answer has no body.
+	sum := sha256.Sum256(body)
+	etag := `"` + hex.EncodeToString(sum[:8]) + `"`
+	c.Header("ETag", etag)
+	if strings.TrimPrefix(c.GetHeader("If-None-Match"), "W/") == etag {
+		c.Status(http.StatusNotModified)
+		return
+	}
 	c.Data(http.StatusOK, "application/json; charset=utf-8", body)
 }
 
@@ -48,10 +61,12 @@ func buildNameStyles() ([]byte, error) {
 	for _, r := range rated {
 		ratings[r.Username] = r.Rating
 	}
-	return json.Marshal(gin.H{"styles": rules.Styles, "users": users, "ratings": ratings})
+	return json.Marshal(gin.H{"styles": rules.Styles, "version": namestyle.Version(rules.Styles), "users": users, "ratings": ratings})
 }
 
 // AdminNameStylesUpdate - PUT /api/v2/admin/name-styles
+// Replaces all styles. ?version= (from NameStyles) refuses it with 409 when
+// somebody else changed them since.
 func AdminNameStylesUpdate(c *gin.Context) {
 	var styles map[string]namestyle.Style
 	if err := c.ShouldBindJSON(&styles); err != nil {
@@ -62,12 +77,23 @@ func AdminNameStylesUpdate(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, apiUserError(msg))
 		return
 	}
-	if err := db.InTx(db.DB, func(tx *gorm.DB) error { return namestyle.Save(tx, styles) }); err != nil {
+	mayUntie := auth.GetAccess(c).IsSuperuser
+	err := db.InTx(db.DB, func(tx *gorm.DB) error {
+		return namestyle.Save(tx, styles, c.Query("version"), mayUntie)
+	})
+	switch {
+	case errors.Is(err, namestyle.ErrChanged):
+		c.JSON(http.StatusConflict, gin.H{"error": err.Error(), "code": "changed"})
+		return
+	case errors.Is(err, namestyle.ErrTied):
+		c.JSON(http.StatusForbidden, gin.H{"error": err.Error(), "code": "style_tied"})
+		return
+	case err != nil:
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
 		return
 	}
 	cache.Forget(namestyle.ConfigKey)
-	c.JSON(http.StatusOK, gin.H{"styles": styles})
+	c.JSON(http.StatusOK, gin.H{"styles": styles, "version": namestyle.Version(styles)})
 }
 
 // AdminNameStyleGroups - PUT /api/v2/admin/name-style/:key/groups

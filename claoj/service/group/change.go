@@ -6,7 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/CLAOJ/claoj/auth"
 	"github.com/CLAOJ/claoj/db"
@@ -32,9 +34,7 @@ func styleOf(tx *gorm.DB, groupID uint) (string, error) {
 }
 
 func version(name, style string, permissionIDs []uint) string {
-	ids := slices.Clone(permissionIDs)
-	slices.Sort(ids)
-	sum := sha256.Sum256(fmt.Appendf(nil, "%q %q %v", name, style, ids))
+	sum := sha256.Sum256(fmt.Appendf(nil, "%q %q %v", name, style, sorted(permissionIDs)))
 	return hex.EncodeToString(sum[:8])
 }
 
@@ -70,6 +70,17 @@ func placeAll(tx *gorm.DB) error {
 			Create(&models.PermissionGroupSetting{GroupID: g.GroupID, Position: last}).Error; err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+// checkName wants a name without spaces around it.
+func checkName(name string) error {
+	if name == "" {
+		return ErrEmptyGroupName
+	}
+	if utf8.RuneCountInString(name) > 150 { // auth_group.name
+		return ErrGroupNameTooLong
 	}
 	return nil
 }
@@ -182,6 +193,10 @@ type Edit struct {
 
 // UpdateGroup applies all of the change or nothing.
 func (s *GroupService) UpdateGroup(id uint, edit Edit) error {
+	if edit.Name != nil {
+		name := strings.TrimSpace(*edit.Name)
+		edit.Name = &name
+	}
 	err := db.InTx(db.DB, func(tx *gorm.DB) error {
 		g, err := lockGroup(tx, id)
 		if err != nil {
@@ -206,8 +221,8 @@ func (s *GroupService) UpdateGroup(id uint, edit Edit) error {
 			}
 		}
 		if edit.Name != nil && *edit.Name != g.Name {
-			if *edit.Name == "" {
-				return ErrEmptyGroupName
+			if err := checkName(*edit.Name); err != nil {
+				return err
 			}
 			var taken int64
 			if err := tx.Model(&models.AuthGroup{}).Where("name = ? AND id <> ?", *edit.Name, id).Count(&taken).Error; err != nil {
@@ -414,10 +429,26 @@ type Access struct {
 	GroupIDs      *[]uint
 	PermissionIDs *[]uint
 	NameStyle     *string
+	// Version, when not empty, must be that of AccessVersion, or ErrChanged is returned.
+	Version string
+}
+
+// AccessVersion tells whether the rights of a person are still those that
+// somebody read. The style is not part of it: a ban changes that too.
+func AccessVersion(superuser, staff bool, groupIDs, permissionIDs []uint) string {
+	return version(fmt.Sprint(superuser, staff), fmt.Sprint(sorted(groupIDs)), permissionIDs)
+}
+
+func sorted(ids []uint) []uint {
+	ids = slices.Clone(ids)
+	slices.Sort(ids)
+	return ids
 }
 
 // SaveAccess applies all of the change or nothing. profileID is a judge_profile.id.
-func (s *GroupService) SaveAccess(profileID uint, a Access) error {
+// It returns the new AccessVersion.
+func (s *GroupService) SaveAccess(profileID uint, a Access) (string, error) {
+	after := ""
 	err := db.InTx(db.DB, func(tx *gorm.DB) error {
 		var profile models.Profile
 		if err := tx.Select("id", "user_id", "display_rank").First(&profile, profileID).Error; err != nil {
@@ -437,6 +468,15 @@ func (s *GroupService) SaveAccess(profileID uint, a Access) error {
 			return err
 		}
 		superuser, staff := user.IsSuperuser, user.IsStaff
+		if a.Version != "" {
+			current, err := currentAccessVersion(tx, user)
+			if err != nil {
+				return err
+			}
+			if a.Version != current {
+				return ErrChanged
+			}
+		}
 		if a.IsSuperuser != nil {
 			superuser = *a.IsSuperuser
 		}
@@ -462,14 +502,19 @@ func (s *GroupService) SaveAccess(profileID uint, a Access) error {
 			if err := CheckNameStyle(tx, profileID, user.ID, *a.NameStyle); err != nil {
 				return err
 			}
-			return tx.Model(&models.Profile{}).Where("id = ?", profileID).UpdateColumn("display_rank", *a.NameStyle).Error
+			if err := tx.Model(&models.Profile{}).Where("id = ?", profileID).UpdateColumn("display_rank", *a.NameStyle).Error; err != nil {
+				return err
+			}
 		}
-		return nil
+		user.IsSuperuser, user.IsStaff = superuser, staff || superuser
+		var err error
+		after, err = currentAccessVersion(tx, user)
+		return err
 	})
 	if err == nil {
 		auth.BumpPermVersion()
 	}
-	return err
+	return after, err
 }
 
 // CheckNameStyle says whether a person may be given a style by hand.
@@ -493,6 +538,18 @@ func CheckNameStyle(tx *gorm.DB, profileID, authUserID uint, style string) error
 		return ErrStyleNotAllowed
 	}
 	return nil
+}
+
+func currentAccessVersion(tx *gorm.DB, user models.AuthUser) (string, error) {
+	groupIDs, err := GroupIDsOf(tx, user.ID)
+	if err != nil {
+		return "", err
+	}
+	var permissionIDs []uint
+	if err := tx.Model(&models.AuthUserPermission{}).Where("user_id = ?", user.ID).Pluck("permission_id", &permissionIDs).Error; err != nil {
+		return "", err
+	}
+	return AccessVersion(user.IsSuperuser, user.IsStaff, groupIDs, permissionIDs), nil
 }
 
 func GroupIDsOf(tx *gorm.DB, authUserID uint) ([]uint, error) {

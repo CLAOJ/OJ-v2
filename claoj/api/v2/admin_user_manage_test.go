@@ -127,7 +127,7 @@ func TestAdminUserUpdate_IdentityAndProfile(t *testing.T) {
 	require.Equal(t, "n", *p.Notes)
 	require.Equal(t, "// hi", p.UserScript)
 	require.Equal(t, "Bobby T", p.UsernameDisplayOverride)
-	require.Equal(t, "teacher", p.DisplayRank)
+	require.Equal(t, "restricted", p.DisplayRank, "the mute hides the style of the same save")
 	require.Equal(t, "spam", *p.BanReason)
 	require.True(t, p.IsUnlisted)
 }

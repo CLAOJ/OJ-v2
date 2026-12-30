@@ -2013,7 +2013,9 @@ paths:
         by key, along with the number of attached contests. `id` must be a base-10 unsigned integer.
       x-required-permission:
       - judge.view_contesttag
+      - judge.add_contesttag
       - judge.change_contesttag
+      - judge.delete_contesttag
       security:
       - AccessTokenCookie: []
       - BearerToken: []
@@ -2166,7 +2168,9 @@ paths:
         response is the plain data-only envelope (no total).
       x-required-permission:
       - judge.view_contesttag
+      - judge.add_contesttag
       - judge.change_contesttag
+      - judge.delete_contesttag
       security:
       - AccessTokenCookie: []
       - BearerToken: []
@@ -5560,7 +5564,9 @@ paths:
         upload rules and info text. Answers 404 when the language service reports the language missing.
       x-required-permission:
       - judge.view_language
+      - judge.add_language
       - judge.change_language
+      - judge.delete_language
       security:
       - AccessTokenCookie: []
       - BearerToken: []
@@ -5718,7 +5724,9 @@ paths:
         No per-route filtering beyond paging; the queryset comes from the language service.
       x-required-permission:
       - judge.view_language
+      - judge.add_language
       - judge.change_language
+      - judge.delete_language
       security:
       - AccessTokenCookie: []
       - BearerToken: []
@@ -5808,7 +5816,9 @@ paths:
         :id path value is not an unsigned integer.
       x-required-permission:
       - judge.view_license
+      - judge.add_license
       - judge.change_license
+      - judge.delete_license
       security:
       - AccessTokenCookie: []
       - BearerToken: []
@@ -5966,7 +5976,9 @@ paths:
         to 1 and page_size to 100 (clamped to 1..1000).
       x-required-permission:
       - judge.view_license
+      - judge.add_license
       - judge.change_license
+      - judge.delete_license
       security:
       - AccessTokenCookie: []
       - BearerToken: []
@@ -6542,9 +6554,16 @@ paths:
       - AccessTokenCookie: []
       - BearerToken: []
       - CSRFToken: []
+      parameters:
+      - name: version
+        in: query
+        required: false
+        description: '`version` of `GET /api/name-styles`. With it, 409 `changed` answers when somebody else changed the styles since.'
+        schema:
+          type: string
       requestBody:
         required: true
-        description: Map of display_rank to style. Replaces the stored map entirely; omitted styles are removed from groups and people.
+        description: Map of display_rank to style. Replaces the stored map entirely; omitted styles are removed from groups and people. Only superusers may omit one that belongs to a group (403 `style_tied`).
         content:
           application/json:
             schema:
@@ -6562,12 +6581,20 @@ paths:
                 required:
                 - styles
                 properties:
+                  version:
+                    type: string
                   styles:
                     type: object
                     additionalProperties:
                       $ref: '#/components/schemas/NameStyle'
         '400':
           description: Malformed body, too many ranks, or an invalid rank/colour/prefix.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: 'Code `changed`: somebody else changed the styles since `version`.'
           content:
             application/json:
               schema:
@@ -7919,7 +7946,9 @@ paths:
         exist and 400 when the :id path value is not an unsigned integer.
       x-required-permission:
       - judge.view_problemgroup
+      - judge.add_problemgroup
       - judge.change_problemgroup
+      - judge.delete_problemgroup
       security:
       - AccessTokenCookie: []
       - BearerToken: []
@@ -8077,7 +8106,9 @@ paths:
         The handler does not read page/page_size, so the full result set is returned.
       x-required-permission:
       - judge.view_problemgroup
+      - judge.add_problemgroup
       - judge.change_problemgroup
+      - judge.delete_problemgroup
       security:
       - AccessTokenCookie: []
       - BearerToken: []
@@ -8158,7 +8189,9 @@ paths:
         path value is not an unsigned integer.
       x-required-permission:
       - judge.view_problemtype
+      - judge.add_problemtype
       - judge.change_problemtype
+      - judge.delete_problemtype
       security:
       - AccessTokenCookie: []
       - BearerToken: []
@@ -8318,7 +8351,9 @@ paths:
         count, plus the matching total. The handler does not read page/page_size, so the full result set is returned.
       x-required-permission:
       - judge.view_problemtype
+      - judge.add_problemtype
       - judge.change_problemtype
+      - judge.delete_problemtype
       security:
       - AccessTokenCookie: []
       - BearerToken: []
@@ -16066,6 +16101,9 @@ paths:
                 name_style:
                   type: string
                   description: '`user` for automatic, `none`, or the key of a style that this person may have.'
+                version:
+                  type: string
+                  description: '`access_version` of the user detail. With it, 409 `changed` answers when somebody else changed role, groups or permissions since.'
       responses:
         '200':
           description: Done.
@@ -16076,6 +16114,9 @@ paths:
                 properties:
                   success:
                     type: boolean
+                  version:
+                    type: string
+                    description: The new `access_version`.
         '400':
           description: 'Bind failure, unknown group or permission, your own superuser role, or code `style_not_allowed`.'
           content:
@@ -16089,7 +16130,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '409':
-          description: 'Code `last_superuser`, or a restriction sets the name style (`field` is `display_rank`).'
+          description: 'Code `last_superuser` or `changed`, or a restriction sets the name style (`field` is `display_rank`).'
           content:
             application/json:
               schema:
@@ -21901,6 +21942,8 @@ paths:
       - AccessTokenCookie: []
       - BearerToken: []
       responses:
+        '304':
+          description: The answer is the one of `If-None-Match`.
         '200':
           description: The style map, the users that have a styled rank, and the rating map.
           headers:
@@ -30732,6 +30775,9 @@ components:
           description: Styles that this person may be given now.
           items:
             type: string
+        access_version:
+          type: string
+          description: Of role, admin area access, groups and own permissions, for `PUT /api/admin/user/{id}/access`.
     AdminUserUpdateRequest:
       type: object
       description: Partial update; only the keys actually sent are applied. display_name aliases username_display_override
@@ -38481,6 +38527,9 @@ components:
       - users
       - ratings
       properties:
+        version:
+          type: string
+          description: Of the styles, for `PUT /api/admin/name-styles`.
         styles:
           type: object
           description: '`display_rank_styles` from `judge_miscconfig` keyed by rank name, or the built-in v1 defaults (`admin`,

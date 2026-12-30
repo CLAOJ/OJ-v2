@@ -304,8 +304,9 @@ export const adminUserApi = {
         api.patch(`/admin/user/${id}`, data),
 
     /** Role, groups, permissions and name style, all or nothing. */
-    saveAccess: (id: number, access: Partial<AccessDraft>) =>
-        api.put<{ success: boolean }>(`/admin/user/${id}/access`, access),
+    /** `version` is `access_version` of the detail: 409 `changed` when somebody else changed the rights since. */
+    saveAccess: (id: number, access: Partial<AccessDraft> & { version?: string }) =>
+        api.put<{ success: boolean; version: string }>(`/admin/user/${id}/access`, access),
 
     /** Disable-only: enabling 2FA must go through the user's own setup flow. */
     setSecurity: (id: number, flags: { totp_enabled?: false; webauthn_enabled?: false }) =>

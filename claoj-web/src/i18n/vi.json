@@ -2537,7 +2537,8 @@
     "deleteFailed": "Không xóa được nhóm",
     "addMemberFailed": "Không thêm được thành viên",
     "removeMemberFailed": "Không bỏ được thành viên",
-    "nameRequired": "Hãy đặt tên cho nhóm"
+    "nameRequired": "Hãy đặt tên cho nhóm",
+    "nameTaken": "Đã có nhóm tên này."
   },
   "Permissions": {
     "area": {
@@ -3336,8 +3337,6 @@
         "confirmTake": "Bỏ vai trò quản trị viên cấp cao của {username}? Người này chỉ còn quyền từ các nhóm và quyền riêng. Có hiệu lực khi bạn lưu.",
         "groups": "Nhóm",
         "noGroups": "Chưa có nhóm nào.",
-        "addGroup": "+ Thêm nhóm…",
-        "removeGroup": "Bỏ nhóm {name}",
         "staff": "Vào được trang quản trị",
         "staffSuperuser": "Quản trị viên cấp cao luôn vào được.",
         "staffNeeded": "Cần cho quyền của: {reason}.",
@@ -3359,7 +3358,11 @@
         "permissionsHint": "Thêm vào quyền của nhóm. Nếu nhiều người cần giống nhau, hãy dùng nhóm.",
         "loadFailed": "Không tải được nhóm và quyền.",
         "last_superuser": "Trang cần ít nhất một quản trị viên cấp cao đang hoạt động.",
-        "style_not_allowed": "Người này không được dùng kiểu tên đã chọn. Hãy chọn kiểu khác."
+        "style_not_allowed": "Người này không được dùng kiểu tên đã chọn. Hãy chọn kiểu khác.",
+        "changedTitle": "Quyền vừa được người khác sửa",
+        "changedByOther": "Có người đã sửa quyền của người này sau khi bạn mở. Ghi đè bằng thay đổi của bạn? Bấm Hủy để giữ bản của họ.",
+        "overwrite": "Ghi đè",
+        "onlyAccessSaved": "Nhóm và quyền đã lưu, nhưng thông tin khác thì chưa."
       },
       "accessFilter": "Lọc theo quyền vào trang quản trị",
       "accessAll": "Mọi quyền vào trang quản trị",
@@ -5136,7 +5139,11 @@
       "doubleKey": "Hai kiểu đang có cùng một mã.",
       "needsMark": "Kiểu \"{style}\" cần ít nhất một dấu hiệu để phân biệt.",
       "loadFailed": "Không tải được kiểu tên hiển thị.",
-      "userCount": "{count, plural, =0 {chưa ai mang} other {# người}}"
+      "userCount": "{count, plural, =0 {chưa ai mang} other {# người}}",
+      "changedTitle": "Kiểu tên vừa được người khác sửa",
+      "changedByOther": "Có người đã sửa các kiểu tên sau khi bạn mở trang. Ghi đè bằng bản của bạn? Kiểu họ vừa thêm sẽ mất. Bấm Hủy rồi tải lại trang để giữ bản của họ.",
+      "overwrite": "Ghi đè",
+      "tied": "Kiểu tên của một nhóm chỉ quản trị viên cấp cao mới xóa được."
     },
     "review": {
       "suggestion": "Gợi ý",

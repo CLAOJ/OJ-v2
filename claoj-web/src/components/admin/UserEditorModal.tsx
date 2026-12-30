@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations, useLocale } from 'next-intl';
 import { toast } from 'sonner';
@@ -35,6 +35,7 @@ import { invalidateAccess } from '@/hooks/useAdminGroups';
 import { accessChanges, accessDraft, type AccessDraft } from '@/lib/memberAccess';
 import { UserAccessTab } from '@/components/admin/UserAccessTab';
 import { useConfirm } from '@/components/providers/ConfirmProvider';
+import { useGuardedClose } from '@/hooks/useGuardedClose';
 import { ACE_THEMES, SITE_THEMES, timezones, withCurrent } from '@/lib/profileChoices';
 
 import { ShieldCheck, ShieldOff } from 'lucide-react';
@@ -47,6 +48,8 @@ interface UserEditorModalProps {
 
 export function UserEditorModal({ userId, viewer, onClose }: UserEditorModalProps) {
     const t = useTranslations('Admin');
+    const [dirty, setDirty] = useState(false);
+    const close = useGuardedClose(dirty, onClose);
     const { data: detail, isLoading, isError, isFetching, refetch } = useQuery({
         queryKey: ['admin-user-detail', userId],
         queryFn: async () => (await adminUserApi.detail(userId)).data,
@@ -56,7 +59,7 @@ export function UserEditorModal({ userId, viewer, onClose }: UserEditorModalProp
     });
 
     return (
-        <Dialog open onOpenChange={(open) => { if (!open) onClose(); }} className="max-w-3xl">
+        <Dialog open onOpenChange={(open) => { if (!open) close(); }} className="max-w-3xl">
             <DialogHeader>
                 <DialogTitle id="user-editor-title">
                     {t('users.editor.title', { username: detail?.username ?? '' })}
@@ -75,25 +78,32 @@ export function UserEditorModal({ userId, viewer, onClose }: UserEditorModalProp
                     </Button>
                 </DialogContent>
             ) : (
-                <UserEditorBody key={detail.id} detail={detail} viewer={viewer} onClose={onClose} />
+                <UserEditorBody key={detail.id} detail={detail} viewer={viewer} onDirty={setDirty} onClose={onClose} onCancel={close} />
             )}
         </Dialog>
     );
 }
 
+const errorCode = (err: unknown) => (err as { response?: { data?: { code?: string } } }).response?.data?.code;
+
 interface UserEditorBodyProps {
     detail: AdminUserDetail;
     viewer: { username?: string; isSuperuser: boolean };
+    onDirty: (dirty: boolean) => void;
     onClose: () => void;
+    onCancel: () => void;
 }
 
-function UserEditorBody({ detail, viewer, onClose }: UserEditorBodyProps) {
+function UserEditorBody({ detail, viewer, onDirty, onClose, onCancel }: UserEditorBodyProps) {
     const t = useTranslations('Admin');
     const confirm = useConfirm();
     const queryClient = useQueryClient();
     const [tab, setTab] = useState<UserEditorTab>('identity');
     const [form, setForm] = useState<UserEditorForm>(() => userDetailToForm(detail));
     const [access, setAccess] = useState<AccessDraft>(() => accessDraft(detail));
+    // What the person was when the form opened. The detail loads again by
+    // itself; comparing the draft with that would undo what others changed.
+    const [first, setFirst] = useState(detail);
 
     const isSelf = !!viewer.username && viewer.username === detail.username;
     const guard = userFlagGuard(isSelf, viewer.isSuperuser);
@@ -105,25 +115,52 @@ function UserEditorBody({ detail, viewer, onClose }: UserEditorBodyProps) {
         queryKey: ['admin-languages'],
         queryFn: async () => (await adminLanguageApi.list(1, 100)).data.data,
     });
+    const patch = formPatch(first, form, guard);
+    const changes = accessChanges(accessDraft(first), access);
+    const dirty = !readOnly && (!!patch || !!changes);
+    useEffect(() => onDirty(dirty), [dirty, onDirty]);
+
+    /** False when somebody else changed the rights and theirs shall stay. */
+    const saveAccess = async (draft: Partial<AccessDraft>) => {
+        const send = (version?: string) => adminUserApi.saveAccess(detail.id, { ...draft, version });
+        let res;
+        try {
+            res = await send(first.access_version);
+        } catch (err) {
+            if (errorCode(err) !== 'changed') throw err;
+            if (!await confirm(t('users.access.changedByOther'), { title: t('users.access.changedTitle'), confirmText: t('users.access.overwrite') })) return false;
+            res = await send();
+        }
+        // If the profile fails now, the next try must not send the rights again.
+        setFirst({ ...first, ...access, access_version: res.data.version });
+        return true;
+    };
     const saveMutation = useMutation({
         mutationFn: async () => {
-            const patch = formPatch(detail, form, guard);
-            const changes = accessChanges(accessDraft(detail), access);
             // Rights first: they are saved as a whole or not at all, and the
             // profile must not be saved without them.
-            if (changes && viewer.isSuperuser) await adminUserApi.saveAccess(detail.id, changes);
+            const rights = viewer.isSuperuser ? changes : null;
+            if (rights && !await saveAccess(rights)) return false;
             const style = !viewer.isSuperuser && changes?.name_style ? { display_rank: changes.name_style } : null;
-            if (patch || style) await adminUserApi.update(detail.id, { ...patch, ...style });
+            if (patch || style) {
+                try {
+                    await adminUserApi.update(detail.id, { ...patch, ...style });
+                } catch (err) {
+                    if (rights) toast.warning(t('users.access.onlyAccessSaved'));
+                    throw err;
+                }
+            }
+            return true;
         },
-        onSuccess: () => {
+        onSuccess: (done) => {
+            if (!done) return;
             toast.success(t('users.editor.saved'));
             invalidateAccess(queryClient);
             onClose();
         },
         onError: (error) => {
-            // The first of the two may be saved; the form then compares with that.
             invalidateAccess(queryClient);
-            const code = (error as { response?: { data?: { code?: string } } }).response?.data?.code;
+            const code = errorCode(error);
             const known = code === 'last_superuser' || code === 'style_not_allowed' ? t(`users.access.${code}`) : null;
             toast.error(known ?? adminErrorMessage(error, t('users.saveError')));
         },
@@ -233,7 +270,7 @@ function UserEditorBody({ detail, viewer, onClose }: UserEditorBodyProps) {
 
                     {activeTab === 'access' && (
                         <div role="tabpanel" id="user-panel-access" aria-labelledby="user-tab-access" className="space-y-6">
-                            <UserAccessTab detail={detail} draft={access} onChange={setAccess} isSuperuser={viewer.isSuperuser} isSelf={isSelf} />
+                            <UserAccessTab detail={detail} first={accessDraft(first)} draft={access} onChange={setAccess} isSuperuser={viewer.isSuperuser} isSelf={isSelf} />
                         </div>
                     )}
 
@@ -380,7 +417,7 @@ function UserEditorBody({ detail, viewer, onClose }: UserEditorBodyProps) {
             </DialogContent>
 
             <DialogFooter>
-                <Button variant="outline" onClick={onClose} disabled={saveMutation.isPending}>
+                <Button variant="outline" onClick={onCancel} disabled={saveMutation.isPending}>
                     {activeTab === 'security' ? t('common.close') : t('common.cancel')}
                 </Button>
                 {activeTab !== 'security' && (
@@ -425,7 +462,10 @@ export function RestrictionsSection({ userId, source, onCreated }: {
         queryKey: ['admin-restrictions', userId],
         queryFn: async () => (await adminUserApi.listRestrictions(userId)).data.data,
     });
-    const refresh = () => queryClient.invalidateQueries({ queryKey: ['admin-restrictions', userId] });
+    const refresh = () => {
+        queryClient.invalidateQueries({ queryKey: ['admin-restrictions', userId] });
+        invalidateAccess(queryClient); // names show restrictions
+    };
 
     const create = useMutation({
         mutationFn: () => adminUserApi.createRestriction(userId, {

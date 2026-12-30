@@ -34,7 +34,9 @@ func groupError(c *gin.Context, err error) {
 	case errors.Is(err, group.ErrUserNotFound):
 		c.JSON(http.StatusNotFound, apiUserError("user not found"))
 	case errors.Is(err, group.ErrGroupNameExists):
-		c.JSON(http.StatusBadRequest, apiUserError("group name already exists"))
+		c.JSON(http.StatusBadRequest, gin.H{"error": "group name already exists", "code": "name_taken"})
+	case errors.Is(err, group.ErrGroupNameTooLong):
+		c.JSON(http.StatusBadRequest, apiUserError("group name is too long"))
 	case errors.Is(err, group.ErrEmptyGroupName):
 		c.JSON(http.StatusBadRequest, apiUserError("group name cannot be empty"))
 	case errors.Is(err, group.ErrUnknownPermissionID):

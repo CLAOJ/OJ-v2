@@ -7,7 +7,7 @@ import { useTranslations } from 'next-intl';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { useRouter } from '@/navigation';
 import { adminUserApi, adminErrorMessage } from '@/lib/adminApi';
-import { useAdminGroups } from '@/hooks/useAdminGroups';
+import { invalidateAccess, useAdminGroups } from '@/hooks/useAdminGroups';
 import { hasPerm } from '@/lib/permissions';
 import { toggleSort, type SortOrder, type UserSort } from '@/lib/listSort';
 import { useListParams } from '@/hooks/useListParams';
@@ -91,7 +91,7 @@ export default function AdminUserPage() {
         })).data,
     });
 
-    const invalidateUsers = () => queryClient.invalidateQueries({ queryKey: ['admin-users'] });
+    const invalidateUsers = () => invalidateAccess(queryClient);
 
     const createMutation = useMutation({
         mutationFn: () => adminUserApi.create({

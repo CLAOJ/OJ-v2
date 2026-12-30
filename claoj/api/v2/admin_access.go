@@ -33,6 +33,7 @@ func AdminUserSaveAccess(c *gin.Context) {
 		GroupIDs      *[]uint `json:"group_ids"`
 		PermissionIDs *[]uint `json:"permission_ids"`
 		NameStyle     *string `json:"name_style"`
+		Version       string  `json:"version"`
 	}
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, apiBindError(err))
@@ -46,12 +47,13 @@ func AdminUserSaveAccess(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, apiUserError("you cannot remove your own superuser status"))
 		return
 	}
-	if err := getGroupService().SaveAccess(profileID, group.Access(input)); err != nil {
+	version, err := getGroupService().SaveAccess(profileID, group.Access(input))
+	if err != nil {
 		groupError(c, err)
 		return
 	}
 	cache.Forget(namestyle.ConfigKey)
-	c.JSON(http.StatusOK, gin.H{"success": true})
+	c.JSON(http.StatusOK, gin.H{"success": true, "version": version})
 }
 
 // AdminGroupOrder - PUT /api/v2/admin/group-order

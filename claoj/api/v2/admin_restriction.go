@@ -171,6 +171,7 @@ func AdminRestrictionLift(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
 		return
 	}
+	cache.Forget(namestyle.ConfigKey)
 	c.JSON(http.StatusOK, gin.H{"success": true})
 }
 

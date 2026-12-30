@@ -13,15 +13,16 @@ import { ErrorState } from '@/components/ui/ErrorState';
 import { Label } from '@/components/ui/Label';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Switch } from '@/components/ui/Switch';
-import { TagSelect } from '@/components/ui/TagSelect';
 import { cn } from '@/lib/utils';
 import {
-    accessDraft, allowedStyles, automaticStyle, AUTOMATIC, needsAdmin, NO_STYLE, proposedStaff, type AccessDraft,
+    allowedStyles, automaticStyle, AUTOMATIC, needsAdmin, NO_STYLE, proposedStaff, type AccessDraft,
 } from '@/lib/memberAccess';
 import type { AdminUserDetail } from '@/types';
 
 interface UserAccessTabProps {
     detail: AdminUserDetail;
+    /** The draft as the form opened. */
+    first: AccessDraft;
     draft: AccessDraft;
     onChange: (draft: AccessDraft) => void;
     isSuperuser: boolean;
@@ -32,12 +33,11 @@ interface UserAccessTabProps {
  * Everything that decides what a person may do, and the style of the name:
  * superuser, groups, admin area access, name style, permissions for them alone.
  */
-export function UserAccessTab({ detail, draft, onChange, isSuperuser, isSelf }: UserAccessTabProps) {
+export function UserAccessTab({ detail, first, draft, onChange, isSuperuser, isSelf }: UserAccessTabProps) {
     const t = useTranslations('Admin.users.access');
     const confirm = useConfirm();
     const groupsQuery = useAdminGroups(isSuperuser);
     const permsQuery = useAdminPermissions(isSuperuser);
-    const first = accessDraft(detail);
     const [showPermissions, setShowPermissions] = useState(first.permission_ids.length > 0);
     /** The style that was taken back because its group is gone. */
     const [droppedStyle, setDroppedStyle] = useState('');
@@ -96,19 +96,33 @@ export function UserAccessTab({ detail, draft, onChange, isSuperuser, isSelf }: 
                 <p id="user-superuser-hint" className="text-xs text-muted-foreground">{isSelf ? t('superuserSelf') : t('superuserHint')}</p>
             </section>
 
-            <section className="space-y-2">
-                <Label htmlFor="user-groups">{t('groups')}</Label>
+            <fieldset>
+                <legend className="mb-2 text-sm font-medium">{t('groups')}</legend>
                 {groups.length === 0 ? <p className="text-sm text-muted-foreground">{t('noGroups')}</p> : (
-                    <TagSelect
-                        id="user-groups"
-                        options={groups.map(g => ({ id: g.id, label: g.name }))}
-                        value={draft.group_ids}
-                        onChange={group_ids => changeRights({ group_ids })}
-                        placeholder={t('addGroup')}
-                        removeLabel={name => t('removeGroup', { name })}
-                    />
+                    <div className="grid gap-2 sm:grid-cols-2">
+                        {groups.map(g => {
+                            const on = draft.group_ids.includes(g.id);
+                            return (
+                                <label
+                                    key={g.id}
+                                    className={cn(
+                                        'flex min-h-10 cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring',
+                                        on ? 'border-primary bg-primary/10' : 'hover:bg-muted/50',
+                                    )}
+                                >
+                                    <input
+                                        type="checkbox"
+                                        className="h-4 w-4 shrink-0"
+                                        checked={on}
+                                        onChange={() => changeRights({ group_ids: on ? draft.group_ids.filter(id => id !== g.id) : [...draft.group_ids, g.id] })}
+                                    />
+                                    <span className="min-w-0 break-words">{g.name}</span>
+                                </label>
+                            );
+                        })}
+                    </div>
                 )}
-            </section>
+            </fieldset>
 
             <section className="space-y-2">
                 <div className="flex items-center justify-between gap-3 rounded-md border px-3 py-2">

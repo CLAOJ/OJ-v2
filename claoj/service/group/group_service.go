@@ -3,6 +3,7 @@ package group
 
 import (
 	"slices"
+	"strings"
 
 	"github.com/CLAOJ/claoj/auth"
 	"github.com/CLAOJ/claoj/db"
@@ -184,8 +185,9 @@ func (s *GroupService) ListMembers(req ListMembersRequest) (*ListMembersResponse
 
 // CreateGroup creates a new Django group with the given permission set.
 func (s *GroupService) CreateGroup(name string, permissionIDs []uint) (*GroupSummary, error) {
-	if name == "" {
-		return nil, ErrEmptyGroupName
+	name = strings.TrimSpace(name)
+	if err := checkName(name); err != nil {
+		return nil, err
 	}
 
 	var existing models.AuthGroup

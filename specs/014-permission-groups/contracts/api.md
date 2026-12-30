@@ -15,7 +15,7 @@ All below `/api`, superusers only unless noted. Ids of people are `judge_profile
 | `POST /admin/group/:id/members` | + optional `is_staff` |
 | `DELETE /admin/group/:id/members/:userId?is_staff=false` | |
 | `POST /admin/group/:id/admin-access` | `{is_staff}`: gives it to members that miss it, or takes it from those that need none; `{changed}` |
-| `PUT /admin/user/:id/access` | `{is_superuser, is_staff, group_ids, permission_ids, name_style}`, each optional, all or nothing. 409 `{code: "last_superuser"}`; 400 `{code: "style_not_allowed"}` |
+| `PUT /admin/user/:id/access` | `{is_superuser, is_staff, group_ids, permission_ids, name_style, version}`, each optional, all or nothing; returns the new `version`. 409 `{code: "changed"}` when `version` (`access_version` of the user detail) is no longer right; 409 `{code: "last_superuser"}`; 400 `{code: "style_not_allowed"}` |
 | `GET /admin/user/:id` | + `name_style` (`user`, `none` or a key, never `admin`), `name_style_locked` (`banned`, `restricted` or ''), `name_style_shown`, `name_style_options` |
 | `PATCH /admin/user/:id` | `display_rank` follows the same rules |
 | `GET /admin/users` | + filter `access=mismatch\|missing\|extra`, + item `access` |

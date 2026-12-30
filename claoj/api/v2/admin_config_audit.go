@@ -6,6 +6,9 @@ import (
 	"time"
 
 	"github.com/CLAOJ/claoj/auditlog"
+	"github.com/CLAOJ/claoj/db"
+	"github.com/CLAOJ/claoj/models"
+	"github.com/CLAOJ/claoj/namestyle"
 	"github.com/CLAOJ/claoj/service/miscconfig"
 	"github.com/gin-gonic/gin"
 )
@@ -72,6 +75,22 @@ func AdminMiscConfigDetail(c *gin.Context) {
 	c.JSON(http.StatusOK, mc)
 }
 
+// isNameStyles refuses to touch the name styles as plain text: their own page
+// checks them and keeps groups and people in step.
+func isNameStyles(c *gin.Context, id uint, key string) bool {
+	if key != namestyle.ConfigKey && id != 0 {
+		if err := db.DB.Model(&models.MiscConfig{}).Where("id = ?", id).Limit(1).Pluck("`key`", &key).Error; err != nil {
+			c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+			return true
+		}
+	}
+	if key != namestyle.ConfigKey {
+		return false
+	}
+	c.JSON(http.StatusBadRequest, apiUserError("name styles are changed on their own page"))
+	return true
+}
+
 // AdminMiscConfigCreate - POST /api/v2/admin/misc-configs
 func AdminMiscConfigCreate(c *gin.Context) {
 	var req struct {
@@ -80,6 +99,10 @@ func AdminMiscConfigCreate(c *gin.Context) {
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	if isNameStyles(c, 0, req.Key) {
 		return
 	}
 
@@ -121,6 +144,14 @@ func AdminMiscConfigUpdate(c *gin.Context) {
 		return
 	}
 
+	newKey := ""
+	if req.Key != nil {
+		newKey = *req.Key
+	}
+	if isNameStyles(c, id, newKey) {
+		return
+	}
+
 	mc, err := getMiscConfigService().UpdateConfig(miscconfig.UpdateConfigRequest{
 		ConfigID: id,
 		Key:      req.Key,
@@ -148,6 +179,10 @@ func AdminMiscConfigDelete(c *gin.Context) {
 	var id uint
 	if err := parseUint(idStr, &id); err != nil {
 		c.JSON(http.StatusBadRequest, apiUserError("invalid config id"))
+		return
+	}
+
+	if isNameStyles(c, id, "") {
 		return
 	}
 
