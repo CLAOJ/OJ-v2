@@ -54,8 +54,9 @@ func commentsOf(kind string, profileID uint) (string, []any) {
 	if kind == models.SubjectComment {
 		return between + "r.parent_id = s.subject_id", args
 	}
-	// A reply to a comment of one's own is told as a reply.
-	return between + "r.page = CONCAT('b:', s.subject_id) AND NOT EXISTS (SELECT 1 FROM judge_comment q WHERE q.id = r.parent_id AND q.author_id = ?)", append(args, profileID)
+	// Without those that the person was told of as replies.
+	return between + "r.page = CONCAT('b:', s.subject_id) AND NOT EXISTS (SELECT 1 FROM notification_subject q WHERE q.kind = ? AND q.subject_id = r.parent_id AND q.user_id = s.user_id AND r.id BETWEEN q.first_id AND q.last_id)",
+		append(args, models.SubjectComment)
 }
 
 // subjectOpen is the condition on notification_subject s for showing a notification.

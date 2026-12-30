@@ -17,14 +17,12 @@ func Comment(db *gorm.DB, comment models.Comment, link string) error {
 		kind, title, pref    string
 	}
 	var tell []recipient
-	replyTo := uint(0)
 	if comment.ParentID != nil {
 		var parent models.Comment
 		if err := db.Select("id", "author_id", "hidden").First(&parent, *comment.ParentID).Error; err != nil {
 			return err
 		}
 		if !parent.Hidden && parent.AuthorID != comment.AuthorID {
-			replyTo = parent.AuthorID
 			tell = append(tell, recipient{parent.AuthorID, parent.ID, models.SubjectComment, "commentReply", "web_on_comment_reply"})
 		}
 	}
@@ -34,19 +32,25 @@ func Comment(db *gorm.DB, comment models.Comment, link string) error {
 			return err
 		}
 		for _, a := range post.Authors {
-			if a.ID != comment.AuthorID && a.ID != replyTo {
+			if a.ID != comment.AuthorID {
 				tell = append(tell, recipient{a.ID, post.ID, models.SubjectPostComments, "postComment", "web_on_post_comment"})
 			}
 		}
 	}
+	replied := uint(0) // who was told as a reply, and so not as a comment on the post
 	for _, r := range tell {
+		if r.profileID == replied {
+			continue
+		}
+		wants := false
 		if err := db.Transaction(func(tx *gorm.DB) error {
 			// Two comments at once become one notification.
 			var profile models.Profile
 			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id", "user_id").Take(&profile, r.profileID).Error; err != nil {
 				return err
 			}
-			if wants, err := models.WantsNotification(tx, profile.UserID, r.pref); err != nil || !wants {
+			var err error
+			if wants, err = models.WantsNotification(tx, profile.UserID, r.pref); err != nil || !wants {
 				return err
 			}
 			var unread []uint
@@ -70,6 +74,9 @@ func Comment(db *gorm.DB, comment models.Comment, link string) error {
 				Notification: models.TemplatedNotification(profile.UserID, "comment", r.title, nil, link, time.Now())}})
 		}); err != nil {
 			return err
+		}
+		if wants && r.kind == models.SubjectComment {
+			replied = r.profileID
 		}
 	}
 	return nil

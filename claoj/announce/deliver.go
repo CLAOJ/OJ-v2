@@ -23,7 +23,7 @@ const (
 	kindInvitation   = "invitation_reminder"
 )
 
-var batch = 1000 // a variable for the tests
+var batch = 1000 // smaller in the tests
 
 // message is what an event tells. where and args choose the people: a condition on
 // judge_profile p.

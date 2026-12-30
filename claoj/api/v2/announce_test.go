@@ -280,6 +280,35 @@ func TestExamAnnounce_ContestReminder(t *testing.T) {
 	require.ElementsMatch(t, []string{"@contestReminder", "@contestMoved", "@contestReminder"}, fx.titles(t, "student"), "again for the new time")
 }
 
+func TestExamAnnounce_ReminderAfterMovingBack(t *testing.T) {
+	fx := setupAnnounce(t)
+	fx.sweep(t)
+	c := fx.contest(t, "doi_ve", false, true, 50*time.Minute)
+	fx.register(t, c, "student", fx.now.Add(-time.Hour))
+	reminders := func() (n int) {
+		for _, title := range fx.titles(t, "student") {
+			if title == "@contestReminder" {
+				n++
+			}
+		}
+		return n
+	}
+	move := func(by time.Duration) {
+		t.Helper()
+		require.NoError(t, db.DB.Model(&models.Contest{}).Where("id = ?", c.ID).UpdateColumns(map[string]any{"start_time": c.StartTime.Add(by), "end_time": c.EndTime.Add(by)}).Error)
+		fx.sweep(t)
+		fx.sweep(t)
+	}
+	move(0)
+	require.Equal(t, 1, reminders())
+	move(24 * time.Hour)
+	require.Equal(t, 1, reminders())
+	move(0)
+	require.Equal(t, 2, reminders(), "again for the first time")
+	fx.sweep(t)
+	require.Equal(t, 2, reminders(), "once")
+}
+
 func TestExamAnnounce_Posts(t *testing.T) {
 	fx := setupAnnounce(t)
 	fx.sweep(t)
@@ -387,6 +416,24 @@ func TestExamAnnounce_Comments(t *testing.T) {
 	write("member", nil)
 	require.Len(t, fx.inbox(t, "editor"), before)
 	fx.set(t, "editor", "web_on_post_comment", true)
+
+	// Without notifications of replies, one on their own post is a comment on it.
+	fx.do(t, "editor", http.MethodPost, "/notifications/read-all", nil, http.StatusOK)
+	before = len(fx.inbox(t, "editor"))
+	fx.set(t, "editor", "web_on_comment_reply", false)
+	write("staff", &own)
+	fx.set(t, "editor", "web_on_comment_reply", true)
+	got = fx.inbox(t, "editor")
+	require.Len(t, got, before+1)
+	require.Equal(t, "@postComment", got[0].Title)
+	require.EqualValues(t, 1, got[0].Values["count"])
+	write("member", &own)
+	got = fx.inbox(t, "editor")
+	require.Len(t, got, before+2)
+	require.Equal(t, "@commentReply", got[0].Title)
+	require.EqualValues(t, 1, got[0].Values["count"])
+	require.EqualValues(t, 1, got[1].Values["count"], "each is counted once")
+	fx.do(t, "editor", http.MethodPost, "/notifications/read-all", nil, http.StatusOK)
 
 	// Two at once: the later one comes first.
 	early, late := models.Comment{AuthorID: fx.profiles["member"].ID, Page: page, Body: "x", Time: time.Now()}, models.Comment{AuthorID: fx.profiles["staff"].ID, Page: page, Body: "x", Time: time.Now()}

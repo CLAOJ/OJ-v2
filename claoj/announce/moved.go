@@ -77,6 +77,10 @@ func compare(db *gorm.DB, c models.Contest, was, is models.ContestNotice, now ti
 		if res.Error != nil || res.RowsAffected == 0 || silent {
 			return res.Error // 0 rows: another replica tells it
 		}
+		// Should it move back, the reminder for that time comes again.
+		if err := tx.Where("kind = ? AND subject_id = ? AND version <> ?", kindReminder, c.ID, startVersion(is.StartTime)).Delete(&models.NotificationEvent{}).Error; err != nil {
+			return err
+		}
 		var registered []person
 		if err := people(tx, "").Where("EXISTS (SELECT 1 FROM contest_registration r WHERE r.contest_id = ? AND r.profile_id = p.id)", c.ID).
 			Where("NOT EXISTS (SELECT 1 FROM judge_contest_authors a WHERE a.contest_id = ? AND a.profile_id = p.id)", c.ID).

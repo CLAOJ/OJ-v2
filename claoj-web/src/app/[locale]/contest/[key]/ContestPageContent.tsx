@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { useConfirm } from '@/components/providers/ConfirmProvider';
 import api from '@/lib/api';
 import { useSpreadRefetch } from '@/hooks/useSpreadRefetch';
+import { useCommentHash } from '@/hooks/useCommentHash';
 import { useJoinContest } from '@/hooks/useJoinContest';
 import { fetchContest, useAskAtEnd } from '@/lib/activeContest';
 import { contestSubmissions, useLock } from '@/lib/examLock';
@@ -84,6 +85,17 @@ export default function ContestPageContent({ params, initial }: { params: Promis
         setSeenUrlTab(urlTab);
         setActiveTab(parseContestTab(urlTab));
     }
+    // A notification leads to one comment, and those are on the first tab.
+    const commentTarget = useCommentHash();
+    useEffect(() => {
+        if (!commentTarget.id) return;
+        setActiveTab('dashboard');
+        const next = new URLSearchParams(window.location.search);
+        if (!next.has('tab')) return;
+        next.delete('tab');
+        // Not the router: it would drop the hash or scroll.
+        window.history.replaceState(null, '', `${window.location.pathname}${next.size ? `?${next}` : ''}${window.location.hash}`);
+    }, [commentTarget]);
     const [timeLeft, setTimeLeft] = useState<string>('');
     const [includeVirtual, setIncludeVirtual] = useState(false);
     const [showNames, setShowNames] = useState(true);
