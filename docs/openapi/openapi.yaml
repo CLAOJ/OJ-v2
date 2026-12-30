@@ -8354,7 +8354,9 @@ paths:
         description: 'JSON body, or multipart/form-data for the admin data page. In multipart mode the "type" field selects
           the mode: config (checker/grader fields), single (input/output fields, appends one test case), batch (.zip alone
           or loose .in/.inp/.out/.ans files, replaces all test cases, or appends a subtask when subtask_points is set). Test
-          data is always saved; syncing to the judges is best effort and reported in judge_synced / judge_sync_error.'
+          data is always saved; syncing to the judges is best effort and reported in judge_synced / judge_sync_error. Who edits the problem only
+          for its organization may use config, except Python files, custom_judge and arguments such as flags (403), but not
+          the JSON body.'
         content:
           application/json:
             schema:
@@ -8633,7 +8635,7 @@ paths:
       - Editor-Problems
       summary: Delete one file from a problem's data directory
       operationId: adminProblemDataFileDelete
-      description: 'The testcase directory cannot be deleted through this endpoint. Who edits the problem only for its organization gets 403.
+      description: 'The testcase directory cannot be deleted through this endpoint.
         Permission: judge.edit_own_problem, plus
         judge.edit_all_problem, or judge.edit_public_problem when the problem is public, or author/curator of the problem;
         superuser always allowed. KNOWN SOURCE DEFECT: AdminProblemDataFileDelete strips the prefix "/api/v2/admin/problem/<code>/data/file/"
@@ -11585,7 +11587,7 @@ paths:
       - Suggestions
       summary: "Suggest a problem or exam, or request an organization"
       operationId: "suggestionCreate"
-      description: "v2.SuggestionCreate. Problems and exams need a rated contest and a rating of 1400, or `judge.suggest_new_problem`; an organization needs 1600 or a proof. An organization without `problems` is created at once, unless a request of the caller was declined before. `org_problems` asks for the right of an organization to create problems; only its administrators may."
+      description: "v2.SuggestionCreate. Problems and exams need a rated contest and a rating of 1400, or `judge.suggest_new_problem`; an organization needs 1600 or a proof. An organization without `problems` is created at once, unless a request of the caller was declined or sent back before. `org_problems` asks for the right of an organization to create problems; only its administrators may."
       security:
       - AccessTokenCookie: []
         CSRFToken: []

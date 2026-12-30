@@ -2919,6 +2919,9 @@
       }
     },
     "problemData": {
+      "customCheckerCompiled": "custom (bridged: your checker file)",
+      "checkerFileCompiled": "Checker file (such as .cpp)",
+      "sandboxOnly": "You can upload checkers, interactors and graders written in C, C++, Pascal or Java. Python checkers and custom_judge run outside the sandbox of the judges, so ask the administrators of CLAOJ to set those.",
       "title": "Problem Data Management",
       "testCasesTab": "Test Cases ({count})",
       "filesTab": "Files",
@@ -2973,16 +2976,16 @@
       "customCheckerOption": "custom (bridged: C++/Python checker file)",
       "checkerFileLabel": "Checker file (.cpp or .py)",
       "checkerArgsLabel": "Checker args (JSON)",
-      "checkerArgsHint": "floats*: {\"precision\": 6}. Custom C++ checker: {\"lang\": \"CPP17\", \"type\": \"testlib\"}; type is default, testlib, coci, peg, themis or cms.",
+      "checkerArgsHint": "floats*: '{\"precision\": 6}'. Custom C++ checker: '{\"lang\": \"CPP17\", \"type\": \"testlib\"}'; type is default, testlib, coci, peg, themis or cms.",
       "checkerHints": {
         "standard": "Compares tokens in order; any spaces and line breaks between them are ignored. Fits most problems.",
         "floats": "Line by line (blank lines ignored); numbers pass if absolute OR relative error ≤ 10^-precision (default 6), other tokens must match exactly.",
         "floatsabs": "Like floats, but only absolute error counts: |expected - output| ≤ 10^-precision.",
         "floatsrel": "Like floats, but only relative error counts: |expected - output| / |expected| ≤ 10^-precision.",
         "rstripped": "Compares line by line after removing trailing whitespace on each line; leading spaces and the number of lines (blank ones included) must match.",
-        "sorted": "Lines may come in any order; tokens inside each line must match (blank lines ignored). {\"split_on\": \"whitespace\"} ignores line breaks and sorts all tokens instead.",
+        "sorted": "Lines may come in any order; tokens inside each line must match (blank lines ignored). '{\"split_on\": \"whitespace\"}' ignores line breaks and sorts all tokens instead.",
         "unordered": "Same as sorted with split_on whitespace: all tokens compared as a multiset, order and line breaks do not matter.",
-        "identical": "Output must match byte for byte, whitespace included. Whitespace-only differences show as Presentation Error (still 0 points); {\"pe_allowed\": false} turns that off.",
+        "identical": "Output must match byte for byte, whitespace included. Whitespace-only differences show as Presentation Error (still 0 points); '{\"pe_allowed\": false}' turns that off.",
         "linecount": "Line by line: each non-empty line must contain the same tokens (spacing within a line ignored). Stricter than standard because line breaks matter (Polygon lcmp).",
         "easy": "Very lenient: ignores case, whitespace and the order of characters. Only for problems where that is acceptable.",
         "bridged": "Runs your own checker program (upload below); set lang and type in the args."

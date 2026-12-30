@@ -57,4 +57,4 @@
 - [X] T028 CRITICAL Describe `organization_right` and `navigation_label` in `docs/database.md` per Constitution I (missing)
 - [X] T029 Bring storage, constitution check and structure in `plan.md` in line with stories 6 and 7 per plan: Storage (contradicts)
 - [X] T030 Names of an organization's contests and problems start with its prefix, in `organization_create.go`, `admin_contest.go`, `admin_problem.go`; with tests per FR-026 (missing)
-- [X] T031 Only site staff delete files that grading uses, in `problem_data_files.go`; with tests per FR-021 (partial)
+- [X] T031 Checkers and graders of an organization's problems, except what runs without a sandbox, in `problem_data.go` and `ConfigTab.tsx`; with tests per FR-021 (missing)

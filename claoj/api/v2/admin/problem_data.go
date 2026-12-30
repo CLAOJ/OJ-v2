@@ -2,6 +2,7 @@ package admin
 
 import (
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -64,13 +65,13 @@ func AdminProblemData(c *gin.Context) {
 	items := make([]TestCaseItem, len(testCases))
 	for i, tc := range testCases {
 		items[i] = TestCaseItem{
-			ID:         tc.ID,
-			Order:      tc.Order,
-			Type:       tc.Type,
-			Points:     tc.Points,
-			IsPretest:  tc.IsPretest,
-			InputFile:  tc.InputFile,
-			OutputFile: tc.OutputFile,
+			ID:                tc.ID,
+			Order:             tc.Order,
+			Type:              tc.Type,
+			Points:            tc.Points,
+			IsPretest:         tc.IsPretest,
+			InputFile:         tc.InputFile,
+			OutputFile:        tc.OutputFile,
 			BatchDependencies: tc.BatchDependencies,
 		}
 	}
@@ -367,7 +368,7 @@ func handleCustomFileUploads(customCheckerData, customGraderData, customHeaderDa
 // type=single appends one test case from the input/output fields; type=batch
 // replaces all test cases with those in a .zip or in loose .in/.inp/.out/.ans files.
 func adminProblemDataUploadForm(c *gin.Context, problem models.Problem) {
-	draftOnly := auth.LimitedAuthor(c)
+	draftOnly := auth.LimitedAuthor(c) // also an organization's administrator
 	if draftOnly {
 		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, draftFormBytes)
 	}
@@ -396,9 +397,15 @@ func adminProblemDataUploadForm(c *gin.Context, problem models.Problem) {
 
 	switch c.PostForm("type") {
 	case "config":
-		if draftOnly {
+		if auth.DraftSuggesterOnly(c) {
 			c.JSON(http.StatusForbidden, gin.H{"error": "only site staff may change the grading of this problem"})
 			return
+		}
+		if auth.OrganizationOnly(c) {
+			if refusal := organizationGrading(c, form, pd); refusal != "" {
+				c.JSON(http.StatusForbidden, gin.H{"error": refusal})
+				return
+			}
 		}
 		saveGradingForm(c, form, pd, problem.Code)
 		return
@@ -461,7 +468,8 @@ func adminProblemDataUploadForm(c *gin.Context, problem models.Problem) {
 			return
 		}
 		if draftOnly {
-			// What an archive says about grading is left to a reviewer.
+			// Grading is not taken from an archive: a reviewer sets it, or the
+			// organization in the form for it.
 			archive.Checker, archive.Grader, archive.Header, archive.InitYML = nil, nil, nil, nil
 			var size int64
 			if c.PostForm("subtask_points") != "" { // added to the tests there are
@@ -509,6 +517,50 @@ func adminProblemDataUploadForm(c *gin.Context, problem models.Problem) {
 
 // gradingFileExts are the custom checker/grader/header files tiervnoj can use.
 var gradingFileExts = map[string]bool{".cpp": true, ".cc": true, ".c": true, ".h": true, ".hpp": true, ".py": true, ".pas": true, ".java": true}
+
+// organizationArgs are the checker and interactor arguments that an organization's
+// administrators may set: no compiler flags, and no limits of the judge.
+var organizationArgs = map[string]bool{"lang": true, "type": true, "precision": true, "error_mode": true, "split_on": true,
+	"filter_new_line": true, "pe_allowed": true, "treat_checker_points_as_percentage": true}
+
+// organizationGrading says why an organization's administrator may not save this
+// grading form. Compiled programs run in the judge's sandbox like a submission. A
+// .py checker and a custom_judge file do not: the judge runs them in its own
+// process, where they could read the tests of every problem and the judge's keys.
+func organizationGrading(c *gin.Context, form *multipart.Form, pd models.ProblemData) string {
+	const python = "Python checkers and custom_judge run outside the sandbox of the judges; only site staff may set them"
+	isPython := func(name string) bool { return strings.EqualFold(filepath.Ext(name), ".py") }
+	// Nor may they replace such a file that staff set, by whatever field.
+	if pd.Grader == "custom_judge" || c.PostForm("grader") == "custom_judge" {
+		return python
+	}
+	if c.PostForm("checker") == "bridged" && len(form.File["custom_checker"]) == 0 && isPython(pd.CustomChecker) {
+		return python
+	}
+	for _, files := range form.File {
+		for _, fh := range files {
+			if isPython(fh.Filename) {
+				return python
+			}
+		}
+	}
+	for field, saved := range map[string]string{"checker_args": pd.CheckerArgs, "grader_args": pd.GraderArgs} {
+		raw := c.PostForm(field)
+		if raw == saved || strings.TrimSpace(raw) == "" {
+			continue
+		}
+		var args map[string]any
+		if json.Unmarshal([]byte(raw), &args) != nil {
+			return field + " must be a JSON object"
+		}
+		for key := range args {
+			if !organizationArgs[key] {
+				return fmt.Sprintf("%s: only site staff may set %q", field, key)
+			}
+		}
+	}
+	return ""
+}
 
 // saveGradingForm (type=config) sets the checker and grader: optional files
 // custom_checker / custom_grader / custom_header go to the judge directory,

@@ -182,8 +182,9 @@ Not done:
 ## Ways through the site (spec 009)
 
 - Reviewers learn on the site, not by mail or Discord, that an organization was created without a decision.
-- With the right to create problems, checkers, graders and more than 256 MB of tests, 10 seconds or 1 GB
-  stay with site staff.
+- With the right to create problems, Python checkers, `custom_judge` and more than 256 MB of tests, 10 seconds
+  or 1 GB stay with site staff. tiervnoj runs those Python files in its own process, as root; they could be
+  opened to organizations once it runs them in a sandbox.
 - The header reads the names and order of its tabs from a cache of one minute.
 - Not changed: the default of 100 points for a new problem, although most problems are worth less, and
   the order of the side column on the problem page.

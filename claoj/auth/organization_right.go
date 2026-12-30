@@ -12,7 +12,7 @@ const orgOnlyKey = "organization_only"
 
 // OrganizationOnly reports whether RequireContestEdit or RequireProblemEdit let the
 // request in only as an administrator of the organization. Such a person does not
-// take the problem or contest out of it, nor choose what runs on the judges.
+// take the problem or contest out of it, nor set what the judges run without a sandbox.
 func OrganizationOnly(c *gin.Context) bool { return c.GetBool(orgOnlyKey) }
 
 // editsOrgContest: every organization may hold contests of its own, so its

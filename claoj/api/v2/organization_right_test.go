@@ -306,12 +306,70 @@ func TestExamOrganizationProblemWithRight(t *testing.T) {
 
 	require.Equal(t, "code_prefix", fx.do(t, "member", http.MethodPatch, path, obj{"code": "tong"}, http.StatusBadRequest)["code"])
 
-	// What staff added for grading stays.
+	// They set the grading and manage its files, but nothing that runs without a sandbox.
+	grading := func(as string, fields map[string]string, field, file string) int {
+		var buf bytes.Buffer
+		form := multipart.NewWriter(&buf)
+		require.NoError(t, form.WriteField("type", "config"))
+		for _, k := range []string{"checker", "grader"} {
+			if fields[k] == "" {
+				require.NoError(t, form.WriteField(k, "standard"))
+			}
+		}
+		for k, v := range fields {
+			require.NoError(t, form.WriteField(k, v))
+		}
+		if file != "" {
+			part, err := form.CreateFormFile(field, file)
+			require.NoError(t, err)
+			_, _ = part.Write([]byte("x"))
+		}
+		require.NoError(t, form.Close())
+		req := httptest.NewRequest(http.MethodPost, path+"/data", &buf)
+		req.Header.Set("Content-Type", form.FormDataContentType())
+		req.Header.Set("X-As", as)
+		w := httptest.NewRecorder()
+		fx.router.ServeHTTP(w, req)
+		return w.Code
+	}
+	data := func() models.ProblemData {
+		var pd models.ProblemData
+		require.NoError(t, db.DB.Where("problem_id = ?", p.ID).First(&pd).Error)
+		return pd
+	}
+	bridged := map[string]string{"checker": "bridged", "checker_args": `{"lang": "CPP17", "type": "testlib"}`}
+	require.Equal(t, http.StatusOK, grading("member", bridged, "custom_checker", "check.cpp"))
+	require.Equal(t, "org_tong/check.cpp", data().CustomChecker)
+	require.FileExists(t, filepath.Join(config.C.App.ProblemDataRoot, "org_tong", "check.cpp"))
+	require.Equal(t, http.StatusOK, grading("member", map[string]string{"grader": "interactive", "grader_args": `{"lang": "CPP17"}`}, "custom_grader", "inter.cpp"))
+	require.Equal(t, "interactive", data().Grader)
+	for name, run := range map[string]func() int{
+		"python checker": func() int { return grading("member", bridged, "custom_checker", "check.PY") },
+		"custom judge": func() int {
+			return grading("member", map[string]string{"grader": "custom_judge"}, "custom_grader", "judge.cpp")
+		},
+		"python header": func() int { return grading("member", nil, "custom_header", "x.py") },
+		"compiler flags": func() int {
+			return grading("member", map[string]string{"checker": "bridged", "checker_args": `{"flags": ["-x"]}`}, "", "")
+		},
+		"judge limits": func() int {
+			return grading("member", map[string]string{"grader": "interactive", "grader_args": `{"time_limit": 900}`}, "", "")
+		},
+		"tester": func() int { return grading("tester", bridged, "custom_checker", "check.cpp") },
+	} {
+		require.Equal(t, http.StatusForbidden, run(), name)
+	}
+	require.Equal(t, "interactive", data().Grader)
+	// Staff's own Python file cannot be replaced through another field.
+	require.Equal(t, http.StatusOK, grading("admin", map[string]string{"grader": "custom_judge"}, "custom_grader", "judge.cpp"))
+	require.Equal(t, http.StatusForbidden, grading("member", nil, "custom_header", "judge.cpp"))
+	require.Equal(t, http.StatusOK, grading("admin", nil, "", ""))
+
 	checker := filepath.Join("data", "problems", "org_tong", "checker.cpp")
 	require.NoError(t, os.MkdirAll(filepath.Dir(checker), 0o755))
 	require.NoError(t, os.WriteFile(checker, nil, 0o600))
-	fx.do(t, "member", http.MethodDelete, path+"/data/file/checker.cpp", nil, http.StatusForbidden)
-	fx.do(t, "admin", http.MethodDelete, path+"/data/file/checker.cpp", nil, http.StatusOK)
+	fx.do(t, "tester", http.MethodDelete, path+"/data/file/checker.cpp", nil, http.StatusForbidden)
+	fx.do(t, "member", http.MethodDelete, path+"/data/file/checker.cpp", nil, http.StatusOK)
 
 	// Editing a test does not pass the limit on all tests together.
 	dir := filepath.Join("data", "problems", "org_tong", "testcase")

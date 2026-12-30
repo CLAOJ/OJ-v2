@@ -760,8 +760,8 @@ func NewRouter() *gin.Engine {
 			protected.POST("/organization/:id/kick", v2.KickUser)
 			// Org-admin scoped content creation (v1 *CreateOrganization views):
 			// create permission + org-admin membership, organization forced.
-			protected.POST("/organization/:id/problems", v2.OrganizationProblemCreate)
-			protected.POST("/organization/:id/contests", v2.OrganizationContestCreate)
+			protected.POST("/organization/:id/problems", auth.RequireUnrestricted(restriction.KindPost), v2.OrganizationProblemCreate)
+			protected.POST("/organization/:id/contests", auth.RequireUnrestricted(restriction.KindPost), v2.OrganizationContestCreate)
 			protected.POST("/organization/:id/blog-posts", auth.RequireUnrestricted(restriction.KindPost), v2.OrganizationBlogPostCreate)
 
 			// Notifications

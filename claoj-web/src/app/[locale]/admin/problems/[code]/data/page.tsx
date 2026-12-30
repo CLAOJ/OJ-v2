@@ -238,7 +238,7 @@ export default function ProblemDataPage() {
     }
 
     const testCases = problemData?.test_cases || [];
-    // Not site staff: no checker, no other grading options.
+    // Not site staff. A suggester does not set the checker either.
     const limited = !!(problem?.draft_only || problem?.organization_only);
 
     return (
@@ -290,7 +290,7 @@ export default function ProblemDataPage() {
                     onClick={() => setActiveTab('files')}
                     label={t('problemData.filesTab')}
                 />
-                {!limited && <TabButton
+                {!problem?.draft_only && <TabButton
                     active={activeTab === 'config'}
                     onClick={() => setActiveTab('config')}
                     label={t('problemData.configTab')}
@@ -329,7 +329,7 @@ export default function ProblemDataPage() {
             {activeTab === 'files' && <FilesTab code={code} />}
 
             {/* Configuration Tab */}
-            {activeTab === 'config' && <ConfigTab code={code} data={problemData} />}
+            {activeTab === 'config' && <ConfigTab code={code} data={problemData} organizationOnly={problem?.organization_only} />}
 
             {/* PDF Statement Tab */}
             {activeTab === 'pdf' && <PdfTab code={code} />}

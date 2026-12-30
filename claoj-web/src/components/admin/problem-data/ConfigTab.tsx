@@ -21,6 +21,8 @@ export interface GradingData {
 interface ConfigTabProps {
     code: string;
     data?: GradingData | null;
+    /** An administrator of the organization: nothing that the judges run without a sandbox. */
+    organizationOnly?: boolean;
 }
 
 // Values tiervnoj runs (claoj/problemdata/grading.go).
@@ -29,18 +31,18 @@ const GRADERS = ['standard', 'interactive', 'signature', 'output_only', 'custom_
 
 const field = 'w-full px-3 py-2 rounded-lg border bg-background text-base sm:text-sm';
 const fileInput = 'block w-full text-base sm:text-sm text-muted-foreground file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-primary/10 file:text-primary hover:file:bg-primary/20';
-const accept = '.cpp,.cc,.c,.h,.hpp,.py,.pas,.java';
+const compiled = '.cpp,.cc,.c,.h,.hpp,.pas,.java';
 
 const argsOf = (s?: string) => (s && s !== '{}' ? s : '');
 
 // Remounts the form when the saved config changes or a save completes, so its
 // fields (and file inputs) start from the server's values.
-export function ConfigTab({ code, data }: ConfigTabProps) {
+export function ConfigTab({ code, data, organizationOnly }: ConfigTabProps) {
     const [saves, setSaves] = useState(0);
-    return <GradingForm key={`${saves}:${JSON.stringify(data ?? {})}`} code={code} data={data} onSaved={() => setSaves((n) => n + 1)} />;
+    return <GradingForm key={`${saves}:${JSON.stringify(data ?? {})}`} code={code} data={data} organizationOnly={organizationOnly} onSaved={() => setSaves((n) => n + 1)} />;
 }
 
-function GradingForm({ code, data, onSaved }: ConfigTabProps & { onSaved: () => void }) {
+function GradingForm({ code, data, organizationOnly, onSaved }: ConfigTabProps & { onSaved: () => void }) {
     const t = useTranslations('Admin.problemData');
     const queryClient = useQueryClient();
     const [checker, setChecker] = useState(data?.checker || 'standard');
@@ -72,23 +74,24 @@ function GradingForm({ code, data, onSaved }: ConfigTabProps & { onSaved: () => 
         <div>
             <label htmlFor={`config-file-${key}`} className="block text-sm font-medium mb-2">{label}</label>
             {data?.[key] && <div className="text-xs text-muted-foreground mb-2">{t('currentFile')}: <code>{data[key]!.split('/').pop()}</code></div>}
-            <input id={`config-file-${key}`} type="file" accept={accept} className={fileInput}
+            <input id={`config-file-${key}`} type="file" accept={organizationOnly ? compiled : `${compiled},.py`} className={fileInput}
                 onChange={(e) => setFiles((f) => ({ ...f, [key]: e.target.files?.[0] || null }))} />
         </div>
     );
 
     return (
         <div className="space-y-6">
+            {organizationOnly && <p className="text-sm text-muted-foreground">{t('sandboxOnly')}</p>}
             <div className="p-6 border rounded-xl space-y-4">
                 <h3 className="font-semibold text-lg">{t('checkerConfigTitle')}</h3>
                 <div>
                     <label htmlFor="checker-type" className="block text-sm font-medium mb-2">{t('checkerTypeLabel')}</label>
                     <select id="checker-type" className={field} value={checker} onChange={(e) => setChecker(e.target.value)}>
-                        {CHECKERS.map((c) => <option key={c} value={c}>{c === 'bridged' ? t('customCheckerOption') : c}</option>)}
+                        {CHECKERS.map((c) => <option key={c} value={c}>{c === 'bridged' ? t(organizationOnly ? 'customCheckerCompiled' : 'customCheckerOption') : c}</option>)}
                     </select>
                     <p className="text-xs text-muted-foreground mt-1">{t(`checkerHints.${checker}`)}</p>
                 </div>
-                {checker === 'bridged' && fileRow('custom_checker', t('checkerFileLabel'))}
+                {checker === 'bridged' && fileRow('custom_checker', t(organizationOnly ? 'checkerFileCompiled' : 'checkerFileLabel'))}
                 <div>
                     <label htmlFor="checker-args" className="block text-sm font-medium mb-2">{t('checkerArgsLabel')}</label>
                     <input id="checker-args" className={`${field} font-mono`} value={checkerArgs} onChange={(e) => setCheckerArgs(e.target.value)}
@@ -102,7 +105,7 @@ function GradingForm({ code, data, onSaved }: ConfigTabProps & { onSaved: () => 
                 <div>
                     <label htmlFor="grader-type" className="block text-sm font-medium mb-2">{t('graderTypeLabel')}</label>
                     <select id="grader-type" className={field} value={grader} onChange={(e) => setGrader(e.target.value)}>
-                        {GRADERS.map((g) => <option key={g} value={g}>{g}</option>)}
+                        {GRADERS.filter((g) => !organizationOnly || g !== 'custom_judge' || g === data?.grader).map((g) => <option key={g} value={g}>{g}</option>)}
                     </select>
                     <p className="text-xs text-muted-foreground mt-1">{t(`graderHints.${grader}`)}</p>
                 </div>
