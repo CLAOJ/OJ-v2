@@ -1436,7 +1436,7 @@
       "requests_paused": "Tổ chức hiện không nhận yêu cầu tham gia.",
       "organization_private": "Tổ chức là nhóm riêng tư nên bài tập, kỳ thi và cài đặt công khai của tổ chức không mở được. Hãy tắt nhóm riêng tư trước.",
       "confirm": "Danh sách vừa thay đổi. Hãy xem lại rồi xác nhận.",
-      "contest_running": "Có kỳ thi công khai chưa kết thúc mà người ngoài tham gia."
+      "contest_running": "Có kỳ thi công khai đang diễn ra hoặc đã có người ngoài đăng ký."
     },
     "invitation": {
       "text": "{user} mời bạn vào tổ chức này. Lời mời có hạn đến {date}.",
@@ -1685,7 +1685,7 @@
       "cancel": "Hủy",
       "close": "Đóng",
       "blockedTitle": "Chưa chuyển {name} thành riêng tư được",
-      "blockedText": "Người ngoài đang tham gia hoặc đã đăng ký các kỳ thi công khai này. Bạn bật được sau khi chúng kết thúc hoặc bị hủy.",
+      "blockedText": "Các kỳ thi công khai này đang diễn ra hoặc đã có người ngoài đăng ký. Bạn bật được sau khi chúng kết thúc hoặc bị hủy.",
       "running": "Đang diễn ra, kết thúc {end}",
       "coming": "Bắt đầu {start}, kết thúc {end}",
       "offConfirm": "Tắt nhóm riêng tư của {name}? Mọi người lại mở được trang của tổ chức.",

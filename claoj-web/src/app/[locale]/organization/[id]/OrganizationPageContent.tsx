@@ -545,7 +545,7 @@ export default function OrganizationPageContent({
                     )}
 
                     {introduction && (
-                        <p className="mt-4 flex items-center gap-2 text-sm text-muted-foreground"><Users size={16} aria-hidden />{t('introduction', { count: org.member_count })}</p>
+                        <p className="mt-4 flex items-center gap-2 text-sm text-muted-foreground"><Users size={16} aria-hidden className="shrink-0" />{t('introduction', { count: org.member_count })}</p>
                     )}
                     {/* Stats */}
                     {!introduction && <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mt-8">

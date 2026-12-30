@@ -1436,7 +1436,7 @@
       "requests_paused": "The organization does not accept requests to join at the moment.",
       "organization_private": "The organization is a private group, so its problems, contests and settings cannot be made public. Turn off private group first.",
       "confirm": "The list has just changed. Look at it again, then confirm.",
-      "contest_running": "A public contest with people outside has not ended yet."
+      "contest_running": "A public contest is running, or people outside have registered for it."
     },
     "invitation": {
       "text": "{user} invites you to this organization. The invitation is open until {date}.",
@@ -1685,7 +1685,7 @@
       "cancel": "Cancel",
       "close": "Close",
       "blockedTitle": "{name} cannot become private yet",
-      "blockedText": "People outside are in these public contests or have registered for them. You can turn it on once they have ended or are cancelled.",
+      "blockedText": "These public contests are running, or people outside have registered for them. You can turn it on once they have ended or are cancelled.",
       "running": "Running, ends {end}",
       "coming": "Starts {start}, ends {end}",
       "offConfirm": "Turn off private group for {name}? Everyone can open the page of the organization again.",
