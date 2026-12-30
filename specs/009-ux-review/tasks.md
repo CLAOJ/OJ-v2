@@ -42,7 +42,7 @@
 - [X] T021 [US6] `viewer_rights` in `organization.go`, `can_create_problems` in `admin_judge_organization.go`; `docs/openapi/openapi.yaml`
 - [X] T022 [US6] Request form, page of a request, review page and lists in `claoj-web/src/components/suggestions/` and `admin/suggestions/`; with tests
 - [X] T023 [US6] Organization page, its management, overview, forms for a contest and a problem, `AdminShell.tsx`; with tests
-- [ ] T024 [US6] All checks, exploratory test of organizations in the browser, `docs/follow-ups.md`
+- [X] T024 [US6] All checks, exploratory test of organizations in the browser, `docs/follow-ups.md`
 
 ## Phase 7: Story 7 - Navigation tabs (P2)
 
@@ -51,3 +51,8 @@
 - [X] T027 [US7] `claoj-web/src/lib/navLabels.ts` and the header show the name of the language; with tests
 
 **Order**: stories do not depend on each other; T003 and T015 touch the same menu.
+
+## Phase 8: Convergence
+
+- [X] T028 CRITICAL Describe `organization_right` and `navigation_label` in `docs/database.md` per Constitution I (missing)
+- [X] T029 Bring storage, constitution check and structure in `plan.md` in line with stories 6 and 7 per plan: Storage (contradicts)

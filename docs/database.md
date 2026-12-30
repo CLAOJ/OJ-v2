@@ -38,7 +38,7 @@ Two ownership classes, and the difference matters:
    `exam_attempt`, `exam_attempt_problem`, `exam_held_submission`,
    `contest_mode`, `contest_participation_state`,
    `suggestion`, `suggestion_file`, `suggestion_event`, `suggestion_draft`,
-   `admin_notice`.
+   `admin_notice`, `organization_right`, `navigation_label`.
 
    A few other v2-only tables are **not** in that list and are provisioned only
    by `scripts/v2_runtime_tables.sql`: `notification`, `totp_device`,
@@ -1760,6 +1760,28 @@ suggester may edit them; publishing or deleting removes the row. AutoMigrated.
 | object_id | BIGINT UNSIGNED | N | PK, → `judge_problem.id` or `exam.id` | |
 | suggestion_id | BIGINT UNSIGNED | N | IDX, → `suggestion.id` | |
 | author_id | BIGINT UNSIGNED | N | IDX, → `judge_profile.id` | |
+
+#### `organization_right` — `models.OrganizationRight` · `claoj/models/organization_right.go`
+
+A row exists while an organization may create problems of its own. Taking the
+right away deletes it. AutoMigrated.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| organization_id | BIGINT UNSIGNED | N | PK, → `judge_organization.id` | |
+| granted_by | BIGINT UNSIGNED | Y | → `judge_profile.id` | who gave it |
+| granted_at | DATETIME(3) | N | | |
+
+#### `navigation_label` — `models.NavigationLabel` · `claoj/models/navigation_label.go`
+
+The name of a tab of the header in one language. Without a row, the site shows
+its own translation or the label of the tab. AutoMigrated.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| navigation_id | BIGINT UNSIGNED | N | PK, → `judge_navigationbar.id` | |
+| language | VARCHAR(7) | N | PK | `en`, `vi` |
+| label | VARCHAR(40) | N | | |
 
 #### `admin_notice` — `models.AdminNotice` · `claoj/models/suggestion.go`
 

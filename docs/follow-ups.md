@@ -182,7 +182,8 @@ Not done:
 ## Ways through the site (spec 009)
 
 - Reviewers learn on the site, not by mail or Discord, that an organization was created without a decision.
-- With the right to create problems, checkers, graders and more than 256 MB of memory stay with site staff.
+- With the right to create problems, checkers, graders and more than 256 MB of tests, 10 seconds or 1 GB
+  stay with site staff.
 - The header reads the names and order of its tabs from a cache of one minute.
 - Not changed: the default of 100 points for a new problem, although most problems are worth less, and
   the order of the side column on the problem page.
