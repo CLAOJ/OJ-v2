@@ -77,7 +77,7 @@ export function Invitations({ organizationId }: { organizationId: number }) {
                                             <p className="font-medium [overflow-wrap:anywhere]">{i.username}</p>
                                             <p className="text-sm text-muted-foreground">
                                                 {t('invite.by', { user: i.invited_by, date: formatDate(i.sent_at) })}
-                                                {i.state === 'waiting' && ` · ${t('invite.until', { date: formatDate(i.expires_at) })}`}
+                                                {i.state === 'waiting' && ` · ${t('invite.until', { date: formatDate(i.expires_at, 'short') })}`}
                                             </p>
                                         </div>
                                         <Badge variant={VARIANTS[i.state]}>{t(`invite.states.${i.state}`)}</Badge>

@@ -154,7 +154,7 @@ export default function BlogPostForm({ mode, postId, initial }: BlogPostFormProp
             </div>
 
             <div className="flex justify-end gap-3">
-                <Button type="button" variant="outline" onClick={() => router.push('/post')}>
+                <Button type="button" variant="outline" onClick={() => router.back()}>
                     {t('cancel')}
                 </Button>
                 <Button type="submit" disabled={saving || !values.title.trim() || !values.content.trim()}>

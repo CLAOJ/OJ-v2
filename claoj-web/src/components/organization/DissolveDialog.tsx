@@ -39,7 +39,7 @@ export function DissolveDialog({ id, name, open, onClose }: { id: number; name: 
     return (
         <Dialog open={open} onOpenChange={next => !next && close()}>
             <DialogContent className="max-w-lg">
-                <DialogHeader>
+                <DialogHeader className="flex-col items-start justify-start gap-1">
                     <DialogTitle>{t('dissolve.title', { name })}</DialogTitle>
                     <DialogDescription>{t('dissolve.warning')}</DialogDescription>
                 </DialogHeader>

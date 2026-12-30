@@ -5517,11 +5517,6 @@
   },
   "Suggest": {
     "unseen": "New",
-    "whenMade": {
-      "atOnce": "The organization is created as soon as you send this, without a review.",
-      "proof": "Your rating is below the limit, so a proof that you teach is needed. The administrators of CLAOJ look at it before the organization is created, and you get a notification.",
-      "waits": "The administrators of CLAOJ look at this request before the organization is created. You get a notification."
-    },
     "acceptedRight": "The organization can create its own problems now.",
     "organizationMade": "The organization is ready.",
     "createNow": "Create the organization",

@@ -305,8 +305,8 @@ export default function OrganizationPageContent({
     const runsIt = isOrgAdmin || !!org?.viewer_is_deputy;
     const invitation = isMember ? null : org?.viewer_invitation;
     const invited = invitation?.state === 'waiting';
-    // For who runs it, managing comes first; for who was invited, the answer.
-    const joinStyle = runsIt || invited ? 'border hover:bg-muted' : 'bg-primary text-primary-foreground hover:bg-primary/90';
+    // For who runs it, managing comes first.
+    const joinStyle = runsIt ? 'border hover:bg-muted' : 'bg-primary text-primary-foreground hover:bg-primary/90';
 
     const canCreateProblem = !!org?.viewer_rights?.problems;
     const canCreateContest = !!org?.viewer_rights?.contests;
@@ -449,7 +449,7 @@ export default function OrganizationPageContent({
                                     {t('newContest')}
                                 </Link>
                             )}
-                            {isAuthenticated && !isMember && org.is_open && (
+                            {isAuthenticated && !isMember && !invited && org.is_open && (
                                 <button
                                     onClick={handleJoin}
                                     disabled={joinMutation.isPending}
@@ -460,7 +460,7 @@ export default function OrganizationPageContent({
                                 </button>
                             )}
                             {isMember && <LeaveButton organization={org} />}
-                            {!org.is_open && !isMember && !requestPending && isAuthenticated && (
+                            {!org.is_open && !isMember && !invited && !requestPending && isAuthenticated && (
                                 <button
                                     onClick={() => setShowRequestForm(open => !open)}
                                     className={cn('px-6 py-3 rounded-xl font-medium transition-colors flex items-center gap-2', joinStyle)}
@@ -481,7 +481,7 @@ export default function OrganizationPageContent({
                     {invitation && (
                         <section aria-labelledby="invited" className="mb-6 space-y-3 rounded-md border border-primary/40 bg-primary/5 p-4">
                             <p id="invited" className="font-medium">
-                                {t(invited ? 'invitation.text' : 'invitation.expired', { user: invitation.invited_by, date: formatDate(invitation.expires_at, 'long') })}
+                                {t(invited ? 'invitation.text' : 'invitation.expired', { user: invitation.invited_by, date: formatDate(invitation.expires_at, 'short') })}
                             </p>
                             {invited && <InvitationAnswer organizationId={org.id} />}
                         </section>

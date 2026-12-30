@@ -89,6 +89,12 @@ export default function OrganizationManagePage() {
         }
     });
 
+    // On a phone the chosen tab may be out of sight.
+    const tabLoaded = !!org;
+    useEffect(() => {
+        document.getElementById(`tab-${activeTab}`)?.scrollIntoView?.({ inline: 'center', block: 'nearest' });
+    }, [activeTab, tabLoaded]);
+
     const { data: requests, isLoading: requestsLoading } = useQuery({
         queryKey: ['organization-requests', id, requestTab],
         queryFn: async () => {

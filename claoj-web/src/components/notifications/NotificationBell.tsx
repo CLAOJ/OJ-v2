@@ -252,7 +252,7 @@ export default function NotificationBell() {
                                                 </p>
                                             </Link>
                                             {invitedBy(notification) && (
-                                                <div className="mt-2"><InvitationAnswer organizationId={invitedBy(notification)!} onSettled={() => markAsRead.mutate(notification.id)} /></div>
+                                                <div className="mt-2"><InvitationAnswer organizationId={invitedBy(notification)!} onRefused={() => markAsRead.mutate(notification.id)} /></div>
                                             )}
                                         </div>
                                         <div className="flex flex-col gap-1 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100 transition-opacity">

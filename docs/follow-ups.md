@@ -191,3 +191,12 @@ Not done:
 - `ListProblems` in `claoj/service/problem/problem_service.go` puts undated problems first, so the default sort
   of the admin list cannot use the `date` index. Pick the ids of the page first if the list becomes slow.
 - "Next problem" follows the page of the list that was open. On its last problem it leads back to the list.
+
+## Organization roles (spec 010)
+
+- Who appointed, removed or dissolved is read from the audit log, which keeps about 100,000 entries.
+- The list of exams counts people when it is read. Store the number once the list becomes slow.
+- Restoring gives back everything that the organization had, but not members who were removed before, and
+  the notifications about the end are not taken back.
+- "New problem", "New exam" and "New organization" look disabled for people who first have to meet a
+  condition; the way to do so is in the explanation. Watch whether newcomers find it.

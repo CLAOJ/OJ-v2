@@ -505,6 +505,9 @@ func TestExamOrganizationRoles_Badges(t *testing.T) {
 	require.Nil(t, unseen())
 	fx.do(t, "staff", http.MethodPost, "/admin/suggestion/"+id+"/accept", obj{"version": 1, "code": "moi", "name": "A", "points": 1, "group_id": 1}, http.StatusOK)
 	require.EqualValues(t, 1, badges("student")["suggestions"])
+	require.Equal(t, true, unseen())
+	require.NoError(t, db.DB.Create(&models.Notification{UserID: fx.users["student"].ID, Type: "suggestion", Title: "@suggestedProblem", Link: "/admin/suggestions/1"}).Error)
+	require.EqualValues(t, 1, badges("student")["suggestions"], "not what staff should review")
 	fx.do(t, "student", http.MethodGet, "/suggestion/"+id, nil, http.StatusOK)
 	require.EqualValues(t, 0, badges("student")["suggestions"], "also when its notification leads to the problem")
 

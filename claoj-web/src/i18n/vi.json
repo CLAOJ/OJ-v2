@@ -5517,11 +5517,6 @@
   },
   "Suggest": {
     "unseen": "Mới",
-    "whenMade": {
-      "atOnce": "Tổ chức được tạo ngay sau khi bạn gửi, không cần chờ duyệt.",
-      "proof": "Rating của bạn chưa đủ nên cần gửi kèm minh chứng giáo viên. Ban quản trị CLAOJ xem minh chứng rồi mới tạo tổ chức; bạn sẽ nhận thông báo khi có kết quả.",
-      "waits": "Ban quản trị CLAOJ xem yêu cầu này trước khi tạo tổ chức. Bạn sẽ nhận thông báo khi có kết quả."
-    },
     "acceptedRight": "Tổ chức đã có quyền tạo bài tập riêng.",
     "organizationMade": "Đã tạo tổ chức.",
     "createNow": "Tạo tổ chức",

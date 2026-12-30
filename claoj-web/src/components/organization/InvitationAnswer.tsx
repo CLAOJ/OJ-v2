@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/Button';
 import { organizationApi, organizationError } from '@/lib/organizations';
 
 /** Accept or decline one's invitation, on the organization's page and in the notification. */
-export function InvitationAnswer({ organizationId, onSettled }: { organizationId: number; onSettled?: () => void }) {
+export function InvitationAnswer({ organizationId, onRefused }: { organizationId: number; /** It is no longer open. */ onRefused?: () => void }) {
     const t = useTranslations('Organization');
     const queryClient = useQueryClient();
     const { refresh } = useAuth();
@@ -19,18 +19,20 @@ export function InvitationAnswer({ organizationId, onSettled }: { organizationId
             toast.success(t(accept ? 'invitation.accepted' : 'invitation.declined'));
             if (accept) void refresh();
         },
-        onError: error => toast.error(organizationError(error, t, t('invitation.failed'))),
+        onError: error => {
+            toast.error(organizationError(error, t, t('invitation.failed')));
+            if ((error as { response?: { data?: { code?: string } } }).response?.data?.code) onRefused?.();
+        },
         // Also after a refusal: it was withdrawn or has expired meanwhile.
         onSettled: () => {
             queryClient.invalidateQueries({ queryKey: ['organization'] });
             queryClient.invalidateQueries({ queryKey: ['notifications'] });
-            onSettled?.();
         },
     });
     return (
         <div className="flex flex-wrap gap-2">
             <Button type="button" className="min-h-10" disabled={answer.isPending} onClick={() => answer.mutate(true)}><Check size={16} aria-hidden />{t('invitation.accept')}</Button>
-            <Button type="button" variant="outline" className="min-h-10" disabled={answer.isPending} onClick={() => answer.mutate(false)}><X size={16} aria-hidden />{t('invitation.decline')}</Button>
+            <Button type="button" variant="outline" className="min-h-10 bg-transparent" disabled={answer.isPending} onClick={() => answer.mutate(false)}><X size={16} aria-hidden />{t('invitation.decline')}</Button>
         </div>
     );
 }

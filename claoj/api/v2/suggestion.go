@@ -666,21 +666,14 @@ func SuggestionMine(c *gin.Context) {
 	if !answerSuggestionError(c, err) {
 		return
 	}
-	links := make([]string, len(rows))
-	for i, s := range rows {
-		links[i] = suggestionLink(s.ID)
-	}
-	var unread []string
-	if len(links) > 0 {
-		if err := db.DB.Model(&models.Notification{}).Where("user_id = ? AND `read` = ? AND type = ? AND link IN ?", c.GetUint("user_id"), false, "suggestion", links).
-			Pluck("link", &unread).Error; err != nil {
-			log.Printf("suggestions: unseen of profile %d: %v", profileID, err)
-		}
+	unseen, err := unseenSuggestions(c.GetUint("user_id"), rows)
+	if err != nil {
+		log.Printf("suggestions: unseen of profile %d: %v", profileID, err)
 	}
 	out := make([]suggestionRow, len(rows))
 	for i, s := range rows {
 		out[i] = suggestionRowOf(s, "", results[s.ID])
-		out[i].Unseen = slices.Contains(unread, links[i])
+		out[i].Unseen = unseen[s.ID]
 	}
 	c.JSON(http.StatusOK, apiListWithTotal(out, total))
 }

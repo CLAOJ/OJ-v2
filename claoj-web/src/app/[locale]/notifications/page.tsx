@@ -239,7 +239,7 @@ export default function NotificationsPage() {
                                     </div>
                                 </Link>
                                 {invitedBy(notification) && (
-                                    <div className="mt-2"><InvitationAnswer organizationId={invitedBy(notification)!} onSettled={() => markAsRead.mutate(notification.id)} /></div>
+                                    <div className="mt-2"><InvitationAnswer organizationId={invitedBy(notification)!} onRefused={() => markAsRead.mutate(notification.id)} /></div>
                                 )}
                             </div>
                             <div className="flex flex-col gap-2 opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 focus-visible:opacity-100 transition-opacity">

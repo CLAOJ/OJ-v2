@@ -207,14 +207,40 @@ func decisionParams(s models.Suggestion, comment string) map[string]any {
 	return map[string]any{"title": s.Title, "comment": comment}
 }
 
-// readDecisions marks what the author was told about the suggestion as read. An
-// accepted one links to what came of it, so its text tells it.
+// acceptedMessage is the stored text of the notification that s was accepted. It links
+// to what came of s, so only this tells which suggestion it is about.
+func acceptedMessage(s models.Suggestion) string {
+	return models.TemplatedNotification(0, "suggestion", "suggestionAccepted", decisionParams(s, ""), "", time.Time{}).Message
+}
+
+// unseenSuggestions are those of one author with an answer they have not looked at.
+func unseenSuggestions(userID uint, rows []models.Suggestion) (map[uint]bool, error) {
+	if len(rows) == 0 {
+		return nil, nil
+	}
+	links, messages := make([]string, len(rows)), make([]string, len(rows))
+	for i, s := range rows {
+		links[i], messages[i] = suggestionLink(s.ID), acceptedMessage(s)
+	}
+	var unread []models.Notification
+	err := db.DB.Select("title, link, message").Where("user_id = ? AND `read` = ? AND type = ? AND (link IN ? OR (title = ? AND message IN ?))",
+		userID, false, "suggestion", links, "@suggestionAccepted", messages).Find(&unread).Error
+	unseen := map[uint]bool{}
+	for i, s := range rows {
+		unseen[s.ID] = slices.ContainsFunc(unread, func(n models.Notification) bool {
+			return n.Link == links[i] || n.Title == "@suggestionAccepted" && n.Message == messages[i]
+		})
+	}
+	return unseen, err
+}
+
+// readDecisions marks what the author was told about the suggestion as read.
 func readDecisions(userID uint, s models.Suggestion) {
 	if s.Kind == models.SuggestRight && s.ResultID != nil {
 		readNotifications(userID, "title IN ? AND link = ?", organizationRightTitles, organizationManageLink(*s.ResultID))
 	}
-	accepted := models.TemplatedNotification(userID, "suggestion", "suggestionAccepted", decisionParams(s, ""), "", time.Time{})
-	readNotifications(userID, "type = ? AND (link = ? OR (title = ? AND message = ?))", accepted.Type, suggestionLink(s.ID), accepted.Title, accepted.Message)
+	link, title, message := suggestionLink(s.ID), "@suggestionAccepted", acceptedMessage(s)
+	readNotifications(userID, "type = ? AND (link = ? OR (title = ? AND message = ?))", "suggestion", link, title, message)
 }
 
 // notifyRightDecision tells every administrator of the organization what became of

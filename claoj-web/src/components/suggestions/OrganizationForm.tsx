@@ -133,7 +133,6 @@ export function OrganizationForm({ user, eligibility, sent, onSent }: {
                     {() => <Choices name="problems" value={org.problems ? 'yes' : 'no'} onChange={v => set({ problems: v === 'yes' })}
                         options={[{ value: 'no', label: t('ownProblemsNo') }, { value: 'yes', label: t('ownProblemsYes') }]} />}
                 </Field>
-                <p role="note" className="rounded-md border bg-muted/30 px-4 py-3 text-sm">{t(atOnce && !org.problems ? 'whenMade.atOnce' : needsProof ? 'whenMade.proof' : 'whenMade.waits')}</p>
                 {(needsProof || org.proof) && (
                     <FileField path="proof" label={t('fields.proof')} kind="proof" link={false} value={{ file: org.proof }} onChange={m => set({ proof: m.file })}
                         hint={t('hints.proof', { rating: eligibility?.rules.organization_rating ?? 1600 })} />

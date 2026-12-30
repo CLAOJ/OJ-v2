@@ -15,7 +15,7 @@ import (
 
 // Titles of the notifications on an organization's request to create problems. They
 // go to every administrator and count under "My organizations", all others of type
-// "suggestion" under "My suggestions".
+// "suggestion" under "My suggestions", except what tells staff to review something.
 var organizationRightTitles = []string{"@organizationRightAccepted", "@organizationRightDeclined", "@organizationRightChanges"}
 
 // readNotifications marks unread notifications of one auth_user as read. Best effort.
@@ -84,7 +84,7 @@ func Badges(c *gin.Context) {
 		return db.DB.Table("notification n").Where("n.user_id = ? AND n.`read` = ? AND n.type = ?", userID, false, "suggestion")
 	}
 	err := errors.Join(
-		unread().Where("n.title NOT IN ?", organizationRightTitles).Count(&suggestions).Error,
+		unread().Where("n.title NOT IN ? AND n.link NOT LIKE ?", organizationRightTitles, "/admin/%").Count(&suggestions).Error,
 		db.DB.Table("judge_organization o").
 			Select("o.id, o.slug, (SELECT COUNT(*) FROM judge_organizationrequest r WHERE r.organization_id = o.id AND r.state = 'P' AND "+
 				"NOT EXISTS (SELECT 1 FROM organization_ignored i WHERE i.organization_id = r.organization_id AND i.profile_id = r.user_id)) AS requests").

@@ -49,7 +49,7 @@ export function LeaveButton({ organization }: { organization: OrganizationDetail
             </button>
             <Dialog open={stuck} onOpenChange={setStuck}>
                 <DialogContent className="max-w-lg">
-                    <DialogHeader>
+                    <DialogHeader className="flex-col items-start justify-start gap-1">
                         <DialogTitle>{t('lastAdmin.title')}</DialogTitle>
                         <DialogDescription>{t('lastAdmin.text')}</DialogDescription>
                     </DialogHeader>
