@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useCommentHash } from '@/hooks/useCommentHash';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'next/navigation';
@@ -214,7 +214,11 @@ function LessonComments({ lesson }: { lesson: LessonDetail }) {
     const queryClient = useQueryClient();
     const [open, setOpen] = useState(false);
     const target = useCommentHash();
-    useEffect(() => { if (target.id) setOpen(true); }, [target]);
+    const [seenTarget, setSeenTarget] = useState(target);
+    if (target !== seenTarget) {
+        setSeenTarget(target);
+        if (target.id) setOpen(true);
+    }
 
     return (
         <section className="space-y-6">

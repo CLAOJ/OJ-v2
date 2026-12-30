@@ -87,9 +87,13 @@ export default function ContestPageContent({ params, initial }: { params: Promis
     }
     // A notification leads to one comment, and those are on the first tab.
     const commentTarget = useCommentHash();
+    const [seenCommentTarget, setSeenCommentTarget] = useState(commentTarget);
+    if (commentTarget !== seenCommentTarget) {
+        setSeenCommentTarget(commentTarget);
+        if (commentTarget.id) setActiveTab('dashboard');
+    }
     useEffect(() => {
         if (!commentTarget.id) return;
-        setActiveTab('dashboard');
         const next = new URLSearchParams(window.location.search);
         if (!next.has('tab')) return;
         next.delete('tab');
