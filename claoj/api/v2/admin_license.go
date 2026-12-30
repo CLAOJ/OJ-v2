@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/CLAOJ/claoj/auth"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/CLAOJ/claoj/service/license"
@@ -100,13 +101,8 @@ type AdminLicenseCreateRequest struct {
 // AdminLicenseCreate - POST /api/v2/admin/licenses
 // Create a new license
 func AdminLicenseCreate(c *gin.Context) {
-	user, _, ok := resolveUserProfile(c)
-	if !ok {
-		return
-	}
-
-	if !user.IsSuperuser {
-		c.JSON(http.StatusForbidden, apiUserError("admin access required"))
+	if !auth.HasPerm(c, "judge.add_license") {
+		c.JSON(http.StatusForbidden, apiUserError("permission judge.add_license required"))
 		return
 	}
 
@@ -164,13 +160,8 @@ type AdminLicenseUpdateRequest struct {
 // AdminLicenseUpdate - PATCH /api/v2/admin/license/:id
 // Update a license
 func AdminLicenseUpdate(c *gin.Context) {
-	user, _, ok := resolveUserProfile(c)
-	if !ok {
-		return
-	}
-
-	if !user.IsSuperuser {
-		c.JSON(http.StatusForbidden, apiUserError("admin access required"))
+	if !auth.HasPerm(c, "judge.change_license") {
+		c.JSON(http.StatusForbidden, apiUserError("permission judge.change_license required"))
 		return
 	}
 
@@ -218,13 +209,8 @@ func AdminLicenseUpdate(c *gin.Context) {
 // AdminLicenseDelete - DELETE /api/v2/admin/license/:id
 // Delete a license
 func AdminLicenseDelete(c *gin.Context) {
-	user, _, ok := resolveUserProfile(c)
-	if !ok {
-		return
-	}
-
-	if !user.IsSuperuser {
-		c.JSON(http.StatusForbidden, apiUserError("admin access required"))
+	if !auth.HasPerm(c, "judge.delete_license") {
+		c.JSON(http.StatusForbidden, apiUserError("permission judge.delete_license required"))
 		return
 	}
 
