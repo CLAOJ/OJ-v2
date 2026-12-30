@@ -3,6 +3,8 @@ package v2
 import (
 	"fmt"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -90,6 +92,12 @@ func TestExamOrganizationRequestChanged(t *testing.T) {
 	body["version"] = 1
 	require.NotContains(t, fx.do(t, "tester", http.MethodPatch, "/suggestion/"+id, body, http.StatusOK), "organization_id")
 	require.Equal(t, models.SuggestionWaiting, suggestionState(t, id).State)
+
+	// Nor does withdrawing it and sending another one pass the reviewer.
+	fx.do(t, "publisher", http.MethodPost, "/admin/suggestion/"+id+"/decision", obj{"version": 2, "action": "changes", "comment": "vẫn mờ quá"}, http.StatusOK)
+	fx.do(t, "tester", http.MethodPost, "/suggestion/"+id+"/withdraw", nil, http.StatusOK)
+	photo = fx.upload(t, "tester", "proof", "the.png", []byte("\x89PNG\r\n\x1a\nxxxxxxxx"), http.StatusCreated)
+	require.NotContains(t, fx.do(t, "tester", http.MethodPost, "/suggestions", withoutProblems(organizationRequest("lop-d", photo)), http.StatusCreated), "organization_id")
 
 	// The reviewer may accept it without the right that was asked for.
 	photo = fx.upload(t, "editor", "proof", "the.png", []byte("\x89PNG\r\n\x1a\nxxxxxxxx"), http.StatusCreated)
@@ -240,6 +248,15 @@ func TestExamOrganizationProblemWithRight(t *testing.T) {
 	require.Len(t, p.Organizations, 1)
 	require.False(t, p.IsFullMarkup)
 	require.False(t, p.IsManuallyManaged)
+
+	// Editing a test does not pass the limit on all tests together.
+	dir := filepath.Join("data", "problems", "tong", "testcase")
+	require.NoError(t, os.MkdirAll(dir, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "77.in"), nil, 0o600))
+	require.NoError(t, os.Truncate(filepath.Join(dir, "77.in"), 512<<20))
+	tc := models.ProblemTestCase{DatasetID: p.ID, Type: "C", InputFile: "1.in", OutputFile: "1.out"}
+	require.NoError(t, db.DB.Omit(clause.Associations).Create(&tc).Error)
+	fx.do(t, "member", http.MethodPatch, fmt.Sprintf("%s/data/testcase/%d", path, tc.ID), obj{"input_data": strings.Repeat("2", 100)}, http.StatusRequestEntityTooLarge)
 
 	require.NoError(t, models.SetOrganizationRight(db.DB, 1, 0, false))
 	fx.do(t, "member", http.MethodGet, path, nil, http.StatusForbidden)

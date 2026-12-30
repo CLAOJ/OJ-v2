@@ -402,10 +402,13 @@ func createsAtOnce(tx *gorm.DB, s models.Suggestion, o *suggestion.Organization)
 	if s.Kind != models.SuggestOrganization || o.Problems || s.DecidedAt != nil {
 		return false, nil
 	}
-	var declined []uint
-	err := tx.Model(&models.Suggestion{}).Where("author_id = ? AND kind = ? AND state = ?", s.AuthorID, s.Kind, models.SuggestionDeclined).
-		Limit(1).Pluck("id", &declined).Error
-	return len(declined) == 0, err
+	// One that was sent back counts too: it may have been withdrawn to send it anew.
+	var refused []uint
+	err := tx.Model(&models.Suggestion{}).Where("author_id = ? AND kind = ?", s.AuthorID, s.Kind).
+		Where("state = ? OR (state <> ? AND id IN (?))", models.SuggestionDeclined, models.SuggestionAccepted,
+			tx.Model(&models.SuggestionEvent{}).Select("suggestion_id").Where("action = ?", "changes")).
+		Limit(1).Pluck("id", &refused).Error
+	return len(refused) == 0, err
 }
 
 // createAtOnce makes the organization of the request if it needs no decision, and

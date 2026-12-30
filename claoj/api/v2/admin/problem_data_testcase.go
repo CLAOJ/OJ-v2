@@ -250,7 +250,7 @@ func AdminProblemDataTestCaseUpdate(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "type must be C, S or E"})
 		return
 	}
-	if auth.DraftSuggesterOnly(c) {
+	if auth.LimitedAuthor(c) {
 		dir := filepath.Join("data", "problems", problemCode, "testcase")
 		var grows int64 // what the new content adds to the files it replaces
 		for name, content := range map[string]string{testCase.InputFile: req.InputData, testCase.OutputFile: req.OutputData} {

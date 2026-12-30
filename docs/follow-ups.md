@@ -187,4 +187,6 @@ Not done:
 - The header reads the names and order of its tabs from a cache of one minute.
 - Not changed: the default of 100 points for a new problem, although most problems are worth less, and
   the order of the side column on the problem page.
+- `ListProblems` in `claoj/service/problem/problem_service.go` puts undated problems first, so the default sort
+  of the admin list cannot use the `date` index. Pick the ids of the page first if the list becomes slow.
 - "Next problem" follows the page of the list that was open. On its last problem it leads back to the list.
