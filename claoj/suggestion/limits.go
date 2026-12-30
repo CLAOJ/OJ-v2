@@ -111,6 +111,55 @@ func UsageOf(tx *gorm.DB, profileID uint, trusted bool, now time.Time) (Usage, e
 	return u, nil
 }
 
+// RightState is where an organization stands with the right to create problems.
+type RightState struct {
+	Request *uint      // that waits for a decision or for changes
+	Author  uint       // of Request, a judge_profile id
+	Again   *time.Time // when to ask again after a refusal
+}
+
+// RightOf reads the requests of the organization for the right to create problems.
+func RightOf(tx *gorm.DB, organizationID uint, now time.Time) (RightState, error) {
+	var s RightState
+	var rows []models.Suggestion
+	err := tx.Select("id", "author_id", "state", "decided_at").
+		Where("kind = ? AND result_id = ? AND (state IN ? OR (state = ? AND decided_at > ?))", models.SuggestRight, organizationID,
+			append([]string{models.SuggestionChanges}, waitingStates...), models.SuggestionDeclined, now.Add(-organizationGap)).
+		Order("id").Find(&rows).Error
+	for _, r := range rows {
+		if r.State != models.SuggestionDeclined {
+			s.Request, s.Author = &r.ID, r.AuthorID
+		} else if again := r.DecidedAt.Add(organizationGap); s.Again == nil || again.After(*s.Again) {
+			s.Again = &again
+		}
+	}
+	return s, err
+}
+
+// Refused is why the organization may not ask now, or nil.
+func (s RightState) Refused() *Refusal {
+	if s.Request != nil {
+		return &Refusal{Code: "right_waiting", Text: "a request of this organization is still waiting", Args: map[string]any{"id": *s.Request}}
+	}
+	if s.Again != nil {
+		return &Refusal{Code: "right_again", Text: "this organization cannot ask again yet", Args: map[string]any{"until": s.Again}}
+	}
+	return nil
+}
+
+// RightAsked refuses more than 3 requests for rights by one person in 24 hours.
+func RightAsked(tx *gorm.DB, profileID uint, now time.Time) error {
+	var asked []time.Time
+	if err := tx.Model(&models.Suggestion{}).Where("author_id = ? AND kind = ? AND created_at > ?", profileID, models.SuggestRight, now.Add(-24*time.Hour)).
+		Order("created_at DESC").Limit(maxOrgPerDay).Pluck("created_at", &asked).Error; err != nil {
+		return err
+	}
+	if len(asked) == maxOrgPerDay {
+		return &Refusal{Code: "right_again", Text: "you asked too often today", Args: map[string]any{"until": asked[maxOrgPerDay-1].Add(24 * time.Hour)}}
+	}
+	return nil
+}
+
 // Refused is why the person may not send one more of the kind now, or nil.
 func (u Usage) Refused(kind string) *Refusal {
 	limit := func(code, text string, args map[string]any) *Refusal {
@@ -127,6 +176,9 @@ func (u Usage) Refused(kind string) *Refusal {
 			return limit("organization_again", "you cannot ask again yet", map[string]any{"until": u.OrgAgain})
 		}
 		return nil
+	}
+	if kind == models.SuggestRight {
+		return nil // see RightOf: it belongs to the organization
 	}
 	if u.Waiting >= u.WaitingMax {
 		return limit("limit_waiting", "too many of your suggestions are waiting for a review", map[string]any{"max": u.WaitingMax})

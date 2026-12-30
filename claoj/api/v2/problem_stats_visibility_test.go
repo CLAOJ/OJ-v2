@@ -22,7 +22,7 @@ func setupVisibilityDB(t *testing.T) {
 		&models.ExamHeldSubmission{}, &models.ContestMode{}, &models.ContestParticipationState{},
 		&models.AuthUser{}, &models.AuthGroup{}, &models.DjangoContentType{}, &models.AuthPermission{},
 		&models.AuthUserGroup{}, &models.AuthGroupPermission{}, &models.AuthUserPermission{},
-		&models.Profile{}, &models.Problem{}, &models.SuggestionDraft{}, &models.Submission{}, &models.Contest{}, &models.JudgeRole{}, &models.ContestJudge{}, &models.Organization{},
+		&models.Profile{}, &models.Problem{}, &models.SuggestionDraft{}, &models.OrganizationRight{}, &models.Submission{}, &models.Contest{}, &models.JudgeRole{}, &models.ContestJudge{}, &models.Organization{},
 	))
 	db.DB = database
 }

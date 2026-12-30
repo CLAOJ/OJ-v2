@@ -436,6 +436,7 @@ func NewRouter() *gin.Engine {
 			admin.GET("/admin/navigation-bars", auth.RequireAnyPerm("judge.view_navigationbar", "judge.change_navigationbar"), v2.AdminNavigationBarList)
 			admin.GET("/admin/navigation-bar/:id", auth.RequireAnyPerm("judge.view_navigationbar", "judge.change_navigationbar"), v2.AdminNavigationBarDetail)
 			admin.POST("/admin/navigation-bars", auth.RequirePerm("judge.change_navigationbar"), v2.AdminNavigationBarCreate)
+			admin.PUT("/admin/navigation-bars/order", auth.RequirePerm("judge.change_navigationbar"), v2.AdminNavigationBarOrder)
 			admin.PATCH("/admin/navigation-bar/:id", auth.RequirePerm("judge.change_navigationbar"), v2.AdminNavigationBarUpdate)
 			admin.DELETE("/admin/navigation-bar/:id", auth.RequirePerm("judge.change_navigationbar"), v2.AdminNavigationBarDelete)
 
@@ -760,8 +761,8 @@ func NewRouter() *gin.Engine {
 			protected.POST("/organization/:id/kick", v2.KickUser)
 			// Org-admin scoped content creation (v1 *CreateOrganization views):
 			// create permission + org-admin membership, organization forced.
-			protected.POST("/organization/:id/problems", v2.OrganizationProblemCreate)
-			protected.POST("/organization/:id/contests", v2.OrganizationContestCreate)
+			protected.POST("/organization/:id/problems", auth.RequireUnrestricted(restriction.KindPost), v2.OrganizationProblemCreate)
+			protected.POST("/organization/:id/contests", auth.RequireUnrestricted(restriction.KindPost), v2.OrganizationContestCreate)
 			protected.POST("/organization/:id/blog-posts", auth.RequireUnrestricted(restriction.KindPost), v2.OrganizationBlogPostCreate)
 
 			// Notifications

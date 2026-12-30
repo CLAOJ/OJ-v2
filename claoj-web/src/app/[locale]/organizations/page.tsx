@@ -18,6 +18,7 @@ import {
     TrendingUp
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { plainText } from '@/lib/plainText';
 import { formatPoints } from '@/lib/organizationView';
 import { PaginationBar, PAGE_SIZE_OPTIONS } from '@/components/ui/PaginationBar';
 import { SuggestEntry } from '@/components/common/SuggestEntry';
@@ -57,6 +58,9 @@ export default function OrganizationsListPage() {
     });
 
     const organizations = data?.data || [];
+    // Also those they administer without being a member, listed or not.
+    const mine = [...(user?.admin_of ?? []), ...(profile?.organizations ?? [])]
+        .filter((org, i, all) => all.findIndex(o => o.id === org.id) === i);
 
     return (
         <div className="max-w-7xl mx-auto space-y-4 lg:mt-4 pb-20">
@@ -107,11 +111,11 @@ export default function OrganizationsListPage() {
             </div>
 
             {/* Your organizations (logged-in shortcut, v1 parity) */}
-            {user && profile?.organizations && profile.organizations.length > 0 && (
+            {mine.length > 0 && (
                 <div className="p-6 rounded-md bg-card border shadow-sm space-y-3">
                     <h2 className="text-xs font-medium text-muted-foreground ml-1">{t('yourOrganizations')}</h2>
                     <div className="flex flex-wrap gap-2">
-                        {profile.organizations.map(org => (
+                        {mine.map(org => (
                             <Link
                                 key={org.id}
                                 href={`/organization/${org.id}`}
@@ -171,7 +175,8 @@ export default function OrganizationsListPage() {
                                     )}
                                     {org.about && (
                                         <p className="text-sm text-muted-foreground line-clamp-2">
-                                            {org.about}
+                                            {/* Two lines show; the text itself has no limit. */}
+                                            {plainText(org.about.slice(0, 1000))}
                                         </p>
                                     )}
                                 </div>

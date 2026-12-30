@@ -15,7 +15,7 @@ jest.mock('@/components/providers/ConfirmProvider', () => ({ useConfirm: () => m
 const contributionApi = adminContributionApi as unknown as Record<'get' | 'save' | 'recalculate', jest.Mock>;
 const values = {
     problem_author: 20, problem_curator: 10, problem_tester: 5, contest_author: 30, contest_curator: 15, contest_tester: 10,
-    editorial_author: 10, suggestion: 20, ticket: 10, comment_vote: 1, blog_vote: 1,
+    editorial_author: 10, suggestion: 20, exam_suggestion: 5, ticket: 10, comment_vote: 1, blog_vote: 1,
 };
 const refused = (error: string) => ({ response: { data: { error } } });
 
@@ -34,11 +34,11 @@ beforeEach(() => {
     mockConfirm.mockResolvedValue(true);
 });
 
-it('shows the eleven values and saves them after a confirmation', async () => {
+it('shows the twelve values and saves them after a confirmation', async () => {
     contributionApi.save.mockResolvedValue({ data: { values: { ...values, problem_tester: 8 }, updated: 4, pending: false } });
     show();
     await type('8');
-    expect(screen.getAllByRole('spinbutton')).toHaveLength(11);
+    expect(screen.getAllByRole('spinbutton')).toHaveLength(12);
     await press('save');
     expect(mockConfirm).toHaveBeenCalledWith('saveConfirm', expect.anything());
     expect(contributionApi.save).toHaveBeenCalledWith({ ...values, problem_tester: 8 });

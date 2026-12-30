@@ -54,7 +54,7 @@ func setupPolygonTest(t *testing.T) (string, uint, uint) {
 	// keeps them from locking each other out.
 	sqlDB.SetMaxOpenConns(1)
 	require.NoError(t, database.AutoMigrate(&models.AuthUser{}, &models.Profile{}, &models.Language{},
-		&models.Problem{}, &models.SuggestionDraft{}, &models.ProblemGroup{}, &models.ProblemType{}, &models.Organization{},
+		&models.Problem{}, &models.SuggestionDraft{}, &models.OrganizationRight{}, &models.ProblemGroup{}, &models.ProblemType{}, &models.Organization{},
 		&models.License{}, &models.ProblemClarification{}, &models.Contest{}, &models.ContestProblem{},
 		&models.ContestMoss{}, &models.Submission{}, &models.Solution{}, &models.LanguageLimit{},
 		&models.ProblemData{}, &models.ProblemTestCase{}, &models.ProblemTranslation{},

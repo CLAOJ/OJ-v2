@@ -20,9 +20,12 @@ import {
     Loader2,
     Check,
     X,
+    Copy,
+    Lock,
     UserX,
     Bell
 } from 'lucide-react';
+import { ProblemRight } from '@/components/suggestions/ProblemRight';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/Badge';
 import {
@@ -32,6 +35,11 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/Dialog';
+import { Button } from '@/components/ui/Button';
+import { useAuth } from '@/components/providers/AuthProvider';
+import { apiErrorMessage } from '@/lib/apiError';
+import { hasPerm } from '@/lib/permissions';
+import { toast } from 'sonner';
 import dayjs from 'dayjs';
 
 export default function OrganizationManagePage() {
@@ -79,6 +87,17 @@ export default function OrganizationManagePage() {
         enabled: !!org?.viewer_is_admin
     });
 
+    // The API used to answer null for an empty list.
+    const rows = requests?.data ?? [];
+    // A link from the overview opens its request.
+    const linked = Number(searchParams.get('request'));
+    const [opened, setOpened] = useState(0);
+    const target = linked && linked !== opened ? rows.find(r => r.id === linked) : undefined;
+    if (target) {
+        setOpened(linked);
+        setSelectedRequest(target);
+    }
+
     const kickMutation = useMutation({
         mutationFn: async (username: string) => {
             const res = await api.post(`/organization/${id}/kick`, { username });
@@ -86,7 +105,8 @@ export default function OrganizationManagePage() {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['organization', id] });
-        }
+        },
+        onError: error => toast.error(apiErrorMessage(error, t('kickFailed'))),
     });
 
     const handleRequestMutation = useMutation({
@@ -98,7 +118,8 @@ export default function OrganizationManagePage() {
             queryClient.invalidateQueries({ queryKey: ['organization-requests', id] });
             queryClient.invalidateQueries({ queryKey: ['organization', id] });
             setSelectedRequest(null);
-        }
+        },
+        onError: error => toast.error(apiErrorMessage(error, t('requestHandleFailed'))),
     });
 
     const handleKick = async (member: OrganizationMember) => {
@@ -167,6 +188,8 @@ export default function OrganizationManagePage() {
                 </div>
             </div>
 
+            <ProblemRight organization={org} open={searchParams.get('ask') === 'problems'} />
+
             {/* Tabs */}
             <div className="flex gap-2 border-b overflow-x-auto no-scrollbar whitespace-nowrap">
                 <button
@@ -180,8 +203,8 @@ export default function OrganizationManagePage() {
                 >
                     <Bell size={18} />
                     {t('joinRequests')}
-                    {requests?.data.length ? (
-                        <Badge className="ml-1 bg-primary text-primary-foreground">{requests.data.length}</Badge>
+                    {requestTab === 'P' && rows.length ? (
+                        <Badge className="ml-1 bg-primary text-primary-foreground">{rows.length}</Badge>
                     ) : null}
                 </button>
                 <button
@@ -238,16 +261,16 @@ export default function OrganizationManagePage() {
                         <div className="flex items-center justify-center py-12">
                             <Loader2 size={32} className="animate-spin text-muted-foreground" />
                         </div>
-                    ) : requests?.data.length ? (
+                    ) : rows.length ? (
                         <div className="border rounded-xl overflow-hidden">
                             <div className="bg-muted/30 px-4 py-3 border-b font-medium">
-                                {t('requestCount', { count: requests.data.length })}
+                                {t('requestCount', { count: rows.length })}
                             </div>
                             <div className="divide-y">
-                                {requests.data.map((request) => (
+                                {rows.map((request) => (
                                     <div
                                         key={request.id}
-                                        className="flex items-center gap-4 p-4 hover:bg-muted/20 transition-colors cursor-pointer"
+                                        className="flex flex-wrap items-center gap-x-4 gap-y-3 p-4 hover:bg-muted/20 transition-colors cursor-pointer"
                                         onClick={() => setSelectedRequest(request)}
                                     >
                                         <div className="w-12 h-12 shrink-0 rounded-lg bg-primary/10 flex items-center justify-center text-primary font-semibold">
@@ -261,24 +284,23 @@ export default function OrganizationManagePage() {
                                             <div className="text-sm text-muted-foreground">
                                                 {t('requestedAt', { time: dayjs(request.time).fromNow() })}
                                             </div>
+                                            {request.reason && <p className="mt-1 line-clamp-2 text-sm [overflow-wrap:anywhere]">{request.reason}</p>}
                                         </div>
                                         {request.state === 'P' && (
-                                            <div className="flex items-center gap-2" onClick={e => e.stopPropagation()}>
+                                            <div className="flex items-center gap-2 max-sm:w-full" onClick={e => e.stopPropagation()}>
                                                 <button
                                                     onClick={() => handleRequest(request.id, 'approve')}
                                                     disabled={handleRequestMutation.isPending}
-                                                    className="p-2 bg-success/10 text-success rounded-lg hover:bg-success/20 transition-colors disabled:opacity-50"
-                                                    title={t('approve')}
+                                                    className="inline-flex min-h-10 flex-1 whitespace-nowrap items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
                                                 >
-                                                    <Check size={18} />
+                                                    <Check size={16} aria-hidden /> {t('approve')}
                                                 </button>
                                                 <button
                                                     onClick={() => handleRequest(request.id, 'reject')}
                                                     disabled={handleRequestMutation.isPending}
-                                                    className="p-2 bg-destructive/10 text-destructive rounded-lg hover:bg-destructive/20 transition-colors disabled:opacity-50"
-                                                    title={t('reject')}
+                                                    className="inline-flex min-h-10 flex-1 whitespace-nowrap items-center justify-center gap-1.5 rounded-lg border px-4 text-sm font-medium text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-50"
                                                 >
-                                                    <X size={18} />
+                                                    <X size={16} aria-hidden /> {t('reject')}
                                                 </button>
                                             </div>
                                         )}
@@ -292,6 +314,7 @@ export default function OrganizationManagePage() {
                             <p className="font-medium">{t('noRequests')}</p>
                         </div>
                     )}
+                    {requestTab === 'P' && <InviteLink organization={org} />}
                 </div>
             )}
 
@@ -353,6 +376,7 @@ export default function OrganizationManagePage() {
             </Dialog>
 
             {/* Members Tab */}
+            {activeTab === 'members' && <InviteLink organization={org} />}
             {activeTab === 'members' && (
                 <div className="border rounded-xl overflow-hidden">
                     <div className="bg-muted/30 px-4 py-3 border-b font-medium">
@@ -381,10 +405,10 @@ export default function OrganizationManagePage() {
                                     <button
                                         onClick={() => handleKick(member)}
                                         disabled={kickMutation.isPending}
-                                        className="p-2 hover:bg-destructive/10 rounded-lg transition-colors text-destructive"
-                                        title={t('kickFromOrganization')}
+                                        className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-destructive transition-colors hover:bg-destructive/10"
+                                        aria-label={t('kickNamed', { username: member.username })}
                                     >
-                                        <UserX size={18} />
+                                        <UserX size={16} aria-hidden /> {t('kick')}
                                     </button>
                                 )}
                             </div>
@@ -407,6 +431,41 @@ export default function OrganizationManagePage() {
     );
 }
 
+/** The address that pupils open to join. */
+function InviteLink({ organization }: { organization: OrganizationDetail }) {
+    const t = useTranslations('Organization');
+    const tCommon = useTranslations('Common');
+    const [copied, setCopied] = useState(false);
+    const address = `${window.location.origin}/organization/${organization.id}-${organization.slug}`;
+    const copy = async () => {
+        try {
+            await navigator.clipboard.writeText(address);
+            setCopied(true);
+        } catch {
+            toast.error(t('copyFailed'));
+        }
+    };
+    return (
+        <div className="space-y-2 rounded-xl border bg-card p-4">
+            <label htmlFor="invite-address" className="block font-medium">{t('inviteTitle')}</label>
+            <p className="text-sm text-muted-foreground">{t(organization.is_open ? 'inviteOpen' : 'inviteClosed')}</p>
+            <div className="flex flex-wrap gap-2">
+                <input
+                    id="invite-address"
+                    readOnly
+                    value={address}
+                    onFocus={e => e.currentTarget.select()}
+                    className="h-11 min-w-0 flex-1 basis-60 rounded-md border bg-muted/30 px-3 text-base sm:h-10 sm:text-sm"
+                />
+                <Button type="button" variant="outline" onClick={copy} className="h-11 sm:h-10">
+                    {copied ? <Check size={16} aria-hidden /> : <Copy size={16} aria-hidden />}
+                    <span aria-live="polite">{copied ? tCommon('copied') : t('copyAddress')}</span>
+                </Button>
+            </div>
+        </div>
+    );
+}
+
 /** State badge shared by the request list and the detail dialog. */
 function RequestStateBadge({ state }: { state: OrganizationRequest['state'] }) {
     const t = useTranslations('Organization');
@@ -423,6 +482,11 @@ function EditOrganizationForm({ organization, onSuccess }: { organization: Organ
     const t = useTranslations('Organization');
     const tCommon = useTranslations('Common');
     const queryClient = useQueryClient();
+    const { user } = useAuth();
+    // The API refuses these from anyone else.
+    const locked = !hasPerm(user, 'judge.change_organization');
+    // Joining an open organization passes the limit that staff set.
+    const openLocked = locked && !organization.is_open && !!organization.slots;
     const [formData, setFormData] = useState({
         name: organization.name,
         short_name: organization.short_name || '',
@@ -431,7 +495,6 @@ function EditOrganizationForm({ organization, onSuccess }: { organization: Organ
         is_unlisted: organization.is_unlisted,
         slots: organization.slots || 0,
     });
-    const [isLoading, setIsLoading] = useState(false);
 
     const updateMutation = useMutation({
         mutationFn: async (data: typeof formData) => {
@@ -439,22 +502,30 @@ function EditOrganizationForm({ organization, onSuccess }: { organization: Organ
             return res.data;
         },
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['organization', organization.id] });
+            queryClient.invalidateQueries({ queryKey: ['organization'] });
+            toast.success(t('saved'));
             onSuccess();
-        }
+        },
+        onError: error => toast.error(apiErrorMessage(error, t('saveFailed'))),
     });
+    const isLoading = updateMutation.isPending;
 
-    const handleSubmit = async (e: React.FormEvent) => {
+    const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
-        setIsLoading(true);
-        await updateMutation.mutateAsync(formData);
-        setIsLoading(false);
+        updateMutation.mutate(formData);
     };
+    const field = 'w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base disabled:bg-muted/50 disabled:text-muted-foreground';
 
     return (
         <form onSubmit={handleSubmit} className="space-y-6">
             <div className="bg-card rounded-md border p-6 space-y-4">
                 <h3 className="text-lg font-semibold">{t('basicInformation')}</h3>
+                {locked && (
+                    <p id="org-locked" className="flex items-start gap-2 text-sm text-muted-foreground">
+                        <Lock size={16} aria-hidden className="mt-0.5 shrink-0" />
+                        <span>{t('lockedFields')} <Link href="/ticket/create" className="text-primary underline underline-offset-4">{t('askStaff')}</Link></span>
+                    </p>
+                )}
 
                 <div>
                     <label htmlFor="org-manage-name" className="block text-sm font-medium mb-2">{t('name')}</label>
@@ -463,7 +534,9 @@ function EditOrganizationForm({ organization, onSuccess }: { organization: Organ
                         type="text"
                         value={formData.name}
                         onChange={(e) => setFormData(prev => ({ ...prev, name: e.target.value }))}
-                        className="w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
+                        className={field}
+                        disabled={locked}
+                        aria-describedby={locked ? 'org-locked' : undefined}
                         required
                     />
                 </div>
@@ -475,7 +548,9 @@ function EditOrganizationForm({ organization, onSuccess }: { organization: Organ
                         type="text"
                         value={formData.short_name}
                         onChange={(e) => setFormData(prev => ({ ...prev, short_name: e.target.value }))}
-                        className="w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
+                        className={field}
+                        disabled={locked}
+                        aria-describedby={locked ? 'org-locked' : undefined}
                         placeholder={t('shortNamePlaceholder')}
                     />
                 </div>
@@ -501,6 +576,8 @@ function EditOrganizationForm({ organization, onSuccess }: { organization: Organ
                             type="checkbox"
                             checked={formData.is_open}
                             onChange={(e) => setFormData(prev => ({ ...prev, is_open: e.target.checked }))}
+                            disabled={openLocked}
+                            aria-describedby={openLocked ? 'org-open-locked' : undefined}
                             className="rounded w-5 h-5"
                         />
                         <span className="text-sm font-medium">{t('openForJoining')}</span>
@@ -516,6 +593,7 @@ function EditOrganizationForm({ organization, onSuccess }: { organization: Organ
                         <span className="text-sm font-medium">{t('unlistedHide')}</span>
                     </label>
                 </div>
+                {openLocked && <p id="org-open-locked" className="text-sm text-muted-foreground">{t('openLocked')}</p>}
 
                 <div>
                     <label htmlFor="org-manage-slots" className="block text-sm font-medium mb-2">{t('memberSlots')}</label>
@@ -525,7 +603,9 @@ function EditOrganizationForm({ organization, onSuccess }: { organization: Organ
                         min="0"
                         value={formData.slots}
                         onChange={(e) => setFormData(prev => ({ ...prev, slots: parseInt(e.target.value) || 0 }))}
-                        className="w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
+                        className={field}
+                        disabled={locked}
+                        aria-describedby={locked ? 'org-locked' : undefined}
                     />
                 </div>
             </div>

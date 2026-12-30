@@ -16,7 +16,7 @@ import { apiErrorMessage } from '@/lib/apiError';
 const GROUPS = {
     problems: ['problem_author', 'problem_curator', 'problem_tester'],
     contests: ['contest_author', 'contest_curator', 'contest_tester'],
-    others: ['editorial_author', 'suggestion', 'ticket', 'comment_vote', 'blog_vote'],
+    others: ['editorial_author', 'suggestion', 'exam_suggestion', 'ticket', 'comment_vote', 'blog_vote'],
 };
 
 const isValid = (text: string) => /^\d+$/.test(text) && Number(text) <= 1000;

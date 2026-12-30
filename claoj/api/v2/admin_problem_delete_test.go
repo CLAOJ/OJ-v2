@@ -34,7 +34,7 @@ func setupProblemDeleteDB(t *testing.T) {
 		// Contest.Problems' many2many (same table, join columns only), and
 		// migrating it first lets ContestProblem add the rest of the columns.
 		&models.Contest{}, &models.ContestProblem{},
-		&models.Problem{}, &models.SuggestionDraft{}, &models.ProblemData{}, &models.ProblemTestCase{},
+		&models.Problem{}, &models.SuggestionDraft{}, &models.OrganizationRight{}, &models.ProblemData{}, &models.ProblemTestCase{},
 		&models.ProblemTranslation{}, &models.ProblemClarification{}, &models.LanguageLimit{},
 		&models.Solution{}, &models.ContestMoss{}, &models.PlagiarismResult{},
 		&models.PlagiarismAIReference{}, &models.Submission{},

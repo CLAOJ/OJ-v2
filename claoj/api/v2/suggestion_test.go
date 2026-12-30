@@ -44,7 +44,7 @@ var suggestionPerms = map[string][]string{
 func setupSuggestionDB(t *testing.T) suggestionFixture {
 	t.Helper()
 	fx := suggestionFixture{examFixture: setupExamDB(t)}
-	require.NoError(t, db.DB.AutoMigrate(&models.Rating{}, &models.License{}, &models.ProblemData{}, &models.Notification{},
+	require.NoError(t, db.DB.AutoMigrate(&models.JudgeRole{}, &models.ContestJudge{}, &models.ContestTag{}, &models.OrganizationRequest{}, &models.Rating{}, &models.License{}, &models.ProblemData{}, &models.Notification{},
 		&models.Suggestion{}, &models.SuggestionFile{}, &models.SuggestionEvent{}, &models.AdminNotice{}, &models.BurstFlag{}, &models.Ticket{},
 		&models.ContestClarification{}, &models.ContestMoss{}, &models.PlagiarismResult{}, models.ContestMoss{}, &models.PlagiarismResult{}, &models.CommentLock{}, &models.ProblemTranslation{}, &models.ProblemClarification{}, &models.PlagiarismAIReference{}, &models.CommentVote{}, &models.CommentRevision{}, &models.MiscConfig{}, &models.LessonProblem{},
 
@@ -98,14 +98,23 @@ func setupSuggestionDB(t *testing.T) suggestionFixture {
 	r.POST("/admin/suggestion/:id/accept", AdminSuggestionAccept)
 	r.GET("/admin/overview", AdminOverview)
 	r.GET("/organization/:id/overview", auth.RequireOrgEdit(), OrganizationOverview)
+	r.GET("/organization/:id", OrganizationDetail)
+	r.GET("/organization/:id/problems", OrganizationProblemList)
+	r.POST("/organization/:id/problems", OrganizationProblemCreate)
+	r.POST("/organization/:id/contests", OrganizationContestCreate)
+	r.PATCH("/admin/organization/:id", auth.RequireOrgEdit(), AdminOrganizationUpdate)
+	r.GET("/admin/contest/:key", auth.RequireContestEdit(), AdminContestDetail)
+	r.PATCH("/admin/contest/:key", auth.RequireContestEdit(), AdminContestUpdate)
 	r.GET("/problems/suggest", SuggestProblemList)
 	r.GET("/admin/problem/:code", auth.RequireProblemDraftEdit(), AdminProblemDetail)
 	r.PATCH("/admin/problem/:code", auth.RequireProblemDraftEdit(), AdminProblemUpdate)
 	r.POST("/admin/problem/:code/data", auth.RequireProblemDraftEdit(), admin.AdminProblemDataUpload)
 	r.PATCH("/admin/problem/:code/data/testcase/:id", auth.RequireProblemDraftEdit(), admin.AdminProblemDataTestCaseUpdate)
 	r.POST("/admin/problem/:code/data/chunk", auth.RequireProblemDraftEdit(), admin.AdminProblemDataChunk)
+	r.DELETE("/admin/problem/:code/data/file/*path", auth.RequireProblemEdit(), admin.AdminProblemDataFileDelete)
 	r.GET("/admin/exam/:id", auth.RequireExamEdit(), AdminExamDetail)
 	r.PATCH("/admin/exam/:id", auth.RequireExamEdit(), AdminExamUpdate)
+	r.DELETE("/admin/exam/:id", AdminExamDelete)
 	return fx
 }
 
@@ -457,6 +466,32 @@ func TestExamSuggestion_Exam(t *testing.T) {
 	fx.do(t, "student", http.MethodGet, "/admin/problem/hue1", nil, http.StatusOK)
 	fx.do(t, "student", http.MethodGet, "/admin/problem/a1", nil, http.StatusForbidden)
 	fx.do(t, "student", http.MethodGet, fmt.Sprint("/admin/exam/", fx.exams["draft"]), nil, http.StatusForbidden)
+
+	// Points: 5 for the exam and 20 for each new problem, once they are public.
+	// a1 was already on the site.
+	points := func() int {
+		t.Helper()
+		var p models.Profile
+		require.NoError(t, db.DB.Select("id", "contribution_points").First(&p, fx.profiles["student"].ID).Error)
+		return p.ContributionPoints
+	}
+	require.Zero(t, points())
+	var problems []obj
+	require.NoError(t, db.DB.Table("exam_problem").Select("problem_id, max_score").Where("exam_id = ?", e.ID).Order("position").Find(&problems).Error)
+	save := func(version int, public bool) {
+		t.Helper()
+		fx.do(t, "publisher", http.MethodPatch, exam, obj{"slug": e.Slug, "name": e.Name, "category_id": e.CategoryID, "year": e.Year, "is_public": public, "version": version, "problems": problems}, http.StatusOK)
+	}
+	save(1, true)
+	require.Equal(t, 5, points())
+	require.NoError(t, db.DB.Model(&models.Problem{}).Where("code IN ?", []string{"hue1", "a1", "hue3"}).Update("is_public", true).Error)
+	save(2, true)
+	require.Equal(t, 45, points())
+	save(3, false)
+	require.Equal(t, 40, points())
+	save(4, true)
+	fx.do(t, "publisher", http.MethodDelete, exam, nil, http.StatusOK)
+	require.Equal(t, 40, points(), "its problems stay")
 }
 
 func TestExamSuggestion_AcceptOnce(t *testing.T) {
@@ -517,7 +552,7 @@ func TestExamSuggestion_LimitCountsAtOnce(t *testing.T) {
 
 func organizationRequest(slug, proof string) obj {
 	return obj{"kind": "organization", "content": obj{"organization": obj{"name": "Trường A", "slug": slug, "proof": proof, "logo": "/org-icons/school.svg",
-		"about": strings.Repeat("mô tả ", 12), "purpose": strings.Repeat("dạy học ", 6)}}}
+		"about": strings.Repeat("mô tả ", 12), "purpose": strings.Repeat("dạy học ", 6), "problems": true}}}
 }
 
 func TestExamSuggestion_Organization(t *testing.T) {
@@ -554,9 +589,18 @@ func TestExamSuggestion_Organization(t *testing.T) {
 	require.True(t, org.IsUnlisted)
 	require.False(t, org.IsOpen)
 	require.Len(t, org.Admins, 1)
+	may, err := models.OrganizationMayCreateProblems(db.DB, org.ID)
+	require.NoError(t, err)
+	require.True(t, may, "accepted as requested")
 	require.Equal(t, fx.profiles["member"].ID, org.Admins[0].ID)
 
-	fx.do(t, "member", http.MethodGet, fmt.Sprintf("/organization/%d/overview", org.ID), nil, http.StatusOK)
+	join := models.OrganizationRequest{UserID: fx.profiles["student"].ID, OrganizationID: org.ID, Time: time.Now(), State: "P", Reason: "lớp 9A"}
+	require.NoError(t, db.DB.Omit(clause.Associations).Create(&join).Error)
+	require.NoError(t, db.DB.Omit(clause.Associations).Create(&models.OrganizationRequest{UserID: join.UserID, OrganizationID: org.ID + 1, Time: time.Now(), State: "P"}).Error)
+	waits := fx.do(t, "member", http.MethodGet, fmt.Sprintf("/organization/%d/overview", org.ID), nil, http.StatusOK)["waiting"].([]any)[0].(obj)
+	require.Equal(t, "join_request", waits["kind"])
+	require.EqualValues(t, 1, waits["count"])
+	require.Equal(t, "student", waits["items"].([]any)[0].(obj)["title"])
 	fx.do(t, "student", http.MethodGet, fmt.Sprintf("/organization/%d/overview", org.ID), nil, http.StatusForbidden)
 	require.False(t, fx.do(t, "member", http.MethodGet, "/suggestions/slug/TRUONG", nil, http.StatusOK)["valid"].(bool))
 	require.False(t, fx.do(t, "member", http.MethodGet, "/suggestions/slug/truong-a", nil, http.StatusOK)["free"].(bool))
@@ -615,7 +659,7 @@ func TestExamSuggestion_Overview(t *testing.T) {
 		return out
 	}
 	all := fx.do(t, "admin", http.MethodGet, "/admin/overview", nil, http.StatusOK)
-	require.Equal(t, map[string]float64{"ticket": 1, "cheating": 1, "clarification": 1, "problem": 1, "exam": 0, "organization": 0}, waiting(all))
+	require.Equal(t, map[string]float64{"ticket": 1, "cheating": 1, "clarification": 1, "problem": 1, "exam": 0, "organization": 0, "org_problems": 0}, waiting(all))
 	reminder := all["reminders"].([]any)[0].(obj)
 	require.EqualValues(t, 1, reminder["count"])
 	require.Equal(t, "/admin/contests/over/edit", reminder["items"].([]any)[0].(obj)["link"])
@@ -638,7 +682,7 @@ func TestExamSuggestion_Overview(t *testing.T) {
 
 	require.NoError(t, db.DB.Table("judge_organization_admins").Create(obj{"organization_id": 1, "profile_id": fx.profiles["member"].ID}).Error)
 	ofTheOrg := fx.do(t, "member", http.MethodGet, "/organization/1/overview", nil, http.StatusOK)
-	require.Equal(t, map[string]float64{"clarification": 1}, waiting(ofTheOrg))
+	require.Equal(t, map[string]float64{"join_request": 0, "clarification": 1}, waiting(ofTheOrg))
 	require.EqualValues(t, 0, ofTheOrg["trends"].(obj)["submissions"].(obj)["now"], "only its members count")
 }
 
@@ -722,7 +766,7 @@ func TestExamSuggestion_DraftGradingIsForReviewers(t *testing.T) {
 	slice := func(as string, upload, index int) int {
 		return send(as, "/data/chunk", map[string]string{"upload_id": fmt.Sprintf("%032x", upload), "index": fmt.Sprint(index), "field": "chunk"}, "blob", []byte("x"))
 	}
-	require.Equal(t, http.StatusBadRequest, slice("student", 1, 64))
+	require.Equal(t, http.StatusRequestEntityTooLarge, slice("student", 1, 64))
 	require.Equal(t, http.StatusOK, slice("student", 1, 63))
 	require.Equal(t, http.StatusOK, slice("student", 2, 0))
 	require.Equal(t, http.StatusTooManyRequests, slice("student", 3, 0))
@@ -743,7 +787,8 @@ func TestExamSuggestion_DraftGradingIsForReviewers(t *testing.T) {
 	require.Equal(t, http.StatusRequestEntityTooLarge, send("student", "/data", single, "", nil))
 	var tc models.ProblemTestCase
 	require.NoError(t, db.DB.First(&tc).Error)
-	fx.do(t, "student", http.MethodPatch, fmt.Sprintf("/admin/problem/tong/data/testcase/%d", tc.ID), obj{"input_data": "2"}, http.StatusRequestEntityTooLarge)
+	fx.do(t, "student", http.MethodPatch, fmt.Sprintf("/admin/problem/tong/data/testcase/%d", tc.ID), obj{"input_data": strings.Repeat("2", 100)}, http.StatusRequestEntityTooLarge)
+	fx.do(t, "student", http.MethodPatch, fmt.Sprintf("/admin/problem/tong/data/testcase/%d", tc.ID), obj{"output_data": "1"}, http.StatusOK)
 	require.Equal(t, http.StatusRequestEntityTooLarge, send("student", "/data", map[string]string{"type": "batch", "field": "file", "subtask_points": "5"}, "t.zip", evil))
 	require.Equal(t, http.StatusOK, send("student", "/data", batch, "t.zip", evil))
 	require.NoFileExists(t, old)

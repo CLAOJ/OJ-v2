@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/CLAOJ/claoj/db"
@@ -22,7 +23,7 @@ func setupNavigationDB(t *testing.T) {
 	sqlDB, err := database.DB()
 	require.NoError(t, err)
 	sqlDB.SetMaxOpenConns(1)
-	require.NoError(t, database.AutoMigrate(&models.NavigationBar{}))
+	require.NoError(t, database.AutoMigrate(&models.NavigationBar{}, &models.NavigationLabel{}))
 	db.DB = database
 }
 
@@ -370,4 +371,67 @@ func TestAdminNavigationBarList_SearchFiltersListAndTotal(t *testing.T) {
 	t.Run("LIKE wildcards are literal", func(t *testing.T) {
 		require.Equal(t, int64(1), list("?search=blog_posts").Total, "'_' must not act as a wildcard")
 	})
+}
+
+func TestAdminNavigationBarOrder(t *testing.T) {
+	setupNavigationDB(t)
+	a := seedNav(t, "a", nil, 0)
+	b := seedNav(t, "b", nil, 0)
+	x := seedNav(t, "x", &a.ID, 0)
+	y := seedNav(t, "y", &a.ID, 0)
+	router := authedRouter(1, http.MethodPut, "/admin/navigation-bars/order", AdminNavigationBarOrder)
+	put := func(status int, ids ...uint) {
+		t.Helper()
+		w := doRequest(router, http.MethodPut, "/admin/navigation-bars/order", toJSON(t, map[string]any{"ids": ids}))
+		require.Equal(t, status, w.Code, w.Body.String())
+	}
+	put(http.StatusOK, b.ID, a.ID, y.ID, x.ID)
+	assertNavTree(t)
+	require.Less(t, fetchNav(t, b.ID).Lft, fetchNav(t, a.ID).Lft)
+	require.Less(t, fetchNav(t, y.ID).Lft, fetchNav(t, x.ID).Lft)
+	require.Equal(t, 2, fetchNav(t, a.ID).Order)
+
+	// The list of somebody who does not see the newest entry, or repeats one.
+	put(http.StatusConflict, a.ID, b.ID, x.ID)
+	put(http.StatusConflict, a.ID, b.ID, x.ID, x.ID)
+	require.Equal(t, 2, fetchNav(t, a.ID).Order)
+
+	// Without a number, a new entry and one that gets another parent come last.
+	create := authedRouter(1, http.MethodPost, "/admin/navigation-bars", AdminNavigationBarCreate)
+	require.Equal(t, http.StatusCreated, doRequest(create, http.MethodPost, "/admin/navigation-bars", `{"key":"c","label":"c","path":"/c"}`).Code)
+	require.Equal(t, 3, fetchNav(t, y.ID+1).Order)
+	patch := authedRouter(1, http.MethodPatch, "/admin/navigation-bar/:id", AdminNavigationBarUpdate)
+	require.Equal(t, http.StatusOK, doRequest(patch, http.MethodPatch, fmt.Sprintf("/admin/navigation-bar/%d", b.ID), fmt.Sprintf(`{"parent_id":%d}`, a.ID)).Code)
+	require.Equal(t, 3, fetchNav(t, b.ID).Order)
+	assertNavTree(t)
+}
+
+func TestAdminNavigationBar_Translations(t *testing.T) {
+	setupNavigationDB(t)
+	create := authedRouter(1, http.MethodPost, "/admin/navigation-bars", AdminNavigationBarCreate)
+	require.Equal(t, http.StatusCreated, doRequest(create, http.MethodPost, "/admin/navigation-bars",
+		`{"key":"wiki","label":"Bách khoa","path":"/wiki","labels":{"en":" Wiki ","vi":""}}`).Code)
+	shown := func() string { return doRequest(publicNavRouter(), http.MethodGet, "/navigation", "").Body.String() }
+	require.JSONEq(t, `{"data":[{"key":"wiki","label":"Bách khoa","path":"/wiki","regex":"","labels":{"en":"Wiki"},"children":[]}]}`, shown())
+
+	patch := authedRouter(1, http.MethodPatch, "/admin/navigation-bar/:id", AdminNavigationBarUpdate)
+	send := func(status int, body string) {
+		t.Helper()
+		w := doRequest(patch, http.MethodPatch, "/admin/navigation-bar/1", body)
+		require.Equal(t, status, w.Code, w.Body.String())
+	}
+	send(http.StatusOK, `{"labels":{"vi":"Tra cứu"}}`)
+	send(http.StatusOK, `{"path":"/wiki2"}`)
+	require.Contains(t, shown(), `"labels":{"en":"Wiki","vi":"Tra cứu"}`)
+	send(http.StatusOK, `{"labels":{"en":"Handbook","vi":""}}`)
+	require.Contains(t, shown(), `"labels":{"en":"Handbook"}`)
+	send(http.StatusBadRequest, `{"labels":{"fr":"Wiki"}}`)
+	send(http.StatusBadRequest, fmt.Sprintf(`{"label":"X","labels":{"en":%q}}`, strings.Repeat("a", 41)))
+	require.Contains(t, shown(), `"label":"Bách khoa"`)
+
+	del := authedRouter(1, http.MethodDelete, "/admin/navigation-bar/:id", AdminNavigationBarDelete)
+	require.Equal(t, http.StatusOK, doRequest(del, http.MethodDelete, "/admin/navigation-bar/1", "").Code)
+	var left int64
+	require.NoError(t, db.DB.Model(&models.NavigationLabel{}).Count(&left).Error)
+	require.Zero(t, left)
 }

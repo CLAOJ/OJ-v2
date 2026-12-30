@@ -61,9 +61,9 @@ func setupOrgSelfServiceDB(t *testing.T) orgSelfServiceFixture {
 	t.Helper()
 	setupAdminUserCreateDB(t)
 	require.NoError(t, db.DB.AutoMigrate(
-		&models.ProblemGroup{}, &models.Problem{}, &models.SuggestionDraft{}, &models.ProblemType{},
+		&models.ProblemGroup{}, &models.Problem{}, &models.SuggestionDraft{}, &models.OrganizationRight{}, &models.ProblemType{},
 		&models.BlogPost{}, &models.Contest{}, &models.ContestMode{}, &models.JudgeRole{}, &models.ContestJudge{}, &models.ContestTag{},
-		&models.OrganizationRequest{},
+		&models.OrganizationRequest{}, &models.Notification{},
 	))
 	// separate call: inside the batch above gorm skips the join-table model
 	require.NoError(t, db.DB.AutoMigrate(&models.ProfileOrganization{}))
@@ -273,6 +273,42 @@ func TestOrganizationRequestList_StateFilter(t *testing.T) {
 	require.Equal(t, http.StatusForbidden, code, "only org admins may read the request list")
 }
 
+// The page reads the length of the list.
+func TestOrganizationRequestList_EmptyIsAList(t *testing.T) {
+	fx := setupOrgSelfServiceDB(t)
+	router := authedRouter(fx.adminUser.ID, http.MethodGet, "/organization/:id/requests", OrganizationRequestList)
+	w := doRequest(router, http.MethodGet, fmt.Sprintf("/organization/%d/requests", fx.org.ID), "")
+	require.JSONEq(t, `{"data":[]}`, w.Body.String())
+}
+
+// Its administrators open and list an organization; name and size are the staff's.
+func TestOrganizationUpdate_WhatAdminsMayChange(t *testing.T) {
+	fx := setupOrgSelfServiceDB(t)
+	patch := func(userID uint, body string) int {
+		router := authedRouter(userID, http.MethodPatch, "/organization/:id", UpdateOrganization)
+		return doRequest(router, http.MethodPatch, fmt.Sprintf("/organization/%d", fx.org.ID), body).Code
+	}
+	require.NoError(t, db.DB.Model(&fx.org).Updates(map[string]any{"is_open": false, "is_unlisted": true}).Error)
+	require.Equal(t, http.StatusForbidden, patch(fx.strangerUser.ID, `{"is_open":true}`))
+	// A member limit does not count for joining an open organization.
+	require.NoError(t, db.DB.Model(&fx.org).Update("slots", 5).Error)
+	require.Equal(t, http.StatusForbidden, patch(fx.adminUser.ID, `{"is_open":true}`))
+	require.Equal(t, http.StatusOK, patch(fx.adminUser.ID, `{"is_open":false,"slots":5}`), "nothing is opened")
+	require.NoError(t, db.DB.Model(&fx.org).Update("slots", nil).Error)
+	for _, body := range []string{`{"name":"x"}`, `{"short_name":"x"}`, `{"slots":5}`, `{"is_open":true,"name":"x"}`} {
+		require.Equal(t, http.StatusForbidden, patch(fx.adminUser.ID, body), body)
+	}
+	var org models.Organization
+	require.NoError(t, db.DB.First(&org, fx.org.ID).Error)
+	require.False(t, org.IsOpen, "a refused change changes nothing")
+
+	require.Equal(t, http.StatusOK, patch(fx.adminUser.ID,
+		`{"name":"acme","short_name":"ACME","about":"hi","is_open":true,"is_unlisted":false,"slots":0}`), "what the form sends")
+	require.NoError(t, db.DB.First(&org, fx.org.ID).Error)
+	require.True(t, org.IsOpen)
+	require.False(t, org.IsUnlisted)
+}
+
 // A closed organization accepts one pending request per user, and stores the
 // reason typed into the form.
 func TestOrganizationRequestCreate_Reason(t *testing.T) {
@@ -289,6 +325,14 @@ func TestOrganizationRequestCreate_Reason(t *testing.T) {
 	require.NoError(t, db.DB.Where("user_id = ? AND organization_id = ?", fx.stranger.ID, fx.org.ID).First(&req).Error)
 	require.Equal(t, "P", req.State)
 	require.Equal(t, "I maintain the mirrors", req.Reason)
+
+	var told []models.Notification
+	require.NoError(t, db.DB.Find(&told).Error)
+	require.Len(t, told, 1, "its administrators hear of it")
+	require.Equal(t, fx.adminUser.ID, told[0].UserID)
+	require.Equal(t, "@organizationJoinRequest", told[0].Title)
+	require.JSONEq(t, `{"user":"stranger","organization":"acme"}`, told[0].Message)
+	require.Equal(t, fmt.Sprintf("/organization/%d/manage", fx.org.ID), told[0].Link)
 
 	w = doRequest(newRouter(), http.MethodPost, path, `{"reason":"again"}`)
 	require.Equal(t, http.StatusBadRequest, w.Code, "a second pending request is refused")

@@ -20,7 +20,7 @@ import { Link } from '@/navigation';
 const FILTERS = ['kind', 'state'] as const;
 const PAGE_SIZE = 20;
 const STATES = ['waiting', 'changes', 'accepted', 'declined', 'withdrawn'];
-const KINDS: SuggestionKind[] = ['problem', 'exam', 'organization'];
+const KINDS: SuggestionKind[] = ['problem', 'exam', 'organization', 'org_problems'];
 
 export default function AdminSuggestionsPage() {
     const t = useTranslations('Suggest');

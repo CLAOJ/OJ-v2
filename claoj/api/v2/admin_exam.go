@@ -2,6 +2,7 @@ package v2
 
 import (
 	"errors"
+	"log"
 	"math"
 	"net/http"
 	"slices"
@@ -11,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/CLAOJ/claoj/auth"
+	"github.com/CLAOJ/claoj/contribution"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/exam"
 	"github.com/CLAOJ/claoj/models"
@@ -434,7 +436,17 @@ func AdminExamUpdate(c *gin.Context) {
 	}) {
 		return
 	}
+	refreshExamContribution(id)
 	c.JSON(http.StatusOK, gin.H{"version": req.Version + 1})
+}
+
+// refreshExamContribution recalculates the points of whoever suggested the exam.
+func refreshExamContribution(id string) {
+	people, err := contribution.ExamPeople(db.DB, id)
+	if err != nil {
+		log.Printf("exam %s: people for contribution points: %v", id, err)
+	}
+	contribution.Refresh(db.DB, people...)
 }
 
 // AdminExamDelete - DELETE /api/admin/exam/:id. The problems stay.
@@ -461,6 +473,7 @@ func AdminExamDelete(c *gin.Context) {
 	}) {
 		return
 	}
+	refreshExamContribution(id)
 	c.JSON(http.StatusOK, gin.H{"message": "exam deleted"})
 }
 

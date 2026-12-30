@@ -11,6 +11,7 @@ type NavigationEntry struct {
 	ParentID    *uint
 	ParentLabel string
 	Order       int
+	Labels      map[string]string // translations by language
 	Lft         int
 	Rght        int
 	TreeID      int
@@ -23,6 +24,7 @@ type PublicNavigationItem struct {
 	Label    string
 	Path     string
 	Regex    string
+	Labels   map[string]string
 	Children []PublicNavigationItem
 }
 
@@ -56,7 +58,8 @@ type CreateNavigationRequest struct {
 	Path     string
 	Regex    string
 	ParentID *uint
-	Order    int
+	Order    *int // nil: after the others
+	Labels   map[string]string
 }
 
 // UpdateNavigationRequest holds parameters for updating a navigation entry.
@@ -69,6 +72,7 @@ type UpdateNavigationRequest struct {
 	ParentID  *uint
 	SetParent bool
 	Order     *int
+	Labels    map[string]string // only the languages in it are changed
 }
 
 // DeleteNavigationRequest holds parameters for deleting a navigation entry.

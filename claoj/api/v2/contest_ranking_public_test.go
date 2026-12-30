@@ -37,7 +37,7 @@ func setupRankingDB(t *testing.T) rankingFixture {
 		&models.AuthUser{}, &models.AuthGroup{}, &models.DjangoContentType{},
 		&models.AuthPermission{}, &models.AuthUserGroup{}, &models.AuthGroupPermission{},
 		&models.AuthUserPermission{}, &models.Profile{}, &models.Organization{}, &models.Language{},
-		&models.ProblemGroup{}, &models.ProblemType{}, &models.Problem{}, &models.SuggestionDraft{},
+		&models.ProblemGroup{}, &models.ProblemType{}, &models.Problem{}, &models.SuggestionDraft{}, &models.OrganizationRight{},
 		&models.Contest{}, &models.JudgeRole{}, &models.ContestJudge{}, &models.ContestProblem{}, &models.ContestParticipation{},
 		&models.Submission{}, &models.ContestSubmission{},
 	))

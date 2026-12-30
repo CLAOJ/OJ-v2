@@ -198,9 +198,16 @@ func OrganizationOverview(c *gin.Context) {
 	trends, err := trends(overviewDays(c), org.ID)
 	questions, errQuestions := waitingQuestions(openQuestions(time.Now()).Where(
 		"c.is_organization_private = ? AND c.id IN (SELECT contest_id FROM judge_contest_organizations WHERE organization_id = ?)", true, org.ID), "/contest/%s?tab=clarifications")
-	if err := errors.Join(err, errQuestions); err != nil {
+	manage := fmt.Sprintf("/organization/%d/manage", org.ID)
+	joins, errJoins := waiting("join_request", manage, manage+"?request=%s",
+		db.DB.Table("judge_organizationrequest r").Joins("JOIN judge_profile p ON p.id = r.user_id").Joins("JOIN auth_user u ON u.id = p.user_id").
+			Where("r.organization_id = ? AND r.state = ?", org.ID, "P"),
+		"u.username AS title, '' AS sender, r.time AS since, r.id AS ref", "r.time, r.id")
+	profileID, _ := auth.CurrentProfileID(c)
+	rights, errRights := viewerOrganizationRights(c, org.ID, isOrgAdmin(db.DB, org.ID, profileID))
+	if err := errors.Join(err, errQuestions, errJoins, errRights); err != nil {
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"name": org.Name, "trends": trends, "waiting": []overviewGroup{questions}})
+	c.JSON(http.StatusOK, gin.H{"name": org.Name, "trends": trends, "waiting": []overviewGroup{joins, questions}, "rights": rights})
 }

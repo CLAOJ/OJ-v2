@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
 import Editor, { type Monaco } from '@monaco-editor/react';
 import { useEditorTheme } from '@/hooks/useEditorTheme';
 import { EDITOR_PALETTES, monacoThemeData, monacoThemeName } from '@/lib/editorThemes';
@@ -24,6 +25,7 @@ interface CodeEditorProps {
 }
 
 export default function CodeEditor({ value, onChange, language = 'cpp' }: CodeEditorProps) {
+    const t = useTranslations('Common');
     // The profile's editor theme; "auto" follows the site theme.
     const { theme, dark } = useEditorTheme();
     const resolved = resolveLanguage(language);
@@ -39,6 +41,7 @@ export default function CodeEditor({ value, onChange, language = 'cpp' }: CodeEd
         <div className="h-full bg-card">
             <Editor
                 height="100%"
+                loading={t('loading')}
                 // Controlled `language`, not `defaultLanguage` (which only applies
                 // on mount); the prop is a DMOJ key like CPP17, so map it first.
                 language={resolved === 'text' ? 'plaintext' : resolved}

@@ -1,15 +1,10 @@
-﻿import type { Metadata } from 'next';
+import type { Metadata } from 'next';
+import { sectionLayout } from '@/components/providers/ScopedIntl';
 import { pageMetadata } from '@/lib/seo';
 
-export async function generateMetadata({
-  params,
-}: {
-  params: Promise<{ locale: string; id: string }>;
-}): Promise<Metadata> {
-  const { locale } = await params;
-  return pageMetadata(locale, 'orgManage');
+export async function generateMetadata({ params }: { params: Promise<{ locale: string; id: string }> }): Promise<Metadata> {
+    return pageMetadata((await params).locale, 'orgManage');
 }
 
-export default function Layout({ children }: { children: React.ReactNode }) {
-  return children;
-}
+// Suggest: the form for the right to create problems.
+export default sectionLayout(['Suggest']);

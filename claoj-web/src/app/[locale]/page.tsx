@@ -3,6 +3,7 @@ import { getLocale, getTranslations } from 'next-intl/server';
 import { messagesFor } from '@/i18n/scope';
 import type { Metadata } from 'next';
 import { fetchPublic } from '@/lib/serverFetch';
+import type { LearnPath } from '@/lib/lessons';
 import type { BlogPost, Contest } from '@/types';
 import HomePageContent from './HomePageContent';
 
@@ -31,15 +32,19 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
   const { locale } = await params;
   const messages = await messagesFor(locale, ["Admin.banner", "Admin.dashboard.newProblem", "Admin.dashboard.newContest", "Admin.nav.tickets"]);
   // Server-render the feed's first screen so it paints before hydration. A slow
-  // or dead API leaves both null and the client fetches as it always did.
-  const [blogs, contests] = await Promise.all([
+  // or dead API leaves them null: the client then fetches the feed as it always did, and a
+  // guest sees no pointer to the first lesson.
+  const [blogs, contests, lessons] = await Promise.all([
     fetchPublic<{ data: BlogPost[] }>('/blogs?page_size=5&page=1'),
     fetchPublic<{ results: Contest[] }>('/contests?page_size=100'),
+    fetchPublic<LearnPath>('/lessons'),
   ]);
+
+  const first = lessons.data?.stages.flatMap(stage => stage.lessons)[0];
 
   return (
     <NextIntlClientProvider locale={locale} messages={messages}>
-      <HomePageContent initial={{ posts: blogs.data?.data ?? null, contests: contests.data?.results ?? null }} />
+      <HomePageContent initial={{ posts: blogs.data?.data ?? null, contests: contests.data?.results ?? null, lesson: first ? { slug: first.slug, title: first.title, number: first.number } : null }} />
     </NextIntlClientProvider>
   );
 }

@@ -8,10 +8,12 @@ import { Problem, PaginatedList, ProblemTaxonomy } from '@/types';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { StreakCalendar } from '@/components/streak/StreakCalendar';
 import { SuggestEntry } from '@/components/common/SuggestEntry';
-import { buildProblemListParams, addProblemType, removeProblemType, defaultProblemListParams, DEFAULT_PROBLEM_PAGE_SIZE, TRENDING_LIMIT } from '@/lib/problemFilters';
+import { buildProblemListParams, addProblemType, removeProblemType, defaultProblemListParams, filtersFromAddress, filtersToAddress, POINTS_MAX, TRENDING_LIMIT } from '@/lib/problemFilters';
+import { saveTrail } from '@/lib/problemTrail';
+import { Button } from '@/components/ui/Button';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Link } from '@/navigation';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { topicName } from '@/lib/topicName';
 import { useDebounce } from '@/hooks/useDebounce';
@@ -37,30 +39,6 @@ export interface ProblemsInitialData {
     hot?: Problem[];
 }
 
-// Slider ceiling, and the points value at which the upper bound is not sent at
-// all: problems are authored with at most 100 points, and a hard `points_max`
-// must never hide anything above the slider range.
-const POINTS_MAX = 100;
-
-// Sorts the list accepts from the address (the profile's topic links send
-// ?type=ID&sort=solved). Anything else falls back to the default view.
-const URL_SORTS = ['date', 'name', 'points', 'ac_rate', 'user_count', 'solved'];
-
-// Filters a link can set: ?type=1,2&sort=solved&order=asc.
-function filtersFromUrl(params: URLSearchParams) {
-    const types = (params.get('type') ?? '')
-        .split(',')
-        .map(Number)
-        .filter(n => Number.isInteger(n) && n > 0);
-    const urlSort = params.get('sort') ?? '';
-    const known = URL_SORTS.includes(urlSort);
-    return {
-        types,
-        sort: known ? urlSort : 'date',
-        order: (known ? (params.get('order') === 'desc' ? 'desc' : 'asc') : 'desc') as 'asc' | 'desc',
-    };
-}
-
 export default function ProblemsPageContent({ initial = {} }: { initial?: ProblemsInitialData }) {
     const t = useTranslations('Problems');
     const tCommon = useTranslations('Common');
@@ -70,29 +48,18 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
         .map(pt => topicName(locale, pt))
         .sort((a, b) => a.localeCompare(b, locale))
         .join(', ');
-    const [search, setSearch] = useState('');
-    const [status, setStatus] = useState<string>('all');
-    const [group, setGroup] = useState<string>('');
     const searchParams = useSearchParams();
-    const fromUrl = filtersFromUrl(searchParams);
+    const [fromUrl] = useState(() => filtersFromAddress(searchParams));
+    const [search, setSearch] = useState(fromUrl.search);
+    const [status, setStatus] = useState<string>(fromUrl.status);
+    const [group, setGroup] = useState<string>(fromUrl.group);
     const [problemTypes, setProblemTypes] = useState<number[]>(fromUrl.types);
-    const [hasEditorial, setHasEditorial] = useState(false);
-    const [pointsMin, setPointsMin] = useState<number>(0);
-    const [pointsMax, setPointsMax] = useState<number>(POINTS_MAX);
+    const [hasEditorial, setHasEditorial] = useState(fromUrl.hasEditorial);
+    const [pointsMax, setPointsMax] = useState<number>(fromUrl.pointsMax);
     const [sort, setSort] = useState<string>(fromUrl.sort);
     const [order, setOrder] = useState<'asc' | 'desc'>(fromUrl.order);
-    const [page, setPage] = useState(1);
-    const [pageSize, setPageSize] = useState<number>(DEFAULT_PROBLEM_PAGE_SIZE);
-    // Follow the address when a link changes it while the page is open.
-    const urlKey = searchParams.toString();
-    const [seenUrlKey, setSeenUrlKey] = useState(urlKey);
-    if (urlKey !== seenUrlKey) {
-        setSeenUrlKey(urlKey);
-        setProblemTypes(fromUrl.types);
-        setSort(fromUrl.sort);
-        setOrder(fromUrl.order);
-        setPage(1);
-    }
+    const [page, setPage] = useState(fromUrl.page);
+    const [pageSize, setPageSize] = useState<number>(fromUrl.pageSize);
     // Types hint at how to solve a problem, so the column starts hidden on
     // every visit and the choice is never saved.
     const [showTypes, setShowTypes] = useState(false);
@@ -102,8 +69,40 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
     // Phones fold the filters behind a button so the list starts on screen one.
     const [filtersOpen, setFiltersOpen] = useState(false);
     // Typing and slider drags fire per step; query once the input settles.
-    const debouncedSearch = useDebounce(search, 300);
-    const debouncedPointsMax = useDebounce(pointsMax, 300);
+    // Going to page 1 waits with them, or it would load page 1 of the old filter.
+    const [debouncedSearch, debouncedPointsMax, debouncedPage] = JSON.parse(
+        useDebounce(JSON.stringify([search, pointsMax, page]), 300)) as [string, number, number];
+    const queryPage = debouncedSearch === search && debouncedPointsMax === pointsMax ? page : debouncedPage;
+
+    // The address keeps the filters, so going back from a problem finds the same list.
+    const address = filtersToAddress({ search: debouncedSearch, status, group, types: problemTypes, hasEditorial, pointsMax: debouncedPointsMax, sort, order, page: queryPage, pageSize });
+    const written = useRef(address);
+    useEffect(() => {
+        if (written.current === address) return;
+        written.current = address;
+        window.history.replaceState(null, '', window.location.pathname + (address ? `?${address}` : ''));
+    }, [address]);
+    // Follow a link that changes the address while the page is open; not our own
+    // writes, which arrive late while the reader types on.
+    const urlKey = searchParams.toString();
+    useEffect(() => {
+        if (urlKey !== new URLSearchParams(window.location.search).toString()) return;
+        const f = filtersFromAddress(new URLSearchParams(urlKey));
+        const wanted = filtersToAddress(f);
+        if (wanted === written.current) return;
+        written.current = wanted;
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- the address is the external system here
+        setSearch(f.search);
+        setStatus(f.status);
+        setGroup(f.group);
+        setProblemTypes(f.types);
+        setHasEditorial(f.hasEditorial);
+        setPointsMax(f.pointsMax);
+        setSort(f.sort);
+        setOrder(f.order);
+        setPage(f.page);
+        setPageSize(f.pageSize);
+    }, [urlKey]);
 
     const listParams = buildProblemListParams({
         search: debouncedSearch,
@@ -111,17 +110,17 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
         group,
         types: problemTypes,
         hasEditorial,
-        pointsMin,
+        pointsMin: 0,
         pointsMax: debouncedPointsMax >= POINTS_MAX ? null : debouncedPointsMax,
         sort,
         order,
-        page,
+        page: queryPage,
         pageSize,
     }).toString();
     const isDefaultView = listParams === defaultProblemListParams().toString();
 
     const { data: problemData, isLoading } = useQuery({
-        queryKey: ['problems', debouncedSearch, status, group, problemTypes, hasEditorial, pointsMin, debouncedPointsMax, sort, order, page, pageSize],
+        queryKey: ['problems', debouncedSearch, status, group, problemTypes, hasEditorial, debouncedPointsMax, sort, order, queryPage, pageSize],
         queryFn: async () => {
             const res = await api.get<PaginatedList<Problem>>(`/problems?${listParams}`);
             return res.data;
@@ -131,6 +130,11 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
         initialData: isDefaultView ? initial.problems : undefined,
         initialDataUpdatedAt: 0,
     });
+
+    // Solving one of these leads to the next.
+    useEffect(() => {
+        if (problemData) saveTrail({ items: problemData.data.map(p => ({ code: p.code, name: p.name, solved: !!p.is_solved })) });
+    }, [problemData, address]);
 
     // Filter vocabulary: v1 derives both selects from the full group/type tables.
     const { data: groups } = useQuery({
@@ -169,7 +173,6 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
         setGroup('');
         setProblemTypes([]);
         setHasEditorial(false);
-        setPointsMin(0);
         setPointsMax(POINTS_MAX);
         setPage(1);
     };
@@ -187,7 +190,7 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
                 aria-label={t('search')}
                 className="w-full h-10 lg:h-12 bg-muted/30 border border-muted-foreground/10 rounded-md pl-9 lg:pl-12 pr-3 lg:pr-4 text-base sm:text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:border-primary/30 transition-all outline-none"
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => { setSearch(e.target.value); setPage(1); }}
             />
         </div>
     );
@@ -326,7 +329,7 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
                                 {['all', 'unsolved', 'solved'].map((s) => (
                                     <button
                                         key={s}
-                                        onClick={() => setStatus(s)}
+                                        onClick={() => { setStatus(s); setPage(1); }}
                                         className={cn(
                                             "h-10 lg:h-12 text-xs font-medium rounded-md border transition-all",
                                             status === s
@@ -443,7 +446,7 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
                         <div className="space-y-2">
                             <div className="flex justify-between items-center ml-1">
                                 <label htmlFor="problems-points" className="text-xs font-medium text-muted-foreground">{t('points')}</label>
-                                <span className="text-xs font-medium text-primary">{pointsMin} - {pointsMax}</span>
+                                <span className="text-xs font-medium text-primary">0 - {pointsMax}</span>
                             </div>
                             <div className="h-10 lg:h-12 flex items-center">
                                 <input
@@ -453,7 +456,7 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
                                     max={POINTS_MAX}
                                     step="1"
                                     value={pointsMax}
-                                    onChange={(e) => setPointsMax(parseInt(e.target.value))}
+                                    onChange={(e) => { setPointsMax(parseInt(e.target.value)); setPage(1); }}
                                     className={cn(
                                         // Phones: a 40px tall box so the whole row is tappable,
                                         // while the track pseudo-elements keep it as thin as today.
@@ -512,6 +515,13 @@ export default function ProblemsPageContent({ initial = {} }: { initial?: Proble
                                     Array.from({ length: Math.min(pageSize, 10) }).map((_, i) => (
                                         <tr key={i}><td colSpan={5 + (showTypes ? 1 : 0) + (showPoints ? 1 : 0)} className="px-3 py-2"><Skeleton className="h-5 w-full rounded" /></td></tr>
                                     ))
+                                ) : problemData?.data.length === 0 ? (
+                                    <tr>
+                                        <td colSpan={5 + (showTypes ? 1 : 0) + (showPoints ? 1 : 0)} className="space-y-3 px-4 py-10 text-center">
+                                            <p className="font-medium">{t('noneFound')}</p>
+                                            {address !== '' && <Button variant="outline" onClick={resetFilters}>{t('resetFilters')}</Button>}
+                                        </td>
+                                    </tr>
                                 ) : (
                                     problemData?.data.map(p => (
                                         <tr key={p.code} className="h-10 hover:bg-muted/40 transition-colors">

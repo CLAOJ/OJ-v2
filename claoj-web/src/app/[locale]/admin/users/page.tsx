@@ -11,6 +11,7 @@ import { toggleSort, type SortOrder, type UserSort } from '@/lib/listSort';
 import { useListParams } from '@/hooks/useListParams';
 import { useDebounce } from '@/hooks/useDebounce';
 import type { AdminUser } from '@/types';
+import { RowMenu, type RowMenuItem } from '@/components/ui/RowMenu';
 import { Badge } from '@/components/ui/Badge';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Button } from '@/components/ui/Button';
@@ -157,6 +158,20 @@ export default function AdminUserPage() {
     // superuser account, so those row actions are hidden rather than failing.
     const canManageAccount = (u: AdminUser) => isSuperuser || !(u.is_staff || u.is_super_user);
     const canRestrict = isSuperuser || (viewer?.permissions ?? []).includes('judge.restrict_user');
+
+    const userActions = (user: AdminUser): RowMenuItem[] => {
+        const manage = canManageAccount(user);
+        return [
+            ...(manage ? [{ label: t('users.setPasswordButton'), Icon: KeyRound, onSelect: () => { passwordMutation.reset(); setNewPassword(''); setPasswordTarget(user); } }] : []),
+            ...(isSuperuser && !viewer?.is_impersonating && !user.is_super_user && user.is_active
+                ? [{ label: t('users.loginAsButton'), Icon: LogIn, onSelect: () => { impersonateMutation.reset(); setLoginAsTarget(user); } }] : []),
+            ...(manage && !user.is_active
+                ? [{ label: t('users.unbanButton'), Icon: UserCheck, disabled: unbanMutation.isPending, onSelect: () => unbanMutation.mutate(user.id) }] : []),
+            ...(canRestrict || (manage && user.is_active)
+                ? [{ label: t('users.banUserButton'), Icon: Ban, onSelect: () => { banMutation.reset(); setBanReason(''); setBanTarget(user); } }] : []),
+            ...(manage ? [{ label: t('common.delete'), Icon: Trash2, danger: true, disabled: deleteMutation.isPending, onSelect: () => setDeleteTarget(user) }] : []),
+        ];
+    };
 
     return (
         <div className="space-y-6">
@@ -336,67 +351,14 @@ export default function AdminUserPage() {
                                                 </div>
                                             </td>
                                             <td className="px-4 py-2 text-right md:sticky md:right-0 bg-card border-l group-hover:bg-card-muted transition-colors">
-                                                <div className="flex justify-end gap-1">
+                                                <div className="flex items-center justify-end gap-1">
                                                     <button
                                                         onClick={() => setEditorUserId(user.id)}
-                                                        className="p-1.5 min-h-10 min-w-10 sm:min-h-0 sm:min-w-0 max-sm:inline-flex max-sm:items-center max-sm:justify-center hover:bg-primary/10 text-primary rounded-lg transition-colors"
-                                                        title={t('common.edit')}
-                                                        aria-label={t('common.edit')}
+                                                        className="inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-sm font-medium text-primary transition-colors hover:bg-primary/10 sm:min-h-8"
                                                     >
-                                                        <Edit size={16} />
+                                                        <Edit size={16} aria-hidden /> {t('common.edit')}
                                                     </button>
-                                                    {isSuperuser && !viewer?.is_impersonating && !user.is_super_user && user.is_active && (
-                                                        <button
-                                                            onClick={() => { impersonateMutation.reset(); setLoginAsTarget(user); }}
-                                                            className="p-1.5 min-h-10 min-w-10 sm:min-h-0 sm:min-w-0 max-sm:inline-flex max-sm:items-center max-sm:justify-center hover:bg-warning/10 text-warning rounded-lg transition-colors"
-                                                            title={t('users.loginAsButton')}
-                                                            aria-label={t('users.loginAsButton')}
-                                                        >
-                                                            <LogIn size={16} />
-                                                        </button>
-                                                    )}
-                                                    {canManageAccount(user) && (
-                                                        <button
-                                                            onClick={() => { passwordMutation.reset(); setNewPassword(''); setPasswordTarget(user); }}
-                                                            className="p-1.5 min-h-10 min-w-10 sm:min-h-0 sm:min-w-0 max-sm:inline-flex max-sm:items-center max-sm:justify-center hover:bg-primary/10 text-primary rounded-lg transition-colors"
-                                                            title={t('users.setPasswordButton')}
-                                                            aria-label={t('users.setPasswordButton')}
-                                                        >
-                                                            <KeyRound size={16} />
-                                                        </button>
-                                                    )}
-                                                    {canManageAccount(user) && !user.is_active && (
-                                                        <button
-                                                            onClick={() => unbanMutation.mutate(user.id)}
-                                                            disabled={unbanMutation.isPending}
-                                                            className="p-1.5 min-h-10 min-w-10 sm:min-h-0 sm:min-w-0 max-sm:inline-flex max-sm:items-center max-sm:justify-center hover:bg-success/10 text-success rounded-lg transition-colors"
-                                                            title={t('users.unbanButton')}
-                                                            aria-label={t('users.unbanButton')}
-                                                        >
-                                                            <UserCheck size={16} />
-                                                        </button>
-                                                    )}
-                                                    {(canRestrict || (canManageAccount(user) && user.is_active)) && (
-                                                        <button
-                                                            onClick={() => { banMutation.reset(); setBanReason(''); setBanTarget(user); }}
-                                                            className="p-1.5 min-h-10 min-w-10 sm:min-h-0 sm:min-w-0 max-sm:inline-flex max-sm:items-center max-sm:justify-center hover:bg-destructive/10 text-destructive rounded-lg transition-colors"
-                                                            title={t('users.banUserButton')}
-                                                            aria-label={t('users.banUserButton')}
-                                                        >
-                                                            <Ban size={16} />
-                                                        </button>
-                                                    )}
-                                                    {canManageAccount(user) && (
-                                                        <button
-                                                            onClick={() => setDeleteTarget(user)}
-                                                            disabled={deleteMutation.isPending}
-                                                            className="p-1.5 min-h-10 min-w-10 sm:min-h-0 sm:min-w-0 max-sm:inline-flex max-sm:items-center max-sm:justify-center hover:bg-destructive/10 text-destructive rounded-lg transition-colors"
-                                                            title={t('common.delete')}
-                                                            aria-label={t('common.delete')}
-                                                        >
-                                                            <Trash2 size={16} />
-                                                        </button>
-                                                    )}
+                                                    <RowMenu label={t('common.moreFor', { name: user.username })} items={userActions(user)} />
                                                 </div>
                                             </td>
                                         </tr>

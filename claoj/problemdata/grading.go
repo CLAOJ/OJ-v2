@@ -52,6 +52,9 @@ func args(raw, field string) (map[string]any, error) {
 	if err := json.Unmarshal([]byte(raw), &m); err != nil {
 		return nil, fmt.Errorf("%w: %s must be a JSON object", ErrGrading, field)
 	}
+	if m == nil { // null
+		m = map[string]any{}
+	}
 	return m, nil
 }
 
@@ -158,6 +161,27 @@ func Remove(code string) error {
 	return os.RemoveAll(dir)
 }
 
+// Exists reports whether files are stored under the code, in the judge directory
+// or the API's own folder. A deleted problem leaves its tests there.
+func Exists(code string) (bool, error) {
+	dirs := []string{filepath.Join("data", "problems", code)}
+	if config.C.App.ProblemDataRoot != "" {
+		dir, err := problemDir(code)
+		if err != nil {
+			return false, err
+		}
+		dirs = append(dirs, dir)
+	}
+	for _, dir := range dirs {
+		if _, err := os.Lstat(dir); err == nil {
+			return true, nil
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return false, err
+		}
+	}
+	return false, nil
+}
+
 // Rename moves the files of problem old to a new code: the judge directory and
 // the API's own data/problems folder. Files already under the new code (left by
 // a deleted problem) are an error matching os.ErrExist. Nothing moves on error.
@@ -212,6 +236,22 @@ func SaveFile(code, name string, data []byte) error {
 		return err
 	}
 	return writeFileAtomic(filepath.Join(dir, name), data)
+}
+
+// RemoveFile deletes one checker/grader file from the problem's judge directory.
+// One that is not there is fine.
+func RemoveFile(code, name string) error {
+	dir, err := problemDir(code)
+	if err != nil {
+		return err
+	}
+	if name == "" || filepath.Base(name) != name || name == "init.yml" || strings.HasPrefix(name, ".") {
+		return fmt.Errorf("%w: bad file name %q", ErrGrading, name)
+	}
+	if err := os.Remove(filepath.Join(dir, name)); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	return nil
 }
 
 // SetGrading replaces the checker/grader keys of the problem's judge init.yml,

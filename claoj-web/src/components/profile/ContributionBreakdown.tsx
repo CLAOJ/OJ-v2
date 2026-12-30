@@ -11,6 +11,7 @@ const SOURCES: [keyof Breakdown, string][] = [
     ['contests', 'contributionContests'],
     ['editorials', 'contributionEditorials'],
     ['suggestions', 'contributionSuggestions'],
+    ['exams', 'contributionExams'],
     ['tickets', 'contributionTickets'],
     ['comments', 'contributionComments'],
     ['blogs', 'contributionBlogs'],

@@ -300,6 +300,7 @@ export function navigationBarUpdatePayload(
     if (next.path !== existing.path) data.path = next.path;
     if ((next.regex ?? '') !== (existing.regex ?? '')) data.regex = next.regex ?? '';
     if ((next.parent_id ?? null) !== (existing.parent_id ?? null)) data.parent_id = next.parent_id ?? null;
-    if (next.order !== undefined && next.order !== existing.order) data.order = next.order;
+    const labels = Object.entries(next.labels ?? {}).filter(([language, name]) => name.trim() !== (existing.labels?.[language] ?? ''));
+    if (labels.length) data.labels = Object.fromEntries(labels);
     return data;
 }

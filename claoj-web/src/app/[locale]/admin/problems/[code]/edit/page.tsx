@@ -13,6 +13,7 @@ import { Code2, ArrowLeft, Database, MessageSquare, BookOpen, SlidersHorizontal,
 import { Link, useRouter } from '@/navigation';
 import { apiErrorMessage } from '@/lib/apiError';
 import { ErrorState } from '@/components/ui/ErrorState';
+import { organizationOf } from '@/lib/publicSearch';
 
 export default function EditProblemPage() {
     const t = useTranslations('Admin');
@@ -28,17 +29,23 @@ export default function EditProblemPage() {
         }
     });
 
+    // Pages that need a permission of site staff are left out.
+    const limited = !!(problemData?.draft_only || problemData?.organization_only);
+
     // The profile only carries relation ids for these two; fetch labels for the chips.
     const suggesterId = problemData?.suggester_id;
     const { data: suggesterUser } = useQuery({
         queryKey: ['admin-user', suggesterId],
         queryFn: async () => (await adminUserApi.detail(suggesterId ?? 0)).data,
-        enabled: !!suggesterId && !problemData?.draft_only,
+        enabled: !!suggesterId && !limited,
     });
 
     const { data: organizations } = useQuery({
         queryKey: ['admin-organizations-for-problem', problemData?.organization_ids],
-        queryFn: async () => (await adminOrganizationApi.list(1, 500)).data.data,
+        // The administrators of an organization do not read the list for staff.
+        queryFn: async () => (problemData?.organization_only
+            ? Promise.all(problemData.organization_ids.map(organizationOf))
+            : (await adminOrganizationApi.list(1, 500)).data.data),
         enabled: !!problemData?.organization_ids?.length,
     });
 
@@ -101,7 +108,7 @@ export default function EditProblemPage() {
             {/* Header */}
             <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
                 <Link
-                    href={problemData.draft_only ? '/suggest' : '/admin/problems'}
+                    href={problemData.draft_only ? '/suggest' : problemData.organization_only ? `/organization/${problemData.organization_ids[0]}` : '/admin/problems'}
                     aria-label={t('common.back')}
                     className="p-2 hover:bg-muted rounded-xl transition-colors max-sm:inline-flex max-sm:min-h-10 max-sm:min-w-10 max-sm:items-center max-sm:justify-center"
                 >
@@ -123,7 +130,7 @@ export default function EditProblemPage() {
                     <Database size={18} />
                     {t('problems.manageDataLink')}
                 </Link>
-                {!problemData.draft_only && <>
+                {!limited && <>
                 <Link
                     href={`/admin/problems/${code}/clarifications`}
                     className="px-4 py-2 rounded-xl bg-muted hover:bg-muted/80 transition-colors flex items-center gap-2 font-medium whitespace-nowrap text-sm"
@@ -164,6 +171,7 @@ export default function EditProblemPage() {
                 onSubmit={handleSubmit}
                 isLoading={updateMutation.isPending}
                 draftOnly={problemData.draft_only}
+                organizationOnly={problemData.organization_only}
             />
         </div>
     );

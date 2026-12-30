@@ -240,7 +240,7 @@ An organization's administrator sees whether their members are active, and which
 
 **Review**
 
-- **FR-016**: Seeing all suggestions and deciding on them MUST need one new permission, "manage suggestions", for problems and exams alike. Superusers hold it. Deciding on organization requests MUST need the existing permission to create organizations.
+- **FR-016**: Seeing all suggestions and deciding on them MUST need one new permission, "manage suggestions", for problems and exams alike. Superusers hold it. Deciding on organization requests MUST need the existing permission to create organizations. Requests that do not ask for own problems are accepted without a decision, see FR-016 of spec 009.
 - **FR-017**: A suggestion MUST be in one of these states: waiting, changes requested, accepted, declined, withdrawn. Its author may edit or withdraw it while it waits or changes are requested.
 - **FR-018**: Reviewers MUST be able to read the statement in place, download every file, and accept, ask for changes with a comment, decline with a reason, or mark as spam.
 - **FR-019**: Accepting a problem suggestion MUST create a hidden draft problem filled from its material: name, statement, types, tests, solution, sample code and, from a Polygon package, limits and checker. The reviewer MUST confirm or change the proposed code first. Missing points and limits get the site's defaults, clearly marked for checking.
@@ -256,7 +256,7 @@ An organization's administrator sees whether their members are active, and which
 
 - **FR-026**: A request MUST contain an address (slug), a name, a description of at least 50 characters and a purpose of at least 30. A logo is optional: an uploaded image, an emoji, or an icon from an openly licensed set served by the site itself.
 - **FR-027**: The address MUST be checked for form and availability while typing, and again when accepting.
-- **FR-028**: Accepting MUST create the organization with the requester as its administrator. Other settings follow today's defaults: unlisted and closed until its administrator changes that. The existing limit on how many organizations one person may administer MUST apply.
+- **FR-028**: Accepting MUST create the organization with the requester as its administrator. Other settings follow today's defaults: unlisted and closed until its administrator changes that. The existing limit on how many organizations one person may administer MUST apply. What the organization may create is in FR-018 to FR-021 of spec 009.
 - **FR-029**: Proof photos MUST be visible only to the requester and to reviewers, MUST NOT be sent by mail or to Discord, and MUST be deleted 30 days after the decision. The form MUST say so and advise covering details that are not needed.
 - **FR-030**: Direct creation of an organization MUST remain for those with the permission, but only from the admin area. The button MUST be removed from the public pages, and its old address MUST lead to the right place for the viewer.
 

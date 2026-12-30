@@ -72,6 +72,7 @@ export interface ProblemDetail extends Problem {
     license?: LicenseRef | null;
     /** The viewer may edit this problem (v1 Problem.is_editable_by). */
     can_edit?: boolean;
+    is_public?: boolean;
     /** The viewer has at least one ticket on this problem (see /tickets?problem=). */
     has_tickets?: boolean;
     /** Input/output file names when the judge uses file I/O; null for standard I/O. */
@@ -214,7 +215,7 @@ export interface UserDetail {
 }
 
 export type ContributionBreakdown = Record<
-    'problems' | 'contests' | 'editorials' | 'suggestions' | 'tickets' | 'comments' | 'blogs',
+    'problems' | 'contests' | 'editorials' | 'suggestions' | 'exams' | 'tickets' | 'comments' | 'blogs',
     { count: number; points: number }
 >;
 
@@ -290,6 +291,7 @@ export interface ContestDetail extends Contest {
     participation_end?: string | null;
     /** v1 Contest.is_editable_by: shows the Edit button. */
     can_edit?: boolean;
+    is_visible?: boolean;
     problem_count?: number;
     is_active?: boolean;
     problems: {
@@ -803,6 +805,8 @@ export interface AdminProblemDetail {
     banned_users: UserRef[];
     /** The viewer only fills in the draft of an own suggestion; the server ignores the other fields. */
     draft_only?: boolean;
+    /** The viewer edits it for its organization. */
+    organization_only?: boolean;
 }
 
 export interface AdminProblemUpdateRequest {
@@ -862,6 +866,8 @@ export interface AdminContestProblemRow {
 }
 
 export interface AdminContestDetail {
+    /** The viewer edits it for its organization. */
+    organization_only?: boolean;
     id: number;
     key: string;
     name: string;
@@ -1082,6 +1088,7 @@ export interface AdminOrganizationDetail extends AdminOrganization {
     access_code: string | null;
     creation_date: string;
     admins: { id: number; username: string }[];
+    can_create_problems: boolean;
 }
 
 /** GET /admin/classes row (picker source for contest class ids + class list). */
@@ -1355,6 +1362,17 @@ export interface OrganizationDetail extends Organization {
     viewer_is_member?: boolean;
     /** True when the viewer administers this organization. */
     viewer_is_admin?: boolean;
+    /** What the viewer may create here. */
+    viewer_rights?: {
+        problems: boolean;
+        contests: boolean;
+        /** What the codes and keys that its administrators choose start with. */
+        prefix?: string;
+        /** For its administrators while it may not create problems: the request that waits, or when to ask again. */
+        request?: number | null;
+        request_mine?: boolean;
+        again?: string | null;
+    };
     /** The viewer's latest join request, if any. */
     viewer_request?: OrganizationRequest | null;
     members: OrganizationMember[];
@@ -1590,9 +1608,8 @@ export interface ProblemData {
 export interface ProblemDataFile {
     name: string;
     path: string;
-    type: 'file' | 'directory';
+    is_dir: boolean;
     size?: number;
-    is_testcase?: boolean;
 }
 
 export interface ProblemDataUpdateRequest {
@@ -2070,6 +2087,8 @@ export interface AdminNavigationBar {
     regex: string;
     parent_id?: number | null;
     order: number;
+    /** Names by language. */
+    labels?: Record<string, string> | null;
     level: number;
     parent?: {
         id: number;
@@ -2086,6 +2105,8 @@ export interface AdminNavigationBarDetail {
     parent_id?: number | null;
     parent_label?: string;
     order: number;
+    /** Names by language. */
+    labels?: Record<string, string> | null;
     level: number;
     lft: number;
     rght: number;
@@ -2098,7 +2119,7 @@ export interface AdminNavigationBarCreateRequest {
     path: string;
     regex?: string;
     parent_id?: number;
-    order?: number;
+    labels?: Record<string, string>;
 }
 
 export interface AdminNavigationBarUpdateRequest {
@@ -2106,7 +2127,7 @@ export interface AdminNavigationBarUpdateRequest {
     path?: string;
     regex?: string;
     parent_id?: number | null;
-    order?: number;
+    labels?: Record<string, string>;
 }
 
 export type AdminNavigationBarListResponse = AdminListResponse<AdminNavigationBar>;

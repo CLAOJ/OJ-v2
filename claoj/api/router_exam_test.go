@@ -30,7 +30,7 @@ func TestExamRoutes_Permissions(t *testing.T) {
 	require.NoError(t, database.AutoMigrate(&models.AuthUser{}, &models.Profile{},
 		&models.AuthGroup{}, &models.DjangoContentType{}, &models.AuthPermission{}, &models.AuthUserGroup{},
 		&models.AuthGroupPermission{}, &models.AuthUserPermission{},
-		&models.Problem{}, &models.SuggestionDraft{}, &models.ProblemGroup{},
+		&models.Problem{}, &models.SuggestionDraft{}, &models.OrganizationRight{}, &models.ProblemGroup{},
 		&models.ExamCategory{}, &models.Exam{}, &models.ExamProblem{}, &models.ExamSlug{}, &models.ExamSuggestionDismissal{}))
 	db.DB = database
 	config.C.App.JwtSecretKey = "router-perms-secret"

@@ -42,7 +42,8 @@ export function AcceptForm({ detail, onDone }: { detail: SuggestionDetail; onDon
     const t = useTranslations('Suggest');
     const text = useErrorText();
     const { user } = useAuth();
-    const { problem, exam, organization } = detail.content;
+    const { problem, exam, organization, right } = detail.content;
+    const drafts = !organization && !right;
     const [rows, setRows] = useState<Row[]>(() => {
         const problems = problem ? [problem] : exam?.problems ?? [];
         const codes = codesOf(problems.map(p => p.name));
@@ -52,6 +53,7 @@ export function AcceptForm({ detail, onDone }: { detail: SuggestionDetail; onDon
     const [slug, setSlug] = useState(() => organization?.slug ?? (exam ? slugify(exam.name) : ''));
     const [category, setCategory] = useState(exam?.category_id ? String(exam.category_id) : exam?.category_name ? 'new' : '');
     const [newCategory, setNewCategory] = useState(exam?.category_name ?? '');
+    const [allowProblems, setAllowProblems] = useState(!!organization?.problems);
     const [error, setError] = useState<SuggestionError | null>(null);
     const [busy, setBusy] = useState(false);
     const busyRef = useRef(false);
@@ -60,7 +62,7 @@ export function AcceptForm({ detail, onDone }: { detail: SuggestionDetail; onDon
     const { data: groups } = useQuery({
         queryKey: ['problem-groups'],
         queryFn: async () => (await api.get<{ data: { id: number; name: string; full_name?: string }[] }>('/problem-groups?page_size=500')).data,
-        enabled: !organization,
+        enabled: drafts,
         staleTime: 300_000,
     });
     const { data: choices } = useQuery({ queryKey: ['exam-choices'], queryFn: suggestionApi.examChoices, enabled: !!exam, staleTime: 300_000 });
@@ -78,7 +80,7 @@ export function AcceptForm({ detail, onDone }: { detail: SuggestionDetail; onDon
         setError(null);
         const problems = rows.map(r => ({ code: r.code.trim(), name: r.name.trim(), points: Number(r.points.replace(',', '.')) || 0, group_id: Number(group) || 0, pages: r.pages.trim() }));
         const wrongPoints = rows.findIndex((r, i) => !exam?.problems[i]?.existing && r.points.trim() !== '' && !(Number(r.points.replace(',', '.')) > 0));
-        if (!organization && wrongPoints >= 0) {
+        if (wrongPoints >= 0) {
             setError({ code: 'bad_points', field: exam ? `problems.${wrongPoints}.points` : 'points', args: {} });
             busyRef.current = false;
             setBusy(false);
@@ -87,7 +89,7 @@ export function AcceptForm({ detail, onDone }: { detail: SuggestionDetail; onDon
         const input: AcceptInput = { version: detail.version };
         if (problem) Object.assign(input, problems[0]);
         else if (exam) Object.assign(input, { slug, problems, ...(category === 'new' ? { new_category: newCategory } : { category_id: Number(category) || 0 }) });
-        else input.slug = slug;
+        else if (organization) Object.assign(input, { slug, allow_problems: allowProblems });
         try {
             const { notes } = await reviewApi.accept(detail.suggestion.id, input);
             toast.success(t(notes.length ? 'review.acceptedNotes' : 'review.accepted'));
@@ -130,12 +132,21 @@ export function AcceptForm({ detail, onDone }: { detail: SuggestionDetail; onDon
         <FormContext.Provider value={context}>
             <form ref={form} onSubmit={accept} noValidate aria-labelledby="accept" className="space-y-4 rounded-md border bg-card p-4">
                 <h2 id="accept" className="text-sm font-semibold">{t('review.accept')}</h2>
-                <p className="text-xs text-muted-foreground">{t(organization ? 'review.acceptOrganizationHint' : 'review.acceptHint')}</p>
+                <p className="text-xs text-muted-foreground">{t(right ? 'review.acceptRightHint' : organization ? 'review.acceptOrganizationHint' : 'review.acceptHint')}</p>
                 {problem && problemFields(0, '')}
                 {(exam || organization) && (
                     <Field path="slug" label={t('fields.slug')}>
                         {input => <Input {...input} value={slug} maxLength={organization ? 60 : 100} spellCheck={false} autoCapitalize="none" className="font-mono" onChange={e => { setSlug(e.target.value); setError(null); }} />}
                     </Field>
+                )}
+                {organization && (
+                    <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm sm:min-h-0">
+                        <input type="checkbox" className="mt-0.5 size-5 shrink-0 rounded sm:size-4" checked={allowProblems} onChange={e => setAllowProblems(e.target.checked)} />
+                        <span>
+                            <span className="block font-medium">{t('review.allowProblems')}</span>
+                            <span className="text-xs text-muted-foreground">{t(organization.problems ? 'review.askedForProblems' : 'review.notAskedForProblems')}</span>
+                        </span>
+                    </label>
                 )}
                 {exam && (
                     <>
@@ -164,7 +175,7 @@ export function AcceptForm({ detail, onDone }: { detail: SuggestionDetail; onDon
                         </ol>
                     </>
                 )}
-                {!organization && (
+                {drafts && (
                     <Field path="group_id" label={t('review.group')}>
                         {input => (
                             <Select {...input} value={group} onChange={e => setGroup(e.target.value)}>
@@ -175,7 +186,7 @@ export function AcceptForm({ detail, onDone }: { detail: SuggestionDetail; onDon
                     </Field>
                 )}
                 {error && <ErrorNote error={error} />}
-                <Button type="submit" loading={busy} disabled={busy}>{!busy && <Check size={16} aria-hidden />}{t(busy ? 'review.accepting' : organization ? 'review.acceptOrganization' : 'review.acceptDraft')}</Button>
+                <Button type="submit" loading={busy} disabled={busy}>{!busy && <Check size={16} aria-hidden />}{t(busy ? 'review.accepting' : right ? 'review.acceptRight' : organization ? 'review.acceptOrganization' : 'review.acceptDraft')}</Button>
             </form>
         </FormContext.Provider>
     );

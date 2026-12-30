@@ -30,7 +30,7 @@ func setupAdminDetailDB(t *testing.T) {
 	require.NoError(t, database.AutoMigrate(
 		&models.ExamHeldSubmission{}, &models.ContestMode{}, &models.ContestParticipationState{},
 		&models.AuthUser{}, &models.Profile{}, &models.Organization{}, &models.Language{},
-		&models.ProblemGroup{}, &models.ProblemType{}, &models.Problem{}, &models.SuggestionDraft{}, &models.ContestTag{},
+		&models.ProblemGroup{}, &models.ProblemType{}, &models.Problem{}, &models.SuggestionDraft{}, &models.OrganizationRight{}, &models.ContestTag{},
 		&models.Contest{}, &models.JudgeRole{}, &models.ContestJudge{}, &models.ContestParticipation{}, &models.Submission{}, &models.ContestSubmission{},
 		// Django auth tables, so auth.GetAccess resolves real permission rows.
 		&models.DjangoContentType{}, &models.AuthPermission{}, &models.AuthUserPermission{},
@@ -129,6 +129,14 @@ func TestContestDetail_TimeLimitMicrosecondsVsAdminSeconds(t *testing.T) {
 	var publicBody map[string]any
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &publicBody))
 	require.Equal(t, float64(5400*1_000_000), publicBody["time_limit"])
+	require.Equal(t, true, publicBody["is_visible"])
+
+	// Its editor is told that the page is hidden.
+	require.NoError(t, db.DB.Model(&ct).Update("is_visible", false).Error)
+	hidden := doRequest(superRouter(1, http.MethodGet, "/contest/:key", contest.ContestDetail), http.MethodGet, "/contest/units", "")
+	require.Equal(t, http.StatusOK, hidden.Code, hidden.Body.String())
+	require.NoError(t, json.Unmarshal(hidden.Body.Bytes(), &publicBody))
+	require.Equal(t, []any{false, true}, []any{publicBody["is_visible"], publicBody["can_edit"]})
 
 	adminRouter := authedRouter(1, http.MethodGet, "/admin/contest/:key", AdminContestDetail)
 	adminResp := doRequest(adminRouter, http.MethodGet, "/admin/contest/units", "")

@@ -35,6 +35,8 @@ export interface AdminOverview {
 
 export interface OrganizationOverview {
     name: string;
+    /** What the viewer may create in it. */
+    rights: { problems: boolean; contests: boolean };
     trends: Trends;
     waiting: OverviewGroup[];
 }

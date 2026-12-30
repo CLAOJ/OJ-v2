@@ -9,7 +9,7 @@ import { MyAttempts } from '@/components/exams/MyAttempts';
 import { StartExam } from '@/components/exams/StartExam';
 import { ProblemTimeLeft } from '@/components/exams/TimeLeft';
 import api from '@/lib/api';
-import { timeMark, toLocalEnd, type AttemptDetail, type AttemptSummary, type RunningAttempt } from '@/lib/examAttempts';
+import { timeMark, toLocalEnd, useRecountAttempt, type AttemptDetail, type AttemptSummary, type RunningAttempt } from '@/lib/examAttempts';
 import { openInExamMode } from '@/lib/examLock';
 import { toast } from 'sonner';
 import type { ExamDetail } from '@/lib/exams';
@@ -95,6 +95,21 @@ describe('the bar', () => {
         expect(screen.getByRole('status')).toBeEmptyDOMElement();
     });
 
+    it('counts a submission at once', async () => {
+        left = 90 * MIN;
+        const Submit = () => <button onClick={useRecountAttempt()}>submit</button>;
+        show(<><AttemptBar current="a" /><Submit /></>);
+        expect(await screen.findByText('(2 lần nộp)')).toBeInTheDocument();
+        const { problems } = running;
+        running.problems = [{ ...problems[0], submissions: 3 }, problems[1]];
+        try {
+            fireEvent.click(screen.getByRole('button', { name: 'submit' }));
+            expect(await screen.findByText('(3 lần nộp)')).toBeInTheDocument();
+        } finally {
+            running.problems = problems;
+        }
+    });
+
     it('is not there for a guest, who is not even asked about', async () => {
         mockUser = null;
         const { container } = show(<AttemptBar />);
@@ -135,7 +150,7 @@ describe('the bar', () => {
         left = minutes * MIN;
         mockConfirm.mockResolvedValue(false);
         show(<AttemptBar />);
-        const button = await screen.findByRole('button', { name: 'Nộp bài thi' });
+        const button = await screen.findByRole('button', { name: 'Kết thúc bài thi' });
         await act(async () => { fireEvent.click(button); });
         expect(/mới làm bài được 29 phút: bài thi dưới 30 phút/.test(mockConfirm.mock.calls[0][0])).toBe(warns);
     });
@@ -145,7 +160,7 @@ describe('the bar', () => {
         mockConfirm.mockResolvedValueOnce(false).mockResolvedValue(true);
         post.mockResolvedValue({ data: { id: 7 } });
         show(<AttemptBar />);
-        const button = await screen.findByRole('button', { name: 'Nộp bài thi' });
+        const button = await screen.findByRole('button', { name: 'Kết thúc bài thi' });
         await act(async () => { fireEvent.click(button); });
         expect(post).not.toHaveBeenCalled();
         fireEvent.click(button);

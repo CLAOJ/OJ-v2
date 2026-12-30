@@ -49,7 +49,7 @@ func AdminProblemDataChunk(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "problem not found"})
 		return
 	}
-	if auth.DraftSuggesterOnly(c) {
+	if auth.LimitedAuthor(c) {
 		SaveChunk(c, code, draftChunks, draftUploads)
 		return
 	}
@@ -65,8 +65,12 @@ func SaveChunk(c *gin.Context, owner string, slices, uploads int) {
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxChunkBytes+1<<20)
 	id := c.PostForm("upload_id")
 	idx, err := strconv.Atoi(c.PostForm("index"))
-	if !uploadIDRe.MatchString(id) || err != nil || idx < 0 || idx >= min(slices, maxChunks) {
+	if !uploadIDRe.MatchString(id) || err != nil || idx < 0 || idx >= maxChunks {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid upload_id or index"})
+		return
+	}
+	if idx >= slices {
+		c.JSON(http.StatusRequestEntityTooLarge, gin.H{"error": "the file is too large"})
 		return
 	}
 	fh, err := c.FormFile("chunk")

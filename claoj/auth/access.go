@@ -44,14 +44,19 @@ func isProblemEditor(problem *models.Problem, profileID uint) bool {
 	return problem.SuggesterID != nil && *problem.SuggesterID == profileID
 }
 
-// CanEditProblem reports whether the viewer may edit the problem: by v1's rule, or
-// as a reviewer of suggestions while it is hidden. The suggester of a draft is not
-// among them, see CanFillDraft: an editor also reads everyone's submissions and tickets.
+// CanEditProblem reports whether the viewer may edit the problem: by v1's rule, for an
+// organization that may create problems (editsOrgProblem), or as a reviewer of
+// suggestions while it is hidden. The suggester of a draft is not among them, see CanFillDraft: an editor also reads everyone's submissions and tickets.
 // The problem must be loaded with Preload("Authors").Preload("Curators").
 func CanEditProblem(c *gin.Context, problem *models.Problem) bool {
-	if editsProblem(c, problem) {
+	if editsProblem(c, problem) || editsOrgProblem(c, problem) {
 		return true
 	}
+	return reviewsProblem(c, problem)
+}
+
+// reviewsProblem: a reviewer of suggestions edits a suggested problem while it is hidden.
+func reviewsProblem(c *gin.Context, problem *models.Problem) bool {
 	if problem.IsPublic || problem.SuggesterID == nil || !HasPerm(c, PermManageSuggestions) {
 		return false
 	}
@@ -211,9 +216,14 @@ func isContestEditor(contest *models.Contest, profileID uint) bool {
 	return profileInList(contest.Authors, profileID) || profileInList(contest.Curators, profileID)
 }
 
-// CanEditContest mirrors Contest.is_editable_by (OJ contest.py:380-389).
+// CanEditContest: v1's rule, or a contest of an organization (editsOrgContest).
 // Load with Preload("Authors").Preload("Curators").
 func CanEditContest(c *gin.Context, contest *models.Contest) bool {
+	return editsContest(c, contest) || editsOrgContest(c, contest)
+}
+
+// editsContest mirrors Contest.is_editable_by (OJ contest.py:380-389).
+func editsContest(c *gin.Context, contest *models.Contest) bool {
 	access := GetAccess(c)
 	if access.IsSuperuser && access.IsActive {
 		return true

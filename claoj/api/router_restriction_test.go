@@ -97,6 +97,8 @@ func TestBlockTimedFull_EditorGroup(t *testing.T) {
 	}{
 		{setter, "/api/admin/problems"},
 		{moderator, "/api/admin/contest-tags"},
+		{setter, "/api/organization/1/problems"},
+		{setter, "/api/organization/1/contests"},
 	} {
 		w := call(c.user, c.path)
 		require.Equal(t, http.StatusForbidden, w.Code, "%s: %s", c.path, w.Body.String())

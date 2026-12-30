@@ -308,13 +308,11 @@ export default function OrganizationPageContent({
     const isMember = org?.viewer_is_member ?? false;
     const isOrgAdmin = org?.viewer_is_admin ?? false;
     const requestPending = org?.viewer_request?.state === 'P';
+    // For its administrator, managing comes first.
+    const joinStyle = isOrgAdmin ? 'border hover:bg-muted' : 'bg-primary text-primary-foreground hover:bg-primary/90';
 
-    // Mirrors the API gate: create permission + org-admin membership (or the
-    // edit-all bypass).
-    const canCreateProblem = hasPerm(user, 'judge.create_organization_problem')
-        && (isOrgAdmin || hasPerm(user, 'judge.edit_all_problem'));
-    const canCreateContest = hasPerm(user, 'judge.create_private_contest')
-        && (isOrgAdmin || hasPerm(user, 'judge.edit_all_contest'));
+    const canCreateProblem = !!org?.viewer_rights?.problems;
+    const canCreateContest = !!org?.viewer_rights?.contests;
     const canCreateBlog = hasPerm(user, 'judge.edit_organization_post')
         && (isOrgAdmin || hasPerm(user, 'judge.edit_all_post'));
 
@@ -437,7 +435,7 @@ export default function OrganizationPageContent({
                             {isOrgAdmin && (
                                 <Link
                                     href={`/organization/${org.id}-${org.slug}/manage`}
-                                    className="px-4 py-3 rounded-xl border font-medium hover:bg-muted transition-colors flex items-center gap-2"
+                                    className="px-4 py-3 rounded-xl bg-primary text-primary-foreground font-medium hover:bg-primary/90 transition-colors flex items-center gap-2"
                                 >
                                     <Settings size={18} />
                                     {t('manage')}
@@ -484,7 +482,7 @@ export default function OrganizationPageContent({
                                 <button
                                     onClick={handleJoin}
                                     disabled={joinMutation.isPending}
-                                    className="px-6 py-3 rounded-xl bg-primary text-primary-foreground font-medium hover:bg-primary/90 transition-colors flex items-center gap-2 disabled:opacity-50"
+                                    className={cn('px-6 py-3 rounded-xl font-medium transition-colors flex items-center gap-2 disabled:opacity-50', joinStyle)}
                                 >
                                     <UserPlus size={18} />
                                     {t('joinOrganization')}
@@ -509,7 +507,7 @@ export default function OrganizationPageContent({
                             {!org.is_open && !isMember && !requestPending && isAuthenticated && (
                                 <button
                                     onClick={() => setShowRequestForm(open => !open)}
-                                    className="px-6 py-3 rounded-xl bg-primary text-primary-foreground font-medium hover:bg-primary/90 transition-colors flex items-center gap-2"
+                                    className={cn('px-6 py-3 rounded-xl font-medium transition-colors flex items-center gap-2', joinStyle)}
                                 >
                                     <UserPlus size={18} />
                                     {t('requestJoin')}
@@ -556,6 +554,13 @@ export default function OrganizationPageContent({
                         </form>
                     )}
 
+                    {isOrgAdmin && !canCreateProblem && (
+                        <p className="mb-4 rounded-md border bg-muted/30 px-4 py-3 text-sm">
+                            {t('createNeedsPermission')}{' '}
+                            <Link href={`/organization/${org.id}-${org.slug}/manage?ask=problems`} className="font-medium text-primary underline underline-offset-4">{t(org.viewer_rights?.request ? 'right.view' : 'right.ask')}</Link>
+                        </p>
+                    )}
+
                     {org.about && (
                         <div className="prose prose-sm dark:prose-invert max-w-none bg-muted/30 rounded-md p-4 md:p-6 border border-dashed">
                             <Markdown content={org.about} safe className="prose-sm prose-img:my-1 prose-img:inline break-words text-muted-foreground" />
@@ -600,7 +605,7 @@ export default function OrganizationPageContent({
                                 <Shield size={16} />
                                 <span className="text-xs font-medium ">{tCommon('status')}</span>
                             </div>
-                            <div className="text-lg font-semibold text-success">{org.is_open ? 'Open' : 'Private'}</div>
+                            <div className="text-lg font-semibold text-success">{t(org.is_open ? 'stateOpen' : 'stateClosed')}</div>
                         </div>
                         <div className="bg-muted/30 rounded-md p-4 border border-dashed">
                             <div className="flex items-center gap-2 text-muted-foreground mb-2">

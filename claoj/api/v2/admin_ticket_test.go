@@ -58,7 +58,7 @@ func setupAdminTickets(t *testing.T) ticketFixture {
 
 	// Tables the ticket handlers read: live-contest lookup, contribution points.
 	require.NoError(t, db.DB.AutoMigrate(&models.Submission{}, &models.ContestParticipation{},
-		&models.MiscConfig{}, &models.Comment{}, &models.BlogPost{}, &models.Solution{}, &models.Contest{}, &models.Lesson{}))
+		&models.MiscConfig{}, &models.Comment{}, &models.BlogPost{}, &models.Solution{}, &models.Suggestion{}, &models.Exam{}, &models.Contest{}, &models.Lesson{}))
 	seedSolve(t, f.plainProfile.ID)
 	seedSolve(t, f.creator.ID)
 	return f

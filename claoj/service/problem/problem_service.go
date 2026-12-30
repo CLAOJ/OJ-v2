@@ -261,6 +261,12 @@ func (s *ProblemService) ListProblems(req ListProblemsRequest) (*ListProblemsRes
 		dir = "ASC"
 	}
 
+	order := fmt.Sprintf("%s %s, judge_problem.id %s", sortCol, dir, dir)
+	if sortCol == problemSortColumns["date"] && dir == "DESC" {
+		// A new problem has no date yet; its author looks for it at the top.
+		order = "judge_problem.date IS NULL DESC, " + order
+	}
+
 	var total int64
 	if err := filter(db.DB.Table("judge_problem")).Count(&total).Error; err != nil {
 		return nil, err
@@ -269,7 +275,7 @@ func (s *ProblemService) ListProblems(req ListProblemsRequest) (*ListProblemsRes
 	if err := filter(db.DB.Table("judge_problem").
 		Joins("LEFT JOIN judge_problemgroup ON judge_problemgroup.id = judge_problem.group_id").
 		Select("judge_problem.*, judge_problemgroup.name as group_name")).
-		Order(fmt.Sprintf("%s %s, judge_problem.id %s", sortCol, dir, dir)).
+		Order(order).
 		Offset((req.Page - 1) * req.PageSize).
 		Limit(req.PageSize).
 		Scan(&problems).Error; err != nil {
@@ -674,6 +680,26 @@ var problemM2MTables = []string{
 // newCodeRe is what a changed code may look like: it names a URL, the judges'
 // problem directory and the plagiarism report folder.
 var newCodeRe = regexp.MustCompile(`^[A-Za-z0-9_]+$`)
+
+// CheckUnusedCode refuses a code that is no plain folder name, or under which the
+// tests of a deleted problem are still stored: a new problem would show them.
+func CheckUnusedCode(code string) error {
+	if len(code) > models.MaxPageCode || !newCodeRe.MatchString(code) {
+		return ErrInvalidCode
+	}
+	var taken int64
+	if err := db.DB.Model(&models.Problem{}).Where("code = ?", code).Count(&taken).Error; err != nil {
+		return err
+	}
+	if taken > 0 {
+		return ErrProblemCodeExists
+	}
+	exists, err := problemdata.Exists(code)
+	if err == nil && exists {
+		return ErrCodeFilesExist
+	}
+	return err
+}
 
 // checkNewCode says whether problem id can take the code now. Queued
 // submissions carry the old code to the judge, so they have to finish first.

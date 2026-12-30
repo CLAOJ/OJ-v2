@@ -34,7 +34,7 @@ func TestLoadValues(t *testing.T) {
 			got, err := LoadValues(f.db)
 			require.NoError(t, err)
 			require.Equal(t, tc.want, got)
-			require.Len(t, got, 11)
+			require.Len(t, got, 12)
 		})
 	}
 }

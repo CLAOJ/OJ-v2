@@ -50,6 +50,11 @@ import type { ApiError } from '@/lib/api';
 
 dayjs.extend(relativeTime);
 
+/** The admin page of the problem or contest it is about. */
+const linkedAdminHref = (ticket: AdminTicketDetail) => ticket.linked_type
+    ? adminHref[ticket.linked_type](decodeURIComponent(ticket.linked_path.split('/').pop() ?? ''))
+    : ticket.linked_path;
+
 /** Title, creator and linked item are the v1-editable ticket fields; `time` stays read-only. */
 function TicketDetailsForm({ ticket, onSaved }: { ticket: AdminTicketDetail; onSaved: () => void }) {
     const t = useTranslations('Admin.Tickets');
@@ -104,7 +109,7 @@ function TicketDetailsForm({ ticket, onSaved }: { ticket: AdminTicketDetail; onS
                     rows={1}
                     value={title}
                     onChange={(e) => setTitle(e.target.value.replace(/\s*\n\s*/g, ' '))}
-                    className="w-full field-sizing-content resize-none text-xl sm:text-3xl font-semibold tracking-tight bg-transparent border-b border-transparent hover:border-muted-foreground/20 focus:border-primary/40 outline-none pb-1 transition-colors"
+                    className="w-full field-sizing-content resize-none rounded-md border bg-background px-3 py-2 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-ring/40"
                 />
             </div>
 
@@ -147,9 +152,7 @@ function TicketDetailsForm({ ticket, onSaved }: { ticket: AdminTicketDetail; onS
                     )}
                     {ticket.linked_path && (
                         <Link
-                            href={ticket.linked_type
-                                ? adminHref[ticket.linked_type](decodeURIComponent(ticket.linked_path.split('/').pop() ?? ''))
-                                : ticket.linked_path}
+                            href={linkedAdminHref(ticket)}
                             className="inline-flex items-center gap-1 text-sm text-primary hover:underline"
                         >
                             <Pencil size={14} />
@@ -581,68 +584,11 @@ export default function AdminTicketDetailPage() {
                     </div>
                 </div>
 
-                <TicketDetailsForm
-                    key={ticket.id}
-                    ticket={ticket}
-                    onSaved={() => queryClient.invalidateQueries({ queryKey: ['admin-ticket', id] })}
-                />
-
-                {/* Assignees */}
-                <div className="mt-6 pt-6 border-t flex flex-wrap items-center gap-4">
-                    <div className="flex items-center gap-2 text-muted-foreground">
-                        <Users size={14} />
-                        <span className="text-xs font-medium ">{t('assigneesLabel')}</span>
-                    </div>
-                    {ticket.assignees.length > 0 ? (
-                        <div className="flex flex-wrap gap-2">
-                            {ticket.assignees.map((assignee) => (
-                                <Badge key={assignee} variant="secondary" className="text-xs font-medium ">
-                                    <User size={12} className="inline mr-1" /> {assignee}
-                                </Badge>
-                            ))}
-                        </div>
-                    ) : (
-                        <span className="text-xs font-medium text-muted-foreground/50">{t('unassigned')}</span>
-                    )}
-                    <button
-                        onClick={openAssignModal}
-                        className="ml-auto px-4 py-2 rounded-xl bg-primary/10 text-primary font-medium text-sm hover:bg-primary/20 transition-all flex items-center gap-2"
-                    >
-                        <UserPlus size={14} />
-                        {t('manageAssigneesButton')}
-                    </button>
-                </div>
-            </div>
-
-            {/* Danger zone */}
-            <div className="flex items-center justify-between gap-4 border border-destructive/30 rounded-md p-4">
-                <p className="text-sm text-muted-foreground">{t('deleteTicketHint')}</p>
-                <button
-                    onClick={() => { deleteMutation.reset(); setShowDelete(true); }}
-                    className="px-4 py-2 rounded-xl bg-destructive/10 text-destructive hover:bg-destructive/20 font-medium text-sm shrink-0 flex items-center gap-2 transition-all"
-                >
-                    <Trash2 size={16} />
-                    {t('deleteTicketButton')}
-                </button>
-            </div>
-
-            {/* Internal Notes */}
-            <div className="bg-card border rounded-md p-4 sm:p-8 shadow-sm">
-                <h3 className="text-xl font-semibold mb-4 flex items-center gap-2">
-                    <FileText size={20} className="text-primary" />
-                    {t('internalNotesTitle')}
-                </h3>
-                <textarea
-                    value={notesContent}
-                    onChange={(e) => setNotesContent(e.target.value)}
-                    onBlur={handleNotesBlur}
-                    placeholder={t('notesPlaceholder')}
-                    rows={4}
-                    className="w-full bg-muted/30 border border-muted-foreground/10 rounded-md px-4 py-3 text-base sm:text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:border-primary/30 transition-all outline-none resize-none"
-                />
-                {updateNotesMutation.isPending && (
-                    <p className="text-xs text-muted-foreground mt-2">{t('savingIndicator')}</p>
-                )}
+                <h1 className="text-xl font-semibold tracking-tight [overflow-wrap:anywhere] sm:text-3xl">{ticket.title}</h1>
+                <p className="mt-2 text-sm text-muted-foreground">
+                    <span data-name className="font-medium text-foreground">{ticket.creator}</span>
+                    {ticket.linked_path && <> · <Link href={linkedAdminHref(ticket)} className="text-primary underline-offset-4 hover:underline">{ticket.linked_label}</Link></>}
+                </p>
             </div>
 
             {/* Messages */}
@@ -698,6 +644,73 @@ export default function AdminTicketDetailPage() {
                     </div>
                 </div>
             )}
+
+            {/* Internal Notes */}
+            <div className="bg-card border rounded-md p-4 sm:p-8 shadow-sm">
+                <h3 className="text-xl font-semibold mb-4 flex items-center gap-2">
+                    <FileText size={20} className="text-primary" />
+                    {t('internalNotesTitle')}
+                </h3>
+                <textarea
+                    value={notesContent}
+                    onChange={(e) => setNotesContent(e.target.value)}
+                    onBlur={handleNotesBlur}
+                    placeholder={t('notesPlaceholder')}
+                    rows={4}
+                    className="w-full bg-muted/30 border border-muted-foreground/10 rounded-md px-4 py-3 text-base sm:text-sm font-medium focus:ring-2 focus:ring-primary/20 focus:border-primary/30 transition-all outline-none resize-none"
+                />
+                {updateNotesMutation.isPending && (
+                    <p className="text-xs text-muted-foreground mt-2">{t('savingIndicator')}</p>
+                )}
+            </div>
+
+            {/* Rarely changed */}
+            <div className="bg-card border rounded-md p-4 sm:p-8 shadow-sm">
+                <h2 className="text-xl font-semibold mb-4">{t('detailsTitle')}</h2>
+                <TicketDetailsForm
+                    key={ticket.id}
+                    ticket={ticket}
+                    onSaved={() => queryClient.invalidateQueries({ queryKey: ['admin-ticket', id] })}
+                />
+
+                {/* Assignees */}
+                <div className="mt-6 pt-6 border-t flex flex-wrap items-center gap-4">
+                    <div className="flex items-center gap-2 text-muted-foreground">
+                        <Users size={14} />
+                        <span className="text-xs font-medium ">{t('assigneesLabel')}</span>
+                    </div>
+                    {ticket.assignees.length > 0 ? (
+                        <div className="flex flex-wrap gap-2">
+                            {ticket.assignees.map((assignee) => (
+                                <Badge key={assignee} variant="secondary" className="text-xs font-medium ">
+                                    <User size={12} className="inline mr-1" /> {assignee}
+                                </Badge>
+                            ))}
+                        </div>
+                    ) : (
+                        <span className="text-xs font-medium text-muted-foreground/50">{t('unassigned')}</span>
+                    )}
+                    <button
+                        onClick={openAssignModal}
+                        className="ml-auto px-4 py-2 rounded-xl bg-primary/10 text-primary font-medium text-sm hover:bg-primary/20 transition-all flex items-center gap-2"
+                    >
+                        <UserPlus size={14} />
+                        {t('manageAssigneesButton')}
+                    </button>
+                </div>
+            </div>
+
+            {/* Danger zone */}
+            <div className="flex items-center justify-between gap-4 border border-destructive/30 rounded-md p-4">
+                <p className="text-sm text-muted-foreground">{t('deleteTicketHint')}</p>
+                <button
+                    onClick={() => { deleteMutation.reset(); setShowDelete(true); }}
+                    className="px-4 py-2 rounded-xl bg-destructive/10 text-destructive hover:bg-destructive/20 font-medium text-sm shrink-0 flex items-center gap-2 transition-all"
+                >
+                    <Trash2 size={16} />
+                    {t('deleteTicketButton')}
+                </button>
+            </div>
 
             <ConfirmDialog
                 isOpen={showDelete}

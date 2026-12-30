@@ -11,7 +11,6 @@ import {
     adminContestApi,
     adminOrganizationApi,
     adminSubmissionApi,
-    adminTicketApi,
     adminJudgeApi,
     adminAuditLogApi,
 } from '@/lib/adminApi';
@@ -82,12 +81,6 @@ export default function AdminDashboardPage() {
     const submissions = useQuery({
         queryKey: ['admin-dashboard', 'submissions'],
         queryFn: async () => (await adminSubmissionApi.list(1, 10)).data.data,
-        refetchInterval: REFRESH_MS,
-    });
-
-    const tickets = useQuery({
-        queryKey: ['admin-dashboard', 'tickets'],
-        queryFn: async () => (await adminTicketApi.list(1, 5, { status: 'open' })).data,
         refetchInterval: REFRESH_MS,
     });
 
@@ -248,31 +241,6 @@ export default function AdminDashboardPage() {
                                         </Link>
                                     </li>
                                 )}
-                            </ul>
-                        )}
-                    </Panel>
-
-                    {/* Open tickets */}
-                    <Panel
-                        title={tickets.data ? t('dashboard.openTickets', { count: tickets.data.total }) : t('nav.tickets')}
-                        href="/admin/tickets"
-                        linkLabel={t('dashboard.viewAll')}
-                    >
-                        {tickets.isLoading ? <Rows n={3} /> : !tickets.data?.items.length ? (
-                            <Empty>{t('dashboard.noOpenTickets')}</Empty>
-                        ) : (
-                            <ul className="divide-y text-sm">
-                                {tickets.data.items.map(tk => (
-                                    <li key={tk.id}>
-                                        <Link href={`/admin/tickets/${tk.id}`} className="block px-4 py-2 hover:bg-muted/40">
-                                            <div className="font-medium truncate">{tk.title}</div>
-                                            <div className="text-xs text-muted-foreground">
-                                                {tk.user} · {formatDate(tk.created)}
-                                                {!tk.assignees.length && <span className="text-warning"> · {t('dashboard.unassigned')}</span>}
-                                            </div>
-                                        </Link>
-                                    </li>
-                                ))}
                             </ul>
                         )}
                     </Panel>

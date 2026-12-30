@@ -39,15 +39,19 @@ export default function OrganizationProblemCreatePage() {
         },
         onSuccess: (data) => {
             toast.success(t('created'));
-            router.push(`/problem/${data.problem.code}`);
+            // On to its tests, for who may edit problems.
+            const editor = limited || hasPerm(user, 'judge.edit_own_problem') || hasPerm(user, 'judge.edit_all_problem');
+            router.push(editor ? `/admin/problems/${data.problem.code}/data` : `/problem/${data.problem.code}`);
         },
         onError: (error) => {
-            toast.error(isAxiosError(error) ? error.response?.data?.error : tCommon('error'));
+            const data = isAxiosError(error) ? error.response?.data : null;
+            toast.error(data?.code === 'code_prefix' ? t('codePrefix', { prefix: data.prefix }) : data?.error ?? tCommon('error'));
         }
     });
 
-    const allowed = hasPerm(user, 'judge.create_organization_problem')
-        && (!!org?.viewer_is_admin || hasPerm(user, 'judge.edit_all_problem'));
+    const allowed = !!org?.viewer_rights?.problems;
+    // Without the permission it is the organization that has the right.
+    const limited = !hasPerm(user, 'judge.create_organization_problem');
 
     if (isLoading) {
         return (
@@ -76,7 +80,6 @@ export default function OrganizationProblemCreatePage() {
         );
     }
 
-    const codePrefix = org.slug.toLowerCase().replace(/[^a-z]/g, '') + '_';
 
     return (
         <div className="max-w-5xl mx-auto space-y-6 py-8">
@@ -97,15 +100,17 @@ export default function OrganizationProblemCreatePage() {
             </div>
 
             <ProblemForm
+                editing={false}
+                organizationOnly={limited}
                 initialData={{
-                    code: codePrefix,
+                    code: org.viewer_rights?.prefix ?? '',
                     name: '',
                     description: '',
                     points: 100,
                     partial: true,
                     is_public: false,
                     time_limit: 1,
-                    memory_limit: 256,
+                    memory_limit: 262144, // KB
                     is_organization_private: true,
                     organization_ids: [org.id],
                     author_ids: [org.user_id],

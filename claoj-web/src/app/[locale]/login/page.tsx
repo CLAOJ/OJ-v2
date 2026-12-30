@@ -13,7 +13,7 @@ import { Loader2, Lock, User as UserIcon, AlertCircle, Key } from 'lucide-react'
 import { cn } from '@/lib/utils';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
-import type { ApiError } from '@/lib/api';
+import { loginProblem } from '@/lib/loginError';
 import BrandLogo from '@/components/common/BrandLogo';
 import { DiscordMark } from '@/components/common/DiscordMark';
 import { TotpForm } from '@/components/auth/TotpForm';
@@ -39,6 +39,12 @@ export default function LoginPage() {
     const { user, loading, login, loginTotp, loginWebAuthn } = useAuth();
     const router = useRouter();
     const [error, setError] = useState<string | null>(null);
+    const [unverified, setUnverified] = useState(false);
+    const showError = (caught: unknown, fallback: string) => {
+        const problem = loginProblem(caught);
+        setUnverified(!!problem && 'key' in problem && problem.key === 'emailNotVerified');
+        setError(!problem ? fallback : 'key' in problem ? t(problem.key, problem.values) : problem.text);
+    };
     const [isLoading, setIsLoading] = useState(false);
     const [requiresTotp, setRequiresTotp] = useState(false);
     const [totpUsername, setTotpUsername] = useState('');
@@ -105,8 +111,7 @@ export default function LoginPage() {
                 router.push(getRedirectUrl(result.user.is_staff || !!result.user.is_admin));
             }
         } catch (caught) {
-            const err = caught as ApiError;
-            setError(err.response?.data?.error || t('invalidCredentials'));
+            showError(caught, t('invalidCredentials'));
         } finally {
             setIsLoading(false);
         }
@@ -120,9 +125,7 @@ export default function LoginPage() {
             // Redirect based on user type: admin -> /admin, normal -> previous page or home
             router.push(getRedirectUrl(user.is_staff || !!user.is_admin));
         } catch (caught) {
-            const err = caught as ApiError;
-            const msg = err.response?.data?.error;
-            setError(!msg || msg === 'invalid TOTP code' ? t('invalidTotpCode') : msg);
+            showError(caught, t('invalidTotpCode'));
         } finally {
             setIsLoading(false);
         }
@@ -140,12 +143,11 @@ export default function LoginPage() {
             // Redirect based on user type: admin -> /admin, normal -> previous page or home
             router.push(getRedirectUrl(user.is_staff || !!user.is_admin));
         } catch (caught) {
-            const err = caught as ApiError;
             // navigator.credentials.get rejects with a DOMException (NotAllowedError
             // = cancelled / no matching passkey on this device, SecurityError = RP
             // ID mismatch); surface its name instead of a bare "failed".
             const browserErr = caught instanceof DOMException ? ` (${caught.name})` : '';
-            setError(err.response?.data?.error || t('webAuthnLoginFailed') + browserErr);
+            showError(caught, t('webAuthnLoginFailed') + browserErr);
         } finally {
             setIsLoading(false);
         }
@@ -201,6 +203,7 @@ export default function LoginPage() {
                             <motion.div
                                 initial={{ opacity: 0, scale: 0.95 }}
                                 animate={{ opacity: 1, scale: 1 }}
+                                role="alert"
                                 className="p-4 rounded-xl bg-destructive/10 border border-destructive/20 text-destructive text-sm flex items-center gap-3"
                             >
                                 <AlertCircle size={18} />
@@ -250,10 +253,14 @@ export default function LoginPage() {
                             <motion.div
                                 initial={{ opacity: 0, scale: 0.95 }}
                                 animate={{ opacity: 1, scale: 1 }}
+                                role="alert"
                                 className="p-4 rounded-xl bg-destructive/10 border border-destructive/20 text-destructive text-sm flex items-center gap-3"
                             >
-                                <AlertCircle size={18} />
-                                {error}
+                                <AlertCircle size={18} className="shrink-0" />
+                                <span>
+                                    {error}
+                                    {unverified && <> <Link href="/resend-verification" className="font-medium underline underline-offset-4">{t('resendLink')}</Link></>}
+                                </span>
                             </motion.div>
                         )}
 

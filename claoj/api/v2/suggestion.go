@@ -37,7 +37,7 @@ const (
 	suggestionUploads = 4  // in progress at once
 )
 
-var suggestionKinds = []string{models.SuggestProblem, models.SuggestExam, models.SuggestOrganization}
+var suggestionKinds = []string{models.SuggestProblem, models.SuggestExam, models.SuggestOrganization, models.SuggestRight}
 
 // suggestionTx is lessonTx that also answers a *suggestion.Refusal.
 func suggestionTx(c *gin.Context, fn func(tx *gorm.DB) error) bool {
@@ -53,11 +53,11 @@ func answerSuggestionError(c *gin.Context, err error) bool {
 	case errors.As(err, &refusal):
 		status := http.StatusBadRequest
 		switch refusal.Code {
-		case "blocked", "limit_waiting", "limit_today", "organization_waiting", "organization_again":
+		case "blocked", "limit_waiting", "limit_today", "organization_waiting", "organization_again", "right_waiting", "right_again":
 			status = http.StatusTooManyRequests
-		case "not_eligible", "admin_limit":
+		case "not_eligible", "admin_limit", "not_org_admin":
 			status = http.StatusForbidden
-		case "duplicate", "changed", "slug_taken", "code_taken":
+		case "duplicate", "changed", "slug_taken", "code_taken", "right_held":
 			status = http.StatusConflict
 		}
 		c.JSON(status, gin.H{"error": refusal.Text, "code": refusal.Code, "field": refusal.Field, "args": refusal.Args})
@@ -74,6 +74,8 @@ type eligibilityOut struct {
 	OK         bool   `json:"ok"`
 	Reason     string `json:"reason"` // "" when ok
 	NeedsProof bool   `json:"needs_proof,omitempty"`
+	// An organization without problems of its own is made without a decision.
+	AtOnce bool `json:"at_once,omitempty"`
 }
 
 // administers counts the organizations the person is an administrator of.
@@ -85,7 +87,10 @@ func administers(tx *gorm.DB, profileID uint) (int64, error) {
 
 // suggestionRefusal is why the person may not send the kind now, nil if they may.
 func suggestionRefusal(tx *gorm.DB, profileID uint, kind string, standing auth.Standing, usage suggestion.Usage) (*suggestion.Refusal, error) {
-	if kind != models.SuggestOrganization {
+	switch kind {
+	case models.SuggestRight:
+		return usage.Refused(kind), nil // checkRight does the rest
+	case models.SuggestProblem, models.SuggestExam:
 		if !standing.MaySuggest() {
 			return &suggestion.Refusal{Code: "not_eligible", Text: "suggesting needs a rated contest and a rating of 1400"}, nil
 		}
@@ -127,12 +132,18 @@ func SuggestionEligibility(c *gin.Context) {
 		rating = &standing.Rating
 	}
 	out := gin.H{"signed_in": true, "rules": rules, "rating": rating, "rated": standing.Rated, "limits": usage}
-	for _, kind := range suggestionKinds {
+	for _, kind := range []string{models.SuggestProblem, models.SuggestExam, models.SuggestOrganization} { // the right depends on the organization
 		e := eligibilityOut{OK: true, NeedsProof: kind == models.SuggestOrganization && standing.NeedsProof()}
 		refusal, err := suggestionRefusal(db.DB, profileID, kind, standing, usage)
 		if err != nil {
 			answerSuggestionError(c, err)
 			return
+		}
+		if kind == models.SuggestOrganization {
+			if e.AtOnce, err = createsAtOnce(db.DB, models.Suggestion{Kind: kind, AuthorID: profileID}, &suggestion.Organization{}); err != nil {
+				answerSuggestionError(c, err)
+				return
+			}
 		}
 		if refusal != nil {
 			e.OK, e.Reason = false, refusal.Code
@@ -155,7 +166,7 @@ func SuggestionEligibility(c *gin.Context) {
 // address of the account.
 func lastContacts(userID, profileID uint) ([]suggestion.Contact, error) {
 	var raw []string
-	if err := db.DB.Model(&models.Suggestion{}).Where("author_id = ? AND kind <> ?", profileID, models.SuggestOrganization).
+	if err := db.DB.Model(&models.Suggestion{}).Where("author_id = ? AND kind IN ?", profileID, []string{models.SuggestProblem, models.SuggestExam}).
 		Order("id DESC").Limit(1).Pluck("contacts", &raw).Error; err != nil {
 		return nil, err
 	}
@@ -186,7 +197,7 @@ func mayAttach(c *gin.Context) (bool, error) {
 	}
 	// Changes may be asked for after the rating dropped.
 	var open int64
-	err = db.DB.Model(&models.Suggestion{}).Where("author_id = ? AND kind <> ? AND state IN ?", profileID, models.SuggestOrganization,
+	err = db.DB.Model(&models.Suggestion{}).Where("author_id = ? AND kind IN ? AND state IN ?", profileID, []string{models.SuggestProblem, models.SuggestExam},
 		[]string{models.SuggestionWaiting, models.SuggestionChanges}).Count(&open).Error
 	return open > 0, err
 }
@@ -353,6 +364,78 @@ func checkSuggestion(tx *gorm.DB, visible func(*gorm.DB) *gorm.DB, authorID uint
 	return nil
 }
 
+var errNotOrgAdmin = &suggestion.Refusal{Code: "not_org_admin", Text: "only an administrator of the organization may ask for this"}
+
+// checkRight checks a request for the right of an organization to create problems.
+// It locks the organization, so that two administrators do not ask at once. A request
+// that is changed (current) does not stand in its own way.
+func checkRight(tx *gorm.DB, authorID uint, r *suggestion.Right, current uint, now time.Time) (models.Organization, error) {
+	var org models.Organization
+	if err := lockRow(tx, &org, r.OrganizationID, http.StatusNotFound, "organization not found"); err != nil {
+		return org, err
+	}
+	if !isOrgAdmin(tx, org.ID, authorID) {
+		return org, errNotOrgAdmin
+	}
+	r.Name = org.Name
+	if held, err := models.OrganizationMayCreateProblems(tx, org.ID); err != nil {
+		return org, err
+	} else if held {
+		return org, &suggestion.Refusal{Code: "right_held", Text: "the organization may create problems already"}
+	}
+	if current != 0 {
+		return org, nil
+	}
+	state, err := suggestion.RightOf(tx, org.ID, now)
+	if err != nil {
+		return org, err
+	}
+	if refusal := state.Refused(); refusal != nil {
+		return org, refusal
+	}
+	return org, suggestion.RightAsked(tx, authorID, now)
+}
+
+// createsAtOnce reports whether a request for an organization needs no decision: it
+// does not ask for own problems, and no reviewer has refused its author before.
+func createsAtOnce(tx *gorm.DB, s models.Suggestion, o *suggestion.Organization) (bool, error) {
+	if s.Kind != models.SuggestOrganization || o.Problems || s.DecidedAt != nil {
+		return false, nil
+	}
+	// One that was sent back counts too: it may have been withdrawn to send it anew.
+	var refused []uint
+	err := tx.Model(&models.Suggestion{}).Where("author_id = ? AND kind = ?", s.AuthorID, s.Kind).
+		Where("state = ? OR (state <> ? AND id IN (?))", models.SuggestionDeclined, models.SuggestionAccepted,
+			tx.Model(&models.SuggestionEvent{}).Select("suggestion_id").Where("action = ?", "changes")).
+		Limit(1).Pluck("id", &refused).Error
+	return len(refused) == 0, err
+}
+
+// createAtOnce makes the organization of the request if it needs no decision, and
+// records that on s, which is saved already.
+func createAtOnce(tx *gorm.DB, s *models.Suggestion, o *suggestion.Organization, now time.Time) error {
+	if at, err := createsAtOnce(tx, *s, o); err != nil || !at {
+		return err
+	}
+	org, err := requestedOrganization(tx, s.AuthorID, o, o.Slug)
+	if err != nil {
+		return err
+	}
+	s.State, s.DecidedAt, s.ResultID, s.ResultCode = models.SuggestionAccepted, &now, &org.ID, org.Slug
+	if err := tx.Save(s).Error; err != nil {
+		return err
+	}
+	return addSuggestionEvent(tx, s.ID, s.AuthorID, "created", "")
+}
+
+// sentJSON names the organization that was created at once.
+func sentJSON(s models.Suggestion, out gin.H) gin.H {
+	if s.Kind == models.SuggestOrganization && s.State == models.SuggestionAccepted {
+		out["organization_id"] = *s.ResultID
+	}
+	return out
+}
+
 func checkSuggestedExam(tx *gorm.DB, visible func(*gorm.DB) *gorm.DB, e *suggestion.Exam) error {
 	if e.CategoryID != 0 {
 		var n int64
@@ -453,8 +536,17 @@ func SuggestionCreate(c *gin.Context) {
 		if err := checkSuggestion(tx, visible, profile.ID, &req, standing); err != nil {
 			return err
 		}
+		var org models.Organization
+		if req.Kind == models.SuggestRight {
+			if org, err = checkRight(tx, profile.ID, req.Content.Right, 0, now); err != nil {
+				return err
+			}
+		}
 		row = models.Suggestion{Kind: req.Kind, AuthorID: profile.ID, State: models.SuggestionWaiting, Title: req.Content.Title(),
 			Content: suggestion.JSON(req.Content), Contacts: suggestion.JSON(req.Contacts), Version: 1, SentAt: now, Notes: "[]"}
+		if org.ID != 0 {
+			row.ResultID, row.ResultCode = &org.ID, org.Slug
+		}
 		// Sent again after the answer to the first was lost.
 		var same []uint
 		if err := tx.Model(&models.Suggestion{}).Where("author_id = ? AND kind = ? AND state = ? AND title = ? AND content = ?",
@@ -470,23 +562,32 @@ func SuggestionCreate(c *gin.Context) {
 		if err := suggestion.Attach(tx, &row, &req.Content); err != nil {
 			return err
 		}
-		return addSuggestionEvent(tx, row.ID, profile.ID, "sent", "")
+		if err := addSuggestionEvent(tx, row.ID, profile.ID, "sent", ""); err != nil {
+			return err
+		}
+		return createAtOnce(tx, &row, req.Content.Organization, now)
 	}) {
 		return
 	}
 	announceSuggestion(row, user.Username, user.ID)
-	c.JSON(http.StatusCreated, gin.H{"id": row.ID})
+	c.JSON(http.StatusCreated, sentJSON(row, gin.H{"id": row.ID}))
 }
 
 func addSuggestionEvent(tx *gorm.DB, id, actor uint, action, comment string) error {
 	return tx.Create(&models.SuggestionEvent{SuggestionID: id, ActorID: actor, Action: action, Comment: comment}).Error
 }
 
-// announceSuggestion tells the reviewers, on the site and outside. Best effort: the
-// suggestion is saved, and the overview shows it.
+// announceSuggestion tells the reviewers, on the site and, if it waits for them,
+// outside. Best effort: the suggestion is saved, and the overview shows it.
 func announceSuggestion(s models.Suggestion, username string, authorUserID uint) {
 	link := fmt.Sprintf("/admin/suggestions/%d", s.ID)
-	notice.Add(db.DB, s.Kind, s.Title, username, link)
+	key := map[string]string{models.SuggestProblem: "suggestedProblem", models.SuggestExam: "suggestedExam",
+		models.SuggestOrganization: "requestedOrganization", models.SuggestRight: "requestedRight"}[s.Kind]
+	if s.State == models.SuggestionAccepted {
+		key = "organizationCreated"
+	} else {
+		notice.Add(db.DB, s.Kind, s.Title, username, link)
+	}
 
 	app, codename, _ := strings.Cut(auth.ReviewPerm(s.Kind), ".")
 	reviewers, err := auth.UsersWithPerm(db.DB, app, codename)
@@ -494,8 +595,6 @@ func announceSuggestion(s models.Suggestion, username string, authorUserID uint)
 		log.Printf("suggestion %d: reviewers: %v", s.ID, err)
 		return
 	}
-	key := map[string]string{models.SuggestProblem: "suggestedProblem", models.SuggestExam: "suggestedExam",
-		models.SuggestOrganization: "requestedOrganization"}[s.Kind]
 	rows := []models.Notification{}
 	for _, id := range reviewers {
 		if id != authorUserID {
@@ -597,10 +696,10 @@ func suggestionResults(rows []models.Suggestion) (map[uint]suggestionResult, err
 		return db.DB.Model(model).Select("id").Where(where, args...)
 	}
 	err = errors.Join(err, db.DB.Table("suggestion s").Where("s.id IN ?", ids).
-		Where("(s.kind = ? AND s.result_id IN (?)) OR (s.kind = ? AND s.result_id IN (?)) OR (s.kind = ? AND s.result_id IN (?))",
+		Where("(s.kind = ? AND s.result_id IN (?)) OR (s.kind = ? AND s.result_id IN (?)) OR (s.kind IN ? AND s.result_id IN (?))",
 			models.SuggestProblem, exists(&models.Problem{}, "is_public = ? AND is_organization_private = ?", true, false),
 			models.SuggestExam, exists(&models.Exam{}, "is_public = ?", true),
-			models.SuggestOrganization, exists(&models.Organization{}, "1 = 1")).
+			[]string{models.SuggestOrganization, models.SuggestRight}, exists(&models.Organization{}, "1 = 1")).
 		Pluck("s.id", &public).Error)
 	for _, id := range public {
 		out[id] = suggestionResult{public: true}
@@ -738,7 +837,10 @@ func SuggestionUpdate(c *gin.Context) {
 	visSQL, visArgs := auth.VisibleProblemFilter(c)
 	visible := func(q *gorm.DB) *gorm.DB { return q.Where(visSQL, visArgs...) }
 	req.Kind = s.Kind
-	resent := false
+	if req.Content.Right != nil && s.ResultID != nil {
+		req.Content.Right.OrganizationID = *s.ResultID
+	}
+	now, resent := time.Now(), false
 	if !suggestionTx(c, func(tx *gorm.DB) error {
 		if err := suggestion.LockPerson(tx, s.AuthorID); err != nil {
 			return err
@@ -757,6 +859,11 @@ func SuggestionUpdate(c *gin.Context) {
 		if err := checkSuggestion(tx, visible, s.AuthorID, &req, standing); err != nil {
 			return err
 		}
+		if req.Kind == models.SuggestRight {
+			if _, err := checkRight(tx, s.AuthorID, req.Content.Right, s.ID, now); err != nil {
+				return err
+			}
+		}
 		resent = cur.State == models.SuggestionChanges
 		action := "changed"
 		cur.State, cur.Version, cur.ClaimedAt = models.SuggestionWaiting, cur.Version+1, nil
@@ -770,15 +877,21 @@ func SuggestionUpdate(c *gin.Context) {
 		if err := suggestion.Attach(tx, &cur, &req.Content); err != nil {
 			return err
 		}
+		if err := addSuggestionEvent(tx, cur.ID, cur.AuthorID, action, ""); err != nil {
+			return err
+		}
+		if err := createAtOnce(tx, &cur, req.Content.Organization, now); err != nil {
+			return err
+		}
 		s = cur
-		return addSuggestionEvent(tx, s.ID, s.AuthorID, action, "")
+		return nil
 	}) {
 		return
 	}
-	if resent {
+	if resent || s.State == models.SuggestionAccepted {
 		announceSuggestion(s, user.Username, user.ID)
 	}
-	c.JSON(http.StatusOK, gin.H{"version": s.Version})
+	c.JSON(http.StatusOK, sentJSON(s, gin.H{"version": s.Version}))
 }
 
 // SuggestionWithdraw - POST /api/suggestion/:id/withdraw

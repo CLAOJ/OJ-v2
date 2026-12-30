@@ -13,11 +13,12 @@ import EditorThemeSelect from '@/components/ui/EditorThemeSelect';
 import { dropDraft, isStaleDraft, loadDraft, saveDraft, store } from '@/lib/codeDraft';
 import { isStockSource, templateFor } from '@/lib/codeLanguage';
 import { ProblemExams } from '@/components/problems/ProblemExams';
+import { HiddenNotice } from '@/components/common/HiddenNotice';
 import { Badge } from '@/components/ui/Badge';
 import { AttemptBar } from '@/components/exams/AttemptBar';
 import { ProblemTimeLeft } from '@/components/exams/TimeLeft';
 import { useActiveContest } from '@/lib/activeContest';
-import { useRunningAttempt } from '@/lib/examAttempts';
+import { useRecountAttempt, useRunningAttempt } from '@/lib/examAttempts';
 import { useLock } from '@/lib/examLock';
 import { ContestBar } from '@/components/contests/ContestBar';
 import { useTopicName } from '@/lib/topicName';
@@ -408,6 +409,7 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
         return () => clearTimeout(id);
     }, [code, language, codeValue, isFileOnly, attemptId]);
 
+    const recountAttempt = useRecountAttempt();
     const { mutate: submitSolution, isPending: isSubmitting } = useMutation({
         mutationFn: async () => {
             const body = isFileOnly
@@ -422,6 +424,7 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                 // Not what was typed while the submission was on its way.
                 if (sent.source === codeRef.current) dropDraft(code, sent.language);
             }
+            recountAttempt();
             router.push(`/submission/${sent.id}`);
         },
         onError: (err) => {
@@ -800,6 +803,9 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                     </div>
 
                     <div id="panel-problem" role="tabpanel" aria-labelledby={isWide === false ? 'm-tab-problem' : 'tab-problem'} hidden={tab === 'comments'} className="space-y-4">
+                        {!lock && (
+                            <HiddenNotice kind="problem" canEdit={problem.can_edit} visible={problem.is_public} editHref={`/admin/problems/${problem.code}/edit`} />
+                        )}
                         <header className="space-y-2 max-lg:pt-3">
                             <h1 className="text-2xl sm:text-3xl lg:text-4xl font-semibold tracking-tight leading-tight text-balance">
                                 {problem.name}

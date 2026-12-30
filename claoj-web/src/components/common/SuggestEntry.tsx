@@ -6,7 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Building2, Lightbulb, ScrollText } from 'lucide-react';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { cn } from '@/lib/utils';
-import { suggestionApi, type SuggestionKind } from '@/lib/suggestions';
+import { suggestionApi, type OfferedKind } from '@/lib/suggestions';
 import { Link } from '@/navigation';
 
 const ICONS = { problem: Lightbulb, exam: ScrollText, organization: Building2 };
@@ -18,7 +18,7 @@ const RULES = { min_rating: 1400, organization_rating: 1600 };
  * focus and tap: the button stays focusable, only its look is that of a disabled one.
  */
 export function SuggestEntry({ kind, className, popover = false }: {
-    kind: SuggestionKind;
+    kind: OfferedKind;
     className?: string;
     /** Shows the explanation over the page instead of below the button. */
     popover?: boolean;

@@ -1,11 +1,16 @@
 package v2
 
 import (
+	"fmt"
 	"net/http"
+	"regexp"
+	"slices"
+	"strings"
 
 	"github.com/CLAOJ/claoj/auth"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
+	"github.com/CLAOJ/claoj/service/problem"
 	"github.com/gin-gonic/gin"
 )
 
@@ -20,22 +25,132 @@ import (
 // ============================================================
 
 // orgCreateAccess applies the v1 gate: the create permission, and either
-// administration of this organization or the matching edit-all bypass. It
-// writes the 403 itself.
-func orgCreateAccess(c *gin.Context, org models.Organization, perm, editAllPerm string) (models.Profile, bool) {
-	_, profile, ok := resolveUserProfile(c)
+// administration of this organization or the matching edit-all bypass. granted says
+// that the organization's administrators need no permission; limited is true for who
+// comes in by that alone. It writes the 403 itself.
+func orgCreateAccess(c *gin.Context, org models.Organization, perm, editAllPerm string, granted bool) (profile models.Profile, limited, ok bool) {
+	_, found, ok := resolveUserProfile(c)
 	if !ok {
-		return models.Profile{}, false
+		return models.Profile{}, false, false
 	}
-	if !auth.HasPerm(c, perm) {
-		c.JSON(http.StatusForbidden, apiUserError("you do not have permission to create this in an organization"))
-		return models.Profile{}, false
-	}
-	if !isOrgAdmin(db.DB, org.ID, profile.ID) && !auth.HasPerm(c, editAllPerm) {
+	admin, holds := isOrgAdmin(db.DB, org.ID, found.ID), auth.HasPerm(c, perm)
+	switch {
+	case holds && (admin || auth.HasPerm(c, editAllPerm)):
+		return *found, false, true
+	case admin && granted:
+		return *found, true, true
+	case holds:
 		c.JSON(http.StatusForbidden, apiUserError("access denied: not an organization administrator"))
-		return models.Profile{}, false
+	default:
+		c.JSON(http.StatusForbidden, apiUserError("you do not have permission to create this in an organization"))
 	}
-	return *profile, true
+	return models.Profile{}, false, false
+}
+
+// organizationPrefix starts the codes and keys that an organization's administrators
+// choose, as in v1: the letters of its slug. They are cut, as a code has 28
+// characters at most and needs some of its own.
+func organizationPrefix(slug string) string {
+	letters := strings.Map(func(r rune) rune {
+		if r < 'a' || r > 'z' {
+			return -1
+		}
+		return r
+	}, strings.ToLower(slug))
+	return letters[:min(len(letters), 16)] + "_"
+}
+
+var organizationCodeRe = regexp.MustCompile(`^[a-z]*_[A-Za-z0-9_]+$`)
+
+// checkOrganizationCode refuses a new problem code or contest key without the prefix
+// of one of the organizations: the names are shared by the whole site.
+func checkOrganizationCode(c *gin.Context, code string, slugs ...string) bool {
+	for _, slug := range slugs {
+		if strings.HasPrefix(code, organizationPrefix(slug)) && len(code) <= models.MaxPageCode && organizationCodeRe.MatchString(code) {
+			return true
+		}
+	}
+	prefix := ""
+	if len(slugs) > 0 {
+		prefix = organizationPrefix(slugs[0])
+	}
+	c.JSON(http.StatusBadRequest, gin.H{
+		"error": fmt.Sprintf("it has to start with %q, followed by letters, digits or _, and be at most %d characters", prefix, models.MaxPageCode),
+		"code":  "code_prefix", "prefix": prefix,
+	})
+	return false
+}
+
+// organizationSlugs are those of the organizations that a problem or contest is
+// private to.
+func organizationSlugs(table, column string, id uint) (slugs []string, err error) {
+	err = db.DB.Model(&models.Organization{}).
+		Joins("JOIN "+table+" o ON o.organization_id = judge_organization.id").
+		Where("o."+column+" = ?", id).Pluck("judge_organization.slug", &slugs).Error
+	return slugs, err
+}
+
+// checkOrganizationRename is checkOrganizationCode for a changed code or key.
+func checkOrganizationRename(c *gin.Context, old string, code *string, table, column string, id uint) bool {
+	if code == nil || *code == old {
+		return true
+	}
+	slugs, err := organizationSlugs(table, column, id)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return false
+	}
+	return checkOrganizationCode(c, *code, slugs...)
+}
+
+// organizationRights is what the viewer may create in the organization.
+type organizationRights struct {
+	Problems bool `json:"problems"`
+	Contests bool `json:"contests"`
+}
+
+func viewerOrganizationRights(c *gin.Context, orgID uint, admin bool) (organizationRights, error) {
+	may := func(perm, editAll string) bool {
+		return auth.HasPerm(c, perm) && (admin || auth.HasPerm(c, editAll))
+	}
+	r := organizationRights{
+		Problems: may("judge.create_organization_problem", "judge.edit_all_problem"),
+		Contests: admin || may("judge.create_private_contest", "judge.edit_all_contest"),
+	}
+	if admin && !r.Problems {
+		var err error
+		if r.Problems, err = models.OrganizationMayCreateProblems(db.DB, orgID); err != nil {
+			return r, err
+		}
+	}
+	return r, nil
+}
+
+// orgContestProblems refuses problems that an administrator without site permissions
+// may not put into a contest of the organizations: only public ones, and those
+// private to the organizations that are visible to the members or their own.
+// Otherwise a contest would open any hidden problem to them.
+func orgContestProblems(c *gin.Context, orgIDs, ids []uint) bool {
+	if len(ids) == 0 {
+		return true
+	}
+	ids = slices.Compact(slices.Sorted(slices.Values(ids)))
+	visSQL, visArgs := auth.VisibleProblemFilter(c)
+	var n int64
+	err := db.DB.Model(&models.Problem{}).Where("id IN ?", ids).
+		Where(db.DB.Where("is_public = ? AND is_organization_private = ?", true, false).
+			Or(db.DB.Where("is_organization_private = ? AND EXISTS (SELECT 1 FROM judge_problem_organizations o WHERE o.problem_id = judge_problem.id AND o.organization_id IN ?)", true, orgIDs).
+				Where(db.DB.Where("is_public = ?", true).Or(visSQL, visArgs...)))).
+		Count(&n).Error
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return false
+	}
+	if n != int64(len(ids)) {
+		c.JSON(http.StatusForbidden, gin.H{"error": "a contest of an organization may only have public problems and problems of the organization", "code": "problem_not_allowed"})
+		return false
+	}
+	return true
 }
 
 // withProfileID appends id when the list does not already contain it.
@@ -54,13 +169,27 @@ func OrganizationProblemCreate(c *gin.Context) {
 	if !ok {
 		return
 	}
-	profile, ok := orgCreateAccess(c, org, "judge.create_organization_problem", "judge.edit_all_problem")
+	granted, err := models.OrganizationMayCreateProblems(db.DB, org.ID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return
+	}
+	profile, limited, ok := orgCreateAccess(c, org, "judge.create_organization_problem", "judge.edit_all_problem", granted)
 	if !ok {
 		return
 	}
 	var input adminProblemCreateInput
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, apiBindError(err))
+		return
+	}
+	if limited {
+		if !limitsWithin(c, input.TimeLimit, input.MemoryLimit, 0, 0) {
+			return
+		}
+		input.IsManuallyManaged, input.IsFullMarkup, input.PdfURL, input.SuggesterID = false, false, "", nil
+	}
+	if limited && (!checkOrganizationCode(c, input.Code, org.Slug) || !answerCodeError(c, problem.CheckUnusedCode(input.Code))) {
 		return
 	}
 	createProblemFromInput(c, input, &org, profile.ID)
@@ -72,7 +201,7 @@ func OrganizationContestCreate(c *gin.Context) {
 	if !ok {
 		return
 	}
-	profile, ok := orgCreateAccess(c, org, "judge.create_private_contest", "judge.edit_all_contest")
+	profile, limited, ok := orgCreateAccess(c, org, "judge.create_private_contest", "judge.edit_all_contest", true)
 	if !ok {
 		return
 	}
@@ -80,6 +209,19 @@ func OrganizationContestCreate(c *gin.Context) {
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, apiBindError(err))
 		return
+	}
+	if limited {
+		if !checkOrganizationCode(c, input.Key, org.Slug) {
+			return
+		}
+		ids := input.ProblemIDs
+		for _, p := range input.Problems {
+			ids = append(ids, p.ProblemID)
+		}
+		if !orgContestProblems(c, []uint{org.ID}, ids) {
+			return
+		}
+		input.IsRated, input.RateAll = false, false
 	}
 	createContestFromInput(c, input, &org, profile.ID)
 }
@@ -90,7 +232,7 @@ func OrganizationBlogPostCreate(c *gin.Context) {
 	if !ok {
 		return
 	}
-	profile, ok := orgCreateAccess(c, org, "judge.edit_organization_post", "judge.edit_all_post")
+	profile, _, ok := orgCreateAccess(c, org, "judge.edit_organization_post", "judge.edit_all_post", false)
 	if !ok {
 		return
 	}

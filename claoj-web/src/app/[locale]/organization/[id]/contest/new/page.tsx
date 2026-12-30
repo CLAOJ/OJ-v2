@@ -10,7 +10,7 @@ import api from '@/lib/api';
 import { Link } from '@/navigation';
 import ContestForm, { type ContestFormData } from '@/components/admin/ContestForm';
 import { contestFormToCreate } from '@/lib/adminForms';
-import { searchOrganizationProblems, searchPublicUsers } from '@/lib/publicSearch';
+import { searchOrganizationContestProblems, searchPublicOrganizations, searchPublicUsers } from '@/lib/publicSearch';
 import { parseLeadingId } from '@/utils/route';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { hasPerm } from '@/lib/permissions';
@@ -43,12 +43,12 @@ export default function OrganizationContestCreatePage() {
             router.push(`/contest/${data.contest.key}`);
         },
         onError: (error) => {
-            toast.error(isAxiosError(error) ? error.response?.data?.error : tCommon('error'));
+            const data = isAxiosError(error) ? error.response?.data : null;
+            toast.error(data?.code === 'code_prefix' ? t('codePrefix', { prefix: data.prefix }) : data?.error ?? tCommon('error'));
         }
     });
 
-    const allowed = hasPerm(user, 'judge.create_private_contest')
-        && (!!org?.viewer_is_admin || hasPerm(user, 'judge.edit_all_contest'));
+    const allowed = !!org?.viewer_rights?.contests;
 
     if (isLoading) {
         return (
@@ -77,7 +77,6 @@ export default function OrganizationContestCreatePage() {
         );
     }
 
-    const keyPrefix = org.slug.toLowerCase().replace(/[^a-z]/g, '') + '_';
     const author = user ? [{ id: org.user_id, label: user.username }] : [];
 
     return (
@@ -99,8 +98,11 @@ export default function OrganizationContestCreatePage() {
             </div>
 
             <ContestForm
+                editing={false}
+                organizationOnly
+                unrated={!hasPerm(user, 'judge.contest_rating')}
                 initialData={{
-                    key: keyPrefix,
+                    key: org.viewer_rights?.prefix ?? '',
                     name: '',
                     description: '',
                     start_time: '',
@@ -118,8 +120,9 @@ export default function OrganizationContestCreatePage() {
                     author_ids: author,
                 }}
                 search={{
-                    problems: searchOrganizationProblems(org.id),
+                    problems: searchOrganizationContestProblems(org.id),
                     users: searchPublicUsers,
+                    organizations: searchPublicOrganizations,
                     key: `org-${org.id}`,
                 }}
                 onSubmit={async data => { await createMutation.mutateAsync(data); }}

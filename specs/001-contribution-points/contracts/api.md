@@ -14,6 +14,7 @@ Public. `contribution_points` keeps its name and type, and is now the live sum o
     "contests":    { "count": 1,  "points": 30 },
     "editorials":  { "count": 1,  "points": 10 },
     "suggestions": { "count": 0,  "points": 0 },
+    "exams":       { "count": 0,  "points": 0 },
     "tickets":     { "count": 1,  "points": 10 },
     "comments":    { "count": 12, "points": 3 },
     "blogs":       { "count": 2,  "points": -2 }
@@ -21,7 +22,7 @@ Public. `contribution_points` keeps its name and type, and is now the live sum o
 }
 ```
 
-All seven keys are always present. No item is named or linked.
+All eight keys are always present. No item is named or linked.
 
 ## GET /api/admin/contribution-values
 
@@ -31,11 +32,11 @@ Needs `judge.view_miscconfig` or `judge.change_miscconfig`.
 { "values": { "problem_author": 20, "…": 0 }, "defaults": { "problem_author": 20, "…": 0 } }
 ```
 
-Both objects hold all eleven keys from [data-model.md](../data-model.md).
+Both objects hold all twelve keys from [data-model.md](../data-model.md).
 
 ## PUT /api/admin/contribution-values
 
-Needs `judge.change_miscconfig` and a CSRF token. The body holds all eleven keys.
+Needs `judge.change_miscconfig` and a CSRF token. The body holds all twelve keys.
 
 ```json
 { "values": { "problem_author": 20, "problem_curator": 10, "…": 0 } }
@@ -72,7 +73,7 @@ values.
 sources with an item count and points, highest first, and shows negative points with a minus
 sign. With no contributions it shows how to earn points.
 
-**Admin, "Contribution points" under System**: eleven number fields grouped by source, each with
+**Admin, "Contribution points" under System**: twelve number fields grouped by source, each with
 its default. Saving asks for confirmation and says that totals and rankings will change. When a
 save fails, the typed values stay and the message is shown. A separate "Recalculate all" button asks
 for confirmation, is disabled while it runs and keeps unsaved values in the form. It then shows how

@@ -13,6 +13,7 @@ type publicNavigationNode struct {
 	Label    string                 `json:"label"`
 	Path     string                 `json:"path"`
 	Regex    string                 `json:"regex"`
+	Labels   map[string]string      `json:"labels,omitempty"` // by language, instead of label
 	Children []publicNavigationNode `json:"children"`
 }
 
@@ -24,6 +25,7 @@ func toPublicNavigationNodes(items []navigation.PublicNavigationItem) []publicNa
 			Label:    item.Label,
 			Path:     item.Path,
 			Regex:    item.Regex,
+			Labels:   item.Labels,
 			Children: toPublicNavigationNodes(item.Children),
 		}
 	}

@@ -160,7 +160,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         || (pathname === '/admin/organizations/create' && hasPerm(user, 'judge.add_organization'));
     // The draft made from a suggestion is open to who suggested it; the backend checks that it is theirs.
     const draftPage = !!user && (/^\/admin\/problems\/(?!create$|import$)[^/]+/.test(pathname) || /^\/admin\/exams\/\d+$/.test(pathname));
-    const allowed = isStaff || (problemSetter && onProblemPages) || draftPage || (reviewer && onReviewPages) || (contestEditor && onContestPages)
+    // Contests of an organization are open to its administrators; the backend checks which.
+    const contestPage = !!user && /^\/admin\/contests\/(?!(?:create|tags)(?:\/|$))[^/]+/.test(pathname);
+    const allowed = isStaff || contestPage || (problemSetter && onProblemPages) || draftPage || (reviewer && onReviewPages) || (contestEditor && onContestPages)
         || (lessonAuthor && onLessonPages) || (examEditor && onExamPages);
 
     // On phones the drawer is the whole admin navigation, so it behaves like a
@@ -189,8 +191,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     }, [drawerOpen]);
 
     useEffect(() => {
-        // Back links on the pages of a draft go to the list of problems or exams; its suggester has a list of their own.
-        if (!loading && !allowed) router.push(user && (pathname === '/admin/problems' || pathname === '/admin/exams') ? '/suggest' : '/');
+        // Back links on the pages of a draft or of a contest go to lists for staff; others have lists of their own.
+        const own: Record<string, string> = { '/admin/problems': '/suggest', '/admin/exams': '/suggest', '/admin/contests': '/contests' };
+        if (!loading && !allowed) router.push((user && own[pathname]) || '/');
     }, [loading, allowed, user, pathname, router]);
 
     // The most specific match wins so /admin/contests/tags lights up

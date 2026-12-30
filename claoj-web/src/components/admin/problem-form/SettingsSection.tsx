@@ -28,18 +28,19 @@ interface Settings {
 }
 
 interface SettingsSectionProps {
+    organizationOnly?: boolean;
     settings: Settings;
     register: UseFormRegister<ProblemFormData>;
 }
 
-export function SettingsSection({ settings, register }: SettingsSectionProps) {
+export function SettingsSection({ organizationOnly, settings, register }: SettingsSectionProps) {
     const t = useTranslations('Admin');
 
     return (
         <div className="bg-card rounded-md border p-6 space-y-4">
             <h3 className="text-lg font-semibold">{t('problemForm.settingsTitle')}</h3>
 
-            <div className="flex items-center gap-4">
+            <div className="flex flex-wrap items-center gap-4">
                 <label className="flex items-center gap-2 cursor-pointer">
                     <input
                         type="checkbox"
@@ -60,7 +61,7 @@ export function SettingsSection({ settings, register }: SettingsSectionProps) {
                     <span className="text-sm font-medium">{t('problemForm.partialLabel')}</span>
                 </label>
 
-                <label className="flex items-center gap-2 cursor-pointer">
+                {!organizationOnly && <label className="flex items-center gap-2 cursor-pointer">
                     <input
                         type="checkbox"
                         className="rounded w-5 h-5"
@@ -68,10 +69,10 @@ export function SettingsSection({ settings, register }: SettingsSectionProps) {
                         checked={settings.is_manually_managed}
                     />
                     <span className="text-sm font-medium">{t('problemForm.manuallyManagedLabel')}</span>
-                </label>
+                </label>}
             </div>
 
-            <div>
+            {!organizationOnly && <div>
                 <label htmlFor="pdf-url" className="text-sm font-medium text-muted-foreground block mb-2">
                     {t('problemForm.pdfUrlLabel')}
                 </label>
@@ -84,7 +85,7 @@ export function SettingsSection({ settings, register }: SettingsSectionProps) {
                     {...register('pdf_url')}
                     value={settings.pdf_url || ''}
                 />
-            </div>
+            </div>}
         </div>
     );
 }

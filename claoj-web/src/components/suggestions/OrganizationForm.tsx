@@ -16,7 +16,7 @@ import {
 } from '@/lib/suggestions';
 import { cn } from '@/lib/utils';
 import { FileField } from './FileField';
-import { ErrorNote, Field, FormContext, useErrorText, useFocusError } from './form';
+import { Choices, ErrorNote, Field, FormContext, useErrorText, useFocusError } from './form';
 import { OrganizationLogo } from './SuggestionContent';
 
 const MIN_ABOUT = 50;
@@ -33,7 +33,8 @@ export function OrganizationForm({ user, eligibility, sent, onSent }: {
     user: string;
     eligibility?: Eligibility;
     sent?: SuggestionDetail;
-    onSent: (id: number) => void;
+    /** `organizationId`: it was created without a decision. */
+    onSent: (id: number, organizationId?: number) => void;
 }) {
     const t = useTranslations('Suggest');
     const queryClient = useQueryClient();
@@ -72,6 +73,8 @@ export function OrganizationForm({ user, eligibility, sent, onSent }: {
     const needsProof = !!mine?.needs_proof;
     const limit = !sent && mine && !mine.ok ? mine.reason : '';
     const limitError = { code: limit, field: '', args: { until: (limit === 'blocked' ? eligibility?.limits?.blocked_until : eligibility?.limits?.organization_again) ?? '' } };
+    // After a decision against it, a reviewer looks at every request of this person.
+    const atOnce = !!mine?.at_once && !sent?.suggestion.decided_at;
     const left = (text: string, min: number) => {
         const n = [...text.trim()].length;
         return n < min ? t('charactersLeft', { count: min - n }) : t('longEnough');
@@ -84,15 +87,17 @@ export function OrganizationForm({ user, eligibility, sent, onSent }: {
         setSending(true);
         setError(null);
         try {
-            const id = sent ? sent.suggestion.id : (await suggestionApi.create('organization', { organization: org }, [])).data.id;
-            if (sent) await suggestionApi.update(id, sent.version, { organization: org }, []);
+            let id = sent?.suggestion.id ?? 0;
+            let made: number | undefined;
+            if (sent) made = (await suggestionApi.update(id, sent.version, { organization: org }, [])).data.organization_id;
             else {
+                ({ id, organization_id: made } = (await suggestionApi.create('organization', { organization: org }, [])).data);
                 done.current = true;
                 dropTyped('organization', user);
             }
             queryClient.invalidateQueries({ queryKey: ['suggestion-eligibility'] });
             queryClient.invalidateQueries({ queryKey: ['my-suggestions'] });
-            onSent(id);
+            onSent(id, made);
         } catch (err) {
             setError(suggestionError(err));
         } finally {
@@ -124,6 +129,10 @@ export function OrganizationForm({ user, eligibility, sent, onSent }: {
                 <Field path="purpose" label={t('fields.purpose')} hint={left(org.purpose, MIN_PURPOSE)}>
                     {input => <Textarea {...input} rows={3} value={org.purpose} placeholder={t('hints.purpose')} onChange={e => set({ purpose: e.target.value })} />}
                 </Field>
+                <Field path="problems" label={t('fields.ownProblems')} group hint={t(org.problems ? 'hints.ownProblems' : atOnce ? 'hints.atOnce' : 'hints.publicProblems')}>
+                    {() => <Choices name="problems" value={org.problems ? 'yes' : 'no'} onChange={v => set({ problems: v === 'yes' })}
+                        options={[{ value: 'no', label: t('ownProblemsNo') }, { value: 'yes', label: t('ownProblemsYes') }]} />}
+                </Field>
                 {(needsProof || org.proof) && (
                     <FileField path="proof" label={t('fields.proof')} kind="proof" link={false} value={{ file: org.proof }} onChange={m => set({ proof: m.file })}
                         hint={t('hints.proof', { rating: eligibility?.rules.organization_rating ?? 1600 })} />
@@ -133,7 +142,7 @@ export function OrganizationForm({ user, eligibility, sent, onSent }: {
                     <div className="flex flex-wrap items-center gap-3">
                         <Button type="submit" loading={sending} disabled={sending || uploads > 0 || !!limit}>
                             {!sending && <Send size={16} aria-hidden />}
-                            {t(sending ? 'sending' : sent ? (sent.suggestion.state === 'changes' ? 'sendAgain' : 'saveChanges') : 'sendRequest')}
+                            {t(sending ? 'sending' : sent ? (sent.suggestion.state === 'changes' ? 'sendAgain' : 'saveChanges') : atOnce && !org.problems ? 'createNow' : 'sendRequest')}
                         </Button>
                         <p role="status" className="text-xs text-muted-foreground">{uploads > 0 && t('waitForUpload')}</p>
                     </div>

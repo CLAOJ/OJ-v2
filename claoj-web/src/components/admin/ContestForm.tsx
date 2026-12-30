@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { ChevronRight } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
@@ -102,6 +103,12 @@ export interface ContestFormProps {
     };
     onSubmit: (data: ContestFormData) => Promise<void>;
     isLoading?: boolean;
+    /** false for a new contest that starts with some fields filled in. */
+    editing?: boolean;
+    /** It stays private to its organization. */
+    organizationOnly?: boolean;
+    /** The user may not make it count for rating. */
+    unrated?: boolean;
 }
 
 interface ContestTag {
@@ -111,7 +118,7 @@ interface ContestTag {
     description: string;
 }
 
-export default function ContestForm({ initialData, initialOptions, search, onSubmit, isLoading }: ContestFormProps) {
+export default function ContestForm({ initialData, initialOptions, search, onSubmit, isLoading, organizationOnly, unrated, editing = !!initialData?.key }: ContestFormProps) {
     const t = useTranslations('Admin');
     const { register, handleSubmit, formState: { errors }, setValue, watch } = useForm<ContestFormData>({
         defaultValues: {
@@ -164,6 +171,7 @@ export default function ContestForm({ initialData, initialOptions, search, onSub
         }
     });
 
+    const more = useRef<HTMLDetailsElement>(null);
     const [description, setDescription] = useState(initialData?.description || '');
 
     const { data: tags } = useQuery<{ data: ContestTag[] }>({
@@ -195,7 +203,12 @@ export default function ContestForm({ initialData, initialOptions, search, onSub
     };
 
     return (
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+        <form
+            onSubmit={handleSubmit(onSubmit)}
+            // A field that the browser refuses must be on screen to say so.
+            onInvalidCapture={() => { if (more.current) more.current.open = true; }}
+            className="space-y-6"
+        >
             <BasicInfoSection
                 formData={{
                     key: watch('key'),
@@ -209,7 +222,7 @@ export default function ContestForm({ initialData, initialOptions, search, onSub
                     setDescription(value);
                     setValue('description', value);
                 }}
-                isEditMode={!!initialData?.key}
+                isEditMode={editing}
             />
 
             <ScheduleSection
@@ -220,6 +233,17 @@ export default function ContestForm({ initialData, initialOptions, search, onSub
                 }}
                 errors={errors}
                 register={register}
+            />
+
+            <ProblemsSection
+                problems={problems}
+                initialOptions={initialOptions?.problems}
+                onChange={(rows) => setValue('problems', rows)}
+                pretestsHidden={delayed}
+                pretestsOnly={watch('run_pretests_only')}
+                onPretestsOnlyChange={(on) => setValue('run_pretests_only', on)}
+                search={search?.problems}
+                queryKey={`${pickerScope}problems`}
             />
 
             <FormatSection
@@ -239,11 +263,8 @@ export default function ContestForm({ initialData, initialOptions, search, onSub
 
             <ModeSection register={register} rated={watch('is_rated')} delayed={delayed} />
 
-            <RatingSection register={register} />
-
-            <ScoreboardSection register={register} />
-
             <AccessSection
+                organizationFixed={organizationOnly}
                 selected={{
                     organization_ids: watch('organization_ids') || [],
                     banned_user_ids: watch('banned_user_ids') || [],
@@ -258,6 +279,20 @@ export default function ContestForm({ initialData, initialOptions, search, onSub
                 search={search && { users: search.users, organizations: search.organizations, key: pickerScope }}
             />
 
+            {/* A new contest works without any of these. */}
+            <details ref={more} open={editing} className="group">
+                <summary className="flex cursor-pointer list-none items-center gap-3 rounded-md border bg-card px-6 py-4 hover:bg-muted/40 [&::-webkit-details-marker]:hidden">
+                    <ChevronRight size={18} className="shrink-0 text-muted-foreground transition-transform group-open:rotate-90" aria-hidden />
+                    <span>
+                        <span className="block text-lg font-semibold">{t('contestForm.moreTitle')}</span>
+                        <span className="block text-sm text-muted-foreground">{t(unrated ? 'contestForm.moreHintUnrated' : 'contestForm.moreHint')}</span>
+                    </span>
+                </summary>
+                <div className="mt-6 space-y-6">
+            {!unrated && <RatingSection register={register} />}
+
+            <ScoreboardSection register={register} />
+
             <DetailsSection register={register} />
 
             <SettingsSection
@@ -267,17 +302,6 @@ export default function ContestForm({ initialData, initialOptions, search, onSub
                     use_clarifications: watch('use_clarifications') ?? true
                 }}
                 register={register}
-            />
-
-            <ProblemsSection
-                problems={problems}
-                initialOptions={initialOptions?.problems}
-                onChange={(rows) => setValue('problems', rows)}
-                pretestsHidden={delayed}
-                pretestsOnly={watch('run_pretests_only')}
-                onPretestsOnlyChange={(on) => setValue('run_pretests_only', on)}
-                search={search?.problems}
-                queryKey={`${pickerScope}problems`}
             />
 
             <TagsSection
@@ -293,6 +317,8 @@ export default function ContestForm({ initialData, initialOptions, search, onSub
                 search={search?.users}
                 queryKey={`${pickerScope}users`}
             />
+                </div>
+            </details>
 
             <div className="flex justify-end gap-3">
                 <button
@@ -300,7 +326,7 @@ export default function ContestForm({ initialData, initialOptions, search, onSub
                     disabled={isLoading}
                     className="px-6 py-2.5 rounded-xl bg-primary text-primary-foreground font-medium hover:bg-primary/90 transition-colors disabled:opacity-50"
                 >
-                    {isLoading ? t('contestForm.savingButton') : (initialData?.key ? t('contestForm.updateContestButton') : t('contestForm.createContestButton'))}
+                    {isLoading ? t('contestForm.savingButton') : (editing ? t('contestForm.updateContestButton') : t('contestForm.createContestButton'))}
                 </button>
             </div>
         </form>

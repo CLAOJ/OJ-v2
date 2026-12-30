@@ -11,12 +11,6 @@ interface FilesTabProps {
     code: string;
 }
 
-interface ProblemFile {
-    name: string;
-    path: string;
-    type: 'file' | 'directory';
-}
-
 export function FilesTab({ code }: FilesTabProps) {
     const t = useTranslations('Admin');
     const confirm = useConfirm();
@@ -54,10 +48,10 @@ export function FilesTab({ code }: FilesTabProps) {
                 {t('problemData.filesTitle')}
             </div>
             <div className="divide-y">
-                {filesData?.map((file: ProblemFile) => (
+                {filesData?.map((file) => (
                     <div key={file.path} className="flex items-center gap-4 p-4 hover:bg-muted/30 transition-colors">
                         <div className="w-10 h-10 shrink-0 rounded-lg bg-primary/10 flex items-center justify-center">
-                            {file.type === 'directory' ? (
+                            {file.is_dir ? (
                                 <FolderOpen size={20} className="text-primary" />
                             ) : (
                                 <FileText size={20} className="text-primary" />
@@ -67,7 +61,7 @@ export function FilesTab({ code }: FilesTabProps) {
                             <div className="font-medium">{file.name}</div>
                             <div className="text-sm text-muted-foreground">{file.path}</div>
                         </div>
-                        {file.type === 'file' && (
+                        {!file.is_dir && (
                             <button
                                 onClick={async () => {
                                     if (await confirm(t('problemData.deleteFileConfirm'), { variant: 'danger' })) {
@@ -75,6 +69,7 @@ export function FilesTab({ code }: FilesTabProps) {
                                     }
                                 }}
                                 disabled={deleteFileMutation.isPending}
+                                aria-label={`${t('common.delete')} ${file.name}`}
                                 className="p-1.5 min-h-10 min-w-10 sm:min-h-0 sm:min-w-0 max-sm:inline-flex max-sm:items-center max-sm:justify-center hover:bg-destructive/10 rounded-lg transition-colors text-destructive"
                             >
                                 <Trash2 size={18} />

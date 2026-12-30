@@ -15,6 +15,7 @@ import {
 import { searchUsers } from '@/lib/adminSearch';
 import { EntityPicker } from '@/components/admin/EntityPicker';
 import { useAuth } from '@/components/providers/AuthProvider';
+import { hasPerm } from '@/lib/permissions';
 import type { AdminOrganizationDetail } from '@/types';
 import { Link } from '@/navigation';
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
@@ -39,6 +40,7 @@ interface OrgForm {
     access_code: string;
     logo_override_image: string;
     admins: number[];
+    can_create_problems: boolean;
 }
 
 const EMPTY_FORM: OrgForm = {
@@ -52,6 +54,7 @@ const EMPTY_FORM: OrgForm = {
     access_code: '',
     logo_override_image: '',
     admins: [],
+    can_create_problems: false,
 };
 
 const inputClass = 'w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base';
@@ -119,7 +122,8 @@ function OrganizationForm({ organizationId, detail, onClose, onSaved, onDirtyCha
     const isEdit = organizationId !== null;
     // Mirrors the judge.organization_admin gate on the API, which rejects
     // changes to admins/is_open/slots without it.
-    const canManage = useAuth().user?.can_organization_admin === true;
+    const { user } = useAuth();
+    const canManage = user?.can_organization_admin === true;
 
     // Mounted once with the loaded detail, so initial state needs no effect.
     const [seeded] = useState<OrgForm>(() => detail ? {
@@ -133,6 +137,7 @@ function OrganizationForm({ organizationId, detail, onClose, onSaved, onDirtyCha
         access_code: detail.access_code ?? '',
         logo_override_image: detail.logo_override_image ?? '',
         admins: (detail.admins ?? []).map(a => a.id),
+        can_create_problems: detail.can_create_problems ?? false,
     } : EMPTY_FORM);
     const [form, setForm] = useState<OrgForm>(seeded);
 
@@ -160,6 +165,7 @@ function OrganizationForm({ organizationId, detail, onClose, onSaved, onDirtyCha
                     logo_override_image: form.logo_override_image,
                     admins: form.admins,
                 };
+                if (form.can_create_problems !== seeded.can_create_problems) payload.can_create_problems = form.can_create_problems;
                 if (slots !== undefined) payload.slots = slots;
                 else payload.clear_slots = true;
                 return adminOrganizationApi.update(organizationId as number, payload);
@@ -347,6 +353,17 @@ function OrganizationForm({ organizationId, detail, onClose, onSaved, onDirtyCha
                     initialOptions={(detail?.admins ?? []).map(a => ({ id: a.id, label: a.username }))}
                     disabled={!canManage}
                 />
+
+                {isEdit && (
+                    <label className="flex cursor-pointer items-start gap-3 max-sm:min-h-10">
+                        <input type="checkbox" className="mt-0.5 size-5 shrink-0 rounded" checked={form.can_create_problems}
+                            disabled={!hasPerm(user, 'judge.add_organization')} onChange={(e) => setForm({ ...form, can_create_problems: e.target.checked })} />
+                        <span>
+                            <span className="block text-sm font-medium">{t('organizations.canCreateProblems')}</span>
+                            <span className="block text-xs text-muted-foreground">{t('organizations.canCreateProblemsHint')}</span>
+                        </span>
+                    </label>
+                )}
 
                 {isEdit && detail && (
                     <div className="bg-muted/30 rounded-xl p-4 space-y-2 text-sm">

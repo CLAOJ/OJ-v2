@@ -11,6 +11,7 @@ const (
 	SuggestProblem      = "problem"
 	SuggestExam         = "exam"
 	SuggestOrganization = "organization"
+	SuggestRight        = "org_problems" // of an organization, to create problems; ResultID names it from the start
 )
 
 // States of a Suggestion. "accepting" lasts while the draft is being made and is

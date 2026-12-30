@@ -43,6 +43,7 @@ var headings = map[string]string{
 	models.SuggestProblem:      "Đề xuất bài tập mới",
 	models.SuggestExam:         "Đề xuất đề thi mới",
 	models.SuggestOrganization: "Yêu cầu tạo tổ chức mới",
+	models.SuggestRight:        "Tổ chức xin quyền tạo bài tập",
 }
 
 // Replaced in tests.

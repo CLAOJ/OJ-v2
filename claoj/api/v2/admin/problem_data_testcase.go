@@ -250,10 +250,22 @@ func AdminProblemDataTestCaseUpdate(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "type must be C, S or E"})
 		return
 	}
-	if added := int64(len(req.InputData) + len(req.OutputData)); added > 0 && auth.DraftSuggesterOnly(c) &&
-		folderSize(filepath.Join("data", "problems", problemCode, "testcase"))+added > draftTestBytes {
-		c.JSON(http.StatusRequestEntityTooLarge, gin.H{"error": errDraftFull})
-		return
+	if auth.LimitedAuthor(c) {
+		dir := filepath.Join("data", "problems", problemCode, "testcase")
+		var grows int64 // what the new content adds to the files it replaces
+		for name, content := range map[string]string{testCase.InputFile: req.InputData, testCase.OutputFile: req.OutputData} {
+			if content == "" {
+				continue
+			}
+			grows += int64(len(content))
+			if info, err := os.Stat(filepath.Join(dir, name)); err == nil {
+				grows -= info.Size()
+			}
+		}
+		if grows > 0 && folderSize(dir)+grows > draftTestBytes {
+			c.JSON(http.StatusRequestEntityTooLarge, gin.H{"error": errDraftFull})
+			return
+		}
 	}
 
 	err = db.DB.Transaction(func(tx *gorm.DB) error {

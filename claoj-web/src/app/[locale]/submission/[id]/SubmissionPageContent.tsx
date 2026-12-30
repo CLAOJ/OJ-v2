@@ -7,12 +7,15 @@ import api from '@/lib/api';
 import { Badge } from '@/components/ui/Badge';
 import { AttemptBar } from '@/components/exams/AttemptBar';
 import { ContestBar } from '@/components/contests/ContestBar';
+import { buttonVariants } from '@/components/ui/Button';
+import { afterSolving, readTrail } from '@/lib/problemTrail';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useAuth } from '@/components/providers/AuthProvider';
 import SubmissionSource from '@/components/submission/SubmissionSource';
 import TestCaseResults from '@/components/submission/TestCaseResults';
-import { use, useState, useEffect } from 'react';
+import { use, useState, useEffect, useSyncExternalStore } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import {
     ChevronRight,
@@ -31,10 +34,12 @@ import {
     RefreshCw,
     Loader2,
     ArrowLeft,
+    ArrowRight,
     GitCompare,
     Server
 } from 'lucide-react';
 import { cn, getStatusColor, getStatusVariant } from '@/lib/utils';
+import { useRunningAttempt } from '@/lib/examAttempts';
 import { useLeaveFor, useLock } from '@/lib/examLock';
 import { statusKey } from '@/lib/submissionStatus';
 import { formatMemoryMb, summarizeTestScore } from '@/lib/submissionDetail';
@@ -141,11 +146,14 @@ const STATUS_INFO: Record<string, { color: string; icon: React.ReactNode }> = {
     },
 };
 
+const noSubscription = () => () => {};
+
 export default function SubmissionPageContent({ params, initial }: { params: Promise<{ id: string }>; initial?: SubmissionDetail }) {
     const resolvedParams = use(params);
     const id = resolvedParams.id;
     const t = useTranslations('Submissions');
     const confirm = useConfirm();
+    const router = useRouter();
     const { user } = useAuth();
     const queryClient = useQueryClient();
     const { status: wsStatus } = useWebSocketContext();
@@ -224,6 +232,14 @@ export default function SubmissionPageContent({ params, initial }: { params: Pro
     // v1 /problem/<p>/resubmit/<submission> prefills from your own submission;
     // judge.resubmit_other may copy anyone's (the API enforces both).
     const canResubmit = !!sub && (isOwner || !!user?.permissions?.includes('judge.resubmit_other'));
+
+    // The way on after the reader's own solution; not where a contest or an exam leads.
+    // A mock exam that locks nothing counts too, and so does not knowing yet.
+    const attempt = useRunningAttempt();
+    const solved = isOwner && !lock && attempt === null && !sub?.contest_key && !sub?.held && sub?.result === 'AC';
+    const failed = isOwner && !!sub?.result && sub.result !== 'AC' && sub.status !== 'IE';
+    const trail = useSyncExternalStore(noSubscription, readTrail, () => null);
+    const after = solved ? afterSolving(trail, sub.problem) : null;
 
     const handleAbort = async () => {
         if (!(await confirm(t('abortConfirm')))) return;
@@ -378,7 +394,7 @@ export default function SubmissionPageContent({ params, initial }: { params: Pro
                     {/* Right: Stats. Phones keep the three side by side. */}
                     <div className="grid grid-cols-3 gap-2 lg:flex lg:gap-3 lg:flex-wrap">
                         <div className="px-2 py-3 lg:px-6 lg:py-4 rounded-md bg-primary/5 border border-primary/10 text-center min-w-0 lg:min-w-[140px]">
-                            <span className="text-xs text-muted-foreground block mb-1">{t('score')}</span>
+                            <span className="text-xs text-muted-foreground block mb-1">{t(testScore ? 'testsPassed' : 'score')}</span>
                             <div className="text-xl lg:text-2xl font-semibold text-primary">
                                 {testScore ? `${testScore.passed}/${testScore.total}` : (sub.points !== null ? +sub.points.toFixed(2) : '-')}
                                 {testScore ? (
@@ -429,62 +445,68 @@ export default function SubmissionPageContent({ params, initial }: { params: Pro
                     </div>
                 )}
 
-                {/* Abort: the submitter can stop their own queued/running submission (v1
-                    /submission/<id>/abort). */}
-                {canAbort && (
-                    <div className="mt-4 pt-4 lg:mt-6 lg:pt-6 border-t flex items-center gap-3 flex-wrap">
-                        <span className="text-sm text-muted-foreground font-medium">{t('submissionActions')}:</span>
-                        <button
-                            onClick={handleAbort}
-                            disabled={isAborting}
-                            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-destructive/10 text-destructive hover:bg-destructive/20 font-medium text-sm transition-colors disabled:opacity-50"
-                        >
-                            {isAborting ? <Loader2 size={16} className="animate-spin" /> : <XCircle size={16} />}
-                            {t('abort')}
-                        </button>
+                {/* What to do next, for the verdict at hand. Resubmit refills the form
+                    on the problem page (v1 /problem/<p>/resubmit/<submission>);
+                    Abort stops the submitter's own queued or running submission. */}
+                {(canAbort || canResubmit) && (
+                    <div className="mt-4 pt-4 lg:mt-6 lg:pt-6 border-t flex items-center gap-3 flex-wrap max-sm:flex-col max-sm:items-stretch">
+                        {after?.done && <p className="w-full text-sm font-medium text-success">{t('listDone')}</p>}
+                        {solved && after?.next && (
+                            <Link href={`/problem/${after.next.code}`} className={cn(buttonVariants(), 'h-auto min-h-11 whitespace-normal sm:min-h-10')}>
+                                {t('nextProblem', { name: after.next.name })}
+                                <ArrowRight size={16} className="shrink-0" aria-hidden />
+                            </Link>
+                        )}
+                        {solved && (
+                            <Link href={after?.href ?? '/problems'} className={cn(buttonVariants({ variant: after?.next ? 'outline' : 'default' }), 'h-auto min-h-11 whitespace-normal sm:min-h-10')}>
+                                {after?.name ? t('backToList', { name: after.name }) : t('backToProblems')}
+                            </Link>
+                        )}
+                        {canResubmit && (
+                            <Link
+                                href={problemResubmitPath(sub.problem, sub.id, sub.contest_key)}
+                                className={cn(buttonVariants({ variant: failed ? 'default' : 'outline' }), 'h-11 sm:h-10')}
+                            >
+                                <RefreshCw size={16} aria-hidden />
+                                {t(failed ? 'fixAndResubmit' : 'resubmit')}
+                            </Link>
+                        )}
+                        {canAbort && (
+                            <button
+                                onClick={handleAbort}
+                                disabled={isAborting}
+                                className="flex h-11 sm:h-10 items-center justify-center gap-2 px-4 rounded-md bg-destructive/10 text-destructive hover:bg-destructive/20 font-medium text-sm transition-colors disabled:opacity-50"
+                            >
+                                {isAborting ? <Loader2 size={16} className="animate-spin" /> : <XCircle size={16} />}
+                                {t('abort')}
+                            </button>
+                        )}
                     </div>
                 )}
 
-                {/* Resubmit: refills the submit form on the problem page
-                    (v1 /problem/<p>/resubmit/<submission>). */}
-                {canResubmit && (
-                    <div className="mt-4 pt-4 lg:mt-6 lg:pt-6 border-t flex items-center gap-3 flex-wrap">
-                        <span className="text-sm text-muted-foreground font-medium">{t('submissionActions')}:</span>
-                        <Link
-                            href={problemResubmitPath(sub.problem, sub.id, sub.contest_key)}
-                            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-primary/10 text-primary hover:bg-primary/20 font-medium text-sm transition-colors"
+                {!lock && (
+                    <details className="mt-3 text-sm">
+                        <summary className="w-fit cursor-pointer py-2.5 text-muted-foreground hover:text-foreground">{t('compareWith')}</summary>
+                        <form
+                            className="mt-1 flex items-center gap-2"
+                            onSubmit={e => { e.preventDefault(); if (compareId) router.push(`/submissions/diff/${id}?compare=${encodeURIComponent(compareId)}`); }}
                         >
-                            <RefreshCw size={16} />
-                            {t('resubmit')}
-                        </Link>
-                    </div>
+                            <input
+                                type="text"
+                                inputMode="numeric"
+                                value={compareId}
+                                onChange={(e) => setCompareId(e.target.value.trim())}
+                                placeholder={t('submissionIdPlaceholder')}
+                                aria-label={t('submissionIdPlaceholder')}
+                                className="h-11 sm:h-10 w-36 px-3 rounded-md bg-muted border border-muted-foreground/20 text-base sm:text-sm font-medium outline-none focus:ring-2 focus:ring-primary/20"
+                            />
+                            <button type="submit" disabled={!compareId} className={cn(buttonVariants({ variant: 'outline' }), 'h-11 sm:h-10')}>
+                                <GitCompare size={16} aria-hidden />
+                                {t('compare')}
+                            </button>
+                        </form>
+                    </details>
                 )}
-
-                {/* Compare Actions */}
-                {!lock && <div className="mt-4 pt-4 lg:mt-6 lg:pt-6 border-t flex items-center gap-3 flex-wrap">
-                    <span className="text-sm text-muted-foreground font-medium">{t('compare')}:</span>
-                    <div className="flex items-center gap-2">
-                        <input
-                            type="text"
-                            value={compareId}
-                            onChange={(e) => setCompareId(e.target.value)}
-                            placeholder={t('submissionIdPlaceholder')}
-                            className="w-32 px-3 py-2 rounded-xl bg-muted border border-muted-foreground/20 text-base sm:text-sm font-medium outline-none focus:ring-2 focus:ring-primary/20"
-                        />
-                        <Link
-                            href={compareId ? `/submissions/diff/${id}?compare=${compareId}` : '#'}
-                            className={cn(
-                                "flex items-center gap-2 px-4 py-2 rounded-xl font-medium text-sm transition-colors",
-                                compareId
-                                    ? "bg-primary/10 text-primary hover:bg-primary/20"
-                                    : "bg-muted text-muted-foreground cursor-not-allowed"
-                            )}
-                        >
-                            <GitCompare size={16} />
-                            {t('compare')}
-                        </Link>
-                    </div>
-                </div>}
             </motion.header>
 
             {/* Main Content */}

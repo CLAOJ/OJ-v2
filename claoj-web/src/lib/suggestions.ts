@@ -4,7 +4,9 @@ import { store } from '@/lib/codeDraft';
 import type { ExamChoices } from '@/lib/exams';
 
 // The JSON of claoj/api/v2/suggestion.go and claoj/suggestion/content.go.
-export type SuggestionKind = 'problem' | 'exam' | 'organization';
+export type SuggestionKind = 'problem' | 'exam' | 'organization' | 'org_problems';
+/** What everybody is offered; the right to create problems is asked for on the page of an organization. */
+export type OfferedKind = Exclude<SuggestionKind, 'org_problems'>;
 export type SuggestionState = 'waiting' | 'changes' | 'accepted' | 'declined' | 'withdrawn';
 export type FileKind = 'pdf' | 'archive' | 'proof';
 
@@ -53,12 +55,22 @@ export interface OrganizationContent {
     purpose: string;
     logo?: string;
     proof?: string;
+    /** It wants to create problems of its own, which a reviewer decides on. */
+    problems?: boolean;
+}
+
+/** The right of an organization to create problems. */
+export interface RightContent {
+    organization_id: number;
+    name?: string;
+    reason: string;
 }
 
 export interface SuggestionContent {
     problem?: ProblemContent;
     exam?: ExamContent;
     organization?: OrganizationContent;
+    right?: RightContent;
 }
 
 export const CONTACT_TYPES = ['email', 'discord', 'facebook', 'zalo', 'other'] as const;
@@ -126,6 +138,8 @@ export interface KindEligibility {
     ok: boolean;
     reason: string;
     needs_proof?: boolean;
+    /** Without problems of its own, an organization is made without a decision. */
+    at_once?: boolean;
 }
 
 export interface Eligibility {
@@ -178,9 +192,9 @@ export const suggestionApi = {
     slug: async (slug: string) => (await api.get<{ free: boolean; valid: boolean }>(`/suggestions/slug/${encodeURIComponent(slug)}`)).data,
     mine: async (page: number) => (await api.get<{ data: SuggestionRow[]; total: number }>(`/suggestions?page=${page}&page_size=10`)).data,
     detail: async (id: string) => (await api.get<SuggestionDetail>(`/suggestion/${encodeURIComponent(id)}`)).data,
-    create: (kind: SuggestionKind, content: SuggestionContent, contacts: Contact[]) => api.post<{ id: number }>('/suggestions', { kind, content, contacts }),
+    create: (kind: SuggestionKind, content: SuggestionContent, contacts: Contact[]) => api.post<{ id: number; organization_id?: number }>('/suggestions', { kind, content, contacts }),
     update: (id: number, version: number, content: SuggestionContent, contacts: Contact[]) =>
-        api.patch<{ version: number }>(`/suggestion/${id}`, { content, contacts, version }),
+        api.patch<{ version: number; organization_id?: number }>(`/suggestion/${id}`, { content, contacts, version }),
     withdraw: (id: number) => api.post(`/suggestion/${id}/withdraw`),
     upload: async (file: File, kind: FileKind, onProgress: (percent: number) => void) => {
         const upload = await uploadSlices('/suggestions/files', file, onProgress, UPLOAD_SLICE);
@@ -201,6 +215,7 @@ export interface AcceptProblem {
 export type AcceptInput = Partial<AcceptProblem> & {
     version: number;
     slug?: string;
+    allow_problems?: boolean;
     category_id?: number;
     new_category?: string;
     problems?: AcceptProblem[];
@@ -218,7 +233,7 @@ export const reviewApi = {
 
 /** Where the draft or organization made from a suggestion is. */
 export function resultHref(s: Pick<SuggestionRow, 'kind' | 'result_id' | 'result_code'>, edit: boolean): string {
-    if (s.kind === 'organization') return `/organization/${s.result_id}`;
+    if (s.kind === 'organization' || s.kind === 'org_problems') return `/organization/${s.result_id}`;
     if (s.kind === 'exam') return edit ? `/admin/exams/${s.result_id}` : `/exams/${s.result_code}`;
     return edit ? `/admin/problems/${s.result_code}/edit` : `/problem/${s.result_code}`;
 }
