@@ -434,17 +434,14 @@ func AdminProblemUpdate(c *gin.Context) {
 			return
 		}
 		switch {
-		case errors.Is(err, problem.ErrInvalidCode):
-			c.JSON(http.StatusBadRequest, apiUserError("the problem code may only have letters, digits and _, and be at most 28 characters"))
+		case errors.Is(err, problem.ErrInvalidCode), errors.Is(err, problem.ErrCodeFilesExist):
+			answerCodeError(c, err)
 			return
 		case errors.Is(err, problem.ErrProblemCodeExists):
 			c.JSON(http.StatusConflict, apiUserError("a problem with this code already exists (codes are case-insensitive)"))
 			return
 		case errors.Is(err, problem.ErrProblemJudging):
 			c.JSON(http.StatusConflict, apiUserError("submissions to this problem are still being judged; change the code when they finish"))
-			return
-		case errors.Is(err, problem.ErrCodeFilesExist):
-			c.JSON(http.StatusConflict, apiUserError("test data of a deleted problem is still stored under this code; choose another one"))
 			return
 		}
 		c.JSON(http.StatusBadRequest, apiClientError(err))
@@ -455,6 +452,23 @@ func AdminProblemUpdate(c *gin.Context) {
 		"success": true,
 		"problem": profile,
 	})
+}
+
+// answerCodeError answers for a problem code that cannot be used; true without an error.
+func answerCodeError(c *gin.Context, err error) bool {
+	switch {
+	case err == nil:
+		return true
+	case errors.Is(err, problem.ErrInvalidCode):
+		c.JSON(http.StatusBadRequest, apiUserError("the problem code may only have letters, digits and _, and be at most 28 characters"))
+	case errors.Is(err, problem.ErrProblemCodeExists):
+		c.JSON(http.StatusBadRequest, apiUserError("a problem with this code already exists (codes are case-insensitive)"))
+	case errors.Is(err, problem.ErrCodeFilesExist):
+		c.JSON(http.StatusConflict, apiUserError("test data of a deleted problem is still stored under this code; choose another one"))
+	default:
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+	}
+	return false
 }
 
 // AdminProblemDelete - DELETE /api/v2/admin/problem/:code

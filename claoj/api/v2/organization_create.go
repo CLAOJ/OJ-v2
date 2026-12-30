@@ -7,6 +7,7 @@ import (
 	"github.com/CLAOJ/claoj/auth"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
+	"github.com/CLAOJ/claoj/service/problem"
 	"github.com/gin-gonic/gin"
 )
 
@@ -128,6 +129,9 @@ func OrganizationProblemCreate(c *gin.Context) {
 			return
 		}
 		input.IsManuallyManaged, input.IsFullMarkup, input.PdfURL, input.SuggesterID = false, false, "", nil
+	}
+	if limited && !answerCodeError(c, problem.CheckUnusedCode(input.Code)) {
+		return
 	}
 	createProblemFromInput(c, input, &org, profile.ID)
 }

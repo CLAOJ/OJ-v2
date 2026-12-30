@@ -1,14 +1,18 @@
 package v2
 
 import (
+	"bytes"
 	"fmt"
+	"mime/multipart"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/CLAOJ/claoj/config"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/stretchr/testify/require"
@@ -208,6 +212,31 @@ func TestExamOrganizationContestWithoutPermission(t *testing.T) {
 	fx.do(t, "member", http.MethodGet, path, nil, http.StatusForbidden)
 }
 
+// A request for the right has no files, so it does not open large uploads.
+func TestExamOrganizationRightAllowsNoArchive(t *testing.T) {
+	fx := setupSuggestionDB(t)
+	fx.administers(t, "member", 1)
+	second := func() int {
+		var buf bytes.Buffer
+		form := multipart.NewWriter(&buf)
+		require.NoError(t, form.WriteField("upload_id", fmt.Sprintf("%032x", 7)))
+		require.NoError(t, form.WriteField("index", "1"))
+		part, err := form.CreateFormFile("chunk", "blob")
+		require.NoError(t, err)
+		_, _ = part.Write([]byte("x"))
+		require.NoError(t, form.Close())
+		req := httptest.NewRequest(http.MethodPost, "/suggestions/files/chunk", &buf)
+		req.Header.Set("Content-Type", form.FormDataContentType())
+		req.Header.Set("X-As", "member")
+		w := httptest.NewRecorder()
+		fx.router.ServeHTTP(w, req)
+		return w.Code
+	}
+	require.Equal(t, http.StatusRequestEntityTooLarge, second())
+	fx.suggest(t, "member", rightRequest(1))
+	require.Equal(t, http.StatusRequestEntityTooLarge, second())
+}
+
 func TestExamOrganizationProblemWithRight(t *testing.T) {
 	fx := setupSuggestionDB(t)
 	var group models.ProblemGroup
@@ -224,7 +253,16 @@ func TestExamOrganizationProblemWithRight(t *testing.T) {
 	require.NoError(t, models.SetOrganizationRight(db.DB, 1, fx.profiles["admin"].ID, true))
 	require.Equal(t, true, fx.do(t, "member", http.MethodGet, "/organization/1", nil, http.StatusOK)["viewer_rights"].(obj)["problems"])
 	fx.do(t, "member", http.MethodPost, "/organization/1/problems", body("tong", obj{"time_limit": 11}), http.StatusBadRequest)
+	fx.do(t, "member", http.MethodPost, "/organization/1/problems", body("..", nil), http.StatusBadRequest)
+	// The tests of a deleted problem are not for whoever takes its code next.
+	for _, root := range []string{filepath.Join("data", "problems"), config.C.App.ProblemDataRoot} {
+		left := filepath.Join(root, "tong")
+		require.NoError(t, os.MkdirAll(left, 0o755))
+		fx.do(t, "member", http.MethodPost, "/organization/1/problems", body("tong", nil), http.StatusConflict)
+		require.NoError(t, os.Remove(left))
+	}
 	fx.do(t, "member", http.MethodPost, "/organization/1/problems", body("tong", nil), http.StatusOK)
+	require.Contains(t, fx.do(t, "member", http.MethodPost, "/organization/1/problems", body("tong", nil), http.StatusBadRequest)["error"], "already exists")
 	read := func() models.Problem {
 		var p models.Problem
 		require.NoError(t, db.DB.Preload("Organizations").Where("code = ?", "tong").First(&p).Error)

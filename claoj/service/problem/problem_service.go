@@ -681,6 +681,26 @@ var problemM2MTables = []string{
 // problem directory and the plagiarism report folder.
 var newCodeRe = regexp.MustCompile(`^[A-Za-z0-9_]+$`)
 
+// CheckUnusedCode refuses a code that is no plain folder name, or under which the
+// tests of a deleted problem are still stored: a new problem would show them.
+func CheckUnusedCode(code string) error {
+	if len(code) > models.MaxPageCode || !newCodeRe.MatchString(code) {
+		return ErrInvalidCode
+	}
+	var taken int64
+	if err := db.DB.Model(&models.Problem{}).Where("code = ?", code).Count(&taken).Error; err != nil {
+		return err
+	}
+	if taken > 0 {
+		return ErrProblemCodeExists
+	}
+	exists, err := problemdata.Exists(code)
+	if err == nil && exists {
+		return ErrCodeFilesExist
+	}
+	return err
+}
+
 // checkNewCode says whether problem id can take the code now. Queued
 // submissions carry the old code to the judge, so they have to finish first.
 func checkNewCode(id uint, code string) error {

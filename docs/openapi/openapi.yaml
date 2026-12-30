@@ -22837,6 +22837,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Tests of a deleted problem are still stored under this code. Only checked for administrators of the organization
+            without a permission of their own, whose codes also have to be at most 28 letters, digits or `_` (otherwise 400).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Creation failed (generic error body).
           content:

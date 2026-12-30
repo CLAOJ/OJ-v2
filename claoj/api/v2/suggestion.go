@@ -197,7 +197,7 @@ func mayAttach(c *gin.Context) (bool, error) {
 	}
 	// Changes may be asked for after the rating dropped.
 	var open int64
-	err = db.DB.Model(&models.Suggestion{}).Where("author_id = ? AND kind <> ? AND state IN ?", profileID, models.SuggestOrganization,
+	err = db.DB.Model(&models.Suggestion{}).Where("author_id = ? AND kind IN ? AND state IN ?", profileID, []string{models.SuggestProblem, models.SuggestExam},
 		[]string{models.SuggestionWaiting, models.SuggestionChanges}).Count(&open).Error
 	return open > 0, err
 }

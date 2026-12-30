@@ -158,6 +158,27 @@ func Remove(code string) error {
 	return os.RemoveAll(dir)
 }
 
+// Exists reports whether files are stored under the code, in the judge directory
+// or the API's own folder. A deleted problem leaves its tests there.
+func Exists(code string) (bool, error) {
+	dirs := []string{filepath.Join("data", "problems", code)}
+	if config.C.App.ProblemDataRoot != "" {
+		dir, err := problemDir(code)
+		if err != nil {
+			return false, err
+		}
+		dirs = append(dirs, dir)
+	}
+	for _, dir := range dirs {
+		if _, err := os.Lstat(dir); err == nil {
+			return true, nil
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return false, err
+		}
+	}
+	return false, nil
+}
+
 // Rename moves the files of problem old to a new code: the judge directory and
 // the API's own data/problems folder. Files already under the new code (left by
 // a deleted problem) are an error matching os.ErrExist. Nothing moves on error.
