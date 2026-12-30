@@ -311,12 +311,8 @@ export default function OrganizationPageContent({
     // For its administrator, managing comes first.
     const joinStyle = isOrgAdmin ? 'border hover:bg-muted' : 'bg-primary text-primary-foreground hover:bg-primary/90';
 
-    // Mirrors the API gate: create permission + org-admin membership (or the
-    // edit-all bypass).
-    const canCreateProblem = hasPerm(user, 'judge.create_organization_problem')
-        && (isOrgAdmin || hasPerm(user, 'judge.edit_all_problem'));
-    const canCreateContest = hasPerm(user, 'judge.create_private_contest')
-        && (isOrgAdmin || hasPerm(user, 'judge.edit_all_contest'));
+    const canCreateProblem = !!org?.viewer_rights?.problems;
+    const canCreateContest = !!org?.viewer_rights?.contests;
     const canCreateBlog = hasPerm(user, 'judge.edit_organization_post')
         && (isOrgAdmin || hasPerm(user, 'judge.edit_all_post'));
 
@@ -558,11 +554,10 @@ export default function OrganizationPageContent({
                         </form>
                     )}
 
-                    {/* An accepted request makes an administrator, but creating content is a permission of its own. */}
-                    {isOrgAdmin && !canCreateProblem && !canCreateContest && (
+                    {isOrgAdmin && !canCreateProblem && (
                         <p className="mb-4 rounded-md border bg-muted/30 px-4 py-3 text-sm">
                             {t('createNeedsPermission')}{' '}
-                            <Link href="/ticket/create" className="font-medium text-primary underline underline-offset-4">{t('askStaff')}</Link>
+                            <Link href={`/organization/${org.id}-${org.slug}/manage?ask=problems`} className="font-medium text-primary underline underline-offset-4">{t(org.viewer_rights?.request ? 'right.view' : 'right.ask')}</Link>
                         </p>
                     )}
 

@@ -7,11 +7,9 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Code2, Globe, Settings } from 'lucide-react';
 import { TrendTiles } from '@/components/overview/TrendTiles';
 import { Waiting } from '@/components/overview/Waiting';
-import { useAuth } from '@/components/providers/AuthProvider';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { overviewApi } from '@/lib/overview';
-import { hasPerm } from '@/lib/permissions';
 import { Link } from '@/navigation';
 import { parseLeadingId } from '@/utils/route';
 
@@ -20,7 +18,6 @@ export default function OrganizationOverviewPage() {
     const t = useTranslations('Overview');
     const { id: segment } = useParams<{ id: string }>();
     const id = Number(parseLeadingId(segment));
-    const { user } = useAuth();
     const [days, setDays] = useState(7);
     const { data, error, refetch, isPlaceholderData } = useQuery({
         queryKey: ['organization-overview', id, days],
@@ -30,8 +27,8 @@ export default function OrganizationOverviewPage() {
     });
     const status = (error as { response?: { status?: number } } | null)?.response?.status;
     const shortcuts = [
-        { href: `/organization/${segment}/problem/new`, label: t('newProblem'), icon: Code2, show: hasPerm(user, 'judge.create_organization_problem') },
-        { href: `/organization/${segment}/contest/new`, label: t('newContest'), icon: Globe, show: hasPerm(user, 'judge.create_private_contest') },
+        { href: `/organization/${segment}/problem/new`, label: t('newProblem'), icon: Code2, show: !!data?.rights.problems },
+        { href: `/organization/${segment}/contest/new`, label: t('newContest'), icon: Globe, show: !!data?.rights.contests },
         { href: `/organization/${segment}/manage`, label: t('manage'), icon: Settings, show: true },
     ].filter(s => s.show);
     return (

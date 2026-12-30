@@ -45,11 +45,13 @@ it.each([[false, 'contests.createdNext'], [true, 'contests.createdVisible']])('l
 });
 
 it.each([
-    [['judge.edit_own_problem'], '/admin/problems/p1/data'],
-    [[], '/problem/p1'],
+    [['judge.create_organization_problem', 'judge.edit_own_problem'], '/admin/problems/p1/data'],
+    [['judge.create_organization_problem'], '/problem/p1'],
+    // The organization has the right.
+    [[], '/admin/problems/p1/data'],
 ])('leads a problem of an organization on, with %j', async (perms, address) => {
-    mockPerms = ['judge.create_organization_problem', ...perms];
-    (api.get as jest.Mock).mockResolvedValue({ data: { id: 4, slug: 'lop', name: 'Lớp', user_id: 1, viewer_is_admin: true } });
+    mockPerms = perms;
+    (api.get as jest.Mock).mockResolvedValue({ data: { id: 4, slug: 'lop', name: 'Lớp', user_id: 1, viewer_is_admin: true, viewer_rights: { problems: true, contests: true } } });
     (api.post as jest.Mock).mockResolvedValue({ data: { problem: { code: 'p1' } } });
     await send(<OrganizationProblemCreatePage />);
     expect(mockPush).toHaveBeenCalledWith(address);

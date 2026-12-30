@@ -9,6 +9,7 @@ import { useAuth } from '@/components/providers/AuthProvider';
 import { useConfirm } from '@/components/providers/ConfirmProvider';
 import { History } from '@/components/suggestions/History';
 import { OrganizationForm } from '@/components/suggestions/OrganizationForm';
+import { RightForm } from '@/components/suggestions/RightForm';
 import { StateBadge } from '@/components/suggestions/StateBadge';
 import { SuggestForm } from '@/components/suggestions/SuggestForm';
 import { SuggestionContent } from '@/components/suggestions/SuggestionContent';
@@ -87,7 +88,7 @@ export default function SuggestionPageContent({ id }: { id: string }) {
             )}
             {s.state === 'accepted' && (
                 <div className="rounded-md border border-success/40 bg-success/10 px-4 py-3 text-sm">
-                    <p>{t(s.kind === 'organization' && s.public ? 'acceptedOrganization' : s.editable ? 'acceptedDraft' : s.public ? 'acceptedPublic' : 'acceptedHidden')}</p>
+                    <p>{t(s.kind === 'organization' && s.public ? 'acceptedOrganization' : s.kind === 'org_problems' && s.public ? 'acceptedRight' : s.editable ? 'acceptedDraft' : s.public ? 'acceptedPublic' : 'acceptedHidden')}</p>
                     {(s.editable || s.public) && <Link href={resultHref(s, s.editable)} className="mt-1 inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-4 sm:min-h-0">
                         {t(s.editable ? 'openDraft' : 'openResult')}
                     </Link>}
@@ -103,7 +104,9 @@ export default function SuggestionPageContent({ id }: { id: string }) {
 
             {editing && user ? (
                 <>
-                    {s.kind === 'organization'
+                    {s.kind === 'org_problems'
+                        ? <div className="rounded-md border bg-card p-4 sm:p-6"><RightForm key={data.version} organizationId={data.content.right?.organization_id ?? 0} sent={data} onSent={saved} /></div>
+                        : s.kind === 'organization'
                         ? <OrganizationForm key={data.version} user={user.username} eligibility={eligibility} sent={data} onSent={saved} />
                         : <SuggestForm key={data.version} kind={s.kind} user={user.username} sent={data} onSent={saved} />}
                     <Button type="button" variant="ghost" onClick={() => setEditing(false)}>{t('cancelEdit')}</Button>

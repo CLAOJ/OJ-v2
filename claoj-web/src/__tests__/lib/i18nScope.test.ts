@@ -40,6 +40,7 @@ const SCOPED_DIRS = [
     'components/suggestions/',
     'components/overview/',
     'app/[locale]/organization/[id]/overview/',
+    'app/[locale]/organization/[id]/manage/',
     'app/[locale]/admin/',
     'app/[locale]/settings/',
     'components/settings/',
@@ -72,10 +73,10 @@ test('section-only namespaces are only used where a provider ships them', () => 
     // ponytail: one import level only; a page pulling in a form that pulls in such a
     // section is caught via the section itself (listed above) or needs a scoped folder.
     // `import type` renders nothing, so it cannot need translations.
-    const importsAdmin = /^import (?!type\b)[^;]*?from ['"]@\/components\/admin\/([\w/-]+)['"]/gm;
+    const importsAdmin = /^import (?!type\b)[^;]*?from ['"]@\/components\/((?:admin|suggestions)\/[\w/-]+)['"]/gm;
     const badImports = files.map(rel).filter(f => !scoped(f) && !f.startsWith(ADMIN_COMPONENTS)).flatMap(f =>
         [...fs.readFileSync(path.join(src, f), 'utf8').matchAll(importsAdmin)]
-            .map(m => `components/admin/${m[1]}.tsx`)
+            .map(m => `components/${m[1]}.tsx`)
             .filter(c => usesSectionNs.has(c) && !ALLOWED_OUTSIDE_SECTIONS[c])
             .map(c => `${f} -> ${c}`));
     expect(badImports).toEqual([]);

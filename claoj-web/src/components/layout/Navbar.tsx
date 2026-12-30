@@ -5,7 +5,7 @@ import { useAuth } from '@/components/providers/AuthProvider';
 import { CircleHelp } from 'lucide-react';
 import NotificationBell from '@/components/notifications/NotificationBell';
 import { useEffect, useState } from 'react';
-import { useMessages, useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import Logo from '@/components/navbar/Logo';
 import DesktopNav from '@/components/navbar/DesktopNav';
 import LanguageSwitcher from '@/components/navbar/LanguageSwitcher';
@@ -56,11 +56,7 @@ export default function Navbar({
         return () => { cancelled = true; };
     }, [initialNavigation]);
 
-    // v1 translated DB labels with gettext; the catalog map is the v2
-    // equivalent, and labels it lacks render verbatim.
-    const messages = useMessages();
-    const dbLabels = (messages.Navbar as { dbLabels?: Record<string, string> } | undefined)?.dbLabels;
-    const allLinks = buildNavLinks(navigation, [], dbLabels);
+    const allLinks = buildNavLinks(navigation, [], useLocale());
     // Exam mode and strict contests close the rest of the website, so nothing here leads there.
     const lock = useLock();
     const attempt = useRunningAttempt();

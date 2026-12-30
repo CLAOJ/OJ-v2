@@ -3,11 +3,11 @@ import {
     findActiveKeys,
     isActiveLink,
     normalizeNavPath,
-    translateDbLabel,
     FALLBACK_NAV_LINKS,
     type NavigationItem,
     type NavLink,
 } from '@/lib/navbar';
+import { navLabel } from '@/lib/navLabels';
 
 const item = (over: Partial<NavigationItem>): NavigationItem => ({
     key: 'k',
@@ -127,32 +127,14 @@ describe('buildNavLinks', () => {
     });
 });
 
-describe('translateDbLabel', () => {
-    // v1 renders the label through gettext: known labels follow the catalog,
-    // arbitrary admin labels stay verbatim.
-    const viLabels = {
-        Problems: 'Bài tập',
-        Organizations: 'Tổ chức',
-        About: 'Thông tin',
-        Judges: 'Máy chấm',
-    };
-
-    it('translates a known DB label', () => {
-        expect(translateDbLabel('Problems', viLabels)).toBe('Bài tập');
-        expect(translateDbLabel('Organizations', viLabels)).toBe('Tổ chức');
-    });
-
-    it('renders an unknown DB label verbatim', () => {
-        expect(translateDbLabel('Wiki', viLabels)).toBe('Wiki');
-        expect(translateDbLabel('devlog', viLabels)).toBe('devlog');
-        expect(translateDbLabel('Server Status', viLabels)).toBe('Server Status');
-        expect(translateDbLabel('Problems', undefined)).toBe('Problems');
-    });
-
-    it('leaves English unchanged (identity catalog)', () => {
-        const enLabels = { Problems: 'Problems', Organizations: 'Organizations' };
-        expect(translateDbLabel('Problems', enLabels)).toBe('Problems');
-        expect(translateDbLabel('Server Status', enLabels)).toBe('Server Status');
+describe('names of tabs', () => {
+    it('takes the name of an administrator first, then the known one, then the label', () => {
+        expect(navLabel({ label: 'Problems' }, 'vi')).toBe('Bài tập');
+        expect(navLabel({ label: 'Bài tập' }, 'en')).toBe('Problems');
+        expect(navLabel({ label: 'Problems', labels: { vi: 'Đề bài' } }, 'vi')).toBe('Đề bài');
+        expect(navLabel({ label: 'Bách khoa', labels: { en: 'Wiki' } }, 'en')).toBe('Wiki');
+        expect(navLabel({ label: 'Bách khoa', labels: { en: 'Wiki' } }, 'vi')).toBe('Bách khoa');
+        expect(navLabel({ label: 'Problems' }, 'fr')).toBe('Problems');
     });
 
     it('translates parent and child DB labels', () => {
@@ -166,9 +148,9 @@ describe('translateDbLabel', () => {
                 }),
             ],
             [],
-            viLabels,
+            'vi',
         );
-        expect(links[0].label).toBe('Thông tin');
+        expect(links[0].label).toBe('Giới thiệu');
         expect(links[0].children?.[0].label).toBe('Máy chấm');
     });
 
@@ -176,7 +158,7 @@ describe('translateDbLabel', () => {
         const links = buildNavLinks(
             [item({ key: 'problem', label: 'Problems', path: '/problems/' })],
             [{ key: 'ratings', href: '/ratings', tKey: 'ratings' }],
-            viLabels,
+            'vi',
         );
         expect(links[0].label).toBe('Bài tập');
         expect(links[1].label).toBeUndefined();

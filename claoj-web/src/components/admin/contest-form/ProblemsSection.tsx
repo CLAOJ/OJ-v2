@@ -1,12 +1,12 @@
 'use client';
 
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { Reorder, useDragControls } from 'framer-motion';
-import { GripVertical, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { EntityPicker, EntityOption } from '../EntityPicker';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/Badge';
+import { SortableList } from '@/components/ui/SortableList';
 import { searchProblems } from '@/lib/adminSearch';
 import { apiErrorMessage } from '@/lib/apiError';
 import { examApi } from '@/lib/exams';
@@ -34,50 +34,10 @@ interface ProblemsSectionProps {
 // The spinner is hidden because Chrome reserves room for it and crops the placeholder.
 const fieldClass = 'placeholder:text-sm w-full h-11 sm:h-9 px-2 rounded-md border bg-card text-base sm:text-sm text-foreground [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none focus:outline-none focus:ring-2 focus:ring-ring/40';
 
-/** Only the grip starts a drag, so the inputs and page scrolling keep working. */
-function DraggableRow({ id, listRef, handleLabel, onMove, children }: {
-    id: number;
-    listRef: RefObject<HTMLUListElement | null>;
-    handleLabel: string;
-    onMove: (by: number) => void;
-    children: ReactNode;
-}) {
-    const controls = useDragControls();
-    return (
-        <Reorder.Item
-            value={id}
-            dragListener={false}
-            dragControls={controls}
-            // Without this, holding a row at the screen edge scrolls past the list forever.
-            dragConstraints={listRef}
-            dragElastic={0}
-            whileDrag={{ boxShadow: '0 4px 16px rgb(0 0 0 / 0.25)' }}
-            className="relative grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-3 bg-card px-4 py-3 @lg:grid-cols-[auto_minmax(0,1fr)_auto_auto] @lg:items-end @lg:gap-x-3 @lg:px-3"
-        >
-            <button
-                type="button"
-                aria-label={handleLabel}
-                title={handleLabel}
-                onPointerDown={e => controls.start(e)}
-                onKeyDown={e => {
-                    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
-                    e.preventDefault();
-                    onMove(e.key === 'ArrowUp' ? -1 : 1);
-                }}
-                className="-ml-2 flex h-11 w-8 cursor-grab touch-none items-center justify-center rounded-md text-muted-foreground hover:text-foreground active:cursor-grabbing sm:h-9"
-            >
-                <GripVertical size={18} />
-            </button>
-            {children}
-        </Reorder.Item>
-    );
-}
-
 /** Row order is contest problem order. */
 export function ProblemsSection({ problems, initialOptions = [], onChange, pretestsOnly, onPretestsOnlyChange, pretestsHidden = false, search, queryKey = 'problems' }: ProblemsSectionProps) {
     const t = useTranslations('Admin');
     const [picked, setPicked] = useState<EntityOption[]>([]);
-    const listRef = useRef<HTMLUListElement>(null);
     /** Which exam a problem came with, until the form is closed. */
     const [examOf, setExamOf] = useState<Record<number, string>>({});
     const [addedExam, setAddedExam] = useState<{ name: string; ids: number[]; already: number } | null>(null);
@@ -117,14 +77,10 @@ export function ProblemsSection({ problems, initialOptions = [], onChange, prete
         setAddingExam(false);
     };
 
+    const optionOf = (id: number) => [...picked, ...initialOptions].find(o => o.id === id);
+    const labelOf = (id: number) => optionOf(id)?.label ?? `#${id}`;
     const patch = (id: number, fields: Partial<ContestProblemInput>) =>
         onChange(problems.map(p => (p.problem_id === id ? { ...p, ...fields } : p)));
-    const move = (from: number, to: number) => {
-        if (to < 0 || to >= problems.length) return;
-        const next = [...problems];
-        next.splice(to, 0, ...next.splice(from, 1));
-        onChange(next);
-    };
     const parse = (value: string) => (value === '' ? undefined : Number(value));
 
     return (
@@ -133,24 +89,20 @@ export function ProblemsSection({ problems, initialOptions = [], onChange, prete
             <p className="text-sm text-muted-foreground">{t('contestForm.problemsDesc')}</p>
             {problems.length > 0 && (
                 <div className="@container max-sm:-mx-6">
-                <Reorder.Group
-                    ref={listRef}
-                    axis="y"
-                    values={problems.map(p => p.problem_id)}
+                <SortableList
+                    ids={problems.map(p => p.problem_id)}
                     onReorder={ids => onChange(ids.map(id => problems.find(p => p.problem_id === id)!))}
+                    handleLabel={id => t('contestForm.problemMoveLabel', { label: labelOf(id) })}
                     className="divide-y rounded-md border max-sm:rounded-none max-sm:border-x-0"
+                    itemClassName="relative grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-3 bg-card px-4 py-3 @lg:grid-cols-[auto_minmax(0,1fr)_auto_auto] @lg:items-end @lg:gap-x-3 @lg:px-3"
                 >
-                    {problems.map((p, i) => {
-                        const option = [...picked, ...initialOptions].find(o => o.id === p.problem_id);
-                        const label = option?.label ?? `#${p.problem_id}`;
+                    {(id, i, handle) => {
+                        const p = problems[i];
+                        const option = optionOf(id);
+                        const label = labelOf(id);
                         return (
-                            <DraggableRow
-                                key={p.problem_id}
-                                id={p.problem_id}
-                                listRef={listRef}
-                                handleLabel={t('contestForm.problemMoveLabel', { label })}
-                                onMove={by => move(i, i + by)}
-                            >
+                            <>
+                                {handle}
                                 <div className="flex gap-2 text-sm @lg:min-h-9 @lg:items-center">
                                     <span className="tabular-nums text-muted-foreground">{i + 1}.</span>
                                     <div className="min-w-0 [overflow-wrap:anywhere]">
@@ -208,10 +160,10 @@ export function ProblemsSection({ problems, initialOptions = [], onChange, prete
                                 >
                                     <X size={16} />
                                 </button>
-                            </DraggableRow>
+                            </>
                         );
-                    })}
-                </Reorder.Group>
+                    }}
+                </SortableList>
                 </div>
             )}
             {!pretestsHidden && pretestsOnly && problems.some(p => p.is_pretested) && (

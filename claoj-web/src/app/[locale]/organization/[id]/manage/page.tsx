@@ -25,6 +25,7 @@ import {
     UserX,
     Bell
 } from 'lucide-react';
+import { ProblemRight } from '@/components/suggestions/ProblemRight';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/Badge';
 import {
@@ -186,6 +187,8 @@ export default function OrganizationManagePage() {
                     </p>
                 </div>
             </div>
+
+            <ProblemRight organization={org} open={searchParams.get('ask') === 'problems'} />
 
             {/* Tabs */}
             <div className="flex gap-2 border-b overflow-x-auto no-scrollbar whitespace-nowrap">

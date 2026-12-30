@@ -33,7 +33,7 @@ const given = (m: Material) => !!(m.file || m.link);
 export function SuggestionContent({ detail }: { detail: SuggestionDetail }) {
     const t = useTranslations('Suggest');
     const locale = useLocale();
-    const { problem, exam, organization } = detail.content;
+    const { problem, exam, organization, right } = detail.content;
     const { data: choices } = useQuery({ queryKey: ['exam-choices'], queryFn: suggestionApi.examChoices, enabled: !!exam?.category_id, staleTime: 300_000 });
     const show = (value: Material) => <MaterialLink value={value} files={detail.files} deleted={detail.files_deleted} />;
     const pdf = (value: Material) => (
@@ -45,6 +45,12 @@ export function SuggestionContent({ detail }: { detail: SuggestionDetail }) {
 
     if (problem) return <div className="space-y-5"><ProblemView problem={problem} show={show} pdf={pdf} /></div>;
     if (organization) return <OrganizationView organization={organization} show={show} />;
+    if (right) return (
+        <div className="space-y-5">
+            <Part title={t('kinds.organization')}><Link href={`/organization/${right.organization_id}`} className="text-sm font-medium text-primary underline underline-offset-4">{right.name}</Link></Part>
+            <Part title={t('fields.reason')}><Text>{right.reason}</Text></Part>
+        </div>
+    );
     if (!exam) return null;
     return (
         <div className="space-y-5">
@@ -124,6 +130,7 @@ function OrganizationView({ organization: o, show }: { organization: Organizatio
             </div>
             <Part title={t('fields.about')}><div className="rounded-md border p-4"><Markdown safe content={o.about} /></div></Part>
             <Part title={t('fields.purpose')}><Text>{o.purpose}</Text></Part>
+            <Part title={t('fields.ownProblems')}><Text>{t(o.problems ? 'ownProblemsYes' : 'ownProblemsNo')}</Text></Part>
             <Part title={t('review.proof')}>{o.proof ? show({ file: o.proof }) : <p className="text-sm text-muted-foreground">{t('noProof')}</p>}</Part>
         </div>
     );

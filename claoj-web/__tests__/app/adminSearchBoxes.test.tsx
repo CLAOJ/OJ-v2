@@ -116,7 +116,7 @@ beforeEach(() => {
     // A second page exists, so the page-1 reset is observable.
     languageApi.list.mockResolvedValue({ data: { data: [], total: 60 } } as any);
     licenseApi.list.mockResolvedValue({ data: { data: [], total: 60 } } as any);
-    navApi.list.mockResolvedValue({ data: { data: [], total: 60 } } as any);
+    navApi.list.mockResolvedValue({ data: { data: [], total: 160 } } as any);
     ticketApi.list.mockResolvedValue({
         data: {
             // The list page only offers "Next" on a full page of 50.
@@ -183,14 +183,14 @@ describe('admin search boxes', () => {
     it('searches navigation bars and jumps back to page 1', async () => {
         renderWithClient(<NavigationBarsPage />);
         await settle();
-        expect(navApi.list).toHaveBeenCalledWith(1, 50, undefined);
+        expect(navApi.list).toHaveBeenCalledWith(1, 100, undefined);
 
         fireEvent.click(screen.getByRole('button', { name: 'Next' }));
         await settle();
-        expect(navApi.list).toHaveBeenCalledWith(2, 50, undefined);
+        expect(navApi.list).toHaveBeenCalledWith(2, 100, undefined);
 
         await typeInSearch('Search navigation bars...', 'blog');
-        expect(navApi.list).toHaveBeenLastCalledWith(1, 50, 'blog');
+        expect(navApi.list).toHaveBeenLastCalledWith(1, 100, 'blog');
         expect(screen.getByText('No navigation bars found')).toBeInTheDocument();
     });
 

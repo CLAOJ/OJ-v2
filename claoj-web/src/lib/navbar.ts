@@ -1,11 +1,15 @@
 // Public header items: v1's judge_navigationbar rows (GET /navigation) plus the
 // v2-only entries that table never held.
 
+import { navLabel } from './navLabels';
+
 export interface NavigationItem {
     key: string;
     label: string;
     path: string;
     regex: string;
+    /** Names by language, given by an administrator. */
+    labels?: Record<string, string>;
     children?: NavigationItem[];
 }
 
@@ -66,19 +70,10 @@ export const FALLBACK_NAV_LINKS: NavLink[] = [
     { key: 'stats', href: '/status', tKey: 'stats' },
 ];
 
-// v1 passes every DB label through gettext (`{{ _(node.label) }}`). Labels the
-// catalogs do not know stay verbatim: admins can add arbitrary rows.
-export function translateDbLabel(
-    label: string,
-    labels: Record<string, string> | undefined,
-): string {
-    return labels?.[label] ?? label;
-}
-
 export function buildNavLinks(
     items: NavigationItem[] | null | undefined,
     extras: NavLink[] = [],
-    dbLabels?: Record<string, string>,
+    language = '',
 ): NavLink[] {
     const links: NavLink[] = [];
     const seen = new Set<string>();
@@ -93,7 +88,7 @@ export function buildNavLinks(
     const toLink = (item: NavigationItem): NavLink | null => {
         const link: NavLink = {
             key: item.key,
-            label: translateDbLabel(item.label, dbLabels),
+            label: navLabel(item, language),
             href: normalizeNavPath(item.path),
             regex: item.regex,
         };

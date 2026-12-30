@@ -184,23 +184,7 @@
     "mobileNavigationMenu": "Mobile navigation menu",
     "menu": "Menu",
     "tickets": "Support",
-    "settings": "Settings",
-    "dbLabels": {
-      "Home": "Home",
-      "Problems": "Problems",
-      "Submissions": "Submissions",
-      "Leaderboard": "Leaderboard",
-      "Organizations": "Organizations",
-      "Contests": "Contests",
-      "About": "About",
-      "Judges": "Judges",
-      "Users": "Users",
-      "Khóa học": "Course",
-      "Đề thi": "Exams",
-      "Thêm": "More",
-      "Trạng thái hệ thống": "System status",
-      "Cập nhật": "Updates"
-    }
+    "settings": "Settings"
   },
   "Footer": {
     "courses": "Courses",
@@ -1389,8 +1373,17 @@
     "judge_load_percent": "{load}% load"
   },
   "Organization": {
+    "right": {
+      "sent": "Sent. You get a notification when it is decided.",
+      "again": "The last request was declined. You can ask again from {until}.",
+      "waiting": "The request is waiting for the administrators of CLAOJ.",
+      "view": "View the request",
+      "ask": "Ask for the right to create problems",
+      "text": "Contests with problems that are already on CLAOJ need nothing more. To write problems that only your members see, ask the administrators of CLAOJ and say why.",
+      "title": "Own problems"
+    },
+    "createNeedsPermission": "This organization can hold its own contests with the problems of CLAOJ. To write its own problems, it needs a further right.",
     "openLocked": "The organization has a member limit, so only CLAOJ staff can open it to everyone.",
-    "createNeedsPermission": "You manage the members and the page of this organization. Creating problems and contests for it needs a further permission from site staff.",
     "stateClosed": "By request",
     "stateOpen": "Open to all",
     "askStaff": "Send a request",
@@ -1855,6 +1848,14 @@
   "Notification": {
     "title": "Notifications",
     "templates": {
+      "organizationCreated": {
+        "message": "{user} created the organization “{title}”. No decision is needed.",
+        "title": "New organization"
+      },
+      "requestedRight": {
+        "message": "{user} asks for it for “{title}”.",
+        "title": "Request to create problems"
+      },
       "organizationJoinRequest": {"title": "New request to join", "message": "{user} wants to join {organization}."},      "suggestedProblem": {
         "title": "New problem suggestion",
         "message": "{user} suggested “{title}”."
@@ -3210,6 +3211,8 @@
       "hideKey": "Hide auth key"
     },
     "organizations": {
+      "canCreateProblemsHint": "Every organization can hold its own contests. Without this right it only uses problems that exist already.",
+      "canCreateProblems": "May create its own problems",
       "title": "Organizations",
       "subtitle": "Manage contest organizations",
       "searchPlaceholder": "Search organizations...",
@@ -3624,19 +3627,27 @@
       "deleteError": "Failed to delete config"
     },
     "navigationBars": {
+      "languages": {
+        "en": "English",
+        "vi": "Vietnamese"
+      },
+      "translationsHint": "Where it is empty, visitors see the grey name.",
+      "translations": "Name in each language",
+      "untranslated": "Not translated",
+      "under": "under {label}",
+      "deleteNamed": "Delete {label}",
+      "editNamed": "Edit {label}",
+      "moveLabel": "Move {label}. Drag, or press the up or down arrow key.",
+      "orderNeedsAll": "Clear the search to change the order.",
+      "orderHint": "Drag the grip to change the order, or focus it and press the up and down arrow keys. It is saved at once.",
+      "orderFailed": "The order was not saved. The list was loaded again.",
+      "orderSaved": "Order saved. Visitors see it within a minute.",
       "title": "Navigation Bars",
       "subtitle": "Manage site navigation menu items",
       "addButton": "Add Navigation Item",
       "writeHint": "Creating, editing or deleting navigation items requires the judge.change_navigationbar permission.",
       "searchPlaceholder": "Search navigation bars...",
-      "colKey": "Key",
-      "colLabel": "Label",
-      "colPath": "Path",
-      "colParent": "Parent",
-      "colOrder": "Order",
-      "colLevel": "Level",
       "noNavBarsFound": "No navigation bars found",
-      "levelBadge": "Level {level}",
       "createDialogTitle": "Create Navigation Item",
       "editDialogTitle": "Edit Navigation Item",
       "createDialogDesc": "Add a new navigation menu item.",
@@ -3658,7 +3669,6 @@
       "regexPreviewNoMatch": "no match",
       "parentLabel": "Parent",
       "parentNone": "No parent (root)",
-      "orderLabel": "Order",
       "deleteDialogTitle": "Delete Navigation Item",
       "deleteDialogDesc": "Are you sure you want to delete this navigation item? This action cannot be undone.",
       "loadFailed": "Failed to load navigation bars",
@@ -3881,6 +3891,8 @@
       "remove": "Remove {label}"
     },
     "contestForm": {
+      "moreHintUnrated": "Scoreboard, pictures, tags, organizers. A contest works without changing these.",
+      "organizationFixed": "Only members of {name} can see and join this contest.",
       "moreHint": "Rating, scoreboard, pictures, tags, organizers. A contest works without changing these.",
       "moreTitle": "More settings",
       "unlistedLabel": "Unlisted",
@@ -4024,6 +4036,7 @@
       "uploadButton": "Upload Test Case{suffix}"
     },
     "problemForm": {
+      "organizationFixed": "Only members of {name} can see this problem.",
       "settingsTitle": "Settings",
       "isPublicLabel": "Public (visible to users)",
       "partialLabel": "Partial scoring",
@@ -5276,19 +5289,26 @@
     "withProof": "I am a teacher"
   },
   "Suggest": {
+    "acceptedRight": "The organization can create its own problems now.",
+    "organizationMade": "The organization is ready.",
+    "createNow": "Create the organization",
+    "ownProblemsYes": "Yes, it writes new ones",
+    "ownProblemsNo": "No, it uses the problems of CLAOJ",
     "replace": "Replace",
     "replaceText": "Replace what you have written with the content of the file?",
     "acceptedHidden": "It was accepted, but it is not public at the moment.",
     "heading": "Suggest a problem or an exam",
     "intro": "Send what you have. A reviewer completes the rest.",
-    "organizationIntro": "An organization is a space for a class, school or team. Once your request is accepted, you administer it.",
+    "organizationIntro": "An organization is a place of its own for a class, a school or a team, with its own members and contests. You will be its administrator.",
     "switch": "What to suggest",
     "kinds": {
+      "org_problems": "Right to create problems",
       "problem": "Problem",
       "exam": "Exam",
       "organization": "Organization"
     },
     "title": {
+      "org_problems": "Ask for the right to create problems",
       "problem": "Suggest a problem",
       "exam": "Suggest an exam",
       "organization": "Request an organization"
@@ -5302,6 +5322,7 @@
       "spam": "Spam"
     },
     "events": {
+      "created": "{user} created the organization; no decision was needed",
       "sent": "{user} sent it",
       "changed": "{user} changed it",
       "resent": "{user} sent it again",
@@ -5313,6 +5334,8 @@
       "spam_undone": "{user} removed the spam mark"
     },
     "fields": {
+      "ownProblems": "Will the organization write its own problems?",
+      "reason": "Why does the organization need its own problems?",
       "name": "Problem name",
       "statement": "Statement",
       "statementPdf": "PDF of the statement",
@@ -5348,6 +5371,10 @@
       "paper": "Only in the paper"
     },
     "hints": {
+      "publicProblems": "You can hold your own contests with the problems of CLAOJ. An administrator of CLAOJ looks at this request first.",
+      "atOnce": "The organization is created at once. You can hold your own contests with the problems of CLAOJ.",
+      "ownProblems": "An administrator of CLAOJ decides on this first. You can also ask for it later.",
+      "reason": "For example: who writes the problems, for which class or team",
       "statementText": "Write freely, or start from the template.",
       "paperMode": "The reviewer shows the pages of the paper for this problem.",
       "package": "In Polygon: Packages → Full → Linux. It holds the statement, tests, limits and checker.",
@@ -5486,6 +5513,11 @@
     },
     "template": "## Task\n\nDescribe the task.\n\n## Input\n\n- The first line holds $n$ ($1 \\le n \\le 10^5$).\n\n## Output\n\n- Print the answer.\n\n## Example\n\n### Input\n\n```\n3\n```\n\n### Output\n\n```\n6\n```\n\n## Subtasks\n\n- 50% of the points: $n \\le 1000$.\n- 50% of the points: no other limits.",
     "errors": {
+      "right_again": "You can ask again at {until}.",
+      "right_waiting": "A request of this organization is still waiting.",
+      "right_held": "The organization can create problems already.",
+      "left_organization": "This person no longer administers the organization.",
+      "not_org_admin": "Only an administrator of the organization can ask for this.",
       "pages_outside": "The paper has pages 1 to {max}.",
       "bad_file_text": "This is not a text file.",
       "failed": "That did not work. What you typed is still here; please try again.",
@@ -5560,6 +5592,12 @@
       "pages_failed": "These pages could not be cut out, so the whole paper is shown:"
     },
     "review": {
+      "madeRight": "The right was given",
+      "acceptRightHint": "The administrators of the organization can then create problems that only its members see. You can take the right away on the page of organizations.",
+      "acceptRight": "Allow own problems",
+      "notAskedForProblems": "The request does not ask for it.",
+      "askedForProblems": "The request asks for it.",
+      "allowProblems": "May create its own problems",
       "proof": "Proof of being a teacher",
       "contacts": "Contact",
       "title": "Suggestions",
@@ -5610,6 +5648,7 @@
     "all": "View all",
     "allOf": "View all: {kind}",
     "kinds": {
+      "org_problems": "Requests to create problems",
       "join_request": "Requests to join",
       "ticket": "Support requests",
       "cheating": "Cheating reports",

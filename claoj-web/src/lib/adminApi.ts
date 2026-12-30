@@ -569,6 +569,7 @@ export interface AdminOrganizationUpdateRequest {
     access_code?: string;
     logo_override_image?: string;
     admins?: number[];
+    can_create_problems?: boolean;
 }
 
 export interface AdminOrganizationCreateRequest {
@@ -1045,6 +1046,8 @@ export const adminNavigationBarApi = {
 
     create: (data: AdminNavigationBarCreateRequest) =>
         api.post<{ message: string; navigation_bar: { id: number; key: string } }>('/admin/navigation-bars', data),
+
+    order: (ids: number[]) => api.put('/admin/navigation-bars/order', { ids }),
 
     update: (id: number, data: AdminNavigationBarUpdateRequest) =>
         api.patch<{ message: string }>(`/admin/navigation-bar/${id}`, data),

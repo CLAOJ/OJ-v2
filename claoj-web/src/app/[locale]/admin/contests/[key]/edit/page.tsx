@@ -17,7 +17,8 @@ import dayjs from 'dayjs';
 import { apiErrorMessage } from '@/lib/apiError';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { useAuth } from '@/components/providers/AuthProvider';
-import { searchPublicOrganizations, searchPublicUsers } from '@/lib/publicSearch';
+import { hasPerm } from '@/lib/permissions';
+import { searchOrganizationContestProblems, searchPublicOrganizations, searchPublicUsers } from '@/lib/publicSearch';
 
 export default function EditContestPage() {
     const t = useTranslations('Admin');
@@ -119,6 +120,7 @@ export default function EditContestPage() {
         );
     }
 
+    const ofOrganization = contestData.organization_only ? contestData.organizations[0]?.id : undefined;
     const initialData = contestToFormData(contestData);
     const initialOptions = {
         problems: contestData.problems.map(p => ({ id: p.problem_id, label: p.code, detail: p.name })),
@@ -138,7 +140,7 @@ export default function EditContestPage() {
             {/* Header */}
             <div className="flex flex-wrap items-center gap-4">
                 <Link
-                    href="/admin/contests"
+                    href={isStaff ? '/admin/contests' : `/contest/${key}`}
                     aria-label={t('common.back')}
                     className="p-2 hover:bg-muted rounded-xl transition-colors max-sm:inline-flex max-sm:min-h-10 max-sm:min-w-10 max-sm:items-center max-sm:justify-center"
                 >
@@ -153,7 +155,7 @@ export default function EditContestPage() {
                         {contestData.name} ({key})
                     </p>
                 </div>
-                <div className="ml-auto flex items-center gap-2">
+                <div className="ml-auto flex flex-wrap items-center gap-2">
                     <Link
                         href={`/admin/contests/${key}/participations`}
                         className="px-4 py-2 rounded-xl bg-muted hover:bg-muted/80 transition-colors flex items-center gap-2 font-medium"
@@ -168,8 +170,8 @@ export default function EditContestPage() {
                         <Megaphone size={18} />
                         {t('contests.announcementsLink')}
                     </Link>
-                    <CloneContestButton contestKey={key} contestName={contestData.name} />
-                    {contestData.is_rated && (
+                    {hasPerm(user, 'judge.clone_contest') && <CloneContestButton contestKey={key} contestName={contestData.name} />}
+                    {contestData.is_rated && hasPerm(user, 'judge.contest_rating') && (
                         <Button
                             onClick={handleRate}
                             disabled={rateMutation.isPending}
@@ -184,7 +186,7 @@ export default function EditContestPage() {
             </div>
 
             {/* Submission Lock Section */}
-            <div className="p-6 rounded-md border bg-card">
+            {isStaff && hasPerm(user, 'judge.lock_contest') && <div className="p-6 rounded-md border bg-card">
                 <div className="flex items-center gap-3 mb-4">
                     {isLocked ? (
                         <Lock className="text-warning" size={24} />
@@ -234,14 +236,19 @@ export default function EditContestPage() {
                         </Button>
                     )}
                 </div>
-            </div>
+            </div>}
 
             {/* Form */}
             <ContestForm
                 initialData={initialData}
                 initialOptions={initialOptions}
                 // /admin/users is staff-only; non-staff contest editors search the public list.
-                search={isStaff ? undefined : { users: searchPublicUsers, organizations: searchPublicOrganizations, key: 'public-' }}
+                search={isStaff && !ofOrganization ? undefined : {
+                    problems: ofOrganization ? searchOrganizationContestProblems(ofOrganization) : undefined,
+                    users: searchPublicUsers, organizations: searchPublicOrganizations, key: ofOrganization ? `org-${ofOrganization}` : 'public-',
+                }}
+                organizationOnly={!!ofOrganization}
+                unrated={!!ofOrganization}
                 onSubmit={handleSubmit}
                 isLoading={updateMutation.isPending}
             />

@@ -7,12 +7,12 @@ import { useAuth } from '@/components/providers/AuthProvider';
 import { Button } from '@/components/ui/Button';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { Skeleton } from '@/components/ui/Skeleton';
-import { suggestionApi, type Eligibility, type SuggestionKind } from '@/lib/suggestions';
+import { suggestionApi, type Eligibility, type OfferedKind } from '@/lib/suggestions';
 import { Link } from '@/navigation';
 
 /** Shows the form to who may use it, and the requirement to everyone else. */
 export function Eligible({ kind, next, children }: {
-    kind: SuggestionKind;
+    kind: OfferedKind;
     /** Where to come back to after signing in. */
     next: string;
     children: (eligibility: Eligibility, user: string) => React.ReactNode;

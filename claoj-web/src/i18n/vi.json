@@ -184,23 +184,7 @@
     "mobileNavigationMenu": "Menu điều hướng trên di động",
     "menu": "Menu",
     "tickets": "Hỗ trợ",
-    "settings": "Cài đặt",
-    "dbLabels": {
-      "Home": "Trang chủ",
-      "Problems": "Bài tập",
-      "Submissions": "Bài nộp",
-      "Leaderboard": "Bảng xếp hạng",
-      "Organizations": "Tổ chức",
-      "Contests": "Kỳ thi",
-      "About": "Giới thiệu",
-      "Judges": "Máy chấm",
-      "Users": "Thành viên",
-      "Khóa học": "Khóa học",
-      "Đề thi": "Đề thi",
-      "Thêm": "Thêm",
-      "Trạng thái hệ thống": "Trạng thái hệ thống",
-      "Cập nhật": "Cập nhật"
-    }
+    "settings": "Cài đặt"
   },
   "Footer": {
     "courses": "Khóa học",
@@ -1389,8 +1373,17 @@
     "judge_load_percent": "{load}% tải"
   },
   "Organization": {
+    "right": {
+      "sent": "Đã gửi. Bạn sẽ nhận thông báo khi có kết quả.",
+      "again": "Yêu cầu gần nhất đã bị từ chối. Bạn có thể xin lại từ {until}.",
+      "waiting": "Yêu cầu đang chờ ban quản trị CLAOJ duyệt.",
+      "view": "Xem yêu cầu",
+      "ask": "Xin quyền tạo bài tập",
+      "text": "Tạo kỳ thi từ các bài có sẵn trên CLAOJ thì không cần xin gì thêm. Muốn ra đề mới chỉ thành viên xem được, hãy gửi yêu cầu kèm lý do để ban quản trị CLAOJ duyệt.",
+      "title": "Tự ra đề riêng"
+    },
+    "createNeedsPermission": "Tổ chức này tạo được kỳ thi riêng từ các bài có sẵn trên CLAOJ. Muốn tự ra đề riêng thì cần xin thêm quyền.",
     "openLocked": "Tổ chức có giới hạn số thành viên nên chỉ ban quản trị CLAOJ mới mở cho mọi người tham gia được.",
-    "createNeedsPermission": "Bạn quản lý thành viên và trang của tổ chức này. Muốn tạo bài tập, kỳ thi riêng cho tổ chức thì cần ban quản trị cấp thêm quyền.",
     "stateClosed": "Cần được duyệt",
     "stateOpen": "Mở",
     "askStaff": "Gửi yêu cầu cho ban quản trị",
@@ -1855,6 +1848,14 @@
   "Notification": {
     "title": "Thông báo",
     "templates": {
+      "organizationCreated": {
+        "message": "{user} đã tạo tổ chức “{title}”. Không cần duyệt.",
+        "title": "Tổ chức mới"
+      },
+      "requestedRight": {
+        "message": "{user} xin quyền tạo bài tập riêng cho “{title}”.",
+        "title": "Tổ chức xin quyền tạo bài tập"
+      },
       "organizationJoinRequest": {"title": "Có yêu cầu tham gia mới", "message": "{user} muốn tham gia {organization}."},      "suggestedProblem": {
         "title": "Đề xuất bài tập mới",
         "message": "{user} đề xuất “{title}”."
@@ -3210,6 +3211,8 @@
       "hideKey": "Ẩn khóa xác thực"
     },
     "organizations": {
+      "canCreateProblemsHint": "Mọi tổ chức đều tạo được kỳ thi riêng. Không có quyền này thì tổ chức chỉ dùng các bài có sẵn.",
+      "canCreateProblems": "Được tạo bài tập riêng",
       "title": "Tổ chức",
       "subtitle": "Quản lý tổ chức thi đấu",
       "searchPlaceholder": "Tìm kiếm tổ chức...",
@@ -3624,19 +3627,27 @@
       "deleteError": "Xóa cấu hình thất bại"
     },
     "navigationBars": {
+      "languages": {
+        "en": "Tiếng Anh",
+        "vi": "Tiếng Việt"
+      },
+      "translationsHint": "Ô để trống thì người dùng thấy tên màu xám.",
+      "translations": "Tên theo từng ngôn ngữ",
+      "untranslated": "Chưa có bản dịch",
+      "under": "thuộc {label}",
+      "deleteNamed": "Xóa {label}",
+      "editNamed": "Sửa {label}",
+      "moveLabel": "Di chuyển {label}. Kéo, hoặc bấm phím mũi tên lên, xuống.",
+      "orderNeedsAll": "Xóa ô tìm kiếm để đổi thứ tự.",
+      "orderHint": "Kéo tay nắm để đổi thứ tự, hoặc chọn tay nắm rồi bấm phím mũi tên lên, xuống. Thứ tự được lưu ngay.",
+      "orderFailed": "Chưa lưu được thứ tự. Danh sách đã được tải lại.",
+      "orderSaved": "Đã lưu thứ tự. Người dùng thấy thay đổi trong vòng một phút.",
       "title": "Thanh điều hướng",
       "subtitle": "Quản lý các mục menu điều hướng của trang",
       "addButton": "Thêm mục điều hướng",
       "writeHint": "Cần quyền judge.change_navigationbar để tạo, sửa hoặc xóa mục điều hướng.",
       "searchPlaceholder": "Tìm kiếm thanh điều hướng...",
-      "colKey": "Khóa",
-      "colLabel": "Nhãn",
-      "colPath": "Đường dẫn",
-      "colParent": "Cấp trên",
-      "colOrder": "Thứ tự",
-      "colLevel": "Cấp độ",
       "noNavBarsFound": "Không tìm thấy mục điều hướng nào",
-      "levelBadge": "Cấp {level}",
       "createDialogTitle": "Tạo mục điều hướng",
       "editDialogTitle": "Sửa mục điều hướng",
       "createDialogDesc": "Thêm một mục menu điều hướng mới.",
@@ -3658,7 +3669,6 @@
       "regexPreviewNoMatch": "không khớp",
       "parentLabel": "Cấp trên",
       "parentNone": "Không có cấp trên (gốc)",
-      "orderLabel": "Thứ tự",
       "deleteDialogTitle": "Xóa mục điều hướng",
       "deleteDialogDesc": "Bạn có chắc chắn muốn xóa mục điều hướng này? Hành động này không thể hoàn tác.",
       "loadFailed": "Không thể tải danh sách thanh điều hướng",
@@ -3881,6 +3891,8 @@
       "remove": "Bỏ {label}"
     },
     "contestForm": {
+      "moreHintUnrated": "Bảng xếp hạng, hình ảnh, nhãn, người tổ chức. Không cần chỉnh vẫn tổ chức được kỳ thi.",
+      "organizationFixed": "Chỉ thành viên của {name} xem và tham gia được kỳ thi này.",
       "moreHint": "Tính rating, bảng xếp hạng, hình ảnh, nhãn, người tổ chức. Không cần chỉnh vẫn tổ chức được kỳ thi.",
       "moreTitle": "Cài đặt khác",
       "unlistedLabel": "Không liệt kê",
@@ -4024,6 +4036,7 @@
       "uploadButton": "Tải lên test{suffix}"
     },
     "problemForm": {
+      "organizationFixed": "Chỉ thành viên của {name} xem được bài này.",
       "settingsTitle": "Cài đặt",
       "isPublicLabel": "Công khai (người dùng có thể xem)",
       "partialLabel": "Chấm điểm từng phần",
@@ -5276,19 +5289,26 @@
     "withProof": "Tôi là giáo viên"
   },
   "Suggest": {
+    "acceptedRight": "Tổ chức đã có quyền tạo bài tập riêng.",
+    "organizationMade": "Đã tạo tổ chức.",
+    "createNow": "Tạo tổ chức",
+    "ownProblemsYes": "Có, sẽ tạo bài tập mới",
+    "ownProblemsNo": "Không, dùng bài có sẵn trên CLAOJ",
     "replace": "Thay",
     "replaceText": "Thay nội dung bạn đã viết bằng nội dung trong file?",
     "acceptedHidden": "Đề xuất đã được duyệt nhưng hiện chưa công khai.",
     "heading": "Đề xuất bài tập hoặc đề thi",
     "intro": "Có gì gửi nấy, phần còn lại người duyệt sẽ hoàn thiện.",
-    "organizationIntro": "Tổ chức là không gian riêng cho lớp, trường hoặc đội tuyển. Khi yêu cầu được duyệt, bạn là quản trị viên.",
+    "organizationIntro": "Tổ chức là không gian riêng cho lớp, trường hoặc đội tuyển, có thành viên và kỳ thi riêng. Bạn sẽ là quản trị viên.",
     "switch": "Loại đề xuất",
     "kinds": {
+      "org_problems": "Quyền tạo bài tập",
       "problem": "Bài tập",
       "exam": "Đề thi",
       "organization": "Tổ chức"
     },
     "title": {
+      "org_problems": "Xin quyền tạo bài tập",
       "problem": "Đề xuất bài tập",
       "exam": "Đề xuất đề thi",
       "organization": "Xin tạo tổ chức"
@@ -5302,6 +5322,7 @@
       "spam": "Spam"
     },
     "events": {
+      "created": "{user} đã tạo tổ chức, không cần chờ duyệt",
       "sent": "{user} đã gửi",
       "changed": "{user} đã sửa",
       "resent": "{user} đã gửi lại",
@@ -5313,6 +5334,8 @@
       "spam_undone": "{user} bỏ đánh dấu spam"
     },
     "fields": {
+      "ownProblems": "Tổ chức có tự ra đề riêng không?",
+      "reason": "Vì sao tổ chức cần tự ra đề riêng?",
       "name": "Tên bài",
       "statement": "Đề bài",
       "statementPdf": "File PDF đề bài",
@@ -5348,6 +5371,10 @@
       "paper": "Chỉ có trong đề chung"
     },
     "hints": {
+      "publicProblems": "Bạn vẫn tạo được kỳ thi riêng từ các bài có sẵn. Ban quản trị CLAOJ sẽ xem yêu cầu này trước.",
+      "atOnce": "Tổ chức được tạo ngay, không cần chờ duyệt. Bạn vẫn tạo được kỳ thi riêng từ các bài có sẵn.",
+      "ownProblems": "Ban quản trị CLAOJ sẽ duyệt trước khi tạo tổ chức. Bạn cũng có thể xin quyền này sau.",
+      "reason": "Ví dụ: ai ra đề, dùng cho lớp hay đội tuyển nào",
       "statementText": "Viết tự do hoặc bắt đầu từ mẫu.",
       "paperMode": "Người duyệt sẽ lấy đúng các trang của bài này trong đề chung.",
       "package": "Trên Polygon: Packages → Full → Linux. Gói này đã có đề, test, giới hạn và checker.",
@@ -5486,6 +5513,11 @@
     },
     "template": "## Yêu cầu\n\nMô tả yêu cầu của bài.\n\n## Dữ liệu vào\n\n- Dòng đầu chứa số nguyên $n$ ($1 \\le n \\le 10^5$).\n\n## Kết quả\n\n- In ra đáp án.\n\n## Ví dụ\n\n### Input\n\n```\n3\n```\n\n### Output\n\n```\n6\n```\n\n## Giới hạn\n\n- 50% số điểm có $n \\le 1000$.\n- 50% số điểm không có ràng buộc gì thêm.",
     "errors": {
+      "right_again": "Bạn có thể xin lại lúc {until}.",
+      "right_waiting": "Tổ chức đang có một yêu cầu chờ duyệt.",
+      "right_held": "Tổ chức đã có quyền tạo bài tập.",
+      "left_organization": "Người này không còn là quản trị viên của tổ chức.",
+      "not_org_admin": "Chỉ quản trị viên của tổ chức mới xin được quyền này.",
       "pages_outside": "Đề chung có các trang từ 1 đến {max}.",
       "bad_file_text": "Đây không phải file văn bản.",
       "failed": "Chưa thực hiện được. Nội dung bạn nhập vẫn còn, hãy thử lại.",
@@ -5560,6 +5592,12 @@
       "pages_failed": "Không tách được các trang này nên đang hiện toàn bộ đề:"
     },
     "review": {
+      "madeRight": "Đã cấp quyền",
+      "acceptRightHint": "Quản trị viên của tổ chức sẽ tạo được bài tập chỉ thành viên xem được. Có thể thu hồi quyền ở trang quản lý tổ chức.",
+      "acceptRight": "Cấp quyền",
+      "notAskedForProblems": "Người gửi không xin quyền này.",
+      "askedForProblems": "Người gửi có xin quyền này.",
+      "allowProblems": "Cho phép tạo bài tập riêng",
       "proof": "Minh chứng là giáo viên",
       "contacts": "Thông tin liên lạc",
       "title": "Đề xuất",
@@ -5610,6 +5648,7 @@
     "all": "Xem tất cả",
     "allOf": "Xem tất cả: {kind}",
     "kinds": {
+      "org_problems": "Tổ chức xin quyền tạo bài tập",
       "join_request": "Yêu cầu tham gia",
       "ticket": "Yêu cầu hỗ trợ",
       "cheating": "Báo cáo gian lận",

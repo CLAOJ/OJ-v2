@@ -1,11 +1,12 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { useTranslations } from 'next-intl';
+import { useState, useEffect, useRef, type ReactNode } from 'react';
+import { useLocale, useTranslations } from 'next-intl';
 import { adminNavigationBarApi } from '@/lib/adminApi';
 import { useDebounce } from '@/hooks/useDebounce';
 import { useLatestRequest } from '@/hooks/useLatestRequest';
 import { navigationBarUpdatePayload } from '@/lib/adminForms';
+import { NAV_LABELS, NAV_LANGUAGES, navLabel } from '@/lib/navLabels';
 import { AdminNavigationBar, AdminNavigationBarCreateRequest, AdminNavigationBarDetail } from '@/types';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -20,6 +21,7 @@ import {
 } from '@/components/ui/Dialog';
 import { Label } from '@/components/ui/Label';
 import { Select } from '@/components/ui/Select';
+import { SortableList } from '@/components/ui/SortableList';
 import { Textarea } from '@/components/ui/Textarea';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { hasPerm } from '@/lib/permissions';
@@ -36,7 +38,7 @@ export default function NavigationBarsAdminPage() {
     const [navBars, setNavBars] = useState<AdminNavigationBar[]>([]);
     const [total, setTotal] = useState(0);
     const [page, setPage] = useState(1);
-    const [pageSize] = useState(50);
+    const pageSize = 100; // the most that the API gives, to put all of them in order
     const [loading, setLoading] = useState(false);
     const [search, setSearch] = useState('');
     const debouncedSearch = useDebounce(search.trim(), 300);
@@ -52,19 +54,50 @@ export default function NavigationBarsAdminPage() {
         path: '',
         regex: '',
         parent_id: undefined,
-        order: 0,
+        labels: {},
     });
     const [samplePath, setSamplePath] = useState('/problems');
+
+    // The order is saved as soon as an item is let go, one save after the other.
+    const latest = useRef<AdminNavigationBar[]>([]);
+    const savedOrder = useRef('');
+    const saving = useRef<Promise<void>>(Promise.resolve());
+    const show = (rows: AdminNavigationBar[]) => {
+        latest.current = rows;
+        setNavBars(rows);
+    };
+    /** Puts the items of one level into this order; the others keep their places. */
+    const reorder = (ids: number[]) => {
+        const next = ids.map(id => latest.current.find(nb => nb.id === id)!);
+        show(latest.current.map(nb => (ids.includes(nb.id) ? next.shift()! : nb)));
+    };
+    const saveOrder = () => {
+        const ids = latest.current.map(nb => nb.id);
+        if (ids.join() === savedOrder.current) return;
+        savedOrder.current = ids.join();
+        saving.current = saving.current
+            .then(async () => {
+                await adminNavigationBarApi.order(ids);
+                toast.success(t('navigationBars.orderSaved'), { id: 'navigation-order' });
+            })
+            .catch(error => {
+                toast.error(apiErrorMessage(error, t('navigationBars.orderFailed')));
+                // Not awaited: loading waits for this very save.
+                setTimeout(loadNavBars);
+            });
+    };
 
     const loadNavBars = async () => {
         const isLatest = beginRequest();
         setLoading(true);
         try {
+            await saving.current;
             const response = await adminNavigationBarApi.list(page, pageSize, debouncedSearch || undefined);
             // Typing 'a' then 'ab' sends two requests; the older one can answer
             // last, so only the newest generation may touch state.
             if (!isLatest()) return;
-            setNavBars(response.data.data);
+            show(response.data.data);
+            savedOrder.current = response.data.data.map(nb => nb.id).join();
             setTotal(response.data.total);
         } catch (error) {
             if (!isLatest()) return;
@@ -94,7 +127,7 @@ export default function NavigationBarsAdminPage() {
             path: '',
             regex: '',
             parent_id: undefined,
-            order: 0,
+            labels: {},
         });
         setIsCreateDialogOpen(true);
     };
@@ -108,7 +141,7 @@ export default function NavigationBarsAdminPage() {
                 path: response.data.path,
                 regex: response.data.regex ?? '',
                 parent_id: response.data.parent_id ?? undefined,
-                order: response.data.order,
+                labels: response.data.labels ?? {},
             });
             setEditingDetail(response.data);
             setIsCreateDialogOpen(true);
@@ -189,6 +222,66 @@ export default function NavigationBarsAdminPage() {
     };
 
     const totalPages = Math.ceil(total / pageSize);
+    const locale = useLocale();
+    const languageName = (language: string) => t(`navigationBars.languages.${language}`);
+    // Only a complete list can be put in order.
+    const complete = !appliedSearch && page === 1 && total <= navBars.length;
+    const known = new Set(navBars.map(nb => nb.id));
+    const isRoot = (nb: AdminNavigationBar) => nb.parent_id == null || !known.has(nb.parent_id);
+
+    const row = (navBar: AdminNavigationBar, handle?: ReactNode) => {
+        const others = NAV_LANGUAGES.filter(language => language !== locale);
+        const translated = NAV_LANGUAGES.some(language => navBar.labels?.[language] || NAV_LABELS[language][navBar.label]);
+        return (
+            <div className="flex items-center gap-x-3 px-4 py-2">
+                {handle}
+                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-6 gap-y-1">
+                    <div className="min-w-40 flex-1">
+                        <span className="font-medium [overflow-wrap:anywhere]">{navLabel(navBar, locale)}</span>
+                        {others.map(language => (
+                            <span key={language} className="block text-sm text-muted-foreground [overflow-wrap:anywhere]">
+                                {languageName(language)}: {navLabel(navBar, language)}
+                            </span>
+                        ))}
+                        {!translated && <Badge variant="warning" className="mt-1">{t('navigationBars.untranslated')}</Badge>}
+                    </div>
+                    <div className="flex min-w-0 basis-56 flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+                        <span className="inline-flex min-w-0 items-center gap-1.5 [overflow-wrap:anywhere]"><LinkIcon size={14} aria-hidden className="shrink-0" />{navBar.path}</span>
+                        {!complete && navBar.parent && <Badge variant="secondary">{t('navigationBars.under', { label: navBar.parent.label })}</Badge>}
+                    </div>
+                </div>
+                {canWrite && (
+                    <div className="flex shrink-0">
+                        <Button variant="ghost" size="icon" onClick={() => openEditDialog(navBar)} title={t('common.edit')} aria-label={t('navigationBars.editNamed', { label: navBar.label })}>
+                            <Edit className="h-4 w-4" />
+                        </Button>
+                        <Button variant="ghost" size="icon" onClick={() => setDeleteConfirmId(navBar.id)} className="text-destructive hover:text-destructive"
+                            title={t('common.delete')} aria-label={t('navigationBars.deleteNamed', { label: navBar.label })}>
+                            <Trash2 className="h-4 w-4" />
+                        </Button>
+                    </div>
+                )}
+            </div>
+        );
+    };
+    /** The items under one parent, each with its own children below it. */
+    const level = (items: AdminNavigationBar[], nested = false): ReactNode => items.length > 0 && (
+        <SortableList
+            ids={items.map(nb => nb.id)}
+            onReorder={reorder}
+            onDrop={saveOrder}
+            handleLabel={id => t('navigationBars.moveLabel', { label: navLabel(items.find(nb => nb.id === id)!, locale) })}
+            className={nested ? 'ml-8 divide-y border-l border-t' : 'divide-y'}
+            itemClassName="relative bg-card"
+        >
+            {(_id, i, handle) => (
+                <>
+                    {row(items[i], canWrite && items.length > 1 ? handle : undefined)}
+                    {level(navBars.filter(nb => nb.parent_id === items[i].id), true)}
+                </>
+            )}
+        </SortableList>
+    );
 
     return (
         <div className="space-y-6">
@@ -223,115 +316,24 @@ export default function NavigationBarsAdminPage() {
                 />
             </div>
 
-            {/* Navigation Bars Table */}
-            <div className="border rounded-lg overflow-x-auto">
-                <table className="w-full text-left">
-                    <thead className="bg-muted/50 border-b">
-                        <tr>
-                            <th className="px-3 xl:px-6 py-2.5 xl:py-4 text-xs font-bold uppercase text-muted-foreground">{t('navigationBars.colKey')}</th>
-                            <th className="px-3 xl:px-6 py-2.5 xl:py-4 text-xs font-bold uppercase text-muted-foreground">{t('navigationBars.colLabel')}</th>
-                            <th className="px-3 xl:px-6 py-2.5 xl:py-4 text-xs font-bold uppercase text-muted-foreground">{t('navigationBars.colPath')}</th>
-                            <th className="px-3 xl:px-6 py-2.5 xl:py-4 text-xs font-bold uppercase text-muted-foreground">{t('navigationBars.colParent')}</th>
-                            <th className="px-3 xl:px-6 py-2.5 xl:py-4 text-xs font-bold uppercase text-muted-foreground">{t('navigationBars.colOrder')}</th>
-                            <th className="px-3 xl:px-6 py-2.5 xl:py-4 text-xs font-bold uppercase text-muted-foreground">{t('navigationBars.colLevel')}</th>
-                            <th className="px-3 xl:px-6 py-2.5 xl:py-4 text-right text-xs font-bold uppercase text-muted-foreground">{t('common.actions')}</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {loading ? (
-                            <tr>
-                                <td colSpan={7} className="text-center py-8">
-                                    {t('common.loading')}
-                                </td>
-                            </tr>
-                        ) : navBars.length === 0 ? (
-                            <tr>
-                                <td colSpan={7} className="text-center py-8 text-muted-foreground">
-                                    {t('navigationBars.noNavBarsFound')}
-                                </td>
-                            </tr>
-                        ) : (
-                            navBars.map((navBar) => (
-                                <tr key={navBar.id} className="border-b hover:bg-muted/30">
-                                    <td className="px-3 xl:px-6 py-2.5 xl:py-4">
-                                        <code className="text-xs bg-muted px-2 py-1 rounded">{navBar.key}</code>
-                                    </td>
-                                    <td className="px-3 xl:px-6 py-2.5 xl:py-4 font-medium">{navBar.label}</td>
-                                    <td className="px-3 xl:px-6 py-2.5 xl:py-4">
-                                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                                            <LinkIcon size={14} />
-                                            {navBar.path}
-                                        </div>
-                                    </td>
-                                    <td className="px-3 xl:px-6 py-2.5 xl:py-4">
-                                        {navBar.parent ? (
-                                            <Badge variant="secondary">{navBar.parent.label}</Badge>
-                                        ) : (
-                                            <span className="text-muted-foreground">-</span>
-                                        )}
-                                    </td>
-                                    <td className="px-3 xl:px-6 py-2.5 xl:py-4 text-sm">{navBar.order}</td>
-                                    <td className="px-3 xl:px-6 py-2.5 xl:py-4">
-                                        <Badge variant="outline">{t('navigationBars.levelBadge', { level: navBar.level })}</Badge>
-                                    </td>
-                                    <td className="px-3 xl:px-6 py-2.5 xl:py-4 text-right">
-                                        <div className="flex justify-end gap-2">
-                                            {canWrite && (
-                                                <>
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="sm"
-                                                        onClick={() => openEditDialog(navBar)}
-                                                        title={t('common.edit')}
-                                                        aria-label={t('common.edit')}
-                                                    >
-                                                        <Edit className="h-4 w-4" />
-                                                    </Button>
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="sm"
-                                                        onClick={() => setDeleteConfirmId(navBar.id)}
-                                                        className="text-destructive hover:text-destructive"
-                                                        title={t('common.delete')}
-                                                        aria-label={t('common.delete')}
-                                                    >
-                                                        <Trash2 className="h-4 w-4" />
-                                                    </Button>
-                                                </>
-                                            )}
-                                        </div>
-                                    </td>
-                                </tr>
-                            ))
-                        )}
-                    </tbody>
-                </table>
+            <div className="space-y-2">
+                {canWrite && navBars.length > 1 && (
+                    <p className="text-sm text-muted-foreground">{t(complete ? 'navigationBars.orderHint' : 'navigationBars.orderNeedsAll')}</p>
+                )}
+                <div className="overflow-hidden rounded-md border bg-card" aria-busy={loading}>
+                    {navBars.length === 0
+                        ? <p className="px-4 py-8 text-center text-muted-foreground">{t(loading ? 'common.loading' : 'navigationBars.noNavBarsFound')}</p>
+                        : complete ? level(navBars.filter(isRoot))
+                            : <ul className="divide-y">{navBars.map(nb => <li key={nb.id}>{row(nb)}</li>)}</ul>}
+                </div>
             </div>
 
-            {/* Pagination */}
-            <div className="flex items-center justify-between">
-                <div className="text-sm text-muted-foreground">
-                    {t('common.showingRange', { from: (page - 1) * pageSize + 1, to: Math.min(page * pageSize, total), total })}
+            {totalPages > 1 && (
+                <div className="flex justify-end gap-2">
+                    <Button variant="outline" size="sm" disabled={page === 1} onClick={() => setPage(page - 1)}>{t('common.previous')}</Button>
+                    <Button variant="outline" size="sm" disabled={page >= totalPages} onClick={() => setPage(page + 1)}>{t('common.next')}</Button>
                 </div>
-                <div className="flex gap-2">
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={page === 1}
-                        onClick={() => setPage(page - 1)}
-                    >
-                        {t('common.previous')}
-                    </Button>
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={page >= totalPages}
-                        onClick={() => setPage(page + 1)}
-                    >
-                        {t('common.next')}
-                    </Button>
-                </div>
-            </div>
+            )}
 
             {/* Create/Edit Dialog */}
             <Dialog open={isCreateDialogOpen} onOpenChange={(open) => {
@@ -348,7 +350,7 @@ export default function NavigationBarsAdminPage() {
                         </DialogDescription>
                     </DialogHeader>
                     <div className="grid gap-4 py-4">
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
                             <div className="grid gap-2">
                                 <Label htmlFor="key">{t('navigationBars.keyLabel')}</Label>
                                 <Input
@@ -357,6 +359,7 @@ export default function NavigationBarsAdminPage() {
                                     onChange={(e) => setFormData({
                 ...formData, key: e.target.value })}
                                     placeholder={t('navigationBars.keyPlaceholder')}
+                                    maxLength={10}
                                     disabled={!!editingDetail}
                                 />
                                 <p className="text-xs text-muted-foreground">{t('navigationBars.keyHint')}</p>
@@ -369,9 +372,29 @@ export default function NavigationBarsAdminPage() {
                                     onChange={(e) => setFormData({
                 ...formData, label: e.target.value })}
                                     placeholder={t('navigationBars.labelPlaceholder')}
+                                    maxLength={20}
                                 />
                             </div>
                         </div>
+
+                        <fieldset className="grid gap-2">
+                            <legend className="mb-2 text-sm font-medium leading-none">{t('navigationBars.translations')}</legend>
+                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                {NAV_LANGUAGES.map(language => (
+                                    <div key={language} className="grid gap-2">
+                                        <Label htmlFor={`label-${language}`} className="text-muted-foreground">{languageName(language)}</Label>
+                                        <Input
+                                            id={`label-${language}`}
+                                            value={formData.labels?.[language] ?? ''}
+                                            maxLength={40}
+                                            placeholder={navLabel({ label: formData.label }, language)}
+                                            onChange={e => setFormData({ ...formData, labels: { ...formData.labels, [language]: e.target.value } })}
+                                        />
+                                    </div>
+                                ))}
+                            </div>
+                            <p className="text-xs text-muted-foreground">{t('navigationBars.translationsHint')}</p>
+                        </fieldset>
 
                         <div className="grid gap-2">
                             <Label htmlFor="path">{t('navigationBars.pathLabel')}</Label>
@@ -419,7 +442,7 @@ export default function NavigationBarsAdminPage() {
                             </div>
                         </div>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
                             <div className="grid gap-2">
                                 <Label htmlFor="parent">{t('navigationBars.parentLabel')}</Label>
                                 <Select
@@ -444,16 +467,6 @@ export default function NavigationBarsAdminPage() {
                                             </option>
                                         ))}
                                 </Select>
-                            </div>
-                            <div className="grid gap-2">
-                                <Label htmlFor="order">{t('navigationBars.orderLabel')}</Label>
-                                <Input
-                                    id="order"
-                                    type="number"
-                                    value={formData.order}
-                                    onChange={(e) => setFormData({
-                ...formData, order: parseInt(e.target.value) || 0 })}
-                                />
                             </div>
                         </div>
                     </div>

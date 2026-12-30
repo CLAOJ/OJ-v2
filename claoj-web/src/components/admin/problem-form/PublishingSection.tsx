@@ -20,6 +20,7 @@ interface PublishingValues {
 }
 
 interface PublishingSectionProps {
+    organizationOnly?: boolean;
     licenses?: AdminLicense[];
     values: PublishingValues;
     register: UseFormRegister<ProblemFormData>;
@@ -30,6 +31,7 @@ interface PublishingSectionProps {
 }
 
 export function PublishingSection({
+    organizationOnly,
     licenses,
     values,
     register,
@@ -126,7 +128,7 @@ export function PublishingSection({
                 </div>
             </div>
 
-            <label className="flex items-center gap-2 cursor-pointer">
+            {!organizationOnly && <label className="flex items-center gap-2 cursor-pointer">
                 <input
                     type="checkbox"
                     className="rounded w-5 h-5"
@@ -134,7 +136,7 @@ export function PublishingSection({
                     checked={values.is_full_markup}
                 />
                 <span className="text-sm font-medium">{t('fullMarkupLabel')}</span>
-            </label>
+            </label>}
 
             <div>
                 <label htmlFor="problem-og-image" className="text-sm font-medium text-muted-foreground block mb-2">

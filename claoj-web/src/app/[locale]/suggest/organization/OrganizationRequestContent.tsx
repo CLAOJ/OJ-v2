@@ -1,6 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
+import { toast } from 'sonner';
 import { Eligible } from '@/components/suggestions/Eligible';
 import { MySuggestions } from '@/components/suggestions/MySuggestions';
 import { OrganizationForm } from '@/components/suggestions/OrganizationForm';
@@ -18,7 +19,10 @@ export default function OrganizationRequestContent() {
                 <p className="text-sm text-muted-foreground">{t('organizationIntro')}</p>
             </header>
             <Eligible kind="organization" next="/suggest/organization">
-                {(eligibility, username) => <OrganizationForm user={username} eligibility={eligibility} onSent={id => router.push(`/suggest/${id}`)} />}
+                {(eligibility, username) => <OrganizationForm user={username} eligibility={eligibility} onSent={(id, made) => {
+                    if (made) toast.success(t('organizationMade'));
+                    router.push(made ? `/organization/${made}` : `/suggest/${id}`);
+                }} />}
             </Eligible>
             {user && <MySuggestions />}
         </div>

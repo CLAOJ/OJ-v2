@@ -11,6 +11,7 @@ import { toast } from 'sonner';
 
 jest.mock('@/lib/api', () => ({ __esModule: true, default: { get: jest.fn(), post: jest.fn(), patch: jest.fn() } }));
 jest.mock('sonner', () => ({ toast: { error: jest.fn(), success: jest.fn() } }));
+jest.mock('next-intl', () => ({ useTranslations: () => Object.assign((key: string) => key, { has: () => true }), useLocale: () => 'vi' }));
 let mockQuery = '';
 jest.mock('next/navigation', () => ({
     useParams: () => ({ id: '4-lop' }), usePathname: () => '/organization/4-lop',
@@ -43,7 +44,7 @@ beforeEach(() => {
     requests = [request];
     org = {
         id: 4, name: 'Lớp Tin', slug: 'lop', short_name: 'LT', about: '', is_open: false, is_unlisted: true, slots: 0, member_count: 0,
-        viewer_is_admin: true, viewer_is_member: false, viewer_request: null, members: [], admins: [],
+        viewer_rights: { problems: false, contests: true }, viewer_is_admin: true, viewer_is_member: false, viewer_request: null, members: [], admins: [],
     } as unknown as OrganizationDetail;
     get.mockImplementation(async (url: string) => {
         if (url === '/organization/4/requests') return { data: { data: requests } };
@@ -124,6 +125,38 @@ describe('managing an organization', () => {
     });
 });
 
+describe('the right to create problems', () => {
+    it('is asked for with a reason', async () => {
+        mockQuery = 'ask=problems';
+        (api.post as jest.Mock).mockResolvedValue({ data: { id: 12 } });
+        show(<OrganizationManagePage />);
+        fireEvent.change(await screen.findByLabelText('fields.reason'), { target: { value: 'Ra đề riêng cho lớp' } });
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'sendRequest' })); });
+        expect(api.post).toHaveBeenCalledWith('/suggestions', { kind: 'org_problems', content: { right: { organization_id: 4, reason: 'Ra đề riêng cho lớp' } }, contacts: [] });
+        expect(toast.success).toHaveBeenCalledWith('right.sent');
+        expect(screen.queryByLabelText('fields.reason')).toBeNull();
+    });
+
+    it.each([
+        [{ request: 12, request_mine: true }, 'right.waiting', true],
+        [{ request: 12, request_mine: false }, 'right.waiting', false],
+        [{ again: '2027-01-05T00:00:00Z' }, 'right.again', false],
+    ])('says how far the request is: %j', async (state, text, link) => {
+        org.viewer_rights = { problems: false, contests: true, ...state };
+        show(<OrganizationManagePage />);
+        expect(await screen.findByText(text)).toBeInTheDocument();
+        expect(!!screen.queryByRole('link', { name: 'right.view' })).toBe(link);
+        expect(screen.queryByRole('button', { name: 'right.ask' })).toBeNull();
+    });
+
+    it('is not mentioned once the organization has it', async () => {
+        org.viewer_rights = { problems: true, contests: true };
+        show(<OrganizationManagePage />);
+        await screen.findByText('Lớp 9A');
+        expect(screen.queryByText('right.title')).toBeNull();
+    });
+});
+
 describe('the page of an organization', () => {
     const page = async () => {
         const params = Promise.resolve({ id: '4-lop' });
@@ -134,18 +167,21 @@ describe('the page of an organization', () => {
         await page();
         expect(screen.getByRole('link', { name: 'manage' })).toHaveClass('bg-primary');
         expect(screen.getByRole('button', { name: 'requestJoin' })).not.toHaveClass('bg-primary');
+        expect(screen.getByRole('link', { name: 'newContest' })).toBeInTheDocument();
+        expect(screen.queryByRole('link', { name: 'newProblem' })).toBeNull();
         expect(screen.getByText('createNeedsPermission')).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'right.ask' })).toHaveAttribute('href', '/organization/4-lop/manage?ask=problems');
     });
 
     it('says nothing about permission to who may create', async () => {
-        mockUser = { username: 'thay', permissions: ['judge.create_private_contest'] };
+        org.viewer_rights = { problems: true, contests: true };
         await page();
-        expect(screen.getByRole('link', { name: 'newContest' })).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'newProblem' })).toBeInTheDocument();
         expect(screen.queryByText('createNeedsPermission')).toBeNull();
     });
 
     it.each([[true, 'joinOrganization'], [false, 'requestJoin']])('offers a visitor to join (open: %s)', async (is_open, name) => {
-        org = { ...org, is_open, viewer_is_admin: false };
+        org = { ...org, is_open, viewer_is_admin: false, viewer_rights: { problems: false, contests: false } };
         await page();
         expect(screen.getByRole('button', { name })).toHaveClass('bg-primary');
         expect(screen.queryByRole('link', { name: 'manage' })).toBeNull();

@@ -238,13 +238,15 @@ export default function ProblemDataPage() {
     }
 
     const testCases = problemData?.test_cases || [];
+    // Not site staff: no checker, no other grading options.
+    const limited = !!(problem?.draft_only || problem?.organization_only);
 
     return (
         <div className="space-y-6">
             {/* Header */}
             <div className="flex flex-wrap items-center gap-4">
                 <Link
-                    href={problem?.draft_only ? `/admin/problems/${code}/edit` : '/admin/problems'}
+                    href={limited ? `/admin/problems/${code}/edit` : '/admin/problems'}
                     aria-label={t('common.back')}
                     className="p-2 hover:bg-muted rounded-xl transition-colors max-sm:inline-flex max-sm:min-h-10 max-sm:min-w-10 max-sm:items-center max-sm:justify-center"
                 >
@@ -259,7 +261,7 @@ export default function ProblemDataPage() {
                         {problem?.name} ({code})
                     </p>
                 </div>
-                {!problem?.draft_only && <Link
+                {!limited && <Link
                     href={`/admin/problems/${code}/diff`}
                     className="px-4 py-2 rounded-xl border hover:bg-muted transition-colors flex items-center gap-2"
                 >
@@ -273,7 +275,7 @@ export default function ProblemDataPage() {
                     <Edit2 size={18} />
                     {t('problems.editProblemTitle')}
                 </Link>
-                {!problem?.draft_only && <CloneProblemButton code={code} name={problem?.name ?? code} />}
+                {!limited && <CloneProblemButton code={code} name={problem?.name ?? code} />}
             </div>
 
             {/* Tabs */}
@@ -288,7 +290,7 @@ export default function ProblemDataPage() {
                     onClick={() => setActiveTab('files')}
                     label={t('problemData.filesTab')}
                 />
-                {!problem?.draft_only && <TabButton
+                {!limited && <TabButton
                     active={activeTab === 'config'}
                     onClick={() => setActiveTab('config')}
                     label={t('problemData.configTab')}

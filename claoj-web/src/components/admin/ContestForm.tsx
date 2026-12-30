@@ -105,6 +105,10 @@ export interface ContestFormProps {
     isLoading?: boolean;
     /** false for a new contest that starts with some fields filled in. */
     editing?: boolean;
+    /** It stays private to its organization. */
+    organizationOnly?: boolean;
+    /** The user may not make it count for rating. */
+    unrated?: boolean;
 }
 
 interface ContestTag {
@@ -114,7 +118,7 @@ interface ContestTag {
     description: string;
 }
 
-export default function ContestForm({ initialData, initialOptions, search, onSubmit, isLoading, editing = !!initialData?.key }: ContestFormProps) {
+export default function ContestForm({ initialData, initialOptions, search, onSubmit, isLoading, organizationOnly, unrated, editing = !!initialData?.key }: ContestFormProps) {
     const t = useTranslations('Admin');
     const { register, handleSubmit, formState: { errors }, setValue, watch } = useForm<ContestFormData>({
         defaultValues: {
@@ -260,6 +264,7 @@ export default function ContestForm({ initialData, initialOptions, search, onSub
             <ModeSection register={register} rated={watch('is_rated')} delayed={delayed} />
 
             <AccessSection
+                organizationFixed={organizationOnly}
                 selected={{
                     organization_ids: watch('organization_ids') || [],
                     banned_user_ids: watch('banned_user_ids') || [],
@@ -280,11 +285,11 @@ export default function ContestForm({ initialData, initialOptions, search, onSub
                     <ChevronRight size={18} className="shrink-0 text-muted-foreground transition-transform group-open:rotate-90" aria-hidden />
                     <span>
                         <span className="block text-lg font-semibold">{t('contestForm.moreTitle')}</span>
-                        <span className="block text-sm text-muted-foreground">{t('contestForm.moreHint')}</span>
+                        <span className="block text-sm text-muted-foreground">{t(unrated ? 'contestForm.moreHintUnrated' : 'contestForm.moreHint')}</span>
                     </span>
                 </summary>
                 <div className="mt-6 space-y-6">
-            <RatingSection register={register} />
+            {!unrated && <RatingSection register={register} />}
 
             <ScoreboardSection register={register} />
 

@@ -84,11 +84,12 @@ function Result({ detail }: { detail: SuggestionDetail }) {
     const s = detail.suggestion;
     const notes = detail.notes ?? [];
     const drafts = detail.drafts ?? [];
+    const ofOrganization = s.kind === 'organization' || s.kind === 'org_problems';
     return (
         <section aria-labelledby="result" className="space-y-3 rounded-md border border-success/40 bg-success/10 p-4 text-sm">
-            <h2 id="result" className="font-semibold">{t(s.kind === 'organization' ? 'review.madeOrganization' : 'review.made')}</h2>
-            <Link href={resultHref(s, s.kind !== 'organization')} className="inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-4 sm:min-h-0">
-                {t(s.kind === 'organization' ? 'openResult' : 'openDraft')}
+            <h2 id="result" className="font-semibold">{t(s.kind === 'org_problems' ? 'review.madeRight' : ofOrganization ? 'review.madeOrganization' : 'review.made')}</h2>
+            <Link href={resultHref(s, !ofOrganization)} className="inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-4 sm:min-h-0">
+                {t(ofOrganization ? 'openResult' : 'openDraft')}
             </Link>
             {notes.length > 0 && (
                 <div>

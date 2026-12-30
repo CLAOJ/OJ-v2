@@ -356,20 +356,20 @@ describe('adminForms', () => {
         };
         const next = {
             key: detail.key, label: 'Problems', path: '/problems/1',
-            regex: detail.regex, parent_id: undefined, order: 1,
+            regex: detail.regex, parent_id: undefined,
         };
         expect(navigationBarUpdatePayload(next, detail)).toEqual({ path: '/problems/1' });
     });
 
-    it('navigationBarUpdatePayload sends an edited regex, parent move and reorder', () => {
+    it('navigationBarUpdatePayload sends an edited regex, parent move and changed names only', () => {
         const detail: AdminNavigationBarDetail = {
-            id: 2, key: 'a', label: 'A', path: '/a', regex: '(', parent_id: 1, order: 3,
+            id: 2, key: 'a', label: 'A', path: '/a', regex: '(', parent_id: 1, order: 3, labels: { en: 'A', vi: 'Á' },
             level: 1, lft: 2, rght: 3, tree_id: 1,
         };
         const payload = navigationBarUpdatePayload(
-            { key: 'a', label: 'A2', path: '/a', regex: '^/a$', parent_id: undefined, order: 0 },
+            { key: 'a', label: 'A2', path: '/a', regex: '^/a$', parent_id: undefined, labels: { en: ' A ', vi: '' } },
             detail,
         );
-        expect(payload).toEqual({ label: 'A2', regex: '^/a$', parent_id: null, order: 0 });
+        expect(payload).toEqual({ label: 'A2', regex: '^/a$', parent_id: null, labels: { vi: '' } });
     });
 });

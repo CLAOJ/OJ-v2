@@ -805,6 +805,8 @@ export interface AdminProblemDetail {
     banned_users: UserRef[];
     /** The viewer only fills in the draft of an own suggestion; the server ignores the other fields. */
     draft_only?: boolean;
+    /** The viewer edits it for its organization. */
+    organization_only?: boolean;
 }
 
 export interface AdminProblemUpdateRequest {
@@ -864,6 +866,8 @@ export interface AdminContestProblemRow {
 }
 
 export interface AdminContestDetail {
+    /** The viewer edits it for its organization. */
+    organization_only?: boolean;
     id: number;
     key: string;
     name: string;
@@ -1084,6 +1088,7 @@ export interface AdminOrganizationDetail extends AdminOrganization {
     access_code: string | null;
     creation_date: string;
     admins: { id: number; username: string }[];
+    can_create_problems: boolean;
 }
 
 /** GET /admin/classes row (picker source for contest class ids + class list). */
@@ -1357,6 +1362,15 @@ export interface OrganizationDetail extends Organization {
     viewer_is_member?: boolean;
     /** True when the viewer administers this organization. */
     viewer_is_admin?: boolean;
+    /** What the viewer may create here. */
+    viewer_rights?: {
+        problems: boolean;
+        contests: boolean;
+        /** For its administrators while it may not create problems: the request that waits, or when to ask again. */
+        request?: number | null;
+        request_mine?: boolean;
+        again?: string | null;
+    };
     /** The viewer's latest join request, if any. */
     viewer_request?: OrganizationRequest | null;
     members: OrganizationMember[];
@@ -2072,6 +2086,8 @@ export interface AdminNavigationBar {
     regex: string;
     parent_id?: number | null;
     order: number;
+    /** Names by language. */
+    labels?: Record<string, string> | null;
     level: number;
     parent?: {
         id: number;
@@ -2088,6 +2104,8 @@ export interface AdminNavigationBarDetail {
     parent_id?: number | null;
     parent_label?: string;
     order: number;
+    /** Names by language. */
+    labels?: Record<string, string> | null;
     level: number;
     lft: number;
     rght: number;
@@ -2100,7 +2118,7 @@ export interface AdminNavigationBarCreateRequest {
     path: string;
     regex?: string;
     parent_id?: number;
-    order?: number;
+    labels?: Record<string, string>;
 }
 
 export interface AdminNavigationBarUpdateRequest {
@@ -2108,7 +2126,7 @@ export interface AdminNavigationBarUpdateRequest {
     path?: string;
     regex?: string;
     parent_id?: number | null;
-    order?: number;
+    labels?: Record<string, string>;
 }
 
 export type AdminNavigationBarListResponse = AdminListResponse<AdminNavigationBar>;

@@ -247,12 +247,14 @@ describe('AdminOverview', () => {
 describe('OrganizationOverviewPage', () => {
     it('shows the trends and questions of the organization', async () => {
         answers['/organization/9/overview'] = {
-            name: 'CLB Tin', trends: { days: 7, submissions: { now: 12, before: 10 }, active: { now: 3, before: 3 } },
+            name: 'CLB Tin', rights: { problems: false, contests: true }, trends: { days: 7, submissions: { now: 12, before: 10 }, active: { now: 3, before: 3 } },
             waiting: [{ kind: 'clarification', count: 1, items: [{ title: 'Đề sai?', sender: 'lan', since: '2026-12-01T00:00:00Z', link: '/contest/x' }], link: '' }],
         };
         show(<OrganizationOverviewPage />);
         expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('CLB Tin');
         expect(screen.getByText('Đề sai?')).toBeInTheDocument();
+        expect(screen.getAllByRole('link').some(a => a.getAttribute('href')!.endsWith('/contest/new'))).toBe(true);
+        expect(screen.getAllByRole('link').some(a => a.getAttribute('href')!.endsWith('/problem/new'))).toBe(false);
         expect(screen.getByText('up 20%')).toBeInTheDocument();
     });
     it('tells others that it is not for them', async () => {
@@ -275,6 +277,36 @@ describe('OrganizationForm', () => {
         expect(post).toHaveBeenCalledWith('/suggestions', expect.objectContaining({ kind: 'organization', content: { organization: expect.objectContaining({ name: 'Lớp Tin', slug: 'lop-tin' }) } }));
         expect(screen.getAllByText(en.Suggest.errors.proof_required).length).toBeGreaterThan(0);
         expect(screen.getByLabelText(en.Suggest.fields.organizationName)).toHaveValue('Lớp Tin');
+    });
+});
+
+describe('own problems of an organization', () => {
+    it('is created at once without them, and waits with them', async () => {
+        post.mockResolvedValueOnce({ data: { id: 5, organization_id: 7 } }).mockResolvedValueOnce({ data: { id: 6 } });
+        const onSent = jest.fn();
+        show(<OrganizationForm user="lan" eligibility={eligibility({ organization: { ...yes, at_once: true } })} onSent={onSent} />);
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: en.Suggest.createNow })); });
+        expect(onSent).toHaveBeenLastCalledWith(5, 7);
+        fireEvent.click(screen.getByLabelText(en.Suggest.ownProblemsYes));
+        expect(screen.getByText(en.Suggest.hints.ownProblems)).toBeInTheDocument();
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: en.Suggest.sendRequest })); });
+        expect(post).toHaveBeenLastCalledWith('/suggestions', expect.objectContaining({ content: { organization: expect.objectContaining({ problems: true }) } }));
+        expect(onSent).toHaveBeenLastCalledWith(6, undefined);
+    });
+    it.each([
+        ['organization', { organization: { name: 'Lớp', slug: 'lop', problems: true } }, en.Suggest.review.acceptOrganization, { version: 2, slug: 'lop', allow_problems: false }],
+        ['org_problems', { right: { organization_id: 4, name: 'Lớp', reason: 'x' } }, en.Suggest.review.acceptRight, { version: 2 }],
+    ])('a reviewer decides on it: %s', async (kind, content, button, input) => {
+        mockUser = { username: 'admin', permissions: [] };
+        post.mockResolvedValueOnce({ data: { result_id: 4, result_code: 'lop', notes: [] } });
+        show(<AcceptForm onDone={jest.fn()} detail={{ version: 2, suggestion: { id: 9, kind }, content } as unknown as SuggestionDetail} />);
+        if (kind === 'organization') {
+            const box = screen.getByRole('checkbox');
+            expect(box).toBeChecked();
+            fireEvent.click(box);
+        }
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: button })); });
+        expect(post).toHaveBeenLastCalledWith('/admin/suggestion/9/accept', input);
     });
 });
 

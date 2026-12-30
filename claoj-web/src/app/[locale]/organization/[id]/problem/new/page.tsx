@@ -40,7 +40,7 @@ export default function OrganizationProblemCreatePage() {
         onSuccess: (data) => {
             toast.success(t('created'));
             // On to its tests, for who may edit problems.
-            const editor = hasPerm(user, 'judge.edit_own_problem') || hasPerm(user, 'judge.edit_all_problem');
+            const editor = limited || hasPerm(user, 'judge.edit_own_problem') || hasPerm(user, 'judge.edit_all_problem');
             router.push(editor ? `/admin/problems/${data.problem.code}/data` : `/problem/${data.problem.code}`);
         },
         onError: (error) => {
@@ -48,8 +48,9 @@ export default function OrganizationProblemCreatePage() {
         }
     });
 
-    const allowed = hasPerm(user, 'judge.create_organization_problem')
-        && (!!org?.viewer_is_admin || hasPerm(user, 'judge.edit_all_problem'));
+    const allowed = !!org?.viewer_rights?.problems;
+    // Without the permission it is the organization that has the right.
+    const limited = !hasPerm(user, 'judge.create_organization_problem');
 
     if (isLoading) {
         return (
@@ -100,6 +101,7 @@ export default function OrganizationProblemCreatePage() {
 
             <ProblemForm
                 editing={false}
+                organizationOnly={limited}
                 initialData={{
                     code: codePrefix,
                     name: '',

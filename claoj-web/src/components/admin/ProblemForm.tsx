@@ -64,6 +64,8 @@ export interface ProblemFormProps {
     isLoading?: boolean;
     /** Leave out what the suggester of a draft does not decide on. */
     draftOnly?: boolean;
+    /** Leave out what site staff decides on for a problem of an organization. */
+    organizationOnly?: boolean;
     /** false for a new problem that starts with some fields filled in. */
     editing?: boolean;
 }
@@ -84,7 +86,7 @@ interface Language {
     key: string;
 }
 
-export default function ProblemForm({ initialData, initialAuthors, initialOptions, onSubmit, isLoading, draftOnly, editing = !!initialData?.code }: ProblemFormProps) {
+export default function ProblemForm({ initialData, initialAuthors, initialOptions, onSubmit, isLoading, draftOnly, organizationOnly, editing = !!initialData?.code }: ProblemFormProps) {
     const t = useTranslations('Admin.problemForm');
     const { register, handleSubmit, formState: { errors }, setValue, watch } = useForm<ProblemFormData>({
         defaultValues: {
@@ -234,6 +236,7 @@ export default function ProblemForm({ initialData, initialAuthors, initialOption
             />
 
             <PeopleSection
+                organizationOnly={organizationOnly}
                 suggesterId={selectedPeople.suggester_id}
                 curatorIds={selectedPeople.curator_ids}
                 testerIds={selectedPeople.tester_ids}
@@ -244,6 +247,7 @@ export default function ProblemForm({ initialData, initialAuthors, initialOption
             />
 
             <PublishingSection
+                organizationOnly={organizationOnly}
                 licenses={licenses?.data}
                 values={{
                     source: watch('source') || '',
@@ -263,6 +267,7 @@ export default function ProblemForm({ initialData, initialAuthors, initialOption
             />
 
             <AccessSection
+                organizationOnly={organizationOnly}
                 isOrganizationPrivate={watch('is_organization_private') || false}
                 organizationIds={watch('organization_ids') || []}
                 bannedUserIds={watch('banned_user_ids') || []}
@@ -273,6 +278,7 @@ export default function ProblemForm({ initialData, initialAuthors, initialOption
             />
 
             <SettingsSection
+                organizationOnly={organizationOnly}
                 settings={{
                     is_public: watch('is_public') || false,
                     partial: watch('partial') || false,

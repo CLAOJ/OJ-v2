@@ -5,6 +5,7 @@ import { EntityPicker, EntityOption } from '../EntityPicker';
 import { searchPublicUsers as searchUsers } from '@/lib/publicSearch';
 
 interface PeopleSectionProps {
+    organizationOnly?: boolean;
     suggesterId?: number;
     curatorIds: number[];
     testerIds: number[];
@@ -19,6 +20,7 @@ interface PeopleSectionProps {
 }
 
 export function PeopleSection({
+    organizationOnly,
     suggesterId,
     curatorIds,
     testerIds,
@@ -33,7 +35,7 @@ export function PeopleSection({
         <div className="bg-card rounded-md border p-6 space-y-4">
             <h3 className="text-lg font-semibold">{t('peopleTitle')}</h3>
 
-            <EntityPicker
+            {!organizationOnly && <EntityPicker
                 id="problem-suggester"
                 label={t('suggesterLabel')}
                 value={suggesterId ? [suggesterId] : []}
@@ -42,7 +44,7 @@ export function PeopleSection({
                 search={searchUsers}
                 queryKey="users"
                 initialOptions={initialOptions.suggester_id}
-            />
+            />}
 
             <EntityPicker
                 id="problem-curators"

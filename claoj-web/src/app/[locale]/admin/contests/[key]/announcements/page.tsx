@@ -99,7 +99,7 @@ export default function ContestAnnouncementsPage() {
 
     return (
         <div className="container mx-auto py-8">
-            <div className="flex items-center justify-between mb-8">
+            <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
                 <div>
                     <h1 className="text-3xl font-bold mb-2">{t('contest_announcements')}</h1>
                     <p className="text-muted-foreground">{t('manage_contest_announcements', { key })}</p>

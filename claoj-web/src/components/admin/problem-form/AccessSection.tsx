@@ -7,6 +7,7 @@ import { searchPublicOrganizations as searchOrganizations, searchPublicUsers as 
 import type { ProblemFormData } from '../ProblemForm';
 
 interface AccessSectionProps {
+    organizationOnly?: boolean;
     isOrganizationPrivate: boolean;
     organizationIds: number[];
     bannedUserIds: number[];
@@ -20,6 +21,7 @@ interface AccessSectionProps {
 }
 
 export function AccessSection({
+    organizationOnly,
     isOrganizationPrivate,
     organizationIds,
     bannedUserIds,
@@ -34,6 +36,9 @@ export function AccessSection({
         <div className="bg-card rounded-md border p-6 space-y-4">
             <h3 className="text-lg font-semibold">{t('accessTitle')}</h3>
 
+            {organizationOnly ? (
+                <p className="text-sm text-muted-foreground">{t('organizationFixed', { name: initialOptions.organization_ids?.map(o => o.label).join(', ') ?? '' })}</p>
+            ) : <>
             <label className="flex items-center gap-2 cursor-pointer">
                 <input
                     type="checkbox"
@@ -53,6 +58,7 @@ export function AccessSection({
                 queryKey="organizations"
                 initialOptions={initialOptions.organization_ids}
             />
+            </>}
 
             <EntityPicker
                 id="problem-banned-users"
