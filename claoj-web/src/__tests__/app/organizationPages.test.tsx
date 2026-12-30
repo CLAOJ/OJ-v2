@@ -37,6 +37,7 @@ const request = { id: 3, user_id: 9, username: 'chi', time: '2026-12-29T10:00:00
 let org: OrganizationDetail;
 let requests: object[] | null;
 let badges: object;
+let pending: { invitations: object[]; requests: object[]; join_requests: object[]; earlier: object[] };
 const show = (page: React.ReactElement) => render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{page}</QueryClientProvider>,
 );
@@ -45,16 +46,18 @@ beforeEach(() => {
     jest.clearAllMocks();
     mockQuery = 'tab=requests';
     mockConfirm.mockResolvedValue(true);
-    badges = { total: 0, suggestions: 0, organizations: [], contests: [] };
+    badges = { total: 0, suggestions: 0, invitations: 0, organization_requests: 0, organizations: [], contests: [] };
     mockUser = { username: 'thay', permissions: [] };
     requests = [request];
+    pending = { invitations: [], requests: [], join_requests: [], earlier: [] };
     org = {
         id: 4, name: 'Lớp Tin', slug: 'lop', short_name: 'LT', about: '', is_open: false, is_unlisted: true, slots: 0, member_count: 0,
         viewer_rights: { problems: false, contests: true }, viewer_is_admin: true, viewer_is_member: false, viewer_request: null, members: [], admins: [],
     } as unknown as OrganizationDetail;
     get.mockImplementation(async (url: string) => {
-        if (url === '/organization/4/requests') return { data: { data: requests } };
+        if (url === '/organization/4/requests') return { data: { data: requests, counts: { P: 1, ignored: 2, A: 0, R: 4, log: 4 } } };
         if (url === '/organization/4') return { data: org };
+        if (url === '/me/organizations/pending') return { data: pending };
         if (url === '/me/badges') return { data: badges };
         if (url.startsWith('/organization/4/overview')) return { data: { name: 'Lớp Tin', rights: {}, trends: { days: 7, submissions: { now: 0, before: 0 }, active: { now: 0, before: 0 } }, waiting: [] } };
         if (url === '/organization/4/invitations') return { data: { data: [] } };
@@ -83,6 +86,17 @@ describe('managing an organization', () => {
         await waitFor(() => expect(screen.getByRole('tab', { name: /joinRequests/ })).toHaveTextContent('3'));
         expect(screen.getByRole('tab', { name: /overview/ })).toHaveTextContent('1');
         expect(get).not.toHaveBeenCalledWith('/organization/4/requests', expect.anything());
+    });
+
+    it('has the number of each list beside it, also while another one loads', async () => {
+        show(<OrganizationManagePage />);
+        expect(await screen.findByRole('button', { name: 'requestIgnored (2)' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'requestApproved (0)' })).toBeInTheDocument();
+        const answer = get.getMockImplementation()!;
+        get.mockImplementation((url: string) => (url === '/organization/4/requests' ? new Promise(() => {}) : answer(url)));
+        fireEvent.click(screen.getByRole('button', { name: 'requestIgnored (2)' }));
+        await waitFor(() => expect(screen.queryByText('chi')).not.toBeInTheDocument());
+        expect(screen.getByRole('button', { name: 'requestPending (1)' })).toBeInTheDocument();
     });
 
     it('puts a request aside and shows who did it', async () => {
@@ -370,4 +384,58 @@ it('lists every organization of the reader, those they run first', async () => {
 it('explains an empty list of organizations', async () => {
     show(<OrganizationsListPage />);
     expect(await screen.findByText('yoursEmpty')).toBeInTheDocument();
+});
+
+describe('what is under way with organizations', () => {
+    const at = '2026-12-20T10:00:00Z';
+    const of = (id: number, name: string) => ({ id, name, slug: `o${id}` });
+    const sent = (id: number, title: string, state: string, more = {}) => ({ id, kind: 'organization', title, state, sent_at: at, decided_at: null, ...more });
+
+    it('is not mentioned when there is nothing', async () => {
+        show(<OrganizationsListPage />);
+        await waitFor(() => expect(get).toHaveBeenCalledWith('/me/organizations/pending'));
+        expect(screen.queryByText('title', { selector: 'h3' })).not.toBeInTheDocument();
+        expect(screen.queryByText('earlier')).not.toBeInTheDocument();
+    });
+
+    it('shows invitations, own requests and requests to join, in this order', async () => {
+        pending = {
+            invitations: [{ organization: of(7, 'Đội tuyển'), invited_by: 'lan', sent_at: at, expires_at: at }],
+            requests: [sent(3, 'Trường mới', 'changes', { unseen: true })],
+            join_requests: [{ organization: of(8, 'CLB Tin'), sent_at: at }],
+            earlier: [sent(2, 'Trường cũ', 'declined')],
+        };
+        show(<OrganizationsListPage />);
+        const rows = within((await screen.findByText('Đội tuyển')).closest('ul')!).getAllByRole('listitem');
+        expect(rows.map(r => r.textContent)).toEqual([expect.stringContaining('Đội tuyển'), expect.stringContaining('Trường mới'), expect.stringContaining('CLB Tin')]);
+        expect(rows[1]).toHaveTextContent('unseen');
+        expect(within(rows[1]).getByRole('link')).toHaveAttribute('href', '/suggest/3');
+        expect(screen.queryByText('Trường cũ')).not.toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'earlier' }));
+        expect(screen.getByText('Trường cũ')).toBeInTheDocument();
+    });
+
+    it('accepts an invitation there, and it is gone', async () => {
+        pending.invitations = [{ organization: of(7, 'Đội tuyển'), invited_by: 'lan', sent_at: at, expires_at: at }];
+        (api.post as jest.Mock).mockImplementation(async () => { pending = { ...pending, invitations: [] }; return { data: {} }; });
+        show(<OrganizationsListPage />);
+        await act(async () => { fireEvent.click(await screen.findByRole('button', { name: 'invitation.accept' })); });
+        expect(api.post).toHaveBeenCalledWith('/organization/7/invitation', { accept: true });
+        await waitFor(() => expect(screen.queryByText('Đội tuyển')).not.toBeInTheDocument());
+        expect(mockRefresh).toHaveBeenCalled();
+        expect(get.mock.calls.filter(([url]) => url === '/me/badges').length).toBeGreaterThan(1);
+    });
+
+    it('withdraws a request to join only after a confirmation', async () => {
+        pending.join_requests = [{ organization: of(8, 'CLB Tin'), sent_at: at }];
+        mockConfirm.mockResolvedValueOnce(false);
+        show(<OrganizationsListPage />);
+        const button = await screen.findByRole('button', { name: 'withdrawRequest' });
+        await act(async () => { fireEvent.click(button); });
+        expect(api.delete).not.toHaveBeenCalled();
+        (api.delete as jest.Mock).mockImplementation(async () => { pending = { ...pending, join_requests: [] }; });
+        await act(async () => { fireEvent.click(button); });
+        expect(api.delete).toHaveBeenCalledWith('/organization/8/request');
+        await waitFor(() => expect(screen.queryByText('CLB Tin')).not.toBeInTheDocument());
+    });
 });

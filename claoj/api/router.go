@@ -770,6 +770,7 @@ func NewRouter() *gin.Engine {
 			protected.GET("/organization/:id/posting", v2.OrganizationPosting)
 			protected.PATCH("/organization/:id/posting", v2.OrganizationPostingUpdate)
 			protected.GET("/me/badges", v2.Badges)
+			protected.GET("/me/organizations/pending", v2.OrganizationsPending)
 			protected.POST("/organization/request/:rid/handle", v2.HandleOrganizationRequest)
 			protected.POST("/organization/:id/kick", v2.KickUser)
 			// Org-admin scoped content creation (v1 *CreateOrganization views):

@@ -11632,13 +11632,14 @@ paths:
       - Suggestions
       summary: "The caller's own suggestions"
       operationId: "suggestionMine"
-      description: "v2.SuggestionMine. Newest first."
+      description: "v2.SuggestionMine. Those that need changes first, then the newest."
       security:
       - AccessTokenCookie: []
       - BearerToken: []
       parameters:
       - {"name": "page", "in": "query", "schema": {"type": "integer"}}
       - {"name": "page_size", "in": "query", "schema": {"type": "integer"}}
+      - {"name": "organizations", "in": "query", "description": "`false` leaves out requests about organizations.", "schema": {"type": "string", "enum": ["false"]}}
       responses:
         '200':
           description: "OK."
@@ -12449,7 +12450,32 @@ paths:
           content:
             application/json:
               schema:
-                {"type": "object", "properties": {"total": {"type": "integer"}, "suggestions": {"type": "integer", "description": "Unread answers to the caller's suggestions."}, "organizations": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "integer"}, "slug": {"type": "string"}, "requests": {"type": "integer"}, "questions": {"type": "integer"}, "decisions": {"type": "integer", "description": "Unread decisions on the right to create problems; administrators only."}}}}, "contests": {"type": "array", "items": {"type": "object", "properties": {"key": {"type": "string"}, "name": {"type": "string"}, "questions": {"type": "integer"}}}}}}
+                {"type": "object", "properties": {"total": {"type": "integer"}, "suggestions": {"type": "integer", "description": "Unread answers to the problems and exams that the caller suggested."}, "invitations": {"type": "integer", "description": "Invitations to organizations that the caller can accept."}, "organization_requests": {"type": "integer", "description": "Unread answers to the caller's requests for a new organization."}, "organizations": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "integer"}, "slug": {"type": "string"}, "requests": {"type": "integer"}, "questions": {"type": "integer"}, "decisions": {"type": "integer", "description": "Unread decisions on the right to create problems; administrators only."}}}}, "contests": {"type": "array", "items": {"type": "object", "properties": {"key": {"type": "string"}, "name": {"type": "string"}, "questions": {"type": "integer"}}}}}}
+  /api/me/organizations/pending:
+    get:
+      tags:
+      - Organizations
+      summary: "What is under way between the caller and organizations"
+      operationId: "meOrganizationsPending"
+      description: "v2.OrganizationsPending (api/v2/organization_pending.go). Invitations that can be accepted, the first to expire first; `requests` to create an organization or for the right of one to create problems that are open or have an unread answer, those that need changes first; requests to join that nobody decided; and `earlier`, all other requests."
+      security:
+      - AccessTokenCookie: []
+      - BearerToken: []
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/json:
+              schema:
+                {"type": "object", "properties": {"invitations": {"type": "array", "items": {"type": "object", "properties": {"organization": {"type": "object", "properties": {"id": {"type": "integer"}, "name": {"type": "string"}, "slug": {"type": "string"}}}, "invited_by": {"type": "string"}, "sent_at": {"type": "string", "format": "date-time"}, "expires_at": {"type": "string", "format": "date-time"}}}}, "requests": {"type": "array", "items": {"$ref": "#/components/schemas/SuggestionRow"}}, "join_requests": {"type": "array", "items": {"type": "object", "properties": {"organization": {"type": "object", "properties": {"id": {"type": "integer"}, "name": {"type": "string"}, "slug": {"type": "string"}}}, "sent_at": {"type": "string", "format": "date-time"}}}}, "earlier": {"type": "array", "items": {"$ref": "#/components/schemas/SuggestionRow"}}}}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          description: "A query failed (generic message)."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/ErrorResponse"}
   /api/me/contest:
     get:
       tags:
@@ -38426,14 +38452,21 @@ components:
           description: Who put requests of this person aside; empty when nobody did.
     OrganizationRequestListResponse:
       type: object
-      description: 'apiList envelope ({ data: [...] }) — no total/page fields.'
+      description: 'The chosen list in `data`, and how many requests each list holds in `counts`.'
       properties:
         data:
           type: array
-          nullable: true
-          description: Empty result serialises as null (the Go slice stays nil).
           items:
             $ref: '#/components/schemas/OrganizationRequestItem'
+        counts:
+          type: object
+          description: By the value of `state` that asks for the list; `log` is approved and rejected together.
+          properties:
+            P: {type: integer}
+            ignored: {type: integer}
+            A: {type: integer}
+            R: {type: integer}
+            log: {type: integer}
     OrganizationUpdateRequest:
       type: object
       description: Body of PATCH /api/organization/{id} (anonymous struct in UpdateOrganization). Every key is optional; omitted

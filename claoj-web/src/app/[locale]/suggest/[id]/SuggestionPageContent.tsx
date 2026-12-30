@@ -38,9 +38,10 @@ export default function SuggestionPageContent({ id }: { id: string }) {
     }, [mine, queryClient]);
     const { data: eligibility } = useQuery({ queryKey: ['suggestion-eligibility'], queryFn: suggestionApi.eligibility, enabled: !!user, staleTime: 60_000 });
 
+    const ofOrganization = data?.suggestion.kind === 'organization' || data?.suggestion.kind === 'org_problems';
     const back = (
-        <Link href="/suggest" className="inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground hover:text-foreground sm:min-h-0">
-            <ArrowLeft size={16} aria-hidden />{t('back')}
+        <Link href={ofOrganization ? '/organizations#mine' : '/suggest/mine'} className="inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground hover:text-foreground sm:min-h-0">
+            <ArrowLeft size={16} aria-hidden />{t(ofOrganization ? 'backOrganizations' : 'back')}
         </Link>
     );
     const frame = (content: React.ReactNode) => <div className="mx-auto max-w-3xl space-y-5 pb-20 lg:mt-4">{back}{content}</div>;

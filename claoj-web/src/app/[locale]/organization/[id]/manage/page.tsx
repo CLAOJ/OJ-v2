@@ -1,7 +1,7 @@
 'use client';
 
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import api from '@/lib/api';
 import { OrganizationDetail, OrganizationRequest } from '@/types';
@@ -95,20 +95,23 @@ export default function OrganizationManagePage() {
         document.getElementById(`tab-${activeTab}`)?.scrollIntoView?.({ inline: 'center', block: 'nearest' });
     }, [activeTab, tabLoaded]);
 
-    const { data: requests, isLoading: requestsLoading } = useQuery({
+    const { data: requests, isPending, isPlaceholderData } = useQuery({
         queryKey: ['organization-requests', id, requestTab],
         queryFn: async () => {
-            const res = await api.get<{ data: OrganizationRequest[] }>(`/organization/${id}/requests`, {
+            const res = await api.get<{ data: OrganizationRequest[]; counts?: Record<OrgRequestTab, number> }>(`/organization/${id}/requests`, {
                 params: { state: requestTab },
             });
             return res.data;
         },
         enabled: activeTab === 'requests' && !!(org?.viewer_is_admin || org?.viewer_is_deputy),
         staleTime: 0,
+        // The numbers beside the lists stay while another list loads.
+        placeholderData: keepPreviousData,
     });
+    const requestsLoading = isPending || isPlaceholderData;
 
     // The API used to answer null for an empty list.
-    const rows = requests?.data ?? [];
+    const rows = (!isPlaceholderData && requests?.data) || [];
     // A link from the overview opens its request.
     const linked = Number(searchParams.get('request'));
     const [opened, setOpened] = useState(0);
@@ -258,6 +261,7 @@ export default function OrganizationManagePage() {
                                 )}
                             >
                                 {label}
+                                {requests?.counts && <span className="ml-1.5 tabular-nums">({requests.counts[tab]})</span>}
                             </button>
                         ))}
                     </div>

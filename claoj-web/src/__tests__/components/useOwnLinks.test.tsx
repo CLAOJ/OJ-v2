@@ -34,10 +34,10 @@ it('always has both entries, also when nothing is known', async () => {
 
 it('counts what waits behind each entry, and all of it together', async () => {
     get.mockResolvedValue({ data: {
-        total: 9, suggestions: 1, contests: [{ key: 'c', name: 'C', questions: 2 }],
+        total: 12, suggestions: 1, invitations: 2, organization_requests: 1, contests: [{ key: 'c', name: 'C', questions: 2 }],
         organizations: [{ id: 4, slug: 'lop', requests: 3, questions: 1, decisions: 1 }, { id: 5, slug: 'truong', requests: 1, questions: 0, decisions: 0 }],
     } });
     const result = own();
-    await waitFor(() => expect(result.current.total).toBe(9));
-    expect(result.current.links.map(l => l.count)).toEqual([6, 1]);
+    await waitFor(() => expect(result.current.total).toBe(12));
+    expect(result.current.links.map(l => l.count)).toEqual([9, 1]);
 });

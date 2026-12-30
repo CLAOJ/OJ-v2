@@ -278,7 +278,7 @@ func TestOrganizationRequestList_EmptyIsAList(t *testing.T) {
 	fx := setupOrgSelfServiceDB(t)
 	router := authedRouter(fx.adminUser.ID, http.MethodGet, "/organization/:id/requests", OrganizationRequestList)
 	w := doRequest(router, http.MethodGet, fmt.Sprintf("/organization/%d/requests", fx.org.ID), "")
-	require.JSONEq(t, `{"data":[]}`, w.Body.String())
+	require.JSONEq(t, `{"data":[],"counts":{"P":0,"ignored":0,"A":0,"R":0,"log":0}}`, w.Body.String())
 }
 
 // Its administrators open and list an organization; name and size are the staff's.

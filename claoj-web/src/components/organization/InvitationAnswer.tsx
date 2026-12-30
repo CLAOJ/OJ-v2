@@ -6,9 +6,10 @@ import { Check, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { Button } from '@/components/ui/Button';
-import { organizationApi, organizationError } from '@/lib/organizations';
+import { BADGES_KEY } from '@/lib/badges';
+import { organizationApi, organizationError, PENDING_KEY } from '@/lib/organizations';
 
-/** Accept or decline one's invitation, on the organization's page and in the notification. */
+/** Accept or decline one's invitation, wherever it is shown. */
 export function InvitationAnswer({ organizationId, onRefused }: { organizationId: number; /** It is no longer open. */ onRefused?: () => void }) {
     const t = useTranslations('Organization');
     const queryClient = useQueryClient();
@@ -25,8 +26,7 @@ export function InvitationAnswer({ organizationId, onRefused }: { organizationId
         },
         // Also after a refusal: it was withdrawn or has expired meanwhile.
         onSettled: () => {
-            queryClient.invalidateQueries({ queryKey: ['organization'] });
-            queryClient.invalidateQueries({ queryKey: ['notifications'] });
+            for (const key of [['organization'], ['notifications'], PENDING_KEY, BADGES_KEY]) queryClient.invalidateQueries({ queryKey: key });
         },
     });
     return (

@@ -640,15 +640,16 @@ func OrganizationRequestList(c *gin.Context) {
 	// Usernames are resolved with an explicit JOIN: request.user_id is a
 	// judge_profile id and Preload("User.User") guesses has-one here (same
 	// trap as judge_ticket/contest participation).
-	q := db.DB.Table("judge_organizationrequest r").
-		Select("r.id, r.user_id, au.username, r.time, r.reason, r.state, iu.username AS ignored_by, "+
-			"EXISTS (SELECT 1 FROM judge_organizationrequest e WHERE e.organization_id = r.organization_id AND e.user_id = r.user_id AND e.state = 'R' AND e.id < r.id) AS rejected_before").
+	all := db.DB.Table("judge_organizationrequest r").
 		Joins("JOIN judge_profile p ON p.id = r.user_id").
 		Joins("JOIN auth_user au ON au.id = p.user_id").
 		Joins("LEFT JOIN organization_ignored i ON i.organization_id = r.organization_id AND i.profile_id = r.user_id AND r.state = 'P'").
+		Where("r.organization_id = ? AND r.state <> ?", org.ID, requestWithdrawn).Session(&gorm.Session{})
+	q := all.
+		Select("r.id, r.user_id, au.username, r.time, r.reason, r.state, iu.username AS ignored_by, " +
+			"EXISTS (SELECT 1 FROM judge_organizationrequest e WHERE e.organization_id = r.organization_id AND e.user_id = r.user_id AND e.state = 'R' AND e.id < r.id) AS rejected_before").
 		Joins("LEFT JOIN judge_profile ip ON ip.id = i.ignored_by").
-		Joins("LEFT JOIN auth_user iu ON iu.id = ip.user_id").
-		Where("r.organization_id = ? AND r.state <> ?", org.ID, requestWithdrawn)
+		Joins("LEFT JOIN auth_user iu ON iu.id = ip.user_id")
 	switch state := c.DefaultQuery("state", "P"); state {
 	case "P":
 		q = q.Where("r.state = 'P' AND i.profile_id IS NULL")
@@ -674,11 +675,27 @@ func OrganizationRequestList(c *gin.Context) {
 		IgnoredBy      *string   `json:"ignored_by"`
 		RejectedBefore bool      `json:"rejected_before"`
 	}{} // not nil: the page expects a list
-	if err := q.Order("r.time DESC, r.id DESC").Scan(&items).Error; err != nil {
+	var groups []struct {
+		State   string
+		Ignored bool
+		N       int
+	}
+	if err := errors.Join(q.Order("r.time DESC, r.id DESC").Scan(&items).Error,
+		all.Select("r.state, i.profile_id IS NOT NULL AS ignored, COUNT(*) AS n").Group("r.state, ignored").Scan(&groups).Error); err != nil {
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
 		return
 	}
-	c.JSON(http.StatusOK, apiList(items))
+	// How many each list holds, by its name in ?state.
+	counts := map[string]int{"P": 0, "ignored": 0, "A": 0, "R": 0}
+	for _, g := range groups {
+		if g.Ignored {
+			counts["ignored"] += g.N
+		} else {
+			counts[g.State] += g.N
+		}
+	}
+	counts["log"] = counts["A"] + counts["R"]
+	c.JSON(http.StatusOK, gin.H{"data": items, "counts": counts})
 }
 
 // HandleOrganizationRequest – POST /api/v2/organization/request/:rid/handle

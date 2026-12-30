@@ -3,51 +3,60 @@
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Badge } from '@/components/ui/Badge';
+import { Plus } from 'lucide-react';
+import { useAuth } from '@/components/providers/AuthProvider';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { PaginationBar } from '@/components/ui/PaginationBar';
 import { Skeleton } from '@/components/ui/Skeleton';
-import { formatDate } from '@/lib/date';
 import { suggestionApi } from '@/lib/suggestions';
 import { Link } from '@/navigation';
-import { StateBadge } from './StateBadge';
+import { SuggestionItem } from './SuggestionItem';
 
 const PAGE_SIZE = 10;
+const button = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 sm:min-h-9';
 
-/** What the reader suggested, newest first. */
+/** The page with the problems and exams that the reader suggested, what they have to change first. */
 export function MySuggestions() {
     const t = useTranslations('Suggest');
+    const { user, loading } = useAuth();
     const [page, setPage] = useState(1);
     const { data, error, refetch } = useQuery({
         queryKey: ['my-suggestions', page],
         queryFn: () => suggestionApi.mine(page),
+        enabled: !!user,
         placeholderData: keepPreviousData,
         // An answer may have been looked at since.
         staleTime: 0,
     });
+    const suggest = <Link href="/suggest" className={button}><Plus size={16} aria-hidden />{t('suggestNew')}</Link>;
+    const list = () => {
+        if (!user && !loading) {
+            return (
+                <div className="space-y-3 rounded-md border bg-card p-6 text-sm">
+                    <p>{t('mineSignIn')}</p>
+                    <Link href={`/login?next=${encodeURIComponent('/suggest/mine')}`} className={button}>{t('signIn')}</Link>
+                </div>
+            );
+        }
+        if (error && !data) return <ErrorState message={t('loadFailed')} onRetry={() => refetch()} />;
+        if (!data) return <div role="status" aria-label={t('loading')} className="space-y-2">{[0, 1, 2].map(i => <Skeleton key={i} className="h-14 w-full" />)}</div>;
+        if (data.total === 0) return <div className="space-y-4 rounded-md border border-dashed px-4 py-8 text-center text-sm"><p className="text-muted-foreground">{t('mineEmpty')}</p>{suggest}</div>;
+        return (
+            <>
+                <ul className="divide-y rounded-md border bg-card">
+                    {data.data.map(s => <SuggestionItem key={s.id} row={s} kind={t(`kinds.${s.kind}`)} />)}
+                </ul>
+                {data.total > PAGE_SIZE && <PaginationBar page={page} total={data.total} pageSize={PAGE_SIZE} onPageChange={setPage} />}
+            </>
+        );
+    };
     return (
-        <section aria-labelledby="my-suggestions" className="space-y-3">
-            <h2 id="my-suggestions" className="text-lg font-semibold">{t('mine')}</h2>
-            {error && !data ? <ErrorState message={t('loadFailed')} onRetry={() => refetch()} />
-                : !data ? <div role="status" aria-label={t('loading')} className="space-y-2">{[0, 1].map(i => <Skeleton key={i} className="h-14 w-full" />)}</div>
-                    : data.total === 0 ? <p className="rounded-md border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">{t('mineEmpty')}</p>
-                        : (
-                            <>
-                                <ul className="divide-y rounded-md border bg-card">
-                                    {data.data.map(s => (
-                                        <li key={s.id} className="relative flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/40">
-                                            <div className="min-w-0 flex-1">
-                                                <Link href={`/suggest/${s.id}`} prefetch={false} className="font-medium [overflow-wrap:anywhere] after:absolute after:inset-0 after:content-['']">{s.title}</Link>
-                                                <p className="text-xs text-muted-foreground">{t(`kinds.${s.kind}`)} · {formatDate(s.sent_at)}</p>
-                                            </div>
-                                            {s.unseen && <Badge variant="destructive" className="shrink-0">{t('unseen')}</Badge>}
-                                            <StateBadge row={s} />
-                                        </li>
-                                    ))}
-                                </ul>
-                                {data.total > PAGE_SIZE && <PaginationBar page={page} total={data.total} pageSize={PAGE_SIZE} onPageChange={setPage} />}
-                            </>
-                        )}
-        </section>
+        <div className="mx-auto max-w-3xl space-y-5 pb-20 lg:mt-4">
+            <header className="flex flex-wrap items-center justify-between gap-3">
+                <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">{t('mine')}</h1>
+                {!!data?.total && suggest}
+            </header>
+            {list()}
+        </div>
     );
 }

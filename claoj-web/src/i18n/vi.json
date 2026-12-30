@@ -95,6 +95,9 @@
     "suggest": {
       "title": "Đề xuất bài tập hoặc đề thi"
     },
+    "mySuggestions": {
+      "title": "Đề xuất của tôi"
+    },
     "suggestOrganization": {
       "title": "Xin tạo tổ chức"
     },
@@ -1653,6 +1656,17 @@
     "membersOnlyHint": "Hãy tham gia tổ chức để xem dữ liệu riêng tư."
   },
   "Organizations": {
+    "pending": {
+      "title": "Đang chờ",
+      "invited": "{user} mời bạn tham gia · hạn đến {date}",
+      "creation": "Xin tạo tổ chức",
+      "right": "Xin quyền tạo bài tập",
+      "joining": "Xin tham gia · gửi {date} · đang chờ duyệt",
+      "withdrawConfirm": "Rút yêu cầu tham gia {name}? Bạn vẫn có thể gửi lại sau.",
+      "withdrawn": "Đã rút yêu cầu.",
+      "earlier": "Yêu cầu trước đây ({count})",
+      "loadFailed": "Không tải được lời mời và yêu cầu của bạn."
+    },
     "yoursEmpty": "Bạn chưa vào tổ chức nào. Tổ chức là nơi trường, lớp hoặc đội tuyển có bài tập và kỳ thi riêng. Hãy tìm tổ chức của bạn bên dưới để xin tham gia, hoặc tạo tổ chức mới.",
     "waiting": "{count, plural, other {# mục đang chờ}}",
     "title": "Tổ chức",
@@ -5674,11 +5688,21 @@
     "close": "Đóng",
     "openFirst": "Mở đề xuất trước",
     "mine": "Đề xuất của tôi",
-    "mineEmpty": "Bạn chưa đề xuất gì. Hãy chọn một loại ở trên để gửi bài tập hoặc đề thi cho CLAOJ; phản hồi sẽ hiện ở đây.",
+    "mineEmpty": "Bạn chưa đề xuất gì. Bạn có thể gửi bài tập hoặc đề thi cho CLAOJ, người duyệt sẽ phản hồi ở đây.",
     "loading": "Đang tải…",
     "loadFailed": "Không tải được dữ liệu.",
     "notFound": "Đề xuất này không tồn tại hoặc không phải của bạn.",
     "toContests": "Xem các kỳ thi",
+    "backOrganizations": "Tổ chức của tôi",
+    "organizationRequests": "Xem các yêu cầu đã gửi",
+    "suggestNew": "Đề xuất bài tập hoặc đề thi",
+    "mineSignIn": "Hãy đăng nhập để xem các đề xuất của bạn.",
+    "signIn": "Đăng nhập",
+    "unseenCount": "{count, plural, other {# phản hồi chưa xem}}",
+    "item": {
+      "sent": "gửi {date}",
+      "answered": "phản hồi {date}"
+    },
     "back": "Đề xuất của tôi",
     "saved": "Đã lưu",
     "edit": "Sửa",

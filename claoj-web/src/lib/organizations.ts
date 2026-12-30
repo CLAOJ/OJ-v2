@@ -1,4 +1,5 @@
 import api from '@/lib/api';
+import type { SuggestionRow } from '@/lib/suggestions';
 
 export type OrganizationRole = 'admin' | 'deputy' | 'member';
 
@@ -21,6 +22,24 @@ export interface Invitation {
     expires_at: string;
     answered_at: string | null;
 }
+
+export interface PendingOrganization {
+    id: number;
+    name: string;
+    slug: string;
+}
+
+/** What is under way between the reader and organizations (claoj/api/v2/organization_pending.go). */
+export interface Pending {
+    invitations: { organization: PendingOrganization; invited_by: string; sent_at: string; expires_at: string }[];
+    /** To create an organization, or for the right of one to create problems. */
+    requests: SuggestionRow[];
+    join_requests: { organization: PendingOrganization; sent_at: string }[];
+    /** Requests that are over. */
+    earlier: SuggestionRow[];
+}
+
+export const PENDING_KEY = ['pending-organizations'];
 
 export interface InviteResult {
     invited: string[];
@@ -60,6 +79,7 @@ export const organizationApi = {
     invitations: async (id: number) => (await api.get<{ data: Invitation[] }>(at(id, '/invitations'))).data.data,
     invite: async (id: number, usernames: string[]) => (await api.post<InviteResult>(at(id, '/invitations'), { usernames })).data,
     withdrawInvitation: (id: number, invitation: number) => api.delete(at(id, `/invitation/${invitation}`)),
+    pending: async () => (await api.get<Pending>('/me/organizations/pending')).data,
     answer: (id: number, accept: boolean) => api.post(at(id, '/invitation'), { accept }),
     withdrawRequest: (id: number) => api.delete(at(id, '/request')),
     posting: async (id: number) => (await api.get<Posting>(at(id, '/posting'))).data,

@@ -70,6 +70,7 @@ func setupRoles(t *testing.T) suggestionFixture {
 	r.PATCH("/blog/:id", PublicBlogPostUpdate)
 	r.DELETE("/blog/:id", OrganizationPostDelete)
 	r.GET("/me/badges", Badges)
+	r.GET("/me/organizations/pending", OrganizationsPending)
 	r.GET("/admin/organizations/dissolved", auth.RequirePerm("judge.edit_all_organization"), AdminDissolvedOrganizations)
 	r.POST("/admin/organization/:id/restore", auth.RequirePerm("judge.edit_all_organization"), AdminOrganizationRestore)
 	r.GET("/organization/:id/contests", OrganizationContestList)

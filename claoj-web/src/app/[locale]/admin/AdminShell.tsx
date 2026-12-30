@@ -192,7 +192,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
     useEffect(() => {
         // Back links on the pages of a draft or of a contest go to lists for staff; others have lists of their own.
-        const own: Record<string, string> = { '/admin/problems': '/suggest', '/admin/exams': '/suggest', '/admin/contests': '/contests' };
+        const own: Record<string, string> = { '/admin/problems': '/suggest/mine', '/admin/exams': '/suggest/mine', '/admin/contests': '/contests' };
         if (!loading && !allowed) router.push((user && own[pathname]) || '/');
     }, [loading, allowed, user, pathname, router]);
 
@@ -247,7 +247,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         <nav aria-label={t('layout.panelTitle')} className="flex flex-col gap-5 p-4">
             {isStaff && navLink('/admin', t('nav.dashboard'), LayoutDashboard)}
             {!isStaff && reviewer && navLink('/admin/suggestions', t('nav.suggestions'), Inbox)}
-            {!isStaff && draftPage && navLink('/suggest', t('nav.mySuggestions'), Lightbulb)}
+            {!isStaff && draftPage && navLink('/suggest/mine', t('nav.mySuggestions'), Lightbulb)}
             {!isStaff && problemSetter && navLink('/admin/problems', t('nav.problems'), Code2)}
             {!isStaff && (hasPerm(user, 'judge.edit_own_contest') || hasPerm(user, 'judge.edit_all_contest')) &&
                 navLink('/admin/contests', t('nav.contests'), Globe)}

@@ -21,6 +21,7 @@ import { formatPoints } from '@/lib/organizationView';
 import { PaginationBar, PAGE_SIZE_OPTIONS } from '@/components/ui/PaginationBar';
 import { SuggestEntry } from '@/components/common/SuggestEntry';
 import { useAuth } from '@/components/providers/AuthProvider';
+import { EarlierOrganizationRequests, PendingOrganizations } from '@/components/organization/PendingOrganizations';
 import { RoleBadge } from '@/components/organization/RoleBadge';
 import { CountBadge } from '@/components/ui/CountBadge';
 import { useBadges, waitingIn } from '@/lib/badges';
@@ -70,6 +71,7 @@ export default function OrganizationsListPage() {
             {user && (
                 <section id="mine" aria-labelledby="mine-title" className="scroll-mt-20 space-y-3 rounded-md border bg-card p-4 shadow-sm md:p-6">
                     <h2 id="mine-title" className="font-semibold">{t('yourOrganizations')}</h2>
+                    <PendingOrganizations />
                     {mine.length === 0 ? <p className="text-sm text-muted-foreground">{t('yoursEmpty')}</p> : (
                         <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                             {mine.map(org => {
@@ -91,6 +93,7 @@ export default function OrganizationsListPage() {
                             })}
                         </ul>
                     )}
+                    <EarlierOrganizationRequests />
                 </section>
             )}
 

@@ -192,7 +192,7 @@ export const suggestionApi = {
     eligibility: async () => (await api.get<Eligibility>('/suggestions/eligibility')).data,
     examChoices: async () => (await api.get<ExamChoices>('/exam-choices')).data,
     slug: async (slug: string) => (await api.get<{ free: boolean; valid: boolean }>(`/suggestions/slug/${encodeURIComponent(slug)}`)).data,
-    mine: async (page: number) => (await api.get<{ data: SuggestionRow[]; total: number }>(`/suggestions?page=${page}&page_size=10`)).data,
+    mine: async (page: number) => (await api.get<{ data: SuggestionRow[]; total: number }>(`/suggestions?organizations=false&page=${page}&page_size=10`)).data,
     detail: async (id: string) => (await api.get<SuggestionDetail>(`/suggestion/${encodeURIComponent(id)}`)).data,
     create: (kind: SuggestionKind, content: SuggestionContent, contacts: Contact[]) => api.post<{ id: number; organization_id?: number }>('/suggestions', { kind, content, contacts }),
     update: (id: number, version: number, content: SuggestionContent, contacts: Contact[]) =>

@@ -15,11 +15,12 @@ export function useOwnLinks(enabled: boolean): { links: OwnLink[]; total: number
     const { user } = useAuth();
     const badges = useBadges(enabled);
     if (!enabled || !user) return { links: [], total: 0 };
+    const organizations = badges ? badges.organizations.reduce((n, o) => n + waitingIn(o), badges.invitations + badges.organization_requests) : 0;
     return {
         total: badges?.total ?? 0,
         links: [
-            { href: '/organizations#mine', key: 'myOrganizations', Icon: Building2, count: badges?.organizations.reduce((n, o) => n + waitingIn(o), 0) ?? 0 },
-            { href: '/suggest#my-suggestions', key: 'mySuggestions', Icon: Lightbulb, count: badges?.suggestions ?? 0 },
+            { href: '/organizations#mine', key: 'myOrganizations', Icon: Building2, count: organizations },
+            { href: '/suggest/mine', key: 'mySuggestions', Icon: Lightbulb, count: badges?.suggestions ?? 0 },
         ],
     };
 }

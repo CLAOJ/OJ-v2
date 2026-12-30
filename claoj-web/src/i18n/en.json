@@ -95,6 +95,9 @@
     "suggest": {
       "title": "Suggest a problem or an exam"
     },
+    "mySuggestions": {
+      "title": "My suggestions"
+    },
     "suggestOrganization": {
       "title": "Request an organization"
     },
@@ -1653,6 +1656,17 @@
     "membersOnlyHint": "Join the organization to view its private data."
   },
   "Organizations": {
+    "pending": {
+      "title": "Pending",
+      "invited": "{user} invites you · open until {date}",
+      "creation": "New organization",
+      "right": "Right to create problems",
+      "joining": "Asked to join · sent {date} · waiting",
+      "withdrawConfirm": "Withdraw your request to join {name}? You can ask again later.",
+      "withdrawn": "Request withdrawn.",
+      "earlier": "Earlier requests ({count})",
+      "loadFailed": "Your invitations and requests could not be loaded."
+    },
     "yoursEmpty": "You are not in an organization yet. A school, class or team has its own problems and contests there. Find yours below and ask to join, or create a new one.",
     "waiting": "{count, plural, one {# item waiting} other {# items waiting}}",
     "title": "Organizations",
@@ -5674,11 +5688,21 @@
     "close": "Close",
     "openFirst": "Open the first one",
     "mine": "My suggestions",
-    "mineEmpty": "You have not suggested anything yet. Choose a kind above to send a problem or an exam to CLAOJ; the answers show here.",
+    "mineEmpty": "You have not suggested anything yet. You can send a problem or an exam to CLAOJ, and the reviewers answer here.",
     "loading": "Loading…",
     "loadFailed": "This could not be loaded.",
     "notFound": "This suggestion does not exist, or it is not yours.",
     "toContests": "See the contests",
+    "backOrganizations": "My organizations",
+    "organizationRequests": "See the requests you sent",
+    "suggestNew": "Suggest a problem or an exam",
+    "mineSignIn": "Sign in to see your suggestions.",
+    "signIn": "Sign in",
+    "unseenCount": "{count, plural, one {# unseen answer} other {# unseen answers}}",
+    "item": {
+      "sent": "sent {date}",
+      "answered": "answered {date}"
+    },
     "back": "All my suggestions",
     "saved": "Saved",
     "edit": "Edit",

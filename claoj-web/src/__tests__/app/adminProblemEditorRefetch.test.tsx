@@ -163,5 +163,5 @@ it('shows the suggester of a draft only what they may change', async () => {
         expect(container.querySelector(id)).toBeNull();
     }
     const links = screen.getAllByRole('link').map(a => a.getAttribute('href'));
-    expect(links).toEqual(['/suggest', '/admin/problems/aplusb/data']);
+    expect(links).toEqual(['/suggest/mine', '/admin/problems/aplusb/data']);
 });

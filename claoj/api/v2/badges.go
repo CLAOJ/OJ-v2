@@ -15,7 +15,8 @@ import (
 
 // Titles of the notifications on an organization's request to create problems. They
 // go to every administrator and count under "My organizations", all others of type
-// "suggestion" under "My suggestions", except what tells staff to review something.
+// "suggestion" under "My suggestions", or "My organizations" if they are about a request
+// for a new organization, except what tells staff to review something.
 var organizationRightTitles = []string{"@organizationRightAccepted", "@organizationRightDeclined", "@organizationRightChanges"}
 
 // readNotifications marks unread notifications of one auth_user as read. Best effort.
@@ -73,7 +74,11 @@ func Badges(c *gin.Context) {
 		return administratorQuestions(openQuestions(now)).
 			Joins("JOIN judge_organization_admins oa ON oa.organization_id = co.organization_id").Where("oa.profile_id = ?", profileID)
 	}
-	var suggestions int64
+	var invitations int64
+	var answers []struct {
+		Organization bool
+		N            int64
+	}
 	organizations := []organizationBadge{}
 	var questions, decisions []struct {
 		OrganizationID uint
@@ -86,7 +91,12 @@ func Badges(c *gin.Context) {
 	// What the viewer has is joined, not looked up with IN: MariaDB would go through every
 	// organization and every question for each request.
 	err := errors.Join(
-		unread().Where("n.title NOT IN ? AND n.link NOT LIKE ?", organizationRightTitles, "/admin/%").Count(&suggestions).Error,
+		openInvitations(profileID, now).Count(&invitations).Error,
+		// A notification has no kind, but leads to the organization or to the request.
+		unread().Select("(n.link LIKE '/organization/%' OR s.id IS NOT NULL) AS organization, COUNT(*) AS n").
+			Joins("LEFT JOIN suggestion s ON s.author_id = ? AND s.kind = ? AND n.link = CONCAT('/suggest/', s.id)", profileID, models.SuggestOrganization).
+			Where("n.title NOT IN ? AND n.link NOT LIKE ?", organizationRightTitles, "/admin/%").
+			Group("organization").Scan(&answers).Error,
 		db.DB.Table("judge_organization o").Joins("JOIN ("+models.OrganizationStaffSQL+") s ON s.organization_id = o.id", profileID, profileID).
 			Select("o.id, o.slug, (SELECT COUNT(*) FROM judge_organizationrequest r WHERE r.organization_id = o.id AND r.state = 'P' AND "+
 				"NOT EXISTS (SELECT 1 FROM organization_ignored i WHERE i.organization_id = r.organization_id AND i.profile_id = r.user_id)) AS requests").
@@ -105,7 +115,15 @@ func Badges(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
 		return
 	}
-	total := suggestions
+	var suggestions, requests int64
+	for _, a := range answers {
+		if a.Organization {
+			requests = a.N
+		} else {
+			suggestions = a.N
+		}
+	}
+	total := suggestions + requests + invitations
 	for i := range organizations {
 		o := &organizations[i]
 		for _, q := range questions {
@@ -123,5 +141,5 @@ func Badges(c *gin.Context) {
 	for _, ct := range contests {
 		total += ct.Questions
 	}
-	c.JSON(http.StatusOK, gin.H{"total": total, "suggestions": suggestions, "organizations": organizations, "contests": contests})
+	c.JSON(http.StatusOK, gin.H{"total": total, "suggestions": suggestions, "invitations": invitations, "organization_requests": requests, "organizations": organizations, "contests": contests})
 }

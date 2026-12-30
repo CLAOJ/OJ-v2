@@ -34,6 +34,7 @@ const ALLOWED_OUTSIDE_SECTIONS: Record<string, string> = {
     'components/admin/AdminWelcomeBanner.tsx': 'app/[locale]/page.tsx',
     'components/admin/problem-form/BasicInfoSection.tsx': 'organization/[id]/problem/new',
     'components/organization/OrganizationOverview.tsx': 'organization/[id]/manage',
+    'components/suggestions/SuggestionItem.tsx': 'app/[locale]/organizations/layout.tsx',
 };
 // Folders whose layout provides the full section namespaces.
 const SCOPED_DIRS = [

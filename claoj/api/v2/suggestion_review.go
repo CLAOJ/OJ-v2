@@ -213,6 +213,25 @@ func acceptedMessage(s models.Suggestion) string {
 	return models.TemplatedNotification(0, "suggestion", "suggestionAccepted", decisionParams(s, ""), "", time.Time{}).Message
 }
 
+// rightDecision is the notification to the administrators about a decision on s.
+func rightDecision(s models.Suggestion, key, comment string) models.Notification {
+	return models.TemplatedNotification(0, "suggestion", key, map[string]any{"organization": s.Title, "comment": comment}, organizationManageLink(*s.ResultID), time.Now())
+}
+
+// lastRightDecision is the one that stands now, ok if there is one.
+func lastRightDecision(s models.Suggestion) (n models.Notification, ok bool) {
+	key := map[string]string{models.SuggestionAccepted: "organizationRightAccepted", models.SuggestionChanges: "organizationRightChanges",
+		models.SuggestionDeclined: "organizationRightDeclined"}[s.State]
+	if s.Kind != models.SuggestRight || s.ResultID == nil || key == "" {
+		return n, false
+	}
+	comment := s.Comment
+	if s.State == models.SuggestionAccepted {
+		comment = ""
+	}
+	return rightDecision(s, key, comment), true
+}
+
 // unseenSuggestions are those of one author with an answer they have not looked at.
 func unseenSuggestions(userID uint, rows []models.Suggestion) (map[uint]bool, error) {
 	if len(rows) == 0 {
@@ -220,15 +239,23 @@ func unseenSuggestions(userID uint, rows []models.Suggestion) (map[uint]bool, er
 	}
 	links, messages := make([]string, len(rows)), make([]string, len(rows))
 	for i, s := range rows {
-		links[i], messages[i] = suggestionLink(s.ID), acceptedMessage(s)
+		links[i] = suggestionLink(s.ID)
+		if s.State == models.SuggestionAccepted { // not an earlier try with the same title
+			messages[i] = acceptedMessage(s)
+		}
+		if n, ok := lastRightDecision(s); ok {
+			links = append(links, n.Link)
+		}
 	}
 	var unread []models.Notification
 	err := db.DB.Select("title, link, message").Where("user_id = ? AND `read` = ? AND type = ? AND (link IN ? OR (title = ? AND message IN ?))",
 		userID, false, "suggestion", links, "@suggestionAccepted", messages).Find(&unread).Error
 	unseen := map[uint]bool{}
 	for i, s := range rows {
+		right, isRight := lastRightDecision(s)
 		unseen[s.ID] = slices.ContainsFunc(unread, func(n models.Notification) bool {
-			return n.Link == links[i] || n.Title == "@suggestionAccepted" && n.Message == messages[i]
+			return n.Link == links[i] || n.Title == "@suggestionAccepted" && n.Message == messages[i] ||
+				isRight && n.Title == right.Title && n.Link == right.Link && n.Message == right.Message
 		})
 	}
 	return unseen, err
@@ -239,8 +266,10 @@ func readDecisions(userID uint, s models.Suggestion) {
 	if s.Kind == models.SuggestRight && s.ResultID != nil {
 		readNotifications(userID, "title IN ? AND link = ?", organizationRightTitles, organizationManageLink(*s.ResultID))
 	}
-	link, title, message := suggestionLink(s.ID), "@suggestionAccepted", acceptedMessage(s)
-	readNotifications(userID, "type = ? AND (link = ? OR (title = ? AND message = ?))", "suggestion", link, title, message)
+	readNotifications(userID, "type = ? AND link = ?", "suggestion", suggestionLink(s.ID))
+	if s.State == models.SuggestionAccepted {
+		readNotifications(userID, "type = ? AND title = ? AND message = ?", "suggestion", "@suggestionAccepted", acceptedMessage(s))
+	}
 }
 
 // notifyRightDecision tells every administrator of the organization what became of
@@ -249,7 +278,7 @@ func notifyRightDecision(s models.Suggestion, key, comment string) {
 	if s.ResultID == nil {
 		return
 	}
-	n := models.TemplatedNotification(0, "suggestion", key, map[string]any{"organization": s.Title, "comment": comment}, organizationManageLink(*s.ResultID), time.Now())
+	n := rightDecision(s, key, comment)
 	if err := db.DB.Exec("INSERT INTO notification (user_id, type, title, message, link, `read`, created_at) "+
 		"SELECT p.user_id, ?, ?, ?, ?, 0, ? FROM judge_organization_admins oa JOIN judge_profile p ON p.id = oa.profile_id WHERE oa.organization_id = ?",
 		n.Type, n.Title, n.Message, n.Link, n.CreatedAt, *s.ResultID).Error; err != nil {

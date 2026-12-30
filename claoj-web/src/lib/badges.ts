@@ -6,7 +6,12 @@ import api from '@/lib/api';
 export interface Badges {
     /** Every item once, also one that shows in two places. */
     total: number;
+    /** Unseen answers to problems and exams they suggested. */
     suggestions: number;
+    /** To organizations, not answered yet. */
+    invitations: number;
+    /** Unseen answers to their requests for a new organization. */
+    organization_requests: number;
     /** Those they run. */
     organizations: { id: number; slug: string; requests: number; questions: number; decisions: number }[];
     /** Questions in contests of theirs outside organizations they run. */
