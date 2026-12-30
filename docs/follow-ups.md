@@ -112,11 +112,9 @@ Parked by the task reviews and the final review; none blocks the merge:
 
 ## 2026-12-28 — `occasion-themes` (site themes)
 
-- `claoj/api/v2/site_theme.go` (`lunarDays`) — the dates of Tết, Giỗ Tổ and Trung Thu end in 2040.
-  After that they only show by hand or on days entered for one year; add years from the Vietnamese calendar (UTC+7), not the Chinese one.
-- `claoj/api/v2/site_theme.go` (`parseSiteTheme`) — every `GET /api/site-theme` checks the whole stored
-  schedule for overlaps again: about 2.5 ms with all fourteen themes. The web app asks once a minute
-  per worker, so it hardly matters; keeping the last parsed value by its raw text would remove it.
+- `claoj/lunar/lunar.go` — the table of the Vietnamese lunar calendar was checked against a published one, not yet
+  against the calendar the state prints. Compare the coming years when it is at hand; 2054, 2072 and 2077 each have a
+  month whose first day is uncertain (`specs/004-lunar-calendar-toggle/research.md` §1).
 
 ## 2026-12-29 — `specs/005-exam-library` (exam library)
 
