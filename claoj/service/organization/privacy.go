@@ -103,7 +103,7 @@ func currentOutsiders(tx *gorm.DB, orgID uint, contests []uint) *gorm.DB {
 // reopened selects what the setting closed and turning it off opens.
 func reopened(tx *gorm.DB, item string, orgID uint) *gorm.DB {
 	return tx.Table("organization_closed k").Joins("JOIN judge_"+item+" i ON i.id = k.item_id AND i.is_organization_private = ?", true).
-		Where("k.kind = ? AND k.organization_id = ?", item, orgID)
+		Where("k.kind = ? AND k.organization_id = ? AND k.stays_private = ?", item, orgID, false)
 }
 
 // PrivacyOf reads the state for the settings page.
@@ -249,7 +249,7 @@ func MakePublic(tx *gorm.DB, org models.Organization) (problems []uint, err erro
 		}
 	}
 	return problems, errors.Join(
-		tx.Where("organization_id = ?", org.ID).Delete(&models.OrganizationClosed{}).Error,
+		tx.Where("organization_id = ? AND stays_private = ?", org.ID, false).Delete(&models.OrganizationClosed{}).Error,
 		saveSetting(tx, models.OrganizationSetting{OrganizationID: org.ID}, "is_private", "kept_open", "kept_unlisted"),
 		tx.Model(&models.Organization{}).Where("id = ?", org.ID).Updates(map[string]any{"is_open": s.KeptOpen, "is_unlisted": s.KeptUnlisted}).Error)
 }
@@ -266,16 +266,20 @@ func PauseRequests(tx *gorm.DB, orgID uint, paused bool) error {
 
 // quietRequests marks the notifications "asks to join" read, which nobody has to act on now.
 func quietRequests(tx *gorm.DB, orgID uint) error {
-	return tx.Exec("UPDATE notification SET `read` = 1 WHERE `read` = 0 AND title = ? AND link = ? AND user_id IN "+
-		"(SELECT user_id FROM judge_profile WHERE id IN ("+models.OrganizationStaffOfSQL+"))",
-		"@organizationJoinRequest", fmt.Sprintf("/organization/%d/manage", orgID), orgID, orgID).Error
+	// Read first: with a subquery the update would lock the whole table (see idBatch).
+	staff, err := models.OrganizationStaffUsers(tx, orgID)
+	if err != nil || len(staff) == 0 {
+		return err
+	}
+	return tx.Exec("UPDATE notification SET `read` = 1 WHERE `read` = 0 AND title = ? AND link = ? AND user_id IN ?",
+		"@organizationJoinRequest", fmt.Sprintf("/organization/%d/manage", orgID), staff).Error
 }
 
 // RefreshAuthors recalculates the contribution points of who made the problems.
 func RefreshAuthors(database *gorm.DB, problems []uint) error {
 	var people []uint
-	for _, id := range problems {
-		ids, err := contribution.ProblemPeople(database, id)
+	for batch := range slices.Chunk(problems, idBatch) {
+		ids, err := contribution.ProblemPeople(database, batch...)
 		if err != nil {
 			return err
 		}

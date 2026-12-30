@@ -14,7 +14,7 @@
 
 ## R3. Closing and opening again
 
-**Decision**: closing sets `is_organization_private` and notes the item in the new table `organization_closed`. Turning the setting off opens what is noted. Whoever changes the visibility or the organizations of an item removes its note.
+**Decision**: closing sets `is_organization_private` and notes the item in the new table `organization_closed`. Turning the setting off opens what is noted. The note is also the record on which points and ratings from before rest, so it goes only when the item is public again. Once somebody changes the visibility or the organizations of an item, its note is marked `stays_private` and the setting does not open it any more.
 **Own**: linked to this organization and to no other that is not dissolved, as in `service/organization/dissolve.go`. **Public**: `is_public` or `is_visible`, not private to an organization, and for contests not limited to named people. A contest that is only missing from the lists is public, as its link works.
 
 ## R4. Confirmation

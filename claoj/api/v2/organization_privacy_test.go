@@ -350,6 +350,9 @@ func TestExamOrganizationPrivacy_StaysPrivate(t *testing.T) {
 	fx.do(t, "student", http.MethodGet, "/contest/over", nil, http.StatusNotFound)
 	fx.do(t, "admin", http.MethodPatch, "/admin/contest/over", obj{"is_organization_private": false}, http.StatusOK)
 	fx.do(t, "student", http.MethodGet, "/contest/over", nil, http.StatusOK)
+	var notes int64
+	require.NoError(t, db.DB.Model(&models.OrganizationClosed{}).Count(&notes).Error)
+	require.Zero(t, notes, "both are public again")
 }
 
 // FR-019.
@@ -417,6 +420,15 @@ func TestExamOrganizationPrivacy_PointsStay(t *testing.T) {
 	// Later submissions count as little as for any problem of an organization.
 	solve("member", time.Now().Add(time.Minute))
 	require.Zero(t, points("member").TotalPoints)
+
+	// Hidden for a while, to correct its tests: the setting does not open it any more, the points stay.
+	fx.do(t, "admin", http.MethodPatch, "/admin/problem/a1", obj{"is_public": false}, http.StatusOK)
+	fx.do(t, "admin", http.MethodPatch, "/admin/problem/a1", obj{"is_public": true}, http.StatusOK)
+	require.Equal(t, before, points("student"))
+	fx.privacy(t, "publisher", obj{"is_private": false}, http.StatusOK)
+	fx.do(t, "student", http.MethodGet, "/problem/a1", nil, http.StatusNotFound)
+	require.Equal(t, before, points("student"))
+	fx.makePrivate(t)
 
 	// Dissolved and erased: the problem stays with the points that rest on it.
 	fx.do(t, "publisher", http.MethodPost, "/organization/1/dissolve", obj{"name": "Nhóm Kín"}, http.StatusOK)

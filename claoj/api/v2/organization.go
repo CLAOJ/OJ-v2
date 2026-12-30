@@ -680,8 +680,7 @@ func WithdrawOrganizationRequest(c *gin.Context) {
 // notifyJoinRequest tells who runs the organization. Best effort: the request is
 // saved, and the badges count it.
 func notifyJoinRequest(org models.Organization, username string) {
-	var staff []uint
-	err := db.DB.Raw("SELECT p.user_id FROM judge_profile p WHERE p.id IN ("+models.OrganizationStaffOfSQL+")", org.ID, org.ID).Scan(&staff).Error
+	staff, err := models.OrganizationStaffUsers(db.DB, org.ID)
 	rows := make([]models.Notification, len(staff))
 	for i, id := range staff {
 		rows[i] = models.TemplatedNotification(id, "organization", "organizationJoinRequest",

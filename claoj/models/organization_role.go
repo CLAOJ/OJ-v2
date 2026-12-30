@@ -151,10 +151,14 @@ func RunsOrganization(role string) bool { return role == OrgRoleAdmin || role ==
 const OrganizationStaffSQL = "SELECT organization_id FROM judge_organization_admins WHERE profile_id = ? " +
 	"UNION SELECT organization_id FROM organization_deputy WHERE profile_id = ?"
 
-// OrganizationStaffOfSQL selects the judge_profile ids of who runs an organization. It
-// has two placeholders, both for the organization.
-const OrganizationStaffOfSQL = "SELECT profile_id FROM judge_organization_admins WHERE organization_id = ? " +
-	"UNION SELECT profile_id FROM organization_deputy WHERE organization_id = ?"
+// OrganizationStaffUsers returns the auth_user ids of who runs an organization.
+func OrganizationStaffUsers(tx *gorm.DB, orgID uint) (users []uint, err error) {
+	// Joined: MariaDB reads every profile for "id IN (… UNION …)".
+	err = tx.Raw("SELECT p.user_id FROM (SELECT profile_id FROM judge_organization_admins WHERE organization_id = ? "+
+		"UNION SELECT profile_id FROM organization_deputy WHERE organization_id = ?) s JOIN judge_profile p ON p.id = s.profile_id",
+		orgID, orgID).Scan(&users).Error
+	return users, err
+}
 
 // ErrLastAdmin refuses to leave an organization without an administrator.
 var ErrLastAdmin = errors.New("the organization needs another administrator first")

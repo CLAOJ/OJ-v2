@@ -99,7 +99,7 @@ func Badges(c *gin.Context) {
 			Group("organization").Scan(&answers).Error,
 		db.DB.Table("judge_organization o").Joins("JOIN ("+models.OrganizationStaffSQL+") s ON s.organization_id = o.id", profileID, profileID).
 			Select("o.id, o.slug, (SELECT COUNT(*) FROM judge_organizationrequest r WHERE r.organization_id = o.id AND r.state = 'P' AND "+
-				"NOT EXISTS (SELECT 1 FROM organization_setting p WHERE p.organization_id = o.id AND (p.is_private = 1 OR p.requests_paused = 1)) AND "+
+				"o.id NOT IN ("+models.PausedOrganizationsSQL+") AND "+
 				"NOT EXISTS (SELECT 1 FROM organization_ignored i WHERE i.organization_id = r.organization_id AND i.profile_id = r.user_id)) AS requests").
 			Order("o.name, o.id").Scan(&organizations).Error,
 		db.DB.Table("(?) x", inOrganizations().Select("q.id, MIN(co.organization_id) AS organization_id").Group("q.id")).

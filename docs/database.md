@@ -1847,8 +1847,7 @@ defaults. AutoMigrated.
 #### `organization_closed` — `models.OrganizationClosed` · `claoj/models/organization_private.go`
 
 Problems and contests that were public until their organization became private.
-The row goes when the setting is turned off, or when somebody changes who sees
-the item. It outlives an erased organization: submissions older than
+The row goes when the item is public again. It outlives an erased organization: submissions older than
 `closed_at` keep their points (`scoring.CalculatePP`). AutoMigrated.
 
 | Column | Type | Null | Key/FK -> target | Notes |
@@ -1857,6 +1856,7 @@ the item. It outlives an erased organization: submissions older than
 | item_id | BIGINT UNSIGNED | N | PK, → `judge_problem.id` or `judge_contest.id` | |
 | organization_id | BIGINT UNSIGNED | N | IDX, → `judge_organization.id` | |
 | closed_at | DATETIME(3) | N | |  |
+| stays_private | TINYINT(1) | N | | somebody changed who sees the item since, so turning the setting off does not open it |
 
 #### `organization_post_ban` — `models.OrganizationPostBan` · `claoj/models/organization_role.go`
 

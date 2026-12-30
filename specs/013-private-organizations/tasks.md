@@ -29,6 +29,6 @@
 
 - [X] T014 docs/openapi/openapi.yaml, docs/database.md
 - [X] T015 All tests on both databases, quickstart in a browser at 375 and 1280 px, light and dark
-- [ ] T016 Reviews, screenshots, pull request on top of pull request 10
+- [X] T016 Reviews, screenshots, pull request on top of pull request 10
 
 T001 to T003 come first. US1 and US2 do not depend on each other; US3 needs the endpoints of both. First usable step: US1 with T011.

@@ -200,3 +200,10 @@ Not done:
   the notifications about the end are not taken back.
 - "New problem", "New exam" and "New organization" look disabled for people who first have to meet a
   condition; the way to do so is in the explanation. Watch whether newcomers find it.
+
+## Private organizations (spec 013)
+
+- Editors of a contest that several organizations share see the names of all of them in its form, also of a
+  private one. Leaving a name out would drop that organization when the form is saved.
+- A public problem or contest that a private organization shares stays public. If the other organization is
+  dissolved later, nothing closes it; turning the setting off and on again does.

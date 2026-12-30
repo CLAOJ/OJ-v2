@@ -84,12 +84,12 @@ func commentPageVisible(c *gin.Context, listed bool) (string, []any) {
 		probSQL = "(" + probSQL + " AND vp.id NOT IN ?)"
 		probArgs = append(append([]any{}, probArgs...), ids)
 	}
-	// The posts of an organization are for its members (canSeeOrgPosts).
+	// The posts of an organization are for its members and who runs it (BlogDetail).
 	post, postArgs := "1 = 1", []any(nil)
 	if !auth.HasPerm(c, "judge.edit_all_post") {
 		viewer, _ := auth.CurrentProfileID(c)
-		post = "(vb.organization_id IS NULL OR EXISTS (SELECT 1 FROM judge_profile_organizations vm WHERE vm.organization_id = vb.organization_id AND vm.profile_id = ?))"
-		postArgs = []any{viewer}
+		post = "(vb.organization_id IS NULL OR EXISTS (SELECT 1 FROM judge_profile_organizations vm WHERE vm.organization_id = vb.organization_id AND vm.profile_id = ?) OR vb.organization_id IN (" + models.OrganizationStaffSQL + "))"
+		postArgs = []any{viewer, viewer, viewer}
 	}
 	// Ids are compared as numbers for the index, and as text because "12abc" is 12 too.
 	sql := "((judge_comment.page LIKE 'p:%' AND EXISTS (SELECT 1 FROM judge_problem vp WHERE vp.code = " + key + " AND " + probSQL + "))" +

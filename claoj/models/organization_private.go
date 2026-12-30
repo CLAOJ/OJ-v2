@@ -24,13 +24,15 @@ const (
 )
 
 // OrganizationClosed is a problem or contest that was public until its organization
-// became private. The note goes when the setting is turned off or somebody changes who
-// sees the item. It outlives the organization, as points rest on it.
+// became private. The note goes when the item is public again. It outlives the
+// organization, as the points and ratings from before rest on it.
 type OrganizationClosed struct {
 	Kind           string    `gorm:"primaryKey;column:kind;size:8"`
 	ItemID         uint      `gorm:"primaryKey;autoIncrement:false;column:item_id"`
 	OrganizationID uint      `gorm:"column:organization_id;not null;index"`
 	ClosedAt       time.Time `gorm:"column:closed_at;not null"`
+	// Somebody changed who sees the item since, so turning the setting off leaves it.
+	StaysPrivate bool `gorm:"column:stays_private;not null;default:0"`
 }
 
 func (OrganizationClosed) TableName() string { return "organization_closed" }
@@ -80,7 +82,7 @@ func VisibilityOf(tx *gorm.DB, kind string, id uint) (v ItemVisibility, err erro
 
 // KeepVisibility ends the transaction with ErrOrganizationPrivate if a problem or
 // contest that belongs, or belonged before, to a private organization alone became
-// public. It forgets that the organization closed the item once somebody decides anew.
+// public. Once somebody decided anew, the organization does not open the item any more.
 func KeepVisibility(tx *gorm.DB, kind string, id uint, before ItemVisibility) error {
 	now, err := VisibilityOf(tx, kind, id)
 	if err != nil {
@@ -102,8 +104,9 @@ func KeepVisibility(tx *gorm.DB, kind string, id uint, before ItemVisibility) er
 				return ErrOrganizationPrivate
 			}
 		}
+		return tx.Where("kind = ? AND item_id = ?", kind, id).Delete(&OrganizationClosed{}).Error
 	}
-	return tx.Where("kind = ? AND item_id = ?", kind, id).Delete(&OrganizationClosed{}).Error
+	return tx.Model(&OrganizationClosed{}).Where("kind = ? AND item_id = ?", kind, id).Update("stays_private", true).Error
 }
 
 // ofPrivateAlone reports whether these are one private organization, dissolved ones

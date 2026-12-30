@@ -14,7 +14,7 @@ While `is_private`: `judge_organization.is_open = 0` and `is_unlisted = 1`, and 
 
 ## `organization_closed` (new, v2)
 
-What "Private group" closed, to open it again. A row goes away when the setting is turned off, or when somebody changes the visibility of the item. It outlives an erased organization, since the points of outsiders rest on it.
+What "Private group" closed, to open it again. A row goes away when the item is public again. It outlives an erased organization, since the points of outsiders rest on it.
 
 | Column | Type | Meaning |
 |---|---|---|
@@ -22,5 +22,6 @@ What "Private group" closed, to open it again. A row goes away when the setting 
 | item_id | bigint unsigned, primary key | `judge_problem.id` or `judge_contest.id` |
 | organization_id | bigint unsigned, not null, index | |
 | closed_at | datetime, not null | submissions before it keep their points |
+| stays_private | bool, not null, default 0 | somebody changed who sees the item since; the setting does not open it |
 
 No column holds a user id; who changed a setting is in the audit log.
