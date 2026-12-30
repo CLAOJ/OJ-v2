@@ -15,6 +15,7 @@ import (
 	"github.com/CLAOJ/claoj/sanitization"
 	"github.com/CLAOJ/claoj/scoring"
 	"github.com/CLAOJ/claoj/service/organization"
+	"github.com/CLAOJ/claoj/suggestion"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
@@ -213,6 +214,22 @@ func OrganizationDetail(c *gin.Context) {
 		}
 	}
 
+	rights, err := viewerOrganizationRights(c, org.ID, viewerIsAdmin)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return
+	}
+	viewerRights := gin.H{"problems": rights.Problems, "contests": rights.Contests}
+	if viewerIsAdmin && !rights.Problems {
+		asked, err := suggestion.RightOf(db.DB, org.ID, time.Now())
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+			return
+		}
+		viewerRights["request"], viewerRights["again"] = asked.Request, asked.Again
+		viewerRights["request_mine"] = asked.Request != nil && asked.Author == viewerProfileID
+	}
+
 	c.JSON(http.StatusOK, gin.H{
 		"id":                  org.ID,
 		"name":                org.Name,
@@ -229,6 +246,7 @@ func OrganizationDetail(c *gin.Context) {
 		"viewer_is_member":    viewerIsMember,
 		"viewer_is_admin":     viewerIsAdmin,
 		"viewer_request":      viewerRequest,
+		"viewer_rights":       viewerRights,
 		"members":             members,
 		"admins":              admins,
 	})
@@ -832,17 +850,18 @@ func loadOrganization(c *gin.Context) (models.Organization, bool) {
 }
 
 // orgTabAccess reports whether the viewer may read one of the organization's
-// private tabs: a member, a superuser, or a holder of one of the bypass
+// private tabs: a member, one of its administrators (who need not be a
+// member), a superuser, or a holder of one of the bypass
 // permissions (v1 CustomOrganizationMixin.permission_bypass).
 func orgTabAccess(c *gin.Context, orgID uint, bypass ...string) (uint, bool) {
 	profileID, _ := auth.CurrentProfileID(c)
 	if profileID > 0 {
-		var count int64
-		db.DB.Table("judge_profile_organizations").
-			Where("profile_id = ? AND organization_id = ?", profileID, orgID).
-			Count(&count)
-		if count > 0 {
-			return profileID, true
+		for _, table := range []string{"judge_profile_organizations", "judge_organization_admins"} {
+			var count int64
+			db.DB.Table(table).Where("profile_id = ? AND organization_id = ?", profileID, orgID).Count(&count)
+			if count > 0 {
+				return profileID, true
+			}
 		}
 	}
 	access := auth.GetAccess(c)

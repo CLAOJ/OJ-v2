@@ -44,7 +44,7 @@ var suggestionPerms = map[string][]string{
 func setupSuggestionDB(t *testing.T) suggestionFixture {
 	t.Helper()
 	fx := suggestionFixture{examFixture: setupExamDB(t)}
-	require.NoError(t, db.DB.AutoMigrate(&models.OrganizationRequest{}, &models.Rating{}, &models.License{}, &models.ProblemData{}, &models.Notification{},
+	require.NoError(t, db.DB.AutoMigrate(&models.JudgeRole{}, &models.ContestJudge{}, &models.ContestTag{}, &models.OrganizationRequest{}, &models.Rating{}, &models.License{}, &models.ProblemData{}, &models.Notification{},
 		&models.Suggestion{}, &models.SuggestionFile{}, &models.SuggestionEvent{}, &models.AdminNotice{}, &models.BurstFlag{}, &models.Ticket{},
 		&models.ContestClarification{}, &models.ContestMoss{}, &models.PlagiarismResult{}, models.ContestMoss{}, &models.PlagiarismResult{}, &models.CommentLock{}, &models.ProblemTranslation{}, &models.ProblemClarification{}, &models.PlagiarismAIReference{}, &models.CommentVote{}, &models.CommentRevision{}, &models.MiscConfig{}, &models.LessonProblem{},
 
@@ -98,6 +98,13 @@ func setupSuggestionDB(t *testing.T) suggestionFixture {
 	r.POST("/admin/suggestion/:id/accept", AdminSuggestionAccept)
 	r.GET("/admin/overview", AdminOverview)
 	r.GET("/organization/:id/overview", auth.RequireOrgEdit(), OrganizationOverview)
+	r.GET("/organization/:id", OrganizationDetail)
+	r.GET("/organization/:id/problems", OrganizationProblemList)
+	r.POST("/organization/:id/problems", OrganizationProblemCreate)
+	r.POST("/organization/:id/contests", OrganizationContestCreate)
+	r.PATCH("/admin/organization/:id", auth.RequireOrgEdit(), AdminOrganizationUpdate)
+	r.GET("/admin/contest/:key", auth.RequireContestEdit(), AdminContestDetail)
+	r.PATCH("/admin/contest/:key", auth.RequireContestEdit(), AdminContestUpdate)
 	r.GET("/problems/suggest", SuggestProblemList)
 	r.GET("/admin/problem/:code", auth.RequireProblemDraftEdit(), AdminProblemDetail)
 	r.PATCH("/admin/problem/:code", auth.RequireProblemDraftEdit(), AdminProblemUpdate)
@@ -517,7 +524,7 @@ func TestExamSuggestion_LimitCountsAtOnce(t *testing.T) {
 
 func organizationRequest(slug, proof string) obj {
 	return obj{"kind": "organization", "content": obj{"organization": obj{"name": "Trường A", "slug": slug, "proof": proof, "logo": "/org-icons/school.svg",
-		"about": strings.Repeat("mô tả ", 12), "purpose": strings.Repeat("dạy học ", 6)}}}
+		"about": strings.Repeat("mô tả ", 12), "purpose": strings.Repeat("dạy học ", 6), "problems": true}}}
 }
 
 func TestExamSuggestion_Organization(t *testing.T) {
@@ -554,6 +561,9 @@ func TestExamSuggestion_Organization(t *testing.T) {
 	require.True(t, org.IsUnlisted)
 	require.False(t, org.IsOpen)
 	require.Len(t, org.Admins, 1)
+	may, err := models.OrganizationMayCreateProblems(db.DB, org.ID)
+	require.NoError(t, err)
+	require.True(t, may, "accepted as requested")
 	require.Equal(t, fx.profiles["member"].ID, org.Admins[0].ID)
 
 	join := models.OrganizationRequest{UserID: fx.profiles["student"].ID, OrganizationID: org.ID, Time: time.Now(), State: "P", Reason: "lớp 9A"}
@@ -621,7 +631,7 @@ func TestExamSuggestion_Overview(t *testing.T) {
 		return out
 	}
 	all := fx.do(t, "admin", http.MethodGet, "/admin/overview", nil, http.StatusOK)
-	require.Equal(t, map[string]float64{"ticket": 1, "cheating": 1, "clarification": 1, "problem": 1, "exam": 0, "organization": 0}, waiting(all))
+	require.Equal(t, map[string]float64{"ticket": 1, "cheating": 1, "clarification": 1, "problem": 1, "exam": 0, "organization": 0, "org_problems": 0}, waiting(all))
 	reminder := all["reminders"].([]any)[0].(obj)
 	require.EqualValues(t, 1, reminder["count"])
 	require.Equal(t, "/admin/contests/over/edit", reminder["items"].([]any)[0].(obj)["link"])

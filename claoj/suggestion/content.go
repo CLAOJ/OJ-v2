@@ -89,6 +89,15 @@ type Organization struct {
 	Purpose string `json:"purpose"`
 	Logo    string `json:"logo,omitempty"`  // address of an image
 	Proof   string `json:"proof,omitempty"` // SuggestionFile.ID
+	// Problems asks for the right to create problems too, which needs a review.
+	Problems bool `json:"problems,omitempty"`
+}
+
+// Right asks for the right of an organization to create problems.
+type Right struct {
+	OrganizationID uint   `json:"organization_id"`
+	Name           string `json:"name"` // of the organization, set by the server
+	Reason         string `json:"reason"`
 }
 
 // Content is what a suggestion consists of; the part of its kind is set.
@@ -96,6 +105,7 @@ type Content struct {
 	Problem      *Problem      `json:"problem,omitempty"`
 	Exam         *Exam         `json:"exam,omitempty"`
 	Organization *Organization `json:"organization,omitempty"`
+	Right        *Right        `json:"right,omitempty"`
 }
 
 // Contact is a way to reach the suggester.
@@ -118,6 +128,8 @@ func (c *Content) Title() string {
 		return c.Exam.Name
 	case c.Organization != nil:
 		return c.Organization.Name
+	case c.Right != nil:
+		return c.Right.Name
 	}
 	return ""
 }
@@ -154,14 +166,18 @@ func (c *Content) Files() map[string]string {
 func (c *Content) Check(kind string, report func(fileID string) Report) error {
 	switch {
 	case kind == models.SuggestProblem && c.Problem != nil:
-		c.Exam, c.Organization = nil, nil
+		c.Exam, c.Organization, c.Right = nil, nil, nil
 		return c.Problem.check("", true, report)
 	case kind == models.SuggestExam && c.Exam != nil:
-		c.Problem, c.Organization = nil, nil
+		c.Problem, c.Organization, c.Right = nil, nil, nil
 		return c.Exam.check(report)
 	case kind == models.SuggestOrganization && c.Organization != nil:
-		c.Problem, c.Exam = nil, nil
+		c.Problem, c.Exam, c.Right = nil, nil, nil
 		return c.Organization.check()
+	case kind == models.SuggestRight && c.Right != nil:
+		c.Problem, c.Exam, c.Organization = nil, nil, nil
+		c.Right.Reason = strings.TrimSpace(c.Right.Reason)
+		return checkLength("reason", c.Right.Reason, minPurpose, 8_000)
 	}
 	return refuse("", "invalid", "the content does not fit the kind")
 }
@@ -182,6 +198,14 @@ func checkText(field, text string, limit int) error {
 		return &Refusal{Code: "too_long", Field: field, Text: fmt.Sprintf("the text is longer than %d bytes", limit), Args: map[string]any{"max": limit}}
 	}
 	return nil
+}
+
+// checkLength is checkText with a least number of characters.
+func checkLength(field, text string, least, limit int) error {
+	if utf8.RuneCountInString(text) < least {
+		return &Refusal{Code: "too_short", Field: field, Text: fmt.Sprintf("write at least %d characters", least), Args: map[string]any{"min": least}}
+	}
+	return checkText(field, text, limit)
 }
 
 func (m *Material) check(field string) error {
@@ -312,10 +336,7 @@ func (o *Organization) check() error {
 		field, text string
 		min, max    int
 	}{{"about", o.About, minAbout, 20_000}, {"purpose", o.Purpose, minPurpose, 8_000}} {
-		if utf8.RuneCountInString(t.text) < t.min {
-			return &Refusal{Code: "too_short", Field: t.field, Text: fmt.Sprintf("write at least %d characters", t.min), Args: map[string]any{"min": t.min}}
-		}
-		if err := checkText(t.field, t.text, t.max); err != nil {
+		if err := checkLength(t.field, t.text, t.min, t.max); err != nil {
 			return err
 		}
 	}
@@ -331,7 +352,7 @@ func (o *Organization) check() error {
 
 // CheckContacts trims the contacts; a problem or exam needs one.
 func CheckContacts(kind string, contacts []Contact) ([]Contact, error) {
-	if kind == models.SuggestOrganization {
+	if kind == models.SuggestOrganization || kind == models.SuggestRight {
 		return []Contact{}, nil
 	}
 	out := []Contact{}

@@ -436,6 +436,7 @@ func NewRouter() *gin.Engine {
 			admin.GET("/admin/navigation-bars", auth.RequireAnyPerm("judge.view_navigationbar", "judge.change_navigationbar"), v2.AdminNavigationBarList)
 			admin.GET("/admin/navigation-bar/:id", auth.RequireAnyPerm("judge.view_navigationbar", "judge.change_navigationbar"), v2.AdminNavigationBarDetail)
 			admin.POST("/admin/navigation-bars", auth.RequirePerm("judge.change_navigationbar"), v2.AdminNavigationBarCreate)
+			admin.PUT("/admin/navigation-bars/order", auth.RequirePerm("judge.change_navigationbar"), v2.AdminNavigationBarOrder)
 			admin.PATCH("/admin/navigation-bar/:id", auth.RequirePerm("judge.change_navigationbar"), v2.AdminNavigationBarUpdate)
 			admin.DELETE("/admin/navigation-bar/:id", auth.RequirePerm("judge.change_navigationbar"), v2.AdminNavigationBarDelete)
 

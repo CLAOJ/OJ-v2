@@ -22,7 +22,7 @@ func setupLegacyPDFDB(t *testing.T) {
 	sqlDB, err := database.DB()
 	require.NoError(t, err)
 	sqlDB.SetMaxOpenConns(1)
-	require.NoError(t, database.AutoMigrate(&models.Problem{}, &models.SuggestionDraft{}))
+	require.NoError(t, database.AutoMigrate(&models.Problem{}, &models.SuggestionDraft{}, &models.OrganizationRight{}))
 	db.DB = database
 }
 

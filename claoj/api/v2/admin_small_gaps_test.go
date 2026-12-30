@@ -28,7 +28,7 @@ func setupSmallGapsDB(t *testing.T) (root, plain models.AuthUser, plainProfile m
 		&models.AuthUser{}, &models.AuthGroup{}, &models.DjangoContentType{},
 		&models.AuthPermission{}, &models.AuthUserGroup{}, &models.AuthGroupPermission{},
 		&models.AuthUserPermission{}, &models.Profile{}, &models.Organization{}, &models.Language{},
-		&models.ProblemGroup{}, &models.ProblemType{}, &models.Problem{}, &models.SuggestionDraft{}, &models.ProblemClarification{},
+		&models.ProblemGroup{}, &models.ProblemType{}, &models.Problem{}, &models.SuggestionDraft{}, &models.OrganizationRight{}, &models.ProblemClarification{},
 		&models.ProblemTranslation{},
 		&models.Contest{}, &models.JudgeRole{}, &models.ContestJudge{}, &models.ContestAnnouncement{},
 		&models.Ticket{}, &models.TicketMessage{},

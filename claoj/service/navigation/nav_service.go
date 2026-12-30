@@ -9,6 +9,7 @@ import (
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // NavigationService provides navigation bar management operations.
@@ -58,9 +59,14 @@ func (s *NavigationService) ListNavigation(req ListNavigationRequest) (*ListNavi
 		return nil, err
 	}
 
+	labels, err := labelsOf(db.DB)
+	if err != nil {
+		return nil, err
+	}
 	result := make([]NavigationEntry, len(entries))
 	for i, e := range entries {
 		result[i] = navToModel(e)
+		result[i].Labels = labels[e.ID]
 	}
 
 	return &ListNavigationResponse{
@@ -85,7 +91,12 @@ func (s *NavigationService) GetNavigation(req GetNavigationRequest) (*Navigation
 		return nil, err
 	}
 
+	labels, err := labelsOf(db.DB, nav.ID)
+	if err != nil {
+		return nil, err
+	}
 	result := navToModel(nav)
+	result.Labels = labels[nav.ID]
 	return &result, nil
 }
 
@@ -124,9 +135,16 @@ func (s *NavigationService) CreateNavigation(req CreateNavigationRequest) (*Navi
 			Path:     req.Path,
 			Regex:    req.Regex,
 			ParentID: req.ParentID,
-			Order:    req.Order,
+		}
+		if req.Order != nil {
+			created.Order = *req.Order
+		} else if err := lastOrder(tx, req.ParentID, &created.Order); err != nil {
+			return err
 		}
 		if err := tx.Create(&created).Error; err != nil {
+			return err
+		}
+		if err := setLabels(tx, created.ID, req.Labels); err != nil {
 			return err
 		}
 		return rebuildTree(tx)
@@ -170,6 +188,9 @@ func (s *NavigationService) UpdateNavigation(req UpdateNavigationRequest) (*Navi
 			}
 		}
 
+		if err := setLabels(tx, nav.ID, req.Labels); err != nil {
+			return err
+		}
 		updates := make(map[string]interface{})
 		if req.Label != nil {
 			updates["label"] = *req.Label
@@ -190,6 +211,13 @@ func (s *NavigationService) UpdateNavigation(req UpdateNavigationRequest) (*Navi
 		}
 		if req.Order != nil {
 			updates["order"] = *req.Order
+		} else if req.SetParent && (req.ParentID == nil) != (nav.ParentID == nil) ||
+			req.SetParent && req.ParentID != nil && *req.ParentID != *nav.ParentID {
+			var last int
+			if err := lastOrder(tx, req.ParentID, &last); err != nil {
+				return err
+			}
+			updates["order"] = last
 		}
 
 		if len(updates) == 0 {
@@ -205,6 +233,55 @@ func (s *NavigationService) UpdateNavigation(req UpdateNavigationRequest) (*Navi
 	}
 
 	return s.GetNavigation(GetNavigationRequest{NavID: req.NavID})
+}
+
+// OrderNavigation saves the order of all entries: ids has every entry once, and those
+// with the same parent are shown in this order.
+func (s *NavigationService) OrderNavigation(ids []uint) error {
+	return db.DB.Transaction(func(tx *gorm.DB) error {
+		var nodes []models.NavigationBar
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id", "parent_id", "order").Order("id").Find(&nodes).Error; err != nil {
+			return err
+		}
+		if len(ids) != len(nodes) {
+			return ErrOrderChanged
+		}
+		byID := make(map[uint]models.NavigationBar, len(nodes))
+		for _, n := range nodes {
+			byID[n.ID] = n
+		}
+		last := map[uint]int{} // by parent, 0 for none
+		for _, id := range ids {
+			n, ok := byID[id]
+			if !ok {
+				return ErrOrderChanged
+			}
+			delete(byID, id) // a second one of the same id is refused
+			var parent uint
+			if n.ParentID != nil {
+				parent = *n.ParentID
+			}
+			last[parent]++
+			if n.Order == last[parent] {
+				continue
+			}
+			if err := tx.Model(&models.NavigationBar{}).Where("id = ?", id).Update("order", last[parent]).Error; err != nil {
+				return err
+			}
+		}
+		return rebuildTree(tx)
+	})
+}
+
+// lastOrder is one past the entries that the parent has.
+func lastOrder(tx *gorm.DB, parentID *uint, order *int) error {
+	q := tx.Model(&models.NavigationBar{}).Select("COALESCE(MAX(`order`), 0) + 1")
+	if parentID == nil {
+		q = q.Where("parent_id IS NULL")
+	} else {
+		q = q.Where("parent_id = ?", *parentID)
+	}
+	return q.Scan(order).Error
 }
 
 // DeleteNavigation deletes a navigation entry. Children are deleted with it,
@@ -235,6 +312,9 @@ func (s *NavigationService) DeleteNavigation(req DeleteNavigationRequest) error 
 			if err := tx.Delete(&models.NavigationBar{}, ids[i]).Error; err != nil {
 				return err
 			}
+		}
+		if err := tx.Where("navigation_id IN ?", ids).Delete(&models.NavigationLabel{}).Error; err != nil {
+			return err
 		}
 		return rebuildTree(tx)
 	})

@@ -36,7 +36,7 @@ func setupProfileDB(t *testing.T) profileFixture {
 	t.Helper()
 	setupAdminUserCreateDB(t)
 	require.NoError(t, db.DB.AutoMigrate(
-		&models.ContestMode{}, &models.ContestRegistration{}, &models.ProblemGroup{}, &models.Problem{}, &models.SuggestionDraft{}, &models.Submission{},
+		&models.ContestMode{}, &models.ContestRegistration{}, &models.ProblemGroup{}, &models.Problem{}, &models.SuggestionDraft{}, &models.OrganizationRight{}, &models.Submission{},
 		&models.Contest{}, &models.JudgeRole{}, &models.ContestJudge{}, &models.ContestParticipation{}, &models.BlogPost{},
 		&models.Comment{}, &models.Ticket{}, &models.Solution{}, &models.MiscConfig{},
 	))

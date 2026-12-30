@@ -26,7 +26,7 @@ func setupIDParamDB(t *testing.T) models.AuthUser {
 	require.NoError(t, database.AutoMigrate(
 		&models.AuthUser{}, &models.Profile{}, &models.Organization{}, &models.Language{},
 		&models.BlogPost{}, &models.Judge{}, &models.Ticket{}, &models.TicketMessage{},
-		&models.ProblemGroup{}, &models.ProblemType{}, &models.Problem{}, &models.SuggestionDraft{}, &models.ProblemClarification{},
+		&models.ProblemGroup{}, &models.ProblemType{}, &models.Problem{}, &models.SuggestionDraft{}, &models.OrganizationRight{}, &models.ProblemClarification{},
 	))
 	db.DB = database
 

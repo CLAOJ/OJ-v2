@@ -49,7 +49,7 @@ func AdminProblemDataChunk(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "problem not found"})
 		return
 	}
-	if auth.DraftSuggesterOnly(c) {
+	if auth.LimitedAuthor(c) {
 		SaveChunk(c, code, draftChunks, draftUploads)
 		return
 	}

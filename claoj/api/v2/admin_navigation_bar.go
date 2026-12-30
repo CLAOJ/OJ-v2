@@ -20,6 +20,10 @@ func navigationBarError(c *gin.Context, err error) {
 		c.JSON(http.StatusNotFound, apiUserError("navigation bar not found"))
 	case errors.Is(err, navigation.ErrKeyExists):
 		c.JSON(http.StatusBadRequest, apiUserError("navigation bar key already exists"))
+	case errors.Is(err, navigation.ErrOrderChanged):
+		c.JSON(http.StatusConflict, apiUserError("the navigation bars changed; reload them before reordering"))
+	case errors.Is(err, navigation.ErrInvalidTranslation):
+		c.JSON(http.StatusBadRequest, apiUserError("a translation is for en or vi and has at most 40 characters"))
 	case errors.Is(err, navigation.ErrEmptyKey):
 		c.JSON(http.StatusBadRequest, apiUserError("navigation bar key cannot be empty"))
 	case errors.Is(err, navigation.ErrEmptyLabel):
@@ -52,14 +56,15 @@ func AdminNavigationBarList(c *gin.Context) {
 	}
 
 	type Item struct {
-		ID       uint   `json:"id"`
-		Key      string `json:"key"`
-		Label    string `json:"label"`
-		Path     string `json:"path"`
-		Regex    string `json:"regex"`
-		ParentID *uint  `json:"parent_id"`
-		Order    int    `json:"order"`
-		Level    int    `json:"level"`
+		ID       uint              `json:"id"`
+		Key      string            `json:"key"`
+		Label    string            `json:"label"`
+		Path     string            `json:"path"`
+		Regex    string            `json:"regex"`
+		ParentID *uint             `json:"parent_id"`
+		Order    int               `json:"order"`
+		Labels   map[string]string `json:"labels,omitempty"`
+		Level    int               `json:"level"`
 		Parent   *struct {
 			ID    uint   `json:"id"`
 			Label string `json:"label"`
@@ -77,6 +82,7 @@ func AdminNavigationBarList(c *gin.Context) {
 			ParentID: nb.ParentID,
 			Order:    nb.Order,
 			Level:    nb.Level,
+			Labels:   nb.Labels,
 		}
 		if nb.ParentID != nil {
 			items[i].Parent = &struct {
@@ -118,6 +124,7 @@ func AdminNavigationBarDetail(c *gin.Context) {
 		"parent_id":    nav.ParentID,
 		"parent_label": nav.ParentLabel,
 		"order":        nav.Order,
+		"labels":       nav.Labels,
 		"level":        nav.Level,
 		"lft":          nav.Lft,
 		"rght":         nav.Rght,
@@ -133,7 +140,9 @@ func AdminNavigationBarCreate(c *gin.Context) {
 		Path     string `json:"path" binding:"required"`
 		Regex    string `json:"regex"`
 		ParentID *uint  `json:"parent_id"`
-		Order    int    `json:"order"`
+		Order    *int   `json:"order"` // the last one when missing
+		// Names by language (en, vi); the label is shown where there is none.
+		Labels map[string]string `json:"labels"`
 	}
 
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -148,6 +157,7 @@ func AdminNavigationBarCreate(c *gin.Context) {
 		Regex:    req.Regex,
 		ParentID: req.ParentID,
 		Order:    req.Order,
+		Labels:   req.Labels,
 	})
 	if err != nil {
 		navigationBarError(c, err)
@@ -160,6 +170,22 @@ func AdminNavigationBarCreate(c *gin.Context) {
 	})
 }
 
+// AdminNavigationBarOrder - PUT /api/v2/admin/navigation-bars/order
+func AdminNavigationBarOrder(c *gin.Context) {
+	var req struct {
+		IDs []uint `json:"ids" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, apiBindError(err))
+		return
+	}
+	if err := getNavigationService().OrderNavigation(req.IDs); err != nil {
+		navigationBarError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "order saved"})
+}
+
 // AdminNavigationBarUpdate - PATCH /api/v2/admin/navigation-bar/:id
 func AdminNavigationBarUpdate(c *gin.Context) {
 	idStr := c.Param("id")
@@ -170,11 +196,12 @@ func AdminNavigationBarUpdate(c *gin.Context) {
 	}
 
 	var req struct {
-		Label    *string `json:"label"`
-		Path     *string `json:"path"`
-		Regex    *string `json:"regex"`
-		ParentID *uint   `json:"parent_id"`
-		Order    *int    `json:"order"`
+		Label    *string           `json:"label"`
+		Path     *string           `json:"path"`
+		Regex    *string           `json:"regex"`
+		ParentID *uint             `json:"parent_id"`
+		Order    *int              `json:"order"`
+		Labels   map[string]string `json:"labels"` // an empty name removes it
 	}
 	// Read the body raw: "parent_id": null (move to root) must be
 	// distinguishable from an absent key (leave the parent unchanged).
@@ -199,6 +226,7 @@ func AdminNavigationBarUpdate(c *gin.Context) {
 		ParentID:  req.ParentID,
 		Order:     req.Order,
 		SetParent: setParent,
+		Labels:    req.Labels,
 	}
 
 	if _, err := getNavigationService().UpdateNavigation(updateReq); err != nil {

@@ -230,6 +230,8 @@ type acceptRequest struct {
 	CategoryID  uint            `json:"category_id"`
 	NewCategory string          `json:"new_category"`
 	Problems    []acceptProblem `json:"problems"` // as in the suggestion, one each
+	// Of an organization; as requested when missing.
+	AllowProblems *bool `json:"allow_problems"`
 }
 
 // accepted is what accepting made, to be recorded with the decision.
@@ -311,7 +313,9 @@ func AdminSuggestionAccept(c *gin.Context) {
 	case models.SuggestExam:
 		a, err = acceptSuggestedExam(c, s, content.Exam, req, &undo, finish)
 	case models.SuggestOrganization:
-		a, err = acceptOrganization(s, content.Organization, req, finish)
+		a, err = acceptOrganization(s, content.Organization, req, actor, finish)
+	case models.SuggestRight:
+		a, err = acceptRight(s, actor, finish)
 	}
 	if err != nil {
 		if _, code, text, _ := admin.DraftRefusal(err); code != "" {
@@ -664,39 +668,66 @@ func newExamCategory(tx *gorm.DB, name string) (uint, error) {
 	return row.ID, err
 }
 
-func acceptOrganization(s models.Suggestion, o *suggestion.Organization, req acceptRequest, finish func(*gorm.DB, accepted) error) (accepted, error) {
+func acceptOrganization(s models.Suggestion, o *suggestion.Organization, req acceptRequest, actor uint, finish func(*gorm.DB, accepted) error) (accepted, error) {
 	slug := cmp.Or(strings.TrimSpace(req.Slug), o.Slug)
 	if len(slug) > 60 || !suggestion.SlugRe.MatchString(slug) {
 		return accepted{}, &suggestion.Refusal{Code: "bad_slug", Field: "slug", Text: "an address has at most 60 characters of a-z, 0-9 and single hyphens between them"}
+	}
+	allow := o.Problems
+	if req.AllowProblems != nil {
+		allow = *req.AllowProblems
 	}
 	var a accepted
 	err := db.InTx(db.DB, func(tx *gorm.DB) error {
 		if err := suggestion.LockPerson(tx, s.AuthorID); err != nil {
 			return err
 		}
-		n, err := administers(tx, s.AuthorID)
+		org, err := requestedOrganization(tx, s.AuthorID, o, slug)
 		if err != nil {
 			return err
 		}
-		if n >= organizationAdminLimit {
-			return &suggestion.Refusal{Code: "admin_limit", Text: "this person already administers as many organizations as one person may", Args: map[string]any{"max": organizationAdminLimit}}
-		}
-		free, err := slugFree(tx, slug)
-		if err != nil {
-			return err
-		}
-		if !free {
-			return errOrganizationSlug
-		}
-		org, err := organization.CreateIn(tx, organization.CreateOrganizationRequest{
-			Name: o.Name, Slug: slug, ShortName: slug[:min(len(slug), 20)], About: o.About,
-			IsUnlisted: true, LogoOverrideImage: o.Logo, AdminIDs: []uint{s.AuthorID},
-		})
-		if err != nil {
+		if err := models.SetOrganizationRight(tx, org.ID, actor, allow); err != nil {
 			return err
 		}
 		a = accepted{id: org.ID, code: org.Slug, link: fmt.Sprintf("/organization/%d", org.ID)}
 		return finish(tx, a)
 	})
 	return a, err
+}
+
+// requestedOrganization creates the organization with its requester as administrator.
+// The caller has locked the person.
+func requestedOrganization(tx *gorm.DB, authorID uint, o *suggestion.Organization, slug string) (*models.Organization, error) {
+	n, err := administers(tx, authorID)
+	if err != nil {
+		return nil, err
+	}
+	if n >= organizationAdminLimit {
+		return nil, &suggestion.Refusal{Code: "admin_limit", Text: "this person already administers as many organizations as one person may", Args: map[string]any{"max": organizationAdminLimit}}
+	}
+	free, err := slugFree(tx, slug)
+	if err != nil {
+		return nil, err
+	}
+	if !free {
+		return nil, errOrganizationSlug
+	}
+	return organization.CreateIn(tx, organization.CreateOrganizationRequest{
+		Name: o.Name, Slug: slug, ShortName: slug[:min(len(slug), 20)], About: o.About,
+		IsUnlisted: true, LogoOverrideImage: o.Logo, AdminIDs: []uint{authorID},
+	})
+}
+
+// acceptRight lets the organization create problems.
+func acceptRight(s models.Suggestion, actor uint, finish func(*gorm.DB, accepted) error) (accepted, error) {
+	a := accepted{id: *s.ResultID, code: s.ResultCode, link: fmt.Sprintf("/organization/%d", *s.ResultID)}
+	return a, db.InTx(db.DB, func(tx *gorm.DB) error {
+		if !isOrgAdmin(tx, a.id, s.AuthorID) {
+			return &suggestion.Refusal{Code: "left_organization", Text: "this person no longer administers the organization"}
+		}
+		if err := models.SetOrganizationRight(tx, a.id, actor, true); err != nil {
+			return err
+		}
+		return finish(tx, a)
+	})
 }

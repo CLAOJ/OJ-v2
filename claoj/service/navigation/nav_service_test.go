@@ -24,7 +24,7 @@ func setupNavServiceDB(t *testing.T) {
 	sqlDB, err := database.DB()
 	require.NoError(t, err)
 	sqlDB.SetMaxOpenConns(1)
-	require.NoError(t, database.AutoMigrate(&models.NavigationBar{}))
+	require.NoError(t, database.AutoMigrate(&models.NavigationBar{}, &models.NavigationLabel{}))
 	db.DB = database
 }
 
@@ -63,7 +63,7 @@ func setupNavServiceDBWithLogger(t *testing.T, out *sqlCapture) {
 	sqlDB, err := database.DB()
 	require.NoError(t, err)
 	sqlDB.SetMaxOpenConns(1)
-	require.NoError(t, database.AutoMigrate(&models.NavigationBar{}))
+	require.NoError(t, database.AutoMigrate(&models.NavigationBar{}, &models.NavigationLabel{}))
 	db.DB = database
 }
 

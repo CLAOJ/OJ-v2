@@ -5,6 +5,7 @@ import (
 	"gorm.io/gorm"
 	"log"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -136,7 +137,11 @@ func AdminContestDetail(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, resp)
+	c.JSON(http.StatusOK, struct {
+		*contest.ContestDetailResponse
+		// Edited for the organization only: see AdminContestUpdate.
+		OrganizationOnly bool `json:"organization_only,omitempty"`
+	}{resp, auth.OrganizationOnly(c)})
 }
 
 // adminContestCreateInput is the body of POST /admin/contests and of the
@@ -408,10 +413,25 @@ func AdminContestUpdate(c *gin.Context) {
 	}
 	canVis := auth.HasPerm(c, "judge.change_contest_visibility")
 	canPriv := auth.HasPerm(c, "judge.create_private_contest")
+	orgOnly := auth.OrganizationOnly(c)
+	if orgOnly {
+		// The contest stays in its organization, where its author decides on the rest.
+		var added []uint
+		if input.Problems != nil {
+			for _, p := range *input.Problems {
+				added = append(added, p.ProblemID)
+			}
+		}
+		if !addedOrgContestProblems(c, cur.ID, append(added, input.AddProblemIDs...)) {
+			return
+		}
+		input.IsRated, input.RateAll, input.IsOrganizationPrivate, input.OrganizationIDs = nil, nil, nil, nil
+		canPriv = true
+	}
 	if !auth.HasPerm(c, "judge.contest_rating") {
 		input.IsRated, input.RateAll = nil, nil
 	}
-	if !auth.HasPerm(c, "judge.contest_access_code") {
+	if !orgOnly && !auth.HasPerm(c, "judge.contest_access_code") {
 		input.AccessCode = nil
 	}
 	if !canPriv {
@@ -537,6 +557,22 @@ func AdminContestUpdate(c *gin.Context) {
 		"success": true,
 		"contest": profile,
 	})
+}
+
+// addedOrgContestProblems checks the problems that the contest does not have yet, see
+// orgContestProblems. It writes the answer when it refuses.
+func addedOrgContestProblems(c *gin.Context, contestID uint, ids []uint) bool {
+	var present, orgIDs []uint
+	profileID, _ := auth.CurrentProfileID(c)
+	err := errors.Join(
+		db.DB.Model(&models.ContestProblem{}).Where("contest_id = ?", contestID).Pluck("problem_id", &present).Error,
+		db.DB.Table("judge_contest_organizations co").Joins("JOIN judge_organization_admins oa ON oa.organization_id = co.organization_id").
+			Where("co.contest_id = ? AND oa.profile_id = ?", contestID, profileID).Pluck("co.organization_id", &orgIDs).Error)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return false
+	}
+	return orgContestProblems(c, orgIDs, slices.DeleteFunc(ids, func(id uint) bool { return slices.Contains(present, id) }))
 }
 
 // AdminContestDelete - DELETE /api/v2/admin/contest/:key

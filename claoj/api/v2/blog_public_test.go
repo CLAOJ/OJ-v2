@@ -204,7 +204,7 @@ func TestBlogDetail_MarkdownRoundTripAndOgImage(t *testing.T) {
 // Every author's total follows a vote at once, not at the next one.
 func TestBlogVote_UpdatesAuthorsAtOnce(t *testing.T) {
 	setupAdminBlogPostDB(t)
-	require.NoError(t, db.DB.AutoMigrate(&models.BlogVote{}, &models.Comment{}, &models.Ticket{}, &models.Problem{}, &models.SuggestionDraft{}, &models.Contest{}, &models.Solution{}, &models.MiscConfig{}))
+	require.NoError(t, db.DB.AutoMigrate(&models.BlogVote{}, &models.Comment{}, &models.Ticket{}, &models.Problem{}, &models.SuggestionDraft{}, &models.OrganizationRight{}, &models.Contest{}, &models.Solution{}, &models.MiscConfig{}))
 	require.NoError(t, db.DB.Create(&models.AuthUser{Username: "noprofile"}).Error)
 	_, first := seedAccount(t, "first", false, false)
 	_, second := seedAccount(t, "second", false, false)

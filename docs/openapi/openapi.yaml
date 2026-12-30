@@ -6344,7 +6344,7 @@ paths:
       - Admin-NavigationBars
       summary: Update a navigation bar
       operationId: adminNavigationBarUpdate
-      description: Patches label/path/regex/order/parent. The raw body is read so parent_id null (move to root) is distinguishable
+      description: Patches label/labels/path/regex/order/parent. The raw body is read so parent_id null (move to root) is distinguishable
         from an absent key; reparenting into itself or one of its own descendants is rejected with 400. The key is not editable
         here.
       x-required-permission:
@@ -6436,6 +6436,63 @@ paths:
           $ref: '#/components/responses/ForbiddenWrite'
         '404':
           description: No such navigation bar.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Navigation service failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/admin/navigation-bars/order:
+    put:
+      tags:
+      - Admin-NavigationBars
+      summary: Put the navigation bars in order
+      operationId: adminNavigationBarOrder
+      description: Numbers the items of every parent as they come in `ids`, which must name all of them once. Parents do not
+        change here.
+      x-required-permission:
+      - judge.change_navigationbar
+      security:
+      - AccessTokenCookie: []
+      - BearerToken: []
+      - CSRFToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - ids
+              properties:
+                ids:
+                  type: array
+                  items:
+                    type: integer
+                    format: uint64
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminNavigationBarMessageResponse'
+        '400':
+          description: Invalid body.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ForbiddenWrite'
+        '409':
+          description: Items were added or deleted in the meantime; load the list again.
           content:
             application/json:
               schema:
@@ -11329,7 +11386,7 @@ paths:
           content:
             application/json:
               schema:
-                {"type": "object", "properties": {"signed_in": {"type": "boolean"}, "rules": {"type": "object", "properties": {"min_rating": {"type": "integer"}, "organization_rating": {"type": "integer"}}}, "rating": {"type": "integer", "nullable": true, "description": "null when unrated"}, "rated": {"type": "boolean"}, "problem": {"type": "object", "properties": {"ok": {"type": "boolean"}, "reason": {"type": "string", "description": "Empty when ok; else sign_in, not_eligible, restricted, admin_limit or the code of a limit."}, "needs_proof": {"type": "boolean"}}}, "exam": {"type": "object", "properties": {"ok": {"type": "boolean"}, "reason": {"type": "string", "description": "Empty when ok; else sign_in, not_eligible, restricted, admin_limit or the code of a limit."}, "needs_proof": {"type": "boolean"}}}, "organization": {"type": "object", "properties": {"ok": {"type": "boolean"}, "reason": {"type": "string", "description": "Empty when ok; else sign_in, not_eligible, restricted, admin_limit or the code of a limit."}, "needs_proof": {"type": "boolean"}}}, "limits": {"type": "object", "properties": {"waiting": {"type": "integer"}, "waiting_max": {"type": "integer"}, "today": {"type": "integer"}, "today_max": {"type": "integer"}, "today_until": {"type": "string", "format": "date-time", "nullable": true}, "blocked_until": {"type": "string", "format": "date-time", "nullable": true}, "organization_waiting": {"type": "boolean"}, "organization_again": {"type": "string", "format": "date-time", "nullable": true}}}, "contacts": {"type": "array", "items": {"$ref": "#/components/schemas/SuggestionContact"}}}}
+                {"type": "object", "properties": {"signed_in": {"type": "boolean"}, "rules": {"type": "object", "properties": {"min_rating": {"type": "integer"}, "organization_rating": {"type": "integer"}}}, "rating": {"type": "integer", "nullable": true, "description": "null when unrated"}, "rated": {"type": "boolean"}, "problem": {"type": "object", "properties": {"ok": {"type": "boolean"}, "reason": {"type": "string", "description": "Empty when ok; else sign_in, not_eligible, restricted, admin_limit or the code of a limit."}, "needs_proof": {"type": "boolean"}}}, "exam": {"type": "object", "properties": {"ok": {"type": "boolean"}, "reason": {"type": "string", "description": "Empty when ok; else sign_in, not_eligible, restricted, admin_limit or the code of a limit."}, "needs_proof": {"type": "boolean"}}}, "organization": {"type": "object", "properties": {"ok": {"type": "boolean"}, "reason": {"type": "string", "description": "Empty when ok; else sign_in, not_eligible, restricted, admin_limit or the code of a limit."}, "needs_proof": {"type": "boolean"}, "at_once": {"type": "boolean", "description": "Without problems of its own it is created without a decision."}}}, "limits": {"type": "object", "properties": {"waiting": {"type": "integer"}, "waiting_max": {"type": "integer"}, "today": {"type": "integer"}, "today_max": {"type": "integer"}, "today_until": {"type": "string", "format": "date-time", "nullable": true}, "blocked_until": {"type": "string", "format": "date-time", "nullable": true}, "organization_waiting": {"type": "boolean"}, "organization_again": {"type": "string", "format": "date-time", "nullable": true}}}, "contacts": {"type": "array", "items": {"$ref": "#/components/schemas/SuggestionContact"}}}}
         '500':
           description: "A query failed (generic message)."
           content:
@@ -11527,7 +11584,7 @@ paths:
       - Suggestions
       summary: "Suggest a problem or exam, or request an organization"
       operationId: "suggestionCreate"
-      description: "v2.SuggestionCreate. Problems and exams need a rated contest and a rating of 1400, or `judge.suggest_new_problem`; an organization needs 1600 or a proof."
+      description: "v2.SuggestionCreate. Problems and exams need a rated contest and a rating of 1400, or `judge.suggest_new_problem`; an organization needs 1600 or a proof. An organization without `problems` is created at once, unless a request of the caller was declined before. `org_problems` asks for the right of an organization to create problems; only its administrators may."
       security:
       - AccessTokenCookie: []
         CSRFToken: []
@@ -11539,14 +11596,14 @@ paths:
         content:
           application/json:
             schema:
-              {"type": "object", "properties": {"kind": {"type": "string", "enum": ["problem", "exam", "organization"]}, "content": {"$ref": "#/components/schemas/SuggestionContent"}, "contacts": {"type": "array", "items": {"$ref": "#/components/schemas/SuggestionContact"}}, "version": {"type": "integer"}}}
+              {"type": "object", "properties": {"kind": {"type": "string", "enum": ["problem", "exam", "organization", "org_problems"]}, "content": {"$ref": "#/components/schemas/SuggestionContent"}, "contacts": {"type": "array", "items": {"$ref": "#/components/schemas/SuggestionContact"}}, "version": {"type": "integer"}}}
       responses:
         '201':
           description: "OK."
           content:
             application/json:
               schema:
-                {"type": "object", "properties": {"id": {"type": "integer"}}}
+                {"type": "object", "properties": {"id": {"type": "integer"}, "organization_id": {"type": "integer", "description": "The organization, if it was created without a decision."}}}
         '400':
           description: "Something in it cannot be used; `field` says what."
           content:
@@ -11554,19 +11611,19 @@ paths:
               schema:
                 {"$ref": "#/components/schemas/SuggestionError"}
         '403':
-          description: "The caller does not qualify, or is restricted."
+          description: "The caller does not qualify, is restricted, or does not administer the organization (`not_org_admin`)."
           content:
             application/json:
               schema:
                 {"$ref": "#/components/schemas/SuggestionError"}
         '409':
-          description: "It was changed or decided in the meantime, or the file, address or code is taken."
+          description: "It was changed or decided in the meantime, or the file, address or code is taken, or the organization has the right already (`right_held`)."
           content:
             application/json:
               schema:
                 {"$ref": "#/components/schemas/SuggestionError"}
         '429':
-          description: "A limit is reached: `limit_waiting`, `limit_today`, `blocked`, `organization_waiting` or `organization_again`; `args.until` says when it ends."
+          description: "A limit is reached: `limit_waiting`, `limit_today`, `blocked`, `organization_waiting`, `organization_again`, `right_waiting` or `right_again`; `args.until` says when it ends."
           content:
             application/json:
               schema:
@@ -11630,14 +11687,14 @@ paths:
         content:
           application/json:
             schema:
-              {"type": "object", "properties": {"kind": {"type": "string", "enum": ["problem", "exam", "organization"]}, "content": {"$ref": "#/components/schemas/SuggestionContent"}, "contacts": {"type": "array", "items": {"$ref": "#/components/schemas/SuggestionContact"}}, "version": {"type": "integer"}}}
+              {"type": "object", "properties": {"kind": {"type": "string", "enum": ["problem", "exam", "organization", "org_problems"]}, "content": {"$ref": "#/components/schemas/SuggestionContent"}, "contacts": {"type": "array", "items": {"$ref": "#/components/schemas/SuggestionContact"}}, "version": {"type": "integer"}}}
       responses:
         '200':
           description: "OK."
           content:
             application/json:
               schema:
-                {"type": "object", "properties": {"version": {"type": "integer"}}}
+                {"type": "object", "properties": {"version": {"type": "integer"}, "organization_id": {"type": "integer", "description": "The organization, if it was created without a decision."}}}
         '400':
           description: "Something in it cannot be used; `field` says what."
           content:
@@ -11755,7 +11812,7 @@ paths:
       - Suggestions
       summary: "The queue of suggestions"
       operationId: "adminSuggestionList"
-      description: "v2.AdminSuggestionList (api/v2/suggestion_review.go). Waiting ones oldest first, others by the last change. Problems and exams need `judge.manage_suggestions`, organizations `judge.add_organization`."
+      description: "v2.AdminSuggestionList (api/v2/suggestion_review.go). Waiting ones oldest first, others by the last change. Problems and exams need `judge.manage_suggestions`, organizations and their right to create problems `judge.add_organization`."
       x-required-permission:
       - judge.manage_suggestions
       - judge.add_organization
@@ -11794,7 +11851,7 @@ paths:
       - Suggestions
       summary: "Ask for changes, decline, or mark as spam"
       operationId: "adminSuggestionDecide"
-      description: "v2.AdminSuggestionDecide. `changes` and `decline` need a comment. The second spam mark within 90 days stops the author for 30 days; `undo_spam` takes a mark back. Problems and exams need `judge.manage_suggestions`, organizations `judge.add_organization`."
+      description: "v2.AdminSuggestionDecide. `changes` and `decline` need a comment. The second spam mark within 90 days stops the author for 30 days; `undo_spam` takes a mark back. Problems and exams need `judge.manage_suggestions`, organizations and their right to create problems `judge.add_organization`."
       x-required-permission:
       - judge.manage_suggestions
       - judge.add_organization
@@ -11850,7 +11907,7 @@ paths:
       - Suggestions
       summary: "Accept and make the draft"
       operationId: "adminSuggestionAccept"
-      description: "v2.AdminSuggestionAccept. Makes a hidden problem, a draft exam with hidden problems, or an organization: all of it or nothing, and once. A problem uses `code`, `name`, `points` and `group_id`; an exam `slug`, `category_id` or `new_category` (needs `judge.publish_exam`), and one entry of `problems` for each of its problems; an organization `slug`. Problems and exams need `judge.manage_suggestions`, organizations `judge.add_organization`."
+      description: "v2.AdminSuggestionAccept. Makes a hidden problem, a draft exam with hidden problems, or an organization: all of it or nothing, and once. A problem uses `code`, `name`, `points` and `group_id`; an exam `slug`, `category_id` or `new_category` (needs `judge.publish_exam`), and one entry of `problems` for each of its problems; an organization `slug` and `allow_problems`; `org_problems` nothing but `version`. Problems and exams need `judge.manage_suggestions`, organizations and their right to create problems `judge.add_organization`."
       x-required-permission:
       - judge.manage_suggestions
       - judge.add_organization
@@ -11866,7 +11923,7 @@ paths:
         content:
           application/json:
             schema:
-              {"type": "object", "properties": {"code": {"type": "string"}, "name": {"type": "string"}, "points": {"type": "number"}, "group_id": {"type": "integer"}, "pages": {"type": "string", "description": "Pages of the paper of an exam, such as 2-3."}, "version": {"type": "integer"}, "slug": {"type": "string"}, "category_id": {"type": "integer"}, "new_category": {"type": "string"}, "problems": {"type": "array", "items": {"type": "object", "properties": {"code": {"type": "string"}, "name": {"type": "string"}, "points": {"type": "number"}, "group_id": {"type": "integer"}, "pages": {"type": "string", "description": "Pages of the paper of an exam, such as 2-3."}}}}}}
+              {"type": "object", "properties": {"code": {"type": "string"}, "name": {"type": "string"}, "points": {"type": "number"}, "group_id": {"type": "integer"}, "pages": {"type": "string", "description": "Pages of the paper of an exam, such as 2-3."}, "version": {"type": "integer"}, "slug": {"type": "string"}, "allow_problems": {"type": "boolean", "description": "Whether the organization may create problems; as requested when absent."}, "category_id": {"type": "integer"}, "new_category": {"type": "string"}, "problems": {"type": "array", "items": {"type": "object", "properties": {"code": {"type": "string"}, "name": {"type": "string"}, "points": {"type": "number"}, "group_id": {"type": "integer"}, "pages": {"type": "string", "description": "Pages of the paper of an exam, such as 2-3."}}}}}}
       responses:
         '200':
           description: "OK."
@@ -11875,7 +11932,7 @@ paths:
               schema:
                 {"type": "object", "properties": {"result_id": {"type": "integer"}, "result_code": {"type": "string"}, "notes": {"type": "array", "items": {"$ref": "#/components/schemas/SuggestionNote"}}}}
         '400':
-          description: "Something in it cannot be used; `field` says what."
+          description: "Something in it cannot be used; `field` says what. `left_organization`: who asked for the right no longer administers the organization."
           content:
             application/json:
               schema:
@@ -11958,7 +12015,7 @@ paths:
           content:
             application/json:
               schema:
-                {"type": "object", "properties": {"name": {"type": "string"}, "trends": {"$ref": "#/components/schemas/OverviewTrends"}, "waiting": {"type": "array", "items": {"$ref": "#/components/schemas/OverviewGroup"}}}}
+                {"type": "object", "properties": {"name": {"type": "string"}, "rights": {"type": "object", "description": "What the caller may create in it.", "properties": {"problems": {"type": "boolean"}, "contests": {"type": "boolean"}}}, "trends": {"$ref": "#/components/schemas/OverviewTrends"}, "waiting": {"type": "array", "items": {"$ref": "#/components/schemas/OverviewGroup"}}}}
         '403':
           description: "The caller may not edit it."
           content:
@@ -22118,6 +22175,7 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           description: Not an administrator of the organization, a site-level field changed without `judge.change_organization`,
+            an organization with a member limit opened without it,
             CSRF token rejected, or the caller is timed-full.
           content:
             application/json:
@@ -22301,8 +22359,9 @@ paths:
       summary: Create an organization-private contest
       operationId: organizationContestCreate
       description: 'Go handler: `api/v2/organization_create.go OrganizationContestCreate`, reusing `api/v2/admin_contest.go
-        createContestFromInput` and the `AdminContestCreateInput` body. Gate (`orgCreateAccess`): `judge.create_private_contest`
-        plus either administration of this organization or the bypass `judge.edit_all_contest`; either failure is a 403. `requireElevatedContestFields`
+        createContestFromInput` and the `AdminContestCreateInput` body. Gate (`orgCreateAccess`): administration
+        of this organization, or `judge.create_private_contest` with `judge.edit_all_contest`; otherwise 403. Without `judge.create_private_contest`
+        the contest is never rated and takes only public problems and those of the organization the caller may see (403, code `problem_not_allowed`). `requireElevatedContestFields`
         still applies: a non-empty `problem_label_script` needs `judge.contest_problem_label` and a non-null `performance_ceiling_override`
         needs `judge.override_performance_ceiling`, both 403. The organization is forced (`is_organization_private = true`,
         `organization_ids = [<id>]`), unlike the staff route the other privileged-field stripping is NOT applied here, and
@@ -22359,7 +22418,7 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
-          description: Missing `judge.create_private_contest`, neither an administrator nor `judge.edit_all_contest`, a gated
+          description: Neither an administrator nor `judge.edit_all_contest`, a problem that may not be used (code `problem_not_allowed`), a gated
             contest field without its permission, or CSRF rejection / timed-full restriction.
           content:
             application/json:
@@ -22569,7 +22628,7 @@ paths:
       summary: Problems belonging to an organization (member-gated)
       operationId: organizationProblemList
       description: 'Lists the problems linked to the organization through `judge_problem_organizations`. Access is gated by
-        `orgTabAccess` (v1 `CustomOrganizationMixin.permission_bypass`): the caller must be a member of that organization
+        `orgTabAccess` (v1 `CustomOrganizationMixin.permission_bypass`): the caller must be a member or administrator of that organization
         (`judge_profile_organizations`), OR an active superuser (`auth.UserAccess.IsSuperuser && IsActive`), OR hold `judge.see_organization_problem`
         or `judge.edit_all_problem`. Everyone else - anonymous visitors, logged-in non-members and staff without those permissions
         - gets `403` with `you must join the organization to view its private data`. There is no "public" fallback: membership/permission
@@ -22705,9 +22764,9 @@ paths:
       summary: Create an organization-private problem
       operationId: organizationProblemCreate
       description: 'Go handler: `api/v2/organization_create.go OrganizationProblemCreate`, which reuses `api/v2/admin_problem.go
-        createProblemFromInput` with the same `AdminProblemCreateInput` body. Gate (`orgCreateAccess`): `judge.create_organization_problem`
-        plus either administration of this organization or the bypass `judge.edit_all_problem`; either check failing is a
-        403. The organization is forced: `is_organization_private = true` and `organization_ids = [<id>]` are set regardless
+        createProblemFromInput` with the same `AdminProblemCreateInput` body. Gate (`orgCreateAccess`): `judge.create_organization_problem`,
+        or the right of the organization to create problems, plus either administration of it or the bypass `judge.edit_all_problem`;
+        otherwise 403. The organization is forced: `is_organization_private = true` and `organization_ids = [<id>]` are set regardless
         of what the body says (unlike the staff route, which strips those fields when `judge.create_private_problem` is missing),
         `date` defaults to now and the caller is always appended to `author_ids`. Body validation uses the admin create bindings
         (`code`, `name`, `description`, `points`, `time_limit`, `memory_limit` required).'
@@ -22922,7 +22981,7 @@ paths:
       summary: Submissions to an organization's problems (member-gated)
       operationId: organizationSubmissionList
       description: 'Lists `judge_submission` rows whose problem belongs to the organization, with the user, problem and language
-        joined. Access is gated by `orgTabAccess` with the single bypass permission `judge.view_all_submission`: a member
+        joined. Access is gated by `orgTabAccess` with the single bypass permission `judge.view_all_submission`: a member, an administrator
         of that organization, an active superuser, or a holder of `judge.view_all_submission`; everyone else - including an
         anonymous visitor, a logged-in non-member, and staff without that permission - gets `403 you must join the organization
         to view its private data`. So the answer to "may non-members/staff see them?" is: non-members never, and staff only
@@ -27069,7 +27128,7 @@ components:
     SuggestionRow:
       {"type": "object", "properties": {"id": {"type": "integer"}, "kind": {"type": "string"}, "state": {"type": "string"}, "title": {"type": "string"}, "sent_at": {"type": "string", "format": "date-time"}, "decided_at": {"type": "string", "format": "date-time", "nullable": true}, "comment": {"type": "string"}, "result_id": {"type": "integer", "nullable": true}, "result_code": {"type": "string"}, "editable": {"type": "boolean"}, "public": {"type": "boolean", "description": "What was made can be opened by everybody; false once it is hidden or deleted"}, "spam": {"type": "boolean"}, "author": {"type": "string"}}}
     SuggestionContent:
-      {"type": "object", "properties": {"problem": {"type": "object", "properties": {"name": {"type": "string"}, "statement": {"type": "string"}, "statement_file": {"type": "object", "properties": {"file": {"type": "string"}, "link": {"type": "string"}}}, "archive": {"type": "object", "properties": {"file": {"type": "string"}, "link": {"type": "string"}}}, "types": {"type": "array", "items": {"type": "integer"}}, "solution": {"type": "string"}, "code": {"type": "string"}, "language": {"type": "string"}, "note": {"type": "string"}}}, "exam": {"type": "object", "properties": {"name": {"type": "string"}, "date": {"type": "string", "format": "date"}, "category_id": {"type": "integer"}, "category_name": {"type": "string"}, "paper": {"type": "object", "properties": {"file": {"type": "string"}, "link": {"type": "string"}}}, "tests": {"type": "object", "properties": {"file": {"type": "string"}, "link": {"type": "string"}}}, "note": {"type": "string"}, "problems": {"type": "array", "items": {"type": "object", "properties": {"name": {"type": "string"}, "statement": {"type": "string"}, "statement_file": {"type": "object", "properties": {"file": {"type": "string"}, "link": {"type": "string"}}}, "archive": {"type": "object", "properties": {"file": {"type": "string"}, "link": {"type": "string"}}}, "types": {"type": "array", "items": {"type": "integer"}}, "solution": {"type": "string"}, "code": {"type": "string"}, "language": {"type": "string"}, "note": {"type": "string"}, "existing": {"type": "string"}, "points": {"type": "number"}, "folder": {"type": "string"}}}}}}, "organization": {"type": "object", "properties": {"name": {"type": "string"}, "slug": {"type": "string"}, "about": {"type": "string"}, "purpose": {"type": "string"}, "logo": {"type": "string"}, "proof": {"type": "string"}}}}}
+      {"type": "object", "properties": {"problem": {"type": "object", "properties": {"name": {"type": "string"}, "statement": {"type": "string"}, "statement_file": {"type": "object", "properties": {"file": {"type": "string"}, "link": {"type": "string"}}}, "archive": {"type": "object", "properties": {"file": {"type": "string"}, "link": {"type": "string"}}}, "types": {"type": "array", "items": {"type": "integer"}}, "solution": {"type": "string"}, "code": {"type": "string"}, "language": {"type": "string"}, "note": {"type": "string"}}}, "exam": {"type": "object", "properties": {"name": {"type": "string"}, "date": {"type": "string", "format": "date"}, "category_id": {"type": "integer"}, "category_name": {"type": "string"}, "paper": {"type": "object", "properties": {"file": {"type": "string"}, "link": {"type": "string"}}}, "tests": {"type": "object", "properties": {"file": {"type": "string"}, "link": {"type": "string"}}}, "note": {"type": "string"}, "problems": {"type": "array", "items": {"type": "object", "properties": {"name": {"type": "string"}, "statement": {"type": "string"}, "statement_file": {"type": "object", "properties": {"file": {"type": "string"}, "link": {"type": "string"}}}, "archive": {"type": "object", "properties": {"file": {"type": "string"}, "link": {"type": "string"}}}, "types": {"type": "array", "items": {"type": "integer"}}, "solution": {"type": "string"}, "code": {"type": "string"}, "language": {"type": "string"}, "note": {"type": "string"}, "existing": {"type": "string"}, "points": {"type": "number"}, "folder": {"type": "string"}}}}}}, "organization": {"type": "object", "properties": {"name": {"type": "string"}, "slug": {"type": "string"}, "about": {"type": "string"}, "purpose": {"type": "string"}, "logo": {"type": "string"}, "proof": {"type": "string"}, "problems": {"type": "boolean", "description": "It wants to create problems of its own."}}}, "right": {"type": "object", "properties": {"organization_id": {"type": "integer"}, "name": {"type": "string", "description": "Filled in by the server."}, "reason": {"type": "string", "minLength": 30}}}}}
     OverviewGroup:
       {"type": "object", "properties": {"kind": {"type": "string"}, "count": {"type": "integer"}, "link": {"type": "string"}, "items": {"type": "array", "items": {"type": "object", "properties": {"title": {"type": "string"}, "sender": {"type": "string"}, "since": {"type": "string", "format": "date-time"}, "link": {"type": "string"}}}}}}
     OverviewTrends:
@@ -27391,6 +27450,10 @@ components:
           type: boolean
           description: Present and true when the caller edits the problem only as the suggester of its draft, so that only the
             name, statement, summary, points, limits and types are saved.
+        organization_only:
+          type: boolean
+          description: Present and true when the caller edits it only as administrator of its organization, which has the right
+            to create problems. Its organizations, suggester and PDF address are not saved then, and grading options stay with site staff.
         id:
           type: integer
         code:
@@ -27892,6 +27955,10 @@ components:
     ContestProfile:
       type: object
       properties:
+        organization_only:
+          type: boolean
+          description: Present and true when the caller edits it only as administrator of its organization. It stays private to
+            that organization and unrated then.
         id:
           type: integer
         key:
@@ -31478,6 +31545,9 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AdminUserRef'
+        can_create_problems:
+          type: boolean
+          description: Whether its administrators may create problems private to it.
     AdminOrganizationCreateRequest:
       type: object
       required:
@@ -31556,6 +31626,10 @@ components:
             type: integer
             format: uint64
           description: Full replacement of administrators; requires judge.organization_admin on a real change.
+        can_create_problems:
+          type: boolean
+          nullable: true
+          description: Gives or takes the right to create problems; an actual change requires judge.add_organization.
     AdminOrganizationRecalculateResponse:
       type: object
       properties:
@@ -33096,6 +33170,12 @@ components:
           type: string
         label:
           type: string
+        labels:
+          type: object
+          nullable: true
+          description: Names of the item by language (`en`, `vi`), at most 40 characters each.
+          additionalProperties:
+            type: string
         path:
           type: string
         regex:
@@ -33139,6 +33219,12 @@ components:
           type: string
         label:
           type: string
+        labels:
+          type: object
+          nullable: true
+          description: Names of the item by language (`en`, `vi`), at most 40 characters each.
+          additionalProperties:
+            type: string
         path:
           type: string
         regex:
@@ -33175,6 +33261,12 @@ components:
         label:
           type: string
           minLength: 1
+        labels:
+          type: object
+          nullable: true
+          description: Names of the item by language (`en`, `vi`), at most 40 characters each. Without one, visitors see a built-in translation or the label.
+          additionalProperties:
+            type: string
         path:
           type: string
           minLength: 1
@@ -33210,6 +33302,12 @@ components:
       properties:
         label:
           type: string
+        labels:
+          type: object
+          nullable: true
+          description: Names of the item by language (`en`, `vi`), at most 40 characters each. Languages that are left out keep theirs, an empty name removes it.
+          additionalProperties:
+            type: string
         path:
           type: string
         regex:
@@ -33868,6 +33966,12 @@ components:
           description: '`judge_navigationbar.key`.'
         label:
           type: string
+        labels:
+          type: object
+          nullable: true
+          description: Names of the item by language (`en`, `vi`), at most 40 characters each. Absent when there are none.
+          additionalProperties:
+            type: string
         path:
           type: string
           description: Link path.
@@ -36037,6 +36141,26 @@ components:
         viewer_is_admin:
           type: boolean
           description: True when `judge_organization_admins` links `user_id` to this organization. Always false when anonymous.
+        viewer_rights:
+          type: object
+          description: What the caller may create in the organization.
+          properties:
+            problems:
+              type: boolean
+            contests:
+              type: boolean
+            request:
+              type: integer
+              nullable: true
+              description: For administrators while it may not create problems, the request for that right which waits.
+            request_mine:
+              type: boolean
+              description: Whether the caller sent it, and so may open it.
+            again:
+              type: string
+              format: date-time
+              nullable: true
+              description: When a declined request may be repeated.
         viewer_request:
           nullable: true
           allOf:

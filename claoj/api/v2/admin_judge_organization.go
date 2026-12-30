@@ -3,6 +3,7 @@ package v2
 import (
 	"errors"
 	"fmt"
+	"log"
 	"gorm.io/gorm"
 	"net/http"
 	"strconv"
@@ -410,7 +411,12 @@ func AdminOrganizationDetail(c *gin.Context) {
 // organizationDetailBody is the flat admin organization payload shared by
 // detail, create and update so all three return one shape.
 func organizationDetailBody(profile *organization.OrganizationProfile) gin.H {
+	problems, err := models.OrganizationMayCreateProblems(db.DB, profile.ID)
+	if err != nil {
+		log.Printf("organization %d: its right: %v", profile.ID, err)
+	}
 	return gin.H{
+		"can_create_problems": problems,
 		"id":                  profile.ID,
 		"name":                profile.Name,
 		"slug":                profile.Slug,
@@ -505,6 +511,8 @@ func AdminOrganizationUpdate(c *gin.Context) {
 		AccessCode        *string `json:"access_code"`
 		LogoOverrideImage *string `json:"logo_override_image"`
 		Admins            *[]uint `json:"admins"`
+		// The right to create problems of its own; needs judge.add_organization.
+		CanCreateProblems *bool `json:"can_create_problems"`
 	}
 
 	if err := c.ShouldBindJSON(&input); err != nil {
@@ -527,6 +535,19 @@ func AdminOrganizationUpdate(c *gin.Context) {
 	if restrictedChange && !auth.HasPerm(c, "judge.organization_admin") {
 		c.JSON(http.StatusForbidden, apiUserError("changing administrators, open status or slots requires the judge.organization_admin permission"))
 		return
+	}
+	if input.CanCreateProblems != nil {
+		held, err := models.OrganizationMayCreateProblems(db.DB, org.ID)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+			return
+		}
+		if held == *input.CanCreateProblems {
+			input.CanCreateProblems = nil
+		} else if !auth.HasPerm(c, auth.ReviewPerm(models.SuggestRight)) {
+			c.JSON(http.StatusForbidden, apiUserError("deciding whether an organization creates problems requires the judge.add_organization permission"))
+			return
+		}
 	}
 	if input.Admins != nil {
 		missing, err := missingProfileIDs(*input.Admins)
@@ -561,6 +582,13 @@ func AdminOrganizationUpdate(c *gin.Context) {
 		}
 		c.JSON(http.StatusBadRequest, apiClientError(err))
 		return
+	}
+	if input.CanCreateProblems != nil {
+		actor, _ := auth.CurrentProfileID(c)
+		if err := models.SetOrganizationRight(db.DB, org.ID, actor, *input.CanCreateProblems); err != nil {
+			c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+			return
+		}
 	}
 
 	c.JSON(http.StatusOK, organizationDetailBody(profile))

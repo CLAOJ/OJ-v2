@@ -73,6 +73,8 @@ func requireProblemEdit(suggester bool) gin.HandlerFunc {
 				return
 			}
 			c.Set(draftOnlyKey, true)
+		} else if !editsProblem(c, &problem) && !reviewsProblem(c, &problem) {
+			c.Set(orgOnlyKey, true)
 		}
 		c.Next()
 	}
@@ -98,6 +100,7 @@ func RequireContestEdit() gin.HandlerFunc {
 			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "you do not have permission to edit this contest"})
 			return
 		}
+		c.Set(orgOnlyKey, !editsContest(c, &contest))
 		c.Next()
 	}
 }

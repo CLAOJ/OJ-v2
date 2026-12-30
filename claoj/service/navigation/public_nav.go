@@ -16,9 +16,13 @@ func (s *NavigationService) PublicNavigation() ([]PublicNavigationItem, error) {
 		return nil, err
 	}
 
+	labels, err := labelsOf(db.DB)
+	if err != nil {
+		return nil, err
+	}
 	nodes := make(map[uint]PublicNavigationItem, len(rows))
 	for _, r := range rows {
-		nodes[r.ID] = PublicNavigationItem{Key: r.Key, Label: r.Label, Path: r.Path, Regex: r.Regex}
+		nodes[r.ID] = PublicNavigationItem{Key: r.Key, Label: r.Label, Path: r.Path, Regex: r.Regex, Labels: labels[r.ID]}
 	}
 
 	children := make(map[uint][]uint, len(rows))

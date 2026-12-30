@@ -137,8 +137,8 @@ func AdminProblemDataUpload(c *gin.Context) {
 		return
 	}
 	// The JSON form also names checkers and graders, which run on the judges.
-	if auth.DraftSuggesterOnly(c) {
-		c.JSON(http.StatusForbidden, gin.H{"error": "only a reviewer may change the grading of a suggested problem"})
+	if auth.LimitedAuthor(c) {
+		c.JSON(http.StatusForbidden, gin.H{"error": "only site staff may change the grading of this problem"})
 		return
 	}
 
@@ -367,7 +367,7 @@ func handleCustomFileUploads(customCheckerData, customGraderData, customHeaderDa
 // type=single appends one test case from the input/output fields; type=batch
 // replaces all test cases with those in a .zip or in loose .in/.inp/.out/.ans files.
 func adminProblemDataUploadForm(c *gin.Context, problem models.Problem) {
-	draftOnly := auth.DraftSuggesterOnly(c)
+	draftOnly := auth.LimitedAuthor(c)
 	if draftOnly {
 		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, draftFormBytes)
 	}
@@ -397,7 +397,7 @@ func adminProblemDataUploadForm(c *gin.Context, problem models.Problem) {
 	switch c.PostForm("type") {
 	case "config":
 		if draftOnly {
-			c.JSON(http.StatusForbidden, gin.H{"error": "only a reviewer may change the grading of a suggested problem"})
+			c.JSON(http.StatusForbidden, gin.H{"error": "only site staff may change the grading of this problem"})
 			return
 		}
 		saveGradingForm(c, form, pd, problem.Code)
@@ -640,7 +640,7 @@ func appendSubtask(tx *gorm.DB, archive *utils.ProblemDataArchive, testCaseDir s
 	return row(models.ProblemTestCase{Type: "E"})
 }
 
-const errDraftFull = "a suggested problem may have 256 MB of tests in one zip and 512 MB unpacked; ask a reviewer to add more"
+const errDraftFull = "this problem may have 256 MB of tests in one zip and 512 MB unpacked; ask site staff to add more"
 
 // dropOtherTests removes the files of a test folder that saveArchive did not write.
 func dropOtherTests(dir string, tests int) {

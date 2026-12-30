@@ -109,7 +109,9 @@ func AdminProblemDetail(c *gin.Context) {
 		*problem.ProblemProfile
 		// The caller only fills in the draft of an own suggestion: see AdminProblemUpdate.
 		DraftOnly bool `json:"draft_only,omitempty"`
-	}{profile, auth.DraftSuggesterOnly(c)})
+		// The caller edits it for its organization.
+		OrganizationOnly bool `json:"organization_only,omitempty"`
+	}{profile, auth.DraftSuggesterOnly(c), auth.OrganizationOnly(c)})
 }
 
 // adminProblemCreateInput is the body of POST /admin/problems and of the
@@ -293,11 +295,22 @@ type problemUpdateInput struct {
 	ClearSuggesterID               bool       `json:"clear_suggester_id"`
 }
 
-// The highest limits the suggester of a draft may set.
+// The highest limits that people without site permissions may set (auth.LimitedAuthor).
 const (
 	draftMaxTime   = 10.0        // seconds
 	draftMaxMemory = 1024 * 1024 // KB
 )
+
+// limitsWithin refuses limits that keep a judge busy for long: who sets them may
+// submit to the problem. What site staff or a package set (curTime, curMemory) stays
+// allowed.
+func limitsWithin(c *gin.Context, timeLimit float64, memoryLimit uint, curTime float64, curMemory uint) bool {
+	if timeLimit > max(draftMaxTime, curTime) || memoryLimit > max(draftMaxMemory, curMemory) {
+		c.JSON(http.StatusBadRequest, apiUserError("the limits of this problem are at most 10 seconds and 1 GB; ask site staff for more"))
+		return false
+	}
+	return true
+}
 
 // AdminProblemUpdate - PATCH /api/v2/admin/problem/:code
 func AdminProblemUpdate(c *gin.Context) {
@@ -319,16 +332,21 @@ func AdminProblemUpdate(c *gin.Context) {
 		c.JSON(http.StatusNotFound, apiUserError("problem not found"))
 		return
 	}
+	if auth.LimitedAuthor(c) {
+		timeLimit, memoryLimit := cur.TimeLimit, cur.MemoryLimit
+		if input.TimeLimit != nil {
+			timeLimit = *input.TimeLimit
+		}
+		if input.MemoryLimit != nil {
+			memoryLimit = *input.MemoryLimit
+		}
+		if !limitsWithin(c, timeLimit, memoryLimit, cur.TimeLimit, cur.MemoryLimit) {
+			return
+		}
+	}
 	// The suggester of a draft fills it in; the rest of the form is left as it is.
 	if auth.DraftSuggesterOnly(c) {
 		kept := input
-		// They may submit to it, so the limits may not keep a judge busy for long. What a
-		// reviewer or a package set stays allowed.
-		if (kept.TimeLimit != nil && *kept.TimeLimit > max(draftMaxTime, cur.TimeLimit)) ||
-			(kept.MemoryLimit != nil && *kept.MemoryLimit > max(draftMaxMemory, cur.MemoryLimit)) {
-			c.JSON(http.StatusBadRequest, apiUserError("the limits of a suggested problem are at most 10 seconds and 1 GB; ask a reviewer for more"))
-			return
-		}
 		input = problemUpdateInput{
 			Name: kept.Name, Description: kept.Description, Points: kept.Points, Partial: kept.Partial,
 			TimeLimit: kept.TimeLimit, MemoryLimit: kept.MemoryLimit, Summary: kept.Summary,
@@ -337,6 +355,12 @@ func AdminProblemUpdate(c *gin.Context) {
 	}
 	canVis := auth.HasPerm(c, "judge.change_public_visibility")
 	canPriv := auth.HasPerm(c, "judge.create_private_problem")
+	if auth.OrganizationOnly(c) {
+		// It stays in its organization, where they decide whether the members see it.
+		input.IsOrganizationPrivate, input.OrganizationIDs, input.PdfURL = nil, nil, nil
+		input.SuggesterID, input.ClearSuggesterID = nil, false
+		canPriv = true
+	}
 	if !canPriv {
 		input.IsOrganizationPrivate, input.OrganizationIDs = nil, nil
 	}

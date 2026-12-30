@@ -31,7 +31,7 @@ func SeedSuggestionPermission(database *gorm.DB) error {
 
 // ReviewPerm is the permission that decides on suggestions of a kind.
 func ReviewPerm(kind string) string {
-	if kind == models.SuggestOrganization {
+	if kind == models.SuggestOrganization || kind == models.SuggestRight {
 		return "judge.add_organization"
 	}
 	return PermManageSuggestions
@@ -95,6 +95,9 @@ const draftOnlyKey = "draft_suggester_only"
 // only as the suggester of an unpublished draft. Such a person does not choose
 // what runs on the judges, who else works on the problem, or its visibility.
 func DraftSuggesterOnly(c *gin.Context) bool { return c.GetBool(draftOnlyKey) }
+
+// LimitedAuthor also holds for an administrator of the problem's organization.
+func LimitedAuthor(c *gin.Context) bool { return DraftSuggesterOnly(c) || OrganizationOnly(c) }
 
 // RequireExamEdit aborts unless the viewer may edit exams, or this one as an
 // unpublished draft from a suggestion. Handlers check publishing themselves.
