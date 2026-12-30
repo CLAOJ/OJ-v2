@@ -30,8 +30,8 @@ func shownNotifications(c *gin.Context, userID uint) (*gorm.DB, error) {
 		if open == "" {
 			continue
 		}
-		query = query.Where("NOT EXISTS (SELECT 1 FROM notification_subject s WHERE s.notification_id = notification.id AND s.kind = ? AND NOT ("+open+"))",
-			append([]any{kind}, args...)...)
+		query = query.Where("NOT EXISTS (SELECT 1 FROM notification_subject s WHERE s.notification_id = notification.id AND s.user_id = ? AND s.kind = ? AND NOT ("+open+"))",
+			append([]any{userID, kind}, args...)...)
 	}
 	return query, nil
 }
@@ -81,7 +81,7 @@ func subjectOpen(c *gin.Context, kind string, now time.Time) (string, []any) {
 		}
 		page, pageArgs := commentPageVisible(c, false)
 		sql += "EXISTS (SELECT 1 FROM judge_comment WHERE judge_comment.id = s.subject_id AND judge_comment.hidden = ? AND " + page +
-			" AND (judge_comment.page NOT LIKE 'b:%' OR EXISTS (SELECT 1 FROM judge_blogpost np WHERE CAST(np.id AS CHAR) = SUBSTR(judge_comment.page, 3) AND " + post + ")))"
+			" AND (judge_comment.page NOT LIKE 'b:%' OR EXISTS (SELECT 1 FROM judge_blogpost np WHERE np.id = CAST(SUBSTR(judge_comment.page, 3) AS UNSIGNED) AND " + post + ")))"
 		return sql, append(append(append(args, false), pageArgs...), postArgs...)
 	}
 	return "", nil
@@ -152,6 +152,10 @@ func nameSubjects(c *gin.Context, rows []models.Notification) error {
 			put(models.SubjectUpdate, u.ID, map[string]any{"nameVi": u.TitleVi, "nameEn": u.TitleEn})
 		}
 	}
+	merged, err := mergedComments(byKind, ids, profileID)
+	if err != nil {
+		return err
+	}
 	for i := range rows {
 		s, ok := of[rows[i].ID]
 		if !ok {
@@ -169,10 +173,13 @@ func nameSubjects(c *gin.Context, rows []models.Notification) error {
 				params[key] = v
 			}
 		}
-		if s.Kind == models.SubjectComment || s.Kind == models.SubjectPostComments {
-			if err := countComments(&rows[i], s, profileID, params); err != nil {
-				return err
+		if m, ok := merged[s.NotificationID]; ok {
+			params["user"], params["count"] = m.user, m.N
+			if s.Kind == models.SubjectComment {
+				params["name"] = m.name
 			}
+			link, _, _ := strings.Cut(rows[i].Link, "#")
+			rows[i].Link = link + "#comment-" + strconv.FormatUint(uint64(m.First), 10)
 		}
 		message, err := json.Marshal(params)
 		if err != nil {
@@ -183,50 +190,89 @@ func nameSubjects(c *gin.Context, rows []models.Notification) error {
 	return nil
 }
 
-// countComments: at most a page of notifications is listed, so one query each.
-func countComments(n *models.Notification, s models.NotificationSubject, profileID uint, params map[string]any) error {
-	some, args := commentsOf(s.Kind, profileID)
-	var found struct {
-		N, First uint
-		Latest   uint
-	}
-	if err := db.DB.Table("notification_subject s").Select("COUNT(*) AS n, MIN(r.id) AS first, MAX(r.id) AS latest").Joins("JOIN judge_comment r ON "+some, args...).
-		Where("s.notification_id = ?", s.NotificationID).Scan(&found).Error; err != nil || found.N == 0 {
-		return err
-	}
-	var user string
-	if err := db.DB.Table("judge_comment r").Joins("JOIN judge_profile p ON p.id = r.author_id").Joins("JOIN auth_user u ON u.id = p.user_id").
-		Where("r.id = ?", found.Latest).Pluck("u.username", &user).Error; err != nil {
-		return err
-	}
-	params["user"], params["count"] = user, found.N
-	if s.Kind == models.SubjectComment {
-		var page string
-		if err := db.DB.Model(&models.Comment{}).Where("id = ?", s.SubjectID).Pluck("page", &page).Error; err != nil {
-			return err
-		}
-		name, err := commentPageName(page)
-		if err != nil {
-			return err
-		}
-		params["name"] = name
-	}
-	link, _, _ := strings.Cut(n.Link, "#")
-	n.Link = link + "#comment-" + strconv.FormatUint(uint64(found.First), 10)
-	return nil
+type mergedComment struct {
+	ID, SubjectID, N, First, Latest uint
+	user, name                      string
 }
 
-// commentPageName is what the page of a comment is called.
-func commentPageName(page string) (string, error) {
-	kind, key, _ := strings.Cut(page, ":")
-	of, ok := map[string][3]string{
+// mergedComments works out what the notifications ids about comments stand for, with
+// the same few queries for any number of them.
+func mergedComments(byKind map[string][]uint, ids []uint, profileID uint) (map[uint]*mergedComment, error) {
+	out := map[uint]*mergedComment{}
+	var latest []uint
+	for _, kind := range []string{models.SubjectComment, models.SubjectPostComments} {
+		if len(byKind[kind]) == 0 {
+			continue
+		}
+		some, args := commentsOf(kind, profileID)
+		var rows []*mergedComment
+		if err := db.DB.Table("notification_subject s").Select("s.notification_id AS id, s.subject_id, COUNT(*) AS n, MIN(r.id) AS first, MAX(r.id) AS latest").
+			Joins("JOIN judge_comment r ON "+some, args...).Where("s.notification_id IN ? AND s.kind = ?", ids, kind).
+			Group("s.notification_id, s.subject_id").Scan(&rows).Error; err != nil {
+			return nil, err
+		}
+		for _, m := range rows {
+			out[m.ID] = m
+			latest = append(latest, m.Latest)
+		}
+	}
+	if len(out) == 0 {
+		return out, nil
+	}
+	var authors []struct {
+		ID       uint
+		Username string
+	}
+	if err := db.DB.Table("judge_comment r").Select("r.id, u.username").Joins("JOIN judge_profile p ON p.id = r.author_id").Joins("JOIN auth_user u ON u.id = p.user_id").
+		Where("r.id IN ?", latest).Scan(&authors).Error; err != nil {
+		return nil, err
+	}
+	users := map[uint]string{}
+	for _, a := range authors {
+		users[a.ID] = a.Username
+	}
+	pages := map[uint]string{}
+	if parents := byKind[models.SubjectComment]; len(parents) > 0 {
+		var comments []models.Comment
+		if err := db.DB.Select("id", "page").Where("id IN ?", parents).Find(&comments).Error; err != nil {
+			return nil, err
+		}
+		for _, c := range comments {
+			pages[c.ID] = c.Page
+		}
+	}
+	names, err := commentPageNames(pages)
+	if err != nil {
+		return nil, err
+	}
+	for _, m := range out {
+		m.user, m.name = users[m.Latest], names[pages[m.SubjectID]]
+	}
+	return out, nil
+}
+
+// commentPageNames is what the pages of comments are called, by their key.
+func commentPageNames(pages map[uint]string) (map[string]string, error) {
+	names, keys := map[string]string{}, map[string][]string{}
+	for _, page := range pages {
+		kind, key, _ := strings.Cut(page, ":")
+		names[page] = key
+		keys[kind] = append(keys[kind], key)
+	}
+	for kind, from := range map[string][3]string{
 		"p": {"judge_problem", "code", "name"}, "s": {"judge_problem", "code", "name"}, "c": {"judge_contest", "key", "name"},
 		"b": {"judge_blogpost", "id", "title"}, "l": {"lesson", "id", "title"},
-	}[kind]
-	if !ok {
-		return key, nil
+	} {
+		if len(keys[kind]) == 0 {
+			continue
+		}
+		var rows []struct{ Code, Name string }
+		if err := db.DB.Table(from[0]).Select("`"+from[1]+"` AS code, "+from[2]+" AS name").Where("`"+from[1]+"` IN ?", keys[kind]).Scan(&rows).Error; err != nil {
+			return nil, err
+		}
+		for _, r := range rows {
+			names[kind+":"+r.Code] = r.Name
+		}
 	}
-	name := key
-	err := db.DB.Table(of[0]).Where("`"+of[1]+"` = ?", key).Limit(1).Pluck(of[2], &name).Error
-	return name, err
+	return names, nil
 }

@@ -20,7 +20,7 @@
 ## US3 Posts, replies, updates
 
 - [X] T009 [US3] Official posts and posts of organizations in claoj/announce/sweep.go with tests
-- [X] T010 [US3] Replies and comments on posts in claoj/announce/thread.go, called in claoj/api/v2/comment.go and admin_comment.go, with tests (FR-006)
+- [X] T010 [US3] Replies and comments on posts in claoj/announce/thread.go, called in claoj/api/v2/comment.go, with tests (FR-006)
 - [X] T011 [US3] "What's new" in claoj/api/v2/site_update.go with tests (FR-014 to FR-016)
 - [X] T012 [US3] claoj-web/src/app/[locale]/updates/ and admin/updates/, links in the footer and the admin menu
 
@@ -33,5 +33,5 @@
 
 - [X] T015 Texts of the notifications, register and answer in the bell and on /notifications, anchors of comments (FR-002, FR-003)
 - [X] T016 docs/openapi/openapi.yaml, docs/database.md
-- [ ] T017 Web tests, all tests on both databases, quickstart in a browser
-- [ ] T018 Reviews, screenshots, pull request on top of pull request 9
+- [X] T017 Web tests, all tests on both databases, quickstart in a browser
+- [X] T018 Reviews, screenshots, pull request on top of pull request 9

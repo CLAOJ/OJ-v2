@@ -40,6 +40,9 @@ func moved(db *gorm.DB, now time.Time, silent bool) error {
 				err = errors.Join(err, e)
 				continue
 			}
+			if old.ContestID == 0 && !c.IsVisible {
+				continue // hidden before anybody was told anything
+			}
 			if old.ContestID == 0 {
 				err = errors.Join(err, db.Clauses(clause.OnConflict{DoNothing: true}).Create(&next).Error)
 				continue

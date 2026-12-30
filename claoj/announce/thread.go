@@ -56,7 +56,11 @@ func Comment(db *gorm.DB, comment models.Comment, link string) error {
 				return err
 			}
 			if len(unread) > 0 {
-				if err := tx.Model(&models.NotificationSubject{}).Where("notification_id = ?", unread[0]).Update("last_id", comment.ID).Error; err != nil {
+				if err := tx.Model(&models.NotificationSubject{}).Where("notification_id = ?", unread[0]).Updates(map[string]any{
+					// Of two comments at once, the later one can come first here.
+					"first_id": gorm.Expr("CASE WHEN first_id > ? THEN ? ELSE first_id END", comment.ID, comment.ID),
+					"last_id":  gorm.Expr("CASE WHEN last_id < ? THEN ? ELSE last_id END", comment.ID, comment.ID),
+				}).Error; err != nil {
 					return err
 				}
 				return tx.Model(&models.Notification{}).Where("id = ?", unread[0]).Update("created_at", comment.Time).Error

@@ -153,11 +153,14 @@ func TestExamAnnounce_RatedContest(t *testing.T) {
 	require.Empty(t, fx.titles(t, "tester"), "nothing later for what happened while it was off")
 
 	require.NoError(t, db.DB.Model(&models.Notification{}).Where("title = ?", "@ratedContest").UpdateColumn("created_at", fx.now.Add(-31*24*time.Hour)).Error)
+	require.NoError(t, db.DB.Model(&models.NotificationEvent{}).Where("subject_id = ?", c.ID).UpdateColumn("done_at", fx.now.Add(-31*24*time.Hour)).Error)
 	require.Empty(t, fx.titles(t, "publisher"))
 	fx.sweep(t)
 	var left int64
 	require.NoError(t, db.DB.Model(&models.NotificationSubject{}).Where("kind = ? AND user_id = ?", models.SubjectContest, fx.users["publisher"].ID).Count(&left).Error)
 	require.Zero(t, left)
+	fx.sweep(t)
+	require.Empty(t, fx.titles(t, "member"), "not announced again")
 }
 
 func TestExamAnnounce_ContestOfOrganization(t *testing.T) {
@@ -166,6 +169,7 @@ func TestExamAnnounce_ContestOfOrganization(t *testing.T) {
 	other := models.Organization{Name: "Khác", Slug: "khac", ShortName: "K", CreationDate: time.Now()}
 	require.NoError(t, db.DB.Omit(clause.Associations).Create(&other).Error)
 	link(t, "judge_profile_organizations", map[string]any{"profile_id": fx.profiles["member"].ID, "organization_id": other.ID})
+	fx.set(t, "tester", "web_on_organization_contest", false)
 	c := fx.contest(t, "cua_to_chuc", false, true, 48*time.Hour)
 	for _, id := range []uint{1, other.ID} {
 		link(t, "judge_contest_organizations", map[string]any{"contest_id": c.ID, "organization_id": id})
@@ -175,6 +179,7 @@ func TestExamAnnounce_ContestOfOrganization(t *testing.T) {
 	link(t, "judge_contest_organizations", map[string]any{"contest_id": unlisted.ID, "organization_id": 1})
 	require.NoError(t, db.DB.Create(&models.ContestMode{ContestID: unlisted.ID, Unlisted: true}).Error)
 	fx.sweep(t)
+	require.Empty(t, fx.titles(t, "tester"), "switched off")
 	require.Equal(t, []string{"@organizationContest"}, fx.titles(t, "member"), "in both, told once, and not of the unlisted one")
 	require.Empty(t, fx.titles(t, "student"))
 	require.NoError(t, db.DB.Exec("DELETE FROM judge_profile_organizations WHERE profile_id = ?", fx.profiles["member"].ID).Error)
@@ -239,6 +244,18 @@ func TestExamAnnounce_MovedAndCancelled(t *testing.T) {
 	require.NotContains(t, fx.titles(t, "member"), "@contestCancelled")
 }
 
+func TestExamAnnounce_HiddenBefore(t *testing.T) {
+	fx := setupAnnounce(t)
+	c := fx.contest(t, "an_tu_truoc", false, false, 48*time.Hour)
+	fx.register(t, c, "student", fx.now)
+	fx.sweep(t)
+	fx.sweep(t)
+	require.NoError(t, db.DB.Model(&c).UpdateColumn("is_visible", true).Error)
+	fx.sweep(t)
+	fx.sweep(t)
+	require.Empty(t, fx.titles(t, "student"), "nobody was told that it was cancelled")
+}
+
 func TestExamAnnounce_ContestReminder(t *testing.T) {
 	fx := setupAnnounce(t)
 	fx.sweep(t)
@@ -276,6 +293,7 @@ func TestExamAnnounce_Posts(t *testing.T) {
 	post("ca-nhan", false, nil, -time.Minute)
 	post("cu", true, nil, -60*24*time.Hour)
 	inOrg := post("lop", false, &one, -time.Minute)
+	fx.set(t, "publisher", "web_on_official_post", false)
 	fx.set(t, "member", "web_on_organization_post", true)
 	fx.set(t, "student", "web_on_organization_post", true)
 	fx.sweep(t)
@@ -291,6 +309,7 @@ func TestExamAnnounce_Posts(t *testing.T) {
 	require.Equal(t, []string{"@officialPost"}, fx.titles(t, "student"))
 	require.Equal(t, "Sửa", fx.inbox(t, "student")[0].Values["name"])
 	require.Empty(t, fx.titles(t, "editor"), "their own")
+	require.Empty(t, fx.titles(t, "publisher"), "switched off")
 	require.NoError(t, db.DB.Model(&inOrg).UpdateColumn("visible", false).Error)
 	require.Equal(t, []string{"@officialPost"}, fx.titles(t, "member"))
 }
@@ -361,6 +380,24 @@ func TestExamAnnounce_Comments(t *testing.T) {
 	require.Len(t, fx.inbox(t, "student"), 2)
 	hide(root)
 	require.Empty(t, fx.titles(t, "student"), "the comment is hidden")
+	fx.do(t, "editor", http.MethodPost, "/notifications/read-all", nil, http.StatusOK)
+	before := len(fx.inbox(t, "editor"))
+	fx.set(t, "editor", "web_on_post_comment", false)
+	write("member", nil)
+	require.Len(t, fx.inbox(t, "editor"), before)
+	fx.set(t, "editor", "web_on_post_comment", true)
+
+	// Two at once: the later one comes first.
+	early, late := models.Comment{AuthorID: fx.profiles["member"].ID, Page: page, Body: "x", Time: time.Now()}, models.Comment{AuthorID: fx.profiles["staff"].ID, Page: page, Body: "x", Time: time.Now()}
+	for _, c := range []*models.Comment{&early, &late} {
+		require.NoError(t, db.DB.Omit(clause.Associations).Create(c).Error)
+	}
+	require.NoError(t, announce.Comment(db.DB, late, "/post/1"))
+	require.NoError(t, announce.Comment(db.DB, early, "/post/1"))
+	got = fx.inbox(t, "editor")
+	require.EqualValues(t, 2, got[0].Values["count"])
+	require.Equal(t, fmt.Sprint("/post/1#comment-", early.ID), got[0].Link)
+
 	require.NoError(t, db.DB.Model(&p).UpdateColumn("visible", false).Error)
 	require.Empty(t, fx.titles(t, "editor"))
 }
@@ -410,6 +447,8 @@ func TestExamAnnounce_InvitationExpires(t *testing.T) {
 	}
 	invite("student", models.InvitationWaiting, 50*time.Hour)
 	invite("editor", models.InvitationDeclined, 50*time.Hour)
+	fx.set(t, "publisher", "web_on_invitation_reminder", false)
+	invite("publisher", models.InvitationWaiting, 50*time.Hour)
 	invite("staff", models.InvitationWaiting, 100*time.Hour)
 	fx.sweep(t)
 	fx.sweep(t)
@@ -417,6 +456,7 @@ func TestExamAnnounce_InvitationExpires(t *testing.T) {
 	require.Equal(t, "/organization/1", fx.inbox(t, "student")[0].Link)
 	require.Empty(t, fx.titles(t, "editor"))
 	require.Empty(t, fx.titles(t, "staff"))
+	require.Empty(t, fx.titles(t, "publisher"), "switched off")
 	fx.do(t, "student", http.MethodPost, "/organization/1/invitation", obj{"accept": false}, http.StatusOK)
 	require.NotContains(t, fx.titles(t, "student"), "@invitationExpires")
 }
@@ -465,6 +505,11 @@ func TestExamAnnounce_ChangedScore(t *testing.T) {
 	fx.now = fx.now.Add(5 * time.Minute)
 	fx.sweep(t)
 	require.Len(t, fx.inbox(t, "student"), 1, "the same in the end")
+	fx.set(t, "student", "web_on_contest_score", false)
+	change(&student, 0, 20)
+	fx.now = fx.now.Add(5 * time.Minute)
+	fx.sweep(t)
+	require.Len(t, fx.inbox(t, "student"), 1, "switched off")
 }
 
 func TestExamAnnounce_Preferences(t *testing.T) {

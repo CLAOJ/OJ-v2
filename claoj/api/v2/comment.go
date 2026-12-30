@@ -87,8 +87,8 @@ func commentPageVisible(c *gin.Context, listed bool) (string, []any) {
 	sql := "((judge_comment.page LIKE 'p:%' AND EXISTS (SELECT 1 FROM judge_problem vp WHERE vp.code = " + key + " AND " + probSQL + "))" +
 		" OR (judge_comment.page LIKE 's:%' AND EXISTS (SELECT 1 FROM judge_problem vp JOIN judge_solution vs ON vs.problem_id = vp.id WHERE vp.code = " + key + " AND " + probSQL + " AND " + solution + "))" +
 		" OR (judge_comment.page LIKE 'c:%' AND EXISTS (SELECT 1 FROM judge_contest vc WHERE vc.`key` = " + key + " AND " + contSQL + "))" +
-		" OR (judge_comment.page LIKE 'b:%' AND EXISTS (SELECT 1 FROM judge_blogpost vb WHERE CAST(vb.id AS CHAR) = " + key + " AND vb.visible = ? AND vb.publish_on <= ?))" +
-		" OR (judge_comment.page LIKE 'l:%' AND EXISTS (SELECT 1 FROM lesson vl WHERE CAST(vl.id AS CHAR) = " + key + " AND vl.is_public = ?)))"
+		" OR (judge_comment.page LIKE 'b:%' AND EXISTS (SELECT 1 FROM judge_blogpost vb WHERE vb.id = CAST(" + key + " AS UNSIGNED) AND vb.visible = ? AND vb.publish_on <= ?))" +
+		" OR (judge_comment.page LIKE 'l:%' AND EXISTS (SELECT 1 FROM lesson vl WHERE vl.id = CAST(" + key + " AS UNSIGNED) AND vl.is_public = ?)))"
 	args := append(append(append(append(append([]any{}, probArgs...), probArgs...), solArgs...), contArgs...), true, now, true)
 	return sql, args
 }

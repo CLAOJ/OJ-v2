@@ -40,6 +40,8 @@ type NotificationEvent struct {
 	Reached   uint       `gorm:"column:reached;not null;default:0"`
 	CreatedAt time.Time  `gorm:"column:created_at;not null"`
 	DoneAt    *time.Time `gorm:"column:done_at;index"`
+	// ClearedAt is when the notifications of an old announcement were deleted.
+	ClearedAt *time.Time `gorm:"column:cleared_at"`
 }
 
 func (NotificationEvent) TableName() string { return "notification_event" }

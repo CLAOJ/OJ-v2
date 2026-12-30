@@ -44,7 +44,7 @@ claoj/jobs/contest_start.go    does not start hidden contests
 claoj/bridge/handler.go, service/submission/delete.go   remember a score before it changes
 claoj/api/v2/notification.go   preferences, hidden and current content
 claoj/api/v2/site_update.go    "What's new" (new)
-claoj/api/v2/comment.go, admin_comment.go   replies
+claoj/api/v2/comment.go        replies
 claoj-web/src/components/settings/, notifications/, comments
 claoj-web/src/app/[locale]/updates/, admin/updates/ (new)
 ```

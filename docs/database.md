@@ -1341,6 +1341,7 @@ the first sweep, which tells nothing, is over: **deleting the rows announces eve
 | reached | BIGINT UNSIGNED | N | -> `judge_profile.id` | the last person told |
 | created_at | DATETIME(3) | N | | |
 | done_at | DATETIME(3) | Y | IDX | |
+| cleared_at | DATETIME(3) | Y | | when the notifications of an old announcement were deleted |
 
 #### `contest_notice` — `models.ContestNotice` · `claoj/models/notification_kind.go`
 

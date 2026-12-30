@@ -101,14 +101,30 @@ func store(db *gorm.DB, kind string, ids []uint, version string, now time.Time, 
 	return db.Clauses(clause.OnConflict{DoNothing: true}).CreateInBatches(&rows, 500).Error
 }
 
-// clean deletes announcements that are no longer shown.
+// clean deletes announcements that are no longer shown. It goes by what was told, so
+// that it does not read all old notifications.
 func clean(db *gorm.DB, now time.Time) error {
-	var ids []uint
-	if err := db.Model(&models.Notification{}).Where("created_at < ? AND title IN ?", now.Add(-models.AnnouncementLife), models.AnnouncementTitles).
-		Order("created_at").Limit(5000).Pluck("id", &ids).Error; err != nil {
+	var old []models.NotificationEvent
+	if err := db.Where("kind IN ? AND done_at < ? AND cleared_at IS NULL", []string{kindRated, kindOfficialPost, kindUpdate}, now.Add(-models.AnnouncementLife)).
+		Limit(20).Find(&old).Error; err != nil {
 		return err
 	}
-	return db.Transaction(func(tx *gorm.DB) error { return models.DeleteNotifications(tx, ids) })
+	for _, e := range old {
+		about := map[string]string{kindRated: models.SubjectContest, kindOfficialPost: models.SubjectPost, kindUpdate: models.SubjectUpdate}[e.Kind]
+		var ids []uint
+		if err := db.Table("notification_subject s").Joins("JOIN notification n ON n.id = s.notification_id").
+			Where("s.kind = ? AND s.subject_id = ? AND n.title IN ?", about, e.SubjectID, models.AnnouncementTitles).Pluck("n.id", &ids).Error; err != nil {
+			return err
+		}
+		// Not in one transaction: what is left after a failure is deleted next time.
+		if err := models.DeleteNotifications(db, ids); err != nil {
+			return err
+		}
+		if err := db.Model(&models.NotificationEvent{}).Where("kind = ? AND subject_id = ? AND version = ?", e.Kind, e.SubjectID, e.Version).Update("cleared_at", now).Error; err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // RunLoop sweeps until ctx is done.
