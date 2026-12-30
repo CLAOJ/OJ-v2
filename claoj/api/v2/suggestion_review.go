@@ -238,6 +238,7 @@ func unseenSuggestions(userID uint, rows []models.Suggestion) (map[uint]bool, er
 		return nil, nil
 	}
 	links, messages := make([]string, len(rows)), make([]string, len(rows))
+	newest := map[uint]uint{} // by organization: a notification about a right does not name the request
 	for i, s := range rows {
 		links[i] = suggestionLink(s.ID)
 		if s.State == models.SuggestionAccepted { // not an earlier try with the same title
@@ -245,6 +246,7 @@ func unseenSuggestions(userID uint, rows []models.Suggestion) (map[uint]bool, er
 		}
 		if n, ok := lastRightDecision(s); ok {
 			links = append(links, n.Link)
+			newest[*s.ResultID] = max(newest[*s.ResultID], s.ID)
 		}
 	}
 	var unread []models.Notification
@@ -255,7 +257,7 @@ func unseenSuggestions(userID uint, rows []models.Suggestion) (map[uint]bool, er
 		right, isRight := lastRightDecision(s)
 		unseen[s.ID] = slices.ContainsFunc(unread, func(n models.Notification) bool {
 			return n.Link == links[i] || n.Title == "@suggestionAccepted" && n.Message == messages[i] ||
-				isRight && n.Title == right.Title && n.Link == right.Link && n.Message == right.Message
+				isRight && s.ID == newest[*s.ResultID] && n.Title == right.Title && n.Link == right.Link && n.Message == right.Message
 		})
 	}
 	return unseen, err

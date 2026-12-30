@@ -139,7 +139,7 @@ An administrator or deputy opens the requests of the organization and sees besid
 - **Nothing waits**: the area with invitations and requests is not shown at all, so that "My organizations" is as short as before.
 - **Invitation answered elsewhere**: answering in the bell, on the organization's page or in another tab removes it from the section at the next look. Answering one that is no longer open says so and removes it.
 - **Invited to a dissolved organization**: the invitation is neither listed nor counted. After a restore it is again, if it has not expired.
-- **Organization is full, or accepting fails**: the reason is shown at that invitation, which stays.
+- **Organization is full, or accepting fails**: a message gives the reason, and the invitation stays.
 - **Organization that hides itself from lists**: the invited person sees its name in the section; nobody else learns of it.
 - **Request to join of a dissolved organization**: it is not listed, and is again after a restore.
 - **Request decided while its sender withdraws it**: the decision stands, the person is told, and the area is brought up to date.

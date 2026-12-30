@@ -438,4 +438,17 @@ describe('what is under way with organizations', () => {
         expect(api.delete).toHaveBeenCalledWith('/organization/8/request');
         await waitFor(() => expect(screen.queryByText('CLB Tin')).not.toBeInTheDocument());
     });
+
+    it('looks for the new organization when a request was accepted before it was withdrawn', async () => {
+        pending.join_requests = [{ organization: of(8, 'CLB Tin'), sent_at: at }];
+        (api.delete as jest.Mock).mockImplementation(async () => {
+            pending = { ...pending, join_requests: [] };
+            throw { response: { data: { code: 'no_request' } } };
+        });
+        show(<OrganizationsListPage />);
+        const button = await screen.findByRole('button', { name: 'withdrawRequest' });
+        await act(async () => { fireEvent.click(button); });
+        expect(mockRefresh).toHaveBeenCalled();
+        await waitFor(() => expect(screen.queryByText('CLB Tin')).not.toBeInTheDocument());
+    });
 });

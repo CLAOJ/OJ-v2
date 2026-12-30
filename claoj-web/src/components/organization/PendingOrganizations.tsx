@@ -29,14 +29,18 @@ const Name = ({ organization: o }: { organization: PendingOrganization }) => (
 export function PendingOrganizations() {
     const t = useTranslations('Organizations.pending');
     const tOrg = useTranslations('Organization');
+    const { refresh } = useAuth();
     const confirm = useConfirm();
     const queryClient = useQueryClient();
     const { data, isError, refetch } = usePending();
     const withdraw = useMutation({
         mutationFn: (o: PendingOrganization) => organizationApi.withdrawRequest(o.id),
         onSuccess: () => toast.success(t('withdrawn')),
-        onError: error => toast.error(organizationError(error, tOrg, tOrg('withdrawFailed'))),
-        // Also after a refusal: somebody may have decided it meanwhile.
+        onError: error => {
+            toast.error(organizationError(error, tOrg, tOrg('withdrawFailed')));
+            // It may have been accepted meanwhile.
+            void refresh();
+        },
         onSettled: () => {
             for (const key of [PENDING_KEY, ['organization']]) queryClient.invalidateQueries({ queryKey: key });
         },

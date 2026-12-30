@@ -26,7 +26,7 @@ export function InvitationAnswer({ organizationId, onRefused }: { organizationId
         },
         // Also after a refusal: it was withdrawn or has expired meanwhile.
         onSettled: () => {
-            for (const key of [['organization'], ['notifications'], PENDING_KEY, BADGES_KEY]) queryClient.invalidateQueries({ queryKey: key });
+            for (const key of [['organization'], ['organizations'], ['notifications'], PENDING_KEY, BADGES_KEY]) queryClient.invalidateQueries({ queryKey: key });
         },
     });
     return (

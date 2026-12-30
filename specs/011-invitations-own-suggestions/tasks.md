@@ -42,7 +42,7 @@
 - [X] T015 docs/openapi/openapi.yaml
 - [X] T016 Web tests in claoj-web/src/__tests__/app/organizationPages.test.tsx, mySuggestions.test.tsx and components/useOwnLinks.test.tsx (FR-021)
 - [X] T017 All tests on SQLite and MariaDB, quickstart in a browser at 375 and 1280 px, light and dark
-- [ ] T018 Reviews, screenshots, description of pull request 9
+- [X] T018 Reviews, screenshots, description of pull request 9
 
 ## Order
 
