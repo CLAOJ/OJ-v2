@@ -52,6 +52,9 @@ func args(raw, field string) (map[string]any, error) {
 	if err := json.Unmarshal([]byte(raw), &m); err != nil {
 		return nil, fmt.Errorf("%w: %s must be a JSON object", ErrGrading, field)
 	}
+	if m == nil { // null
+		m = map[string]any{}
+	}
 	return m, nil
 }
 

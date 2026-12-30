@@ -49,3 +49,12 @@ it('lets files be deleted, but no folder', async () => {
     expect(await screen.findByRole('button', { name: 'common.delete init.yml' })).toBeInTheDocument();
     expect(screen.getAllByRole('button')).toHaveLength(1);
 });
+
+it('leaves a Python checker of staff alone', () => {
+    render(<QueryClientProvider client={new QueryClient()}>
+        <ConfigTab code="a" organizationOnly data={{ checker: 'bridged', custom_checker: 'a/staff.py', custom_grader: 'a/own.cpp' }} />
+    </QueryClientProvider>);
+    expect(document.querySelector('#config-file-custom_checker')).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'removeFile staff.py' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'removeFile own.cpp' })).toBeInTheDocument();
+});

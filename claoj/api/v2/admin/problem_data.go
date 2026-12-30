@@ -535,7 +535,7 @@ func organizationGrading(c *gin.Context, form *multipart.Form, pd models.Problem
 	if pd.Grader == "custom_judge" || c.PostForm("grader") == "custom_judge" {
 		return python
 	}
-	if c.PostForm("checker") == "bridged" && len(form.File["custom_checker"]) == 0 && isPython(pd.CustomChecker) {
+	if c.PostForm("checker") == "bridged" && isPython(pd.CustomChecker) {
 		return python
 	}
 	for _, field := range form.Value["remove"] {
@@ -543,7 +543,10 @@ func organizationGrading(c *gin.Context, form *multipart.Form, pd models.Problem
 			return python
 		}
 	}
-	for _, files := range form.File {
+	for field, files := range form.File {
+		if file := gradingFile(&pd, field); file != nil && isPython(*file) {
+			return python // the new file would take its place
+		}
 		for _, fh := range files {
 			if isPython(fh.Filename) {
 				return python

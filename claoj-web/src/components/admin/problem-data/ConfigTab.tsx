@@ -79,6 +79,8 @@ function GradingForm({ code, data, organizationOnly, onSaved }: ConfigTabProps &
         },
         onError: (err: unknown) => toast.error(apiErrorMessage(err, t('fileDeleteFailed'))),
     });
+    // A Python file is not theirs to replace or delete.
+    const staffs = (key: GradingFile) => !!organizationOnly && nameOf(data?.[key]).toLowerCase().endsWith('.py');
     const uploaded = FILES.filter((key) => data?.[key]);
 
     const save = useMutation({
@@ -104,7 +106,7 @@ function GradingForm({ code, data, organizationOnly, onSaved }: ConfigTabProps &
         <div>
             <label htmlFor={`config-file-${key}`} className="block text-sm font-medium mb-2">{label}</label>
             {data?.[key] && <div className="text-xs text-muted-foreground mb-2">{t('currentFile')}: <code>{nameOf(data[key])}</code></div>}
-            <input id={`config-file-${key}`} type="file" accept={organizationOnly ? compiled : `${compiled},.py`} className={fileInput}
+            <input id={`config-file-${key}`} type="file" disabled={staffs(key)} accept={organizationOnly ? compiled : `${compiled},.py`} className={fileInput}
                 onChange={(e) => setFiles((f) => ({ ...f, [key]: e.target.files?.[0] || null }))} />
         </div>
     );
@@ -160,12 +162,12 @@ function GradingForm({ code, data, organizationOnly, onSaved }: ConfigTabProps &
                         {uploaded.map((key) => (
                             <li key={key} className="flex items-center gap-3 py-2">
                                 <span className="min-w-0 flex-1 break-all text-sm"><code>{nameOf(data?.[key])}</code> <span className="text-muted-foreground">({t(`gradingFile.${key}`)})</span></span>
-                                <button type="button" disabled={remove.isPending} aria-label={`${t('removeFile')} ${nameOf(data?.[key])}`}
+                                {!staffs(key) && <button type="button" disabled={remove.isPending} aria-label={`${t('removeFile')} ${nameOf(data?.[key])}`}
                                     onClick={async () => { if (await confirm(t('removeGradingFile', { name: nameOf(data?.[key]) }), { variant: 'danger' })) remove.mutate(key); }}
                                     className="inline-flex min-h-10 items-center gap-2 rounded-lg px-3 text-sm text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-50">
                                     <Trash2 size={16} />
                                     {t('removeFile')}
-                                </button>
+                                </button>}
                             </li>
                         ))}
                     </ul>

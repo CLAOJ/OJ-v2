@@ -341,6 +341,7 @@ func TestExamOrganizationProblemWithRight(t *testing.T) {
 	require.Equal(t, http.StatusOK, grading("member", bridged, "custom_checker", "check.cpp"))
 	require.Equal(t, "org_tong/check.cpp", data().CustomChecker)
 	require.FileExists(t, filepath.Join(config.C.App.ProblemDataRoot, "org_tong", "check.cpp"))
+	require.Equal(t, http.StatusOK, grading("member", map[string]string{"checker": "bridged", "checker_args": "null"}, "", ""))
 	require.Equal(t, http.StatusOK, grading("member", map[string]string{"grader": "interactive", "grader_args": `{"lang": "CPP17"}`}, "custom_grader", "inter.cpp"))
 	require.Equal(t, "interactive", data().Grader)
 	for name, run := range map[string]func() int{
@@ -376,7 +377,11 @@ func TestExamOrganizationProblemWithRight(t *testing.T) {
 	require.Equal(t, http.StatusOK, grading("admin", nil, "custom_checker", "staff.py"))
 	require.NoFileExists(t, stored("check.cpp"))
 	require.Equal(t, http.StatusForbidden, grading("member", map[string]string{"remove": "custom_checker"}, "", ""))
+	require.Equal(t, http.StatusForbidden, grading("member", nil, "custom_checker", "mine.cpp"))
+	require.Equal(t, http.StatusForbidden, grading("member", bridged, "custom_checker", "mine.cpp"))
 	require.FileExists(t, stored("staff.py"))
+	require.Equal(t, "org_tong/staff.py", data().CustomChecker)
+	require.Equal(t, http.StatusOK, grading("member", map[string]string{"checker": "sorted"}, "", ""), "built-in checkers stay free")
 
 	// Staff's own Python file cannot be replaced through another field.
 	require.Equal(t, http.StatusOK, grading("admin", map[string]string{"grader": "custom_judge"}, "custom_grader", "judge.cpp"))
