@@ -2,6 +2,7 @@
 package group
 
 import (
+	"maps"
 	"slices"
 	"strings"
 
@@ -60,7 +61,16 @@ func (s *GroupService) ListGroups() ([]GroupSummary, error) {
 	if err != nil {
 		return nil, err
 	}
-	marks, err := count(&models.PermissionMark{}, "group_id <> 0")
+	// Not those that the picker of this version does not show.
+	ids, err := catalogueIDs(db.DB)
+	if err != nil {
+		return nil, err
+	}
+	ordinary := []uint{}
+	for _, levels := range ordinaryPermissions(ids) {
+		ordinary = slices.AppendSeq(ordinary, maps.Keys(levels))
+	}
+	marks, err := count(&models.PermissionMark{}, "group_id <> 0 AND permission_id IN ?", ordinary)
 	if err != nil {
 		return nil, err
 	}

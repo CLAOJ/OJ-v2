@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { usePathname } from '@/navigation';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { PERMISSION_REFUSED } from '@/lib/api';
@@ -13,10 +13,15 @@ const AFTER_REFUSAL_MS = 5_000;
  * on another page, back in the tab, after a refusal and every 45 seconds.
  */
 export function useFreshAccess() {
-    const { recheck } = useAuth();
+    const { recheck, loading } = useAuth();
     const pathname = usePathname();
 
-    useEffect(() => { void recheck(); }, [recheck, pathname]);
+    // On a full load the provider is asking already.
+    const asked = useRef(loading ? pathname : null);
+    useEffect(() => {
+        if (asked.current !== pathname) void recheck();
+        asked.current = null;
+    }, [recheck, pathname]);
 
     useEffect(() => {
         let refusedAt = -Infinity;

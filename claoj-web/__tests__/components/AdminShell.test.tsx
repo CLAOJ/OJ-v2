@@ -50,7 +50,7 @@ jest.mock('@/components/providers/AuthProvider', () => ({
     useAuth: () => ({
         user: (globalThis as any).__mockAdminUser
             ?? { id: 1, username: 'alice', is_admin: true, is_staff: true, is_superuser: false, admin_pages: ['problems', 'users'] },
-        loading: false,
+        loading: (globalThis as any).__mockAdminLoading ?? false,
         recheck: mockRecheck,
     }),
 }));
@@ -266,7 +266,7 @@ describe('AdminLayout menu', () => {
         g.__mockAdminPush = push;
         mockBursts.mockResolvedValue({ data: { open_count: 4 } });
     });
-    afterEach(() => { for (const k of ['User', 'Push', 'Pathname']) delete g[`__mockAdmin${k}`]; });
+    afterEach(() => { for (const k of ['User', 'Push', 'Pathname', 'Loading']) delete g[`__mockAdmin${k}`]; });
 
     it('has the overview and the pages that the server names, without empty headings', () => {
         as({ admin_pages: ['languages'], permissions: ['judge.view_language'] });
@@ -305,6 +305,16 @@ describe('AdminLayout menu', () => {
         act(() => { jest.advanceTimersByTime(60_000); });
         expect(since()).toBe(1);
         jest.useRealTimers();
+    });
+
+    it('leaves the first request of a full load to the provider', () => {
+        g.__mockAdminLoading = true;
+        as({ admin_pages: [] });
+        const { rerender } = renderShell();
+        expect(mockRecheck).not.toHaveBeenCalled();
+        g.__mockAdminPathname = '/admin/users';
+        rerender(<AdminLayout><div>admin body</div></AdminLayout>);
+        expect(mockRecheck).toHaveBeenCalledTimes(1);
     });
 
     it('keeps a page and what was typed there when the right to it is lost, and opens no other', () => {

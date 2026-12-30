@@ -67,6 +67,6 @@ T001 to T004 come first, but T005 stands alone and ships first. US3 needs T008; 
 ## Finish of the addition
 
 - [X] T028 docs/openapi/openapi.yaml, docs/database.md, docs/development.md
-- [ ] T029 All tests on both databases; quickstart 10 to 12 in a browser at 375 and 1280 px; reviews, screenshots, pull request 12
+- [X] T029 All tests on both databases; quickstart 10 to 12 in a browser at 375 and 1280 px; reviews, screenshots, pull request 12
 
 T021 comes before T022, T022 before T024, T025 before T026. The two stories do not depend on each other.

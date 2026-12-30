@@ -105,6 +105,11 @@ func TestExamPermissionGroups_NewPermissionGoesWithItsGroup(t *testing.T) {
 	release(t, map[string]auth.PermInfo{"judge.paint_achievements": {Object: "achievements", Level: 1}})
 	require.Len(t, fx.do(http.MethodGet, path, nil, http.StatusOK)["new_permission_ids"], 3)
 
+	// A later release makes one special: the list counts what the picker shows.
+	release(t, map[string]auth.PermInfo{"judge.paint_achievements": {Object: "achievements"}})
+	groups := fx.do(http.MethodGet, "/groups", nil, http.StatusOK)["data"].([]any)
+	require.EqualValues(t, 2, groups[0].(map[string]any)["new_permissions"])
+
 	fx.do(http.MethodDelete, path, nil, http.StatusNoContent)
 	var left int64
 	require.NoError(t, db.DB.Model(&models.PermissionMark{}).Count(&left).Error)
