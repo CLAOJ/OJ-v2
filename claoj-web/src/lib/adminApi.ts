@@ -149,14 +149,14 @@ export interface PolygonUpload {
 }
 
 // Sends a file in slices to <url>/chunk, 3 tries each; the caller then names it by upload_id.
-async function uploadSlices(url: string, file: File, onProgress?: (percent: number) => void): Promise<PolygonUpload> {
+export async function uploadSlices(url: string, file: File, onProgress?: (percent: number) => void, slice = UPLOAD_CHUNK): Promise<PolygonUpload> {
     const uploadId = crypto.randomUUID().replace(/-/g, '');
-    const chunks = Math.ceil(file.size / UPLOAD_CHUNK);
+    const chunks = Math.ceil(file.size / slice);
     for (let i = 0; i < chunks; i++) {
         const part = new FormData();
         part.append('upload_id', uploadId);
         part.append('index', String(i));
-        part.append('chunk', file.slice(i * UPLOAD_CHUNK, (i + 1) * UPLOAD_CHUNK), 'chunk');
+        part.append('chunk', file.slice(i * slice, (i + 1) * slice), 'chunk');
         for (let attempt = 1; ; attempt++) {
             try {
                 await api.post(`${url}/chunk`, part, MULTIPART);

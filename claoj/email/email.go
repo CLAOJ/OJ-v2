@@ -215,6 +215,39 @@ var questionHTML = template.Must(template.New("html").Parse(`<!DOCTYPE html>
 </body></html>
 `))
 
+// SendNotice tells the administrators' mailbox that something waits for them. In
+// Vietnamese, as its readers are.
+func SendNotice(to, heading, link string, lines []string) error {
+	d := struct {
+		Heading, Link string
+		Lines         []string
+	}{heading, link, lines}
+	var html, text bytes.Buffer
+	if err := noticeHTML.Execute(&html, d); err != nil {
+		return err
+	}
+	if err := noticeText.Execute(&text, d); err != nil {
+		return err
+	}
+	return SendEmail(to, heading+" - "+config.C.Email.FromName, html.String(), text.String())
+}
+
+var noticeText = texttemplate.Must(texttemplate.New("text").Parse(`{{.Heading}}
+{{range .Lines}}
+{{.}}{{end}}
+
+Xử lí tại: {{.Link}}
+`))
+
+var noticeHTML = template.Must(template.New("html").Parse(`<!DOCTYPE html>
+<html lang="vi"><head><meta charset="UTF-8"></head>
+<body style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#212121;">
+<p><strong>{{.Heading}}</strong></p>
+{{range .Lines}}<p style="margin:4px 0;">{{.}}</p>
+{{end}}<p><a href="{{.Link}}">Mở để xử lí</a></p>
+</body></html>
+`))
+
 // sendAction fills the site fields, renders both parts and sends.
 func sendAction(to, subject string, d EmailData) error {
 	d.SiteName = config.C.Email.FromName

@@ -36,7 +36,7 @@ func setupLessonDB(t *testing.T) lessonFixture {
 	sqlDB.SetMaxOpenConns(1)
 	require.NoError(t, database.AutoMigrate(
 		&models.AuthUser{}, &models.Profile{}, &models.Organization{},
-		&models.ProblemGroup{}, &models.ProblemType{}, &models.Problem{},
+		&models.ProblemGroup{}, &models.ProblemType{}, &models.Problem{}, &models.SuggestionDraft{}, &models.ContestProblem{},
 		&models.Solution{}, &models.Submission{},
 		&models.LessonStage{}, &models.Lesson{}, &models.LessonProblem{}, &models.LessonEnrollment{},
 		&models.LessonRequirement{}, &models.LessonTrack{}, &models.LessonTrackItem{}, &models.LessonRating{},

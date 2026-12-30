@@ -40,7 +40,7 @@ func setupClarificationDB(t *testing.T) clarFixture {
 		&models.AuthUser{}, &models.AuthGroup{}, &models.DjangoContentType{},
 		&models.AuthPermission{}, &models.AuthUserGroup{}, &models.AuthGroupPermission{},
 		&models.AuthUserPermission{}, &models.Profile{}, &models.Organization{}, &models.Language{},
-		&models.ProblemGroup{}, &models.ProblemType{}, &models.Problem{}, &models.ContestTag{},
+		&models.ProblemGroup{}, &models.ProblemType{}, &models.Problem{}, &models.SuggestionDraft{}, &models.ContestTag{},
 		&models.Contest{}, &models.JudgeRole{}, &models.ContestJudge{}, &models.ContestClarification{},
 		&models.ContestParticipation{}, &models.Notification{},
 	))

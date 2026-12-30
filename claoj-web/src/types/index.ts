@@ -801,6 +801,8 @@ export interface AdminProblemDetail {
     banned_user_ids: number[];
     suggester_id: number | null;
     banned_users: UserRef[];
+    /** The viewer only fills in the draft of an own suggestion; the server ignores the other fields. */
+    draft_only?: boolean;
 }
 
 export interface AdminProblemUpdateRequest {

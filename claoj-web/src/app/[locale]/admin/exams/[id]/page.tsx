@@ -8,6 +8,7 @@ import { useAuth } from '@/components/providers/AuthProvider';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { adminExamApi } from '@/lib/exams';
 import { hasPerm } from '@/lib/permissions';
+import { suggestionApi } from '@/lib/suggestions';
 import { Link } from '@/navigation';
 
 /** `/admin/exams/new` or `/admin/exams/<id>`, filled in from `?suggestion=<key>` if there is one. */
@@ -23,7 +24,8 @@ export default function EditExamPage() {
         queryFn: async () => {
             const [exam, list] = await Promise.all([
                 isNew ? null : adminExamApi.detail(Number(id)),
-                key ? adminExamApi.suggestions() : adminExamApi.list(),
+                // The list of exams is not for who only edits the draft of a suggestion.
+                key ? adminExamApi.suggestions() : { data: await suggestionApi.examChoices() },
             ]);
             const found = 'dismissed' in list.data ? [...list.data.data, ...list.data.dismissed].find(s => s.key === key) : undefined;
             const suggestion = found && (found.exam ? String(found.exam.id) === id : isNew) ? found : undefined;

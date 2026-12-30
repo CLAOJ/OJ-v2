@@ -85,7 +85,7 @@ func setupExamDB(t *testing.T) examFixture {
 	database := openExamDB(t)
 	require.NoError(t, database.AutoMigrate(
 		&models.AuthUser{}, &models.Profile{}, &models.Organization{},
-		&models.ProblemGroup{}, &models.ProblemType{}, &models.Problem{},
+		&models.ProblemGroup{}, &models.ProblemType{}, &models.Problem{}, &models.SuggestionDraft{},
 		&models.Solution{}, &models.Submission{}, &models.Contest{}, &models.ContestProblem{}, &models.ContestParticipation{},
 		&models.ExamCategory{}, &models.Exam{}, &models.ExamProblem{}, &models.ExamSlug{}, &models.ExamSuggestionDismissal{},
 		&models.ContestRegistration{}, &models.ExamAttempt{}, &models.ExamAttemptProblem{}, &models.ExamHeldSubmission{}, &models.ContestMode{}, &models.ContestParticipationState{},

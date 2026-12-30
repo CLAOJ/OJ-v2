@@ -24,7 +24,7 @@ func setupLanguageDB(t *testing.T) {
 	sqlDB.SetMaxOpenConns(1)
 	require.NoError(t, database.AutoMigrate(
 		&models.AuthUser{}, &models.Profile{}, &models.Language{},
-		&models.ProblemGroup{}, &models.ProblemType{}, &models.Problem{},
+		&models.ProblemGroup{}, &models.ProblemType{}, &models.Problem{}, &models.SuggestionDraft{},
 		&models.Submission{},
 		&models.DjangoContentType{}, &models.AuthPermission{}, &models.AuthUserPermission{},
 		&models.AuthGroup{}, &models.AuthUserGroup{}, &models.AuthGroupPermission{},

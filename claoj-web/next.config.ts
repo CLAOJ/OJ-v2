@@ -23,6 +23,9 @@ const nextConfig: NextConfig = {
     return [
       { source: '/admin/moss', destination: '/admin/plagiarism', permanent: true },
       { source: '/:locale(en|vi)/admin/moss', destination: '/:locale/admin/plagiarism', permanent: true },
+      // Suggested problems and exams share one page.
+      { source: '/problems/suggest/:rest*', destination: '/suggest?kind=problem', permanent: false },
+      { source: '/:locale(en|vi)/problems/suggest/:rest*', destination: '/:locale/suggest?kind=problem', permanent: false },
     ];
   },
 };

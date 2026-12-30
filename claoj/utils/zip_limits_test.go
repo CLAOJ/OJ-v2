@@ -25,9 +25,9 @@ func makeZip(t *testing.T, entries map[string]int) []byte {
 // A small archive must not expand without bound in the shared API process
 // (audit finding ExtractZIP-unbounded-decompression).
 func TestExtractZIP_EnforcesLimits(t *testing.T) {
-	oldTotal, oldEntries := maxZipUncompressed, maxZipEntries
-	maxZipUncompressed, maxZipEntries = 1<<20, 3
-	t.Cleanup(func() { maxZipUncompressed, maxZipEntries = oldTotal, oldEntries })
+	oldTotal, oldEntries := maxZipUncompressed, MaxZipEntries
+	maxZipUncompressed, MaxZipEntries = 1<<20, 3
+	t.Cleanup(func() { maxZipUncompressed, MaxZipEntries = oldTotal, oldEntries })
 
 	if _, err := ExtractZIP(makeZip(t, map[string]int{"1.in": 1000, "1.out": 1000})); err != nil {
 		t.Fatalf("within limits: %v", err)

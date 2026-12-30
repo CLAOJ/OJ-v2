@@ -33,7 +33,7 @@ export default function EditProblemPage() {
     const { data: suggesterUser } = useQuery({
         queryKey: ['admin-user', suggesterId],
         queryFn: async () => (await adminUserApi.detail(suggesterId ?? 0)).data,
-        enabled: !!suggesterId,
+        enabled: !!suggesterId && !problemData?.draft_only,
     });
 
     const { data: organizations } = useQuery({
@@ -101,7 +101,7 @@ export default function EditProblemPage() {
             {/* Header */}
             <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
                 <Link
-                    href="/admin/problems"
+                    href={problemData.draft_only ? '/suggest' : '/admin/problems'}
                     aria-label={t('common.back')}
                     className="p-2 hover:bg-muted rounded-xl transition-colors max-sm:inline-flex max-sm:min-h-10 max-sm:min-w-10 max-sm:items-center max-sm:justify-center"
                 >
@@ -123,6 +123,7 @@ export default function EditProblemPage() {
                     <Database size={18} />
                     {t('problems.manageDataLink')}
                 </Link>
+                {!problemData.draft_only && <>
                 <Link
                     href={`/admin/problems/${code}/clarifications`}
                     className="px-4 py-2 rounded-xl bg-muted hover:bg-muted/80 transition-colors flex items-center gap-2 font-medium whitespace-nowrap text-sm"
@@ -152,6 +153,7 @@ export default function EditProblemPage() {
                     {t('problems.languageLimitsLink')}
                 </Link>
                 <CloneProblemButton code={code} name={problemData?.name ?? code} />
+                </>}
             </div>
 
             {/* Form */}
@@ -161,6 +163,7 @@ export default function EditProblemPage() {
                 initialOptions={initialOptions}
                 onSubmit={handleSubmit}
                 isLoading={updateMutation.isPending}
+                draftOnly={problemData.draft_only}
             />
         </div>
     );

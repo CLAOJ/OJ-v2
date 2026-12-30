@@ -44,6 +44,12 @@ func Fold(s string) string {
 	}), " ")
 }
 
+// Slug turns text into a web address of a-z, 0-9 and hyphens; it can be empty.
+func Slug(s string) string {
+	words := strings.FieldsFunc(Fold(s), func(r rune) bool { return (r < 'a' || r > 'z') && (r < '0' || r > '9') })
+	return strings.Join(words, "-")
+}
+
 // Matches reports whether every word of the folded query starts a word of the
 // folded text.
 func Matches(text, query string) bool {

@@ -39,7 +39,7 @@ func setupOrgTabsDB(t *testing.T) orgTabsFixture {
 	setupAdminUserCreateDB(t)
 	require.NoError(t, db.DB.AutoMigrate(
 		&models.ContestRegistration{}, &models.ExamHeldSubmission{}, &models.ContestMode{}, &models.ContestParticipationState{},
-		&models.ProblemGroup{}, &models.Problem{}, &models.Contest{}, &models.JudgeRole{}, &models.ContestJudge{}, &models.ContestTag{},
+		&models.ProblemGroup{}, &models.Problem{}, &models.SuggestionDraft{}, &models.Contest{}, &models.JudgeRole{}, &models.ContestJudge{}, &models.ContestTag{},
 		&models.Submission{}, &models.ContestParticipation{},
 	))
 	// Not modelled in Go: the per-contest "can see contest submissions" list

@@ -47,7 +47,7 @@ describe('notificationText', () => {
             'restrictionIssued',
             'restrictionLifted',
             'streakReminder',
-        ]);
+        ].concat(['requestedOrganization', 'suggestedExam', 'suggestedProblem', 'suggestionAccepted', 'suggestionChanges', 'suggestionDeclined', 'suggestionSpam']).sort());
     });
 
     it('localises the restriction kind and turns a missing end into "none"', () => {

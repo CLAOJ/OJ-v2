@@ -7,7 +7,7 @@ import { Link, usePathname, useRouter } from '@/navigation';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { adminBurstApi } from '@/lib/adminApi';
 import { cn } from '@/lib/utils';
-import { canEditExams, canWriteLessons, EXAM_PERMS, hasPerm, LESSON_PERMS } from '@/lib/permissions';
+import { canEditExams, canReview, canWriteLessons, EXAM_PERMS, hasPerm, LESSON_PERMS, REVIEW_PERMS } from '@/lib/permissions';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import {
     BarChart3,
@@ -51,6 +51,8 @@ import {
     KeyRound,
     HeartHandshake,
     CalendarDays,
+    Inbox,
+    Lightbulb,
 } from 'lucide-react';
 
 // A list of permissions means any one of them is enough.
@@ -63,6 +65,7 @@ const NAV_GROUPS: { key: string; items: NavItem[] }[] = [
     {
         key: 'content',
         items: [
+            { href: '/admin/suggestions', key: 'suggestions', icon: Inbox, perm: REVIEW_PERMS },
             { href: '/admin/problems', key: 'problems', icon: Code2 },
             { href: '/admin/contests', key: 'contests', icon: Globe },
             { href: '/admin/contests/tags', key: 'contestTags', icon: Tags },
@@ -152,11 +155,12 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     const onLessonPages = pathname === '/admin/lessons' || pathname.startsWith('/admin/lessons/');
     const examEditor = canEditExams(user);
     const onExamPages = pathname === '/admin/exams' || pathname.startsWith('/admin/exams/');
-    // Suggesters reach their own suggestion's pages (the backend checks it is theirs).
-    const suggester = hasPerm(user, 'judge.suggest_new_problem');
-    const suggesterPage = suggester && pathname.startsWith('/admin/problems/') && pathname !== '/admin/problems/create'
-        && pathname !== '/admin/problems/import';
-    const allowed = isStaff || (problemSetter && onProblemPages) || suggesterPage || (contestEditor && onContestPages)
+    const reviewer = canReview(user);
+    const onReviewPages = pathname === '/admin/suggestions' || pathname.startsWith('/admin/suggestions/')
+        || (pathname === '/admin/organizations/create' && hasPerm(user, 'judge.add_organization'));
+    // The draft made from a suggestion is open to who suggested it; the backend checks that it is theirs.
+    const draftPage = !!user && (/^\/admin\/problems\/(?!create$|import$)[^/]+/.test(pathname) || /^\/admin\/exams\/\d+$/.test(pathname));
+    const allowed = isStaff || (problemSetter && onProblemPages) || draftPage || (reviewer && onReviewPages) || (contestEditor && onContestPages)
         || (lessonAuthor && onLessonPages) || (examEditor && onExamPages);
 
     // On phones the drawer is the whole admin navigation, so it behaves like a
@@ -185,9 +189,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     }, [drawerOpen]);
 
     useEffect(() => {
-        // Back links on the problem pages go to /admin/problems; send suggesters to their list instead.
-        if (!loading && !allowed) router.push(suggester && onProblemPages ? '/problems/suggest' : '/');
-    }, [loading, allowed, suggester, onProblemPages, router]);
+        // Back links on the pages of a draft go to the list of problems or exams; its suggester has a list of their own.
+        if (!loading && !allowed) router.push(user && (pathname === '/admin/problems' || pathname === '/admin/exams') ? '/suggest' : '/');
+    }, [loading, allowed, user, pathname, router]);
 
     // The most specific match wins so /admin/contests/tags lights up
     // "Contest tags", not "Contests".
@@ -239,6 +243,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     const sidebar = (
         <nav aria-label={t('layout.panelTitle')} className="flex flex-col gap-5 p-4">
             {isStaff && navLink('/admin', t('nav.dashboard'), LayoutDashboard)}
+            {!isStaff && reviewer && navLink('/admin/suggestions', t('nav.suggestions'), Inbox)}
+            {!isStaff && draftPage && navLink('/suggest', t('nav.mySuggestions'), Lightbulb)}
             {!isStaff && problemSetter && navLink('/admin/problems', t('nav.problems'), Code2)}
             {!isStaff && (hasPerm(user, 'judge.edit_own_contest') || hasPerm(user, 'judge.edit_all_contest')) &&
                 navLink('/admin/contests', t('nav.contests'), Globe)}
