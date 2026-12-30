@@ -33,4 +33,21 @@
 - [X] T015 [US5] Link to own suggestions in `UserMenu.tsx`; with tests
 - [X] T016 All checks, browser at 375 and 1280 px, light and dark; findings fixed; `docs/follow-ups.md`
 
+## Phase 6: Story 6 - What an organization may create (P1)
+
+- [X] T017 [US6] `claoj/models/organization_right.go`, listed in `models/v2_owned.go`: `organization_id` primary key, `granted_by` nullable, `granted_at`
+- [X] T018 [US6] `claoj/auth/organization_right.go`: editing contests (FR-018) and problems (FR-021) of an administered organization, in `access.go`, `admin_guards.go`; with tests
+- [X] T019 [US6] `organization_create.go`, `admin_contest.go`, `admin_problem.go`: creating without a permission, allowed problems, never rated, limits; with tests, also on MariaDB
+- [X] T020 [US6] `claoj/suggestion/`, `suggestion.go`, `suggestion_review.go`, `notice.go`: `problems` in the request, creating at once, kind `org_problems`; with tests
+- [X] T021 [US6] `viewer_rights` in `organization.go`, `can_create_problems` in `admin_judge_organization.go`; `docs/openapi/openapi.yaml`
+- [X] T022 [US6] Request form, page of a request, review page and lists in `claoj-web/src/components/suggestions/` and `admin/suggestions/`; with tests
+- [X] T023 [US6] Organization page, its management, overview, forms for a contest and a problem, `AdminShell.tsx`; with tests
+- [ ] T024 [US6] All checks, exploratory test of organizations in the browser, `docs/follow-ups.md`
+
+## Phase 7: Story 7 - Navigation tabs (P2)
+
+- [X] T025 [US7] `claoj/models/navigation_label.go`, `claoj/service/navigation/`, `admin_navigation_bar.go`, `navigation.go`: order of all tabs, names by language; with tests; `docs/openapi/openapi.yaml`
+- [X] T026 [US7] `claoj-web/src/components/ui/SortableList.tsx`, also used by the problems of a contest; `admin/navigation-bars/page.tsx`; with tests
+- [X] T027 [US7] `claoj-web/src/lib/navLabels.ts` and the header show the name of the language; with tests
+
 **Order**: stories do not depend on each other; T003 and T015 touch the same menu.

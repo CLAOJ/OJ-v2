@@ -17,7 +17,9 @@ A reviewer used the site in a browser as each of these people and recorded 25 fi
 Decided with sensible defaults, as the site's owner asked for this to be done without questions. Each can be changed later.
 
 - Q: May the administrator of an organization list it and open it for joining? → A: Yes. FR-028 of spec 008 says the organization is "unlisted and closed until its administrator changes that", but the site refused it. Name, short name and number of members stay with site staff, as in v1.
-- Q: Does an accepted request also give the right to create problems and contests in the organization? → A: No. That is a separate permission, today and in v1, and giving it to everyone who gets an organization is the site owner's decision. The page says so and names the way to ask.
+- Q: Does an accepted request also give the right to create problems and contests in the organization? → A (the site's owner): Private contests made of problems that are already there: always, for every organization. Own problems: only if the request asks for it and an administrator accepts it, or later through a request of its own with a reason. A request that does not ask for own problems is accepted by itself.
+- Q: Who benefits from the right to create problems? → A: The organization has it, not a person: each of its administrators may use it, and loses it when they stop administering it.
+- Q: Which requests are not accepted by themselves although they do not ask for own problems? → A: Those of a person whose earlier request was declined, and those that a reviewer has sent back for changes. Otherwise a refusal could be passed by sending again.
 - Q: Which problem is "the next one" after a correct answer? → A: The next unsolved problem of the list the person came from: a filtered problem list or an exam. Without such a list, the way back to the problems is offered.
 - Q: Which languages does a new problem allow? → A: All, as a problem without any cannot be solved. The author can remove some.
 - Q: Which fields of the contest form are "advanced"? → A: Everything a first contest does not need: rating, scoreboard, details, other settings, tags and staff. Nothing is removed.
@@ -40,7 +42,7 @@ A teacher's request was accepted. They find the organization again, let pupils i
 4. **Given** a waiting request to join, **Then** the administrators get a notification, the overview counts it, and the list shows the reason with named buttons to accept and decline.
 5. **Given** the member list, **When** the administrator wants to invite pupils, **Then** they can copy the address of the organization, with a sentence on what pupils do there.
 6. **Given** the settings, **When** the administrator changes "open" or "unlisted", **Then** it is saved. Fields only staff may change are visibly locked and say so. A failed save says why.
-7. **Given** an administrator without the permission to create problems or contests, **Then** the page says that it is separate and links to a request for it.
+7. **Given** an administrator of an organization without the right to create problems, **Then** the page says that it is separate and links to the request for it (story 6).
 
 ### User Story 2 - A first visit that leads somewhere (Priority: P1)
 
@@ -94,7 +96,44 @@ An older teacher creates a problem and a contest, answers a request for help and
 
 1. **Given** a person who has suggested something, **When** they open the user menu, **Then** it links to their suggestions. For others it does not appear.
 
+### User Story 6 - What an organization may create (Priority: P1)
+
+A teacher asks for an organization. Without own problems it is there at once, and they set a contest for their class from problems of the site. Later they want to write their own problems and ask for that right, with a reason.
+
+**Independent Test**: As a teacher without any permission, request an organization without own problems, open it, create a contest from public problems, ask for the right to create problems, have it accepted, and create a problem with tests.
+
+**Acceptance Scenarios**:
+
+1. **Given** the request form, **Then** it asks whether the organization wants to create its own problems, and says that this needs a review while the organization is otherwise created at once.
+2. **Given** a request without own problems that meets the conditions, **When** it is sent, **Then** the organization exists, the requester administers it, and reviewers are told on the site, not by mail.
+3. **Given** a request with own problems, **Then** it waits for a reviewer, who may accept the organization with or without this right.
+4. **Given** any administrator of any organization, also of one that existed before, **When** they create a contest, **Then** it is private to that organization, never rated, and they may edit it, show it to the members and answer questions about it.
+5. **Given** that contest, **When** they add a problem that is hidden or belongs to another organization, **Then** it is refused.
+6. **Given** an organization without the right, **When** its administrator asks for it with a reason, **Then** the reviewers are notified as for other requests, and decide with a comment.
+7. **Given** the right, **When** an administrator creates a problem, **Then** it is private to the organization, and they may edit it and its tests. What runs on the judges besides the submissions, such as a checker, stays with site staff.
+8. **Given** the right, **When** site staff takes it away, **Then** nothing is deleted, but the organization's administrators can neither create nor edit problems by it.
+
+### User Story 7 - Arrange and name the navigation tabs (Priority: P2)
+
+An administrator puts the tabs of the header in order by dragging them, as with the problems of a contest, and sees and changes the name of each tab in every language.
+
+**Why this priority**: Typing order numbers is slow and easy to get wrong, and a new tab looked the same in every language.
+
+**Independent Test**: Drag a tab, add a tab with a Vietnamese and an English name, and read the header in both languages.
+
+**Acceptance Scenarios**:
+
+1. **Given** the list of tabs, **When** a tab is dragged or moved with the arrow keys, **Then** the order is saved at once and the header follows within a minute.
+2. **Given** tabs under a parent, **When** one is moved, **Then** it stays under that parent.
+3. **Given** a new tab with a name in both languages, **When** a visitor changes the language, **Then** the tab shows the name of that language.
+4. **Given** a tab without names, **When** it is one of the known tabs, **Then** its built-in translation is shown, otherwise its label.
+5. **Given** another administrator added a tab meanwhile, **When** the order is saved, **Then** it is refused and the list is loaded again.
+
 ### Edge Cases
+
+- A second request for the right while one waits, also by another administrator: refused, naming the one that waits. After a refusal: again after 7 days.
+- The requester stops administering the organization before the decision: the request cannot be accepted.
+- A waiting request for an organization from before this change: a reviewer decides, unless its author saves it again without asking for own problems.
 
 - The remembered list no longer contains the problem, or belongs to another tab: offer the problem list, never a wrong "next".
 - All following problems of the list are solved: say so and lead back to the list.
@@ -110,7 +149,7 @@ An older teacher creates a problem and a contest, answers a request for help and
 - **FR-003**: Administrators of an organization MUST be able to change whether it is listed and open. Changing its name, short name or number of members MUST stay with site staff, and so does opening one with a member limit, as joining an open one passes the limit.
 - **FR-004**: Administrators of an organization MUST be notified of a request to join, and its overview MUST count waiting requests.
 - **FR-005**: A request to join MUST show its reason and named actions; the address for pupils MUST be copyable from the member list.
-- **FR-006**: The organization MUST tell an administrator without the permission to create content that it is separate, and where to ask.
+- **FR-006**: The organization MUST tell an administrator without the right to create problems that it is separate, and where to ask.
 - **FR-007**: The home page MUST offer the first lesson to people who have not joined the course, if there is one; the footer MUST link to the lessons.
 - **FR-008**: Known sign-in errors MUST be shown in the page's language, with the next step where there is one.
 - **FR-009**: Filters, sorting and page of the problem list MUST be in its address.
@@ -121,6 +160,17 @@ An older teacher creates a problem and a contest, answers a request for help and
 - **FR-014**: Actions in the lists of users and problems MUST have visible names, with destructive ones set apart.
 - **FR-015**: All texts MUST exist in both languages, and new controls MUST be usable on a phone and with the keyboard.
 
+- **FR-016**: The request for an organization MUST ask whether it wants to create its own problems. Without that, and if the person qualifies, was never declined and the request was not sent back, the organization MUST be created at once. All limits on requests and the number of administered organizations still apply.
+- **FR-017**: An organization created at once MUST be reported to the reviewers on the site only, with the request and its proof photo, so that they can look at it later.
+- **FR-018**: Administrators of every organization MUST be able to create contests private to it, without a permission of their own, and to edit those they created while they administer it. Such a contest MUST stay private to the organization and MUST NOT be rated.
+- **FR-019**: Into such a contest they MUST only put problems that are public, or private to the same organization and visible to them.
+- **FR-020**: The right to create problems MUST belong to the organization. A reviewer of organization requests gives it when accepting the organization or a separate request with a reason of at least 30 characters, and can take it away.
+- **FR-021**: With that right, administrators MUST be able to create problems private to the organization and to edit those they wrote or curate: statement, tests and visibility to members. Checkers, graders, unfiltered HTML, the organizations of the problem and limits above 10 seconds or 1 GB MUST stay with site staff.
+- **FR-022**: An organization MUST have at most one waiting request for the right, may ask again 7 days after a refusal, and one person MUST NOT send more than 3 in 24 hours.
+- **FR-023**: Holders of today's site permissions MUST keep what they can do.
+- **FR-024**: Navigation tabs MUST be put in order by dragging or with the arrow keys, within their parent, and saved at once.
+- **FR-025**: The list of tabs MUST show the name visitors read in each language, and administrators MUST be able to change it for every tab, old or new.
+
 ## Success Criteria *(mandatory)*
 
 - **SC-001**: The owner of an approved organization reaches its management page from the home page in at most 3 actions (before: impossible).
@@ -128,7 +178,8 @@ An older teacher creates a problem and a contest, answers a request for help and
 - **SC-003**: A newcomer reaches the first lesson from the home page in 1 action (before: no way).
 - **SC-004**: From "create" of a new problem to the page for its tests takes no further action (before: find the row, then an unnamed icon).
 - **SC-005**: The parts of the contest form that are open at the start are at most half as long as before.
-- **SC-006**: No existing function is removed, and no person sees or changes anything they could not before, except FR-003.
+- **SC-006**: No existing function is removed, and no person sees or changes anything they could not before, except FR-003 and FR-016 to FR-021.
+- **SC-007**: From sending a request without own problems to the first contest of the organization, no other person is needed.
 
 ## Assumptions
 

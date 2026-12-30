@@ -181,9 +181,9 @@ Not done:
 
 ## Ways through the site (spec 009)
 
-- The administrator of an accepted organization manages its members and page, but cannot create problems
-  or contests for it until site staff grants `judge.create_organization_problem` and
-  `judge.create_private_contest`. Decide whether accepting a request should grant them.
+- Reviewers learn on the site, not by mail or Discord, that an organization was created without a decision.
+- With the right to create problems, checkers, graders and more than 256 MB of memory stay with site staff.
+- The header reads the names and order of its tabs from a cache of one minute.
 - Not changed: the default of 100 points for a new problem, although most problems are worth less, and
   the order of the side column on the problem page.
 - "Next problem" follows the page of the list that was open. On its last problem it leads back to the list.
