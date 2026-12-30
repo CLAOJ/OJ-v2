@@ -3,7 +3,7 @@ import { uploadDirect } from './directUpload';
 import type { ContestSort, ProblemSort, SortOrder, UserSort } from './listSort';
 import type { TicketStatus } from './ticketStatus';
 import type { Season } from './season';
-import type { AccessDraft } from './memberAccess';
+import type { AccessChanges } from './memberAccess';
 import type {
     AdminUserDetail,
     AdminUserUpdateRequest,
@@ -305,7 +305,7 @@ export const adminUserApi = {
 
     /** Role, groups, permissions and name style, all or nothing. */
     /** `version` is `access_version` of the detail: 409 `changed` when somebody else changed the rights since. */
-    saveAccess: (id: number, access: Partial<AccessDraft> & { version?: string }) =>
+    saveAccess: (id: number, access: AccessChanges & { version?: string }) =>
         api.put<{ success: boolean; version: string }>(`/admin/user/${id}/access`, access),
 
     /** Disable-only: enabling 2FA must go through the user's own setup flow. */
@@ -769,6 +769,8 @@ export interface GroupUpdateRequest {
     version?: string;
     /** Accepts that people outside the group lose the style (409 `style_in_use`). */
     confirm?: boolean;
+    /** New permissions that the group shall not get. */
+    dismiss_permission_ids?: number[];
 }
 
 export const adminGroupsApi = {

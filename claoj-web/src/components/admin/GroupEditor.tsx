@@ -109,24 +109,28 @@ function GroupForm({ group, objects, permissions, canManage, onDirty, onClose, o
     const [name, setName] = useState(first.name);
     const [style, setStyle] = useState(first.style);
     const [ids, setIds] = useState<number[]>(first.ids);
+    const [dismissed, setDismissed] = useState<number[]>([]);
+    const [waitingFirst] = useState(group?.new_permission_ids ?? []);
+    const waiting = waitingFirst.filter(id => !dismissed.includes(id));
     const [fit, setFit] = useState(true);
     const [error, setError] = useState('');
 
     const { data: styles } = useNameStyles();
     const optional = Object.keys(styles?.styles ?? {}).filter(k => !BUILT_IN_STYLES.includes(k));
 
-    const change = <T,>(set: (v: T) => void, next: { name?: string; style?: string; ids?: number[] }) => (v: T) => {
+    const change = <T,>(set: (v: T) => void, next: { name?: string; style?: string; ids?: number[]; dismissed?: number[] }) => (v: T) => {
         set(v);
         setError('');
-        const now = { name, style, ids, ...next };
-        onDirty(now.name !== first.name || now.style !== first.style || !sameIds(now.ids, first.ids));
+        const now = { name, style, ids, dismissed, ...next };
+        onDirty(now.name !== first.name || now.style !== first.style || !sameIds(now.ids, first.ids) || now.dismissed.length > 0);
     };
     const changeName = (v: string) => change(setName, { name: v })(v);
     const changeStyle = (v: string) => change(setStyle, { style: v })(v);
     const changeIds = (v: number[]) => change(setIds, { ids: v })(v);
+    const dismiss = (v: number[]) => change(setDismissed, { dismissed: [...dismissed, ...v] })([...dismissed, ...v]);
 
     const { added, removed } = difference(first.ids, ids);
-    const dirty = name !== first.name || style !== first.style || added + removed > 0;
+    const dirty = name !== first.name || style !== first.style || added + removed > 0 || dismissed.length > 0;
     const needs = needsAdminArea(permissions, ids);
     const members = group?.users.length ?? 0;
     const fitChanges = members > 0 && needs !== first.needs;
@@ -138,6 +142,7 @@ function GroupForm({ group, objects, permissions, canManage, onDirty, onClose, o
             if (name.trim() !== first.name) data.name = name.trim();
             if (style !== first.style) data.name_style = style;
             if (added + removed > 0) data.permission_ids = ids;
+            if (dismissed.length > 0) data.dismiss_permission_ids = dismissed;
             for (;;) {
                 try {
                     await adminGroupsApi.update(group.id, data);
@@ -207,13 +212,13 @@ function GroupForm({ group, objects, permissions, canManage, onDirty, onClose, o
 
                 <section className="space-y-2">
                     <h3 className="font-semibold">{t('permissions')}</h3>
-                    <PermissionPicker objects={objects} permissions={permissions} value={ids} onChange={changeIds} disabled={!canManage || save.isPending} />
+                    <PermissionPicker objects={objects} permissions={permissions} value={ids} onChange={changeIds} disabled={!canManage || save.isPending} waiting={waiting} onDismiss={dismiss} />
                 </section>
             </div>
 
             <div className="sticky -bottom-1 z-10 mt-6 space-y-3 border-t bg-popover pb-2 pt-3">
                 <p className="line-clamp-3 text-sm text-muted-foreground" data-testid="group-summary">
-                    <PermissionSummary objects={objects} permissions={permissions} value={ids} />
+                    <PermissionSummary objects={objects} permissions={permissions} value={ids} waiting={waiting} />
                 </p>
                 {canManage && fitChanges && (
                     <label className="flex min-h-10 cursor-pointer items-center gap-2 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm">

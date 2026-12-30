@@ -2532,6 +2532,7 @@
     "memberCount": "{count} thành viên",
     "membersShowing": "Đang hiện {shown} trên {total} thành viên.",
     "permissionCount": "{count} quyền",
+    "newPermissions": "{count} quyền mới",
     "loadFailed": "Không tải được nhóm và quyền",
     "saveFailed": "Không lưu được nhóm",
     "deleteFailed": "Không xóa được nhóm",
@@ -2570,6 +2571,14 @@
     "specialCount": "+{count} đặc biệt",
     "danger": "Cẩn thận",
     "needsAdmin": "Cần vào được trang quản trị",
+    "new": {
+      "mark": "Quyền mới",
+      "text": "Bản cập nhật có thêm: {names}. Chưa cấp cho ai.",
+      "grant": "Cấp",
+      "grantNamed": "Cấp quyền mới của {object}",
+      "dismiss": "Bỏ qua",
+      "dismissNamed": "Bỏ qua quyền mới của {object}"
+    },
     "hidden": "Có thêm {count} quyền mà trang này không dùng. Chúng được giữ nguyên khi lưu.",
     "object": {
       "problems": "Bài tập",
@@ -2697,6 +2706,7 @@
       "view_navigationbar": "Xem menu",
       "view_redirect": "Xem chuyển hướng",
       "change_navigationbar": "Sửa menu",
+      "view_flatpage": "Xem trang tĩnh trong khu quản trị",
       "change_flatpage": "Sửa trang tĩnh",
       "change_redirect": "Sửa chuyển hướng",
       "view_miscconfig": "Xem cấu hình trang",

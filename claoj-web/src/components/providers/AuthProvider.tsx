@@ -23,6 +23,10 @@ interface AuthContextType {
      *  session cookies outside the password form (the OAuth callback), where
      *  nothing else would tell the client it is signed in. */
     refresh: () => Promise<User | null>;
+    /** Reads the rights of the session again in the background. Nothing renders
+     *  when they are the same, and an ended session is left for the next real
+     *  request to find: a form that is open must not close for it. */
+    recheck: () => Promise<void>;
     /** Seed the TOTP step from a token minted by another flow (OAuth callback),
      *  so `loginTotp` has something to prove the first step with. */
     seedTotpToken: (token: string | null) => void;
@@ -138,7 +142,7 @@ export function AuthProvider({ children, hasSession = true }: { children: React.
     // Re-read the signed-in user from the API. Used on mount, when another
     // component/tab broadcasts a change, and by flows that receive the session
     // cookies outside the password form (the OAuth callback).
-    const refresh = useCallback(async (): Promise<User | null> => {
+    const refresh = useCallback(async (background = false): Promise<User | null> => {
         if (typeof window === 'undefined') return null;
 
         try {
@@ -154,14 +158,14 @@ export function AuthProvider({ children, hasSession = true }: { children: React.
                     void queryClient.resetQueries();
                 }
                 cacheOwner.current = userData.id;
-                setUser(userData);
+                setUser(now => JSON.stringify(now) === JSON.stringify(userData) ? now : userData);
                 return userData;
             }
         } catch (err) {
             if (axios.isAxiosError(err)) {
                 if (err.code === 'ERR_NETWORK' || !err.response) {
                     // Offline: keep whatever the client already knows.
-                } else if (err.response.status === 401) {
+                } else if (err.response.status === 401 && !background) {
                     // No access token AND no refresh token, or both invalid/expired:
                     // the interceptor already tried to refresh, so the visitor is out.
                     // Logged out in another tab: this one's private data goes too.
@@ -176,6 +180,13 @@ export function AuthProvider({ children, hasSession = true }: { children: React.
         }
         return null;
     }, [queryClient]);
+
+    const checking = useRef(false);
+    const recheck = useCallback(async () => {
+        if (checking.current) return;
+        checking.current = true;
+        try { await refresh(true); } finally { checking.current = false; }
+    }, [refresh]);
 
     // The OAuth callback receives a `totp_token` from the API without a password
     // step, so the ref /auth/totp/verify reads has to be seeded explicitly.
@@ -229,7 +240,7 @@ export function AuthProvider({ children, hasSession = true }: { children: React.
     // needed. Proactive refreshing bought nothing and caused the races.
 
     return (
-        <AuthContext.Provider value={{ user, loading, login, loginTotp, loginWebAuthn, refresh, seedTotpToken, logout, clearSession }}>
+        <AuthContext.Provider value={{ user, loading, login, loginTotp, loginWebAuthn, refresh, recheck, seedTotpToken, logout, clearSession }}>
             {children}
         </AuthContext.Provider>
     );

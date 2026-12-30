@@ -2532,6 +2532,7 @@
     "memberCount": "{count, plural, one {# member} other {# members}}",
     "membersShowing": "Showing {shown} of {total} members.",
     "permissionCount": "{count, plural, one {# permission} other {# permissions}}",
+    "newPermissions": "{count, plural, one {# new permission} other {# new permissions}}",
     "loadFailed": "Could not load groups and permissions",
     "saveFailed": "Could not save the group",
     "deleteFailed": "Could not delete the group",
@@ -2570,6 +2571,14 @@
     "specialCount": "+{count} special",
     "danger": "Take care",
     "needsAdmin": "Needs admin area access",
+    "new": {
+      "mark": "New permission",
+      "text": "New with an update: {names}. Nobody has {count, plural, one {it} other {them}} yet.",
+      "grant": "Grant",
+      "grantNamed": "Grant what is new for {object}",
+      "dismiss": "Dismiss",
+      "dismissNamed": "Dismiss what is new for {object}"
+    },
     "hidden": "{count, plural, one {# more permission} other {# more permissions}} that this site does not use. Saving keeps them.",
     "object": {
       "problems": "Problems",
@@ -2697,6 +2706,7 @@
       "view_navigationbar": "See the menu",
       "view_redirect": "See redirects",
       "change_navigationbar": "Change the menu",
+      "view_flatpage": "See pages in the admin area",
       "change_flatpage": "Change pages",
       "change_redirect": "Change redirects",
       "view_miscconfig": "See site settings",

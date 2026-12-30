@@ -10,7 +10,12 @@ export interface AccessDraft {
     group_ids: number[];
     permission_ids: number[];
     name_style: string;
+    /** New permissions that this person shall not get. */
+    dismissed: number[];
 }
+
+/** What the API takes. */
+export type AccessChanges = Partial<Omit<AccessDraft, 'dismissed'>> & { dismiss_permission_ids?: number[] };
 
 export const AUTOMATIC = 'user';
 export const NO_STYLE = 'none';
@@ -22,16 +27,18 @@ export const accessDraft = (d: AdminUserDetail): AccessDraft => ({
     group_ids: d.group_ids,
     permission_ids: d.permission_ids,
     name_style: d.name_style ?? AUTOMATIC,
+    dismissed: [],
 });
 
 /** Only what changed, or null when nothing did. */
-export function accessChanges(from: AccessDraft, to: AccessDraft): Partial<AccessDraft> | null {
-    const out: Partial<AccessDraft> = {};
+export function accessChanges(from: AccessDraft, to: AccessDraft): AccessChanges | null {
+    const out: AccessChanges = {};
     if (from.is_superuser !== to.is_superuser) out.is_superuser = to.is_superuser;
     if (from.is_staff !== to.is_staff) out.is_staff = to.is_staff;
     if (!sameIds(from.group_ids, to.group_ids)) out.group_ids = to.group_ids;
     if (!sameIds(from.permission_ids, to.permission_ids)) out.permission_ids = to.permission_ids;
     if (from.name_style !== to.name_style) out.name_style = to.name_style;
+    if (to.dismissed.length > 0) out.dismiss_permission_ids = to.dismissed;
     return Object.keys(out).length > 0 ? out : null;
 }
 

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import en from '@/i18n/en.json';
 import vi from '@/i18n/vi.json';
-import { difference, hiddenCount, levelOf, matches, needsAdminArea, permissionRows, withLevel } from '@/lib/permissionLevels';
+import { difference, hiddenCount, levelOf, matches, needsAdminArea, newIn, permissionRows, withLevel } from '@/lib/permissionLevels';
 import { accessChanges, allowedStyles, automaticStyle, needsAdmin, proposedStaff, type AccessDraft } from '@/lib/memberAccess';
 import type { Group, PermissionInfo } from '@/types';
 
@@ -27,6 +27,13 @@ describe('levels', () => {
 
     it.each([[[], 0], [[1, 2], 1], [[1, 2, 3], 2], [[1], 'custom'], [[3], 'custom'], [[4], 0], [[1, 2, 4, 5], 1]] as [number[], number | string][])(
         'level of %j is %s', (ids, level) => expect(levelOf(problems, new Set(ids))).toBe(level));
+
+    // The API has the same rule: TestExamPermissionGroups_NewPermission.
+    it.each([[[1, 2], [3], 1, []], [[1, 2], [3, 1], 1, []], [[1], [2], 1, [2]], [[1, 2], [2], 1, []], [[1], [3, 2], 1, [2]], [[], [1], 0, []], [[2], [3], 'custom', []]] as [number[], number[], number | string, number[]][])(
+        '%j with %j new is at %s and is asked about %j', (ids, waiting, level, asked) => {
+            expect(levelOf(problems, new Set(ids), waiting)).toBe(level);
+            expect(newIn(problems, new Set(ids), waiting).map(p => p.id)).toEqual(asked);
+        });
 
     it('replaces only the ordinary permissions of the row', () => {
         expect(withLevel(problems, [3, 4, 5, 9], 1).sort()).toEqual([1, 2, 4, 5, 9]);
@@ -69,7 +76,7 @@ describe('access of a member', () => {
     const group = (id: number, needs_admin: boolean, name_style = ''): Group =>
         ({ id, name: `G${id}`, user_count: 0, permission_count: 0, needs_admin, name_style });
     const groups = [group(1, true, 'staff'), group(2, false, 'teacher'), group(3, false)];
-    const first: AccessDraft = { is_superuser: false, is_staff: false, group_ids: [], permission_ids: [], name_style: 'user' };
+    const first: AccessDraft = { is_superuser: false, is_staff: false, group_ids: [], permission_ids: [], name_style: 'user', dismissed: [] };
 
     it('needs the admin area by a group or by a permission', () => {
         expect(needsAdmin({ group_ids: [2, 3], permission_ids: [1] }, groups, permissions)).toBe(false);

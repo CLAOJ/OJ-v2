@@ -28,13 +28,23 @@ export function permissionRows(objects: PermissionObject[], permissions: Permiss
     }).filter(row => row.perms.length > 0);
 }
 
-/** The level whose ordinary permissions are exactly the chosen ones. */
-export function levelOf(row: PermissionRow, selected: ReadonlySet<number>): Level {
-    const ordinary = row.perms.filter(isOrdinary);
+/**
+ * The level whose ordinary permissions are exactly the chosen ones. New ones that
+ * wait for a decision do not count (levelAt in the API does the same).
+ */
+export function levelOf(row: PermissionRow, selected: ReadonlySet<number>, waiting: readonly number[] = []): Level {
+    const ordinary = row.perms.filter(p => isOrdinary(p) && (selected.has(p.id) || !waiting.includes(p.id)));
     for (const value of [0, ...row.levels.map(l => l.value)]) {
         if (ordinary.every(p => selected.has(p.id) === (p.level <= value))) return value;
     }
     return 'custom';
+}
+
+/** New permissions of the row to decide on: those that the level it is at would include. */
+export function newIn(row: PermissionRow, selected: ReadonlySet<number>, waiting: readonly number[]): PermissionInfo[] {
+    const level = levelOf(row, selected, waiting);
+    return level === 'custom' ? []
+        : row.perms.filter(p => isOrdinary(p) && p.level <= level && waiting.includes(p.id) && !selected.has(p.id));
 }
 
 /** Replaces only the ordinary permissions of the row: special ones and other rows stay. */

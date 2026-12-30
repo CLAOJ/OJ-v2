@@ -60,6 +60,7 @@ export function UserAccessTab({ detail, first, draft, onChange, isSuperuser, isS
     const needs = needsAdmin(draft, groups, permissions);
     const changedAccess = !draft.is_superuser && draft.is_staff !== first.is_staff;
     const sources = groups.filter(g => g.needs_admin && draft.group_ids.includes(g.id)).map(g => g.name);
+    const waiting = (detail.new_permission_ids ?? []).filter(id => !draft.dismissed.includes(id));
     const reason = sources.length > 0 ? sources.join(', ') : t('ownPermissions');
 
     /** Groups or permissions: access follows what they need, and a style that is no longer allowed goes. */
@@ -180,6 +181,8 @@ export function UserAccessTab({ detail, first, draft, onChange, isSuperuser, isS
                             permissions={permissions}
                             value={draft.permission_ids}
                             onChange={permission_ids => changeRights({ permission_ids })}
+                            waiting={waiting}
+                            onDismiss={ids => onChange({ ...draft, dismissed: [...draft.dismissed, ...ids] })}
                         />
                     </div>
                 )}

@@ -168,6 +168,8 @@ export interface User {
     is_superuser?: boolean;
     /** Effective Django permission codenames; staff only (GET /user/me). */
     permissions?: string[];
+    /** Pages of the admin menu that open for this person, below /admin/. */
+    admin_pages?: string[];
     /** True while a superuser is viewing the site as this account (GET /user/me). */
     is_impersonating?: boolean;
     /** Active restrictions the caller can see and appeal (GET /user/me). */
@@ -718,6 +720,7 @@ export interface AdminUserDetail {
     /** Styles that may be given now. */
     name_style_options?: string[];
     /** Of role, admin area access, groups and own permissions. */
+    new_permission_ids?: number[];
     access_version?: string;
     is_staff: boolean;
     is_super_user: boolean;
@@ -1604,6 +1607,8 @@ export interface Group {
     name_style: string;
     /** Holds a permission that needs the admin area. */
     needs_admin: boolean;
+    /** Permissions that came with a release and wait for a decision. */
+    new_permissions?: number;
 }
 
 export interface GroupDetail {
@@ -1616,6 +1621,7 @@ export interface GroupDetail {
     version: string;
     missing_access: number;
     extra_access: number;
+    new_permission_ids?: number[];
 }
 
 export interface GroupMember {

@@ -161,6 +161,60 @@ describe('group editor', () => {
         fireEvent.click(within(screen.getByRole('radiogroup', { name: `Level of ${object}` })).getByRole('radio', { name }));
     const save = () => fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
+    describe('with a new permission', () => {
+        beforeEach(() => {
+            groupsApi.permissions.mockResolvedValue({ data: { ...permissions, data: [...permissions.data, perm(5, 'pin_problem', 'problems', 1)] } });
+            groupsApi.detail.mockResolvedValue({ data: { ...groupDetail, new_permission_ids: [5] } });
+        });
+        const own = () => within(screen.getByRole('radiogroup', { name: 'Level of Problems' })).getByRole('radio', { name: 'Own' });
+        const mark = () => screen.queryByText('New permission');
+
+        it('says so, keeps the name of the level, and grants it with one tap', async () => {
+            await open();
+            expect(mark()).toBeInTheDocument();
+            expect(own()).toBeChecked();
+            fireEvent.click(screen.getByRole('button', { name: 'Grant what is new for Problems' }));
+            expect(mark()).toBeNull();
+            expect(own()).toBeChecked();
+            save();
+            await waitFor(() => expect(groupsApi.update).toHaveBeenCalled());
+            const data = groupsApi.update.mock.calls[0][1];
+            expect([...data.permission_ids].sort()).toEqual([1, 5, 99]);
+            expect(data.dismiss_permission_ids).toBeUndefined();
+        });
+
+        it('dismisses it with one tap, and the group stays as it is', async () => {
+            await open();
+            fireEvent.click(screen.getByRole('button', { name: 'Dismiss what is new for Problems' }));
+            expect(mark()).toBeNull();
+            expect(own()).not.toBeChecked();
+            save();
+            await waitFor(() => expect(groupsApi.update).toHaveBeenCalledWith(2, { version: 'v1', dismiss_permission_ids: [5] }));
+        });
+
+        it('is no question any more at another level', async () => {
+            await open();
+            level('Problems', 'None');
+            expect(mark()).toBeNull();
+        });
+
+        it('is offered for one person alone too', async () => {
+            usersApi.detail.mockResolvedValue({ data: { ...alice, permission_ids: [1], new_permission_ids: [5] } });
+            show(<UserEditorModal userId={107} viewer={{ username: 'root', isSuperuser: true }} onClose={jest.fn()} />);
+            fireEvent.click(await screen.findByRole('tab', { name: 'Groups & Permissions' }));
+            fireEvent.click(await screen.findByRole('button', { name: 'Dismiss what is new for Problems' }));
+            fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+            await waitFor(() => expect(usersApi.saveAccess).toHaveBeenCalledWith(107, { version: 'v1', dismiss_permission_ids: [5] }));
+        });
+    });
+
+    it('shows on the list which groups have something to decide', async () => {
+        groupsApi.list.mockResolvedValue({ data: { data: [groups[0], { ...groups[1], new_permissions: 1 }] } });
+        show(<GroupsPage />);
+        await screen.findByRole('button', { name: 'Setters' });
+        expect(screen.getAllByText(/new permission/)).toHaveLength(1);
+    });
+
     it('saves name, style and permissions together and keeps hidden ones', async () => {
         await open();
         level('Problems', 'All');

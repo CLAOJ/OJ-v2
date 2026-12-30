@@ -4,10 +4,11 @@ import { useEffect, useId, useMemo, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { AlertTriangle, ChevronDown } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { cn } from '@/lib/utils';
 import type { PermissionInfo, PermissionObject } from '@/types';
-import { hiddenCount, levelOf, matches, permissionRows, specialsOn, withLevel, type PermissionRow } from '@/lib/permissionLevels';
+import { hiddenCount, levelOf, matches, newIn, permissionRows, specialsOn, withLevel, type PermissionRow } from '@/lib/permissionLevels';
 
 interface PermissionPickerProps {
     objects: PermissionObject[];
@@ -15,6 +16,9 @@ interface PermissionPickerProps {
     value: number[];
     onChange: (ids: number[]) => void;
     disabled?: boolean;
+    /** New permissions that wait for a decision. */
+    waiting?: number[];
+    onDismiss?: (ids: number[]) => void;
 }
 
 /** The codename without its app, as the names are stored: a dot would be a path there. */
@@ -38,7 +42,7 @@ function useOtherNames(wanted: boolean): Names {
 }
 
 /** One level for each object, and single permissions in the opened row. */
-export function PermissionPicker({ objects, permissions, value, onChange, disabled }: PermissionPickerProps) {
+export function PermissionPicker({ objects, permissions, value, onChange, disabled, waiting = [], onDismiss }: PermissionPickerProps) {
     const t = useTranslations('Permissions');
     const id = useId();
     const [term, setTerm] = useState('');
@@ -99,6 +103,9 @@ export function PermissionPicker({ objects, permissions, value, onChange, disabl
                                     selected={selected}
                                     expanded={expanded}
                                     disabled={disabled}
+                                    waiting={waiting}
+                                    onGrant={ids => onChange([...value, ...ids])}
+                                    onDismiss={onDismiss}
                                     nameOf={nameOf}
                                     onLevel={level => onChange(withLevel(row, value, level))}
                                     onToggle={toggle}
@@ -115,11 +122,14 @@ export function PermissionPicker({ objects, permissions, value, onChange, disabl
     );
 }
 
-function Row({ row, selected, expanded, disabled, nameOf, onLevel, onToggle, onExpand }: {
+function Row({ row, selected, expanded, disabled, waiting, onGrant, onDismiss, nameOf, onLevel, onToggle, onExpand }: {
     row: PermissionRow;
     selected: ReadonlySet<number>;
     expanded: boolean;
     disabled?: boolean;
+    waiting: number[];
+    onGrant: (ids: number[]) => void;
+    onDismiss?: (ids: number[]) => void;
     nameOf: (p: PermissionInfo) => string;
     onLevel: (level: number) => void;
     onToggle: (id: number) => void;
@@ -127,7 +137,9 @@ function Row({ row, selected, expanded, disabled, nameOf, onLevel, onToggle, onE
 }) {
     const t = useTranslations('Permissions');
     const id = useId();
-    const level = levelOf(row, selected);
+    const level = levelOf(row, selected, waiting);
+    const fresh = newIn(row, selected, waiting);
+    const freshIds = fresh.map(p => p.id);
     const specials = specialsOn(row, selected);
     const object = t(`object.${row.key}`);
     const ordinary = row.perms.filter(p => p.level > 0).sort((a, b) => a.level - b.level);
@@ -146,6 +158,7 @@ function Row({ row, selected, expanded, disabled, nameOf, onLevel, onToggle, onE
                     <ChevronDown aria-hidden className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform', !expanded && '-rotate-90')} />
                     <span className="min-w-0">{object}</span>
                     {level === 'custom' && <Badge variant="outline">{t('level.custom')}</Badge>}
+                    {fresh.length > 0 && <Badge variant="warning">{t('new.mark')}</Badge>}
                 </button>
                 <div role="radiogroup" aria-label={t('levelOf', { object })} className="flex shrink-0 rounded-md border p-0.5">
                     {[{ value: 0, name: 'none' }, ...row.levels].map(l => (
@@ -173,6 +186,17 @@ function Row({ row, selected, expanded, disabled, nameOf, onLevel, onToggle, onE
                     ))}
                 </div>
             </div>
+            {fresh.length > 0 && (
+                <div className="mb-1 ml-6 flex flex-wrap items-center gap-2 text-sm">
+                    <span className="min-w-0 flex-1 basis-48">{t('new.text', { count: fresh.length, names: fresh.map(nameOf).join(', ') })}</span>
+                    {onDismiss && !disabled && (
+                        <span className="flex shrink-0 gap-2">
+                            <Button type="button" size="sm" variant="outline" aria-label={t('new.grantNamed', { object })} onClick={() => onGrant(freshIds)}>{t('new.grant')}</Button>
+                            <Button type="button" size="sm" variant="ghost" aria-label={t('new.dismissNamed', { object })} onClick={() => onDismiss(freshIds)}>{t('new.dismiss')}</Button>
+                        </span>
+                    )}
+                </div>
+            )}
             {!expanded && specials.length > 0 && (
                 <p className="pb-1 pl-6 text-xs text-muted-foreground">
                     {t('specialOn', { names: specials.map(nameOf).join(', ') })}
@@ -212,11 +236,11 @@ function Row({ row, selected, expanded, disabled, nameOf, onLevel, onToggle, onE
 }
 
 /** What the chosen permissions amount to, in one line. */
-export function PermissionSummary({ objects, permissions, value }: Pick<PermissionPickerProps, 'objects' | 'permissions' | 'value'>) {
+export function PermissionSummary({ objects, permissions, value, waiting }: Pick<PermissionPickerProps, 'objects' | 'permissions' | 'value' | 'waiting'>) {
     const t = useTranslations('Permissions');
     const selected = new Set(value);
     const parts = permissionRows(objects, permissions).flatMap(row => {
-        const level = levelOf(row, selected);
+        const level = levelOf(row, selected, waiting);
         const special = specialsOn(row, selected).length;
         if (level === 0 && special === 0) return [];
         const name = level === 'custom' ? 'custom' : row.levels.find(l => l.value === level)?.name;

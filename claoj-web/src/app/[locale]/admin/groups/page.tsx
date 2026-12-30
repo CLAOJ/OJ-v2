@@ -12,6 +12,7 @@ import { useAuth } from '@/components/providers/AuthProvider';
 import { useNameStyles } from '@/components/providers/NameStyles';
 import { conflictOf, GroupEditor } from '@/components/admin/GroupEditor';
 import { StyledName } from '@/components/admin/StyledName';
+import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { ErrorState } from '@/components/ui/ErrorState';
@@ -102,6 +103,7 @@ export default function AdminGroupsPage() {
                                             {g.name_style && (
                                                 <span className="text-sm"><StyledName name={g.name_style} look={styles?.styles[g.name_style]} /></span>
                                             )}
+                                            {!!g.new_permissions && <Badge variant="warning">{t('newPermissions', { count: g.new_permissions })}</Badge>}
                                         </p>
                                         <p className="text-sm text-muted-foreground">
                                             {[

@@ -32,7 +32,7 @@ import { Textarea } from '@/components/ui/Textarea';
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
 import { cn } from '@/lib/utils';
 import { invalidateAccess } from '@/hooks/useAdminGroups';
-import { accessChanges, accessDraft, type AccessDraft } from '@/lib/memberAccess';
+import { accessChanges, accessDraft, type AccessChanges, type AccessDraft } from '@/lib/memberAccess';
 import { UserAccessTab } from '@/components/admin/UserAccessTab';
 import { useConfirm } from '@/components/providers/ConfirmProvider';
 import { useGuardedClose } from '@/hooks/useGuardedClose';
@@ -121,7 +121,7 @@ function UserEditorBody({ detail, viewer, onDirty, onClose, onCancel }: UserEdit
     useEffect(() => onDirty(dirty), [dirty, onDirty]);
 
     /** False when somebody else changed the rights and theirs shall stay. */
-    const saveAccess = async (draft: Partial<AccessDraft>) => {
+    const saveAccess = async (draft: AccessChanges) => {
         const send = (version?: string) => adminUserApi.saveAccess(detail.id, { ...draft, version });
         let res;
         try {
@@ -133,6 +133,7 @@ function UserEditorBody({ detail, viewer, onDirty, onClose, onCancel }: UserEdit
         }
         // If the profile fails now, the next try must not send the rights again.
         setFirst({ ...first, ...access, access_version: res.data.version });
+        setAccess({ ...access, dismissed: [] });
         return true;
     };
     const saveMutation = useMutation({
