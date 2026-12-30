@@ -494,10 +494,15 @@ func TestExamOrganizationRoles_Badges(t *testing.T) {
 	fx.do(t, "staff", http.MethodPost, "/admin/suggestion/"+id+"/decision", obj{"action": "changes", "version": 1, "comment": "Thêm ví dụ"}, http.StatusOK)
 	require.EqualValues(t, 1, badges("student")["suggestions"])
 	require.EqualValues(t, 3, badges("publisher")["total"])
+	unseen := func() any {
+		return fx.do(t, "student", http.MethodGet, "/suggestions", nil, http.StatusOK)["data"].([]any)[0].(obj)["unseen"]
+	}
+	require.Equal(t, true, unseen(), "the list marks what the badge counts")
 	fx.do(t, "staff", http.MethodGet, "/suggestion/"+id, nil, http.StatusOK)
 	require.EqualValues(t, 1, badges("student")["suggestions"], "a reviewer looking at it changes nothing")
 	fx.do(t, "student", http.MethodGet, "/suggestion/"+id, nil, http.StatusOK)
 	require.EqualValues(t, 0, badges("student")["total"])
+	require.Nil(t, unseen())
 	fx.do(t, "staff", http.MethodPost, "/admin/suggestion/"+id+"/accept", obj{"version": 1, "code": "moi", "name": "A", "points": 1, "group_id": 1}, http.StatusOK)
 	require.EqualValues(t, 1, badges("student")["suggestions"])
 	fx.do(t, "student", http.MethodGet, "/suggestion/"+id, nil, http.StatusOK)

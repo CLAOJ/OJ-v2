@@ -627,6 +627,7 @@ type suggestionRow struct {
 	Public     bool       `json:"public"`   // what was made can be opened by everybody
 	Spam       bool       `json:"spam"`
 	Author     string     `json:"author,omitempty"`
+	Unseen     bool       `json:"unseen,omitempty"` // its author has not looked at the last answer
 }
 
 func suggestionRowOf(s models.Suggestion, author string, result suggestionResult) suggestionRow {
@@ -665,9 +666,21 @@ func SuggestionMine(c *gin.Context) {
 	if !answerSuggestionError(c, err) {
 		return
 	}
+	links := make([]string, len(rows))
+	for i, s := range rows {
+		links[i] = suggestionLink(s.ID)
+	}
+	var unread []string
+	if len(links) > 0 {
+		if err := db.DB.Model(&models.Notification{}).Where("user_id = ? AND `read` = ? AND type = ? AND link IN ?", c.GetUint("user_id"), false, "suggestion", links).
+			Pluck("link", &unread).Error; err != nil {
+			log.Printf("suggestions: unseen of profile %d: %v", profileID, err)
+		}
+	}
 	out := make([]suggestionRow, len(rows))
 	for i, s := range rows {
 		out[i] = suggestionRowOf(s, "", results[s.ID])
+		out[i].Unseen = slices.Contains(unread, links[i])
 	}
 	c.JSON(http.StatusOK, apiListWithTotal(out, total))
 }
