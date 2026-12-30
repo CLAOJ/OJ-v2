@@ -208,14 +208,14 @@ func (s *UserService) UpdateUser(req UpdateUserRequest) error {
 	// One transaction covers both rows so a failure on either side cannot
 	// leave the account half updated.
 	if len(profileUpdates) > 0 || len(userUpdates) > 0 {
-		if err := db.DB.Transaction(func(tx *gorm.DB) error {
-			if len(profileUpdates) > 0 {
-				if err := tx.Model(&profile).Updates(profileUpdates).Error; err != nil {
+		if err := db.InTx(db.DB, func(tx *gorm.DB) error {
+			if (req.IsActive != nil && !*req.IsActive) || (req.IsSuperuser != nil && !*req.IsSuperuser) {
+				if err := restriction.KeepSuperuser(tx, profile.UserID, time.Now()); err != nil {
 					return err
 				}
 			}
-			if (req.IsActive != nil && !*req.IsActive) || (req.IsSuperuser != nil && !*req.IsSuperuser) {
-				if err := restriction.KeepSuperuser(tx, profile.UserID, time.Now()); err != nil {
+			if len(profileUpdates) > 0 {
+				if err := tx.Model(&profile).Updates(profileUpdates).Error; err != nil {
 					return err
 				}
 			}

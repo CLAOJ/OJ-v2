@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	database "github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -50,7 +51,8 @@ func Issue(db *gorm.DB, in IssueInput, now time.Time) (models.UserRestriction, e
 		StartsAt: now, EndsAt: in.EndsAt, IssuedBy: in.IssuedBy,
 		Source: source, CreatedAt: now,
 	}
-	if err := db.Transaction(func(tx *gorm.DB) error {
+	if err := database.InTx(db, func(tx *gorm.DB) error {
+		row.ID = 0 // a retry inserts anew
 		if in.Kind == KindFull {
 			var target models.Profile
 			if err := tx.Select("id", "user_id").First(&target, in.ProfileID).Error; err != nil {

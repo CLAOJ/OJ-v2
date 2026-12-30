@@ -199,15 +199,24 @@ func (s *GroupService) CreateGroup(name string, permissionIDs []uint) (*GroupSum
 		}
 	}
 
-	g := models.AuthGroup{Name: name}
-	if err := db.DB.Create(&g).Error; err != nil {
-		return nil, err
-	}
-
-	if len(permissionIDs) > 0 {
-		if err := db.DB.Model(&g).Association("Permissions").Replace(idsToPermissions(permissionIDs)); err != nil {
-			return nil, err
+	var g models.AuthGroup
+	if err := db.InTx(db.DB, func(tx *gorm.DB) error {
+		g = models.AuthGroup{Name: name}
+		// The others first, so that the new one goes last.
+		if err := placeAll(tx); err != nil {
+			return err
 		}
+		if err := tx.Create(&g).Error; err != nil {
+			return err
+		}
+		if len(permissionIDs) > 0 {
+			if err := tx.Model(&g).Association("Permissions").Replace(idsToPermissions(permissionIDs)); err != nil {
+				return err
+			}
+		}
+		return placeAll(tx)
+	}); err != nil {
+		return nil, err
 	}
 
 	auth.BumpPermVersion()

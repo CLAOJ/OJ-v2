@@ -177,7 +177,7 @@ func TestExamPermissionGroups_OrderDecidesTheStyle(t *testing.T) {
 	fx := setupPermissionGroups(t)
 	a, b := fx.group("A"), fx.group("B")
 	c := fx.group("0 last although first by name")
-	require.Equal(t, []string{"0 last although first by name", "A", "B"}, fx.names("/groups"), "without a place, by name")
+	require.Equal(t, []string{"A", "B", "0 last although first by name"}, fx.names("/groups"), "a new group goes last, also before anybody set an order")
 
 	fx.do(http.MethodPut, "/group-order", gin.H{"ids": []uint{a, b, c}}, http.StatusOK)
 	d := fx.group("00")

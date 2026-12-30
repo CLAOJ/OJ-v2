@@ -294,7 +294,9 @@ func outsiders(tx *gorm.DB, style string, groupIDs []uint, userID uint) *gorm.DB
 
 func tied(tx *gorm.DB) (map[string][]uint, error) {
 	var rows []models.PermissionGroupSetting
-	if err := tx.Where("style <> ''").Find(&rows).Error; err != nil {
+	// The join leaves out groups that were deleted outside this site's API, as Groups does.
+	if err := tx.Joins("JOIN auth_group g ON g.id = permission_group_setting.group_id").
+		Where("style <> ''").Find(&rows).Error; err != nil {
 		return nil, err
 	}
 	out := map[string][]uint{}
@@ -312,7 +314,23 @@ func Settle(tx *gorm.DB, userID uint) error {
 		return err
 	}
 	for style, groupIDs := range styles {
-		if err := outsiders(tx, style, groupIDs, userID).Update("display_rank", Automatic).Error; err != nil {
+		if err := automatic(tx, func() *gorm.DB { return outsiders(tx, style, groupIDs, userID) }); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// automatic takes the chosen style from the people that match finds. They are
+// read first and changed by id: display_rank has no index, so changing them in
+// one go would lock every profile of the site.
+func automatic(tx *gorm.DB, match func() *gorm.DB) error {
+	var ids []uint
+	if err := match().Pluck("judge_profile.id", &ids).Error; err != nil {
+		return err
+	}
+	for chunk := range slices.Chunk(ids, 500) {
+		if err := match().Where("judge_profile.id IN ?", chunk).UpdateColumn("display_rank", Automatic).Error; err != nil {
 			return err
 		}
 	}
@@ -383,7 +401,7 @@ func Save(tx *gorm.DB, styles map[string]Style) error {
 		if err := tx.Model(&models.PermissionGroupSetting{}).Where("style = ?", key).Update("style", "").Error; err != nil {
 			return err
 		}
-		if err := tx.Model(&models.Profile{}).Where("display_rank = ?", key).UpdateColumn("display_rank", Automatic).Error; err != nil {
+		if err := automatic(tx, func() *gorm.DB { return tx.Table("judge_profile").Where("display_rank = ?", key) }); err != nil {
 			return err
 		}
 	}

@@ -55,6 +55,7 @@ var (
 	oauthRefusedWrites = []string{
 		"/api/admin/users", "/api/admin/group",
 		"/api/admin/user/:id/groups", "/api/admin/user/:id/permissions",
+		"/api/admin/user/:id/access", "/api/admin/name-style/",
 	}
 )
 
