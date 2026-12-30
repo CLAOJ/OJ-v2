@@ -77,7 +77,7 @@
 
 - [X] T027 `scripts/dev.sh test`, `npm run ui:check`, seed of a deputy and an invitation in `claoj/cmd/dev-seed/seed.go`
 - [X] T028 Walk through the stories in a browser at 1280 and 375 px, findings in `review.md`, fixes; `docs/follow-ups.md` (FR-032, FR-035)
-- [ ] T029 Reviews, screenshots, pull request that goes through sections 1 to 6 (FR-036)
+- [x] T029 Reviews, screenshots, pull request that goes through sections 1 to 6 (FR-036)
 
 ## Order
 
