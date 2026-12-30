@@ -203,7 +203,7 @@ Not done:
 
 ## Private organizations (spec 013)
 
-- Editors of a contest that several organizations share see the names of all of them in its form, also of a
+- Editors of a contest who are not in its organizations see the names of all of them in its form, also of a
   private one. Leaving a name out would drop that organization when the form is saved.
 - A public problem or contest that a private organization shares stays public. If the other organization is
   dissolved later, nothing closes it; turning the setting off and on again does.

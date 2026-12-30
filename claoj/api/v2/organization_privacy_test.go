@@ -174,6 +174,19 @@ func TestExamOrganizationPrivacy_Places(t *testing.T) {
 	require.Equal(t, true, fx.do(t, "member", http.MethodGet, "/organization/1", nil, http.StatusOK)["is_private"])
 }
 
+// The comments on a post are for who can open the post, private or not.
+func TestExamOrganizationPrivacy_CommentsOnPosts(t *testing.T) {
+	fx := setupPrivacy(t)
+	// v1 can have administrators who are not members.
+	require.NoError(t, db.DB.Exec("DELETE FROM judge_profile_organizations WHERE profile_id = ?", fx.profiles["publisher"].ID).Error)
+	for as, sees := range map[string]bool{"publisher": true, "tester": true, "member": true, "admin": true, "student": false, "": false} {
+		_, post := get(fx, as, "/blog/1")
+		_, comments := get(fx, as, "/comments?page=b:1")
+		require.Equal(t, sees, strings.Contains(post, "Bài kín"), "post as %q", as)
+		require.Equal(t, sees, strings.Contains(comments, "lời nhắn kín"), "comments as %q", as)
+	}
+}
+
 func contestID(t *testing.T, key string) (id uint) {
 	t.Helper()
 	require.NoError(t, db.DB.Model(&models.Contest{}).Where("`key` = ?", key).Pluck("id", &id).Error)
