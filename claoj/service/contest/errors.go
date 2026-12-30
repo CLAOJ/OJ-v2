@@ -24,5 +24,7 @@ var (
 	ErrInvalidStatus                = errors.New("contest: status must be upcoming, ongoing or past")
 	ErrInvalidScoreboardVisibility  = errors.New("contest: scoreboard_visibility must be V, C or P")
 	ErrInvalidPointsPrecision       = errors.New("contest: points_precision must be between 0 and 10")
+	ErrInvalidCounted               = errors.New("contest: counted must be last or best")
+	ErrResultsModeSettled           = errors.New("contest: how results are shown and counted cannot change after the first submission")
 	ErrFieldTooLong                 = errors.New("contest: field value too long")
 )

@@ -1,15 +1,21 @@
 package contest
 
 import (
+	"errors"
 	"log"
 	"net/http"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/CLAOJ/claoj/auth"
+	"github.com/CLAOJ/claoj/config"
 	"github.com/CLAOJ/claoj/db"
+	"github.com/CLAOJ/claoj/email"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // ContestClarificationList – GET /api/v2/contest/:key/clarifications
@@ -59,6 +65,7 @@ func ContestClarificationList(c *gin.Context) {
 		Answer     *string   `json:"answer"`
 		CreateTime time.Time `json:"create_time"`
 		IsAnswered bool      `json:"is_answered"`
+		IsPublic   bool      `json:"is_public"`
 		Author     string    `json:"author"`
 	}
 
@@ -70,11 +77,23 @@ func ContestClarificationList(c *gin.Context) {
 			Answer:     cl.Answer,
 			CreateTime: cl.CreateTime,
 			IsAnswered: cl.IsAnswered,
+			IsPublic:   cl.IsAnswered && !cl.IsInlined,
 			Author:     clarificationAuthor(staff, viewerID, &cl),
 		}
 	}
 	c.JSON(http.StatusOK, apiList(items))
 }
+
+const maxQuestionRunes = 2000
+
+// maxWaitingQuestions is how many unanswered questions one person may have in a
+// contest. Each sends a mail, from the account that also sends sign-up mails.
+const maxWaitingQuestions = 10
+
+var errTooManyQuestions = errors.New("too many of your questions are waiting for an answer")
+
+// sendQuestionMail is replaced in tests.
+var sendQuestionMail = email.SendContestQuestion
 
 // ContestClarificationCreateRequest
 type ContestClarificationCreateRequest struct {
@@ -83,7 +102,7 @@ type ContestClarificationCreateRequest struct {
 
 // ContestClarificationCreate – POST /api/v2/contest/:key/clarifications
 func ContestClarificationCreate(c *gin.Context) {
-	_, profile, ok := resolveUserProfile(c)
+	userID, profile, ok := resolveUserProfile(c)
 	if !ok {
 		return
 	}
@@ -106,28 +125,56 @@ func ContestClarificationCreate(c *gin.Context) {
 		return
 	}
 	now := time.Now()
+	// A virtual run has no organizers at hand, and a contest with comments
+	// instead of clarifications takes no questions.
+	if !contest.UseClarifications || !now.Before(contest.EndTime) {
+		c.JSON(http.StatusForbidden, apiError("this contest takes no questions now"))
+		return
+	}
 
 	var req ContestClarificationCreateRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-
+	req.Question = strings.TrimSpace(req.Question)
+	if req.Question == "" || utf8.RuneCountInString(req.Question) > maxQuestionRunes {
+		c.JSON(http.StatusBadRequest, apiError("the question must have 1 to 2000 characters"))
+		return
+	}
 	clarification := models.ContestClarification{
 		ContestID:  contest.ID,
 		Question:   req.Question,
-		Answer:     nil,
 		CreateTime: now,
-		IsAnswered: false,
-		IsInlined:  false,
 		AuthorID:   profile.ID,
 	}
-
-	if err := db.DB.Create(&clarification).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create clarification"})
+	err := db.DB.Transaction(func(tx *gorm.DB) error {
+		// Under a lock, so that questions sent at once count each other.
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id").First(&models.Profile{}, profile.ID).Error; err != nil {
+			return err
+		}
+		var waiting int64
+		if err := tx.Model(&models.ContestClarification{}).
+			Where("contest_id = ? AND author_id = ? AND is_answered = ?", contest.ID, profile.ID, false).Count(&waiting).Error; err != nil {
+			return err
+		}
+		if waiting >= maxWaitingQuestions {
+			return errTooManyQuestions
+		}
+		return tx.Create(&clarification).Error
+	})
+	if errors.Is(err, errTooManyQuestions) {
+		c.JSON(http.StatusTooManyRequests, apiError(err.Error()))
+		return
+	}
+	if err != nil {
+		log.Printf("contest %s: save question: %v", contest.Key, err)
+		c.JSON(http.StatusInternalServerError, apiError("failed to create clarification"))
 		return
 	}
 
+	notifyQuestion(&contest, &clarification)
+	mailQuestion(&contest, userID, req.Question)
 	c.JSON(http.StatusCreated, gin.H{
 		"message":       "clarification submitted",
 		"clarification": clarification.ID,
@@ -181,15 +228,73 @@ func ContestClarificationAnswer(c *gin.Context) {
 	}
 
 	answer := req.Answer
-	db.DB.Model(&clarification).Updates(map[string]interface{}{
+	if err := db.DB.Model(&clarification).Updates(map[string]interface{}{
 		"answer":      &answer,
 		"is_answered": true,
 		"is_inlined":  !req.IsPublic,
-	})
+	}).Error; err != nil {
+		log.Printf("contest %s: answer clarification %d: %v", contest.Key, clarID, err)
+		c.JSON(http.StatusInternalServerError, apiError("failed to answer clarification"))
+		return
+	}
+	notifyAnswer(&contest, &clarification, answer, req.IsPublic)
 
 	c.JSON(http.StatusOK, gin.H{
 		"message": "clarification answered",
 	})
+}
+
+// notifyQuestion tells the contest's authors and curators of a new question,
+// unless they still have an unread notification of an earlier one: a row of
+// questions rings once. Best effort, like notifyAnswer: the text itself is saved.
+func notifyQuestion(ct *models.Contest, cl *models.ContestClarification) {
+	n := models.TemplatedNotification(0, "contest", "contestQuestion",
+		map[string]any{"contest": ct.Name, "question": cl.Question}, "/admin/contests/"+ct.Key+"/clarifications", cl.CreateTime)
+	if err := db.DB.Exec("INSERT INTO notification (user_id, type, title, message, link, `read`, created_at) "+
+		"SELECT p.user_id, ?, ?, ?, ?, 0, ? FROM judge_profile p WHERE p.id <> ? AND "+
+		"(p.id IN (SELECT profile_id FROM judge_contest_authors WHERE contest_id = ?) OR "+
+		"p.id IN (SELECT profile_id FROM judge_contest_curators WHERE contest_id = ?)) AND "+
+		"NOT EXISTS (SELECT 1 FROM notification o WHERE o.user_id = p.user_id AND o.`read` = 0 AND o.title = ? AND o.link = ?)",
+		n.Type, n.Title, n.Message, n.Link, n.CreatedAt, cl.AuthorID, ct.ID, ct.ID, n.Title, n.Link).Error; err != nil {
+		log.Printf("contest %s: notify of question: %v", ct.Key, err)
+	}
+}
+
+// mailQuestion sends the question to the organizers' mailbox, in the background:
+// the contestant does not wait for the mail server.
+func mailQuestion(ct *models.Contest, userID uint, question string) {
+	to := strings.TrimSpace(config.C.Notify.ContestQuestionEmail)
+	if !strings.Contains(to, "@") {
+		return
+	}
+	var username string
+	if err := db.DB.Model(&models.AuthUser{}).Where("id = ?", userID).Pluck("username", &username).Error; err != nil {
+		log.Printf("contest %s: mail of question: %v", ct.Key, err)
+	}
+	send, name, key := sendQuestionMail, ct.Name, ct.Key
+	link := strings.TrimRight(config.C.App.SiteFullURL, "/") + "/admin/contests/" + key + "/clarifications"
+	go func() {
+		if err := send(to, name, username, question, link); err != nil {
+			log.Printf("contest %s: mail of question: %v", key, err)
+		}
+	}()
+}
+
+// notifyAnswer tells the one who asked, and with a public answer everyone who
+// takes part while the contest runs.
+func notifyAnswer(ct *models.Contest, cl *models.ContestClarification, answer string, public bool) {
+	now := time.Now()
+	n := models.TemplatedNotification(0, "contest", "contestAnswer",
+		map[string]any{"contest": ct.Name, "question": cl.Question, "answer": answer}, "/contest/"+ct.Key+"?tab=clarifications", now)
+	var err error
+	if public && now.Before(ct.EndTime) {
+		err = models.NotifyParticipants(db.DB, ct.ID, n)
+	} else if err = db.DB.Model(&models.Profile{}).Where("id = ?", cl.AuthorID).Pluck("user_id", &n.UserID).Error; err == nil && n.UserID != 0 {
+		err = db.DB.Create(&n).Error
+	}
+	if err != nil {
+		log.Printf("contest %s: notify of answer: %v", ct.Key, err)
+	}
 }
 
 // ContestClarificationDelete – DELETE /api/v2/contest/:key/clarification/:id

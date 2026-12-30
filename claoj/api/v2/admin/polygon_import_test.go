@@ -54,12 +54,12 @@ func setupPolygonTest(t *testing.T) (string, uint, uint) {
 	// keeps them from locking each other out.
 	sqlDB.SetMaxOpenConns(1)
 	require.NoError(t, database.AutoMigrate(&models.AuthUser{}, &models.Profile{}, &models.Language{},
-		&models.Problem{}, &models.ProblemGroup{}, &models.ProblemType{}, &models.Organization{},
+		&models.Problem{}, &models.SuggestionDraft{}, &models.ProblemGroup{}, &models.ProblemType{}, &models.Organization{},
 		&models.License{}, &models.ProblemClarification{}, &models.Contest{}, &models.ContestProblem{},
 		&models.ContestMoss{}, &models.Submission{}, &models.Solution{}, &models.LanguageLimit{},
 		&models.ProblemData{}, &models.ProblemTestCase{}, &models.ProblemTranslation{},
 		&models.PlagiarismResult{}, &models.PlagiarismAIReference{}, &models.Comment{},
-		&models.CommentVote{}, &models.CommentRevision{}, &models.CommentLock{}, &models.LessonProblem{}))
+		&models.CommentVote{}, &models.CommentRevision{}, &models.CommentLock{}, &models.LessonProblem{}, &models.ExamProblem{}))
 	require.NoError(t, database.Exec("CREATE TABLE judge_problempointsvote (id integer PRIMARY KEY AUTOINCREMENT, problem_id int NOT NULL, voter_id int NOT NULL, points int NOT NULL)").Error)
 	db.DB = database
 

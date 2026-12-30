@@ -31,11 +31,14 @@ var forUpdate = clause.Locking{Strength: "UPDATE"}
 type lessonRefusal struct {
 	status int
 	msg    string
+	field  string // the input at fault, if the page needs to know
 }
 
 func (r lessonRefusal) Error() string { return r.msg }
 
-func refuse(status int, msg string) error { return lessonRefusal{status, msg} }
+func refuse(status int, msg string) error { return lessonRefusal{status: status, msg: msg} }
+
+func refuseField(status int, field, msg string) error { return lessonRefusal{status, msg, field} }
 
 // lessonTx runs fn in a transaction, again after a deadlock, so fn must start
 // clean each time. On failure it writes the response and returns false.
@@ -46,7 +49,11 @@ func lessonTx(c *gin.Context, fn func(tx *gorm.DB) error) bool {
 	case err == nil:
 		return true
 	case errors.As(err, &r):
-		c.JSON(r.status, apiUserError(r.msg))
+		body := apiUserError(r.msg)
+		if r.field != "" {
+			body["field"] = r.field
+		}
+		c.JSON(r.status, body)
 	default:
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
 	}

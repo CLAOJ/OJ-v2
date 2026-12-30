@@ -19,6 +19,7 @@ type (
 	EventStreak       struct{ ProfileID uint }
 	EventContestEnded struct{ ContestID uint }
 	EventTicket       struct{ ProfileID uint }
+	EventExam         struct{ ProfileID uint } // a mock exam ended
 	EventBackfill     struct{}
 )
 
@@ -27,6 +28,7 @@ func (EventRated) isEvent()        {}
 func (EventStreak) isEvent()       {}
 func (EventContestEnded) isEvent() {}
 func (EventTicket) isEvent()       {}
+func (EventExam) isEvent()         {}
 func (EventBackfill) isEvent()     {}
 
 // Rule computes a profile's current value for one badge.
@@ -65,6 +67,8 @@ func eventKind(ev Event) string {
 		return "ended"
 	case EventTicket:
 		return "ticket"
+	case EventExam:
+		return "exam"
 	case EventBackfill:
 		return "backfill"
 	}
@@ -102,6 +106,12 @@ var onValue func(key string)
 // Check evaluates the rules triggered by ev for one profile, raises (never
 // lowers) stored levels and, when notify, sends an unlock notification.
 func Check(db *gorm.DB, profileID uint, ev Event, notify bool) error {
+	return CheckAt(db, profileID, ev, notify, time.Now())
+}
+
+// CheckAt is Check for something that happened at a given time, which dates
+// what it unlocks.
+func CheckAt(db *gorm.DB, profileID uint, ev Event, notify bool, at time.Time) error {
 	var list []models.Achievement
 	if err := db.Where("active = ?", true).Order("id ASC").Find(&list).Error; err != nil {
 		return err
@@ -130,7 +140,7 @@ func Check(db *gorm.DB, profileID uint, ev Event, notify bool) error {
 		if onValue != nil {
 			onValue(a.Key)
 		}
-		if err := evalAndStore(db, profileID, a, r, notify, time.Now()); err != nil {
+		if err := evalAndStore(db, profileID, a, r, notify, at); err != nil {
 			return err
 		}
 	}
@@ -182,7 +192,7 @@ func evalAndStore(db *gorm.DB, profileID uint, a models.Achievement, r Rule, not
 	if !raised || !notify {
 		return nil
 	}
-	return notifyUnlock(db, profileID, a, level, now)
+	return notifyUnlock(db, profileID, a, level, time.Now())
 }
 
 func notifyUnlock(db *gorm.DB, profileID uint, a models.Achievement, level int, now time.Time) error {

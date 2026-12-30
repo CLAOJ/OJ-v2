@@ -33,7 +33,7 @@ func (s *ProblemServiceTestSuite) SetupTest() {
 	// Migrate schema
 	err = database.AutoMigrate(
 		&models.AuthUser{},
-		&models.Problem{},
+		&models.Problem{}, &models.SuggestionDraft{},
 		&models.ProblemGroup{},
 		&models.ProblemType{},
 		&models.Profile{},
@@ -41,6 +41,7 @@ func (s *ProblemServiceTestSuite) SetupTest() {
 		&models.Organization{},
 		&models.License{},
 		&models.LessonProblem{},
+		&models.ExamProblem{},
 		&models.ProblemClarification{},
 		// DeleteProblem walks every table that holds a problem reference.
 		// Contest comes before ContestProblem so GORM's many2many join table
@@ -288,6 +289,7 @@ func (s *ProblemServiceTestSuite) TestUpdateProblem_NotFound() {
 func (s *ProblemServiceTestSuite) TestDeleteProblem() {
 	group := s.createTestGroup("Test Group")
 	problem := s.createTestProblem("DELETE001", "To Delete", group.ID)
+	s.NoError(s.database.Create(&models.ExamProblem{ExamID: 1, ProblemID: problem.ID}).Error)
 
 	err := s.service.DeleteProblem(DeleteProblemRequest{ProblemCode: "DELETE001"})
 	s.NoError(err)
@@ -296,6 +298,8 @@ func (s *ProblemServiceTestSuite) TestDeleteProblem() {
 	var count int64
 	s.NoError(s.database.Model(&models.Problem{}).Where("id = ?", problem.ID).Count(&count).Error)
 	s.Zero(count)
+	s.NoError(s.database.Model(&models.ExamProblem{}).Count(&count).Error)
+	s.Zero(count, "a deleted problem leaves its exams")
 }
 
 func (s *ProblemServiceTestSuite) TestDeleteProblem_WithSubmissionRefused() {

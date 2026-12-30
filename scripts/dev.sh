@@ -35,6 +35,8 @@ run_tests() {
     api go test -count=1 ./integration/ -run TestSchemaParity
   start locks go_run -e 'CONTRIBUTION_TEST_DSN=root:claoj_dev@tcp(db:3306)/' \
     api go test -count=1 ./contribution/
+  start exams go_run -e 'EXAM_TEST_DSN=root:claoj_dev@tcp(db:3306)/' \
+    api go test -count=1 ./api/v2 ./contest_format -run "Exam|Held|Contest|Counted"
   start web bash -c 'cd claoj-web && npm test -- --ci --maxWorkers=50%'
   start i18n bash -c 'cd claoj-web && npm run i18n:check'
   start types bash -c 'cd claoj-web && npx tsc --noEmit'

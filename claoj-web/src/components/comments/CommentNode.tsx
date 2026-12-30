@@ -26,6 +26,8 @@ export interface CommentNode extends Comment {
 interface CommentNodeProps {
     node: CommentNode;
     level?: number;
+    /** No replies or edits now. */
+    closed?: boolean;
     onReply: (id: number | null) => void;
     replyTo: number | null;
     onPost: (body: string) => void;
@@ -43,6 +45,7 @@ interface CommentNodeProps {
 export default function CommentNode({
     node,
     level = 0,
+    closed,
     onReply,
     replyTo,
     onPost,
@@ -62,7 +65,7 @@ export default function CommentNode({
     const tAuth = useTranslations('Auth');
     const { requireAuth } = useRequireAuth();
 
-    const isEditable = !!user && (node.author === user.username);
+    const isEditable = !closed && !!user && (node.author === user.username);
     const canModerate = isAdmin;
 
     // The optimistic flip below is why this must be gated rather than left to
@@ -137,13 +140,13 @@ export default function CommentNode({
                             {node.score + voteDirection}
                         </button>
                     </div>
-                    <button
+                    {!closed && <button
                         onClick={() => onReply(replyTo === node.id ? null : node.id)}
                         className="flex items-center gap-2 text-xs font-medium text-muted-foreground hover:text-primary transition-colors"
                     >
                         <Reply size={16} />
                         {t('reply')}
-                    </button>
+                    </button>}
                     {node.children.length > 0 && (
                         <button
                             onClick={() => setIsExpanded(!isExpanded)}
@@ -156,7 +159,7 @@ export default function CommentNode({
                 </div>
 
                 <AnimatePresence>
-                    {replyTo === node.id && user && (
+                    {replyTo === node.id && user && !closed && (
                         <CommentReplyForm
                             replyBody={replyBody}
                             setReplyBody={setReplyBody}
@@ -177,6 +180,7 @@ export default function CommentNode({
                             key={child.id}
                             node={child}
                             level={level + 1}
+                            closed={closed}
                             onReply={onReply}
                             replyTo={replyTo}
                             onPost={onPost}

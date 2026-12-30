@@ -379,7 +379,7 @@ func (s *ProblemService) CreateProblem(req CreateProblemRequest) (*ProblemProfil
 		// No group chosen: fall back to the general practice group.
 		groupQ := tx.Model(&models.ProblemGroup{}).Where("id = ?", req.GroupID)
 		if req.GroupID == 0 {
-			groupQ = tx.Model(&models.ProblemGroup{}).Where("name = ?", DefaultGroupName)
+			groupQ = tx.Model(&models.ProblemGroup{}).Where("name = ? OR full_name = ?", DefaultGroupName, DefaultGroupName)
 		}
 		var group models.ProblemGroup
 		if err := groupQ.First(&group).Error; err != nil {
@@ -570,6 +570,12 @@ func (s *ProblemService) UpdateProblem(req UpdateProblemRequest) (*ProblemProfil
 	err := db.DB.Transaction(func(tx *gorm.DB) error {
 		if len(updates) > 0 {
 			if err := tx.Model(&problem).Updates(updates).Error; err != nil {
+				return err
+			}
+		}
+		// Published once, it is no longer its suggester's draft, even if hidden again.
+		if req.IsPublic != nil && *req.IsPublic {
+			if err := models.EndDraft(tx, models.SuggestProblem, problem.ID); err != nil {
 				return err
 			}
 		}
@@ -767,6 +773,7 @@ func (s *ProblemService) DeleteProblem(req DeleteProblemRequest) error {
 			&models.Solution{},
 			&models.ProblemData{},
 			&models.LessonProblem{},
+			&models.ExamProblem{},
 		} {
 			if err := tx.Where("problem_id = ?", id).Delete(model).Error; err != nil {
 				return err
@@ -782,6 +789,10 @@ func (s *ProblemService) DeleteProblem(req DeleteProblemRequest) error {
 			if err := tx.Exec("DELETE FROM "+table+" WHERE problem_id = ?", id).Error; err != nil {
 				return err
 			}
+		}
+
+		if err := models.EndDraft(tx, models.SuggestProblem, id); err != nil {
+			return err
 		}
 
 		// Comments and their locks are keyed by page, not by foreign key:
@@ -1080,7 +1091,8 @@ func getProfileIDs(profiles []models.Profile) []uint {
 	return ids
 }
 
-// DefaultGroupName is the group a new problem gets when none is chosen.
+// DefaultGroupName is the name or full name of the group a new problem gets when
+// none is chosen.
 const DefaultGroupName = "Luyện tập"
 
 // ensureProblemType gives a problem with no types the "uncategorized" type

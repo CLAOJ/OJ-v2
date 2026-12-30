@@ -89,9 +89,14 @@ func TestContestJoin_V1ParticipationKinds(t *testing.T) {
 	require.Equal(t, http.StatusOK, join(f.alice.ID))
 	require.Equal(t, []int{models.ParticipationLive}, virtuals(f.aliceP.ID))
 
-	// Ended: each join is a fresh virtual run, even without {"virtual":true}.
+	// Ended: joining after the last run is a fresh virtual one, even without
+	// {"virtual":true}; joining during a run leads back into it.
 	require.NoError(t, db.DB.Model(&f.contest).Updates(map[string]any{"start_time": now.Add(-3 * time.Hour), "end_time": now.Add(-time.Hour)}).Error)
 	require.Equal(t, http.StatusOK, join(f.alice.ID))
+	require.Equal(t, http.StatusOK, join(f.alice.ID))
+	require.Equal(t, []int{0, 1}, virtuals(f.aliceP.ID))
+	leave := authedRouter(f.alice.ID, http.MethodPost, "/contest/:key/leave", ContestLeave)
+	require.Equal(t, http.StatusOK, doRequest(leave, http.MethodPost, "/contest/c1/leave", "").Code)
 	require.Equal(t, http.StatusOK, join(f.alice.ID))
 	require.Equal(t, []int{0, 1, 2}, virtuals(f.aliceP.ID))
 }

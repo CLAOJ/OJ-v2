@@ -419,7 +419,7 @@ func AdminSubmissionDetail(c *gin.Context) {
 		Preload("Language").
 		Preload("JudgedOn").
 		Preload("Source").
-		Preload("TestCases", "1=1 ORDER BY `case` ASC").
+		Preload("TestCases", models.NotHeldSQL+" ORDER BY `case` ASC").
 		First(&sub, submissionID).Error; err != nil {
 		c.JSON(http.StatusNotFound, apiUserError("submission not found"))
 		return
@@ -428,6 +428,12 @@ func AdminSubmissionDetail(c *gin.Context) {
 		return auth.ScopeAdminSubmissions(c, q, "judge_submission.problem_id")
 	}, "judge_submission.id", sub.ID) {
 		c.JSON(http.StatusNotFound, apiUserError("submission not found"))
+		return
+	}
+
+	held, err := resultHeld(&sub)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
 		return
 	}
 
@@ -503,6 +509,8 @@ func AdminSubmissionDetail(c *gin.Context) {
 		"contest_name":      contestName,
 		"source":            source,
 		"test_cases":        testCases,
+		"held":              held != nil,
+		"held_for":          held,
 	})
 }
 
@@ -522,7 +530,7 @@ func AdminProblemSubmissionDiff(c *gin.Context) {
 		// payload bounded; add paging when a problem outgrows it.
 		Limit(200)
 	if username := strings.TrimSpace(c.Query("user")); username != "" {
-		q = q.Where("user_id IN (SELECT id FROM judge_profile WHERE user_id IN " +
+		q = q.Where("user_id IN (SELECT id FROM judge_profile WHERE user_id IN "+
 			"(SELECT id FROM auth_user WHERE username = ?))", username)
 	}
 
@@ -532,14 +540,14 @@ func AdminProblemSubmissionDiff(c *gin.Context) {
 		return
 	}
 
-	ids := make([]uint, len(subs))
-	for i, s := range subs {
-		ids[i] = s.ID
+	ids := make([]uint, 0, len(subs))
+	for _, s := range subs {
+		ids = append(ids, s.ID)
 	}
 	casesBySubmission := make(map[uint][]gin.H, len(subs))
 	if len(ids) > 0 {
 		var testCases []models.SubmissionTestCase
-		if err := db.DB.Where("submission_id IN ?", ids).Order("`case` ASC").
+		if err := db.DB.Where("submission_id IN ?", ids).Where(models.NotHeldSQL).Order("`case` ASC").
 			Find(&testCases).Error; err != nil {
 			c.JSON(http.StatusInternalServerError, apiUserError("failed to load test cases"))
 			return

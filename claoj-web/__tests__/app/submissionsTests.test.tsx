@@ -1,17 +1,20 @@
 import { createElement } from 'react';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import SubmissionListPage from '@/app/[locale]/submissions/page';
 import api from '@/lib/api';
 
 jest.mock('next-intl', () => ({ useTranslations: () => Object.assign((key: string) => key, { rich: (key: string) => key }), useLocale: () => 'en' }));
-jest.mock('@/navigation', () => ({ Link: ({ href, children, ...rest }: any) => createElement('a', { href, ...rest }, children) }));
-jest.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams('') }));
+jest.mock('@/navigation', () => ({ useRouter: () => ({}), Link: ({ href, children, ...rest }: any) => createElement('a', { href, ...rest }, children) }));
+jest.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams(mockQuery) }));
 jest.mock('@/lib/api', () => ({ __esModule: true, default: { get: jest.fn() }, apiErrorMessage: jest.fn() }));
 jest.mock('@/contexts/WebSocketContext', () => ({ useEventChannel: jest.fn() }));
-jest.mock('@/components/providers/AuthProvider', () => ({ useAuth: () => ({ user: null }) }));
+jest.mock('@/components/providers/AuthProvider', () => ({ useAuth: () => ({ user: mockUser }) }));
 jest.mock('@/components/providers/ConfirmProvider', () => ({ useConfirm: () => jest.fn() }));
 jest.mock('@/components/submissions/ResultChart', () => ({ __esModule: true, default: () => null }));
+
+let mockQuery = '';
+let mockUser: { username: string } | null = null;
 
 const row = {
     user: 'alice', problem: 'p', language: 'CPP17', status: 'D', result: 'WA', time: 1, memory: 1024,
@@ -39,4 +42,35 @@ it('shows tests passed, not points', async () => {
     expect(text).not.toContain('1873');
     expect(screen.getByText('Zero').closest('tr')!.textContent).toContain('0/90');
     expect(screen.getByText('Queued').closest('tr')!.textContent).not.toContain('0/0');
+});
+
+describe('the submissions of a contest', () => {
+    const contest = { key: 'live', name: 'Round', virtual: false, spectating: false, strict: true, problems: ['p'], started_at: '2026-01-01T00:00:00Z', ends_at: '2026-01-01T05:00:00Z' };
+    const open = (strict: boolean) => {
+        (api.get as jest.Mock).mockReset().mockImplementation(async (url: string) => ({
+            data: url === '/me/contest' ? { now: contest.started_at, contest: { ...contest, strict } }
+                : url === '/me/exam-attempt' ? { now: contest.started_at, attempt: null } : { data: [], total: 0 },
+        }));
+        mockUser = { username: 'alice' };
+        render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><SubmissionListPage /></QueryClientProvider>);
+    };
+    const asked = () => (api.get as jest.Mock).mock.calls.filter(([url]) => url === '/submissions').map(([, o]) => o.params);
+    afterEach(() => { mockQuery = ''; mockUser = null; });
+
+    it('have the bar of the contest', async () => {
+        mockQuery = 'contest=live';
+        open(false);
+        expect(await screen.findByRole('link', { name: 'Round' })).toHaveAttribute('href', '/contest/live');
+        expect(screen.getByLabelText('usernameLabel')).toBeEnabled();
+    });
+
+    it('show only their own while the contest is strict', async () => {
+        mockQuery = 'contest=live&user=alice';
+        open(true);
+        await waitFor(() => expect(screen.getByLabelText('usernameLabel')).toBeDisabled());
+        fireEvent.click(screen.getByRole('button', { name: 'reset' }));
+        await new Promise(done => setTimeout(done, 400)); // longer than the typing pause
+        expect(asked().length).toBeGreaterThan(0);
+        expect(asked().every(params => params.get('user') === 'alice')).toBe(true);
+    });
 });

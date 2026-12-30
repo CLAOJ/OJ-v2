@@ -185,6 +185,10 @@ type adminContestCreateInput struct {
 	ViewScoreboardUserIDs      []uint                        `json:"view_scoreboard_user_ids"`
 	JoinOrganizationIDs        []uint                        `json:"join_organization_ids"`
 	ClassIDs                   []uint                        `json:"class_ids"`
+	Strict                     bool                          `json:"strict"`
+	Unlisted                   bool                          `json:"unlisted"`
+	DelayedResults             bool                          `json:"delayed_results"`
+	Counted                    string                        `json:"counted"` // last (default) or best; only with delayed_results
 }
 
 // AdminContestCreate - POST /api/v2/admin/contests
@@ -295,6 +299,10 @@ func createContestFromInput(c *gin.Context, input adminContestCreateInput, org *
 		ViewScoreboardUserIDs:      input.ViewScoreboardUserIDs,
 		JoinOrganizationIDs:        input.JoinOrganizationIDs,
 		ClassIDs:                   input.ClassIDs,
+		Strict:                     input.Strict,
+		Unlisted:                   input.Unlisted,
+		DelayedResults:             input.DelayedResults,
+		Counted:                    input.Counted,
 	})
 	if err != nil {
 		switch {
@@ -302,6 +310,7 @@ func createContestFromInput(c *gin.Context, input adminContestCreateInput, org *
 			c.JSON(http.StatusBadRequest, apiUserError("invalid format_config JSON"))
 		case errors.Is(err, contest.ErrInvalidScoreboardVisibility),
 			errors.Is(err, contest.ErrInvalidPointsPrecision),
+			errors.Is(err, contest.ErrInvalidCounted),
 			errors.Is(err, contest.ErrUnknownProblem),
 			errors.Is(err, contest.ErrInvalidPoints),
 			errors.Is(err, contest.ErrInvalidMaxSubmissions),
@@ -378,6 +387,10 @@ func AdminContestUpdate(c *gin.Context) {
 		RemoveProblemIDs                []uint                         `json:"remove_problem_ids"`
 		AddTagIDs                       []uint                         `json:"add_tag_ids"`
 		RemoveTagIDs                    []uint                         `json:"remove_tag_ids"`
+		Strict                          *bool                          `json:"strict"`
+		Unlisted                        *bool                          `json:"unlisted"`
+		DelayedResults                  *bool                          `json:"delayed_results"`
+		Counted                         *string                        `json:"counted"`
 	}
 
 	if err := c.ShouldBindJSON(&input); err != nil {
@@ -486,6 +499,10 @@ func AdminContestUpdate(c *gin.Context) {
 		RemoveProblemIDs:                input.RemoveProblemIDs,
 		AddTagIDs:                       input.AddTagIDs,
 		RemoveTagIDs:                    input.RemoveTagIDs,
+		Strict:                          input.Strict,
+		Unlisted:                        input.Unlisted,
+		DelayedResults:                  input.DelayedResults,
+		Counted:                         input.Counted,
 	})
 	if err != nil {
 		switch {
@@ -495,7 +512,7 @@ func AdminContestUpdate(c *gin.Context) {
 			c.JSON(http.StatusBadRequest, apiUserError("the contest key may only have letters, digits and _, and be at most 28 characters"))
 		case errors.Is(err, contest.ErrContestKeyExists):
 			c.JSON(http.StatusConflict, apiUserError("a contest with this key already exists"))
-		case errors.Is(err, contest.ErrContestProblemHasSubmissions):
+		case errors.Is(err, contest.ErrContestProblemHasSubmissions), errors.Is(err, contest.ErrResultsModeSettled):
 			c.JSON(http.StatusConflict, apiUserError(err.Error()))
 		case errors.Is(err, contest.ErrInvalidTime),
 			errors.Is(err, contest.ErrInvalidSchedule),
@@ -506,6 +523,7 @@ func AdminContestUpdate(c *gin.Context) {
 			errors.Is(err, contest.ErrInvalidMaxSubmissions),
 			errors.Is(err, contest.ErrInvalidScoreboardVisibility),
 			errors.Is(err, contest.ErrInvalidPointsPrecision),
+			errors.Is(err, contest.ErrInvalidCounted),
 			errors.Is(err, contest.ErrFieldTooLong),
 			errors.Is(err, relations.ErrUnknownID):
 			c.JSON(http.StatusBadRequest, apiUserError(err.Error()))
@@ -608,6 +626,13 @@ func AdminContestRate(c *gin.Context) {
 	}
 	if contest.EndTime.After(time.Now()) {
 		c.JSON(http.StatusBadRequest, apiError("contest has not ended"))
+		return
+	}
+	if held, err := models.HeldLiveResults(db.DB, contest.ID); err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return
+	} else if held > 0 {
+		c.JSON(http.StatusConflict, apiUserError("some results of this contest are not out yet; rate it once they are"))
 		return
 	}
 	if err := enqueueRating(contest.ID); err != nil {

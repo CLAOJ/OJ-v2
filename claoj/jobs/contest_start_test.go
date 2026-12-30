@@ -12,7 +12,7 @@ import (
 func setupContestStartDB(t *testing.T) *gorm.DB {
 	t.Helper()
 	database := setupRatingDB(t)
-	require.NoError(t, database.AutoMigrate(&models.Notification{}, &models.NotificationPreference{}))
+	require.NoError(t, database.AutoMigrate(&models.Notification{}, &models.NotificationPreference{}, &models.ExamAttempt{}, &models.ExamAttemptProblem{}))
 	for _, ddl := range []string{
 		"CREATE TABLE IF NOT EXISTS judge_contest_banned_users (contest_id INTEGER NOT NULL, profile_id INTEGER NOT NULL)",
 		"CREATE TABLE IF NOT EXISTS judge_contest_join_organizations (contest_id INTEGER NOT NULL, organization_id INTEGER NOT NULL)",
@@ -81,7 +81,7 @@ func TestNotifyContestStarts_AutoJoins(t *testing.T) {
 		return n == 1
 	}
 	require.True(t, joined(open, alice))
-	require.True(t, joined(open, bob), "the notification setting does not stop the join")
+	require.False(t, joined(open, bob), "in another contest, so not on this scoreboard")
 	require.False(t, joined(open, dave), "banned after registering")
 	require.False(t, joined(coded, carol), "an access code is still asked at join")
 	require.False(t, joined(windowed, carol), "a personal window starts when they join")
@@ -112,7 +112,7 @@ func TestNotifyContestStarts_AutoJoins(t *testing.T) {
 	require.Equal(t, staleEntry.ID, *inContest(erin))
 	var openNow models.Contest
 	require.NoError(t, database.First(&openNow, open.ID).Error)
-	require.Equal(t, 3, openNow.UserCount, "alice, bob, frank")
+	require.Equal(t, 2, openNow.UserCount, "alice, frank")
 
 	var franks models.ContestRegistration
 	require.NoError(t, database.Where("contest_id = ? AND profile_id = ?", open.ID, frank.ID).First(&franks).Error)
@@ -133,4 +133,69 @@ func TestNotifyContestStarts_AutoJoins(t *testing.T) {
 	var pending int64
 	database.Model(&models.ContestRegistration{}).Where("notified_at IS NULL").Count(&pending)
 	require.EqualValues(t, 1, pending, "only the upcoming contest's registration is left")
+}
+
+// A contest that starts during a mock exam does not pull the student into it.
+func TestNotifyContestStarts_LeavesStudentsInTheirExam(t *testing.T) {
+	database := setupContestStartDB(t)
+	now := time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)
+	contest := mkContest(t, database, "open", now.Add(55*time.Minute))
+	want := map[uint]string{}
+	for name, ends := range map[string]time.Time{"sitting": now.Add(time.Minute), "finished": now} {
+		p := mkUser(t, database, name)
+		require.NoError(t, database.Create(&models.ExamAttempt{UserID: p.ID, ExamID: 1, Mode: "exam", StartedAt: now.Add(-time.Hour), EndsAt: ends}).Error)
+		require.NoError(t, database.Create(&models.ContestRegistration{ContestID: contest.ID, ProfileID: p.ID}).Error)
+		want[p.UserID] = map[bool]string{true: "@contestStarted", false: "@contestJoined"}[ends.After(now)]
+	}
+	require.NoError(t, NotifyContestStarts(database, now))
+
+	var notes []models.Notification
+	require.NoError(t, database.Find(&notes).Error)
+	got := map[uint]string{}
+	for _, n := range notes {
+		got[n.UserID] = n.Title
+	}
+	require.Equal(t, want, got)
+	var in []string
+	require.NoError(t, database.Table("judge_profile p").Joins("JOIN auth_user u ON u.id = p.user_id").
+		Where("p.current_contest_id IS NOT NULL").Pluck("u.username", &in).Error)
+	require.Equal(t, []string{"finished"}, in)
+	var entries int64
+	require.NoError(t, database.Model(&models.ContestParticipation{}).Count(&entries).Error)
+	require.EqualValues(t, 1, entries)
+}
+
+// Someone who came in by hand and left for good is not brought back.
+func TestNotifyContestStarts_LeavesWhoLeft(t *testing.T) {
+	database := setupContestStartDB(t)
+	now := time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)
+	c, u := mkContest(t, database, "c", now.Add(55*time.Minute)), mkUser(t, database, "u")
+	part := models.ContestParticipation{ContestID: c.ID, UserID: u.ID, RealStart: now}
+	require.NoError(t, database.Create(&part).Error)
+	require.NoError(t, database.Create(&models.ContestParticipationState{ParticipationID: part.ID, LeftAt: &now}).Error)
+	require.NoError(t, database.Create(&models.ContestRegistration{ContestID: c.ID, ProfileID: u.ID}).Error)
+	require.NoError(t, NotifyContestStarts(database, now))
+	var p models.Profile
+	require.NoError(t, database.First(&p, u.ID).Error)
+	require.Nil(t, p.CurrentContestID)
+}
+
+// A virtual run of an ended contest keeps someone busy as well.
+func TestNotifyContestStarts_BusyInVirtualRun(t *testing.T) {
+	database := setupContestStartDB(t)
+	now := time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)
+	c, old, u := mkContest(t, database, "c", now.Add(55*time.Minute)), mkContest(t, database, "old", now.Add(-24*time.Hour)), mkUser(t, database, "u")
+	run := models.ContestParticipation{ContestID: old.ID, UserID: u.ID, RealStart: now.Add(-time.Minute), Virtual: 1}
+	require.NoError(t, database.Create(&run).Error)
+	require.NoError(t, database.Model(&u).Update("current_contest_id", run.ID).Error)
+	require.NoError(t, database.Create(&models.ContestRegistration{ContestID: c.ID, ProfileID: u.ID}).Error)
+	require.NoError(t, NotifyContestStarts(database, now))
+	var n int64
+	require.NoError(t, database.Model(&models.ContestParticipation{}).Where("contest_id = ?", c.ID).Count(&n).Error)
+	require.Zero(t, n)
+	var p models.Profile
+	require.NoError(t, database.First(&p, u.ID).Error)
+	require.Equal(t, run.ID, *p.CurrentContestID)
+	var note models.Notification
+	require.NoError(t, database.First(&note).Error, "reminded instead")
 }

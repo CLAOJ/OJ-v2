@@ -900,7 +900,7 @@ func OrganizationProblemList(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, apiListWithTotal(problemListItems(problems, profileID), total))
+	c.JSON(http.StatusOK, apiListWithTotal(problemListItems(c, problems, profileID), total))
 }
 
 // OrganizationContestList – GET /api/v2/organization/:id/contests
@@ -914,7 +914,7 @@ func OrganizationContestList(c *gin.Context) {
 	}
 	page, pageSize := parsePagination(c)
 
-	visExpr, visArgs := auth.VisibleContestFilter(c)
+	visExpr, visArgs := auth.ListedContestFilterFor(c, "judge_contest")
 	q := db.DB.Model(&models.Contest{}).
 		Where(visExpr, visArgs...).
 		Where("id IN (SELECT contest_id FROM judge_contest_organizations WHERE organization_id = ?)", org.ID).

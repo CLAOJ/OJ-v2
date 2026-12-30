@@ -2,6 +2,7 @@ package v2
 
 import (
 	"html"
+	"log"
 	"net/http"
 	"strings"
 	"time"
@@ -138,10 +139,9 @@ func notifyContestAnnouncement(a *models.ContestAnnouncement) {
 		"title":   a.Title,
 		"body":    html.UnescapeString(sanitization.StrictPolicy.Sanitize(a.Description)),
 	}, "/contest/"+contest.Key, time.Now())
-	db.DB.Exec("INSERT INTO notification (user_id, type, title, message, link, `read`, created_at) "+
-		"SELECT DISTINCT p.user_id, ?, ?, ?, ?, 0, ? FROM judge_contestparticipation cp "+
-		"JOIN judge_profile p ON p.id = cp.user_id WHERE cp.contest_id = ?",
-		n.Type, n.Title, n.Message, n.Link, n.CreatedAt, contest.ID)
+	if err := models.NotifyParticipants(db.DB, contest.ID, n); err != nil {
+		log.Printf("contest %s: notify of announcement: %v", contest.Key, err)
+	}
 }
 
 // AdminContestAnnouncementUpdate – PATCH /api/v2/admin/contest/:key/announcements/:id

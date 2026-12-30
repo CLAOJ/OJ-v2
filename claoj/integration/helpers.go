@@ -58,6 +58,7 @@ func SetupIntegrationDB(t *testing.T) *TestDB {
 
 	// Migrate all tables needed for integration tests
 	err = database.AutoMigrate(
+		&models.ExamAttempt{}, &models.ExamAttemptProblem{}, &models.ExamHeldSubmission{}, &models.ContestMode{}, &models.ContestParticipationState{},
 		&models.AuthUser{},
 		&models.DjangoContentType{},
 		&models.AuthPermission{},

@@ -21,10 +21,10 @@ func CanSeeSubmissionDetail(c *gin.Context, sub *models.Submission) bool {
 		return false
 	}
 	p := &sub.Problem
-	if CanEditProblem(c, p) || HasPerm(c, "judge.view_all_submission") {
-		return true
+	if sub.UserID != profileID && ProblemClosed(c, sub.ProblemID) {
+		return false
 	}
-	if !p.IsPublic && p.SuggesterID != nil && HasPerm(c, "judge.suggest_new_problem") {
+	if CanEditProblem(c, p) || HasPerm(c, "judge.view_all_submission") {
 		return true
 	}
 	if sub.UserID == profileID {

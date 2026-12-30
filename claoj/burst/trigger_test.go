@@ -22,7 +22,7 @@ func setupBurstDB(t *testing.T) *gorm.DB {
 	require.NoError(t, database.AutoMigrate(
 		&models.Submission{}, &models.SubmissionSource{}, &models.Problem{}, &models.Language{},
 		&models.Contest{}, &models.ContestParticipation{}, &models.ContestSubmission{},
-		&models.BurstFlag{},
+		&models.BurstFlag{}, &models.AuthUser{}, &models.Profile{}, &models.AdminNotice{},
 	))
 	return database
 }

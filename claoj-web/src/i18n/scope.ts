@@ -3,12 +3,12 @@ import { getMessages } from 'next-intl/server';
 type Messages = Record<string, unknown>;
 
 /**
- * Namespaces only the admin and settings sections need: ~70KB of the ~150KB
+ * Namespaces only the admin, settings and suggestion sections need: ~70KB of the ~150KB
  * catalog. Every client provider serialises its messages into each page's RSC
  * payload, so shipping them everywhere cost ~18% of a /problems render.
  * Sections that need them ask for them via `messagesFor(locale, [...])`.
  */
-export const SECTION_ONLY_NAMESPACES = ['Admin', 'admin', 'AdminGroups', 'Settings'] as const;
+export const SECTION_ONLY_NAMESPACES = ['Admin', 'admin', 'AdminGroups', 'Settings', 'Suggest', 'Overview'] as const;
 
 /** Bits of section-only namespaces that the root layout renders on every page. */
 export const ALWAYS_INCLUDED = ['Admin.impersonation'] as const;

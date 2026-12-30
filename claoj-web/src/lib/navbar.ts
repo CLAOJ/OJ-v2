@@ -9,6 +9,14 @@ export interface NavigationItem {
     children?: NavigationItem[];
 }
 
+/** What someone is in: a mock exam or a contest, never both. */
+export type RunningKind = 'exam' | 'contest';
+
+const RUNNING_TAB: Record<RunningKind, NavLink> = {
+    exam: { key: 'exams', href: '/exams', tKey: 'exams' },
+    contest: { key: 'contests', href: '/contests', tKey: 'contests' },
+};
+
 export interface NavLink {
     key: string;
     href: string;
@@ -20,6 +28,8 @@ export interface NavLink {
     regex?: string;
     /** DB children, rendered as a dropdown (v1's nested mptt_tree). */
     children?: NavLink[];
+    /** The exams or contests tab, or a menu that holds it, while one is running. */
+    running?: RunningKind;
 }
 
 // v1's routes that v2 serves elsewhere. Everything else keeps its path minus
@@ -111,6 +121,24 @@ export function buildNavLinks(
         if (add(extra)) links.push(extra);
     }
     return links;
+}
+
+/** Marks the tab of what is running and the menu it is in, and leads the tab to `home`. */
+export function markRunning(links: NavLink[], kind: RunningKind, home: string): NavLink[] {
+    return links.map(link => {
+        const children = link.children && markRunning(link.children, kind, home);
+        const isTab = link.href === RUNNING_TAB[kind].href;
+        if (!isTab && !children?.some(c => c.running)) return link;
+        return { ...link, children, running: kind, href: isTab ? home : link.href };
+    });
+}
+
+/** That tab alone, wherever it is: exam mode and strict contests close everything else. */
+export function onlyRunningTab(links: NavLink[], kind: RunningKind): NavLink[] {
+    const find = (all: NavLink[]): NavLink[] =>
+        all.flatMap(link => link.href === RUNNING_TAB[kind].href ? [{ ...link, children: undefined }] : find(link.children ?? []));
+    const found = find(links);
+    return found.length > 0 ? found : [RUNNING_TAB[kind]];
 }
 
 function isExternal(href: string): boolean {

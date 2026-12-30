@@ -121,14 +121,31 @@ func onGradingBegin(judge *models.Judge, subID uint) error {
 	if err := resetBatch(subID); err != nil {
 		return err
 	}
-	err := db.DB.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Model(&models.Submission{}).Where("id = ?", subID).Updates(map[string]interface{}{
-			"status":           "G",
-			"current_testcase": 1,
-			"batch":            false,
-			"judged_date":      time.Now(),
-			"judged_on_id":     judge.ID,
-		}).Error; err != nil {
+	held, err := isHeld(subID)
+	if err != nil {
+		return err
+	}
+	changes := map[string]interface{}{
+		"status":           "G",
+		"current_testcase": 1,
+		"batch":            false,
+		"judged_date":      time.Now(),
+		"judged_on_id":     judge.ID,
+	}
+	if held {
+		// It compiled, and that is all to be seen of it until the attempt ends.
+		for k, v := range map[string]interface{}{"status": models.StatusSubmitted, "result": nil,
+			"points": nil, "time": nil, "memory": nil, "case_points": 0, "case_total": 0} {
+			changes[k] = v
+		}
+	}
+	err = db.DB.Transaction(func(tx *gorm.DB) error {
+		if held {
+			if err := tx.Model(&models.ExamHeldSubmission{}).Where("submission_id = ?", subID).Update("judged", false).Error; err != nil {
+				return err
+			}
+		}
+		if err := tx.Model(&models.Submission{}).Where("id = ?", subID).Updates(changes).Error; err != nil {
 			return err
 		}
 		// a regrade after a judge crash starts clean
@@ -149,6 +166,10 @@ func onTestCase(subID uint, pkt Packet) error {
 	}
 
 	batch, err := currentBatch(subID)
+	if err != nil {
+		return err
+	}
+	held, err := isHeld(subID)
 	if err != nil {
 		return err
 	}
@@ -198,12 +219,12 @@ func onTestCase(subID uint, pkt Packet) error {
 		if err := tx.Where("submission_id = ? AND `case` IN ?", subID, positions).Delete(&models.SubmissionTestCase{}).Error; err != nil {
 			return err
 		}
-		if err := tx.Create(&rows).Error; err != nil {
+		if err := tx.Create(&rows).Error; err != nil || held {
 			return err
 		}
 		return tx.Model(&models.Submission{}).Where("id = ?", subID).Update("current_testcase", maxPos+1).Error
 	})
-	if err != nil {
+	if err != nil || held {
 		return err
 	}
 	PostSubmissionState(subID, "test-case", map[string]interface{}{"id": maxPos})
@@ -211,6 +232,21 @@ func onTestCase(subID uint, pkt Packet) error {
 }
 
 func onGradingEnd(subID uint) error {
+	held, err := isHeld(subID)
+	if err != nil {
+		return err
+	}
+	if held {
+		// ReleaseHeldResults finishes it once the attempt or contest has ended.
+		return db.DB.Model(&models.ExamHeldSubmission{}).Where("submission_id = ?", subID).Update("judged", true).Error
+	}
+	return finishGrading(subID, false)
+}
+
+// finishGrading works out the result from the stored test cases and gives the
+// submission everything it earns. released: it was held back, so what it earns
+// is dated by when it was made.
+func finishGrading(subID uint, released bool) error {
 	var cases []models.SubmissionTestCase
 	if err := db.DB.Where("submission_id = ?", subID).Find(&cases).Error; err != nil {
 		return err
@@ -293,7 +329,11 @@ func onGradingEnd(subID uint) error {
 
 	// Passing only the pretests is not a solve yet.
 	if worstStatus == "AC" && !sub.IsPretested {
-		afterAccepted(&sub)
+		at := time.Now()
+		if released {
+			at = sub.Date
+		}
+		afterAccepted(&sub, at)
 	}
 
 	// notification.user_id is keyed by auth_user.id; sub.UserID is a
@@ -354,15 +394,21 @@ func recalcProfilePoints(sub *models.Submission) {
 		return
 	}
 
+	recalcOrganizations(sub.UserID)
+}
+
+// recalcOrganizations refreshes the points of every organization that one of
+// the profiles belongs to.
+func recalcOrganizations(profileIDs ...uint) {
 	var orgIDs []uint
 	if err := db.DB.Table("judge_profile_organizations").
-		Where("profile_id = ?", sub.UserID).Pluck("organization_id", &orgIDs).Error; err != nil {
-		log.Printf("bridge: sub %d: list organizations of profile %d: %v", sub.ID, sub.UserID, err)
+		Where("profile_id IN ?", profileIDs).Distinct().Pluck("organization_id", &orgIDs).Error; err != nil {
+		log.Printf("bridge: list organizations of profiles %v: %v", profileIDs, err)
 		return
 	}
 	for _, orgID := range orgIDs {
 		if err := scoring.CalculateOrganizationPoints(db.DB, orgID); err != nil {
-			log.Printf("bridge: sub %d: recalculate organization %d points: %v", sub.ID, orgID, err)
+			log.Printf("bridge: recalculate organization %d points: %v", orgID, err)
 		}
 	}
 }
@@ -482,13 +528,15 @@ func coveredByNoRewards(rows []models.UserRestriction, at time.Time) bool {
 // and achievements. Both are best-effort caches, so a failure is logged and
 // never fails grading. Re-running them is harmless (idempotent, no repeat
 // notifications), so the watcher calls this for v1-graded ACs too.
-func afterAccepted(sub *models.Submission) {
+//
+// at is when it was solved, for everything that gets a date.
+func afterAccepted(sub *models.Submission, at time.Time) {
 	// no_rewards: a practice AC (no contest participation, or a virtual one)
 	// earns nothing, so it is archived before the hooks below look at it. Only
 	// an AC made while a no_rewards row runs loses its rewards, and a rejudge
 	// is not a new solve.
 	if isPracticeSubmission(sub.ID) {
-		rows, err := restriction.ActiveAll(db.DB, sub.UserID, time.Now())
+		rows, err := restriction.ActiveAt(db.DB, sub.UserID, at)
 		if err != nil {
 			log.Printf("bridge: no_rewards check for profile %d: %v", sub.UserID, err)
 		} else if sub.RejudgedDate == nil && coveredByNoRewards(rows, sub.Date) {
@@ -501,17 +549,17 @@ func afterAccepted(sub *models.Submission) {
 		}
 	}
 	if sub.Problem.IsPublic && !sub.Problem.IsOrganizationPrivate {
-		if _, err := streak.Refresh(db.DB, sub.UserID, time.Now()); err != nil {
+		if _, err := streak.RefreshAfter(db.DB, sub.UserID, time.Now(), at); err != nil {
 			log.Printf("bridge: streak refresh for profile %d: %v", sub.UserID, err)
 		}
 	}
-	if err := achievement.Check(db.DB, sub.UserID, achievement.EventAC{
+	if err := achievement.CheckAt(db.DB, sub.UserID, achievement.EventAC{
 		ProfileID: sub.UserID, ProblemID: sub.ProblemID,
-	}, true); err != nil {
+	}, true, at); err != nil {
 		log.Printf("bridge: achievement check for profile %d: %v", sub.UserID, err)
 	}
 	// Last: the burst flag only observes, and a failure must not affect grading.
-	burst.MaybeEnqueue(db.DB, sub, time.Now())
+	burst.MaybeEnqueue(db.DB, sub, at)
 }
 
 // contestPoints scales a graded submission to the contest problem's points;

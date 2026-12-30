@@ -9,16 +9,19 @@ import (
 
 	"github.com/CLAOJ/claoj/auth"
 	"github.com/CLAOJ/claoj/db"
+	"github.com/CLAOJ/claoj/exam"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/CLAOJ/claoj/restriction"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // ContestJoinRequest handles the request body for joining a contest
 type ContestJoinRequest struct {
 	Virtual    bool   `json:"virtual"` // If true, start a virtual participation
 	AccessCode string `json:"access_code"`
+	Strict     bool   `json:"strict"` // the user's choice for a virtual run of a rated or strict contest
 }
 
 // contestJoinDenied mirrors v1 ContestJoin's gates: contest bans apply to every
@@ -52,7 +55,10 @@ func contestJoinDenied(c *gin.Context, ct *models.Contest, profileID uint, code 
 	return ""
 }
 
-// ContestJoin handles a user joining a contest or starting a virtual participation.
+// ContestJoin handles a user joining a contest or starting a virtual
+// participation. Only one contest or mock exam may be active, so another one
+// refuses the join, and a refused join leaves nothing behind. Joining the active
+// contest again only leads back into it.
 // POST /api/v2/contest/:key/join
 func ContestJoin(c *gin.Context) {
 	key := c.Param("key")
@@ -118,73 +124,159 @@ func ContestJoin(c *gin.Context) {
 		return
 	}
 
-	var part models.ContestParticipation
-	if !now.Before(ct.EndTime) {
-		// Ended: always a new virtual participation numbered after the last.
-		if msg := contestJoinDenied(c, &ct, profile.ID, req.AccessCode, true, false); msg != "" {
-			c.JSON(http.StatusForbidden, gin.H{"error": msg})
+	joined := func(part *models.ContestParticipation) {
+		if part.Virtual > 0 {
+			c.JSON(http.StatusOK, gin.H{
+				"message":      "successfully started virtual participation",
+				"virtual":      true,
+				"start_time":   part.RealStart,
+				"end_time":     auth.ParticipationEnd(&ct, part),
+				"contest_name": ct.Name,
+			})
 			return
 		}
-		err := db.DB.Transaction(func(tx *gorm.DB) error {
-			var maxVirtual int
-			tx.Model(&models.ContestParticipation{}).Where("contest_id = ? AND user_id = ?", ct.ID, profile.ID).
-				Select("COALESCE(MAX(virtual), 0)").Scan(&maxVirtual)
-			part = models.ContestParticipation{ContestID: ct.ID, UserID: profile.ID, RealStart: now, Virtual: max(maxVirtual+1, 1)}
-			return tx.Create(&part).Error
-		})
-		if err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to start virtual participation"})
-			return
-		}
-		if !setCurrentContest(c, profile.ID, part.ID) {
-			return
-		}
-		refreshUserCount(ct.ID)
-		c.JSON(http.StatusOK, gin.H{
-			"message":      "successfully started virtual participation",
-			"virtual":      true,
-			"start_time":   now,
-			"end_time":     auth.ParticipationEnd(&ct, &part),
-			"contest_name": ct.Name,
-		})
+		c.JSON(http.StatusOK, gin.H{"message": "successfully joined contest", "spectate": part.Virtual == models.ParticipationSpectate})
+	}
+	active, activePart, isActive := auth.CurrentLiveParticipation(c)
+	if isActive && active.ID == ct.ID {
+		joined(activePart)
 		return
 	}
 
-	virtual := models.ParticipationLive
+	ended := !now.Before(ct.EndTime)
+	kind := models.ParticipationLive
 	if spectator {
-		virtual = models.ParticipationSpectate
+		kind = models.ParticipationSpectate
 	}
-	err = db.DB.Where("contest_id = ? AND user_id = ? AND virtual = ?", ct.ID, profile.ID, virtual).First(&part).Error
-	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "database error"})
-		return
+	isNew := true
+	if !ended {
+		var n int64
+		if err := db.DB.Model(&models.ContestParticipation{}).
+			Where("contest_id = ? AND user_id = ? AND virtual = ?", ct.ID, profile.ID, kind).Count(&n).Error; err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "database error"})
+			return
+		}
+		isNew = n == 0
 	}
-	isNew := err != nil
-	if msg := contestJoinDenied(c, &ct, profile.ID, req.AccessCode, isNew, !spectator); msg != "" {
+	if msg := contestJoinDenied(c, &ct, profile.ID, req.AccessCode, isNew, !ended && !spectator); msg != "" {
 		c.JSON(http.StatusForbidden, gin.H{"error": msg})
 		return
 	}
-	if isNew {
-		part = models.ContestParticipation{ContestID: ct.ID, UserID: profile.ID, RealStart: now, Virtual: virtual}
-		if err := db.DB.Create(&part).Error; err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to join contest"})
-			return
-		}
-	} else if !now.Before(auth.ParticipationEnd(&ct, &part)) {
-		// The live window ran out (time-limited contest): v1 re-joins as a
-		// spectator instead of resuming the finished participation.
-		spec := models.ContestParticipation{ContestID: ct.ID, UserID: profile.ID, Virtual: models.ParticipationSpectate}
-		if err := db.DB.Where(&spec, "ContestID", "UserID", "Virtual").
-			Attrs(models.ContestParticipation{RealStart: now}).FirstOrCreate(&part).Error; err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to join contest"})
-			return
-		}
-	}
-	if !setCurrentContest(c, profile.ID, part.ID) {
+	mode, err := models.ContestModeOf(db.DB, ct.ID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "database error"})
 		return
 	}
-	refreshUserCount(ct.ID)
-	c.JSON(http.StatusOK, gin.H{"message": "successfully joined contest", "spectate": part.Virtual == models.ParticipationSpectate})
+
+	var part *models.ContestParticipation
+	var attempt *models.ExamAttempt
+	var other *models.Contest
+	err = db.InTx(db.DB, func(tx *gorm.DB) error {
+		// Starting a mock exam and entering registered users take the same lock.
+		var locked models.Profile
+		if err := tx.Clauses(forUpdate).Select("id", "current_contest_id").Take(&locked, profile.ID).Error; err != nil {
+			return err
+		}
+		var err error
+		if attempt, err = exam.Running(tx, profile.ID, now); err != nil {
+			return err
+		} else if attempt != nil {
+			return errAttemptConflict
+		}
+		if sameID(locked.CurrentContestID, profile.CurrentContestID) {
+			if isActive {
+				other = active
+			}
+		} else { // entered a contest since the check above
+			running, runningPart, err := auth.RunningParticipation(tx, profile.ID, now)
+			if err != nil {
+				return err
+			}
+			if running != nil && running.ID == ct.ID {
+				part = runningPart
+				return nil
+			}
+			other = running
+		}
+		if other != nil {
+			return errAttemptConflict
+		}
+		if ended {
+			part, err = startVirtual(tx, ct.ID, profile.ID, now, req.Strict && (ct.IsRated || mode.Strict))
+		} else {
+			part, err = enterRunning(tx, &ct, profile.ID, now, kind)
+		}
+		if err != nil {
+			return err
+		}
+		return tx.Model(&models.Profile{}).Where("id = ?", profile.ID).Update("current_contest_id", part.ID).Error
+	})
+	switch {
+	case errors.Is(err, errAttemptConflict) && attempt != nil:
+		c.JSON(http.StatusConflict, attemptRunningError(attempt))
+	case errors.Is(err, errAttemptConflict):
+		c.JSON(http.StatusConflict, contestRunningError("contest_running", "leave the contest you are in before you join another one", other))
+	case errors.Is(err, errContestLeft):
+		body := apiUserError("you left this contest and cannot come back before it ends")
+		body["code"] = "contest_left"
+		c.JSON(http.StatusForbidden, body)
+	case err != nil:
+		log.Printf("contest join %s: %v", ct.Key, err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to join contest"})
+	default:
+		refreshUserCount(ct.ID)
+		joined(part)
+	}
+}
+
+var errContestLeft = errors.New("the user left this strict contest")
+
+// startVirtual numbers a new virtual run after the user's last one.
+func startVirtual(tx *gorm.DB, contestID, profileID uint, now time.Time, strict bool) (*models.ContestParticipation, error) {
+	var maxVirtual int
+	if err := tx.Model(&models.ContestParticipation{}).Where("contest_id = ? AND user_id = ?", contestID, profileID).
+		Select("COALESCE(MAX(virtual), 0)").Scan(&maxVirtual).Error; err != nil {
+		return nil, err
+	}
+	part := models.ContestParticipation{ContestID: contestID, UserID: profileID, RealStart: now, Virtual: max(maxVirtual+1, 1)}
+	if err := tx.Create(&part).Error; err != nil || !strict {
+		return &part, err
+	}
+	return &part, tx.Create(&models.ContestParticipationState{ParticipationID: part.ID, Strict: true}).Error
+}
+
+// enterRunning resumes or creates a live or spectating participation.
+func enterRunning(tx *gorm.DB, ct *models.Contest, profileID uint, now time.Time, kind int) (*models.ContestParticipation, error) {
+	var found []models.ContestParticipation
+	if err := tx.Where("contest_id = ? AND user_id = ? AND virtual = ?", ct.ID, profileID, kind).Limit(1).Find(&found).Error; err != nil {
+		return nil, err
+	}
+	if len(found) == 0 {
+		part := models.ContestParticipation{ContestID: ct.ID, UserID: profileID, RealStart: now, Virtual: kind}
+		return &part, tx.Create(&part).Error
+	}
+	part := found[0]
+	state, err := models.ParticipationState(tx, part.ID)
+	if err != nil {
+		return nil, err
+	}
+	if state.LeftAt != nil {
+		return nil, errContestLeft
+	}
+	if now.Before(auth.ParticipationEnd(ct, &part)) {
+		return &part, nil
+	}
+	// The live window ran out (time-limited contest): v1 re-joins as a
+	// spectator instead of resuming the finished participation.
+	spec := models.ContestParticipation{ContestID: ct.ID, UserID: profileID, Virtual: models.ParticipationSpectate}
+	var spectating models.ContestParticipation
+	err = tx.Where(&spec, "ContestID", "UserID", "Virtual").
+		Attrs(models.ContestParticipation{RealStart: now}).FirstOrCreate(&spectating).Error
+	return &spectating, err
+}
+
+func sameID(a, b *uint) bool {
+	return a == b || (a != nil && b != nil && *a == *b)
 }
 
 // refreshUserCount runs v1's update_user_count after a join. The join already
@@ -195,22 +287,30 @@ func refreshUserCount(contestID uint) {
 	}
 }
 
-// setCurrentContest points profile.current_contest at the participation, as
-// v1 ContestJoin does; it writes the error response and returns false on failure.
-func setCurrentContest(c *gin.Context, profileID, participationID uint) bool {
-	if err := db.DB.Model(&models.Profile{}).Where("id = ?", profileID).
-		Update("current_contest_id", participationID).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to join contest"})
-		return false
+func attemptRunningError(attempt *models.ExamAttempt) gin.H {
+	body := apiUserError("finish your mock exam before you join a contest")
+	body["code"] = "attempt_running"
+	if exams, err := publicExams([]models.ExamAttempt{*attempt}); err == nil {
+		body["exam"] = newAttemptExam(*attempt, exams)
 	}
-	return true
+	return body
+}
+
+// contestRunningError names the contest that is in the way.
+func contestRunningError(code, message string, ct *models.Contest) gin.H {
+	body := apiUserError(message)
+	body["code"] = code
+	if ct != nil {
+		body["contest"] = gin.H{"key": ct.Key, "name": ct.Name}
+	}
+	return body
 }
 
 // ContestLeave - POST /api/v2/contest/:key/leave
 // v1 ContestLeave (judge/views/contests.py:542) detaches the caller's current
 // contest pointer; the participation row (scoreboard entry, contest
-// submissions, rating) is left intact so a re-join resumes it. It does not
-// refuse mid-contest, so neither do we.
+// submissions, rating) is left intact so a re-join resumes it. Leaving a strict
+// contest is final, and leaving a virtual run ends it.
 func ContestLeave(c *gin.Context) {
 	key := c.Param("key")
 
@@ -225,29 +325,79 @@ func ContestLeave(c *gin.Context) {
 		return
 	}
 
-	var profile models.Profile
-	if err := db.DB.Select("id", "current_contest_id").First(&profile, profileID).Error; err != nil {
+	var part []models.ContestParticipation
+	err := db.InTx(db.DB, func(tx *gorm.DB) error {
+		var locked models.Profile
+		if err := tx.Clauses(forUpdate).Select("id", "current_contest_id").Take(&locked, profileID).Error; err != nil {
+			return err
+		}
+		if locked.CurrentContestID == nil {
+			return nil
+		}
+		if err := tx.Where("id = ? AND contest_id = ?", *locked.CurrentContestID, ct.ID).Find(&part).Error; err != nil || len(part) == 0 {
+			return err
+		}
+		now := time.Now().Truncate(time.Microsecond)
+		if now.Before(auth.ParticipationEnd(&ct, &part[0])) {
+			mode, err := models.ContestModeOf(tx, ct.ID)
+			if err != nil {
+				return err
+			}
+			state, err := models.ParticipationState(tx, part[0].ID)
+			if err != nil {
+				return err
+			}
+			if part[0].Virtual > 0 || auth.StrictParticipation(&ct, &part[0], mode, state) {
+				state.LeftAt = &now
+				if err := tx.Clauses(clause.OnConflict{UpdateAll: true}).Create(&state).Error; err != nil {
+					return err
+				}
+			}
+		}
+		return tx.Model(&models.Profile{}).Where("id = ?", profileID).Update("current_contest_id", nil).Error
+	})
+	switch {
+	case err != nil:
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+	case len(part) == 0:
+		c.JSON(http.StatusNotFound, apiUserError("you are not in this contest"))
+	default:
+		c.JSON(http.StatusOK, gin.H{"message": "successfully left contest"})
+	}
+}
+
+// MyContest - GET /api/me/contest, for the clock and the way back: the contest
+// the caller is in now.
+func MyContest(c *gin.Context) {
+	now := time.Now()
+	a := auth.CurrentContest(c)
+	if a == nil {
+		c.JSON(http.StatusOK, gin.H{"now": now, "contest": nil})
+		return
+	}
+	var rows []struct {
+		ID   uint
+		Code string
+	}
+	if err := db.DB.Model(&models.Problem{}).Select("id", "code").Where("id IN ?", a.ProblemIDs).Scan(&rows).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
 		return
 	}
-	if profile.CurrentContestID == nil {
-		c.JSON(http.StatusNotFound, apiUserError("you are not in this contest"))
-		return
+	codes := make(map[uint]string, len(rows))
+	for _, r := range rows {
+		codes[r.ID] = r.Code
 	}
-	var count int64
-	db.DB.Model(&models.ContestParticipation{}).
-		Where("id = ? AND contest_id = ?", *profile.CurrentContestID, ct.ID).
-		Count(&count)
-	if count == 0 {
-		c.JSON(http.StatusNotFound, apiUserError("you are not in this contest"))
-		return
+	problems := []string{}
+	// Editors and testers may be in before the start, and see the problems anyway.
+	for _, id := range a.ProblemIDs {
+		if code, ok := codes[id]; ok {
+			problems = append(problems, code)
+		}
 	}
-
-	if err := db.DB.Model(&models.Profile{}).Where("id = ?", profileID).
-		Update("current_contest_id", nil).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
-		return
-	}
-
-	c.JSON(http.StatusOK, gin.H{"message": "successfully left contest"})
+	p := a.Participation
+	c.JSON(http.StatusOK, gin.H{"now": now, "contest": gin.H{
+		"key": a.Contest.Key, "name": a.Contest.Name, "virtual": p.Virtual > 0, "spectating": p.Virtual < 0,
+		"strict": a.Strict, "delayed_results": a.Mode.DelayedResults, "use_clarifications": a.Contest.UseClarifications,
+		"started_at": p.RealStart, "ends_at": auth.ParticipationEnd(a.Contest, p), "problems": problems,
+	}})
 }

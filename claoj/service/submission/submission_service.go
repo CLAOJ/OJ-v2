@@ -285,7 +285,9 @@ func (s *SubmissionService) Abort(req AbortRequest) error {
 
 	// Abortable while queued (QU), acknowledged (P) or grading (G); the
 	// judge queue drops a waiting task and cancels a running one.
-	if sub.Status != "QU" && sub.Status != "P" && sub.Status != "G" {
+	if busy, err := inProgress(sub); err != nil {
+		return err
+	} else if !busy {
 		return ErrSubmissionNotProcessing
 	}
 

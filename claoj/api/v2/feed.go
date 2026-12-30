@@ -197,7 +197,7 @@ func CommentFeedRSS(c *gin.Context) {
 	}
 
 	var comments []models.Comment
-	visSQL, visArgs := commentPageVisible(c)
+	visSQL, visArgs := commentPageVisible(c, true)
 	if err := db.DB.
 		Preload("Author.User").
 		Where("hidden = ?", false).Where(visSQL, visArgs...).
@@ -253,7 +253,7 @@ func CommentFeedAtom(c *gin.Context) {
 	}
 
 	var comments []models.Comment
-	visSQL, visArgs := commentPageVisible(c)
+	visSQL, visArgs := commentPageVisible(c, true)
 	if err := db.DB.
 		Preload("Author.User").
 		Where("hidden = ?", false).Where(visSQL, visArgs...).

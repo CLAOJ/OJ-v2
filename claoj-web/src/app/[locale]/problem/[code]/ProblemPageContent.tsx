@@ -10,8 +10,15 @@ import MathRenderer from '@/components/ui/MathRenderer';
 import CodeEditor from '@/components/ui/CodeEditor';
 import { useCodeDraft } from '@/hooks/useCodeDraft';
 import EditorThemeSelect from '@/components/ui/EditorThemeSelect';
+import { dropDraft, isStaleDraft, loadDraft, saveDraft, store } from '@/lib/codeDraft';
 import { isStockSource, templateFor } from '@/lib/codeLanguage';
+import { ProblemExams } from '@/components/problems/ProblemExams';
 import { Badge } from '@/components/ui/Badge';
+import { AttemptBar } from '@/components/exams/AttemptBar';
+import { ProblemTimeLeft } from '@/components/exams/TimeLeft';
+import { useActiveContest } from '@/lib/activeContest';
+import { useRunningAttempt } from '@/lib/examAttempts';
+import { useLock } from '@/lib/examLock';
 import { ContestBar } from '@/components/contests/ContestBar';
 import { useTopicName } from '@/lib/topicName';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -78,15 +85,9 @@ const PdfStatementViewer = dynamic(() => import('@/components/ui/PdfStatementVie
     ),
 });
 
-// Per-browser conveniences only; every read/write tolerates blocked storage.
+// Per-browser conveniences only.
 const LAYOUT_KEY = 'claoj-problem-layout';
 const LANG_KEY = 'claoj-problem-lang';
-const draftKey = (problem: string, lang: string) => `claoj-draft:${problem}:${lang}`;
-const store = {
-    get: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } },
-    set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* storage blocked */ } },
-    del: (k: string) => { try { localStorage.removeItem(k); } catch { /* storage blocked */ } },
-};
 
 // Which side columns are open on a wide screen, and the editor width once dragged.
 type Layout = { l: boolean; r: boolean; rw?: number };
@@ -137,6 +138,18 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
     const t = useTranslations('Problems');
     const topicName = useTopicName();
     const tAuth = useTranslations('Auth');
+    const tAttempts = useTranslations('ExamAttempts');
+    const running = useRunningAttempt();
+    const contest = useActiveContest();
+    const tContest = useTranslations('Contest');
+    const inStrict = !!contest?.strict && contest.problems.includes(code);
+    // Names the attempt or the strict contest that starts with an empty editor.
+    const attemptId = running === undefined || contest === undefined ? undefined
+        : running?.problems.some(p => p.code === code) ? running.id
+            : inStrict ? `contest:${contest.key}:${contest.started_at}` : null;
+    const commentsClosed = !!attemptId;
+    // Exam mode and strict contests close every page these would lead to.
+    const lock = useLock();
     const { requireAuth } = useRequireAuth();
     const { value: codeValue, revision, replace: replaceCode, onChange: editCode } = useCodeDraft();
     // Types hint at the solution, so they stay folded until asked for, on
@@ -286,8 +299,21 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
     // Load the saved draft for this problem and language if there is one;
     // otherwise swap in the starter template, but never clobber code the user
     // put in the editor.
-    const codeFor = (key: string) => (prev: string) =>
-        store.get(draftKey(code, key)) ?? (isStockSource(prev) ? templateFor(key) : prev);
+    // Code that was submitted, here or before "Resubmit": not a draft until changed.
+    const submitted = useRef<string | null>(null);
+    const attempted = !!problem?.is_attempted;
+    const codeFor = (key: string) => {
+        const draft = loadDraft(code, key, { attempted, attempt: attemptId });
+        return (prev: string) => draft ?? (isStockSource(prev) ? templateFor(key) : prev);
+    };
+
+    // The page may learn only after loading a draft that the visitor submitted
+    // here before, or that a mock exam has started: take that code back.
+    useEffect(() => {
+        if (codeValue === submitted.current || !isStaleDraft(code, language, codeValue, { attempted, attempt: attemptId })) return;
+        replaceCode(templateFor(language));
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- only when either becomes known
+    }, [attempted, attemptId]);
 
     // Keep the selected language pinned to something the problem allows. The
     // last language picked on any problem wins, then a C++ variant.
@@ -339,6 +365,7 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
             return;
         }
         setLanguage(resubmitData.language);
+        submitted.current = resubmitData.source;
         replaceCode(resubmitData.source);
         toast.success(t('resubmitLoaded', { id: resubmitId }));
     }, [resubmitId, resubmitData, problem, t, replaceCode]);
@@ -368,15 +395,18 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
     // DMOJ stores the extension without a dot ("zip"); tolerate either shape.
     const fileExtension = (selectedLanguage?.extension ?? '').replace(/^\./, '');
 
+    const codeRef = useRef(codeValue);
+    useEffect(() => { codeRef.current = codeValue; }, [codeValue]);
+
     // Save the draft shortly after typing stops; a stock template is not a draft.
     useEffect(() => {
         if (!language || isFileOnly) return;
         const id = setTimeout(() => {
-            if (isStockSource(codeValue)) store.del(draftKey(code, language));
-            else store.set(draftKey(code, language), codeValue);
+            if (isStockSource(codeValue) || codeValue === submitted.current) dropDraft(code, language);
+            else saveDraft(code, language, codeValue, attemptId);
         }, 400);
         return () => clearTimeout(id);
-    }, [code, language, codeValue, isFileOnly]);
+    }, [code, language, codeValue, isFileOnly, attemptId]);
 
     const { mutate: submitSolution, isPending: isSubmitting } = useMutation({
         mutationFn: async () => {
@@ -384,10 +414,15 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                 ? { language, file: submissionFile ?? undefined }
                 : { language, source: codeValue };
             const res = await problemSubmitApi.submit(code, body, contestKey);
-            return res.data;
+            return { id: res.data.submission_id, language, source: isFileOnly ? null : codeValue };
         },
-        onSuccess: (data) => {
-            router.push(`/submission/${data.submission_id}`);
+        onSuccess: (sent) => {
+            if (sent.source !== null) {
+                submitted.current = sent.source;
+                // Not what was typed while the submission was on its way.
+                if (sent.source === codeRef.current) dropDraft(code, sent.language);
+            }
+            router.push(`/submission/${sent.id}`);
         },
         onError: (err) => {
             const message = (err as { response?: { data?: { error?: string } } }).response?.data?.error;
@@ -476,7 +511,7 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
 
     const links = {
         all: `/submissions?problem=${problem.code}`,
-        mine: user ? `/submissions?problem=${problem.code}&user=${encodeURIComponent(user.username)}` : '',
+        mine: lock ? lock.mine : user ? `/submissions?problem=${problem.code}&user=${encodeURIComponent(user.username)}` : '',
         best: `/submissions?problem=${problem.code}&best=1`,
     };
 
@@ -494,7 +529,7 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
     return (
         <>
         {/* Phones: the workspace has no top padding of its own. */}
-        <div className="max-lg:pt-4 empty:hidden">{contestKey && <ContestBar contestKey={contestKey} />}</div>
+        <div className="max-lg:pt-4 empty:hidden"><ContestBar contestKey={contestKey} problem={problem.code} /><AttemptBar current={problem.code} className="mb-4" /></div>
         <div
             ref={gridRef}
             data-problem-workspace
@@ -606,7 +641,7 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                             <Fact icon={<UserIcon size={15} />} label={t('authors')}>
                                 {problem.authors.length ? (
                                     <span className="flex flex-wrap justify-end gap-x-2">
-                                        {problem.authors.map(a => (
+                                        {problem.authors.map(a => lock ? <span key={a.username}>{a.username}</span> : (
                                             <Link key={a.username} href={`/user/${a.username}`} className="text-primary hover:underline">
                                                 {a.username}
                                             </Link>
@@ -618,9 +653,11 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                             {/* v1 problem.html: license link labelled display or name. */}
                             {problem.license && (
                                 <Fact icon={<Scale size={15} />} label={t('license')}>
-                                    <Link href={`/license/${problem.license.key}`} className="text-primary hover:underline">
-                                        {problem.license.display || problem.license.name}
-                                    </Link>
+                                    {lock ? problem.license.display || problem.license.name : (
+                                        <Link href={`/license/${problem.license.key}`} className="text-primary hover:underline">
+                                            {problem.license.display || problem.license.name}
+                                        </Link>
+                                    )}
                                 </Fact>
                             )}
                         </dl>
@@ -628,12 +665,12 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
 
                     <Section label={t('activity')}>
                         <nav aria-label={t('activity')}>
-                            <Link href={links.all} className={rowCls}><Activity size={16} />{t('allSubmissions')}</Link>
+                            {!lock && <Link href={links.all} className={rowCls}><Activity size={16} />{t('allSubmissions')}</Link>}
                             {showMine && (
                                 <Link href={links.mine} className={rowCls}><History size={16} />{t('mySubmissions')}</Link>
                             )}
-                            <Link href={links.best} className={rowCls}><Trophy size={16} />{t('bestSolutions')}</Link>
-                            {editorialData?.exists && (
+                            {!lock && <Link href={links.best} className={rowCls}><Trophy size={16} />{t('bestSolutions')}</Link>}
+                            {!lock && editorialData?.exists && (
                                 <Link href={`/problem/${code}/editorial`} className={rowCls}>
                                     <BookOpen size={16} />{t('editorial')}
                                     {!editorialData.published && (
@@ -661,15 +698,15 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                                 <Printer size={16} />{t('downloadPdf')}<ArrowUpRight size={14} className="ml-auto opacity-60" />
                             </Link>
                         )}
-                        <Link href={problemReportPath(problem.code)} className={rowCls}><Flag size={16} />{t('reportProblem')}</Link>
+                        {!lock && <Link href={problemReportPath(problem.code)} className={rowCls}><Flag size={16} />{t('reportProblem')}</Link>}
                         {/* v1 problem.html: "My tickets" for users who already have one here. */}
-                        {!problem.can_edit && problem.has_tickets && (
+                        {!lock && !problem.can_edit && problem.has_tickets && (
                             <Link href={problemTicketsPath(problem.code)} className={rowCls}><MessageSquare size={16} />{t('myTickets')}</Link>
                         )}
                     </Section>
 
                     {/* v1 problem.html: tickets, problem and test data for editors. */}
-                    {problem.can_edit && (
+                    {!lock && problem.can_edit && (
                         <Section label={t('layout.admin')}>
                             <Link href={problemTicketsPath(problem.code)} className={rowCls}><MessageSquare size={16} />{t('manageTickets')}</Link>
                             <Link href={`/admin/problems/${problem.code}/edit`} className={rowCls}><Pencil size={16} />{t('editProblem')}</Link>
@@ -709,12 +746,12 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                             <PanelLeftOpen size={16} />
                         </button>
                         <hr className="my-1 w-5" />
-                        <Link href={links.all} className={ibCls} title={t('allSubmissions')} aria-label={t('allSubmissions')}><Activity size={16} /></Link>
+                        {!lock && <Link href={links.all} className={ibCls} title={t('allSubmissions')} aria-label={t('allSubmissions')}><Activity size={16} /></Link>}
                         {showMine && (
                             <Link href={links.mine} className={ibCls} title={t('mySubmissions')} aria-label={t('mySubmissions')}><History size={16} /></Link>
                         )}
-                        <Link href={links.best} className={ibCls} title={t('bestSolutions')} aria-label={t('bestSolutions')}><Trophy size={16} /></Link>
-                        <Link href={problemReportPath(problem.code)} className={ibCls} title={t('reportProblem')} aria-label={t('reportProblem')}><Flag size={16} /></Link>
+                        {!lock && <Link href={links.best} className={ibCls} title={t('bestSolutions')} aria-label={t('bestSolutions')}><Trophy size={16} /></Link>}
+                        {!lock && <Link href={problemReportPath(problem.code)} className={ibCls} title={t('reportProblem')} aria-label={t('reportProblem')}><Flag size={16} /></Link>}
                         <button type="button" onClick={() => toggleSide('l')} title={t('layout.showDetails')}
                             className="mt-2 whitespace-nowrap text-[13px] font-medium text-muted-foreground [writing-mode:vertical-rl] rotate-180">
                             <b className="font-semibold text-foreground">{problem.code}</b> · {problem.time_limit}s · {formatMemoryLimit(problem.memory_limit)}
@@ -801,7 +838,7 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                                                 {problem.organizations.map((o, i) => (
                                                     <span key={o.id}>
                                                         {i > 0 && ', '}
-                                                        <Link href={`/organization/${o.id}-${o.slug}`} className="text-primary hover:underline">{o.name}</Link>
+                                                        {lock ? o.name : <Link href={`/organization/${o.id}-${o.slug}`} className="text-primary hover:underline">{o.name}</Link>}
                                                     </span>
                                                 ))}
                                             </span>
@@ -814,6 +851,8 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                                     </Badge>
                                 )}
                             </div>
+                            {/* Not in the details panel, which folds away below 1400px. */}
+                            <ProblemExams code={problem.code} />
                         </header>
 
                         {/* Text that opens with a section ("## Dữ liệu vào") has its story in
@@ -859,7 +898,10 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                     </div>
 
                     <div id="panel-comments" role="tabpanel" aria-labelledby={isWide === false ? 'm-tab-comments' : 'tab-comments'} hidden={tab !== 'comments'} className="max-lg:pt-3">
-                        <Comments page={`p:${problem.code}`} problemName={problem.name} contextType="problem" />
+                        {commentsClosed
+                                ? <p className="py-6 text-sm text-muted-foreground">{tAttempts(inStrict ? 'commentsClosedContest' : 'commentsClosed')}</p>
+                                : <Comments page={`p:${problem.code}`} problemName={problem.name} contextType="problem"
+                                    closed={contest?.use_clarifications && contest.problems.includes(code) ? tContest('commentsClosed') : undefined} />}
                     </div>
                 </div>
             </section>
@@ -995,6 +1037,7 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                                         {isReadingFile ? <Loader2 size={16} className="animate-spin" /> : <Upload size={16} />}
                                     </button>
                                 )}
+                                <span className="text-sm"><ProblemTimeLeft code={problem.code} /></span>
                                 {submitButton}
                                 <button type="button" className={cn(ibCls, 'hidden lg:inline-grid')} onClick={() => toggleSide('r')}
                                     title={`${t('layout.hideEditor')}  ]`} aria-label={t('layout.hideEditor')} aria-expanded>

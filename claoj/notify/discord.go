@@ -1,7 +1,7 @@
 // Package notify posts short administrative notifications to external chats
 // (currently a Discord webhook for new tickets and creator replies).
 //
-// Everything here is best-effort: a notification failure must never fail the
+// Ticket messages are best-effort: a notification failure must never fail the
 // request that triggered it, so errors are logged instead of returned.
 package notify
 
@@ -53,7 +53,7 @@ type discordPayload struct {
 type discordEmbed struct {
 	Title       string        `json:"title"`
 	URL         string        `json:"url"`
-	Author      discordAuthor `json:"author"`
+	Author      discordAuthor `json:"author,omitzero"`
 	Description string        `json:"description"`
 	Color       int           `json:"color"`
 }
@@ -86,14 +86,40 @@ func NotifyTicket(ev TicketEvent) {
 	}()
 }
 
+// markdownEscaper keeps text of users from becoming links or formatting.
+var markdownEscaper = strings.NewReplacer(`\`, `\\`, "*", `\*`, "_", `\_`, "~", `\~`, "`", "\\`", "|", `\|`,
+	">", `\>`, "#", `\#`, "[", `\[`, "]", `\]`, "(", `\(`, ")", `\)`, "<", `\<`)
+
+// PostNotice posts a message to the administrators to the channel of the tickets,
+// and waits for the answer. Without a webhook it does nothing.
+func PostNotice(heading, link string, lines []string) error {
+	webhookURL := strings.TrimSpace(config.C.Notify.DiscordTicketWebhook)
+	ctx, cancel := context.WithTimeout(context.Background(), notifyTimeout)
+	defer cancel()
+	return post(ctx, webhookURL, discordPayload{
+		Embeds: []discordEmbed{{
+			Title:       truncate(markdownEscaper.Replace(heading), maxTitleRunes),
+			URL:         link,
+			Description: truncate(markdownEscaper.Replace(strings.Join(lines, "\n")), maxDescriptionRunes),
+			Color:       colorNew,
+		}},
+		AllowedMentions: discordMentions{Parse: []string{}},
+	})
+}
+
 // postTicket sends ev synchronously, so callers (and tests) can observe errors.
-// Errors must never mention webhookURL: its path is the webhook token.
 func postTicket(ctx context.Context, webhookURL, siteURL string, ev TicketEvent) error {
+	return post(ctx, webhookURL, buildPayload(siteURL, ev))
+}
+
+// post sends the payload. Errors must never mention webhookURL: its path is the
+// webhook token.
+func post(ctx context.Context, webhookURL string, payload discordPayload) error {
 	if webhookURL == "" {
 		return nil
 	}
 
-	body, err := json.Marshal(buildPayload(siteURL, ev))
+	body, err := json.Marshal(payload)
 	if err != nil {
 		return fmt.Errorf("marshal payload: %w", redactURL(err))
 	}

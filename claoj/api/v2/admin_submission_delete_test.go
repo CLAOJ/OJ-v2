@@ -23,8 +23,9 @@ func setupSubmissionDeleteDB(t *testing.T) {
 	require.NoError(t, err)
 	sqlDB.SetMaxOpenConns(1)
 	require.NoError(t, database.AutoMigrate(
+		&models.ExamAttempt{}, &models.ExamAttemptProblem{}, &models.ExamHeldSubmission{}, &models.ContestMode{}, &models.ContestParticipationState{},
 		&models.AuthUser{}, &models.Profile{}, &models.Organization{}, &models.Language{},
-		&models.ProblemGroup{}, &models.ProblemType{}, &models.Problem{}, &models.Judge{}, &models.Submission{},
+		&models.ProblemGroup{}, &models.ProblemType{}, &models.Problem{}, &models.SuggestionDraft{}, &models.Judge{}, &models.Submission{},
 		&models.AuthGroup{}, &models.DjangoContentType{}, &models.AuthPermission{},
 		&models.AuthUserGroup{}, &models.AuthGroupPermission{}, &models.AuthUserPermission{},
 	))

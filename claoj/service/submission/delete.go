@@ -1,6 +1,7 @@
 package submission
 
 import (
+	"cmp"
 	"errors"
 	"log"
 
@@ -39,9 +40,8 @@ func (s *SubmissionService) Delete(req DeleteRequest) error {
 		}
 		return err
 	}
-	switch sub.Status {
-	case "QU", "P", "G":
-		return ErrSubmissionInProgress
+	if busy, err := inProgress(sub); err != nil || busy {
+		return cmp.Or(err, ErrSubmissionInProgress)
 	}
 
 	var cSub models.ContestSubmission
@@ -81,9 +81,8 @@ func (s *SubmissionService) BulkDelete(req BulkDeleteRequest) (int, error) {
 		return 0, err
 	}
 	for _, sub := range subs {
-		switch sub.Status {
-		case "QU", "P", "G":
-			return 0, ErrSubmissionInProgress
+		if busy, err := inProgress(sub); err != nil || busy {
+			return 0, cmp.Or(err, ErrSubmissionInProgress)
 		}
 	}
 
@@ -121,6 +120,20 @@ func (s *SubmissionService) BulkDelete(req BulkDeleteRequest) (int, error) {
 	return len(subs), nil
 }
 
+// inProgress reports whether a judge may still write results for the submission.
+// One whose result is held back for a mock exam does not show that it is judged.
+func inProgress(sub models.Submission) (bool, error) {
+	switch sub.Status {
+	case "QU", "P", "G":
+		return true, nil
+	case models.StatusSubmitted:
+		var n int64
+		err := db.DB.Model(&models.ExamHeldSubmission{}).Where("submission_id = ? AND judged = ?", sub.ID, false).Count(&n).Error
+		return n > 0, err
+	}
+	return false, nil
+}
+
 // deleteSubmissionRows removes the rows Django's cascade removes for one
 // submission. The caller owns the transaction.
 func deleteSubmissionRows(tx *gorm.DB, sub *models.Submission) error {
@@ -131,6 +144,9 @@ func deleteSubmissionRows(tx *gorm.DB, sub *models.Submission) error {
 		return err
 	}
 	if err := tx.Where("submission_id = ?", sub.ID).Delete(&models.ContestSubmission{}).Error; err != nil {
+		return err
+	}
+	if err := tx.Where("submission_id = ?", sub.ID).Delete(&models.ExamHeldSubmission{}).Error; err != nil {
 		return err
 	}
 	return tx.Delete(sub).Error

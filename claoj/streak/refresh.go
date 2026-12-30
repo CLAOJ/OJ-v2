@@ -15,6 +15,12 @@ import (
 // Refresh replays profileID's history and upserts its user_streak row. It is
 // idempotent: the row always mirrors the submission history as it is now.
 func Refresh(db *gorm.DB, profileID uint, now time.Time) (Result, error) {
+	return RefreshAfter(db, profileID, now, now)
+}
+
+// RefreshAfter is Refresh for a solve made at solved, which dates the
+// achievements that it unlocks.
+func RefreshAfter(db *gorm.DB, profileID uint, now, solved time.Time) (Result, error) {
 	var profile models.Profile
 	if err := db.Select("id", "timezone").First(&profile, profileID).Error; err != nil {
 		return Result{}, err
@@ -68,7 +74,7 @@ func Refresh(db *gorm.DB, profileID uint, now time.Time) (Result, error) {
 	// Only a new record can unlock streak achievements; a best-effort hook, so
 	// a broken rule never fails the streak cache.
 	if err == nil && res.Longest > prevLongest {
-		if aerr := achievement.Check(db, profileID, achievement.EventStreak{ProfileID: profileID}, true); aerr != nil {
+		if aerr := achievement.CheckAt(db, profileID, achievement.EventStreak{ProfileID: profileID}, true, solved); aerr != nil {
 			log.Printf("streak: achievement check for profile %d: %v", profileID, aerr)
 		}
 	}

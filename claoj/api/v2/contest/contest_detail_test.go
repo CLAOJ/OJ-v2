@@ -26,10 +26,11 @@ func setupContestDetailDB(t *testing.T) models.Contest {
 	require.NoError(t, err)
 	sqlDB.SetMaxOpenConns(1)
 	require.NoError(t, database.AutoMigrate(
+		&models.ExamHeldSubmission{}, &models.ContestMode{}, &models.ContestParticipationState{},
 		&models.AuthUser{}, &models.AuthGroup{}, &models.DjangoContentType{},
 		&models.AuthPermission{}, &models.AuthUserGroup{}, &models.AuthGroupPermission{},
 		&models.AuthUserPermission{}, &models.Profile{}, &models.Organization{}, &models.Language{},
-		&models.ProblemGroup{}, &models.ProblemType{}, &models.Problem{}, &models.ContestTag{},
+		&models.ProblemGroup{}, &models.ProblemType{}, &models.Problem{}, &models.SuggestionDraft{}, &models.ContestTag{},
 		&models.Contest{}, &models.JudgeRole{}, &models.ContestJudge{}, &models.ContestProblem{}, &models.ContestAnnouncement{},
 		&models.ContestParticipation{},
 	))
@@ -160,6 +161,7 @@ func TestContestDetail_AnnouncementsGatedDuringContest(t *testing.T) {
 	require.NoError(t, db.DB.Omit(clause.Associations).Create(&models.Profile{UserID: other.ID, Timezone: "UTC"}).Error)
 	require.Empty(t, announcementsFor(&other.ID))
 }
+
 // v1 contest.html hides a running contest's problem list from anyone not in
 // it (guests, signed-in non-participants); only the count is public.
 func TestContestDetail_ProblemsGatedDuringContest(t *testing.T) {

@@ -51,5 +51,6 @@ func TestSubmissionList_InContest(t *testing.T) {
 
 	require.NoError(t, db.DB.Model(&models.Contest{}).Where("id = ?", f.contest.ID).
 		Update("end_time", time.Now().Add(-time.Minute)).Error)
-	require.ElementsMatch(t, []uint{practice.ID}, ids(""), "the contest is over")
+	require.ElementsMatch(t, []uint{mine.ID, practice.ID}, ids(""), "the contest is over: their own stay, on the private problem too")
+	require.ElementsMatch(t, []uint{mine.ID}, ids("?contest=c1"))
 }

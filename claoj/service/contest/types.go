@@ -49,6 +49,10 @@ type ContestProfile struct {
 	ProblemLabelScript         string              `json:"problem_label_script"`
 	LockedAfter                *time.Time          `json:"locked_after"`
 	PointsPrecision            int                 `json:"points_precision"`
+	Strict                     bool                `json:"strict"`
+	Unlisted                   bool                `json:"unlisted"`
+	DelayedResults             bool                `json:"delayed_results"`
+	Counted                    string              `json:"counted"`
 	AuthorIDs                  []uint              `json:"author_ids"`
 	CuratorIDs                 []uint              `json:"curator_ids"`
 	TesterIDs                  []uint              `json:"tester_ids"`
@@ -121,6 +125,10 @@ type CreateContestRequest struct {
 	ViewScoreboardUserIDs      []uint
 	JoinOrganizationIDs        []uint
 	ClassIDs                   []uint
+	Strict                     bool
+	Unlisted                   bool
+	DelayedResults             bool
+	Counted                    string // empty = last
 }
 
 // UpdateContestRequest holds the parameters for updating a contest.
@@ -177,6 +185,10 @@ type UpdateContestRequest struct {
 	RemoveProblemIDs                []uint
 	AddTagIDs                       []uint
 	RemoveTagIDs                    []uint
+	Strict                          *bool
+	Unlisted                        *bool
+	DelayedResults                  *bool
+	Counted                         *string
 }
 
 // DeleteContestRequest holds the parameters for deleting a contest.

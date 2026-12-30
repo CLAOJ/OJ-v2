@@ -13,6 +13,11 @@ type DefaultContestFormat struct {
 }
 
 func (f *DefaultContestFormat) UpdateParticipation(p *models.ContestParticipation) error {
+	counted, err := onlyCounted(p.ContestID, p.ID)
+	if err != nil {
+		return err
+	}
+
 	var results []struct {
 		ProblemID uint // judge_contestproblem.id
 		MaxPoints float64
@@ -29,13 +34,13 @@ func (f *DefaultContestFormat) UpdateParticipation(p *models.ContestParticipatio
 	// yielding scores that were both inflated in set and ~100x off in magnitude.
 	// It is grouped by cs.problem_id, which is the ContestProblem.id that
 	// FormatData is keyed by.
-	err := db.DB.Raw(`
+	err = db.DB.Raw(`
 		SELECT cs.problem_id AS problem_id,
 		       MAX(cs.points) AS max_points,
 		       MAX(UNIX_TIMESTAMP(sub.date)) AS max_time
 		FROM judge_contestsubmission cs
 		INNER JOIN judge_submission sub ON sub.id = cs.submission_id
-		WHERE cs.participation_id = ? AND sub.status <> 'SB'
+		WHERE cs.participation_id = ? AND sub.status <> 'SB'`+counted("cs")+`
 		GROUP BY cs.problem_id
 	`, p.ID).Scan(&results).Error
 

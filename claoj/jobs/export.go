@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/CLAOJ/claoj/db"
+	"github.com/CLAOJ/claoj/exam"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/hibiken/asynq"
 )
@@ -165,12 +166,51 @@ func createUserExportZIP(userID uint, zipPath string) error {
 		return fmt.Errorf("failed to export contests: %w", err)
 	}
 
+	// Mock exams (exam_attempts.json)
+	if err := exportExamAttempts(w, profile.ID); err != nil {
+		return fmt.Errorf("failed to export exam attempts: %w", err)
+	}
+
 	// 7. Organizations (organizations.json)
 	if err := exportOrganizations(w, userID); err != nil {
 		return fmt.Errorf("failed to export organizations: %w", err)
 	}
 
 	return nil
+}
+
+// exportExamAttempts exports the mock exams and their scores; a score that is
+// still held back is null.
+func exportExamAttempts(w *zip.Writer, profileID uint) error {
+	var attempts []models.ExamAttempt
+	err := db.DB.Where("user_id = ?", profileID).Order("started_at DESC").Find(&attempts).Error
+	if err == nil {
+		err = exam.LoadAttemptProblems(db.DB, attempts)
+	}
+	if err != nil {
+		return err
+	}
+	results, err := exam.Results(db.DB, profileID, attempts)
+	if err != nil {
+		return err
+	}
+	type attemptExport struct {
+		Exam      string    `json:"exam"`
+		Day       int       `json:"day"`
+		Mode      string    `json:"mode"`
+		StartedAt time.Time `json:"started_at"`
+		EndsAt    time.Time `json:"ends_at"`
+		Score     *float64  `json:"score"`
+		MaxScore  float64   `json:"max_score"`
+	}
+	export := make([]attemptExport, len(attempts))
+	for i, a := range attempts {
+		export[i] = attemptExport{Exam: a.ExamName, Day: a.Day, Mode: a.Mode, StartedAt: a.StartedAt, EndsAt: a.EndsAt, MaxScore: results[i].MaxScore}
+		if !results[i].Pending {
+			export[i].Score = &results[i].Score
+		}
+	}
+	return writeJSONFile(w, "exam_attempts.json", export)
 }
 
 // exportSubmissions exports all user submissions.

@@ -143,7 +143,7 @@ func AdminUploadSign(c *gin.Context) {
 			c.JSON(http.StatusNotFound, apiUserError("problem not found"))
 			return
 		}
-		if !auth.CanEditProblem(c, &problem) {
+		if fills, err := auth.CanFillDraft(c, &problem); err != nil || !fills {
 			c.JSON(http.StatusForbidden, apiUserError("you do not have permission to edit this problem"))
 			return
 		}

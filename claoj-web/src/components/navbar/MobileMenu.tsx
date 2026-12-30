@@ -3,17 +3,18 @@
 import { useEffect } from 'react';
 import { Link, usePathname } from '@/navigation';
 import { useAuth } from '@/components/providers/AuthProvider';
-import { User, LogOut, Menu, X, Shuffle, Crown, Settings as SettingsIcon, Ticket, Route } from 'lucide-react';
+import { User, LogOut, Menu, X, Shuffle, Crown, Settings as SettingsIcon, Ticket, Route, ScrollText, Timer } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { useTranslations } from 'next-intl';
 import ThemeToggle from './ThemeToggle';
+import { RunningMark } from './RunningMark';
 import EffectsToggle from './EffectsToggle';
 import LanguageSwitcher from './LanguageSwitcher';
-import { canWriteLessons } from '@/lib/permissions';
+import { canEditExams, canWriteLessons } from '@/lib/permissions';
 import { rememberLoginRedirect } from '@/lib/loginRedirect';
-import { findActiveKeys, NAV_GROUP_PATH, type NavLink } from '@/lib/navbar';
+import { findActiveKeys, NAV_GROUP_PATH, type NavLink, type RunningKind } from '@/lib/navbar';
 import type { Season } from '@/lib/season';
 
 interface MobileMenuProps {
@@ -21,9 +22,11 @@ interface MobileMenuProps {
     onToggle: () => void;
     links: NavLink[];
     season?: Season | null;
+    /** Only the settings, and no logging out during an exam mode attempt. */
+    locked?: RunningKind;
 }
 
-export default function MobileMenu({ isOpen, onToggle, links, season = null }: MobileMenuProps) {
+export default function MobileMenu({ isOpen, onToggle, links, season = null, locked }: MobileMenuProps) {
     const { user, loading, logout } = useAuth();
     const pathname = usePathname();
     const t = useTranslations('Navbar');
@@ -112,8 +115,8 @@ export default function MobileMenu({ isOpen, onToggle, links, season = null }: M
                                 {links.map((link) => (
                                     <div key={link.key} className="flex flex-col">
                                         {link.href === NAV_GROUP_PATH ? (
-                                            <span className="flex h-11 items-center px-3 text-base font-semibold text-foreground">
-                                                {link.label ?? t(link.tKey ?? link.key)}
+                                            <span className="flex h-11 items-center gap-2 px-3 text-base font-semibold text-foreground">
+                                                {link.label ?? t(link.tKey ?? link.key)}{link.running && <RunningMark kind={link.running} size={16} />}
                                             </span>
                                         ) : (
                                             <Link prefetch={false}
@@ -121,11 +124,11 @@ export default function MobileMenu({ isOpen, onToggle, links, season = null }: M
                                                 onClick={onToggle}
                                                 aria-current={activeKeys.has(link.key) ? 'page' : undefined}
                                                 className={cn(
-                                                    "flex h-11 items-center rounded-md px-3 text-base font-semibold transition-colors",
+                                                    "flex h-11 items-center gap-2 rounded-md px-3 text-base font-semibold transition-colors",
                                                     activeKeys.has(link.key) ? "bg-primary/10 text-primary" : "text-foreground hover:bg-muted"
                                                 )}
                                             >
-                                                {link.label ?? t(link.tKey ?? link.key)}
+                                                {link.label ?? t(link.tKey ?? link.key)}{link.running && <RunningMark kind={link.running} size={16} />}
                                             </Link>
                                         )}
                                         {link.children?.length ? (
@@ -137,19 +140,20 @@ export default function MobileMenu({ isOpen, onToggle, links, season = null }: M
                                                         onClick={onToggle}
                                                         aria-current={activeKeys.has(child.key) ? 'page' : undefined}
                                                         className={cn(
-                                                            "flex h-9 items-center rounded-md px-3 text-sm font-medium transition-colors",
+                                                            "flex h-9 items-center gap-2 rounded-md px-3 text-sm font-medium transition-colors",
                                                             activeKeys.has(child.key)
                                                                 ? "bg-primary/10 text-primary"
                                                                 : "text-muted-foreground hover:bg-muted hover:text-foreground"
                                                         )}
                                                     >
-                                                        {child.label ?? t(child.tKey ?? child.key)}
+                                                        {child.label ?? t(child.tKey ?? child.key)}{child.running && <RunningMark kind={child.running} size={16} />}
                                                     </Link>
                                                 ))}
                                             </div>
                                         ) : null}
                                     </div>
                                 ))}
+                                {!locked && (<>
                                 <Link prefetch={false}
                                     href="/problems/random"
                                     onClick={onToggle}
@@ -175,6 +179,7 @@ export default function MobileMenu({ isOpen, onToggle, links, season = null }: M
                                     </Link>
                                 )}
 
+                                </>)}
                                 <div className="mt-3 flex flex-col gap-3 px-1 pt-4 border-t border-border">
                                     {/* Language Switcher */}
                                     <LanguageSwitcher variant="mobile" />
@@ -207,6 +212,7 @@ export default function MobileMenu({ isOpen, onToggle, links, season = null }: M
                                         </div>
                                     ) : (
                                         <div className="flex flex-col gap-2 mt-1">
+                                            {!locked && (<>
                                             <Link prefetch={false}
                                                 href={`/user/${user.username}`}
                                                 className="flex items-center gap-3 px-4 py-3 rounded bg-primary/10 text-primary font-medium"
@@ -271,6 +277,26 @@ export default function MobileMenu({ isOpen, onToggle, links, season = null }: M
                                                 </Link>
                                             )}
 
+                                            {!(user.is_staff || user.is_admin) && canEditExams(user) && (
+                                                <Link prefetch={false}
+                                                    href="/admin/exams"
+                                                    className="flex items-center gap-3 px-4 py-3 rounded bg-muted font-medium"
+                                                    onClick={onToggle}
+                                                >
+                                                    <ScrollText size={20} />
+                                                    <span>{t('manageExams')}</span>
+                                                </Link>
+                                            )}
+
+                                            <Link prefetch={false}
+                                                href="/exam-attempts"
+                                                className="flex items-center gap-3 px-4 py-3 rounded bg-muted font-medium"
+                                                onClick={onToggle}
+                                            >
+                                                <Timer size={20} />
+                                                <span>{t('examAttempts')}</span>
+                                            </Link>
+                                            </>)}
                                             <Link prefetch={false}
                                                 href="/settings"
                                                 className="flex items-center gap-3 px-4 py-3 rounded bg-muted font-medium"
@@ -281,11 +307,14 @@ export default function MobileMenu({ isOpen, onToggle, links, season = null }: M
                                             </Link>
                                             <button
                                                 onClick={() => { logout(); onToggle(); }}
-                                                className="flex items-center gap-3 px-4 py-3 rounded bg-red-500/10 text-red-400 font-medium text-left"
+                                                disabled={locked === 'exam'}
+                                                aria-describedby={locked === 'exam' ? 'logout-locked-mobile' : undefined}
+                                                className="flex items-center gap-3 px-4 py-3 rounded bg-red-500/10 text-red-400 font-medium text-left disabled:opacity-50"
                                             >
                                                 <LogOut size={20} />
                                                 <span>{t('logout')}</span>
                                             </button>
+                                            {locked === 'exam' && <p id="logout-locked-mobile" className="px-4 text-sm text-muted-foreground">{t('logoutLocked')}</p>}
                                         </div>
                                     )}
                                 </div>

@@ -42,6 +42,8 @@ interface FormatSectionProps {
     register: UseFormRegister<ContestFormData>;
     setValue: UseFormSetValue<ContestFormData>;
     formatConfigError?: string;
+    /** Pretests do not apply then; what is stored stays as it is. */
+    delayedResults?: boolean;
 }
 
 // Mirrors claoj/contest_format/registry.go. An empty format_name is stored as
@@ -55,7 +57,7 @@ const CONTEST_FORMATS = [
     { value: 'ecoo', label: 'ECOO' },
 ];
 
-export function FormatSection({ formData, selectedFormat, register, setValue, formatConfigError }: FormatSectionProps) {
+export function FormatSection({ formData, selectedFormat, register, setValue, formatConfigError, delayedResults = false }: FormatSectionProps) {
     const t = useTranslations('Admin');
     const tc = useTranslations('Contest');
     return (
@@ -142,14 +144,14 @@ export function FormatSection({ formData, selectedFormat, register, setValue, fo
                     <span className="text-sm font-medium">{t('contestForm.hideProblemTagsLabel')}</span>
                 </label>
 
-                <label className="flex items-center gap-2 cursor-pointer">
+                {!delayedResults && <label className="flex items-center gap-2 cursor-pointer">
                     <input
                         type="checkbox"
                         className="rounded w-5 h-5"
                         {...register('run_pretests_only')}
                     />
                     <span className="text-sm font-medium">{t('contestForm.pretestsOnlyLabel')}</span>
-                </label>
+                </label>}
             </div>
         </div>
     );

@@ -22,13 +22,15 @@ interface MarkdownEditorProps {
     autoFocus?: boolean;
     /** Ctrl/Cmd+Enter. */
     onSubmit?: () => void;
+    /** For the label and the message of the field. */
+    textareaProps?: Pick<React.ComponentProps<'textarea'>, 'id' | 'aria-label' | 'aria-invalid' | 'aria-describedby'>;
     /** Replaces the preview, for content shown by another renderer. */
     renderPreview?: (value: string) => React.ReactNode;
 }
 
 /** Markdown textarea with a formatting toolbar, preview and image upload
  * (button, paste or drop): what v1's martor widget offered for comments. */
-export function MarkdownEditor({ value, onChange, placeholder, rows = 6, autoFocus, onSubmit, renderPreview }: MarkdownEditorProps) {
+export function MarkdownEditor({ value, onChange, placeholder, rows = 6, autoFocus, onSubmit, textareaProps, renderPreview }: MarkdownEditorProps) {
     const t = useTranslations('MarkdownEditor');
     const ref = useRef<HTMLTextAreaElement>(null);
     const fileRef = useRef<HTMLInputElement>(null);
@@ -162,6 +164,7 @@ export function MarkdownEditor({ value, onChange, placeholder, rows = 6, autoFoc
 
             {tab === 'write' ? (
                 <textarea
+                    {...textareaProps}
                     ref={ref}
                     value={value}
                     onChange={(e) => onChange(e.target.value)}

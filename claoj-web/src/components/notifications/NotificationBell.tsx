@@ -135,6 +135,8 @@ export default function NotificationBell() {
                 return '🏆';
             case 'ticket':
                 return '🎫';
+            case 'suggestion':
+                return '💡';
             default:
                 return '📢';
         }

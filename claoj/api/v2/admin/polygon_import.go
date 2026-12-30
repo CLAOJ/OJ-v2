@@ -4,30 +4,20 @@ import (
 	"bufio"
 	"bytes"
 	"context"
-	"crypto/rand"
-	"encoding/hex"
-	"errors"
 	"fmt"
 	"io"
-	"log"
-	"math"
 	"net/http"
 	"os"
 	"path"
 	"path/filepath"
-	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
 
-	"github.com/CLAOJ/claoj/config"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/CLAOJ/claoj/polygon"
 	"github.com/CLAOJ/claoj/problemdata"
-	"github.com/CLAOJ/claoj/service/problem"
-	"github.com/CLAOJ/claoj/storage"
 	"gorm.io/gorm"
 )
 
@@ -40,14 +30,6 @@ type importOptions struct {
 	AuthorID       uint
 }
 
-var (
-	errCodeTaken  = errors.New("a problem already has this code")
-	errFilesExist = errors.New("this code already has files or comments: a deleted problem left them, or an import of it is still running")
-	errBadOptions = errors.New("the problem options cannot be used")
-	errBadCode    = fmt.Errorf("%w: the code needs 1 to 32 letters, digits or _, with a letter or digit first", errBadOptions)
-	errNoLanguage = fmt.Errorf("%w: choose at least one language, and only ones that exist", errBadOptions)
-)
-
 const (
 	maxProblemName = 100      // judge_problem.name
 	maxNameBytes   = 200      // SanitizeTitle cuts there, even inside a character
@@ -59,229 +41,88 @@ const (
 // maxWholeFile limits a file the import reads whole, a variable so a test can shrink it.
 var maxWholeFile = int64(8) << 20
 
-// importCodeRe also keeps the code one plain folder name.
-// No dot: the website's routing skips such an address. No hyphen: the plagiarism check skips such a code.
-var importCodeRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_]{0,31}$`)
-
 // importPolygon makes one hidden problem out of the package unpacked into dir, or
-// nothing: an error or a panic undoes every step, the last one first. Other
-// problems live in the same folders and tables, so only what this import made is
-// ever removed.
+// nothing.
 func importPolygon(ctx context.Context, dir string, pkg *polygon.Package, opt importOptions) error {
-	subtasks, _, err := pkg.Subtasks()
+	draft := ProblemDraft{Code: opt.Code, Name: opt.Name, Points: opt.Points, GroupID: opt.GroupID,
+		AllowedLangIDs: opt.AllowedLangIDs, AuthorIDs: []uint{opt.AuthorID}}
+	closeStatement, err := draft.fromPackage(dir, pkg)
 	if err != nil {
 		return err
 	}
-	if err := checkImportOptions(opt); err != nil {
-		return err
-	}
-	grading, err := packageGrading(opt.Code, dir, pkg)
-	if err != nil {
-		return err
-	}
-	pdf, description, err := openStatement(dir, pkg)
-	if err != nil {
-		return err
-	}
-	if pdf != nil {
-		defer pdf.Close()
-	}
-	if err := checkCodeUnused(opt.Code); err != nil {
-		return err
-	}
-
-	var undo []func() error
-	finished := false
-	defer func() {
-		if finished {
-			return
-		}
-		p := recover()
-		for _, step := range slices.Backward(undo) {
-			if err := step(); err != nil {
-				log.Printf("polygon import %s: cleanup: %v", opt.Code, err)
-			}
-		}
-		if p != nil {
-			panic(p)
-		}
-	}()
-	// Another user can create a problem with the code after the check above, and its
-	// files then go into this folder: with the code taken only an empty one goes.
-	claimed := func(folder string, remove func() error) {
-		undo = append(undo, func() error {
-			taken, err := codeTaken(opt.Code)
-			if err != nil {
-				return fmt.Errorf("%s stays: %w", folder, err)
-			}
-			if taken {
-				return os.Remove(folder)
-			}
-			return remove()
-		})
-	}
-
-	dataDir := filepath.Join("data", "problems", opt.Code)
-	// The source column holds this mark until the import is done, so cleanup knows
-	// its own problem even when CreateProblem stored it and then failed.
-	random := make([]byte, 16)
-	_, _ = rand.Read(random)
-	mark := "polygon-import-" + hex.EncodeToString(random)
-	var made models.Problem
-
-	for _, step := range []struct {
-		name string // what a failure is about; "" leaves the error as it is
-		run  func() error
-	}{
-		{"", func() error {
-			if err := os.MkdirAll(filepath.Dir(dataDir), 0o755); err != nil {
-				return err
-			}
-			if err := os.Mkdir(dataDir, 0o755); err != nil {
-				return existingFiles(err)
-			}
-			claimed(dataDir, func() error { return os.RemoveAll(dataDir) })
-			return nil
-		}},
-		{"", func() error {
-			if err := problemdata.Claim(opt.Code); err != nil {
-				return existingFiles(err)
-			}
-			claimed(filepath.Join(config.C.App.ProblemDataRoot, opt.Code), func() error { return problemdata.Remove(opt.Code) })
-			return nil
-		}},
-		{"", func() error {
-			undo = append(undo, func() error { return deleteMarked(opt.Code, mark) })
-			created, err := problem.NewProblemService().CreateProblem(problem.CreateProblemRequest{
-				Code:           opt.Code,
-				Name:           strings.TrimSpace(opt.Name),
-				Description:    description,
-				Source:         mark,
-				Points:         opt.Points,
-				Partial:        len(subtasks) > 1,
-				TimeLimit:      float64(pkg.TimeLimitMS) / 1000,
-				MemoryLimit:    uint((pkg.MemoryLimitBytes + 1023) / 1024),
-				GroupID:        opt.GroupID,
-				AllowedLangIDs: opt.AllowedLangIDs,
-				AuthorIDs:      []uint{opt.AuthorID},
-			})
-			if errors.Is(err, problem.ErrProblemCodeExists) {
-				return errCodeTaken
-			}
-			if err != nil {
-				return err
-			}
-			made = models.Problem{ID: created.ID, Code: created.Code}
-			return nil
-		}},
-		{"the tests", func() error {
-			return saveImportedTests(made, dir, pkg, subtasks, grading)
-		}},
-		{"the checker or interactor", func() error { return savePrograms(opt.Code, dir, pkg) }},
-		{"the judge data", func() error { return syncJudgeData(made) }},
-		{"the checker or interactor", func() error { return problemdata.SetGrading(opt.Code, grading) }},
-		{"the statement", func() error {
-			if pdf == nil {
-				return nil
-			}
-			if err := storePDF(ctx, &made, pdf); err != nil {
-				return err
-			}
-			// Without the bucket this does nothing: the file goes with the data folder.
-			undo = append(undo, func() error {
-				return storage.DeletePDF(context.WithoutCancel(ctx), storage.PDFKey(made.PdfURL, made.Code))
-			})
-			return nil
-		}},
-		{"the problem", func() error {
-			return db.DB.Model(&models.Problem{}).Where("id = ?", made.ID).Update("source", "").Error
-		}},
-	} {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		if err := step.run(); err != nil {
-			if step.name == "" {
-				return err
-			}
-			return fmt.Errorf("%s: %w", step.name, err)
-		}
-	}
-	finished = true
-	return nil
-}
-
-func existingFiles(err error) error {
-	if errors.Is(err, os.ErrExist) {
-		return errFilesExist
-	}
+	defer closeStatement()
+	_, err = draft.Create(ctx)
 	return err
 }
 
-// codeTaken ignores case like the column does on MariaDB, on every database.
-func codeTaken(code string) (bool, error) {
-	var n int64
-	err := db.DB.Model(&models.Problem{}).Where("LOWER(code) = LOWER(?)", code).Count(&n).Error
-	return n > 0, err
-}
-
-// checkCodeUnused also refuses a code with comments left by a deleted problem:
-// DeleteProblem takes comments by code, so cleanup would delete those too.
-func checkCodeUnused(code string) error {
-	taken, err := codeTaken(code)
+// FromPackage fills the draft in from the zipped package, and names it after the
+// package when it has no name. A statement that is already there stays. The caller
+// cleans up once the draft is created, or given up.
+func (d *ProblemDraft) FromPackage(ctx context.Context, zipPath string) (cleanup func(), err error) {
+	if err := os.MkdirAll(chunkRoot(), 0o700); err != nil {
+		return nil, err
+	}
+	tmp, err := os.MkdirTemp(chunkRoot(), "polygon-")
 	if err != nil {
-		return err
+		return nil, err
 	}
-	if taken {
-		return errCodeTaken
-	}
-	for _, model := range []any{&models.Comment{}, &models.CommentLock{}} {
-		var n int64
-		if err := db.DB.Model(model).Where("page IN ?", []string{"p:" + code, "s:" + code}).Count(&n).Error; err != nil {
-			return err
+	remove := func() { os.RemoveAll(tmp) }
+	defer func() {
+		if err != nil {
+			remove()
 		}
-		if n > 0 {
-			return errFilesExist
-		}
+	}()
+	dir := filepath.Join(tmp, "package")
+	if err := polygon.Unpack(ctx, zipPath, dir); err != nil {
+		return nil, err
 	}
-	return nil
+	pkg, err := polygon.Read(dir)
+	if err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(d.Name) == "" {
+		d.Name = polygonName(pkg.Names)
+	}
+	closeStatement, err := d.fromPackage(dir, pkg)
+	if err != nil {
+		return nil, err
+	}
+	return func() { closeStatement(); remove() }, nil
 }
 
-// deleteMarked deletes the problem this import created, if it got that far.
-func deleteMarked(code, mark string) error {
-	var n int64
-	if err := db.DB.Model(&models.Problem{}).Where("code = ? AND source = ?", code, mark).Count(&n).Error; err != nil {
-		return fmt.Errorf("the problem may stay: %w", err)
+// fromPackage fills the draft in from the package unpacked into dir, which has to
+// stay until the draft is created. The caller closes the statement after that.
+func (d *ProblemDraft) fromPackage(dir string, pkg *polygon.Package) (closeStatement func(), err error) {
+	subtasks, _, err := pkg.Subtasks()
+	if err != nil {
+		return nil, err
 	}
-	if n == 0 {
-		return nil
+	if err := d.check(); err != nil {
+		return nil, err
 	}
-	return problem.NewProblemService().DeleteProblem(problem.DeleteProblemRequest{ProblemCode: code})
-}
-
-// checkImportOptions leaves the group and the author to CreateProblem.
-func checkImportOptions(opt importOptions) error {
-	if !importCodeRe.MatchString(opt.Code) {
-		return errBadCode
+	if d.grading, err = packageGrading(d.Code, dir, pkg); err != nil {
+		return nil, err
 	}
-	if len(opt.AllowedLangIDs) == 0 {
-		return errNoLanguage
+	pdf, description, err := openStatement(dir, pkg)
+	if err != nil {
+		return nil, err
 	}
-	name := strings.TrimSpace(opt.Name)
-	if name == "" || utf8.RuneCountInString(name) > maxProblemName || len(name) > maxNameBytes ||
-		!(opt.Points > 0) || math.IsInf(opt.Points, 0) {
-		return errBadOptions
-	}
-	var known []uint
-	if err := db.DB.Model(&models.Language{}).Where("id IN ?", opt.AllowedLangIDs).Pluck("id", &known).Error; err != nil {
-		return err
-	}
-	for _, id := range opt.AllowedLangIDs {
-		if !slices.Contains(known, id) {
-			return errNoLanguage
+	closeStatement = func() {}
+	if d.PDF == nil && d.Description == "" {
+		d.Description = description
+		if pdf != nil {
+			d.PDF = pdf
 		}
 	}
-	return nil
+	if pdf != nil {
+		closeStatement = func() { pdf.Close() }
+	}
+	d.Partial = len(subtasks) > 1
+	d.TimeLimit = float64(pkg.TimeLimitMS) / 1000
+	d.MemoryLimit = uint((pkg.MemoryLimitBytes + 1023) / 1024)
+	d.saveTests = func(p models.Problem) error { return saveImportedTests(p, dir, pkg, subtasks, d.grading) }
+	d.savePrograms = func() error { return savePrograms(d.Code, dir, pkg) }
+	return closeStatement, nil
 }
 
 // packageGrading is what the judge runs. An interactor decides the verdict alone,

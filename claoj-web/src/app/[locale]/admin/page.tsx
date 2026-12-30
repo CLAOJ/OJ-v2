@@ -19,7 +19,9 @@ import { formatDate } from '@/lib/date';
 import { cn, getStatusColor } from '@/lib/utils';
 import { statusKey } from '@/lib/submissionStatus';
 import { Skeleton } from '@/components/ui/Skeleton';
-import { Code2, Globe, BookOpen, ChevronRight } from 'lucide-react';
+import { AdminOverview } from '@/components/admin/AdminOverview';
+import { hasPerm } from '@/lib/permissions';
+import { Code2, Globe, BookOpen, Building2, ChevronRight, PackageOpen, ScrollText } from 'lucide-react';
 
 // Live panels poll; inventory totals load once per visit.
 const REFRESH_MS = 30_000;
@@ -124,15 +126,18 @@ export default function AdminDashboardPage() {
                 </div>
                 <div className="flex flex-wrap gap-2">
                     {[
-                        { href: '/admin/problems/create', label: t('dashboard.newProblem'), icon: Code2 },
-                        { href: '/admin/contests/create', label: t('dashboard.newContest'), icon: Globe },
-                        { href: '/admin/blog-posts', label: t('dashboard.newPost'), icon: BookOpen },
-                    ].map((a, i) => (
+                        { href: '/admin/problems/create', label: t('dashboard.newProblem'), icon: Code2, perm: 'judge.add_problem' },
+                        { href: '/admin/contests/create', label: t('dashboard.newContest'), icon: Globe, perm: 'judge.add_contest' },
+                        { href: '/admin/exams/new', label: t('dashboard.newExam'), icon: ScrollText, perm: 'judge.edit_exam' },
+                        { href: '/admin/organizations/create', label: t('dashboard.newOrganization'), icon: Building2, perm: 'judge.add_organization' },
+                        { href: '/admin/blog-posts', label: t('dashboard.newPost'), icon: BookOpen, perm: 'judge.edit_all_post' },
+                        { href: '/admin/problems/import', label: t('dashboard.importPolygon'), icon: PackageOpen, perm: 'judge.add_problem' },
+                    ].filter(a => hasPerm(user, a.perm)).map((a, i) => (
                         <Link
                             key={a.href}
                             href={a.href}
                             className={cn(
-                                'inline-flex items-center gap-1.5 h-9 px-3 rounded-md text-sm font-medium transition-colors',
+                                'inline-flex items-center gap-1.5 h-11 sm:h-9 px-3 rounded-md text-sm font-medium transition-colors',
                                 i === 0
                                     ? 'bg-primary text-primary-foreground hover:bg-primary/90'
                                     : 'border bg-card hover:bg-muted'
@@ -145,7 +150,10 @@ export default function AdminDashboardPage() {
                 </div>
             </div>
 
+            <AdminOverview />
+
             {/* Inventory */}
+            <h2 className="sr-only">{t('dashboard.site')}</h2>
             <div className="grid grid-cols-2 lg:grid-cols-4 rounded-md border bg-card divide-x divide-y lg:divide-y-0">
                 {inventory.map(item => (
                     <Link key={item.href} href={item.href} className="group px-4 py-3 hover:bg-muted/60 transition-colors">
