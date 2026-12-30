@@ -16,6 +16,7 @@ func TestListOrganizations_Search(t *testing.T) {
 	require.NoError(t, err)
 	sqlDB, _ := database.DB()
 	sqlDB.SetMaxOpenConns(1)
+	require.NoError(t, database.AutoMigrate(models.OrganizationTables...))
 	require.NoError(t, database.AutoMigrate(&models.AuthUser{}, &models.Profile{}, &models.Organization{}))
 	db.DB = database
 	for _, o := range []models.Organization{

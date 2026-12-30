@@ -28,6 +28,7 @@ func setupAdminBlogPostDB(t *testing.T) {
 	sqlDB, err := database.DB()
 	require.NoError(t, err)
 	sqlDB.SetMaxOpenConns(1)
+	require.NoError(t, database.AutoMigrate(models.OrganizationTables...))
 	require.NoError(t, database.AutoMigrate(
 		&models.AuthUser{}, &models.Profile{}, &models.Organization{}, &models.BlogPost{},
 		// resolveFromDB joins these, so a superuser check needs them to exist.

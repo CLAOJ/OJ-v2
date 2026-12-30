@@ -337,6 +337,7 @@ func TestAdminCommentBulkHide_RowsAndAudit(t *testing.T) {
 // problem, so "p:<code>" is a page anyone may comment on.
 func seedCommentPage(t *testing.T, code string) {
 	t.Helper()
+	require.NoError(t, db.DB.AutoMigrate(models.OrganizationTables...))
 	require.NoError(t, db.DB.AutoMigrate(&models.ProblemGroup{}, &models.Problem{}, &models.SuggestionDraft{}, &models.OrganizationRight{}, &models.Solution{},
 		&models.Contest{}, &models.JudgeRole{}, &models.ContestJudge{}, &models.BlogPost{}, &models.Organization{}, &models.Submission{},
 		&models.CommentLock{}, &models.CommentVote{}, &models.Lesson{}))

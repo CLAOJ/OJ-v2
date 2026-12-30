@@ -79,8 +79,7 @@ func CurrentUser(c *gin.Context) {
 		}
 	}
 
-	// admin_of drives the "post as this organization" picker on /post/new and
-	// /post/<id>/edit (only an organization's admins may post as it).
+	// Kept for older clients; organizations tells more.
 	type adminOrg struct {
 		ID   uint   `json:"id"`
 		Name string `json:"name"`
@@ -93,6 +92,12 @@ func CurrentUser(c *gin.Context) {
 		Where("oa.profile_id = ?", profile.ID).
 		Order("o.name ASC").
 		Scan(&adminOf)
+
+	organizations, err := myOrganizations(c, profile.ID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "database error"})
+		return
+	}
 
 	// Active restrictions the user must be able to see and appeal. `warning` is
 	// a quiet notice, so it stays out of the banner.
@@ -149,6 +154,7 @@ func CurrentUser(c *gin.Context) {
 		"can_organization_admin": access.HasPerm("judge.organization_admin"),
 		"permissions":            perms,
 		"admin_of":               adminOf,
+		"organizations":          organizations,
 		"is_impersonating":       impersonatorID != 0,
 		"impersonator_username":  impersonatorUsername,
 		"restrictions":           activeRestrictions,

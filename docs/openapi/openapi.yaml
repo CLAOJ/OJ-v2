@@ -7263,6 +7263,72 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/admin/organizations/dissolved:
+    get:
+      tags:
+      - Admin organizations
+      summary: "Dissolved organizations"
+      operationId: "adminDissolvedOrganizations"
+      description: "v2.AdminDissolvedOrganizations (api/v2/organization_dissolve.go)."
+      x-required-permission:
+      - judge.edit_all_organization
+      security:
+      - AccessTokenCookie: []
+      - BearerToken: []
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/json:
+              schema:
+                {"type": "object", "properties": {"data": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "integer"}, "name": {"type": "string"}, "dissolved_by": {"type": "string"}, "dissolved_at": {"type": "string", "format": "date-time"}, "erase_at": {"type": "string", "format": "date-time"}, "erasing": {"type": "boolean", "description": "It can no longer be restored."}}}}}}
+        '403':
+          description: "No permission."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionError"}
+  /api/admin/organization/{id}/restore:
+    post:
+      tags:
+      - Admin organizations
+      summary: "Restore a dissolved organization"
+      operationId: "adminOrganizationRestore"
+      description: "v2.AdminOrganizationRestore (api/v2/organization_dissolve.go)."
+      x-required-permission:
+      - judge.edit_all_organization
+      security:
+      - AccessTokenCookie: []
+        CSRFToken: []
+      - BearerToken: []
+        CSRFToken: []
+      parameters:
+      - {"name": "id", "in": "path", "required": true, "schema": {"type": "integer"}}
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/json:
+              schema:
+                {"type": "object", "properties": {"message": {"type": "string"}}}
+        '403':
+          description: "No permission."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionError"}
+        '404':
+          description: "Code `not_dissolved`."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionError"}
+        '409':
+          description: "Code `erasing`: too late."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionError"}
   /api/admin/organizations:
     get:
       tags:
@@ -11395,7 +11461,7 @@ paths:
           content:
             application/json:
               schema:
-                {"type": "object", "properties": {"signed_in": {"type": "boolean"}, "rules": {"type": "object", "properties": {"min_rating": {"type": "integer"}, "organization_rating": {"type": "integer"}}}, "rating": {"type": "integer", "nullable": true, "description": "null when unrated"}, "rated": {"type": "boolean"}, "problem": {"type": "object", "properties": {"ok": {"type": "boolean"}, "reason": {"type": "string", "description": "Empty when ok; else sign_in, not_eligible, restricted, admin_limit or the code of a limit."}, "needs_proof": {"type": "boolean"}}}, "exam": {"type": "object", "properties": {"ok": {"type": "boolean"}, "reason": {"type": "string", "description": "Empty when ok; else sign_in, not_eligible, restricted, admin_limit or the code of a limit."}, "needs_proof": {"type": "boolean"}}}, "organization": {"type": "object", "properties": {"ok": {"type": "boolean"}, "reason": {"type": "string", "description": "Empty when ok; else sign_in, not_eligible, restricted, admin_limit or the code of a limit."}, "needs_proof": {"type": "boolean"}, "at_once": {"type": "boolean", "description": "Without problems of its own it is created without a decision."}}}, "limits": {"type": "object", "properties": {"waiting": {"type": "integer"}, "waiting_max": {"type": "integer"}, "today": {"type": "integer"}, "today_max": {"type": "integer"}, "today_until": {"type": "string", "format": "date-time", "nullable": true}, "blocked_until": {"type": "string", "format": "date-time", "nullable": true}, "organization_waiting": {"type": "boolean"}, "organization_again": {"type": "string", "format": "date-time", "nullable": true}}}, "contacts": {"type": "array", "items": {"$ref": "#/components/schemas/SuggestionContact"}}}}
+                {"type": "object", "properties": {"signed_in": {"type": "boolean"}, "rules": {"type": "object", "properties": {"min_rating": {"type": "integer"}, "organization_rating": {"type": "integer"}}}, "rating": {"type": "integer", "nullable": true, "description": "null when unrated"}, "rated": {"type": "boolean"}, "problem": {"type": "object", "properties": {"ok": {"type": "boolean"}, "reason": {"type": "string", "description": "Empty when ok; else sign_in, not_eligible, restricted, admin_limit or the code of a limit."}, "needs_proof": {"type": "boolean"}}}, "exam": {"type": "object", "properties": {"ok": {"type": "boolean"}, "reason": {"type": "string", "description": "Empty when ok; else sign_in, not_eligible, restricted, admin_limit or the code of a limit."}, "needs_proof": {"type": "boolean"}}}, "organization": {"type": "object", "properties": {"ok": {"type": "boolean"}, "reason": {"type": "string", "description": "Empty when ok; else sign_in, not_eligible, restricted, admin_limit or the code of a limit."}, "needs_proof": {"type": "boolean"}, "at_once": {"type": "boolean", "description": "Without problems of its own it is created without a decision. Never when a proof is needed."}}}, "limits": {"type": "object", "properties": {"waiting": {"type": "integer"}, "waiting_max": {"type": "integer"}, "today": {"type": "integer"}, "today_max": {"type": "integer"}, "today_until": {"type": "string", "format": "date-time", "nullable": true}, "blocked_until": {"type": "string", "format": "date-time", "nullable": true}, "organization_waiting": {"type": "boolean"}, "organization_again": {"type": "string", "format": "date-time", "nullable": true}}}, "contacts": {"type": "array", "items": {"$ref": "#/components/schemas/SuggestionContact"}}}}
         '500':
           description: "A query failed (generic message)."
           content:
@@ -12011,7 +12077,7 @@ paths:
       - Organizations
       summary: "What waits in an organization, and its trends"
       operationId: "organizationOverview"
-      description: "v2.OrganizationOverview (api/v2/overview.go). For those who may edit the organization. `waiting` holds the groups `join_request` and `clarification`."
+      description: "v2.OrganizationOverview (api/v2/overview.go). For administrators and deputies. `waiting` holds the groups `join_request` and `clarification`."
       security:
       - AccessTokenCookie: []
       - BearerToken: []
@@ -12204,6 +12270,11 @@ paths:
         required: false
         description: "Province code. A present province includes those merged into it."
         schema: {type: "string"}
+      - name: sort
+        in: query
+        required: false
+        description: "`takers` puts exams that most people sat first."
+        schema: {type: "string", enum: ["takers"]}
       - name: page
         in: query
         required: false
@@ -12362,6 +12433,23 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /api/me/badges:
+    get:
+      tags:
+      - Organizations
+      summary: "What waits for the caller"
+      operationId: "meBadges"
+      description: "v2.Badges (api/v2/badges.go). `organizations` holds those the caller runs, `contests` questions in contests of theirs outside them. Each question counts once in `total`."
+      security:
+      - AccessTokenCookie: []
+      - BearerToken: []
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/json:
+              schema:
+                {"type": "object", "properties": {"total": {"type": "integer"}, "suggestions": {"type": "integer", "description": "Unread answers to the caller's suggestions."}, "organizations": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "integer"}, "slug": {"type": "string"}, "requests": {"type": "integer"}, "questions": {"type": "integer"}, "decisions": {"type": "integer", "description": "Unread decisions on the right to create problems; administrators only."}}}}, "contests": {"type": "array", "items": {"type": "object", "properties": {"key": {"type": "string"}, "name": {"type": "string"}, "questions": {"type": "integer"}}}}}}
   /api/me/contest:
     get:
       tags:
@@ -16336,6 +16424,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: "Code `last_admin`: the caller is the last administrator of `organizations`."
+          content:
+            application/json:
+              schema:
+                {"type": "object", "properties": {"error": {"type": "string"}, "code": {"type": "string"}, "organizations": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "integer"}, "name": {"type": "string"}}}}}}
         '500':
           description: '"failed to delete account" - the transaction, or a constraint violation on the
             anonymised username.'
@@ -18202,6 +18296,32 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      tags:
+      - Blog
+      summary: "Remove a post of an organization"
+      operationId: "organizationPostDelete"
+      description: "v2.OrganizationPostDelete (api/v2/blog.go). For its author, and administrators and deputies of the organization."
+      security:
+      - AccessTokenCookie: []
+        CSRFToken: []
+      - BearerToken: []
+        CSRFToken: []
+      parameters:
+      - {"name": "id", "in": "path", "required": true, "schema": {"type": "integer"}}
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/json:
+              schema:
+                {"type": "object", "properties": {"message": {"type": "string"}}}
+        '404':
+          description: "No such post, or not one the caller may remove."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionError"}
   /api/blog/{id}/vote:
     post:
       tags:
@@ -21973,14 +22093,14 @@ paths:
     post:
       tags:
       - Organizations
-      summary: Approve or reject a join request
+      summary: Decide on a join request
       operationId: organizationRequestHandle
       description: 'Go handler: `api/v2/organization.go HandleOrganizationRequest`. Gate: the caller must be an administrator
-        of the organization the request belongs to (400 when not), and the request must still be pending (400 "request already
-        handled"). `action` must be "approve" or "reject" (anything else: 400 "invalid action"). Approving respects the organization''s
-        `slots` limit (400 "organization is full" when it is at capacity), adds the member and recomputes `member_count`/performance
-        points; rejecting just sets `state = ''R''`. Every failure path — including "request not found" — is a 400, so this
-        route never returns 404.'
+        or a deputy of the organization the request belongs to (403 when not), and the request must still be pending (409, code
+        `handled`). `action` is "approve", "reject", "ignore" or "restore". Ignoring puts the requests of this person aside, also
+        later ones, without telling them; restoring undoes it. Approving respects the organization''s
+        `slots` limit (409, code `organization_full`), adds the member and recomputes `member_count`/performance
+        points; rejecting just sets `state = ''R''`.'
       security:
       - AccessTokenCookie: []
         CSRFToken: []
@@ -22043,10 +22163,10 @@ paths:
       operationId: organizationDetail
       description: 'Loads one organization by its numeric primary key (`db.First(&org, id)`, after `numericParam` rejects
         a non-numeric `{id}` with 400 `invalid id`). `{id}` is `judge_organization.id`, NOT the slug - the slug is only returned
-        in the body (`slug`). Any listed or unlisted organization is readable by anybody; the handler does not check staff
+        in the body (`slug`). A dissolved one answers 404. Any listed or unlisted organization is readable by anybody; the handler does not check staff
         status or permissions, and unlisted organizations are NOT hidden from anonymous callers here (only `/api/organizations`
         filters them out). The member table is one joined query over `judge_profile_organizations` + `auth_user`, with profiles
-        flagged `judge_profile.is_unlisted = 0`; the `admins` table comes from `judge_organization_admins` ordered by `performance_points
+        flagged `judge_profile.is_unlisted = 0` unless the caller is an administrator or a deputy; the `admins` table comes from `judge_organization_admins` ordered by `performance_points
         DESC`. A member who is also an admin gets `role` `"admin"` in BOTH tables. `joined_at` is always the empty string
         because `judge_profile_organizations` has no join timestamp column. What changes when logged in: `user_id` becomes
         the caller''s `judge_profile.id` (0 for anonymous), and the three `viewer_*` keys are computed - `viewer_is_member`
@@ -22369,8 +22489,8 @@ paths:
       operationId: organizationContestCreate
       description: 'Go handler: `api/v2/organization_create.go OrganizationContestCreate`, reusing `api/v2/admin_contest.go
         createContestFromInput` and the `AdminContestCreateInput` body. Gate (`orgCreateAccess`): administration
-        of this organization, or `judge.create_private_contest` with `judge.edit_all_contest`; otherwise 403. Without `judge.create_private_contest`
-        the contest is never rated and takes only public problems and those of the organization the caller may see (403, code `problem_not_allowed`),
+        of this organization, or `judge.create_private_contest` with `judge.edit_all_contest`; otherwise 403. A deputy may do so too. The contest
+        is never rated. Without `judge.create_private_contest` it takes only public problems and those of the organization the caller may see (403, code `problem_not_allowed`),
         and its key has to start with `viewer_rights.prefix` (400, code `code_prefix`). `requireElevatedContestFields`
         still applies: a non-empty `problem_label_script` needs `judge.contest_problem_label` and a non-null `performance_ceiling_override`
         needs `judge.override_performance_ceiling`, both 403. The organization is forced (`is_organization_private = true`,
@@ -22580,10 +22700,7 @@ paths:
       - Organizations
       summary: Leave an organization
       operationId: organizationLeave
-      description: 'Go handler: `api/v2/organization.go LeaveOrganization`. No permission codename and no admin requirement
-        — the opposite: an administrator of the organization is refused with 400 "admins cannot leave their organization;
-        transfer ownership or delete it". A caller who is not a member gets 400. On success the membership row is deleted
-        and the organization''s `member_count` and performance points are recomputed.'
+      description: "v2.LeaveOrganization (api/v2/organization.go). A caller who is not a member gets 400. The last administrator cannot leave."
       security:
       - AccessTokenCookie: []
         CSRFToken: []
@@ -22609,11 +22726,17 @@ paths:
                     type: string
                     example: left successfully
         '400':
-          description: Non-numeric `:id`, unknown organization, caller is an administrator, or caller is not a member.
+          description: Non-numeric `:id`, or the caller is not a member.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: "Code `last_admin`."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuggestionError'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -22925,14 +23048,395 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      tags:
+      - Organizations
+      summary: "Withdraw one's own request"
+      operationId: "organizationRequestWithdraw"
+      description: "v2.WithdrawOrganizationRequest (api/v2/organization.go)."
+      security:
+      - AccessTokenCookie: []
+        CSRFToken: []
+      - BearerToken: []
+        CSRFToken: []
+      parameters:
+      - {"name": "id", "in": "path", "required": true, "schema": {"type": "integer"}}
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/json:
+              schema:
+                {"type": "object", "properties": {"message": {"type": "string"}}}
+        '404':
+          description: "No request of the caller waits."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionError"}
+  /api/organization/{id}/role:
+    put:
+      tags:
+      - Organizations
+      summary: "Give a member a role"
+      operationId: "organizationSetRole"
+      description: "v2.OrganizationSetRole (api/v2/organization_people.go). Administrators only. The person must be a member."
+      security:
+      - AccessTokenCookie: []
+        CSRFToken: []
+      - BearerToken: []
+        CSRFToken: []
+      parameters:
+      - {"name": "id", "in": "path", "required": true, "schema": {"type": "integer"}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              {"type": "object", "properties": {"username": {"type": "string"}, "role": {"type": "string", "enum": ["admin", "deputy", "member"]}}, "required": ["username", "role"]}
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/json:
+              schema:
+                {"type": "object", "properties": {"message": {"type": "string"}, "role": {"type": "string"}}}
+        '400':
+          description: "Code `not_member`."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionError"}
+        '403':
+          description: "Not an administrator of it."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionError"}
+        '404':
+          description: "There is no such organization."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionError"}
+        '409':
+          description: "Code `last_admin`: the organization would be left without an administrator."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionError"}
+  /api/organization/{id}/invitations:
+    get:
+      tags:
+      - Organizations
+      summary: "List invitations"
+      operationId: "organizationInvitationList"
+      description: "v2.OrganizationInvitationList (api/v2/organization_people.go). Newest first, for administrators and deputies."
+      security:
+      - AccessTokenCookie: []
+      - BearerToken: []
+      parameters:
+      - {"name": "id", "in": "path", "required": true, "schema": {"type": "integer"}}
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/json:
+              schema:
+                {"type": "object", "properties": {"data": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "integer"}, "username": {"type": "string"}, "invited_by": {"type": "string"}, "state": {"type": "string", "enum": ["waiting", "accepted", "declined", "withdrawn", "expired"]}, "sent_at": {"type": "string", "format": "date-time"}, "expires_at": {"type": "string", "format": "date-time"}, "answered_at": {"type": "string", "format": "date-time", "nullable": true}}}}}}
+        '403':
+          description: "Neither administrator nor deputy of it."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionError"}
+        '404':
+          description: "There is no such organization."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionError"}
+    post:
+      tags:
+      - Organizations
+      summary: "Invite people"
+      operationId: "organizationInvite"
+      description: "v2.OrganizationInvite (api/v2/organization_people.go). For administrators and deputies. An invitation can be accepted for 30 days; who declined can be invited again after 30 days. Whoever had asked to join becomes a member at once."
+      security:
+      - AccessTokenCookie: []
+        CSRFToken: []
+      - BearerToken: []
+        CSRFToken: []
+      parameters:
+      - {"name": "id", "in": "path", "required": true, "schema": {"type": "integer"}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              {"type": "object", "properties": {"usernames": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 50}}, "required": ["usernames"]}
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/json:
+              schema:
+                {"type": "object", "properties": {"invited": {"type": "array", "items": {"type": "string"}}, "joined": {"type": "array", "items": {"type": "string"}}, "refused": {"type": "array", "items": {"type": "object", "properties": {"username": {"type": "string"}, "code": {"type": "string", "enum": ["unknown", "member", "waiting", "declined", "limit", "organization_full"]}}}}}}
+        '403':
+          description: "Neither administrator nor deputy of it."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionError"}
+        '404':
+          description: "There is no such organization."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionError"}
+  /api/organization/{id}/invitation/{iid}:
+    delete:
+      tags:
+      - Organizations
+      summary: "Withdraw an invitation"
+      operationId: "organizationInvitationWithdraw"
+      description: "v2.OrganizationInvitationWithdraw (api/v2/organization_people.go). For administrators and deputies."
+      security:
+      - AccessTokenCookie: []
+        CSRFToken: []
+      - BearerToken: []
+        CSRFToken: []
+      parameters:
+      - {"name": "id", "in": "path", "required": true, "schema": {"type": "integer"}}
+      - {"name": "iid", "in": "path", "required": true, "schema": {"type": "integer"}}
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/json:
+              schema:
+                {"type": "object", "properties": {"message": {"type": "string"}}}
+        '403':
+          description: "Neither administrator nor deputy of it."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionError"}
+        '404':
+          description: "There is no such organization."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionError"}
+        '409':
+          description: "Code `no_invitation`: it no longer waits."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionError"}
+  /api/organization/{id}/invitation:
+    post:
+      tags:
+      - Organizations
+      summary: "Answer one's own invitation"
+      operationId: "organizationInvitationAnswer"
+      description: "v2.OrganizationInvitationAnswer (api/v2/organization_people.go)."
+      security:
+      - AccessTokenCookie: []
+        CSRFToken: []
+      - BearerToken: []
+        CSRFToken: []
+      parameters:
+      - {"name": "id", "in": "path", "required": true, "schema": {"type": "integer"}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              {"type": "object", "properties": {"accept": {"type": "boolean"}}, "required": ["accept"]}
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/json:
+              schema:
+                {"type": "object", "properties": {"message": {"type": "string"}, "joined": {"type": "boolean"}}}
+        '404':
+          description: "There is no such organization."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionError"}
+        '409':
+          description: "Codes `no_invitation`, `expired`, `organization_full`."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionError"}
+  /api/organization/{id}/posting:
+    get:
+      tags:
+      - Organizations
+      summary: "Who may write posts"
+      operationId: "organizationPosting"
+      description: "v2.OrganizationPosting (api/v2/organization_posting.go). For administrators and deputies, who may always write."
+      security:
+      - AccessTokenCookie: []
+      - BearerToken: []
+      parameters:
+      - {"name": "id", "in": "path", "required": true, "schema": {"type": "integer"}}
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/json:
+              schema:
+                {"type": "object", "properties": {"members_post": {"type": "boolean", "description": "All members may write posts."}, "banned": {"type": "array", "items": {"type": "string"}}}}
+        '403':
+          description: "Neither administrator nor deputy of it."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionError"}
+        '404':
+          description: "There is no such organization."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionError"}
+    patch:
+      tags:
+      - Organizations
+      summary: "Change who may write posts"
+      operationId: "organizationPostingUpdate"
+      description: "v2.OrganizationPostingUpdate (api/v2/organization_posting.go). For administrators and deputies. `ban` and `unban` hold usernames."
+      security:
+      - AccessTokenCookie: []
+        CSRFToken: []
+      - BearerToken: []
+        CSRFToken: []
+      parameters:
+      - {"name": "id", "in": "path", "required": true, "schema": {"type": "integer"}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              {"type": "object", "properties": {"members_post": {"type": "boolean"}, "ban": {"type": "array", "items": {"type": "string"}, "maxItems": 50}, "unban": {"type": "array", "items": {"type": "string"}, "maxItems": 50}}}
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/json:
+              schema:
+                {"type": "object", "properties": {"members_post": {"type": "boolean", "description": "All members may write posts."}, "banned": {"type": "array", "items": {"type": "string"}}}}
+        '400':
+          description: "Code `not_ordinary_member`, or an unknown person."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionError"}
+        '403':
+          description: "Neither administrator nor deputy of it."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionError"}
+        '404':
+          description: "There is no such organization."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionError"}
+  /api/organization/{id}/dissolve:
+    get:
+      tags:
+      - Organizations
+      summary: "What dissolving would take away"
+      operationId: "organizationLoss"
+      description: "v2.OrganizationLoss (api/v2/organization_dissolve.go). Problems and contests that belong to this organization alone."
+      security:
+      - AccessTokenCookie: []
+      - BearerToken: []
+      parameters:
+      - {"name": "id", "in": "path", "required": true, "schema": {"type": "integer"}}
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/json:
+              schema:
+                {"type": "object", "properties": {"name": {"type": "string"}, "problems": {"type": "integer"}, "contests": {"type": "integer"}, "members": {"type": "integer"}, "running": {"type": "integer", "description": "Contests that run now."}, "last_admin": {"type": "boolean", "description": "Only the last administrator may dissolve it."}}}
+        '403':
+          description: "Not an administrator of it."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionError"}
+        '404':
+          description: "There is no such organization."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionError"}
+    post:
+      tags:
+      - Organizations
+      summary: "Dissolve an organization"
+      operationId: "organizationDissolve"
+      description: "v2.OrganizationDissolve (api/v2/organization_dissolve.go). Everything of it is hidden for 30 days, in which site staff can restore it, and then erased."
+      security:
+      - AccessTokenCookie: []
+        CSRFToken: []
+      - BearerToken: []
+        CSRFToken: []
+      parameters:
+      - {"name": "id", "in": "path", "required": true, "schema": {"type": "integer"}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              {"type": "object", "properties": {"name": {"type": "string", "description": "Its exact name."}}, "required": ["name"]}
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/json:
+              schema:
+                {"type": "object", "properties": {"message": {"type": "string"}}}
+        '400':
+          description: "Code `wrong_name`."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionError"}
+        '403':
+          description: "Not an administrator of it."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionError"}
+        '404':
+          description: "There is no such organization."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionError"}
+        '409':
+          description: "Code `not_last_admin`."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionError"}
   /api/organization/{id}/requests:
     get:
       tags:
       - Organizations
-      summary: List join requests for an organization (admins only)
+      summary: List join requests for an organization (administrators and deputies)
       operationId: organizationRequestList
       description: 'Go handler: `api/v2/organization.go OrganizationRequestList` (v1 OrganizationRequestView / OrganizationRequestLog).
-        Gate: the caller must be an administrator of the organization, otherwise 403. Rows are ordered by `time DESC, id DESC`
+        Gate: the caller must be an administrator or a deputy of the organization, otherwise 403. Rows are ordered by `time DESC, id DESC`
         and carry the requesting username resolved through an explicit JOIN. `?state=` filters on `P`/`A`/`R`, `log` means
         approved+rejected and `all` means every state; any other value gets 400 "invalid state". No pagination.'
       security:
@@ -22948,12 +23452,13 @@ paths:
           format: uint64
       - name: state
         in: query
-        description: 'Request state filter: P (pending, default), A (approved), R (rejected), log (A+R) or all.'
+        description: 'Request state filter: P (pending and not ignored, default), ignored, A (approved), R (rejected), log (A+R) or all.'
         required: false
         schema:
           type: string
           enum:
           - P
+          - ignored
           - A
           - R
           - log
@@ -29945,6 +30450,7 @@ components:
         problem_count: {type: "integer", description: "Problems the caller may see."}
         original_count: {type: "integer", nullable: true, description: "Problems the real exam had, if known."}
         solved_count: {type: "integer", description: "0 for a guest."}
+        taker_count: {type: "integer", description: "People who sat it for at least a quarter of its time."}
         points_min: {type: "number"}
         points_max: {type: "number"}
     ExamListResponse:
@@ -36027,6 +36533,9 @@ components:
           type: integer
         limit:
           type: integer
+        decay_enabled:
+          type: boolean
+          description: Whether high ratings fall without rated contests.
         data:
           type: array
           items:
@@ -36166,6 +36675,19 @@ components:
         viewer_is_admin:
           type: boolean
           description: True when `judge_organization_admins` links `user_id` to this organization. Always false when anonymous.
+        viewer_is_deputy:
+          type: boolean
+        viewer_can_post:
+          type: boolean
+        viewer_post_reason:
+          type: string
+          enum: ['', 'off', 'banned']
+          description: Why a member may not write posts.
+        viewer_invitation:
+          type: object
+          nullable: true
+          description: The caller's invitation, while it waits or just after it expired.
+          properties: {"id": {"type": "integer"}, "invited_by": {"type": "string"}, "sent_at": {"type": "string", "format": "date-time"}, "expires_at": {"type": "string", "format": "date-time"}, "state": {"type": "string", "enum": ["waiting", "expired"]}}
         viewer_rights:
           type: object
           description: What the caller may create in the organization.
@@ -37596,6 +38118,11 @@ components:
           description: The caller's own effective Django permission codenames, sorted (direct grants plus group grants).
           items:
             type: string
+        organizations:
+          type: array
+          description: All organizations of the caller, with their role and whether they may write posts there.
+          items:
+            {"type": "object", "properties": {"id": {"type": "integer"}, "name": {"type": "string"}, "slug": {"type": "string"}, "role": {"type": "string", "enum": ["admin", "deputy", "member"]}, "can_post": {"type": "boolean"}}}
         admin_of:
           type: array
           description: Organisations the caller administers (drives the "post as this organization" picker).
@@ -37866,8 +38393,10 @@ components:
           enum:
           - approve
           - reject
-          description: approve adds the requester as a member (and checks the slots limit); reject only marks the request.
-            Any other value is a 400.
+          - ignore
+          - restore
+          description: approve adds the requester as a member (and checks the slots limit); reject only marks the request;
+            ignore puts requests of this person aside, restore undoes that. Any other value is a 400.
     OrganizationRequestItem:
       type: object
       description: One row of GET /api/organization/{id}/requests.
@@ -37888,7 +38417,12 @@ components:
           type: string
         state:
           type: string
-          description: P (pending), A (approved) or R (rejected).
+          description: P (pending), A (approved), R (rejected) or W (withdrawn).
+        rejected_before:
+          type: boolean
+        ignored_by:
+          type: string
+          description: Who put requests of this person aside; empty when nobody did.
     OrganizationRequestListResponse:
       type: object
       description: 'apiList envelope ({ data: [...] }) — no total/page fields.'

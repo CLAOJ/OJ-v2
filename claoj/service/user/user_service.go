@@ -2,6 +2,7 @@
 package user
 
 import (
+	"errors"
 	"strings"
 	"time"
 
@@ -9,6 +10,7 @@ import (
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/CLAOJ/claoj/restriction"
+	"github.com/CLAOJ/claoj/service/organization"
 	"gorm.io/gorm"
 )
 
@@ -218,65 +220,40 @@ func (s *UserService) UpdateUser(req UpdateUserRequest) error {
 		}
 	}
 
-	// Handle organization removals
-	if len(req.RemoveOrganizationIDs) > 0 {
-		var orgs []models.Organization
-		if err := db.DB.Where("id IN ?", req.RemoveOrganizationIDs).Find(&orgs).Error; err != nil {
-			return err
+	return changeOrganizations(profile.ID, req)
+}
+
+// changeOrganizations applies the memberships and roles that staff set. An
+// administrator is always a member, and an organization keeps one.
+func changeOrganizations(profileID uint, req UpdateUserRequest) error {
+	each := func(ids []uint, change func(tx *gorm.DB, orgID uint) error) error {
+		for _, id := range ids {
+			if err := db.InTx(db.DB, func(tx *gorm.DB) error {
+				if _, err := models.LockOrganization(tx, id); err != nil {
+					return err
+				}
+				return change(tx, id)
+			}); err != nil && !errors.Is(err, gorm.ErrRecordNotFound) && !errors.Is(err, organization.ErrNotMember) {
+				return err
+			}
 		}
-		if err := db.DB.Model(&profile).Association("Organizations").Delete(&orgs); err != nil {
-			return err
-		}
+		return nil
 	}
-
-	// Handle organization additions
-	if len(req.AddOrganizationIDs) > 0 {
-		var orgs []models.Organization
-		if err := db.DB.Where("id IN ?", req.AddOrganizationIDs).Find(&orgs).Error; err != nil {
-			return err
-		}
-		for _, o := range orgs {
-			if err := models.AddOrganizationMember(db.DB, profile.ID, o.ID); err != nil {
-				return err
-			}
-		}
-	}
-
-	// Handle organization admin changes
-	// For admin changes, we need to remove and re-add to update admin status
-	if len(req.RemoveOrganizationAdmin) > 0 || len(req.AddOrganizationAdmin) > 0 {
-		var removeOrgs []models.Organization
-		var addOrgs []models.Organization
-
-		if len(req.RemoveOrganizationAdmin) > 0 {
-			if err := db.DB.Where("id IN ?", req.RemoveOrganizationAdmin).Find(&removeOrgs).Error; err != nil {
-				return err
-			}
-		}
-		if len(req.AddOrganizationAdmin) > 0 {
-			if err := db.DB.Where("id IN ?", req.AddOrganizationAdmin).Find(&addOrgs).Error; err != nil {
-				return err
-			}
-		}
-
-		// Remove admin status
-		if len(removeOrgs) > 0 {
-			if err := db.DB.Model(&profile).Association("Organizations").Delete(&removeOrgs); err != nil {
-				return err
-			}
-		}
-
-		// Add admin status
-		if len(addOrgs) > 0 {
-			for _, o := range addOrgs {
-				if err := models.AddOrganizationMember(db.DB, profile.ID, o.ID); err != nil {
+	setRole := func(role string) func(*gorm.DB, uint) error {
+		return func(tx *gorm.DB, orgID uint) error {
+			if role == models.OrgRoleAdmin {
+				if err := organization.AddMember(tx, orgID, profileID); err != nil {
 					return err
 				}
 			}
+			return organization.SetRole(tx, orgID, profileID, 0, role)
 		}
 	}
-
-	return nil
+	return errors.Join(
+		each(req.RemoveOrganizationIDs, func(tx *gorm.DB, orgID uint) error { return organization.RemoveMember(tx, orgID, profileID) }),
+		each(req.AddOrganizationIDs, func(tx *gorm.DB, orgID uint) error { return organization.AddMember(tx, orgID, profileID) }),
+		each(req.RemoveOrganizationAdmin, setRole(models.OrgRoleMember)),
+		each(req.AddOrganizationAdmin, setRole(models.OrgRoleAdmin)))
 }
 
 // DeleteUser performs a soft delete by deactivating the user.

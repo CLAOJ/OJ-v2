@@ -68,6 +68,17 @@ func (s Standing) MaySuggest() bool {
 // NeedsProof reports whether an organization request must carry a proof.
 func (s Standing) NeedsProof() bool { return s.Rating < OrganizationRating }
 
+// OrganizationNeedsProof is NeedsProof for somebody who may not be the viewer.
+func OrganizationNeedsProof(tx *gorm.DB, profileID uint) (bool, error) {
+	var profile models.Profile
+	err := tx.Select("id", "rating").Where("id = ?", profileID).Take(&profile).Error
+	s := Standing{}
+	if profile.Rating != nil {
+		s.Rating = *profile.Rating
+	}
+	return s.NeedsProof(), err
+}
+
 // ownsDraft reports whether the viewer suggested the unpublished problem or exam.
 func ownsDraft(c *gin.Context, kind string, id uint) bool {
 	if !GetAccess(c).IsActive {

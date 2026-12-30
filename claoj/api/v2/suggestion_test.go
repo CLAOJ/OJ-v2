@@ -49,6 +49,7 @@ func setupSuggestionDB(t *testing.T) suggestionFixture {
 		&models.ContestClarification{}, &models.ContestMoss{}, &models.PlagiarismResult{}, models.ContestMoss{}, &models.PlagiarismResult{}, &models.CommentLock{}, &models.ProblemTranslation{}, &models.ProblemClarification{}, &models.PlagiarismAIReference{}, &models.CommentVote{}, &models.CommentRevision{}, &models.MiscConfig{}, &models.LessonProblem{},
 
 		&models.DjangoContentType{}, &models.AuthPermission{}, &models.AuthUserPermission{}, &models.AuthGroup{}, &models.AuthUserGroup{}, &models.AuthGroupPermission{}))
+	require.NoError(t, db.DB.AutoMigrate(&models.ProfileOrganization{}))
 	if !db.DB.Migrator().HasTable("judge_problempointsvote") {
 		require.NoError(t, db.DB.Exec("CREATE TABLE judge_problempointsvote (id INT, problem_id INT, voter_id INT, points INT)").Error)
 	}
@@ -97,7 +98,7 @@ func setupSuggestionDB(t *testing.T) suggestionFixture {
 	r.POST("/admin/suggestion/:id/decision", AdminSuggestionDecide)
 	r.POST("/admin/suggestion/:id/accept", AdminSuggestionAccept)
 	r.GET("/admin/overview", AdminOverview)
-	r.GET("/organization/:id/overview", auth.RequireOrgEdit(), OrganizationOverview)
+	r.GET("/organization/:id/overview", auth.RequireOrgStaff(), OrganizationOverview)
 	r.GET("/organization/:id", OrganizationDetail)
 	r.GET("/organization/:id/problems", OrganizationProblemList)
 	r.POST("/organization/:id/problems", OrganizationProblemCreate)
@@ -125,6 +126,15 @@ func (fx suggestionFixture) rate(t *testing.T, name string, rating int) {
 	require.NoError(t, db.DB.Omit(clause.Associations).Create(&models.Rating{UserID: id, ContestID: 1, ParticipationID: id, Rank: 1, RatingVal: rating, LastRated: time.Now()}).Error)
 }
 
+func doRequestAs(fx suggestionFixture, as, method, target, raw string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(method, target, strings.NewReader(raw))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-As", as)
+	w := httptest.NewRecorder()
+	fx.router.ServeHTTP(w, req)
+	return w
+}
+
 // do sends a request and requires its status; the body comes back decoded.
 func (fx suggestionFixture) do(t *testing.T, as, method, target string, body any, status int) map[string]any {
 	t.Helper()
@@ -132,11 +142,7 @@ func (fx suggestionFixture) do(t *testing.T, as, method, target string, body any
 	if body != nil {
 		raw = toJSON(t, body)
 	}
-	req := httptest.NewRequest(method, target, strings.NewReader(raw))
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("X-As", as)
-	w := httptest.NewRecorder()
-	fx.router.ServeHTTP(w, req)
+	w := doRequestAs(fx, as, method, target, raw)
 	require.Equal(t, status, w.Code, "%s %s as %s: %s", method, target, as, w.Body.String())
 	out := map[string]any{}
 	_ = json.Unmarshal(w.Body.Bytes(), &out)
@@ -635,7 +641,7 @@ func TestExamSuggestion_Overview(t *testing.T) {
 	ask(rated, false)
 	ask(rated, true)
 	ask(contest("unrated", func(c *models.Contest) { c.IsRated = false }), false)
-	ofOrg := contest("oforg", func(c *models.Contest) { c.IsOrganizationPrivate = true })
+	ofOrg := contest("oforg", func(c *models.Contest) { c.IsOrganizationPrivate, c.IsVisible = true, true })
 	ask(ofOrg, false)
 	ask(contest("over", func(c *models.Contest) { c.EndTime = now.Add(-time.Minute) }), false)
 	checked := contest("checked", func(c *models.Contest) { c.EndTime = now.Add(-time.Minute) })

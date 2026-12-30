@@ -122,6 +122,27 @@ func RequireOrgEdit() gin.HandlerFunc {
 	}
 }
 
+// RequireOrgStaff aborts unless the request user runs the organization named by :id
+// as administrator or deputy, or may edit all organizations.
+func RequireOrgStaff() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		orgID, err := strconv.ParseUint(c.Param("id"), 10, 32)
+		if err != nil {
+			c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": "invalid organization ID"})
+			return
+		}
+		if !CanEditOrganization(c, uint(orgID)) {
+			profileID, _ := CurrentProfileID(c)
+			role, err := models.OrganizationRoleOf(db.DB, uint(orgID), profileID)
+			if err != nil || !models.RunsOrganization(role) {
+				c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "only administrators and deputies of the organization can see this"})
+				return
+			}
+		}
+		c.Next()
+	}
+}
+
 // RequireFullMarkupForTranslations mirrors v1 ProblemTranslationInline: once a
 // problem is full-markup, translations are add/change/delete-able only with
 // judge.problem_full_markup. Unknown problems fall through to the handler.

@@ -201,13 +201,48 @@ func AdminSuggestionDecide(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "saved"})
 }
 
+func suggestionLink(id uint) string { return fmt.Sprintf("/suggest/%d", id) }
+
+func decisionParams(s models.Suggestion, comment string) map[string]any {
+	return map[string]any{"title": s.Title, "comment": comment}
+}
+
+// readDecisions marks what the author was told about the suggestion as read. An
+// accepted one links to what came of it, so its text tells it.
+func readDecisions(userID uint, s models.Suggestion) {
+	if s.Kind == models.SuggestRight && s.ResultID != nil {
+		readNotifications(userID, "title IN ? AND link = ?", organizationRightTitles, organizationManageLink(*s.ResultID))
+	}
+	accepted := models.TemplatedNotification(userID, "suggestion", "suggestionAccepted", decisionParams(s, ""), "", time.Time{})
+	readNotifications(userID, "type = ? AND (link = ? OR (title = ? AND message = ?))", accepted.Type, suggestionLink(s.ID), accepted.Title, accepted.Message)
+}
+
+// notifyRightDecision tells every administrator of the organization what became of
+// its request to create problems, as each of them could have sent it. Best effort.
+func notifyRightDecision(s models.Suggestion, key, comment string) {
+	if s.ResultID == nil {
+		return
+	}
+	n := models.TemplatedNotification(0, "suggestion", key, map[string]any{"organization": s.Title, "comment": comment}, organizationManageLink(*s.ResultID), time.Now())
+	if err := db.DB.Exec("INSERT INTO notification (user_id, type, title, message, link, `read`, created_at) "+
+		"SELECT p.user_id, ?, ?, ?, ?, 0, ? FROM judge_organization_admins oa JOIN judge_profile p ON p.id = oa.profile_id WHERE oa.organization_id = ?",
+		n.Type, n.Title, n.Message, n.Link, n.CreatedAt, *s.ResultID).Error; err != nil {
+		log.Printf("suggestion %d: notify the administrators: %v", s.ID, err)
+	}
+}
+
 // notifySuggester tells the author of a decision. Best effort.
 func notifySuggester(s models.Suggestion, key, comment, link string) {
+	if s.Kind == models.SuggestRight {
+		notifyRightDecision(s, map[string]string{"suggestionAccepted": "organizationRightAccepted", "suggestionChanges": "organizationRightChanges",
+			"suggestionDeclined": "organizationRightDeclined", "suggestionSpam": "organizationRightDeclined"}[key], comment)
+		return
+	}
 	var userID uint
 	err := db.DB.Model(&models.Profile{}).Where("id = ?", s.AuthorID).Pluck("user_id", &userID).Error
 	if err == nil && userID != 0 {
-		n := models.TemplatedNotification(userID, "suggestion", key, map[string]any{"title": s.Title, "comment": comment},
-			cmp.Or(link, fmt.Sprintf("/suggest/%d", s.ID)), time.Now())
+		n := models.TemplatedNotification(userID, "suggestion", key, decisionParams(s, comment),
+			cmp.Or(link, suggestionLink(s.ID)), time.Now())
 		err = db.DB.Create(&n).Error
 	}
 	if err != nil {

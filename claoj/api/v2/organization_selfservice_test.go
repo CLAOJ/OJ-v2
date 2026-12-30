@@ -359,7 +359,7 @@ func TestOrganizationRequestHandle_Permissions(t *testing.T) {
 		return doRequest(router, http.MethodPost, handlePath, `{"action":"approve"}`).Code
 	}
 
-	require.Equal(t, http.StatusBadRequest, handle(fx.strangerUser.ID), "non-admins must not handle requests")
+	require.Equal(t, http.StatusForbidden, handle(fx.strangerUser.ID), "non-admins must not handle requests")
 	var count int64
 	require.NoError(t, db.DB.Table("judge_profile_organizations").
 		Where("profile_id = ? AND organization_id = ?", fx.stranger.ID, fx.org.ID).Count(&count).Error)
@@ -372,5 +372,5 @@ func TestOrganizationRequestHandle_Permissions(t *testing.T) {
 		Where("profile_id = ? AND organization_id = ?", fx.stranger.ID, fx.org.ID).Count(&count).Error)
 	require.EqualValues(t, 1, count)
 
-	require.Equal(t, http.StatusBadRequest, handle(fx.adminUser.ID), "an already handled request cannot be re-handled")
+	require.Equal(t, http.StatusConflict, handle(fx.adminUser.ID), "an already handled request cannot be re-handled")
 }

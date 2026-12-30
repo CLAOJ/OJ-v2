@@ -569,8 +569,8 @@ func addedOrgContestProblems(c *gin.Context, contestID uint, ids []uint) bool {
 	profileID, _ := auth.CurrentProfileID(c)
 	err := errors.Join(
 		db.DB.Model(&models.ContestProblem{}).Where("contest_id = ?", contestID).Pluck("problem_id", &present).Error,
-		db.DB.Table("judge_contest_organizations co").Joins("JOIN judge_organization_admins oa ON oa.organization_id = co.organization_id").
-			Where("co.contest_id = ? AND oa.profile_id = ?", contestID, profileID).Pluck("co.organization_id", &orgIDs).Error)
+		db.DB.Table("judge_contest_organizations co").
+			Where("co.contest_id = ? AND co.organization_id IN ("+models.OrganizationStaffSQL+")", contestID, profileID, profileID).Pluck("co.organization_id", &orgIDs).Error)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
 		return false

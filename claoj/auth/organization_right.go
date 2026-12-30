@@ -7,7 +7,7 @@ import (
 )
 
 // orgOnlyKey is set on a request that may edit a problem or contest only as an
-// administrator of the organization it is private to.
+// administrator or deputy of the organization it is private to.
 const orgOnlyKey = "organization_only"
 
 // OrganizationOnly reports whether RequireContestEdit or RequireProblemEdit let the
@@ -16,7 +16,7 @@ const orgOnlyKey = "organization_only"
 func OrganizationOnly(c *gin.Context) bool { return c.GetBool(orgOnlyKey) }
 
 // editsOrgContest: every organization may hold contests of its own, so its
-// administrators edit those they wrote or curate. One that staff made rated is
+// administrators and deputies edit those they wrote or curate. One that staff made rated is
 // theirs no longer: its times, problems and points decide ratings.
 func editsOrgContest(c *gin.Context, contest *models.Contest) bool {
 	if !contest.IsOrganizationPrivate || contest.IsRated || !GetAccess(c).IsActive {
@@ -24,6 +24,22 @@ func editsOrgContest(c *gin.Context, contest *models.Contest) bool {
 	}
 	profileID, ok := CurrentProfileID(c)
 	if !ok || !isContestEditor(contest, profileID) {
+		return false
+	}
+	var n int64
+	err := db.DB.Table("judge_contest_organizations co").
+		Where("co.contest_id = ? AND co.organization_id IN ("+models.OrganizationStaffSQL+")", contest.ID, profileID, profileID).Count(&n).Error
+	return err == nil && n > 0
+}
+
+// CanAnswerClarifications: the contest's editors, and the administrators of an
+// organization that it is private to.
+func CanAnswerClarifications(c *gin.Context, contest *models.Contest) bool {
+	if CanEditContest(c, contest) {
+		return true
+	}
+	profileID, ok := CurrentProfileID(c)
+	if !ok || !contest.IsOrganizationPrivate || !GetAccess(c).IsActive || !CanViewContest(c, contest) {
 		return false
 	}
 	var n int64

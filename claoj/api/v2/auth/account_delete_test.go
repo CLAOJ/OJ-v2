@@ -35,8 +35,9 @@ func setupAccountDeleteDB(t *testing.T) *gorm.DB {
 	require.NoError(t, err)
 	sqlDB.SetMaxOpenConns(1)
 
+	require.NoError(t, database.AutoMigrate(models.OrganizationTables...))
 	require.NoError(t, database.AutoMigrate(
-		&models.AuthUser{}, &models.Profile{}, &models.WebAuthnCredential{},
+		&models.Organization{}, &models.AuthUser{}, &models.Profile{}, &models.WebAuthnCredential{},
 		&models.TotpDevice{}, &models.BackupCode{}, &models.Submission{},
 		&models.ProfileAvatar{}, &OAuthUserLink{},
 	))
@@ -514,6 +515,37 @@ func TestDeleteAccount_MissingAvatarTableDoesNotFail(t *testing.T) {
 	var after models.AuthUser
 	require.NoError(t, database.First(&after, user.ID).Error)
 	assert.False(t, after.IsActive)
+}
+
+// The last administrator of an organization hands it over first.
+func TestDeleteAccount_LastAdministrator(t *testing.T) {
+	database := setupAccountDeleteDB(t)
+	require.NoError(t, database.AutoMigrate(&models.ProfileOrganization{}))
+	user, profile := accountDeleteUser(t, database, "alice", "password123")
+	_, other := accountDeleteUser(t, database, "bob", "password123")
+	org := models.Organization{Name: "Lop A", Slug: "lop-a", ShortName: "lop-a"}
+	require.NoError(t, database.Create(&org).Error)
+	for _, id := range []uint{profile.ID, other.ID} {
+		require.NoError(t, database.Create(&models.ProfileOrganization{ProfileID: id, OrganizationID: org.ID}).Error)
+	}
+	admin := func(id uint) {
+		require.NoError(t, database.Table("judge_organization_admins").Create(map[string]any{"organization_id": org.ID, "profile_id": id}).Error)
+	}
+	admin(profile.ID)
+	w, resp := deleteAccountRequest(t, user.ID, `{"password":"password123","confirm":"alice"}`)
+	require.Equal(t, http.StatusConflict, w.Code, w.Body.String())
+	assert.Equal(t, "last_admin", resp["code"])
+	assert.Equal(t, "Lop A", resp["organizations"].([]any)[0].(map[string]any)["name"])
+	var after models.AuthUser
+	require.NoError(t, database.First(&after, user.ID).Error)
+	assert.Equal(t, "alice", after.Username, "nothing was changed")
+
+	admin(other.ID)
+	w, _ = deleteAccountRequest(t, user.ID, `{"password":"password123","confirm":"alice"}`)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	role, err := models.OrganizationRoleOf(database, org.ID, profile.ID)
+	require.NoError(t, err)
+	assert.NotEqual(t, models.OrgRoleAdmin, role)
 }
 
 func itoa(v uint) string {

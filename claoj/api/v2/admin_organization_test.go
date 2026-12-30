@@ -137,10 +137,13 @@ func TestAdminOrganizationCreateUpdate_RoundTrip(t *testing.T) {
 	require.Equal(t, 9, *org.Slots)
 	require.Equal(t, []uint{bob.ID}, dbOrgAdminIDs(t, org.ID), "admins are replaced, not merged")
 
-	// An explicit empty list clears the admins.
+	// Whoever was administrator is still a member, and one always remains.
+	var members []uint
+	require.NoError(t, db.DB.Table("judge_profile_organizations").Where("organization_id = ?", org.ID).Order("profile_id").Pluck("profile_id", &members).Error)
+	require.Equal(t, []uint{ada.ID, bob.ID}, members)
 	w = doRequest(update, http.MethodPatch, orgURL(org, ""), `{"admins":[]}`)
-	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
-	require.Empty(t, dbOrgAdminIDs(t, org.ID))
+	require.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
+	require.Equal(t, []uint{bob.ID}, dbOrgAdminIDs(t, org.ID))
 }
 
 // A patch that does not mention admins must not touch the m2m table; the
@@ -251,6 +254,7 @@ func TestAdminOrganizationUpdate_RestrictedFieldsGate(t *testing.T) {
 	setupAdminUserCreateDB(t)
 	_, plainUser := seedAccount(t, "orgadmin", true, false)
 	_, adminProfile := seedAccount(t, "ada", false, false)
+	_, extra := seedAccount(t, "bob", false, false)
 	org := seedOrganization(t, "gated")
 	require.NoError(t, db.DB.Model(&org).Update("slots", 5).Error)
 	require.NoError(t, db.DB.Model(&org).Association("Admins").Append(&adminProfile))
@@ -278,14 +282,14 @@ func TestAdminOrganizationUpdate_RestrictedFieldsGate(t *testing.T) {
 
 	grantOrgAdminPerm(t, plainUser.ID)
 	withPerm := authedRouter(plainUser.ID, http.MethodPatch, "/admin/organization/:id", AdminOrganizationUpdate)
-	w := doRequest(withPerm, http.MethodPatch, orgURL(org, ""), `{"is_open":true,"slots":4,"admins":[]}`)
+	w := doRequest(withPerm, http.MethodPatch, orgURL(org, ""), `{"is_open":true,"slots":4,"admins":[`+strconv.Itoa(int(extra.ID))+`]}`)
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 
 	var stored models.Organization
 	require.NoError(t, db.DB.First(&stored, org.ID).Error)
 	require.True(t, stored.IsOpen)
 	require.Equal(t, 4, *stored.Slots)
-	require.Empty(t, dbOrgAdminIDs(t, org.ID))
+	require.Equal(t, []uint{extra.ID}, dbOrgAdminIDs(t, org.ID))
 
 	w = doRequest(withPerm, http.MethodPatch, orgURL(org, ""), `{"clear_slots":true}`)
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())

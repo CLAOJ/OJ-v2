@@ -25,7 +25,9 @@ func (s *UserServiceTestSuite) SetupTest() {
 	db.DB = database
 
 	// Migrate schema
+	s.Require().NoError(database.AutoMigrate(models.OrganizationTables...))
 	err = database.AutoMigrate(
+		&models.OrganizationRequest{},
 		&models.AuthUser{},
 		&models.Profile{},
 		&models.Organization{},

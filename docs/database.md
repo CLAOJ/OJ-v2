@@ -38,7 +38,9 @@ Two ownership classes, and the difference matters:
    `exam_attempt`, `exam_attempt_problem`, `exam_held_submission`,
    `contest_mode`, `contest_participation_state`,
    `suggestion`, `suggestion_file`, `suggestion_event`, `suggestion_draft`,
-   `admin_notice`, `organization_right`, `navigation_label`.
+   `admin_notice`, `organization_right`, `navigation_label`,
+   `organization_deputy`, `organization_setting`, `organization_post_ban`,
+   `organization_ignored`, `organization_invitation`, `organization_dissolution`.
 
    A few other v2-only tables are **not** in that list and are provisioned only
    by `scripts/v2_runtime_tables.sql`: `notification`, `totp_device`,
@@ -1771,6 +1773,78 @@ right away deletes it. AutoMigrated.
 | organization_id | BIGINT UNSIGNED | N | PK, → `judge_organization.id` | |
 | granted_by | BIGINT UNSIGNED | Y | → `judge_profile.id` | who gave it |
 | granted_at | DATETIME(3) | N | | |
+
+#### `organization_deputy` — `models.OrganizationDeputy` · `claoj/models/organization_role.go`
+
+Deputies of an organization, who are members too. Administrators stay in
+`judge_organization_admins`. AutoMigrated.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| organization_id | BIGINT UNSIGNED | N | PK, → `judge_organization.id` | |
+| profile_id | BIGINT UNSIGNED | N | PK, IDX, → `judge_profile.id` | |
+| appointed_by | BIGINT UNSIGNED | N | → `judge_profile.id` | |
+| created_at | DATETIME(3) | N | |  |
+
+#### `organization_setting` — `models.OrganizationSetting` · `claoj/models/organization_role.go`
+
+Settings of an organization that v1 has no column for. No row means the
+defaults. AutoMigrated.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| organization_id | BIGINT UNSIGNED | N | PK, → `judge_organization.id` | |
+| members_post | TINYINT(1) | N | | all members may write posts |
+
+#### `organization_post_ban` — `models.OrganizationPostBan` · `claoj/models/organization_role.go`
+
+Members who may not write posts in the organization. AutoMigrated.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| organization_id | BIGINT UNSIGNED | N | PK, → `judge_organization.id` | |
+| profile_id | BIGINT UNSIGNED | N | PK, → `judge_profile.id` | |
+| banned_by | BIGINT UNSIGNED | N | → `judge_profile.id` | |
+| created_at | DATETIME(3) | N | |  |
+
+#### `organization_ignored` — `models.OrganizationIgnored` · `claoj/models/organization_role.go`
+
+People whose requests to join are put aside. They are never told. AutoMigrated.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| organization_id | BIGINT UNSIGNED | N | PK, → `judge_organization.id` | |
+| profile_id | BIGINT UNSIGNED | N | PK, → `judge_profile.id` | |
+| ignored_by | BIGINT UNSIGNED | N | → `judge_profile.id` | |
+| ignored_at | DATETIME(3) | N | |  |
+
+#### `organization_invitation` — `models.OrganizationInvitation` · `claoj/models/organization_role.go`
+
+Invitations to join. AutoMigrated.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| organization_id | BIGINT UNSIGNED | N | IDX (with profile_id), → `judge_organization.id` | |
+| profile_id | BIGINT UNSIGNED | N | IDX, → `judge_profile.id` | |
+| invited_by | BIGINT UNSIGNED | N | → `judge_profile.id` | |
+| state | VARCHAR(12) | N | | `waiting`, `accepted`, `declined`, `withdrawn` |
+| sent_at | DATETIME(3) | N | |  |
+| expires_at | DATETIME(3) | N | | 30 days later |
+| answered_at | DATETIME(3) | Y | |  |
+
+#### `organization_dissolution` — `models.OrganizationDissolution` · `claoj/models/organization_role.go`
+
+Dissolved organizations, hidden until they are restored or erased. AutoMigrated.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| organization_id | BIGINT UNSIGNED | N | PK, → `judge_organization.id` | |
+| dissolved_by | BIGINT UNSIGNED | N | → `judge_profile.id` | |
+| dissolved_at | DATETIME(3) | N | |  |
+| erase_at | DATETIME(3) | N | IDX | 30 days later |
+| erasing_at | DATETIME(3) | Y | | when a replica began to erase it |
+| kept | LONGTEXT | N | | JSON: what restoring puts back |
 
 #### `navigation_label` — `models.NavigationLabel` · `claoj/models/navigation_label.go`
 

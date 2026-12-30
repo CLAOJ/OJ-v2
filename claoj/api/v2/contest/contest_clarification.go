@@ -34,17 +34,17 @@ func ContestClarificationList(c *gin.Context) {
 		c.JSON(http.StatusNotFound, apiError("contest not found"))
 		return
 	}
+	// Contest staff see every question. Everyone else sees publicly answered
+	// questions and their own: an unanswered question, or one answered
+	// privately (is_inlined), stays between its author and the staff.
+	staff := auth.CanAnswerClarifications(c, &contest) || auth.HasPerm(c, "judge.see_private_contest")
 	// v1 shows clarifications in the same block as the problem list: to
 	// viewers in the contest, everyone after it ends, and contest staff.
-	if !auth.CanSeeContestProblems(c, &contest) {
+	if !staff && !auth.CanSeeContestProblems(c, &contest) {
 		c.JSON(http.StatusOK, apiList([]any{}))
 		return
 	}
 
-	// Contest staff see every question. Everyone else sees publicly answered
-	// questions and their own: an unanswered question, or one answered
-	// privately (is_inlined), stays between its author and the staff.
-	staff := auth.CanEditContest(c, &contest) || auth.HasPerm(c, "judge.see_private_contest")
 	viewerID, _ := auth.CurrentProfileID(c)
 	q := db.DB.Preload("Author.User").Where("contest_id = ?", contest.ID)
 	if !staff {
@@ -209,8 +209,7 @@ func ContestClarificationAnswer(c *gin.Context) {
 		return
 	}
 
-	// Django parity: only contest editors may answer clarifications.
-	if !auth.CanEditContest(c, &contest) {
+	if !auth.CanAnswerClarifications(c, &contest) {
 		c.JSON(http.StatusForbidden, apiError("admin access required"))
 		return
 	}
@@ -298,7 +297,7 @@ func notifyAnswer(ct *models.Contest, cl *models.ContestClarification, answer st
 }
 
 // ContestClarificationDelete – DELETE /api/v2/contest/:key/clarification/:id
-// Contest editors may delete a clarification of their contest.
+// Who may answer a clarification may also delete it.
 func ContestClarificationDelete(c *gin.Context) {
 	if _, exists := c.Get("user_id"); !exists {
 		c.JSON(http.StatusUnauthorized, apiError("unauthorized"))
@@ -317,8 +316,7 @@ func ContestClarificationDelete(c *gin.Context) {
 		return
 	}
 
-	// Django parity: only contest editors may manage clarifications.
-	if !auth.CanEditContest(c, &contest) {
+	if !auth.CanAnswerClarifications(c, &contest) {
 		c.JSON(http.StatusForbidden, apiError("admin access required"))
 		return
 	}

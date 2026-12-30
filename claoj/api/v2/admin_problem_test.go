@@ -29,6 +29,7 @@ func setupAdminProblemDB(t *testing.T) models.ProblemGroup {
 	sqlDB, err := database.DB()
 	require.NoError(t, err)
 	sqlDB.SetMaxOpenConns(1)
+	require.NoError(t, database.AutoMigrate(models.OrganizationTables...))
 	require.NoError(t, database.AutoMigrate(
 		&models.AuthUser{}, &models.Profile{}, &models.Organization{}, &models.Language{},
 		&models.License{}, &models.ProblemGroup{}, &models.ProblemType{}, &models.Problem{}, &models.SuggestionDraft{}, &models.OrganizationRight{},
@@ -294,7 +295,6 @@ func TestAdminProblemUpdate_ClearNullableFields(t *testing.T) {
 	require.Nil(t, got.LicenseID)
 	require.Nil(t, got.SuggesterID)
 }
-
 
 func TestAdminProblemList_SortFilterCreatorAndAuthors(t *testing.T) {
 	group := setupAdminProblemDB(t)

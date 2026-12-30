@@ -16,6 +16,7 @@ import (
 func TestProblemList_InContest(t *testing.T) {
 	setupContestSurfacesDB(t)
 	f := seedContestSurfaces(t)
+	require.NoError(t, db.DB.AutoMigrate(models.OrganizationTables...))
 	require.NoError(t, db.DB.AutoMigrate(&models.ProblemType{}, &models.Organization{}, &models.Submission{}))
 	require.NoError(t, db.DB.Model(&models.Problem{}).Where("code = ?", "p1").Update("is_public", false).Error)
 	var p1 models.Problem

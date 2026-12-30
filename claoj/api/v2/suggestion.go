@@ -397,10 +397,14 @@ func checkRight(tx *gorm.DB, authorID uint, r *suggestion.Right, current uint, n
 }
 
 // createsAtOnce reports whether a request for an organization needs no decision: it
-// does not ask for own problems, and no reviewer has refused its author before.
+// does not ask for own problems, does not rest on a proof that somebody has to look
+// at, and no reviewer has refused its author before.
 func createsAtOnce(tx *gorm.DB, s models.Suggestion, o *suggestion.Organization) (bool, error) {
 	if s.Kind != models.SuggestOrganization || o.Problems || s.DecidedAt != nil {
 		return false, nil
+	}
+	if proof, err := auth.OrganizationNeedsProof(tx, s.AuthorID); err != nil || proof {
+		return false, err
 	}
 	// One that was sent back counts too: it may have been withdrawn to send it anew.
 	var refused []uint
@@ -758,6 +762,9 @@ func SuggestionDetail(c *gin.Context) {
 			Where("p.id = ?", s.AuthorID).Scan(&author).Error)
 	if !answerSuggestionError(c, err) {
 		return
+	}
+	if mine { // seen here is seen in the notifications too
+		readDecisions(c.GetUint("user_id"), s)
 	}
 	shown := map[string]suggestionFileOut{}
 	for _, f := range files {

@@ -67,6 +67,7 @@ func newOAuthSite(t *testing.T) *oauthSite {
 	require.NoError(t, err)
 	sqlDB.SetMaxOpenConns(1)
 	t.Cleanup(func() { sqlDB.Close() })
+	require.NoError(t, database.AutoMigrate(models.OrganizationTables...))
 	require.NoError(t, database.AutoMigrate(&models.AuthUser{}, &models.Profile{}, &models.UserRestriction{},
 		&models.UserRestrictionBaseline{}, &models.Notification{}, &models.DjangoContentType{}, &models.AuthPermission{}, &models.AuthGroup{},
 		&models.AuthGroupPermission{}, &models.AuthUserGroup{}, &models.AuthUserPermission{}, &models.Organization{},

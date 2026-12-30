@@ -137,19 +137,39 @@ func inProgress(sub models.Submission) (bool, error) {
 // deleteSubmissionRows removes the rows Django's cascade removes for one
 // submission. The caller owns the transaction.
 func deleteSubmissionRows(tx *gorm.DB, sub *models.Submission) error {
-	if err := tx.Where("submission_id = ?", sub.ID).Delete(&models.SubmissionTestCase{}).Error; err != nil {
-		return err
+	return deleteRows(tx, []uint{sub.ID})
+}
+
+func deleteRows(tx *gorm.DB, ids []uint) error {
+	for _, model := range []any{&models.SubmissionTestCase{}, &models.SubmissionSource{}, &models.ContestSubmission{}, &models.ExamHeldSubmission{}} {
+		if err := tx.Where("submission_id IN ?", ids).Delete(model).Error; err != nil {
+			return err
+		}
 	}
-	if err := tx.Where("submission_id = ?", sub.ID).Delete(&models.SubmissionSource{}).Error; err != nil {
-		return err
+	return tx.Where("id IN ?", ids).Delete(&models.Submission{}).Error
+}
+
+// DeleteOfProblem removes all submissions to a problem that no contest uses, in
+// batches, and recalculates the points of their owners. alive is called before each
+// batch and stops the work with its error.
+func DeleteOfProblem(problemID uint, alive func() error) error {
+	for {
+		if err := alive(); err != nil {
+			return err
+		}
+		var subs []models.Submission
+		if err := db.DB.Select("id", "user_id").Where("problem_id = ?", problemID).Order("user_id, id").Limit(500).Find(&subs).Error; err != nil || len(subs) == 0 {
+			return err
+		}
+		ids := make([]uint, len(subs))
+		for i, s := range subs {
+			ids[i] = s.ID
+		}
+		if err := db.DB.Transaction(func(tx *gorm.DB) error { return deleteRows(tx, ids) }); err != nil {
+			return err
+		}
+		recalculateAffected(subs, nil)
 	}
-	if err := tx.Where("submission_id = ?", sub.ID).Delete(&models.ContestSubmission{}).Error; err != nil {
-		return err
-	}
-	if err := tx.Where("submission_id = ?", sub.ID).Delete(&models.ExamHeldSubmission{}).Error; err != nil {
-		return err
-	}
-	return tx.Delete(sub).Error
 }
 
 // RecalculateOwnerPoints refreshes the points a single submission feeds - its

@@ -44,9 +44,18 @@ func withoutProblems(body obj) obj {
 
 func TestExamOrganizationCreatedAtOnce(t *testing.T) {
 	fx := setupSuggestionDB(t)
-	photo := fx.upload(t, "member", "proof", "the.png", []byte("\x89PNG\r\n\x1a\nxxxxxxxx"), http.StatusCreated)
-	require.Equal(t, "proof_required", fx.do(t, "member", http.MethodPost, "/suggestions", withoutProblems(organizationRequest("lop-a", "")), http.StatusBadRequest)["code"])
-	out := fx.do(t, "member", http.MethodPost, "/suggestions", withoutProblems(organizationRequest("lop-a", photo)), http.StatusCreated)
+	// A proof always waits for somebody to look at it.
+	photo := fx.upload(t, "editor", "proof", "the.png", []byte("\x89PNG\r\n\x1a\nxxxxxxxx"), http.StatusCreated)
+	require.Equal(t, "proof_required", fx.do(t, "editor", http.MethodPost, "/suggestions", withoutProblems(organizationRequest("lop-c", "")), http.StatusBadRequest)["code"])
+	require.Nil(t, fx.do(t, "editor", http.MethodGet, "/suggestions/eligibility", nil, http.StatusOK)["organization"].(obj)["at_once"])
+	proven := fx.do(t, "editor", http.MethodPost, "/suggestions", withoutProblems(organizationRequest("lop-c", photo)), http.StatusCreated)
+	require.NotContains(t, proven, "organization_id")
+	fx.do(t, "publisher", http.MethodGet, "/suggestions/file/"+photo, nil, http.StatusOK)
+	require.NoError(t, db.DB.Where("1 = 1").Delete(&models.AdminNotice{}).Error)
+	require.NoError(t, db.DB.Where("1 = 1").Delete(&models.Notification{}).Error)
+
+	fx.rate(t, "member", 1600)
+	out := fx.do(t, "member", http.MethodPost, "/suggestions", withoutProblems(organizationRequest("lop-a", "")), http.StatusCreated)
 	orgID := uint(out["organization_id"].(float64))
 	id := fmt.Sprintf("%.0f", out["id"])
 	s := suggestionState(t, id)
@@ -54,7 +63,6 @@ func TestExamOrganizationCreatedAtOnce(t *testing.T) {
 	require.Nil(t, s.DecidedBy)
 	require.True(t, isOrgAdmin(db.DB, orgID, fx.profiles["member"].ID))
 	require.False(t, orgHasRight(t, orgID))
-	fx.do(t, "publisher", http.MethodGet, "/suggestions/file/"+photo, nil, http.StatusOK)
 	var notices int64
 	require.NoError(t, db.DB.Model(&models.AdminNotice{}).Count(&notices).Error)
 	require.Zero(t, notices, "nothing waits, so no mail")
@@ -68,6 +76,7 @@ func TestExamOrganizationCreatedAtOnce(t *testing.T) {
 	require.Equal(t, true, rights["contests"])
 	require.Equal(t, false, rights["problems"])
 
+	require.NoError(t, db.DB.Model(&models.Profile{}).Where("id = ?", fx.profiles["student"].ID).Update("rating", 1600).Error)
 	atOnce := func() any {
 		return fx.do(t, "student", http.MethodGet, "/suggestions/eligibility", nil, http.StatusOK)["organization"].(obj)["at_once"]
 	}
@@ -75,21 +84,21 @@ func TestExamOrganizationCreatedAtOnce(t *testing.T) {
 	// Who was declined once waits for a reviewer.
 	require.NoError(t, db.DB.Create(&models.Suggestion{Kind: "organization", Title: "x", AuthorID: fx.profiles["student"].ID, State: models.SuggestionDeclined, DecidedAt: &time.Time{}, SentAt: time.Now(), Notes: "[]", Content: "{}", Contacts: "[]"}).Error)
 	require.Nil(t, atOnce())
-	photo = fx.upload(t, "student", "proof", "the.png", []byte("\x89PNG\r\n\x1a\nxxxxxxxx"), http.StatusCreated)
-	require.NotContains(t, fx.do(t, "student", http.MethodPost, "/suggestions", withoutProblems(organizationRequest("lop-b", photo)), http.StatusCreated), "organization_id")
+	require.NotContains(t, fx.do(t, "student", http.MethodPost, "/suggestions", withoutProblems(organizationRequest("lop-b", "")), http.StatusCreated), "organization_id")
 }
 
 func TestExamOrganizationRequestChanged(t *testing.T) {
 	fx := setupSuggestionDB(t)
-	photo := fx.upload(t, "member", "proof", "the.png", []byte("\x89PNG\r\n\x1a\nxxxxxxxx"), http.StatusCreated)
-	id := fx.suggest(t, "member", organizationRequest("lop-a", photo))
-	body := withoutProblems(organizationRequest("lop-a", photo))
+	fx.rate(t, "member", 1600)
+	id := fx.suggest(t, "member", organizationRequest("lop-a", ""))
+	body := withoutProblems(organizationRequest("lop-a", ""))
 	body["version"] = 1
 	require.Contains(t, fx.do(t, "member", http.MethodPatch, "/suggestion/"+id, body, http.StatusOK), "organization_id")
 	require.Equal(t, models.SuggestionAccepted, suggestionState(t, id).State)
 
 	// After it was sent back, a reviewer looks at it again.
-	photo = fx.upload(t, "tester", "proof", "the.png", []byte("\x89PNG\r\n\x1a\nxxxxxxxx"), http.StatusCreated)
+	fx.rate(t, "tester", 1600)
+	photo := fx.upload(t, "tester", "proof", "the.png", []byte("\x89PNG\r\n\x1a\nxxxxxxxx"), http.StatusCreated)
 	id = fx.suggest(t, "tester", organizationRequest("lop-b", photo))
 	fx.do(t, "publisher", http.MethodPost, "/admin/suggestion/"+id+"/decision", obj{"version": 1, "action": "changes", "comment": "ảnh mờ quá"}, http.StatusOK)
 	body = withoutProblems(organizationRequest("lop-b", photo))

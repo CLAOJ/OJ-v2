@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -13,11 +14,11 @@ import (
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/CLAOJ/claoj/sanitization"
-	"github.com/CLAOJ/claoj/scoring"
 	"github.com/CLAOJ/claoj/service/organization"
 	"github.com/CLAOJ/claoj/suggestion"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // OrganizationList – GET /api/v2/organizations
@@ -74,13 +75,16 @@ func OrganizationList(c *gin.Context) {
 // ?sort=points|problem_count|rating|performance_points&order=asc|desc orders the
 // member table (v1 OrganizationUsers: all four sorts default to descending).
 func OrganizationDetail(c *gin.Context) {
-	id, ok := numericParam(c, "id")
+	org, ok := loadOrganization(c)
 	if !ok {
 		return
 	}
-	var org models.Organization
-	if err := db.DB.First(&org, id).Error; err != nil {
-		c.JSON(http.StatusNotFound, apiUserError("organization not found"))
+	// The requesting user's own profile id, so the client can tell whether the
+	// viewer is one of this organization's admins. 0 for anonymous requests.
+	viewerProfileID, _ := auth.CurrentProfileID(c)
+	viewerRole, err := models.OrganizationRoleOf(db.DB, org.ID, viewerProfileID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
 		return
 	}
 
@@ -114,6 +118,14 @@ func OrganizationDetail(c *gin.Context) {
 		orderDir = "ASC"
 	}
 
+	// Who runs the organization sees unlisted members too, or could not manage them.
+	listed := func(tx *gorm.DB) *gorm.DB {
+		if models.RunsOrganization(viewerRole) {
+			return tx
+		}
+		return tx.Where("judge_profile.is_unlisted = ?", false)
+	}
+
 	var memberRows []struct {
 		models.Profile
 		Username string
@@ -123,7 +135,7 @@ func OrganizationDetail(c *gin.Context) {
 		Joins("JOIN judge_profile_organizations po ON po.profile_id = judge_profile.id").
 		Joins("JOIN auth_user au ON au.id = judge_profile.user_id").
 		Where("po.organization_id = ?", org.ID).
-		Where("judge_profile.is_unlisted = ?", false).
+		Scopes(listed).
 		Order(sortExpr + " " + orderDir).
 		Order("judge_profile.id ASC").
 		Find(&memberRows).Error; err != nil {
@@ -140,7 +152,7 @@ func OrganizationDetail(c *gin.Context) {
 		Joins("JOIN judge_organization_admins oa ON oa.profile_id = judge_profile.id").
 		Joins("JOIN auth_user au ON au.id = judge_profile.user_id").
 		Where("oa.organization_id = ?", org.ID).
-		Where("judge_profile.is_unlisted = ?", false).
+		Scopes(listed).
 		Order("judge_profile.performance_points DESC").
 		Order("judge_profile.id ASC").
 		Find(&adminRows).Error; err != nil {
@@ -153,11 +165,18 @@ func OrganizationDetail(c *gin.Context) {
 	for _, a := range adminRows {
 		adminIDs[a.ID] = true
 	}
+	var deputies []uint
+	if err := db.DB.Model(&models.OrganizationDeputy{}).Where("organization_id = ?", org.ID).Pluck("profile_id", &deputies).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return
+	}
 
 	toMember := func(p models.Profile, username string) Member {
 		role := "member"
 		if adminIDs[p.ID] {
-			role = "admin"
+			role = models.OrgRoleAdmin
+		} else if slices.Contains(deputies, p.ID) {
+			role = models.OrgRoleDeputy
 		}
 		return Member{
 			ID:          p.ID,
@@ -181,13 +200,6 @@ func OrganizationDetail(c *gin.Context) {
 		admins[i] = toMember(a.Profile, a.Username)
 	}
 
-	// The requesting user's own profile id, so the client can tell whether the
-	// viewer is one of this organization's admins. 0 for anonymous requests.
-	viewerProfileID := uint(0)
-	if pid, ok := auth.CurrentProfileID(c); ok {
-		viewerProfileID = pid
-	}
-
 	// Viewer-scoped state for the organization page. Membership cannot be read
 	// off the member table: unlisted profiles are filtered out of it, and the
 	// join/request UI must not offer to join an organization you are in.
@@ -197,24 +209,32 @@ func OrganizationDetail(c *gin.Context) {
 		Time   time.Time `json:"time"`
 		Reason string    `json:"reason"`
 	}
-	viewerIsMember, viewerIsAdmin := false, false
+	viewerIsMember, viewerIsAdmin := viewerRole != "", viewerRole == models.OrgRoleAdmin
 	var viewerRequest *viewerRequestInfo
+	var viewerInvitation gin.H
 	if viewerProfileID > 0 {
-		var count int64
-		db.DB.Table("judge_profile_organizations").
-			Where("profile_id = ? AND organization_id = ?", viewerProfileID, org.ID).
-			Count(&count)
-		viewerIsMember = count > 0
-		viewerIsAdmin = isOrgAdmin(db.DB, org.ID, viewerProfileID)
-
-		var req models.OrganizationRequest
-		if err := db.DB.Where("user_id = ? AND organization_id = ?", viewerProfileID, org.ID).
-			Order("time DESC, id DESC").First(&req).Error; err == nil {
-			viewerRequest = &viewerRequestInfo{req.ID, req.State, req.Time, req.Reason}
+		// Nothing here may tell that the request is ignored.
+		var last []models.OrganizationRequest
+		err = db.DB.Where("user_id = ? AND organization_id = ? AND state <> ?", viewerProfileID, org.ID, requestWithdrawn).
+			Order("time DESC, id DESC").Limit(1).Find(&last).Error
+		if len(last) > 0 {
+			viewerRequest = &viewerRequestInfo{last[0].ID, last[0].State, last[0].Time, last[0].Reason}
+		}
+		if err == nil && !viewerIsMember {
+			viewerInvitation, err = invitationOf(org.ID, viewerProfileID)
+		}
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+			return
 		}
 	}
+	canPost, postReason, err := mayPost(c, org.ID, viewerProfileID, viewerRole)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return
+	}
 
-	rights, err := viewerOrganizationRights(c, org.ID, viewerIsAdmin)
+	rights, err := viewerOrganizationRights(c, org.ID, viewerRole)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
 		return
@@ -245,6 +265,10 @@ func OrganizationDetail(c *gin.Context) {
 		"user_id":             viewerProfileID,
 		"viewer_is_member":    viewerIsMember,
 		"viewer_is_admin":     viewerIsAdmin,
+		"viewer_is_deputy":    viewerRole == models.OrgRoleDeputy,
+		"viewer_can_post":     canPost,
+		"viewer_post_reason":  postReason,
+		"viewer_invitation":   viewerInvitation,
 		"viewer_request":      viewerRequest,
 		"viewer_rights":       viewerRights,
 		"members":             members,
@@ -354,18 +378,12 @@ func PublicOrganizationCreate(c *gin.Context) {
 // Lets an organization's own administrators edit its settings (distinct from
 // the site-admin endpoint at /admin/organization/:id).
 func UpdateOrganization(c *gin.Context) {
-	id, ok := numericParam(c, "id")
+	org, ok := loadOrganization(c)
 	if !ok {
 		return
 	}
 	_, profile, ok := resolveUserProfile(c)
 	if !ok {
-		return
-	}
-
-	var org models.Organization
-	if err := db.DB.First(&org, id).Error; err != nil {
-		c.JSON(http.StatusNotFound, apiUserError("organization not found"))
 		return
 	}
 
@@ -451,118 +469,67 @@ func UpdateOrganization(c *gin.Context) {
 // maxOpenOrganizations is v1 DMOJ_USER_MAX_ORGANIZATION_COUNT.
 const maxOpenOrganizations = 3
 
+// requestWithdrawn is the state of a request to join that its sender took back.
+const requestWithdrawn = "W"
+
 // JoinOrganization – POST /api/v2/organization/:id/join
 func JoinOrganization(c *gin.Context) {
-	id, ok := numericParam(c, "id")
+	orgID, _, profile, ok := orgAndViewer(c)
 	if !ok {
 		return
 	}
-	_, profile, ok := resolveUserProfile(c)
-	if !ok {
-		return
-	}
-
-	err := db.DB.Transaction(func(tx *gorm.DB) error {
-		var org models.Organization
-		if err := tx.First(&org, id).Error; err != nil {
-			return errors.New("organization not found")
-		}
-
+	if !organizationTx(c, orgID, func(tx *gorm.DB, org models.Organization, role string) error {
 		if !org.IsOpen {
 			return errors.New("this organization is not open; please request to join")
 		}
-
-		// Check if already in
-		var count int64
-		tx.Table("judge_profile_organizations").
-			Where("profile_id = ? AND organization_id = ?", profile.ID, org.ID).
-			Count(&count)
-		if count > 0 {
-			return errors.New("you are already a member of this organization")
+		if role != "" {
+			return errAlreadyMember
 		}
 
 		// v1 JoinOrganization: at most DMOJ_USER_MAX_ORGANIZATION_COUNT open
 		// organizations per user.
 		var openCount int64
-		tx.Table("judge_profile_organizations po").
+		if err := tx.Table("judge_profile_organizations po").
 			Joins("JOIN judge_organization o ON o.id = po.organization_id").
 			Where("po.profile_id = ? AND o.is_open = ?", profile.ID, true).
-			Count(&openCount)
+			Count(&openCount).Error; err != nil {
+			return err
+		}
 		if openCount >= maxOpenOrganizations {
 			return fmt.Errorf("you may not be part of more than %d public organizations", maxOpenOrganizations)
 		}
-
-		// Add member
-		if err := models.AddOrganizationMember(tx, profile.ID, org.ID); err != nil {
-			return err
-		}
-
-		// Update stats
-		return onOrganizationMemberChange(tx, org.ID)
-	})
-
-	if err != nil {
-		c.JSON(http.StatusBadRequest, apiClientError(err))
+		return organization.AddMember(tx, org.ID, profile.ID)
+	}) {
 		return
 	}
-
 	c.JSON(http.StatusOK, gin.H{"message": "joined successfully"})
 }
 
 // LeaveOrganization – POST /api/v2/organization/:id/leave
 func LeaveOrganization(c *gin.Context) {
-	id, ok := numericParam(c, "id")
+	orgID, user, profile, ok := orgAndViewer(c)
 	if !ok {
 		return
 	}
-	_, profile, ok := resolveUserProfile(c)
-	if !ok {
+	role := ""
+	if !organizationTx(c, orgID, func(tx *gorm.DB, org models.Organization, current string) error {
+		role = current
+		return organization.RemoveMember(tx, org.ID, profile.ID)
+	}) {
 		return
 	}
-
-	err := db.DB.Transaction(func(tx *gorm.DB) error {
-		var org models.Organization
-		if err := tx.First(&org, id).Error; err != nil {
-			return errors.New("organization not found")
-		}
-
-		// Cannot leave if admin
-		if isOrgAdmin(tx, org.ID, profile.ID) {
-			return errors.New("admins cannot leave their organization; transfer ownership or delete it")
-		}
-
-		// Remove member
-		res := tx.Exec("DELETE FROM judge_profile_organizations WHERE profile_id = ? AND organization_id = ?", profile.ID, org.ID)
-		if res.Error != nil {
-			return res.Error
-		}
-		if res.RowsAffected == 0 {
-			return errors.New("you are not a member of this organization")
-		}
-
-		// Update stats
-		return onOrganizationMemberChange(tx, org.ID)
-	})
-
-	if err != nil {
-		c.JSON(http.StatusBadRequest, apiClientError(err))
-		return
+	if models.RunsOrganization(role) {
+		auditOrganization(c, user, "ROLE", orgID, gin.H{"user": user.Username, "from": role, "left": true})
 	}
-
 	c.JSON(http.StatusOK, gin.H{"message": "left successfully"})
 }
 
 // RequestJoinOrganization – POST /api/v2/organization/:id/request
 func RequestJoinOrganization(c *gin.Context) {
-	id, ok := numericParam(c, "id")
+	orgID, user, profile, ok := orgAndViewer(c)
 	if !ok {
 		return
 	}
-	user, profile, ok := resolveUserProfile(c)
-	if !ok {
-		return
-	}
-
 	var reqBody struct {
 		Reason string `json:"reason" binding:"required"`
 	}
@@ -572,62 +539,86 @@ func RequestJoinOrganization(c *gin.Context) {
 	}
 
 	var org models.Organization
-	err := db.DB.Transaction(func(tx *gorm.DB) error {
-		if err := tx.First(&org, id).Error; err != nil {
-			return errors.New("organization not found")
-		}
-
+	joined, ignored := false, int64(0)
+	if !organizationTx(c, orgID, func(tx *gorm.DB, locked models.Organization, role string) error {
+		org = locked
 		if org.IsOpen {
 			return errors.New("this organization is open; you can join directly")
 		}
-
-		// Check if already in
-		var count int64
-		tx.Table("judge_profile_organizations").
-			Where("profile_id = ? AND organization_id = ?", profile.ID, org.ID).
-			Count(&count)
-		if count > 0 {
-			return errors.New("you are already a member of this organization")
+		if role != "" {
+			return errAlreadyMember
 		}
-
-		// Check for existing pending request
-		tx.Model(&models.OrganizationRequest{}).
+		var waiting int64
+		if err := tx.Model(&models.OrganizationRequest{}).
 			Where("user_id = ? AND organization_id = ? AND state = 'P'", profile.ID, org.ID).
-			Count(&count)
-		if count > 0 {
+			Count(&waiting).Error; err != nil {
+			return err
+		}
+		if waiting > 0 {
 			return errors.New("you already have a pending request to join this organization")
 		}
-
-		// Create request
-		req := models.OrganizationRequest{
+		if err := tx.Model(&models.OrganizationIgnored{}).
+			Where("organization_id = ? AND profile_id = ?", org.ID, profile.ID).Count(&ignored).Error; err != nil {
+			return err
+		}
+		if err := tx.Create(&models.OrganizationRequest{
 			UserID:         profile.ID,
 			OrganizationID: org.ID,
 			Time:           time.Now(),
 			State:          "P",
 			Reason:         reqBody.Reason,
+		}).Error; err != nil {
+			return err
 		}
-		return tx.Create(&req).Error
-	})
-
-	if err != nil {
-		c.JSON(http.StatusBadRequest, apiClientError(err))
+		// Both sides have said yes. A full organization decides later.
+		invitation, err := waitingInvitation(tx, org.ID, profile.ID)
+		if err != nil || invitation == nil || organizationFull(org) {
+			return err
+		}
+		joined = true
+		return organization.AddMember(tx, org.ID, profile.ID)
+	}) {
 		return
 	}
-
-	notifyJoinRequest(org, user.Username)
-	c.JSON(http.StatusOK, gin.H{"message": "request sent successfully"})
+	if joined {
+		c.JSON(http.StatusOK, gin.H{"message": "joined successfully", "joined": true})
+		return
+	}
+	if ignored == 0 {
+		notifyJoinRequest(org, user.Username)
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "request sent successfully", "joined": false})
 }
 
-// notifyJoinRequest tells the organization's administrators. Best effort: the
-// request is saved, and the organization's overview counts it.
+// WithdrawOrganizationRequest – DELETE /api/organization/:id/request
+func WithdrawOrganizationRequest(c *gin.Context) {
+	orgID, _, profile, ok := orgAndViewer(c)
+	if !ok {
+		return
+	}
+	if !organizationTx(c, orgID, func(tx *gorm.DB, org models.Organization, _ string) error {
+		res := tx.Model(&models.OrganizationRequest{}).
+			Where("user_id = ? AND organization_id = ? AND state = ?", profile.ID, org.ID, "P").Update("state", requestWithdrawn)
+		if res.Error == nil && res.RowsAffected == 0 {
+			return &orgRefusal{http.StatusConflict, "no_request", "you have no request that waits"}
+		}
+		return res.Error
+	}) {
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "request withdrawn"})
+}
+
+// notifyJoinRequest tells who runs the organization. Best effort: the request is
+// saved, and the badges count it.
 func notifyJoinRequest(org models.Organization, username string) {
-	var admins []uint
-	err := db.DB.Table("judge_organization_admins a").Joins("JOIN judge_profile p ON p.id = a.profile_id").
-		Where("a.organization_id = ?", org.ID).Pluck("p.user_id", &admins).Error
-	rows := make([]models.Notification, len(admins))
-	for i, id := range admins {
+	var staff []uint
+	err := db.DB.Raw("SELECT p.user_id FROM judge_profile p WHERE p.id IN (SELECT profile_id FROM judge_organization_admins WHERE organization_id = ? "+
+		"UNION SELECT profile_id FROM organization_deputy WHERE organization_id = ?)", org.ID, org.ID).Scan(&staff).Error
+	rows := make([]models.Notification, len(staff))
+	for i, id := range staff {
 		rows[i] = models.TemplatedNotification(id, "organization", "organizationJoinRequest",
-			map[string]any{"user": username, "organization": org.Name}, fmt.Sprintf("/organization/%d/manage", org.ID), time.Now())
+			map[string]any{"user": username, "organization": org.Name}, organizationManageLink(org.ID), time.Now())
 	}
 	if err == nil && len(rows) > 0 {
 		err = db.DB.Create(&rows).Error
@@ -637,24 +628,12 @@ func notifyJoinRequest(org models.Organization, username string) {
 	}
 }
 
-// OrganizationRequestList – GET /api/v2/organization/:id/requests (Admin only)
-// ?state=P (default, pending) | A | R | log (approved+rejected) | all mirrors
-// v1 OrganizationRequestView / OrganizationRequestLog.
+// OrganizationRequestList – GET /api/v2/organization/:id/requests, for who runs it.
+// ?state=P (default, pending) | ignored | A | R | log (approved+rejected) | all
+// mirrors v1 OrganizationRequestView / OrganizationRequestLog.
 func OrganizationRequestList(c *gin.Context) {
-	id, ok := numericParam(c, "id")
+	org, _, _, _, ok := runsOrganization(c)
 	if !ok {
-		return
-	}
-	if _, ok := loadOrganization(c); !ok {
-		return
-	}
-	_, profile, ok := resolveUserProfile(c)
-	if !ok {
-		return
-	}
-
-	if !isOrgAdmin(db.DB, uint(parseInt(id)), profile.ID) {
-		c.JSON(http.StatusForbidden, apiUserError("access denied: not an organization administrator"))
 		return
 	}
 
@@ -662,12 +641,20 @@ func OrganizationRequestList(c *gin.Context) {
 	// judge_profile id and Preload("User.User") guesses has-one here (same
 	// trap as judge_ticket/contest participation).
 	q := db.DB.Table("judge_organizationrequest r").
-		Select("r.id, r.user_id, au.username, r.time, r.reason, r.state").
+		Select("r.id, r.user_id, au.username, r.time, r.reason, r.state, iu.username AS ignored_by, "+
+			"EXISTS (SELECT 1 FROM judge_organizationrequest e WHERE e.organization_id = r.organization_id AND e.user_id = r.user_id AND e.state = 'R' AND e.id < r.id) AS rejected_before").
 		Joins("JOIN judge_profile p ON p.id = r.user_id").
 		Joins("JOIN auth_user au ON au.id = p.user_id").
-		Where("r.organization_id = ?", id)
+		Joins("LEFT JOIN organization_ignored i ON i.organization_id = r.organization_id AND i.profile_id = r.user_id AND r.state = 'P'").
+		Joins("LEFT JOIN judge_profile ip ON ip.id = i.ignored_by").
+		Joins("LEFT JOIN auth_user iu ON iu.id = ip.user_id").
+		Where("r.organization_id = ? AND r.state <> ?", org.ID, requestWithdrawn)
 	switch state := c.DefaultQuery("state", "P"); state {
-	case "P", "A", "R":
+	case "P":
+		q = q.Where("r.state = 'P' AND i.profile_id IS NULL")
+	case "ignored":
+		q = q.Where("i.profile_id IS NOT NULL")
+	case "A", "R":
 		q = q.Where("r.state = ?", state)
 	case "log":
 		q = q.Where("r.state IN ?", []string{"A", "R"})
@@ -678,12 +665,14 @@ func OrganizationRequestList(c *gin.Context) {
 	}
 
 	items := []struct {
-		ID       uint      `json:"id"`
-		UserID   uint      `json:"user_id"`
-		Username string    `json:"username"`
-		Time     time.Time `json:"time"`
-		Reason   string    `json:"reason"`
-		State    string    `json:"state"`
+		ID             uint      `json:"id"`
+		UserID         uint      `json:"user_id"`
+		Username       string    `json:"username"`
+		Time           time.Time `json:"time"`
+		Reason         string    `json:"reason"`
+		State          string    `json:"state"`
+		IgnoredBy      *string   `json:"ignored_by"`
+		RejectedBefore bool      `json:"rejected_before"`
 	}{} // not nil: the page expects a list
 	if err := q.Order("r.time DESC, r.id DESC").Scan(&items).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
@@ -698,77 +687,71 @@ func HandleOrganizationRequest(c *gin.Context) {
 	if !ok {
 		return
 	}
-	_, profile, ok := resolveUserProfile(c)
+	user, profile, ok := resolveUserProfile(c)
 	if !ok {
 		return
 	}
-
 	var reqBody struct {
-		Action string `json:"action" binding:"required"` // "approve" or "reject"
+		Action string `json:"action" binding:"required"` // "approve", "reject", "ignore" or "restore"
 	}
 	if err := c.ShouldBindJSON(&reqBody); err != nil {
 		c.JSON(http.StatusBadRequest, apiBindError(err))
 		return
 	}
-
-	err := db.DB.Transaction(func(tx *gorm.DB) error {
-		var req models.OrganizationRequest
-		if err := tx.Preload("Organization").First(&req, rid).Error; err != nil {
-			return errors.New("request not found")
-		}
-
-		if !isOrgAdmin(tx, req.OrganizationID, profile.ID) {
-			return errors.New("access denied: not an organization administrator")
-		}
-
-		if req.State != "P" {
-			return errors.New("request already handled")
-		}
-
-		if reqBody.Action == "approve" {
-			req.State = "A"
-			// Check slots
-			if req.Organization.Slots != nil {
-				if req.Organization.MemberCount >= *req.Organization.Slots {
-					return errors.New("organization is full")
-				}
-			}
-
-			// Add member
-			if err := models.AddOrganizationMember(tx, req.UserID, req.OrganizationID); err != nil {
-				return err
-			}
-			if err := onOrganizationMemberChange(tx, req.OrganizationID); err != nil {
-				return err
-			}
-		} else if reqBody.Action == "reject" {
-			req.State = "R"
-		} else {
-			return errors.New("invalid action")
-		}
-
-		return tx.Save(&req).Error
-	})
-
-	if err != nil {
-		c.JSON(http.StatusBadRequest, apiClientError(err))
+	var req models.OrganizationRequest
+	if err := db.DB.First(&req, rid).Error; err != nil {
+		c.JSON(http.StatusBadRequest, apiUserError("request not found"))
 		return
 	}
 
+	var org models.Organization
+	if !organizationTx(c, req.OrganizationID, func(tx *gorm.DB, locked models.Organization, role string) error {
+		org = locked
+		if !models.RunsOrganization(role) {
+			return errNotOrgStaff
+		}
+		if err := tx.First(&req, rid).Error; err != nil {
+			return err
+		}
+		if req.State != "P" {
+			return &orgRefusal{http.StatusConflict, "handled", "this request was already accepted, rejected or withdrawn"}
+		}
+		ignored := tx.Where("organization_id = ? AND profile_id = ?", org.ID, req.UserID)
+		switch reqBody.Action {
+		case "approve":
+			if organizationFull(org) {
+				return errOrganizationFull
+			}
+			return organization.AddMember(tx, org.ID, req.UserID)
+		case "reject":
+			return errors.Join(tx.Model(&req).Update("state", "R").Error, ignored.Delete(&models.OrganizationIgnored{}).Error)
+		case "ignore":
+			return tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&models.OrganizationIgnored{
+				OrganizationID: org.ID, ProfileID: req.UserID, IgnoredBy: profile.ID, IgnoredAt: time.Now()}).Error
+		case "restore":
+			return ignored.Delete(&models.OrganizationIgnored{}).Error
+		}
+		return errors.New("invalid action")
+	}) {
+		return
+	}
+
+	action := map[string]string{"approve": "ACCEPT", "reject": "REJECT", "ignore": "IGNORE", "restore": "IGNORE"}[reqBody.Action]
+	auditOrganization(c, user, action, org.ID, gin.H{"request": req.ID, "profile": req.UserID, "action": reqBody.Action})
+	key := map[string]string{"approve": "organizationAccepted", "reject": "organizationRejected"}[reqBody.Action]
+	if key != "" { // the sender is not told of the other two
+		notifyMember(org, req.UserID, key, nil)
+	}
 	c.JSON(http.StatusOK, gin.H{"message": "request handled successfully"})
 }
 
 // KickUser – POST /api/v2/organization/:id/kick
+// A deputy removes ordinary members, an administrator also deputies.
 func KickUser(c *gin.Context) {
-	id, ok := numericParam(c, "id")
+	orgID, user, _, ok := orgAndViewer(c)
 	if !ok {
 		return
 	}
-	_, profile, ok := resolveUserProfile(c)
-	if !ok {
-		return
-	}
-
 	var reqBody struct {
 		Username string `json:"username" binding:"required"`
 	}
@@ -777,44 +760,31 @@ func KickUser(c *gin.Context) {
 		return
 	}
 
-	err := db.DB.Transaction(func(tx *gorm.DB) error {
-		var org models.Organization
-		if err := tx.First(&org, id).Error; err != nil {
-			return errors.New("organization not found")
+	var org models.Organization
+	var target models.Profile
+	if !organizationTx(c, orgID, func(tx *gorm.DB, locked models.Organization, role string) (err error) {
+		org = locked
+		if !models.RunsOrganization(role) {
+			return errNotOrgStaff
 		}
-
-		if !isOrgAdmin(tx, org.ID, profile.ID) {
-			return errors.New("access denied: not an organization administrator")
+		if target, err = namedProfile(tx, reqBody.Username); err != nil {
+			return err
 		}
-
-		var target models.Profile
-		if err := tx.Table("judge_profile").
-			Joins("JOIN auth_user ON auth_user.id = judge_profile.user_id").
-			Where("auth_user.username = ?", reqBody.Username).
-			First(&target).Error; err != nil {
-			return errors.New("target user not found")
-		}
-
-		if isOrgAdmin(tx, org.ID, target.ID) {
+		targetRole, err := models.OrganizationRoleOf(tx, org.ID, target.ID)
+		switch {
+		case err != nil:
+			return err
+		case targetRole == models.OrgRoleAdmin:
 			return errors.New("cannot kick an administrator")
+		case targetRole == models.OrgRoleDeputy && role != models.OrgRoleAdmin:
+			return errNotOrgAdministrator
 		}
-
-		res := tx.Exec("DELETE FROM judge_profile_organizations WHERE profile_id = ? AND organization_id = ?", target.ID, org.ID)
-		if res.Error != nil {
-			return res.Error
-		}
-		if res.RowsAffected == 0 {
-			return errors.New("user is not a member of this organization")
-		}
-
-		return onOrganizationMemberChange(tx, org.ID)
-	})
-
-	if err != nil {
-		c.JSON(http.StatusBadRequest, apiClientError(err))
+		return organization.RemoveMember(tx, org.ID, target.ID)
+	}) {
 		return
 	}
-
+	auditOrganization(c, user, "REMOVE", org.ID, gin.H{"user": reqBody.Username})
+	notifyMember(org, target.ID, "organizationRemoved", nil)
 	c.JSON(http.StatusOK, gin.H{"message": "user kicked successfully"})
 }
 
@@ -842,7 +812,7 @@ func loadOrganization(c *gin.Context) (models.Organization, bool) {
 		return models.Organization{}, false
 	}
 	var org models.Organization
-	if err := db.DB.First(&org, id).Error; err != nil {
+	if err := db.DB.Scopes(models.NotDissolved).First(&org, id).Error; err != nil {
 		c.JSON(http.StatusNotFound, apiUserError("organization not found"))
 		return models.Organization{}, false
 	}
@@ -850,19 +820,12 @@ func loadOrganization(c *gin.Context) (models.Organization, bool) {
 }
 
 // orgTabAccess reports whether the viewer may read one of the organization's
-// private tabs: a member, one of its administrators (who need not be a
-// member), a superuser, or a holder of one of the bypass
+// private tabs: a member, a superuser, or a holder of one of the bypass
 // permissions (v1 CustomOrganizationMixin.permission_bypass).
 func orgTabAccess(c *gin.Context, orgID uint, bypass ...string) (uint, bool) {
 	profileID, _ := auth.CurrentProfileID(c)
-	if profileID > 0 {
-		for _, table := range []string{"judge_profile_organizations", "judge_organization_admins"} {
-			var count int64
-			db.DB.Table(table).Where("profile_id = ? AND organization_id = ?", profileID, orgID).Count(&count)
-			if count > 0 {
-				return profileID, true
-			}
-		}
+	if role, err := models.OrganizationRoleOf(db.DB, orgID, profileID); err == nil && role != "" {
+		return profileID, true
 	}
 	access := auth.GetAccess(c)
 	if access.IsSuperuser && access.IsActive {
@@ -1037,17 +1000,6 @@ func isOrgAdmin(tx *gorm.DB, orgID, profileID uint) bool {
 		Where("organization_id = ? AND profile_id = ?", orgID, profileID).
 		Count(&count)
 	return count > 0
-}
-
-func onOrganizationMemberChange(tx *gorm.DB, orgID uint) error {
-	var count int64
-	if err := tx.Table("judge_profile_organizations").Where("organization_id = ?", orgID).Count(&count).Error; err != nil {
-		return err
-	}
-	if err := tx.Model(&models.Organization{}).Where("id = ?", orgID).Update("member_count", int(count)).Error; err != nil {
-		return err
-	}
-	return scoring.CalculateOrganizationPoints(tx, orgID)
 }
 
 func parseInt(s string) int {

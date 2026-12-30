@@ -2,6 +2,7 @@
 package organization
 
 import (
+	"errors"
 	"time"
 
 	"github.com/CLAOJ/claoj/db"
@@ -85,24 +86,6 @@ type ListOrganizationsResponse struct {
 	Total         int64
 	Page          int
 	PageSize      int
-}
-
-// JoinOrganizationRequest holds the parameters for joining an organization.
-type JoinOrganizationRequest struct {
-	OrganizationID uint
-	UserID         uint
-}
-
-// LeaveOrganizationRequest holds the parameters for leaving an organization.
-type LeaveOrganizationRequest struct {
-	OrganizationID uint
-	UserID         uint
-}
-
-// KickUserRequest holds the parameters for kicking a user from an organization.
-type KickUserRequest struct {
-	OrganizationID uint
-	UserID         uint
 }
 
 // OrganizationService provides organization management operations.
@@ -214,11 +197,43 @@ func CreateIn(tx *gorm.DB, req CreateOrganizationRequest) (*models.Organization,
 		return nil, err
 	}
 	if len(req.AdminIDs) > 0 {
-		if err := relations.Sync[models.Profile](tx, &org, "Admins", &req.AdminIDs, nil, nil); err != nil {
+		if err := setAdmins(tx, &org, &req.AdminIDs); err != nil {
 			return nil, err
 		}
 	}
 	return &org, nil
+}
+
+// setAdmins replaces the administrators, who become members too. nil changes nothing.
+func setAdmins(tx *gorm.DB, org *models.Organization, ids *[]uint) error {
+	if ids == nil {
+		return nil
+	}
+	if _, err := models.LockOrganization(tx, org.ID); err != nil {
+		return err
+	}
+	before, err := models.OtherAdmins(tx, org.ID, 0)
+	if err != nil {
+		return err
+	}
+	if err := relations.Sync[models.Profile](tx, org, "Admins", ids, nil, nil); err != nil {
+		return err
+	}
+	after, err := models.OtherAdmins(tx, org.ID, 0)
+	if err != nil {
+		return err
+	}
+	if before > 0 && after == 0 {
+		return models.ErrLastAdmin
+	}
+	for _, id := range *ids {
+		if err := AddMember(tx, org.ID, id); err != nil {
+			return err
+		}
+	}
+	return errors.Join(
+		tx.Where("organization_id = ? AND profile_id IN ?", org.ID, *ids).Delete(&models.OrganizationDeputy{}).Error,
+		tx.Where("organization_id = ? AND profile_id IN ?", org.ID, *ids).Delete(&models.OrganizationPostBan{}).Error)
 }
 
 // UpdateOrganization updates an existing organization.
@@ -269,7 +284,7 @@ func (s *OrganizationService) UpdateOrganization(req UpdateOrganizationRequest) 
 			}
 		}
 
-		return relations.Sync[models.Profile](tx, &org, "Admins", req.AdminIDs, nil, nil)
+		return setAdmins(tx, &org, req.AdminIDs)
 	})
 	if err != nil {
 		return nil, err
@@ -294,70 +309,6 @@ func (s *OrganizationService) DeleteOrganization(req DeleteOrganizationRequest) 
 		"is_unlisted": true,
 	}).Error
 }
-
-// JoinOrganization adds a user to an organization.
-func (s *OrganizationService) JoinOrganization(req JoinOrganizationRequest) error {
-	var org models.Organization
-	if err := db.DB.First(&org, req.OrganizationID).Error; err != nil {
-		if err == gorm.ErrRecordNotFound {
-			return ErrOrganizationNotFound
-		}
-		return err
-	}
-
-	var profile models.Profile
-	if err := db.DB.First(&profile, req.UserID).Error; err != nil {
-		if err == gorm.ErrRecordNotFound {
-			return ErrUserNotFound
-		}
-		return err
-	}
-
-	// Check if already a member
-	var count int64
-	if err := db.DB.Model(&org).Where("id = ? AND member_count > 0", org.ID).Count(&count).Error; err != nil {
-		return err
-	}
-
-	// Check slots
-	if org.Slots != nil && int(count) >= *org.Slots {
-		return ErrOrganizationFull
-	}
-
-	return db.DB.Model(&org).Association("Members").Append(&profile)
-}
-
-// LeaveOrganization removes a user from an organization.
-func (s *OrganizationService) LeaveOrganization(req LeaveOrganizationRequest) error {
-	var org models.Organization
-	if err := db.DB.First(&org, req.OrganizationID).Error; err != nil {
-		if err == gorm.ErrRecordNotFound {
-			return ErrOrganizationNotFound
-		}
-		return err
-	}
-
-	var profile models.Profile
-	if err := db.DB.First(&profile, req.UserID).Error; err != nil {
-		if err == gorm.ErrRecordNotFound {
-			return ErrUserNotFound
-		}
-		return err
-	}
-
-	return db.DB.Model(&org).Association("Members").Delete(&profile)
-}
-
-// KickUser removes a user from an organization (admin action).
-func (s *OrganizationService) KickUser(req KickUserRequest) error {
-	// Same as leave, but could have different permissions
-	return s.LeaveOrganization(LeaveOrganizationRequest{
-		OrganizationID: req.OrganizationID,
-		UserID:         req.UserID,
-	})
-}
-
-// Helper functions
 
 func organizationToProfile(o models.Organization) OrganizationProfile {
 	adminIDs := getProfileIDs(o.Admins)

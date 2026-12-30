@@ -24,6 +24,7 @@ func setupAdminUserCreateDB(t *testing.T) {
 	sqlDB, err := database.DB()
 	require.NoError(t, err)
 	sqlDB.SetMaxOpenConns(1)
+	require.NoError(t, database.AutoMigrate(models.OrganizationTables...))
 	require.NoError(t, database.AutoMigrate(
 		&models.AuthUser{}, &models.OrganizationRight{}, &models.AuthGroup{}, &models.DjangoContentType{},
 		&models.AuthPermission{}, &models.AuthUserGroup{}, &models.AuthGroupPermission{},
@@ -35,6 +36,8 @@ func setupAdminUserCreateDB(t *testing.T) {
 	db.DB = database
 	userService = nil
 	require.NoError(t, db.DB.Create(&models.Language{Key: "py3", Name: "Python 3"}).Error)
+	require.NoError(t, db.DB.AutoMigrate(&models.OrganizationRequest{}, &models.Notification{}))
+	require.NoError(t, db.DB.AutoMigrate(&models.ProfileOrganization{}))
 }
 
 // seedAccount inserts an auth_user + profile and returns both.
