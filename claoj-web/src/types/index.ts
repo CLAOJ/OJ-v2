@@ -1095,6 +1095,7 @@ export interface AdminOrganizationDetail extends AdminOrganization {
     creation_date: string;
     admins: { id: number; username: string }[];
     can_create_problems: boolean;
+    is_private?: boolean;
 }
 
 /** GET /admin/classes row (picker source for contest class ids + class list). */
@@ -1363,6 +1364,12 @@ export interface Organization {
 }
 
 export interface OrganizationDetail extends Organization {
+    /** People outside do not know that it exists. */
+    is_private?: boolean;
+    /** It takes no requests to join. */
+    requests_paused?: boolean;
+    /** The viewer is only invited to this private organization, and sees no more than its introduction. */
+    viewer_introduction?: boolean;
     user_id: number;
     /** True when the viewer is a member (unlisted members are not in `members`). */
     viewer_is_member?: boolean;

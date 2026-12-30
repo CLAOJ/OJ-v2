@@ -495,15 +495,17 @@ export default function UserProfilePageContent({ params, initial }: { params: Pr
                                                     </thead>
                                                     <tbody className="divide-y divide-muted/50">
                                                         {ppBreakdown.problems.slice(0, 100).map((p, idx) => (
-                                                            <tr key={p.code} className="hover:bg-muted/5 transition-colors">
+                                                            <tr key={idx} className="hover:bg-muted/5 transition-colors">
                                                                 <td className="px-4 py-3 text-sm font-medium text-muted-foreground">{idx + 1}</td>
                                                                 <td className="px-4 py-3">
-                                                                    <Link
-                                                                        href={`/problem/${p.code}`}
-                                                                        className="text-sm font-medium hover:text-primary transition-colors"
-                                                                    >
-                                                                        {p.code}
-                                                                    </Link>
+                                                                    {p.code ? (
+                                                                        <Link
+                                                                            href={`/problem/${p.code}`}
+                                                                            className="text-sm font-medium hover:text-primary transition-colors"
+                                                                        >
+                                                                            {p.code}
+                                                                        </Link>
+                                                                    ) : <span className="text-sm text-muted-foreground">{t('membersOnlyProblem')}</span>}
                                                                     <p className="text-xs text-muted-foreground truncate max-w-[200px]">{p.name}</p>
                                                                 </td>
                                                                 <td className="px-4 py-3 text-right text-sm font-medium">{p.points.toFixed(2)}</td>

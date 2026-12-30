@@ -10,7 +10,7 @@ import { BADGES_KEY } from '@/lib/badges';
 import { organizationApi, organizationError, PENDING_KEY } from '@/lib/organizations';
 
 /** Accept or decline one's invitation, wherever it is shown. */
-export function InvitationAnswer({ organizationId, onRefused }: { organizationId: number; /** It is no longer open. */ onRefused?: () => void }) {
+export function InvitationAnswer({ organizationId, onRefused, onDeclined }: { organizationId: number; onDeclined?: () => void; /** It is no longer open. */ onRefused?: () => void }) {
     const t = useTranslations('Organization');
     const queryClient = useQueryClient();
     const { refresh } = useAuth();
@@ -19,6 +19,7 @@ export function InvitationAnswer({ organizationId, onRefused }: { organizationId
         onSuccess: (_, accept) => {
             toast.success(t(accept ? 'invitation.accepted' : 'invitation.declined'));
             if (accept) void refresh();
+            else onDeclined?.();
         },
         onError: error => {
             toast.error(organizationError(error, t, t('invitation.failed')));

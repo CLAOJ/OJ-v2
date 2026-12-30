@@ -36,10 +36,11 @@ import { LockedProblemButton } from '@/components/organization/LockedProblemButt
 import { MemberList } from '@/components/organization/MemberList';
 import { OrganizationOverview } from '@/components/organization/OrganizationOverview';
 import { PostingSettings } from '@/components/organization/PostingSettings';
+import { PrivacySettings } from '@/components/organization/PrivacySettings';
 import { ProblemRight } from '@/components/suggestions/ProblemRight';
 import { CountBadge } from '@/components/ui/CountBadge';
 import { useBadges } from '@/lib/badges';
-import { organizationError } from '@/lib/organizations';
+import { isUnknown, organizationError } from '@/lib/organizations';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/Badge';
 import {
@@ -81,7 +82,7 @@ export default function OrganizationManagePage() {
     };
     const badge = useBadges()?.organizations.find(o => o.id === Number(id));
 
-    const { data: org, isLoading: orgLoading } = useQuery({
+    const { data: org, isLoading: orgLoading, error: orgError } = useQuery({
         queryKey: ['organization', id],
         queryFn: async () => {
             const res = await api.get<OrganizationDetail>(`/organization/${id}`);
@@ -149,7 +150,7 @@ export default function OrganizationManagePage() {
         );
     }
 
-    if (!org) {
+    if (!org || isUnknown(orgError)) {
         return (
             <div className="max-w-2xl mx-auto text-center py-20">
                 <Building2 size={64} className="mx-auto text-muted-foreground opacity-20 mb-4" />
@@ -265,6 +266,12 @@ export default function OrganizationManagePage() {
                             </button>
                         ))}
                     </div>
+                    {org.requests_paused && (
+                        <p className="rounded-xl border bg-muted/30 p-4 text-sm">
+                            {t(org.is_private ? 'privacy.listPrivate' : 'privacy.listPaused')}{' '}
+                            {isAdmin && <Link href={`${base}/manage?tab=edit`} className="font-medium text-primary underline underline-offset-4">{t('settings')}</Link>}
+                        </p>
+                    )}
                     {requestTab === 'ignored' && <p className="text-sm text-muted-foreground">{t('ignoredHint')}</p>}
                     {requestsLoading ? (
                         <div className="flex items-center justify-center py-12">
@@ -325,7 +332,7 @@ export default function OrganizationManagePage() {
                             <p className="font-medium">{t('noRequests')}</p>
                         </div>
                     )}
-                    {requestTab === 'P' && <InviteLink organization={org} />}
+                    {requestTab === 'P' && <InviteLink organization={org} onInvite={() => selectTab('invite')} />}
                 </div>
             )}
 
@@ -457,7 +464,7 @@ function DangerZone({ organization }: { organization: OrganizationDetail }) {
 }
 
 /** The address that pupils open to join. */
-function InviteLink({ organization }: { organization: OrganizationDetail }) {
+function InviteLink({ organization, onInvite }: { organization: OrganizationDetail; /** Opens the form for names, unless it is shown already. */ onInvite?: () => void }) {
     const t = useTranslations('Organization');
     const tCommon = useTranslations('Common');
     const [copied, setCopied] = useState(false);
@@ -470,6 +477,15 @@ function InviteLink({ organization }: { organization: OrganizationDetail }) {
             toast.error(t('copyFailed'));
         }
     };
+    // Its address leads nobody in meanwhile.
+    if (organization.requests_paused) {
+        return onInvite ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4">
+                <p className="min-w-0 flex-1 basis-56 text-sm">{t('privacy.inviteByName')}</p>
+                <Button type="button" variant="outline" className="min-h-10" onClick={onInvite}><UserPlus size={16} aria-hidden />{t('invite.tab')}</Button>
+            </div>
+        ) : null;
+    }
     return (
         <div className="space-y-2 rounded-xl border bg-card p-4">
             <label htmlFor="invite-address" className="block font-medium">{t('inviteTitle')}</label>
@@ -521,9 +537,12 @@ function EditOrganizationForm({ organization, onSuccess }: { organization: Organ
         slots: organization.slots || 0,
     });
 
+    const isPrivate = !!organization.is_private;
+
     const updateMutation = useMutation({
-        mutationFn: async (data: typeof formData) => {
-            const res = await api.patch(`/organization/${organization.id}`, data);
+        mutationFn: async ({ is_open, is_unlisted, ...data }: typeof formData) => {
+            // While it is private these two follow from it, and the server refuses to change them.
+            const res = await api.patch(`/organization/${organization.id}`, isPrivate ? data : { ...data, is_open, is_unlisted });
             return res.data;
         },
         onSuccess: () => {
@@ -531,7 +550,7 @@ function EditOrganizationForm({ organization, onSuccess }: { organization: Organ
             toast.success(t('saved'));
             onSuccess();
         },
-        onError: error => toast.error(apiErrorMessage(error, t('saveFailed'))),
+        onError: error => toast.error(organizationError(error, t, apiErrorMessage(error, t('saveFailed')))),
     });
     const isLoading = updateMutation.isPending;
 
@@ -542,6 +561,9 @@ function EditOrganizationForm({ organization, onSuccess }: { organization: Organ
     const field = 'w-full px-3 py-2 rounded-xl bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base disabled:bg-muted/50 disabled:text-muted-foreground';
 
     return (
+        <>
+        <PrivacySettings organizationId={organization.id} name={organization.name}
+            onSaved={({ is_open, is_unlisted }) => setFormData(prev => ({ ...prev, is_open, is_unlisted }))} />
         <form onSubmit={handleSubmit} className="space-y-6">
             <div className="bg-card rounded-md border p-6 space-y-4">
                 <h3 className="text-lg font-semibold">{t('basicInformation')}</h3>
@@ -599,10 +621,10 @@ function EditOrganizationForm({ organization, onSuccess }: { organization: Organ
                     <label className="flex items-center gap-2 cursor-pointer">
                         <input
                             type="checkbox"
-                            checked={formData.is_open}
+                            checked={!isPrivate && formData.is_open}
                             onChange={(e) => setFormData(prev => ({ ...prev, is_open: e.target.checked }))}
-                            disabled={openLocked}
-                            aria-describedby={openLocked ? 'org-open-locked' : undefined}
+                            disabled={isPrivate || openLocked}
+                            aria-describedby={isPrivate ? 'org-private-locks' : openLocked ? 'org-open-locked' : undefined}
                             className="rounded w-5 h-5"
                         />
                         <span className="text-sm font-medium">{t('openForJoining')}</span>
@@ -611,14 +633,17 @@ function EditOrganizationForm({ organization, onSuccess }: { organization: Organ
                     <label className="flex items-center gap-2 cursor-pointer">
                         <input
                             type="checkbox"
-                            checked={formData.is_unlisted}
+                            checked={isPrivate || formData.is_unlisted}
+                            disabled={isPrivate}
+                            aria-describedby={isPrivate ? 'org-private-locks' : undefined}
                             onChange={(e) => setFormData(prev => ({ ...prev, is_unlisted: e.target.checked }))}
                             className="rounded w-5 h-5"
                         />
                         <span className="text-sm font-medium">{t('unlistedHide')}</span>
                     </label>
                 </div>
-                {openLocked && <p id="org-open-locked" className="text-sm text-muted-foreground">{t('openLocked')}</p>}
+                {isPrivate && <p id="org-private-locks" className="flex items-start gap-2 text-sm text-muted-foreground"><Lock size={16} aria-hidden className="mt-0.5 shrink-0" />{t('privacy.locks')}</p>}
+                {openLocked && !isPrivate && <p id="org-open-locked" className="text-sm text-muted-foreground">{t('openLocked')}</p>}
 
                 <div>
                     <label htmlFor="org-manage-slots" className="block text-sm font-medium mb-2">{t('memberSlots')}</label>
@@ -652,5 +677,6 @@ function EditOrganizationForm({ organization, onSuccess }: { organization: Organ
                 </button>
             </div>
         </form>
+        </>
     );
 }

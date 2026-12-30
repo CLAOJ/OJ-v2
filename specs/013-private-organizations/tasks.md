@@ -21,9 +21,9 @@
 
 ## US3 Understood before used
 
-- [ ] T011 [US3] claoj-web/src/components/organization/PrivacySettings.tsx with the warning and the refusal; in the manage page and components/admin/OrganizationEditModal.tsx; locked settings (FR-013, FR-017, FR-019)
-- [ ] T012 [US3] Page of the organization: mark, introduction, paused, lost access in claoj-web/src/app/[locale]/organization/[id]/OrganizationPageContent.tsx; list of requests, invite link; pending list (FR-004, FR-006, FR-010, FR-011)
-- [ ] T013 [US3] Texts in claoj-web/src/i18n/vi.json and en.json, also the refusal when making a problem or contest public; tests in claoj-web/src/__tests__/app/organizationPrivacy.test.tsx
+- [X] T011 [US3] claoj-web/src/components/organization/PrivacySettings.tsx with the warning and the refusal; in the manage page and components/admin/OrganizationEditModal.tsx; locked settings (FR-013, FR-017, FR-019)
+- [X] T012 [US3] Page of the organization: mark, introduction, paused, lost access in claoj-web/src/app/[locale]/organization/[id]/OrganizationPageContent.tsx; list of requests, invite link; pending list (FR-004, FR-006, FR-010, FR-011)
+- [X] T013 [US3] Texts in claoj-web/src/i18n/vi.json and en.json, also the refusal when making a problem or contest public; tests in claoj-web/src/__tests__/app/organizationPrivacy.test.tsx
 
 ## Finish
 

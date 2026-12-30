@@ -31,6 +31,7 @@ export function LeaveButton({ organization }: { organization: OrganizationDetail
             queryClient.invalidateQueries({ queryKey: ['organization'] });
             queryClient.invalidateQueries({ queryKey: ['me-badges'] });
             void refresh();
+            if (organization.is_private) router.push('/organizations');
         },
         onError: error => {
             if ((error as { response?: { data?: { code?: string } } }).response?.data?.code === 'last_admin') setStuck(true);
@@ -39,7 +40,7 @@ export function LeaveButton({ organization }: { organization: OrganizationDetail
     });
     const start = async () => {
         if (organization.viewer_is_admin && organization.admins.length <= 1) return setStuck(true);
-        if (await confirm(t(organization.is_open ? 'leaveConfirm' : 'leaveConfirmClosed', { name: organization.name }), { variant: 'danger', confirmText: t('leave') })) leave.mutate();
+        if (await confirm(t(organization.requests_paused ? 'leaveConfirmPaused' : organization.is_open ? 'leaveConfirm' : 'leaveConfirmClosed', { name: organization.name }), { variant: 'danger', confirmText: t('leave') })) leave.mutate();
     };
     return (
         <>

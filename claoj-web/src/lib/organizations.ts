@@ -34,7 +34,7 @@ export interface Pending {
     invitations: { organization: PendingOrganization; invited_by: string; sent_at: string; expires_at: string }[];
     /** To create an organization, or for the right of one to create problems. */
     requests: SuggestionRow[];
-    join_requests: { organization: PendingOrganization; sent_at: string }[];
+    join_requests: { organization: PendingOrganization & { /** False once it became private. */ reachable?: boolean }; sent_at: string }[];
     /** Requests that are over. */
     earlier: SuggestionRow[];
 }
@@ -51,6 +51,23 @@ export interface InviteResult {
 export interface Posting {
     members_post: boolean;
     banned: string[];
+}
+
+/** The settings "Private group" and "Do not accept requests to join" (claoj/api/v2/organization_privacy.go). */
+export interface OrganizationPrivacy {
+    is_private: boolean;
+    /** This and the next two are the organization's own values, also while it is private. */
+    requests_paused: boolean;
+    is_open: boolean;
+    is_unlisted: boolean;
+    /** Requests to join that nobody decided or ignored. */
+    waiting: number;
+    /** What turning is_private on would show to members only. */
+    closing: { problems: { code: string; name: string }[]; contests: { key: string; name: string }[]; virtual_runs: number; confirm: string };
+    /** The contests for which it cannot be turned on yet. */
+    blocked: { key: string; name: string; start_time: string; end_time: string; running: boolean }[];
+    /** How many turning it off would open again. */
+    reopening: { problems: number; contests: number };
 }
 
 export interface Loss {
@@ -84,6 +101,8 @@ export const organizationApi = {
     withdrawRequest: (id: number) => api.delete(at(id, '/request')),
     posting: async (id: number) => (await api.get<Posting>(at(id, '/posting'))).data,
     setPosting: async (id: number, change: { members_post?: boolean; ban?: string[]; unban?: string[] }) => (await api.patch<Posting>(at(id, '/posting'), change)).data,
+    privacy: async (id: number) => (await api.get<OrganizationPrivacy>(at(id, '/privacy'))).data,
+    setPrivacy: async (id: number, change: { is_private?: boolean; requests_paused?: boolean; confirm?: string }) => (await api.patch<OrganizationPrivacy>(at(id, '/privacy'), change)).data,
     loss: async (id: number) => (await api.get<Loss>(at(id, '/dissolve'))).data,
     dissolve: (id: number, name: string) => api.post(at(id, '/dissolve'), { name }),
     dissolved: async () => (await api.get<{ data: Dissolved[] }>('/admin/organizations/dissolved')).data.data,
@@ -98,8 +117,15 @@ export const usernamesIn = (text: string) => [...new Set(text.split(/[\s,;]+/).m
 
 type Translate = { (key: string): string; has(key: string): boolean };
 
+type Failure = { response?: { status?: number; data?: { code?: string } } } | null | undefined;
+
+export const errorCode = (error: unknown) => (error as Failure)?.response?.data?.code;
+
+/** The server knows no such thing, or does not tell this reader of it. */
+export const isUnknown = (error: unknown) => (error as Failure)?.response?.status === 404;
+
 /** Why the server refused, in the reader's language where the code is known. */
 export function organizationError(error: unknown, t: Translate, fallback: string): string {
-    const code = (error as { response?: { data?: { code?: string } } })?.response?.data?.code;
+    const code = errorCode(error);
     return code && t.has(`errors.${code}`) ? t(`errors.${code}`) : fallback;
 }
