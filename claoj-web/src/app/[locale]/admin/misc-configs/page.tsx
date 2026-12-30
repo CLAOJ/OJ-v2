@@ -6,6 +6,8 @@ import { adminMiscConfigApi } from '@/lib/adminApi';
 import { useDebounce } from '@/hooks/useDebounce';
 import { useLatestRequest } from '@/hooks/useLatestRequest';
 import { AdminMiscConfig, AdminMiscConfigUpdateRequest } from '@/types';
+import { useAuth } from '@/components/providers/AuthProvider';
+import { hasPerm } from '@/lib/permissions';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -30,6 +32,7 @@ interface FormData {
 
 export default function MiscConfigsAdminPage() {
     const t = useTranslations('Admin');
+    const { user } = useAuth();
     const [miscConfigs, setMiscConfigs] = useState<AdminMiscConfig[]>([]);
     const [total, setTotal] = useState(0);
     const [page, setPage] = useState(1);
@@ -176,10 +179,12 @@ export default function MiscConfigsAdminPage() {
                         {t('miscConfigs.subtitle')}
                     </p>
                 </div>
-                <Button onClick={openCreateDialog}>
-                    <Plus className="h-4 w-4 mr-2" />
-                    {t('miscConfigs.addButton')}
-                </Button>
+                {hasPerm(user, 'judge.add_miscconfig') && (
+                    <Button onClick={openCreateDialog}>
+                        <Plus className="h-4 w-4 mr-2" />
+                        {t('miscConfigs.addButton')}
+                    </Button>
+                )}
             </div>
 
             {/* Search */}
@@ -228,23 +233,27 @@ export default function MiscConfigsAdminPage() {
                                     </td>
                                     <td className="px-3 xl:px-6 py-2.5 xl:py-4 text-right">
                                         <div className="flex justify-end gap-2">
-                                            <Button
-                                                variant="ghost"
-                                                size="sm"
-                                                onClick={() => openEditDialog(config)}
-                                                aria-label={t('common.edit')}
-                                            >
-                                                <Edit className="h-4 w-4" />
-                                            </Button>
-                                            <Button
-                                                variant="ghost"
-                                                size="sm"
-                                                onClick={() => setDeleteConfirmId(config.id)}
-                                                aria-label={t('common.delete')}
-                                                className="text-destructive hover:text-destructive"
-                                            >
-                                                <Trash2 className="h-4 w-4" />
-                                            </Button>
+                                            {hasPerm(user, 'judge.change_miscconfig') && (
+                                                <Button
+                                                    variant="ghost"
+                                                    size="sm"
+                                                    onClick={() => openEditDialog(config)}
+                                                    aria-label={t('common.edit')}
+                                                >
+                                                    <Edit className="h-4 w-4" />
+                                                </Button>
+                                            )}
+                                            {hasPerm(user, 'judge.delete_miscconfig') && (
+                                                <Button
+                                                    variant="ghost"
+                                                    size="sm"
+                                                    onClick={() => setDeleteConfirmId(config.id)}
+                                                    aria-label={t('common.delete')}
+                                                    className="text-destructive hover:text-destructive"
+                                                >
+                                                    <Trash2 className="h-4 w-4" />
+                                                </Button>
+                                            )}
                                         </div>
                                     </td>
                                 </tr>

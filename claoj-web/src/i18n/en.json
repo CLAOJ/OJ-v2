@@ -2573,7 +2573,7 @@
     "needsAdmin": "Needs admin area access",
     "new": {
       "mark": "New permission",
-      "text": "New with an update: {names}. Nobody has {count, plural, one {it} other {them}} yet.",
+      "text": "New with an update: {names}. Not granted here yet.",
       "grant": "Grant",
       "grantNamed": "Grant what is new for {object}",
       "dismiss": "Dismiss",

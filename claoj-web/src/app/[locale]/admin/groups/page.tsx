@@ -96,7 +96,7 @@ export default function AdminGroupsPage() {
                                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 p-3">
                                     {canManage && order.length > 1 && handle}
                                     <div className="min-w-0 flex-1 basis-40">
-                                        <p className="flex flex-wrap items-center gap-x-2">
+                                        <div className="flex flex-wrap items-center gap-x-2">
                                             <button type="button" onClick={() => setEditing(id)} className="min-w-0 break-words text-left font-semibold underline-offset-4 hover:text-primary hover:underline">
                                                 {g.name}
                                             </button>
@@ -104,7 +104,7 @@ export default function AdminGroupsPage() {
                                                 <span className="text-sm"><StyledName name={g.name_style} look={styles?.styles[g.name_style]} /></span>
                                             )}
                                             {!!g.new_permissions && <Badge variant="warning">{t('newPermissions', { count: g.new_permissions })}</Badge>}
-                                        </p>
+                                        </div>
                                         <p className="text-sm text-muted-foreground">
                                             {[
                                                 t('memberCount', { count: g.user_count }),
