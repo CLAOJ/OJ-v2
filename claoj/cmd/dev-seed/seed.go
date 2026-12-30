@@ -2,6 +2,7 @@ package main
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"log"
 	"math/rand/v2"
@@ -392,7 +393,21 @@ func (s *seeder) organizations() error {
 		}
 		s.orgs = append(s.orgs, org)
 	}
-	return s.create(&models.OrganizationRequest{UserID: s.profiles["newbie"].ID, OrganizationID: s.orgs[1].ID,
+	// The closed one has a deputy, a request and somebody who was invited.
+	team, setter := s.orgs[1].ID, s.profiles["setter"].ID
+	deputy, invited := s.profiles["moderator"].ID, s.profiles["son_vu"].ID
+	if err := errors.Join(models.AddOrganizationMember(s.db, deputy, team),
+		s.db.Model(&models.Organization{}).Where("id = ?", team).Update("member_count", gorm.Expr("member_count + 1")).Error); err != nil {
+		return err
+	}
+	if err := s.create(&models.OrganizationDeputy{OrganizationID: team, ProfileID: deputy, AppointedBy: setter, CreatedAt: s.ago(30 * day)}); err != nil {
+		return err
+	}
+	if err := s.create(&models.OrganizationInvitation{OrganizationID: team, ProfileID: invited, InvitedBy: setter, State: models.InvitationWaiting,
+		SentAt: s.ago(day), ExpiresAt: s.ago(-29 * day)}); err != nil {
+		return err
+	}
+	return s.create(&models.OrganizationRequest{UserID: s.profiles["newbie"].ID, OrganizationID: team,
 		Time: s.ago(2 * day), State: "P", Reason: "Em muốn tham gia đội tuyển ạ."})
 }
 
