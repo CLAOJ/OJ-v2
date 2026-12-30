@@ -43,3 +43,26 @@ A permission needs it if every route or page where it has an effect is behind `A
 ## Who gains abilities
 
 `scripts/permission_groups_preflight.sql` lists groups and people with the permissions for languages, licences and problem types that had no effect. To be run before the merge.
+
+## Which pages the admin menu shows
+
+**Decision**: a list in Go (`auth/admin_pages.go`) says which permissions open a page. `GET /user/me` returns the keys of the pages for this person, and the menu shows these only.
+**Why**: the server decides access (constitution III), and a list in the web would be a second copy that drifts, as the present one did.
+**Guards**: one test gives each permission, each level and each whole object alone, calls the lists that each page loads and compares 403 with the menu. Another reads `AdminShell.tsx` and fails when a page there is not in the list, or the other way round.
+**Several permissions at once**: the page on plagiarism needs a contest one may edit and `judge.moss_contest`.
+**Flat pages**: their admin list opened for everyone with admin area access. It now needs `flatpages.view_flatpage` or `flatpages.change_flatpage`; the first joins "View" of pages. The pages themselves stay public.
+
+## When the menu asks again
+
+**Decision**: `useFreshAccess` in the admin area reads `/user/me` on another page, on coming back to the tab, after a 403 (at most every 5 s) and every 45 s while the tab is visible. The answer replaces the user only if something changed.
+**Why**: forms must not lose input, so nothing renders again without a change, and an ended session is left to the next real request. A page that was open stays open when the admin area is lost.
+**Instead of**: pushing changes to the browser, which needs a connection per admin for something that changes a few times a year.
+
+## New permissions
+
+**Decision**: `known_permission` lists the codenames that the site has seen. When the API starts, one of the catalogue that is not in it is new: its `auth_permission` row is created if missing, and groups and people who are at a level that it joins get a row in `permission_mark`. Granting or dismissing deletes the mark. On the very first start all are taken as known.
+**Why**: a new codename needs no step by hand and no date in the code. Marks are stored because "dismissed" has to last.
+**Several replicas**: whoever inserts the codename first makes the marks.
+**Level**: as in the picker, the lowest level whose ordinary permissions are exactly those held, without counting new ones.
+**Not covered**: a known permission that moves to another level. The row then says "Custom".
+**Names**: a web test reads the catalogue and both message files, and fails when a permission of the catalogue, an object or a level has no name.

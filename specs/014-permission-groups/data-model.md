@@ -10,6 +10,24 @@
 
 No row: after all groups that have one, by name. Deleted with the group.
 
+## New: `known_permission`
+
+| Column | Type | |
+|---|---|---|
+| `codename` | varchar(150), primary key | `app.codename`, once it was in the catalogue |
+
+## New: `permission_mark`
+
+A new permission that waits for a decision. Primary key: all three columns. Exactly one of `group_id` and `user_id` is not 0.
+
+| Column | Type | |
+|---|---|---|
+| `group_id` | bigint, not null | `auth_group.id` or 0 |
+| `user_id` | bigint, not null | `auth_user.id` or 0 |
+| `permission_id` | bigint, not null | `auth_permission.id` |
+
+Goes when the permission is granted or dismissed, when the group or person is no longer at a level that includes it, and with the group.
+
 ## Existing, with new meaning
 
 - **`judge_profile.display_rank`**: `user` Automatic, `none` No style, `banned` and `restricted` only by restrictions, otherwise the chosen style. `admin` counts as Automatic.

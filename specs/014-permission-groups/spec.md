@@ -6,9 +6,9 @@
 
 **Status**: Draft
 
-**Input**: User description (Vietnamese, condensed): "The list of permissions of a group shows nothing, and existing groups do not appear until I press 'add group'. A name style can be tied to a permission group: without a group anyone may get it, with a group only its members; people show the style of their group by default. There should be one fixed superuser with all permissions, and all other groups can be customized. When making a group, gather permissions into larger ones, such as add, change and delete of one object, in a screen that is quick to use. In the member editor, move 'superuser' next to the groups and the name style. Banned people, restricted people and admins always have a name style; superusers can customize theirs." Worked out in Part 1 of `specs/permission-groups-input.md`.
+**Input**: User description (Vietnamese, condensed): "The list of permissions of a group shows nothing, and existing groups do not appear until I press 'add group'. A name style can be tied to a permission group: without a group anyone may get it, with a group only its members; people show the style of their group by default. There should be one fixed superuser with all permissions, and all other groups can be customized. When making a group, gather permissions into larger ones, such as add, change and delete of one object, in a screen that is quick to use. In the member editor, move 'superuser' next to the groups and the name style. Banned people, restricted people and admins always have a name style; superusers can customize theirs." Worked out in Part 1 of `specs/permission-groups-input.md`. Added on 2026-12-31: "In the admin area, an item for which one may not see at least one's own does not show in the sidebar."
 
-Permission groups decide what site staff may do, but today they are hard to use. Their page often claims there are none. Permissions are a flat list of about a hundred English names, and some have no effect. Two switches on a person look like two ranks of administrator, on another tab than the groups. And any name style can be given to anyone, so a style proves nothing.
+Permission groups decide what site staff may do, but today they are hard to use. Their page often claims there are none. Permissions are a flat list of about a hundred English names, and some have no effect. Two switches on a person look like two ranks of administrator, on another tab than the groups. And any name style can be given to anyone, so a style proves nothing. The admin menu shows nearly every page to everyone who may enter, also pages that then refuse them.
 
 **Terms**
 
@@ -17,6 +17,7 @@ Permission groups decide what site staff may do, but today they are hard to use.
 - **Admin area access** ("Vào được trang quản trị"): a switch on a person, today's "Ban quản trị". Not a role, and it gives no permission by itself.
 - **Needs the admin area**: said of a group with a permission that can be used only there. Writing one's own problems, contests, lessons or exams does not need it.
 - **Name style** ("Kiểu tên"): how a name looks across the site: colour, weight, line, slant and prefix.
+- **Admin menu**: the list of pages at the side of the admin area, and the same list in the drawer on phones.
 - **Built-in style**: "banned", "restricted" or "admin". Every other style is **optional**.
 - **Restricted**: said of a person who may not submit, join contests, post or comment. A warning or the loss of rewards does not count. **Banned**: the whole account is blocked.
 - Roles inside an organization (administrator, deputy, member) are something else.
@@ -32,6 +33,12 @@ Permission groups decide what site staff may do, but today they are hard to use.
 - Q: Do banned people get their style by themselves? → A: Yes, and it wins over everything.
 - Q: Which styles must always exist? → A: Those for banned people, restricted people and superusers. The others are optional.
 - Q: Can superusers change the style they show? → A: Yes. "Admin" is only their default.
+
+### Session 2026-12-31
+
+- Q: Which pages does the admin menu show? → A: Only those where the person may see something, at least what is their own. All others are left out, not greyed.
+- Q: When a release adds a permission to an existing level, do groups and people at that level get it by themselves? → A: No. It is in the picker at once, and those at that level are marked "new permission"; a superuser grants or dismisses it with one tap.
+- Q: How soon does the admin menu follow a change of permissions for someone who has the admin area open? → A: Without a reload: when they move to another page, when they come back to the tab, and as soon as a page refuses them; within one minute at the latest while they use it.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -159,6 +166,27 @@ A superuser gives a group the care of languages, licences or problem types, and 
 1. **Given** a group with the permissions, **When** a member adds, changes or deletes a language, licence, problem type or problem group, **Then** it works.
 2. **Given** a group without them, **Then** the same work is refused and not offered.
 3. **Given** work that stays with superusers, **Then** the picker does not offer it.
+4. **Given** a release brings a new permission, **Then** the picker offers it for groups and for a single person without further work, with a name in both languages and a place in an object.
+5. **Given** a group at "Manage" for Comments, **When** a release adds a permission to that level, **Then** the group does not get it, its row still says "Manage" with the mark "new permission", and one tap grants or dismisses it.
+
+---
+
+### User Story 8 - The admin menu shows only what one may see (Priority: P2)
+
+Someone with admin area access finds in the menu the pages they can work with, and no others.
+
+**Why this priority**: Groups can now be small, such as one for languages only. Their members would search a menu of more than thirty pages, most of which refuse them.
+
+**Independent Test**: Sign in as members of groups with one level for one object each, and compare the menu with what each page answers.
+
+**Acceptance Scenarios**:
+
+1. **Given** a person with admin area access whose only level is Languages "View", **When** they open the admin area, **Then** the menu has the overview and Languages, and no other page.
+2. **Given** a person with Problems "Own" and nothing for contests, **Then** Problems shows and Contests does not.
+3. **Given** a part of the menu, such as System, without any page for this person, **Then** its heading does not show either.
+4. **Given** a superuser, **Then** every page shows.
+5. **Given** a person has the admin area open, **When** they get or lose a permission and then move to another page or come back to the tab, **Then** the menu follows without a reload.
+6. **Given** a phone, **Then** the drawer shows the same pages as the menu on a computer.
 
 ### Edge Cases
 
@@ -171,9 +199,18 @@ A superuser gives a group the care of languages, licences or problem types, and 
 - **A group holds permissions that the site does not use**: they are not offered, stay as they are, and a line gives their number.
 - **Two superusers edit the same group**: the second to save is told that it changed, and nothing is overwritten without their consent.
 - **Permissions for a person alone need the admin area**: they count for the switch and its warning like those of a group.
-- **A person has access but no permissions at all**: marked as "can enter, but nothing needs it"; nothing is taken away without a decision.
+- **A person has access but no permissions at all**: marked as "can enter, but nothing needs it"; nothing is taken away without a decision. Their admin menu has only the overview.
 - **A built-in style is missing from the stored settings**: its original look is used.
 - **Many members lack access after a change to a group**: the page gives the number, and the list can be scrolled.
+- **A new permission is special**: it is offered in the opened row, and no group or person is marked for it.
+- **A new permission is dismissed**: the mark goes for that group or person. The row then says "Custom", and the permission can still be chosen later.
+- **A new permission is granted and needs the admin area**: the proposal on admin area access applies.
+- **A person may add something but was not given "view"**: the page shows in the menu if it opens for them.
+- **A page serves several objects**, such as problem types and problem groups: it shows if one of them may be seen.
+- **Somebody has only "own" and owns nothing yet**: the page shows, with an empty list.
+- **Somebody loses the permission for the page they are on**: the page leaves the menu, what they typed stays on the screen, and the server refuses to save it. Whoever loses admin area access altogether can open no other page there.
+- **The permissions cannot be read again**, such as without a connection: the menu stays as it was until the next try.
+- **Somebody opens the address of a page that is not in their menu**: the server decides, as today. Leaving a page out of the menu protects nothing by itself.
 
 ## Requirements *(mandatory)*
 
@@ -202,10 +239,12 @@ A superuser gives a group the care of languages, licences or problem types, and 
 
 - **FR-004**: A level MUST include those before it. "Manage" MUST cover adding, changing and deleting, except for special permissions.
 - **FR-005**: Special permissions MUST be marked, and MUST be switched only one by one in the opened row. They are at least: deleting submissions, rejudging in bulk, rating a contest, locking a contest, restricting or deactivating a member, and setting a member's password. The closed row MUST say which are on.
-- **FR-006**: Ordinary permissions that match no level MUST show as "Custom". Choosing a level MUST then replace only the ordinary permissions of that row.
+- **FR-006**: Ordinary permissions that match no level MUST show as "Custom", except while a new permission waits for a decision (FR-040). Choosing a level MUST then replace only the ordinary permissions of that row.
 - **FR-007**: The picker MUST offer a search over names in both languages, a filter for what is on, and starting from a copy of another group.
 - **FR-008**: A summary of what the group can do and of the unsaved changes MUST stay in view. Everything MUST be saved together.
 - **FR-009**: Every permission offered MUST have a name in Vietnamese and English that says what it allows, and MUST have an effect. Permissions the site does not use MUST NOT be offered, and saving MUST keep those a group holds.
+- **FR-039**: Every permission that the site checks MUST be offered in the picker, for groups and for single people, or be left out on purpose with a reason. A new one MUST NOT be releasable without its object, its level or the mark "special", its names in both languages, and whether it needs the admin area. It MUST be available after the release without a step by hand.
+- **FR-040**: A new permission MUST NOT be given to anyone by itself. Groups and people at a level that it joins MUST be marked, on the groups page and in the member editor, until a superuser grants or dismisses it for them. Until then the row MUST keep the name of its level.
 - **FR-010**: Saving over a change that somebody else made meanwhile MUST need the person's consent.
 
 **What permissions allow**
@@ -240,12 +279,20 @@ A superuser gives a group the care of languages, licences or problem types, and 
 - **FR-029**: Superusers MUST be able to put the groups in order by dragging and with buttons. The order MUST affect only name styles.
 - **FR-030**: A changed style, group or order MUST be visible across the site within one minute. Names of permission groups MUST NOT be shown to people outside the site staff.
 
+**Admin menu**
+
+- **FR-035**: The admin menu MUST show a page only to people whose permissions let them see something on it, at least what is their own. Other pages MUST be left out, not greyed. The overview MUST show to everyone with admin area access.
+- **FR-036**: The menu and the server MUST agree: every page in the menu opens for this person, and every page of the menu that would open for them is in it. Pages for superusers only MUST show to superusers only. A page MUST NOT be releasable in the menu without saying which permissions open it.
+- **FR-041**: The menu MUST follow a change of the person's permissions, groups, superuser role or admin area access without a reload: when they move to another page, when they come back to the tab, and as soon as a page refuses them for lack of permission, and at the latest within one minute while they use the admin area. Input that is not saved MUST stay.
+- **FR-037**: A heading without pages MUST NOT show. The number beside a page, such as open reports, MUST NOT be fetched for people who do not see the page.
+- **FR-038**: The short menu of people without admin area access, such as problem setters, MUST stay as it is.
+
 **All parts**
 
 - **FR-031**: At release nobody MUST lose or gain admin area access, no style is tied, and every chosen optional style stays. Only two kinds of names may look different: superusers without a style get "admin", and people with "admin" who are not superusers become "Automatic".
 - **FR-032**: Every change to groups, their order, access, superusers and styles MUST be recorded in the audit log with who and when.
 - **FR-033**: All of it MUST be in Vietnamese and English, usable at 375 px width without scrolling sideways, by keyboard and with a screen reader, in light and dark.
-- **FR-034**: Automated tests MUST cover opening the pages in every order, each rule of FR-005, FR-006, FR-009, FR-011, FR-012, FR-016, FR-018, FR-019 and FR-021, and each step of FR-027.
+- **FR-034**: Automated tests MUST cover opening the pages in every order, each rule of FR-005, FR-006, FR-009, FR-011, FR-012, FR-016, FR-018, FR-019 and FR-021, each step of FR-027, FR-036 for every page of the menu, FR-039 for every permission, FR-040 and FR-041.
 
 ### Key Entities
 
@@ -264,6 +311,9 @@ A superuser gives a group the care of languages, licences or problem types, and 
 - **SC-004**: After any change to groups, everyone whose access does not fit is found by the filter on the members page.
 - **SC-005**: Making a member a moderator with access and name style takes at most 4 taps after opening their editor, saving included.
 - **SC-006**: In a check of all people, no tied style shows for anyone outside its groups, and everyone banned or restricted shows the style for it.
+- **SC-007**: For each level of each object given alone with admin area access, 0 pages in the menu refuse the person, and 0 pages that would open are missing.
+- **SC-008**: After every release, 100% of the permissions the site checks are offered or left out on purpose, and nobody has gained one without a decision by a superuser.
+- **SC-009**: After a change of permissions, the menu of a person who is using the admin area is right within one minute, without a reload.
 
 ## Assumptions
 
@@ -272,5 +322,6 @@ A superuser gives a group the care of languages, licences or problem types, and 
 - Members do not choose their own name style; site staff do.
 - What admin area access opens besides the admin area today, such as the rule on two-step sign-in, stays the same.
 - The levels rest on the permissions that exist. Which single permission belongs to which level is settled in planning, within FR-003 to FR-005.
+- Leaving pages out concerns the admin menu. The numbers, panels and shortcuts on the overview stay as they are.
 
 **Out of scope**: roles inside organizations, new kinds of permissions, conditions such as "only on weekdays", and memberships that end by themselves.

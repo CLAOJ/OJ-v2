@@ -43,10 +43,30 @@ Tests come with each task (FR-034).
 
 - [X] T017 [US7] Permissions in claoj/api/v2/admin_license.go, admin_language.go, admin_problem_group.go, admin_problem_type.go; button on the languages page; scripts/permission_groups_preflight.sql (FR-011 to FR-013)
 
+## US7 New permissions (added 2026-12-31)
+
+- [ ] T021 [US7] Tables `known_permission` (`codename` varchar(150), primary key) and `permission_mark` (primary key of `group_id`, `user_id`, `permission_id`, each not null) in claoj/models/permission_group.go and claoj/models/v2_owned.go
+- [ ] T022 [US7] Notice, mark, grant and dismiss in claoj/service/group/new_permissions.go, called in claoj/main.go; answers in claoj/api/v2/admin_groups.go, admin_access.go, admin_users_roles.go; tests, also on MariaDB (FR-039, FR-040)
+- [ ] T023 [P] [US7] Keep the test in claoj-web/__tests__/lib/permissionLevels.test.ts that every permission, object and level has a name in both message files; `flatpages.view_flatpage` joins (FR-039)
+- [ ] T024 [US7] Mark, "Grant" and "Dismiss" in claoj-web/src/lib/permissionLevels.ts, PermissionPicker.tsx, GroupEditor.tsx, UserAccessTab.tsx and the groups page, with tests (FR-040)
+
+## US8 The admin menu shows only what one may see (added 2026-12-31)
+
+- [ ] T025 [US8] Pages and their permissions in claoj/auth/admin_pages.go, `admin_pages` in claoj/api/v2/me.go, flat pages in claoj/api/router.go; tests against the routes and against claoj-web/src/app/[locale]/admin/AdminShell.tsx (FR-035, FR-036)
+- [ ] T026 [US8] Menu from `admin_pages` in AdminShell.tsx, no empty headings, no count for others; test (FR-035, FR-037, FR-038)
+- [ ] T027 [US8] claoj-web/src/hooks/useFreshAccess.ts, AuthProvider.tsx and claoj-web/src/lib/api.ts: the menu follows a change, input stays; test (FR-041)
+
 ## Finish
 
 - [X] T018 docs/openapi/openapi.yaml, docs/database.md, docs/development.md, dev-seed; check that all changes are audited (FR-032)
 - [X] T019 All tests on both databases; quickstart in a browser at 375 and 1280 px, light and dark; time SC-002 and SC-005
-- [ ] T020 Exploratory test, reviews, screenshots, pull request on top of pull request 11
+- [X] T020 Exploratory test, reviews, screenshots, pull request on top of pull request 11
 
 T001 to T004 come first, but T005 stands alone and ships first. US3 needs T008; US4 needs US2 and US3; US5 and US6 need T003; US7 needs only T002.
+
+## Finish of the addition
+
+- [ ] T028 docs/openapi/openapi.yaml, docs/database.md, docs/development.md
+- [ ] T029 All tests on both databases; quickstart 10 to 12 in a browser at 375 and 1280 px; reviews, screenshots, pull request 12
+
+T021 comes before T022, T022 before T024, T025 before T026. The two stories do not depend on each other.

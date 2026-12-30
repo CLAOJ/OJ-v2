@@ -11,3 +11,6 @@
 7. Set "No style" for `admin`: the name is plain. Take the role from the only superuser: refused.
 8. With only `judge.change_license` and access, sign in and change a licence.
 9. Repeat 2 to 5 at 375 px and in dark mode.
+10. Give a group only Languages "View" and admin area access. Its member sees the overview and Languages in the menu, on a phone too.
+11. While that member has the admin area open, give the group Tickets "View". The menu has Tickets after a click on another page. Type something in a form, take the permission away, wait a minute: the menu changes, the text stays.
+12. In the local database delete `judge.delete_ticket` from `known_permission` and from a group at Tickets "Manage", then `scripts/dev.sh restart`. The group has the mark "new permission", its row still says "Manage", and one tap grants or dismisses it.

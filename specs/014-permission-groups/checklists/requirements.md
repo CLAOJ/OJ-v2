@@ -32,3 +32,4 @@
 ## Notes
 
 - Questions answered on 2026-12-30 are under Clarifications; other choices are under Edge Cases and Assumptions.
+- Checked again on 2026-12-31 with story 8, FR-035 to FR-038 and SC-007 (admin menu): all items pass.
