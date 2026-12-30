@@ -9,8 +9,9 @@ jest.mock('@/navigation', () => ({
     usePathname: () => '/',
 }));
 // Its requests are not what these cases look at.
-let mockOwn: { href: string; key: string; Icon: () => null }[] = [];
-jest.mock('@/components/navbar/useOwnLinks', () => ({ useOwnLinks: (open: boolean) => (open ? mockOwn : []) }));
+let mockOwn: { href: string; key: string; Icon: () => null; count: number }[] = [];
+jest.mock('@/lib/badges', () => ({ useBadges: (enabled: boolean) => (enabled ? { contests: [{ key: 'tin9', name: 'Tin 9', questions: 2 }] } : undefined) }));
+jest.mock('@/components/navbar/useOwnLinks', () => ({ useOwnLinks: (open: boolean) => ({ links: open ? mockOwn : [], total: open ? 3 : 0 }) }));
 let mockUser: { username: string; permissions: string[]; is_staff?: boolean };
 jest.mock('@/components/providers/AuthProvider', () => ({
     useAuth: () => ({ user: mockUser, loading: false, logout: jest.fn() }),
@@ -44,13 +45,17 @@ describe.each(Object.entries(menus))('%s menu', (_, menu) => {
 
     it('leads to the own organization and suggestions, but not in an exam', () => {
         mockUser = { username: 'bob', permissions: [] };
-        mockOwn = [{ href: '/organization/4-lop', key: 'myOrganization', Icon: () => null }];
+        mockOwn = [{ href: '/organization/4-lop', key: 'myOrganizations', Icon: () => null, count: 3 }];
         const { unmount } = render(menu());
-        expect(screen.getByText('myOrganization').closest('a')).toHaveAttribute('href', '/organization/4-lop');
+        expect(screen.getByText('myOrganizations').closest('a')).toHaveAttribute('href', '/organization/4-lop');
+        expect(screen.getByText('myOrganizations').closest('a')).toHaveTextContent('3');
+        // Questions in a contest of one's own lead straight to them.
+        expect(screen.getByText('questionsIn').closest('a')).toHaveAttribute('href', '/contest/tin9?tab=clarifications');
+        if (_ === 'desktop') expect(document.getElementById('avatar-waiting')).toHaveTextContent('3');
         unmount();
         locked = 'exam';
         render(menu());
-        expect(screen.queryByText('myOrganization')).toBeNull();
+        expect(screen.queryByText('myOrganizations')).toBeNull();
     });
 
     it('keeps only the settings during an exam mode attempt, for staff too', () => {

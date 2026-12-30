@@ -25,11 +25,11 @@ export default function NewBlogPostPage() {
     }
 
     const problemCount = user.profile?.problem_count ?? 0;
-    // v1: a personal post needs the problem-count gate; an organization's admin
-    // may post as the organization instead (the API decides per post).
+    // v1: a personal post needs the problem-count gate; whoever may post
+    // in an organization may do that instead (the API decides per post).
     const allowed = user.is_superuser === true
         || problemCount >= BLOG_MIN_PROBLEM_COUNT
-        || (user.admin_of?.length ?? 0) > 0;
+        || !!user.organizations?.some(o => o.can_post);
 
     return (
         <div className="max-w-4xl mx-auto space-y-8 mt-4 pb-20">

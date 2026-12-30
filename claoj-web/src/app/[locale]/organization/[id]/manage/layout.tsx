@@ -6,5 +6,5 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
     return pageMetadata((await params).locale, 'orgManage');
 }
 
-// Suggest: the form for the right to create problems.
-export default sectionLayout(['Suggest']);
+// Suggest: the form for the right to create problems. Overview: what waits.
+export default sectionLayout(['Suggest', 'Overview']);

@@ -3,8 +3,10 @@
 import { useEffect } from 'react';
 import { Link, usePathname } from '@/navigation';
 import { useAuth } from '@/components/providers/AuthProvider';
-import { User, LogOut, Menu, X, Shuffle, Crown, Settings as SettingsIcon, CircleHelp, Route, ScrollText, Timer } from 'lucide-react';
+import { User, LogOut, Menu, X, Shuffle, Crown, Settings as SettingsIcon, CircleHelp, Route, ScrollText, Timer, MessageCircleQuestion } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { CountBadge } from '@/components/ui/CountBadge';
+import { useBadges } from '@/lib/badges';
 import { useOwnLinks } from './useOwnLinks';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
@@ -30,7 +32,8 @@ interface MobileMenuProps {
 export default function MobileMenu({ isOpen, onToggle, links, season = null, locked }: MobileMenuProps) {
     const { user, loading, logout } = useAuth();
     const pathname = usePathname();
-    const ownLinks = useOwnLinks(isOpen && !locked);
+    const { links: ownLinks } = useOwnLinks(!locked);
+    const questions = useBadges(!locked)?.contests ?? [];
     const t = useTranslations('Navbar');
     const reduceMotion = useReducedMotion();
     const activeKeys = findActiveKeys(links, pathname);
@@ -224,7 +227,7 @@ export default function MobileMenu({ isOpen, onToggle, links, season = null, loc
                                                 <span data-name>{user.username}</span>
                                             </Link>
 
-                                            {ownLinks.map(({ href, key, Icon }) => (
+                                            {ownLinks.map(({ href, key, Icon, count }) => (
                                                 <Link prefetch={false}
                                                     key={key}
                                                     href={href}
@@ -232,7 +235,20 @@ export default function MobileMenu({ isOpen, onToggle, links, season = null, loc
                                                     onClick={onToggle}
                                                 >
                                                     <Icon size={20} />
-                                                    <span>{t(key)}</span>
+                                                    <span className="flex-1">{t(key)}</span>
+                                                    <CountBadge count={count} label={t('waiting', { count })} />
+                                                </Link>
+                                            ))}
+                                            {questions.map(c => (
+                                                <Link prefetch={false}
+                                                    key={c.key}
+                                                    href={`/contest/${c.key}?tab=clarifications`}
+                                                    className="flex items-center gap-3 px-4 py-3 rounded bg-muted/50 font-medium"
+                                                    onClick={onToggle}
+                                                >
+                                                    <MessageCircleQuestion size={20} className="shrink-0" />
+                                                    <span className="min-w-0 flex-1 truncate">{t('questionsIn', { contest: c.name })}</span>
+                                                    <CountBadge count={c.questions} label={t('waiting', { count: c.questions })} />
                                                 </Link>
                                             ))}
 

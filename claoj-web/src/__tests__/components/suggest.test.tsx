@@ -7,7 +7,7 @@ import { SuggestForm } from '@/components/suggestions/SuggestForm';
 import { AcceptForm, codesOf } from '@/components/suggestions/AcceptForm';
 import { OrganizationForm } from '@/components/suggestions/OrganizationForm';
 import ReviewPage from '@/app/[locale]/admin/suggestions/[id]/page';
-import OrganizationOverviewPage from '@/app/[locale]/organization/[id]/overview/page';
+import { OrganizationOverview } from '@/components/organization/OrganizationOverview';
 import { AdminOverview } from '@/components/admin/AdminOverview';
 import api from '@/lib/api';
 import type { Eligibility, SuggestionDetail } from '@/lib/suggestions';
@@ -244,23 +244,15 @@ describe('AdminOverview', () => {
     });
 });
 
-describe('OrganizationOverviewPage', () => {
+describe('OrganizationOverview', () => {
     it('shows the trends and questions of the organization', async () => {
         answers['/organization/9/overview'] = {
             name: 'CLB Tin', rights: { problems: false, contests: true }, trends: { days: 7, submissions: { now: 12, before: 10 }, active: { now: 3, before: 3 } },
             waiting: [{ kind: 'clarification', count: 1, items: [{ title: 'Đề sai?', sender: 'lan', since: '2026-12-01T00:00:00Z', link: '/contest/x' }], link: '' }],
         };
-        show(<OrganizationOverviewPage />);
-        expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('CLB Tin');
-        expect(screen.getByText('Đề sai?')).toBeInTheDocument();
-        expect(screen.getAllByRole('link').some(a => a.getAttribute('href')!.endsWith('/contest/new'))).toBe(true);
-        expect(screen.getAllByRole('link').some(a => a.getAttribute('href')!.endsWith('/problem/new'))).toBe(false);
+        show(<OrganizationOverview organizationId={9} />);
+        expect(await screen.findByText('Đề sai?')).toBeInTheDocument();
         expect(screen.getByText('up 20%')).toBeInTheDocument();
-    });
-    it('tells others that it is not for them', async () => {
-        get.mockRejectedValue({ response: { status: 403 } });
-        show(<OrganizationOverviewPage />);
-        expect(await screen.findByText(en.Overview.notAllowed)).toBeInTheDocument();
     });
 });
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Pencil } from 'lucide-react';
@@ -31,6 +31,11 @@ export default function SuggestionPageContent({ id }: { id: string }) {
     const [editing, setEditing] = useState(false);
     const [withdrawing, setWithdrawing] = useState(false);
     const { data, error, refetch } = useQuery({ queryKey: ['suggestion', id], queryFn: () => suggestionApi.detail(id), retry: false });
+    const mine = !!data?.mine;
+    // Opening it marked its notifications as read.
+    useEffect(() => {
+        if (mine) for (const key of ['me-badges', 'notifications']) void queryClient.invalidateQueries({ queryKey: [key] });
+    }, [mine, queryClient]);
     const { data: eligibility } = useQuery({ queryKey: ['suggestion-eligibility'], queryFn: suggestionApi.eligibility, enabled: !!user, staleTime: 60_000 });
 
     const back = (

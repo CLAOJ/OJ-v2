@@ -1,22 +1,25 @@
-import { useQuery } from '@tanstack/react-query';
 import { Building2, Lightbulb, type LucideIcon } from 'lucide-react';
 import { useAuth } from '@/components/providers/AuthProvider';
-import { suggestionApi } from '@/lib/suggestions';
+import { useBadges, waitingIn } from '@/lib/badges';
 
-/** Menu entries for what the reader made here: organizations they run, suggestions they sent. */
-export function useOwnLinks(open: boolean): { href: string; key: 'myOrganization' | 'mySuggestions'; Icon: LucideIcon }[] {
+export interface OwnLink {
+    href: string;
+    key: 'myOrganizations' | 'mySuggestions';
+    Icon: LucideIcon;
+    /** What waits behind it. */
+    count: number;
+}
+
+/** Menu entries for what the reader is in and what they sent, and how much waits altogether. */
+export function useOwnLinks(enabled: boolean): { links: OwnLink[]; total: number } {
     const { user } = useAuth();
-    // Asked when the menu first opens; most people have none.
-    const { data: suggestions } = useQuery({
-        queryKey: ['my-suggestions', 1],
-        queryFn: () => suggestionApi.mine(1),
-        enabled: open && !!user,
-        staleTime: 5 * 60_000,
-        retry: false,
-    });
-    const orgs = user?.admin_of ?? [];
-    return [
-        ...(orgs.length > 0 ? [{ href: orgs.length === 1 ? `/organization/${orgs[0].id}-${orgs[0].slug}` : '/organizations', key: 'myOrganization' as const, Icon: Building2 }] : []),
-        ...(suggestions?.total ? [{ href: '/suggest#my-suggestions', key: 'mySuggestions' as const, Icon: Lightbulb }] : []),
-    ];
+    const badges = useBadges(enabled);
+    if (!enabled || !user) return { links: [], total: 0 };
+    return {
+        total: badges?.total ?? 0,
+        links: [
+            { href: '/organizations#mine', key: 'myOrganizations', Icon: Building2, count: badges?.organizations.reduce((n, o) => n + waitingIn(o), 0) ?? 0 },
+            { href: '/suggest#my-suggestions', key: 'mySuggestions', Icon: Lightbulb, count: badges?.suggestions ?? 0 },
+        ],
+    };
 }

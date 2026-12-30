@@ -1,47 +1,43 @@
 import { renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useOwnLinks } from '@/components/navbar/useOwnLinks';
-import { suggestionApi } from '@/lib/suggestions';
+import api from '@/lib/api';
 
-jest.mock('@/lib/suggestions', () => ({ suggestionApi: { mine: jest.fn() } }));
-let mockUser: { username: string; admin_of?: { id: number; name: string; slug: string }[] } | null;
+jest.mock('@/lib/api', () => ({ __esModule: true, default: { get: jest.fn() } }));
+let mockUser: { username: string } | null;
 jest.mock('@/components/providers/AuthProvider', () => ({ useAuth: () => ({ user: mockUser }) }));
 
-const mine = suggestionApi.mine as jest.Mock;
-const orgs = [{ id: 4, name: 'Lớp', slug: 'lop' }, { id: 5, name: 'Trường', slug: 'truong' }];
-const links = (open = true) => {
+const get = api.get as jest.Mock;
+const own = (enabled = true) => {
     const client = new QueryClient();
-    return renderHook(() => useOwnLinks(open).map(l => l.href), {
+    return renderHook(() => useOwnLinks(enabled), {
         wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
     }).result;
 };
 beforeEach(() => {
-    mine.mockReset().mockResolvedValue({ total: 0 });
+    get.mockReset().mockRejectedValue(new Error('offline'));
     mockUser = { username: 'an' };
 });
 
-it('asks nothing for a guest or before the menu opens', () => {
-    links(false);
+it('asks nothing for a guest or during an exam', () => {
+    expect(own(false).current).toEqual({ links: [], total: 0 });
     mockUser = null;
-    expect(links().current).toEqual([]);
-    expect(mine).not.toHaveBeenCalled();
+    expect(own().current).toEqual({ links: [], total: 0 });
+    expect(get).not.toHaveBeenCalled();
 });
 
-it('has no links for who has neither', async () => {
-    const result = links();
-    await waitFor(() => expect(mine).toHaveBeenCalled());
-    expect(result.current).toEqual([]);
+it('always has both entries, also when nothing is known', async () => {
+    const result = own();
+    await waitFor(() => expect(get).toHaveBeenCalledWith('/me/badges'));
+    expect(result.current.links.map(l => [l.key, l.count])).toEqual([['myOrganizations', 0], ['mySuggestions', 0]]);
 });
 
-it('leads to suggestions once there are some', async () => {
-    mine.mockResolvedValue({ total: 2 });
-    const result = links();
-    await waitFor(() => expect(result.current).toEqual(['/suggest#my-suggestions']));
-});
-
-it('leads to the one organization, or to the list of several', () => {
-    mockUser = { username: 'an', admin_of: orgs.slice(0, 1) };
-    expect(links().current).toEqual(['/organization/4-lop']);
-    mockUser = { username: 'an', admin_of: orgs };
-    expect(links().current).toEqual(['/organizations']);
+it('counts what waits behind each entry, and all of it together', async () => {
+    get.mockResolvedValue({ data: {
+        total: 9, suggestions: 1, contests: [{ key: 'c', name: 'C', questions: 2 }],
+        organizations: [{ id: 4, slug: 'lop', requests: 3, questions: 1, decisions: 1 }, { id: 5, slug: 'truong', requests: 1, questions: 0, decisions: 0 }],
+    } });
+    const result = own();
+    await waitFor(() => expect(result.current.total).toBe(9));
+    expect(result.current.links.map(l => l.count)).toEqual([6, 1]);
 });

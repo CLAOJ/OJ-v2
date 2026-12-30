@@ -24,10 +24,22 @@ export const DEFAULT_MEMBER_SORT: { sort: OrgMemberSort; order: 'desc' } = {
     order: 'desc',
 };
 
-/** v1 OrganizationRequestView (pending) + OrganizationRequestLog (log). */
-export type OrgRequestTab = 'P' | 'A' | 'R' | 'log';
+/** Tabs of the management page. */
+export type ManageTab = 'overview' | 'requests' | 'members' | 'invite' | 'posting' | 'edit';
 
-const ORG_REQUEST_TABS: OrgRequestTab[] = ['P', 'A', 'R', 'log'];
+const MANAGE_TABS: ManageTab[] = ['overview', 'requests', 'members', 'invite', 'posting', 'edit'];
+
+/** `?tab=`; links to one request, or to requests of one state, name no tab. */
+export function parseManageTab(params: { get(name: string): string | null }): ManageTab {
+    const tab = params.get('tab') as ManageTab;
+    if (MANAGE_TABS.includes(tab)) return tab;
+    return params.get('request') || params.get('state') ? 'requests' : 'overview';
+}
+
+/** v1 OrganizationRequestView (pending) + OrganizationRequestLog (log); `ignored` are those put aside. */
+export type OrgRequestTab = 'P' | 'ignored' | 'A' | 'R' | 'log';
+
+const ORG_REQUEST_TABS: OrgRequestTab[] = ['P', 'ignored', 'A', 'R', 'log'];
 
 /** `?state=` value → a known request tab; anything else is pending. */
 export function parseOrgRequestTab(value: string | null | undefined): OrgRequestTab {

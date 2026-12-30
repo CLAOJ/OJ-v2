@@ -110,6 +110,8 @@ export interface SuggestionRow {
     public: boolean;
     spam: boolean;
     author?: string;
+    /** The author has not looked at the last answer. */
+    unseen?: boolean;
 }
 
 export interface SuggestionNote {

@@ -1,0 +1,85 @@
+import api from '@/lib/api';
+
+export type OrganizationRole = 'admin' | 'deputy' | 'member';
+
+/** An organization of the signed-in person (GET /user/me). */
+export interface OwnOrganization {
+    id: number;
+    name: string;
+    slug: string;
+    role: OrganizationRole;
+    can_post: boolean;
+}
+
+// The JSON of claoj/api/v2/organization_people.go, organization_posting.go and organization_dissolve.go.
+export interface Invitation {
+    id: number;
+    username: string;
+    invited_by: string;
+    state: 'waiting' | 'accepted' | 'declined' | 'withdrawn' | 'expired';
+    sent_at: string;
+    expires_at: string;
+    answered_at: string | null;
+}
+
+export interface InviteResult {
+    invited: string[];
+    /** They had asked to join, so they are members now. */
+    joined: string[];
+    refused: { username: string; code: string }[];
+}
+
+export interface Posting {
+    members_post: boolean;
+    banned: string[];
+}
+
+export interface Loss {
+    name: string;
+    problems: number;
+    contests: number;
+    members: number;
+    posts: number;
+    running: number;
+    last_admin: boolean;
+}
+
+export interface Dissolved {
+    id: number;
+    name: string;
+    dissolved_by: string;
+    dissolved_at: string;
+    erase_at: string;
+    erasing: boolean;
+}
+
+const at = (id: number | string, rest: string) => `/organization/${id}${rest}`;
+
+export const organizationApi = {
+    setRole: (id: number, username: string, role: OrganizationRole) => api.put(at(id, '/role'), { username, role }),
+    invitations: async (id: number) => (await api.get<{ data: Invitation[] }>(at(id, '/invitations'))).data.data,
+    invite: async (id: number, usernames: string[]) => (await api.post<InviteResult>(at(id, '/invitations'), { usernames })).data,
+    withdrawInvitation: (id: number, invitation: number) => api.delete(at(id, `/invitation/${invitation}`)),
+    answer: (id: number, accept: boolean) => api.post(at(id, '/invitation'), { accept }),
+    withdrawRequest: (id: number) => api.delete(at(id, '/request')),
+    posting: async (id: number) => (await api.get<Posting>(at(id, '/posting'))).data,
+    setPosting: async (id: number, change: { members_post?: boolean; ban?: string[]; unban?: string[] }) => (await api.patch<Posting>(at(id, '/posting'), change)).data,
+    loss: async (id: number) => (await api.get<Loss>(at(id, '/dissolve'))).data,
+    dissolve: (id: number, name: string) => api.post(at(id, '/dissolve'), { name }),
+    dissolved: async () => (await api.get<{ data: Dissolved[] }>('/admin/organizations/dissolved')).data.data,
+    restore: (id: number) => api.post(`/admin/organization/${id}/restore`),
+};
+
+/** How many people one call may invite. */
+export const MAX_INVITED = 50;
+
+/** Usernames typed or pasted in any separation, each once. */
+export const usernamesIn = (text: string) => [...new Set(text.split(/[\s,;]+/).map(n => n.replace(/^@/, '')).filter(Boolean))];
+
+type Translate = { (key: string): string; has(key: string): boolean };
+
+/** Why the server refused, in the reader's language where the code is known. */
+export function organizationError(error: unknown, t: Translate, fallback: string): string {
+    const code = (error as { response?: { data?: { code?: string } } })?.response?.data?.code;
+    return code && t.has(`errors.${code}`) ? t(`errors.${code}`) : fallback;
+}

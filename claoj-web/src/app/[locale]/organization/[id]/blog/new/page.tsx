@@ -11,8 +11,6 @@ import { Link } from '@/navigation';
 import BlogPostForm, { type BlogPostFormData } from '@/components/admin/BlogPostForm';
 import { fromLocalInput, toLocalInput } from '@/lib/adminForms';
 import { parseLeadingId } from '@/utils/route';
-import { useAuth } from '@/components/providers/AuthProvider';
-import { hasPerm } from '@/lib/permissions';
 import type { OrganizationDetail } from '@/types';
 
 /** v1 BlogPostCreateOrganization: org admins post on the organization blog. */
@@ -22,7 +20,6 @@ export default function OrganizationBlogCreatePage() {
     const t = useTranslations('Organization');
     const tCommon = useTranslations('Common');
     const router = useRouter();
-    const { user } = useAuth();
 
     const { data: org, isLoading } = useQuery({
         queryKey: ['organization', id],
@@ -54,8 +51,7 @@ export default function OrganizationBlogCreatePage() {
         }
     });
 
-    const allowed = hasPerm(user, 'judge.edit_organization_post')
-        && (!!org?.viewer_is_admin || hasPerm(user, 'judge.edit_all_post'));
+    const allowed = !!org?.viewer_can_post;
 
     if (isLoading) {
         return (
@@ -79,7 +75,7 @@ export default function OrganizationBlogCreatePage() {
             <div className="max-w-2xl mx-auto text-center py-20">
                 <Shield size={64} className="mx-auto text-muted-foreground opacity-20 mb-4" />
                 <h2 className="text-2xl font-semibold mb-2">{t('accessDenied')}</h2>
-                <p className="text-muted-foreground">{t('createDenied')}</p>
+                <p className="text-muted-foreground">{t(org.viewer_post_reason ? `errors.${org.viewer_post_reason}` : 'createDenied')}</p>
             </div>
         );
     }

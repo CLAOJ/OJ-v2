@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { Badge } from '@/components/ui/Badge';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { PaginationBar } from '@/components/ui/PaginationBar';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -21,6 +22,8 @@ export function MySuggestions() {
         queryKey: ['my-suggestions', page],
         queryFn: () => suggestionApi.mine(page),
         placeholderData: keepPreviousData,
+        // An answer may have been looked at since.
+        staleTime: 0,
     });
     return (
         <section aria-labelledby="my-suggestions" className="space-y-3">
@@ -37,6 +40,7 @@ export function MySuggestions() {
                                                 <Link href={`/suggest/${s.id}`} prefetch={false} className="font-medium [overflow-wrap:anywhere] after:absolute after:inset-0 after:content-['']">{s.title}</Link>
                                                 <p className="text-xs text-muted-foreground">{t(`kinds.${s.kind}`)} · {formatDate(s.sent_at)}</p>
                                             </div>
+                                            {s.unseen && <Badge variant="destructive" className="shrink-0">{t('unseen')}</Badge>}
                                             <StateBadge row={s} />
                                         </li>
                                     ))}
