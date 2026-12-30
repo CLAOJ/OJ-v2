@@ -4,10 +4,10 @@ Tests come with each task (FR-034).
 
 ## Foundation
 
-- [ ] T001 Table `permission_group_setting` in claoj/models/permission_group.go and claoj/models/v2_owned.go
-- [ ] T002 Catalogue and its test against the source in claoj/auth/catalogue.go, claoj/auth/catalogue_test.go (FR-003 to FR-005, FR-009)
-- [ ] T003 What shows, who may have it, settling in claoj/namestyle/namestyle.go (FR-023, FR-025 to FR-028, FR-031)
-- [ ] T004 At least one active superuser in claoj/restriction/superuser.go, used in Issue and in claoj/service/user/user_service.go (FR-016)
+- [X] T001 Table `permission_group_setting` in claoj/models/permission_group.go and claoj/models/v2_owned.go
+- [X] T002 Catalogue and its test against the source in claoj/auth/catalogue.go, claoj/auth/catalogue_test.go (FR-003 to FR-005, FR-009)
+- [X] T003 What shows, who may have it, settling in claoj/namestyle/namestyle.go (FR-023, FR-025 to FR-028, FR-031)
+- [X] T004 At least one active superuser in claoj/restriction/superuser.go, used in Issue and in claoj/service/user/user_service.go (FR-016)
 
 ## US1 Groups and permissions always show
 
@@ -15,14 +15,14 @@ Tests come with each task (FR-034).
 
 ## US2 A group is set up in a minute
 
-- [ ] T006 [US2] Group list, detail, version, order and catalogue in claoj/service/group and claoj/api/v2/admin_groups.go, routes in claoj/api/router.go (FR-008, FR-010, FR-012, FR-029)
+- [X] T006 [US2] Group list, detail, version, order and catalogue in claoj/service/group and claoj/api/v2/admin_groups.go, routes in claoj/api/router.go (FR-008, FR-010, FR-012, FR-029)
 - [ ] T007 [P] [US2] Levels, summary and search in claoj-web/src/lib/permissionLevels.ts with tests (FR-004, FR-006)
 - [ ] T008 [US2] claoj-web/src/components/admin/PermissionPicker.tsx; names of all permissions in claoj-web/src/i18n/vi.json and en.json (FR-003, FR-005, FR-007, FR-009, FR-033)
 - [ ] T009 [US2] claoj-web/src/components/admin/GroupEditor.tsx and the groups page: copy, summary, unsaved changes, order, deletion (FR-007, FR-008, FR-010, FR-029)
 
 ## US3 A person's access is in one place
 
-- [ ] T010 [US3] `PUT /admin/user/:id/access` in claoj/api/v2/admin_access.go (FR-015, FR-016, FR-018)
+- [X] T010 [US3] `PUT /admin/user/:id/access` in claoj/api/v2/admin_access.go (FR-015, FR-016, FR-018)
 - [ ] T011 [US3] claoj-web/src/components/admin/UserAccessTab.tsx; the other tabs lose these settings (FR-014, FR-015, FR-017, FR-019)
 
 ## US4 Admin area access is not forgotten
@@ -32,12 +32,12 @@ Tests come with each task (FR-034).
 
 ## US5 A name style stands for a group
 
-- [ ] T014 [US5] Tying in claoj/service/group and claoj/api/v2/name_styles.go; rules in admin_users_roles.go and admin_user_access.go (FR-024 to FR-027, FR-030)
+- [X] T014 [US5] Tying in claoj/service/group and claoj/api/v2/name_styles.go; rules in admin_users_roles.go and admin_user_access.go (FR-024 to FR-027, FR-030)
 - [ ] T015 [US5] Page of name styles, style in the group editor and in the tab (FR-023, FR-024, FR-026)
 
 ## US6 Banned and restricted people are always recognizable
 
-- [ ] T016 [US6] Tests of every way to ban and to end a ban in claoj/api/v2/name_styles_show_test.go; locked style in the tab (FR-027, FR-028)
+- [X] T016 [US6] Tests of every way to ban and to end a ban in claoj/api/v2/name_styles_show_test.go; locked style in the tab (FR-027, FR-028)
 
 ## US7 Every permission offered works
 
@@ -45,7 +45,7 @@ Tests come with each task (FR-034).
 
 ## Finish
 
-- [ ] T018 docs/openapi/openapi.yaml, docs/database.md, docs/development.md, dev-seed; check that all changes are audited (FR-032)
+- [X] T018 docs/openapi/openapi.yaml, docs/database.md, docs/development.md, dev-seed; check that all changes are audited (FR-032)
 - [ ] T019 All tests on both databases; quickstart in a browser at 375 and 1280 px, light and dark; time SC-002 and SC-005
 - [ ] T020 Exploratory test, reviews, screenshots, pull request on top of pull request 11
 

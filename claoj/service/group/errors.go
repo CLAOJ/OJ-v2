@@ -10,4 +10,10 @@ var (
 	ErrEmptyGroupName      = errors.New("group: group name cannot be empty")
 	ErrUserNotFound        = errors.New("group: user not found")
 	ErrUnknownPermissionID = errors.New("group: one or more permission IDs do not exist")
+	ErrUnknownGroupID      = errors.New("group: one or more group IDs do not exist")
+	ErrUnknownStyle        = errors.New("group: the style does not exist or cannot belong to a group")
+	ErrStyleNotAllowed     = errors.New("group: this person may not have the style")
+	ErrStyleLocked         = errors.New("group: a restriction sets the style of this person")
+	// ErrChanged: somebody else changed the group since it was read.
+	ErrChanged = errors.New("group: changed by somebody else")
 )

@@ -50,11 +50,22 @@ func Issue(db *gorm.DB, in IssueInput, now time.Time) (models.UserRestriction, e
 		StartsAt: now, EndsAt: in.EndsAt, IssuedBy: in.IssuedBy,
 		Source: source, CreatedAt: now,
 	}
-	if err := db.Create(&row).Error; err != nil {
+	if err := db.Transaction(func(tx *gorm.DB) error {
+		if in.Kind == KindFull {
+			var target models.Profile
+			if err := tx.Select("id", "user_id").First(&target, in.ProfileID).Error; err != nil {
+				return err
+			}
+			if err := KeepSuperuser(tx, target.UserID, now); err != nil {
+				return err
+			}
+		}
+		if err := tx.Create(&row).Error; err != nil {
+			return err
+		}
+		return Sync(tx, in.ProfileID, now)
+	}); err != nil {
 		return models.UserRestriction{}, err
-	}
-	if err := Sync(db, in.ProfileID, now); err != nil {
-		return row, err
 	}
 	if in.Kind == KindFull && in.EndsAt == nil {
 		if err := db.Model(&models.Profile{}).Where("id = ?", in.ProfileID).

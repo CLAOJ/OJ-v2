@@ -4,7 +4,7 @@ All below `/api`, superusers only unless noted. Ids of people are `judge_profile
 
 | Route | |
 |---|---|
-| `GET /admin/permissions` | + per item `object`, `level`, `special`, `danger`, `needs_admin` when offered; + `objects: [{key, area, levels}]`. Also for `auth.view_group`. |
+| `GET /admin/permissions` | + per item `object`, `level` (0 for a special permission), `danger`, `needs_admin` when offered; + `objects: [{key, area, levels}]`. Also for `auth.view_group`. |
 | `GET /admin/groups` | in their order; + `name_style`, `needs_admin` |
 | `POST /admin/groups` | as before; the group goes last |
 | `GET /admin/group/:id` | + `name_style`, `needs_admin`, `version`, `missing_access`, `extra_access` (numbers of members) |
@@ -16,7 +16,7 @@ All below `/api`, superusers only unless noted. Ids of people are `judge_profile
 | `DELETE /admin/group/:id/members/:userId?is_staff=false` | |
 | `POST /admin/group/:id/admin-access` | `{is_staff}`: gives it to members that miss it, or takes it from those that need none; `{changed}` |
 | `PUT /admin/user/:id/access` | `{is_superuser, is_staff, group_ids, permission_ids, name_style}`, each optional, all or nothing. 409 `{code: "last_superuser"}`; 400 `{code: "style_not_allowed"}` |
-| `GET /admin/user/:id` | + `name_style` (`user`, `none` or a key, never `admin`), `name_style_locked` (`banned`, `restricted` or ''), `name_style_shown` |
+| `GET /admin/user/:id` | + `name_style` (`user`, `none` or a key, never `admin`), `name_style_locked` (`banned`, `restricted` or ''), `name_style_shown`, `name_style_options` |
 | `PATCH /admin/user/:id` | `display_rank` follows the same rules |
 | `GET /admin/users` | + filter `access=mismatch\|missing\|extra`, + item `access` |
 | `GET /name-styles` (public) | same shape; `users` holds what shows |

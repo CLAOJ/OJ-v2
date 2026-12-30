@@ -2,9 +2,12 @@
 package group
 
 import (
+	"slices"
+
 	"github.com/CLAOJ/claoj/auth"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
+	"github.com/CLAOJ/claoj/namestyle"
 	"gorm.io/gorm"
 )
 
@@ -18,29 +21,49 @@ func NewGroupService() *GroupService {
 	return &GroupService{}
 }
 
-// ListGroups returns a summary of every Django group, with user and
-// permission counts.
+// ListGroups returns a summary of every group, the highest first.
 func (s *GroupService) ListGroups() ([]GroupSummary, error) {
-	var groups []models.AuthGroup
-	if err := db.DB.Order("name ASC").Find(&groups).Error; err != nil {
+	groups, err := namestyle.Groups(db.DB)
+	if err != nil {
 		return nil, err
 	}
-
+	needs, err := auth.AdminAreaPermIDs(db.DB)
+	if err != nil {
+		return nil, err
+	}
+	count := func(model any, where ...any) (map[uint]int, error) {
+		var rows []struct {
+			GroupID uint
+			N       int
+		}
+		q := db.DB.Model(model).Select("group_id, COUNT(*) AS n").Group("group_id")
+		if len(where) > 0 {
+			q = q.Where(where[0], where[1:]...)
+		}
+		err := q.Scan(&rows).Error
+		out := make(map[uint]int, len(rows))
+		for _, r := range rows {
+			out[r.GroupID] = r.N
+		}
+		return out, err
+	}
+	perms, err := count(&models.AuthGroupPermission{})
+	if err != nil {
+		return nil, err
+	}
+	users, err := count(&models.AuthUserGroup{})
+	if err != nil {
+		return nil, err
+	}
+	admin, err := count(&models.AuthGroupPermission{}, "permission_id IN ?", needs)
+	if err != nil {
+		return nil, err
+	}
 	result := make([]GroupSummary, len(groups))
 	for i, g := range groups {
-		var permCount int64
-		if err := db.DB.Model(&models.AuthGroupPermission{}).Where("group_id = ?", g.ID).Count(&permCount).Error; err != nil {
-			return nil, err
-		}
-		var userCount int64
-		if err := db.DB.Model(&models.AuthUserGroup{}).Where("group_id = ?", g.ID).Count(&userCount).Error; err != nil {
-			return nil, err
-		}
 		result[i] = GroupSummary{
-			ID:              g.ID,
-			Name:            g.Name,
-			UserCount:       int(userCount),
-			PermissionCount: int(permCount),
+			ID: g.GroupID, Name: g.Name, NameStyle: g.Style,
+			UserCount: users[g.GroupID], PermissionCount: perms[g.GroupID], NeedsAdmin: admin[g.GroupID] > 0,
 		}
 	}
 	return result, nil
@@ -81,12 +104,23 @@ func (s *GroupService) GetGroup(id uint) (*GroupDetail, error) {
 		users = []GroupUser{}
 	}
 
-	return &GroupDetail{
-		ID:            g.ID,
-		Name:          g.Name,
-		PermissionIDs: permIDs,
-		Users:         users,
-	}, nil
+	detail := &GroupDetail{ID: g.ID, Name: g.Name, PermissionIDs: permIDs, Users: users}
+	var err error
+	if detail.NameStyle, err = styleOf(db.DB, id); err != nil {
+		return nil, err
+	}
+	detail.Version = version(g.Name, detail.NameStyle, permIDs)
+	needs, err := auth.AdminAreaPermIDs(db.DB)
+	if err != nil {
+		return nil, err
+	}
+	detail.NeedsAdmin = slices.ContainsFunc(permIDs, func(p uint) bool { return slices.Contains(needs, p) })
+	for kind, n := range map[string]*int64{auth.AccessMissing: &detail.MissingAccess, auth.AccessExtra: &detail.ExtraAccess} {
+		if err := auth.WhereAccess(membersOf(db.DB, id), kind, needs).Count(n).Error; err != nil {
+			return nil, err
+		}
+	}
+	return detail, nil
 }
 
 // ListMembers returns one page of a group's members, joined with
@@ -160,7 +194,7 @@ func (s *GroupService) CreateGroup(name string, permissionIDs []uint) (*GroupSum
 	}
 
 	if len(permissionIDs) > 0 {
-		if err := validatePermissionIDs(permissionIDs); err != nil {
+		if err := validatePermissionIDs(db.DB, permissionIDs); err != nil {
 			return nil, err
 		}
 	}
@@ -186,69 +220,6 @@ func (s *GroupService) CreateGroup(name string, permissionIDs []uint) (*GroupSum
 	}, nil
 }
 
-// UpdateGroup updates a group's name and/or its permission set. Nil fields
-// are left unchanged; a non-nil PermissionIDs slice fully replaces the
-// group's permission set (including an empty slice, which clears it).
-func (s *GroupService) UpdateGroup(id uint, name *string, permissionIDs *[]uint) error {
-	var g models.AuthGroup
-	if err := db.DB.First(&g, id).Error; err != nil {
-		if err == gorm.ErrRecordNotFound {
-			return ErrGroupNotFound
-		}
-		return err
-	}
-
-	if permissionIDs != nil && len(*permissionIDs) > 0 {
-		if err := validatePermissionIDs(*permissionIDs); err != nil {
-			return err
-		}
-	}
-
-	if name != nil && *name != g.Name {
-		var existing models.AuthGroup
-		if err := db.DB.Where("name = ? AND id <> ?", *name, id).First(&existing).Error; err == nil {
-			return ErrGroupNameExists
-		}
-		if err := db.DB.Model(&g).Update("name", *name).Error; err != nil {
-			return err
-		}
-	}
-
-	if permissionIDs != nil {
-		if err := db.DB.Model(&g).Association("Permissions").Replace(idsToPermissions(*permissionIDs)); err != nil {
-			return err
-		}
-	}
-
-	auth.BumpPermVersion()
-	return nil
-}
-
-// DeleteGroup deletes a group along with its join rows in
-// auth_group_permissions and auth_user_groups.
-func (s *GroupService) DeleteGroup(id uint) error {
-	var g models.AuthGroup
-	if err := db.DB.First(&g, id).Error; err != nil {
-		if err == gorm.ErrRecordNotFound {
-			return ErrGroupNotFound
-		}
-		return err
-	}
-
-	if err := db.DB.Model(&g).Association("Permissions").Clear(); err != nil {
-		return err
-	}
-	if err := db.DB.Where("group_id = ?", id).Delete(&models.AuthUserGroup{}).Error; err != nil {
-		return err
-	}
-	if err := db.DB.Delete(&g).Error; err != nil {
-		return err
-	}
-
-	auth.BumpPermVersion()
-	return nil
-}
-
 // ListPermissions returns every Django permission, with its full
 // "{app_label}.{codename}" wire identity.
 func (s *GroupService) ListPermissions() ([]PermissionInfo, error) {
@@ -261,7 +232,7 @@ func (s *GroupService) ListPermissions() ([]PermissionInfo, error) {
 	}
 	err := db.DB.
 		Table("auth_permission").
-		Select("auth_permission.id AS id, auth_permission.name AS name, auth_permission.codename AS codename, "+
+		Select("auth_permission.id AS id, auth_permission.name AS name, auth_permission.codename AS codename, " +
 			"django_content_type.app_label AS app_label, django_content_type.model AS model").
 		Joins("JOIN django_content_type ON django_content_type.id = auth_permission.content_type_id").
 		Order("django_content_type.app_label ASC, auth_permission.codename ASC").
@@ -283,56 +254,6 @@ func (s *GroupService) ListPermissions() ([]PermissionInfo, error) {
 	return result, nil
 }
 
-// AddUserToGroup adds a user to a Django group by writing an
-// auth_user_groups row. userID/groupID are the raw auth_user.id /
-// auth_group.id primary keys. Idempotent: adding an already-member user is
-// a no-op success.
-func (s *GroupService) AddUserToGroup(userID, groupID uint) error {
-	var user models.AuthUser
-	if err := db.DB.First(&user, userID).Error; err != nil {
-		if err == gorm.ErrRecordNotFound {
-			return ErrUserNotFound
-		}
-		return err
-	}
-	var g models.AuthGroup
-	if err := db.DB.First(&g, groupID).Error; err != nil {
-		if err == gorm.ErrRecordNotFound {
-			return ErrGroupNotFound
-		}
-		return err
-	}
-
-	join := models.AuthUserGroup{UserID: userID, GroupID: groupID}
-	if err := db.DB.Where(join).FirstOrCreate(&join).Error; err != nil {
-		return err
-	}
-
-	auth.BumpPermVersion()
-	return nil
-}
-
-// RemoveUserFromGroup removes a user from a Django group by deleting the
-// auth_user_groups row. Idempotent: removing a non-member is a no-op
-// success, but an unknown group is reported so group-scoped callers can 404.
-func (s *GroupService) RemoveUserFromGroup(userID, groupID uint) error {
-	var g models.AuthGroup
-	if err := db.DB.Select("id").First(&g, groupID).Error; err != nil {
-		if err == gorm.ErrRecordNotFound {
-			return ErrGroupNotFound
-		}
-		return err
-	}
-
-	if err := db.DB.Where("user_id = ? AND group_id = ?", userID, groupID).
-		Delete(&models.AuthUserGroup{}).Error; err != nil {
-		return err
-	}
-
-	auth.BumpPermVersion()
-	return nil
-}
-
 // validatePermissionIDs verifies that every ID in ids refers to an existing
 // auth_permission row. Without this check, GORM's Association("Permissions").
 // Replace happily INSERTs a phantom near-empty auth_permission row for any
@@ -340,14 +261,14 @@ func (s *GroupService) RemoveUserFromGroup(userID, groupID uint) error {
 // are enforced), instead of failing cleanly. Duplicate IDs in the input are
 // de-duplicated before comparing against the row count, so passing the same
 // valid ID twice is not falsely rejected.
-func validatePermissionIDs(ids []uint) error {
+func validatePermissionIDs(tx *gorm.DB, ids []uint) error {
 	unique := make(map[uint]struct{}, len(ids))
 	for _, id := range ids {
 		unique[id] = struct{}{}
 	}
 
 	var count int64
-	if err := db.DB.Model(&models.AuthPermission{}).Where("id IN ?", ids).Count(&count).Error; err != nil {
+	if err := tx.Model(&models.AuthPermission{}).Where("id IN ?", ids).Count(&count).Error; err != nil {
 		return err
 	}
 	if int(count) != len(unique) {

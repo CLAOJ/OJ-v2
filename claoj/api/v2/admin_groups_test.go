@@ -38,6 +38,7 @@ func setupAdminGroupsTestDB(t *testing.T) {
 		&models.AuthUser{}, &models.AuthGroup{}, &models.DjangoContentType{},
 		&models.AuthPermission{}, &models.AuthUserGroup{}, &models.AuthGroupPermission{},
 		&models.AuthUserPermission{}, &models.Profile{},
+		&models.PermissionGroupSetting{}, &models.MiscConfig{}, &models.UserRestriction{}, &models.UserRestrictionBaseline{},
 	))
 	db.DB = database
 }

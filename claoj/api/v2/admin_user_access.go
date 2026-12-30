@@ -5,8 +5,11 @@ import (
 	"net/http"
 
 	"github.com/CLAOJ/claoj/auth"
+	"github.com/CLAOJ/claoj/cache"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
+	"github.com/CLAOJ/claoj/namestyle"
+	"github.com/CLAOJ/claoj/service/group"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
@@ -23,8 +26,7 @@ import (
 // Replaces the user's full group membership with the supplied id list
 // (an empty list clears it).
 func AdminUserReplaceGroups(c *gin.Context) {
-	if !auth.GetAccess(c).IsSuperuser {
-		c.JSON(http.StatusForbidden, apiUserError("superuser access required"))
+	if !needSuperuser(c) {
 		return
 	}
 
@@ -47,40 +49,18 @@ func AdminUserReplaceGroups(c *gin.Context) {
 	}
 
 	groupIDs := dedupeIDs(*input.GroupIDs)
-	if len(groupIDs) > 0 {
-		var count int64
-		if err := db.DB.Model(&models.AuthGroup{}).Where("id IN ?", groupIDs).Count(&count).Error; err != nil {
-			c.JSON(http.StatusInternalServerError, apiError(err.Error()))
-			return
-		}
-		if int(count) != len(groupIDs) {
-			c.JSON(http.StatusBadRequest, apiUserError("one or more group IDs do not exist"))
-			return
-		}
-	}
-
 	authUserID, ok := resolveAuthUserID(c, profileID)
 	if !ok {
 		return
 	}
 
-	err := db.DB.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Where("user_id = ?", authUserID).Delete(&models.AuthUserGroup{}).Error; err != nil {
-			return err
-		}
-		for _, gid := range groupIDs {
-			if err := tx.Create(&models.AuthUserGroup{UserID: authUserID, GroupID: gid}).Error; err != nil {
-				return err
-			}
-		}
-		return nil
-	})
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+	if err := db.InTx(db.DB, func(tx *gorm.DB) error { return group.ReplaceGroups(tx, authUserID, groupIDs) }); err != nil {
+		groupError(c, err)
 		return
 	}
 
 	auth.BumpPermVersion()
+	cache.Forget(namestyle.ConfigKey)
 	c.JSON(http.StatusOK, gin.H{"success": true, "group_ids": groupIDs})
 }
 
@@ -88,8 +68,7 @@ func AdminUserReplaceGroups(c *gin.Context) {
 // Replaces the user's direct auth_user_user_permissions rows with the
 // supplied permission id list (an empty list clears them).
 func AdminUserReplacePermissions(c *gin.Context) {
-	if !auth.GetAccess(c).IsSuperuser {
-		c.JSON(http.StatusForbidden, apiUserError("superuser access required"))
+	if !needSuperuser(c) {
 		return
 	}
 
@@ -112,36 +91,13 @@ func AdminUserReplacePermissions(c *gin.Context) {
 	}
 
 	permissionIDs := dedupeIDs(*input.PermissionIDs)
-	if len(permissionIDs) > 0 {
-		var count int64
-		if err := db.DB.Model(&models.AuthPermission{}).Where("id IN ?", permissionIDs).Count(&count).Error; err != nil {
-			c.JSON(http.StatusInternalServerError, apiError(err.Error()))
-			return
-		}
-		if int(count) != len(permissionIDs) {
-			c.JSON(http.StatusBadRequest, apiUserError("one or more permission IDs do not exist"))
-			return
-		}
-	}
-
 	authUserID, ok := resolveAuthUserID(c, profileID)
 	if !ok {
 		return
 	}
 
-	err := db.DB.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Where("user_id = ?", authUserID).Delete(&models.AuthUserPermission{}).Error; err != nil {
-			return err
-		}
-		for _, pid := range permissionIDs {
-			if err := tx.Create(&models.AuthUserPermission{UserID: authUserID, PermissionID: pid}).Error; err != nil {
-				return err
-			}
-		}
-		return nil
-	})
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+	if err := db.InTx(db.DB, func(tx *gorm.DB) error { return group.ReplacePermissions(tx, authUserID, permissionIDs) }); err != nil {
+		groupError(c, err)
 		return
 	}
 
@@ -156,8 +112,7 @@ func AdminUserReplacePermissions(c *gin.Context) {
 // credentials. Enabling either is refused -- it must go through the user's
 // own setup flow, which proves possession of the second factor.
 func AdminUserSecurity(c *gin.Context) {
-	if !auth.GetAccess(c).IsSuperuser {
-		c.JSON(http.StatusForbidden, apiUserError("superuser access required"))
+	if !needSuperuser(c) {
 		return
 	}
 

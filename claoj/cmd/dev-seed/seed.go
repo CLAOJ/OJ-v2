@@ -181,6 +181,15 @@ func (s *seeder) permissions() error {
 			return err
 		}
 	}
+	for i, g := range groupStyles {
+		var group models.AuthGroup
+		if err := s.db.Where("name = ?", g[0]).First(&group).Error; err != nil {
+			return err
+		}
+		if err := s.create(&models.PermissionGroupSetting{GroupID: group.ID, Position: i + 1, Style: g[1]}); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -221,8 +230,6 @@ func (s *seeder) users() error {
 		rank := "user"
 		if u.superuser {
 			rank = "admin"
-		} else if u.group == "Problem Setters" {
-			rank = "setter"
 		}
 		profile := models.Profile{ID: account.ID + profileOffset, UserID: account.ID, Timezone: "Asia/Ho_Chi_Minh",
 			LanguageID: s.langs["CPP17"], AceTheme: "auto", SiteTheme: "auto", DisplayRank: rank, MathEngine: "jax",

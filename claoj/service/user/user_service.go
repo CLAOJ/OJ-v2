@@ -214,6 +214,11 @@ func (s *UserService) UpdateUser(req UpdateUserRequest) error {
 					return err
 				}
 			}
+			if (req.IsActive != nil && !*req.IsActive) || (req.IsSuperuser != nil && !*req.IsSuperuser) {
+				if err := restriction.KeepSuperuser(tx, profile.UserID, time.Now()); err != nil {
+					return err
+				}
+			}
 			if len(userUpdates) > 0 {
 				if err := tx.Model(&profile.User).Updates(userUpdates).Error; err != nil {
 					return err
@@ -281,11 +286,15 @@ func (s *UserService) DeleteUser(req DeleteUserRequest) error {
 	}
 
 	// Soft delete: deactivate user and mark as unlisted
-	if err := db.DB.Model(&profile.User).Update("is_active", false).Error; err != nil {
-		return err
-	}
-
-	return db.DB.Model(&profile).Update("is_unlisted", true).Error
+	return db.InTx(db.DB, func(tx *gorm.DB) error {
+		if err := restriction.KeepSuperuser(tx, profile.UserID, time.Now()); err != nil {
+			return err
+		}
+		if err := tx.Model(&models.AuthUser{}).Where("id = ?", profile.UserID).Update("is_active", false).Error; err != nil {
+			return err
+		}
+		return tx.Model(&models.Profile{}).Where("id = ?", profile.ID).Update("is_unlisted", true).Error
+	})
 }
 
 // GetUser retrieves a user profile by ID.
@@ -403,6 +412,16 @@ func (s *UserService) ListUsers(req ListUsersRequest) (*ListUsersResponse, error
 	if req.Active != nil {
 		query = query.Where("auth_user.is_active = ?", *req.Active)
 	}
+	var needs []uint // permissions that need the admin area
+	if req.WithAccess || req.Access != "" {
+		var err error
+		if needs, err = auth.AdminAreaPermIDs(db.DB); err != nil {
+			return nil, err
+		}
+	}
+	if req.Access != "" {
+		query = auth.WhereAccess(query, req.Access, needs)
+	}
 	if req.GroupID != 0 {
 		query = query.Where("EXISTS (SELECT 1 FROM auth_user_groups WHERE auth_user_groups.user_id = judge_profile.user_id AND auth_user_groups.group_id = ?)", req.GroupID)
 	}
@@ -419,6 +438,22 @@ func (s *UserService) ListUsers(req ListUsersRequest) (*ListUsersResponse, error
 		Limit(req.PageSize).
 		Scan(&profiles).Error; err != nil {
 		return nil, err
+	}
+
+	needing := map[uint]bool{}
+	if req.WithAccess && len(profiles) > 0 {
+		userIDs := make([]uint, len(profiles))
+		for i, p := range profiles {
+			userIDs[i] = p.UserID
+		}
+		var ids []uint
+		if err := auth.WhereNeedsAdmin(db.DB.Table("auth_user").Where("auth_user.id IN ?", userIDs), needs, 0).
+			Pluck("auth_user.id", &ids).Error; err != nil {
+			return nil, err
+		}
+		for _, id := range ids {
+			needing[id] = true
+		}
 	}
 
 	users := make([]UserProfile, len(profiles))
@@ -448,6 +483,9 @@ func (s *UserService) ListUsers(req ListUsersRequest) (*ListUsersResponse, error
 			DisplayRank:       p.DisplayRank,
 			BanReason:         p.BanReason,
 			Groups:            []GroupRef{},
+		}
+		if req.WithAccess {
+			users[i].Access = auth.AccessFit(p.IsSuperuser, p.IsStaff, needing[p.UserID])
 		}
 	}
 

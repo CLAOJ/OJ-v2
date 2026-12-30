@@ -4133,7 +4133,7 @@ paths:
       summary: Rename a group and/or replace its permissions
       operationId: adminGroupUpdate
       description: 'Partial update of an auth_group: a supplied name renames it, a supplied permission_ids list replaces the
-        auth_group_permissions rows entirely. No route-level guard, but the handler requires the caller to be a superuser.'
+        auth_group_permissions rows entirely, a supplied name_style ties the style to it. All or nothing. No route-level guard, but the handler requires the caller to be a superuser.'
       x-required-permission:
       - superuser
       security:
@@ -4181,6 +4181,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: 'Code `changed`: somebody else changed the group since `version`. Code `style_in_use`: people outside the
+            group chose the style; `count` and `usernames` say who, and `confirm` accepts it. Nothing is changed.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Internal server error.
           content:
@@ -4208,6 +4215,11 @@ paths:
         schema:
           type: integer
           format: uint64
+      - name: remove_access
+        in: query
+        description: true also takes admin area access from members who needed it only for this group.
+        schema:
+          type: boolean
       responses:
         '204':
           description: Deleted, empty body.
@@ -4227,6 +4239,127 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/admin/group/{id}/admin-access:
+    post:
+      tags:
+      - Admin-Groups
+      summary: Make admin area access of the members fit
+      operationId: adminGroupFitAccess
+      description: 'With is_staff true, gives admin area access to members who hold a permission that needs it and miss it. With false, takes it from members whose permissions do not need it. Superusers are left alone.'
+      x-required-permission:
+      - superuser
+      security:
+      - AccessTokenCookie: []
+      - BearerToken: []
+      - CSRFToken: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: auth_group.id
+        schema:
+          type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - is_staff
+              properties:
+                is_staff:
+                  type: boolean
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  changed:
+                    type: integer
+                    description: How many members changed.
+        '400':
+          description: 'Invalid id or missing is_staff.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 'Group not found.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ForbiddenWrite'
+        '500':
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/admin/group/{id}/deletion:
+    get:
+      tags:
+      - Admin-Groups
+      summary: What deleting a group brings about
+      operationId: adminGroupDeletion
+      description: 'To be shown before a group is deleted.'
+      x-required-permission:
+      - superuser
+      security:
+      - AccessTokenCookie: []
+      - BearerToken: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: auth_group.id
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  members:
+                    type: integer
+                  extra_access:
+                    type: integer
+                    description: Members who then can enter the admin area and need it for nothing.
+                  freed_style:
+                    type: string
+                    description: Name style that then belongs to no group, so that anyone may be given it. Empty for none.
+        '400':
+          description: 'Non-numeric id.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 'Group not found.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '500':
           description: Internal server error.
           content:
@@ -4383,6 +4516,11 @@ paths:
         schema:
           type: integer
           format: uint64
+      - name: is_staff
+        in: query
+        description: Also sets admin area access of the member.
+        schema:
+          type: boolean
       responses:
         '204':
           description: Membership removed, empty body.
@@ -4402,6 +4540,66 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/admin/group-order:
+    put:
+      tags:
+      - Admin-Groups
+      summary: Set the order of the groups
+      operationId: adminGroupOrder
+      description: 'Of several groups of a person, the highest one with a name style decides how the name looks.'
+      x-required-permission:
+      - superuser
+      security:
+      - AccessTokenCookie: []
+      - BearerToken: []
+      - CSRFToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - ids
+              properties:
+                ids:
+                  description: auth_group ids of all groups, the highest first.
+                  type: array
+                  items:
+                    type: integer
+                    format: uint64
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+        '400':
+          description: 'Bind failure.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: 'Code `changed`: these are not exactly the groups that exist.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ForbiddenWrite'
         '500':
           description: Internal server error.
           content:
@@ -5563,10 +5761,10 @@ paths:
       summary: Create a language
       operationId: adminLanguageCreate
       description: 'Creates a judge language from the required key, name, common name, Ace mode, Pygments mode and extension,
-        with optional template, description, upload limits and info text. Superuser-only: the handler resolves the caller''s
-        account and answers 403 "admin access required" for anyone who is not a superuser. A duplicate key answers 400.'
+        with optional template, description, upload limits and info text. The
+        handler checks judge.add_language. A duplicate key answers 400.'
       x-required-permission:
-      - superuser only
+      - judge.add_language
       security:
       - AccessTokenCookie: []
       - BearerToken: []
@@ -5656,8 +5854,10 @@ paths:
       - Admin-Licenses
       summary: Update license (admin)
       operationId: adminLicenseUpdate
-      description: 'Patches the link, name, display flag, icon and text of a license; the key is not updatable. No route guard:
-        the handler requires the caller to be a superuser. Returns 404 when the license does not exist.'
+      description: 'Patches the link, name, display flag, icon and text of a license; the key is not updatable. The
+        handler checks judge.change_license. Returns 404 when the license does not exist.'
+      x-required-permission:
+      - judge.change_license
       security:
       - AccessTokenCookie: []
       - BearerToken: []
@@ -5711,7 +5911,10 @@ paths:
       summary: Delete license (admin)
       operationId: adminLicenseDelete
       description: 'Deletes a license after counting problems that still reference it; if any problem uses the license the
-        delete is refused with 400 (no cascade). No route guard: the handler requires the caller to be a superuser.'
+        delete is refused with 400 (no cascade). The
+        handler checks judge.delete_license.'
+      x-required-permission:
+      - judge.delete_license
       security:
       - AccessTokenCookie: []
       - BearerToken: []
@@ -5805,8 +6008,10 @@ paths:
       - Admin-Licenses
       summary: Create license (admin)
       operationId: adminLicenseCreate
-      description: 'Creates a license row. No route guard: the handler requires the caller to be a superuser (user.IsSuperuser)
-        and returns 403 otherwise. key, link and name are required; an already-used key is rejected with 400.'
+      description: 'Creates a license row. The
+        handler checks judge.add_license. key, link and name are required; an already-used key is rejected with 400.'
+      x-required-permission:
+      - judge.add_license
       security:
       - AccessTokenCookie: []
       - BearerToken: []
@@ -6252,6 +6457,75 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/admin/name-style/{key}/groups:
+    put:
+      tags:
+      - Admin-Config
+      summary: Set the permission groups of a name style
+      operationId: adminNameStyleGroups
+      description: 'Members of these groups show the style, and only they may be given it by hand. Without groups anyone may. Built-in styles (banned, restricted, admin) belong to no group.'
+      x-required-permission:
+      - superuser
+      security:
+      - AccessTokenCookie: []
+      - BearerToken: []
+      - CSRFToken: []
+      parameters:
+      - name: key
+        in: path
+        required: true
+        description: Key of an optional style.
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - group_ids
+              properties:
+                group_ids:
+                  type: array
+                  items:
+                    type: integer
+                    format: uint64
+                confirm:
+                  type: boolean
+                  description: Accepts that people outside the groups lose the style.
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+        '400':
+          description: 'Missing group_ids, unknown group, or code `unknown_style`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: 'Code `style_in_use`: people outside the groups chose this style; `count` and the first `usernames` say who. Nothing is changed without `confirm`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ForbiddenWrite'
+        '500':
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/admin/name-styles:
     put:
       tags:
@@ -6260,7 +6534,7 @@ paths:
       operationId: adminNameStylesUpdate
       description: 'Replaces the whole `display_rank_styles` config with the submitted map, creating the config row on first
         use. The map is validated before writing: at most 30 ranks, each key must match `^[a-z0-9_]{1,10}$` and may not be
-        `user`, each colour must be empty, `#rgb` or `#rrggbb`, and each prefix must be valid UTF-8 of at most 8 runes - the
+        `user` or `none`, the built-in `banned`, `restricted` and `admin` must be there with at least one mark, each colour must be empty, `#rgb` or `#rrggbb`, and each prefix must be valid UTF-8 of at most 8 runes - the
         frontend builds CSS selectors and `content` strings from these values.'
       x-required-permission:
       - judge.change_miscconfig
@@ -6270,7 +6544,7 @@ paths:
       - CSRFToken: []
       requestBody:
         required: true
-        description: Map of display_rank to style. Replaces the stored map entirely; omitted ranks fall back to no styling.
+        description: Map of display_rank to style. Replaces the stored map entirely; omitted styles are removed from groups and people.
         content:
           application/json:
             schema:
@@ -7609,8 +7883,10 @@ paths:
       summary: List Django permissions
       operationId: adminPermissionList
       description: Returns every auth_permission row (id, codename, name, app_label, model) so the admin UI can pick group
-        permissions. Guarded by auth.view_permission or auth.change_group.
+        permissions. Offered
+        ones also say their object and level in the picker, and `objects` lists the rows of the picker in order.
       x-required-permission:
+      - auth.view_group
       - auth.view_permission
       - auth.change_group
       security:
@@ -7689,8 +7965,10 @@ paths:
       - Admin-Taxonomy
       summary: Update problem group (admin)
       operationId: adminProblemGroupUpdate
-      description: 'Patches a problem group; only full_name is updatable (the short name is not). No route guard: the handler
-        requires the caller to be a superuser. Returns 404 when the group does not exist.'
+      description: 'Patches a problem group; only full_name is updatable (the short name is not). The
+        handler checks judge.change_problemgroup. Returns 404 when the group does not exist.'
+      x-required-permission:
+      - judge.change_problemgroup
       security:
       - AccessTokenCookie: []
       - BearerToken: []
@@ -7744,7 +8022,10 @@ paths:
       summary: Delete problem group (admin)
       operationId: adminProblemGroupDelete
       description: 'Deletes a problem group after counting problems that still reference it; if any problem uses the group
-        the delete is refused with 400. No route guard: the handler requires the caller to be a superuser.'
+        the delete is refused with 400. The
+        handler checks judge.delete_problemgroup.'
+      x-required-permission:
+      - judge.delete_problemgroup
       security:
       - AccessTokenCookie: []
       - BearerToken: []
@@ -7829,8 +8110,10 @@ paths:
       - Admin-Taxonomy
       summary: Create problem group (admin)
       operationId: adminProblemGroupCreate
-      description: 'Creates a problem group with both name and full_name required. No route guard: the handler requires the
-        caller to be a superuser. A duplicate name or an empty name/full_name is rejected with 400.'
+      description: 'Creates a problem group with both name and full_name required. The
+        handler checks judge.add_problemgroup. A duplicate name or an empty name/full_name is rejected with 400.'
+      x-required-permission:
+      - judge.add_problemgroup
       security:
       - AccessTokenCookie: []
       - BearerToken: []
@@ -7922,8 +8205,11 @@ paths:
       summary: Update problem type (admin)
       operationId: adminProblemTypeUpdate
       description: 'Patches a problem type; only full_name and problem_ids are updatable (the short name is not). Passing
-        problem_ids replaces the whole membership. No route guard: the handler requires the caller to be a superuser. Unknown
+        problem_ids replaces the whole membership. The
+        handler checks judge.change_problemtype. Unknown
         problem ids are rejected with 400; returns 404 when the type does not exist.'
+      x-required-permission:
+      - judge.change_problemtype
       security:
       - AccessTokenCookie: []
       - BearerToken: []
@@ -7976,8 +8262,11 @@ paths:
       - Admin-Taxonomy
       summary: Delete problem type (admin)
       operationId: adminProblemTypeDelete
-      description: 'Deletes a problem type. No route guard: the handler requires the caller to be a superuser; it does not
+      description: 'Deletes a problem type. The
+        handler checks judge.delete_problemtype; it does not
         pre-check problem references the way the group and license deletes do. Returns 404 when the type does not exist.'
+      x-required-permission:
+      - judge.delete_problemtype
       security:
       - AccessTokenCookie: []
       - BearerToken: []
@@ -8063,7 +8352,10 @@ paths:
       summary: Create problem type (admin)
       operationId: adminProblemTypeCreate
       description: 'Creates a problem type; name and full_name are required and problem_ids optionally seeds the membership.
-        No route guard: the handler requires the caller to be a superuser. Unknown problem ids are rejected with 400.'
+        The
+        handler checks judge.add_problemtype. Unknown problem ids are rejected with 400.'
+      x-required-permission:
+      - judge.add_problemtype
       security:
       - AccessTokenCookie: []
       - BearerToken: []
@@ -15658,7 +15950,8 @@ paths:
         '409':
           description: Username/e-mail already taken, or a moderation column the handler tried to change is managed by an
             active restriction (extra key "field" naming the column). Code `last_admin` when
-            an organization would be left without an administrator, and then nothing is changed.
+            an organization would be left without an administrator, and then nothing is changed. Code
+            `last_superuser` when no active superuser would be left.
           content:
             application/json:
               schema:
@@ -15715,6 +16008,96 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: 'Code `last_superuser`: no active superuser would be left.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/admin/user/{id}/access:
+    put:
+      tags:
+      - Admin-Users
+      summary: Save role, groups, permissions and name style
+      operationId: adminUserSaveAccess
+      description: 'All or nothing; keys that are left out stay as they are. Superusers always get admin area access. Not for tokens of OAuth apps.'
+      x-required-permission:
+      - superuser
+      security:
+      - AccessTokenCookie: []
+      - BearerToken: []
+      - CSRFToken: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: judge_profile.id
+        schema:
+          type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                is_superuser:
+                  type: boolean
+                is_staff:
+                  type: boolean
+                  description: Admin area access.
+                group_ids:
+                  type: array
+                  items:
+                    type: integer
+                    format: uint64
+                permission_ids:
+                  description: Permissions besides those of the groups.
+                  type: array
+                  items:
+                    type: integer
+                    format: uint64
+                name_style:
+                  type: string
+                  description: '`user` for automatic, `none`, or the key of a style that this person may have.'
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+        '400':
+          description: 'Bind failure, unknown group or permission, your own superuser role, or code `style_not_allowed`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 'No such user.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: 'Code `last_superuser`, or a restriction sets the name style (`field` is `display_rank`).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ForbiddenWrite'
         '500':
           description: Internal server error.
           content:
@@ -16369,6 +16752,17 @@ paths:
         schema:
           type: integer
           format: uint64
+      - name: access
+        in: query
+        required: false
+        description: People whose admin area access does not fit their permissions. missing need it and cannot enter, extra can
+          enter and need it for nothing, mismatch is either.
+        schema:
+          type: string
+          enum:
+          - mismatch
+          - missing
+          - extra
       responses:
         '200':
           description: Page of users with the total row count.
@@ -30179,6 +30573,13 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AdminUserGroupItem'
+        access:
+          type: string
+          enum:
+          - ''
+          - missing
+          - extra
+          description: How admin area access does not fit the permissions.
     AdminUserListResponse:
       type: object
       properties:
@@ -30317,6 +30718,20 @@ components:
         date_joined:
           type: string
           format: date-time
+        name_style:
+          type: string
+          description: The choice, `user` for automatic, `none`, or a key.
+        name_style_shown:
+          type: string
+          description: The style that the name has, empty for the rating colour.
+        name_style_locked:
+          type: string
+          description: '`banned` or `restricted` while a restriction sets it.'
+        name_style_options:
+          type: array
+          description: Styles that this person may be given now.
+          items:
+            type: string
     AdminUserUpdateRequest:
       type: object
       description: Partial update; only the keys actually sent are applied. display_name aliases username_display_override
@@ -31566,6 +31981,12 @@ components:
           type: integer
         permission_count:
           type: integer
+        name_style:
+          type: string
+          description: Key of the name style of the group, empty for none.
+        needs_admin:
+          type: boolean
+          description: Holds a permission that has an effect only in the admin area.
     AdminGroupListResponse:
       type: object
       properties:
@@ -31600,6 +32021,21 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AdminGroupUserItem'
+        name_style:
+          type: string
+          description: Key of the name style of the group, empty for none.
+        needs_admin:
+          type: boolean
+          description: Holds a permission that has an effect only in the admin area.
+        version:
+          type: string
+          description: Send it back with a change, so that a change of somebody else is not lost.
+        missing_access:
+          type: integer
+          description: Members who need the admin area and cannot enter it.
+        extra_access:
+          type: integer
+          description: Members who can enter the admin area and need it for nothing.
     AdminGroupCreateRequest:
       type: object
       required:
@@ -31635,6 +32071,15 @@ components:
           items:
             type: integer
             format: uint64
+        name_style:
+          type: string
+          nullable: true
+          description: Key of an optional style, empty for none.
+        version:
+          type: string
+        confirm:
+          type: boolean
+          description: Accepts that people outside the group lose the style.
     AdminGroupMemberItem:
       type: object
       properties:
@@ -31681,6 +32126,10 @@ components:
           type: integer
           format: uint64
           description: judge_profile.id (not auth_user.id); resolved server-side.
+        is_staff:
+          type: boolean
+          nullable: true
+          description: Also sets admin area access.
     AdminPermissionItem:
       type: object
       properties:
@@ -31695,6 +32144,17 @@ components:
           type: string
         model:
           type: string
+        object:
+          type: string
+          description: Row of the picker; left out when the permission is not offered.
+        level:
+          type: integer
+          description: Level of the object that switches it on, 0 for a special permission.
+        danger:
+          type: boolean
+        needs_admin:
+          type: boolean
+          description: Has an effect only with admin area access.
     AdminPermissionListResponse:
       type: object
       properties:
@@ -31702,6 +32162,20 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AdminPermissionItem'
+        objects:
+          type: array
+          items:
+            type: object
+            properties:
+              key:
+                type: string
+              area:
+                type: string
+              levels:
+                type: array
+                description: Without none; a level includes those before it.
+                items:
+                  type: string
     AdminUserAddGroupRequest:
       type: object
       required:
