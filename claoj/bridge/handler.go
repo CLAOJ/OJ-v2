@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/CLAOJ/claoj/achievement"
+	"github.com/CLAOJ/claoj/announce"
 	v2 "github.com/CLAOJ/claoj/api/v2"
 	"github.com/CLAOJ/claoj/burst"
 	"github.com/CLAOJ/claoj/contest_format"
@@ -364,6 +365,7 @@ func finishGrading(subID uint, released bool) error {
 			return err
 		}
 		cf := contest_format.GetFormat(cSub.Participation.Contest.FormatName, &cSub.Participation.Contest, cSub.Participation.Contest.FormatConfig)
+		announce.NoteScore(db.DB, &cSub.Participation, subID)
 		if err := cf.UpdateParticipation(&cSub.Participation); err != nil {
 			log.Printf("bridge: sub %d: update contest participation: %v", subID, err)
 		}

@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/CLAOJ/claoj/announce"
 	"github.com/CLAOJ/claoj/config"
 	"github.com/CLAOJ/claoj/contest_format"
 	"github.com/CLAOJ/claoj/db"
@@ -263,6 +264,7 @@ func applyPretestMode(subID uint) (grade bool, err error) {
 	}
 	// Logged like the bridge does: the submission itself is already saved.
 	cf := contest_format.GetFormat(part.Contest.FormatName, &part.Contest, part.Contest.FormatConfig)
+	announce.NoteScore(db.DB, &part, subID)
 	if err := cf.UpdateParticipation(&part); err != nil {
 		log.Printf("jobs: sub %d: update contest participation: %v", subID, err)
 	}

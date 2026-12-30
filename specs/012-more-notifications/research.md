@@ -8,5 +8,5 @@
 6. **Changed scores**: the three places that recalculate a participation note the score before the first change, if the contest is over and the submission was judged again. The sweep tells the difference once nothing of that participation is being judged. A first result that arrives after the end is not a change. *Alternative*: comparing all scores of past contests every minute.
 7. **Ratings**: the shown rating before and after, taken in the transaction of `RateFrom`. People rated in the contest for the first time are always told; others only if their rating or place differs. Loss of rating by not taking part is not told.
 8. **Access**: `notification_subject` stores what a notification is about. Lists and counts add a condition for each kind of subject the reader has, with the rules of the pages themselves. Hidden ones come back if the contest does.
-9. **Merging** replies: the number is counted again from the comments since the first unread one, so a deleted reply is no longer counted.
+9. **Merging** replies: the first and the last reply are stored, and the number is counted when the notification is read. So a reply that was hidden or deleted anywhere is no longer counted, and a notification without any left is not shown.
 10. **"What's new"** is a table of its own: posts have one language and would also appear on the home page.

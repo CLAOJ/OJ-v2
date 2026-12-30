@@ -396,6 +396,10 @@ func NewRouter() *gin.Engine {
 			// Language Limits Admin
 
 			// Blog Posts Admin
+			admin.GET("/admin/updates", auth.RequirePerm("judge.edit_all_post"), v2.AdminSiteUpdateList)
+			admin.POST("/admin/updates", auth.RequirePerm("judge.edit_all_post"), v2.AdminSiteUpdateSave)
+			admin.PATCH("/admin/update/:id", auth.RequirePerm("judge.edit_all_post"), v2.AdminSiteUpdateSave)
+			admin.DELETE("/admin/update/:id", auth.RequirePerm("judge.edit_all_post"), v2.AdminSiteUpdateDelete)
 			admin.GET("/admin/blog-posts", auth.RequireAnyPerm("judge.view_blogpost", "judge.change_blogpost", "judge.edit_all_post"), v2.AdminBlogPostList)
 			admin.GET("/admin/blog-post/:id", auth.RequireAnyPerm("judge.view_blogpost", "judge.change_blogpost", "judge.edit_all_post"), v2.AdminBlogPostDetail)
 			admin.POST("/admin/blog-posts", v2.AdminBlogPostCreate)
@@ -574,6 +578,8 @@ func NewRouter() *gin.Engine {
 		apiv2.GET("/stats/contests", v2.ContestStatsList)
 
 		// Comments
+		apiv2.GET("/updates", v2.SiteUpdateList)
+		apiv2.GET("/updates/:id", v2.SiteUpdateDetail)
 		apiv2.GET("/comments", v2.CommentList)
 		apiv2.GET("/comments/feed/rss", v2.CommentFeedRSS)
 		apiv2.GET("/comments/feed/atom", v2.CommentFeedAtom)

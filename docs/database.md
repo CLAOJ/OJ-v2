@@ -40,7 +40,8 @@ Two ownership classes, and the difference matters:
    `suggestion`, `suggestion_file`, `suggestion_event`, `suggestion_draft`,
    `admin_notice`, `organization_right`, `navigation_label`,
    `organization_deputy`, `organization_setting`, `organization_post_ban`,
-   `organization_ignored`, `organization_invitation`, `organization_dissolution`.
+   `organization_ignored`, `organization_invitation`, `organization_dissolution`,
+   `notification_subject`, `notification_event`, `contest_notice`, `contest_score_change`, `site_update`.
 
    A few other v2-only tables are **not** in that list and are provisioned only
    by `scripts/v2_runtime_tables.sql`: `notification`, `totp_device`,
@@ -1314,6 +1315,47 @@ Django-era-named exception the spec made.
 | web_on_contest_start | TINYINT(1) | N | | default 1 |
 | web_on_ticket_reply | TINYINT(1) | N | | default 1 |
 | web_on_streak_reminder | TINYINT(1) | N | | default 1; **not in `scripts/v2_runtime_tables.sql`** — created only via AutoMigrate |
+| web_on_rating, web_on_rated_contest, web_on_official_post, web_on_comment_reply, web_on_contest_reminder, web_on_organization_contest, web_on_post_comment, web_on_contest_score, web_on_invitation_reminder, web_on_site_update | TINYINT(1) | N | | default 1; AutoMigrate only |
+| web_on_organization_post | TINYINT(1) | N | | default 0; AutoMigrate only |
+
+#### `notification_subject` — `models.NotificationSubject` · `claoj/models/notification_kind.go`
+
+What a notification is about, so that lists and counts leave out what the reader may no longer open.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| notification_id | BIGINT UNSIGNED | N | PK -> `notification.id` | |
+| user_id | BIGINT UNSIGNED | N | IDX (`idx_notification_subject_user`: user_id, kind, subject_id) | auth_user id |
+| kind | VARCHAR(20) | N | IDX (`idx_notification_subject`: kind, subject_id) | `contest`, `post`, `update`, `comment`, `post_comments`, `invitation`, `cancelled` |
+| subject_id | BIGINT UNSIGNED | N | see kind | |
+| first_id, last_id | BIGINT UNSIGNED | N | -> `judge_comment.id` | the comments that a merged notification counts; 0 for other kinds |
+
+#### `notification_event` — `models.NotificationEvent` · `claoj/models/notification_kind.go`
+
+One row for each thing that many people are told once. The row `baseline` says that
+the first sweep, which tells nothing, is over: **deleting the rows announces everything again**.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| kind, subject_id, version | VARCHAR(24), BIGINT UNSIGNED, VARCHAR(20) | N | PK | version: start time of a reminder, otherwise empty |
+| reached | BIGINT UNSIGNED | N | -> `judge_profile.id` | the last person told |
+| created_at | DATETIME(3) | N | | |
+| done_at | DATETIME(3) | Y | IDX | |
+
+#### `contest_notice` — `models.ContestNotice` · `claoj/models/notification_kind.go`
+
+What the people registered for a contest were told last: `contest_id` (PK), `name`, `start_time`,
+`end_time`, `time_limit` (microseconds, 0 for none), `cancelled`.
+
+#### `contest_score_change` — `models.ContestScoreChange` · `claoj/models/notification_kind.go`
+
+The score of a finished participation before it was judged again, until its owner was told:
+`participation_id` (PK), `old_score`, `changed_at`.
+
+#### `site_update` — `models.SiteUpdate` · `claoj/models/notification_kind.go`
+
+"What's new" entries: `id`, `title_vi`, `title_en`, `text_vi`, `text_en` (Markdown), `author_id`
+(profile id), `published_at` (NULL for a draft), `created_at`, `updated_at`.
 
 #### `plagiarism_result` — `models.PlagiarismResult` · `claoj/models/plagiarism.go`
 

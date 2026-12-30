@@ -1,6 +1,7 @@
 package v2
 
 import (
+	"errors"
 	"net/http"
 	"strconv"
 	"time"
@@ -45,7 +46,11 @@ func NotificationList(c *gin.Context) {
 	var notifications []models.Notification
 	var total int64
 
-	query := db.DB.Where("user_id = ?", userID)
+	query, err := shownNotifications(c, userID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return
+	}
 	if readFilter == "true" {
 		query = query.Where("`read` = ?", true)
 	} else if readFilter == "false" {
@@ -55,8 +60,12 @@ func NotificationList(c *gin.Context) {
 		query = query.Where("type = ?", t)
 	}
 
-	query.Model(&models.Notification{}).Count(&total)
-	query.Order("created_at DESC").Offset(offset).Limit(pageSize).Find(&notifications)
+	if err := errors.Join(query.Session(&gorm.Session{}).Count(&total).Error,
+		query.Session(&gorm.Session{}).Order("created_at DESC, id DESC").Offset(offset).Limit(pageSize).Find(&notifications).Error,
+		nameSubjects(c, notifications)); err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return
+	}
 
 	response := make([]NotificationResponse, len(notifications))
 	for i, n := range notifications {
@@ -87,7 +96,14 @@ func NotificationUnreadCount(c *gin.Context) {
 	userID := c.GetUint("user_id")
 
 	var count int64
-	db.DB.Model(&models.Notification{}).Where("user_id = ? AND `read` = ?", userID, false).Count(&count)
+	query, err := shownNotifications(c, userID)
+	if err == nil {
+		err = query.Where("`read` = ?", false).Count(&count).Error
+	}
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return
+	}
 
 	c.JSON(http.StatusOK, gin.H{
 		"unread_count": count,
@@ -144,6 +160,9 @@ func NotificationDelete(c *gin.Context) {
 	notificationID := c.Param("id")
 
 	result := db.DB.Where("id = ? AND user_id = ?", notificationID, userID).Delete(&models.Notification{})
+	if result.Error == nil && result.RowsAffected > 0 {
+		result.Error = db.DB.Where("notification_id = ?", notificationID).Delete(&models.NotificationSubject{}).Error
+	}
 
 	if result.Error != nil {
 		c.JSON(http.StatusInternalServerError, apiUserError("failed to delete notification"))
@@ -163,46 +182,20 @@ func NotificationDelete(c *gin.Context) {
 func NotificationPreferencesGet(c *gin.Context) {
 	userID := c.GetUint("user_id")
 
-	var prefs models.NotificationPreference
-	err := db.DB.Where("user_id = ?", userID).First(&prefs).Error
-
-	if err != nil {
-		if err == gorm.ErrRecordNotFound {
-			// Return default preferences
-			prefs = models.NotificationPreference{
-				UserID:                userID,
-				WebOnSubmissionResult: true,
-				WebOnContestStart:     true,
-				WebOnTicketReply:      true,
-				WebOnStreakReminder:   true,
-			}
-		} else {
-			c.JSON(http.StatusInternalServerError, apiUserError("failed to get preferences"))
-			return
-		}
+	prefs := models.DefaultNotificationPreference(userID)
+	if err := db.DB.Where("user_id = ?", userID).Limit(1).Find(&prefs).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, apiUserError("failed to get preferences"))
+		return
 	}
-
-	c.JSON(http.StatusOK, gin.H{
-		"web_on_submission_result": prefs.WebOnSubmissionResult,
-		"web_on_contest_start":     prefs.WebOnContestStart,
-		"web_on_ticket_reply":      prefs.WebOnTicketReply,
-		"web_on_streak_reminder":   prefs.WebOnStreakReminder,
-	})
+	c.JSON(http.StatusOK, prefs.Switches())
 }
 
 // NotificationPreferencesUpdate - PATCH /api/v2/notifications/preferences
 // Updates user's notification preferences
-type NotificationPreferencesRequest struct {
-	WebOnSubmissionResult *bool `json:"web_on_submission_result,omitempty"`
-	WebOnContestStart     *bool `json:"web_on_contest_start,omitempty"`
-	WebOnTicketReply      *bool `json:"web_on_ticket_reply,omitempty"`
-	WebOnStreakReminder   *bool `json:"web_on_streak_reminder,omitempty"`
-}
-
 func NotificationPreferencesUpdate(c *gin.Context) {
 	userID := c.GetUint("user_id")
 
-	var req NotificationPreferencesRequest
+	var req map[string]*bool
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, apiBindError(err))
 		return
@@ -230,18 +223,11 @@ func NotificationPreferencesUpdate(c *gin.Context) {
 		}
 	}
 
-	// Update fields if provided
-	if req.WebOnSubmissionResult != nil {
-		prefs.WebOnSubmissionResult = *req.WebOnSubmissionResult
-	}
-	if req.WebOnContestStart != nil {
-		prefs.WebOnContestStart = *req.WebOnContestStart
-	}
-	if req.WebOnTicketReply != nil {
-		prefs.WebOnTicketReply = *req.WebOnTicketReply
-	}
-	if req.WebOnStreakReminder != nil {
-		prefs.WebOnStreakReminder = *req.WebOnStreakReminder
+	switches := prefs.Switches()
+	for name, on := range req {
+		if at := switches[name]; at != nil && on != nil {
+			*at = *on
+		}
 	}
 
 	if err := db.DB.Save(&prefs).Error; err != nil {

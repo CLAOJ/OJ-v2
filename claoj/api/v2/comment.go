@@ -2,10 +2,12 @@ package v2
 
 import (
 	"errors"
+	"log"
 	"net/http"
 	"strings"
 	"time"
 
+	"github.com/CLAOJ/claoj/announce"
 	"github.com/CLAOJ/claoj/auth"
 	"github.com/CLAOJ/claoj/contribution"
 	"github.com/CLAOJ/claoj/db"
@@ -344,6 +346,11 @@ func CommentCreate(c *gin.Context) {
 	if err := db.DB.Create(&comment).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create comment"})
 		return
+	}
+
+	// Best effort: the comment is there.
+	if err := announce.Comment(db.DB, comment, commentLink(comment.Page)); err != nil {
+		log.Printf("comment %d: notify: %v", comment.ID, err)
 	}
 
 	c.JSON(http.StatusCreated, gin.H{

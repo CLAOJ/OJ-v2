@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/CLAOJ/claoj/achievement"
+	"github.com/CLAOJ/claoj/announce"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/CLAOJ/claoj/scoring"
@@ -86,6 +87,10 @@ func RateFrom(database *gorm.DB, contestID uint) error {
 	}
 
 	err := database.Transaction(func(tx *gorm.DB) error {
+		before, err := announce.BeforeRating(tx, first, ids)
+		if err != nil {
+			return err
+		}
 		// Everyone holding a row we are about to delete needs their displayed
 		// rating recomputed, even if this run gives them nothing back: a profile
 		// must never keep a rating that no row backs any more.
@@ -134,7 +139,7 @@ func RateFrom(database *gorm.DB, contestID uint) error {
 				return err
 			}
 		}
-		return nil
+		return before.Tell(tx, time.Now())
 	})
 	if err != nil {
 		return err
