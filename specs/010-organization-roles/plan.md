@@ -41,7 +41,7 @@ Roles inside an organization get one source of truth (`models/organization_role.
 ```text
 claoj/models/organization_role.go            tables, roles, members, settings
 claoj/service/organization/dissolve.go       hide, restore, erase
-claoj/jobs/organization_erase.go             hourly loop
+claoj/service/organization/erase.go             hourly loop
 claoj/auth/organization_right.go, access.go, admin_guards.go
 claoj/api/v2/organization.go                 join, leave, requests, kick
 claoj/api/v2/organization_people.go          roles, invitations
@@ -51,5 +51,5 @@ claoj/api/v2/badges.go, overview.go, me.go, suggestion.go, exam.go, rating.go
 claoj/api/v2/contest/contest_clarification.go
 claoj-web/src/app/[locale]/organization/[id]/, organizations/, exams/, ratings/
 claoj-web/src/components/organization/, navbar/
-claoj-web/src/lib/organizationApi.ts, badges.ts
+claoj-web/src/lib/organizations.ts, badges.ts
 ```

@@ -246,7 +246,7 @@ func (s *OrganizationService) UpdateOrganization(req UpdateOrganizationRequest) 
 		return nil, err
 	}
 
-	err := db.DB.Transaction(func(tx *gorm.DB) error {
+	err := db.InTx(db.DB, func(tx *gorm.DB) error {
 		updates := make(map[string]interface{})
 		if req.Name != nil {
 			updates["name"] = sanitization.SanitizeTitle(*req.Name)

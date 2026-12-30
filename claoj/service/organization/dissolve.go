@@ -3,8 +3,10 @@ package organization
 import (
 	"encoding/json"
 	"errors"
+	"slices"
 	"time"
 
+	"github.com/CLAOJ/claoj/auth"
 	"github.com/CLAOJ/claoj/models"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -142,6 +144,10 @@ func Dissolve(tx *gorm.DB, org models.Organization, by uint, name string) error 
 	if err != nil {
 		return err
 	}
+	runs, err := participationsOf(tx, contests)
+	if err != nil {
+		return err
+	}
 	n := models.TemplatedNotification(0, "organization", "organizationDissolved", map[string]any{"organization": org.Name}, "/organizations", now)
 	return errors.Join(
 		tx.Exec("INSERT INTO notification (user_id, type, title, message, link, `read`, created_at) SELECT p.user_id, ?, ?, ?, ?, 0, ? "+
@@ -154,7 +160,7 @@ func Dissolve(tx *gorm.DB, org models.Organization, by uint, name string) error 
 		tx.Model(&models.Problem{}).Where("id IN ?", k.Problems).Update("is_public", false).Error,
 		tx.Model(&models.Contest{}).Where("id IN ?", k.Contests).Update("is_visible", false).Error,
 		tx.Model(&models.BlogPost{}).Where("id IN ?", k.Posts).Update("visible", false).Error,
-		tx.Exec("UPDATE judge_profile SET current_contest_id = NULL WHERE current_contest_id IN (SELECT id FROM judge_contestparticipation WHERE contest_id IN ?)", contests).Error,
+		leaveContest(tx, runs),
 		tx.Model(&models.Organization{}).Where("id = ?", org.ID).Updates(map[string]any{"is_open": false, "is_unlisted": true}).Error,
 		membersChanged(tx, org.ID))
 }
@@ -176,6 +182,18 @@ func Restore(tx *gorm.DB, orgID uint) error {
 	if err := json.Unmarshal([]byte(d.Kept), &k); err != nil {
 		return err
 	}
+	// Who closed their account meanwhile does not come back.
+	people := make([]uint, 0, len(k.Members)+len(k.Admins))
+	for _, m := range k.Members {
+		people = append(people, m.Profile)
+	}
+	closed, err := closedAccounts(tx, append(people, k.Admins...))
+	if err != nil {
+		return err
+	}
+	k.Members = slices.DeleteFunc(k.Members, func(m keptMember) bool { return closed[m.Profile] })
+	k.Admins = slices.DeleteFunc(k.Admins, func(id uint) bool { return closed[id] })
+	k.Deputies = slices.DeleteFunc(k.Deputies, func(d models.OrganizationDeputy) bool { return closed[d.ProfileID] })
 	members := make([]models.ProfileOrganization, len(k.Members))
 	for i, m := range k.Members {
 		members[i] = models.ProfileOrganization{ProfileID: m.Profile, OrganizationID: orgID, SortValue: m.Sort}
@@ -212,6 +230,26 @@ func Restore(tx *gorm.DB, orgID uint) error {
 		return err
 	}
 	return membersChanged(tx, orgID)
+}
+
+// closedAccounts are those of the people whose account was deleted. A banned person's
+// account is inactive too, but keeps its name.
+func closedAccounts(tx *gorm.DB, profiles []uint) (map[uint]bool, error) {
+	closed := map[uint]bool{}
+	for batch := range slices.Chunk(profiles, idBatch) {
+		var found []struct {
+			ID       uint
+			Username string
+		}
+		if err := tx.Table("judge_profile p").Select("p.id, u.username").Joins("JOIN auth_user u ON u.id = p.user_id").
+			Where("p.id IN ? AND u.is_active = ?", batch, false).Scan(&found).Error; err != nil {
+			return nil, err
+		}
+		for _, p := range found {
+			closed[p.ID] = auth.IsReservedUsername(p.Username)
+		}
+	}
+	return closed, nil
 }
 
 // putBack adds the rows whose problem or contest still exists and that are missing.

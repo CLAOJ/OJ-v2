@@ -200,6 +200,11 @@ func (s *UserService) UpdateUser(req UpdateUserRequest) error {
 		userUpdates["is_superuser"] = *req.IsSuperuser
 	}
 
+	// Before the account, as an organization's last administrator is refused.
+	if err := changeOrganizations(profile.ID, req); err != nil {
+		return err
+	}
+
 	// One transaction covers both rows so a failure on either side cannot
 	// leave the account half updated.
 	if len(profileUpdates) > 0 || len(userUpdates) > 0 {
@@ -220,25 +225,12 @@ func (s *UserService) UpdateUser(req UpdateUserRequest) error {
 		}
 	}
 
-	return changeOrganizations(profile.ID, req)
+	return nil
 }
 
-// changeOrganizations applies the memberships and roles that staff set. An
+// changeOrganizations applies the memberships and roles that staff set, all or none. An
 // administrator is always a member, and an organization keeps one.
 func changeOrganizations(profileID uint, req UpdateUserRequest) error {
-	each := func(ids []uint, change func(tx *gorm.DB, orgID uint) error) error {
-		for _, id := range ids {
-			if err := db.InTx(db.DB, func(tx *gorm.DB) error {
-				if _, err := models.LockOrganization(tx, id); err != nil {
-					return err
-				}
-				return change(tx, id)
-			}); err != nil && !errors.Is(err, gorm.ErrRecordNotFound) && !errors.Is(err, organization.ErrNotMember) {
-				return err
-			}
-		}
-		return nil
-	}
 	setRole := func(role string) func(*gorm.DB, uint) error {
 		return func(tx *gorm.DB, orgID uint) error {
 			if role == models.OrgRoleAdmin {
@@ -249,11 +241,29 @@ func changeOrganizations(profileID uint, req UpdateUserRequest) error {
 			return organization.SetRole(tx, orgID, profileID, 0, role)
 		}
 	}
-	return errors.Join(
-		each(req.RemoveOrganizationIDs, func(tx *gorm.DB, orgID uint) error { return organization.RemoveMember(tx, orgID, profileID) }),
-		each(req.AddOrganizationIDs, func(tx *gorm.DB, orgID uint) error { return organization.AddMember(tx, orgID, profileID) }),
-		each(req.RemoveOrganizationAdmin, setRole(models.OrgRoleMember)),
-		each(req.AddOrganizationAdmin, setRole(models.OrgRoleAdmin)))
+	changes := []struct {
+		ids    []uint
+		change func(tx *gorm.DB, orgID uint) error
+	}{
+		{req.RemoveOrganizationIDs, func(tx *gorm.DB, orgID uint) error { return organization.RemoveMember(tx, orgID, profileID) }},
+		{req.AddOrganizationIDs, func(tx *gorm.DB, orgID uint) error { return organization.AddMember(tx, orgID, profileID) }},
+		{req.RemoveOrganizationAdmin, setRole(models.OrgRoleMember)},
+		{req.AddOrganizationAdmin, setRole(models.OrgRoleAdmin)},
+	}
+	return db.InTx(db.DB, func(tx *gorm.DB) error {
+		for _, c := range changes {
+			for _, id := range c.ids {
+				_, err := models.LockOrganization(tx, id)
+				if err == nil {
+					err = c.change(tx, id)
+				}
+				if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) && !errors.Is(err, organization.ErrNotMember) {
+					return err
+				}
+			}
+		}
+		return nil
+	})
 }
 
 // DeleteUser performs a soft delete by deactivating the user.

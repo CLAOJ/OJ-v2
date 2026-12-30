@@ -3,6 +3,7 @@ package v2
 import (
 	"fmt"
 	"net/http"
+	"os"
 	"strconv"
 	"testing"
 	"time"
@@ -12,7 +13,9 @@ import (
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/CLAOJ/claoj/service/organization"
+	"github.com/CLAOJ/claoj/service/user"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
 
@@ -593,9 +596,11 @@ func TestExamOrganizationRoles_Dissolve(t *testing.T) {
 	require.NoError(t, organization.EraseDue(db.DB, now.Add(29*24*time.Hour)))
 	require.EqualValues(t, 1, count(&models.OrganizationDissolution{}, "1 = 1"), "not before its time")
 
+	require.NoError(t, db.DB.Model(&models.AuthUser{}).Where("id = ?", fx.users["member"].ID).Updates(map[string]any{"is_active": false, "username": auth.DeletedUsername(fx.users["member"].ID)}).Error)
+	require.NoError(t, db.DB.Model(&models.AuthUser{}).Where("id = ?", fx.users["tester"].ID).Update("is_active", false).Error)
 	fx.do(t, "admin", http.MethodPost, "/admin/organization/1/restore", nil, http.StatusOK)
 	require.Equal(t, []int64{1, 4, 1}, open())
-	require.Equal(t, []string{"admin", "deputy", "member"}, []string{fx.roleOf(t, "publisher"), fx.roleOf(t, "tester"), fx.roleOf(t, "member")})
+	require.Equal(t, []string{"admin", "deputy", ""}, []string{fx.roleOf(t, "publisher"), fx.roleOf(t, "tester"), fx.roleOf(t, "member")}, "a banned person comes back, a closed account does not")
 	var authors int64
 	require.NoError(t, db.DB.Table("judge_contest_authors").Count(&authors).Error)
 	require.EqualValues(t, 4, authors)
@@ -622,4 +627,35 @@ func TestExamOrganizationRoles_Dissolve(t *testing.T) {
 		actions = append(actions, e.Action)
 	}
 	require.Equal(t, []string{"ERASE", "DISSOLVE", "RESTORE", "DISSOLVE"}, actions)
+}
+
+// Two last administrators who go at the same moment: the second is refused, also when
+// its transaction began before the first had left. It needs two connections.
+func TestExamOrganizationRoles_LastAdminsAtOnce(t *testing.T) {
+	if os.Getenv("EXAM_TEST_DSN") == "" {
+		t.Skip("EXAM_TEST_DSN is not set")
+	}
+	fx := setupRoles(t)
+	fx.role(t, "member", models.OrgRoleAdmin)
+	require.NoError(t, db.DB.Transaction(func(tx *gorm.DB) error {
+		var p models.Profile
+		require.NoError(t, tx.First(&p, fx.profiles["member"].ID).Error) // the transaction sees the state of now
+		fx.do(t, "publisher", http.MethodPost, "/organization/1/leave", nil, http.StatusOK)
+		stuck, err := organization.DropRoles(tx, p.ID)
+		require.NoError(t, err)
+		require.Len(t, stuck, 1)
+		return nil
+	}))
+}
+
+// Staff may not take the last administrator away either, and then nothing else changes.
+func TestExamOrganizationRoles_StaffKeepOneAdmin(t *testing.T) {
+	fx := setupRoles(t)
+	id, first := fx.profiles["publisher"].ID, "Neu"
+	err := user.NewUserService().UpdateUser(user.UpdateUserRequest{UserID: id, FirstName: &first, RemoveOrganizationAdmin: []uint{1}})
+	require.ErrorIs(t, err, models.ErrLastAdmin)
+	require.Equal(t, models.OrgRoleAdmin, fx.roleOf(t, "publisher"))
+	var u models.AuthUser
+	require.NoError(t, db.DB.First(&u, fx.users["publisher"].ID).Error)
+	require.NotEqual(t, first, u.FirstName)
 }

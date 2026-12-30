@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"slices"
 	"strconv"
 	"time"
 
@@ -147,7 +148,26 @@ func cmpErr(first, second error) error {
 	return second
 }
 
-func execAll(tx *gorm.DB, id uint, statements ...string) error {
+// idBatch is how many ids one statement names. MariaDB 10 scans, and locks, the whole
+// table for a DELETE or UPDATE with a subquery, so ids are read first.
+const idBatch = 500
+
+func participationsOf(tx *gorm.DB, contests []uint) (runs []uint, err error) {
+	err = tx.Model(&models.ContestParticipation{}).Where("contest_id IN ?", contests).Pluck("id", &runs).Error
+	return runs, err
+}
+
+// leaveContest takes the people out of contests that they are in right now.
+func leaveContest(tx *gorm.DB, runs []uint) error {
+	for batch := range slices.Chunk(runs, idBatch) {
+		if err := tx.Exec("UPDATE judge_profile SET current_contest_id = NULL WHERE current_contest_id IN ?", batch).Error; err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func execAll(tx *gorm.DB, id any, statements ...string) error {
 	for _, s := range statements {
 		if err := tx.Exec(s, id).Error; err != nil {
 			return err
@@ -157,16 +177,31 @@ func execAll(tx *gorm.DB, id uint, statements ...string) error {
 }
 
 func eraseContest(tx *gorm.DB, id uint, key string) error {
-	const runs = "(SELECT id FROM judge_contestparticipation WHERE contest_id = ?)"
+	runs, err := participationsOf(tx, []uint{id})
+	if err != nil {
+		return err
+	}
+	// A result that was still held back can never be shown: no contest releases it.
+	for batch := range slices.Chunk(runs, idBatch) {
+		var held []uint
+		if err := tx.Model(&models.ExamHeldSubmission{}).Where("participation_id IN ?", batch).Pluck("submission_id", &held).Error; err != nil {
+			return err
+		}
+		for ids := range slices.Chunk(held, idBatch) {
+			if err := execAll(tx, ids, "DELETE FROM judge_submissiontestcase WHERE submission_id IN ?", "DELETE FROM judge_submissionsource WHERE submission_id IN ?",
+				"DELETE FROM judge_contestsubmission WHERE submission_id IN ?", "DELETE FROM exam_held_submission WHERE submission_id IN ?",
+				"DELETE FROM judge_submission WHERE id IN ?"); err != nil {
+				return err
+			}
+		}
+		if err := execAll(tx, batch, "DELETE FROM judge_contestsubmission WHERE participation_id IN ?", "DELETE FROM contest_participation_state WHERE participation_id IN ?"); err != nil {
+			return err
+		}
+	}
+	if err := leaveContest(tx, runs); err != nil {
+		return err
+	}
 	statements := []string{
-		// A result that was still held back can never be shown: no contest releases it.
-		"DELETE FROM judge_submissiontestcase WHERE submission_id IN (SELECT submission_id FROM exam_held_submission WHERE participation_id IN " + runs + ")",
-		"DELETE FROM judge_submissionsource WHERE submission_id IN (SELECT submission_id FROM exam_held_submission WHERE participation_id IN " + runs + ")",
-		"DELETE FROM judge_contestsubmission WHERE participation_id IN " + runs,
-		"DELETE FROM judge_submission WHERE id IN (SELECT submission_id FROM exam_held_submission WHERE participation_id IN " + runs + ")",
-		"DELETE FROM exam_held_submission WHERE participation_id IN " + runs,
-		"UPDATE judge_profile SET current_contest_id = NULL WHERE current_contest_id IN " + runs,
-		"DELETE FROM contest_participation_state WHERE participation_id IN " + runs,
 		"DELETE FROM contest_registration WHERE contest_id = ?",
 		"UPDATE judge_submission SET contest_object_id = NULL WHERE contest_object_id = ?",
 		"DELETE FROM judge_contestparticipation WHERE contest_id = ?",

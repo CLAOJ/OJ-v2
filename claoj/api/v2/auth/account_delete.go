@@ -166,7 +166,8 @@ func deleteAccountTx(userID uint) (uint, error) {
 	}
 
 	profileID := uint(0)
-	err = db.DB.Transaction(func(tx *gorm.DB) error {
+	// Again after a deadlock: two administrators may close their accounts at once.
+	err = db.InTx(db.DB, func(tx *gorm.DB) error {
 		if err := tx.Model(&models.AuthUser{}).Where("id = ?", userID).Updates(map[string]any{
 			"is_active":  false,
 			"username":   auth.DeletedUsername(userID),

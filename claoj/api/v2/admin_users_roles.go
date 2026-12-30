@@ -535,6 +535,10 @@ func AdminUserUpdate(c *gin.Context) {
 			c.JSON(http.StatusConflict, apiUserError(err.Error()))
 			return
 		}
+		if errors.Is(err, models.ErrLastAdmin) {
+			c.JSON(http.StatusConflict, gin.H{"error": err.Error(), "code": "last_admin"})
+			return
+		}
 		// Anything else is an unexpected write failure; never echo DB text.
 		c.JSON(http.StatusInternalServerError, apiError("failed to update user: "+err.Error()))
 		return

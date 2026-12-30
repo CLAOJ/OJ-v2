@@ -189,6 +189,9 @@ func recalculateAffected(subs []models.Submission, participations map[uint]*mode
 	users := make(map[uint]bool, len(subs))
 	orgs := make(map[uint]bool)
 	for _, sub := range subs {
+		if users[sub.UserID] {
+			continue
+		}
 		users[sub.UserID] = true
 		var orgIDs []uint
 		if err := db.DB.Table("judge_profile_organizations").Where("profile_id = ?", sub.UserID).Pluck("organization_id", &orgIDs).Error; err != nil {

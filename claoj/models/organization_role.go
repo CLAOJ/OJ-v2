@@ -149,10 +149,11 @@ const OrganizationStaffSQL = "SELECT organization_id FROM judge_organization_adm
 // ErrLastAdmin refuses to leave an organization without an administrator.
 var ErrLastAdmin = errors.New("the organization needs another administrator first")
 
-// OtherAdmins counts the administrators besides profileID whose account is active.
+// OtherAdmins counts the administrators besides profileID whose account is active. It
+// locks them: a plain read could still count one who left after the transaction began.
 func OtherAdmins(tx *gorm.DB, orgID, profileID uint) (int64, error) {
 	var n int64
-	err := tx.Table("judge_organization_admins a").Joins("JOIN judge_profile p ON p.id = a.profile_id").
+	err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Table("judge_organization_admins a").Joins("JOIN judge_profile p ON p.id = a.profile_id").
 		Joins("JOIN auth_user u ON u.id = p.user_id").
 		Where("a.organization_id = ? AND a.profile_id <> ? AND u.is_active = ?", orgID, profileID, true).Count(&n).Error
 	return n, err

@@ -23,7 +23,7 @@
 **Test**: the last administrator presses "leave", appoints a member and leaves; another dissolves; staff restore.
 
 - [X] T006 [US2] `PUT /organization/:id/role`, leaving, removing, audit log in `claoj/api/v2/organization_people.go` and `organization.go` (FR-013 to FR-015, FR-019)
-- [X] T007 [US2] Hide, restore, erase in `claoj/service/organization/dissolve.go`, loop in `claoj/jobs/organization_erase.go`, routes in `claoj/api/v2/organization_dissolve.go`; also on MariaDB (FR-016 to FR-019)
+- [X] T007 [US2] Hide, restore, erase in `claoj/service/organization/dissolve.go`, loop in `claoj/service/organization/erase.go`, routes in `claoj/api/v2/organization_dissolve.go`; also on MariaDB (FR-016 to FR-019)
 - [X] T008 [US2] Refuse to close the account of a last administrator in `claoj/api/v2/auth/account_delete.go` (FR-014)
 - [X] T009 [US2] Roles in the member list, dialog for leaving, dissolving with the name, restoring in the admin area: `claoj-web/src/components/organization/`, `manage/page.tsx`, `admin/organizations/page.tsx`
 
