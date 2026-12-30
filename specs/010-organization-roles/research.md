@@ -12,3 +12,4 @@
 - **R10 People who sat an exam.** Counted from `exam_attempt`: started, and by its end or now at least a quarter of its minutes have passed. Counted in SQL per exam and shared for a minute, as the list is public. Rejected: a stored counter, as it could drift.
 - **R11 Rated contests.** The route of an organization drops the rating for everyone. A copy of a contest that is private to an organization is not rated. Staff can still rate a contest in the admin area, which is not a right in the organization.
 - **R12 Disabled button.** A `disabled` button gets no focus and no hover on touch, so it is a button with `aria-disabled` that opens a small panel on hover, focus and press. The panel stays open while the pointer or focus is inside, so its link can be used.
+- **R13 Record of actions.** The audit log keeps about the last 100,000 entries of the whole site. That is enough to answer a complaint, and staff already read it.
