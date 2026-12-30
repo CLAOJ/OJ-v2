@@ -34,7 +34,7 @@ func (r *Ratings) read(tx *gorm.DB) error {
 	r.shown, r.places, r.rated = map[uint]ratedPerson{}, map[uint]int{}, map[uint]bool{}
 	var people []ratedPerson
 	if err := tx.Table("judge_profile p").Select("p.id, p.user_id, p.rating").
-		Where("p.id IN (SELECT user_id FROM judge_contestparticipation WHERE contest_id IN ? AND virtual = 0) OR p.id IN (SELECT user_id FROM judge_rating WHERE contest_id IN ?)", r.all, r.all).
+		Joins("JOIN (SELECT user_id FROM judge_contestparticipation WHERE contest_id IN ? AND virtual = 0 UNION SELECT user_id FROM judge_rating WHERE contest_id IN ?) t ON t.user_id = p.id", r.all, r.all).
 		Scan(&people).Error; err != nil {
 		return err
 	}

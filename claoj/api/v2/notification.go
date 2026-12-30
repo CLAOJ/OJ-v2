@@ -96,7 +96,16 @@ func NotificationUnreadCount(c *gin.Context) {
 	userID := c.GetUint("user_id")
 
 	var count int64
-	query, err := shownNotifications(c, userID)
+	// Mostly nothing is unread, and then nothing else has to be looked up.
+	err := db.DB.Model(&models.Notification{}).Where("user_id = ? AND `read` = ?", userID, false).Count(&count).Error
+	if err == nil && count == 0 {
+		c.JSON(http.StatusOK, gin.H{"unread_count": 0})
+		return
+	}
+	var query *gorm.DB
+	if err == nil {
+		query, err = shownNotifications(c, userID)
+	}
 	if err == nil {
 		err = query.Where("`read` = ?", false).Count(&count).Error
 	}

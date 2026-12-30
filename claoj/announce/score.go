@@ -64,6 +64,17 @@ func scores(db *gorm.DB, now time.Time) error {
 			if wants, err := models.WantsNotification(tx, r.UserID, "web_on_contest_score"); err != nil || !wants {
 				return err
 			}
+			// Submissions that are judged again one after the other are one change.
+			unread, err := takeUnread[struct{ Old string }](tx, models.SubjectContest, r.ContestID, r.UserID, "@contestScore")
+			if err != nil {
+				return err
+			}
+			if first, err := strconv.ParseFloat(unread[r.UserID].Old, 64); err == nil {
+				was = first
+			}
+			if was == is {
+				return nil
+			}
 			text := func(v float64) string { return strconv.FormatFloat(v, 'f', -1, 64) }
 			return models.SaveNotifications(tx, []models.NotificationAbout{{Kind: models.SubjectContest, SubjectID: r.ContestID,
 				Notification: models.TemplatedNotification(r.UserID, "contest", "contestScore", map[string]any{"name": r.Name, "old": text(was), "new": text(is)}, "/contest/"+r.Key+"/rank", now)}})

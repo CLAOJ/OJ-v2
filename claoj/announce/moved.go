@@ -84,11 +84,11 @@ func compare(db *gorm.DB, c models.Contest, was, is models.ContestNotice, now ti
 			Order("p.id").Scan(&registered).Error; err != nil {
 			return err
 		}
-		unreadMoved, err := takeUnread(tx, models.SubjectContest, c.ID, "@contestMoved")
+		unreadMoved, err := takeUnread[times](tx, models.SubjectContest, c.ID, 0, "@contestMoved")
 		if err != nil {
 			return err
 		}
-		unreadCancelled, err := takeUnread(tx, models.SubjectCancelled, c.ID, "@contestCancelled")
+		unreadCancelled, err := takeUnread[times](tx, models.SubjectCancelled, c.ID, 0, "@contestCancelled")
 		if err != nil {
 			return err
 		}
@@ -126,18 +126,21 @@ type times struct {
 }
 
 // takeUnread deletes the unread notifications of a kind about a subject and returns
-// the old times in them, by auth_user id.
-func takeUnread(tx *gorm.DB, kind string, subjectID uint, title string) (map[uint]times, error) {
+// the values in them, by auth_user id. userID 0 means those of everybody.
+func takeUnread[T any](tx *gorm.DB, kind string, subjectID, userID uint, title string) (map[uint]T, error) {
+	about := tx.Table("notification_subject").Select("notification_id").Where("kind = ? AND subject_id = ?", kind, subjectID)
+	if userID != 0 {
+		about = about.Where("user_id = ?", userID)
+	}
 	var rows []models.Notification
-	if err := tx.Where("title = ? AND `read` = ? AND id IN (SELECT notification_id FROM notification_subject WHERE kind = ? AND subject_id = ?)", title, false, kind, subjectID).
-		Find(&rows).Error; err != nil {
+	if err := tx.Where("title = ? AND `read` = ? AND id IN (?)", title, false, about).Find(&rows).Error; err != nil {
 		return nil, err
 	}
-	out, ids := map[uint]times{}, make([]uint, len(rows))
+	out, ids := map[uint]T{}, make([]uint, len(rows))
 	for i, n := range rows {
-		var t times
-		_ = json.Unmarshal([]byte(n.Message), &t) // unreadable: the zero time is not used
-		out[n.UserID], ids[i] = t, n.ID
+		var v T
+		_ = json.Unmarshal([]byte(n.Message), &v) // unreadable: the zero value is not used
+		out[n.UserID], ids[i] = v, n.ID
 	}
 	return out, models.DeleteNotifications(tx, ids)
 }

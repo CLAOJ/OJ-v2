@@ -107,6 +107,7 @@ func AdminSiteUpdateSave(c *gin.Context) {
 	} else if row.PublishedAt == nil {
 		now := time.Now()
 		row.PublishedAt = &now
+		row.AuthorID = profileID // who publishes it is not told of it
 	}
 	if err := db.DB.Save(&row).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))

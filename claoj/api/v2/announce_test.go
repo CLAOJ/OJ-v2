@@ -11,6 +11,7 @@ import (
 	"github.com/CLAOJ/claoj/auth"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
+	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm/clause"
 )
@@ -402,6 +403,19 @@ func TestExamAnnounce_Comments(t *testing.T) {
 	require.Empty(t, fx.titles(t, "editor"))
 }
 
+// A comment on a page that only looks like a post would escape its lock and moderators.
+func TestExamAnnounce_CommentPageIsExact(t *testing.T) {
+	fx := setupAnnounce(t)
+	p := models.BlogPost{Title: "Bài", Slug: "bai", Visible: true, GlobalPost: true, PublishOn: time.Now().Add(-time.Hour)}
+	require.NoError(t, db.DB.Omit(clause.Associations).Create(&p).Error)
+	fx.router.POST("/comment-check", func(c *gin.Context) {
+		c.JSON(http.StatusOK, gin.H{"ok": commentPageAccessible(c, c.Query("page"))})
+	})
+	for page, want := range map[string]bool{fmt.Sprint("b:", p.ID): true, fmt.Sprint("b:", p.ID, "abc"): false, fmt.Sprint("b:0", p.ID): false} {
+		require.Equal(t, want, fx.do(t, "student", http.MethodPost, "/comment-check?page="+page, nil, http.StatusOK)["ok"], page)
+	}
+}
+
 func TestExamAnnounce_SiteUpdates(t *testing.T) {
 	fx := setupAnnounce(t)
 	fx.sweep(t)
@@ -426,6 +440,9 @@ func TestExamAnnounce_SiteUpdates(t *testing.T) {
 	// Like a post it is stored as written; the web sanitizes where it renders.
 	require.Equal(t, entry["text_vi"], fx.do(t, "student", http.MethodGet, public, nil, http.StatusOK)["text_vi"])
 
+	var row models.SiteUpdate
+	require.NoError(t, db.DB.First(&row).Error)
+	require.Equal(t, fx.profiles["admin"].ID, row.AuthorID)
 	entry["title_en"] = "Better notifications"
 	fx.do(t, "admin", http.MethodPatch, path, entry, http.StatusOK)
 	fx.sweep(t)
@@ -505,6 +522,14 @@ func TestExamAnnounce_ChangedScore(t *testing.T) {
 	fx.now = fx.now.Add(5 * time.Minute)
 	fx.sweep(t)
 	require.Len(t, fx.inbox(t, "student"), 1, "the same in the end")
+	require.NoError(t, announce.Sweep(db.DB, fx.now.Add(time.Hour)))
+	change(&student, sub.ID, 40)
+	fx.now = fx.now.Add(5 * time.Minute)
+	fx.sweep(t)
+	got = fx.inbox(t, "student")
+	require.Len(t, got, 1, "still one when more is judged again later")
+	require.Equal(t, "100", got[0].Values["old"])
+	require.Equal(t, "40", got[0].Values["new"])
 	fx.set(t, "student", "web_on_contest_score", false)
 	change(&student, 0, 20)
 	fx.now = fx.now.Add(5 * time.Minute)
