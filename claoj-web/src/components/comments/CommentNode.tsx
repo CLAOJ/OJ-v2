@@ -89,7 +89,7 @@ export default function CommentNode({
 
     return (
         <div className={cn("space-y-6", level > 0 && "ml-4 md:ml-12 border-l-2 border-primary/5 pl-4 md:ml-12 pl-4")}>
-            <div className="group space-y-4 bg-card/50 p-6 rounded-md border border-transparent hover:border-muted transition-all">
+            <div id={`comment-${node.id}`} tabIndex={-1} className="group scroll-mt-24 space-y-4 bg-card/50 p-6 rounded-md border border-transparent hover:border-muted focus:outline-none focus:ring-2 focus:ring-primary transition-all">
                 <div className="flex items-start justify-between">
                     <div className="flex items-center gap-4">
                         <div className="w-12 h-12 rounded-md bg-primary/10 flex items-center justify-center text-primary shadow-inner">

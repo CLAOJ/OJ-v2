@@ -130,7 +130,9 @@
     "orgNewContest": { "title": "Tạo kỳ thi" },
     "orgNewPost": { "title": "Viết bài" },
     "orgCreate": { "title": "Tạo tổ chức" },
-    "ticketCreate": { "title": "Gửi yêu cầu hỗ trợ" }
+    "ticketCreate": { "title": "Gửi yêu cầu hỗ trợ" },
+    "updates": {"title": "Có gì mới", "description": "Những thay đổi gần đây trên CLAOJ."},
+    "update": {"title": "{title}", "description": "Có gì mới trên CLAOJ: {title}"}
   },
   "Navbar": {
     "myOrganizations": "Tổ chức của tôi",
@@ -211,7 +213,8 @@
     "supportMinimize": "Thu nhỏ",
     "supportClose": "Đóng",
     "poweredBy": "Vận hành bởi",
-    "and": "và"
+    "and": "và",
+    "updates": "Có gì mới"
   },
   "Home": {
     "welcome": "Chào mừng đến với CLAOJ",
@@ -1894,16 +1897,7 @@
     "confirmDelete": "Xác nhận xóa",
     "deleteCredential": "Xóa thông tin xác thực",
     "notificationPreferences": "Tùy chọn thông báo",
-    "notificationPreferencesDesc": "Chọn cách bạn muốn nhận thông báo.",
-    "webNotifications": "Thông báo trên web",
-    "notifySubmissionResults": "Kết quả bài nộp",
-    "notifyContestStart": "Kỳ thi bắt đầu",
-    "notifyTicketReplies": "Phản hồi yêu cầu",
-    "webSubmissionResultsDesc": "Hiện thông báo trên web khi bài nộp của bạn được chấm xong",
-    "webContestStartDesc": "Hiện thông báo trên web khi kỳ thi bạn đã đăng ký sắp bắt đầu",
-    "webTicketRepliesDesc": "Hiện thông báo trên web khi yêu cầu của bạn có phản hồi mới",
-    "streakReminder": "Nhắc tôi lúc 20:00 nếu chuỗi ngày sắp mất",
-    "streakReminderDesc": "Một thông báo trên web lúc 20:00 nếu hôm nay bạn chưa giải bài mới.",
+    "notificationPreferencesDesc": "Chọn những gì bạn muốn được thông báo trên website.",
     "downloadYourData": "Tải dữ liệu của bạn",
     "dataExportDesc": "Xuất toàn bộ dữ liệu cá nhân của bạn, bao gồm bài nộp, bình luận, bài đăng blog và các kỳ thi đã tham gia.",
     "exportIncludesTitle": "Bản xuất dữ liệu của bạn bao gồm:",
@@ -1968,7 +1962,77 @@
     "siteThemeDark": "Tối",
     "themeLocalHint": "Hai giao diện được áp dụng ngay và chỉ lưu trên trình duyệt này.",
     "vietnameseOccasions": "Hiện các ngày lễ Việt Nam",
-    "vietnameseOccasionsHint": "Hiện giao diện của những ngày như Tết hay 30/4 khi bạn dùng trang bằng tiếng Anh. Với tiếng Việt, các giao diện này luôn hiện."
+    "vietnameseOccasionsHint": "Hiện giao diện của những ngày như Tết hay 30/4 khi bạn dùng trang bằng tiếng Anh. Với tiếng Việt, các giao diện này luôn hiện.",
+    "notify": {
+      "always": "Luôn bật",
+      "failed": "Không lưu được lựa chọn",
+      "loadFailed": "Không tải được tùy chọn thông báo",
+      "groups": {
+        "contests": "Kỳ thi",
+        "posts": "Bài viết và bình luận",
+        "account": "Tài khoản và nhắc nhở"
+      },
+      "rated_contest": {
+        "title": "Kỳ thi tính rating mới",
+        "when": "Khi có kỳ thi tính rating mà bạn có thể tham gia."
+      },
+      "organization_contest": {
+        "title": "Kỳ thi mới trong tổ chức",
+        "when": "Khi tổ chức của bạn có kỳ thi mới mà bạn có thể tham gia."
+      },
+      "contest_reminder": {
+        "title": "Nhắc trước 1 giờ",
+        "when": "Khi còn 1 giờ là đến kỳ thi bạn đã đăng ký."
+      },
+      "contest_start": {
+        "title": "Kỳ thi bắt đầu",
+        "when": "Khi kỳ thi bạn đã đăng ký bắt đầu."
+      },
+      "contest_moved": {
+        "title": "Kỳ thi đổi giờ hoặc bị hủy",
+        "when": "Luôn được gửi cho kỳ thi bạn đã đăng ký, để bạn không lỡ kỳ thi."
+      },
+      "rating": {
+        "title": "Rating thay đổi",
+        "when": "Khi rating của bạn được tính sau một kỳ thi, hoặc được tính lại."
+      },
+      "contest_score": {
+        "title": "Điểm thay đổi sau kỳ thi",
+        "when": "Khi bài được chấm lại làm điểm của bạn trong kỳ thi đã kết thúc thay đổi."
+      },
+      "official_post": {
+        "title": "Bài viết mới của CLAOJ",
+        "when": "Khi CLAOJ đăng bài viết chính thức."
+      },
+      "organization_post": {
+        "title": "Bài viết mới trong tổ chức",
+        "when": "Khi tổ chức của bạn có bài viết mới."
+      },
+      "comment_reply": {
+        "title": "Trả lời bình luận",
+        "when": "Khi có người trả lời bình luận của bạn."
+      },
+      "post_comment": {
+        "title": "Bình luận về bài viết của bạn",
+        "when": "Khi có người bình luận về bài viết của bạn."
+      },
+      "site_update": {
+        "title": "Có gì mới trên CLAOJ",
+        "when": "Khi website có thay đổi đáng chú ý."
+      },
+      "invitation_reminder": {
+        "title": "Lời mời sắp hết hạn",
+        "when": "Khi lời mời vào tổ chức mà bạn chưa trả lời còn 3 ngày."
+      },
+      "ticket_reply": {
+        "title": "Trả lời yêu cầu hỗ trợ",
+        "when": "Khi yêu cầu hỗ trợ của bạn có câu trả lời mới."
+      },
+      "streak_reminder": {
+        "title": "Nhắc giữ chuỗi ngày",
+        "when": "Lúc 20:00, nếu hôm nay bạn chưa giải bài mới và sắp mất chuỗi ngày."
+      }
+    }
   },
   "Restriction": {
     "banner": "{kind}: {reason} ({when})",
@@ -2139,7 +2203,24 @@
       "restrictionEnded": {
         "title": "Một hạn chế đã hết hạn",
         "message": "Hạn chế {kind} của bạn đã hết hạn: {reason}."
-      }
+      },
+      "ratingFirst": {"title": "Rating đầu tiên của bạn: {new}", "message": "Hạng {place} trong kỳ thi {name}."},
+      "ratingChanged": {"title": "Rating mới: {new} ({change})", "message": "Hạng {place} trong kỳ thi {name}. Rating cũ: {old}."},
+      "ratingCorrected": {"title": "Rating được tính lại: {new}", "message": "Kỳ thi {name} được tính lại.{place, select, 0 {} other { Hạng của bạn: {place}.}} Rating trước đó: {old}."},
+      "ratingRemoved": {"title": "Bạn không còn rating", "message": "Kỳ thi {name} được tính lại. Rating trước đó: {old}."},
+      "contestScore": {"title": "Điểm của bạn đã thay đổi: {name}", "message": "Điểm mới: {new}. Điểm cũ: {old}."},
+      "ratedContest": {"title": "Kỳ thi tính rating mới: {name}", "message": "Bắt đầu {start}, kéo dài {length}."},
+      "organizationContest": {"title": "{name}", "message": "Bắt đầu {start}, kéo dài {length}.", "source": "Kỳ thi mới trong tổ chức của bạn"},
+      "contestReminder": {"title": "Sắp bắt đầu: {name}", "message": "Bắt đầu lúc {start}, kéo dài {length}."},
+      "contestMoved": {"title": "Kỳ thi đổi giờ: {name}", "message": "Giờ mới: {start}, kéo dài {length}. Giờ cũ: {oldStart}, kéo dài {oldLength}."},
+      "contestCancelled": {"title": "Kỳ thi bị hủy: {name}", "message": "Kỳ thi dự kiến bắt đầu {start} sẽ không diễn ra."},
+      "contestRestored": {"title": "Kỳ thi vẫn diễn ra: {name}", "message": "Kỳ thi không còn bị hủy. Bắt đầu {start}, kéo dài {length}."},
+      "officialPost": {"title": "{name}", "message": "Mở để đọc bài viết.", "source": "Bài viết mới của CLAOJ"},
+      "organizationPost": {"title": "{name}", "message": "Mở để đọc bài viết.", "source": "Bài viết mới · {organization}"},
+      "commentReply": {"title": "{count, plural, =1 {{user} đã trả lời bình luận của bạn} other {# câu trả lời mới cho bình luận của bạn}}", "message": "{count, plural, =1 {Trong: {name}} other {Mới nhất từ {user}. Trong: {name}}}"},
+      "postComment": {"title": "{count, plural, =1 {{user} đã bình luận về bài viết của bạn} other {# bình luận mới về bài viết của bạn}}", "message": "{count, plural, =1 {{name}} other {Mới nhất từ {user}. {name}}}"},
+      "siteUpdate": {"title": "{name}", "message": "Mở để xem có gì thay đổi.", "source": "Có gì mới trên CLAOJ"},
+      "invitationExpires": {"title": "Lời mời vào {organization} sắp hết hạn", "message": "Bạn có thể trả lời đến {expires}."}
     },
     "markAllRead": "Đánh dấu tất cả đã đọc",
     "markAsRead": "Đánh dấu đã đọc",
@@ -2175,7 +2256,13 @@
     "next": "Tiếp",
     "pageOf": "Trang {page} / {totalPages}",
     "willNotifyYou": "Chúng tôi sẽ thông báo cho bạn khi có sự kiện mới",
-    "viewAll": "Xem tất cả thông báo"
+    "viewAll": "Xem tất cả thông báo",
+    "filterPosts": "Bài viết",
+    "filterComments": "Bình luận",
+    "filterUpdates": "Có gì mới",
+    "typePost": "bài viết",
+    "typeComment": "bình luận",
+    "typeUpdate": "cập nhật"
   },
   "AdminGroups": {
     "title": "Nhóm & Quyền hạn",
@@ -2539,7 +2626,8 @@
       "streakFreezes": "Đóng băng chuỗi",
       "nameStylesNav": "Kiểu tên",
       "siteThemeNav": "Lịch theme",
-      "achievements": "Thành tựu"
+      "achievements": "Thành tựu",
+      "updates": "Có gì mới"
     },
     "achievements": {
       "title": "Thành tựu",
@@ -4613,6 +4701,30 @@
         "unclear": "Chưa rõ",
         "not_own": "Không tự làm"
       }
+    },
+    "updates": {
+      "title": "Có gì mới",
+      "subtitle": "Viết ngắn gọn cho người dùng về những thay đổi của website đã có hiệu lực.",
+      "add": "Viết mục mới",
+      "edit": "Sửa mục",
+      "title_vi": "Tiêu đề (tiếng Việt)",
+      "title_en": "Tiêu đề (tiếng Anh)",
+      "text_vi": "Nội dung (tiếng Việt)",
+      "text_en": "Nội dung (tiếng Anh)",
+      "incomplete": "Cần đủ tiêu đề và nội dung bằng cả hai ngôn ngữ để đăng.",
+      "publish": "Đăng",
+      "publishConfirm": "Mọi người sẽ nhận một thông báo về mục này. Sửa lại sau đó không gửi thêm thông báo.",
+      "saveDraft": "Lưu nháp",
+      "draft": "Bản nháp",
+      "publishedToast": "Đã đăng. Thông báo được gửi trong vài phút tới.",
+      "savedToast": "Đã lưu",
+      "saveFailed": "Không lưu được",
+      "deleteConfirm": "Xóa “{title}”? Thông báo về mục này cũng bị xóa.",
+      "deletedToast": "Đã xóa",
+      "deleteFailed": "Không xóa được",
+      "loadFailed": "Không tải được danh sách",
+      "empty": "Chưa có mục nào.",
+      "open": "Xem “{title}”"
     }
   },
   "MyImages": {
@@ -5925,5 +6037,12 @@
     "failedNotices": "{count} thông báo chưa gửi được qua email hoặc Discord",
     "loading": "Đang tải…",
     "loadFailed": "Không tải được phần tổng quan."
+  },
+  "Updates": {
+    "title": "Có gì mới",
+    "subtitle": "Những thay đổi gần đây trên CLAOJ.",
+    "empty": "Chưa có mục nào.",
+    "loadFailed": "Không tải được danh sách",
+    "all": "Tất cả thay đổi"
   }
 }

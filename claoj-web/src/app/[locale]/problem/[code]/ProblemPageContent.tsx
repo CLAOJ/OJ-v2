@@ -24,6 +24,7 @@ import { ContestBar } from '@/components/contests/ContestBar';
 import { useTopicName } from '@/lib/topicName';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useState, useEffect, useRef, use, type ReactNode, type CSSProperties } from 'react';
+import { useCommentHash } from '@/hooks/useCommentHash';
 import {
     Clock,
     HardDrive,
@@ -225,6 +226,9 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
         if (saved === 'code' || searchParams.get('resubmit')) setTabState('code');
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [tabKey]);
+    // A notification leads to one comment.
+    const commentTarget = useCommentHash();
+    useEffect(() => { if (commentTarget.id) setTabState('comments'); }, [commentTarget]);
 
     const saveLayout = (next: Layout) => {
         setLayout(next);

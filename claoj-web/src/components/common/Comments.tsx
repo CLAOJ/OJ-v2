@@ -5,7 +5,8 @@ import { useTranslations } from 'next-intl';
 import api from '@/lib/api';
 import { Comment, PaginatedList } from '@/types';
 import { Skeleton } from '@/components/ui/Skeleton';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useCommentHash } from '@/hooks/useCommentHash';
 import { MessageSquare, BookOpen, FileText, Send, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/components/providers/AuthProvider';
@@ -104,6 +105,21 @@ export default function Comments({ page, problemName, contextType, closed }: Com
             </div>
         );
     };
+
+    // A notification leads to one comment. The wait lets the page show the tab with the comments first.
+    const target = useCommentHash();
+    const shownFor = useRef(0);
+    useEffect(() => {
+        if (!target.id || !comments || shownFor.current === target.time) return;
+        const timer = setTimeout(() => {
+            const element = document.getElementById(target.id!);
+            if (!element) return;
+            shownFor.current = target.time;
+            element.scrollIntoView({ block: 'center' });
+            element.focus({ preventScroll: true });
+        }, 50);
+        return () => clearTimeout(timer);
+    }, [target, comments]);
 
     if (isLoading) return (
         <div className="space-y-6">

@@ -130,7 +130,9 @@
     "orgNewContest": { "title": "Create contest" },
     "orgNewPost": { "title": "Write a post" },
     "orgCreate": { "title": "Create organization" },
-    "ticketCreate": { "title": "Ask for support" }
+    "ticketCreate": { "title": "Ask for support" },
+    "updates": {"title": "What’s new", "description": "Recent changes on CLAOJ."},
+    "update": {"title": "{title}", "description": "What’s new on CLAOJ: {title}"}
   },
   "Navbar": {
     "myOrganizations": "My organizations",
@@ -211,7 +213,8 @@
     "supportMinimize": "Minimize",
     "supportClose": "Close",
     "poweredBy": "Powered by",
-    "and": "and"
+    "and": "and",
+    "updates": "What’s new"
   },
   "Home": {
     "welcome": "Welcome to CLAOJ",
@@ -1894,16 +1897,7 @@
     "confirmDelete": "Confirm Delete",
     "deleteCredential": "Delete Credential",
     "notificationPreferences": "Notification Preferences",
-    "notificationPreferencesDesc": "Choose how you want to receive notifications.",
-    "webNotifications": "Web Notifications",
-    "notifySubmissionResults": "Submission Results",
-    "notifyContestStart": "Contest Start",
-    "notifyTicketReplies": "Ticket Replies",
-    "webSubmissionResultsDesc": "Show web notification when your submission is graded",
-    "webContestStartDesc": "Show web notification when a contest you joined is about to start",
-    "webTicketRepliesDesc": "Show web notification when a ticket receives a reply",
-    "streakReminder": "Remind me at 20:00 if my streak is at risk",
-    "streakReminderDesc": "One web notification at 20:00 when you have not solved a new problem that day.",
+    "notificationPreferencesDesc": "Choose what the website notifies you of.",
     "downloadYourData": "Download Your Data",
     "dataExportDesc": "Export all your personal data including submissions, comments, blog posts, and contest participations.",
     "exportIncludesTitle": "What's included in your export:",
@@ -1968,7 +1962,77 @@
     "siteThemeDark": "Dark",
     "themeLocalHint": "The two themes apply right away and are saved in this browser only.",
     "vietnameseOccasions": "Show Vietnamese occasions",
-    "vietnameseOccasionsHint": "Show the holiday looks for days such as Tết or Reunification Day when you use the site in English. In Vietnamese they always show."
+    "vietnameseOccasionsHint": "Show the holiday looks for days such as Tết or Reunification Day when you use the site in English. In Vietnamese they always show.",
+    "notify": {
+      "always": "Always on",
+      "failed": "Could not save the choice",
+      "loadFailed": "Could not load the notification settings",
+      "groups": {
+        "contests": "Contests",
+        "posts": "Posts and comments",
+        "account": "Account and reminders"
+      },
+      "rated_contest": {
+        "title": "New rated contests",
+        "when": "When there is a rated contest that you can take part in."
+      },
+      "organization_contest": {
+        "title": "New contests in your organizations",
+        "when": "When an organization of yours has a new contest that you can take part in."
+      },
+      "contest_reminder": {
+        "title": "Reminder 1 hour before",
+        "when": "When a contest you registered for starts in 1 hour."
+      },
+      "contest_start": {
+        "title": "Start of a contest",
+        "when": "When a contest you registered for starts."
+      },
+      "contest_moved": {
+        "title": "Contest moved or cancelled",
+        "when": "Always sent for a contest you registered for, so that you do not miss it."
+      },
+      "rating": {
+        "title": "Changed rating",
+        "when": "When your rating is calculated after a contest, or corrected."
+      },
+      "contest_score": {
+        "title": "Changed score after a contest",
+        "when": "When judging again changes your score in a contest that is over."
+      },
+      "official_post": {
+        "title": "New posts by CLAOJ",
+        "when": "When CLAOJ publishes an official post."
+      },
+      "organization_post": {
+        "title": "New posts in your organizations",
+        "when": "When an organization of yours has a new post."
+      },
+      "comment_reply": {
+        "title": "Replies to your comments",
+        "when": "When somebody replies to a comment of yours."
+      },
+      "post_comment": {
+        "title": "Comments on your posts",
+        "when": "When somebody comments on a post of yours."
+      },
+      "site_update": {
+        "title": "What’s new on CLAOJ",
+        "when": "When something about the website has changed."
+      },
+      "invitation_reminder": {
+        "title": "Invitations about to expire",
+        "when": "When an invitation to an organization that you have not answered has 3 days left."
+      },
+      "ticket_reply": {
+        "title": "Replies to support requests",
+        "when": "When there is a new reply to your support request."
+      },
+      "streak_reminder": {
+        "title": "Streak reminder",
+        "when": "At 20:00, if you have not solved a new problem that day and are about to lose your streak."
+      }
+    }
   },
   "Restriction": {
     "banner": "{kind}: {reason} ({when})",
@@ -2139,7 +2203,24 @@
       "restrictionEnded": {
         "title": "A restriction ended",
         "message": "Your {kind} restriction ended: {reason}."
-      }
+      },
+      "ratingFirst": {"title": "Your first rating: {new}", "message": "Place {place} in {name}."},
+      "ratingChanged": {"title": "New rating: {new} ({change})", "message": "Place {place} in {name}. Old rating: {old}."},
+      "ratingCorrected": {"title": "Rating corrected: {new}", "message": "{name} was rated again.{place, select, 0 {} other { Your place: {place}.}} Rating before: {old}."},
+      "ratingRemoved": {"title": "You no longer have a rating", "message": "{name} was rated again. Rating before: {old}."},
+      "contestScore": {"title": "Your score changed: {name}", "message": "New score: {new}. Old score: {old}."},
+      "ratedContest": {"title": "New rated contest: {name}", "message": "Starts {start}, lasts {length}."},
+      "organizationContest": {"title": "{name}", "message": "Starts {start}, lasts {length}.", "source": "New contest in your organization"},
+      "contestReminder": {"title": "Starting soon: {name}", "message": "Starts {start}, lasts {length}."},
+      "contestMoved": {"title": "Contest moved: {name}", "message": "New time: {start}, lasts {length}. Old time: {oldStart}, lasts {oldLength}."},
+      "contestCancelled": {"title": "Contest cancelled: {name}", "message": "It was to start {start} and does not take place."},
+      "contestRestored": {"title": "Contest takes place after all: {name}", "message": "It is no longer cancelled. Starts {start}, lasts {length}."},
+      "officialPost": {"title": "{name}", "message": "Open it to read the post.", "source": "New post by CLAOJ"},
+      "organizationPost": {"title": "{name}", "message": "Open it to read the post.", "source": "New post · {organization}"},
+      "commentReply": {"title": "{count, plural, one {{user} replied to your comment} other {# new replies to your comment}}", "message": "{count, plural, one {On: {name}} other {Latest by {user}. On: {name}}}"},
+      "postComment": {"title": "{count, plural, one {{user} commented on your post} other {# new comments on your post}}", "message": "{count, plural, one {{name}} other {Latest by {user}. {name}}}"},
+      "siteUpdate": {"title": "{name}", "message": "Open it to see what changed.", "source": "What’s new on CLAOJ"},
+      "invitationExpires": {"title": "Your invitation to {organization} is about to expire", "message": "You can answer until {expires}."}
     },
     "markAllRead": "Mark all as read",
     "markAsRead": "Mark as read",
@@ -2175,7 +2256,13 @@
     "next": "Next",
     "pageOf": "Page {page} of {totalPages}",
     "willNotifyYou": "We'll notify you when something happens",
-    "viewAll": "View all notifications"
+    "viewAll": "View all notifications",
+    "filterPosts": "Posts",
+    "filterComments": "Comments",
+    "filterUpdates": "What’s new",
+    "typePost": "post",
+    "typeComment": "comment",
+    "typeUpdate": "update"
   },
   "AdminGroups": {
     "title": "Groups & Permissions",
@@ -2539,7 +2626,8 @@
       "streakFreezes": "Streak Freezes",
       "nameStylesNav": "Name styles",
       "siteThemeNav": "Theme schedule",
-      "achievements": "Achievements"
+      "achievements": "Achievements",
+      "updates": "What’s new"
     },
     "achievements": {
       "title": "Achievements",
@@ -4613,6 +4701,30 @@
         "unclear": "Unclear",
         "not_own": "Not own"
       }
+    },
+    "updates": {
+      "title": "What’s new",
+      "subtitle": "Short entries for users about changes of the website that are in use.",
+      "add": "New entry",
+      "edit": "Edit entry",
+      "title_vi": "Title (Vietnamese)",
+      "title_en": "Title (English)",
+      "text_vi": "Text (Vietnamese)",
+      "text_en": "Text (English)",
+      "incomplete": "Publishing needs the title and the text in both languages.",
+      "publish": "Publish",
+      "publishConfirm": "Everyone gets one notification about this entry. Later corrections notify nobody.",
+      "saveDraft": "Save draft",
+      "draft": "Draft",
+      "publishedToast": "Published. Notifications go out within a few minutes.",
+      "savedToast": "Saved",
+      "saveFailed": "Could not save",
+      "deleteConfirm": "Delete “{title}”? Its notifications are deleted too.",
+      "deletedToast": "Deleted",
+      "deleteFailed": "Could not delete",
+      "loadFailed": "Could not load the entries",
+      "empty": "No entries yet.",
+      "open": "Open “{title}”"
     }
   },
   "MyImages": {
@@ -5925,5 +6037,12 @@
     "failedNotices": "{count, plural, one {# notice was} other {# notices were}} not sent by email or Discord",
     "loading": "Loading…",
     "loadFailed": "The overview could not be loaded."
+  },
+  "Updates": {
+    "title": "What’s new",
+    "subtitle": "Recent changes on CLAOJ.",
+    "empty": "No entries yet.",
+    "loadFailed": "Could not load the entries",
+    "all": "All changes"
   }
 }

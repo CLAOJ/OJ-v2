@@ -39,4 +39,4 @@ export function InvitationAnswer({ organizationId, onRefused }: { organizationId
 
 /** The organization of an invitation that a notification is about, if it is one. */
 export const invitedBy = (n: { title: string; link: string; read: boolean }) =>
-    (n.title === '@organizationInvited' && !n.read ? Number(/^\/organization\/(\d+)/.exec(n.link)?.[1]) || null : null);
+    ((n.title === '@organizationInvited' || n.title === '@invitationExpires') && !n.read ? Number(/^\/organization\/(\d+)/.exec(n.link)?.[1]) || null : null);

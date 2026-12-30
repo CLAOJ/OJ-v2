@@ -53,6 +53,7 @@ import {
     CalendarDays,
     Inbox,
     Lightbulb,
+    Sparkles,
 } from 'lucide-react';
 
 // A list of permissions means any one of them is enough.
@@ -71,6 +72,7 @@ const NAV_GROUPS: { key: string; items: NavItem[] }[] = [
             { href: '/admin/contests/tags', key: 'contestTags', icon: Tags },
             { href: '/admin/taxonomy', key: 'taxonomy', icon: FolderTree },
             { href: '/admin/blog-posts', key: 'blogPosts', icon: BookOpen },
+            { href: '/admin/updates', key: 'updates', icon: Sparkles, perm: 'judge.edit_all_post' },
             { href: '/admin/lessons', key: 'lessons', icon: Route, perm: LESSON_PERMS },
             { href: '/admin/exams', key: 'exams', icon: ScrollText, perm: EXAM_PERMS },
             { href: '/admin/licenses', key: 'licenses', icon: Scale },
