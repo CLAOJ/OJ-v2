@@ -67,7 +67,7 @@ export const organizationApi = {
     loss: async (id: number) => (await api.get<Loss>(at(id, '/dissolve'))).data,
     dissolve: (id: number, name: string) => api.post(at(id, '/dissolve'), { name }),
     dissolved: async () => (await api.get<{ data: Dissolved[] }>('/admin/organizations/dissolved')).data.data,
-    restore: (id: number) => api.post(`/admin/organization/${id}/restore`),
+    restore: async (id: number) => (await api.post<{ without_admin?: boolean }>(`/admin/organization/${id}/restore`)).data,
 };
 
 /** How many people one call may invite. */

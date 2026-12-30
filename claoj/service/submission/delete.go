@@ -150,25 +150,21 @@ func deleteRows(tx *gorm.DB, ids []uint) error {
 }
 
 // DeleteOfProblem removes all submissions to a problem that no contest uses, in
-// batches, and recalculates the points of their owners. alive is called before each
-// batch and stops the work with its error.
+// batches. The problem must be private to an organization: such submissions give no
+// points (ppVisibility in scoring), so nobody's are recalculated. alive is called before
+// each batch and stops the work with its error.
 func DeleteOfProblem(problemID uint, alive func() error) error {
 	for {
 		if err := alive(); err != nil {
 			return err
 		}
-		var subs []models.Submission
-		if err := db.DB.Select("id", "user_id").Where("problem_id = ?", problemID).Order("user_id, id").Limit(500).Find(&subs).Error; err != nil || len(subs) == 0 {
+		var ids []uint
+		if err := db.DB.Model(&models.Submission{}).Where("problem_id = ?", problemID).Order("id").Limit(500).Pluck("id", &ids).Error; err != nil || len(ids) == 0 {
 			return err
-		}
-		ids := make([]uint, len(subs))
-		for i, s := range subs {
-			ids[i] = s.ID
 		}
 		if err := db.DB.Transaction(func(tx *gorm.DB) error { return deleteRows(tx, ids) }); err != nil {
 			return err
 		}
-		recalculateAffected(subs, nil)
 	}
 }
 

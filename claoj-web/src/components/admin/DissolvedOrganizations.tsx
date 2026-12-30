@@ -26,7 +26,7 @@ export function DissolvedOrganizations() {
     });
     const restore = useMutation({
         mutationFn: (o: Dissolved) => organizationApi.restore(o.id),
-        onSuccess: (_, o) => toast.success(t('restored', { name: o.name })),
+        onSuccess: (r, o) => (r.without_admin ? toast.warning(t('withoutAdmin', { name: o.name }), { duration: 15_000 }) : toast.success(t('restored', { name: o.name }))),
         onError: error => toast.error(organizationError(error, tOrg, t('failed'))),
         onSettled: () => {
             queryClient.invalidateQueries({ queryKey: ['dissolved-organizations'] });

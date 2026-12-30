@@ -83,12 +83,14 @@ func Badges(c *gin.Context) {
 	unread := func() *gorm.DB {
 		return db.DB.Table("notification n").Where("n.user_id = ? AND n.`read` = ? AND n.type = ?", userID, false, "suggestion")
 	}
+	// What the viewer has is joined, not looked up with IN: MariaDB would go through every
+	// organization and every question for each request.
 	err := errors.Join(
 		unread().Where("n.title NOT IN ? AND n.link NOT LIKE ?", organizationRightTitles, "/admin/%").Count(&suggestions).Error,
-		db.DB.Table("judge_organization o").
+		db.DB.Table("judge_organization o").Joins("JOIN ("+models.OrganizationStaffSQL+") s ON s.organization_id = o.id", profileID, profileID).
 			Select("o.id, o.slug, (SELECT COUNT(*) FROM judge_organizationrequest r WHERE r.organization_id = o.id AND r.state = 'P' AND "+
 				"NOT EXISTS (SELECT 1 FROM organization_ignored i WHERE i.organization_id = r.organization_id AND i.profile_id = r.user_id)) AS requests").
-			Where("o.id IN ("+models.OrganizationStaffSQL+")", profileID, profileID).Order("o.name, o.id").Scan(&organizations).Error,
+			Order("o.name, o.id").Scan(&organizations).Error,
 		db.DB.Table("(?) x", inOrganizations().Select("q.id, MIN(co.organization_id) AS organization_id").Group("q.id")).
 			Select("organization_id, COUNT(*) AS n").Group("organization_id").Scan(&questions).Error,
 		db.DB.Table("judge_organization_admins oa").Select("oa.organization_id, COUNT(*) AS n").
@@ -96,7 +98,7 @@ func Badges(c *gin.Context) {
 			Where("oa.profile_id = ? AND n.user_id = ? AND n.`read` = ? AND n.title IN ?", profileID, userID, false, organizationRightTitles).
 			Group("oa.organization_id").Scan(&decisions).Error,
 		ownContests(c, openQuestions(now), profileID).
-			Where("c.id IN (SELECT contest_id FROM judge_contest_authors WHERE profile_id = ? UNION SELECT contest_id FROM judge_contest_curators WHERE profile_id = ?)", profileID, profileID).
+			Joins("JOIN (SELECT contest_id FROM judge_contest_authors WHERE profile_id = ? UNION SELECT contest_id FROM judge_contest_curators WHERE profile_id = ?) mine ON mine.contest_id = c.id", profileID, profileID).
 			Where("c.id NOT IN (?)", inOrganizations().Select("c.id")).
 			Select("c.key, c.name, COUNT(*) AS questions").Group("c.id, c.key, c.name").Order("c.end_time, c.id").Scan(&contests).Error)
 	if err != nil {

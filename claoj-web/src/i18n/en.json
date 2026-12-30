@@ -3431,6 +3431,7 @@
         "restore": "Restore",
         "confirm": "Restore {name} with its members, problems, contests and posts?",
         "restored": "{name} is restored.",
+        "withoutAdmin": "{name} is restored, but has no administrator left. Appoint one by editing the organization.",
         "failed": "Could not restore it. Try again."
       },
       "canCreateProblemsHint": "Every organization can hold its own contests. Without this right it only uses problems that exist already.",

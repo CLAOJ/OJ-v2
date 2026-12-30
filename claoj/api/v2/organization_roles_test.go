@@ -561,6 +561,12 @@ func TestExamOrganizationRoles_Dissolve(t *testing.T) {
 		require.NoError(t, db.DB.Model(&sub).Update("contest_object_id", contests["mine"]).Error)
 		require.NoError(t, db.DB.Omit(clause.Associations).Create(&models.ContestSubmission{SubmissionID: sub.ID, ProblemID: cp.ID, ParticipationID: run.ID}).Error)
 	}
+	// A result that the contest still holds back is erased with it.
+	fx.submit(t, "member", "a1", "AC", 100, false)
+	var held models.Submission
+	require.NoError(t, db.DB.Order("id DESC").First(&held).Error)
+	require.NoError(t, db.DB.Create(&models.ExamHeldSubmission{SubmissionID: held.ID, ParticipationID: run.ID, Judged: true}).Error)
+	require.NoError(t, db.DB.Omit(clause.Associations).Create(&models.SubmissionTestCase{SubmissionID: held.ID, Case: 1}).Error)
 	count := func(model any, where string, args ...any) int64 {
 		t.Helper()
 		var n int64
@@ -598,7 +604,7 @@ func TestExamOrganizationRoles_Dissolve(t *testing.T) {
 
 	require.NoError(t, db.DB.Model(&models.AuthUser{}).Where("id = ?", fx.users["member"].ID).Updates(map[string]any{"is_active": false, "username": auth.DeletedUsername(fx.users["member"].ID)}).Error)
 	require.NoError(t, db.DB.Model(&models.AuthUser{}).Where("id = ?", fx.users["tester"].ID).Update("is_active", false).Error)
-	fx.do(t, "admin", http.MethodPost, "/admin/organization/1/restore", nil, http.StatusOK)
+	require.Equal(t, false, fx.do(t, "admin", http.MethodPost, "/admin/organization/1/restore", nil, http.StatusOK)["without_admin"])
 	require.Equal(t, []int64{1, 4, 1}, open())
 	require.Equal(t, []string{"admin", "deputy", ""}, []string{fx.roleOf(t, "publisher"), fx.roleOf(t, "tester"), fx.roleOf(t, "member")}, "a banned person comes back, a closed account does not")
 	var authors int64
@@ -618,6 +624,9 @@ func TestExamOrganizationRoles_Dissolve(t *testing.T) {
 	var subs []models.Submission
 	require.NoError(t, db.DB.Find(&subs).Error)
 	require.Len(t, subs, 1, "the one to the public problem stays")
+	require.NotEqual(t, held.ID, subs[0].ID)
+	require.Zero(t, count(&models.ExamHeldSubmission{}, "1 = 1"))
+	require.Zero(t, count(&models.SubmissionTestCase{}, "submission_id = ?", held.ID))
 	require.Nil(t, subs[0].ContestObjectID)
 	require.NoError(t, organization.EraseDue(db.DB, now.Add(32*24*time.Hour)))
 	entries, _, err := auditlog.Default.List(auditlog.Filters{Resource: "Organization"}, 1, 50)

@@ -2,6 +2,7 @@ package v2
 
 import (
 	"errors"
+	"log"
 	"net/http"
 	"time"
 
@@ -110,5 +111,10 @@ func AdminOrganizationRestore(c *gin.Context) {
 		return
 	}
 	auditOrganization(c, user, "RESTORE", orgID, nil)
-	c.JSON(http.StatusOK, gin.H{"message": "restored"})
+	// Its administrators may have closed their accounts meanwhile; staff appoint one then.
+	admins, err := models.OtherAdmins(db.DB, orgID, 0)
+	if err != nil {
+		log.Printf("organization %d: count administrators: %v", orgID, err)
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "restored", "without_admin": err == nil && admins == 0})
 }

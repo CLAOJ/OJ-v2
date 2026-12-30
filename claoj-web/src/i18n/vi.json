@@ -3431,6 +3431,7 @@
         "restore": "Khôi phục",
         "confirm": "Khôi phục {name} cùng thành viên, bài tập, kỳ thi và bài viết?",
         "restored": "Đã khôi phục {name}.",
+        "withoutAdmin": "Đã khôi phục {name}, nhưng tổ chức không còn quản trị viên nào. Hãy chọn một người trong phần sửa tổ chức.",
         "failed": "Chưa khôi phục được. Bạn thử lại nhé."
       },
       "canCreateProblemsHint": "Mọi tổ chức đều tạo được kỳ thi riêng. Không có quyền này thì tổ chức chỉ dùng các bài có sẵn.",

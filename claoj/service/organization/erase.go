@@ -236,14 +236,21 @@ func eraseRest(tx *gorm.DB, orgID uint) error {
 			return err
 		}
 	}
-	const ofPosts, ofClasses = "(SELECT id FROM judge_blogpost WHERE organization_id = ?)", "(SELECT id FROM judge_class WHERE organization_id = ?)"
-	statements := []string{
-		"DELETE FROM judge_blogvote WHERE blog_id IN " + ofPosts,
-		"DELETE FROM judge_blogpost_authors WHERE blogpost_id IN " + ofPosts,
-		"DELETE FROM judge_contest_classes WHERE class_id IN " + ofClasses,
-		"DELETE FROM judge_class_admins WHERE class_id IN " + ofClasses,
-		"DELETE FROM judge_class_members WHERE class_id IN " + ofClasses,
+	var classes []uint
+	if err := tx.Model(&models.Class{}).Where("organization_id = ?", orgID).Pluck("id", &classes).Error; err != nil {
+		return err
 	}
+	for ids := range slices.Chunk(posts, idBatch) {
+		if err := execAll(tx, ids, "DELETE FROM judge_blogvote WHERE blog_id IN ?", "DELETE FROM judge_blogpost_authors WHERE blogpost_id IN ?"); err != nil {
+			return err
+		}
+	}
+	for ids := range slices.Chunk(classes, idBatch) {
+		if err := execAll(tx, ids, "DELETE FROM judge_contest_classes WHERE class_id IN ?", "DELETE FROM judge_class_admins WHERE class_id IN ?", "DELETE FROM judge_class_members WHERE class_id IN ?"); err != nil {
+			return err
+		}
+	}
+	statements := []string{}
 	for _, table := range []string{"judge_blogpost", "judge_class", "judge_contest_organizations", "judge_contest_join_organizations", "judge_problem_organizations",
 		"judge_organizationrequest", "judge_organization_admins", "judge_profile_organizations", "organization_right", "organization_deputy",
 		"organization_setting", "organization_post_ban", "organization_ignored", "organization_invitation", "organization_dissolution"} {

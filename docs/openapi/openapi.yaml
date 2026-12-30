@@ -7310,7 +7310,7 @@ paths:
           content:
             application/json:
               schema:
-                {"type": "object", "properties": {"message": {"type": "string"}}}
+                {"type": "object", "properties": {"message": {"type": "string"}, "without_admin": {"type": "boolean", "description": "No administrator with an open account is left; appoint one."}}}
         '403':
           description: "No permission."
           content:
@@ -15451,7 +15451,8 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '409':
           description: Username/e-mail already taken, or a moderation column the handler tried to change is managed by an
-            active restriction (extra key "field" naming the column).
+            active restriction (extra key "field" naming the column). Code `last_admin` when
+            an organization would be left without an administrator, and then nothing is changed.
           content:
             application/json:
               schema:
