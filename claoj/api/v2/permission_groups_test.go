@@ -266,6 +266,15 @@ func TestExamPermissionGroups_PermissionsOpenTheAdminArea(t *testing.T) {
 	fx.access("cat", gin.H{"permission_ids": []uint{fx.perms["change_profile"]}}, http.StatusOK)
 	fx.login("cat")
 	fx.do(http.MethodPatch, fx.at("ann", ""), gin.H{"about": "x"}, http.StatusForbidden)
+	// Also while it is deactivated: the rights come back with the activation.
+	ann := fx.users["ann"].ID
+	require.NoError(t, db.DB.Model(&models.AuthUser{}).Where("id = ?", ann).Update("is_active", false).Error)
+	require.False(t, enters("ann"))
+	require.True(t, auth.IsAdminAccount(models.AuthUser{ID: ann}))
+	for _, change := range []gin.H{{"about": "x"}, {"is_active": true}, {"email": "new@example.com"}} {
+		fx.do(http.MethodPatch, fx.at("ann", ""), change, http.StatusForbidden)
+	}
+	require.NoError(t, db.DB.Model(&models.AuthUser{}).Where("id = ?", ann).Update("is_active", true).Error)
 	fx.login("root")
 	fx.do(http.MethodDelete, fmt.Sprintf("/group/%d", g), nil, http.StatusNoContent)
 	require.False(t, enters("ann"))

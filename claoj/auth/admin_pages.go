@@ -87,13 +87,19 @@ func (a *UserAccess) EntersAdmin() bool { return len(AdminPagesOf(a)) > 0 }
 
 // IsAdminAccount reports whether an account needs the protection of an
 // administrator's, against a takeover for example. It says yes when the rights
-// cannot be read.
+// cannot be read, and for a deactivated account too: its rights are back as soon
+// as somebody activates it.
 func IsAdminAccount(user models.AuthUser) bool {
 	if user.IsStaff || user.IsSuperuser {
 		return true
 	}
 	access, err := LoadUserAccess(user.ID)
-	return err != nil || access.EntersAdmin()
+	if err != nil {
+		return true
+	}
+	active := *access
+	active.IsActive = true
+	return active.EntersAdmin()
 }
 
 // AdminUserIDs selects the auth_user ids of everybody whose rights open the admin
