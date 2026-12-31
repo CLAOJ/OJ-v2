@@ -23,9 +23,11 @@ export default function EditLessonPage() {
         gcTime: 0,
         staleTime: Infinity,
     });
+    const courseId = lesson.data?.course_id;
     const stages = useQuery({
-        queryKey: ['admin-lessons'],
-        queryFn: async () => (await adminLessonApi.list()).data.stages,
+        queryKey: ['admin-lessons', courseId],
+        queryFn: async () => (await adminLessonApi.list(courseId!)).data.stages,
+        enabled: courseId !== undefined,
         staleTime: 0,
     });
     const error = lesson.error ?? stages.error;
@@ -39,15 +41,15 @@ export default function EditLessonPage() {
                     <div className="rounded-lg border bg-muted/40 p-4 space-y-2">
                         <p className="font-medium">{lesson.data.title}</p>
                         <p>{t('lessons.liveLocked')}</p>
-                        <Link href="/admin/lessons" className="text-primary underline">{t('common.back')}</Link>
+                        <Link href={`/admin/lessons?khoa=${courseId}`} className="text-primary underline">{t('common.back')}</Link>
                     </div>
                 ) : (
-                    <LessonForm key={id} lesson={lesson.data} stages={stages.data} />
+                    <LessonForm key={id} lesson={lesson.data} stages={stages.data} courseId={lesson.data.course_id} />
                 )
             ) : error ? (
                 <ErrorState
                     message={apiErrorMessage(error, t('lessons.loadError'))}
-                    onRetry={() => { lesson.refetch(); stages.refetch(); }}
+                    onRetry={() => (lesson.data ? stages.refetch() : lesson.refetch())}
                 />
             ) : (
                 <p className="text-muted-foreground">{t('common.loading')}</p>

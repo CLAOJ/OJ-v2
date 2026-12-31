@@ -3,8 +3,10 @@
 import { useTranslations } from 'next-intl';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, ChartColumn } from 'lucide-react';
+import { CourseBar } from '@/components/admin/CourseBar';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { apiErrorMessage } from '@/lib/apiError';
+import { useAdminCourse } from '@/hooks/useAdminCourse';
 import { adminLessonApi } from '@/lib/lessons';
 import { Link } from '@/navigation';
 
@@ -28,16 +30,19 @@ function Share({ label, count, total }: { label: string; count: number; total: n
 
 export default function LessonStatsPage() {
     const t = useTranslations('Admin');
+    const { course } = useAdminCourse();
+    const query = course ? `?khoa=${course.id}` : '';
     const { data, error, refetch } = useQuery({
-        queryKey: ['admin-lesson-stats'],
-        queryFn: async () => (await adminLessonApi.stats()).data,
+        queryKey: ['admin-lesson-stats', course?.id],
+        queryFn: async () => (await adminLessonApi.stats(course!.id)).data,
+        enabled: !!course,
         staleTime: 0,
     });
 
     return (
         <div className="space-y-6">
             <div>
-                <Link href="/admin/lessons" className="inline-flex items-center gap-2 py-2 text-sm text-muted-foreground hover:text-foreground">
+                <Link href={`/admin/lessons${query}`} className="inline-flex items-center gap-2 py-2 text-sm text-muted-foreground hover:text-foreground">
                     <ArrowLeft className="h-4 w-4" />
                     {t('lessons.statsBack')}
                 </Link>
@@ -48,8 +53,10 @@ export default function LessonStatsPage() {
                 <p className="text-muted-foreground mt-1">{t('lessons.statsSubtitle')}</p>
             </div>
 
+            <CourseBar />
+
             {error && <ErrorState message={apiErrorMessage(error, t('lessons.loadError'))} onRetry={() => refetch()} />}
-            {!data ? (
+            {!course ? null : !data ? (
                 !error && <p className="text-muted-foreground">{t('common.loading')}</p>
             ) : (
                 <>
