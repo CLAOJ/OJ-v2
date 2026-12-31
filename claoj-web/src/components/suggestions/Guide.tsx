@@ -8,7 +8,7 @@ import { More } from './form';
 export function Guide() {
     const t = useTranslations('Suggest.guide');
     return (
-        <More title={t('title')} hint={t('hint')}>
+        <More title={t('title')}>
             <ol className="list-decimal space-y-2 pl-5 text-sm">
                 {(['statement', 'tests', 'solution', 'review'] as const).map(step => <li key={step}>{t(step)}</li>)}
             </ol>
