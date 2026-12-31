@@ -14,7 +14,7 @@
 ## How the page learns the greeting
 
 - **Decision**: `GET /api/site-theme` also answers the greetings of the two themes it names. `submission/[id]/page.tsx` works out the reader's theme with the function the layout uses, moved to `lib/visitorTheme.ts`, and passes theme and greeting on.
-- **Rationale**: the page of a submission is not in the shared cache, so nothing else grows and no cache key changes.
+- **Rationale**: nothing else grows and no cache key changes. Logged-out visitors share this page for 15 seconds, and the theme, language, session and occasions choice are all in the cache key already.
 - **Rejected**: a context in the layout (every page would carry it); a request from the browser (the badge would change after loading).
 
 ## The normal look

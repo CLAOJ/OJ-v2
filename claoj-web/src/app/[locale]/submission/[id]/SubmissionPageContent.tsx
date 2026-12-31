@@ -348,6 +348,7 @@ export default function SubmissionPageContent({ params, initial, greeting = null
                                 <Badge
                                     variant={getStatusVariant(sub.result)}
                                     className={cn('text-sm px-2.5 py-1 sm:px-4 sm:py-1.5 font-medium', sub.result === 'AC' && shownGreeting && sawGrading && 'greeting-arrives')}
+                                    onAnimationEnd={() => setSawGrading(false)}
                                 >
                                     {sub.result === 'AC' ? <AcceptedLabel greeting={shownGreeting} /> : (
                                         <span className="flex items-center gap-1.5">

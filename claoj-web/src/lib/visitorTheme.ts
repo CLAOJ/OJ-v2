@@ -4,23 +4,26 @@ import { greetingOf, OCCASIONS_COOKIE, visitorSeason, type SiteThemes } from '@/
 
 // Kept for a minute per worker: an admin's change shows on the next page load
 // after it expires, and the HTML already carries it, so no default-colour flash.
+// The layout and a page ask at the same time, so they share the request under way.
 let cache: { at: number; themes: SiteThemes } | null = null;
+let pending: Promise<SiteThemes> | null = null;
 async function getThemes(): Promise<SiteThemes> {
     if (cache && Date.now() - cache.at < 60_000) return cache.themes;
-    try {
-        const res = await api.get<SiteThemes>('/site-theme', { timeout: 2000 });
-        cache = { at: Date.now(), themes: res.data ?? {} };
-        return cache.themes;
-    } catch {
-        return cache?.themes ?? {};
-    }
+    pending ??= api.get<SiteThemes>('/site-theme', { timeout: 2000 })
+        .then(res => {
+            cache = { at: Date.now(), themes: res.data ?? {} };
+            return cache.themes;
+        })
+        .catch(() => cache?.themes ?? {})
+        .finally(() => { pending = null; });
+    return pending;
 }
 
 /**
  * The theme of whoever asks for a page. Page HTML is shared between visitors by nginx,
  * so what is read here must be part of its cache key: the session cookies and the
- * occasions cookie are (v2.conf). `greeting` is not for the shared pages' HTML: it
- * belongs to the page of a submission, which is rendered for each visitor.
+ * occasions cookie are (v2.conf). `greeting` depends on nothing else, and must not: a
+ * submission page that logged-out visitors open is shared too.
  */
 export async function getVisitor(locale: string) {
     const [themes, cookieStore] = await Promise.all([getThemes(), cookies()]);

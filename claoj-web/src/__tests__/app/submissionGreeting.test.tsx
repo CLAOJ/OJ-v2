@@ -119,6 +119,9 @@ it('moves once when the result comes in on the open page', async () => {
     await act(async () => { client.setQueryData(['submission', '7'], sub); });
     const arrived = await screen.findByText(/Chúc mừng năm mới!/);
     expect(arrived.closest('[data-badge]')).toHaveClass('greeting-arrives');
+    // Otherwise it would move again when the theme is switched off and on.
+    fireEvent.animationEnd(arrived.closest('[data-badge]')!);
+    expect(arrived.closest('[data-badge]')).not.toHaveClass('greeting-arrives');
 });
 
 describe('greetingOf', () => {
