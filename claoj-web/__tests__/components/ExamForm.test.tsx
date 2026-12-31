@@ -124,10 +124,10 @@ it('marks problems that are not public', () => {
 
 it.each([
     [409, 'version', /Someone else saved this exam/],
-    [400, 'max_score', /Check the maximum scores/],
-    [400, 'cutoffs', /Check the cutoffs/],
+    [400, 'max_score', /Maximum scores must be/],
+    [400, 'cutoffs', /Cutoffs need a maximum score/],
     [409, 'slug', /Another exam uses this address/],
-    [400, 'original_count', /Check the original number of problems/],
+    [400, 'original_count', /The original number of problems cannot/],
     [500, undefined, /Your text is still here/],
 ])('keeps the text when the save fails with %s on %s', async (status, field, message) => {
     patch.mockRejectedValue({ response: { status, data: { error: 'raw', field } } });

@@ -142,7 +142,7 @@ describe('the bar', () => {
             expect(screen.getByRole('timer')).toBeInTheDocument();
             contest = null;
             await act(async () => { await jest.advanceTimersByTimeAsync(MIN / 2 + 1000); });
-            expect(screen.getByText(/đã kết thúc với bạn/)).toBeInTheDocument();
+            expect(screen.getByText(/Lượt thi .* của bạn đã kết thúc/)).toBeInTheDocument();
         } finally {
             jest.useRealTimers();
         }

@@ -300,7 +300,7 @@ describe('access tab', () => {
         fireEvent.click(screen.getByRole('radio', { name: /^staff/ }));
         toggleMods();
         expect(screen.getByRole('radio', { name: /Automatic/ })).toBeChecked();
-        expect(screen.getByText(/belongs to a group they left/)).toBeInTheDocument();
+        expect(screen.getByText(/belongs to a group you just removed/)).toBeInTheDocument();
     });
 
     it('keeps the input when saving fails', async () => {

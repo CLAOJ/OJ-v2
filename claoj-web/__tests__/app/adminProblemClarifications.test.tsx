@@ -90,10 +90,10 @@ describe('admin problem clarifications', () => {
     it('asks before deleting, and deletes nothing when the admin cancels', async () => {
         renderPage();
 
-        fireEvent.click(await screen.findByRole('button', { name: 'Xóa câu hỏi giải đáp #12' }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Xóa giải đáp #12' }));
 
         await waitFor(() => expect(mockConfirm).toHaveBeenCalledTimes(1));
-        expect(mockConfirm).toHaveBeenCalledWith('Xóa câu hỏi giải đáp #12?', { variant: 'danger' });
+        expect(mockConfirm).toHaveBeenCalledWith('Xóa giải đáp #12?', { variant: 'danger' });
         expect(api.deleteClarification).not.toHaveBeenCalled();
     });
 
@@ -101,7 +101,7 @@ describe('admin problem clarifications', () => {
         mockConfirm.mockResolvedValue(true);
         renderPage();
 
-        fireEvent.click(await screen.findByRole('button', { name: 'Xóa câu hỏi giải đáp #12' }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Xóa giải đáp #12' }));
 
         await waitFor(() => expect(api.deleteClarification).toHaveBeenCalledWith(12));
     });
@@ -109,8 +109,8 @@ describe('admin problem clarifications', () => {
     it('refuses an empty description with a Vietnamese toast, not an alert', async () => {
         renderPage();
 
-        fireEvent.click(await screen.findByRole('button', { name: /Thêm mục làm rõ/ }));
-        fireEvent.click(await screen.findByRole('button', { name: 'Tạo làm rõ' }));
+        fireEvent.click(await screen.findByRole('button', { name: /Thêm giải đáp/ }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Tạo giải đáp' }));
 
         await waitFor(() => expect(toastError).toHaveBeenCalledWith('Vui lòng nhập nội dung.'));
         expect(api.createClarification).not.toHaveBeenCalled();
@@ -120,12 +120,12 @@ describe('admin problem clarifications', () => {
         api.createClarification.mockRejectedValue({ response: { status: 500, data: {} } } as never);
         renderPage();
 
-        fireEvent.click(await screen.findByRole('button', { name: /Thêm mục làm rõ/ }));
-        const textarea = await screen.findByPlaceholderText(/Nhập nội dung làm rõ/);
+        fireEvent.click(await screen.findByRole('button', { name: /Thêm giải đáp/ }));
+        const textarea = await screen.findByPlaceholderText(/Nhập nội dung giải đáp/);
         fireEvent.change(textarea, { target: { value: 'Câu hỏi mới' } });
-        fireEvent.click(screen.getByRole('button', { name: 'Tạo làm rõ' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Tạo giải đáp' }));
 
         await waitFor(() => expect(api.createClarification).toHaveBeenCalled());
-        await waitFor(() => expect(toastError).toHaveBeenCalledWith('Không gửi được câu hỏi giải đáp.'));
+        await waitFor(() => expect(toastError).toHaveBeenCalledWith('Không đăng được giải đáp.'));
     });
 });
