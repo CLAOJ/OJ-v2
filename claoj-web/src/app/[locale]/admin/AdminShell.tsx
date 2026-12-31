@@ -7,8 +7,9 @@ import { Link, usePathname, useRouter } from '@/navigation';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { adminBurstApi } from '@/lib/adminApi';
 import { cn } from '@/lib/utils';
-import { canEditExams, canReview, canWriteLessons, EXAM_PERMS, hasPerm, LESSON_PERMS, REVIEW_PERMS } from '@/lib/permissions';
+import { canEditExams, canReview, canWriteLessons, hasPerm } from '@/lib/permissions';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
+import { useFreshAccess } from '@/hooks/useFreshAccess';
 import {
     BarChart3,
     LayoutDashboard,
@@ -56,25 +57,24 @@ import {
     Sparkles,
 } from 'lucide-react';
 
-// A list of permissions means any one of them is enough.
-type NavItem = { href: string; key: string; icon: LucideIcon; perm?: string | string[]; superuser?: boolean };
-
+type NavItem = { href: string; key: string; icon: LucideIcon };
 
 // Grouped the way staff actually work: what is published, who uses it,
-// how it is judged, and how the site itself is configured.
+// how it is judged, and how the site itself is configured. Who sees which page is
+// decided by the API (claoj/auth/admin_pages.go): a new page has to be there too.
 const NAV_GROUPS: { key: string; items: NavItem[] }[] = [
     {
         key: 'content',
         items: [
-            { href: '/admin/suggestions', key: 'suggestions', icon: Inbox, perm: REVIEW_PERMS },
+            { href: '/admin/suggestions', key: 'suggestions', icon: Inbox },
             { href: '/admin/problems', key: 'problems', icon: Code2 },
             { href: '/admin/contests', key: 'contests', icon: Globe },
             { href: '/admin/contests/tags', key: 'contestTags', icon: Tags },
             { href: '/admin/taxonomy', key: 'taxonomy', icon: FolderTree },
             { href: '/admin/blog-posts', key: 'blogPosts', icon: BookOpen },
-            { href: '/admin/updates', key: 'updates', icon: Sparkles, perm: 'judge.edit_all_post' },
-            { href: '/admin/lessons', key: 'lessons', icon: Route, perm: LESSON_PERMS },
-            { href: '/admin/exams', key: 'exams', icon: ScrollText, perm: EXAM_PERMS },
+            { href: '/admin/updates', key: 'updates', icon: Sparkles },
+            { href: '/admin/lessons', key: 'lessons', icon: Route },
+            { href: '/admin/exams', key: 'exams', icon: ScrollText },
             { href: '/admin/licenses', key: 'licenses', icon: Scale },
         ],
     },
@@ -82,7 +82,7 @@ const NAV_GROUPS: { key: string; items: NavItem[] }[] = [
         key: 'community',
         items: [
             { href: '/admin/users', key: 'users', icon: Users },
-            { href: '/admin/burst-flags', key: 'burstFlags', icon: Zap, perm: 'judge.restrict_user' },
+            { href: '/admin/burst-flags', key: 'burstFlags', icon: Zap },
             { href: '/admin/registrations', key: 'registrations', icon: MailCheck },
             { href: '/admin/groups', key: 'groups', icon: Shield },
             { href: '/admin/organizations', key: 'organizations', icon: Building2 },
@@ -92,7 +92,7 @@ const NAV_GROUPS: { key: string; items: NavItem[] }[] = [
             { href: '/admin/comments', key: 'comments', icon: MessageSquare },
             { href: '/admin/comment-locks', key: 'commentLocks', icon: Lock },
             { href: '/admin/achievements', key: 'achievements', icon: Award },
-            { href: '/admin/streak-freezes', key: 'streakFreezes', icon: Snowflake, perm: 'judge.change_miscconfig' },
+            { href: '/admin/streak-freezes', key: 'streakFreezes', icon: Snowflake },
         ],
     },
     {
@@ -108,14 +108,14 @@ const NAV_GROUPS: { key: string; items: NavItem[] }[] = [
     {
         key: 'system',
         items: [
-            { href: '/admin/stats', key: 'siteStats', icon: BarChart3, superuser: true },
+            { href: '/admin/stats', key: 'siteStats', icon: BarChart3 },
             { href: '/admin/navigation-bars', key: 'navigationBars', icon: PanelTop },
             { href: '/admin/flat-pages', key: 'flatPages', icon: Files },
             { href: '/admin/redirects', key: 'redirects', icon: Shuffle },
             { href: '/admin/name-styles', key: 'nameStylesNav', icon: Palette },
-            { href: '/admin/site-theme', key: 'siteThemeNav', icon: CalendarDays, perm: 'judge.change_miscconfig' },
-            { href: '/admin/oauth-apps', key: 'oauthApps', icon: KeyRound, superuser: true },
-            { href: '/admin/contribution-values', key: 'contributionValues', icon: HeartHandshake, perm: 'judge.change_miscconfig' },
+            { href: '/admin/site-theme', key: 'siteThemeNav', icon: CalendarDays },
+            { href: '/admin/oauth-apps', key: 'oauthApps', icon: KeyRound },
+            { href: '/admin/contribution-values', key: 'contributionValues', icon: HeartHandshake },
             { href: '/admin/misc-configs', key: 'miscConfigs', icon: Settings },
             { href: '/admin/audit-logs', key: 'auditLog', icon: History },
         ],
@@ -130,11 +130,13 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     const router = useRouter();
     const { user, loading } = useAuth();
     const [drawerOpen, setDrawerOpen] = useState(false);
-    const canSeeBursts = hasPerm(user, 'judge.restrict_user');
+    useFreshAccess();
+    const pages = new Set((user?.admin_pages ?? []).map(p => `/admin/${p}`));
+    const groups = NAV_GROUPS.map(g => ({ ...g, items: g.items.filter(i => pages.has(i.href)) })).filter(g => g.items.length > 0);
     const { data: burst } = useQuery({
         queryKey: ['admin-burst-flags', 'open'],
         queryFn: async () => (await adminBurstApi.list('open')).data,
-        enabled: canSeeBursts,
+        enabled: pages.has('/admin/burst-flags'),
     });
     const burstCount = burst?.open_count;
 
@@ -167,6 +169,12 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     const allowed = isStaff || contestPage || (problemSetter && onProblemPages) || draftPage || (reviewer && onReviewPages) || (contestEditor && onContestPages)
         || (lessonAuthor && onLessonPages) || (examEditor && onExamPages);
 
+    // Somebody who loses the right to a page keeps it on the screen with what they
+    // typed; the server refuses to save. Other pages are closed as usual.
+    const [open, setOpen] = useState({ path: '', user: 0 });
+    if (allowed && user && (open.path !== pathname || open.user !== user.id)) setOpen({ path: pathname, user: user.id });
+    const stays = !!user && open.path === pathname && open.user === user.id;
+
     // On phones the drawer is the whole admin navigation, so it behaves like a
     // dialog: named, closed by Escape, page scroll locked behind it, focus moved
     // in on open and handed back to the toggle on close.
@@ -195,8 +203,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     useEffect(() => {
         // Back links on the pages of a draft or of a contest go to lists for staff; others have lists of their own.
         const own: Record<string, string> = { '/admin/problems': '/suggest/mine', '/admin/exams': '/suggest/mine', '/admin/contests': '/contests' };
-        if (!loading && !allowed) router.push((user && own[pathname]) || '/');
-    }, [loading, allowed, user, pathname, router]);
+        if (!loading && !allowed && !stays) router.push((user && own[pathname]) || '/');
+    }, [loading, allowed, stays, user, pathname, router]);
 
     // The most specific match wins so /admin/contests/tags lights up
     // "Contest tags", not "Contests".
@@ -212,7 +220,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     const lastSegment = pathname.split('/').filter(Boolean).pop();
     const actionKey = lastSegment === 'create' || lastSegment === 'edit' || lastSegment === 'import' ? lastSegment : undefined;
 
-    if (loading || !allowed) {
+    if (loading || !(allowed || stays)) {
         return (
             <div className="flex items-center justify-center min-h-[60vh]">
                 <div className="animate-spin rounded-full h-10 w-10 border-2 border-muted border-t-primary" />
@@ -255,15 +263,15 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 navLink('/admin/contests', t('nav.contests'), Globe)}
             {!isStaff && lessonAuthor && navLink('/admin/lessons', t('nav.lessons'), Route)}
             {!isStaff && examEditor && navLink('/admin/exams', t('nav.exams'), ScrollText)}
-            {isStaff && NAV_GROUPS.map(group => (
+            {isStaff && groups.map(group => (
                 <div key={group.key}>
                     <h2 className="px-2.5 mb-1 text-xs font-semibold text-muted-foreground">
                         {t(`navGroups.${group.key}`)}
                     </h2>
                     <div className="flex flex-col gap-0.5">
-                        {group.items.map(item => (!item.perm || [item.perm].flat().some(p => hasPerm(user, p))) && (!item.superuser || user?.is_admin) &&
-                            navLink(item.href, t(`nav.${item.key}`), item.icon,
-                                item.key === 'burstFlags' ? burstCount : undefined))}
+                        {group.items.map(item => navLink(
+                            item.href, t(`nav.${item.key}`), item.icon, item.key === 'burstFlags' ? burstCount : undefined,
+                        ))}
                     </div>
                 </div>
             ))}

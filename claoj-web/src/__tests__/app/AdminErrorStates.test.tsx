@@ -16,10 +16,12 @@ jest.mock('@/lib/api', () => ({ __esModule: true, default: { get: jest.fn(), put
 jest.mock('@/lib/adminApi', () => ({
     adminCommentLockApi: { list: jest.fn(), create: jest.fn(), update: jest.fn(), delete: jest.fn() },
     adminClassApi: { list: jest.fn() },
+    adminGroupsApi: { list: jest.fn(async () => ({ data: { data: [] } })) },
 }));
 jest.mock('@/components/providers/AuthProvider', () => ({
     useAuth: () => ({ user: { id: 1, is_staff: true, is_superuser: true, permissions: [] } }),
 }));
+jest.mock('@/components/providers/ConfirmProvider', () => ({ useConfirm: () => jest.fn() }));
 jest.mock('@/hooks/useListParams', () => ({
     useListParams: () => ({ page: 1, filters: {}, setFilters: jest.fn(), setPage: jest.fn(), reset: jest.fn() }),
 }));

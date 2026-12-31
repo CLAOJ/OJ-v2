@@ -1,12 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations, useLocale } from 'next-intl';
 import { toast } from 'sonner';
 import {
     adminUserApi,
-    adminGroupsApi,
     adminLanguageApi,
     adminErrorMessage,
 } from '@/lib/adminApi';
@@ -14,9 +13,8 @@ import {
     userDetailToForm,
     userFlagGuard,
     visibleUserEditorTabs,
-    filterPermissions,
     isReadOnlyTarget,
-    buildUserSavePlan,
+    formPatch,
     type UserEditorForm,
     type UserEditorTab,
 } from '@/lib/adminUser';
@@ -33,14 +31,13 @@ import { Switch } from '@/components/ui/Switch';
 import { Textarea } from '@/components/ui/Textarea';
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
 import { cn } from '@/lib/utils';
-import { useNameStyles } from '@/components/providers/NameStyles';
+import { invalidateAccess } from '@/hooks/useAdminGroups';
+import { accessChanges, accessDraft, type AccessChanges, type AccessDraft } from '@/lib/memberAccess';
+import { UserAccessTab } from '@/components/admin/UserAccessTab';
 import { useConfirm } from '@/components/providers/ConfirmProvider';
-import { TagSelect } from '@/components/ui/TagSelect';
-import { EntityPicker, type EntityOption } from '@/components/admin/EntityPicker';
+import { useGuardedClose } from '@/hooks/useGuardedClose';
 import { ACE_THEMES, SITE_THEMES, timezones, withCurrent } from '@/lib/profileChoices';
 
-const permissionOption = (p: { id: number; name: string; app_label: string }): EntityOption =>
-    ({ id: p.id, label: p.name, detail: p.app_label });
 import { ShieldCheck, ShieldOff } from 'lucide-react';
 
 interface UserEditorModalProps {
@@ -51,13 +48,18 @@ interface UserEditorModalProps {
 
 export function UserEditorModal({ userId, viewer, onClose }: UserEditorModalProps) {
     const t = useTranslations('Admin');
+    const [dirty, setDirty] = useState(false);
+    const close = useGuardedClose(dirty, onClose);
     const { data: detail, isLoading, isError, isFetching, refetch } = useQuery({
         queryKey: ['admin-user-detail', userId],
         queryFn: async () => (await adminUserApi.detail(userId)).data,
+        // The form starts from this, so never from what an earlier visit left behind.
+        gcTime: 0,
+        staleTime: 0,
     });
 
     return (
-        <Dialog open onOpenChange={(open) => { if (!open) onClose(); }} className="max-w-3xl">
+        <Dialog open onOpenChange={(open) => { if (!open) close(); }} className="max-w-3xl">
             <DialogHeader>
                 <DialogTitle id="user-editor-title">
                     {t('users.editor.title', { username: detail?.username ?? '' })}
@@ -76,26 +78,32 @@ export function UserEditorModal({ userId, viewer, onClose }: UserEditorModalProp
                     </Button>
                 </DialogContent>
             ) : (
-                <UserEditorBody key={detail.id} detail={detail} viewer={viewer} onClose={onClose} />
+                <UserEditorBody key={detail.id} detail={detail} viewer={viewer} onDirty={setDirty} onClose={onClose} onCancel={close} />
             )}
         </Dialog>
     );
 }
 
+const errorCode = (err: unknown) => (err as { response?: { data?: { code?: string } } }).response?.data?.code;
+
 interface UserEditorBodyProps {
     detail: AdminUserDetail;
     viewer: { username?: string; isSuperuser: boolean };
+    onDirty: (dirty: boolean) => void;
     onClose: () => void;
+    onCancel: () => void;
 }
 
-function UserEditorBody({ detail, viewer, onClose }: UserEditorBodyProps) {
+function UserEditorBody({ detail, viewer, onDirty, onClose, onCancel }: UserEditorBodyProps) {
     const t = useTranslations('Admin');
     const confirm = useConfirm();
     const queryClient = useQueryClient();
     const [tab, setTab] = useState<UserEditorTab>('identity');
     const [form, setForm] = useState<UserEditorForm>(() => userDetailToForm(detail));
-    const [groupIds, setGroupIds] = useState<number[]>(detail.group_ids);
-    const [permissionIds, setPermissionIds] = useState<number[]>(detail.permission_ids);
+    const [access, setAccess] = useState<AccessDraft>(() => accessDraft(detail));
+    // What the person was when the form opened. The detail loads again by
+    // itself; comparing the draft with that would undo what others changed.
+    const [first, setFirst] = useState(detail);
 
     const isSelf = !!viewer.username && viewer.username === detail.username;
     const guard = userFlagGuard(isSelf, viewer.isSuperuser);
@@ -103,45 +111,59 @@ function UserEditorBody({ detail, viewer, onClose }: UserEditorBodyProps) {
     const tabs = visibleUserEditorTabs(viewer.isSuperuser);
     const activeTab = tabs.includes(tab) ? tab : 'identity';
 
-    const { data: groups = [] } = useQuery({
-        queryKey: ['admin-groups'],
-        queryFn: async () => (await adminGroupsApi.list()).data.data,
-        enabled: viewer.isSuperuser,
-    });
-    const { data: permissions = [] } = useQuery({
-        queryKey: ['admin-permissions'],
-        queryFn: async () => (await adminGroupsApi.permissions()).data.data,
-        enabled: viewer.isSuperuser,
-    });
     const { data: languages = [] } = useQuery({
         queryKey: ['admin-languages'],
         queryFn: async () => (await adminLanguageApi.list(1, 100)).data.data,
     });
-    // Display ranks come from the name-style list (plus plain "user"); keep an
-    // unlisted current value selectable so opening the editor never changes it.
-    const { data: nameStyles } = useNameStyles();
-    const rankOptions = [...new Set(['user', ...Object.keys(nameStyles?.styles ?? {}), form.display_rank].filter(Boolean))];
+    const patch = formPatch(first, form, guard);
+    const changes = accessChanges(accessDraft(first), access);
+    const dirty = !readOnly && (!!patch || !!changes);
+    useEffect(() => onDirty(dirty), [dirty, onDirty]);
 
+    /** False when somebody else changed the rights and theirs shall stay. */
+    const saveAccess = async (draft: AccessChanges) => {
+        const send = (version?: string) => adminUserApi.saveAccess(detail.id, { ...draft, version });
+        let res;
+        try {
+            res = await send(first.access_version);
+        } catch (err) {
+            if (errorCode(err) !== 'changed') throw err;
+            if (!await confirm(t('users.access.changedByOther'), { title: t('users.access.changedTitle'), confirmText: t('users.access.overwrite') })) return false;
+            res = await send();
+        }
+        // If the profile fails now, the next try must not send the rights again.
+        setFirst({ ...first, ...access, access_version: res.data.version });
+        setAccess({ ...access, dismissed: [] });
+        return true;
+    };
     const saveMutation = useMutation({
         mutationFn: async () => {
-            const plan = buildUserSavePlan(detail, form, guard, groupIds, permissionIds);
-            await Promise.all([
-                plan.patch ? adminUserApi.update(detail.id, plan.patch) : Promise.resolve(),
-                plan.groupIds ? adminUserApi.replaceGroups(detail.id, plan.groupIds) : Promise.resolve(),
-                plan.permissionIds ? adminUserApi.replacePermissions(detail.id, plan.permissionIds) : Promise.resolve(),
-            ]);
+            // Rights first: they are saved as a whole or not at all, and the
+            // profile must not be saved without them.
+            const rights = viewer.isSuperuser ? changes : null;
+            if (rights && !await saveAccess(rights)) return false;
+            const style = !viewer.isSuperuser && changes?.name_style ? { display_rank: changes.name_style } : null;
+            if (patch || style) {
+                try {
+                    await adminUserApi.update(detail.id, { ...patch, ...style });
+                } catch (err) {
+                    if (rights) toast.warning(t('users.access.onlyAccessSaved'));
+                    throw err;
+                }
+            }
+            return true;
         },
-        onSuccess: () => {
+        onSuccess: (done) => {
+            if (!done) return;
             toast.success(t('users.editor.saved'));
-            queryClient.invalidateQueries({ queryKey: ['admin-users'] });
-            queryClient.invalidateQueries({ queryKey: ['admin-user-detail', detail.id] });
+            invalidateAccess(queryClient);
             onClose();
         },
         onError: (error) => {
-            // A parallel write may have landed; refresh the detail either way.
-            queryClient.invalidateQueries({ queryKey: ['admin-users'] });
-            queryClient.invalidateQueries({ queryKey: ['admin-user-detail', detail.id] });
-            toast.error(adminErrorMessage(error, t('users.saveError')));
+            invalidateAccess(queryClient);
+            const code = errorCode(error);
+            const known = code === 'last_superuser' || code === 'style_not_allowed' ? t(`users.access.${code}`) : null;
+            toast.error(known ?? adminErrorMessage(error, t('users.saveError')));
         },
     });
 
@@ -229,27 +251,13 @@ function UserEditorBody({ detail, viewer, onClose }: UserEditorBodyProps) {
                                 </Field>
                             </div>
 
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                                 <FlagSwitch
                                     id="user-active"
                                     label={t('users.activeLabel')}
                                     checked={form.is_active}
                                     disabled={!guard.is_active}
                                     onChange={(v) => setForm({ ...form, is_active: v })}
-                                />
-                                <FlagSwitch
-                                    id="user-staff"
-                                    label={t('users.staff')}
-                                    checked={form.is_staff}
-                                    disabled={!guard.is_staff}
-                                    onChange={(v) => setForm({ ...form, is_staff: v })}
-                                />
-                                <FlagSwitch
-                                    id="user-superuser"
-                                    label={t('users.superuser')}
-                                    checked={form.is_superuser}
-                                    disabled={!guard.is_superuser}
-                                    onChange={(v) => setForm({ ...form, is_superuser: v })}
                                 />
                             </div>
                             {!readOnly && guard.hint === 'self' && (
@@ -263,37 +271,7 @@ function UserEditorBody({ detail, viewer, onClose }: UserEditorBodyProps) {
 
                     {activeTab === 'access' && (
                         <div role="tabpanel" id="user-panel-access" aria-labelledby="user-tab-access" className="space-y-6">
-                            <section className="space-y-2">
-                                <h3 className="text-sm font-semibold">{t('users.editor.groupsLabel')}</h3>
-                                {groups.length === 0 ? (
-                                    <p className="text-sm text-muted-foreground">{t('users.editor.noGroups')}</p>
-                                ) : (
-                                    <TagSelect
-                                        id="user-groups"
-                                        options={groups.map(g => ({ id: g.id, label: g.name }))}
-                                        value={groupIds}
-                                        onChange={setGroupIds}
-                                        placeholder={t('users.editor.addGroupPlaceholder')}
-                                        removeLabel={(name) => t('users.editor.removeItem', { name })}
-                                    />
-                                )}
-                            </section>
-
-                            <section className="space-y-2">
-                                <h3 className="text-sm font-semibold">
-                                    {t('users.editor.permissionsLabel', { count: permissionIds.length })}
-                                </h3>
-                                <EntityPicker
-                                    id="user-permissions"
-                                    label={t('users.editor.permissionsPickerLabel')}
-                                    placeholder={t('users.editor.permissionSearchPlaceholder')}
-                                    value={permissionIds}
-                                    onChange={setPermissionIds}
-                                    search={async (term) => filterPermissions(permissions, term).map(permissionOption)}
-                                    queryKey="permissions"
-                                    initialOptions={permissions.map(permissionOption)}
-                                />
-                            </section>
+                            <UserAccessTab detail={detail} first={accessDraft(first)} draft={access} onChange={setAccess} isSuperuser={viewer.isSuperuser} isSelf={isSelf} />
                         </div>
                     )}
 
@@ -326,15 +304,6 @@ function UserEditorBody({ detail, viewer, onClose }: UserEditorBodyProps) {
                                         {languages.map(lang => (
                                             <option key={lang.id} value={lang.id}>{lang.name}</option>
                                         ))}
-                                    </Select>
-                                </Field>
-                                <Field id="user-display-rank" label={t('users.editor.displayRankLabel')}>
-                                    <Select
-                                        id="user-display-rank"
-                                        value={form.display_rank}
-                                        onChange={(e) => setForm({ ...form, display_rank: e.target.value })}
-                                    >
-                                        {rankOptions.map(r => <option key={r} value={r}>{r}</option>)}
                                     </Select>
                                 </Field>
                                 <Field id="user-ace-theme" label={t('users.editor.aceThemeLabel')}>
@@ -449,7 +418,7 @@ function UserEditorBody({ detail, viewer, onClose }: UserEditorBodyProps) {
             </DialogContent>
 
             <DialogFooter>
-                <Button variant="outline" onClick={onClose} disabled={saveMutation.isPending}>
+                <Button variant="outline" onClick={onCancel} disabled={saveMutation.isPending}>
                     {activeTab === 'security' ? t('common.close') : t('common.cancel')}
                 </Button>
                 {activeTab !== 'security' && (
@@ -494,7 +463,10 @@ export function RestrictionsSection({ userId, source, onCreated }: {
         queryKey: ['admin-restrictions', userId],
         queryFn: async () => (await adminUserApi.listRestrictions(userId)).data.data,
     });
-    const refresh = () => queryClient.invalidateQueries({ queryKey: ['admin-restrictions', userId] });
+    const refresh = () => {
+        queryClient.invalidateQueries({ queryKey: ['admin-restrictions', userId] });
+        invalidateAccess(queryClient); // names show restrictions
+    };
 
     const create = useMutation({
         mutationFn: () => adminUserApi.createRestriction(userId, {

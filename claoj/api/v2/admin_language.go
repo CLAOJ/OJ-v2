@@ -129,13 +129,8 @@ type AdminLanguageCreateRequest struct {
 // AdminLanguageCreate - POST /api/v2/admin/languages
 // Create a new language
 func AdminLanguageCreate(c *gin.Context) {
-	user, _, ok := resolveUserProfile(c)
-	if !ok {
-		return
-	}
-
-	if !user.IsSuperuser {
-		c.JSON(http.StatusForbidden, apiUserError("admin access required"))
+	if !auth.HasPerm(c, "judge.add_language") {
+		c.JSON(http.StatusForbidden, apiUserError("permission judge.add_language required"))
 		return
 	}
 

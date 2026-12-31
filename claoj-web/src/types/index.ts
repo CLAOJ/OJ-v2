@@ -168,6 +168,8 @@ export interface User {
     is_superuser?: boolean;
     /** Effective Django permission codenames; staff only (GET /user/me). */
     permissions?: string[];
+    /** Pages of the admin menu that open for this person, below /admin/. */
+    admin_pages?: string[];
     /** True while a superuser is viewing the site as this account (GET /user/me). */
     is_impersonating?: boolean;
     /** Active restrictions the caller can see and appeal (GET /user/me). */
@@ -652,6 +654,8 @@ export interface AdminUser {
     display_rank: string;
     ban_reason: string | null;
     groups: AdminUserGroupRef[];
+    /** Admin area access does not fit the permissions: "missing" or "extra", '' when it does. */
+    access?: '' | 'missing' | 'extra';
 }
 
 export interface AdminUserPermissionRef {
@@ -707,6 +711,17 @@ export interface AdminUserDetail {
     rating: number | null;
     problem_count: number;
     display_rank: string;
+    /** The choice: "user" for automatic, "none", or a key. */
+    name_style?: string;
+    /** What the name shows, '' for the rating colour. */
+    name_style_shown?: string;
+    /** "banned" or "restricted" while a restriction sets it. */
+    name_style_locked?: string;
+    /** Styles that may be given now. */
+    name_style_options?: string[];
+    /** Of role, admin area access, groups and own permissions. */
+    new_permission_ids?: number[];
+    access_version?: string;
     is_staff: boolean;
     is_super_user: boolean;
     is_superuser: boolean;
@@ -1562,10 +1577,25 @@ export interface UserListItem {
 
 export interface PermissionInfo {
     id: number;
+    /** With its app, e.g. "judge.add_problem". */
     codename: string;
     name: string;
     app_label: string;
     model: string;
+    /** Row of the picker; missing when the permission is not offered. */
+    object?: string;
+    /** Level that switches it on, 0 for a special permission. */
+    level: number;
+    danger: boolean;
+    /** Has an effect only with admin area access. */
+    needs_admin: boolean;
+}
+
+export interface PermissionObject {
+    key: string;
+    area: string;
+    /** Without "none"; a level includes those before it. */
+    levels: string[];
 }
 
 export interface Group {
@@ -1573,6 +1603,12 @@ export interface Group {
     name: string;
     user_count: number;
     permission_count: number;
+    /** Key of its name style, '' for none. */
+    name_style: string;
+    /** Holds a permission that needs the admin area. */
+    needs_admin: boolean;
+    /** Permissions that came with a release and wait for a decision. */
+    new_permissions?: number;
 }
 
 export interface GroupDetail {
@@ -1580,6 +1616,12 @@ export interface GroupDetail {
     name: string;
     permission_ids: number[];
     users: { id: number; username: string }[];
+    name_style: string;
+    needs_admin: boolean;
+    version: string;
+    missing_access: number;
+    extra_access: number;
+    new_permission_ids?: number[];
 }
 
 export interface GroupMember {

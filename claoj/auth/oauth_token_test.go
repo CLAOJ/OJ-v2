@@ -99,6 +99,8 @@ func TestOAuthTokenRoutes(t *testing.T) {
 		{"PUT", "/api/admin/user/:id/permissions", 403},
 		{"POST", "/api/admin/groups", 403},
 		{"PATCH", "/api/admin/group/:id", 403},
+		{"PUT", "/api/admin/user/:id/access", 403},
+		{"PUT", "/api/admin/name-style/:key/groups", 403},
 		{"POST", "/api/admin/users", 403},
 		{"GET", "/api/admin/users", 200},
 		{"GET", "/api/admin/groups", 200},

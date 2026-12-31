@@ -107,7 +107,7 @@ func TestAdminUserUpdate_IdentityAndProfile(t *testing.T) {
 		`{"username":"bobby","email":"bobby@example.com","first_name":"Bob","last_name":"Tester",
 		  "timezone":"Europe/Paris","language_id":1,"ace_theme":"monokai","site_theme":"dark",
 		  "mute":true,"notes":"n","user_script":"// hi","username_display_override":"Bobby T",
-		  "display_rank":"admin","ban_reason":"spam","is_unlisted":true}`)
+		  "display_rank":"teacher","ban_reason":"spam","is_unlisted":true}`)
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 
 	var u models.AuthUser
@@ -127,7 +127,7 @@ func TestAdminUserUpdate_IdentityAndProfile(t *testing.T) {
 	require.Equal(t, "n", *p.Notes)
 	require.Equal(t, "// hi", p.UserScript)
 	require.Equal(t, "Bobby T", p.UsernameDisplayOverride)
-	require.Equal(t, "admin", p.DisplayRank)
+	require.Equal(t, "restricted", p.DisplayRank, "the mute hides the style of the same save")
 	require.Equal(t, "spam", *p.BanReason)
 	require.True(t, p.IsUnlisted)
 }

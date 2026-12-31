@@ -9,6 +9,7 @@ jest.mock('next-intl', () => ({
     useTranslations: () => (key: string, args?: Record<string, unknown>) => (args ? `${key} ${Object.values(args).join(' ')}` : key),
 }));
 jest.mock('sonner', () => ({ toast: { success: jest.fn(), error: jest.fn(), warning: jest.fn() } }));
+jest.mock('@/components/providers/AuthProvider', () => ({ useAuth: () => ({ user: { permissions: ['judge.change_miscconfig'] } }) }));
 jest.mock('@/lib/adminApi', () => ({ adminContributionApi: { get: jest.fn(), save: jest.fn(), recalculate: jest.fn() } }));
 jest.mock('@/components/providers/ConfirmProvider', () => ({ useConfirm: () => mockConfirm }));
 

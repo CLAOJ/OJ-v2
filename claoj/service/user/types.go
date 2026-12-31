@@ -7,6 +7,8 @@ import (
 
 // UserProfile represents a user profile with associated user data.
 type UserProfile struct {
+	// Access is auth.AccessFit, only filled for ListUsersRequest.WithAccess.
+	Access             string
 	ID                 uint
 	UserID             uint
 	Username           string
@@ -112,6 +114,10 @@ type ListUsersRequest struct {
 	Active    *bool
 	// GroupID, when non-zero, restricts results to members of that group.
 	GroupID uint
+	// Access filters on admin area access that does not fit: mismatch, missing or
+	// extra (auth.WhereAccess). WithAccess fills UserProfile.Access.
+	Access     string
+	WithAccess bool
 	// Sort is one of username|date_joined|last_login|points; anything else
 	// falls back to date_joined. Order is asc|desc (default desc).
 	Sort  string

@@ -45,7 +45,7 @@ export function TagSelect({ id, options, value, onChange, placeholder, removeLab
                                     type="button"
                                     aria-label={removeLabel(o.label)}
                                     onClick={() => onChange(value.filter(x => x !== v))}
-                                    className="p-0.5 rounded hover:bg-primary/20 transition-colors"
+                                    className="relative p-0.5 rounded hover:bg-primary/20 transition-colors max-sm:before:absolute max-sm:before:-inset-3 max-sm:before:content-['']"
                                 >
                                     <X size={12} />
                                 </button>

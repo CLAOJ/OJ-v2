@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/CLAOJ/claoj/auth"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/CLAOJ/claoj/service/problemgroup"
@@ -83,13 +84,8 @@ type AdminProblemGroupCreateRequest struct {
 // AdminProblemGroupCreate - POST /api/v2/admin/problem-groups
 // Create a new problem group
 func AdminProblemGroupCreate(c *gin.Context) {
-	user, _, ok := resolveUserProfile(c)
-	if !ok {
-		return
-	}
-
-	if !user.IsSuperuser {
-		c.JSON(http.StatusForbidden, apiUserError("admin access required"))
+	if !auth.HasPerm(c, "judge.add_problemgroup") {
+		c.JSON(http.StatusForbidden, apiUserError("permission judge.add_problemgroup required"))
 		return
 	}
 
@@ -135,13 +131,8 @@ type AdminProblemGroupUpdateRequest struct {
 // AdminProblemGroupUpdate - PATCH /api/v2/admin/problem-group/:id
 // Update a problem group
 func AdminProblemGroupUpdate(c *gin.Context) {
-	user, _, ok := resolveUserProfile(c)
-	if !ok {
-		return
-	}
-
-	if !user.IsSuperuser {
-		c.JSON(http.StatusForbidden, apiUserError("admin access required"))
+	if !auth.HasPerm(c, "judge.change_problemgroup") {
+		c.JSON(http.StatusForbidden, apiUserError("permission judge.change_problemgroup required"))
 		return
 	}
 
@@ -185,13 +176,8 @@ func AdminProblemGroupUpdate(c *gin.Context) {
 // AdminProblemGroupDelete - DELETE /api/v2/admin/problem-group/:id
 // Delete a problem group
 func AdminProblemGroupDelete(c *gin.Context) {
-	user, _, ok := resolveUserProfile(c)
-	if !ok {
-		return
-	}
-
-	if !user.IsSuperuser {
-		c.JSON(http.StatusForbidden, apiUserError("admin access required"))
+	if !auth.HasPerm(c, "judge.delete_problemgroup") {
+		c.JSON(http.StatusForbidden, apiUserError("permission judge.delete_problemgroup required"))
 		return
 	}
 

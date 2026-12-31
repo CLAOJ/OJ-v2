@@ -375,6 +375,25 @@ tables and enforces Django codenames (`judge.see_private_problem`,
 Redis cache TTL (invalidated immediately on v2-side admin writes). The admin
 "Groups" page (`/admin/groups`) manages these; mutations are superuser-only.
 
+- `claoj/auth/catalogue.go` says which object and level each codename belongs to
+  in the picker, and which ones need the admin area. A codename that the code
+  checks must be in it; `catalogue_test.go` fails otherwise. Its name goes into
+  both message files (`Permissions.perm`). When the API starts it creates a new
+  one in `auth_permission` and marks groups and people at its level; a superuser
+  grants or dismisses it (`service/group/new_permissions.go`).
+- `claoj/auth/admin_pages.go` says which permissions open a page of the admin
+  menu. A new page of `AdminShell.tsx` must be in it; tests compare it with the
+  menu and with the routes.
+- The admin area is a switch on the person (`auth_user.is_staff`), apart from the
+  permissions. `auth.AccessFit` says whether the two fit.
+- `claoj/namestyle` is the one rule for which style a name shows: banned or
+  restricted, else the choice for the person, else `admin` for superusers, else
+  that of the highest group with one (`permission_group_setting`).
+- One active superuser always stays (`restriction.KeepSuperuser`).
+- Before the first release with this, `scripts/permission_groups_preflight.sql`
+  lists who gains rights because permissions of languages, licences, problem
+  types and problem groups now take effect.
+
 ---
 
 ## 8. API response-shape conventions (frontend contract)

@@ -1,7 +1,9 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { useEffect, useMemo } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api';
+import { usePathname } from '@/navigation';
 import { ratingLevel, ratingTierColors } from '@/lib/utils';
 
 export interface NameStyle {
@@ -15,6 +17,8 @@ export interface NameStyle {
 
 export interface NameStylesData {
     styles: Record<string, NameStyle>;
+    /** Of the styles: saving with it fails when somebody else changed them since. */
+    version?: string;
     users: Record<string, string>;
     /** Rated users' ratings: their names take the rating colour everywhere. */
     ratings?: Record<string, number>;
@@ -72,16 +76,27 @@ export function nameStylesCss({ styles, users, ratings = {} }: NameStylesData): 
     return out.join('\n');
 }
 
-export function useNameStyles() {
+/** `fresh` asks again when the component mounts, for an editor that starts from the answer. */
+export function useNameStyles(fresh = false) {
     return useQuery({
         queryKey: ['name-styles'],
         queryFn: async () => (await api.get<NameStylesData>('/name-styles')).data,
-        staleTime: 5 * 60 * 1000,
+        // With the 30 s that the API keeps its answer, a change shows within a minute.
+        staleTime: 30_000,
+        refetchOnMount: fresh ? 'always' : true,
     });
 }
 
 export function NameStyles() {
     const { data } = useNameStyles();
-    if (!data) return null;
-    return <style>{nameStylesCss(data)}</style>;
+    const queryClient = useQueryClient();
+    const pathname = usePathname();
+    // This stays mounted while people move through the site, so it looks again
+    // on every page. An unchanged answer comes without a body.
+    useEffect(() => {
+        queryClient.refetchQueries({ queryKey: ['name-styles'], type: 'active', stale: true });
+    }, [pathname, queryClient]);
+    // Not on every page: it grows with the number of rated people.
+    const css = useMemo(() => (data ? nameStylesCss(data) : ''), [data]);
+    return css ? <style>{css}</style> : null;
 }

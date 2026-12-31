@@ -8,7 +8,9 @@ import (
 	"strings"
 	"time"
 
+	database "github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
+	"github.com/CLAOJ/claoj/namestyle"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -50,11 +52,23 @@ func Issue(db *gorm.DB, in IssueInput, now time.Time) (models.UserRestriction, e
 		StartsAt: now, EndsAt: in.EndsAt, IssuedBy: in.IssuedBy,
 		Source: source, CreatedAt: now,
 	}
-	if err := db.Create(&row).Error; err != nil {
+	if err := database.InTx(db, func(tx *gorm.DB) error {
+		row.ID = 0 // a retry inserts anew
+		if in.Kind == KindFull {
+			var target models.Profile
+			if err := tx.Select("id", "user_id").First(&target, in.ProfileID).Error; err != nil {
+				return err
+			}
+			if err := KeepSuperuser(tx, target.UserID, now); err != nil {
+				return err
+			}
+		}
+		if err := tx.Create(&row).Error; err != nil {
+			return err
+		}
+		return Sync(tx, in.ProfileID, now)
+	}); err != nil {
 		return models.UserRestriction{}, err
-	}
-	if err := Sync(db, in.ProfileID, now); err != nil {
-		return row, err
 	}
 	if in.Kind == KindFull && in.EndsAt == nil {
 		if err := db.Model(&models.Profile{}).Where("id = ?", in.ProfileID).
@@ -307,6 +321,12 @@ func syncFlags(tx *gorm.DB, profileID uint, want map[string]any) error {
 	if len(userUpd) > 0 {
 		if err := tx.Model(&models.AuthUser{}).Where("id = ?", p.UserID).
 			Updates(userUpd).Error; err != nil {
+			return err
+		}
+	}
+	// The style that comes back may belong to a group they left in the meantime.
+	if style, ok := profileUpd["display_rank"]; ok && want["display_rank"] == nil && style != namestyle.Automatic && style != namestyle.None {
+		if err := namestyle.Settle(tx, p.UserID); err != nil {
 			return err
 		}
 	}

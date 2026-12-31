@@ -1,11 +1,30 @@
 {
-  "HiddenNotice": {"problem": "This problem is hidden: only its editors and testers can see it.", "contest": "This contest is hidden: only its editors and testers can see it.", "edit": "Change this"},
+  "HiddenNotice": {
+    "problem": "This problem is hidden: only its editors and testers can see it.",
+    "contest": "This contest is hidden: only its editors and testers can see it.",
+    "edit": "Change this"
+  },
   "SEO": {
-    "exams": {"title": "Exams", "description": "Real informatics exams of past years on CLAOJ: grade 10 entrance, HSG, Olympic 30/4 and more, with online judging."},
-    "exam": {"title": "{name}", "description": "{name}: {count, plural, one {# problem} other {# problems}} to solve on CLAOJ, with online judging."},
-    "learn": { "title": "Competitive programming course", "description": "A step-by-step competitive programming course on CLAOJ: lessons and practice problems in order." },
-    "lesson": { "title": "{title}", "description": "{summary}" },
-    "track": { "title": "{title} track", "description": "{summary}" },
+    "exams": {
+      "title": "Exams",
+      "description": "Real informatics exams of past years on CLAOJ: grade 10 entrance, HSG, Olympic 30/4 and more, with online judging."
+    },
+    "exam": {
+      "title": "{name}",
+      "description": "{name}: {count, plural, one {# problem} other {# problems}} to solve on CLAOJ, with online judging."
+    },
+    "learn": {
+      "title": "Competitive programming course",
+      "description": "A step-by-step competitive programming course on CLAOJ: lessons and practice problems in order."
+    },
+    "lesson": {
+      "title": "{title}",
+      "description": "{summary}"
+    },
+    "track": {
+      "title": "{title} track",
+      "description": "{summary}"
+    },
     "siteName": "CLAOJ - Online Judge",
     "siteDescription": "CLAOJ: where students across the country practise informatics for HSG, Tin học trẻ and Olympic 30/4.",
     "home": {
@@ -79,19 +98,37 @@
       "title": "Posts – {name}",
       "fallback": "Organization"
     },
-    "contestsCalendar": { "title": "Contest calendar" },
-    "contributors": { "title": "Contributors" },
-    "login": { "title": "Log in" },
-    "register": { "title": "Sign up" },
-    "forgotPassword": { "title": "Forgot password" },
-    "resetPassword": { "title": "Reset password" },
-    "verifyEmail": { "title": "Verify email" },
-    "resendVerification": { "title": "Resend verification email" },
+    "contestsCalendar": {
+      "title": "Contest calendar"
+    },
+    "contributors": {
+      "title": "Contributors"
+    },
+    "login": {
+      "title": "Log in"
+    },
+    "register": {
+      "title": "Sign up"
+    },
+    "forgotPassword": {
+      "title": "Forgot password"
+    },
+    "resetPassword": {
+      "title": "Reset password"
+    },
+    "verifyEmail": {
+      "title": "Verify email"
+    },
+    "resendVerification": {
+      "title": "Resend verification email"
+    },
     "editorial": {
       "title": "Editorial: {name}",
       "description": "Editorial for {code}: {name} on CLAOJ."
     },
-    "problemTickets": { "title": "Report {code}" },
+    "problemTickets": {
+      "title": "Report {code}"
+    },
     "suggest": {
       "title": "Suggest a problem or an exam"
     },
@@ -107,32 +144,86 @@
     "orgOverview": {
       "title": "Organization overview"
     },
-    "problemsRandom": { "title": "Random problem" },
-    "runtimes": { "title": "Runtimes" },
-    "status": { "title": "Judge status" },
-    "userBlog": { "title": "Posts by {username}" },
-    "contestStats": { "title": "Statistics – {name}" },
-    "contestRank": { "title": "Ranking {problem} – {name}" },
-    "contestUserSubmissions": { "title": "Submissions by {user} – {name}" },
-    "notFound": { "title": "Page not found" },
-    "license": { "title": "License {key}" },
-    "settings": { "title": "Settings" },
-    "notifications": { "title": "Notifications" },
-    "examAttempts": { "title": "My mock exams" },
-    "tickets": { "title": "Support" },
-    "ticket": { "title": "Support request #{id}" },
-    "submission": { "title": "Submission #{id}" },
-    "submissionDiff": { "title": "Compare submissions" },
-    "postNew": { "title": "Write a post" },
-    "postEdit": { "title": "Edit post" },
-    "orgManage": { "title": "Manage organization" },
-    "orgNewProblem": { "title": "Create problem" },
-    "orgNewContest": { "title": "Create contest" },
-    "orgNewPost": { "title": "Write a post" },
-    "orgCreate": { "title": "Create organization" },
-    "ticketCreate": { "title": "Ask for support" },
-    "updates": {"title": "What’s new", "description": "Recent changes on CLAOJ."},
-    "update": {"title": "{title}", "description": "What’s new on CLAOJ: {title}"}
+    "problemsRandom": {
+      "title": "Random problem"
+    },
+    "runtimes": {
+      "title": "Runtimes"
+    },
+    "status": {
+      "title": "Judge status"
+    },
+    "userBlog": {
+      "title": "Posts by {username}"
+    },
+    "contestStats": {
+      "title": "Statistics – {name}"
+    },
+    "contestRank": {
+      "title": "Ranking {problem} – {name}"
+    },
+    "contestUserSubmissions": {
+      "title": "Submissions by {user} – {name}"
+    },
+    "notFound": {
+      "title": "Page not found"
+    },
+    "license": {
+      "title": "License {key}"
+    },
+    "settings": {
+      "title": "Settings"
+    },
+    "notifications": {
+      "title": "Notifications"
+    },
+    "examAttempts": {
+      "title": "My mock exams"
+    },
+    "tickets": {
+      "title": "Support"
+    },
+    "ticket": {
+      "title": "Support request #{id}"
+    },
+    "submission": {
+      "title": "Submission #{id}"
+    },
+    "submissionDiff": {
+      "title": "Compare submissions"
+    },
+    "postNew": {
+      "title": "Write a post"
+    },
+    "postEdit": {
+      "title": "Edit post"
+    },
+    "orgManage": {
+      "title": "Manage organization"
+    },
+    "orgNewProblem": {
+      "title": "Create problem"
+    },
+    "orgNewContest": {
+      "title": "Create contest"
+    },
+    "orgNewPost": {
+      "title": "Write a post"
+    },
+    "orgCreate": {
+      "title": "Create organization"
+    },
+    "ticketCreate": {
+      "title": "Ask for support"
+    },
+    "updates": {
+      "title": "What’s new",
+      "description": "Recent changes on CLAOJ."
+    },
+    "update": {
+      "title": "{title}",
+      "description": "What’s new on CLAOJ: {title}"
+    }
   },
   "Navbar": {
     "myOrganizations": "My organizations",
@@ -2177,7 +2268,11 @@
         "message": "{user} asks for it for “{title}”.",
         "title": "Request to create problems"
       },
-      "organizationJoinRequest": {"title": "New request to join", "message": "{user} wants to join {organization}."},      "suggestedProblem": {
+      "organizationJoinRequest": {
+        "title": "New request to join",
+        "message": "{user} wants to join {organization}."
+      },
+      "suggestedProblem": {
         "title": "New problem suggestion",
         "message": "{user} suggested “{title}”."
       },
@@ -2205,7 +2300,6 @@
         "title": "Accepted: {title}",
         "message": "Thank you! Open it to see what became of it."
       },
-
       "contestQuestion": {
         "source": "New question · {contest}",
         "title": "A contestant has a question",
@@ -2249,23 +2343,84 @@
         "title": "A restriction ended",
         "message": "Your {kind} restriction ended: {reason}."
       },
-      "ratingFirst": {"title": "Your first rating: {new}", "message": "Place {place} in {name}."},
-      "ratingChanged": {"title": "New rating: {new} ({change})", "message": "Place {place} in {name}. Old rating: {old}."},
-      "ratingCorrected": {"title": "Rating corrected: {new}", "message": "{name} was rated again.{place, select, 0 {} other { Your place: {place}.}} Rating before: {old}."},
-      "ratingRemoved": {"title": "You no longer have a rating", "message": "{name} was rated again. Rating before: {old}."},
-      "contestScore": {"source": "Your score changed", "title": "{name}", "message": "New score: {new}. Old score: {old}."},
-      "ratedContest": {"source": "New rated contest", "title": "{name}", "message": "Starts {start}, lasts {length}."},
-      "organizationContest": {"title": "{name}", "message": "Starts {start}, lasts {length}.", "source": "New contest in your organization"},
-      "contestReminder": {"source": "Starting soon", "title": "{name}", "message": "Starts {start}, lasts {length}."},
-      "contestMoved": {"source": "Contest moved", "title": "{name}", "message": "New time: {start}, lasts {length}. Old time: {oldStart}, lasts {oldLength}."},
-      "contestCancelled": {"source": "Contest cancelled", "title": "{name}", "message": "It was to start {start} and does not take place."},
-      "contestRestored": {"source": "Contest takes place after all", "title": "{name}", "message": "It is no longer cancelled. Starts {start}, lasts {length}."},
-      "officialPost": {"title": "{name}", "message": "Open it to read the post.", "source": "New post by CLAOJ"},
-      "organizationPost": {"title": "{name}", "message": "Open it to read the post.", "source": "New post · {organization}"},
-      "commentReply": {"title": "{count, plural, one {{user} replied to your comment} other {# new replies to your comment}}", "message": "{count, plural, one {On: {name}} other {Latest by {user}. On: {name}}}"},
-      "postComment": {"title": "{count, plural, one {{user} commented on your post} other {# new comments on your post}}", "message": "{count, plural, one {{name}} other {Latest by {user}. {name}}}"},
-      "siteUpdate": {"title": "{name}", "message": "Open it to see what changed.", "source": "What’s new on CLAOJ"},
-      "invitationExpires": {"title": "Your invitation to {organization} is about to expire", "message": "You can answer until {expires}."}
+      "ratingFirst": {
+        "title": "Your first rating: {new}",
+        "message": "Place {place} in {name}."
+      },
+      "ratingChanged": {
+        "title": "New rating: {new} ({change})",
+        "message": "Place {place} in {name}. Old rating: {old}."
+      },
+      "ratingCorrected": {
+        "title": "Rating corrected: {new}",
+        "message": "{name} was rated again.{place, select, 0 {} other { Your place: {place}.}} Rating before: {old}."
+      },
+      "ratingRemoved": {
+        "title": "You no longer have a rating",
+        "message": "{name} was rated again. Rating before: {old}."
+      },
+      "contestScore": {
+        "source": "Your score changed",
+        "title": "{name}",
+        "message": "New score: {new}. Old score: {old}."
+      },
+      "ratedContest": {
+        "source": "New rated contest",
+        "title": "{name}",
+        "message": "Starts {start}, lasts {length}."
+      },
+      "organizationContest": {
+        "title": "{name}",
+        "message": "Starts {start}, lasts {length}.",
+        "source": "New contest in your organization"
+      },
+      "contestReminder": {
+        "source": "Starting soon",
+        "title": "{name}",
+        "message": "Starts {start}, lasts {length}."
+      },
+      "contestMoved": {
+        "source": "Contest moved",
+        "title": "{name}",
+        "message": "New time: {start}, lasts {length}. Old time: {oldStart}, lasts {oldLength}."
+      },
+      "contestCancelled": {
+        "source": "Contest cancelled",
+        "title": "{name}",
+        "message": "It was to start {start} and does not take place."
+      },
+      "contestRestored": {
+        "source": "Contest takes place after all",
+        "title": "{name}",
+        "message": "It is no longer cancelled. Starts {start}, lasts {length}."
+      },
+      "officialPost": {
+        "title": "{name}",
+        "message": "Open it to read the post.",
+        "source": "New post by CLAOJ"
+      },
+      "organizationPost": {
+        "title": "{name}",
+        "message": "Open it to read the post.",
+        "source": "New post · {organization}"
+      },
+      "commentReply": {
+        "title": "{count, plural, one {{user} replied to your comment} other {# new replies to your comment}}",
+        "message": "{count, plural, one {On: {name}} other {Latest by {user}. On: {name}}}"
+      },
+      "postComment": {
+        "title": "{count, plural, one {{user} commented on your post} other {# new comments on your post}}",
+        "message": "{count, plural, one {{name}} other {Latest by {user}. {name}}}"
+      },
+      "siteUpdate": {
+        "title": "{name}",
+        "message": "Open it to see what changed.",
+        "source": "What’s new on CLAOJ"
+      },
+      "invitationExpires": {
+        "title": "Your invitation to {organization} is about to expire",
+        "message": "You can answer until {expires}."
+      }
     },
     "markAllRead": "Mark all as read",
     "markAsRead": "Mark as read",
@@ -2311,19 +2466,58 @@
   },
   "AdminGroups": {
     "title": "Groups & Permissions",
-    "subtitle": "Permission groups: members get every permission of the group.",
+    "subtitle": "Members have every permission of their groups.",
     "createGroup": "Create group",
-    "editGroup": "Edit group",
+    "editNamed": "Edit group {name}",
+    "viewNamed": "View group {name}",
+    "deleteNamed": "Delete group {name}",
+    "moveNamed": "Drag to move {name}",
+    "moveUp": "Move {name} up",
+    "moveDown": "Move {name} down",
+    "orderHint": "Somebody in several groups shows the name style of the highest one. The order does not change permissions.",
+    "orderChanged": "The groups have just changed. Please put them in order again.",
     "groupName": "Group name",
     "groupNamePlaceholder": "e.g., Moderators",
-    "members": "Members",
+    "copyFrom": "Start with the permissions of",
+    "copyNone": "No group",
+    "nameStyle": "Name style",
+    "noStyle": "None",
+    "exampleName": "username",
     "permissions": "Permissions",
+    "needsAdmin": "needs the admin area",
     "addMember": "Add member",
     "removeMember": "Remove",
     "removeMemberNamed": "Remove {name} from the group",
-    "membersApplyImmediately": "Membership changes apply immediately.",
+    "membersApplyImmediately": "Adding and removing members takes effect at once.",
+    "membersFailed": "Could not load the members",
+    "joinNeedsAccess": "Permissions of this group work only in the admin area, and {name} cannot enter it yet.",
+    "joinWithAccess": "Add and give access",
+    "joinOnly": "Only add",
+    "leaveNeedsNone": "Without this group, {name} needs the admin area for nothing.",
+    "leaveWithAccess": "Remove, and end access",
+    "leaveOnly": "Only remove",
+    "giveAccessOnSave": "This group now needs the admin area: give access to members who miss it when saving",
+    "takeAccessOnSave": "This group no longer needs the admin area: when saving, end access of members who need it for nothing",
+    "accessMissing": "{count, plural, one {# member needs} other {# members need}} the admin area and cannot enter it.",
+    "accessExtra": "{count, plural, one {# member} other {# members}} can enter the admin area and need it for nothing.",
+    "accessGive": "Give access",
+    "accessTake": "End access",
+    "accessChanged": "Changed for {count, plural, one {# person} other {# people}}",
+    "accessFailed": "Could not change admin area access",
+    "mismatch": "Admin area access of {count, plural, one {# person does} other {# people does}} not fit their permissions.",
+    "mismatchShow": "Show them",
+    "unsaved": "Unsaved changes",
+    "unsavedPermissions": "Unsaved: {added} permissions added, {removed} removed",
+    "changedTitle": "Somebody else changed the group",
+    "changedByOther": "This group was changed after you opened it. Overwrite it with your changes? Cancel keeps theirs.",
+    "overwrite": "Overwrite",
+    "continue": "Continue",
+    "styleInUseTitle": "People will lose this style",
+    "styleInUse": "{count, plural, one {# person} other {# people}} outside the group chose this style: {names}. Their names go back to Automatic.",
     "deleteGroup": "Delete group",
-    "confirmDelete": "Delete group \"{name}\"? Members lose its permissions.",
+    "confirmDelete": "Delete group \"{name}\"? {count, plural, one {# member loses} other {# members lose}} its permissions. This cannot be undone.",
+    "deleteTakesAccess": "Also end admin area access of {count, plural, one {# person who then needs} other {# people who then need}} it for nothing",
+    "deleteFreesStyle": "The style \"{style}\" then belongs to no group, so anyone may be given it.",
     "saved": "Group saved",
     "deleted": "Group deleted",
     "cancel": "Cancel",
@@ -2331,20 +2525,196 @@
     "create": "Create",
     "close": "Close",
     "loading": "Loading…",
-    "noGroups": "No groups found",
-    "noPermissions": "No permissions available",
+    "noGroups": "There are no groups yet",
     "noMembers": "No members yet",
-    "searchUsersPlaceholder": "Search users by username...",
-    "noUsersFound": "No users found",
-    "memberCount": "{count} members",
-    "membersShowing": "Showing {shown} of {total} members",
-    "permissionCount": "{count} permissions",
-    "loadFailed": "Failed to load groups",
-    "saveFailed": "Failed to save group",
-    "deleteFailed": "Failed to delete group",
-    "addMemberFailed": "Failed to add member",
-    "removeMemberFailed": "Failed to remove member",
-    "nameRequired": "Group name is required"
+    "searchUsersPlaceholder": "Find somebody to add…",
+    "noUsersFound": "Nobody found to add",
+    "memberCount": "{count, plural, one {# member} other {# members}}",
+    "membersShowing": "Showing {shown} of {total} members.",
+    "permissionCount": "{count, plural, one {# permission} other {# permissions}}",
+    "newPermissions": "{count, plural, one {# new permission} other {# new permissions}}",
+    "loadFailed": "Could not load groups and permissions",
+    "saveFailed": "Could not save the group",
+    "deleteFailed": "Could not delete the group",
+    "addMemberFailed": "Could not add the member",
+    "removeMemberFailed": "Could not remove the member",
+    "nameRequired": "Give the group a name",
+    "nameTaken": "There is already a group with this name."
+  },
+  "Permissions": {
+    "area": {
+      "content": "Content",
+      "community": "Community",
+      "judging": "Judging",
+      "system": "System"
+    },
+    "level": {
+      "none": "None",
+      "own": "Own",
+      "all": "All",
+      "write": "Write",
+      "publish": "Publish",
+      "view": "View",
+      "manage": "Manage",
+      "custom": "Custom"
+    },
+    "search": "Search, for example: rejudge",
+    "onlyOn": "Only what is on",
+    "noMatch": "No permission matches.",
+    "nothingOn": "Nothing is on yet.",
+    "none": "This site has no permissions.",
+    "nothing": "No permissions.",
+    "levelOf": "Level of {object}",
+    "ordinary": "By level",
+    "special": "Special, switched on one by one",
+    "specialOn": "Special ones that are on: {names}",
+    "specialCount": "+{count} special",
+    "danger": "Take care",
+    "needsAdmin": "Needs admin area access",
+    "new": {
+      "mark": "New permission",
+      "text": "New with an update: {names}. Not granted here yet.",
+      "grant": "Grant",
+      "grantNamed": "Grant what is new for {object}",
+      "dismiss": "Dismiss",
+      "dismissNamed": "Dismiss what is new for {object}"
+    },
+    "hidden": "{count, plural, one {# more permission} other {# more permissions}} that this site does not use. Saving keeps them.",
+    "object": {
+      "problems": "Problems",
+      "contests": "Contests",
+      "lessons": "Lessons",
+      "exams": "Exams",
+      "posts": "Posts and site updates",
+      "taxonomy": "Problem types and groups, tags, licences",
+      "suggestions": "Suggestions",
+      "members": "Members",
+      "organizations": "Organizations and classes",
+      "comments": "Comments",
+      "tickets": "Tickets",
+      "achievements": "Achievements",
+      "submissions": "Submissions",
+      "judges": "Judges",
+      "languages": "Languages",
+      "pages": "Pages, menu and redirects",
+      "settings": "Site settings",
+      "audit": "Audit log"
+    },
+    "perm": {
+      "add_problem": "Create problems",
+      "edit_own_problem": "Edit their own problems",
+      "clone_problem": "Copy problems",
+      "create_private_problem": "Create private problems",
+      "edit_all_problem": "Edit all problems",
+      "edit_public_problem": "Edit all public problems",
+      "see_private_problem": "See private problems",
+      "see_organization_problem": "See problems of all organizations",
+      "see_private_solution": "See editorials that are not public",
+      "change_public_visibility": "Publish or hide problems",
+      "create_organization_problem": "Create problems for organizations",
+      "suggest_new_problem": "Suggest new problems",
+      "problem_full_markup": "Use any HTML in statements",
+      "change_manually_managed": "Mark problems as judged by hand",
+      "delete_problem": "Delete problems",
+      "add_contest": "Create contests",
+      "edit_own_contest": "Edit their own contests",
+      "clone_contest": "Copy contests",
+      "create_private_contest": "Create private contests",
+      "edit_all_contest": "Edit all contests",
+      "see_private_contest": "See private contests",
+      "change_contest_visibility": "Publish or hide contests",
+      "contest_access_code": "Set access codes of contests",
+      "moss_contest": "Check contests for copied code",
+      "contest_problem_label": "Set how problems of a contest are labelled",
+      "override_performance_ceiling": "Lift the performance limit for ratings",
+      "contest_rating": "Rate contests",
+      "lock_contest": "Lock submissions of contests",
+      "delete_contest": "Delete contests",
+      "edit_lesson": "Write and edit lessons",
+      "publish_lesson": "Publish lessons",
+      "edit_exam": "Write and edit exams",
+      "publish_exam": "Publish exams",
+      "view_blogpost": "See the list of posts in the admin area",
+      "change_blogpost": "Write and edit posts in the admin area",
+      "edit_all_post": "Edit all posts and site updates",
+      "upload_image_server": "Upload images to the server",
+      "view_problemtype": "See problem types",
+      "view_problemgroup": "See problem groups",
+      "view_contesttag": "See contest tags",
+      "view_license": "See licences",
+      "add_problemtype": "Add problem types",
+      "change_problemtype": "Change problem types",
+      "delete_problemtype": "Delete problem types",
+      "add_problemgroup": "Add problem groups",
+      "change_problemgroup": "Change problem groups",
+      "delete_problemgroup": "Delete problem groups",
+      "add_contesttag": "Add contest tags",
+      "change_contesttag": "Change contest tags",
+      "delete_contesttag": "Delete contest tags",
+      "add_license": "Add licences",
+      "change_license": "Change licences",
+      "delete_license": "Delete licences",
+      "manage_suggestions": "Decide on suggested problems and exams",
+      "view_profile": "See members in the admin area",
+      "view_user": "See accounts and email addresses",
+      "change_profile": "Edit members",
+      "add_user": "Create accounts",
+      "restrict_user": "Restrict members",
+      "deactivate_users": "Deactivate accounts",
+      "change_user": "Set passwords, change email addresses and deactivate accounts",
+      "view_group": "See permission groups",
+      "view_organization": "See organizations in the admin area",
+      "view_class": "See classes",
+      "view_organizationrequest": "See requests to join organizations",
+      "add_organization": "Create and approve organizations",
+      "edit_all_organization": "Edit all organizations",
+      "change_organization": "Change organizations in the admin area",
+      "change_organizationrequest": "Decide on requests to join organizations",
+      "add_class": "Add classes",
+      "change_class": "Change classes",
+      "delete_class": "Delete classes",
+      "organization_admin": "Set administrators and size of organizations",
+      "view_comment": "See comments in the admin area",
+      "view_commentlock": "See where comments are locked",
+      "change_comment": "Edit and hide all comments",
+      "add_commentlock": "Lock comments",
+      "change_commentlock": "Change comment locks",
+      "delete_commentlock": "Unlock comments",
+      "override_comment_lock": "Comment where comments are locked",
+      "view_ticket": "See tickets in the admin area",
+      "change_ticket": "Answer and handle all tickets",
+      "delete_ticket": "Delete tickets",
+      "manage_achievements": "Manage achievements",
+      "view_all_submission": "See the code of all submissions",
+      "abort_any_submission": "Stop the judging of any submission",
+      "change_submission": "Change and rejudge submissions",
+      "rejudge_submission": "Rejudge single submissions",
+      "rejudge_submission_lot": "Rejudge in bulk",
+      "resubmit_other": "Submit again what others submitted",
+      "spam_submission": "Submit without a limit",
+      "lock_submission": "Lock submissions",
+      "archive_submission": "Archive submissions",
+      "delete_submission": "Delete submissions",
+      "view_judge": "See judges",
+      "add_judge": "Add judges",
+      "change_judge": "Change judges",
+      "delete_judge": "Delete judges",
+      "view_language": "See languages in the admin area",
+      "add_language": "Add languages",
+      "change_language": "Change languages",
+      "delete_language": "Delete languages",
+      "view_navigationbar": "See the menu",
+      "view_redirect": "See redirects",
+      "change_navigationbar": "Change the menu",
+      "view_flatpage": "See pages in the admin area",
+      "change_flatpage": "Change pages",
+      "change_redirect": "Change redirects",
+      "view_miscconfig": "See site settings",
+      "add_miscconfig": "Add site settings",
+      "change_miscconfig": "Change settings, seasonal themes and name styles",
+      "delete_miscconfig": "Delete site settings",
+      "view_logentry": "See the audit log"
+    }
   },
   "Admin": {
     "exams": {
@@ -2633,9 +3003,9 @@
       "deleteUserTitle": "Delete user",
       "back": "Back"
     },
-    "nav": {      "suggestions": "Suggestions",
+    "nav": {
+      "suggestions": "Suggestions",
       "mySuggestions": "My suggestions",
-
       "lessons": "Course",
       "exams": "Exams",
       "oauthApps": "Sign-in apps",
@@ -2859,11 +3229,11 @@
       "closeMenu": "Close admin menu",
       "drawerTitle": "Admin menu"
     },
-    "dashboard": {      "newExam": "New exam",
+    "dashboard": {
+      "newExam": "New exam",
       "newOrganization": "New organization",
       "importPolygon": "Import from Polygon",
       "site": "The site",
-
       "title": "Dashboard",
       "welcome": "Signed in as {username}",
       "newProblem": "New problem",
@@ -2904,7 +3274,7 @@
       "deactivated": "Deactivated",
       "hidden": "Hidden",
       "muted": "Muted",
-      "staff": "Staff",
+      "staff": "Admin area access",
       "superuser": "Superuser",
       "never": "Never",
       "banReasonLabel": "Ban Reason",
@@ -2940,20 +3310,15 @@
         "tabSecurity": "Security",
         "firstNameLabel": "First name",
         "lastNameLabel": "Last name",
-        "selfGuardHint": "You cannot deactivate or demote your own account, so these controls are locked.",
-        "superuserGuardHint": "Only a superuser can change account status or staff roles.",
+        "selfGuardHint": "You cannot deactivate your own account.",
+        "superuserGuardHint": "Only a superuser can change the account status here.",
         "readOnlyNotice": "Only a superuser can edit this account. Fields are read-only.",
         "loadError": "Could not load this user. Please try again.",
-        "groupsLabel": "Groups",
-        "noGroups": "No groups exist yet.",
-        "permissionsLabel": "Direct permissions ({count})",
-        "permissionSearchPlaceholder": "Search permissions...",
         "displayNameLabel": "Display name override",
         "timezoneLabel": "Timezone",
         "timezonePlaceholder": "e.g. Asia/Ho_Chi_Minh",
         "languageLabel": "Language",
         "languageUnset": "Not set",
-        "displayRankLabel": "Display rank",
         "aceThemeLabel": "Ace theme",
         "siteThemeLabel": "Site theme",
         "aboutLabel": "About",
@@ -2969,14 +3334,58 @@
         "confirmDisableWebauthn": "Remove every WebAuthn security key from {username}? They will have to register them again.",
         "securityHint": "Enabling 2FA must go through the user's own setup flow; admins can only disable it.",
         "saved": "User updated.",
-        "addGroupPlaceholder": "+ Add a group...",
-        "removeItem": "Remove {name}",
-        "permissionsPickerLabel": "Add permission",
         "siteThemeAuto": "Follow system default",
         "siteThemeLight": "Light",
         "siteThemeDark": "Dark",
         "aceThemeAuto": "Follow site theme"
-      }
+      },
+      "access": {
+        "superuser": "Superuser",
+        "superuserHint": "May do everything on the site, whatever their groups.",
+        "superuserSelf": "You cannot take this role from yourself.",
+        "confirmGive": "Make {username} a superuser? They may then do everything, also with your account. It takes effect when you save.",
+        "confirmTake": "End the superuser role of {username}? They keep only the permissions of their groups and their own. It takes effect when you save.",
+        "groups": "Groups",
+        "noGroups": "There are no groups yet.",
+        "staff": "Admin area access",
+        "staffSuperuser": "Superusers always have it.",
+        "staffNeeded": "Needed for: {reason}.",
+        "staffNotNeeded": "None of their permissions needs the admin area.",
+        "staffTurnedOn": "Will be on after saving, needed for: {reason}. You can switch it off.",
+        "staffTurnedOff": "Will be off after saving, as nothing needs it any more. You can switch it on again.",
+        "staffMissing": "Without access, permissions of {reason} do not all work.",
+        "staffExtra": "Can enter the admin area and needs it for nothing.",
+        "staffGive": "Switch on",
+        "staffTake": "Switch off",
+        "ownPermissions": "their own permissions",
+        "nameStyle": "Name style",
+        "styleAutomatic": "Automatic",
+        "styleNone": "No style",
+        "styleDropped": "The style \"{style}\" belongs to a group they left, so it is Automatic again.",
+        "styleBanned": "Shown while they are banned. The earlier style comes back afterwards.",
+        "styleRestricted": "Shown while they are restricted. The earlier style comes back afterwards.",
+        "permissions": "Permissions for this person alone ({count})",
+        "permissionsHint": "They come on top of those of the groups. Use a group when several people need the same.",
+        "loadFailed": "Could not load groups and permissions.",
+        "last_superuser": "The site needs at least one active superuser.",
+        "style_not_allowed": "This person may not have the chosen name style. Choose another.",
+        "changedTitle": "Somebody else just changed the rights",
+        "changedByOther": "Somebody changed the rights of this person after you opened them. Overwrite with your changes? Cancel keeps theirs.",
+        "overwrite": "Overwrite",
+        "onlyAccessSaved": "Groups and permissions are saved, the other details are not."
+      },
+      "accessFilter": "Admin area access filter",
+      "accessAll": "Any admin area access",
+      "accessFilters": {
+        "mismatch": "Access does not fit",
+        "missing": "Need it, cannot enter",
+        "extra": "Can enter, need nothing"
+      },
+      "accessMark": {
+        "missing": "Cannot enter",
+        "extra": "Not needed"
+      },
+      "groupsFailed": "Groups did not load. Retry"
     },
     "impersonation": {
       "viewingAs": "Viewing as {username}",
@@ -3625,7 +4034,7 @@
       "title": "Languages",
       "subtitle": "Manage programming languages",
       "addButton": "Add Language",
-      "createHint": "Only superusers can create languages.",
+      "createHint": "You need the permission to add languages.",
       "searchPlaceholder": "Search languages...",
       "colKey": "Key",
       "colName": "Name",
@@ -4707,26 +5116,52 @@
     },
     "nameStyles": {
       "title": "Name styles",
-      "description": "How usernames look for each display rank (staff, teacher, admin…), everywhere on the site.",
-      "rank": "Rank",
+      "description": "How names look, everywhere on the site.",
+      "exampleName": "username",
+      "builtIn": "Always there",
+      "builtInHint": {
+        "banned": "Shows by itself when somebody is banned.",
+        "restricted": "Shows by itself when somebody is restricted.",
+        "admin": "Shows by itself for superusers, unless another style is chosen."
+      },
+      "key": "Key",
+      "keyHint": "Small letters, digits or _, up to 10. It stays after saving.",
       "color": "Colour",
       "bold": "Bold",
       "strike": "Strikethrough",
       "italic": "Italic",
       "underline": "Underline",
-      "prefix": "Prefix",
-      "preview": "Preview",
-      "remove": "Remove rank",
-      "clearColor": "Rating colour",
-      "noColor": "Default (rating colour)",
-      "loadFailed": "Could not load name styles.",
-      "addRank": "Add rank",
+      "prefix": "Before the name",
+      "clearColor": "Use rating colour",
+      "noColor": "By rating",
+      "groups": "Belongs to groups",
+      "addGroup": "+ Add a group…",
+      "removeGroup": "Remove group {name}",
+      "groupsTied": "Members show it by themselves. Nobody else may be given it.",
+      "groupsFree": "In no group: anyone may be given it in the member editor.",
+      "groupsAfterSave": "Save first, then choose its groups.",
+      "groupsSaved": "Groups of the style changed",
+      "groupsFailed": "Could not load the groups.",
+      "confirmMove": "Group {group} has the style \"{from}\". Change it to \"{to}\"?",
+      "confirmInUse": "{count, plural, one {# person} other {# people}} outside the groups chose this style: {names}. Their names go back to Automatic. Continue?",
+      "confirmRemove": "Remove {styles}? {count, plural, one {# person} other {# people}} who show it go back to Automatic.",
+      "add": "Add style",
+      "newStyle": "new style",
+      "removeNamed": "Remove style {style}",
       "save": "Save",
       "saved": "Name styles saved",
       "saveFailed": "Could not save name styles",
-      "loading": "Loading…",
-      "userCount": "{count, plural, =0 {no users} one {# user} other {# users}}",
-      "hint": "Rank must match a user's display rank (set in the user editor). No colour keeps the rating colour."
+      "unsaved": "Unsaved changes",
+      "leave": "Your changes are not saved. Leave this page?",
+      "badKey": "A key has only small letters, digits or _, up to 10, and is not \"user\" or \"none\".",
+      "doubleKey": "Two styles have the same key.",
+      "needsMark": "The style \"{style}\" needs at least one mark that sets it apart.",
+      "loadFailed": "Could not load name styles.",
+      "userCount": "{count, plural, =0 {nobody has it} one {# person} other {# people}}",
+      "changedTitle": "Somebody else just changed the styles",
+      "changedByOther": "Somebody changed the name styles after you opened this page. Overwrite with yours? Styles they added will be lost. To keep theirs, cancel and reload the page.",
+      "overwrite": "Overwrite",
+      "tied": "Only superusers can delete a style that belongs to a group."
     },
     "review": {
       "suggestion": "Suggestion",

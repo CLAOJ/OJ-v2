@@ -3,10 +3,14 @@ package v2
 import (
 	"errors"
 	"net/http"
+	"strconv"
 
 	"github.com/CLAOJ/claoj/auth"
+	"github.com/CLAOJ/claoj/cache"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
+	"github.com/CLAOJ/claoj/namestyle"
+	"github.com/CLAOJ/claoj/restriction"
 	"github.com/CLAOJ/claoj/service/group"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -18,6 +22,54 @@ import (
 // Writes rows into Django's own auth_group / auth_group_permissions /
 // auth_user_groups tables, exactly like Django admin does.
 // ============================================================
+
+// groupError answers with what went wrong in the group service.
+func groupError(c *gin.Context, err error) {
+	var inUse *namestyle.InUseError
+	switch {
+	case errors.As(err, &inUse):
+		c.JSON(http.StatusConflict, gin.H{"error": err.Error(), "code": "style_in_use", "count": inUse.Count, "usernames": inUse.Usernames})
+	case errors.Is(err, group.ErrGroupNotFound):
+		c.JSON(http.StatusNotFound, apiUserError("group not found"))
+	case errors.Is(err, group.ErrUserNotFound):
+		c.JSON(http.StatusNotFound, apiUserError("user not found"))
+	case errors.Is(err, group.ErrGroupNameExists):
+		c.JSON(http.StatusBadRequest, gin.H{"error": "group name already exists", "code": "name_taken"})
+	case errors.Is(err, group.ErrGroupNameTooLong):
+		c.JSON(http.StatusBadRequest, apiUserError("group name is too long"))
+	case errors.Is(err, group.ErrEmptyGroupName):
+		c.JSON(http.StatusBadRequest, apiUserError("group name cannot be empty"))
+	case errors.Is(err, group.ErrUnknownPermissionID):
+		c.JSON(http.StatusBadRequest, apiUserError("one or more permission IDs do not exist"))
+	case errors.Is(err, group.ErrUnknownGroupID):
+		c.JSON(http.StatusBadRequest, apiUserError("one or more group IDs do not exist"))
+	case errors.Is(err, group.ErrUnknownStyle):
+		c.JSON(http.StatusBadRequest, gin.H{"error": "this style does not exist or cannot belong to a group", "code": "unknown_style"})
+	case errors.Is(err, group.ErrStyleNotAllowed):
+		c.JSON(http.StatusBadRequest, gin.H{"error": "this person may not have the style", "code": "style_not_allowed"})
+	case errors.Is(err, group.ErrStyleLocked):
+		c.JSON(http.StatusConflict, gin.H{"error": "field_managed_by_restriction", "field": "display_rank"})
+	case errors.Is(err, group.ErrChanged):
+		c.JSON(http.StatusConflict, gin.H{"error": "somebody else changed this in the meantime", "code": "changed"})
+	case errors.Is(err, restriction.ErrLastSuperuser):
+		lastSuperuser(c)
+	default:
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+	}
+}
+
+func lastSuperuser(c *gin.Context) {
+	c.JSON(http.StatusConflict, gin.H{"error": restriction.ErrLastSuperuser.Error(), "code": "last_superuser"})
+}
+
+// needSuperuser answers 403 to everyone else.
+func needSuperuser(c *gin.Context) bool {
+	if auth.GetAccess(c).IsSuperuser {
+		return true
+	}
+	c.JSON(http.StatusForbidden, apiUserError("superuser access required"))
+	return false
+}
 
 // AdminGroupList - GET /api/admin/groups
 func AdminGroupList(c *gin.Context) {
@@ -32,10 +84,13 @@ func AdminGroupList(c *gin.Context) {
 		Name            string `json:"name"`
 		UserCount       int    `json:"user_count"`
 		PermissionCount int    `json:"permission_count"`
+		NameStyle       string `json:"name_style"`
+		NeedsAdmin      bool   `json:"needs_admin"`
+		NewPermissions  int    `json:"new_permissions"`
 	}
 	items := make([]Item, len(groups))
 	for i, g := range groups {
-		items[i] = Item{ID: g.ID, Name: g.Name, UserCount: g.UserCount, PermissionCount: g.PermissionCount}
+		items[i] = Item(g)
 	}
 	c.JSON(http.StatusOK, apiList(items))
 }
@@ -68,17 +123,22 @@ func AdminGroupDetail(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{
-		"id":             detail.ID,
-		"name":           detail.Name,
-		"permission_ids": detail.PermissionIDs,
-		"users":          users,
+		"id":                 detail.ID,
+		"name":               detail.Name,
+		"permission_ids":     detail.PermissionIDs,
+		"users":              users,
+		"name_style":         detail.NameStyle,
+		"needs_admin":        detail.NeedsAdmin,
+		"version":            detail.Version,
+		"missing_access":     detail.MissingAccess,
+		"extra_access":       detail.ExtraAccess,
+		"new_permission_ids": detail.NewPermissionIDs,
 	})
 }
 
 // AdminGroupCreate - POST /api/admin/groups
 func AdminGroupCreate(c *gin.Context) {
-	if !auth.GetAccess(c).IsSuperuser {
-		c.JSON(http.StatusForbidden, apiUserError("superuser access required"))
+	if !needSuperuser(c) {
 		return
 	}
 
@@ -93,19 +153,7 @@ func AdminGroupCreate(c *gin.Context) {
 
 	created, err := getGroupService().CreateGroup(input.Name, input.PermissionIDs)
 	if err != nil {
-		if errors.Is(err, group.ErrGroupNameExists) {
-			c.JSON(http.StatusBadRequest, apiUserError("group name already exists"))
-			return
-		}
-		if errors.Is(err, group.ErrEmptyGroupName) {
-			c.JSON(http.StatusBadRequest, apiUserError("group name cannot be empty"))
-			return
-		}
-		if errors.Is(err, group.ErrUnknownPermissionID) {
-			c.JSON(http.StatusBadRequest, apiUserError("one or more permission IDs do not exist"))
-			return
-		}
-		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		groupError(c, err)
 		return
 	}
 
@@ -114,8 +162,7 @@ func AdminGroupCreate(c *gin.Context) {
 
 // AdminGroupUpdate - PATCH /api/admin/group/:id
 func AdminGroupUpdate(c *gin.Context) {
-	if !auth.GetAccess(c).IsSuperuser {
-		c.JSON(http.StatusForbidden, apiUserError("superuser access required"))
+	if !needSuperuser(c) {
 		return
 	}
 
@@ -128,40 +175,31 @@ func AdminGroupUpdate(c *gin.Context) {
 	var input struct {
 		Name          *string `json:"name"`
 		PermissionIDs *[]uint `json:"permission_ids"`
+		NameStyle     *string `json:"name_style"`
+		Dismiss       []uint  `json:"dismiss_permission_ids"`
+		Version       string  `json:"version"`
+		Confirm       bool    `json:"confirm"`
 	}
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, apiBindError(err))
 		return
 	}
 
-	if err := getGroupService().UpdateGroup(id, input.Name, input.PermissionIDs); err != nil {
-		if errors.Is(err, group.ErrGroupNotFound) {
-			c.JSON(http.StatusNotFound, apiUserError("group not found"))
-			return
-		}
-		if errors.Is(err, group.ErrGroupNameExists) {
-			c.JSON(http.StatusBadRequest, apiUserError("group name already exists"))
-			return
-		}
-		if errors.Is(err, group.ErrEmptyGroupName) {
-			c.JSON(http.StatusBadRequest, apiUserError("group name cannot be empty"))
-			return
-		}
-		if errors.Is(err, group.ErrUnknownPermissionID) {
-			c.JSON(http.StatusBadRequest, apiUserError("one or more permission IDs do not exist"))
-			return
-		}
-		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+	if err := getGroupService().UpdateGroup(id, group.Edit{
+		Name: input.Name, PermissionIDs: input.PermissionIDs, NameStyle: input.NameStyle,
+		Dismiss: input.Dismiss, Version: input.Version, Confirm: input.Confirm,
+	}); err != nil {
+		groupError(c, err)
 		return
 	}
+	cache.Forget(namestyle.ConfigKey)
 
 	c.JSON(http.StatusOK, gin.H{"success": true})
 }
 
 // AdminGroupDelete - DELETE /api/admin/group/:id
 func AdminGroupDelete(c *gin.Context) {
-	if !auth.GetAccess(c).IsSuperuser {
-		c.JSON(http.StatusForbidden, apiUserError("superuser access required"))
+	if !needSuperuser(c) {
 		return
 	}
 
@@ -171,14 +209,11 @@ func AdminGroupDelete(c *gin.Context) {
 		return
 	}
 
-	if err := getGroupService().DeleteGroup(id); err != nil {
-		if errors.Is(err, group.ErrGroupNotFound) {
-			c.JSON(http.StatusNotFound, apiUserError("group not found"))
-			return
-		}
-		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+	if err := getGroupService().DeleteGroup(id, c.Query("remove_access") == "true"); err != nil {
+		groupError(c, err)
 		return
 	}
+	cache.Forget(namestyle.ConfigKey)
 
 	c.Status(http.StatusNoContent)
 }
@@ -197,12 +232,23 @@ func AdminPermissionList(c *gin.Context) {
 		Name     string `json:"name"`
 		AppLabel string `json:"app_label"`
 		Model    string `json:"model"`
+		// Where the picker shows it; no object when it is not offered.
+		Object     string `json:"object,omitempty"`
+		Level      int    `json:"level"` // 0 with an object: special, no level switches it on
+		Danger     bool   `json:"danger"`
+		NeedsAdmin bool   `json:"needs_admin"`
 	}
 	items := make([]Item, len(perms))
 	for i, p := range perms {
-		items[i] = Item{ID: p.ID, Codename: p.Codename, Name: p.Name, AppLabel: p.AppLabel, Model: p.Model}
+		info := auth.PermCatalogue[p.Codename]
+		items[i] = Item{
+			ID: p.ID, Codename: p.Codename, Name: p.Name, AppLabel: p.AppLabel, Model: p.Model,
+			Object: info.Object, Level: info.Level, Danger: info.Danger, NeedsAdmin: info.NeedsAdmin,
+		}
 	}
-	c.JSON(http.StatusOK, apiList(items))
+	out := apiList(items)
+	out["objects"] = auth.PermObjects
+	c.JSON(http.StatusOK, out)
 }
 
 // resolveAuthUserID resolves the :id route param used across the
@@ -226,8 +272,7 @@ func resolveAuthUserID(c *gin.Context, profileID uint) (uint, bool) {
 
 // AdminUserAddGroup - POST /api/admin/user/:id/groups
 func AdminUserAddGroup(c *gin.Context) {
-	if !auth.GetAccess(c).IsSuperuser {
-		c.JSON(http.StatusForbidden, apiUserError("superuser access required"))
+	if !needSuperuser(c) {
 		return
 	}
 
@@ -250,26 +295,18 @@ func AdminUserAddGroup(c *gin.Context) {
 		return
 	}
 
-	if err := getGroupService().AddUserToGroup(authUserID, input.GroupID); err != nil {
-		if errors.Is(err, group.ErrGroupNotFound) {
-			c.JSON(http.StatusNotFound, apiUserError("group not found"))
-			return
-		}
-		if errors.Is(err, group.ErrUserNotFound) {
-			c.JSON(http.StatusNotFound, apiUserError("user not found"))
-			return
-		}
-		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+	if err := getGroupService().SetMembership(authUserID, input.GroupID, true, nil); err != nil {
+		groupError(c, err)
 		return
 	}
+	cache.Forget(namestyle.ConfigKey)
 
 	c.Status(http.StatusNoContent)
 }
 
 // AdminUserRemoveGroup - DELETE /api/admin/user/:id/groups/:groupId
 func AdminUserRemoveGroup(c *gin.Context) {
-	if !auth.GetAccess(c).IsSuperuser {
-		c.JSON(http.StatusForbidden, apiUserError("superuser access required"))
+	if !needSuperuser(c) {
 		return
 	}
 
@@ -289,14 +326,11 @@ func AdminUserRemoveGroup(c *gin.Context) {
 		return
 	}
 
-	if err := getGroupService().RemoveUserFromGroup(authUserID, groupID); err != nil {
-		if errors.Is(err, group.ErrGroupNotFound) {
-			c.JSON(http.StatusNotFound, apiUserError("group not found"))
-			return
-		}
-		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+	if err := getGroupService().SetMembership(authUserID, groupID, false, nil); err != nil {
+		groupError(c, err)
 		return
 	}
+	cache.Forget(namestyle.ConfigKey)
 
 	c.Status(http.StatusNoContent)
 }
@@ -352,8 +386,7 @@ func AdminGroupMembers(c *gin.Context) {
 // replacing the set would delete and recreate every membership row, which is
 // racy for large groups and wipes members added concurrently.
 func AdminGroupAddMember(c *gin.Context) {
-	if !auth.GetAccess(c).IsSuperuser {
-		c.JSON(http.StatusForbidden, apiUserError("superuser access required"))
+	if !needSuperuser(c) {
 		return
 	}
 
@@ -367,6 +400,8 @@ func AdminGroupAddMember(c *gin.Context) {
 		// UserID is a judge_profile.id (the id the admin user APIs and
 		// pickers return), not an auth_user.id.
 		UserID uint `json:"user_id" binding:"required"`
+		// IsStaff also sets admin area access.
+		IsStaff *bool `json:"is_staff"`
 	}
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, apiBindError(err))
@@ -378,18 +413,11 @@ func AdminGroupAddMember(c *gin.Context) {
 		return
 	}
 
-	if err := getGroupService().AddUserToGroup(authUserID, groupID); err != nil {
-		if errors.Is(err, group.ErrGroupNotFound) {
-			c.JSON(http.StatusNotFound, apiUserError("group not found"))
-			return
-		}
-		if errors.Is(err, group.ErrUserNotFound) {
-			c.JSON(http.StatusNotFound, apiUserError("user not found"))
-			return
-		}
-		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+	if err := getGroupService().SetMembership(authUserID, groupID, true, input.IsStaff); err != nil {
+		groupError(c, err)
 		return
 	}
+	cache.Forget(namestyle.ConfigKey)
 
 	c.Status(http.StatusNoContent)
 }
@@ -398,8 +426,7 @@ func AdminGroupAddMember(c *gin.Context) {
 //
 // :userId is a judge_profile.id, like AdminGroupAddMember's body.
 func AdminGroupRemoveMember(c *gin.Context) {
-	if !auth.GetAccess(c).IsSuperuser {
-		c.JSON(http.StatusForbidden, apiUserError("superuser access required"))
+	if !needSuperuser(c) {
 		return
 	}
 
@@ -414,19 +441,22 @@ func AdminGroupRemoveMember(c *gin.Context) {
 		return
 	}
 
+	// ?is_staff=false also takes admin area access.
+	var staff *bool
+	if v, err := strconv.ParseBool(c.Query("is_staff")); err == nil {
+		staff = &v
+	}
+
 	authUserID, ok := resolveAuthUserID(c, profileID)
 	if !ok {
 		return
 	}
 
-	if err := getGroupService().RemoveUserFromGroup(authUserID, groupID); err != nil {
-		if errors.Is(err, group.ErrGroupNotFound) {
-			c.JSON(http.StatusNotFound, apiUserError("group not found"))
-			return
-		}
-		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+	if err := getGroupService().SetMembership(authUserID, groupID, false, staff); err != nil {
+		groupError(c, err)
 		return
 	}
+	cache.Forget(namestyle.ConfigKey)
 
 	c.Status(http.StatusNoContent)
 }

@@ -6,7 +6,9 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { useRouter } from '@/navigation';
-import { adminUserApi, adminGroupsApi, adminErrorMessage } from '@/lib/adminApi';
+import { adminUserApi, adminErrorMessage } from '@/lib/adminApi';
+import { invalidateAccess, useAdminGroups } from '@/hooks/useAdminGroups';
+import { hasPerm } from '@/lib/permissions';
 import { toggleSort, type SortOrder, type UserSort } from '@/lib/listSort';
 import { useListParams } from '@/hooks/useListParams';
 import { useDebounce } from '@/hooks/useDebounce';
@@ -23,6 +25,7 @@ import { SortableHeader } from '@/components/ui/SortableHeader';
 import { UserEditorModal, RestrictionsSection } from '@/components/admin/UserEditorModal';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import {
+    AlertTriangle,
     Search,
     Ban,
     UserCheck,
@@ -36,7 +39,8 @@ import {
 } from 'lucide-react';
 import dayjs from 'dayjs';
 
-const FILTER_KEYS = ['search', 'role', 'status', 'group_id', 'sort', 'order'] as const;
+const FILTER_KEYS = ['search', 'role', 'status', 'group_id', 'access', 'sort', 'order'] as const;
+const ACCESS_FILTERS = ['mismatch', 'missing', 'extra'] as const;
 const PAGE_SIZE = 50;
 const DEFAULT_SORT: UserSort = 'date_joined';
 
@@ -69,25 +73,25 @@ export default function AdminUserPage() {
         setFilters({ sort: next.sort, order: next.order });
     };
 
-    const { data: groupsData } = useQuery({
-        queryKey: ['admin-groups'],
-        queryFn: async () => (await adminGroupsApi.list()).data.data,
-    });
+    const canListGroups = hasPerm(viewer, 'auth.view_group') || hasPerm(viewer, 'auth.change_group');
+    const groupsQuery = useAdminGroups(canListGroups);
+    const access = ACCESS_FILTERS.find(a => a === filters.access);
 
     const { data, isLoading, isError } = useQuery({
-        queryKey: ['admin-users', page, search, role, status, filters.group_id, sort, order],
+        queryKey: ['admin-users', page, search, role, status, filters.group_id, access, sort, order],
         queryFn: async () => (await adminUserApi.list(page, PAGE_SIZE, {
             search,
             staff: role === 'staff' ? 'true' : undefined,
             superuser: role === 'superuser' ? 'true' : undefined,
             active: status === 'active' ? 'true' : status === 'inactive' ? 'false' : undefined,
             group_id: filters.group_id ? Number(filters.group_id) : undefined,
+            access,
             sort,
             order,
         })).data,
     });
 
-    const invalidateUsers = () => queryClient.invalidateQueries({ queryKey: ['admin-users'] });
+    const invalidateUsers = () => invalidateAccess(queryClient);
 
     const createMutation = useMutation({
         mutationFn: () => adminUserApi.create({
@@ -223,16 +227,29 @@ export default function AdminUserPage() {
                     <option value="active">{t('users.active')}</option>
                     <option value="inactive">{t('users.deactivated')}</option>
                 </select>
+                {canListGroups && (groupsQuery.isError && !groupsQuery.data ? (
+                    <Button variant="outline" onClick={() => groupsQuery.refetch()}>{t('users.groupsFailed')}</Button>
+                ) : (
+                    <select
+                        aria-label={t('users.groupFilter')}
+                        className="h-10 max-w-full px-3 rounded-xl bg-card border max-sm:text-base"
+                        value={filters.group_id ?? ''}
+                        onChange={(e) => setFilters({ group_id: e.target.value })}
+                    >
+                        <option value="">{groupsQuery.data ? t('users.groupAll') : t('common.loading')}</option>
+                        {(groupsQuery.data ?? []).map(group => (
+                            <option key={group.id} value={group.id}>{group.name}</option>
+                        ))}
+                    </select>
+                ))}
                 <select
-                    aria-label={t('users.groupFilter')}
-                    className="h-10 px-3 rounded-xl bg-card border max-sm:text-base"
-                    value={filters.group_id ?? ''}
-                    onChange={(e) => setFilters({ group_id: e.target.value })}
+                    aria-label={t('users.accessFilter')}
+                    className="h-10 max-w-full px-3 rounded-xl bg-card border max-sm:text-base"
+                    value={access ?? ''}
+                    onChange={(e) => setFilters({ access: e.target.value })}
                 >
-                    <option value="">{t('users.groupAll')}</option>
-                    {(groupsData ?? []).map(group => (
-                        <option key={group.id} value={group.id}>{group.name}</option>
-                    ))}
+                    <option value="">{t('users.accessAll')}</option>
+                    {ACCESS_FILTERS.map(a => <option key={a} value={a}>{t(`users.accessFilters.${a}`)}</option>)}
                 </select>
             </div>
 
@@ -341,6 +358,11 @@ export default function AdminUserPage() {
                                                     {user.is_super_user && (
                                                         <Badge variant="warning" className="flex items-center gap-1 text-xs py-0 px-1.5">
                                                             <Shield size={10} /> {t('users.superuser')}
+                                                        </Badge>
+                                                    )}
+                                                    {user.access && (
+                                                        <Badge variant="outline" className="flex items-center gap-1 border-warning text-xs py-0 px-1.5" title={t(`users.accessFilters.${user.access}`)}>
+                                                            <AlertTriangle size={10} aria-hidden /> {t(`users.accessMark.${user.access}`)}
                                                         </Badge>
                                                     )}
                                                     {(user.groups ?? []).map(group => (

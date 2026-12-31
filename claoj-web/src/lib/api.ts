@@ -111,6 +111,9 @@ export function apiErrorMessage(err: unknown, fallback: string): string {
     return (err as { response?: { data?: { error?: string } } })?.response?.data?.error || fallback;
 }
 
+/** Event on window: the server refused something for lack of permission. */
+export const PERMISSION_REFUSED = 'permission-refused';
+
 // Interceptor to handle token refresh using httpOnly cookies
 // NOTE: Refresh token is read from httpOnly cookie only - never from localStorage
 api.interceptors.response.use(
@@ -123,6 +126,7 @@ api.interceptors.response.use(
             delete error.response.data.error;
         }
         const originalRequest = error.config as AxiosRequestConfigWithRetry;
+        if (error.response?.status === 403 && typeof window !== 'undefined') window.dispatchEvent(new Event(PERMISSION_REFUSED));
 
         // Never refresh-and-retry on behalf of the session endpoints themselves:
         // their errors are the real answer and must reach the caller untouched.

@@ -9,8 +9,10 @@ import (
 	"time"
 
 	"github.com/CLAOJ/claoj/auth"
+	"github.com/CLAOJ/claoj/cache"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
+	"github.com/CLAOJ/claoj/namestyle"
 	"github.com/CLAOJ/claoj/restriction"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -125,10 +127,15 @@ func AdminRestrictionCreate(c *gin.Context) {
 		ProfileID: profileID, Kind: input.Kind, Reason: strings.TrimSpace(input.Reason),
 		Source: source, EndsAt: endsAt, IssuedBy: &issuedBy,
 	}, time.Now())
+	if errors.Is(err, restriction.ErrLastSuperuser) {
+		lastSuperuser(c)
+		return
+	}
 	if err != nil {
 		c.JSON(http.StatusBadRequest, apiUserError(err.Error()))
 		return
 	}
+	cache.Forget(namestyle.ConfigKey)
 	c.JSON(http.StatusOK, gin.H{
 		"id": row.ID, "kind": row.Kind, "reason": row.Reason,
 		"starts_at": row.StartsAt, "ends_at": row.EndsAt, "source": row.Source,
@@ -164,6 +171,7 @@ func AdminRestrictionLift(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
 		return
 	}
+	cache.Forget(namestyle.ConfigKey)
 	c.JSON(http.StatusOK, gin.H{"success": true})
 }
 

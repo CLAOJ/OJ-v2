@@ -7,6 +7,8 @@ import { adminStreakFreezeApi } from '@/lib/adminApi';
 import { EntityPicker, EntityOption } from '@/components/admin/EntityPicker';
 import { searchUsers } from '@/lib/adminSearch';
 import { apiErrorMessage } from '@/lib/apiError';
+import { useAuth } from '@/components/providers/AuthProvider';
+import { hasPerm } from '@/lib/permissions';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Label } from '@/components/ui/Label';
@@ -33,6 +35,7 @@ const today = () => new Date().toLocaleDateString('en-CA');
 
 export default function AdminStreakFreezesPage() {
     const t = useTranslations('Admin');
+    const canEdit = hasPerm(useAuth().user, 'judge.change_miscconfig');
     const [isCreateOpen, setIsCreateOpen] = useState(false);
     const [deletingId, setDeletingId] = useState<number | null>(null);
     const [day, setDay] = useState(today);
@@ -108,10 +111,12 @@ export default function AdminStreakFreezesPage() {
                     </h1>
                     <p className="text-muted-foreground mt-1">{t('streakFreezes.subtitle')}</p>
                 </div>
-                <Button onClick={openCreate}>
-                    <Plus className="h-4 w-4 mr-2" />
-                    {t('streakFreezes.addButton')}
-                </Button>
+                {canEdit && (
+                    <Button onClick={openCreate}>
+                        <Plus className="h-4 w-4 mr-2" />
+                        {t('streakFreezes.addButton')}
+                    </Button>
+                )}
             </div>
 
             <div className="border rounded-lg overflow-x-auto">
@@ -149,16 +154,18 @@ export default function AdminStreakFreezesPage() {
                                     {new Date(g.created_at).toLocaleString()}
                                 </TableCell>
                                 <TableCell className="text-right">
-                                    <Button
-                                        variant="ghost"
-                                        size="sm"
-                                        onClick={() => setDeletingId(g.id)}
-                                        className="text-destructive hover:text-destructive"
-                                        title={t('common.delete')}
-                                        aria-label={t('common.delete')}
-                                    >
-                                        <Trash2 className="h-4 w-4" />
-                                    </Button>
+                                    {canEdit && (
+                                        <Button
+                                            variant="ghost"
+                                            size="sm"
+                                            onClick={() => setDeletingId(g.id)}
+                                            className="text-destructive hover:text-destructive"
+                                            title={t('common.delete')}
+                                            aria-label={t('common.delete')}
+                                        >
+                                            <Trash2 className="h-4 w-4" />
+                                        </Button>
+                                    )}
                                 </TableCell>
                             </TableRow>
                         ))}

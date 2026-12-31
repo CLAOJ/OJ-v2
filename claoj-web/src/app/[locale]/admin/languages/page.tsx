@@ -39,9 +39,8 @@ import { apiErrorMessage } from '@/lib/api';
 export default function LanguageAdminPage() {
     const t = useTranslations('Admin');
     const { user } = useAuth();
-    // Mirrors the API: create is superuser-only, delete needs
-    // judge.delete_language, update needs judge.change_language.
-    const canCreate = !!user?.is_superuser;
+    // Mirrors the API: one permission for each of create, update and delete.
+    const canCreate = hasPerm(user, 'judge.add_language');
     const canEdit = hasPerm(user, 'judge.change_language');
     const canDelete = hasPerm(user, 'judge.delete_language');
     const [languages, setLanguages] = useState<AdminLanguage[]>([]);

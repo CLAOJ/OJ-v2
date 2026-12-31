@@ -41,9 +41,11 @@ var users = []mockUser{
 // permissions are the codenames the API checks. The lesson, restriction and
 // achievement ones are missing on purpose: their packages seed their own.
 var permissions = []string{
+	"admin.view_logentry", "flatpages.change_flatpage", "redirects.change_redirect", "redirects.view_redirect",
 	"auth.add_user", "auth.change_group", "auth.change_user", "auth.view_group", "auth.view_permission", "auth.view_user",
 	"judge.abort_any_submission", "judge.add_class", "judge.add_commentlock", "judge.add_contest", "judge.add_contesttag",
-	"judge.add_judge", "judge.add_miscconfig", "judge.add_organization", "judge.add_problem", "judge.archive_submission",
+	"judge.add_judge", "judge.add_language", "judge.add_license", "judge.add_miscconfig", "judge.add_organization", "judge.add_problem", "judge.add_problemgroup",
+	"judge.add_problemtype", "judge.archive_submission",
 	"judge.change_blogpost", "judge.change_class", "judge.change_comment", "judge.change_commentlock",
 	"judge.change_contest_visibility", "judge.change_contesttag", "judge.change_judge", "judge.change_language",
 	"judge.change_license", "judge.change_manually_managed", "judge.change_miscconfig", "judge.change_navigationbar",
@@ -52,7 +54,8 @@ var permissions = []string{
 	"judge.clone_contest", "judge.clone_problem", "judge.contest_access_code", "judge.contest_problem_label",
 	"judge.contest_rating", "judge.create_organization_problem", "judge.create_private_contest", "judge.create_private_problem",
 	"judge.deactivate_users", "judge.delete_class", "judge.delete_commentlock", "judge.delete_contest", "judge.delete_contesttag",
-	"judge.delete_judge", "judge.delete_language", "judge.delete_miscconfig", "judge.delete_problem", "judge.delete_submission",
+	"judge.delete_judge", "judge.delete_language", "judge.delete_license", "judge.delete_miscconfig", "judge.delete_problem",
+	"judge.delete_problemgroup", "judge.delete_problemtype", "judge.delete_submission",
 	"judge.delete_ticket", "judge.edit_all_contest", "judge.edit_all_organization", "judge.edit_all_post", "judge.edit_all_problem",
 	"judge.edit_organization_post", "judge.edit_own_contest", "judge.edit_own_problem", "judge.edit_public_problem",
 	"judge.lock_contest", "judge.lock_submission", "judge.moss_contest", "judge.organization_admin",
@@ -77,6 +80,9 @@ var groupPermissions = map[string][]string{
 		"restrict_user", "view_all_submission",
 	},
 }
+
+// groupStyles in the order of the groups.
+var groupStyles = [][2]string{{"Problem Setters", "teacher"}, {"Moderators", "staff"}}
 
 // {key, name, short name, common name, ace mode, pygments, extension, template}.
 // The keys are the judge's executor names.

@@ -14,6 +14,8 @@ import { useDebounce } from '@/hooks/useDebounce';
 import { Alert } from '@/components/ui/Alert';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { useAuth } from '@/components/providers/AuthProvider';
+import { hasPerm } from '@/lib/permissions';
 import { DayMonthField } from './DayMonthField';
 import { ThemePreview } from './ThemePreview';
 import { ErrorState } from '@/components/ui/ErrorState';
@@ -80,6 +82,7 @@ export default function SiteThemeAdminPage() {
 
 function SiteThemeEditor({ config }: { config: SiteThemeConfig }) {
     const t = useTranslations('Admin.siteTheme');
+    const canEdit = hasPerm(useAuth().user, 'judge.change_miscconfig');
     const queryClient = useQueryClient();
     const queryKey = ['admin-site-theme'];
     // The editor owns the unsaved rows, so a failed background refetch keeps them.
@@ -232,6 +235,7 @@ function SiteThemeEditor({ config }: { config: SiteThemeConfig }) {
                         : t('activeSchedule', { theme: themeName(config.active), until: running && runningUntil ? showDay(runningUntil, running.yearly) : '' })}
             </p>
 
+            <fieldset disabled={!canEdit} className="min-w-0 space-y-6">
             <fieldset className="rounded-lg border p-4">
                 <legend className="px-1 text-sm font-semibold">{t('modeLabel')}</legend>
                 <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
@@ -436,17 +440,20 @@ function SiteThemeEditor({ config }: { config: SiteThemeConfig }) {
                     ))}
                 </div>
             </fieldset>
+            </fieldset>
 
-            <div className="flex flex-wrap gap-2">
-                <Button variant="outline" onClick={() => setRows(rs => [...rs, newRow({ theme: 'noel', start: config.today, end: config.today, yearly: false, lunar: false })])}>
-                    <Plus className="mr-2 h-4 w-4" />
-                    {t('add')}
-                </Button>
-                <Button onClick={() => save.mutate()} loading={save.isPending} disabled={save.isPending}>
-                    {!save.isPending && <Save className="mr-2 h-4 w-4" />}
-                    {t('save')}
-                </Button>
-            </div>
+            {canEdit && (
+                <div className="flex flex-wrap gap-2">
+                    <Button variant="outline" onClick={() => setRows(rs => [...rs, newRow({ theme: 'noel', start: config.today, end: config.today, yearly: false, lunar: false })])}>
+                        <Plus className="mr-2 h-4 w-4" />
+                        {t('add')}
+                    </Button>
+                    <Button onClick={() => save.mutate()} loading={save.isPending} disabled={save.isPending}>
+                        {!save.isPending && <Save className="mr-2 h-4 w-4" />}
+                        {t('save')}
+                    </Button>
+                </div>
+            )}
 
             <section className="space-y-3">
                 <h2 className="text-sm font-semibold">{t('previewTitle')}</h2>
@@ -458,7 +465,7 @@ function SiteThemeEditor({ config }: { config: SiteThemeConfig }) {
                                 <div className="flex min-h-9 items-center gap-2">
                                     <span className="text-sm font-medium">{themeName(s)}</span>
                                     {config.active === s && <Badge className="shrink-0">{t('showing')}</Badge>}
-                                    {usual && (
+                                    {usual && canEdit && (
                                         <Button
                                             variant="outline"
                                             size="sm"

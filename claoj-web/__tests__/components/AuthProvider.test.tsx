@@ -550,4 +550,33 @@ describe('AuthProvider', () => {
             expect(result.current.user).toEqual(mockUser);
         });
     });
+
+    describe('recheck', () => {
+        const staff = { id: 1, username: 'ann', is_admin: false, is_staff: true, admin_pages: ['tickets'] };
+        const get = api.get as AnyMock;
+        const start = async () => {
+            get.mockResolvedValue({ status: 200, data: { ...staff } });
+            const { result } = renderHook(() => useAuth(), { wrapper: createWrapper() });
+            await waitFor(() => expect(result.current.user).toEqual(staff));
+            return result;
+        };
+
+        it('renders nothing again while the rights are the same, and follows a change', async () => {
+            const result = await start();
+            const before = result.current.user;
+            get.mockResolvedValue({ status: 200, data: { ...staff } });
+            await act(() => result.current.recheck());
+            expect(result.current.user).toBe(before);
+            get.mockResolvedValue({ status: 200, data: { ...staff, admin_pages: [] } });
+            await act(() => result.current.recheck());
+            expect(result.current.user?.admin_pages).toEqual([]);
+        });
+
+        it.each([401, 500])('keeps the person on the page after %s', async status => {
+            const result = await start();
+            get.mockRejectedValue({ isAxiosError: true, response: { status } });
+            await act(() => result.current.recheck());
+            expect(result.current.user).toEqual(staff);
+        });
+    });
 });

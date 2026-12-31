@@ -22,6 +22,7 @@ func setupTestDB(t *testing.T) *gorm.DB {
 		&models.Profile{}, &models.AuthUser{},
 		&models.DjangoContentType{}, &models.AuthPermission{},
 		&models.AuthGroup{}, &models.AuthGroupPermission{}, &models.AuthUserPermission{},
+		&models.AuthUserGroup{}, &models.PermissionGroupSetting{},
 		&models.MiscConfig{}, &models.Notification{},
 	))
 	return database

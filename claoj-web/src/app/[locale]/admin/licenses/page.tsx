@@ -2,6 +2,8 @@
 
 import { useState, useEffect } from 'react';
 import { useTranslations } from 'next-intl';
+import { useAuth } from '@/components/providers/AuthProvider';
+import { hasPerm } from '@/lib/permissions';
 import { adminLicenseApi } from '@/lib/adminApi';
 import { useDebounce } from '@/hooks/useDebounce';
 import { useLatestRequest } from '@/hooks/useLatestRequest';
@@ -35,6 +37,7 @@ import { apiErrorMessage } from '@/lib/api';
 
 export default function LicenseAdminPage() {
     const t = useTranslations('Admin');
+    const { user } = useAuth();
     const [licenses, setLicenses] = useState<AdminLicense[]>([]);
     const [total, setTotal] = useState(0);
     const [page, setPage] = useState(1);
@@ -192,10 +195,12 @@ export default function LicenseAdminPage() {
                         {t('licenses.subtitle')}
                     </p>
                 </div>
-                <Button onClick={openCreateDialog}>
-                    <Plus className="h-4 w-4 mr-2" />
-                    {t('licenses.addButton')}
-                </Button>
+                {hasPerm(user, 'judge.add_license') && (
+                    <Button onClick={openCreateDialog}>
+                        <Plus className="h-4 w-4 mr-2" />
+                        {t('licenses.addButton')}
+                    </Button>
+                )}
             </div>
 
             {/* Search */}
@@ -267,21 +272,27 @@ export default function LicenseAdminPage() {
                                     </TableCell>
                                     <TableCell className="text-right">
                                         <div className="flex justify-end gap-2">
-                                            <Button
-                                                variant="ghost"
-                                                size="sm"
-                                                onClick={() => openEditDialog(license)}
-                                            >
-                                                <Edit className="h-4 w-4" />
-                                            </Button>
-                                            <Button
-                                                variant="ghost"
-                                                size="sm"
-                                                onClick={() => setDeleteConfirmId(license.id)}
-                                                className="text-destructive hover:text-destructive"
-                                            >
-                                                <Trash2 className="h-4 w-4" />
-                                            </Button>
+                                            {hasPerm(user, 'judge.change_license') && (
+                                                <Button
+                                                    variant="ghost"
+                                                    size="sm"
+                                                    onClick={() => openEditDialog(license)}
+                                                    aria-label={t('common.edit')}
+                                                >
+                                                    <Edit className="h-4 w-4" />
+                                                </Button>
+                                            )}
+                                            {hasPerm(user, 'judge.delete_license') && (
+                                                <Button
+                                                    variant="ghost"
+                                                    size="sm"
+                                                    onClick={() => setDeleteConfirmId(license.id)}
+                                                    aria-label={t('common.delete')}
+                                                    className="text-destructive hover:text-destructive"
+                                                >
+                                                    <Trash2 className="h-4 w-4" />
+                                                </Button>
+                                            )}
                                         </div>
                                     </TableCell>
                                 </TableRow>

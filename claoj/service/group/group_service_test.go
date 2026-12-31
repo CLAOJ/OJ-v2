@@ -20,7 +20,8 @@ func setupGroupDB(t *testing.T) {
 	require.NoError(t, database.AutoMigrate(
 		&models.AuthUser{}, &models.AuthGroup{}, &models.DjangoContentType{},
 		&models.AuthPermission{}, &models.AuthUserGroup{}, &models.AuthGroupPermission{},
-		&models.Profile{},
+		&models.Profile{}, &models.PermissionGroupSetting{}, &models.PermissionMark{}, &models.AuthUserPermission{}, &models.MiscConfig{},
+		&models.UserRestriction{}, &models.UserRestrictionBaseline{},
 	))
 	db.DB = database
 }
@@ -136,7 +137,7 @@ func TestUpdateGroup_UnknownPermissionID_ReturnsErrUnknownPermissionIDAndLeavesP
 	require.NoError(t, err)
 
 	badPerms := []uint{9999}
-	err = svc.UpdateGroup(created.ID, nil, &badPerms)
+	err = svc.UpdateGroup(created.ID, Edit{PermissionIDs: &badPerms})
 	require.ErrorIs(t, err, ErrUnknownPermissionID)
 
 	detail, err := svc.GetGroup(created.ID)
@@ -158,7 +159,7 @@ func TestUpdateGroup_DuplicateValidPermissionIDs_DoesNotError(t *testing.T) {
 	require.NoError(t, err)
 
 	dupPerms := []uint{p1, p1}
-	require.NoError(t, svc.UpdateGroup(created.ID, nil, &dupPerms))
+	require.NoError(t, svc.UpdateGroup(created.ID, Edit{PermissionIDs: &dupPerms}))
 
 	detail, err := svc.GetGroup(created.ID)
 	require.NoError(t, err)
@@ -178,7 +179,7 @@ func TestUpdateGroup_ReplacesPermissionSet(t *testing.T) {
 
 	newName := "Senior Judges"
 	newPerms := []uint{p3}
-	require.NoError(t, svc.UpdateGroup(created.ID, &newName, &newPerms))
+	require.NoError(t, svc.UpdateGroup(created.ID, Edit{Name: &newName, PermissionIDs: &newPerms}))
 
 	detail, err := svc.GetGroup(created.ID)
 	require.NoError(t, err)
@@ -196,7 +197,7 @@ func TestUpdateGroup_DuplicateName_ReturnsErrGroupNameExists(t *testing.T) {
 	require.NoError(t, err)
 
 	dup := "Judges"
-	err = svc.UpdateGroup(other.ID, &dup, nil)
+	err = svc.UpdateGroup(other.ID, Edit{Name: &dup})
 	require.ErrorIs(t, err, ErrGroupNameExists)
 }
 
@@ -205,7 +206,7 @@ func TestUpdateGroup_NotFound(t *testing.T) {
 	svc := NewGroupService()
 
 	name := "Ghost"
-	err := svc.UpdateGroup(999, &name, nil)
+	err := svc.UpdateGroup(999, Edit{Name: &name})
 	require.ErrorIs(t, err, ErrGroupNotFound)
 }
 
@@ -218,9 +219,9 @@ func TestDeleteGroup_RemovesJoinRows(t *testing.T) {
 	require.NoError(t, err)
 
 	user := newUser(t, "alice")
-	require.NoError(t, svc.AddUserToGroup(user.ID, created.ID))
+	require.NoError(t, svc.SetMembership(user.ID, created.ID, true, nil))
 
-	require.NoError(t, svc.DeleteGroup(created.ID))
+	require.NoError(t, svc.DeleteGroup(created.ID, false))
 
 	var gpCount int64
 	require.NoError(t, db.DB.Model(&models.AuthGroupPermission{}).Where("group_id = ?", created.ID).Count(&gpCount).Error)
@@ -242,10 +243,10 @@ func TestDeleteGroup_NotFound(t *testing.T) {
 	setupGroupDB(t)
 	svc := NewGroupService()
 
-	require.ErrorIs(t, svc.DeleteGroup(999), ErrGroupNotFound)
+	require.ErrorIs(t, svc.DeleteGroup(999, false), ErrGroupNotFound)
 }
 
-func TestAddRemoveUserFromGroup(t *testing.T) {
+func TestSetMembership(t *testing.T) {
 	setupGroupDB(t)
 	svc := NewGroupService()
 
@@ -260,7 +261,7 @@ func TestAddRemoveUserFromGroup(t *testing.T) {
 	profile := newProfile(t, user.ID)
 	require.NotEqual(t, user.ID, profile.ID, "test setup must make auth_user.id and judge_profile.id diverge")
 
-	require.NoError(t, svc.AddUserToGroup(user.ID, created.ID))
+	require.NoError(t, svc.SetMembership(user.ID, created.ID, true, nil))
 
 	detail, err := svc.GetGroup(created.ID)
 	require.NoError(t, err)
@@ -273,20 +274,20 @@ func TestAddRemoveUserFromGroup(t *testing.T) {
 	require.Equal(t, 1, list[0].UserCount)
 
 	// Adding again is idempotent (no duplicate row, no error).
-	require.NoError(t, svc.AddUserToGroup(user.ID, created.ID))
+	require.NoError(t, svc.SetMembership(user.ID, created.ID, true, nil))
 	var ugCount int64
 	require.NoError(t, db.DB.Model(&models.AuthUserGroup{}).
 		Where("user_id = ? AND group_id = ?", user.ID, created.ID).Count(&ugCount).Error)
 	require.Equal(t, int64(1), ugCount)
 
-	require.NoError(t, svc.RemoveUserFromGroup(user.ID, created.ID))
+	require.NoError(t, svc.SetMembership(user.ID, created.ID, false, nil))
 
 	detail, err = svc.GetGroup(created.ID)
 	require.NoError(t, err)
 	require.Len(t, detail.Users, 0)
 
 	// Removing again is a no-op success, not an error.
-	require.NoError(t, svc.RemoveUserFromGroup(user.ID, created.ID))
+	require.NoError(t, svc.SetMembership(user.ID, created.ID, false, nil))
 }
 
 func TestAddUserToGroup_UnknownUserOrGroup(t *testing.T) {
@@ -297,8 +298,8 @@ func TestAddUserToGroup_UnknownUserOrGroup(t *testing.T) {
 	require.NoError(t, err)
 	user := newUser(t, "alice")
 
-	require.ErrorIs(t, svc.AddUserToGroup(999, created.ID), ErrUserNotFound)
-	require.ErrorIs(t, svc.AddUserToGroup(user.ID, 999), ErrGroupNotFound)
+	require.ErrorIs(t, svc.SetMembership(999, created.ID, true, nil), ErrUserNotFound)
+	require.ErrorIs(t, svc.SetMembership(user.ID, 999, true, nil), ErrGroupNotFound)
 }
 
 func TestListPermissions_ReturnsAppLabelCodenameForm(t *testing.T) {

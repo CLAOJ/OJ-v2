@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
+import { useAuth } from '@/components/providers/AuthProvider';
+import { hasPerm } from '@/lib/permissions';
 import { useConfirm } from '@/components/providers/ConfirmProvider';
 import { useGuardedClose } from '@/hooks/useGuardedClose';
 import api from '@/lib/api';
@@ -23,6 +25,7 @@ import {
 
 export default function AdminContestTagsPage() {
     const t = useTranslations('Admin');
+    const { user } = useAuth();
     const confirm = useConfirm();
     const [search, setSearch] = useState('');
     const [showCreateModal, setShowCreateModal] = useState(false);
@@ -123,12 +126,14 @@ export default function AdminContestTagsPage() {
                             onChange={(e) => setSearch(e.target.value)}
                         />
                     </div>
-                    <button
-                        onClick={() => setShowCreateModal(true)}
-                        className="px-4 py-2 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 transition-colors flex shrink-0 items-center gap-2 font-medium"
-                    >
-                        <Plus size={18} /> {t('contestTags.createButton')}
-                    </button>
+                    {hasPerm(user, 'judge.add_contesttag') && (
+                        <button
+                            onClick={() => setShowCreateModal(true)}
+                            className="px-4 py-2 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 transition-colors flex shrink-0 items-center gap-2 font-medium"
+                        >
+                            <Plus size={18} /> {t('contestTags.createButton')}
+                        </button>
+                    )}
                 </div>
             </div>
 
@@ -177,24 +182,28 @@ export default function AdminContestTagsPage() {
                                         <span className="text-xs text-muted-foreground">
                                             {t('contestTags.includedContestsCount', { count: tag.contest_count ?? 0 })}
                                         </span>
-                                        <button
-                                            onClick={() => openEditTag(tag)}
-                                            className="p-1.5 min-h-10 min-w-10 sm:min-h-0 sm:min-w-0 max-sm:inline-flex max-sm:items-center max-sm:justify-center hover:bg-primary/10 text-primary rounded-lg transition-colors"
-                                            title={t('contestTags.editTitle')}
-                                        >
-                                            <Edit size={18} />
-                                        </button>
-                                        <button
-                                            onClick={async () => {
-                                                if (await confirm(t('contestTags.deleteConfirm', { name: tag.name }), { variant: 'danger' })) {
-                                                    deleteMutation.mutate(tag.id);
-                                                }
-                                            }}
-                                            className="p-1.5 min-h-10 min-w-10 sm:min-h-0 sm:min-w-0 max-sm:inline-flex max-sm:items-center max-sm:justify-center hover:bg-destructive/10 text-destructive rounded-lg transition-colors"
-                                            title={t('contestTags.deleteTitle')}
-                                        >
-                                            <Trash2 size={18} />
-                                        </button>
+                                        {hasPerm(user, 'judge.change_contesttag') && (
+                                            <button
+                                                onClick={() => openEditTag(tag)}
+                                                className="p-1.5 min-h-10 min-w-10 sm:min-h-0 sm:min-w-0 max-sm:inline-flex max-sm:items-center max-sm:justify-center hover:bg-primary/10 text-primary rounded-lg transition-colors"
+                                                title={t('contestTags.editTitle')}
+                                            >
+                                                <Edit size={18} />
+                                            </button>
+                                        )}
+                                        {hasPerm(user, 'judge.delete_contesttag') && (
+                                            <button
+                                                onClick={async () => {
+                                                    if (await confirm(t('contestTags.deleteConfirm', { name: tag.name }), { variant: 'danger' })) {
+                                                        deleteMutation.mutate(tag.id);
+                                                    }
+                                                }}
+                                                className="p-1.5 min-h-10 min-w-10 sm:min-h-0 sm:min-w-0 max-sm:inline-flex max-sm:items-center max-sm:justify-center hover:bg-destructive/10 text-destructive rounded-lg transition-colors"
+                                                title={t('contestTags.deleteTitle')}
+                                            >
+                                                <Trash2 size={18} />
+                                            </button>
+                                        )}
                                     </div>
                                 </div>
                             </div>

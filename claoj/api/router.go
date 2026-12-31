@@ -296,7 +296,12 @@ func NewRouter() *gin.Engine {
 			admin.GET("/admin/group/:id/members", auth.RequireAnyPerm("auth.view_group", "auth.change_group"), v2.AdminGroupMembers)
 			admin.POST("/admin/group/:id/members", v2.AdminGroupAddMember)
 			admin.DELETE("/admin/group/:id/members/:userId", v2.AdminGroupRemoveMember)
-			admin.GET("/admin/permissions", auth.RequireAnyPerm("auth.view_permission", "auth.change_group"), v2.AdminPermissionList)
+			admin.GET("/admin/group/:id/deletion", v2.AdminGroupDeletion)
+			admin.POST("/admin/group/:id/admin-access", v2.AdminGroupFitAccess)
+			admin.PUT("/admin/group-order", v2.AdminGroupOrder)
+			admin.PUT("/admin/user/:id/access", v2.AdminUserSaveAccess)
+			admin.PUT("/admin/name-style/:key/groups", v2.AdminNameStyleGroups)
+			admin.GET("/admin/permissions", auth.RequireAnyPerm("auth.view_group", "auth.view_permission", "auth.change_group"), v2.AdminPermissionList)
 			admin.POST("/admin/user/:id/groups", v2.AdminUserAddGroup)
 			admin.DELETE("/admin/user/:id/groups/:groupId", v2.AdminUserRemoveGroup)
 			admin.PUT("/admin/user/:id/groups", v2.AdminUserReplaceGroups)
@@ -311,8 +316,9 @@ func NewRouter() *gin.Engine {
 			// Contest plagiarism check (compare50; was /moss)
 
 			// Contest Tags
-			admin.GET("/admin/contest-tags", auth.RequireAnyPerm("judge.view_contesttag", "judge.change_contesttag"), v2.AdminContestTagList)
-			admin.GET("/admin/contest-tag/:id", auth.RequireAnyPerm("judge.view_contesttag", "judge.change_contesttag"), v2.AdminContestTagDetail)
+			// These lists let in whoever may do anything with the object: who may only delete must find what.
+			admin.GET("/admin/contest-tags", auth.RequireAnyPerm("judge.view_contesttag", "judge.add_contesttag", "judge.change_contesttag", "judge.delete_contesttag"), v2.AdminContestTagList)
+			admin.GET("/admin/contest-tag/:id", auth.RequireAnyPerm("judge.view_contesttag", "judge.add_contesttag", "judge.change_contesttag", "judge.delete_contesttag"), v2.AdminContestTagDetail)
 			admin.POST("/admin/contest-tags", auth.RequirePerm("judge.add_contesttag"), v2.AdminContestTagCreate)
 			admin.PATCH("/admin/contest-tag/:id", auth.RequirePerm("judge.change_contesttag"), v2.AdminContestTagUpdate)
 			admin.DELETE("/admin/contest-tag/:id", auth.RequirePerm("judge.delete_contesttag"), v2.AdminContestTagDelete)
@@ -387,8 +393,8 @@ func NewRouter() *gin.Engine {
 			admin.DELETE("/admin/comment/:id", v2.AdminCommentDelete)
 
 			// Languages Admin
-			admin.GET("/admin/languages", auth.RequireAnyPerm("judge.view_language", "judge.change_language"), v2.AdminLanguageList)
-			admin.GET("/admin/language/:id", auth.RequireAnyPerm("judge.view_language", "judge.change_language"), v2.AdminLanguageDetail)
+			admin.GET("/admin/languages", auth.RequireAnyPerm("judge.view_language", "judge.add_language", "judge.change_language", "judge.delete_language"), v2.AdminLanguageList)
+			admin.GET("/admin/language/:id", auth.RequireAnyPerm("judge.view_language", "judge.add_language", "judge.change_language", "judge.delete_language"), v2.AdminLanguageDetail)
 			admin.POST("/admin/languages", v2.AdminLanguageCreate)
 			admin.PATCH("/admin/language/:id", v2.AdminLanguageUpdate)
 			admin.DELETE("/admin/language/:id", v2.AdminLanguageDelete)
@@ -410,20 +416,20 @@ func NewRouter() *gin.Engine {
 			// Direct-to-R2 uploads: sign, browser PUTs to R2, then commit.
 
 			// Licenses Admin
-			admin.GET("/admin/licenses", auth.RequireAnyPerm("judge.view_license", "judge.change_license"), v2.AdminLicenseList)
-			admin.GET("/admin/license/:id", auth.RequireAnyPerm("judge.view_license", "judge.change_license"), v2.AdminLicenseDetail)
+			admin.GET("/admin/licenses", auth.RequireAnyPerm("judge.view_license", "judge.add_license", "judge.change_license", "judge.delete_license"), v2.AdminLicenseList)
+			admin.GET("/admin/license/:id", auth.RequireAnyPerm("judge.view_license", "judge.add_license", "judge.change_license", "judge.delete_license"), v2.AdminLicenseDetail)
 			admin.POST("/admin/licenses", v2.AdminLicenseCreate)
 			admin.PATCH("/admin/license/:id", v2.AdminLicenseUpdate)
 			admin.DELETE("/admin/license/:id", v2.AdminLicenseDelete)
 
 			// Problem Taxonomy Admin
-			admin.GET("/admin/problem-groups", auth.RequireAnyPerm("judge.view_problemgroup", "judge.change_problemgroup"), v2.AdminProblemGroupList)
-			admin.GET("/admin/problem-group/:id", auth.RequireAnyPerm("judge.view_problemgroup", "judge.change_problemgroup"), v2.AdminProblemGroupDetail)
+			admin.GET("/admin/problem-groups", auth.RequireAnyPerm("judge.view_problemgroup", "judge.add_problemgroup", "judge.change_problemgroup", "judge.delete_problemgroup"), v2.AdminProblemGroupList)
+			admin.GET("/admin/problem-group/:id", auth.RequireAnyPerm("judge.view_problemgroup", "judge.add_problemgroup", "judge.change_problemgroup", "judge.delete_problemgroup"), v2.AdminProblemGroupDetail)
 			admin.POST("/admin/problem-groups", v2.AdminProblemGroupCreate)
 			admin.PATCH("/admin/problem-group/:id", v2.AdminProblemGroupUpdate)
 			admin.DELETE("/admin/problem-group/:id", v2.AdminProblemGroupDelete)
-			admin.GET("/admin/problem-types", auth.RequireAnyPerm("judge.view_problemtype", "judge.change_problemtype"), v2.AdminProblemTypeList)
-			admin.GET("/admin/problem-type/:id", auth.RequireAnyPerm("judge.view_problemtype", "judge.change_problemtype"), v2.AdminProblemTypeDetail)
+			admin.GET("/admin/problem-types", auth.RequireAnyPerm("judge.view_problemtype", "judge.add_problemtype", "judge.change_problemtype", "judge.delete_problemtype"), v2.AdminProblemTypeList)
+			admin.GET("/admin/problem-type/:id", auth.RequireAnyPerm("judge.view_problemtype", "judge.add_problemtype", "judge.change_problemtype", "judge.delete_problemtype"), v2.AdminProblemTypeDetail)
 			admin.POST("/admin/problem-types", v2.AdminProblemTypeCreate)
 			admin.PATCH("/admin/problem-type/:id", v2.AdminProblemTypeUpdate)
 			admin.DELETE("/admin/problem-type/:id", v2.AdminProblemTypeDelete)
@@ -446,10 +452,10 @@ func NewRouter() *gin.Engine {
 			admin.PATCH("/admin/navigation-bar/:id", auth.RequirePerm("judge.change_navigationbar"), v2.AdminNavigationBarUpdate)
 			admin.DELETE("/admin/navigation-bar/:id", auth.RequirePerm("judge.change_navigationbar"), v2.AdminNavigationBarDelete)
 
-			// Flat pages + redirects (Django contrib tables, single site). Reads are
-			// staff-level; writes use the same codenames v1's Django admin checks.
-			admin.GET("/admin/flat-pages", v2.AdminFlatPageList)
-			admin.GET("/admin/flat-page/:id", v2.AdminFlatPageDetail)
+			// Flat pages + redirects (Django contrib tables, single site), with the
+			// codenames v1's Django admin checks.
+			admin.GET("/admin/flat-pages", auth.RequireAnyPerm("flatpages.view_flatpage", "flatpages.change_flatpage"), v2.AdminFlatPageList)
+			admin.GET("/admin/flat-page/:id", auth.RequireAnyPerm("flatpages.view_flatpage", "flatpages.change_flatpage"), v2.AdminFlatPageDetail)
 			admin.POST("/admin/flat-pages", auth.RequirePerm("flatpages.change_flatpage"), v2.AdminFlatPageCreate)
 			admin.PATCH("/admin/flat-page/:id", auth.RequirePerm("flatpages.change_flatpage"), v2.AdminFlatPageUpdate)
 			admin.DELETE("/admin/flat-page/:id", auth.RequirePerm("flatpages.change_flatpage"), v2.AdminFlatPageDelete)

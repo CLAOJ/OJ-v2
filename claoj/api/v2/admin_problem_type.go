@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/CLAOJ/claoj/auth"
 	"github.com/CLAOJ/claoj/service/problemtype"
 	"github.com/gin-gonic/gin"
 )
@@ -101,13 +102,8 @@ type AdminProblemTypeCreateRequest struct {
 // AdminProblemTypeCreate - POST /api/v2/admin/problem-types
 // Create a new problem type
 func AdminProblemTypeCreate(c *gin.Context) {
-	user, _, ok := resolveUserProfile(c)
-	if !ok {
-		return
-	}
-
-	if !user.IsSuperuser {
-		c.JSON(http.StatusForbidden, apiUserError("admin access required"))
+	if !auth.HasPerm(c, "judge.add_problemtype") {
+		c.JSON(http.StatusForbidden, apiUserError("permission judge.add_problemtype required"))
 		return
 	}
 
@@ -159,13 +155,8 @@ type AdminProblemTypeUpdateRequest struct {
 // AdminProblemTypeUpdate - PATCH /api/v2/admin/problem-type/:id
 // Update a problem type
 func AdminProblemTypeUpdate(c *gin.Context) {
-	user, _, ok := resolveUserProfile(c)
-	if !ok {
-		return
-	}
-
-	if !user.IsSuperuser {
-		c.JSON(http.StatusForbidden, apiUserError("admin access required"))
+	if !auth.HasPerm(c, "judge.change_problemtype") {
+		c.JSON(http.StatusForbidden, apiUserError("permission judge.change_problemtype required"))
 		return
 	}
 
@@ -214,13 +205,8 @@ func AdminProblemTypeUpdate(c *gin.Context) {
 // AdminProblemTypeDelete - DELETE /api/v2/admin/problem-type/:id
 // Delete a problem type
 func AdminProblemTypeDelete(c *gin.Context) {
-	user, _, ok := resolveUserProfile(c)
-	if !ok {
-		return
-	}
-
-	if !user.IsSuperuser {
-		c.JSON(http.StatusForbidden, apiUserError("admin access required"))
+	if !auth.HasPerm(c, "judge.delete_problemtype") {
+		c.JSON(http.StatusForbidden, apiUserError("permission judge.delete_problemtype required"))
 		return
 	}
 

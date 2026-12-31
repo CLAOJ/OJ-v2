@@ -12,6 +12,7 @@ jest.mock('next-intl', () => ({
         (args ? `${key} ${Object.values(args).join(' ')}` : key),
 }));
 jest.mock('sonner', () => ({ toast: { success: jest.fn(), error: jest.fn(), info: jest.fn() } }));
+jest.mock('@/components/providers/AuthProvider', () => ({ useAuth: () => ({ user: { permissions: ['judge.change_miscconfig'] } }) }));
 jest.mock('@/lib/adminApi', () => ({ adminSiteThemeApi: { get: jest.fn(), save: jest.fn(), preview: jest.fn() } }));
 jest.mock('next-themes', () => ({ useTheme: jest.fn() }));
 

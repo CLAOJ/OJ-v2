@@ -4,6 +4,7 @@ import LicenseAdminPage from '@/app/[locale]/admin/licenses/page';
 import { adminLicenseApi } from '@/lib/adminApi';
 
 // Resolve keys from the real en.json, so the assertions check the words staff see.
+jest.mock('@/components/providers/AuthProvider', () => ({ useAuth: () => ({ user: { is_superuser: true } }) }));
 jest.mock('next-intl', () => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports -- JSON, loaded lazily inside the mock factory
     const messages = require('../../src/i18n/en.json');

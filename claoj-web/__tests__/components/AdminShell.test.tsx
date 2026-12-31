@@ -40,13 +40,18 @@ jest.mock('@/navigation', () => ({
     }),
 }));
 
+const mockRecheck = jest.fn();
+const mockBursts = jest.fn();
+jest.mock('@/lib/adminApi', () => ({ adminBurstApi: { list: (...a: unknown[]) => mockBursts(...a) } }));
+
 // The real provider talks to /auth/me; the shell only needs an allowed session.
 // No permissions, so the burst-flags query stays disabled and no API is called.
 jest.mock('@/components/providers/AuthProvider', () => ({
     useAuth: () => ({
         user: (globalThis as any).__mockAdminUser
-            ?? { id: 1, username: 'alice', is_admin: true, is_staff: true, is_superuser: false },
-        loading: false,
+            ?? { id: 1, username: 'alice', is_admin: true, is_staff: true, is_superuser: false, admin_pages: ['problems', 'users'] },
+        loading: (globalThis as any).__mockAdminLoading ?? false,
+        recheck: mockRecheck,
     }),
 }));
 
@@ -246,6 +251,89 @@ describe.each([
         renderShell();
 
         expect(screen.queryByText('admin body')).toBeNull();
+        expect(push).toHaveBeenCalledWith('/');
+    });
+});
+
+describe('AdminLayout menu', () => {
+    const g = globalThis as any;
+    const as = (user: object) => { g.__mockAdminUser = { id: 3, username: 'cat', is_admin: false, is_staff: true, permissions: [], ...user }; };
+    const menu = () => screen.getByRole('navigation', { name: 'Admin Panel' });
+    const links = () => [...menu().querySelectorAll('a')].map(a => a.getAttribute('href')).filter(h => h !== '/');
+    const push = jest.fn();
+    beforeEach(() => {
+        jest.clearAllMocks();
+        g.__mockAdminPush = push;
+        mockBursts.mockResolvedValue({ data: { open_count: 4 } });
+    });
+    afterEach(() => { for (const k of ['User', 'Push', 'Pathname', 'Loading']) delete g[`__mockAdmin${k}`]; });
+
+    it('has the overview and the pages that the server names, without empty headings', () => {
+        as({ admin_pages: ['languages'], permissions: ['judge.view_language'] });
+        renderShell();
+        expect(links()).toEqual(['/admin', '/admin/languages']);
+        expect([...menu().querySelectorAll('h2')].map(h => h.textContent)).toEqual(['Judging']);
+        expect(mockBursts).not.toHaveBeenCalled();
+    });
+
+    it('has only the overview without any page', () => {
+        as({ admin_pages: [] });
+        renderShell();
+        expect(links()).toEqual(['/admin']);
+        expect(menu().querySelector('h2')).toBeNull();
+    });
+
+    it('asks for the open reports only for those who see the page', async () => {
+        as({ admin_pages: ['burst-flags'] });
+        renderShell();
+        expect(await screen.findByText('4')).toBeInTheDocument();
+    });
+
+    it('asks for the rights again on another page, back in the tab, after a refusal and in time', () => {
+        jest.useFakeTimers();
+        as({ admin_pages: [] });
+        const { rerender } = renderShell();
+        const since = () => { const n = mockRecheck.mock.calls.length; mockRecheck.mockClear(); return n; };
+        expect(since()).toBe(1);
+        g.__mockAdminPathname = '/admin/users';
+        rerender(<AdminLayout><div>admin body</div></AdminLayout>);
+        expect(since()).toBe(1);
+        act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+        expect(since()).toBe(1);
+        act(() => { for (let i = 0; i < 3; i++) window.dispatchEvent(new Event('permission-refused')); });
+        expect(since()).toBe(1);
+        act(() => { jest.advanceTimersByTime(60_000); });
+        expect(since()).toBe(1);
+        jest.useRealTimers();
+    });
+
+    it('leaves the first request of a full load to the provider', () => {
+        g.__mockAdminLoading = true;
+        as({ admin_pages: [] });
+        const { rerender } = renderShell();
+        expect(mockRecheck).not.toHaveBeenCalled();
+        g.__mockAdminPathname = '/admin/users';
+        rerender(<AdminLayout><div>admin body</div></AdminLayout>);
+        expect(mockRecheck).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps a page and what was typed there when the right to it is lost, and opens no other', () => {
+        g.__mockAdminPathname = '/admin/tickets';
+        as({ admin_pages: ['tickets'] });
+        const page = (key = 1) => <AdminLayout><input key={key} aria-label="reply" /></AdminLayout>;
+        const client = new QueryClient();
+        const { rerender } = render(page(), { wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> });
+        const input = screen.getByLabelText('reply');
+        (input as HTMLInputElement).value = 'half a sentence';
+        as({ is_staff: false });
+        rerender(page());
+        expect(screen.getByLabelText('reply')).toBe(input);
+        expect(links()).toEqual([]);
+        expect(push).not.toHaveBeenCalled();
+
+        g.__mockAdminPathname = '/admin/users';
+        rerender(page());
+        expect(screen.queryByLabelText('reply')).toBeNull();
         expect(push).toHaveBeenCalledWith('/');
     });
 });
