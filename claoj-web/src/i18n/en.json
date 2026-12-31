@@ -6363,7 +6363,7 @@
       "check": "Check this field.",
       "invalid": "Check this field.",
       "required": "This field is required.",
-      "too_long": "Maximum {max} characters.",
+      "too_long": "Too long: at most {max}.",
       "too_short": "Enter at least {min} characters.",
       "statement_required": "Write or upload a problem statement, or attach a Polygon package.",
       "paper_required": "Upload the exam PDF or provide a link to it.",
