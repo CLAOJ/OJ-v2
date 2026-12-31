@@ -5,6 +5,9 @@ const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts');
 
 const nextConfig: NextConfig = {
   reactCompiler: false,
+  // pdf.js for older browsers: the standard build calls Promise.withResolvers, which
+  // Chrome before 119 lacks, and the whole problem page fell over with it.
+  turbopack: { resolveAlias: { 'pdfjs-dist': 'pdfjs-dist/legacy/build/pdf.mjs' } },
   async headers() {
     // The Allow page gives an app access with one click: no other site may
     // frame it, and its address must not travel on.

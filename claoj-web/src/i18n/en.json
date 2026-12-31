@@ -387,6 +387,7 @@
     "downloadPdf": "Download PDF",
     "reportProblem": "Report an issue",
     "partialScoring": "Partial scoring",
+    "noStatement": "This problem has no statement yet.",
     "orgPrivate": "Organization problem",
     "fileSubmit": {
       "label": "Source file",

@@ -760,8 +760,11 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                         {!lock && <Link href={links.best} className={ibCls} title={t('bestSolutions')} aria-label={t('bestSolutions')}><Trophy size={16} /></Link>}
                         {!lock && <Link href={problemReportPath(problem.code)} className={ibCls} title={t('reportProblem')} aria-label={t('reportProblem')}><Flag size={16} /></Link>}
                         <button type="button" onClick={() => toggleSide('l')} title={t('layout.showDetails')}
-                            className="mt-2 whitespace-nowrap text-[13px] font-medium text-muted-foreground [writing-mode:vertical-rl] rotate-180">
-                            <b className="font-semibold text-foreground">{problem.code}</b> · {problem.time_limit}s · {formatMemoryLimit(problem.memory_limit)}
+                            className="mt-2 whitespace-nowrap text-[13px] font-medium text-muted-foreground">
+                            {/* On the button itself older Chrome ignores the writing mode. */}
+                            <span className="block [writing-mode:vertical-rl] rotate-180">
+                                <b className="font-semibold text-foreground">{problem.code}</b> · {problem.time_limit}s · {formatMemoryLimit(problem.memory_limit)}
+                            </span>
                         </button>
                     </div>
                 )}
@@ -872,7 +875,9 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                             the page padding costs two margins on a narrow screen. */}
                         {(problem.description?.trim() || !problem.pdf_url) && (
                             <div className="prose prose-sm dark:prose-invert max-w-none leading-relaxed lg:bg-card lg:border lg:rounded-md lg:p-4 lg:shadow-sm">
-                                <MathRenderer content={problem.description} copyable />
+                                {problem.description?.trim()
+                                    ? <MathRenderer content={problem.description} copyable />
+                                    : <p className="text-muted-foreground">{t('noStatement')}</p>}
                             </div>
                         )}
                         {problem.pdf_url && !pdfFirst && <PdfStatementViewer code={code} />}
