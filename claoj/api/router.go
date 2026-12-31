@@ -190,6 +190,10 @@ func NewRouter() *gin.Engine {
 			editor.PATCH("/admin/language-limit/:id", auth.RequireAnyPerm("judge.edit_own_problem", "judge.edit_all_problem", "judge.edit_public_problem"), v2.AdminLanguageLimitUpdate)
 			editor.DELETE("/admin/language-limit/:id", auth.RequireAnyPerm("judge.edit_own_problem", "judge.edit_all_problem", "judge.edit_public_problem"), v2.AdminLanguageLimitDelete)
 			// Lesson authoring; a PATCH of a live lesson needs publish (checked in the handler).
+			editor.GET("/admin/courses", auth.RequireAnyPerm("judge.edit_lesson", "judge.publish_lesson"), v2.AdminCourseList)
+			editor.POST("/admin/courses", auth.RequirePerm("judge.publish_lesson"), v2.AdminCourseCreate)
+			editor.PATCH("/admin/course/:id", auth.RequirePerm("judge.publish_lesson"), v2.AdminCourseUpdate)
+			editor.DELETE("/admin/course/:id", auth.RequirePerm("judge.publish_lesson"), v2.AdminCourseDelete)
 			editor.GET("/admin/lessons", auth.RequireAnyPerm("judge.edit_lesson", "judge.publish_lesson"), v2.AdminLessonList)
 			editor.GET("/admin/lesson-stats", auth.RequireAnyPerm("judge.edit_lesson", "judge.publish_lesson"), v2.AdminLessonStats)
 			editor.GET("/admin/lesson/:id", auth.RequireAnyPerm("judge.edit_lesson", "judge.publish_lesson"), v2.AdminLessonDetail)
@@ -596,6 +600,7 @@ func NewRouter() *gin.Engine {
 		// Blogs
 		apiv2.GET("/blogs", v2.BlogList)
 		// Guided lessons
+		apiv2.GET("/courses", v2.Courses)
 		apiv2.GET("/lessons", v2.LessonPath)
 		apiv2.GET("/lesson/:slug", v2.LessonDetail)
 		apiv2.GET("/lesson-tracks", v2.LessonTracks)

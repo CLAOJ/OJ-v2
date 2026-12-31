@@ -12,7 +12,7 @@ var V2OwnedModels = append(append([]any{
 	&UserRestriction{}, &UserRestrictionBaseline{},
 	&BurstFlag{},
 	&OAuthClient{}, &OAuthGrant{}, &OAuthToken{}, &OAuthKey{},
-	&LessonStage{}, &Lesson{}, &LessonProblem{}, &LessonEnrollment{},
+	&LessonCourse{}, &LessonStage{}, &Lesson{}, &LessonProblem{}, &LessonCourseEnrollment{},
 	&LessonRequirement{}, &LessonTrack{}, &LessonTrackItem{}, &LessonRating{},
 	&UserImage{}, &UserPreference{},
 	&ExamCategory{}, &Exam{}, &ExamProblem{}, &ExamSlug{}, &ExamSuggestionDismissal{},

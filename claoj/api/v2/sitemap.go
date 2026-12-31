@@ -193,20 +193,31 @@ func SitemapEditorials(c *gin.Context) {
 }
 
 // SitemapLessons - GET /sitemap-lessons.xml
-// Returns the sitemap of published lessons
+// Returns the sitemap of published lessons and of the courses that have some
 func SitemapLessons(c *gin.Context) {
 	baseURL := getBaseURL(c)
 
 	var lessons []models.Lesson
-	if err := db.DB.Where("is_public = ?", true).
-		Select("slug, updated_at").
-		Find(&lessons).Error; err != nil {
+	err := db.DB.Where(models.PublicLessonSQL).
+		Select("lesson.slug, lesson.updated_at").
+		Find(&lessons).Error
+	var courses []string
+	if err == nil {
+		err = db.DB.Table("lesson").Where(models.PublicLessonSQL).
+			Joins("JOIN lesson_stage s ON s.id = lesson.stage_id").
+			Joins("JOIN lesson_course c ON c.id = s.course_id").
+			Distinct("c.slug").Order("c.slug").Pluck("c.slug", &courses).Error
+	}
+	if err != nil {
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
 		return
 	}
 
 	xml := `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`
+	for _, slug := range courses {
+		xml += sitemapURLEntry(baseURL+"/learn/khoa/"+sitemapPath(slug), "", "weekly", "0.8")
+	}
 	for _, l := range lessons {
 		xml += sitemapURLEntry(baseURL+"/learn/"+sitemapPath(l.Slug), l.UpdatedAt.Format("2006-01-02"), "monthly", "0.7")
 	}

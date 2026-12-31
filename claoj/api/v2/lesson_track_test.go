@@ -53,7 +53,7 @@ func TestLessonTracksHideDrafts(t *testing.T) {
 
 	w := doRequest(cmsRouter(0, http.MethodGet, "/t", LessonTracks), http.MethodGet, "/t", "")
 	require.Equal(t, http.StatusOK, w.Code)
-	require.JSONEq(t, `{"tracks":[{"slug":"exam","title":"Exam","summary":"","note":"","kind":"exam","after":"a",
+	require.JSONEq(t, `{"tracks":[{"slug":"exam","course":"main","title":"Exam","summary":"","note":"","kind":"exam","after":"a",
 		"items":[{"slug":"a","level":2},{"slug":"b","level":1}]}],"requires":{"b":["a"]}}`, w.Body.String())
 }
 

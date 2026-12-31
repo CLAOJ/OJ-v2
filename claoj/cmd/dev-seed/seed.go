@@ -850,7 +850,7 @@ func (s *seeder) addLessons() error {
 			}
 		}
 	}
-	return s.create(&models.LessonEnrollment{ProfileID: s.profiles["student"].ID, CreatedAt: s.ago(6 * day)})
+	return s.create(&models.LessonCourseEnrollment{CourseID: models.FirstCourseID, ProfileID: s.profiles["student"].ID, CreatedAt: s.ago(6 * day)})
 }
 
 func (s *seeder) addExams() error {

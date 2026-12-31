@@ -445,11 +445,11 @@ func TestAdminLessonStats(t *testing.T) {
 	require.Equal(t, 2, body.Total)
 
 	_, other := seedAccount(t, "other", false, false)
-	require.NoError(t, db.DB.Create(&models.LessonEnrollment{ProfileID: fx.profile.ID}).Error)
-	require.NoError(t, db.DB.Create(&models.LessonEnrollment{ProfileID: other.ID}).Error)
+	require.NoError(t, db.DB.Create(&models.LessonCourseEnrollment{CourseID: models.FirstCourseID, ProfileID: fx.profile.ID}).Error)
+	require.NoError(t, db.DB.Create(&models.LessonCourseEnrollment{CourseID: models.FirstCourseID, ProfileID: other.ID}).Error)
 	_, hidden := seedAccount(t, "hidden", false, false)
 	require.NoError(t, db.DB.Model(&hidden).Update("is_unlisted", true).Error)
-	require.NoError(t, db.DB.Create(&models.LessonEnrollment{ProfileID: hidden.ID}).Error)
+	require.NoError(t, db.DB.Create(&models.LessonCourseEnrollment{CourseID: models.FirstCourseID, ProfileID: hidden.ID}).Error)
 	lessonFixture{profile: hidden, problems: fx.problems}.solve(t, "p1", "p2")
 	fx.solve(t, "p1", "p3") // a repeated solve and an optional problem change nothing
 	fx.submit(t, "p4", 50, false)

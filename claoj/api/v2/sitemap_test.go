@@ -36,7 +36,7 @@ func setupSitemapDB(t *testing.T) {
 	require.NoError(t, database.AutoMigrate(
 		&models.AuthUser{}, &models.Profile{}, &models.Organization{}, &models.Language{},
 		&models.ProblemGroup{}, &models.ProblemType{}, &models.Problem{}, &models.SuggestionDraft{}, &models.OrganizationRight{}, &models.Contest{}, &models.JudgeRole{}, &models.ContestJudge{},
-		&models.BlogPost{}, &models.Solution{}, &models.Lesson{}, &models.ContestMode{},
+		&models.BlogPost{}, &models.Solution{}, &models.LessonCourse{}, &models.LessonStage{}, &models.Lesson{}, &models.ContestMode{},
 	))
 	db.DB = database
 }
@@ -233,6 +233,13 @@ func TestSitemapUsersPaginatedFromIndex(t *testing.T) {
 
 func TestSitemapLessons(t *testing.T) {
 	setupSitemapDB(t)
+	// Course 2 is hidden with a published lesson, course 3 has no lesson yet.
+	for i, slug := range []string{"main", "hidden", "soon"} {
+		id := uint(i + 1)
+		require.NoError(t, db.DB.Create(&models.LessonCourse{ID: id, Slug: slug, Title: slug, IsPublic: slug != "hidden"}).Error)
+		require.NoError(t, db.DB.Create(&models.LessonStage{ID: id, CourseID: id, Title: slug}).Error)
+	}
+	require.NoError(t, db.DB.Create(&models.Lesson{StageID: 2, Slug: "h", Title: "H", IsPublic: true}).Error)
 	require.NoError(t, db.DB.Create(&models.Lesson{StageID: 1, Slug: "a", Title: "A", IsPublic: true,
 		UpdatedAt: time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC)}).Error)
 	require.NoError(t, db.DB.Create(&models.Lesson{StageID: 1, Slug: "d", Title: "D"}).Error)
@@ -246,6 +253,9 @@ func TestSitemapLessons(t *testing.T) {
 	require.Contains(t, body, "<loc>"+sitemapTestBase+"/learn/a</loc>")
 	require.Contains(t, body, "<lastmod>2026-01-02</lastmod>")
 	require.NotContains(t, body, "/learn/d")
+	require.NotContains(t, body, "/learn/h")
+	require.Contains(t, body, "<loc>"+sitemapTestBase+"/learn/khoa/main</loc>")
+	require.Equal(t, 1, strings.Count(body, "/learn/khoa/"))
 	require.Contains(t, get("/sitemap.xml", SitemapIndex), "<loc>"+sitemapTestBase+"/sitemap-lessons.xml</loc>")
 	require.Contains(t, get("/sitemap-static.xml", SitemapStatic), "<loc>"+sitemapTestBase+"/learn</loc>")
 }
