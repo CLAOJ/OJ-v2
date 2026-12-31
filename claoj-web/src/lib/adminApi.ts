@@ -1132,22 +1132,40 @@ export const adminContributionApi = {
 // ADMIN SITE THEME API
 // ============================================================
 
-export type ThemeSchedule = { theme: Season; start: string; end: string; yearly: boolean };
+/**
+ * One booked run. `start` and `end` are YYYY-MM-DD in the solar calendar or, with `lunar`,
+ * the Vietnamese lunar one; a yearly row may leave out the year (MM-DD). Of two rows on the
+ * same day, the one that comes first shows.
+ */
+export type ThemeSchedule = { theme: Season; start: string; end: string; yearly: boolean; lunar: boolean };
 export type SiteThemeInput = { mode: 'schedule' | 'manual'; theme: Season | 'default'; schedule: ThemeSchedule[]; english: Season[] };
 
 /**
  * What both admin site-theme endpoints answer: the stored config plus the day it
  * was read for. Every row carries `from`/`until` -- the run holding today, or else
  * its next one, both empty when none is left -- so the page can tell a row that is
- * running from one that is over. `suggested` is the next run of each theme's usual
- * days; a lunar theme has none after the last year the server knows. `english`
- * names the themes that people using the site in English see without asking.
+ * running from one that is over. `suggested` has the usual days of each theme, without
+ * a year. `english` names the themes that people using the site in English see without
+ * asking.
  */
 export type SiteThemeConfig = Omit<SiteThemeInput, 'schedule'> & {
     schedule: (ThemeSchedule & { from: string; until: string })[];
     active: Season | 'default';
     today: string;
     suggested: Omit<ThemeSchedule, 'yearly'>[];
+    lunar_last_year: number;
+};
+
+type ThemeDays = Pick<ThemeSchedule, 'start' | 'end'>;
+/**
+ * What unsaved rows come to. `from`/`until` are the solar days of the run at hand, `dated`
+ * is that run with its years and `switched` the same days in the other calendar. A row with
+ * a `code` would be refused and has none of them. `clashes` are the days that two rows
+ * (1-based) share in the next 12 months.
+ */
+export type SiteThemePreview = {
+    rows: { code: '' | 'theme' | 'date' | 'order' | 'too_long'; from: string; until: string; dated: ThemeDays; switched: ThemeDays }[];
+    clashes: { rows: [number, number]; from: string; until: string }[];
 };
 
 export const adminSiteThemeApi = {
@@ -1155,6 +1173,9 @@ export const adminSiteThemeApi = {
 
     /** A refusal is 400 with `code` and the 1-based `rows` it names. */
     save: (config: SiteThemeInput) => api.put<SiteThemeConfig>('/admin/site-theme', config),
+
+    /** Works rows out without saving them. */
+    preview: (schedule: ThemeSchedule[]) => api.post<SiteThemePreview>('/admin/site-theme/preview', { schedule }),
 };
 
 // ============================================================
