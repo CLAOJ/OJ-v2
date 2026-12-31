@@ -311,6 +311,8 @@ func createContestFromInput(c *gin.Context, input adminContestCreateInput, org *
 	})
 	if err != nil {
 		switch {
+		case errors.Is(err, models.ErrOrganizationPrivate):
+			answerStaysPrivate(c)
 		case errors.Is(err, contest.ErrInvalidFormatConfig):
 			c.JSON(http.StatusBadRequest, apiUserError("invalid format_config JSON"))
 		case errors.Is(err, contest.ErrInvalidScoreboardVisibility),
@@ -529,6 +531,8 @@ func AdminContestUpdate(c *gin.Context) {
 	})
 	if err != nil {
 		switch {
+		case errors.Is(err, models.ErrOrganizationPrivate):
+			answerStaysPrivate(c)
 		case errors.Is(err, contest.ErrContestNotFound):
 			c.JSON(http.StatusNotFound, apiUserError("contest not found"))
 		case errors.Is(err, contest.ErrInvalidKey):

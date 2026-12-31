@@ -178,15 +178,15 @@ func ExamPeople(tx *gorm.DB, examID string) ([]uint, error) {
 
 // ProblemPeople lists the profiles that can earn points through a problem: its
 // suggester, authors, curators and testers, and the authors of its editorial.
-func ProblemPeople(tx *gorm.DB, problemID uint) ([]uint, error) {
+func ProblemPeople(tx *gorm.DB, problemIDs ...uint) ([]uint, error) {
 	var ids []uint
 	err := tx.Raw(`
-		SELECT suggester_id FROM judge_problem WHERE id = @id AND suggester_id IS NOT NULL
-		UNION SELECT profile_id FROM judge_problem_authors WHERE problem_id = @id
-		UNION SELECT profile_id FROM judge_problem_curators WHERE problem_id = @id
-		UNION SELECT profile_id FROM judge_problem_testers WHERE problem_id = @id
+		SELECT suggester_id FROM judge_problem WHERE id IN @ids AND suggester_id IS NOT NULL
+		UNION SELECT profile_id FROM judge_problem_authors WHERE problem_id IN @ids
+		UNION SELECT profile_id FROM judge_problem_curators WHERE problem_id IN @ids
+		UNION SELECT profile_id FROM judge_problem_testers WHERE problem_id IN @ids
 		UNION SELECT sa.profile_id FROM judge_solution_authors sa
-			JOIN judge_solution s ON s.id = sa.solution_id WHERE s.problem_id = @id`,
-		map[string]any{"id": problemID}).Scan(&ids).Error
+			JOIN judge_solution s ON s.id = sa.solution_id WHERE s.problem_id IN @ids`,
+		map[string]any{"ids": problemIDs}).Scan(&ids).Error
 	return ids, err
 }

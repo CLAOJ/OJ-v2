@@ -204,10 +204,20 @@ func BlogDetail(c *gin.Context) {
 		canEdit = canEditBlog(c, &post, profileID)
 	}
 
+	// Who moderates posts may read this one, but not learn of a private organization.
 	organizationID := post.OrganizationID
 	organizationName := ""
 	if post.Organization != nil {
-		organizationName = post.Organization.Name
+		knows, err := viewerKnows(c, post.Organization.ID)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+			return
+		}
+		if knows == knowsAll {
+			organizationName = post.Organization.Name
+		} else {
+			organizationID = nil
+		}
 	}
 
 	c.JSON(http.StatusOK, gin.H{
@@ -484,17 +494,26 @@ func isBlogAuthor(postID, profileID uint) bool {
 	return n > 0
 }
 
-// organizationExists answers 400 for an organization that does not exist.
+// organizationExists answers 400 for an organization that does not exist, as far as the
+// viewer may know.
 func organizationExists(c *gin.Context, orgID uint) bool {
 	var n int64
 	if err := db.DB.Model(&models.Organization{}).Scopes(models.NotDissolved).Where("judge_organization.id = ?", orgID).Count(&n).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
 		return false
 	}
-	if n == 0 {
-		c.JSON(http.StatusBadRequest, apiUserError("organization not found"))
+	if n > 0 {
+		knows, err := viewerKnows(c, orgID)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+			return false
+		}
+		if knows == knowsAll {
+			return true
+		}
 	}
-	return n > 0
+	c.JSON(http.StatusBadRequest, apiUserError("organization not found"))
+	return false
 }
 
 func runsOrg(orgID, profileID uint) bool {

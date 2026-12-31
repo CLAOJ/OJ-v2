@@ -229,6 +229,10 @@ func createProblemFromInput(c *gin.Context, input adminProblemCreateInput, org *
 		SuggesterID:                    input.SuggesterID,
 	})
 	if err != nil {
+		if errors.Is(err, models.ErrOrganizationPrivate) {
+			answerStaysPrivate(c)
+			return
+		}
 		if errors.Is(err, problem.ErrProblemCodeExists) {
 			c.JSON(http.StatusBadRequest, apiUserError("a problem with this code already exists (codes are case-insensitive)"))
 			return
@@ -443,6 +447,9 @@ func AdminProblemUpdate(c *gin.Context) {
 		case errors.Is(err, problem.ErrProblemCodeExists):
 			c.JSON(http.StatusConflict, apiUserError("a problem with this code already exists (codes are case-insensitive)"))
 			return
+		case errors.Is(err, models.ErrOrganizationPrivate):
+			answerStaysPrivate(c)
+			return
 		case errors.Is(err, problem.ErrProblemJudging):
 			c.JSON(http.StatusConflict, apiUserError("submissions to this problem are still being judged; change the code when they finish"))
 			return
@@ -455,6 +462,11 @@ func AdminProblemUpdate(c *gin.Context) {
 		"success": true,
 		"problem": profile,
 	})
+}
+
+// answerStaysPrivate refuses to publish what a private organization owns.
+func answerStaysPrivate(c *gin.Context) {
+	c.JSON(http.StatusConflict, gin.H{"error": models.ErrOrganizationPrivate.Error(), "code": "organization_private"})
 }
 
 // answerCodeError answers for a problem code that cannot be used; true without an error.

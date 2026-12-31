@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -109,7 +110,7 @@ func buildUserList(orderBy, search string, page, pageSize int) ([]byte, error) {
 		if err := db.DB.Table("judge_profile_organizations po").
 			Select("po.profile_id, o.id, o.short_name").
 			Joins("JOIN judge_organization o ON o.id = po.organization_id").
-			Where("po.profile_id IN ?", ids).
+			Where("po.profile_id IN ? AND o.id NOT IN ("+models.PrivateOrganizationsSQL+")", ids).
 			Order("o.id ASC").
 			Scan(&rows).Error; err != nil {
 			return nil, err
@@ -384,6 +385,11 @@ func UserPPBreakdown(c *gin.Context) {
 		return
 	}
 
+	if err := hideClosedProblems(c, pp.Problems); err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return
+	}
+
 	c.JSON(http.StatusOK, gin.H{
 		"performance_points": pp.PerformancePoints,
 		"problems":           pp.Problems,
@@ -394,6 +400,29 @@ func UserPPBreakdown(c *gin.Context) {
 		"weighted_sum": pp.WeightedSum,
 		"total":        pp.PerformancePoints,
 	})
+}
+
+// hideClosedProblems takes away code and name of the problems that count, but that a
+// private organization closed to the viewer.
+func hideClosedProblems(c *gin.Context, problems []scoring.PPProblem) error {
+	ids := make([]uint, len(problems))
+	for i, p := range problems {
+		ids[i] = p.ID
+	}
+	var closed, visible []uint
+	if err := db.DB.Model(&models.OrganizationClosed{}).Where("kind = ? AND item_id IN ?", models.ClosedProblem, ids).Pluck("item_id", &closed).Error; err != nil || len(closed) == 0 {
+		return err
+	}
+	expr, args := auth.VisibleProblemFilter(c)
+	if err := db.DB.Model(&models.Problem{}).Where(expr, args...).Where("judge_problem.id IN ?", closed).Pluck("judge_problem.id", &visible).Error; err != nil {
+		return err
+	}
+	for i, p := range problems {
+		if slices.Contains(closed, p.ID) && !slices.Contains(visible, p.ID) {
+			problems[i].Code, problems[i].Name = "", ""
+		}
+	}
+	return nil
 }
 
 // UserAnalytics – GET /api/v2/user/:user/analytics

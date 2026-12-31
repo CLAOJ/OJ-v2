@@ -21,8 +21,9 @@ function usePending() {
     return useQuery({ queryKey: PENDING_KEY, queryFn: organizationApi.pending, enabled: !!user, staleTime: 0 });
 }
 
-const Name = ({ organization: o }: { organization: PendingOrganization }) => (
-    <Link href={`/organization/${o.id}-${o.slug}`} className="font-medium [overflow-wrap:anywhere] hover:text-primary hover:underline">{o.name}</Link>
+const Name = ({ organization: o }: { organization: PendingOrganization & { reachable?: boolean } }) => (o.reachable === false
+    ? <span className="font-medium [overflow-wrap:anywhere]">{o.name}</span>
+    : <Link href={`/organization/${o.id}-${o.slug}`} className="font-medium [overflow-wrap:anywhere] hover:text-primary hover:underline">{o.name}</Link>
 );
 
 /** Invitations and requests that are under way between the reader and organizations. Nothing if there are none. */

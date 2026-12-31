@@ -375,6 +375,14 @@ func checkRight(tx *gorm.DB, authorID uint, r *suggestion.Right, current uint, n
 		return org, err
 	}
 	if !isOrgAdmin(tx, org.ID, authorID) {
+		s, err := models.OrganizationSettingOf(tx, org.ID)
+		role, errRole := models.OrganizationRoleOf(tx, org.ID, authorID)
+		if err := errors.Join(err, errRole); err != nil {
+			return org, err
+		}
+		if s.IsPrivate && role == "" { // as for one that does not exist
+			return org, lockRow(tx, &models.Organization{}, 0, http.StatusNotFound, "organization not found")
+		}
 		return org, errNotOrgAdmin
 	}
 	r.Name = org.Name

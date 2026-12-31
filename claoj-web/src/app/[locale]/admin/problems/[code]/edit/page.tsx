@@ -5,6 +5,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { adminOrganizationApi, adminProblemApi, adminUserApi } from '@/lib/adminApi';
+import { organizationError } from '@/lib/organizations';
 import { problemFormToUpdate, problemToFormData } from '@/lib/adminForms';
 import { type ProblemFormData } from '@/components/admin/ProblemForm';
 import ProblemForm from '@/components/admin/ProblemForm';
@@ -17,6 +18,7 @@ import { organizationOf } from '@/lib/publicSearch';
 
 export default function EditProblemPage() {
     const t = useTranslations('Admin');
+    const tOrg = useTranslations('Organization');
     const params = useParams();
     const router = useRouter();
     const code = params.code as string;
@@ -63,7 +65,7 @@ export default function EditProblemPage() {
         },
         onError: (err: unknown) => {
             const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error ?? String(err);
-            toast.error(apiErrorMessage(err, t('problems.saveFailed', { error: msg })));
+            toast.error(organizationError(err, tOrg, apiErrorMessage(err, t('problems.saveFailed', { error: msg }))));
         },
     });
 

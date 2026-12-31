@@ -5,6 +5,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { adminContestApi, adminErrorMessage } from '@/lib/adminApi';
+import { organizationError } from '@/lib/organizations';
 import { contestFormToCreate } from '@/lib/adminForms';
 import { type ContestFormData } from '@/components/admin/ContestForm';
 import ContestForm from '@/components/admin/ContestForm';
@@ -13,6 +14,7 @@ import { Link } from '@/navigation';
 
 export default function CreateContestPage() {
     const t = useTranslations('Admin');
+    const tOrg = useTranslations('Organization');
     const router = useRouter();
 
     const createMutation = useMutation({
@@ -23,7 +25,7 @@ export default function CreateContestPage() {
                 router.push(`/contest/${response.data.contest.key}`);
             }
         },
-        onError: (error) => toast.error(adminErrorMessage(error, t('contests.createFailed'))),
+        onError: (error) => toast.error(organizationError(error, tOrg, adminErrorMessage(error, t('contests.createFailed')))),
     });
 
     const handleSubmit = async (data: ContestFormData) => {

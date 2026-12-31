@@ -14,6 +14,7 @@ import {
 } from '@/lib/adminApi';
 import { searchUsers } from '@/lib/adminSearch';
 import { EntityPicker } from '@/components/admin/EntityPicker';
+import { PrivacySettings } from '@/components/organization/PrivacySettings';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { hasPerm } from '@/lib/permissions';
 import type { AdminOrganizationDetail } from '@/types';
@@ -126,7 +127,7 @@ function OrganizationForm({ organizationId, detail, onClose, onSaved, onDirtyCha
     const canManage = user?.can_organization_admin === true;
 
     // Mounted once with the loaded detail, so initial state needs no effect.
-    const [seeded] = useState<OrgForm>(() => detail ? {
+    const [seeded, setSeeded] = useState<OrgForm>(() => detail ? {
         name: detail.name,
         slug: detail.slug,
         short_name: detail.short_name,
@@ -140,6 +141,8 @@ function OrganizationForm({ organizationId, detail, onClose, onSaved, onDirtyCha
         can_create_problems: detail.can_create_problems ?? false,
     } : EMPTY_FORM);
     const [form, setForm] = useState<OrgForm>(seeded);
+
+    const isPrivate = !!detail?.is_private;
 
     // The parent guards the Dialog, so it has to know whether there is a draft.
     const dirty = JSON.stringify(form) !== JSON.stringify(seeded);
@@ -159,8 +162,8 @@ function OrganizationForm({ organizationId, detail, onClose, onSaved, onDirtyCha
                     slug: form.slug,
                     short_name: form.short_name,
                     about: form.about,
-                    is_open: form.is_open,
-                    is_unlisted: form.is_unlisted,
+                    // While it is private these two follow from it.
+                    ...(isPrivate ? {} : { is_open: form.is_open, is_unlisted: form.is_unlisted }),
                     access_code: form.access_code,
                     logo_override_image: form.logo_override_image,
                     admins: form.admins,
@@ -221,6 +224,12 @@ function OrganizationForm({ organizationId, detail, onClose, onSaved, onDirtyCha
     return (
         <>
             <DialogContent className="space-y-4">
+                {isEdit && detail && (
+                    <PrivacySettings organizationId={detail.id} name={detail.name} onSaved={({ is_open, is_unlisted }) => {
+                        setSeeded(prev => ({ ...prev, is_open, is_unlisted }));
+                        setForm(prev => ({ ...prev, is_open, is_unlisted }));
+                    }} />
+                )}
                 <div>
                     <label htmlFor="org-edit-name" className="text-sm font-medium text-muted-foreground block mb-2">
                         {t('organizations.nameLabel')}
@@ -279,8 +288,8 @@ function OrganizationForm({ organizationId, detail, onClose, onSaved, onDirtyCha
                             <input
                                 type="checkbox"
                                 className="rounded w-5 h-5"
-                                checked={form.is_open}
-                                disabled={!canManage}
+                                checked={!isPrivate && form.is_open}
+                                disabled={isPrivate || !canManage}
                                 onChange={(e) => setForm({ ...form, is_open: e.target.checked })}
                             />
                             <span className="text-sm font-medium">{t('organizations.openLabel')}</span>
@@ -289,7 +298,8 @@ function OrganizationForm({ organizationId, detail, onClose, onSaved, onDirtyCha
                             <input
                                 type="checkbox"
                                 className="rounded w-5 h-5"
-                                checked={form.is_unlisted}
+                                checked={isPrivate || form.is_unlisted}
+                                disabled={isPrivate}
                                 onChange={(e) => setForm({ ...form, is_unlisted: e.target.checked })}
                             />
                             <span className="text-sm font-medium">{t('organizations.unlistedLabel')}</span>

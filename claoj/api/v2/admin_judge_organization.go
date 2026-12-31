@@ -418,8 +418,14 @@ func sendOrganizationDetail(c *gin.Context, profile *organization.OrganizationPr
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
 		return
 	}
+	settings, err := models.OrganizationSettingOf(db.DB, profile.ID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return
+	}
 	c.JSON(http.StatusOK, gin.H{
 		"can_create_problems": problems,
+		"is_private":          settings.IsPrivate,
 		"id":                  profile.ID,
 		"name":                profile.Name,
 		"slug":                profile.Slug,
@@ -581,6 +587,10 @@ func AdminOrganizationUpdate(c *gin.Context) {
 	if err != nil {
 		if errors.Is(err, organization.ErrOrganizationNotFound) {
 			c.JSON(http.StatusNotFound, apiUserError("organization not found"))
+			return
+		}
+		if errors.Is(err, organization.ErrLocked) {
+			answerOrgError(c, err)
 			return
 		}
 		c.JSON(http.StatusBadRequest, apiClientError(err))

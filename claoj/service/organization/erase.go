@@ -87,12 +87,15 @@ func erase(db *gorm.DB, orgID uint, now time.Time) error {
 		return err
 	}
 
-	// People's ratings rest on rated contests, so those stay, hidden.
+	// People's ratings rest on rated contests, so those stay, hidden. So does what was
+	// public until the organization became private: others have points for it.
+	const closed = "NOT EXISTS (SELECT 1 FROM organization_closed k WHERE k.kind = ? AND k.item_id = judge_"
 	contests := []struct {
 		ID  uint
 		Key string
 	}{}
 	if err := own(db, "contest", orgID, false).Select("judge_contest.id, judge_contest.key").Where("judge_contest.is_rated = ?", false).
+		Where(closed+"contest.id)", models.ClosedContest).
 		Where("NOT EXISTS (SELECT 1 FROM judge_rating r WHERE r.contest_id = judge_contest.id)").
 		Where("NOT EXISTS (SELECT 1 FROM rating_decay d WHERE d.contest_id = judge_contest.id)").Scan(&contests).Error; err != nil {
 		return err
@@ -113,6 +116,7 @@ func erase(db *gorm.DB, orgID uint, now time.Time) error {
 		Code string
 	}{}
 	if err := own(db, "problem", orgID, false).Select("judge_problem.id, judge_problem.code").
+		Where(closed+"problem.id)", models.ClosedProblem).
 		Where("NOT EXISTS (SELECT 1 FROM judge_contestproblem cp WHERE cp.problem_id = judge_problem.id)").Scan(&problems).Error; err != nil {
 		return err
 	}

@@ -37,8 +37,15 @@ func decayAmount(displayed, k int) int {
 // c that did not compete in it. It returns the profile ids it decayed.
 func applyDecay(tx *gorm.DB, c models.Contest, rated map[uint]bool) ([]uint, error) {
 	// Private contests never penalise anyone: nobody can tell who could enter.
-	if c.IsPrivate || c.IsOrganizationPrivate {
+	if c.IsPrivate {
 		return nil, nil
+	}
+	if c.IsOrganizationPrivate {
+		// Unless it was public when it was held: rebuilt ratings stay as they were.
+		var closed int64
+		if err := tx.Model(&models.OrganizationClosed{}).Where("kind = ? AND item_id = ?", models.ClosedContest, c.ID).Count(&closed).Error; err != nil || closed == 0 {
+			return nil, err
+		}
 	}
 
 	type candidate struct {

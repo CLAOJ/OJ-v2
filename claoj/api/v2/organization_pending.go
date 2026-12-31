@@ -38,8 +38,14 @@ type pendingInvitation struct {
 }
 
 type pendingJoinRequest struct {
-	Organization organizationName `json:"organization" gorm:"embedded;embeddedPrefix:org_"`
-	SentAt       time.Time        `json:"sent_at"`
+	Organization struct {
+		ID   uint   `json:"id"`
+		Name string `json:"name"`
+		Slug string `json:"slug"`
+		// Whether the sender can open its page. A private one keeps its name here only.
+		Reachable bool `json:"reachable"`
+	} `json:"organization" gorm:"embedded;embeddedPrefix:org_"`
+	SentAt time.Time `json:"sent_at"`
 }
 
 // OrganizationsPending - GET /api/me/organizations/pending
@@ -59,7 +65,7 @@ func OrganizationsPending(c *gin.Context) {
 			Joins("JOIN judge_profile p ON p.id = i.invited_by").Joins("JOIN auth_user u ON u.id = p.user_id").
 			Order("i.expires_at, i.id").Scan(&invitations).Error,
 		// Nothing here may tell that a request is ignored. v1 could store several.
-		db.DB.Table("judge_organizationrequest r").Select(name+", r.time AS sent_at").
+		db.DB.Table("judge_organizationrequest r").Select(name+", o.id NOT IN ("+models.PrivateOrganizationsSQL+") AS org_reachable, r.time AS sent_at").
 			Joins("JOIN judge_organization o ON o.id = r.organization_id").
 			Where("r.user_id = ? AND r.state = 'P'", profileID).
 			Where("NOT EXISTS (SELECT 1 FROM judge_organizationrequest e WHERE e.user_id = r.user_id AND e.organization_id = r.organization_id AND e.state = 'P' AND e.id > r.id)").

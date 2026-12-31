@@ -279,6 +279,9 @@ func (s *ContestService) CreateContest(req CreateContestRequest) (*ContestProfil
 		if err := relations.Sync[models.Organization](tx, &contest, "Organizations", fullList(req.OrganizationIDs), nil, nil); err != nil {
 			return err
 		}
+		if err := models.KeepVisibility(tx, models.ClosedContest, contest.ID, models.ItemVisibility{}); err != nil {
+			return err
+		}
 		if err := relations.Sync[models.Profile](tx, &contest, "BannedUsers", fullList(req.BannedUserIDs), nil, nil); err != nil {
 			return err
 		}
@@ -498,6 +501,10 @@ func (s *ContestService) UpdateContest(req UpdateContestRequest) (*ContestProfil
 	}
 
 	err := db.DB.Transaction(func(tx *gorm.DB) error {
+		seenBy, err := models.VisibilityOf(tx, models.ClosedContest, contest.ID)
+		if err != nil {
+			return err
+		}
 		if len(updates) > 0 {
 			if err := tx.Model(&contest).Updates(updates).Error; err != nil {
 				return err
@@ -521,6 +528,9 @@ func (s *ContestService) UpdateContest(req UpdateContestRequest) (*ContestProfil
 			return err
 		}
 		if err := relations.Sync[models.Organization](tx, &contest, "Organizations", req.OrganizationIDs, nil, nil); err != nil {
+			return err
+		}
+		if err := models.KeepVisibility(tx, models.ClosedContest, contest.ID, seenBy); err != nil {
 			return err
 		}
 		if err := relations.Sync[models.Profile](tx, &contest, "BannedUsers", req.BannedUserIDs, nil, nil); err != nil {

@@ -12748,7 +12748,7 @@ paths:
           content:
             application/json:
               schema:
-                {"type": "object", "properties": {"invitations": {"type": "array", "items": {"type": "object", "properties": {"organization": {"type": "object", "properties": {"id": {"type": "integer"}, "name": {"type": "string"}, "slug": {"type": "string"}}}, "invited_by": {"type": "string"}, "sent_at": {"type": "string", "format": "date-time"}, "expires_at": {"type": "string", "format": "date-time"}}}}, "requests": {"type": "array", "items": {"$ref": "#/components/schemas/SuggestionRow"}}, "join_requests": {"type": "array", "items": {"type": "object", "properties": {"organization": {"type": "object", "properties": {"id": {"type": "integer"}, "name": {"type": "string"}, "slug": {"type": "string"}}}, "sent_at": {"type": "string", "format": "date-time"}}}}, "earlier": {"type": "array", "items": {"$ref": "#/components/schemas/SuggestionRow"}}}}
+                {"type": "object", "properties": {"invitations": {"type": "array", "items": {"type": "object", "properties": {"organization": {"type": "object", "properties": {"id": {"type": "integer"}, "name": {"type": "string"}, "slug": {"type": "string"}}}, "invited_by": {"type": "string"}, "sent_at": {"type": "string", "format": "date-time"}, "expires_at": {"type": "string", "format": "date-time"}}}}, "requests": {"type": "array", "items": {"$ref": "#/components/schemas/SuggestionRow"}}, "join_requests": {"type": "array", "items": {"type": "object", "properties": {"organization": {"type": "object", "properties": {"id": {"type": "integer"}, "name": {"type": "string"}, "slug": {"type": "string"}, "reachable": {"type": "boolean", "description": "False when the caller cannot open its page, as it became private."}}}, "sent_at": {"type": "string", "format": "date-time"}}}}, "earlier": {"type": "array", "items": {"$ref": "#/components/schemas/SuggestionRow"}}}}
         '401':
           $ref: '#/components/responses/Unauthorized'
         '500':
@@ -22544,7 +22544,7 @@ paths:
       operationId: organizationDetail
       description: 'Loads one organization by its numeric primary key (`db.First(&org, id)`, after `numericParam` rejects
         a non-numeric `{id}` with 400 `invalid id`). `{id}` is `judge_organization.id`, NOT the slug - the slug is only returned
-        in the body (`slug`). A dissolved one answers 404. Any listed or unlisted organization is readable by anybody; the handler does not check staff
+        in the body (`slug`). A dissolved one answers 404, and so does a private one (`is_private`) for people outside it, here and in every other endpoint of an organization; an invited person gets its introduction only (`viewer_introduction`). Any other listed or unlisted organization is readable by anybody; the handler does not check staff
         status or permissions, and unlisted organizations are NOT hidden from anonymous callers here (only `/api/organizations`
         filters them out). The member table is one joined query over `judge_profile_organizations` + `auth_user`, with profiles
         flagged `judge_profile.is_unlisted = 0` unless the caller is an administrator or a deputy; the `admins` table comes from `judge_organization_admins` ordered by `performance_points
@@ -23004,6 +23004,12 @@ paths:
                 - $ref: '#/components/schemas/ErrorResponse'
                 - $ref: '#/components/schemas/CSRFError'
                 - $ref: '#/components/schemas/RestrictedError'
+        '409':
+          description: Code `requests_paused`, the organization takes no requests to join and the caller is not invited; or code `organization_full`.
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionError"}
         '500':
           description: Transaction failed (generic error body).
           content:
@@ -23423,6 +23429,12 @@ paths:
                 - $ref: '#/components/schemas/ErrorResponse'
                 - $ref: '#/components/schemas/CSRFError'
                 - $ref: '#/components/schemas/RestrictedError'
+        '409':
+          description: Code `requests_paused`, the organization takes no requests to join and the caller is not invited; or code `organization_full`.
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionError"}
         '500':
           description: Transaction failed (generic error body).
           content:
@@ -23654,6 +23666,81 @@ paths:
             application/json:
               schema:
                 {"$ref": "#/components/schemas/SuggestionError"}
+  /api/organization/{id}/privacy:
+    get:
+      tags:
+      - Organizations
+      summary: "The settings Private group and Do not accept requests to join"
+      operationId: "organizationPrivacy"
+      description: "v2.OrganizationPrivacy (api/v2/organization_privacy.go). For administrators of the organization and site staff who may edit all organizations. Tells what turning either setting on or off would do."
+      security:
+      - AccessTokenCookie: []
+      - BearerToken: []
+      parameters:
+      - {"name": "id", "in": "path", "required": true, "schema": {"type": "integer"}}
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/OrganizationPrivacy"}
+        '403':
+          description: "Code `not_admin`."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionError"}
+        '404':
+          description: "There is no such organization, or it is private and the caller is outside it."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionError"}
+    patch:
+      tags:
+      - Organizations
+      summary: "Change the two settings"
+      operationId: "organizationPrivacyUpdate"
+      description: "v2.OrganizationPrivacyUpdate (api/v2/organization_privacy.go). A missing field is unchanged. While an organization is private, people outside get 404 for it everywhere, its public problems and contests are for members only, and it takes no requests to join. Turning it off opens again what it closed, except where somebody changed who sees an item since."
+      security:
+      - AccessTokenCookie: []
+        CSRFToken: []
+      - BearerToken: []
+        CSRFToken: []
+      parameters:
+      - {"name": "id", "in": "path", "required": true, "schema": {"type": "integer"}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              {"type": "object", "properties": {"is_private": {"type": "boolean"}, "requests_paused": {"type": "boolean"}, "confirm": {"type": "string", "description": "`closing.confirm` of the list that was shown. Needed to turn `is_private` on unless that list is empty."}}}
+      responses:
+        '200':
+          description: "Saved; the state after it."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/OrganizationPrivacy"}
+        '403':
+          description: "Code `not_admin`."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionError"}
+        '404':
+          description: "There is no such organization, or it is private and the caller is outside it."
+          content:
+            application/json:
+              schema:
+                {"$ref": "#/components/schemas/SuggestionError"}
+        '409':
+          description: "Nothing was changed. Code `contest_running`: the contests in `state.blocked` hold it up. Code `confirm`: `confirm` is missing or `state.closing` is another list by now. Code `organization_private`: `requests_paused` cannot be changed while the organization is private."
+          content:
+            application/json:
+              schema:
+                {"type": "object", "properties": {"error": {"type": "string"}, "code": {"type": "string"}, "state": {"$ref": "#/components/schemas/OrganizationPrivacy"}}}
   /api/organization/{id}/posting:
     get:
       tags:
@@ -27554,7 +27641,8 @@ paths:
       summary: Performance-points breakdown, matching the stored profile columns.
       operationId: userPPBreakdown
       description: Runs the same `scoring.CalculatePP` that fills the stored `judge_profile` columns, so the breakdown can
-        never disagree with the profile header. Only public, non-organization-private, unarchived submissions with points
+        never disagree with the profile header. A problem that a private organization closed keeps counting for earlier submissions; `code`
+        and `name` are empty for callers who may not see it. Only public, non-organization-private, unarchived submissions with points
         above zero count, best submission per problem first, and only the top entries of the PP table contribute (`weight
         * points`); `bonus_points` is the solved-count bonus. Public and identical for every caller - no permission or staff
         check.
@@ -28021,6 +28109,8 @@ paths:
                 type: string
 components:
   schemas:
+    OrganizationPrivacy:
+      {"type": "object", "properties": {"is_private": {"type": "boolean"}, "requests_paused": {"type": "boolean", "description": "Its own value, also while private."}, "is_open": {"type": "boolean", "description": "Its own value, also while private."}, "is_unlisted": {"type": "boolean", "description": "Its own value, also while private."}, "waiting": {"type": "integer", "description": "Requests to join that nobody decided or ignored."}, "closing": {"type": "object", "description": "What turning is_private on would make visible to members only.", "properties": {"problems": {"type": "array", "items": {"type": "object", "properties": {"code": {"type": "string"}, "name": {"type": "string"}}}}, "contests": {"type": "array", "items": {"type": "object", "properties": {"key": {"type": "string"}, "name": {"type": "string"}}}}, "virtual_runs": {"type": "integer", "description": "People outside whose virtual run would end."}, "confirm": {"type": "string"}}}, "blocked": {"type": "array", "description": "Public contests that run, or that people outside registered for.", "items": {"type": "object", "properties": {"key": {"type": "string"}, "name": {"type": "string"}, "start_time": {"type": "string", "format": "date-time"}, "end_time": {"type": "string", "format": "date-time"}, "running": {"type": "boolean"}}}}, "reopening": {"type": "object", "description": "How many items turning is_private off would open.", "properties": {"problems": {"type": "integer"}, "contests": {"type": "integer"}}}}}
     SuggestionError:
       {"type": "object", "properties": {"error": {"type": "string"}, "code": {"type": "string"}, "field": {"type": "string"}, "args": {"type": "object", "nullable": true}}, "required": ["error"]}
     SuggestionContact:
@@ -37058,6 +37148,15 @@ components:
           description: True when `judge_organization_admins` links `user_id` to this organization. Always false when anonymous.
         viewer_is_deputy:
           type: boolean
+        is_private:
+          type: boolean
+          description: People outside do not know that it exists.
+        requests_paused:
+          type: boolean
+          description: It takes no requests to join, by its setting or because it is private.
+        viewer_introduction:
+          type: boolean
+          description: The viewer is invited to a private organization. `members` and `admins` are empty.
         viewer_can_post:
           type: boolean
         viewer_post_reason:

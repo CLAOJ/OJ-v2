@@ -4,6 +4,7 @@ import { useParams } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { adminContestApi } from '@/lib/adminApi';
+import { organizationError } from '@/lib/organizations';
 import { contestToFormData, contestFormToUpdate } from '@/lib/adminForms';
 import { type ContestFormData } from '@/components/admin/ContestForm';
 import ContestForm from '@/components/admin/ContestForm';
@@ -22,6 +23,7 @@ import { searchOrganizationContestProblems, searchPublicOrganizations, searchPub
 
 export default function EditContestPage() {
     const t = useTranslations('Admin');
+    const tOrg = useTranslations('Organization');
     const params = useParams();
     const router = useRouter();
     const key = params.key as string;
@@ -51,7 +53,7 @@ export default function EditContestPage() {
         },
         onError: (err: unknown) => {
             const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error ?? String(err);
-            toast.error(apiErrorMessage(err, t('contests.saveFailed', { error: msg })));
+            toast.error(organizationError(err, tOrg, apiErrorMessage(err, t('contests.saveFailed', { error: msg }))));
         },
     });
 

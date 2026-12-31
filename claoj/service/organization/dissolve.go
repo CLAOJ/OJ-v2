@@ -66,6 +66,11 @@ var peopleTables = []struct{ table, item, parent string }{
 // own selects the ids of what is private to this organization alone. live leaves
 // other organizations that are dissolved out of account.
 func own(tx *gorm.DB, item string, orgID uint, live bool) *gorm.DB {
+	return ofAlone(tx, item, orgID, live).Where("judge_"+item+".is_organization_private = ?", true)
+}
+
+// ofAlone selects what belongs to this organization and to no other, private or not.
+func ofAlone(tx *gorm.DB, item string, orgID uint, live bool) *gorm.DB {
 	links, column := "judge_"+item+"_organizations", item+"_id"
 	other := ""
 	if live {
@@ -73,7 +78,6 @@ func own(tx *gorm.DB, item string, orgID uint, live bool) *gorm.DB {
 	}
 	return tx.Table("judge_"+item).Select("judge_"+item+".id").
 		Joins("JOIN "+links+" l ON l."+column+" = judge_"+item+".id AND l.organization_id = ?", orgID).
-		Where("judge_"+item+".is_organization_private = ?", true).
 		Where("NOT EXISTS (SELECT 1 FROM "+links+" x WHERE x."+column+" = judge_"+item+".id AND x.organization_id <> ?"+other+")", orgID)
 }
 

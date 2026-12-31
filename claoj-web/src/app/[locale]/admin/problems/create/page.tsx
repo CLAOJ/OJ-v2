@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useMutation } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { adminProblemApi } from '@/lib/adminApi';
+import { organizationError } from '@/lib/organizations';
 import { problemFormToCreate } from '@/lib/adminForms';
 import { type ProblemFormData } from '@/components/admin/ProblemForm';
 import ProblemForm from '@/components/admin/ProblemForm';
@@ -15,6 +16,7 @@ import { useAuth } from '@/components/providers/AuthProvider';
 
 export default function CreateProblemPage() {
     const t = useTranslations('Admin');
+    const tOrg = useTranslations('Organization');
     const router = useRouter();
     const { user } = useAuth();
     const meId = user?.profile?.id;
@@ -27,7 +29,7 @@ export default function CreateProblemPage() {
                 router.push(`/admin/problems/${response.data.problem.code}/data`);
             }
         },
-        onError: (err) => toast.error(apiErrorMessage(err, t('problems.createError'))),
+        onError: (err) => toast.error(organizationError(err, tOrg, apiErrorMessage(err, t('problems.createError')))),
     });
 
     const handleSubmit = async (data: ProblemFormData) => {
