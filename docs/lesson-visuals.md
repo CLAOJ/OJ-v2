@@ -45,6 +45,7 @@ the preview after writing one. The data is written like a problem's input.
 | `lines three` | three lines `k b`, `k` falling from at most 5 to at least 0, `b` from 0 to 20 | drags the lines up and down |
 | `lines cht`, `lines lichao` | `n` from 2 to 6, then `n` stations `x t p`: `x` rising from 0 to 20, `t` from 0 to 99, `p` from 1 to 20 and falling for `cht` | the stations |
 | `grid` | 2 to 8 rows of 2 to 8 cells: `.` free, `#` wall, `S` a start | the walls |
+| `trace` | a program, a line `===`, then the steps of one run of it, see below | nothing |
 
 Arrays have at most 10 numbers, 8 for `prefix` and `diff`; the exact limits are in `parseArray`. The limits for trees are in `parseTree`, those for `net` in `parseNet`, those for `table` in `parseTable`.
 
@@ -60,6 +61,27 @@ graph dijkstra
 1 3 2
 3 2 3
 2 4 4
+```
+````
+
+### Any program, line by line
+
+`trace` holds a C++ or Python program of up to 40 lines and 2 to 80 steps, one JSON array per line:
+`[line, {"name": "value"}, [container], "printed", "text"]`. `line` counts from 1, 0 is before the program
+starts; `printed` is only what this step prints. A container is
+`{"kind": "stack", "name": "s", "rows": [["1", "2"]], "now": [0, 1]}`: `kind` is `vector`, `stack`, `queue`,
+`deque`, `priority_queue`, `set` or `map`, and only a `vector` may have more than one row. `now` is the row and
+column being looked at and can be left out. A stack lists its top last; the queues list the next one out first.
+All values are strings. Read by `claoj-web/src/lib/traceSteps.ts`.
+
+````
+```visual
+trace
+int n = 2;
+cout << n * 3;
+===
+[1, {"n": "2"}, [], "", "n is 2."]
+[2, {"n": "2"}, [], "6", "Prints 2 * 3."]
 ```
 ````
 

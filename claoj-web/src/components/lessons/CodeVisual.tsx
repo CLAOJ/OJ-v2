@@ -92,6 +92,32 @@ function Row({ array: { name, cells, first, pointers }, marks }: { array: NonNul
     );
 }
 
+/** The program, with the part of a line that runs; the whole line when no part is given. */
+export function SourceLines({ source, line, part = '' }: { source: string; line: number; part?: string }) {
+    return (
+        <pre className="overflow-x-auto rounded border bg-background py-1 font-mono text-[13px] leading-6">
+            {source.split('\n').map((code, i) => {
+                const from = i === line ? code.indexOf(part) : -1;
+                return (
+                    <div key={i} data-running={from >= 0 || undefined} className={cn('min-h-3 border-l-4 px-2', from < 0 ? 'border-transparent' : 'border-destructive bg-destructive/10')}>
+                        {from < 0 || !part ? code : <>{code.slice(0, from)}<mark className="rounded-sm bg-destructive/25 text-foreground">{part}</mark>{code.slice(from + part.length)}</>}
+                    </div>
+                );
+            })}
+        </pre>
+    );
+}
+
+/** What is printed so far, with room for all that will be, so that nothing jumps. */
+export function Screen({ out, all }: { out: string; all: string }) {
+    return (
+        <div className="text-sm">
+            <p className="text-muted-foreground">Màn hình</p>
+            <pre data-screen className="overflow-x-auto rounded border bg-muted px-2 py-1 font-mono leading-5" style={{ minHeight: 10 + 20 * all.trimEnd().split('\n').length }}>{out}</pre>
+        </div>
+    );
+}
+
 /** A short program run line by line: the code, its variables and the screen. */
 export default function CodeVisual({ algo, text: initialText, input: initial }: { algo: CodeAlgo; text: string; input: number[] }) {
     const t = useTranslations('Learn');
@@ -128,24 +154,11 @@ export default function CodeVisual({ algo, text: initialText, input: initial }: 
             )}
         >
             <div aria-hidden="true" lang="vi" className="grid items-center gap-3 md:grid-cols-2">
-                <pre className="overflow-x-auto rounded border bg-background py-1 font-mono text-[13px] leading-6">
-                    {source.split('\n').map((code, i) => {
-                        const from = i === line ? code.indexOf(part) : -1;
-                        return (
-                            <div key={i} className={cn('min-h-3 border-l-4 px-2', from < 0 ? 'border-transparent' : 'border-destructive bg-destructive/10')}>
-                                {from < 0 ? code : <>{code.slice(0, from)}<mark className="rounded-sm bg-destructive/25 text-foreground">{part}</mark>{code.slice(from + part.length)}</>}
-                            </div>
-                        );
-                    })}
-                </pre>
+                <SourceLines source={source} line={line} part={part} />
                 <div className="space-y-3">
                     <Memory boxes={boxes} row={!!array} />
                     {array && <Row array={array} marks={steps.some((s) => s.array!.pointers.length > 0)} />}
-                    <div className="text-sm">
-                        <p className="text-muted-foreground">Màn hình</p>
-                        {/* Room for all that will be printed, so that nothing jumps. */}
-                        <pre className="rounded border bg-muted px-2 py-1 font-mono leading-5" style={{ minHeight: 10 + 20 * (steps.at(-1)!.out.trimEnd().split('\n').length) }}>{out}</pre>
-                    </div>
+                    <Screen out={out} all={steps.at(-1)!.out} />
                 </div>
             </div>
         </StepPlayer>

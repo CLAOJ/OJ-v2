@@ -5364,6 +5364,7 @@
       "swapptr": "Swap through pointers, line by line",
       "walk": "Walking an array with a pointer, line by line",
       "alloc": "new and delete, line by line",
+      "trace": "A program run line by line",
       "sum": "Sum of even numbers, line by line",
       "stars": "Nested loops, line by line",
       "deref": "Changing a variable through a pointer, line by line",
@@ -5661,6 +5662,11 @@
           "mark": "Just written",
           "done": "Just read",
           "skip": "Not there"
+        },
+        "trace": {
+          "compare": "The line that runs, the item being looked at",
+          "mark": "Just changed",
+          "done": "Next to be taken out"
         },
         "coins": {
           "compare": "Being worked out",

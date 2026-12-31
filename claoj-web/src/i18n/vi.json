@@ -5364,6 +5364,7 @@
       "swapptr": "Hoán đổi bằng truyền con trỏ, chạy từng dòng",
       "walk": "Đi qua mảng bằng con trỏ, chạy từng dòng",
       "alloc": "Cấp phát bằng new và trả lại bằng delete, chạy từng dòng",
+      "trace": "Chạy chương trình từng dòng",
       "sum": "Tính tổng số chẵn, chạy từng dòng",
       "stars": "Hai vòng lặp lồng nhau, chạy từng dòng",
       "deref": "Sửa biến qua con trỏ, chạy từng dòng",
@@ -5661,6 +5662,11 @@
           "mark": "Vừa được ghi",
           "done": "Vừa được đọc",
           "skip": "Chưa có hoặc không còn"
+        },
+        "trace": {
+          "compare": "Dòng đang chạy, phần tử đang xét",
+          "mark": "Vừa thay đổi",
+          "done": "Sẽ được lấy ra tiếp theo"
         },
         "coins": {
           "compare": "Đang tính",

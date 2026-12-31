@@ -14,6 +14,7 @@ import { HullVisual, TurnVisual } from './PointsVisual';
 import Quiz from './Quiz';
 import SortVisual from './SortVisual';
 import TableVisual from './TableVisual';
+import TraceVisual from './TraceVisual';
 import TreeVisual from './TreeVisual';
 
 /** Lesson Markdown, with each adjacent C++/Python pair shown as tabs and each `visual` block as steps, each `quiz` block as questions. */
@@ -34,6 +35,7 @@ export default function LessonContent({ content }: { content: string }) {
                 if (visual.type === 'net') return <NetVisual key={key} algo={visual.algo} text={visual.text} input={visual.input} />;
                 if (visual.type === 'graph') return <GraphVisual key={key} algo={visual.algo} input={visual.input} />;
                 if (visual.type === 'code') return <CodeVisual key={key} algo={visual.algo} text={visual.text} input={visual.input} />;
+                if (visual.type === 'trace') return <TraceVisual key={key} trace={visual.trace} />;
                 if (visual.type === 'hanoi') return <HanoiVisual key={key} disks={visual.disks} />;
                 if (visual.type === 'turn') return <TurnVisual key={key} points={visual.points} />;
                 if (visual.type === 'hull') return <HullVisual key={key} points={visual.points} />;
