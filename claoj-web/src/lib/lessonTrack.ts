@@ -10,6 +10,8 @@ export interface TrackItem {
 // The JSON of LessonTracks in claoj/api/v2/lesson_track.go.
 export interface LessonTrack {
     slug: string;
+    /** Slug of its course. */
+    course: string;
     title: string;
     summary: string;
     /** Markdown: why these lessons, and where to practise. */

@@ -1,11 +1,10 @@
 import { NextIntlClientProvider } from 'next-intl';
 import { messagesFor } from '@/i18n/scope';
 import type { Metadata } from 'next';
-import type { CourseStats, LearnPath } from '@/lib/lessons';
-import type { LessonTracks } from '@/lib/lessonTrack';
+import type { Courses } from '@/lib/lessons';
 import { fetchPublic } from '@/lib/serverFetch';
 import { pageMetadata } from '@/lib/seo';
-import LearnPageContent from './LearnPageContent';
+import CoursesPageContent from './CoursesPageContent';
 
 export async function generateMetadata({
   params,
@@ -23,16 +22,11 @@ export default async function LearnPage({
 }) {
   const { locale } = await params;
   // Anonymous, so the HTML is safe to cache; progress is fetched in the browser.
-  const [messages, { data }, { data: tracks }, { data: stats }] = await Promise.all([
-    messagesFor(locale),
-    fetchPublic<LearnPath>('/lessons'),
-    fetchPublic<LessonTracks>('/lesson-tracks'),
-    fetchPublic<CourseStats>('/lesson-stats'),
-  ]);
+  const [messages, { data }] = await Promise.all([messagesFor(locale), fetchPublic<Courses>('/courses')]);
 
   return (
     <NextIntlClientProvider locale={locale} messages={messages}>
-      <LearnPageContent initial={data} tracks={tracks?.tracks} stats={stats} />
+      <CoursesPageContent initial={data} />
     </NextIntlClientProvider>
   );
 }

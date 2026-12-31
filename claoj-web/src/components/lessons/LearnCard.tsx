@@ -5,49 +5,55 @@ import { ArrowRight, BookOpen } from 'lucide-react';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { Link } from '@/navigation';
 import { useFollowedTrack } from '@/hooks/useFollowedTrack';
-import { lessonApi, useLessonQuery, type LessonItem } from '@/lib/lessons';
+import { currentCourse, learnStart, lessonApi, useLessonQuery, type Course } from '@/lib/lessons';
 
-type FirstLesson = Pick<LessonItem, 'slug' | 'title' | 'number'>;
+type StartAt = ReturnType<typeof learnStart>;
 
-// Home page pointer to the next lesson, or to the first one for a newcomer.
-// The server sends the first one, so a guest needs no request.
-export default function LearnCard({ first }: { first: FirstLesson | null }) {
+// Home page pointer to the next lesson, or to where a newcomer starts.
+// The server sends the latter, so a guest needs no request.
+export default function LearnCard({ start }: { start: StartAt }) {
     const { user, loading } = useAuth();
-    if (loading) return <Reserved first={first} />;
-    return user ? <NextLesson first={first} /> : <Start first={first} />;
+    if (loading) return <Reserved start={start} />;
+    return user ? <NextLesson start={start} /> : <Start start={start} />;
 }
 
-function Start({ first }: { first: FirstLesson | null }) {
+function Start({ start }: { start: StartAt }) {
     const t = useTranslations('Learn');
-    return first && <LessonLink href={`/learn/${first.slug}`} title={t('startPrompt', { number: first.number, title: first.title })} />;
+    if (start === 'choose') return <LessonLink href="/learn" title={t('choosePrompt')} />;
+    return start && <LessonLink href={`/learn/${start.lesson.slug}`} title={t('startPrompt', { number: start.lesson.number, title: start.lesson.title })} />;
 }
 
 /** Keeps the place of the card, so that the feed does not jump when it is known. */
-function Reserved({ first }: { first: FirstLesson | null }) {
-    return first && <div className="invisible" aria-hidden><Start first={first} /></div>;
+function Reserved({ start }: { start: StartAt }) {
+    return start && <div className="invisible" aria-hidden><Start start={start} /></div>;
 }
 
-function NextLesson({ first }: { first: FirstLesson | null }) {
-    const t = useTranslations('Learn');
-    const { data, personal, error } = useLessonQuery('path', lessonApi.path, null);
-    const { loading, followed } = useFollowedTrack(personal && data?.enrolled ? data : null);
-    const next = followed?.next ?? (data?.next && { ...data.next, href: `/learn/${data.next.slug}` });
-
-    if (!data && !error) return <Reserved first={first} />;
+function NextLesson({ start }: { start: StartAt }) {
+    const { data, personal, error } = useLessonQuery('courses', lessonApi.courses, null);
+    if (!data && !error) return <Reserved start={start} />;
     if (!personal || !data) return null;
-    if (!data.enrolled) return <Start first={data.stages.flatMap(stage => stage.lessons)[0] ?? null} />;
-    if (loading) return <Reserved first={first} />;
-    if (!next) return null;
-    return (
-        <LessonLink
-            href={next.href}
-            title={t('continue', { number: next.number, title: next.title })}
-            note={followed?.next && t('trackLabel', { title: followed.title })}
-        />
-    );
+    const course = currentCourse(data.courses);
+    if (course) return course.following ? <OnTrack course={course} start={start} /> : <Continue course={course} />;
+    return data.courses.some((c) => c.enrolled_at) ? null : <Start start={learnStart(data.courses)} />;
 }
 
-function LessonLink({ href, title, note }: { href: string; title: string; note?: string | null }) {
+function OnTrack({ course, start }: { course: Course; start: StartAt }) {
+    const t = useTranslations('Learn');
+    const { data, error } = useLessonQuery(`path:${course.slug}`, () => lessonApi.path(course.slug), null);
+    const { loading, followed } = useFollowedTrack(data);
+    if ((!data && !error) || loading) return <Reserved start={start} />;
+    // Finished, or it cannot be loaded: on with the course.
+    if (!followed?.next) return <Continue course={course} />;
+    const { href, number, title } = followed.next;
+    return <LessonLink href={href} title={t('continue', { number, title })} note={t('trackLabel', { title: followed.title })} />;
+}
+
+function Continue({ course: { next } }: { course: Course }) {
+    const t = useTranslations('Learn');
+    return next && <LessonLink href={`/learn/${next.slug}`} title={t('continue', { number: next.number, title: next.title })} />;
+}
+
+function LessonLink({ href, title, note }: { href: string; title: string; note?: string }) {
     return (
         <Link
             href={href}

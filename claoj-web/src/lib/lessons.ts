@@ -25,16 +25,42 @@ export interface LessonLink {
     title: string;
 }
 
-export interface LearnPath {
+export interface NumberedLesson extends LessonLink {
+    number: number;
+}
+
+export interface Course {
+    slug: string;
+    title: string;
+    summary: string;
+    /** Published lessons; `total` counts only those with something to solve. */
+    lessons: number;
+    first: NumberedLesson | null;
+    /** null until the reader joins. */
+    enrolled_at: string | null;
+    /** The reader follows a track of the course. */
+    following: boolean;
+    total: number;
+    completed: number;
+    next: NumberedLesson | null;
+}
+
+export interface Courses {
     signed_in: boolean;
-    /** The reader joined the path; only then is progress shown. */
+    courses: Course[];
+}
+
+export interface LearnPath {
+    course: { slug: string; title: string; summary: string };
+    signed_in: boolean;
+    /** The reader joined the course; only then is progress shown. */
     enrolled: boolean;
-    /** The track the reader follows; one at a time. */
+    /** The track the reader follows; one at a time in each course. */
     following: { slug: string; title: string } | null;
     stages: LessonStage[];
     total: number;
     completed: number;
-    next: (LessonLink & { number: number }) | null;
+    next: NumberedLesson | null;
 }
 
 export interface LessonProblem {
@@ -72,6 +98,7 @@ export interface LessonDetail {
     is_complete: boolean;
     updated_at: string;
     author: string | null;
+    course: { slug: string; title: string };
     stage: { id: number; title: string };
     problems: LessonProblem[];
     rating: LessonRating;
@@ -85,12 +112,13 @@ export const formatStars = (average: number, locale: string) =>
     average.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 export const lessonApi = {
-    path: () => api.get<LearnPath>('/lessons'),
+    courses: () => api.get<Courses>('/courses'),
+    path: (course: string) => api.get<LearnPath>('/lessons', { params: { course } }),
     tracks: () => api.get<LessonTracks>('/lesson-tracks'),
-    enroll: () => api.post('/me/learn'),
-    unenroll: () => api.delete('/me/learn'),
+    enroll: (course: string) => api.post('/me/learn', undefined, { params: { course } }),
+    unenroll: (course: string) => api.delete('/me/learn', { params: { course } }),
     follow: (slug: string) => api.put('/me/learn/track', { slug }),
-    unfollow: () => api.delete('/me/learn/track'),
+    unfollow: (course: string) => api.delete('/me/learn/track', { params: { course } }),
     rate: (slug: string, stars: number) => api.put(`/me/lesson/${encodeURIComponent(slug)}/rating`, { stars }),
     detail: (slug: string) => api.get<LessonDetail>(`/lesson/${encodeURIComponent(slug)}`),
 };
@@ -98,6 +126,19 @@ export const lessonApi = {
 /** A lesson read with the reader's progress; see usePersonalQuery. */
 export const useLessonQuery = <T extends { signed_in: boolean }>(key: string, fetch: () => Promise<{ data: T }>, initial: T | null) =>
     usePersonalQuery(['lessons', key], fetch, initial);
+
+/** Where a newcomer starts: the first lesson of the only course that has any, or the list to choose from. */
+export function learnStart(courses: Course[]): { lesson: NumberedLesson } | 'choose' | null {
+    const firsts = courses.flatMap((c) => c.first ?? []);
+    return firsts.length > 1 ? 'choose' : firsts.length === 1 ? { lesson: firsts[0] } : null;
+}
+
+/** The course to continue: joined, not finished, and of those the one joined last. */
+export function currentCourse(courses: Course[]): Course | null {
+    const joinedAt = (c: Course) => Date.parse(c.enrolled_at ?? '');
+    const open = courses.filter((c) => c.enrolled_at && c.next);
+    return open.sort((a, b) => joinedAt(b) - joinedAt(a))[0] ?? null;
+}
 
 // The JSON of claoj/api/v2/admin_lesson.go.
 export interface AdminLessonRow {

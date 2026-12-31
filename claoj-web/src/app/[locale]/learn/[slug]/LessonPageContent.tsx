@@ -25,17 +25,19 @@ function useTrackNav(slug: string) {
     const name = params.get('lt');
     const level = trackLevel(params.get('muc'));
     const { data, isLoading, isError } = useQuery({
-        queryKey: ['lesson-tracks', 'nav'],
+        queryKey: ['lesson-tracks', 'nav', name],
         queryFn: async () => {
-            const [tracks, path] = await Promise.all([lessonApi.tracks(), lessonApi.path()]);
-            return { ...tracks.data, lessons: path.data.stages.flatMap((s) => s.lessons) };
+            const { tracks, requires } = (await lessonApi.tracks()).data;
+            const track = tracks.find((x) => x.slug === name);
+            const path = track && (await lessonApi.path(track.course)).data;
+            return { track, requires, lessons: path?.stages.flatMap((s) => s.lessons) ?? [] };
         },
         enabled: !!name,
         staleTime: 5 * 60 * 1000,
     });
     // Course order would lead off the track, so a failed load offers only the way back to it.
     if (isError) return { loading: true, nav: null, back: `/learn/lo-trinh/${name}?muc=${level}` };
-    const track = data?.tracks.find((x) => x.slug === name);
+    const track = data?.track;
     const nodes = data && track ? buildTrack(track, data.lessons, data.requires, level).nodes : [];
     const at = nodes.findIndex((n) => n.lesson.slug === slug);
     if (!track || at < 0) return { loading: isLoading, nav: null };
@@ -59,8 +61,8 @@ export default function LessonPageContent({ slug, initial }: { slug: string; ini
     );
     const track = useTrackNav(slug);
     const back = (
-        <Link href={track.nav?.href ?? track.back ?? '/learn'} className="inline-block text-primary underline-offset-4 hover:underline">
-            &larr; {track.nav ? t('trackBack', { title: track.nav.title }) : t('title')}
+        <Link href={track.nav?.href ?? track.back ?? (lesson ? `/learn/khoa/${lesson.course.slug}` : '/learn')} className="inline-block text-primary underline-offset-4 hover:underline">
+            &larr; {track.nav ? t('trackBack', { title: track.nav.title }) : lesson ? t('courseTitle', { title: lesson.course.title }) : t('title')}
         </Link>
     );
 

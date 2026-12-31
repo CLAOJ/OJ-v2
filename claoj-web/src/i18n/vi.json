@@ -14,8 +14,12 @@
       "description": "Đề {name}: {count} bài, làm và nộp chấm tự động trên CLAOJ."
     },
     "learn": {
-      "title": "Khóa học Lập trình thi đấu",
-      "description": "Khóa học lập trình thi đấu từng bước trên CLAOJ: bài học và bài tập theo thứ tự."
+      "title": "Khóa học lập trình",
+      "description": "Các khóa học lập trình trên CLAOJ: bài học và bài tập theo thứ tự, chấm tự động."
+    },
+    "course": {
+      "title": "Khóa học {title}",
+      "description": "{summary}"
     },
     "lesson": {
       "title": "{title}",
@@ -5232,7 +5236,13 @@
   },
   "Learn": {
     "startPrompt": "Mới học lập trình? Bắt đầu từ Bài {number} · {title}",
-    "title": "Khóa học Lập trình thi đấu",
+    "title": "Khóa học",
+    "courseTitle": "Khóa học {title}",
+    "coursesHint": "Chọn khóa hợp với bạn. Bạn có thể học nhiều khóa cùng lúc.",
+    "noCourses": "Chưa có khóa học nào.",
+    "viewCourse": "Xem khóa học",
+    "choosePrompt": "Mới học lập trình? Chọn khóa học",
+    "courseNotFound": "Không tìm thấy khóa học.",
     "progress": "Tiến độ khóa học",
     "lessonsDone": "{done}/{total} bài",
     "continue": "Tiếp tục: Bài {number} · {title}",

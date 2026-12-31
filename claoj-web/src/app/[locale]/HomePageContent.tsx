@@ -12,7 +12,7 @@ import { Link, useRouter } from '@/navigation';
 import { useState, useEffect } from 'react';
 import { AdminWelcomeBanner } from '@/components/admin/AdminWelcomeBanner';
 import LearnCard from '@/components/lessons/LearnCard';
-import type { LessonItem } from '@/lib/lessons';
+import type { learnStart } from '@/lib/lessons';
 import {
     ChevronDown,
     Loader2,
@@ -48,7 +48,7 @@ dayjs.extend(relativeTime);
 
 const BLOG_PAGE_SIZE = 5;
 
-export type HomeInitial = { posts: BlogPost[] | null; contests: Contest[] | null; lesson: Pick<LessonItem, 'slug' | 'title' | 'number'> | null };
+export type HomeInitial = { posts: BlogPost[] | null; contests: Contest[] | null; learn: ReturnType<typeof learnStart> };
 
 export default function HomePageContent({ initial }: { initial?: HomeInitial }) {
     const t = useTranslations('Home');
@@ -176,7 +176,7 @@ export default function HomePageContent({ initial }: { initial?: HomeInitial }) 
             <h1 className="sr-only">CLAOJ: {t('subtitle')}</h1>
             {/* Admin Welcome Banner - Shown for admin users */}
             <AdminWelcomeBanner />
-            <LearnCard first={initial?.lesson ?? null} />
+            <LearnCard start={initial?.learn ?? null} />
 
             <div className="flex flex-col lg:flex-row gap-6">
                 {/* Main Content - Blog Posts */}

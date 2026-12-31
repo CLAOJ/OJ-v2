@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { Link, usePathname } from '@/navigation';
 import LoadingSpinner from '@/components/common/LoadingSpinner';
 import LessonContent from '@/components/lessons/LessonContent';
+import Progress from '@/components/lessons/Progress';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -16,14 +17,20 @@ import { formatStars, lessonApi, useLessonQuery, type CourseStats, type LearnPat
 import type { LessonTrack } from '@/lib/lessonTrack';
 import { rememberLoginRedirect } from '@/lib/loginRedirect';
 
-export default function LearnPageContent({ initial, tracks = [], stats }: { initial: LearnPath | null; tracks?: LessonTrack[]; stats?: CourseStats | null }) {
+export default function CoursePageContent({ slug, initial, tracks = [], stats }: {
+    slug: string;
+    initial: LearnPath | null;
+    /** Those of this course. */
+    tracks?: LessonTrack[];
+    stats?: CourseStats | null;
+}) {
     const t = useTranslations('Learn');
     const locale = useLocale();
     const pathname = usePathname();
-    const { data, personal: signedIn, guest, error, retry } = useLessonQuery('path', lessonApi.path, initial);
+    const { data, personal: signedIn, guest, error, retry } = useLessonQuery(`path:${slug}`, () => lessonApi.path(slug), initial);
     const queryClient = useQueryClient();
     const enrollment = useMutation({
-        mutationFn: (join: boolean) => join ? lessonApi.enroll() : lessonApi.unenroll(),
+        mutationFn: (join: boolean) => join ? lessonApi.enroll(slug) : lessonApi.unenroll(slug),
         onSuccess: () => queryClient.invalidateQueries({ queryKey: ['lessons'] }),
         onError: () => toast.error(t('enrollError')),
     });
@@ -36,14 +43,32 @@ export default function LearnPageContent({ initial, tracks = [], stats }: { init
     // The one stage to open: where the reader is, or the first.
     const currentSlug = personal ? (followed?.next ?? data?.next)?.slug : data?.stages.find((s) => s.lessons.length > 0)?.lessons[0].slug;
 
+    const back = (
+        <Link href="/learn" className="inline-block text-primary underline-offset-4 hover:underline">
+            &larr; {t('title')}
+        </Link>
+    );
+
+    // Hidden since the server read it: not a failure to retry.
+    if ((error as { response?: { status?: number } } | null)?.response?.status === 404) {
+        return (
+            <Card className="mx-auto max-w-3xl space-y-2 p-6 text-center">
+                <h1 className="text-lg font-semibold">{t('courseNotFound')}</h1>
+                {back}
+            </Card>
+        );
+    }
+
     return (
         <div className="mx-auto max-w-3xl space-y-4">
+            {back}
             <div className="flex flex-wrap items-center justify-between gap-2">
-                <h1 className="text-3xl font-bold">{t('title')}</h1>
+                {data && <h1 className="text-3xl font-bold">{t('courseTitle', { title: data.course.title })}</h1>}
                 {personal && (
                     <Button variant="outline" size="sm" onClick={() => enrollment.mutate(false)} loading={enrollment.isPending}>{t('unenroll')}</Button>
                 )}
             </div>
+            {data?.course.summary && <p className="text-muted-foreground">{data.course.summary}</p>}
             {stats && stats.enrolled > 0 && (
                 <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
                     <span className="flex items-center gap-1.5"><Users size={16} aria-hidden />{t('enrolledCount', { count: stats.enrolled })}</span>
@@ -173,32 +198,6 @@ function Tracks({ tracks, following }: { tracks: LessonTrack[]; following?: stri
                 );
             })}
         </Card>
-    );
-}
-
-function Progress({ label, done, total }: { label: string; done: number; total: number }) {
-    const t = useTranslations('Learn');
-    // Rounded down, so 100% always means every lesson.
-    const percent = Math.floor((done * 100) / total);
-    const count = t('lessonsDone', { done, total });
-    return (
-        <div className="space-y-2">
-            <div className="flex items-baseline justify-between gap-3 tabular-nums">
-                <span className="font-medium">{label}</span>
-                <span className="text-sm text-muted-foreground"><span>{count}</span> · <b className="font-semibold text-foreground">{percent}%</b></span>
-            </div>
-            <div
-                className="h-2.5 overflow-hidden rounded-full bg-muted"
-                role="progressbar"
-                aria-label={label}
-                aria-valuenow={percent}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuetext={count}
-            >
-                <div className="h-full rounded-full bg-success" style={{ width: `${percent}%` }} />
-            </div>
-        </div>
     );
 }
 
