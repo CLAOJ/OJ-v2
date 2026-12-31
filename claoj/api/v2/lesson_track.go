@@ -37,6 +37,7 @@ type lessonTrackItemOut struct {
 
 type lessonTrackOut struct {
 	Slug    string               `json:"slug"`
+	Course  string               `json:"course"`
 	Title   string               `json:"title"`
 	Summary string               `json:"summary"`
 	Note    string               `json:"note"`
@@ -45,25 +46,37 @@ type lessonTrackOut struct {
 	Items   []lessonTrackItemOut `json:"items"`
 }
 
-// LessonTracks - GET /api/lesson-tracks. Published tracks and lessons only: a
-// draft lesson is left out, and what it needs passes to the lessons above it.
+// LessonTracks - GET /api/lesson-tracks. The published tracks of every published
+// course. A draft lesson is left out, and what it needs passes to the lessons
+// above it.
 func LessonTracks(c *gin.Context) {
 	var tracks []models.LessonTrack
 	var items []models.LessonTrackItem
-	var lessons []models.Lesson
+	var courses []models.LessonCourse
+	var lessons []struct {
+		ID       uint
+		Slug     string
+		IsPublic bool
+		CourseID uint
+	}
 	var bases map[uint][]uint
 	// One snapshot: a track unpublished between the reads must not show its new lessons.
 	err := db.DB.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Where("is_public = ?", true).Order("position, id").Find(&tracks).Error; err != nil {
+		if err := tx.Where("is_public = ?", true).Find(&courses).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("is_public = ? AND course_id IN (SELECT id FROM lesson_course WHERE is_public = ?)", true, true).
+			Order("position, id").Find(&tracks).Error; err != nil {
 			return err
 		}
 		if err := tx.Find(&items).Error; err != nil {
 			return err
 		}
-		if err := tx.Table("lesson").Select("lesson.id, lesson.slug, lesson.is_public").
+		if err := tx.Table("lesson").Select("lesson.id, lesson.slug, lesson.is_public, lesson_stage.course_id").
 			Joins("JOIN lesson_stage ON lesson_stage.id = lesson.stage_id").
-			Order("lesson_stage.position, lesson_stage.id, lesson.position, lesson.id").
-			Find(&lessons).Error; err != nil {
+			Joins("JOIN lesson_course ON lesson_course.id = lesson_stage.course_id AND lesson_course.is_public = ?", true).
+			Order("lesson_stage.course_id, lesson_stage.position, lesson_stage.id, lesson.position, lesson.id").
+			Scan(&lessons).Error; err != nil {
 			return err
 		}
 		var err error
@@ -76,9 +89,12 @@ func LessonTracks(c *gin.Context) {
 	}
 
 	slugs := map[uint]string{}   // published lessons
-	reached := map[uint]string{} // last published lesson up to and including each one
+	reached := map[uint]string{} // last published lesson of the course up to and including each one
 	last := ""
-	for _, l := range lessons {
+	for i, l := range lessons {
+		if i > 0 && l.CourseID != lessons[i-1].CourseID {
+			last = ""
+		}
 		if l.IsPublic {
 			slugs[l.ID], last = l.Slug, l.Slug
 		}
@@ -111,9 +127,13 @@ func LessonTracks(c *gin.Context) {
 		}
 		levels[it.TrackID][it.LessonID] = it.Level
 	}
+	courseSlugs := map[uint]string{}
+	for _, course := range courses {
+		courseSlugs[course.ID] = course.Slug
+	}
 	out := []lessonTrackOut{}
 	for _, t := range tracks {
-		track := lessonTrackOut{Slug: t.Slug, Title: t.Title, Summary: t.Summary, Note: t.Note, Kind: t.Kind, Items: []lessonTrackItemOut{}}
+		track := lessonTrackOut{Slug: t.Slug, Course: courseSlugs[t.CourseID], Title: t.Title, Summary: t.Summary, Note: t.Note, Kind: t.Kind, Items: []lessonTrackItemOut{}}
 		if t.AfterLessonID != nil {
 			if s := reached[*t.AfterLessonID]; s != "" {
 				track.After = &s
@@ -126,7 +146,8 @@ func LessonTracks(c *gin.Context) {
 				opens = opens || level == 1
 			}
 		}
-		// The page opens on level 1; with every lesson of it unpublished there is nothing to show.
+		// The page opens on level 1; with every lesson of it unpublished there is
+		// nothing to show.
 		if opens {
 			out = append(out, track)
 		}
@@ -140,6 +161,7 @@ type lessonTrackItemInput struct {
 }
 
 type lessonTrackInput struct {
+	CourseID      uint                   `json:"course_id"` // read on create only
 	Slug          string                 `json:"slug"`
 	Title         string                 `json:"title"`
 	Summary       string                 `json:"summary"`
@@ -191,14 +213,15 @@ func bindLessonTrack(c *gin.Context) (lessonTrackInput, bool) {
 	return req, true
 }
 
-// checkLessonsExist refuses an id that is no lesson, and locks the lessons so
+// checkLessonsExist refuses an id that is no lesson of the course, and locks the lessons so
 // none is deleted before the caller's rows refer to it. ids must be distinct.
-func checkLessonsExist(tx *gorm.DB, ids []uint) error {
+func checkLessonsExist(tx *gorm.DB, courseID uint, ids []uint) error {
 	if len(ids) == 0 {
 		return nil
 	}
 	var found []uint
-	if err := tx.Model(&models.Lesson{}).Clauses(forUpdate).Where("id IN ?", ids).Order("id").Pluck("id", &found).Error; err != nil {
+	if err := tx.Model(&models.Lesson{}).Clauses(forUpdate).
+		Where("id IN ? AND stage_id IN (SELECT id FROM lesson_stage WHERE course_id = ?)", ids, courseID).Order("id").Pluck("id", &found).Error; err != nil {
 		return err
 	}
 	if len(found) != len(ids) {
@@ -208,18 +231,18 @@ func checkLessonsExist(tx *gorm.DB, ids []uint) error {
 }
 
 // saveLessonTrackItems replaces a track's lessons.
-func saveLessonTrackItems(tx *gorm.DB, trackID uint, req lessonTrackInput) error {
+func saveLessonTrackItems(tx *gorm.DB, courseID, trackID uint, req lessonTrackInput) error {
 	ids := make([]uint, len(req.Items))
 	rows := make([]models.LessonTrackItem, len(req.Items))
 	for i, it := range req.Items {
 		ids[i] = it.LessonID
 		rows[i] = models.LessonTrackItem{TrackID: trackID, LessonID: it.LessonID, Level: it.Level}
 	}
-	if err := checkLessonsExist(tx, ids); err != nil {
+	if err := checkLessonsExist(tx, courseID, ids); err != nil {
 		return err
 	}
 	if req.AfterLessonID != nil {
-		if err := checkLessonsExist(tx, []uint{*req.AfterLessonID}); err != nil {
+		if err := checkLessonsExist(tx, courseID, []uint{*req.AfterLessonID}); err != nil {
 			return err
 		}
 	}
@@ -229,17 +252,22 @@ func saveLessonTrackItems(tx *gorm.DB, trackID uint, req lessonTrackInput) error
 	return tx.Create(&rows).Error
 }
 
-// AdminLessonTrackList - GET /api/admin/lesson-tracks
+// AdminLessonTrackList - GET /api/admin/lesson-tracks?course=<id>
 func AdminLessonTrackList(c *gin.Context) {
+	courseID, ok := adminCourseID(c)
+	if !ok {
+		return
+	}
 	var tracks []models.LessonTrack
 	var items []models.LessonTrackItem
 	var requirements []models.LessonRequirement
-	err := db.DB.Order("position, id").Find(&tracks).Error
+	err := db.DB.Where("course_id = ?", courseID).Order("position, id").Find(&tracks).Error
 	if err == nil {
 		err = db.DB.Order("track_id, lesson_id").Find(&items).Error
 	}
 	if err == nil {
-		err = db.DB.Order("lesson_id, requires_id").Find(&requirements).Error
+		err = db.DB.Where("lesson_id IN (SELECT lesson.id FROM lesson JOIN lesson_stage ON lesson_stage.id = lesson.stage_id WHERE lesson_stage.course_id = ?)", courseID).
+			Order("lesson_id, requires_id").Find(&requirements).Error
 	}
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
@@ -276,12 +304,16 @@ func AdminLessonTrackCreate(c *gin.Context) {
 	}
 	var track models.LessonTrack
 	if !lessonTx(c, func(tx *gorm.DB) error {
-		track = models.LessonTrack{Slug: req.Slug, Title: req.Title, Summary: req.Summary, Note: req.Note, Kind: req.Kind,
+		courseID := orFirstCourse(req.CourseID)
+		if err := lockCourse(tx, courseID); err != nil {
+			return err
+		}
+		track = models.LessonTrack{CourseID: courseID, Slug: req.Slug, Title: req.Title, Summary: req.Summary, Note: req.Note, Kind: req.Kind,
 			AfterLessonID: req.AfterLessonID, Position: req.Position, IsPublic: req.IsPublic, Version: 1}
 		if err := tx.Create(&track).Error; err != nil {
 			return lessonWriteError(err)
 		}
-		return saveLessonTrackItems(tx, track.ID, req)
+		return saveLessonTrackItems(tx, courseID, track.ID, req)
 	}) {
 		return
 	}
@@ -316,7 +348,7 @@ func AdminLessonTrackUpdate(c *gin.Context) {
 		}).Error; err != nil {
 			return lessonWriteError(err)
 		}
-		return saveLessonTrackItems(tx, t.ID, req)
+		return saveLessonTrackItems(tx, t.CourseID, t.ID, req)
 	}) {
 		return
 	}
@@ -340,7 +372,7 @@ func AdminLessonTrackDelete(c *gin.Context) {
 		if err := tx.Where("track_id = ?", t.ID).Delete(&models.LessonTrackItem{}).Error; err != nil {
 			return err
 		}
-		if err := tx.Model(&models.LessonEnrollment{}).Where("track_id = ?", t.ID).Update("track_id", nil).Error; err != nil {
+		if err := tx.Model(&models.LessonCourseEnrollment{}).Where("track_id = ?", t.ID).Update("track_id", nil).Error; err != nil {
 			return err
 		}
 		return tx.Delete(&t).Error
@@ -352,11 +384,11 @@ func AdminLessonTrackDelete(c *gin.Context) {
 
 // saveLessonRequires replaces the lessons that lessonID needs, refusing a
 // cycle. nil keeps what is stored.
-func saveLessonRequires(tx *gorm.DB, lessonID uint, requires []uint) error {
+func saveLessonRequires(tx *gorm.DB, courseID, lessonID uint, requires []uint) error {
 	if requires == nil {
 		return nil
 	}
-	if err := checkLessonsExist(tx, requires); err != nil {
+	if err := checkLessonsExist(tx, courseID, requires); err != nil {
 		return err
 	}
 	// Locks every row, so two saves cannot close a cycle between them.

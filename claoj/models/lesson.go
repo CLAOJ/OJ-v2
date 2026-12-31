@@ -2,9 +2,31 @@ package models
 
 import "time"
 
-// LessonStage is one step of the guided learning path.
+// FirstCourseID is the course that existed before there were several. Rows from
+// that time, and requests that name no course, belong to it.
+const FirstCourseID uint = 1
+
+// PublicLessonSQL picks the lessons that readers may see: published, in a
+// published course.
+const PublicLessonSQL = "lesson.is_public = 1 AND lesson.stage_id IN (SELECT lesson_stage.id FROM lesson_stage " +
+	"JOIN lesson_course ON lesson_course.id = lesson_stage.course_id WHERE lesson_course.is_public = 1)"
+
+// LessonCourse is a set of stages and tracks. Neither ever moves to another course.
+type LessonCourse struct {
+	ID       uint   `gorm:"primaryKey;column:id"`
+	Slug     string `gorm:"column:slug;size:100;not null;uniqueIndex"`
+	Title    string `gorm:"column:title;size:150;not null"`
+	Summary  string `gorm:"column:summary;size:300;not null;default:''"`
+	Position int    `gorm:"column:position;not null;default:0"`
+	IsPublic bool   `gorm:"column:is_public;not null;default:0"`
+}
+
+func (LessonCourse) TableName() string { return "lesson_course" }
+
+// LessonStage is one step of a course.
 type LessonStage struct {
 	ID       uint   `gorm:"primaryKey;column:id"`
+	CourseID uint   `gorm:"column:course_id;not null;default:1;index"`
 	Title    string `gorm:"column:title;size:100;not null"`
 	Summary  string `gorm:"column:summary;type:text;not null"`
 	Position int    `gorm:"column:position;not null;default:0"`
@@ -43,15 +65,16 @@ type LessonProblem struct {
 
 func (LessonProblem) TableName() string { return "lesson_problem" }
 
-// LessonEnrollment marks a judge_profile as following the path. Progress itself
-// comes from submissions, so leaving and joining again loses nothing.
-type LessonEnrollment struct {
+// LessonCourseEnrollment marks a judge_profile as taking a course. Progress
+// itself comes from submissions, so leaving and joining again loses nothing.
+type LessonCourseEnrollment struct {
 	ProfileID uint      `gorm:"primaryKey;autoIncrement:false;column:profile_id"`
+	CourseID  uint      `gorm:"primaryKey;autoIncrement:false;column:course_id;index"`
 	CreatedAt time.Time `gorm:"column:created_at;not null"`
 	TrackID   *uint     `gorm:"column:track_id;index"` // the track they follow
 }
 
-func (LessonEnrollment) TableName() string { return "lesson_enrollment" }
+func (LessonCourseEnrollment) TableName() string { return "lesson_course_enrollment" }
 
 // LessonRating is one reader's 1 to 5 stars for a lesson; rating again replaces it.
 type LessonRating struct {
@@ -75,6 +98,7 @@ func (LessonRequirement) TableName() string { return "lesson_requirement" }
 // in the course up to AfterLessonID counts as known; null starts from zero.
 type LessonTrack struct {
 	ID            uint   `gorm:"primaryKey;column:id"`
+	CourseID      uint   `gorm:"column:course_id;not null;default:1;index"`
 	Slug          string `gorm:"column:slug;size:100;not null;uniqueIndex"`
 	Title         string `gorm:"column:title;size:150;not null"`
 	Summary       string `gorm:"column:summary;size:300;not null;default:''"`

@@ -4,12 +4,14 @@ import { useTranslations } from 'next-intl';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Pencil, Plus, Trash2, Waypoints } from 'lucide-react';
 import { toast } from 'sonner';
+import { CourseBar } from '@/components/admin/CourseBar';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { useConfirm } from '@/components/providers/ConfirmProvider';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { apiErrorMessage } from '@/lib/apiError';
+import { useAdminCourse } from '@/hooks/useAdminCourse';
 import { adminLessonApi, type AdminLessonTrack } from '@/lib/lessons';
 import { hasPerm } from '@/lib/permissions';
 import { Link } from '@/navigation';
@@ -18,9 +20,11 @@ export default function TrackListPage() {
     const t = useTranslations('Admin');
     const confirm = useConfirm();
     const canPublish = hasPerm(useAuth().user, 'judge.publish_lesson');
+    const { course, query } = useAdminCourse();
     const { data: tracks, error, refetch } = useQuery({
-        queryKey: ['admin-lesson-tracks'],
-        queryFn: async () => (await adminLessonApi.tracks()).data,
+        queryKey: ['admin-lesson-tracks', course?.id],
+        queryFn: async () => (await adminLessonApi.tracks(course!.id)).data,
+        enabled: !!course,
         select: data => data.tracks,
         staleTime: 0,
     });
@@ -40,7 +44,7 @@ export default function TrackListPage() {
 
     return (
         <div className="space-y-6">
-            <Link href="/admin/lessons" className="inline-flex items-center gap-2 py-2 text-sm text-muted-foreground hover:text-foreground">
+            <Link href={`/admin/lessons${query}`} className="inline-flex items-center gap-2 py-2 text-sm text-muted-foreground hover:text-foreground">
                 <ArrowLeft className="h-4 w-4" />
                 {t('lessons.statsBack')}
             </Link>
@@ -52,15 +56,17 @@ export default function TrackListPage() {
                     </h1>
                     <p className="text-muted-foreground mt-1">{t('lessons.tracksSubtitle')}</p>
                 </div>
-                <Link href="/admin/lessons/tracks/new"
+                <Link href={`/admin/lessons/tracks/new${query}`}
                     className="inline-flex h-11 sm:h-9 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90">
                     <Plus className="h-4 w-4" />
                     {t('lessons.newTrack')}
                 </Link>
             </div>
 
+            <CourseBar />
+
             {error && <ErrorState message={apiErrorMessage(error, t('lessons.tracksLoadError'))} onRetry={() => refetch()} />}
-            {!tracks ? (
+            {!course ? null : !tracks ? (
                 !error && <p className="text-muted-foreground">{t('common.loading')}</p>
             ) : tracks.length === 0 ? (
                 <p className="text-muted-foreground">{t('lessons.noTracks')}</p>
@@ -79,7 +85,7 @@ export default function TrackListPage() {
                             <Badge variant={track.is_public ? 'success' : 'secondary'}>{t(track.is_public ? 'lessons.live' : 'lessons.draft')}</Badge>
                             <span className="flex">
                                 {(canPublish || !track.is_public) && (
-                                    <Link href={`/admin/lessons/tracks/${track.id}`} aria-label={t('lessons.editNamed', { title: track.title })}
+                                    <Link href={`/admin/lessons/tracks/${track.id}${query}`} aria-label={t('lessons.editNamed', { title: track.title })}
                                         className="inline-flex h-11 w-11 items-center justify-center rounded-md hover:bg-accent sm:h-9 sm:w-9">
                                         <Pencil className="h-4 w-4" />
                                     </Link>

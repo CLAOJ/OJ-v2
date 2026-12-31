@@ -91,7 +91,7 @@ func setupExamDB(t *testing.T) examFixture {
 		&models.ExamCategory{}, &models.Exam{}, &models.ExamProblem{}, &models.ExamSlug{}, &models.ExamSuggestionDismissal{},
 		&models.ContestRegistration{}, &models.ExamAttempt{}, &models.ExamAttemptProblem{}, &models.ExamHeldSubmission{}, &models.ContestMode{}, &models.ContestParticipationState{},
 		&models.Language{}, &models.LanguageLimit{}, &models.Judge{}, &models.SubmissionSource{}, &models.SubmissionTestCase{}, &models.ContestSubmission{},
-		&models.UserRestriction{}, &models.UserRestrictionBaseline{}, &models.Comment{}, &models.BlogPost{}, &models.Lesson{}, &models.ProblemTestCase{},
+		&models.UserRestriction{}, &models.UserRestrictionBaseline{}, &models.Comment{}, &models.BlogPost{}, &models.LessonCourse{}, &models.LessonStage{}, &models.Lesson{}, &models.ProblemTestCase{},
 	))
 	db.DB = database
 	for _, table := range []string{"testers", "view_contest_submissions"} {

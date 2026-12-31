@@ -16,7 +16,7 @@ import (
 // (audit finding comment-readers-skip-page-visibility).
 func TestCommentReaders_SkipInvisiblePages(t *testing.T) {
 	setupVisibilityDB(t)
-	require.NoError(t, db.DB.AutoMigrate(&models.Comment{}, &models.Solution{}, &models.BlogPost{}, &models.Lesson{}))
+	require.NoError(t, db.DB.AutoMigrate(&models.Comment{}, &models.Solution{}, &models.BlogPost{}, &models.LessonCourse{}, &models.LessonStage{}, &models.Lesson{}))
 	u := models.AuthUser{Username: "w", IsActive: true}
 	require.NoError(t, db.DB.Create(&u).Error)
 	p := models.Profile{UserID: u.ID, Timezone: "UTC"}
@@ -36,8 +36,10 @@ func TestCommentReaders_SkipInvisiblePages(t *testing.T) {
 	require.NoError(t, db.DB.Omit(clause.Associations).Create(&blogPub).Error)
 	require.NoError(t, db.DB.Omit(clause.Associations).Create(&blogHid).Error)
 
-	lessonPub := models.Lesson{Slug: "bfs", Title: "BFS", IsPublic: true}
-	lessonHid := models.Lesson{Slug: "draft", Title: "D"}
+	require.NoError(t, db.DB.Create(&models.LessonCourse{ID: models.FirstCourseID, Slug: "main", Title: "Main", IsPublic: true}).Error)
+	require.NoError(t, db.DB.Create(&models.LessonStage{ID: 1, Title: "One"}).Error)
+	lessonPub := models.Lesson{StageID: 1, Slug: "bfs", Title: "BFS", IsPublic: true}
+	lessonHid := models.Lesson{StageID: 1, Slug: "draft", Title: "D"}
 	require.NoError(t, db.DB.Create(&lessonPub).Error)
 	require.NoError(t, db.DB.Create(&lessonHid).Error)
 

@@ -31,8 +31,8 @@ Two ownership classes, and the difference matters:
    `rating_decay`, `user_streak`, `streak_freeze_grant`, `notification_preference`, `achievement`,
    `user_achievement`, `profile_featured_achievement`, `contest_registration`,
    `judge_role`, `contest_judge`, `user_restriction`,
-   `user_restriction_baseline`, `burst_flag`, `lesson_stage`, `lesson`,
-   `lesson_problem`, `lesson_enrollment`, `lesson_requirement`, `lesson_track`,
+   `user_restriction_baseline`, `burst_flag`, `lesson_course`, `lesson_stage`, `lesson`,
+   `lesson_problem`, `lesson_course_enrollment`, `lesson_requirement`, `lesson_track`,
    `lesson_track_item`, `lesson_rating`, `user_image`, `user_preference`,
    `exam_category`, `exam`, `exam_problem`, `exam_slug`, `exam_suggestion_dismissal`,
    `exam_attempt`, `exam_attempt_problem`, `exam_held_submission`,
@@ -1389,13 +1389,32 @@ AI-written or admin-supplied reference solution per problem × language.
 | created_by | BIGINT UNSIGNED | Y | | `judge_profile.id` |
 | created_at | DATETIME(6) | N | | |
 
-#### `lesson_stage` — `models.LessonStage` · `claoj/models/lesson.go`
+#### `lesson_course` — `models.LessonCourse` · `claoj/models/lesson.go`
 
-One step of the guided learning path. AutoMigrated.
+A course: its own stages, lessons, tracks and enrolments. `lesson.SeedCourses` creates
+row 1 when the table is empty; what existed before courses belongs to it. AutoMigrated.
+
+Before rolling back to a release without courses, unpublish the lessons and tracks of
+hidden courses: that release shows every published one. It also reads the old
+`lesson_enrollment`, which has no one who joined since. Course 1 cannot be deleted.
 
 | Column | Type | Null | Key/FK -> target | Notes |
 |---|---|---|---|---|
 | id | BIGINT UNSIGNED | N | PK | |
+| slug | VARCHAR(100) | N | UQ | |
+| title | VARCHAR(150) | N | | |
+| summary | VARCHAR(300) | N | | default `''` |
+| position | INT | N | | default 0 |
+| is_public | TINYINT(1) | N | | default 0; hides its lessons and tracks too |
+
+#### `lesson_stage` — `models.LessonStage` · `claoj/models/lesson.go`
+
+One step of a course. AutoMigrated.
+
+| Column | Type | Null | Key/FK -> target | Notes |
+|---|---|---|---|---|
+| id | BIGINT UNSIGNED | N | PK | |
+| course_id | BIGINT UNSIGNED | N | IDX, → `lesson_course.id` | default 1; never changes |
 | title | VARCHAR(100) | N | | |
 | summary | TEXT | N | | |
 | position | INT | N | | default 0 |
@@ -1432,16 +1451,18 @@ Practice problems of a lesson; removed with the problem. AutoMigrated.
 | position | INT | N | | default 0 |
 | is_required | TINYINT(1) | N | | |
 
-#### `lesson_enrollment` — `models.LessonEnrollment` · `claoj/models/lesson.go`
+#### `lesson_course_enrollment` — `models.LessonCourseEnrollment` · `claoj/models/lesson.go`
 
-Readers who joined the learning path; only they see progress and the home page
-card. Progress itself comes from submissions. AutoMigrated.
+Readers who joined a course; only they see progress and the home page card.
+Progress itself comes from submissions. AutoMigrated. It replaced `lesson_enrollment`
+(one course), which `lesson.SeedCourses` copied once and which nothing reads any more.
 
 | Column | Type | Null | Key/FK -> target | Notes |
 |---|---|---|---|---|
-| profile_id | BIGINT UNSIGNED | N | PK, → `judge_profile.id` | |
+| profile_id | BIGINT UNSIGNED | N | PK (composite), → `judge_profile.id` | |
+| course_id | BIGINT UNSIGNED | N | PK (composite), IDX, → `lesson_course.id` | |
 | created_at | DATETIME(3) | N | | |
-| track_id | BIGINT UNSIGNED | Y | IDX, → `lesson_track.id` | The track they follow, one at a time |
+| track_id | BIGINT UNSIGNED | Y | IDX, → `lesson_track.id` | The track they follow, one per course |
 
 #### `lesson_rating` — `models.LessonRating` · `claoj/models/lesson.go`
 
@@ -1471,6 +1492,7 @@ A selection of lessons for one exam or one topic. AutoMigrated.
 | Column | Type | Null | Key/FK -> target | Notes |
 |---|---|---|---|---|
 | id | BIGINT UNSIGNED | N | PK | |
+| course_id | BIGINT UNSIGNED | N | IDX, → `lesson_course.id` | default 1; never changes |
 | slug | VARCHAR(100) | N | UQ | |
 | title | VARCHAR(150) | N | | |
 | summary | VARCHAR(300) | N | | default `''` |

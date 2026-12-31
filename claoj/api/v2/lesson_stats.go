@@ -3,6 +3,7 @@ package v2
 import (
 	"encoding/json"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/CLAOJ/claoj/auth"
@@ -39,12 +40,17 @@ func lessonRating(scope *gorm.DB) (lessonRatingSummary, error) {
 	return r, err
 }
 
-// LessonStats - GET /api/lesson-stats. Public figures about the course; unlisted
+// LessonStats - GET /api/lesson-stats?course=<slug>. Public figures about a course; unlisted
 // profiles are left out. histogram counts the people who completed none, under
 // 25%, under 50%, under 75%, under 100% and all of the lessons.
 func LessonStats(c *gin.Context) {
 	// Same for everyone, and it reads every submission of everyone enrolled.
-	body, err := cache.Shared("lesson-stats", "", lessonStatsTTL, buildLessonStats)
+	course, ok := publicCourse(c)
+	if !ok {
+		return
+	}
+	body, err := cache.Shared("lesson-stats", strconv.FormatUint(uint64(course.ID), 10), lessonStatsTTL,
+		func() ([]byte, error) { return buildLessonStats(course.ID) })
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
 		return
@@ -52,16 +58,17 @@ func LessonStats(c *gin.Context) {
 	c.Data(http.StatusOK, "application/json; charset=utf-8", body)
 }
 
-func buildLessonStats() ([]byte, error) {
+func buildLessonStats(courseID uint) ([]byte, error) {
 	var enrolled int64
-	err := db.DB.Model(&models.LessonEnrollment{}).Where("profile_id NOT IN (?)", unlistedProfiles()).Count(&enrolled).Error
+	err := enrolledIn(courseID).Count(&enrolled).Error
 	var histogram []int64
 	if err == nil && enrolled >= minCourseHistogram {
-		histogram, err = courseHistogram(enrolled)
+		histogram, err = courseHistogram(courseID, enrolled)
 	}
 	var rating lessonRatingSummary
 	if err == nil {
-		rating, err = lessonRating(db.DB.Where("lesson_id IN (?)", db.DB.Model(&models.Lesson{}).Select("id").Where("is_public = ?", true)))
+		rating, err = lessonRating(db.DB.Where("lesson_id IN (?)", db.DB.Model(&models.Lesson{}).Select("lesson.id").
+			Where("lesson.is_public = ? AND lesson.stage_id IN (SELECT id FROM lesson_stage WHERE course_id = ?)", true, courseID)))
 	}
 	if err != nil {
 		return nil, err
@@ -69,12 +76,12 @@ func buildLessonStats() ([]byte, error) {
 	return json.Marshal(gin.H{"enrolled": enrolled, "histogram": histogram, "rating": rating})
 }
 
-func courseHistogram(enrolled int64) ([]int64, error) {
-	stages, _, err := lessonPath(0)
+func courseHistogram(courseID uint, enrolled int64) ([]int64, error) {
+	stages, err := lessonPath(courseID, nil)
 	if err != nil {
 		return nil, err
 	}
-	solvedBy, err := lessonSolves()
+	solvedBy, err := lessonSolves(courseID)
 	if err != nil {
 		return nil, err
 	}
@@ -116,7 +123,7 @@ func LessonRate(c *gin.Context) {
 		return
 	}
 	var ids []uint
-	if err := db.DB.Model(&models.Lesson{}).Where("slug = ? AND is_public = ?", c.Param("slug"), true).Pluck("id", &ids).Error; err != nil {
+	if err := db.DB.Model(&models.Lesson{}).Where("lesson.slug = ? AND "+models.PublicLessonSQL, c.Param("slug")).Pluck("id", &ids).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
 		return
 	}

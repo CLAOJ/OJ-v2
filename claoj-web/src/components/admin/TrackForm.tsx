@@ -20,6 +20,7 @@ import { buildTrack, trackLevel, type TrackLevel } from '@/lib/lessonTrack';
 import { Link, useRouter } from '@/navigation';
 
 interface TrackFormProps {
+    courseId: number;
     /** null for a new track. */
     track: AdminLessonTrack | null;
     /** Where a new track goes in the list. */
@@ -29,7 +30,7 @@ interface TrackFormProps {
     canPublish: boolean;
 }
 
-export function TrackForm({ track, position, stages, requires, canPublish }: TrackFormProps) {
+export function TrackForm({ courseId, track, position, stages, requires, canPublish }: TrackFormProps) {
     const t = useTranslations('Admin');
     const router = useRouter();
     const [draft, setDraft] = useState<LessonTrackInput>(() => ({
@@ -85,7 +86,7 @@ export function TrackForm({ track, position, stages, requires, canPublish }: Tra
                 setSaving(false);
             } else {
                 // Stays "saving" until the edit page takes over, so it cannot be created twice.
-                router.replace(`/admin/lessons/tracks/${(await adminLessonApi.createTrack(draft)).data.id}`);
+                router.replace(`/admin/lessons/tracks/${(await adminLessonApi.createTrack({ ...draft, course_id: courseId })).data.id}?khoa=${courseId}`);
             }
             setSaved(JSON.stringify(draft));
             toast.success(t('lessons.trackSaved'));
@@ -199,7 +200,7 @@ export function TrackForm({ track, position, stages, requires, canPublish }: Tra
 
             <div className="flex gap-3">
                 <Button type="submit" loading={saving} disabled={saving}>{t('common.save')}</Button>
-                <Link href="/admin/lessons/tracks" className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground">{t('common.back')}</Link>
+                <Link href={`/admin/lessons/tracks?khoa=${courseId}`} className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground">{t('common.back')}</Link>
             </div>
         </form>
     );

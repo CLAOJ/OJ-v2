@@ -36,7 +36,9 @@ func getLessonStats(t *testing.T) (body struct {
 
 func TestLessonStatsHistogram(t *testing.T) {
 	fx := setupLessonDB(t)
-	join := func(id uint) { require.NoError(t, db.DB.Create(&models.LessonEnrollment{ProfileID: id}).Error) }
+	join := func(id uint) {
+		require.NoError(t, db.DB.Create(&models.LessonCourseEnrollment{CourseID: models.FirstCourseID, ProfileID: id}).Error)
+	}
 	solve := func(id uint, codes ...string) {
 		for _, code := range codes {
 			ac := "AC"
@@ -81,7 +83,7 @@ func TestLessonStats_Shared(t *testing.T) {
 
 	_, p := seedAccount(t, "joins", false, false)
 	require.Zero(t, getLessonStats(t).Enrolled)
-	require.NoError(t, db.DB.Create(&models.LessonEnrollment{ProfileID: p.ID}).Error)
+	require.NoError(t, db.DB.Create(&models.LessonCourseEnrollment{CourseID: models.FirstCourseID, ProfileID: p.ID}).Error)
 	require.Zero(t, getLessonStats(t).Enrolled, "from the cache")
 	srv.FastForward(lessonStatsTTL)
 	require.Equal(t, 1, getLessonStats(t).Enrolled)

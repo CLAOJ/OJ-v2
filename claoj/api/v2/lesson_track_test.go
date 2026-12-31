@@ -53,8 +53,21 @@ func TestLessonTracksHideDrafts(t *testing.T) {
 
 	w := doRequest(cmsRouter(0, http.MethodGet, "/t", LessonTracks), http.MethodGet, "/t", "")
 	require.Equal(t, http.StatusOK, w.Code)
-	require.JSONEq(t, `{"tracks":[{"slug":"exam","title":"Exam","summary":"","note":"","kind":"exam","after":"a",
+	require.JSONEq(t, `{"tracks":[{"slug":"exam","course":"main","title":"Exam","summary":"","note":"","kind":"exam","after":"a",
 		"items":[{"slug":"a","level":2},{"slug":"b","level":1}]}],"requires":{"b":["a"]}}`, w.Body.String())
+}
+
+func TestLessonTracksHideThoseOfAHiddenCourse(t *testing.T) {
+	fx := setupLessonDB(t)
+	cpp := fx.secondCourse(t, false)
+	var track models.LessonTrack
+	require.NoError(t, db.DB.Where("course_id = ?", cpp.ID).Take(&track).Error)
+	// A release from before the courses can have written this.
+	require.NoError(t, db.DB.Create(&models.LessonTrackItem{TrackID: track.ID, LessonID: fx.lesson(t, "a").ID, Level: 1}).Error)
+
+	w := doRequest(cmsRouter(0, http.MethodGet, "/t", LessonTracks), http.MethodGet, "/t", "")
+	require.Equal(t, http.StatusOK, w.Code)
+	require.Contains(t, w.Body.String(), `"tracks":[]`)
 }
 
 func TestLessonTrackWrites(t *testing.T) {

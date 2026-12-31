@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { ArrowDown, ArrowUp, ChartColumn, Edit, Plus, Route, Trash2, Waypoints } from 'lucide-react';
+import { CourseBar } from '@/components/admin/CourseBar';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { useConfirm } from '@/components/providers/ConfirmProvider';
 import { Badge } from '@/components/ui/Badge';
@@ -16,6 +17,7 @@ import { Label } from '@/components/ui/Label';
 import { Select } from '@/components/ui/Select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/Table';
 import { Textarea } from '@/components/ui/Textarea';
+import { useAdminCourse } from '@/hooks/useAdminCourse';
 import { adminLessonApi, type AdminLessonRow, type AdminLessonStage, type LessonOrder } from '@/lib/lessons';
 import { apiErrorMessage } from '@/lib/apiError';
 import { formatDateTime } from '@/lib/date';
@@ -67,9 +69,11 @@ export default function LessonListPage() {
     const { user } = useAuth();
     const confirm = useConfirm();
     const canPublish = hasPerm(user, 'judge.publish_lesson');
+    const { course, query } = useAdminCourse();
     const { data: stages, error, refetch, isError, isFetching, isFetchedAfterMount } = useQuery({
-        queryKey: ['admin-lessons'],
-        queryFn: async () => (await adminLessonApi.list()).data.stages,
+        queryKey: ['admin-lessons', course?.id],
+        queryFn: async () => (await adminLessonApi.list(course!.id)).data.stages,
+        enabled: !!course,
         staleTime: 0,
     });
     // A reorder sends the whole list, so a stale one would undo moves already saved.
@@ -110,7 +114,7 @@ export default function LessonListPage() {
     };
 
     const reorder = (order: LessonOrder | null, focus: string) => {
-        if (order && canReorder) run(() => adminLessonApi.reorder(order), t('lessons.orderSaved'), focus);
+        if (order && canReorder) run(() => adminLessonApi.reorder(course!.id, order), t('lessons.orderSaved'), focus);
     };
 
     const moveStage = (i: number, by: number, control: 'up' | 'down') => {
@@ -155,7 +159,7 @@ export default function LessonListPage() {
         const { id, ...data } = stageDraft!;
         setSavingStage(true);
         const ok = await run(
-            () => id === null ? adminLessonApi.createStage(data) : adminLessonApi.updateStage(id, data),
+            () => id === null ? adminLessonApi.createStage({ ...data, course_id: course!.id }) : adminLessonApi.updateStage(id, data),
             t('lessons.stageSaved'));
         setSavingStage(false);
         if (ok) setStageDraft(null);
@@ -172,24 +176,24 @@ export default function LessonListPage() {
                     <p className="text-muted-foreground mt-1">{t('lessons.subtitle')}</p>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                    <Link href="/admin/lessons/stats"
+                    <Link href={`/admin/lessons/stats${query}`}
                         className="inline-flex h-11 sm:h-9 items-center gap-2 rounded-md border px-4 text-sm font-medium hover:bg-accent">
                         <ChartColumn className="h-4 w-4" />
                         {t('lessons.stats')}
                     </Link>
-                    <Link href="/admin/lessons/tracks"
+                    <Link href={`/admin/lessons/tracks${query}`}
                         className="inline-flex h-11 sm:h-9 items-center gap-2 rounded-md border px-4 text-sm font-medium hover:bg-accent">
                         <Waypoints className="h-4 w-4" />
                         {t('lessons.tracks')}
                     </Link>
-                    {canPublish && (
+                    {canPublish && course && (
                         <Button variant="outline" onClick={() => setStageDraft({ id: null, title: '', summary: '' })}>
                             <Plus className="h-4 w-4" />
                             {t('lessons.newStage')}
                         </Button>
                     )}
                     {canWriteLessons(user) && (
-                        <Link href="/admin/lessons/create" id="lessons-new"
+                        <Link href={`/admin/lessons/create${query}`} id="lessons-new"
                             className="inline-flex h-11 sm:h-9 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90">
                             <Plus className="h-4 w-4" />
                             {t('lessons.newLesson')}
@@ -198,11 +202,13 @@ export default function LessonListPage() {
                 </div>
             </div>
 
+            <CourseBar canManage={canPublish} />
+
             {stages && isError && (
                 <ErrorState message={apiErrorMessage(error, t('lessons.loadError'))} onRetry={() => refetch()} />
             )}
 
-            {!stages ? (
+            {!course ? null : !stages ? (
                 error
                     ? <ErrorState message={apiErrorMessage(error, t('lessons.loadError'))} onRetry={() => refetch()} />
                     : <p className="text-muted-foreground">{t('common.loading')}</p>

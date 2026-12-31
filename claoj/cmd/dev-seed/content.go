@@ -122,9 +122,17 @@ type mockLesson struct {
 	draft                         bool
 }
 
-var stages = [][2]string{
-	{"Những chương trình đầu tiên", "Nhập, xuất, biến và vòng lặp."},
-	{"Kỹ thuật cốt lõi", "Tổng tiền tố, đồ thị và quy hoạch động."},
+// After the first course, which lesson.SeedCourses makes.
+var courses = []models.LessonCourse{
+	{Slug: "cpp", Title: "C++ cho người mới", Summary: "Học C++ từ con số không.", IsPublic: true},
+	{Slug: "python", Title: "Python cho người mới", Summary: "Khóa học đang soạn."},
+}
+
+var stages = []models.LessonStage{
+	{CourseID: 1, Title: "Những chương trình đầu tiên", Summary: "Nhập, xuất, biến và vòng lặp.", Position: 1},
+	{CourseID: 1, Title: "Kỹ thuật cốt lõi", Summary: "Tổng tiền tố, đồ thị và quy hoạch động.", Position: 2},
+	{CourseID: 2, Title: "Làm quen với C++", Summary: "Chương trình đầu tiên.", Position: 1},
+	{CourseID: 3, Title: "Làm quen với Python", Position: 1},
 }
 
 var lessons = []mockLesson{
@@ -156,6 +164,12 @@ var lessons = []mockLesson{
 		content:  "## Ý tưởng\n\n$f(c)$ là giá trị lớn nhất với sức chứa $c$.",
 		problems: []string{"knapsack", "lis", "fibmod"},
 	},
+	{stage: 2, slug: "cpp-chuong-trinh-dau-tien", title: "Chương trình C++ đầu tiên", summary: "Đọc hai số bằng cin.",
+		content: "Mọi chương trình C++ bắt đầu ở hàm `main`.\n", problems: []string{"aplusb"}},
+	{stage: 2, slug: "cpp-mang", title: "Mảng trong C++", summary: "Lưu một dãy số.", requires: "cpp-chuong-trinh-dau-tien",
+		content: "Mảng giữ nhiều giá trị cùng kiểu.\n", problems: []string{"maxarray"}},
+	{stage: 3, slug: "python-chuong-trinh-dau-tien", title: "Chương trình Python đầu tiên", summary: "Đọc hai số bằng input.",
+		content: "Khóa học này đang ẩn nên người học không thấy bài này.\n", problems: []string{"aplusb"}},
 	{stage: 1, slug: "ban-nhap", title: "Bài học đang viết", summary: "Bản nháp, chỉ người soạn thấy.", content: "Chưa xong.", draft: true},
 }
 

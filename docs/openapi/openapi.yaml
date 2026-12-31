@@ -123,7 +123,7 @@ tags:
 - name: Exams
   description: The library of real exams made of existing problems.
 - name: Lessons
-  description: The guided learning path (public).
+  description: The courses and their lessons.
 - name: Markdown
   description: Markdown helper uploads.
 - name: Media
@@ -13190,11 +13190,207 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /api/admin/courses:
+    get:
+      tags:
+      - Lessons
+      summary: "List courses, hidden ones included"
+      operationId: "adminCourseList"
+      description: "v2.AdminCourseList (api/v2/admin_course.go). Needs either permission."
+      x-required-permission:
+      - judge.edit_lesson
+      - judge.publish_lesson
+      security:
+      - AccessTokenCookie: []
+      - BearerToken: []
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/json:
+              schema:
+                type: "object"
+                required: [courses]
+                properties:
+                  courses:
+                    type: "array"
+                    items:
+                      allOf:
+                      - $ref: "#/components/schemas/AdminCourseRequest"
+                      - type: "object"
+                        required: [id]
+                        properties:
+                          id: {type: "integer", format: "uint64"}
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '403':
+          $ref: "#/components/responses/Forbidden"
+        '500':
+          description: "A query failed (generic message)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    post:
+      tags:
+      - Lessons
+      summary: "Create a course"
+      operationId: "adminCourseCreate"
+      description: "v2.AdminCourseCreate (api/v2/admin_course.go)."
+      x-required-permission:
+      - judge.publish_lesson
+      security:
+      - AccessTokenCookie: []
+        CSRFToken: []
+      - BearerToken: []
+        CSRFToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminCourseRequest"
+      responses:
+        '201':
+          description: "OK."
+          content:
+            application/json:
+              schema:
+                {type: "object", required: [id], properties: {id: {type: "integer", format: "uint64"}}}
+        '400':
+          description: "Invalid field."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '403':
+          $ref: "#/components/responses/ForbiddenWrite"
+        '409':
+          description: "The slug is taken."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        '500':
+          description: "A query failed (generic message)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/admin/course/{id}:
+    patch:
+      tags:
+      - Lessons
+      summary: "Replace the fields of a course"
+      operationId: "adminCourseUpdate"
+      description: "v2.AdminCourseUpdate (api/v2/admin_course.go). The body is the whole course. Hiding it hides its lessons and tracks; nothing is lost."
+      x-required-permission:
+      - judge.publish_lesson
+      security:
+      - AccessTokenCookie: []
+        CSRFToken: []
+      - BearerToken: []
+        CSRFToken: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: "integer", format: "uint64"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminCourseRequest"
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+        '400':
+          description: "Invalid field."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '403':
+          $ref: "#/components/responses/ForbiddenWrite"
+        '404':
+          description: "No such course."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        '409':
+          description: "The slug is taken."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        '500':
+          description: "A query failed (generic message)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      tags:
+      - Lessons
+      summary: "Delete a hidden, empty course"
+      operationId: "adminCourseDelete"
+      description: "v2.AdminCourseDelete (api/v2/admin_course.go). Its enrollments go with it."
+      x-required-permission:
+      - judge.publish_lesson
+      security:
+      - AccessTokenCookie: []
+        CSRFToken: []
+      - BearerToken: []
+        CSRFToken: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: "integer", format: "uint64"}
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '403':
+          $ref: "#/components/responses/ForbiddenWrite"
+        '404':
+          description: "No such course."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        '409':
+          description: "The course is published, or still has stages or tracks."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        '500':
+          description: "A query failed (generic message)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /api/admin/lesson-stats:
     get:
       tags:
       - Lessons
-      summary: "How many people joined the course and completed each lesson"
+      summary: "How many people joined a course and completed each lesson"
       operationId: "adminLessonStats"
       description: "v2.AdminLessonStats (api/v2/admin_lesson.go). Needs either permission. Counts only people who joined (POST /api/me/learn); `started` finished at least one lesson, `completed` finished all of them. `total` counts the published lessons with a required problem, overall and per stage: the others cannot be completed."
       x-required-permission:
@@ -13203,7 +13399,11 @@ paths:
       security:
       - AccessTokenCookie: []
       - BearerToken: []
-      parameters: []
+      parameters:
+      - name: course
+        in: query
+        description: "Id of the course; left out means the first course."
+        schema: {type: "integer", format: "uint64"}
       responses:
         '200':
           description: "OK."
@@ -13238,6 +13438,12 @@ paths:
                               number: {type: "integer"}
                               required_total: {type: "integer"}
                               completed: {type: "integer"}
+        '400':
+          description: "`course` is not a number."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         '401':
           $ref: "#/components/responses/Unauthorized"
         '403':
@@ -13261,7 +13467,11 @@ paths:
       security:
       - AccessTokenCookie: []
       - BearerToken: []
-      parameters: []
+      parameters:
+      - name: course
+        in: query
+        description: "Id of the course; left out means the first course."
+        schema: {type: "integer", format: "uint64"}
       responses:
         '200':
           description: "OK."
@@ -13288,6 +13498,12 @@ paths:
                       properties:
                         lesson_id: {type: "integer", format: "uint64"}
                         requires_id: {type: "integer", format: "uint64"}
+        '400':
+          description: "`course` is not a number."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         '401':
           $ref: "#/components/responses/Unauthorized"
         '403':
@@ -13330,7 +13546,7 @@ paths:
                 properties:
                   id: {type: "integer", format: "uint64"}
         '400':
-          description: "Invalid field, unknown lesson, a lesson listed twice, or a public track without lessons."
+          description: "Invalid field, unknown course, a lesson that is not in the course, a lesson listed twice, or a public track without lessons."
           content:
             application/json:
               schema:
@@ -13361,7 +13577,7 @@ paths:
       - Lessons
       summary: "Replace a learning track"
       operationId: "adminLessonTrackUpdate"
-      description: "v2.AdminLessonTrackUpdate (api/v2/lesson_track.go). The body is the whole track, with the version it was read at. Needs either permission; a track that is or becomes public needs judge.publish_lesson."
+      description: "v2.AdminLessonTrackUpdate (api/v2/lesson_track.go). The body is the whole track, with the version it was read at; `course_id` is ignored, a track stays in its course. Needs either permission; a track that is or becomes public needs judge.publish_lesson."
       x-required-permission:
       - judge.edit_lesson
       - judge.publish_lesson
@@ -13392,7 +13608,7 @@ paths:
                 properties:
                   version: {type: "integer"}
         '400':
-          description: "Invalid field, unknown lesson, a lesson listed twice, or a public track without lessons."
+          description: "Invalid field, a lesson that is not in the course of the track, a lesson listed twice, or a public track without lessons."
           content:
             application/json:
               schema:
@@ -13477,7 +13693,7 @@ paths:
     get:
       tags:
       - Lessons
-      summary: "List stages and lessons, drafts included"
+      summary: "List the stages and lessons of a course, drafts included"
       operationId: "adminLessonList"
       description: "v2.AdminLessonList (api/v2/admin_lesson.go). Needs either permission."
       x-required-permission:
@@ -13486,7 +13702,11 @@ paths:
       security:
       - AccessTokenCookie: []
       - BearerToken: []
-      parameters: []
+      parameters:
+      - name: course
+        in: query
+        description: "Id of the course; left out means the first course."
+        schema: {type: "integer", format: "uint64"}
       responses:
         '200':
           description: "OK."
@@ -13494,6 +13714,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AdminLessonListResponse"
+        '400':
+          description: "`course` is not a number."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         '401':
           $ref: "#/components/responses/Unauthorized"
         '403':
@@ -13837,7 +14063,7 @@ paths:
       - Lessons
       summary: "Create a stage"
       operationId: "adminLessonStageCreate"
-      description: "v2.AdminLessonStageCreate (api/v2/admin_lesson.go). Added after the last stage."
+      description: "v2.AdminLessonStageCreate (api/v2/admin_lesson.go). Added after the last stage of its course."
       x-required-permission:
       - judge.publish_lesson
       security:
@@ -13866,7 +14092,7 @@ paths:
                     type: "integer"
                     format: "uint64"
         '400':
-          description: "Missing or too long title or summary."
+          description: "Missing or too long title or summary, or unknown course."
           content:
             application/json:
               schema:
@@ -13996,9 +14222,9 @@ paths:
     put:
       tags:
       - Lessons
-      summary: "Save the whole order"
+      summary: "Save the whole order of a course"
       operationId: "adminLessonOrder"
-      description: "v2.AdminLessonOrder (api/v2/admin_lesson.go). Names every stage and every lesson exactly once; also moves lessons between stages. A lesson that changes stage gets version + 1."
+      description: "v2.AdminLessonOrder (api/v2/admin_lesson.go). Names every stage and every lesson of the course exactly once; also moves lessons between stages. A lesson that changes stage gets version + 1."
       x-required-permission:
       - judge.publish_lesson
       security:
@@ -21222,7 +21448,7 @@ paths:
       operationId: lessonDetail
       description: 'v2.LessonDetail (api/v2/lesson.go). `number` counts published lessons in path order (stage position,
         then lesson position, ties by id) from 1; `prev` and `next` are the neighbours in that order. Only public,
-        non-organization-private problems are listed, in attachment order, for every viewer. A draft and an unknown slug
+        non-organization-private problems are listed, in attachment order, for every viewer. A draft, a lesson of a hidden course and an unknown slug
         both answer 404, superusers included. `is_solved` and `is_complete` are false for guests; `author` is null when
         the account no longer exists.'
       security:
@@ -21258,7 +21484,7 @@ paths:
     get:
       tags:
       - Lessons
-      summary: Public figures about the course
+      summary: Public figures about a course
       operationId: lessonStats
       description: 'v2.LessonStats (api/v2/lesson_stats.go). Unlisted profiles are left out. `rating` covers every published
         lesson. The figures can be up to 5 minutes old.'
@@ -21266,7 +21492,11 @@ paths:
       - {}
       - AccessTokenCookie: []
       - BearerToken: []
-      parameters: []
+      parameters:
+      - name: course
+        in: query
+        description: "Slug of a published course; left out means the first course."
+        schema: {type: "string"}
       responses:
         '200':
           description: OK.
@@ -21290,6 +21520,12 @@ paths:
                       type: integer
                   rating:
                     $ref: '#/components/schemas/LessonRating'
+        '404':
+          description: "No published course has this slug."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         '500':
           description: A query failed (generic message, JSON envelope).
           content:
@@ -21300,9 +21536,9 @@ paths:
     get:
       tags:
       - Lessons
-      summary: "Published learning tracks and lesson prerequisites"
+      summary: "Published learning tracks and lesson prerequisites of every published course"
       operationId: "lessonTracks"
-      description: "v2.LessonTracks (api/v2/lesson_track.go). Lessons are named by slug, in course order; join with GET /api/lessons for titles and progress. Draft lessons are left out and their prerequisites pass to the lessons that need them. `after`: every lesson up to this one counts as known, null starts from zero. `level` 1 to 3: the lesson belongs to the track from this level up."
+      description: "v2.LessonTracks (api/v2/lesson_track.go). Lessons are named by slug, in course order; join with GET /api/lessons?course= for titles and progress. Draft lessons are left out and their prerequisites pass to the lessons that need them. `after`: every lesson up to this one counts as known, null starts from zero. `level` 1 to 3: the lesson belongs to the track from this level up."
       security:
       - {}
       - AccessTokenCookie: []
@@ -21321,9 +21557,10 @@ paths:
                     type: "array"
                     items:
                       type: "object"
-                      required: [slug, title, summary, note, kind, after, items]
+                      required: [slug, course, title, summary, note, kind, after, items]
                       properties:
                         slug: {type: "string"}
+                        course: {type: "string", description: "Slug of the course it belongs to."}
                         title: {type: "string"}
                         summary: {type: "string"}
                         note: {type: "string", description: "Markdown."}
@@ -21349,20 +21586,76 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-  /api/lessons:
+  /api/courses:
     get:
       tags:
       - Lessons
-      summary: The guided learning path with the viewer's progress
-      operationId: lessonPath
-      description: 'v2.LessonPath (api/v2/lesson.go). Every stage in position order with its published lessons. Only public,
-        non-organization-private required problems count; a lesson with none (`required_total` 0) is listed but left out of
-        `total`, `completed` and `next`. Solved means a full, unarchived AC. `enrolled` says
-        whether the viewer joined the path (POST /api/me/learn), false for guests.'
+      summary: "The published courses with the viewer's progress"
+      operationId: "courses"
+      description: "v2.Courses (api/v2/lesson_course.go). In position order. `lessons` counts every published lesson; `total` and `completed` only those with a required problem. For guests `enrolled_at` is null and `completed` is 0."
       security:
       - {}
       - AccessTokenCookie: []
       - BearerToken: []
+      responses:
+        '200':
+          description: "OK."
+          content:
+            application/json:
+              schema:
+                type: "object"
+                required: [signed_in, courses]
+                properties:
+                  signed_in: {type: "boolean"}
+                  courses:
+                    type: "array"
+                    items:
+                      type: "object"
+                      required: [slug, title, summary, lessons, first, enrolled_at, following, total, completed, next]
+                      properties:
+                        slug: {type: "string"}
+                        title: {type: "string"}
+                        summary: {type: "string"}
+                        lessons: {type: "integer"}
+                        first:
+                          nullable: true
+                          description: "The first published lesson."
+                          allOf:
+                          - $ref: "#/components/schemas/LessonNext"
+                        enrolled_at: {type: "string", format: "date-time", nullable: true}
+                        following: {type: "boolean", description: "The viewer follows a published track of the course."}
+                        total: {type: "integer"}
+                        completed: {type: "integer"}
+                        next:
+                          nullable: true
+                          description: "The first lesson not completed yet."
+                          allOf:
+                          - $ref: "#/components/schemas/LessonNext"
+        '500':
+          description: "A query failed (generic message)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/lessons:
+    get:
+      tags:
+      - Lessons
+      summary: The path of a course with the viewer's progress
+      operationId: lessonPath
+      description: 'v2.LessonPath (api/v2/lesson.go). Every stage of the course in position order with its published lessons. Only public,
+        non-organization-private required problems count; a lesson with none (`required_total` 0) is listed but left out of
+        `total`, `completed` and `next`. Solved means a full, unarchived AC. `enrolled` says
+        whether the viewer joined the course (POST /api/me/learn), false for guests.'
+      security:
+      - {}
+      - AccessTokenCookie: []
+      - BearerToken: []
+      parameters:
+      - name: course
+        in: query
+        description: "Slug of a published course; left out means the first course."
+        schema: {type: "string"}
       responses:
         '200':
           description: OK.
@@ -21370,6 +21663,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/LessonPathResponse'
+        '404':
+          description: "No published course has this slug."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         '500':
           description: A query failed (generic message, JSON envelope).
           content:
@@ -21490,15 +21789,20 @@ paths:
     post:
       tags:
       - Lessons
-      summary: Join the learning path
+      summary: Join a course
       operationId: lessonEnroll
-      description: 'v2.LessonEnroll (api/v2/lesson.go). Adds the caller to `lesson_enrollment`; joining twice is not an error. No request
+      description: 'v2.LessonEnroll (api/v2/lesson.go). Adds the caller to `lesson_course_enrollment`; joining twice is not an error. No request
         body is read.'
       security:
       - AccessTokenCookie: []
         CSRFToken: []
       - BearerToken: []
         CSRFToken: []
+      parameters:
+      - name: course
+        in: query
+        description: "Slug of a published course; left out means the first course."
+        schema: {type: "string"}
       responses:
         '200':
           description: Joined.
@@ -21514,6 +21818,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: "No published course has this slug."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         '500':
           description: The write failed (generic message, JSON envelope).
           content:
@@ -21523,15 +21833,20 @@ paths:
     delete:
       tags:
       - Lessons
-      summary: Leave the learning path
+      summary: Leave a course
       operationId: lessonUnenroll
-      description: 'v2.LessonUnenroll (api/v2/lesson.go). Removes the caller from `lesson_enrollment`. Progress comes from submissions,
+      description: 'v2.LessonUnenroll (api/v2/lesson.go). Removes the caller from `lesson_course_enrollment`. Progress comes from submissions,
         so nothing is lost and joining again shows it.'
       security:
       - AccessTokenCookie: []
         CSRFToken: []
       - BearerToken: []
         CSRFToken: []
+      parameters:
+      - name: course
+        in: query
+        description: "Slug of a published course; left out means the first course."
+        schema: {type: "string"}
       responses:
         '200':
           description: Left.
@@ -21547,6 +21862,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: "No published course has this slug."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         '500':
           description: The write failed (generic message, JSON envelope).
           content:
@@ -21622,8 +21943,8 @@ paths:
       - Lessons
       summary: Follow a learning track
       operationId: lessonTrackFollow
-      description: 'v2.LessonTrackFollow (api/v2/lesson.go). Joins the learning path too when needed. One track at a time: following
-        another replaces it.'
+      description: 'v2.LessonTrackFollow (api/v2/lesson.go). Joins the course of the track too when needed. One track at a time in each
+        course: following another replaces it.'
       security:
       - AccessTokenCookie: []
         CSRFToken: []
@@ -21662,7 +21983,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
-          description: No published track has this slug.
+          description: No published track of a published course has this slug.
           content:
             application/json:
               schema:
@@ -21678,12 +21999,17 @@ paths:
       - Lessons
       summary: Stop following a learning track
       operationId: lessonTrackUnfollow
-      description: 'v2.LessonTrackUnfollow (api/v2/lesson.go). The caller stays on the learning path. Not an error when they follow nothing.'
+      description: 'v2.LessonTrackUnfollow (api/v2/lesson.go). The caller stays in the course. Not an error when they follow nothing.'
       security:
       - AccessTokenCookie: []
         CSRFToken: []
       - BearerToken: []
         CSRFToken: []
+      parameters:
+      - name: course
+        in: query
+        description: "Slug of a published course; left out means the first course."
+        schema: {type: "string"}
       responses:
         '200':
           description: Unfollowed.
@@ -21699,6 +22025,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: "No published course has this slug."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         '500':
           description: The write failed (generic message, JSON envelope).
           content:
@@ -25958,10 +26290,11 @@ paths:
     get:
       tags:
       - Sitemaps
-      summary: Sitemap of published lessons
+      summary: Sitemap of published lessons and their courses
       operationId: sitemapLessons
       description: 'One `<url>` per published lesson, `<site>/learn/<slug>`, `lastmod` = `updated_at` as `YYYY-MM-DD`,
-        `changefreq` `monthly`, `priority` `0.7`. Drafts never appear.'
+        `changefreq` `monthly`, `priority` `0.7`. Every published course with a published lesson is
+        listed first as `<site>/learn/khoa/<slug>`, `weekly`, `0.8`. Drafts and hidden courses never appear.'
       security:
       - {}
       - AccessTokenCookie: []
@@ -30403,6 +30736,7 @@ components:
     LessonPathResponse:
       type: object
       required:
+      - course
       - signed_in
       - enrolled
       - following
@@ -30411,12 +30745,19 @@ components:
       - completed
       - next
       properties:
+        course:
+          type: object
+          required: [slug, title, summary]
+          properties:
+            slug: {type: string}
+            title: {type: string}
+            summary: {type: string}
         signed_in:
           type: boolean
           description: True when the request carried a valid signed-in user; false means any progress shown is a guest's.
         enrolled:
           type: boolean
-          description: True when the viewer joined the learning path.
+          description: True when the viewer joined the course.
         following:
           type: object
           nullable: true
@@ -30496,6 +30837,7 @@ components:
       - is_complete
       - updated_at
       - author
+      - course
       - stage
       - problems
       - rating
@@ -30503,6 +30845,12 @@ components:
       - prev
       - next
       properties:
+        course:
+          type: object
+          required: [slug, title]
+          properties:
+            slug: {type: string}
+            title: {type: string}
         signed_in:
           type: boolean
           description: True when the request carried a valid signed-in user; false means any progress shown is a guest's.
@@ -31042,6 +31390,15 @@ components:
             username:
               type: string
               nullable: true
+    AdminCourseRequest:
+      type: "object"
+      required: [slug, title]
+      properties:
+        slug: {type: "string", maxLength: 100, pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"}
+        title: {type: "string", maxLength: 150}
+        summary: {type: "string", maxLength: 300}
+        position: {type: "integer"}
+        is_public: {type: "boolean"}
     AdminLessonListResponse:
       type: "object"
       required:
@@ -31107,6 +31464,7 @@ components:
       type: "object"
       required:
       - id
+      - course_id
       - stage_id
       - slug
       - title
@@ -31119,6 +31477,7 @@ components:
       - published_at
       - version
       properties:
+        course_id: {type: "integer", format: "uint64"}
         requires:
           type: "array"
           description: "Ids of the lessons to learn first. In a save: left out keeps the stored list; a cycle is refused with 400."
@@ -31640,6 +31999,7 @@ components:
       type: "object"
       required: [slug, title, kind, items]
       properties:
+        course_id: {type: "integer", format: "uint64", description: "Read on create only; left out or 0 means the first course."}
         slug: {type: "string", maxLength: 100, pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"}
         title: {type: "string", maxLength: 150}
         summary: {type: "string", maxLength: 300}
@@ -31662,6 +32022,7 @@ components:
       required:
       - title
       properties:
+        course_id: {type: "integer", format: "uint64", description: "Read on create only; left out or 0 means the first course."}
         title:
           type: "string"
           maxLength: 100
@@ -31672,6 +32033,7 @@ components:
       required:
       - stages
       properties:
+        course_id: {type: "integer", format: "uint64", description: "Left out or 0 means the first course."}
         stages:
           type: "array"
           items:

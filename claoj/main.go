@@ -50,6 +50,9 @@ func main() {
 		if err := lesson.SeedPermissions(db.DB); err != nil {
 			log.Fatalf("db: seed lesson permissions: %v", err)
 		}
+		if err := lesson.SeedCourses(db.DB); err != nil {
+			log.Fatalf("db: seed courses: %v", err)
+		}
 		if err := exam.Seed(db.DB); err != nil {
 			log.Fatalf("db: seed exam library: %v", err)
 		}

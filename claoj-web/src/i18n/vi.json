@@ -14,8 +14,12 @@
       "description": "Đề {name}: {count} bài, làm và nộp chấm tự động trên CLAOJ."
     },
     "learn": {
-      "title": "Khóa học Lập trình thi đấu",
-      "description": "Khóa học lập trình thi đấu từng bước trên CLAOJ: bài học và bài tập theo thứ tự."
+      "title": "Khóa học lập trình",
+      "description": "Các khóa học lập trình trên CLAOJ: bài học và bài tập theo thứ tự, chấm tự động."
+    },
+    "course": {
+      "title": "Khóa học {title}",
+      "description": "{summary}"
     },
     "lesson": {
       "title": "{title}",
@@ -2819,6 +2823,19 @@
     "lessons": {
       "tracks": "Lộ trình",
       "tracksSubtitle": "Chọn bài học cho từng kỳ thi hoặc chủ đề, trang tự vẽ sơ đồ.",
+      "course": "Khóa học",
+      "courseNamed": "Khóa học: {title}",
+      "courseHidden": "{title} (đang ẩn)",
+      "newCourse": "Khóa học mới",
+      "editCourse": "Sửa khóa học",
+      "deleteCourse": "Xóa khóa học",
+      "courseDialogDesc": "Mỗi khóa học có chặng, bài học và lộ trình riêng.",
+      "courseTitle": "Tên khóa học",
+      "coursePublicHelp": "Khi chưa công khai, người học không thấy khóa này, kể cả bài học và lộ trình trong đó.",
+      "courseSaved": "Đã lưu khóa học",
+      "courseDeleted": "Đã xóa khóa học",
+      "deleteCourseConfirm": "Xóa khóa học “{title}”? Không thể hoàn tác.",
+      "coursesLoadError": "Không tải được danh sách khóa học.",
       "newTrack": "Lộ trình mới",
       "editTrack": "Sửa lộ trình",
       "noTracks": "Chưa có lộ trình nào.",
@@ -5232,7 +5249,13 @@
   },
   "Learn": {
     "startPrompt": "Mới học lập trình? Bắt đầu từ Bài {number} · {title}",
-    "title": "Khóa học Lập trình thi đấu",
+    "title": "Khóa học",
+    "courseTitle": "Khóa học {title}",
+    "coursesHint": "Chọn khóa hợp với bạn. Bạn có thể học nhiều khóa cùng lúc.",
+    "noCourses": "Chưa có khóa học nào.",
+    "viewCourse": "Xem khóa học",
+    "choosePrompt": "Mới học lập trình? Chọn khóa học",
+    "courseNotFound": "Không tìm thấy khóa học.",
     "progress": "Tiến độ khóa học",
     "lessonsDone": "{done}/{total} bài",
     "continue": "Tiếp tục: Bài {number} · {title}",

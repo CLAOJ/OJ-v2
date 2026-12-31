@@ -3,8 +3,10 @@
 import { useTranslations } from 'next-intl';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, ChartColumn } from 'lucide-react';
+import { CourseBar } from '@/components/admin/CourseBar';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { apiErrorMessage } from '@/lib/apiError';
+import { useAdminCourse } from '@/hooks/useAdminCourse';
 import { adminLessonApi } from '@/lib/lessons';
 import { Link } from '@/navigation';
 
@@ -28,16 +30,18 @@ function Share({ label, count, total }: { label: string; count: number; total: n
 
 export default function LessonStatsPage() {
     const t = useTranslations('Admin');
+    const { course, query } = useAdminCourse();
     const { data, error, refetch } = useQuery({
-        queryKey: ['admin-lesson-stats'],
-        queryFn: async () => (await adminLessonApi.stats()).data,
+        queryKey: ['admin-lesson-stats', course?.id],
+        queryFn: async () => (await adminLessonApi.stats(course!.id)).data,
+        enabled: !!course,
         staleTime: 0,
     });
 
     return (
         <div className="space-y-6">
             <div>
-                <Link href="/admin/lessons" className="inline-flex items-center gap-2 py-2 text-sm text-muted-foreground hover:text-foreground">
+                <Link href={`/admin/lessons${query}`} className="inline-flex items-center gap-2 py-2 text-sm text-muted-foreground hover:text-foreground">
                     <ArrowLeft className="h-4 w-4" />
                     {t('lessons.statsBack')}
                 </Link>
@@ -48,8 +52,10 @@ export default function LessonStatsPage() {
                 <p className="text-muted-foreground mt-1">{t('lessons.statsSubtitle')}</p>
             </div>
 
+            <CourseBar />
+
             {error && <ErrorState message={apiErrorMessage(error, t('lessons.loadError'))} onRetry={() => refetch()} />}
-            {!data ? (
+            {!course ? null : !data ? (
                 !error && <p className="text-muted-foreground">{t('common.loading')}</p>
             ) : (
                 <>
@@ -82,9 +88,9 @@ export default function LessonStatsPage() {
                                 <ol className="divide-y">
                                     {stage.lessons.map(l => (
                                         <li key={l.slug} className="flex flex-col gap-1 px-4 py-2.5 lg:flex-row lg:items-center lg:justify-between lg:gap-4">
-                                            <Link href={`/learn/${l.slug}`} className="min-w-0 hover:underline">
-                                                {l.number}. {l.title}
-                                            </Link>
+                                            {course.is_public
+                                                ? <Link href={`/learn/${l.slug}`} className="min-w-0 hover:underline">{`${l.number}. ${l.title}`}</Link>
+                                                : <span className="min-w-0">{`${l.number}. ${l.title}`}</span>}
                                             {l.required_total > 0
                                                 ? <Share label={`${t('lessons.statsLessonDone')}: ${l.title}`} count={l.completed} total={data.enrolled} />
                                                 : <span className="text-sm text-muted-foreground">{t('lessons.statsNoExercises')}</span>}

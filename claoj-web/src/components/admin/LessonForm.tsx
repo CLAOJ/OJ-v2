@@ -39,9 +39,11 @@ interface LessonFormProps {
     /** null for a new lesson. */
     lesson: AdminLesson | null;
     stages: AdminLessonStage[];
+    /** The course of those stages. */
+    courseId: number;
 }
 
-export function LessonForm({ lesson, stages }: LessonFormProps) {
+export function LessonForm({ lesson, stages, courseId }: LessonFormProps) {
     const t = useTranslations('Admin');
     const router = useRouter();
     const queryClient = useQueryClient();
@@ -293,7 +295,7 @@ export function LessonForm({ lesson, stages }: LessonFormProps) {
 
             <div className="flex gap-3">
                 <Button type="submit" loading={saving} disabled={saving}>{t('common.save')}</Button>
-                <Link href="/admin/lessons" className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground">
+                <Link href={`/admin/lessons?khoa=${courseId}`} className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground">
                     {t('common.back')}
                 </Link>
             </div>

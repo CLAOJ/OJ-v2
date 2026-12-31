@@ -30,12 +30,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function TrackPage({ params }: Props) {
   const { locale, slug } = await params;
-  const [messages, { data: tracks }, { data: path }] = await Promise.all([
-    messagesFor(locale),
-    fetchTracks(),
-    fetchPublic<LearnPath>('/lessons'),
-  ]);
-  if (tracks && !tracks.tracks.some((x) => x.slug === slug)) notFound();
+  const [messages, { data: tracks }] = await Promise.all([messagesFor(locale), fetchTracks()]);
+  const track = tracks?.tracks.find((x) => x.slug === slug);
+  if (tracks && !track) notFound();
+  const path = track ? (await fetchPublic<LearnPath>(`/lessons?course=${encodeURIComponent(track.course)}`)).data : null;
 
   return (
     <NextIntlClientProvider locale={locale} messages={messages}>

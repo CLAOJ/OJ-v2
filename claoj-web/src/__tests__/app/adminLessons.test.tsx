@@ -23,8 +23,10 @@ let mockId = '7';
 jest.mock('@/navigation', () => ({
     Link: ({ href, children, ...props }: { href: string; children: React.ReactNode }) => <a href={href} {...props}>{children}</a>,
     useRouter: () => ({ push: jest.fn(), replace: mockReplace }),
+    usePathname: () => '/admin/lessons',
 }));
-jest.mock('next/navigation', () => ({ useParams: () => ({ id: mockId }) }));
+let mockSearch = '';
+jest.mock('next/navigation', () => ({ useParams: () => ({ id: mockId }), useSearchParams: () => new URLSearchParams(mockSearch) }));
 let mockPerms: string[] = [];
 jest.mock('@/components/providers/AuthProvider', () => ({
     useAuth: () => ({ user: { username: 'teacher', permissions: mockPerms }, loading: false }),
@@ -39,6 +41,7 @@ jest.mock('@/components/common/Markdown', () => ({ __esModule: true, default: ()
 jest.mock('@/lib/lessons', () => ({
     ...jest.requireActual('@/lib/lessons'),
     adminLessonApi: {
+        courses: jest.fn(), createCourse: jest.fn(), updateCourse: jest.fn(), removeCourse: jest.fn(),
         list: jest.fn(), detail: jest.fn(), create: jest.fn(), update: jest.fn(), publish: jest.fn(),
         unpublish: jest.fn(), remove: jest.fn(), createStage: jest.fn(), updateStage: jest.fn(),
         removeStage: jest.fn(), reorder: jest.fn(), stats: jest.fn(),
@@ -61,13 +64,18 @@ const stages: AdminLessonStage[] = [
     { id: 2, title: 'Later', summary: '', lessons: [] },
 ];
 const lesson: AdminLesson = {
-    id: 7, stage_id: 1, slug: 'loops', title: 'Loops', summary: '', content: 'Body', author_id: null, author: null,
+    id: 7, course_id: 1, stage_id: 1, slug: 'loops', title: 'Loops', summary: '', content: 'Body', author_id: null, author: null,
     problems: [
         { problem_id: 3, code: 'aplusb', name: 'A + B', is_required: true },
         { problem_id: 9, code: '', name: '', is_required: false },
     ],
     requires: [], is_public: false, published_at: null, version: 4,
 };
+
+const courses = [
+    { id: 1, slug: 'cp', title: 'Contests', summary: 'S', position: 1, is_public: true },
+    { id: 2, slug: 'cpp', title: 'C++', summary: '', position: 2, is_public: false },
+];
 
 // Five minutes, as in QueryProvider.
 const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 5 * 60 * 1000 } } });
@@ -82,6 +90,8 @@ const button = (name: string) => screen.getByRole('button', { name });
 beforeEach(() => {
     jest.clearAllMocks();
     mockPerms = ['judge.edit_lesson', 'judge.publish_lesson'];
+    mockSearch = '';
+    api.courses.mockResolvedValue({ data: { courses } });
     api.list.mockResolvedValue({ data: { stages } });
     api.detail.mockResolvedValue({ data: lesson });
     mockId = '7';
@@ -94,7 +104,8 @@ describe('lesson list', () => {
 
         await screen.findByText('Loops');
         expect(screen.queryByRole('button', { name: /publish|delete|move|stage/i })).toBeNull();
-        expect(screen.queryByRole('combobox')).toBeNull();
+        expect(screen.getAllByRole('combobox')).toEqual([screen.getByRole('combobox', { name: 'Course' })]);
+        expect(screen.queryByRole('button', { name: /course/i })).toBeNull();
         expect(screen.getByRole('link', { name: 'Edit “Loops”' })).toHaveAttribute('href', '/admin/lessons/7/edit');
         expect(screen.queryByRole('link', { name: 'Edit “Arrays”' })).toBeNull();
     });
@@ -107,7 +118,7 @@ describe('lesson list', () => {
 
         await userEvent.click(down);
 
-        expect(api.reorder).toHaveBeenCalledWith([{ id: 1, lessons: [8, 7] }, { id: 2, lessons: [] }]);
+        expect(api.reorder).toHaveBeenCalledWith(1, [{ id: 1, lessons: [8, 7] }, { id: 2, lessons: [] }]);
         await waitFor(() => expect(api.list).toHaveBeenCalledTimes(2));
         await waitFor(() => expect(screen.getByRole('button', { name: 'Move “Loops” down' })).toHaveFocus());
     });
@@ -121,7 +132,7 @@ describe('lesson list', () => {
 
         await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Stage of “Loops”' }), '2');
 
-        expect(api.reorder).toHaveBeenCalledWith([{ id: 1, lessons: [8] }, { id: 2, lessons: [7] }]);
+        expect(api.reorder).toHaveBeenCalledWith(1, [{ id: 1, lessons: [8] }, { id: 2, lessons: [7] }]);
         await waitFor(() => expect(screen.getByRole('combobox', { name: 'Stage of “Loops”' })).toHaveFocus());
     });
 
@@ -141,7 +152,7 @@ describe('lesson list', () => {
         await userEvent.click(button('Retry'));
         await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
         await userEvent.click(button('Move “Loops” up'));
-        expect(api.reorder).toHaveBeenLastCalledWith([{ id: 1, lessons: [7, 8] }, { id: 2, lessons: [] }]);
+        expect(api.reorder).toHaveBeenLastCalledWith(1, [{ id: 1, lessons: [7, 8] }, { id: 2, lessons: [] }]);
     });
 
     it('does not reorder a cached list before the fetch on opening has finished', async () => {
@@ -160,7 +171,7 @@ describe('lesson list', () => {
         arrive({ data: { stages: loopsBelowArrays } });
         await waitFor(() => expect(button('Move “Loops” up')).toHaveAttribute('aria-disabled', 'false'));
         await userEvent.click(button('Move “Loops” up'));
-        expect(api.reorder).toHaveBeenCalledWith([{ id: 1, lessons: [7, 8] }, { id: 2, lessons: [] }]);
+        expect(api.reorder).toHaveBeenCalledWith(1, [{ id: 1, lessons: [7, 8] }, { id: 2, lessons: [] }]);
     });
 
     it('leaves the focus where the user put it during the reload', async () => {
@@ -208,7 +219,7 @@ describe('lesson list', () => {
         await userEvent.click(button('New stage'));
         await userEvent.type(screen.getByLabelText('Stage name'), 'Graphs');
         await userEvent.click(button('Save'));
-        expect(api.createStage).toHaveBeenCalledWith({ title: 'Graphs', summary: '' });
+        expect(api.createStage).toHaveBeenCalledWith({ title: 'Graphs', summary: '', course_id: 1 });
         await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
         await userEvent.click(button('Edit stage “Later”'));
@@ -238,6 +249,158 @@ describe('lesson list', () => {
 
         expect(mockConfirm).toHaveBeenCalled();
         expect(api.unpublish).not.toHaveBeenCalled();
+    });
+});
+
+describe('courses', () => {
+    const picker = () => screen.findByRole('combobox', { name: 'Course' });
+
+    it('loads the lessons of the course in the URL and keeps it on every link', async () => {
+        mockSearch = 'khoa=2';
+        show(<LessonListPage />);
+        await screen.findByText('Loops');
+        expect(await picker()).toHaveValue('2');
+        expect(api.list.mock.calls).toEqual([[2]]);
+        for (const [name, path] of [['Statistics', 'stats'], ['Tracks', 'tracks'], ['New lesson', 'create']]) {
+            expect(screen.getByRole('link', { name })).toHaveAttribute('href', `/admin/lessons/${path}?khoa=2`);
+        }
+        await userEvent.selectOptions(await picker(), '1');
+        expect(mockReplace).toHaveBeenCalledWith('/admin/lessons?khoa=1');
+    });
+
+    it.each(['khoa=abc', 'khoa=99'])('shows the first course for ?%s', async (search) => {
+        mockSearch = search;
+        show(<LessonListPage />);
+        await screen.findByText('Loops');
+        expect(await picker()).toHaveValue('1');
+        expect(api.list.mock.calls).toEqual([[1]]);
+    });
+
+    it('creates a course hidden, with the slug of its title, and opens it', async () => {
+        api.createCourse.mockResolvedValue({ data: { id: 3 } });
+        show(<LessonListPage />);
+        await userEvent.click(await screen.findByRole('button', { name: 'New course' }));
+        expect(screen.getByRole('checkbox', { name: 'Public' })).not.toBeChecked();
+        await userEvent.type(screen.getByLabelText('Course name'), 'Nhập môn Python');
+        await userEvent.click(button('Save'));
+        expect(api.createCourse).toHaveBeenCalledWith({ slug: 'nhap-mon-python', title: 'Nhập môn Python', summary: '', position: 3, is_public: false });
+        await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/admin/lessons?khoa=3'));
+        expect(api.courses).toHaveBeenCalledTimes(2);
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    });
+
+    it('knows a saved course even when the list cannot be read again', async () => {
+        api.createCourse.mockResolvedValue({ data: { id: 3 } });
+        show(<LessonListPage />);
+        await userEvent.click(await screen.findByRole('button', { name: 'New course' }));
+        await userEvent.type(screen.getByLabelText('Course name'), 'Python');
+        api.courses.mockRejectedValue(new Error('offline'));
+        await userEvent.click(button('Save'));
+        expect(await screen.findByRole('option', { name: /Python/ })).toHaveValue('3');
+    });
+
+    it('keeps the course of the URL in the links while the courses load', () => {
+        mockSearch = 'khoa=2';
+        api.courses.mockReturnValue(new Promise(() => {}));
+        show(<LessonListPage />);
+        for (const [name, path] of [['Statistics', 'stats'], ['Tracks', 'tracks'], ['New lesson', 'create']]) {
+            expect(screen.getByRole('link', { name })).toHaveAttribute('href', `/admin/lessons/${path}?khoa=2`);
+        }
+    });
+
+    it('links a lesson in the statistics only when readers can open it', async () => {
+        const stats = { enrolled: 0, started: 0, completed: 0, total: 0, stages: [{ id: 1, title: 'S', total: 0, completed: 0,
+            lessons: [{ slug: 'loops', title: 'Loops', number: 1, required_total: 0, completed: 0 }] }] };
+        api.stats.mockResolvedValue({ data: stats });
+        const view = show(<LessonStatsPage />);
+        expect(await screen.findByRole('link', { name: '1. Loops' })).toHaveAttribute('href', '/learn/loops');
+        view.unmount();
+        mockSearch = 'khoa=2';
+        show(<LessonStatsPage />);
+        expect(await screen.findByText('1. Loops')).toBeInTheDocument();
+        expect(screen.queryByRole('link', { name: '1. Loops' })).toBeNull();
+    });
+
+    it('edits a course without moving its slug, and keeps the dialog when that fails', async () => {
+        api.updateCourse.mockRejectedValueOnce(refusal(409, 'this slug is already used')).mockResolvedValue({});
+        show(<LessonListPage />);
+        await userEvent.click(await screen.findByRole('button', { name: 'Edit course' }));
+        await userEvent.type(screen.getByLabelText('Course name'), '!');
+        await userEvent.click(button('Save'));
+        expect(api.updateCourse).toHaveBeenCalledWith(1, { slug: 'cp', title: 'Contests!', summary: 'S', position: 1, is_public: true });
+        await waitFor(() => expect(button('Save')).toBeEnabled());
+        await userEvent.click(button('Save'));
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+        expect(mockReplace).not.toHaveBeenCalled();
+    });
+
+    it('deletes only a hidden course, when confirmed', async () => {
+        const view = show(<LessonListPage />);
+        await screen.findByText('Loops');
+        expect(screen.queryByRole('button', { name: 'Delete course' })).toBeNull();
+        view.unmount();
+        mockSearch = 'khoa=2';
+        mockConfirm.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+        api.removeCourse.mockResolvedValue({});
+        show(<LessonListPage />);
+        const remove = await screen.findByRole('button', { name: 'Delete course' });
+        await userEvent.click(remove);
+        expect(api.removeCourse).not.toHaveBeenCalled();
+        await userEvent.click(remove);
+        expect(api.removeCourse).toHaveBeenCalledWith(2);
+        await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/admin/lessons'));
+    });
+
+    it('offers a retry when the courses cannot be loaded', async () => {
+        api.courses.mockRejectedValueOnce(new Error('offline')).mockResolvedValue({ data: { courses } });
+        show(<LessonListPage />);
+        await userEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+        expect(await screen.findByText('Loops')).toBeInTheDocument();
+    });
+
+    it('reads statistics and tracks of the chosen course', async () => {
+        mockSearch = 'khoa=2';
+        api.stats.mockResolvedValue({ data: { enrolled: 0, started: 0, completed: 0, total: 0, stages: [] } });
+        api.tracks.mockResolvedValue({ data: { tracks: [], requires: [] } });
+        show(<LessonStatsPage />);
+        await waitFor(() => expect(api.stats).toHaveBeenCalledWith(2));
+        show(<TrackListPage />);
+        await waitFor(() => expect(screen.getByRole('link', { name: 'New track' })).toHaveAttribute('href', '/admin/lessons/tracks/new?khoa=2'));
+        await waitFor(() => expect(api.tracks).toHaveBeenCalledWith(2));
+        for (const link of screen.getAllByRole('link', { name: 'Back to the lessons' })) expect(link).toHaveAttribute('href', '/admin/lessons?khoa=2');
+    });
+
+    it('takes the stages of a lesson from its own course, whatever the URL says', async () => {
+        api.detail.mockResolvedValue({ data: { ...lesson, course_id: 2 } });
+        show(<EditLessonPage />);
+        await screen.findByLabelText('Title');
+        expect(api.list.mock.calls).toEqual([[2]]);
+        expect(screen.getByRole('link', { name: 'Back' })).toHaveAttribute('href', '/admin/lessons?khoa=2');
+    });
+
+    it('writes a new lesson into the chosen course', async () => {
+        mockSearch = 'khoa=2';
+        show(<CreateLessonPage />);
+        await screen.findByLabelText('Title');
+        expect(api.list).toHaveBeenCalledWith(2);
+        expect(screen.getByText('Course: C++')).toBeInTheDocument();
+    });
+
+    it('stays in the course it was opened for when another becomes the first', async () => {
+        const of = (id: number) => ({ data: { stages: [{ id: id * 10, title: `Stage of ${id}`, summary: '', lessons: [] }] } });
+        api.list.mockImplementation(async (id: number) => of(id));
+        api.create.mockResolvedValue({ data: { id: 12 } });
+        const client = newClient();
+        show(<CreateLessonPage />, client);
+        await userEvent.type(await screen.findByLabelText('Title'), 'Maps');
+        api.courses.mockResolvedValue({ data: { courses: [courses[1], courses[0]] } });
+        await act(() => client.invalidateQueries({ queryKey: ['admin-courses'] }));
+        await waitFor(() => expect(api.list).toHaveBeenCalledWith(2));
+        await act(async () => {});
+
+        expect(screen.getByText('Course: Contests')).toBeInTheDocument();
+        await userEvent.click(button('Save'));
+        expect(api.create).toHaveBeenCalledWith(expect.objectContaining({ title: 'Maps', stage_id: 10 }));
     });
 });
 
@@ -389,7 +552,7 @@ describe('lesson form', () => {
 
     it('waits for fresh stages before showing the stage of a lesson', async () => {
         const client = newClient();
-        client.setQueryData(['admin-lessons'], [stages[1]]);
+        client.setQueryData(['admin-lessons', 1], [stages[1]]);
         show(<EditLessonPage />, client);
 
         expect(await screen.findByLabelText('Stage')).toHaveValue('1');
@@ -543,8 +706,8 @@ describe('tracks', () => {
         await userEvent.type(await screen.findByLabelText('Track name'), 'Đồ thị');
         expect(screen.getByRole('checkbox', { name: 'Public' })).toBeDisabled();
         await userEvent.click(button('Save'));
-        expect(api.createTrack).toHaveBeenCalledWith(expect.objectContaining({ slug: 'do-thi', position: 2, is_public: false, items: [] }));
-        await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/admin/lessons/tracks/12'));
+        expect(api.createTrack).toHaveBeenCalledWith(expect.objectContaining({ course_id: 1, slug: 'do-thi', position: 2, is_public: false, items: [] }));
+        await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/admin/lessons/tracks/12?khoa=1'));
     });
 
     it('saves the lessons to learn first', async () => {

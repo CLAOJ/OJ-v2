@@ -1,8 +1,9 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import api_ from '@/lib/api';
-import { lessonApi, type LearnPath, type LessonDetail } from '@/lib/lessons';
-import LearnPageContent from '../../app/[locale]/learn/LearnPageContent';
+import { lessonApi, type Course, type LearnPath, type LessonDetail } from '@/lib/lessons';
+import CoursesPageContent from '../../app/[locale]/learn/CoursesPageContent';
+import CoursePageContent from '../../app/[locale]/learn/khoa/[slug]/CoursePageContent';
 import type { LessonTracks } from '@/lib/lessonTrack';
 import TrackPageContent from '../../app/[locale]/learn/lo-trinh/[slug]/TrackPageContent';
 import LessonPageContent from '../../app/[locale]/learn/[slug]/LessonPageContent';
@@ -32,17 +33,18 @@ let mockUser: { username: string } | null = null;
 jest.mock('@/components/providers/AuthProvider', () => ({ useAuth: () => ({ user: mockUser, loading: false }) }));
 jest.mock('@/lib/lessons', () => ({
     ...jest.requireActual('@/lib/lessons'),
-    lessonApi: { path: jest.fn(), detail: jest.fn(), tracks: jest.fn(), enroll: jest.fn(), unenroll: jest.fn(), follow: jest.fn(), unfollow: jest.fn(), rate: jest.fn() },
+    lessonApi: { courses: jest.fn(), path: jest.fn(), detail: jest.fn(), tracks: jest.fn(), enroll: jest.fn(), unenroll: jest.fn(), follow: jest.fn(), unfollow: jest.fn(), rate: jest.fn() },
 }));
 
 const me = api_.get as jest.Mock;
-const api = lessonApi as unknown as Record<'path' | 'detail' | 'tracks' | 'enroll' | 'unenroll' | 'follow' | 'unfollow' | 'rate', jest.Mock>;
+const api = lessonApi as unknown as Record<'courses' | 'path' | 'detail' | 'tracks' | 'enroll' | 'unenroll' | 'follow' | 'unfollow' | 'rate', jest.Mock>;
 
 const item = (slug: string, number: number, solved: number, total: number) => ({
     slug, title: slug.toUpperCase(), summary: '', number,
     required_total: total, required_solved: solved, is_complete: total > 0 && solved === total,
 });
 const path: LearnPath = {
+    course: { slug: 'cp', title: 'Lập trình thi đấu', summary: '' },
     signed_in: true, following: null,
     stages: [
         { id: 1, title: 'Basics', summary: '', lessons: [item('a', 1, 3, 3), item('b', 2, 1, 3)] },
@@ -65,7 +67,7 @@ const problem = (code: string, extra: Partial<LessonDetail['problems'][number]>)
 const lesson: LessonDetail = {
     signed_in: true, id: 12,
     slug: 'b', title: 'B', summary: 'S', content: 'Body', number: 2, is_complete: false,
-    updated_at: '2026-12-24T00:00:00Z', author: 'teacher', stage: { id: 1, title: 'Basics' },
+    updated_at: '2026-12-24T00:00:00Z', author: 'teacher', course: { slug: 'cp', title: 'Lập trình thi đấu' }, stage: { id: 1, title: 'Basics' },
     problems: [
         problem('opt', { is_required: false }),
         problem('done', { is_solved: true, has_editorial: true }),
@@ -95,10 +97,56 @@ beforeEach(() => {
     mockSearch = '';
 });
 
+describe('course list', () => {
+    const course = (slug: string, extra: Partial<Course> = {}): Course => ({
+        slug, title: slug.toUpperCase(), summary: `About ${slug}`, lessons: 4, first: { slug: `${slug}-1`, title: 'One', number: 1 },
+        enrolled_at: null, following: false, total: 3, completed: 0, next: { slug: `${slug}-2`, title: 'Two', number: 2 }, ...extra,
+    });
+    const card = (title: string) => within(screen.getByRole('heading', { name: title }).closest('li') as HTMLElement);
+
+    it('shows a guest what each course is, without progress', () => {
+        mockUser = null;
+        show(<CoursesPageContent initial={{ signed_in: false, courses: [course('cp'), course('cpp'), course('soon', { lessons: 0, first: null, total: 0, next: null })] }} />);
+        expect(card('CPP').getByText('About cpp')).toBeInTheDocument();
+        expect(card('CPP').getByText('4 bài')).toBeInTheDocument();
+        expect(card('CPP').getByRole('link', { name: 'CPP' })).toHaveAttribute('href', '/learn/khoa/cpp');
+        expect(screen.getByRole('link', { name: 'Xem khóa học: CPP' })).toHaveAttribute('href', '/learn/khoa/cpp');
+        expect(card('SOON').getByText('Sắp ra mắt')).toBeInTheDocument();
+        expect(screen.queryByRole('progressbar')).toBeNull();
+        noProgress();
+        expect(api.courses).not.toHaveBeenCalled();
+    });
+
+    it('shows a member the progress and the way on, along the track if there is one', async () => {
+        const joined = { enrolled_at: '2026-12-30T00:00:00Z', completed: 1 };
+        api.courses.mockResolvedValue({ data: { signed_in: true, courses: [course('cp', { ...joined, following: true }), course('cpp', joined), course('py')] } });
+        show(<CoursesPageContent initial={null} />);
+        expect(await screen.findByRole('link', { name: 'Tiếp tục: Bài 2 · Two' })).toHaveAttribute('href', '/learn/cpp-2');
+        expect(card('CPP').getByRole('progressbar')).toHaveAttribute('aria-valuetext', '1/3 bài');
+        expect(screen.getByRole('progressbar', { name: 'Tiến độ khóa học: CP' })).toBeInTheDocument();
+        expect(card('PY').queryByRole('progressbar')).toBeNull();
+    });
+
+    it('offers a retry when it cannot be loaded, and says when there is no course', async () => {
+        mockUser = null;
+        api.courses.mockRejectedValueOnce(new Error('down')).mockResolvedValue({ data: { signed_in: false, courses: [] } });
+        show(<CoursesPageContent initial={null} />);
+        fireEvent.click(within(await screen.findByRole('alert')).getByRole('button'));
+        expect(await screen.findByText('Chưa có khóa học nào.')).toBeInTheDocument();
+    });
+});
+
 describe('learning path', () => {
+    it('says a hidden course is not found', async () => {
+        api.path.mockRejectedValue({ response: { status: 404 } });
+        show(<CoursePageContent slug="gone" initial={null} />);
+        expect(await screen.findByText('Không tìm thấy khóa học.')).toBeInTheDocument();
+        expect(screen.queryByRole('alert')).toBeNull();
+    });
+
     const signedIn = async (data: LearnPath) => {
         api.path.mockResolvedValue({ data });
-        show(<LearnPageContent initial={guestPath} />);
+        show(<CoursePageContent slug="cp" initial={guestPath} />);
         await screen.findByText(`${data.completed}/${data.total} bài`);
     };
 
@@ -111,7 +159,7 @@ describe('learning path', () => {
 
     it('asks a guest to sign in instead of showing zero progress', () => {
         mockUser = null;
-        show(<LearnPageContent initial={guestPath} />);
+        show(<CoursePageContent slug="cp" initial={guestPath} />);
         expect(screen.getByRole('link', { name: 'Đăng nhập' })).toHaveAttribute('href', '/login');
         expect(screen.queryByText(/0\//)).toBeNull();
         expect(screen.queryByText(/Tiếp tục/)).toBeNull();
@@ -128,7 +176,7 @@ describe('learning path', () => {
         const open = () => [...document.querySelectorAll('details')].map((d) => d.open);
         const personalPath = { ...path, stages };
         api.path.mockResolvedValue({ data: personalPath });
-        show(<LearnPageContent initial={{ ...personalPath, signed_in: false, enrolled: false }} />);
+        show(<CoursePageContent slug="cp" initial={{ ...personalPath, signed_in: false, enrolled: false }} />);
         expect(open()).toEqual([true, false, false]); // the anonymous copy
         await waitFor(() => expect(open()).toEqual([false, true, false]));
     });
@@ -138,11 +186,12 @@ describe('learning path', () => {
         api.path.mockImplementation(async () => ({ data: { ...path, enrolled } }));
         api.enroll.mockImplementation(async () => { enrolled = true; });
         api.unenroll.mockImplementation(async () => { enrolled = false; });
-        show(<LearnPageContent initial={guestPath} />);
+        show(<CoursePageContent slug="cp" initial={guestPath} />);
 
         const join = await screen.findByRole('button', { name: 'Tham gia khóa học' });
         noProgress();
         expect(document.querySelector('details')?.open).toBe(true);
+        expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Khóa học Lập trình thi đấu');
         fireEvent.click(join);
         expect(await screen.findByText('12/31 bài')).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Tham gia khóa học' })).toBeNull();
@@ -150,6 +199,7 @@ describe('learning path', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Rời khóa học' }));
         await screen.findByRole('button', { name: 'Tham gia khóa học' });
         noProgress();
+        for (const call of [api.enroll, api.unenroll, api.path]) expect(call).toHaveBeenCalledWith('cp');
     });
 
     it('shows one bar for the whole path, full only when every lesson is done', async () => {
@@ -160,7 +210,7 @@ describe('learning path', () => {
     });
 
     it('shows no bar to a guest', () => {
-        show(<LearnPageContent initial={guestPath} />);
+        show(<CoursePageContent slug="cp" initial={guestPath} />);
         expect(screen.queryByRole('progressbar')).toBeNull();
     });
 
@@ -171,14 +221,14 @@ describe('learning path', () => {
 
     it('shows an empty state for an empty path', () => {
         mockUser = null;
-        show(<LearnPageContent initial={{ signed_in: false, following: null, enrolled: false, stages: [], total: 0, completed: 0, next: null }} />);
+        show(<CoursePageContent slug="cp" initial={{ ...guestPath, stages: [], total: 0, completed: 0, next: null }} />);
         expect(screen.getByText('Chưa có bài học nào.')).toBeInTheDocument();
     });
 
     it('shows an error with retry, not an empty path, when the API fails', async () => {
         mockUser = null;
         api.path.mockRejectedValueOnce(new Error('down')).mockResolvedValue({ data: guestPath });
-        show(<LearnPageContent initial={null} />);
+        show(<CoursePageContent slug="cp" initial={null} />);
         const alert = await screen.findByRole('alert');
         expect(screen.queryByText('Chưa có bài học nào.')).toBeNull();
         fireEvent.click(within(alert).getByRole('button'));
@@ -191,12 +241,12 @@ describe('whose progress', () => {
 
     it('drops the progress on sign-out', async () => {
         api.path.mockResolvedValue({ data: path });
-        const page = <LearnPageContent initial={guestPath} />;
+        const page = <CoursePageContent slug="cp" initial={guestPath} />;
         const { rerender } = show(page);
         await screen.findByText('12/31 bài');
         expect(screen.getAllByRole('img', { name: 'Đã hoàn thành' })).toHaveLength(1);
         mockUser = null;
-        rerender(<LearnPageContent initial={guestPath} />);
+        rerender(<CoursePageContent slug="cp" initial={guestPath} />);
         noProgress();
     });
 
@@ -209,7 +259,7 @@ describe('whose progress', () => {
 
     it('shows an error and no zeros when the signed-in read fails', async () => {
         api.path.mockRejectedValue(new Error('down'));
-        show(<LearnPageContent initial={guestPath} />);
+        show(<CoursePageContent slug="cp" initial={guestPath} />);
         await screen.findByRole('alert');
         expect(screen.getByText('Sắp ra mắt')).toBeInTheDocument();
         noProgress();
@@ -218,7 +268,7 @@ describe('whose progress', () => {
     it('refreshes an expired session, then shows the real progress', async () => {
         api.path.mockResolvedValueOnce(guestAnswer).mockResolvedValue({ data: path });
         me.mockResolvedValue({});
-        show(<LearnPageContent initial={guestPath} />);
+        show(<CoursePageContent slug="cp" initial={guestPath} />);
         expect(await screen.findByText('12/31 bài')).toBeInTheDocument();
         expect(me).toHaveBeenCalledWith('/user/me', { _skipAuthRedirect: true });
         expect(api.path).toHaveBeenCalledTimes(2);
@@ -230,7 +280,7 @@ describe('whose progress', () => {
     ])('shows no zeros and does not loop when %s', async (_, arrange, reads) => {
         api.path.mockResolvedValue(guestAnswer);
         arrange();
-        show(<LearnPageContent initial={guestPath} />);
+        show(<CoursePageContent slug="cp" initial={guestPath} />);
         await waitFor(() => expect(api.path).toHaveBeenCalledTimes(reads));
         await act(() => new Promise((r) => setTimeout(r, 20)));
         expect(api.path).toHaveBeenCalledTimes(reads);
@@ -265,11 +315,11 @@ describe('stats and ratings', () => {
 
     it('shows the course figures, and the histogram only when there is one', () => {
         mockUser = null;
-        const { rerender } = show(<LearnPageContent initial={guestPath} stats={{ enrolled: 6, histogram: null, rating: { average: null, count: 2 } }} />);
+        const { rerender } = show(<CoursePageContent slug="cp" initial={guestPath} stats={{ enrolled: 6, histogram: null, rating: { average: null, count: 2 } }} />);
         expect(screen.getByText('6 người đang học')).toBeInTheDocument();
         expect(screen.queryByText(/đánh giá/)).toBeNull();
         expect(screen.queryByText('Mọi người đã học đến đâu?')).toBeNull();
-        rerender(<LearnPageContent initial={guestPath} stats={{ enrolled: 25, histogram: [10, 5, 4, 3, 2, 1], rating }} />);
+        rerender(<CoursePageContent slug="cp" initial={guestPath} stats={{ enrolled: 25, histogram: [10, 5, 4, 3, 2, 1], rating }} />);
         expect(screen.getByText('4,6/5 (12 đánh giá)')).toBeInTheDocument();
         expect(screen.getAllByRole('definition').map((d) => d.textContent)).toEqual(['10 người', '5 người', '4 người', '3 người', '2 người', '1 người']);
     });
@@ -310,8 +360,8 @@ describe('learning tracks', () => {
     const trackPath: LearnPath = { ...path, stages: [{ ...path.stages[0], lessons }] };
     const tracks: LessonTracks = {
         tracks: [
-            { slug: 'start', title: 'Mới', summary: '', note: '', kind: 'exam', after: null, items: [{ slug: 'a', level: 1 }] },
-            { slug: 'hsg', title: 'HSG', summary: 'Tóm tắt', note: 'Vì sao', kind: 'exam', after: 'a',
+            { slug: 'start', course: 'cp', title: 'Mới', summary: '', note: '', kind: 'exam', after: null, items: [{ slug: 'a', level: 1 }] },
+            { slug: 'hsg', course: 'cp', title: 'HSG', summary: 'Tóm tắt', note: 'Vì sao', kind: 'exam', after: 'a',
                 items: [{ slug: 'b', level: 1 }, { slug: 'd', level: 1 }, { slug: 'c', level: 2 }] },
         ],
         requires: { d: ['c'] },
@@ -320,9 +370,9 @@ describe('learning tracks', () => {
 
     it('lists tracks on the course page only when there are any', () => {
         mockUser = null;
-        const { rerender } = show(<LearnPageContent initial={guestPath} tracks={[]} />);
+        const { rerender } = show(<CoursePageContent slug="cp" initial={guestPath} tracks={[]} />);
         expect(screen.queryByText('Bạn đang chuẩn bị cho điều gì?')).toBeNull();
-        rerender(<LearnPageContent initial={guestPath} tracks={tracks.tracks} />);
+        rerender(<CoursePageContent slug="cp" initial={guestPath} tracks={tracks.tracks} />);
         expect(screen.getByRole('link', { name: 'HSG' })).toHaveAttribute('href', '/learn/lo-trinh/hsg');
         expect(screen.queryByText('Theo chủ đề')).toBeNull();
     });
@@ -336,6 +386,14 @@ describe('learning tracks', () => {
         expect(screen.getByRole('link', { name: 'Cốt lõi: 2 bài' })).toHaveAttribute('aria-current', 'true');
         expect(screen.queryByText('Học tiếp')).toBeNull();
         noProgress();
+    });
+
+    it('is not found once its course is hidden', async () => {
+        api.path.mockRejectedValue({ response: { status: 404 } });
+        showTrack();
+        expect(await screen.findByText('Không tìm thấy lộ trình.')).toBeInTheDocument();
+        expect(screen.queryByRole('heading', { name: 'HSG' })).toBeNull();
+        expect(screen.queryByRole('alert')).toBeNull();
     });
 
     it('marks the next lesson and counts only lessons with exercises', async () => {
@@ -387,7 +445,8 @@ describe('learning tracks', () => {
         expect(await screen.findByText('Đang theo lộ trình này')).toBeInTheDocument();
         expect(api.follow).toHaveBeenCalledWith('hsg');
         fireEvent.click(screen.getByRole('button', { name: 'Bỏ theo' }));
-        await waitFor(() => expect(api.unfollow).toHaveBeenCalled());
+        await waitFor(() => expect(api.unfollow).toHaveBeenCalledWith('cp'));
+        expect(screen.getByRole('link', { name: '← Khóa học Lập trình thi đấu' })).toHaveAttribute('href', '/learn/khoa/cp');
     });
 
     it('names the track being left, and asks a guest to sign in', async () => {
@@ -404,13 +463,13 @@ describe('learning tracks', () => {
             lessons: ['a', 'b', 'c', 'd'].map((slug, i) => item(slug, i + 1, done.includes(slug) ? 1 : 0, 1)) }] });
         api.tracks.mockResolvedValue({ data: tracks });
         api.path.mockResolvedValue({ data: at(['b']) });
-        const first = show(<LearnPageContent initial={null} tracks={tracks.tracks} />);
+        const first = show(<CoursePageContent slug="cp" initial={null} tracks={tracks.tracks} />);
         expect(await screen.findByRole('link', { name: /Tiếp tục: Bài 4 · D/ })).toHaveAttribute('href', '/learn/d?lt=hsg&muc=1');
         expect(screen.getByRole('progressbar', { name: 'Cốt lõi' })).toHaveAttribute('aria-valuetext', '1/2 bài');
         expect(screen.getByRole('progressbar', { name: 'Cả lộ trình' })).toHaveAttribute('aria-valuetext', '1/3 bài');
         first.rerender(<div />);
         api.path.mockResolvedValue({ data: at(['b', 'd']) });
-        show(<LearnPageContent initial={null} tracks={tracks.tracks} />);
+        show(<CoursePageContent slug="cp" initial={null} tracks={tracks.tracks} />);
         expect(await screen.findByRole('link', { name: /Tiếp tục: Bài 3 · C/ })).toHaveAttribute('href', '/learn/c?lt=hsg&muc=2');
     });
 
@@ -442,6 +501,7 @@ describe('learning tracks', () => {
         api.path.mockResolvedValue({ data: trackPath });
         show(<LessonPageContent slug="b" initial={lesson} />);
         expect(await screen.findByRole('link', { name: /Bài trước/ })).toHaveAttribute('href', '/learn/a');
-        expect(screen.getByRole('link', { name: /Khóa học/ })).toHaveAttribute('href', '/learn');
+        expect(screen.getByRole('link', { name: '← Khóa học Lập trình thi đấu' })).toHaveAttribute('href', '/learn/khoa/cp');
+        expect(api.path).toHaveBeenCalledTimes(search === 'lt=gone' ? 0 : 1);
     });
 });

@@ -39,11 +39,12 @@ func setupLessonDB(t *testing.T) lessonFixture {
 		&models.AuthUser{}, &models.Profile{}, &models.Organization{},
 		&models.ProblemGroup{}, &models.ProblemType{}, &models.Problem{}, &models.SuggestionDraft{}, &models.OrganizationRight{}, &models.ContestProblem{},
 		&models.Solution{}, &models.Submission{},
-		&models.LessonStage{}, &models.Lesson{}, &models.LessonProblem{}, &models.LessonEnrollment{},
+		&models.LessonCourse{}, &models.LessonStage{}, &models.Lesson{}, &models.LessonProblem{}, &models.LessonCourseEnrollment{},
 		&models.LessonRequirement{}, &models.LessonTrack{}, &models.LessonTrackItem{}, &models.LessonRating{},
 		&models.Comment{}, &models.CommentVote{}, &models.CommentRevision{}, &models.CommentLock{},
 	))
 	db.DB = database
+	require.NoError(t, db.DB.Create(&models.LessonCourse{ID: models.FirstCourseID, Slug: "main", Title: "Main", Position: 1, IsPublic: true}).Error)
 
 	fx := lessonFixture{problems: map[string]models.Problem{}}
 	fx.user, fx.profile = seedAccount(t, "student", false, false)
@@ -238,8 +239,8 @@ func TestLessonTrackFollow(t *testing.T) {
 	require.True(t, path.Enrolled)
 	require.Nil(t, path.Following, "unpublished")
 	require.Equal(t, http.StatusOK, fx.callAs(t, publisher, http.MethodDelete, "/t/:id", fmt.Sprintf("/t/%d", two.ID), nil, AdminLessonTrackDelete).Code)
-	var e models.LessonEnrollment
-	require.NoError(t, db.DB.Take(&e, fx.profile.ID).Error)
+	var e models.LessonCourseEnrollment
+	require.NoError(t, db.DB.Where("profile_id = ?", fx.profile.ID).Take(&e).Error)
 	require.Nil(t, e.TrackID, "deleted")
 
 	require.Equal(t, http.StatusOK, follow("one"))

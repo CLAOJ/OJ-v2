@@ -14,8 +14,12 @@
       "description": "{name}: {count, plural, one {# problem} other {# problems}} to solve on CLAOJ, with online judging."
     },
     "learn": {
-      "title": "Competitive programming course",
-      "description": "A step-by-step competitive programming course on CLAOJ: lessons and practice problems in order."
+      "title": "Programming courses",
+      "description": "Programming courses on CLAOJ: lessons and automatically judged practice problems in order."
+    },
+    "course": {
+      "title": "Course: {title}",
+      "description": "{summary}"
     },
     "lesson": {
       "title": "{title}",
@@ -2819,6 +2823,19 @@
     "lessons": {
       "tracks": "Tracks",
       "tracksSubtitle": "Pick lessons for an exam or a topic; the page draws the chart.",
+      "course": "Course",
+      "courseNamed": "Course: {title}",
+      "courseHidden": "{title} (hidden)",
+      "newCourse": "New course",
+      "editCourse": "Edit course",
+      "deleteCourse": "Delete course",
+      "courseDialogDesc": "Each course has its own stages, lessons and tracks.",
+      "courseTitle": "Course name",
+      "coursePublicHelp": "Until it is public, learners do not see the course, nor its lessons and tracks.",
+      "courseSaved": "Course saved",
+      "courseDeleted": "Course deleted",
+      "deleteCourseConfirm": "Delete the course “{title}”? This cannot be undone.",
+      "coursesLoadError": "Could not load the courses.",
       "newTrack": "New track",
       "editTrack": "Edit track",
       "noTracks": "No tracks yet.",
@@ -5232,7 +5249,13 @@
   },
   "Learn": {
     "startPrompt": "New to programming? Start with lesson {number} · {title}",
-    "title": "Competitive programming course",
+    "title": "Courses",
+    "courseTitle": "Course: {title}",
+    "coursesHint": "Pick the course that suits you. You can take several at once.",
+    "noCourses": "No courses yet.",
+    "viewCourse": "View course",
+    "choosePrompt": "New to programming? Choose a course",
+    "courseNotFound": "Course not found.",
     "progress": "Course progress",
     "lessonsDone": "{done}/{total} lessons",
     "continue": "Continue: Lesson {number} · {title}",

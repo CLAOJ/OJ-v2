@@ -59,7 +59,8 @@ func commentPageLink(page string) (link, title string) {
 // only comments whose owning page the caller may view, using the same rules as
 // the page endpoints: the problem visibility filter, a published editorial
 // (or judge.see_private_solution), the contest visibility filter, a visible,
-// already published blog post, and a public lesson. Unknown page kinds are dropped.
+// already published blog post, and a public lesson of a
+// public course. Unknown page kinds are dropped.
 // With listed, contests that a list may not show are left out too.
 func commentPageVisible(c *gin.Context, listed bool) (string, []any) {
 	probSQL, probArgs := auth.VisibleProblemFilterFor(c, "vp")
@@ -96,9 +97,9 @@ func commentPageVisible(c *gin.Context, listed bool) (string, []any) {
 		" OR (judge_comment.page LIKE 's:%' AND EXISTS (SELECT 1 FROM judge_problem vp JOIN judge_solution vs ON vs.problem_id = vp.id WHERE vp.code = " + key + " AND " + probSQL + " AND " + solution + "))" +
 		" OR (judge_comment.page LIKE 'c:%' AND EXISTS (SELECT 1 FROM judge_contest vc WHERE vc.`key` = " + key + " AND " + contSQL + "))" +
 		" OR (judge_comment.page LIKE 'b:%' AND EXISTS (SELECT 1 FROM judge_blogpost vb WHERE vb.id = CAST(" + key + " AS UNSIGNED) AND CAST(vb.id AS CHAR) = " + key + " AND vb.visible = ? AND vb.publish_on <= ? AND " + post + "))" +
-		" OR (judge_comment.page LIKE 'l:%' AND EXISTS (SELECT 1 FROM lesson vl WHERE vl.id = CAST(" + key + " AS UNSIGNED) AND CAST(vl.id AS CHAR) = " + key + " AND vl.is_public = ?)))"
+		" OR (judge_comment.page LIKE 'l:%' AND EXISTS (SELECT 1 FROM lesson WHERE lesson.id = CAST(" + key + " AS UNSIGNED) AND CAST(lesson.id AS CHAR) = " + key + " AND " + models.PublicLessonSQL + ")))"
 	args := append(append(append(append(append([]any{}, probArgs...), probArgs...), solArgs...), contArgs...), true, now)
-	args = append(append(args, postArgs...), true)
+	args = append(args, postArgs...)
 	return sql, args
 }
 

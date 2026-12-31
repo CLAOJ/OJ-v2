@@ -30,7 +30,7 @@ func TestLessonRoutes_Permissions(t *testing.T) {
 	require.NoError(t, database.AutoMigrate(&models.AuthUser{}, &models.Profile{},
 		&models.AuthGroup{}, &models.DjangoContentType{}, &models.AuthPermission{}, &models.AuthUserGroup{},
 		&models.AuthGroupPermission{}, &models.AuthUserPermission{},
-		&models.LessonStage{}, &models.Lesson{}, &models.LessonProblem{}))
+		&models.LessonCourse{}, &models.LessonStage{}, &models.Lesson{}, &models.LessonProblem{}))
 	db.DB = database
 	config.C.App.JwtSecretKey = "router-perms-secret"
 	config.C.App.SiteFullURL = "http://localhost:3000"
@@ -65,6 +65,7 @@ func TestLessonRoutes_Permissions(t *testing.T) {
 	}
 
 	editRoutes := []struct{ method, path string }{
+		{http.MethodGet, "/api/admin/courses"},
 		{http.MethodGet, "/api/admin/lessons"},
 		{http.MethodGet, "/api/admin/lesson-stats"},
 		{http.MethodGet, "/api/admin/lesson/1"},
@@ -75,6 +76,9 @@ func TestLessonRoutes_Permissions(t *testing.T) {
 		{http.MethodPatch, "/api/admin/lesson-track/1"},
 	}
 	publishRoutes := []struct{ method, path string }{
+		{http.MethodPost, "/api/admin/courses"},
+		{http.MethodPatch, "/api/admin/course/1"},
+		{http.MethodDelete, "/api/admin/course/1"},
 		{http.MethodPost, "/api/admin/lesson/1/publish"},
 		{http.MethodPost, "/api/admin/lesson/1/unpublish"},
 		{http.MethodDelete, "/api/admin/lesson/1"},
@@ -87,6 +91,7 @@ func TestLessonRoutes_Permissions(t *testing.T) {
 
 	// Past the gates: list answers, the empty create body fails validation.
 	require.Equal(t, http.StatusOK, call(editor, http.MethodGet, "/api/admin/lessons", true))
+	require.Equal(t, http.StatusOK, call(editor, http.MethodGet, "/api/admin/courses", true))
 	require.Equal(t, http.StatusBadRequest, call(editor, http.MethodPost, "/api/admin/lessons", true))
 	require.Equal(t, http.StatusNotFound, call(editor, http.MethodGet, "/api/admin/lesson/1", true))
 	require.Equal(t, http.StatusForbidden, call(editor, http.MethodPost, "/api/admin/lessons", false), "no CSRF token")

@@ -20,7 +20,7 @@ import (
 // ============================================================
 // LESSON AUTHORING (stages, drafts, publishing, order)
 //
-// Lock order, to avoid deadlocks: stage rows before lesson rows.
+// Lock order, to avoid deadlocks: course rows, stage rows, lesson rows.
 // ============================================================
 
 var lessonSlugRe = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
@@ -240,17 +240,22 @@ func lessonAuthor(id *uint, usernames map[uint]string) any {
 	return gin.H{"id": *id, "username": usernames[*id]}
 }
 
-// AdminLessonList - GET /api/v2/admin/lessons
+// AdminLessonList - GET /api/v2/admin/lessons?course=<id>
 func AdminLessonList(c *gin.Context) {
+	courseID, ok := adminCourseID(c)
+	if !ok {
+		return
+	}
 	var stages []models.LessonStage
 	var lessons []models.Lesson
 	var counts []struct {
 		LessonID uint
 		N        int
 	}
-	err := db.DB.Order("position, id").Find(&stages).Error
+	err := db.DB.Where("course_id = ?", courseID).Order("position, id").Find(&stages).Error
 	if err == nil {
-		err = db.DB.Omit("content").Order("position, id").Find(&lessons).Error
+		err = db.DB.Omit("content").Where("stage_id IN (SELECT id FROM lesson_stage WHERE course_id = ?)", courseID).
+			Order("position, id").Find(&lessons).Error
 	}
 	if err == nil {
 		err = db.DB.Model(&models.LessonProblem{}).Select("lesson_id, COUNT(*) AS n").Group("lesson_id").Scan(&counts).Error
@@ -288,19 +293,23 @@ func AdminLessonList(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"stages": out})
 }
 
-// AdminLessonStats - GET /api/admin/lesson-stats
+// AdminLessonStats - GET /api/admin/lesson-stats?course=<id>
 //
-// How many people joined the course and how many of them completed each lesson
+// How many people joined a course and how many of them completed each lesson
 // and stage, by the rules the reader's own page uses (lessonPath).
 func AdminLessonStats(c *gin.Context) {
-	stages, _, err := lessonPath(0)
+	courseID, ok := adminCourseID(c)
+	if !ok {
+		return
+	}
+	stages, err := lessonPath(courseID, nil)
 	var enrolled int64
 	if err == nil {
-		err = db.DB.Model(&models.LessonEnrollment{}).Where("profile_id NOT IN (?)", unlistedProfiles()).Count(&enrolled).Error
+		err = enrolledIn(courseID).Count(&enrolled).Error
 	}
 	var solvedBy map[uint]map[uint]int
 	if err == nil {
-		solvedBy, err = lessonSolves()
+		solvedBy, err = lessonSolves(courseID)
 	}
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
@@ -340,21 +349,22 @@ func AdminLessonStats(c *gin.Context) {
 	})
 }
 
-// lessonSolves counts, per lesson and per listed profile on the course, the
-// required problems solved: lesson -> profile -> count.
-func lessonSolves() (map[uint]map[uint]int, error) {
+// lessonSolves counts, per lesson of a course and per listed profile taking it,
+// the required problems solved: lesson -> profile -> count.
+func lessonSolves(courseID uint) (map[uint]map[uint]int, error) {
 	var solved []struct {
 		UserID   uint
 		LessonID uint
 		N        int
 	}
-	err := db.DB.Table("lesson_enrollment").
+	err := db.DB.Table("lesson_course_enrollment").
 		Select("judge_submission.user_id, lesson_problem.lesson_id, COUNT(DISTINCT lesson_problem.problem_id) AS n").
-		Joins("JOIN judge_submission ON judge_submission.user_id = lesson_enrollment.profile_id").
+		Joins("JOIN judge_submission ON judge_submission.user_id = lesson_course_enrollment.profile_id").
 		Joins("JOIN lesson_problem ON lesson_problem.problem_id = judge_submission.problem_id").
 		Joins("JOIN judge_problem ON judge_problem.id = lesson_problem.problem_id").
 		Where("lesson_problem.is_required = ? AND "+fullSolveSQL+" AND "+models.PublicProblemSQL, true).
-		Where("lesson_enrollment.profile_id NOT IN (?)", unlistedProfiles()).
+		Where("lesson_problem.lesson_id IN (SELECT lesson.id FROM lesson JOIN lesson_stage ON lesson_stage.id = lesson.stage_id WHERE lesson_stage.course_id = ?)", courseID).
+		Where("lesson_course_enrollment.course_id = ? AND lesson_course_enrollment.profile_id NOT IN (?)", courseID, unlistedProfiles()).
 		Group("judge_submission.user_id, lesson_problem.lesson_id").
 		Scan(&solved).Error
 	solvedBy := map[uint]map[uint]int{}
@@ -412,6 +422,11 @@ func AdminLessonDetail(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
 		return
 	}
+	var stage models.LessonStage
+	if err := db.DB.Select("course_id").Take(&stage, l.StageID).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return
+	}
 	requires := []uint{}
 	if err := db.DB.Model(&models.LessonRequirement{}).Where("lesson_id = ?", l.ID).
 		Order("requires_id").Pluck("requires_id", &requires).Error; err != nil {
@@ -423,7 +438,7 @@ func AdminLessonDetail(c *gin.Context) {
 		author = lessonAuthor(l.AuthorID, loadProfileUsernames([]uint{*l.AuthorID}))
 	}
 	c.JSON(http.StatusOK, gin.H{
-		"id": l.ID, "stage_id": l.StageID, "slug": l.Slug, "title": l.Title, "summary": l.Summary,
+		"id": l.ID, "course_id": stage.CourseID, "stage_id": l.StageID, "slug": l.Slug, "title": l.Title, "summary": l.Summary,
 		"content": l.Content, "author_id": l.AuthorID, "author": author, "problems": problems, "requires": requires,
 		"is_public": l.IsPublic, "published_at": l.PublishedAt, "version": l.Version,
 	})
@@ -448,7 +463,8 @@ func AdminLessonCreate(c *gin.Context) {
 	if !lessonTx(c, func(tx *gorm.DB) error {
 		lesson = models.Lesson{StageID: req.StageID, Slug: req.Slug, Title: req.Title, Summary: req.Summary,
 			Content: req.Content, AuthorID: req.AuthorID, Version: 1}
-		if err := lockRow(tx, &models.LessonStage{}, req.StageID, http.StatusBadRequest, "stage not found"); err != nil {
+		var stage models.LessonStage
+		if err := lockRow(tx, &stage, req.StageID, http.StatusBadRequest, "stage not found"); err != nil {
 			return err
 		}
 		if err := checkLessonRefs(tx, req, 0, visSQL, visArgs); err != nil {
@@ -461,7 +477,7 @@ func AdminLessonCreate(c *gin.Context) {
 		if err := tx.Create(&lesson).Error; err != nil {
 			return lessonWriteError(err)
 		}
-		if err := saveLessonRequires(tx, lesson.ID, req.Requires); err != nil || len(req.Problems) == 0 {
+		if err := saveLessonRequires(tx, stage.CourseID, lesson.ID, req.Requires); err != nil || len(req.Problems) == 0 {
 			return err
 		}
 		rows := lessonProblemRows(lesson.ID, req.Problems)
@@ -486,7 +502,8 @@ func AdminLessonUpdate(c *gin.Context) {
 	canPublish := auth.GetAccess(c).HasPerm("judge.publish_lesson")
 	visSQL, visArgs := auth.VisibleProblemFilter(c)
 	if !lessonTx(c, func(tx *gorm.DB) error {
-		if err := lockRow(tx, &models.LessonStage{}, req.StageID, http.StatusBadRequest, "stage not found"); err != nil {
+		var stage models.LessonStage
+		if err := lockRow(tx, &stage, req.StageID, http.StatusBadRequest, "stage not found"); err != nil {
 			return err
 		}
 		var l models.Lesson
@@ -501,7 +518,15 @@ func AdminLessonUpdate(c *gin.Context) {
 		}
 		position := l.Position
 		if req.StageID != l.StageID {
-			var err error
+			// What it needs and the tracks it is in belong to its course.
+			var from models.LessonStage
+			err := tx.Take(&from, l.StageID).Error
+			if err != nil {
+				return err
+			}
+			if from.CourseID != stage.CourseID {
+				return refuse(http.StatusBadRequest, "a lesson cannot move to another course")
+			}
 			if position, err = nextPosition(tx.Model(&models.Lesson{}).Where("stage_id = ?", req.StageID)); err != nil {
 				return err
 			}
@@ -525,7 +550,7 @@ func AdminLessonUpdate(c *gin.Context) {
 				return err
 			}
 		}
-		if err := saveLessonRequires(tx, l.ID, req.Requires); err != nil || !l.IsPublic {
+		if err := saveLessonRequires(tx, stage.CourseID, l.ID, req.Requires); err != nil || !l.IsPublic {
 			return err
 		}
 		l.Content = req.Content
@@ -620,14 +645,15 @@ func AdminLessonDelete(c *gin.Context) {
 
 func bindLessonStage(c *gin.Context) (models.LessonStage, bool) {
 	var req struct {
-		Title   string `json:"title"`
-		Summary string `json:"summary"`
+		CourseID uint   `json:"course_id"` // read on create only
+		Title    string `json:"title"`
+		Summary  string `json:"summary"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, apiUserError(err.Error()))
 		return models.LessonStage{}, false
 	}
-	s := models.LessonStage{Title: strings.TrimSpace(req.Title), Summary: req.Summary}
+	s := models.LessonStage{CourseID: orFirstCourse(req.CourseID), Title: strings.TrimSpace(req.Title), Summary: req.Summary}
 	if s.Title == "" || utf8.RuneCountInString(s.Title) > 100 {
 		c.JSON(http.StatusBadRequest, apiUserError("title is required (max 100 characters)"))
 		return s, false
@@ -648,8 +674,11 @@ func AdminLessonStageCreate(c *gin.Context) {
 	}
 	if !lessonTx(c, func(tx *gorm.DB) error {
 		s.ID = 0 // set by a rolled-back attempt
-		var err error
-		if s.Position, err = nextPosition(tx.Model(&models.LessonStage{})); err != nil {
+		err := lockCourse(tx, s.CourseID)
+		if err != nil {
+			return err
+		}
+		if s.Position, err = nextPosition(tx.Model(&models.LessonStage{}).Where("course_id = ?", s.CourseID)); err != nil {
 			return err
 		}
 		return tx.Create(&s).Error
@@ -708,12 +737,13 @@ func AdminLessonStageDelete(c *gin.Context) {
 
 // AdminLessonOrder - PUT /api/v2/admin/lesson-order
 //
-// The body must name every stage and every lesson exactly once; anything else
+// The body must name every stage and every lesson of one course exactly once; anything else
 // means the page is stale. A lesson that changes stage gets a new version, so
 // a form still holding the old stage cannot move it back.
 func AdminLessonOrder(c *gin.Context) {
 	var req struct {
-		Stages []struct {
+		CourseID uint `json:"course_id"`
+		Stages   []struct {
 			ID      uint   `json:"id"`
 			Lessons []uint `json:"lessons"`
 		} `json:"stages"`
@@ -726,7 +756,7 @@ func AdminLessonOrder(c *gin.Context) {
 	if !lessonTx(c, func(tx *gorm.DB) error {
 		var stageIDs []uint
 		var rows []models.Lesson
-		if err := tx.Model(&models.LessonStage{}).Clauses(forUpdate).Pluck("id", &stageIDs).Error; err != nil {
+		if err := tx.Model(&models.LessonStage{}).Clauses(forUpdate).Where("course_id = ?", orFirstCourse(req.CourseID)).Pluck("id", &stageIDs).Error; err != nil {
 			return err
 		}
 		// version is in no secondary index, so this scans and locks by primary
@@ -739,7 +769,9 @@ func AdminLessonOrder(c *gin.Context) {
 			stages[id] = true
 		}
 		for _, l := range rows {
-			lessons[l.ID] = l.StageID
+			if stages[l.StageID] {
+				lessons[l.ID] = l.StageID
+			}
 		}
 		// Returning stale rolls back the positions already written.
 		for i, s := range req.Stages {
