@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/CLAOJ/claoj/achievement"
+	"github.com/CLAOJ/claoj/announce"
 	"github.com/CLAOJ/claoj/api"
 	v2 "github.com/CLAOJ/claoj/api/v2"
 	authHandlers "github.com/CLAOJ/claoj/api/v2/auth"
@@ -120,6 +121,8 @@ func main() {
 	go jobs.RunContestStartLoop(context.Background(), time.Minute)
 	// Notices to the administrators, and files of old suggestions.
 	go notice.RunLoop(context.Background(), db.DB, 15*time.Second)
+	// What people are told of contests, posts, updates of the site and invitations.
+	go announce.RunLoop(context.Background(), db.DB, time.Minute)
 	// Dissolved organizations, 30 days later.
 	go organization.RunEraseLoop(context.Background(), db.DB, time.Hour)
 	go suggestion.RunCleanLoop(context.Background(), db.DB, time.Hour)

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log"
 
+	"github.com/CLAOJ/claoj/announce"
 	"github.com/CLAOJ/claoj/contest_format"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
@@ -209,6 +210,7 @@ func recalculateAffected(subs []models.Submission, participations map[uint]*mode
 		}
 	}
 	for id, p := range participations {
+		announce.NoteScore(db.DB, p, 0)
 		if err := recomputeParticipation(p); err != nil {
 			log.Printf("submission: delete: recompute participation %d: %v", id, err)
 		}

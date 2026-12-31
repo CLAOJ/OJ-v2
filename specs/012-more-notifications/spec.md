@@ -116,12 +116,12 @@ In their settings people see every kind of notification in groups and switch eac
 - **Contest or post made visible shortly after a mistake is corrected**: the notification names what is there when it is read; if it was hidden again it leads nowhere and is no longer shown.
 - **Contest created or shown less than an hour before its start**: who registers then gets the notification of the start, not a reminder as well.
 - **Several changes of the time in a row**: an unread notification is replaced by one with the first old and the latest time.
-- **Contest moved after the reminder**: the reminder comes again for the new time.
+- **Contest moved after the reminder**: the reminder comes again for the new time, also when that is the first time again.
 - **Rated contest of an organization**: does not exist (spec 010). A contest that is shown to several organizations notifies a member of more than one once.
 - **Contest that turns rated after it was announced**: people are notified once, when it is both visible and rated.
 - **Later contests whose ratings follow from an earlier one**: a person gets one notification that their rating was corrected, not one for each contest.
 - **Reply by oneself, or to a hidden or deleted comment**: nobody is notified. A reply that was deleted before it was read is no longer counted.
-- **Reply to a comment on one's own post**: the person gets one notification, as a reply.
+- **Reply to a comment on one's own post**: the person gets one notification, as a reply; or as a comment on the post if they switched replies off.
 - **During a strict contest or mock exam**: notifications do not reveal anything that the rules of the contest hide, such as a held result.
 - **Several changes at once**: one entry can cover them, so that a busy week is one notification.
 - **People who have not been on the site for long**: they do not find a pile of old announcements when they return (FR-008).

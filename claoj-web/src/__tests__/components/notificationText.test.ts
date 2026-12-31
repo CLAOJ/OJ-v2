@@ -48,7 +48,9 @@ describe('notificationText', () => {
             'restrictionLifted',
             'streakReminder',
         ].concat(['organizationAccepted', 'organizationCreated', 'organizationDissolved', 'organizationInvited', 'organizationJoinRequest', 'organizationRejected', 'organizationRemoved',
-            'organizationRightAccepted', 'organizationRightChanges', 'organizationRightDeclined', 'organizationRole', 'requestedOrganization', 'requestedRight', 'suggestedExam', 'suggestedProblem', 'suggestionAccepted', 'suggestionChanges', 'suggestionDeclined', 'suggestionSpam']).sort());
+            'organizationRightAccepted', 'organizationRightChanges', 'organizationRightDeclined', 'organizationRole', 'requestedOrganization', 'requestedRight', 'suggestedExam', 'suggestedProblem', 'suggestionAccepted', 'suggestionChanges', 'suggestionDeclined', 'suggestionSpam',
+            'ratingFirst', 'ratingChanged', 'ratingCorrected', 'ratingRemoved', 'contestScore', 'ratedContest', 'organizationContest', 'contestReminder', 'contestMoved', 'contestCancelled', 'contestRestored',
+            'officialPost', 'organizationPost', 'commentReply', 'postComment', 'siteUpdate', 'invitationExpires']).sort());
     });
 
     it('localises the restriction kind and turns a missing end into "none"', () => {

@@ -23,15 +23,62 @@ func (Notification) TableName() string { return "notification" }
 
 // NotificationPreference stores user notification preferences
 type NotificationPreference struct {
-	ID                    uint `gorm:"primaryKey;column:id"`
-	UserID                uint `gorm:"column:user_id;not null;uniqueIndex"`
-	WebOnSubmissionResult bool `gorm:"column:web_on_submission_result;not null;default:1"`
-	WebOnContestStart     bool `gorm:"column:web_on_contest_start;not null;default:1"`
-	WebOnTicketReply      bool `gorm:"column:web_on_ticket_reply;not null;default:1"`
-	WebOnStreakReminder   bool `gorm:"column:web_on_streak_reminder;not null;default:1"`
+	ID                       uint `gorm:"primaryKey;column:id"`
+	UserID                   uint `gorm:"column:user_id;not null;uniqueIndex"`
+	WebOnSubmissionResult    bool `gorm:"column:web_on_submission_result;not null;default:1"`
+	WebOnContestStart        bool `gorm:"column:web_on_contest_start;not null;default:1"`
+	WebOnTicketReply         bool `gorm:"column:web_on_ticket_reply;not null;default:1"`
+	WebOnStreakReminder      bool `gorm:"column:web_on_streak_reminder;not null;default:1"`
+	WebOnRating              bool `gorm:"column:web_on_rating;not null;default:1"`
+	WebOnRatedContest        bool `gorm:"column:web_on_rated_contest;not null;default:1"`
+	WebOnOfficialPost        bool `gorm:"column:web_on_official_post;not null;default:1"`
+	WebOnCommentReply        bool `gorm:"column:web_on_comment_reply;not null;default:1"`
+	WebOnContestReminder     bool `gorm:"column:web_on_contest_reminder;not null;default:1"`
+	WebOnOrganizationContest bool `gorm:"column:web_on_organization_contest;not null;default:1"`
+	WebOnOrganizationPost    bool `gorm:"column:web_on_organization_post;not null;default:0"`
+	WebOnPostComment         bool `gorm:"column:web_on_post_comment;not null;default:1"`
+	WebOnContestScore        bool `gorm:"column:web_on_contest_score;not null;default:1"`
+	WebOnInvitationReminder  bool `gorm:"column:web_on_invitation_reminder;not null;default:1"`
+	WebOnSiteUpdate          bool `gorm:"column:web_on_site_update;not null;default:1"`
 }
 
 func (NotificationPreference) TableName() string { return "notification_preference" }
+
+// Switches are the preferences by the name of their column, which is their name in
+// the API too.
+func (p *NotificationPreference) Switches() map[string]*bool {
+	return map[string]*bool{
+		"web_on_submission_result": &p.WebOnSubmissionResult, "web_on_contest_start": &p.WebOnContestStart,
+		"web_on_ticket_reply": &p.WebOnTicketReply, "web_on_streak_reminder": &p.WebOnStreakReminder,
+		"web_on_rating":               &p.WebOnRating,
+		"web_on_rated_contest":        &p.WebOnRatedContest,
+		"web_on_official_post":        &p.WebOnOfficialPost,
+		"web_on_comment_reply":        &p.WebOnCommentReply,
+		"web_on_contest_reminder":     &p.WebOnContestReminder,
+		"web_on_organization_contest": &p.WebOnOrganizationContest,
+		"web_on_organization_post":    &p.WebOnOrganizationPost,
+		"web_on_post_comment":         &p.WebOnPostComment,
+		"web_on_contest_score":        &p.WebOnContestScore,
+		"web_on_invitation_reminder":  &p.WebOnInvitationReminder,
+		"web_on_site_update":          &p.WebOnSiteUpdate,
+	}
+}
+
+// DefaultNotificationPreference is that of a person without a row.
+func DefaultNotificationPreference(userID uint) NotificationPreference {
+	p := NotificationPreference{UserID: userID}
+	for name, on := range p.Switches() {
+		*on = name != "web_on_organization_post"
+	}
+	return p
+}
+
+// WantsNotification reads one switch of a person (auth_user id).
+func WantsNotification(tx *gorm.DB, userID uint, column string) (bool, error) {
+	pref := DefaultNotificationPreference(userID)
+	err := tx.Where("user_id = ?", userID).Limit(1).Find(&pref).Error
+	return *pref.Switches()[column], err
+}
 
 // TemplatedNotification stores a notification the web renders in the reader's
 // language: Title holds "@<key>" (a Notification.templates entry in the web's

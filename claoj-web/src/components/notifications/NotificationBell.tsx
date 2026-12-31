@@ -10,7 +10,8 @@ import { cn } from '@/lib/utils';
 import Link from 'next/link';
 import { formatRelativeTime } from '@/lib/date';
 import { toast } from 'sonner';
-import { InvitationAnswer, invitedBy } from '@/components/organization/InvitationAnswer';
+import { NotificationActions } from '@/components/notifications/NotificationActions';
+import { NotificationLink, notificationIcon } from '@/components/notifications/NotificationLink';
 import { useNotificationText } from './useNotificationText';
 
 interface Notification {
@@ -131,23 +132,6 @@ export default function NotificationBell() {
     const unreadCount = unreadData || 0;
     const notifications = notificationsData || [];
 
-    const getNotificationIcon = (type: string) => {
-        switch (type) {
-            case 'submission':
-                return '📝';
-            case 'contest':
-                return '🏆';
-            case 'ticket':
-                return '🎫';
-            case 'suggestion':
-                return '💡';
-            case 'organization':
-                return '🏫';
-            default:
-                return '📢';
-        }
-    };
-
     return (
         <div className="relative" ref={dropdownRef}>
             <button
@@ -220,18 +204,15 @@ export default function NotificationBell() {
                                         )}
                                     >
                                         <div className="text-2xl shrink-0">
-                                            {getNotificationIcon(notification.type)}
+                                            {notificationIcon(notification.type)}
                                         </div>
                                         <div className="flex-1 min-w-0">
-                                            <Link
+                                            <NotificationLink
                                                 href={notification.link}
-                                                onClick={() => {
-                                                    if (!notification.read) {
-                                                        markAsRead.mutate(notification.id);
-                                                    }
+                                                onOpen={() => {
+                                                    if (!notification.read) markAsRead.mutate(notification.id);
                                                     setIsOpen(false);
                                                 }}
-                                                className="block"
                                             >
                                                 {text(notification).source && (
                                                     <p className="text-xs font-medium text-muted-foreground line-clamp-1 mb-0.5">
@@ -250,10 +231,8 @@ export default function NotificationBell() {
                                                 <p className="text-xs text-muted-foreground/60 mt-1">
                                                     {formatRelativeTime(notification.created_at)}
                                                 </p>
-                                            </Link>
-                                            {invitedBy(notification) && (
-                                                <div className="mt-2"><InvitationAnswer organizationId={invitedBy(notification)!} onRefused={() => markAsRead.mutate(notification.id)} /></div>
-                                            )}
+                                            </NotificationLink>
+                                            <NotificationActions notification={notification} onRead={() => markAsRead.mutate(notification.id)} />
                                         </div>
                                         <div className="flex flex-col gap-1 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100 transition-opacity">
                                             {!notification.read && (

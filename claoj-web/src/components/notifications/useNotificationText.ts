@@ -2,10 +2,14 @@
 
 import { useCallback } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
+import { formatDuration } from '@/lib/date';
 
 type Text = { title: string; message: string; source?: string };
 type Values = Record<string, string | number>;
 type Translate = { (key: string, values?: Values): string; has(key: string): boolean };
+
+// Those whose values are times.
+const WITH_TIMES = ['ratedContest', 'organizationContest', 'contestReminder', 'contestMoved', 'contestCancelled', 'contestRestored', 'invitationExpires'];
 
 /**
  * Notifications the server stores as "@<key>" + JSON values
@@ -26,8 +30,20 @@ export function notificationText(
     } catch {
         return n;
     }
-    if (key === 'achievementUnlocked') {
+    if (key === 'achievementUnlocked' || key === 'siteUpdate') {
         values = { ...values, name: locale === 'en' ? values.nameEn : values.nameVi };
+    }
+    if (WITH_TIMES.includes(key)) {
+        const time = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' });
+        const span = (start: string | number, end: string | number, limit: string | number) =>
+            formatDuration(Number(limit) > 0 ? Number(limit) / 1000 : Date.parse(String(end)) - Date.parse(String(start)));
+        const length = span(values.start, values.end, values.limit);
+        const oldLength = span(values.oldStart, values.oldEnd, values.oldLimit);
+        values = { ...values, length, oldLength };
+        for (const name of ['start', 'end', 'oldStart', 'oldEnd', 'expires']) {
+            const at = Date.parse(String(values[name]));
+            if (!Number.isNaN(at)) values[name] = time.format(at);
+        }
     }
     if (key.startsWith('restriction')) {
         // {kind} is a codename; {until} is "none" for a permanent restriction,

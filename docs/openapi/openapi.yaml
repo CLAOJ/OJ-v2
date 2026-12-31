@@ -607,6 +607,186 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/admin/update/{id}:
+    patch:
+      tags:
+      - Admin-Blog
+      summary: Correct or publish a What's new entry
+      operationId: adminSiteUpdateUpdate
+      description: Replaces all fields. Publishing notifies people once; later corrections notify nobody.
+      x-required-permission:
+      - judge.edit_all_post
+      security:
+      - AccessTokenCookie: []
+        CSRFToken: []
+      - BearerToken: []
+        CSRFToken: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SiteUpdateRequest'
+      responses:
+        '200':
+          description: The entry.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SiteUpdate'
+        '400':
+          description: A field is too long, no title was given (code title), or it cannot be published because a title or text is missing (code incomplete).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ForbiddenWrite'
+        '404':
+          description: No such entry.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Query failed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      tags:
+      - Admin-Blog
+      summary: Delete a What's new entry
+      operationId: adminSiteUpdateDelete
+      description: Its notifications are deleted too.
+      x-required-permission:
+      - judge.edit_all_post
+      security:
+      - AccessTokenCookie: []
+        CSRFToken: []
+      - BearerToken: []
+        CSRFToken: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: Deleted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationMessageResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ForbiddenWrite'
+        '404':
+          description: No such entry.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Query failed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/admin/updates:
+    get:
+      tags:
+      - Admin-Blog
+      summary: List What's new entries (admin)
+      operationId: adminSiteUpdateList
+      description: All entries, drafts first.
+      x-required-permission:
+      - judge.edit_all_post
+      security:
+      - AccessTokenCookie: []
+      - BearerToken: []
+      parameters:
+      - name: page
+        in: query
+        description: 1-based page number, default 1.
+        schema:
+          type: integer
+          default: 1
+      - name: page_size
+        in: query
+        description: Entries per page.
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: A page of entries.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SiteUpdateList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          description: Query failed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      tags:
+      - Admin-Blog
+      summary: Write a What's new entry
+      operationId: adminSiteUpdateCreate
+      description: Saves a draft, or publishes at once. Publishing notifies people once.
+      x-required-permission:
+      - judge.edit_all_post
+      security:
+      - AccessTokenCookie: []
+        CSRFToken: []
+      - BearerToken: []
+        CSRFToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SiteUpdateRequest'
+      responses:
+        '200':
+          description: The entry.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SiteUpdate'
+        '400':
+          description: A field is too long, no title was given (code title), or it cannot be published because a title or text is missing (code incomplete).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ForbiddenWrite'
+        '500':
+          description: Query failed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/admin/blog-posts:
     get:
       tags:
@@ -21547,7 +21727,8 @@ paths:
       summary: List my notifications
       operationId: notificationList
       description: 'api/v2/notification.go.NotificationList. Only the caller''s own `notification` rows (user_id from the
-        JWT/API-token context), ordered `created_at DESC`. Pagination is lenient: an unparsable `page` or `page_size` falls
+        JWT/API-token context), ordered `created_at DESC`, without what the caller may no longer open and announcements older
+        than 30 days. Values in message name the contest, post or entry as it is now. Pagination is lenient: an unparsable `page` or `page_size` falls
         back to the default instead of failing, so the handler never returns 400. The response envelope is not the shared
         `{"success","message","data"}` helper — it is a raw gin.H with the keys below. On GET, csrf.Middleware only plants
         the token cookie and auth.BlockTimedFull returns early, so 401 (auth.RequiredMiddleware) is the only pre-handler failure.'
@@ -21585,7 +21766,7 @@ paths:
         in: query
         required: false
         description: 'Exact `notification.type` match (empty/absent = no filter). Values written by the server: submission,
-          contest, ticket, achievement, restriction, streak.'
+          contest, ticket, achievement, restriction, streak, suggestion, organization, post, comment, update.'
         schema:
           type: string
       responses:
@@ -21597,6 +21778,78 @@ paths:
                 $ref: '#/components/schemas/NotificationListResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
+  /api/updates:
+    get:
+      tags:
+      - Blog
+      summary: List What's new entries
+      operationId: siteUpdateList
+      description: The published entries, newest first. No account is needed.
+      security: []
+      parameters:
+      - name: page
+        in: query
+        description: 1-based page number, default 1.
+        schema:
+          type: integer
+          default: 1
+      - name: page_size
+        in: query
+        description: Entries per page.
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: A page of entries.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SiteUpdateList'
+        '500':
+          description: Query failed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/updates/{id}:
+    get:
+      tags:
+      - Blog
+      summary: Read a What's new entry
+      operationId: siteUpdateDetail
+      description: No account is needed.
+      security: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: The entry.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SiteUpdate'
+        '400':
+          description: The id is not a number.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: No such entry, or it is not published.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Query failed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/notifications/preferences:
     get:
       tags:
@@ -21604,8 +21857,8 @@ paths:
       summary: Read my notification preferences
       operationId: notificationPreferencesGet
       description: api/v2/notification.go.NotificationPreferencesGet. Reads the caller's `notification_preference` row. When
-        no row exists the handler answers with in-code defaults (all four flags true) and does NOT persist them; the row is
-        only created on the first PATCH. Body is gin.H with the four flag keys, not the NotificationPreferences schema object
+        no row exists the handler answers with in-code defaults (all true except web_on_organization_post) and does NOT persist them; the row is
+        only created on the first PATCH. Body is an object with the flag keys, not the NotificationPreferences schema object
         wrapper.
       security:
       - AccessTokenCookie: []
@@ -21642,7 +21895,7 @@ paths:
         CSRFToken: []
       requestBody:
         required: true
-        description: Any subset of the four flags; an empty object is valid and is a no-op save.
+        description: Any subset of the flags; an empty object is valid and is a no-op save.
         content:
           application/json:
             schema:
@@ -21709,7 +21962,7 @@ paths:
       summary: Count my unread notifications
       operationId: notificationUnreadCount
       description: 'api/v2/notification.go.NotificationUnreadCount. Counts the caller''s `notification` rows with `read =
-        0`. Body is gin.H{"unread_count": n}.'
+        0` that GET /api/notifications would list. Body is gin.H{"unread_count": n}.'
       security:
       - AccessTokenCookie: []
       - BearerToken: []
@@ -38429,8 +38682,8 @@ components:
           description: '"Notification marked as read", "Notification deleted" or "Preferences updated successfully".'
     NotificationPreferences:
       type: object
-      description: 'gin.H from NotificationPreferencesGet: the four web-push/email-style flags on `notification_preference`.
-        All default to true; absent means no row yet and the handler reports the in-code defaults without saving.'
+      description: 'gin.H from NotificationPreferencesGet: the flags on `notification_preference`.
+        All default to true except web_on_organization_post; absent means no row yet and the handler reports the in-code defaults without saving.'
       properties:
         web_on_submission_result:
           type: boolean
@@ -38444,9 +38697,96 @@ components:
         web_on_streak_reminder:
           type: boolean
           description: Notify on the daily streak reminder sweep.
+        web_on_rating:
+          type: boolean
+          description: 'Notify of a rating that a rated contest or a correction changed.'
+        web_on_rated_contest:
+          type: boolean
+          description: 'Notify of a new rated contest the person can take part in.'
+        web_on_official_post:
+          type: boolean
+          description: 'Notify of a new official post.'
+        web_on_comment_reply:
+          type: boolean
+          description: 'Notify of replies to a comment of the person.'
+        web_on_contest_reminder:
+          type: boolean
+          description: 'Notify of one hour before a contest they registered for.'
+        web_on_organization_contest:
+          type: boolean
+          description: 'Notify of a new contest in an organization of theirs.'
+        web_on_organization_post:
+          type: boolean
+          description: 'Notify of a new post in an organization of theirs (default false).'
+        web_on_post_comment:
+          type: boolean
+          description: 'Notify of comments on a post of theirs.'
+        web_on_contest_score:
+          type: boolean
+          description: 'Notify of a score that changed after the end of a contest.'
+        web_on_invitation_reminder:
+          type: boolean
+          description: 'Notify of an invitation that expires in 3 days.'
+        web_on_site_update:
+          type: boolean
+          description: 'Notify of a new "What''s new" entry.'
+    SiteUpdateRequest:
+      type: object
+      description: Texts are Markdown.
+      properties:
+        title_vi:
+          type: string
+          maxLength: 150
+        title_en:
+          type: string
+          maxLength: 150
+        text_vi:
+          type: string
+          maxLength: 20000
+        text_en:
+          type: string
+          maxLength: 20000
+        published:
+          type: boolean
+    SiteUpdate:
+      type: object
+      properties:
+        id:
+          type: integer
+        title_vi:
+          type: string
+          maxLength: 150
+        title_en:
+          type: string
+          maxLength: 150
+        text_vi:
+          type: string
+          maxLength: 20000
+        text_en:
+          type: string
+          maxLength: 20000
+        published_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    SiteUpdateList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/SiteUpdate'
+        total:
+          type: integer
     NotificationPreferencesRequest:
       type: object
-      description: 'Go type v2.NotificationPreferencesRequest: partial update, every field optional (a *bool, so null means
+      description: 'Partial update, every field optional (a *bool, so null means
         "leave unchanged").'
       properties:
         web_on_submission_result:
@@ -38459,6 +38799,39 @@ components:
           type: boolean
           nullable: true
         web_on_streak_reminder:
+          type: boolean
+          nullable: true
+        web_on_rating:
+          type: boolean
+          nullable: true
+        web_on_rated_contest:
+          type: boolean
+          nullable: true
+        web_on_official_post:
+          type: boolean
+          nullable: true
+        web_on_comment_reply:
+          type: boolean
+          nullable: true
+        web_on_contest_reminder:
+          type: boolean
+          nullable: true
+        web_on_organization_contest:
+          type: boolean
+          nullable: true
+        web_on_organization_post:
+          type: boolean
+          nullable: true
+        web_on_post_comment:
+          type: boolean
+          nullable: true
+        web_on_contest_score:
+          type: boolean
+          nullable: true
+        web_on_invitation_reminder:
+          type: boolean
+          nullable: true
+        web_on_site_update:
           type: boolean
           nullable: true
     NotificationResponse:

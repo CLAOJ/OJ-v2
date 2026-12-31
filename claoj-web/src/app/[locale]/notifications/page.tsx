@@ -2,14 +2,14 @@
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
-import { InvitationAnswer, invitedBy } from '@/components/organization/InvitationAnswer';
+import { NotificationActions } from '@/components/notifications/NotificationActions';
+import { NotificationLink, notificationIcon } from '@/components/notifications/NotificationLink';
 import { useNotificationText } from '@/components/notifications/useNotificationText';
 import api from '@/lib/api';
 import { Bell, Check, Trash2, Loader2, Inbox } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { PaginationBar, PAGE_SIZE_OPTIONS } from '@/components/ui/PaginationBar';
-import Link from 'next/link';
 import { useState } from 'react';
 import dayjs from 'dayjs';
 
@@ -37,6 +37,9 @@ export default function NotificationsPage() {
         { value: 'submission', label: t('filterSubmissions') },
         { value: 'contest', label: t('filterContests') },
         { value: 'ticket', label: t('filterTickets') },
+        { value: 'post', label: t('filterPosts') },
+        { value: 'comment', label: t('filterComments') },
+        { value: 'update', label: t('filterUpdates') },
     ];
 
     const typeLabels: Record<string, string> = {
@@ -44,6 +47,9 @@ export default function NotificationsPage() {
         submission: t('typeSubmission'),
         contest: t('typeContest'),
         ticket: t('typeTicket'),
+        post: t('typePost'),
+        comment: t('typeComment'),
+        update: t('typeUpdate'),
     };
 
     // Fetch notifications
@@ -95,23 +101,6 @@ export default function NotificationsPage() {
     });
 
     const notifications: Notification[] = data?.results || [];
-
-    const getNotificationIcon = (type: string) => {
-        switch (type) {
-            case 'submission':
-                return '📝';
-            case 'contest':
-                return '🏆';
-            case 'ticket':
-                return '🎫';
-            case 'suggestion':
-                return '💡';
-            case 'organization':
-                return '🏫';
-            default:
-                return '📢';
-        }
-    };
 
     const formatTime = (dateStr: string) => {
         const date = new Date(dateStr);
@@ -204,17 +193,14 @@ export default function NotificationsPage() {
                             )}
                         >
                             <div className="text-3xl shrink-0">
-                                {getNotificationIcon(notification.type)}
+                                {notificationIcon(notification.type)}
                             </div>
                             <div className="flex-1 min-w-0">
-                                <Link
+                                <NotificationLink
                                     href={notification.link}
-                                    onClick={() => {
-                                        if (!notification.read) {
-                                            markAsRead.mutate(notification.id);
-                                        }
+                                    onOpen={() => {
+                                        if (!notification.read) markAsRead.mutate(notification.id);
                                     }}
-                                    className="block"
                                 >
                                     <div className="flex items-start justify-between gap-4">
                                         <div>
@@ -237,10 +223,8 @@ export default function NotificationsPage() {
                                             </p>
                                         </div>
                                     </div>
-                                </Link>
-                                {invitedBy(notification) && (
-                                    <div className="mt-2"><InvitationAnswer organizationId={invitedBy(notification)!} onRefused={() => markAsRead.mutate(notification.id)} /></div>
-                                )}
+                                </NotificationLink>
+                                <NotificationActions notification={notification} onRead={() => markAsRead.mutate(notification.id)} />
                             </div>
                             <div className="flex flex-col gap-2 opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 focus-visible:opacity-100 transition-opacity">
                                 {!notification.read && (

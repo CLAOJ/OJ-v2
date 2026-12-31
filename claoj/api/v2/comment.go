@@ -2,10 +2,12 @@ package v2
 
 import (
 	"errors"
+	"log"
 	"net/http"
 	"strings"
 	"time"
 
+	"github.com/CLAOJ/claoj/announce"
 	"github.com/CLAOJ/claoj/auth"
 	"github.com/CLAOJ/claoj/contribution"
 	"github.com/CLAOJ/claoj/db"
@@ -82,11 +84,12 @@ func commentPageVisible(c *gin.Context, listed bool) (string, []any) {
 		probSQL = "(" + probSQL + " AND vp.id NOT IN ?)"
 		probArgs = append(append([]any{}, probArgs...), ids)
 	}
+	// Ids are compared as numbers for the index, and as text because "12abc" is 12 too.
 	sql := "((judge_comment.page LIKE 'p:%' AND EXISTS (SELECT 1 FROM judge_problem vp WHERE vp.code = " + key + " AND " + probSQL + "))" +
 		" OR (judge_comment.page LIKE 's:%' AND EXISTS (SELECT 1 FROM judge_problem vp JOIN judge_solution vs ON vs.problem_id = vp.id WHERE vp.code = " + key + " AND " + probSQL + " AND " + solution + "))" +
 		" OR (judge_comment.page LIKE 'c:%' AND EXISTS (SELECT 1 FROM judge_contest vc WHERE vc.`key` = " + key + " AND " + contSQL + "))" +
-		" OR (judge_comment.page LIKE 'b:%' AND EXISTS (SELECT 1 FROM judge_blogpost vb WHERE CAST(vb.id AS CHAR) = " + key + " AND vb.visible = ? AND vb.publish_on <= ?))" +
-		" OR (judge_comment.page LIKE 'l:%' AND EXISTS (SELECT 1 FROM lesson vl WHERE CAST(vl.id AS CHAR) = " + key + " AND vl.is_public = ?)))"
+		" OR (judge_comment.page LIKE 'b:%' AND EXISTS (SELECT 1 FROM judge_blogpost vb WHERE vb.id = CAST(" + key + " AS UNSIGNED) AND CAST(vb.id AS CHAR) = " + key + " AND vb.visible = ? AND vb.publish_on <= ?))" +
+		" OR (judge_comment.page LIKE 'l:%' AND EXISTS (SELECT 1 FROM lesson vl WHERE vl.id = CAST(" + key + " AS UNSIGNED) AND CAST(vl.id AS CHAR) = " + key + " AND vl.is_public = ?)))"
 	args := append(append(append(append(append([]any{}, probArgs...), probArgs...), solArgs...), contArgs...), true, now, true)
 	return sql, args
 }
@@ -344,6 +347,11 @@ func CommentCreate(c *gin.Context) {
 	if err := db.DB.Create(&comment).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create comment"})
 		return
+	}
+
+	// Best effort: the comment is there.
+	if err := announce.Comment(db.DB, comment, commentLink(comment.Page)); err != nil {
+		log.Printf("comment %d: notify: %v", comment.ID, err)
 	}
 
 	c.JSON(http.StatusCreated, gin.H{

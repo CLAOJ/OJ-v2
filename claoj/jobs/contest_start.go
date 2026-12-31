@@ -30,7 +30,7 @@ type dueRegistration struct {
 	AuthUserID             uint
 }
 
-// NotifyContestStarts handles every registration of a contest that is running
+// NotifyContestStarts handles every registration of a visible contest that is running
 // at now, once. Registering approves joining, so the user is entered as v1
 // Join enters them (a live participation, current contest, user count) unless the contest asks for an access code,
 // has a personal time window, or the user is in another contest or a mock exam, banned or
@@ -44,7 +44,7 @@ func NotifyContestStarts(database *gorm.DB, now time.Time) error {
 			"jc.time_limit, jc.limit_join_organizations, p.user_id AS auth_user_id").
 		Joins("JOIN judge_contest jc ON jc.id = r.contest_id").
 		Joins("JOIN judge_profile p ON p.id = r.profile_id").
-		Where("r.notified_at IS NULL AND jc.start_time <= ? AND jc.end_time > ?", now, now).
+		Where("r.notified_at IS NULL AND jc.is_visible = ? AND jc.start_time <= ? AND jc.end_time > ?", true, now, now).
 		Scan(&due).Error; err != nil {
 		return err
 	}
