@@ -36,7 +36,9 @@ func getLessonStats(t *testing.T) (body struct {
 
 func TestLessonStatsHistogram(t *testing.T) {
 	fx := setupLessonDB(t)
-	join := func(id uint) { require.NoError(t, db.DB.Create(&models.LessonCourseEnrollment{CourseID: models.FirstCourseID, ProfileID: id}).Error) }
+	join := func(id uint) {
+		require.NoError(t, db.DB.Create(&models.LessonCourseEnrollment{CourseID: models.FirstCourseID, ProfileID: id}).Error)
+	}
 	solve := func(id uint, codes ...string) {
 		for _, code := range codes {
 			ac := "AC"

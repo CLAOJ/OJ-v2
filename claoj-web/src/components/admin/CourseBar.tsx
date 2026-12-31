@@ -73,7 +73,7 @@ export function CourseBar({ canManage = false }: { canManage?: boolean }) {
     return (
         <div className="flex flex-wrap items-center gap-2">
             <Label htmlFor="admin-course">{t('lessons.course')}</Label>
-            <Select id="admin-course" className="w-64 max-w-full pr-9 text-ellipsis" value={course?.id ?? ''}
+            <Select id="admin-course" className="w-80 max-w-full pr-9 text-ellipsis" value={course?.id ?? ''}
                 onChange={e => router.replace(`${pathname}?khoa=${e.target.value}`)}>
                 {courses.map(c => (
                     <option key={c.id} value={c.id}>{c.is_public ? c.title : t('lessons.courseHidden', { title: c.title })}</option>
@@ -102,7 +102,7 @@ export function CourseBar({ canManage = false }: { canManage?: boolean }) {
 
             <Dialog open={draft !== null} onOpenChange={open => { if (!open) setDraft(null); }}>
                 <DialogContent>
-                    <DialogHeader>
+                    <DialogHeader className="flex-col items-start gap-1">
                         <DialogTitle>{t(draft?.id == null ? 'lessons.newCourse' : 'lessons.editCourse')}</DialogTitle>
                         <DialogDescription>{t('lessons.courseDialogDesc')}</DialogDescription>
                     </DialogHeader>

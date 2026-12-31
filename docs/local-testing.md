@@ -42,8 +42,8 @@ The password of every account is `claoj123`.
 - 6 contests: two rated, one ICPC, one private to an organization, one running (`live`, for
   7 days) and one upcoming (`round3`).
 - 7 exams, one of them a draft, two with cutoffs; `student` has two ended mock exams; and 7 problems without tests whose names give exam suggestions.
-- About 400 submissions, organizations, blog posts, comments, tickets, editorials, lessons with
-  two tracks, and one draft lesson.
+- About 400 submissions, organizations, blog posts, comments, tickets, editorials, three courses
+  (one hidden) with lessons, two tracks and one draft lesson.
 - 3 suggestions that wait for a review: a problem by `an_nguyen`, an exam by `chi_le` and an
   organization by `binh_tran`.
 

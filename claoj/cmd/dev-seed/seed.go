@@ -800,9 +800,17 @@ func (s *seeder) addSuggestions() error {
 }
 
 func (s *seeder) addLessons() error {
+	if err := lesson.SeedCourses(s.db); err != nil {
+		return err
+	}
+	for i, course := range courses {
+		course.Position = i + 2
+		if err := s.create(&course); err != nil {
+			return err
+		}
+	}
 	stageIDs := make([]uint, len(stages))
-	for i, st := range stages {
-		row := models.LessonStage{Title: st[0], Summary: st[1], Position: i + 1}
+	for i, row := range stages {
 		if err := s.create(&row); err != nil {
 			return err
 		}

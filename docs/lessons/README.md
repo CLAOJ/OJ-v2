@@ -1,4 +1,15 @@
-# Writing and launching guided lessons ("Lộ trình")
+# Writing and launching guided lessons ("Khóa học")
+
+## Courses
+- `/learn` lists the public courses; `/learn/khoa/<slug>` is one course. Each has its own stages, lessons,
+  tracks, numbering, enrolments and statistics.
+- Admin → Courses: choose the course at the top. Someone with `judge.publish_lesson` can add one ("New course"),
+  edit it and hide it. A new course is hidden: write its lessons, then tick "Public".
+- A hidden course hides its lessons and tracks everywhere, whatever their own state.
+- Lesson addresses are `/learn/<slug>` for every course, so a slug is used once across all of them. Start those of
+  a language course with its name: `cpp-mang`, `python-list`. Track slugs are shared the same way.
+- A lesson, stage or track cannot move to another course, and a lesson can only build on lessons of its own.
+- Only a hidden course without stages and tracks can be deleted.
 
 ## Lesson template
 Lessons are in Vietnamese. In this order:
@@ -27,7 +38,7 @@ topics as a reference, write your own, and link to it under "Đọc thêm".
 | Permission | Allows |
 |---|---|
 | `judge.edit_lesson` | create drafts, edit any draft, preview |
-| `judge.publish_lesson` | also change, publish and unpublish live lessons; manage stages; reorder; delete |
+| `judge.publish_lesson` | also change, publish and unpublish live lessons; manage courses and stages; reorder; delete |
 
 Superusers have both. To grant them to others, a superuser opens **Admin → Groups** and creates a
 group (e.g. "Lesson authors") with the permission ticked, then opens **Edit group** on its card to
@@ -36,7 +47,7 @@ add members. Authors need not be staff; they open the editor from the user menu 
 ## Launch
 Do this after the first stage is written and checked.
 1. Merge to `main`.
-2. In Admin → Learning path, create the six stages:
+2. In Admin → Courses, create the six stages:
    First programs · Basic thinking · Core techniques · Search and graphs ·
    Dynamic programming · Advanced (give them Vietnamese names).
 3. Grant the permissions.
