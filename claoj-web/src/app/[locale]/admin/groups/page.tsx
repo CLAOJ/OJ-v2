@@ -4,8 +4,8 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
-import { AlertTriangle, ArrowDown, ArrowUp, Edit, Eye, Plus, Shield, Trash2 } from 'lucide-react';
-import { adminGroupsApi, adminUserApi } from '@/lib/adminApi';
+import { ArrowDown, ArrowUp, Edit, Eye, Plus, Shield, Trash2 } from 'lucide-react';
+import { adminGroupsApi } from '@/lib/adminApi';
 import { apiErrorMessage } from '@/lib/api';
 import { invalidateAccess, useAdminGroups } from '@/hooks/useAdminGroups';
 import { useAuth } from '@/components/providers/AuthProvider';
@@ -18,7 +18,6 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { SortableList } from '@/components/ui/SortableList';
-import { Link } from '@/navigation';
 import type { Group } from '@/types';
 
 export default function AdminGroupsPage() {
@@ -72,7 +71,6 @@ export default function AdminGroupsPage() {
                 )}
             </div>
 
-            <AccessLinks />
 
             {isLoading ? (
                 <div className="space-y-3">{[1, 2, 3].map(i => <Skeleton key={i} className="h-20 rounded-md" />)}</div>
@@ -109,8 +107,7 @@ export default function AdminGroupsPage() {
                                             {[
                                                 t('memberCount', { count: g.user_count }),
                                                 t('permissionCount', { count: g.permission_count }),
-                                                g.needs_admin && t('needsAdmin'),
-                                            ].filter(Boolean).join(' · ')}
+                                            ].join(' · ')}
                                         </p>
                                     </div>
                                     <div className="ml-auto flex shrink-0">
@@ -155,37 +152,16 @@ export default function AdminGroupsPage() {
     );
 }
 
-/** People whose admin area access does not fit their permissions, whatever their groups. */
-function AccessLinks() {
-    const t = useTranslations('AdminGroups');
-    const { data } = useQuery({
-        queryKey: ['admin-users', 'access-mismatch'],
-        queryFn: async () => (await adminUserApi.list(1, 1, { access: 'mismatch' })).data.total,
-        retry: false,
-    });
-    if (!data) return null;
-    return (
-        <p role="status" className="flex flex-wrap items-center gap-x-2 rounded-md border border-warning/40 bg-warning/10 p-3 text-sm">
-            <AlertTriangle aria-hidden className="h-4 w-4 shrink-0 text-warning" />
-            {t('mismatch', { count: data })}
-            <Link href="/admin/users?access=mismatch" className="inline-flex min-h-10 items-center font-medium text-primary underline-offset-4 hover:underline sm:min-h-0">
-                {t('mismatchShow')}
-            </Link>
-        </p>
-    );
-}
-
 function DeleteGroup({ group, onClose }: { group: Group; onClose: () => void }) {
     const t = useTranslations('AdminGroups');
     const queryClient = useQueryClient();
-    const [removeAccess, setRemoveAccess] = useState(true);
     const { data, isLoading, isError, refetch } = useQuery({
         queryKey: ['admin-group', group.id, 'deletion'],
         queryFn: async () => (await adminGroupsApi.deletion(group.id)).data,
         staleTime: 0,
     });
     const remove = useMutation({
-        mutationFn: () => adminGroupsApi.delete(group.id, removeAccess && !!data?.extra_access),
+        mutationFn: () => adminGroupsApi.delete(group.id),
         onSuccess: () => {
             toast.success(t('deleted'));
             onClose();
@@ -204,16 +180,8 @@ function DeleteGroup({ group, onClose }: { group: Group; onClose: () => void }) 
             cancelText={t('cancel')}
             isLoading={remove.isPending || isLoading}
         >
-            {isError ? <ErrorState message={t('loadFailed')} onRetry={() => refetch()} /> : data && (data.extra_access > 0 || data.freed_style) ? (
-                <div className="space-y-3 text-sm">
-                    {data.extra_access > 0 && (
-                        <label className="flex min-h-10 cursor-pointer items-center gap-2">
-                            <input type="checkbox" className="h-4 w-4 shrink-0" checked={removeAccess} onChange={e => setRemoveAccess(e.target.checked)} />
-                            {t('deleteTakesAccess', { count: data.extra_access })}
-                        </label>
-                    )}
-                    {data.freed_style && <p>{t('deleteFreesStyle', { style: data.freed_style })}</p>}
-                </div>
+            {isError ? <ErrorState message={t('loadFailed')} onRetry={() => refetch()} /> : data?.freed_style ? (
+                <p className="text-sm">{t('deleteFreesStyle', { style: data.freed_style })}</p>
             ) : null}
         </ConfirmDialog>
     );

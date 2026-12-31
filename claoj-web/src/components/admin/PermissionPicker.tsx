@@ -223,7 +223,6 @@ function Row({ row, selected, expanded, disabled, waiting, onGrant, onDismiss, n
                                                 <AlertTriangle aria-hidden className="h-3 w-3" />{t('danger')}
                                             </span>
                                         )}
-                                        {p.needs_admin && <span className="ml-2 text-xs text-muted-foreground">{t('needsAdmin')}</span>}
                                     </span>
                                 </label>
                             ))}

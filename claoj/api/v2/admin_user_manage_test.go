@@ -531,6 +531,7 @@ func TestAdminUserList_FiltersSortAndGroups(t *testing.T) {
 	g := models.AuthGroup{Name: "vip"}
 	require.NoError(t, db.DB.Create(&g).Error)
 	require.NoError(t, db.DB.Create(&models.AuthUserGroup{UserID: amy.user.ID, GroupID: g.ID}).Error)
+	grantLeftoverPerm(t, amy.user.ID, "view_ticket")
 
 	router := authedRouter(root.ID, http.MethodGet, "/admin/users", AdminUserList)
 	list := func(query string) (int, map[string]any) {

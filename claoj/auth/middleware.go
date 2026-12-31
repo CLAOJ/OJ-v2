@@ -187,15 +187,16 @@ func OptionalMiddleware() gin.HandlerFunc {
 	}
 }
 
-// AdminRequiredMiddleware ensures the user is authenticated AND may use the admin surface (is_staff OR is_superuser).
+// AdminRequiredMiddleware ensures the user is authenticated AND may open a page of the admin area
+// (UserAccess.EntersAdmin). Every route behind it checks its own permission.
 func AdminRequiredMiddleware() gin.HandlerFunc { return activeUserMiddleware(true) }
 
-// ActiveUserRequiredMiddleware is AdminRequiredMiddleware without the staff
-// gate, for v1's site-facing editor views (ProblemCreate, ProblemEdit,
+// ActiveUserRequiredMiddleware is AdminRequiredMiddleware without the admin
+// area gate, for v1's site-facing editor views (ProblemCreate, ProblemEdit,
 // problem data) that need only a permission, not is_staff.
 func ActiveUserRequiredMiddleware() gin.HandlerFunc { return activeUserMiddleware(false) }
 
-func activeUserMiddleware(requireStaff bool) gin.HandlerFunc {
+func activeUserMiddleware(requireAdmin bool) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		// First check if user is authenticated
 		uid, exists := c.Get("user_id")
@@ -216,16 +217,14 @@ func activeUserMiddleware(requireStaff bool) gin.HandlerFunc {
 		userID := uid.(uint)
 
 		var user models.AuthUser
-		if err := db.DB.Select("id", "is_active", "is_staff", "is_superuser").First(&user, userID).Error; err != nil || !user.IsActive {
+		if err := db.DB.Select("id", "is_active").First(&user, userID).Error; err != nil || !user.IsActive {
 			// A deactivated staff account keeps a valid JWT for up to its TTL;
 			// the admin surface must re-check is_active on every request.
 			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "user not found"})
 			return
 		}
 
-		// v1 parity: is_staff opens the admin surface; a superuser bypasses the
-		// staff requirement entirely (Django ModelBackend semantics).
-		if requireStaff && !user.IsStaff && !user.IsSuperuser {
+		if requireAdmin && !GetAccess(c).EntersAdmin() {
 			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "admin access required"})
 			return
 		}

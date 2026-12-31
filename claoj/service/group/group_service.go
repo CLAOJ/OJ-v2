@@ -29,10 +29,6 @@ func (s *GroupService) ListGroups() ([]GroupSummary, error) {
 	if err != nil {
 		return nil, err
 	}
-	needs, err := auth.AdminAreaPermIDs(db.DB)
-	if err != nil {
-		return nil, err
-	}
 	count := func(model any, where ...any) (map[uint]int, error) {
 		var rows []struct {
 			GroupID uint
@@ -57,10 +53,6 @@ func (s *GroupService) ListGroups() ([]GroupSummary, error) {
 	if err != nil {
 		return nil, err
 	}
-	admin, err := count(&models.AuthGroupPermission{}, "permission_id IN ?", needs)
-	if err != nil {
-		return nil, err
-	}
 	// Not those that the picker of this version does not show.
 	ids, err := catalogueIDs(db.DB)
 	if err != nil {
@@ -78,7 +70,7 @@ func (s *GroupService) ListGroups() ([]GroupSummary, error) {
 	for i, g := range groups {
 		result[i] = GroupSummary{
 			ID: g.GroupID, Name: g.Name, NameStyle: g.Style,
-			UserCount: users[g.GroupID], PermissionCount: perms[g.GroupID], NeedsAdmin: admin[g.GroupID] > 0,
+			UserCount: users[g.GroupID], PermissionCount: perms[g.GroupID],
 			NewPermissions: marks[g.GroupID],
 		}
 	}
@@ -129,16 +121,6 @@ func (s *GroupService) GetGroup(id uint) (*GroupDetail, error) {
 		return nil, err
 	}
 	detail.Version = version(g.Name, detail.NameStyle, permIDs)
-	needs, err := auth.AdminAreaPermIDs(db.DB)
-	if err != nil {
-		return nil, err
-	}
-	detail.NeedsAdmin = slices.ContainsFunc(permIDs, func(p uint) bool { return slices.Contains(needs, p) })
-	for kind, n := range map[string]*int64{auth.AccessMissing: &detail.MissingAccess, auth.AccessExtra: &detail.ExtraAccess} {
-		if err := auth.WhereAccess(membersOf(db.DB, id), kind, needs).Count(n).Error; err != nil {
-			return nil, err
-		}
-	}
 	return detail, nil
 }
 

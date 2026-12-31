@@ -3,6 +3,7 @@ package user
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -371,7 +372,6 @@ func (s *UserService) ListUsers(req ListUsersRequest) (*ListUsersResponse, error
 		LastName    string     `gorm:"column:last_name"`
 		Email       string     `gorm:"column:email"`
 		IsActive    bool       `gorm:"column:is_active"`
-		IsStaff     bool       `gorm:"column:is_staff"`
 		IsSuperuser bool       `gorm:"column:is_superuser"`
 		DateJoined  time.Time  `gorm:"column:date_joined"`
 		LastLogin   *time.Time `gorm:"column:last_login"`
@@ -394,9 +394,14 @@ func (s *UserService) ListUsers(req ListUsersRequest) (*ListUsersResponse, error
 		direction = "ASC"
 	}
 
+	admins, err := auth.AdminUserIDs()
+	if err != nil {
+		return nil, err
+	}
+
 	query := db.DB.Table("judge_profile").
 		Joins("JOIN auth_user ON auth_user.id = judge_profile.user_id").
-		Select("judge_profile.*, auth_user.username, auth_user.first_name, auth_user.last_name, auth_user.email, auth_user.is_active, auth_user.is_staff, auth_user.is_superuser, auth_user.date_joined, auth_user.last_login").
+		Select("judge_profile.*, auth_user.username, auth_user.first_name, auth_user.last_name, auth_user.email, auth_user.is_active, auth_user.is_superuser, auth_user.date_joined, auth_user.last_login").
 		Order(sortColumn + " " + direction + ", judge_profile.id " + direction)
 
 	if req.Search != "" {
@@ -404,23 +409,17 @@ func (s *UserService) ListUsers(req ListUsersRequest) (*ListUsersResponse, error
 		query = query.Where("auth_user.username LIKE ? OR auth_user.email LIKE ?", searchPattern, searchPattern)
 	}
 	if req.Staff != nil {
-		query = query.Where("auth_user.is_staff = ?", *req.Staff)
+		if *req.Staff {
+			query = query.Where("auth_user.id IN (?)", admins)
+		} else {
+			query = query.Where("auth_user.id NOT IN (?)", admins)
+		}
 	}
 	if req.Superuser != nil {
 		query = query.Where("auth_user.is_superuser = ?", *req.Superuser)
 	}
 	if req.Active != nil {
 		query = query.Where("auth_user.is_active = ?", *req.Active)
-	}
-	var needs []uint // permissions that need the admin area
-	if req.WithAccess || req.Access != "" {
-		var err error
-		if needs, err = auth.AdminAreaPermIDs(db.DB); err != nil {
-			return nil, err
-		}
-	}
-	if req.Access != "" {
-		query = auth.WhereAccess(query, req.Access, needs)
 	}
 	if req.GroupID != 0 {
 		query = query.Where("EXISTS (SELECT 1 FROM auth_user_groups WHERE auth_user_groups.user_id = judge_profile.user_id AND auth_user_groups.group_id = ?)", req.GroupID)
@@ -440,20 +439,13 @@ func (s *UserService) ListUsers(req ListUsersRequest) (*ListUsersResponse, error
 		return nil, err
 	}
 
-	needing := map[uint]bool{}
-	if req.WithAccess && len(profiles) > 0 {
-		userIDs := make([]uint, len(profiles))
-		for i, p := range profiles {
-			userIDs[i] = p.UserID
-		}
-		var ids []uint
-		if err := auth.WhereNeedsAdmin(db.DB.Table("auth_user").Where("auth_user.id IN ?", userIDs), needs, 0).
-			Pluck("auth_user.id", &ids).Error; err != nil {
-			return nil, err
-		}
-		for _, id := range ids {
-			needing[id] = true
-		}
+	accountIDs := make([]uint, len(profiles))
+	for i, p := range profiles {
+		accountIDs[i] = p.UserID
+	}
+	var entering []uint
+	if err := admins.Where("entering.id IN ?", accountIDs).Scan(&entering).Error; err != nil {
+		return nil, err
 	}
 
 	users := make([]UserProfile, len(profiles))
@@ -472,7 +464,7 @@ func (s *UserService) ListUsers(req ListUsersRequest) (*ListUsersResponse, error
 			PerformancePoints: p.PerformancePoints,
 			ProblemCount:      p.ProblemCount,
 			Rating:            p.Rating,
-			IsStaff:           p.IsStaff,
+			IsStaff:           slices.Contains(entering, p.UserID),
 			IsSuperuser:       p.IsSuperuser,
 			IsActive:          p.IsActive,
 			IsUnlisted:        p.IsUnlisted,
@@ -483,9 +475,6 @@ func (s *UserService) ListUsers(req ListUsersRequest) (*ListUsersResponse, error
 			DisplayRank:       p.DisplayRank,
 			BanReason:         p.BanReason,
 			Groups:            []GroupRef{},
-		}
-		if req.WithAccess {
-			users[i].Access = auth.AccessFit(p.IsSuperuser, p.IsStaff, needing[p.UserID])
 		}
 	}
 

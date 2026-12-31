@@ -7,8 +7,6 @@ import (
 
 // UserProfile represents a user profile with associated user data.
 type UserProfile struct {
-	// Access is auth.AccessFit, only filled for ListUsersRequest.WithAccess.
-	Access             string
 	ID                 uint
 	UserID             uint
 	Username           string
@@ -28,7 +26,7 @@ type UserProfile struct {
 	ContributionPoints int
 	Rating             *int
 	ProblemCount       int
-	IsStaff            bool
+	IsStaff            bool // in lists: the rights open the admin area
 	IsSuperuser        bool
 	IsActive           bool
 	IsUnlisted         bool
@@ -108,16 +106,13 @@ type ListUsersRequest struct {
 	// Search, when non-empty, filters results to users whose username or
 	// email contains the given term (case-insensitive substring match).
 	Search string
-	// Staff/Superuser/Active filter on the matching auth_user flag when set.
+	// Staff filters on whether the rights open the admin area, Superuser and
+	// Active on the auth_user flag, when set.
 	Staff     *bool
 	Superuser *bool
 	Active    *bool
 	// GroupID, when non-zero, restricts results to members of that group.
 	GroupID uint
-	// Access filters on admin area access that does not fit: mismatch, missing or
-	// extra (auth.WhereAccess). WithAccess fills UserProfile.Access.
-	Access     string
-	WithAccess bool
 	// Sort is one of username|date_joined|last_login|points; anything else
 	// falls back to date_joined. Order is asc|desc (default desc).
 	Sort  string

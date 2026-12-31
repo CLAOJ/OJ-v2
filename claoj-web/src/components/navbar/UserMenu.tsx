@@ -3,7 +3,7 @@
 import { Link } from '@/navigation';
 import { useTranslations } from 'next-intl';
 import { useAuth } from '@/components/providers/AuthProvider';
-import { canEditExams, canWriteLessons } from '@/lib/permissions';
+import { hasPerm } from '@/lib/permissions';
 import { CountBadge } from '@/components/ui/CountBadge';
 import { useBadges } from '@/lib/badges';
 import { useOwnLinks } from './useOwnLinks';
@@ -53,6 +53,10 @@ export default function UserMenu({
 
     const { links: ownLinks, total } = useOwnLinks(!locked);
     const questions = useBadges(!locked)?.contests ?? [];
+    const quick = [
+        { href: '/admin/problems/create', key: 'quickAddProblem', perm: 'judge.add_problem' },
+        { href: '/admin/contests/create', key: 'quickAddContest', perm: 'judge.add_contest' },
+    ].filter(q => hasPerm(user, q.perm));
 
     // Click outside to close user menu
     useEffect(() => {
@@ -184,25 +188,23 @@ export default function UserMenu({
                                     <Crown size={16} className="text-warning" />
                                     <span className="font-semibold text-warning">{t('adminDashboard')}</span>
                                 </Link>
-                                <div className="px-4 py-1.5 border-t border-border/50">
-                                    <p className="text-xs text-muted-foreground font-semibold mb-1.5">{t('quickAccess')}</p>
-                                    <div className="flex gap-1.5">
-                                        <Link
-                                            href="/admin/problems/create"
-                                            onClick={onClose}
-                                            className="flex-1 px-2 py-1 text-xs bg-muted hover:bg-muted/80 rounded text-center transition-colors"
-                                        >
-                                            {t('quickAddProblem')}
-                                        </Link>
-                                        <Link
-                                            href="/admin/contests/create"
-                                            onClick={onClose}
-                                            className="flex-1 px-2 py-1 text-xs bg-muted hover:bg-muted/80 rounded text-center transition-colors"
-                                        >
-                                            {t('quickAddContest')}
-                                        </Link>
+                                {quick.length > 0 && (
+                                    <div className="px-4 py-1.5 border-t border-border/50">
+                                        <p className="text-xs text-muted-foreground font-semibold mb-1.5">{t('quickAccess')}</p>
+                                        <div className="flex gap-1.5">
+                                            {quick.map(q => (
+                                                <Link
+                                                    key={q.href}
+                                                    href={q.href}
+                                                    onClick={onClose}
+                                                    className="flex-1 px-2 py-1 text-xs bg-muted hover:bg-muted/80 rounded text-center transition-colors"
+                                                >
+                                                    {t(q.key)}
+                                                </Link>
+                                            ))}
+                                        </div>
                                     </div>
-                                </div>
+                                )}
                             </>
                         )}
                         {!isStaff && canAddProblem && (
@@ -213,26 +215,6 @@ export default function UserMenu({
                                 role="menuitem"
                             >
                                 <span>{t('quickAddProblem')}</span>
-                            </Link>
-                        )}
-                        {!isStaff && canWriteLessons(user) && (
-                            <Link
-                                href="/admin/lessons"
-                                className="flex items-center gap-2 px-4 py-2 text-sm hover:bg-muted transition-colors"
-                                onClick={onClose}
-                                role="menuitem"
-                            >
-                                <span>{t('manageLessons')}</span>
-                            </Link>
-                        )}
-                        {!isStaff && canEditExams(user) && (
-                            <Link
-                                href="/admin/exams"
-                                className="flex items-center gap-2 px-4 py-2 text-sm hover:bg-muted transition-colors"
-                                onClick={onClose}
-                                role="menuitem"
-                            >
-                                <span>{t('manageExams')}</span>
                             </Link>
                         )}
                         </>)}

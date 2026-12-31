@@ -1,6 +1,12 @@
 package auth
 
-import "slices"
+import (
+	"slices"
+
+	"github.com/CLAOJ/claoj/db"
+	"github.com/CLAOJ/claoj/models"
+	"gorm.io/gorm"
+)
 
 // adminPage says what opens a page of the admin menu: one of Any, and And as
 // well if it is set. Without Any the page is for superusers only.
@@ -61,10 +67,9 @@ var adminPages = map[string]adminPage{
 var settingsPerms = []string{"judge.view_miscconfig", "judge.change_miscconfig"}
 
 // AdminPagesOf are the pages of the admin menu that open for a person, sorted.
-// There are none without admin area access.
 func AdminPagesOf(a *UserAccess) []string {
 	pages := []string{}
-	if a == nil || !a.IsActive || !a.IsStaff && !a.IsSuperuser {
+	if a == nil || !a.IsActive {
 		return pages
 	}
 	for key, p := range adminPages {
@@ -74,4 +79,55 @@ func AdminPagesOf(a *UserAccess) []string {
 	}
 	slices.Sort(pages)
 	return pages
+}
+
+// EntersAdmin reports whether the admin area opens for a person: it does for
+// whoever may open one of its pages. auth_user.is_staff has no say in it.
+func (a *UserAccess) EntersAdmin() bool { return len(AdminPagesOf(a)) > 0 }
+
+// IsAdminAccount reports whether an account needs the protection of an
+// administrator's, against a takeover for example. It says yes when the rights
+// cannot be read, and for a deactivated account too: its rights are back as soon
+// as somebody activates it.
+func IsAdminAccount(user models.AuthUser) bool {
+	if user.IsStaff || user.IsSuperuser {
+		return true
+	}
+	access, err := LoadUserAccess(user.ID)
+	if err != nil {
+		return true
+	}
+	active := *access
+	active.IsActive = true
+	return active.EntersAdmin()
+}
+
+// AdminUserIDs selects the auth_user ids of everybody whose rights open the admin
+// area, for lists: UserAccess.EntersAdmin asked of the database. The And of a page
+// is left out, which is right as long as its Any opens another page as well.
+func AdminUserIDs() (*gorm.DB, error) {
+	var perms []struct {
+		ID       uint
+		AppLabel string
+		Codename string
+	}
+	if err := db.DB.Table("auth_permission").
+		Joins("JOIN django_content_type ON django_content_type.id = auth_permission.content_type_id").
+		Select("auth_permission.id, django_content_type.app_label, auth_permission.codename").
+		Scan(&perms).Error; err != nil {
+		return nil, err
+	}
+	ids := []uint{0} // never an empty IN ()
+	for _, perm := range perms {
+		for _, page := range adminPages {
+			if slices.Contains(page.Any, perm.AppLabel+"."+perm.Codename) {
+				ids = append(ids, perm.ID)
+				break
+			}
+		}
+	}
+	return db.DB.Table("auth_user AS entering").Select("entering.id").Where(`entering.is_superuser = ?
+		OR entering.id IN (SELECT user_id FROM auth_user_user_permissions WHERE permission_id IN ?)
+		OR entering.id IN (SELECT ug.user_id FROM auth_user_groups ug
+			JOIN auth_group_permissions gp ON gp.group_id = ug.group_id WHERE gp.permission_id IN ?)`, true, ids, ids), nil
 }

@@ -179,6 +179,7 @@ func TestAdminClassCRUD_MapsRemainingColumns(t *testing.T) {
 func TestAdminClassCRUD_Gates(t *testing.T) {
 	setupAdminLeftoversDB(t)
 	staff := staffUser(t, "staffer")
+	grantLeftoverPerm(t, staff.ID, "view_class")
 	org := createContestTestOrg(t, "gate-org")
 	body := `{"name":"Gated","organization_id":` + itoa(uint(org.ID)) + `}`
 

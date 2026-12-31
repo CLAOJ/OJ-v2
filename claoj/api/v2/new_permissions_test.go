@@ -45,7 +45,7 @@ func TestExamPermissionGroups_NewPermission(t *testing.T) {
 	require.Zero(t, marks, "nothing is new on the first start")
 
 	release(t, map[string]auth.PermInfo{
-		"judge.merge_ticket": {Object: "tickets", Level: 2, NeedsAdmin: true},
+		"judge.merge_ticket": {Object: "tickets", Level: 2},
 		"judge.wipe_ticket":  {Object: "tickets"}, // special
 	})
 	merge := permID(t, "merge_ticket")

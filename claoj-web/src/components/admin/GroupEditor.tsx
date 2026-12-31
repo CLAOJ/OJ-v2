@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { UserPlus } from 'lucide-react';
-import { adminGroupsApi, adminUserApi, type GroupUpdateRequest } from '@/lib/adminApi';
+import { adminGroupsApi, type GroupUpdateRequest } from '@/lib/adminApi';
 import { searchUsers } from '@/lib/adminSearch';
 import { apiErrorMessage, type ApiError } from '@/lib/api';
 import { invalidateAccess, useAdminGroups, useAdminPermissions } from '@/hooks/useAdminGroups';
@@ -22,10 +22,10 @@ import { Input } from '@/components/ui/Input';
 import { Label } from '@/components/ui/Label';
 import { Select } from '@/components/ui/Select';
 import { Skeleton } from '@/components/ui/Skeleton';
-import { difference, needsAdminArea } from '@/lib/permissionLevels';
+import { difference } from '@/lib/permissionLevels';
 import { sameIds } from '@/lib/adminUser';
-import { accessDraft, BUILT_IN_STYLES, needsAdmin } from '@/lib/memberAccess';
-import type { Group, GroupDetail, PermissionInfo, PermissionObject } from '@/types';
+import { BUILT_IN_STYLES } from '@/lib/memberAccess';
+import type { GroupDetail, PermissionInfo, PermissionObject } from '@/types';
 
 /** What a 409 of the group routes says, if it is one. */
 export function conflictOf(err: unknown) {
@@ -104,7 +104,7 @@ function GroupForm({ group, objects, permissions, canManage, onDirty, onClose, o
     // the version would no longer tell that somebody else changed the group.
     const [first] = useState({
         name: group?.name ?? '', style: group?.name_style ?? '', ids: group?.permission_ids ?? [],
-        version: group?.version, needs: group?.needs_admin ?? false,
+        version: group?.version,
     });
     const [name, setName] = useState(first.name);
     const [style, setStyle] = useState(first.style);
@@ -112,7 +112,6 @@ function GroupForm({ group, objects, permissions, canManage, onDirty, onClose, o
     const [dismissed, setDismissed] = useState<number[]>([]);
     const [waitingFirst] = useState(group?.new_permission_ids ?? []);
     const waiting = waitingFirst.filter(id => !dismissed.includes(id));
-    const [fit, setFit] = useState(true);
     const [error, setError] = useState('');
 
     const { data: styles } = useNameStyles();
@@ -131,9 +130,6 @@ function GroupForm({ group, objects, permissions, canManage, onDirty, onClose, o
 
     const { added, removed } = difference(first.ids, ids);
     const dirty = name !== first.name || style !== first.style || added + removed > 0 || dismissed.length > 0;
-    const needs = needsAdminArea(permissions, ids);
-    const members = group?.users.length ?? 0;
-    const fitChanges = members > 0 && needs !== first.needs;
 
     const save = useMutation({
         mutationFn: async () => {
@@ -158,10 +154,6 @@ function GroupForm({ group, objects, permissions, canManage, onDirty, onClose, o
                         data.confirm = true;
                     } else throw err;
                 }
-            }
-            if (fitChanges && fit) {
-                // The group itself is saved: a failure here shows as the warning on its row.
-                await adminGroupsApi.fitAccess(group.id, needs).catch(() => toast.error(t('accessFailed')));
             }
             return group.id;
         },
@@ -206,9 +198,7 @@ function GroupForm({ group, objects, permissions, canManage, onDirty, onClose, o
                     ) : <CopyFrom onCopy={changeIds} />}
                 </div>
 
-                {group && canManage && <AccessWarning group={group} />}
-
-                {group && <GroupMembersEditor group={group} canManage={canManage} permissions={permissions} />}
+                {group && <GroupMembersEditor group={group} canManage={canManage} />}
 
                 <section className="space-y-2">
                     <h3 className="font-semibold">{t('permissions')}</h3>
@@ -220,12 +210,6 @@ function GroupForm({ group, objects, permissions, canManage, onDirty, onClose, o
                 <p className="line-clamp-3 text-sm text-muted-foreground" data-testid="group-summary">
                     <PermissionSummary objects={objects} permissions={permissions} value={ids} waiting={waiting} />
                 </p>
-                {canManage && fitChanges && (
-                    <label className="flex min-h-10 cursor-pointer items-center gap-2 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm">
-                        <input type="checkbox" className="h-4 w-4 shrink-0" checked={fit} onChange={e => setFit(e.target.checked)} />
-                        {needs ? t('giveAccessOnSave') : t('takeAccessOnSave')}
-                    </label>
-                )}
                 {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
                 <div className="flex flex-wrap items-center justify-end gap-2">
                     {dirty && (
@@ -245,30 +229,6 @@ function GroupForm({ group, objects, permissions, canManage, onDirty, onClose, o
             </div>
         </form>
     );
-}
-
-/** Members whose admin area access does not fit, with one tap to correct it. */
-function AccessWarning({ group }: { group: GroupDetail }) {
-    const t = useTranslations('AdminGroups');
-    const queryClient = useQueryClient();
-    const fit = useMutation({
-        mutationFn: (staff: boolean) => adminGroupsApi.fitAccess(group.id, staff),
-        onSuccess: res => {
-            toast.success(t('accessChanged', { count: res.data.changed }));
-            invalidateAccess(queryClient);
-        },
-        onError: err => toast.error(apiErrorMessage(err, t('accessFailed'))),
-    });
-    const rows = [
-        { staff: true, count: group.missing_access, text: 'accessMissing', action: 'accessGive' },
-        { staff: false, count: group.extra_access, text: 'accessExtra', action: 'accessTake' },
-    ].filter(r => r.count > 0);
-    return rows.map(r => (
-        <div key={r.text} className="flex flex-wrap items-center gap-2 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm">
-            <span className="min-w-0 flex-1 basis-48">{t(r.text, { count: r.count })}</span>
-            <Button type="button" size="sm" variant="outline" disabled={fit.isPending} onClick={() => fit.mutate(r.staff)}>{t(r.action)}</Button>
-        </div>
-    ));
 }
 
 function CopyFrom({ onCopy }: { onCopy: (ids: number[]) => void }) {
@@ -300,22 +260,12 @@ function CopyFrom({ onCopy }: { onCopy: (ids: number[]) => void }) {
     );
 }
 
-/** What to do with admin area access of somebody who joins or leaves. */
-interface Proposal { id: number; username: string; join: boolean }
-
-/**
- * Members join and leave at once. When that makes somebody start or stop
- * needing the admin area, it first asks what to do with their access.
- *
- * The search only finds people to add; the list shows the first 100 members.
- */
-function GroupMembersEditor({ group, canManage, permissions }: { group: GroupDetail; canManage: boolean; permissions: PermissionInfo[] }) {
+/** Members join and leave at once. The search only finds people to add; the list shows the first 100 members. */
+function GroupMembersEditor({ group, canManage }: { group: GroupDetail; canManage: boolean }) {
     const t = useTranslations('AdminGroups');
     const queryClient = useQueryClient();
     const [term, setTerm] = useState('');
-    const [proposal, setProposal] = useState<Proposal | null>(null);
     const debounced = useDebounce(term.trim(), 300);
-    const { data: groups = [] } = useAdminGroups();
 
     const { data, isLoading, isError, refetch } = useQuery({
         queryKey: ['admin-group-members', group.id],
@@ -325,23 +275,9 @@ function GroupMembersEditor({ group, canManage, permissions }: { group: GroupDet
     const total = data?.total ?? members.length;
 
     const apply = useMutation({
-        mutationFn: async ({ id, username, join, staff }: Proposal & { staff?: boolean }) => {
-            if (staff === undefined) {
-                const person = (await adminUserApi.detail(id)).data;
-                const now = accessDraft(person);
-                const next = { ...now, group_ids: join ? [...now.group_ids, group.id] : now.group_ids.filter(g => g !== group.id) };
-                const known: Group[] = groups.map(g => g.id === group.id ? { ...g, needs_admin: group.needs_admin } : g);
-                const needs = needsAdmin(next, known, permissions);
-                if (!person.is_superuser && needs !== needsAdmin(now, known, permissions) && person.is_staff !== needs) {
-                    return { id, username, join };
-                }
-            }
-            await (join ? adminGroupsApi.addMember(group.id, id, staff) : adminGroupsApi.removeMember(group.id, id, staff));
-            return null;
-        },
-        onSuccess: asks => {
-            setProposal(asks);
-            if (asks) return;
+        mutationFn: ({ id, join }: { id: number; join: boolean }) =>
+            join ? adminGroupsApi.addMember(group.id, id) : adminGroupsApi.removeMember(group.id, id),
+        onSuccess: () => {
             setTerm('');
             invalidateAccess(queryClient, !!group.name_style);
         },
@@ -377,28 +313,13 @@ function GroupMembersEditor({ group, canManage, permissions }: { group: GroupDet
                                     key={u.id}
                                     type="button"
                                     disabled={apply.isPending}
-                                    onClick={() => apply.mutate({ id: u.id, username: u.label, join: true })}
+                                    onClick={() => apply.mutate({ id: u.id, join: true })}
                                     className="flex min-h-10 w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-muted/50"
                                 >
                                     <span className="min-w-0 truncate">{u.label}</span>
                                     <UserPlus aria-hidden size={14} className="shrink-0 text-primary" />
                                 </button>
                             ))}
-                </div>
-            )}
-
-            {proposal && (
-                <div role="alert" className="space-y-2 rounded-md border border-warning/40 bg-warning/10 p-3 text-sm">
-                    <p>{t(proposal.join ? 'joinNeedsAccess' : 'leaveNeedsNone', { name: proposal.username })}</p>
-                    <div className="flex flex-wrap gap-2">
-                        <Button type="button" size="sm" disabled={apply.isPending} onClick={() => apply.mutate({ ...proposal, staff: proposal.join })}>
-                            {t(proposal.join ? 'joinWithAccess' : 'leaveWithAccess')}
-                        </Button>
-                        <Button type="button" size="sm" variant="outline" disabled={apply.isPending} onClick={() => apply.mutate({ ...proposal, staff: !proposal.join })}>
-                            {t(proposal.join ? 'joinOnly' : 'leaveOnly')}
-                        </Button>
-                        <Button type="button" size="sm" variant="ghost" disabled={apply.isPending} onClick={() => setProposal(null)}>{t('cancel')}</Button>
-                    </div>
                 </div>
             )}
 
@@ -420,7 +341,7 @@ function GroupMembersEditor({ group, canManage, permissions }: { group: GroupDet
                                             className="shrink-0 text-destructive hover:text-destructive"
                                             aria-label={t('removeMemberNamed', { name: m.username })}
                                             disabled={apply.isPending}
-                                            onClick={() => apply.mutate({ id: m.id, username: m.username, join: false })}
+                                            onClick={() => apply.mutate({ id: m.id, join: false })}
                                         >
                                             {t('removeMember')}
                                         </Button>

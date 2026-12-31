@@ -376,16 +376,18 @@ Redis cache TTL (invalidated immediately on v2-side admin writes). The admin
 "Groups" page (`/admin/groups`) manages these; mutations are superuser-only.
 
 - `claoj/auth/catalogue.go` says which object and level each codename belongs to
-  in the picker, and which ones need the admin area. A codename that the code
-  checks must be in it; `catalogue_test.go` fails otherwise. Its name goes into
+  in the picker. A codename that the code checks must be in it; `catalogue_test.go` fails otherwise. Its name goes into
   both message files (`Permissions.perm`). When the API starts it creates a new
   one in `auth_permission` and marks groups and people at its level; a superuser
   grants or dismisses it (`service/group/new_permissions.go`).
 - `claoj/auth/admin_pages.go` says which permissions open a page of the admin
   menu. A new page of `AdminShell.tsx` must be in it; tests compare it with the
   menu and with the routes.
-- The admin area is a switch on the person (`auth_user.is_staff`), apart from the
-  permissions. `auth.AccessFit` says whether the two fit.
+- The admin area opens for whoever may open one of these pages
+  (`UserAccess.EntersAdmin`), and shows only those. `auth_user.is_staff` opens
+  nothing: a new admin route therefore needs its own permission check. Everybody
+  who may enter counts as an administrator to the others (`auth.IsAdminAccount`):
+  only superusers edit such an account.
 - `claoj/namestyle` is the one rule for which style a name shows: banned or
   restricted, else the choice for the person, else `admin` for superusers, else
   that of the highest group with one (`permission_group_setting`).

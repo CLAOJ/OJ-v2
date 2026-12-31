@@ -64,10 +64,10 @@ func banEndsAt(profileID uint) *time.Time {
 }
 
 // SecondFactorGate returns true after answering the request when a first-factor
-// login (password or OAuth) must not mint a session yet: staff without TOTP are
+// login (password or OAuth) must not mint a session yet: admin accounts without TOTP are
 // refused when admins require it, and TOTP users get a challenge instead.
 func SecondFactorGate(c *gin.Context, user models.AuthUser) bool {
-	if config.C.App.RequireTotpForAdmins && user.IsStaff && !auth.TOTPRequired(user.ID) {
+	if config.C.App.RequireTotpForAdmins && !auth.TOTPRequired(user.ID) && auth.IsAdminAccount(user) {
 		c.JSON(http.StatusForbidden, gin.H{
 			"error":   "TOTP required for admin accounts",
 			"message": "Administrator accounts must enable two-factor authentication. Please contact the system administrator.",

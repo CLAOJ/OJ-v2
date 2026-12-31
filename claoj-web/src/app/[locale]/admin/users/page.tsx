@@ -39,8 +39,7 @@ import {
 } from 'lucide-react';
 import dayjs from 'dayjs';
 
-const FILTER_KEYS = ['search', 'role', 'status', 'group_id', 'access', 'sort', 'order'] as const;
-const ACCESS_FILTERS = ['mismatch', 'missing', 'extra'] as const;
+const FILTER_KEYS = ['search', 'role', 'status', 'group_id', 'sort', 'order'] as const;
 const PAGE_SIZE = 50;
 const DEFAULT_SORT: UserSort = 'date_joined';
 
@@ -75,17 +74,15 @@ export default function AdminUserPage() {
 
     const canListGroups = hasPerm(viewer, 'auth.view_group') || hasPerm(viewer, 'auth.change_group');
     const groupsQuery = useAdminGroups(canListGroups);
-    const access = ACCESS_FILTERS.find(a => a === filters.access);
 
     const { data, isLoading, isError } = useQuery({
-        queryKey: ['admin-users', page, search, role, status, filters.group_id, access, sort, order],
+        queryKey: ['admin-users', page, search, role, status, filters.group_id, sort, order],
         queryFn: async () => (await adminUserApi.list(page, PAGE_SIZE, {
             search,
             staff: role === 'staff' ? 'true' : undefined,
             superuser: role === 'superuser' ? 'true' : undefined,
             active: status === 'active' ? 'true' : status === 'inactive' ? 'false' : undefined,
             group_id: filters.group_id ? Number(filters.group_id) : undefined,
-            access,
             sort,
             order,
         })).data,
@@ -242,15 +239,6 @@ export default function AdminUserPage() {
                         ))}
                     </select>
                 ))}
-                <select
-                    aria-label={t('users.accessFilter')}
-                    className="h-10 max-w-full px-3 rounded-xl bg-card border max-sm:text-base"
-                    value={access ?? ''}
-                    onChange={(e) => setFilters({ access: e.target.value })}
-                >
-                    <option value="">{t('users.accessAll')}</option>
-                    {ACCESS_FILTERS.map(a => <option key={a} value={a}>{t(`users.accessFilters.${a}`)}</option>)}
-                </select>
             </div>
 
             {isLoading ? (
@@ -358,11 +346,6 @@ export default function AdminUserPage() {
                                                     {user.is_super_user && (
                                                         <Badge variant="warning" className="flex items-center gap-1 text-xs py-0 px-1.5">
                                                             <Shield size={10} /> {t('users.superuser')}
-                                                        </Badge>
-                                                    )}
-                                                    {user.access && (
-                                                        <Badge variant="outline" className="flex items-center gap-1 border-warning text-xs py-0 px-1.5" title={t(`users.accessFilters.${user.access}`)}>
-                                                            <AlertTriangle size={10} aria-hidden /> {t(`users.accessMark.${user.access}`)}
                                                         </Badge>
                                                     )}
                                                     {(user.groups ?? []).map(group => (

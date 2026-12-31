@@ -87,10 +87,10 @@ tags:
     Reads are permission-guarded; writes have no route guard and require the caller to be a superuser inside the handler.'
 - name: Admin-Tickets
   description: Staff ticket triage. Every route sits in the admin group (AdminRequiredMiddleware, so the account must be active
-    and is_staff or is_superuser), plus CSRF checks on writes and audit logging.
+    and hold a permission that opens an admin page), plus CSRF checks on writes and audit logging.
 - name: Admin-Users
   description: 'Staff account administration: listing, inspecting, patching, deleting (soft), banning/unbanning, creating
-    accounts on someone''s behalf, and resetting passwords. All routes sit behind the admin group gate (is_staff or superuser,
+    accounts on someone''s behalf, and resetting passwords. All routes sit behind the admin group gate (a permission that opens an admin page,
     no active timed full restriction) and are audit-logged; non-GET routes also require the CSRF double-submit token.'
 - name: Auth
   description: Public authentication, e-mail verification, TOTP/WebAuthn login steps and OAuth.
@@ -4223,11 +4223,6 @@ paths:
         schema:
           type: integer
           format: uint64
-      - name: remove_access
-        in: query
-        description: true also takes admin area access from members who needed it only for this group.
-        schema:
-          type: boolean
       responses:
         '204':
           description: Deleted, empty body.
@@ -4247,70 +4242,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-        '500':
-          description: Internal server error.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-  /api/admin/group/{id}/admin-access:
-    post:
-      tags:
-      - Admin-Groups
-      summary: Make admin area access of the members fit
-      operationId: adminGroupFitAccess
-      description: 'With is_staff true, gives admin area access to members who hold a permission that needs it and miss it. With false, takes it from members whose permissions do not need it. Superusers are left alone.'
-      x-required-permission:
-      - superuser
-      security:
-      - AccessTokenCookie: []
-      - BearerToken: []
-      - CSRFToken: []
-      parameters:
-      - name: id
-        in: path
-        required: true
-        description: auth_group.id
-        schema:
-          type: integer
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required:
-              - is_staff
-              properties:
-                is_staff:
-                  type: boolean
-      responses:
-        '200':
-          description: Done.
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  changed:
-                    type: integer
-                    description: How many members changed.
-        '400':
-          description: 'Invalid id or missing is_staff.'
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '404':
-          description: 'Group not found.'
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/ForbiddenWrite'
         '500':
           description: Internal server error.
           content:
@@ -4346,9 +4277,6 @@ paths:
                 properties:
                   members:
                     type: integer
-                  extra_access:
-                    type: integer
-                    description: Members who then can enter the admin area and need it for nothing.
                   freed_style:
                     type: string
                     description: Name style that then belongs to no group, so that anyone may be given it. Empty for none.
@@ -4524,11 +4452,6 @@ paths:
         schema:
           type: integer
           format: uint64
-      - name: is_staff
-        in: query
-        description: Also sets admin area access of the member.
-        schema:
-          type: boolean
       responses:
         '204':
           description: Membership removed, empty body.
@@ -4622,7 +4545,7 @@ paths:
       operationId: adminGroupList
       description: Returns every row of Django's auth_group table with the number of users and permissions attached to each
         group. Readable by any staff member holding auth.view_group or auth.change_group; the whole admin group additionally
-        requires is_staff (or superuser) plus no active timed full restriction.
+        requires a permission that opens an admin page plus no active timed full restriction.
       x-required-permission:
       - auth.view_group
       - auth.change_group
@@ -4751,7 +4674,7 @@ paths:
       operationId: adminImpersonateStart
       description: 'api/v2.AdminImpersonateStart. Superuser-only, matching v1''s django-impersonate: no permission codename
         is checked, the handler rejects anyone who is not both is_superuser and is_active with 403 ("superuser access required").
-        The route additionally runs auth.AdminRequiredMiddleware() (is_active + is_staff re-read from the DB on every request)
+        The route additionally runs auth.AdminRequiredMiddleware() (is_active and the permissions, checked on every request)
         and middleware.Audit() (writes an auditlog entry with method/path/status), then the group''s auth.RequiredMiddleware,
         csrf.Middleware and auth.BlockTimedFull.
 
@@ -16037,7 +15960,7 @@ paths:
       description: 'Partial update of the profile, auth_user account flags and organization membership; only the keys actually
         sent are changed. Server-side rules: only a *changed* username/e-mail is validated (legacy values are tolerated),
         appointing/removing an organization administrator requires authority over that org, self-deactivation / self-staff-
-        / self-superuser-removal is refused, editing another staff or superuser account (or any is_staff/is_superuser/is_active
+        / self-superuser-removal is refused, editing the account of somebody who may enter the admin area (or any is_staff/is_superuser/is_active
         change on someone else) is superuser-only, moving another user''s e-mail needs auth.change_user, and is_staff/is_superuser
         changes need superuser. Muting is implemented as a judge `comment` restriction row (issued/lifted), never as a direct
         profile write.'
@@ -16191,7 +16114,7 @@ paths:
                   type: boolean
                 is_staff:
                   type: boolean
-                  description: Admin area access.
+                  description: auth_user.is_staff. It opens nothing; the admin area follows from the permissions.
                 group_ids:
                   type: array
                   items:
@@ -16904,17 +16827,6 @@ paths:
         schema:
           type: integer
           format: uint64
-      - name: access
-        in: query
-        required: false
-        description: People whose admin area access does not fit their permissions. missing need it and cannot enter, extra can
-          enter and need it for nothing, mismatch is either.
-        schema:
-          type: string
-          enum:
-          - mismatch
-          - missing
-          - extra
       responses:
         '200':
           description: Page of users with the total row count.
@@ -30727,13 +30639,6 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AdminUserGroupItem'
-        access:
-          type: string
-          enum:
-          - ''
-          - missing
-          - extra
-          description: How admin area access does not fit the permissions.
     AdminUserListResponse:
       type: object
       properties:
@@ -32147,9 +32052,6 @@ components:
         name_style:
           type: string
           description: Key of the name style of the group, empty for none.
-        needs_admin:
-          type: boolean
-          description: Holds a permission that has an effect only in the admin area.
         new_permissions:
           type: integer
           description: How many new permissions wait for a decision (`new_permission_ids` of the detail).
@@ -32190,18 +32092,9 @@ components:
         name_style:
           type: string
           description: Key of the name style of the group, empty for none.
-        needs_admin:
-          type: boolean
-          description: Holds a permission that has an effect only in the admin area.
         version:
           type: string
           description: Send it back with a change, so that a change of somebody else is not lost.
-        missing_access:
-          type: integer
-          description: Members who need the admin area and cannot enter it.
-        extra_access:
-          type: integer
-          description: Members who can enter the admin area and need it for nothing.
         new_permission_ids:
           type: array
           description: auth_permission ids that came with a release and wait for a superuser to grant or dismiss them.
@@ -32307,7 +32200,7 @@ components:
         is_staff:
           type: boolean
           nullable: true
-          description: Also sets admin area access.
+          description: Ignored.
     AdminPermissionItem:
       type: object
       properties:
@@ -32330,9 +32223,6 @@ components:
           description: Level of the object that switches it on, 0 for a special permission.
         danger:
           type: boolean
-        needs_admin:
-          type: boolean
-          description: Has an effect only with admin area access.
     AdminPermissionListResponse:
       type: object
       properties:
@@ -39149,7 +39039,7 @@ components:
           type: boolean
         is_staff:
           type: boolean
-          description: Gates the whole admin UI.
+          description: The admin area opens, which means that `admin_pages` is not empty. Follows from the permissions, not from auth_user.is_staff.
         is_admin:
           type: boolean
           description: Mirrors is_superuser (the super-admin label).
@@ -39174,7 +39064,7 @@ components:
             type: string
         admin_pages:
           type: array
-          description: Pages of the admin menu that open for the caller, by their path below /admin/ (`problems`, `contests/tags`). Empty without admin area access.
+          description: Pages of the admin menu that open for the caller, by their path below /admin/ (`problems`, `contests/tags`). Empty when the admin area stays closed.
           items:
             type: string
         organizations:

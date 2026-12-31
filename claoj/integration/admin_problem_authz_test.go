@@ -20,6 +20,13 @@ func makeStaff(t *testing.T, db *gorm.DB, userID uint, staff, super bool) {
 	t.Helper()
 	require.NoError(t, db.Model(&models.AuthUser{}).Where("id = ?", userID).
 		Updates(map[string]interface{}{"is_staff": staff, "is_superuser": super}).Error)
+	if staff { // a permission that opens the admin area, and no more
+		ct := models.DjangoContentType{AppLabel: "judge", Model: "ticket"}
+		require.NoError(t, db.FirstOrCreate(&ct, ct).Error)
+		perm := models.AuthPermission{Name: "view", Codename: "view_ticket", ContentTypeID: ct.ID}
+		require.NoError(t, db.FirstOrCreate(&perm, perm).Error)
+		require.NoError(t, db.Create(&models.AuthUserPermission{UserID: userID, PermissionID: perm.ID}).Error)
+	}
 }
 
 // adminProblemRouter builds the real admin chain for the problem-update route.

@@ -5,14 +5,16 @@ import { useTranslations } from 'next-intl';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { Link } from '@/navigation';
 import { Crown, X } from 'lucide-react';
+import { hasPerm } from '@/lib/permissions';
+import type { User } from '@/types';
 
 const DISMISS_KEY = 'claoj.adminShortcuts.hidden';
 
 const SHORTCUTS = [
-    { href: '/admin', key: 'banner.dashboard' },
-    { href: '/admin/problems/create', key: 'dashboard.newProblem' },
-    { href: '/admin/contests/create', key: 'dashboard.newContest' },
-    { href: '/admin/tickets', key: 'nav.tickets' },
+    { href: '/admin', key: 'banner.dashboard', open: () => true },
+    { href: '/admin/problems/create', key: 'dashboard.newProblem', open: (u: User) => hasPerm(u, 'judge.add_problem') },
+    { href: '/admin/contests/create', key: 'dashboard.newContest', open: (u: User) => hasPerm(u, 'judge.add_contest') },
+    { href: '/admin/tickets', key: 'nav.tickets', open: (u: User) => !!u.admin_pages?.includes('tickets') },
 ];
 
 const readHidden = () => {
@@ -31,7 +33,7 @@ export function AdminWelcomeBanner() {
     const storedHidden = useSyncExternalStore(subscribe, readHidden, () => true);
     const [dismissed, setDismissed] = useState(false);
 
-    if ((!user?.is_staff && !user?.is_admin) || storedHidden || dismissed) return null;
+    if (!user || (!user.is_staff && !user.is_admin) || storedHidden || dismissed) return null;
 
     const dismiss = () => {
         setDismissed(true);
@@ -48,7 +50,7 @@ export function AdminWelcomeBanner() {
                 {t('banner.label')}
             </span>
             <nav className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                {SHORTCUTS.map(s => (
+                {SHORTCUTS.filter(s => s.open(user)).map(s => (
                     <Link key={s.href} href={s.href} className="text-accent hover:underline">
                         {t(s.key)}
                     </Link>
