@@ -387,6 +387,7 @@
     "downloadPdf": "Tải PDF",
     "reportProblem": "Báo lỗi đề bài",
     "partialScoring": "Chấm điểm từng phần",
+    "noStatement": "Bài này chưa có đề bài.",
     "orgPrivate": "Bài của tổ chức",
     "fileSubmit": {
       "label": "Tệp mã nguồn",
