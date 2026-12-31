@@ -59,8 +59,6 @@ export default function ExamsPageContent({ initial, initialQuery }: { initial: E
                 className={cn(
                     'flex min-h-11 w-full items-center justify-between gap-2 rounded-md border px-3 py-1.5 text-left text-sm transition-colors lg:border-transparent',
                     active ? 'border-primary bg-primary/10 text-primary lg:border-primary' : 'bg-card hover:bg-muted lg:bg-transparent',
-                    // Phones: once a category is chosen the list should come first.
-                    filters.category && !active && slug && 'max-lg:hidden',
                 )}
             >
                 <span className="min-w-0">
