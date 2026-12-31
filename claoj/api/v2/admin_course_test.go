@@ -80,6 +80,10 @@ func TestAdminCourseWrites(t *testing.T) {
 	require.NoError(t, db.DB.Find(&left).Error)
 	require.Len(t, left, 1, "only the enrollments of the deleted course go")
 	require.Equal(t, models.FirstCourseID, left[0].CourseID)
+
+	require.Equal(t, http.StatusOK, fx.saveCourse(t, models.FirstCourseID, map[string]any{"slug": "main"}).Code)
+	require.NoError(t, db.DB.Where("course_id = ?", models.FirstCourseID).Delete(&models.LessonStage{}).Error)
+	require.Equal(t, http.StatusConflict, remove(models.FirstCourseID), "the next start would seed it again")
 }
 
 func TestAdminCourse_Lists(t *testing.T) {

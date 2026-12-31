@@ -25,11 +25,12 @@ describe('which course', () => {
         slug, title: slug, summary: '', lessons: 2, first: lesson, enrolled_at: joined, following: false, total: 2, completed: 0, next: lesson, ...extra,
     });
 
-    it('starts a newcomer at the only course with lessons, or at the choice', () => {
+    it('starts a newcomer at the only course, or at the choice', () => {
         const empty = course('empty', null, { lessons: 0, first: null });
         expect(learnStart([])).toBeNull();
         expect(learnStart([empty])).toBeNull();
-        expect(learnStart([empty, course('cp', null)])).toEqual({ lesson });
+        expect(learnStart([course('cp', null)])).toEqual({ lesson });
+        expect(learnStart([empty, course('cp', null)])).toBe('choose');
         expect(learnStart([course('cp', null), course('cpp', null)])).toBe('choose');
     });
 

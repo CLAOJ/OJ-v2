@@ -51,8 +51,8 @@ function CourseCard({ course, personal }: { course: Course; personal: boolean })
                     ? <p className="text-sm text-muted-foreground">{t('lessonCount', { count: course.lessons })}</p>
                     : <Badge variant="secondary" className="self-start">{t('comingSoon')}</Badge>}
                 <div className="mt-auto space-y-3">
-                    {joined && course.total > 0 && <Progress label={t('progress')} done={course.completed} total={course.total} />}
-                    <Link href={next ? `/learn/${next.slug}` : href} className="inline-flex min-h-11 items-center gap-1.5 font-medium text-primary hover:underline sm:min-h-9">
+                    {joined && course.total > 0 && <Progress label={t('progress')} of={course.title} done={course.completed} total={course.total} />}
+                    <Link href={next ? `/learn/${next.slug}` : href} aria-label={next ? undefined : `${t('viewCourse')}: ${course.title}`} className="inline-flex min-h-11 items-center gap-1.5 font-medium text-primary hover:underline sm:min-h-9">
                         {next ? t('continue', { number: next.number, title: next.title }) : t('viewCourse')}
                         <ArrowRight size={16} className="shrink-0" aria-hidden />
                     </Link>

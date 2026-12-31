@@ -67,6 +67,16 @@ function Track({ track, tracks: { tracks, requires }, initialPath }: { track: Le
         </BackLink>
     );
 
+    // Its course was hidden since the tracks were read: not a failure to retry.
+    if ((path.error as { response?: { status?: number } } | null)?.response?.status === 404) {
+        return (
+            <div className="mx-auto max-w-5xl space-y-4">
+                <BackLink href="/learn">{t('title')}</BackLink>
+                <Card className="p-6 text-center font-semibold">{t('trackNotFound')}</Card>
+            </div>
+        );
+    }
+
     if (!path.data) {
         return (
             <div className="mx-auto max-w-5xl space-y-4">

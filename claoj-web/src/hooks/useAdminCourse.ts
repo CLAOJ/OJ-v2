@@ -9,5 +9,8 @@ export function useAdminCourse() {
         queryKey: ['admin-courses'],
         queryFn: async () => (await adminLessonApi.courses()).data.courses,
     });
-    return { courses, course: courses?.find(c => String(c.id) === wanted) ?? courses?.[0], error, refetch };
+    const course = courses?.find(c => String(c.id) === wanted) ?? courses?.[0];
+    const id = course?.id ?? wanted;
+    /** `query` takes the course along in a link, also while the courses load. */
+    return { courses, course, query: id ? `?khoa=${encodeURIComponent(id)}` : '', error, refetch };
 }

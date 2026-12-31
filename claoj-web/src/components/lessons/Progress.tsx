@@ -1,6 +1,6 @@
 import { useTranslations } from 'next-intl';
 
-export default function Progress({ label, done, total }: { label: string; done: number; total: number }) {
+export default function Progress({ label, of, done, total }: { label: string; /** What tells it from other bars on the page. */ of?: string; done: number; total: number }) {
     const t = useTranslations('Learn');
     // Rounded down, so 100% always means every lesson.
     const percent = Math.floor((done * 100) / total);
@@ -14,7 +14,7 @@ export default function Progress({ label, done, total }: { label: string; done: 
             <div
                 className="h-2.5 overflow-hidden rounded-full bg-muted"
                 role="progressbar"
-                aria-label={label}
+                aria-label={of ? `${label}: ${of}` : label}
                 aria-valuenow={percent}
                 aria-valuemin={0}
                 aria-valuemax={100}

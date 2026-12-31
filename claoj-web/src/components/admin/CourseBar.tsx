@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
+import { useQueryClient } from '@tanstack/react-query';
 import { Edit, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useConfirm } from '@/components/providers/ConfirmProvider';
@@ -14,7 +15,7 @@ import { Select } from '@/components/ui/Select';
 import { Textarea } from '@/components/ui/Textarea';
 import { useAdminCourse } from '@/hooks/useAdminCourse';
 import { apiErrorMessage } from '@/lib/apiError';
-import { adminLessonApi, slugify, type CourseInput } from '@/lib/lessons';
+import { adminLessonApi, slugify, type AdminCourse, type CourseInput } from '@/lib/lessons';
 import { usePathname, useRouter } from '@/navigation';
 
 type Draft = CourseInput & { id: number | null; slugFollows: boolean };
@@ -23,6 +24,7 @@ type Draft = CourseInput & { id: number | null; slugFollows: boolean };
 export function CourseBar({ canManage = false }: { canManage?: boolean }) {
     const t = useTranslations('Admin');
     const { courses, course, error, refetch } = useAdminCourse();
+    const queryClient = useQueryClient();
     const confirm = useConfirm();
     const router = useRouter();
     const pathname = usePathname();
@@ -40,14 +42,13 @@ export function CourseBar({ canManage = false }: { canManage?: boolean }) {
         const { id, slugFollows: _, ...input } = draft!;
         setSaving(true);
         try {
-            if (id === null) {
-                const created = (await adminLessonApi.createCourse(input)).data.id;
-                await refetch();
-                router.replace(`${pathname}?khoa=${created}`);
-            } else {
-                await adminLessonApi.updateCourse(id, input);
-                await refetch();
-            }
+            const saved = { ...input, id: id ?? (await adminLessonApi.createCourse(input)).data.id };
+            if (id !== null) await adminLessonApi.updateCourse(id, input);
+            // Not left to the refetch: if that fails, the page would show another course.
+            queryClient.setQueryData<AdminCourse[]>(['admin-courses'], (old = []) =>
+                [...old.filter(c => c.id !== saved.id), saved].sort((a, b) => a.position - b.position || a.id - b.id));
+            await refetch();
+            if (id === null) router.replace(`${pathname}?khoa=${saved.id}`);
             toast.success(t('lessons.courseSaved'));
             setDraft(null);
         } catch (err) {

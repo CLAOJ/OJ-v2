@@ -289,6 +289,38 @@ describe('courses', () => {
         await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     });
 
+    it('knows a saved course even when the list cannot be read again', async () => {
+        api.createCourse.mockResolvedValue({ data: { id: 3 } });
+        show(<LessonListPage />);
+        await userEvent.click(await screen.findByRole('button', { name: 'New course' }));
+        await userEvent.type(screen.getByLabelText('Course name'), 'Python');
+        api.courses.mockRejectedValue(new Error('offline'));
+        await userEvent.click(button('Save'));
+        expect(await screen.findByRole('option', { name: /Python/ })).toHaveValue('3');
+    });
+
+    it('keeps the course of the URL in the links while the courses load', () => {
+        mockSearch = 'khoa=2';
+        api.courses.mockReturnValue(new Promise(() => {}));
+        show(<LessonListPage />);
+        for (const [name, path] of [['Statistics', 'stats'], ['Tracks', 'tracks'], ['New lesson', 'create']]) {
+            expect(screen.getByRole('link', { name })).toHaveAttribute('href', `/admin/lessons/${path}?khoa=2`);
+        }
+    });
+
+    it('links a lesson in the statistics only when readers can open it', async () => {
+        const stats = { enrolled: 0, started: 0, completed: 0, total: 0, stages: [{ id: 1, title: 'S', total: 0, completed: 0,
+            lessons: [{ slug: 'loops', title: 'Loops', number: 1, required_total: 0, completed: 0 }] }] };
+        api.stats.mockResolvedValue({ data: stats });
+        const view = show(<LessonStatsPage />);
+        expect(await screen.findByRole('link', { name: '1. Loops' })).toHaveAttribute('href', '/learn/loops');
+        view.unmount();
+        mockSearch = 'khoa=2';
+        show(<LessonStatsPage />);
+        expect(await screen.findByText('1. Loops')).toBeInTheDocument();
+        expect(screen.queryByRole('link', { name: '1. Loops' })).toBeNull();
+    });
+
     it('edits a course without moving its slug, and keeps the dialog when that fails', async () => {
         api.updateCourse.mockRejectedValueOnce(refusal(409, 'this slug is already used')).mockResolvedValue({});
         show(<LessonListPage />);
@@ -352,6 +384,23 @@ describe('courses', () => {
         await screen.findByLabelText('Title');
         expect(api.list).toHaveBeenCalledWith(2);
         expect(screen.getByText('Course: C++')).toBeInTheDocument();
+    });
+
+    it('stays in the course it was opened for when another becomes the first', async () => {
+        const of = (id: number) => ({ data: { stages: [{ id: id * 10, title: `Stage of ${id}`, summary: '', lessons: [] }] } });
+        api.list.mockImplementation(async (id: number) => of(id));
+        api.create.mockResolvedValue({ data: { id: 12 } });
+        const client = newClient();
+        show(<CreateLessonPage />, client);
+        await userEvent.type(await screen.findByLabelText('Title'), 'Maps');
+        api.courses.mockResolvedValue({ data: { courses: [courses[1], courses[0]] } });
+        await act(() => client.invalidateQueries({ queryKey: ['admin-courses'] }));
+        await waitFor(() => expect(api.list).toHaveBeenCalledWith(2));
+        await act(async () => {});
+
+        expect(screen.getByText('Course: Contests')).toBeInTheDocument();
+        await userEvent.click(button('Save'));
+        expect(api.create).toHaveBeenCalledWith(expect.objectContaining({ title: 'Maps', stage_id: 10 }));
     });
 });
 

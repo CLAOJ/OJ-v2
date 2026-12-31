@@ -69,7 +69,7 @@ export default function LessonListPage() {
     const { user } = useAuth();
     const confirm = useConfirm();
     const canPublish = hasPerm(user, 'judge.publish_lesson');
-    const { course } = useAdminCourse();
+    const { course, query } = useAdminCourse();
     const { data: stages, error, refetch, isError, isFetching, isFetchedAfterMount } = useQuery({
         queryKey: ['admin-lessons', course?.id],
         queryFn: async () => (await adminLessonApi.list(course!.id)).data.stages,
@@ -164,8 +164,6 @@ export default function LessonListPage() {
         setSavingStage(false);
         if (ok) setStageDraft(null);
     };
-
-    const query = course ? `?khoa=${course.id}` : '';
 
     return (
         <div className="space-y-6">

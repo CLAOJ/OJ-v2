@@ -6,7 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { LessonForm } from '@/components/admin/LessonForm';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { useAdminCourse } from '@/hooks/useAdminCourse';
-import { adminLessonApi } from '@/lib/lessons';
+import { adminLessonApi, type AdminCourse, type AdminLessonStage } from '@/lib/lessons';
 import { apiErrorMessage } from '@/lib/apiError';
 
 export default function CreateLessonPage() {
@@ -18,16 +18,18 @@ export default function CreateLessonPage() {
         enabled: !!course,
     });
     const error = courseError ?? loadError;
-    // Once the form is shown, a later reload must not take it (and its text) away.
-    const [formStages, setFormStages] = useState(stages);
-    if (stages?.length && stages !== formStages) setFormStages(stages);
+    // Once the form is shown, a later reload must not take it (and its text) away,
+    // nor move it to another course.
+    const [form, setForm] = useState<{ course: AdminCourse; stages: AdminLessonStage[] } | null>(null);
+    if (course && stages?.length && stages !== form?.stages && (!form || form.course.id === course.id)) setForm({ course, stages });
+    const shown = form?.course ?? course;
 
     return (
         <div className="space-y-6">
             <h1 className="text-3xl font-bold">{t('lessons.createTitle')}</h1>
-            {course && <p className="text-muted-foreground">{t('lessons.courseNamed', { title: course.title })}</p>}
-            {formStages?.length && course ? (
-                <LessonForm lesson={null} stages={formStages} courseId={course.id} />
+            {shown && <p className="text-muted-foreground">{t('lessons.courseNamed', { title: shown.title })}</p>}
+            {form ? (
+                <LessonForm lesson={null} stages={form.stages} courseId={form.course.id} />
             ) : stages ? (
                 <p className="text-muted-foreground">{t('lessons.noStages')}</p>
             ) : error ? (

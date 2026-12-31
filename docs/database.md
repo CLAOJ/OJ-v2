@@ -1394,6 +1394,10 @@ AI-written or admin-supplied reference solution per problem × language.
 A course: its own stages, lessons, tracks and enrolments. `lesson.SeedCourses` creates
 row 1 when the table is empty; what existed before courses belongs to it. AutoMigrated.
 
+Before rolling back to a release without courses, unpublish the lessons and tracks of
+hidden courses: that release shows every published one. It also reads the old
+`lesson_enrollment`, which has no one who joined since. Course 1 cannot be deleted.
+
 | Column | Type | Null | Key/FK -> target | Notes |
 |---|---|---|---|---|
 | id | BIGINT UNSIGNED | N | PK | |

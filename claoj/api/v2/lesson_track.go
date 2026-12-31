@@ -65,7 +65,8 @@ func LessonTracks(c *gin.Context) {
 		if err := tx.Where("is_public = ?", true).Find(&courses).Error; err != nil {
 			return err
 		}
-		if err := tx.Where("is_public = ?", true).Order("position, id").Find(&tracks).Error; err != nil {
+		if err := tx.Where("is_public = ? AND course_id IN (SELECT id FROM lesson_course WHERE is_public = ?)", true, true).
+			Order("position, id").Find(&tracks).Error; err != nil {
 			return err
 		}
 		if err := tx.Find(&items).Error; err != nil {
@@ -145,8 +146,8 @@ func LessonTracks(c *gin.Context) {
 				opens = opens || level == 1
 			}
 		}
-		// The page opens on level 1; with every lesson of it unpublished, or its
-		// course hidden, there is nothing to show.
+		// The page opens on level 1; with every lesson of it unpublished there is
+		// nothing to show.
 		if opens {
 			out = append(out, track)
 		}

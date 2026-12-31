@@ -20,8 +20,7 @@ export default function TrackListPage() {
     const t = useTranslations('Admin');
     const confirm = useConfirm();
     const canPublish = hasPerm(useAuth().user, 'judge.publish_lesson');
-    const { course } = useAdminCourse();
-    const query = course ? `?khoa=${course.id}` : '';
+    const { course, query } = useAdminCourse();
     const { data: tracks, error, refetch } = useQuery({
         queryKey: ['admin-lesson-tracks', course?.id],
         queryFn: async () => (await adminLessonApi.tracks(course!.id)).data,

@@ -30,8 +30,7 @@ function Share({ label, count, total }: { label: string; count: number; total: n
 
 export default function LessonStatsPage() {
     const t = useTranslations('Admin');
-    const { course } = useAdminCourse();
-    const query = course ? `?khoa=${course.id}` : '';
+    const { course, query } = useAdminCourse();
     const { data, error, refetch } = useQuery({
         queryKey: ['admin-lesson-stats', course?.id],
         queryFn: async () => (await adminLessonApi.stats(course!.id)).data,
@@ -89,9 +88,9 @@ export default function LessonStatsPage() {
                                 <ol className="divide-y">
                                     {stage.lessons.map(l => (
                                         <li key={l.slug} className="flex flex-col gap-1 px-4 py-2.5 lg:flex-row lg:items-center lg:justify-between lg:gap-4">
-                                            <Link href={`/learn/${l.slug}`} className="min-w-0 hover:underline">
-                                                {l.number}. {l.title}
-                                            </Link>
+                                            {course.is_public
+                                                ? <Link href={`/learn/${l.slug}`} className="min-w-0 hover:underline">{`${l.number}. ${l.title}`}</Link>
+                                                : <span className="min-w-0">{`${l.number}. ${l.title}`}</span>}
                                             {l.required_total > 0
                                                 ? <Share label={`${t('lessons.statsLessonDone')}: ${l.title}`} count={l.completed} total={data.enrolled} />
                                                 : <span className="text-sm text-muted-foreground">{t('lessons.statsNoExercises')}</span>}

@@ -127,10 +127,10 @@ export const lessonApi = {
 export const useLessonQuery = <T extends { signed_in: boolean }>(key: string, fetch: () => Promise<{ data: T }>, initial: T | null) =>
     usePersonalQuery(['lessons', key], fetch, initial);
 
-/** Where a newcomer starts: the first lesson of the only course that has any, or the list to choose from. */
+/** Where a newcomer starts: the first lesson of the only course, or the list to choose from. */
 export function learnStart(courses: Course[]): { lesson: NumberedLesson } | 'choose' | null {
-    const firsts = courses.flatMap((c) => c.first ?? []);
-    return firsts.length > 1 ? 'choose' : firsts.length === 1 ? { lesson: firsts[0] } : null;
+    const first = courses.find((c) => c.first)?.first;
+    return !first ? null : courses.length > 1 ? 'choose' : { lesson: first };
 }
 
 /** The course to continue: joined, not finished, and of those the one joined last. */

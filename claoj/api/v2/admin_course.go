@@ -126,7 +126,9 @@ func AdminCourseUpdate(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "course updated"})
 }
 
-// AdminCourseDelete - DELETE /api/admin/course/:id. Only a hidden, empty one.
+// AdminCourseDelete - DELETE /api/admin/course/:id. Only a hidden, empty one,
+// and never the first: it is the default everywhere, and SeedCourses would bring
+// it back.
 func AdminCourseDelete(c *gin.Context) {
 	id, ok := numericParam(c, "id")
 	if !ok {
@@ -139,6 +141,9 @@ func AdminCourseDelete(c *gin.Context) {
 		}
 		if course.IsPublic {
 			return refuse(http.StatusConflict, "hide the course before deleting it")
+		}
+		if course.ID == models.FirstCourseID {
+			return refuse(http.StatusConflict, "the first course cannot be deleted")
 		}
 		for _, of := range []any{&models.LessonStage{}, &models.LessonTrack{}} {
 			var n int64

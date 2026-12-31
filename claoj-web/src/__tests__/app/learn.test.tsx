@@ -110,6 +110,7 @@ describe('course list', () => {
         expect(card('CPP').getByText('About cpp')).toBeInTheDocument();
         expect(card('CPP').getByText('4 bài')).toBeInTheDocument();
         expect(card('CPP').getByRole('link', { name: 'CPP' })).toHaveAttribute('href', '/learn/khoa/cpp');
+        expect(screen.getByRole('link', { name: 'Xem khóa học: CPP' })).toHaveAttribute('href', '/learn/khoa/cpp');
         expect(card('SOON').getByText('Sắp ra mắt')).toBeInTheDocument();
         expect(screen.queryByRole('progressbar')).toBeNull();
         noProgress();
@@ -122,7 +123,7 @@ describe('course list', () => {
         show(<CoursesPageContent initial={null} />);
         expect(await screen.findByRole('link', { name: 'Tiếp tục: Bài 2 · Two' })).toHaveAttribute('href', '/learn/cpp-2');
         expect(card('CPP').getByRole('progressbar')).toHaveAttribute('aria-valuetext', '1/3 bài');
-        expect(card('CP').getByRole('progressbar')).toBeInTheDocument();
+        expect(screen.getByRole('progressbar', { name: 'Tiến độ khóa học: CP' })).toBeInTheDocument();
         expect(card('PY').queryByRole('progressbar')).toBeNull();
     });
 
@@ -385,6 +386,14 @@ describe('learning tracks', () => {
         expect(screen.getByRole('link', { name: 'Cốt lõi: 2 bài' })).toHaveAttribute('aria-current', 'true');
         expect(screen.queryByText('Học tiếp')).toBeNull();
         noProgress();
+    });
+
+    it('is not found once its course is hidden', async () => {
+        api.path.mockRejectedValue({ response: { status: 404 } });
+        showTrack();
+        expect(await screen.findByText('Không tìm thấy lộ trình.')).toBeInTheDocument();
+        expect(screen.queryByRole('heading', { name: 'HSG' })).toBeNull();
+        expect(screen.queryByRole('alert')).toBeNull();
     });
 
     it('marks the next lesson and counts only lessons with exercises', async () => {
