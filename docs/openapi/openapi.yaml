@@ -6580,7 +6580,8 @@ paths:
         at most 100 rows, and every row must name a themed look and real days between 2000 and 2099 of its calendar. A yearly or lunar row must be
         shorter than a year. Rows may share days: the one that comes first shows, so their order matters. A row without `lunar`
         is read as before that field existed: a yearly `tet`, `hung-kings` or `mid-autumn` row becomes a lunar one, and `tet`
-        moves above `valentine` and `hung-kings` above `reunification`. `english` may be left out; the stored list is then kept.'
+        moves above `valentine` and `hung-kings` above `reunification`. `english` and `greetings` may be left out; the stored
+        ones are then kept.'
       x-required-permission:
       - judge.change_miscconfig
       security:
@@ -6648,6 +6649,21 @@ paths:
                     - teacher-day
                     - culture-day
                     - noel
+                greetings:
+                  type: object
+                  nullable: true
+                  description: What the page of an accepted submission says while a theme shows, by theme. An empty text switches
+                    the greeting off; a theme or language left out goes back to its default. Left out or null as a whole keeps the
+                    stored ones. An unknown theme or language is refused as `invalid`.
+                  additionalProperties:
+                    type: object
+                    properties:
+                      vi:
+                        type: string
+                        maxLength: 40
+                      en:
+                        type: string
+                        maxLength: 40
       responses:
         '200':
           description: Saved; the same body as a GET answers.
@@ -6678,11 +6694,21 @@ paths:
                     - date
                     - order
                     - too_long
+                    - greeting
                   rows:
                     type: array
                     items:
                       type: integer
                     description: 1-based row numbers, `[]` when the problem names no row.
+                  theme:
+                    type: string
+                    description: Only with `greeting`, the theme of the first refused text.
+                  language:
+                    type: string
+                    enum:
+                    - vi
+                    - en
+                    description: Only with `greeting`.
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -22318,7 +22344,8 @@ paths:
       operationId: siteTheme
       description: 'Works the theme out of the `site_theme` config of `judge_miscconfig` for today in Vietnam time. A missing
         row, a config the site cannot read and a database error all read as `default`. `english_theme` is the same for someone
-        who uses the site in English and did not ask for Vietnamese occasions.'
+        who uses the site in English and did not ask for Vietnamese occasions. `greetings` has the texts that the page of an accepted
+        submission shows, for these two themes only.'
       security:
       - {}
       - AccessTokenCookie: []
@@ -22333,7 +22360,10 @@ paths:
                 required:
                 - theme
                 - english_theme
+                - greetings
                 properties:
+                  greetings:
+                    $ref: '#/components/schemas/ThemeGreetings'
                   theme:
                     type: string
                     enum:
@@ -38778,7 +38808,17 @@ components:
       - suggested
       - english
       - lunar_last_year
+      - greetings
+      - default_greetings
+      - greeting_max
       properties:
+        greetings:
+          $ref: '#/components/schemas/ThemeGreetings'
+        default_greetings:
+          $ref: '#/components/schemas/ThemeGreetings'
+        greeting_max:
+          type: integer
+          description: How many characters a greeting may have.
         mode:
           type: string
           enum:
@@ -38862,6 +38902,19 @@ components:
                 description: '`MM-DD`'
               lunar:
                 type: boolean
+    ThemeGreetings:
+      type: object
+      description: Greetings by theme, in both languages. An empty text is none.
+      additionalProperties:
+        type: object
+        required:
+        - vi
+        - en
+        properties:
+          vi:
+            type: string
+          en:
+            type: string
     ThemeDays:
       type: object
       description: First and last day of a run, `YYYY-MM-DD` or `MM-DD`.

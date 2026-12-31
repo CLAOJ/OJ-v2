@@ -106,7 +106,7 @@ func TestSiteTheme_SaveAndRead(t *testing.T) {
 
 	code, theme := api.call("view", http.MethodGet, publicSiteTheme, "")
 	require.Equal(t, http.StatusOK, code, theme)
-	require.JSONEq(t, `{"theme":"noel","english_theme":"noel"}`, theme, "the public endpoint shows the same theme")
+	require.JSONEq(t, `{"theme":"noel","english_theme":"noel","greetings":{"noel":{"vi":"Giáng sinh an lành!","en":"Merry Christmas!"}}}`, theme, "the public endpoint shows the same theme")
 
 	require.EqualValues(t, 1, siteThemeRowCount(t), "the save reuses the one row")
 	var stored struct {
@@ -181,7 +181,7 @@ func TestSiteTheme_English(t *testing.T) {
 
 	code, theme := api.call("plain", http.MethodGet, publicSiteTheme, "")
 	require.Equal(t, http.StatusOK, code)
-	require.JSONEq(t, `{"theme":"martyrs-day","english_theme":"default"}`, theme)
+	require.JSONEq(t, `{"theme":"martyrs-day","english_theme":"default","greetings":{"martyrs-day":{"vi":"","en":""}}}`, theme)
 
 	require.Equal(t, []any{"martyrs-day"}, english(http.MethodPut, `{"mode":"manual","theme":"martyrs-day","schedule":[],"english":["martyrs-day"]}`))
 	for _, body := range []string{`{"mode":"schedule","schedule":[]}`, `{"mode":"schedule","schedule":[],"english":null}`} {
@@ -189,6 +189,64 @@ func TestSiteTheme_English(t *testing.T) {
 	}
 	require.Equal(t, []any{}, english(http.MethodPut, `{"mode":"schedule","schedule":[],"english":[]}`), "none is a choice")
 	require.Equal(t, []any{}, english(http.MethodGet, ""))
+}
+
+// Greetings differ from the defaults only where an admin wrote something, and a save that
+// does not name them keeps them.
+func TestSiteTheme_Greetings(t *testing.T) {
+	api := setupContributionAPI(t)
+	type texts map[string]map[string]string
+	call := func(method, body string) (greetings, defaults texts) {
+		code, raw := api.call("change", method, adminSiteTheme, body)
+		require.Equal(t, http.StatusOK, code, raw)
+		var answer struct {
+			Greetings texts `json:"greetings"`
+			Defaults  texts `json:"default_greetings"`
+		}
+		require.NoError(t, json.Unmarshal([]byte(raw), &answer))
+		require.Len(t, answer.Greetings, 14)
+		return answer.Greetings, answer.Defaults
+	}
+	const base = `{"mode":"manual","theme":"tet","schedule":[]`
+
+	greetings, defaults := call(http.MethodGet, "")
+	require.Equal(t, defaults, greetings, "no row")
+	require.Equal(t, map[string]string{"vi": "Con Rồng cháu Tiên", "en": "Children of the Dragon and the Fairy"}, greetings["hung-kings"])
+
+	changed, _ := call(http.MethodPut, base+`,"greetings":{"tet":{"vi":" An khang! ","en":""},"noel":{"vi":"Giáng sinh an lành!"}}}`)
+	require.Equal(t, map[string]string{"vi": "An khang!", "en": ""}, changed["tet"])
+	require.Equal(t, defaults["noel"], changed["noel"])
+	require.Contains(t, storedSiteTheme(t), `"greetings":{"tet":{"en":"","vi":"An khang!"}}`, "defaults are not stored")
+
+	code, theme := api.call("plain", http.MethodGet, publicSiteTheme, "")
+	require.Equal(t, http.StatusOK, code)
+	require.JSONEq(t, `{"theme":"tet","english_theme":"default","greetings":{"tet":{"vi":"An khang!","en":""}}}`, theme)
+
+	for _, old := range []string{base + `}`, base + `,"greetings":null}`} {
+		kept, _ := call(http.MethodPut, old)
+		require.Equal(t, changed, kept, old)
+	}
+
+	before := storedSiteTheme(t)
+	for body, want := range map[string][3]string{
+		base + `,"greetings":{"tet":{"en":"a\nb"}}}`:                             {"greeting", "tet", "en"},
+		base + `,"greetings":{"noel":{"vi":"` + strings.Repeat("ế", 41) + `"}}}`: {"greeting", "noel", "vi"},
+		base + `,"greetings":{"easter":{"vi":"x"}}}`:                             {"invalid", "", ""},
+		base + `,"greetings":"x"}`:                                               {"invalid", "", ""},
+	} {
+		code, raw := api.call("change", http.MethodPut, adminSiteTheme, body)
+		require.Equal(t, http.StatusBadRequest, code, body)
+		var refused struct{ Code, Theme, Language string }
+		require.NoError(t, json.Unmarshal([]byte(raw), &refused))
+		require.Equal(t, want, [3]string{refused.Code, refused.Theme, refused.Language}, body)
+		require.Equal(t, before, storedSiteTheme(t))
+	}
+	code, _ = api.call("view", http.MethodPut, adminSiteTheme, base+`,"greetings":{}}`)
+	require.Equal(t, http.StatusForbidden, code)
+
+	reset, _ := call(http.MethodPut, base+`,"greetings":{}}`)
+	require.Equal(t, defaults, reset)
+	require.NotContains(t, storedSiteTheme(t), "greetings")
 }
 
 func TestSiteTheme_ReadErrorIs500(t *testing.T) {
@@ -200,7 +258,7 @@ func TestSiteTheme_ReadErrorIs500(t *testing.T) {
 
 	code, theme := api.call("plain", http.MethodGet, publicSiteTheme, "")
 	require.Equal(t, http.StatusOK, code, theme)
-	require.JSONEq(t, `{"theme":"default","english_theme":"default"}`, theme)
+	require.JSONEq(t, `{"theme":"default","english_theme":"default","greetings":{}}`, theme)
 }
 
 // The preview answers for unsaved rows, to whoever may read the schedule, and stores nothing.
