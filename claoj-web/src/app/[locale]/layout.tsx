@@ -23,12 +23,12 @@ import Footer from "@/components/layout/Footer";
 import { SITE_URL, TITLE_TEMPLATE, generateWebSiteJsonLd, generateOrganizationJsonLd } from '@/lib/seo';
 import JsonLd from '@/components/seo/JsonLd';
 import { Toaster } from 'sonner';
-import { cookies } from 'next/headers';
 import api from '@/lib/api';
 import type { NavigationItem } from '@/lib/navbar';
 import { SeasonalEffects } from '@/components/providers/SeasonalEffects';
 import { OccasionSync } from '@/components/providers/OccasionSync';
-import { NORMAL_NAV_COLOR, OCCASIONS_COOKIE, SEASONS, SEASON_VIEW_SCRIPT, visitorSeason, type SiteThemes } from '@/lib/season';
+import { NORMAL_NAV_COLOR, SEASONS, SEASON_VIEW_SCRIPT } from '@/lib/season';
+import { getVisitor } from '@/lib/visitorTheme';
 
 // Navbar rows are public, site-wide and rarely edited (the API itself says
 // max-age=60), so each worker refetches at most once a minute. Rendering them on
@@ -43,30 +43,6 @@ async function getNavigation(): Promise<NavigationItem[] | null> {
   } catch {
     return navCache?.data ?? null; // stale beats the fallback; null = fallback
   }
-}
-
-// Same once-a-minute cache: an admin's theme change shows on the next page load
-// after it expires, and the HTML already carries it, so no default-colour flash.
-let themesCache: { at: number; themes: SiteThemes } | null = null;
-async function getThemes(): Promise<SiteThemes> {
-  if (themesCache && Date.now() - themesCache.at < 60_000) return themesCache.themes;
-  try {
-    const res = await api.get<SiteThemes>('/site-theme', { timeout: 2000 });
-    themesCache = { at: Date.now(), themes: res.data ?? {} };
-    return themesCache.themes;
-  } catch {
-    return themesCache?.themes ?? {};
-  }
-}
-
-// Page HTML is shared between visitors by nginx, so what is read here must be part
-// of its cache key: the session cookies and the occasions cookie are (v2.conf).
-async function getVisitor(locale: string) {
-  const [themes, cookieStore] = await Promise.all([getThemes(), cookies()]);
-  // Without a session cookie the visitor is certainly logged out, so the navbar
-  // can show Log in / Sign up in the HTML instead of after the /user/me probe.
-  const hasSession = cookieStore.has('access_token') || cookieStore.has('refresh_token');
-  return { hasSession, ...visitorSeason(themes, locale, hasSession, cookieStore.get(OCCASIONS_COOKIE)?.value) };
 }
 
 const beVietnamPro = Be_Vietnam_Pro({

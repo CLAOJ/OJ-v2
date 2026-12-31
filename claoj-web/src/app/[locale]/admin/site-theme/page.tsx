@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/Button';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { hasPerm } from '@/lib/permissions';
 import { DayMonthField } from './DayMonthField';
+import { GreetingFields } from './GreetingFields';
 import { ThemePreview } from './ThemePreview';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { Input } from '@/components/ui/Input';
@@ -90,6 +91,7 @@ function SiteThemeEditor({ config }: { config: SiteThemeConfig }) {
     const [mode, setMode] = useState<SiteThemeInput['mode']>(config.mode);
     const [theme, setTheme] = useState<SiteThemeInput['theme']>(config.theme);
     const [english, setEnglish] = useState<Season[]>(config.english);
+    const [greetings, setGreetings] = useState(config.greetings);
 
     const themeName = (name: SiteThemeInput['theme']) => t(`names.${name}`);
 
@@ -100,6 +102,7 @@ function SiteThemeEditor({ config }: { config: SiteThemeConfig }) {
                 theme,
                 schedule: rows.map(toSchedule),
                 english,
+                greetings,
             }),
         onSuccess: ({ data: saved }) => {
             queryClient.setQueryData<SiteThemeConfig>(queryKey, saved);
@@ -107,12 +110,15 @@ function SiteThemeEditor({ config }: { config: SiteThemeConfig }) {
             setMode(saved.mode);
             setTheme(saved.theme);
             setEnglish(saved.english);
+            setGreetings(saved.greetings);
             toast.success(t('saved'));
         },
         onError: (err) => {
             // A 400 names the problem with a `code` and the 1-based rows behind it.
-            const refused = (err as { response?: { data?: { code?: string; rows?: number[] } } })?.response?.data;
-            if (refused?.code) {
+            const refused = (err as { response?: { data?: { code?: string; rows?: number[]; theme?: Season; language?: 'vi' | 'en' } } })?.response?.data;
+            if (refused?.code === 'greeting' && refused.theme) {
+                toast.error(t('error_greeting', { field: t(`greeting_${refused.language ?? 'vi'}`), theme: themeName(refused.theme), max: config.greeting_max }));
+            } else if (refused?.code) {
                 const [row = 0] = refused.rows ?? [];
                 toast.error(t(`error_${refused.code}`, { row }));
             } else {
@@ -448,15 +454,14 @@ function SiteThemeEditor({ config }: { config: SiteThemeConfig }) {
                         <Plus className="mr-2 h-4 w-4" />
                         {t('add')}
                     </Button>
-                    <Button onClick={() => save.mutate()} loading={save.isPending} disabled={save.isPending}>
-                        {!save.isPending && <Save className="mr-2 h-4 w-4" />}
-                        {t('save')}
-                    </Button>
                 </div>
             )}
 
             <section className="space-y-3">
-                <h2 className="text-sm font-semibold">{t('previewTitle')}</h2>
+                <div>
+                    <h2 className="text-sm font-semibold">{t('previewTitle')}</h2>
+                    <p className="text-sm text-muted-foreground">{t('greetingHint')}</p>
+                </div>
                 <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                     {THEMES.map(s => {
                         const usual = config.suggested.find(u => u.theme === s);
@@ -480,12 +485,28 @@ function SiteThemeEditor({ config }: { config: SiteThemeConfig }) {
                                         </Button>
                                     )}
                                 </div>
-                                <ThemePreview season={s} />
+                                <ThemePreview season={s} greeting={greetings[s]} />
+                                <GreetingFields
+                                    value={greetings[s]}
+                                    usual={config.default_greetings[s]}
+                                    max={config.greeting_max}
+                                    readOnly={!canEdit}
+                                    onChange={greeting => setGreetings(all => ({ ...all, [s]: greeting }))}
+                                />
                             </div>
                         );
                     })}
                 </div>
             </section>
+
+            {canEdit && (
+                <div className="sticky bottom-0 z-10 flex border-t bg-background py-3">
+                    <Button onClick={() => save.mutate()} loading={save.isPending} disabled={save.isPending}>
+                        {!save.isPending && <Save className="mr-2 h-4 w-4" />}
+                        {t('save')}
+                    </Button>
+                </div>
+            )}
         </div>
     );
 }

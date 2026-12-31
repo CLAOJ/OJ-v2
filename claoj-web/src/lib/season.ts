@@ -146,6 +146,19 @@ export interface SiteThemes {
     theme?: string;
     /** For the site in English without the Vietnamese occasions. */
     english_theme?: string;
+    /** Those of the two themes, by theme and language; an empty text is none. */
+    greetings?: Record<string, Greeting>;
+}
+
+export type Greeting = { vi: string; en: string };
+
+/** A greeting as the page of an accepted submission shows it. */
+export type SeasonGreeting = { season: Season; text: string };
+
+/** The greeting of a theme for a reader, or null: never the one in the other language. */
+export function greetingOf(themes: SiteThemes, season: Season | null, locale: string): SeasonGreeting | null {
+    const text = season && themes.greetings?.[season]?.[locale === 'en' ? 'en' : 'vi'];
+    return season && text ? { season, text } : null;
 }
 
 /**
