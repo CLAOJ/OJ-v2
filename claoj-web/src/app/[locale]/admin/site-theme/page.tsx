@@ -466,7 +466,7 @@ function SiteThemeEditor({ config }: { config: SiteThemeConfig }) {
                     {THEMES.map(s => {
                         const usual = config.suggested.find(u => u.theme === s);
                         return (
-                            <div key={s} className="space-y-2 rounded-lg border p-3">
+                            <div key={s} role="group" aria-label={themeName(s)} className="space-y-2 rounded-lg border p-3">
                                 <div className="flex min-h-9 items-center gap-2">
                                     <span className="text-sm font-medium">{themeName(s)}</span>
                                     {config.active === s && <Badge className="shrink-0">{t('showing')}</Badge>}

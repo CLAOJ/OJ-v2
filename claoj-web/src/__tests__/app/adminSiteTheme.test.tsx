@@ -485,7 +485,8 @@ it('ticks the themes for English users, saves them and says when the chosen one 
 });
 
 describe('greetings', () => {
-    const card = (season: string) => within(previewBoxes().find(b => b.dataset.season === season)!.parentElement!);
+    // By its name: the fields of all cards have the same labels.
+    const card = (season: string) => within(screen.getByRole('group', { name: `names.${season}` }));
     const field = (season: string, language: string) => card(season).getByLabelText(`greeting_${language}`);
     const write = (season: string, language: string, value: string) => fireEvent.change(field(season, language), { target: { value } });
 
