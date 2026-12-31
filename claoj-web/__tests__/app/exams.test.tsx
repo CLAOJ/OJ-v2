@@ -104,6 +104,18 @@ describe('the exam list', () => {
         expect(window.location.search).toBe('');
     });
 
+    it('keeps the other categories on phones once one is chosen', () => {
+        window.history.replaceState(null, '', '/exams?category=tuyen-sinh-10');
+        const two = list(false);
+        two.categories.push({ slug: 'trai-he', name: 'Trại hè', count: 2, first_year: 2019, last_year: 2025 });
+        show(<ExamsPageContent initial={two} initialQuery="?category=tuyen-sinh-10" />);
+        // jsdom loads no Tailwind, so the class is what tells.
+        const other = screen.getByRole('button', { name: /Trại hè/ });
+        expect(other).not.toHaveClass('max-lg:hidden');
+        fireEvent.click(other);
+        expect(window.location.search).toBe('?category=trai-he');
+    });
+
     it('offers to try again when the list cannot be loaded', async () => {
         get.mockRejectedValueOnce(new Error('down')).mockResolvedValue({ data: list(false) });
         show(<ExamsPageContent initial={null} initialQuery="" />);
