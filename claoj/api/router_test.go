@@ -27,7 +27,7 @@ func adminCSRF(req *http.Request) *http.Request {
 	return req
 }
 
-// A signed-in staff user with no Django permissions must be stopped by the
+// Somebody in the admin area without the matching permission must be stopped by the
 // route-level auth.RequirePerm gates, not only by checks inside handlers.
 func TestAdminRoutes_PermissionGates(t *testing.T) {
 	gin.SetMode(gin.TestMode)
@@ -57,6 +57,11 @@ func TestAdminRoutes_PermissionGates(t *testing.T) {
 
 	staff := models.AuthUser{Username: "staff", IsActive: true, IsStaff: true}
 	require.NoError(t, db.DB.Create(&staff).Error)
+	ct := models.DjangoContentType{AppLabel: "judge", Model: "ticket"}
+	require.NoError(t, db.DB.Create(&ct).Error)
+	view := models.AuthPermission{Name: "view", Codename: "view_ticket", ContentTypeID: ct.ID}
+	require.NoError(t, db.DB.Create(&view).Error)
+	require.NoError(t, db.DB.Create(&models.AuthUserPermission{UserID: staff.ID, PermissionID: view.ID}).Error)
 	require.NoError(t, db.DB.Omit(clause.Associations).Create(&models.Judge{Name: "j", AuthKey: "k", Created: time.Now()}).Error)
 	require.NoError(t, db.DB.Omit(clause.Associations).Create(&models.Submission{UserID: 1, ProblemID: 1, LanguageID: 1, Date: time.Now(), Status: "D"}).Error)
 	require.NoError(t, db.DB.Omit(clause.Associations).Create(&models.Ticket{Title: "t"}).Error)
@@ -110,8 +115,8 @@ func TestAdminRoutes_PermissionGates(t *testing.T) {
 
 	// SameSite=None session cookies make admin writes forgeable cross-site:
 	// a signed-in staff session without the double-submit pair is refused
-	// before any handler runs. contest-tags is is_staff-only, so CSRF is the
-	// only gate that can stop this request.
+	// before any handler runs. The check comes before that of
+	// the permission.
 	noCSRF := httptest.NewRequest(http.MethodPost, "/api/admin/contest-tags", strings.NewReader(`{"name":"x"}`))
 	noCSRF.Header.Set("Content-Type", "application/json")
 	noCSRF.AddCookie(&http.Cookie{Name: "access_token", Value: token})

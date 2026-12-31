@@ -30,11 +30,12 @@ func TestAdminGate_AllowsSuperuserNotStaff(t *testing.T) {
 	require.Equal(t, http.StatusOK, runAdminGate(t, u.ID, true)) // not aborted -> recorder stays 200
 }
 
-func TestAdminGate_AllowsStaff(t *testing.T) {
+// is_staff alone opens nothing; what opens the pages is in TestAdminPagesMatchTheRoutes.
+func TestAdminGate_DeniesStaffWithoutPermission(t *testing.T) {
 	setupPermsDB(t)
 	u := models.AuthUser{Username: "staff", IsActive: true, IsStaff: true, IsSuperuser: false}
 	require.NoError(t, db.DB.Create(&u).Error)
-	require.Equal(t, http.StatusOK, runAdminGate(t, u.ID, true))
+	require.Equal(t, http.StatusForbidden, runAdminGate(t, u.ID, true))
 }
 
 func TestAdminGate_DeniesPlainUser(t *testing.T) {

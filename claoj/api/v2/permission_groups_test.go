@@ -77,7 +77,6 @@ func setupPermissionGroups(t *testing.T) *permFixture {
 	r.PATCH("/group/:id", AdminGroupUpdate)
 	r.DELETE("/group/:id", AdminGroupDelete)
 	r.GET("/group/:id/deletion", AdminGroupDeletion)
-	r.POST("/group/:id/admin-access", AdminGroupFitAccess)
 	r.POST("/group/:id/members", AdminGroupAddMember)
 	r.DELETE("/group/:id/members/:userId", AdminGroupRemoveMember)
 	r.PUT("/group-order", AdminGroupOrder)
@@ -206,7 +205,6 @@ func TestExamPermissionGroups_VersionStopsOverwriting(t *testing.T) {
 	require.Equal(t, "changed", fx.do(http.MethodPatch, url, gin.H{"version": version, "name": "B"}, http.StatusConflict)["code"])
 	detail := fx.do(http.MethodGet, url, nil, http.StatusOK)
 	require.Equal(t, "A", detail["name"])
-	require.Equal(t, true, detail["needs_admin"])
 	// A refused part takes the rest with it.
 	fx.do(http.MethodPatch, url, gin.H{"name": "B", "permission_ids": []uint{999}}, http.StatusBadRequest)
 	fx.do(http.MethodPatch, url, gin.H{"name": "B", "name_style": "nope"}, http.StatusBadRequest)
@@ -247,50 +245,39 @@ func TestExamPermissionGroups_AccessIsAllOrNothing(t *testing.T) {
 	require.True(t, u.IsStaff && u.IsSuperuser)
 }
 
-func TestExamPermissionGroups_AdminAccessThatDoesNotFit(t *testing.T) {
+// The admin area follows the permissions; auth_user.is_staff neither opens nor closes it.
+func TestExamPermissionGroups_PermissionsOpenTheAdminArea(t *testing.T) {
 	fx := setupPermissionGroups(t)
-	admin, plain := fx.group("needs", "view_ticket", "add_problem"), fx.group("plain", "add_problem")
-	fx.access("ann", gin.H{"group_ids": []uint{admin}}, http.StatusOK)                                             // missing
-	fx.access("ben", gin.H{"is_staff": true, "group_ids": []uint{plain}}, http.StatusOK)                           // extra
-	fx.access("cat", gin.H{"is_staff": true, "permission_ids": []uint{fx.perms["change_profile"]}}, http.StatusOK) // fits by a direct permission
-
-	require.ElementsMatch(t, []string{"ann"}, fx.names("/users?access=missing"))
-	require.ElementsMatch(t, []string{"ben"}, fx.names("/users?access=extra"))
-	require.ElementsMatch(t, []string{"ann", "ben"}, fx.names("/users?access=mismatch"))
-	require.Len(t, fx.names("/users"), 5)
-	fx.do(http.MethodGet, "/users?access=other", nil, http.StatusBadRequest)
-	for _, row := range fx.do(http.MethodGet, "/users", nil, http.StatusOK)["data"].([]any) {
-		item := row.(map[string]any)
-		require.Equal(t, map[string]string{"ann": "missing", "ben": "extra"}[item["username"].(string)], item["access"])
+	g := fx.group("A", "view_ticket")
+	fx.access("ann", gin.H{"group_ids": []uint{g}}, http.StatusOK)
+	fx.access("ben", gin.H{"is_staff": true}, http.StatusOK)
+	enters := func(name string) bool {
+		access, err := auth.LoadUserAccess(fx.users[name].ID)
+		require.NoError(t, err)
+		return access.EntersAdmin()
 	}
+	require.True(t, enters("ann"))
+	require.False(t, enters("ben"), "is_staff without a permission")
+	require.False(t, enters("cat"))
+	require.True(t, enters("root"))
+	require.Equal(t, true, fx.do(http.MethodGet, fx.at("ann", ""), nil, http.StatusOK)["is_staff"])
 
-	adminURL := fmt.Sprintf("/group/%d", admin)
-	require.EqualValues(t, 1, fx.do(http.MethodGet, adminURL, nil, http.StatusOK)["missing_access"])
-	require.EqualValues(t, 1, fx.do(http.MethodPost, adminURL+"/admin-access", gin.H{"is_staff": true}, http.StatusOK)["changed"])
+	// Whoever enters it is an administrator to the others: only superusers touch the account.
+	fx.access("cat", gin.H{"permission_ids": []uint{fx.perms["change_profile"]}}, http.StatusOK)
+	fx.login("cat")
+	fx.do(http.MethodPatch, fx.at("ann", ""), gin.H{"about": "x"}, http.StatusForbidden)
+	fx.login("root")
+	fx.do(http.MethodDelete, fmt.Sprintf("/group/%d", g), nil, http.StatusNoContent)
+	require.False(t, enters("ann"))
+	fx.login("cat")
+	fx.do(http.MethodPatch, fx.at("ann", ""), gin.H{"about": "x"}, http.StatusOK)
+
+	// Superuser status that is taken back leaves nothing behind.
+	fx.login("root")
+	fx.access("ann", gin.H{"is_superuser": true}, http.StatusOK)
+	fx.access("ann", gin.H{"is_superuser": false}, http.StatusOK)
 	u, _ := fx.account("ann")
-	require.True(t, u.IsStaff)
-	require.EqualValues(t, 0, fx.do(http.MethodPost, adminURL+"/admin-access", gin.H{"is_staff": false}, http.StatusOK)["changed"], "ann needs it")
-
-	// With the group both go: cat keeps it for the direct permission, ann loses it.
-	fx.do(http.MethodPost, adminURL+"/members", gin.H{"user_id": fx.profiles["cat"].ID}, http.StatusNoContent)
-	preview := fx.do(http.MethodGet, adminURL+"/deletion", nil, http.StatusOK)
-	require.EqualValues(t, 2, preview["members"])
-	require.EqualValues(t, 1, preview["extra_access"])
-	fx.do(http.MethodDelete, adminURL+"?remove_access=true", nil, http.StatusNoContent)
-	ann, _ := fx.account("ann")
-	cat, _ := fx.account("cat")
-	ben, _ := fx.account("ben")
-	require.False(t, ann.IsStaff)
-	require.True(t, cat.IsStaff)
-	require.True(t, ben.IsStaff, "not a member")
-
-	plainURL := fmt.Sprintf("/group/%d", plain)
-	fx.do(http.MethodPost, plainURL+"/members", gin.H{"user_id": fx.profiles["ann"].ID, "is_staff": true}, http.StatusNoContent)
-	ann, _ = fx.account("ann")
-	require.True(t, ann.IsStaff)
-	fx.do(http.MethodDelete, fmt.Sprintf("%s/members/%d?is_staff=false", plainURL, fx.profiles["ann"].ID), nil, http.StatusNoContent)
-	ann, _ = fx.account("ann")
-	require.False(t, ann.IsStaff)
+	require.False(t, u.IsStaff || u.IsSuperuser)
 }
 
 func TestExamPermissionGroups_TiedStyles(t *testing.T) {
@@ -419,11 +406,4 @@ func TestExamPermissionGroups_LastSuperusersAtOnce(t *testing.T) {
 		require.NoError(t, db.DB.Model(&models.AuthUser{}).Where("is_superuser = ?", true).Count(&left).Error)
 		require.EqualValues(t, 1, left)
 	}
-}
-
-func TestAccessFit(t *testing.T) {
-	require.Equal(t, "", auth.AccessFit(true, true, false))
-	require.Equal(t, "", auth.AccessFit(false, true, true))
-	require.Equal(t, "missing", auth.AccessFit(false, false, true))
-	require.Equal(t, "extra", auth.AccessFit(false, true, false))
 }

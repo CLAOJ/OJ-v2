@@ -1587,8 +1587,6 @@ export interface PermissionInfo {
     /** Level that switches it on, 0 for a special permission. */
     level: number;
     danger: boolean;
-    /** Has an effect only with admin area access. */
-    needs_admin: boolean;
 }
 
 export interface PermissionObject {
@@ -1605,8 +1603,6 @@ export interface Group {
     permission_count: number;
     /** Key of its name style, '' for none. */
     name_style: string;
-    /** Holds a permission that needs the admin area. */
-    needs_admin: boolean;
     /** Permissions that came with a release and wait for a decision. */
     new_permissions?: number;
 }
@@ -1617,10 +1613,7 @@ export interface GroupDetail {
     permission_ids: number[];
     users: { id: number; username: string }[];
     name_style: string;
-    needs_admin: boolean;
     version: string;
-    missing_access: number;
-    extra_access: number;
     new_permission_ids?: number[];
 }
 

@@ -2,20 +2,19 @@
 
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { AlertTriangle, ChevronDown } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import { useAdminGroups, useAdminPermissions } from '@/hooks/useAdminGroups';
 import { useConfirm } from '@/components/providers/ConfirmProvider';
 import { useNameStyles } from '@/components/providers/NameStyles';
 import { PermissionPicker } from '@/components/admin/PermissionPicker';
 import { StyledName } from '@/components/admin/StyledName';
-import { Button } from '@/components/ui/Button';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { Label } from '@/components/ui/Label';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Switch } from '@/components/ui/Switch';
 import { cn } from '@/lib/utils';
 import {
-    allowedStyles, automaticStyle, AUTOMATIC, needsAdmin, NO_STYLE, proposedStaff, type AccessDraft,
+    allowedStyles, automaticStyle, AUTOMATIC, NO_STYLE, type AccessDraft,
 } from '@/lib/memberAccess';
 import type { AdminUserDetail } from '@/types';
 
@@ -31,7 +30,7 @@ interface UserAccessTabProps {
 
 /**
  * Everything that decides what a person may do, and the style of the name:
- * superuser, groups, admin area access, name style, permissions for them alone.
+ * superuser, groups, name style, permissions for them alone.
  */
 export function UserAccessTab({ detail, first, draft, onChange, isSuperuser, isSelf }: UserAccessTabProps) {
     const t = useTranslations('Admin.users.access');
@@ -57,18 +56,11 @@ export function UserAccessTab({ detail, first, draft, onChange, isSuperuser, isS
 
     const groups = groupsQuery.data;
     const { permissions, objects } = permsQuery.data;
-    const needs = needsAdmin(draft, groups, permissions);
-    const changedAccess = !draft.is_superuser && draft.is_staff !== first.is_staff;
-    const sources = groups.filter(g => g.needs_admin && draft.group_ids.includes(g.id)).map(g => g.name);
     const waiting = (detail.new_permission_ids ?? []).filter(id => !draft.dismissed.includes(id));
-    const reason = sources.length > 0 ? sources.join(', ') : t('ownPermissions');
 
-    /** Groups or permissions: access follows what they need, and a style that is no longer allowed goes. */
+    /** Groups or permissions: a style that is no longer allowed goes. */
     const changeRights = (patch: Partial<AccessDraft>) => {
         const next = { ...draft, ...patch };
-        if (!next.is_superuser && needsAdmin(next, groups, permissions) !== needs) {
-            next.is_staff = proposedStaff(first, next, groups, permissions);
-        }
         // Only a style of a group can go this way; the server knows a style that no list has.
         const owned = groups.some(g => g.name_style === next.name_style);
         if (owned && allowedStyles([next.name_style], groups, next.group_ids).length === 0) {
@@ -84,7 +76,7 @@ export function UserAccessTab({ detail, first, draft, onChange, isSuperuser, isS
             title: t('superuser'),
         });
         if (!ok) return;
-        onChange({ ...draft, is_superuser: on, is_staff: on || needs });
+        onChange({ ...draft, is_superuser: on });
     };
 
     return (
@@ -124,33 +116,6 @@ export function UserAccessTab({ detail, first, draft, onChange, isSuperuser, isS
                     </div>
                 )}
             </fieldset>
-
-            <section className="space-y-2">
-                <div className="flex items-center justify-between gap-3 rounded-md border px-3 py-2">
-                    <Label htmlFor="user-staff">{t('staff')}</Label>
-                    <Switch
-                        id="user-staff"
-                        checked={draft.is_superuser || draft.is_staff}
-                        disabled={draft.is_superuser}
-                        aria-describedby="user-staff-note"
-                        onCheckedChange={is_staff => onChange({ ...draft, is_staff })}
-                    />
-                </div>
-                <div id="user-staff-note" aria-live="polite" className="text-sm">
-                    {draft.is_superuser ? <p className="text-xs text-muted-foreground">{t('staffSuperuser')}</p>
-                        : draft.is_staff !== needs ? (
-                            <div className="flex flex-wrap items-center gap-2 rounded-md border border-warning/40 bg-warning/10 px-3 py-2">
-                                <AlertTriangle aria-hidden className="h-4 w-4 shrink-0 text-warning" />
-                                <span className="min-w-0 flex-1 basis-48">{needs ? t('staffMissing', { reason }) : t('staffExtra')}</span>
-                                <Button type="button" size="sm" variant="outline" onClick={() => onChange({ ...draft, is_staff: needs })}>
-                                    {needs ? t('staffGive') : t('staffTake')}
-                                </Button>
-                            </div>
-                        ) : changedAccess ? (
-                            <p className="rounded-md bg-muted px-3 py-2">{needs ? t('staffTurnedOn', { reason }) : t('staffTurnedOff')}</p>
-                        ) : <p className="text-xs text-muted-foreground">{needs ? t('staffNeeded', { reason }) : t('staffNotNeeded')}</p>}
-                </div>
-            </section>
 
             <NameStyleChoice
                 detail={detail}

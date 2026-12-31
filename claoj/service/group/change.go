@@ -264,9 +264,8 @@ func (s *GroupService) UpdateGroup(id uint, edit Edit) error {
 
 // Deletion is what deleting a group brings about.
 type Deletion struct {
-	Members     int64
-	ExtraAccess int64  // members who then need the admin area for nothing
-	FreedStyle  string // style that then belongs to no group
+	Members    int64
+	FreedStyle string // style that then belongs to no group
 }
 
 func (s *GroupService) PreviewDeletion(id uint) (Deletion, error) {
@@ -281,11 +280,6 @@ func (s *GroupService) PreviewDeletion(id uint) (Deletion, error) {
 	if err := membersOf(db.DB, id).Count(&d.Members).Error; err != nil {
 		return d, err
 	}
-	losing, err := losingNeed(db.DB, id)
-	if err != nil {
-		return d, err
-	}
-	d.ExtraAccess = int64(len(losing))
 	style, err := styleOf(db.DB, id)
 	if err != nil || style == "" {
 		return d, err
@@ -298,44 +292,12 @@ func (s *GroupService) PreviewDeletion(id uint) (Deletion, error) {
 	return d, err
 }
 
-// losingNeed are the members with admin area access who need it only because of this group.
-func losingNeed(tx *gorm.DB, groupID uint) ([]uint, error) {
-	needs, err := auth.AdminAreaPermIDs(tx)
-	if err != nil {
-		return nil, err
-	}
-	var ids []uint
-	q := membersOf(tx, groupID).Where("auth_user.is_staff = ? AND auth_user.is_superuser = ?", true, false).
-		Where("EXISTS (SELECT 1 FROM auth_group_permissions g WHERE g.group_id = ? AND g.permission_id IN ?)", groupID, needs)
-	err = auth.WhereNeedsNoAdmin(q, needs, groupID).Pluck("auth_user.id", &ids).Error
-	return ids, err
-}
-
-func setStaff(tx *gorm.DB, userIDs []uint, staff bool) error {
-	for chunk := range slices.Chunk(userIDs, 500) {
-		if err := tx.Model(&models.AuthUser{}).Where("id IN ? AND is_superuser = ?", chunk, false).Update("is_staff", staff).Error; err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// DeleteGroup deletes a group with its permissions and memberships. removeAccess
-// also takes admin area access from members who needed it only for this group.
-func (s *GroupService) DeleteGroup(id uint, removeAccess bool) error {
+// DeleteGroup deletes a group with its permissions and memberships.
+func (s *GroupService) DeleteGroup(id uint) error {
 	err := db.InTx(db.DB, func(tx *gorm.DB) error {
 		g, err := lockGroup(tx, id)
 		if err != nil {
 			return err
-		}
-		if removeAccess {
-			losing, err := losingNeed(tx, id)
-			if err != nil {
-				return err
-			}
-			if err := setStaff(tx, losing, false); err != nil {
-				return err
-			}
 		}
 		if err := tx.Model(&g).Association("Permissions").Clear(); err != nil {
 			return err
@@ -360,8 +322,8 @@ func (s *GroupService) DeleteGroup(id uint, removeAccess bool) error {
 }
 
 // SetMembership adds a user to a group or takes them out; both can be repeated.
-// staff, when given, sets admin area access in the same step. userID is an auth_user.id.
-func (s *GroupService) SetMembership(userID, groupID uint, member bool, staff *bool) error {
+// userID is an auth_user.id.
+func (s *GroupService) SetMembership(userID, groupID uint, member bool) error {
 	err := db.InTx(db.DB, func(tx *gorm.DB) error {
 		var user models.AuthUser
 		if err := tx.Clauses(forUpdate).Select("id").First(&user, userID).Error; err != nil {
@@ -389,44 +351,12 @@ func (s *GroupService) SetMembership(userID, groupID uint, member bool, staff *b
 				return err
 			}
 		}
-		if staff != nil {
-			return setStaff(tx, []uint{userID}, *staff)
-		}
 		return nil
 	})
 	if err == nil {
 		auth.BumpPermVersion()
 	}
 	return err
-}
-
-// FitAccess gives admin area access to the members who miss it, or takes it from
-// those who need it for nothing. It returns how many changed.
-func (s *GroupService) FitAccess(groupID uint, staff bool) (int, error) {
-	changed := 0
-	err := db.InTx(db.DB, func(tx *gorm.DB) error {
-		if _, err := lockGroup(tx, groupID); err != nil {
-			return err
-		}
-		needs, err := auth.AdminAreaPermIDs(tx)
-		if err != nil {
-			return err
-		}
-		kind := auth.AccessExtra
-		if staff {
-			kind = auth.AccessMissing
-		}
-		var ids []uint
-		if err := auth.WhereAccess(membersOf(tx, groupID), kind, needs).Pluck("auth_user.id", &ids).Error; err != nil {
-			return err
-		}
-		changed = len(ids)
-		return setStaff(tx, ids, staff)
-	})
-	if err == nil {
-		auth.BumpPermVersion()
-	}
-	return changed, err
 }
 
 // Access is a change of everything that decides what a person may do. Nil fields stay as they are.
@@ -488,11 +418,11 @@ func (s *GroupService) SaveAccess(profileID uint, a Access) (string, error) {
 		}
 		if a.IsSuperuser != nil {
 			superuser = *a.IsSuperuser
+			staff = superuser // unless is_staff says otherwise
 		}
 		if a.IsStaff != nil {
 			staff = *a.IsStaff
 		}
-		// Superusers always have access to the admin area.
 		if err := tx.Model(&models.AuthUser{}).Where("id = ?", user.ID).
 			Updates(map[string]any{"is_superuser": superuser, "is_staff": staff || superuser}).Error; err != nil {
 			return err

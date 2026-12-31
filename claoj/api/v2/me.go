@@ -125,16 +125,15 @@ func CurrentUser(c *gin.Context) {
 	}
 
 	// We don't expose sensitive info like Password or TOTP keys.
-	// is_staff and is_admin drive the frontend admin surface: the admin gate
-	// (AdminAccessWrapper / AdminSidebar) hides all admin UI unless is_staff is
-	// truthy, and reads is_admin for the super-admin label. is_admin mirrors the
-	// login response (is_admin = IsSuperuser).
+	// is_staff tells the web whether the admin area opens, which follows from the
+	// permissions and not from auth_user.is_staff. is_admin mirrors the login
+	// response (is_admin = IsSuperuser).
 	c.JSON(http.StatusOK, gin.H{
 		"id":           authUser.ID,
 		"username":     authUser.Username,
 		"email":        authUser.Email,
 		"is_active":    authUser.IsActive,
-		"is_staff":     authUser.IsStaff,
+		"is_staff":     access.EntersAdmin(),
 		"is_admin":     authUser.IsSuperuser,
 		"is_superuser": authUser.IsSuperuser,
 		"date_joined":  authUser.DateJoined,

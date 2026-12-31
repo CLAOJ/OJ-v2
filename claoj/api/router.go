@@ -297,7 +297,6 @@ func NewRouter() *gin.Engine {
 			admin.POST("/admin/group/:id/members", v2.AdminGroupAddMember)
 			admin.DELETE("/admin/group/:id/members/:userId", v2.AdminGroupRemoveMember)
 			admin.GET("/admin/group/:id/deletion", v2.AdminGroupDeletion)
-			admin.POST("/admin/group/:id/admin-access", v2.AdminGroupFitAccess)
 			admin.PUT("/admin/group-order", v2.AdminGroupOrder)
 			admin.PUT("/admin/user/:id/access", v2.AdminUserSaveAccess)
 			admin.PUT("/admin/name-style/:key/groups", v2.AdminNameStyleGroups)

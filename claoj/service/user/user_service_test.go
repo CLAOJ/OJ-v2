@@ -33,7 +33,8 @@ func (s *UserServiceTestSuite) SetupTest() {
 		&models.Organization{},
 		&models.ProfileOrganization{},
 		&models.AuthGroup{},
-		&models.AuthUserGroup{},
+		&models.AuthUserGroup{}, &models.AuthGroupPermission{}, &models.AuthUserPermission{},
+		&models.DjangoContentType{}, &models.AuthPermission{},
 		&models.UserRestriction{},
 		&models.UserRestrictionBaseline{},
 		&models.Notification{},
@@ -371,8 +372,8 @@ func (s *UserServiceTestSuite) TestListUsers_FiltersSortAndGroups() {
 	setProfile := func(id uint, values map[string]interface{}) {
 		s.Require().NoError(s.database.Model(&models.Profile{}).Where("id = ?", id).Updates(values).Error)
 	}
-	setUser(zed.ID, map[string]interface{}{"date_joined": base})
-	setUser(amy.ID, map[string]interface{}{"date_joined": base.Add(time.Hour), "is_staff": true})
+	setUser(zed.ID, map[string]interface{}{"date_joined": base, "is_staff": true}) // opens nothing
+	setUser(amy.ID, map[string]interface{}{"date_joined": base.Add(time.Hour)})
 	setUser(old.ID, map[string]interface{}{"date_joined": base.Add(-time.Hour), "is_active": false})
 	setProfile(amyProfile.ID, map[string]interface{}{"points": 50})
 	setProfile(zedProfile.ID, map[string]interface{}{"points": 10})
@@ -380,6 +381,17 @@ func (s *UserServiceTestSuite) TestListUsers_FiltersSortAndGroups() {
 	vip := models.AuthGroup{Name: "vip"}
 	s.Require().NoError(s.database.Create(&vip).Error)
 	s.Require().NoError(s.database.Create(&models.AuthUserGroup{UserID: amy.ID, GroupID: vip.ID}).Error)
+	ct := models.DjangoContentType{AppLabel: "judge", Model: "x"}
+	s.Require().NoError(s.database.Create(&ct).Error)
+	for _, codename := range []string{"view_ticket", "suggest_new_problem"} { // only the first opens a page
+		perm := models.AuthPermission{Name: codename, Codename: codename, ContentTypeID: ct.ID}
+		s.Require().NoError(s.database.Create(&perm).Error)
+		if codename == "view_ticket" {
+			s.Require().NoError(s.database.Create(&models.AuthGroupPermission{GroupID: vip.ID, PermissionID: perm.ID}).Error)
+		} else {
+			s.Require().NoError(s.database.Create(&models.AuthUserPermission{UserID: old.ID, PermissionID: perm.ID}).Error)
+		}
+	}
 
 	yes := true
 	resp, err := s.service.ListUsers(ListUsersRequest{Page: 1, PageSize: 10, Staff: &yes})
@@ -387,9 +399,15 @@ func (s *UserServiceTestSuite) TestListUsers_FiltersSortAndGroups() {
 	s.Equal(int64(1), resp.Total)
 	s.Require().Len(resp.Users, 1)
 	s.Equal("amy", resp.Users[0].Username)
+	s.True(resp.Users[0].IsStaff)
 	s.Equal([]GroupRef{{ID: vip.ID, Name: "vip"}}, resp.Users[0].Groups)
 
 	no := false
+	resp, err = s.service.ListUsers(ListUsersRequest{Page: 1, PageSize: 10, Staff: &no})
+	s.Require().NoError(err)
+	s.Require().Len(resp.Users, 2)
+	s.False(resp.Users[0].IsStaff || resp.Users[1].IsStaff)
+
 	resp, err = s.service.ListUsers(ListUsersRequest{Page: 1, PageSize: 10, Active: &no})
 	s.Require().NoError(err)
 	s.Require().Len(resp.Users, 1)

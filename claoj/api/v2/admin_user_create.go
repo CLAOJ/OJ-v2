@@ -123,7 +123,7 @@ func AdminUserSetPassword(c *gin.Context) {
 
 	// Setting a password hands the caller the account, so only a superuser
 	// may do it to a staff or superuser account.
-	if (profile.User.IsStaff || profile.User.IsSuperuser) && !auth.GetAccess(c).IsSuperuser {
+	if !auth.GetAccess(c).IsSuperuser && auth.IsAdminAccount(profile.User) {
 		c.JSON(http.StatusForbidden, apiUserError("superuser access required to set the password of a staff account"))
 		return
 	}

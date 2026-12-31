@@ -33,6 +33,7 @@ import { formatMemoryMb } from '@/lib/submissionDetail';
 import { formatAgoShort } from '@/lib/date';
 import { useLeaveFor, useLock } from '@/lib/examLock';
 import { useAuth } from '@/components/providers/AuthProvider';
+import { hasPerm } from '@/lib/permissions';
 import { useConfirm } from '@/components/providers/ConfirmProvider';
 import { toast } from 'sonner';
 import dayjs from 'dayjs';
@@ -73,7 +74,8 @@ export default function SubmissionListPage() {
     const closed = !!lock && !(searchParams.get('contest') === lock.contestKey && searchParams.get('user') === user?.username);
     useLeaveFor(closed ? lock.home : null, closed ? lock.kind : null);
     const queryClient = useQueryClient();
-    const isAdmin = !!(user?.is_admin || user?.is_staff);
+    const mayRejudge = hasPerm(user, 'judge.rejudge_submission');
+    const isAdmin = mayRejudge || !!user?.admin_pages?.includes('submissions');
 
     // Live list: any judged/queued submission refetches the current page.
     // The API decides visibility (contest admins and participants included),
@@ -557,7 +559,7 @@ export default function SubmissionListPage() {
                                             {isAdmin && (
                                                 <td className="hidden sm:table-cell px-3 text-right whitespace-nowrap">
                                                     <span className="inline-flex items-center gap-1">
-                                                        <button
+                                                        {mayRejudge && <button
                                                             type="button"
                                                             onClick={() => rejudge(s.id)}
                                                             disabled={rejudging === s.id}
@@ -566,7 +568,7 @@ export default function SubmissionListPage() {
                                                             className="p-1.5 rounded text-muted-foreground hover:text-foreground hover:bg-muted disabled:opacity-50"
                                                         >
                                                             <RefreshCw size={14} className={cn(rejudging === s.id && 'animate-spin')} />
-                                                        </button>
+                                                        </button>}
                                                         <Link
                                                             href={`/admin/submissions/${s.id}`}
                                                             aria-label={`${t('adminActions')} #${s.id}`}

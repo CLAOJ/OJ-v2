@@ -7,7 +7,7 @@ import { Link, usePathname, useRouter } from '@/navigation';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { adminBurstApi } from '@/lib/adminApi';
 import { cn } from '@/lib/utils';
-import { canEditExams, canReview, canWriteLessons, hasPerm } from '@/lib/permissions';
+import { hasPerm } from '@/lib/permissions';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { useFreshAccess } from '@/hooks/useFreshAccess';
 import {
@@ -140,34 +140,16 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     });
     const burstCount = burst?.open_count;
 
-    // Superuser-inclusive: admins (is_admin === is_superuser) pass without
-    // is_staff, matching the backend admin route gate (is_staff OR is_superuser).
-    const isStaff = !!(user?.is_staff || user?.is_admin);
-    // v1 ProblemCreate / ProblemEdit are site views gated on a permission,
-    // not is_staff: problem setters may use the problem pages only.
-    const onProblemPages = pathname === '/admin/problems' || pathname.startsWith('/admin/problems/');
-    const problemSetter = hasPerm(user, 'judge.add_problem') || hasPerm(user, 'judge.edit_own_problem');
-    // Same for v1 CreateContest (add_contest) / EditContest (is_editable_by);
-    // contest tags stay admin-only.
-    const onContestPages = (pathname === '/admin/contests' || pathname.startsWith('/admin/contests/'))
-        && !pathname.startsWith('/admin/contests/tags');
-    const contestEditor = pathname === '/admin/contests/create'
-        ? hasPerm(user, 'judge.add_contest')
-        : hasPerm(user, 'judge.edit_own_contest') || hasPerm(user, 'judge.edit_all_contest');
-    // Lesson authors and publishers need not be staff.
-    const lessonAuthor = canWriteLessons(user);
-    const onLessonPages = pathname === '/admin/lessons' || pathname.startsWith('/admin/lessons/');
-    const examEditor = canEditExams(user);
-    const onExamPages = pathname === '/admin/exams' || pathname.startsWith('/admin/exams/');
-    const reviewer = canReview(user);
-    const onReviewPages = pathname === '/admin/suggestions' || pathname.startsWith('/admin/suggestions/')
-        || (pathname === '/admin/organizations/create' && hasPerm(user, 'judge.add_organization'));
+    // The admin area opens for whoever may open one of its pages, as in the API (UserAccess.EntersAdmin).
+    const isStaff = pages.size > 0;
+    // Who may only create a problem or a contest has no list to manage, just the form.
+    const createPage = ((pathname === '/admin/problems/create' || pathname === '/admin/problems/import') && hasPerm(user, 'judge.add_problem'))
+        || (pathname === '/admin/contests/create' && hasPerm(user, 'judge.add_contest'));
     // The draft made from a suggestion is open to who suggested it; the backend checks that it is theirs.
     const draftPage = !!user && (/^\/admin\/problems\/(?!create$|import$)[^/]+/.test(pathname) || /^\/admin\/exams\/\d+$/.test(pathname));
     // Contests of an organization are open to its administrators; the backend checks which.
     const contestPage = !!user && /^\/admin\/contests\/(?!(?:create|tags)(?:\/|$))[^/]+/.test(pathname);
-    const allowed = isStaff || contestPage || (problemSetter && onProblemPages) || draftPage || (reviewer && onReviewPages) || (contestEditor && onContestPages)
-        || (lessonAuthor && onLessonPages) || (examEditor && onExamPages);
+    const allowed = isStaff || contestPage || draftPage || createPage;
 
     // Somebody who loses the right to a page keeps it on the screen with what they
     // typed; the server refuses to save. Other pages are closed as usual.
@@ -256,13 +238,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     const sidebar = (
         <nav aria-label={t('layout.panelTitle')} className="flex flex-col gap-5 p-4">
             {isStaff && navLink('/admin', t('nav.dashboard'), LayoutDashboard)}
-            {!isStaff && reviewer && navLink('/admin/suggestions', t('nav.suggestions'), Inbox)}
             {!isStaff && draftPage && navLink('/suggest/mine', t('nav.mySuggestions'), Lightbulb)}
-            {!isStaff && problemSetter && navLink('/admin/problems', t('nav.problems'), Code2)}
-            {!isStaff && (hasPerm(user, 'judge.edit_own_contest') || hasPerm(user, 'judge.edit_all_contest')) &&
-                navLink('/admin/contests', t('nav.contests'), Globe)}
-            {!isStaff && lessonAuthor && navLink('/admin/lessons', t('nav.lessons'), Route)}
-            {!isStaff && examEditor && navLink('/admin/exams', t('nav.exams'), ScrollText)}
             {isStaff && groups.map(group => (
                 <div key={group.key}>
                     <h2 className="px-2.5 mb-1 text-xs font-semibold text-muted-foreground">

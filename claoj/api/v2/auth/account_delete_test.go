@@ -40,6 +40,7 @@ func setupAccountDeleteDB(t *testing.T) *gorm.DB {
 		&models.Organization{}, &models.AuthUser{}, &models.Profile{}, &models.WebAuthnCredential{},
 		&models.TotpDevice{}, &models.BackupCode{}, &models.Submission{},
 		&models.ProfileAvatar{}, &OAuthUserLink{},
+		&models.DjangoContentType{}, &models.AuthPermission{}, &models.AuthGroup{}, &models.AuthGroupPermission{}, &models.AuthUserGroup{}, &models.AuthUserPermission{},
 	))
 	db.DB = database
 

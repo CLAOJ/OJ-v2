@@ -3,7 +3,7 @@
 import { useEffect } from 'react';
 import { Link, usePathname } from '@/navigation';
 import { useAuth } from '@/components/providers/AuthProvider';
-import { User, LogOut, Menu, X, Shuffle, Crown, Settings as SettingsIcon, CircleHelp, Route, ScrollText, Timer, MessageCircleQuestion } from 'lucide-react';
+import { User, LogOut, Menu, X, Shuffle, Crown, Settings as SettingsIcon, CircleHelp, Timer, MessageCircleQuestion } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { CountBadge } from '@/components/ui/CountBadge';
 import { useBadges } from '@/lib/badges';
@@ -15,7 +15,6 @@ import ThemeToggle from './ThemeToggle';
 import { RunningMark } from './RunningMark';
 import EffectsToggle from './EffectsToggle';
 import LanguageSwitcher from './LanguageSwitcher';
-import { canEditExams, canWriteLessons } from '@/lib/permissions';
 import { rememberLoginRedirect } from '@/lib/loginRedirect';
 import { findActiveKeys, NAV_GROUP_PATH, type NavLink, type RunningKind } from '@/lib/navbar';
 import type { Season } from '@/lib/season';
@@ -264,58 +263,18 @@ export default function MobileMenu({ isOpen, onToggle, links, season = null, loc
                                                         <span>{t('adminDashboard')}</span>
                                                     </Link>
                                                     <div className="grid grid-cols-2 gap-2 px-1">
-                                                        <Link prefetch={false}
-                                                            href="/admin/problems"
-                                                            onClick={onToggle}
-                                                            className="flex items-center justify-center gap-2 p-3 rounded bg-muted text-xs font-medium text-muted-foreground hover:text-foreground"
-                                                        >
-                                                            {t('problems')}
-                                                        </Link>
-                                                        <Link prefetch={false}
-                                                            href="/admin/contests"
-                                                            onClick={onToggle}
-                                                            className="flex items-center justify-center gap-2 p-3 rounded bg-muted text-xs font-medium text-muted-foreground hover:text-foreground"
-                                                        >
-                                                            {t('contests')}
-                                                        </Link>
-                                                        <Link prefetch={false}
-                                                            href="/admin/users"
-                                                            onClick={onToggle}
-                                                            className="flex items-center justify-center gap-2 p-3 rounded bg-muted text-xs font-medium text-muted-foreground hover:text-foreground"
-                                                        >
-                                                            {t('users')}
-                                                        </Link>
-                                                        <Link prefetch={false}
-                                                            href="/admin/tickets"
-                                                            onClick={onToggle}
-                                                            className="flex items-center justify-center gap-2 p-3 rounded bg-muted text-xs font-medium text-muted-foreground hover:text-foreground"
-                                                        >
-                                                            {t('tickets')}
-                                                        </Link>
+                                                        {(['problems', 'contests', 'users', 'tickets'] as const).filter(p => user.admin_pages?.includes(p)).map(p => (
+                                                            <Link prefetch={false}
+                                                                key={p}
+                                                                href={`/admin/${p}`}
+                                                                onClick={onToggle}
+                                                                className="flex items-center justify-center gap-2 p-3 rounded bg-muted text-xs font-medium text-muted-foreground hover:text-foreground"
+                                                            >
+                                                                {t(p)}
+                                                            </Link>
+                                                        ))}
                                                     </div>
                                                 </div>
-                                            )}
-
-                                            {!(user.is_staff || user.is_admin) && canWriteLessons(user) && (
-                                                <Link prefetch={false}
-                                                    href="/admin/lessons"
-                                                    className="flex items-center gap-3 px-4 py-3 rounded bg-muted font-medium"
-                                                    onClick={onToggle}
-                                                >
-                                                    <Route size={20} />
-                                                    <span>{t('manageLessons')}</span>
-                                                </Link>
-                                            )}
-
-                                            {!(user.is_staff || user.is_admin) && canEditExams(user) && (
-                                                <Link prefetch={false}
-                                                    href="/admin/exams"
-                                                    className="flex items-center gap-3 px-4 py-3 rounded bg-muted font-medium"
-                                                    onClick={onToggle}
-                                                >
-                                                    <ScrollText size={20} />
-                                                    <span>{t('manageExams')}</span>
-                                                </Link>
                                             )}
 
                                             <Link prefetch={false}

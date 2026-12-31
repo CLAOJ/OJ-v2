@@ -79,14 +79,6 @@ func AdminUserList(c *gin.Context) {
 		req.GroupID = groupID
 	}
 
-	switch access := c.Query("access"); access {
-	case "", auth.AccessMissing, auth.AccessExtra, auth.AccessMismatch:
-		req.Access, req.WithAccess = access, true
-	default:
-		c.JSON(http.StatusBadRequest, apiUserError("invalid access: must be one of mismatch, missing, extra"))
-		return
-	}
-
 	resp, err := getUserService().ListUsers(req)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
@@ -110,8 +102,6 @@ func AdminUserList(c *gin.Context) {
 		LastAccess     time.Time  `json:"last_access"`
 		LastLogin      *time.Time `json:"last_login"`
 		DisplayRank    string     `json:"display_rank"`
-		// Access is "missing" or "extra" when admin area access does not fit the permissions.
-		Access    string               `json:"access"`
 		BanReason *string              `json:"ban_reason"`
 		Groups    []adminUserGroupItem `json:"groups"`
 	}
@@ -138,7 +128,6 @@ func AdminUserList(c *gin.Context) {
 			LastAccess:     u.LastAccess,
 			LastLogin:      u.LastLogin,
 			DisplayRank:    u.DisplayRank,
-			Access:         u.Access,
 			BanReason:      u.BanReason,
 			Groups:         groups,
 		}
@@ -287,7 +276,7 @@ func AdminUserDetail(c *gin.Context) {
 		"name_style_options":        styleOptions,
 		"new_permission_ids":        newPermissions,
 		"access_version":            group.AccessVersion(profile.IsSuperuser, profile.IsStaff, groupIDs, permissionIDs),
-		"is_staff":                  profile.IsStaff,
+		"is_staff":                  auth.IsAdminAccount(models.AuthUser{ID: profile.UserID, IsStaff: profile.IsStaff, IsSuperuser: profile.IsSuperuser}),
 		"is_super_user":             profile.IsSuperuser,
 		"is_superuser":              profile.IsSuperuser,
 		"is_active":                 profile.IsActive,
@@ -429,7 +418,7 @@ func AdminUserUpdate(c *gin.Context) {
 	// is_staff/is_superuser/is_active on someone else is likewise
 	// superuser-only, including deactivating a regular user.
 	if target.UserID != callerID && !callerIsSuperuser {
-		if target.User.IsStaff || target.User.IsSuperuser {
+		if auth.IsAdminAccount(target.User) {
 			c.JSON(http.StatusForbidden, apiUserError("superuser access required to edit a staff account"))
 			return
 		}
@@ -640,7 +629,7 @@ func authorizeAccountAction(c *gin.Context, profileID uint) (models.Profile, boo
 		return target, false
 	}
 	if target.UserID != c.GetUint("user_id") && !auth.GetAccess(c).IsSuperuser &&
-		(target.User.IsStaff || target.User.IsSuperuser) {
+		auth.IsAdminAccount(target.User) {
 		c.JSON(http.StatusForbidden, apiUserError("superuser access required to manage a staff account"))
 		return target, false
 	}

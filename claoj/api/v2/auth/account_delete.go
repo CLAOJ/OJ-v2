@@ -73,10 +73,10 @@ func DeleteAccount(c *gin.Context) {
 	// An admin who deletes themselves can lock the site out (or at least lose
 	// the only person who can demote anyone). Demotion by another admin first
 	// is the way out.
-	if user.IsSuperuser || user.IsStaff {
+	if auth.IsAdminAccount(user) {
 		c.JSON(http.StatusForbidden, gin.H{
 			"error":   "admin accounts cannot be deleted",
-			"message": "This account is a staff or superuser account. Ask another administrator to demote it before deleting it.",
+			"message": "This account may enter the admin area. Ask a superuser to take its admin rights before deleting it.",
 		})
 		return
 	}

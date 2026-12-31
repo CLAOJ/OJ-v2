@@ -11,6 +11,7 @@ import { buttonVariants } from '@/components/ui/Button';
 import { afterSolving, readTrail } from '@/lib/problemTrail';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useAuth } from '@/components/providers/AuthProvider';
+import { hasPerm } from '@/lib/permissions';
 import SubmissionSource from '@/components/submission/SubmissionSource';
 import TestCaseResults from '@/components/submission/TestCaseResults';
 import { use, useState, useEffect, useSyncExternalStore } from 'react';
@@ -224,7 +225,7 @@ export default function SubmissionPageContent({ params, initial }: { params: Pro
         }
     };
 
-    const isAdmin = user?.is_admin || user?.is_staff;
+    const isAdmin = hasPerm(user, 'judge.rejudge_submission');
     // v1 /submission/<id>/abort: the owner may abort their own queued/running
     // submission; staff use the admin abort path.
     const isOwner = !!user && !!sub && user.username === sub.user;

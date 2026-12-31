@@ -220,16 +220,12 @@ describe('AdminLayout drawer (phones)', () => {
     });
 });
 
-describe.each([
-    ['judge.edit_lesson', '/admin/lessons'], ['judge.publish_lesson', '/admin/lessons'],
-    ['judge.edit_exam', '/admin/exams'], ['judge.publish_exam', '/admin/exams'],
-])('AdminLayout for a non-staff holder of %s', (perm, page) => {
+describe('AdminLayout for somebody with a single right', () => {
     const g = globalThis as any;
     const push = jest.fn();
     beforeEach(() => {
         push.mockClear();
         g.__mockAdminPush = push;
-        g.__mockAdminUser = { id: 2, username: 'bob', is_admin: false, is_staff: false, permissions: [perm] };
     });
     afterEach(() => {
         delete g.__mockAdminUser;
@@ -237,21 +233,29 @@ describe.each([
         delete g.__mockAdminPathname;
     });
 
-    it('opens the pages for it and links to them', () => {
-        g.__mockAdminPathname = page;
-        renderShell();
+    const as = (user: object) => { g.__mockAdminUser = { id: 2, username: 'bob', is_admin: false, is_staff: false, permissions: [], ...user }; };
 
+    it('opens the page for it and links to it', () => {
+        as({ is_staff: true, admin_pages: ['lessons'] });
+        g.__mockAdminPathname = '/admin/lessons';
+        renderShell();
         expect(screen.getByText('admin body')).toBeInTheDocument();
-        expect(screen.getByRole('link', { current: 'page' })).toHaveAttribute('href', page);
+        expect(screen.getByRole('link', { current: 'page' })).toHaveAttribute('href', '/admin/lessons');
         expect(push).not.toHaveBeenCalled();
     });
 
-    it('stays out of the rest of the admin', () => {
-        g.__mockAdminPathname = '/admin/users';
+    // Who may only create has no page in the menu, just the form.
+    it.each([
+        ['judge.add_problem', '/admin/problems/create', true], ['judge.add_problem', '/admin/problems/import', true],
+        ['judge.add_contest', '/admin/contests/create', true],
+        ['judge.add_problem', '/admin/contests/create', false], ['judge.add_problem', '/admin/users', false],
+        ['judge.edit_lesson', '/admin/lessons', false],
+    ])('%s without admin pages at %s: opens %s', (perm, page, opens) => {
+        as({ permissions: [perm], admin_pages: [] });
+        g.__mockAdminPathname = page;
         renderShell();
-
-        expect(screen.queryByText('admin body')).toBeNull();
-        expect(push).toHaveBeenCalledWith('/');
+        expect(!!screen.queryByText('admin body')).toBe(opens);
+        expect(push.mock.calls).toEqual(opens ? [] : [['/']]);
     });
 });
 
@@ -276,11 +280,11 @@ describe('AdminLayout menu', () => {
         expect(mockBursts).not.toHaveBeenCalled();
     });
 
-    it('has only the overview without any page', () => {
+    it('stays closed without any page, whatever is_staff says', () => {
         as({ admin_pages: [] });
         renderShell();
-        expect(links()).toEqual(['/admin']);
-        expect(menu().querySelector('h2')).toBeNull();
+        expect(screen.queryByText('admin body')).toBeNull();
+        expect(push).toHaveBeenCalledWith('/');
     });
 
     it('asks for the open reports only for those who see the page', async () => {

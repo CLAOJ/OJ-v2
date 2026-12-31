@@ -12,7 +12,7 @@ jest.mock('@/navigation', () => ({
 let mockOwn: { href: string; key: string; Icon: () => null; count: number }[] = [];
 jest.mock('@/lib/badges', () => ({ useBadges: (enabled: boolean) => (enabled ? { contests: [{ key: 'tin9', name: 'Tin 9', questions: 2 }] } : undefined) }));
 jest.mock('@/components/navbar/useOwnLinks', () => ({ useOwnLinks: (open: boolean) => ({ links: open ? mockOwn : [], total: open ? 3 : 0 }) }));
-let mockUser: { username: string; permissions: string[]; is_staff?: boolean };
+let mockUser: { username: string; permissions: string[]; is_staff?: boolean; admin_pages?: string[] };
 jest.mock('@/components/providers/AuthProvider', () => ({
     useAuth: () => ({ user: mockUser, loading: false, logout: jest.fn() }),
 }));
@@ -27,20 +27,26 @@ const menus = {
         onToggle={jest.fn()} onClose={jest.fn()} onLogout={jest.fn()} locked={locked} />,
     mobile: () => <MobileMenu isOpen onToggle={jest.fn()} links={[]} locked={locked} />,
 };
-const lessonLink = () => document.querySelector('a[href="/admin/lessons"]');
 
 describe.each(Object.entries(menus))('%s menu', (_, menu) => {
-    it.each(['judge.edit_lesson', 'judge.publish_lesson'])('links a non-staff holder of %s to the lessons', (perm) => {
-        mockUser = { username: 'bob', permissions: [perm] };
+    const hrefs = () => [...document.querySelectorAll('a[href^="/admin"]')].map(a => a.getAttribute('href'));
+
+    it('leads whoever may open an admin page to the admin area, with only the shortcuts that open', () => {
+        // is_staff of GET /user/me: some admin page opens.
+        mockUser = { username: 'bob', permissions: ['judge.edit_lesson'], is_staff: true, admin_pages: ['lessons'] };
+        const { unmount } = render(menu());
+        expect(hrefs()).toEqual(['/admin']);
+        unmount();
+        mockUser = { username: 'bob', permissions: ['judge.add_problem', 'judge.edit_own_problem'], is_staff: true, admin_pages: ['problems'] };
         render(menu());
-        expect(lessonLink()).toHaveTextContent('manageLessons');
+        expect(hrefs()).toEqual(['/admin', _ === 'desktop' ? '/admin/problems/create' : '/admin/problems']);
     });
 
-    it('has no lesson link for a user without either permission', () => {
-        mockUser = { username: 'bob', permissions: ['judge.add_problem'] };
+    it('has no way to the admin area for others', () => {
+        mockUser = { username: 'bob', permissions: [] };
         render(menu());
         expect(screen.getByText('logout')).toBeInTheDocument();
-        expect(lessonLink()).toBeNull();
+        expect(hrefs()).toEqual([]);
     });
 
     it('leads to the own organization and suggestions, but not in an exam', () => {

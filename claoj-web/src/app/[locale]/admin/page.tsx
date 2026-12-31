@@ -65,12 +65,14 @@ export default function AdminDashboardPage() {
     const tSub = useTranslations('Submissions');
     const { user } = useAuth();
 
+    // Only what this person may open: the rest would be refused.
+    const opens = (page: string) => !!user?.admin_pages?.includes(page);
     const sources = [
         { key: 'problems', href: '/admin/problems', fetch: () => adminProblemApi.list(1, 1) },
         { key: 'contests', href: '/admin/contests', fetch: () => adminContestApi.list(1, 1) },
         { key: 'users', href: '/admin/users', fetch: () => adminUserApi.list(1, 1) },
         { key: 'organizations', href: '/admin/organizations', fetch: () => adminOrganizationApi.list(1, 1) },
-    ];
+    ].filter(s => opens(s.key));
     const counts = useQueries({
         queries: sources.map(s => ({
             queryKey: ['admin-dashboard', s.key],
@@ -80,12 +82,14 @@ export default function AdminDashboardPage() {
 
     const submissions = useQuery({
         queryKey: ['admin-dashboard', 'submissions'],
+        enabled: opens('submissions'),
         queryFn: async () => (await adminSubmissionApi.list(1, 10)).data.data,
         refetchInterval: REFRESH_MS,
     });
 
     const judges = useQuery({
         queryKey: ['admin-dashboard', 'judges'],
+        enabled: opens('judges'),
         queryFn: async () => (await adminJudgeApi.list(1, 100)).data.data,
         refetchInterval: REFRESH_MS,
     });
@@ -94,6 +98,7 @@ export default function AdminDashboardPage() {
     // filtering client-side would let reads push mutations out of the window.
     const changes = useQuery({
         queryKey: ['admin-dashboard', 'audit'],
+        enabled: opens('audit-logs'),
         queryFn: async () => (await adminAuditLogApi.list(1, 8, { exclude_action: 'VIEW' })).data.results,
         refetchInterval: REFRESH_MS,
     });
@@ -147,7 +152,7 @@ export default function AdminDashboardPage() {
 
             {/* Inventory */}
             <h2 className="sr-only">{t('dashboard.site')}</h2>
-            <div className="grid grid-cols-2 lg:grid-cols-4 rounded-md border bg-card divide-x divide-y lg:divide-y-0">
+            {inventory.length > 0 && <div className="grid grid-cols-2 lg:grid-cols-4 rounded-md border bg-card divide-x divide-y lg:divide-y-0">
                 {inventory.map(item => (
                     <Link key={item.href} href={item.href} className="group px-4 py-3 hover:bg-muted/60 transition-colors">
                         <div className="text-xs text-muted-foreground">{item.label}</div>
@@ -156,15 +161,15 @@ export default function AdminDashboardPage() {
                         </div>
                     </Link>
                 ))}
-            </div>
+            </div>}
 
             <div className="grid gap-6 lg:grid-cols-3">
                 {/* Recent submissions */}
-                <Panel
+                {opens('submissions') && <Panel
                     title={t('dashboard.recentSubmissions')}
                     href="/admin/submissions"
                     linkLabel={t('dashboard.viewAll')}
-                    className="lg:col-span-2"
+                    className={opens('judges') ? 'lg:col-span-2' : 'lg:col-span-3'}
                 >
                     {submissions.isLoading ? <Rows n={8} /> : !submissions.data?.length ? (
                         <Empty>{t('dashboard.noSubmissions')}</Empty>
@@ -198,11 +203,11 @@ export default function AdminDashboardPage() {
                             </table>
                         </div>
                     )}
-                </Panel>
+                </Panel>}
 
                 <div className="space-y-6">
                     {/* Judges */}
-                    <Panel
+                    {opens('judges') && <Panel
                         title={judges.data ? t('dashboard.judgesOnline', { online: onlineCount, total: judgeList.length }) : t('nav.judges')}
                         href="/admin/judges"
                         linkLabel={t('dashboard.manage')}
@@ -243,12 +248,12 @@ export default function AdminDashboardPage() {
                                 )}
                             </ul>
                         )}
-                    </Panel>
+                    </Panel>}
                 </div>
             </div>
 
             {/* Recent changes */}
-            <Panel title={t('dashboard.recentChanges')} href="/admin/audit-logs" linkLabel={t('dashboard.viewAll')}>
+            {opens('audit-logs') && <Panel title={t('dashboard.recentChanges')} href="/admin/audit-logs" linkLabel={t('dashboard.viewAll')}>
                 {changes.isLoading ? <Rows n={4} /> : changes.isError ? (
                     <Empty>{t('auditLog.unavailable')}</Empty>
                 ) : !changes.data?.length ? (
@@ -267,7 +272,7 @@ export default function AdminDashboardPage() {
                         ))}
                     </ul>
                 )}
-            </Panel>
+            </Panel>}
         </div>
     );
 }

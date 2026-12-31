@@ -62,7 +62,7 @@ func TestAdminPagesMatchTheRoutes(t *testing.T) {
 	))
 	config.C.App.JwtSecretKey, config.C.App.SiteFullURL = "admin-pages-secret", "http://localhost:3000"
 
-	staff := models.AuthUser{Username: "staff", IsActive: true, IsStaff: true}
+	staff := models.AuthUser{Username: "staff", IsActive: true} // not is_staff: the permissions decide
 	require.NoError(t, database.Create(&staff).Error)
 	profile := models.Profile{ID: staff.ID + 100, UserID: staff.ID}
 	require.NoError(t, database.Omit(clause.Associations).Create(&profile).Error)
@@ -115,10 +115,15 @@ func TestAdminPagesMatchTheRoutes(t *testing.T) {
 		}
 		slices.Sort(open)
 		require.Equal(t, open, auth.AdminPagesOf(access), label)
+		ids, err := auth.AdminUserIDs()
+		require.NoError(t, err)
+		var listed []uint
+		require.NoError(t, ids.Scan(&listed).Error)
+		require.Equal(t, access.EntersAdmin(), slices.Contains(listed, staff.ID), "in the list: %s", label)
 	}
 
 	require.Len(t, auth.AdminPagesOf(&auth.UserAccess{IsActive: true, IsSuperuser: true}), len(pageRoutes))
-	require.Empty(t, auth.AdminPagesOf(&auth.UserAccess{IsActive: true, Perms: auth.PermSet{"judge.view_language": {}}}), "no admin area access")
+	require.False(t, (&auth.UserAccess{IsActive: true, IsStaff: true}).EntersAdmin(), "is_staff alone opens nothing")
 	require.Empty(t, auth.AdminPagesOf(&auth.UserAccess{IsStaff: true, IsSuperuser: true}), "not active")
 }
 

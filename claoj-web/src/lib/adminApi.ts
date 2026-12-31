@@ -291,7 +291,6 @@ export const adminUserApi = {
         superuser?: 'true' | 'false';
         active?: 'true' | 'false';
         group_id?: number;
-        access?: 'mismatch' | 'missing' | 'extra';
         sort?: UserSort;
         order?: SortOrder;
     } = {}) =>
@@ -787,18 +786,14 @@ export const adminGroupsApi = {
         api.patch<{ success: boolean }>(`/admin/group/${id}`, data),
 
     deletion: (id: number) =>
-        api.get<{ members: number; extra_access: number; freed_style: string }>(`/admin/group/${id}/deletion`),
+        api.get<{ members: number; freed_style: string }>(`/admin/group/${id}/deletion`),
 
-    delete: (id: number, removeAccess = false) =>
-        api.delete(`/admin/group/${id}${removeAccess ? '?remove_access=true' : ''}`),
+    delete: (id: number) =>
+        api.delete(`/admin/group/${id}`),
 
     /** All groups, the highest first. */
     reorder: (ids: number[]) =>
         api.put('/admin/group-order', { ids }),
-
-    /** Gives admin area access to members who miss it, or takes it from those who need it for nothing. */
-    fitAccess: (id: number, isStaff: boolean) =>
-        api.post<{ changed: number }>(`/admin/group/${id}/admin-access`, { is_staff: isStaff }),
 
     /** Makes these the groups of an optional name style. */
     setStyleGroups: (style: string, groupIds: number[], confirm = false) =>
@@ -812,12 +807,11 @@ export const adminGroupsApi = {
             `/admin/group/${id}/members?${qs({ page, page_size: pageSize, search })}`
         ),
 
-    /** `isStaff`, when given, also sets admin area access. */
-    addMember: (groupId: number, profileId: number, isStaff?: boolean) =>
-        api.post<void>(`/admin/group/${groupId}/members`, { user_id: profileId, is_staff: isStaff }),
+    addMember: (groupId: number, profileId: number) =>
+        api.post<void>(`/admin/group/${groupId}/members`, { user_id: profileId }),
 
-    removeMember: (groupId: number, profileId: number, isStaff?: boolean) =>
-        api.delete<void>(`/admin/group/${groupId}/members/${profileId}${isStaff === undefined ? '' : `?is_staff=${isStaff}`}`),
+    removeMember: (groupId: number, profileId: number) =>
+        api.delete<void>(`/admin/group/${groupId}/members/${profileId}`),
 };
 
 // ============================================================

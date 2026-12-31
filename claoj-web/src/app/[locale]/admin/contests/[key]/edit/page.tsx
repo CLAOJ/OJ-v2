@@ -31,6 +31,8 @@ export default function EditContestPage() {
     const [lockTime, setLockTime] = useState('');
     const { user } = useAuth();
     const isStaff = !!(user?.is_staff || user?.is_admin);
+    const opensUsers = !!user?.admin_pages?.includes('users');
+    const opensOrganizations = !!user?.admin_pages?.includes('organizations');
 
     const { data: contestData, isLoading: isLoadingContest, error: contestErrorObj, refetch: refetchContest } = useQuery({
         queryKey: ['admin-contest-detail', key],
@@ -244,10 +246,12 @@ export default function EditContestPage() {
             <ContestForm
                 initialData={initialData}
                 initialOptions={initialOptions}
-                // /admin/users is staff-only; non-staff contest editors search the public list.
-                search={isStaff && !ofOrganization ? undefined : {
+                // Whoever may not open the admin list of people or organizations searches the public one.
+                search={opensUsers && opensOrganizations && !ofOrganization ? undefined : {
                     problems: ofOrganization ? searchOrganizationContestProblems(ofOrganization) : undefined,
-                    users: searchPublicUsers, organizations: searchPublicOrganizations, key: ofOrganization ? `org-${ofOrganization}` : 'public-',
+                    users: opensUsers && !ofOrganization ? undefined : searchPublicUsers,
+                    organizations: opensOrganizations && !ofOrganization ? undefined : searchPublicOrganizations,
+                    key: ofOrganization ? `org-${ofOrganization}` : 'public-',
                 }}
                 organizationOnly={!!ofOrganization}
                 unrated={!!ofOrganization}

@@ -69,12 +69,6 @@ export function difference(before: number[], after: number[]): { added: number; 
     return { added: after.filter(id => !a.has(id)).length, removed: before.filter(id => !b.has(id)).length };
 }
 
-/** Whether one of the chosen permissions has an effect only in the admin area. */
-export function needsAdminArea(permissions: PermissionInfo[], selected: number[]): boolean {
-    const ids = new Set(selected);
-    return permissions.some(p => p.needs_admin && ids.has(p.id));
-}
-
 /** Lower case without accents, so that "de thi" finds "Đề thi". */
 export const searchable = (s: string) =>
     s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/đ/g, 'd');

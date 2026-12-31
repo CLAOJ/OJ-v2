@@ -132,6 +132,7 @@ func TestFullMarkupTranslationGate(t *testing.T) {
 	setupAdminSubmissionDB(t)
 	f := seedAdminSubmission(t)
 	u := newSubmissionUser(t, "staff", false)
+	grantPerms(t, u.ID, "edit_own_problem") // opens the admin area
 	ok := func(c *gin.Context) { c.Status(http.StatusOK) }
 	run := func() int {
 		r := leftoversRouter(u.ID, http.MethodPost, "/admin/problem/:code/translations",
@@ -196,7 +197,9 @@ func TestAdminRouteGuards_NeedMatchingPerm(t *testing.T) {
 	for i, tc := range cases {
 		denied := newSubmissionUser(t, "denied"+itoa(uint(i)), false)
 		allowed := newSubmissionUser(t, "allowed"+itoa(uint(i)), false)
-		grantPerms(t, allowed.ID, tc.perm)
+		// Both may enter the admin area, so that only the guard of the route decides.
+		grantPerms(t, denied.ID, "view_ticket")
+		grantPerms(t, allowed.ID, "view_ticket", tc.perm)
 		for uid, want := range map[uint]int{denied.ID: http.StatusForbidden, allowed.ID: http.StatusOK} {
 			r := leftoversRouter(uid, http.MethodGet, "/x", []gin.HandlerFunc{tc.guard}, ok)
 			require.Equal(t, want, doRequest(r, http.MethodGet, "/x", "").Code, tc.name)

@@ -219,9 +219,9 @@ func TestDeleteGroup_RemovesJoinRows(t *testing.T) {
 	require.NoError(t, err)
 
 	user := newUser(t, "alice")
-	require.NoError(t, svc.SetMembership(user.ID, created.ID, true, nil))
+	require.NoError(t, svc.SetMembership(user.ID, created.ID, true))
 
-	require.NoError(t, svc.DeleteGroup(created.ID, false))
+	require.NoError(t, svc.DeleteGroup(created.ID))
 
 	var gpCount int64
 	require.NoError(t, db.DB.Model(&models.AuthGroupPermission{}).Where("group_id = ?", created.ID).Count(&gpCount).Error)
@@ -243,7 +243,7 @@ func TestDeleteGroup_NotFound(t *testing.T) {
 	setupGroupDB(t)
 	svc := NewGroupService()
 
-	require.ErrorIs(t, svc.DeleteGroup(999, false), ErrGroupNotFound)
+	require.ErrorIs(t, svc.DeleteGroup(999), ErrGroupNotFound)
 }
 
 func TestSetMembership(t *testing.T) {
@@ -261,7 +261,7 @@ func TestSetMembership(t *testing.T) {
 	profile := newProfile(t, user.ID)
 	require.NotEqual(t, user.ID, profile.ID, "test setup must make auth_user.id and judge_profile.id diverge")
 
-	require.NoError(t, svc.SetMembership(user.ID, created.ID, true, nil))
+	require.NoError(t, svc.SetMembership(user.ID, created.ID, true))
 
 	detail, err := svc.GetGroup(created.ID)
 	require.NoError(t, err)
@@ -274,20 +274,20 @@ func TestSetMembership(t *testing.T) {
 	require.Equal(t, 1, list[0].UserCount)
 
 	// Adding again is idempotent (no duplicate row, no error).
-	require.NoError(t, svc.SetMembership(user.ID, created.ID, true, nil))
+	require.NoError(t, svc.SetMembership(user.ID, created.ID, true))
 	var ugCount int64
 	require.NoError(t, db.DB.Model(&models.AuthUserGroup{}).
 		Where("user_id = ? AND group_id = ?", user.ID, created.ID).Count(&ugCount).Error)
 	require.Equal(t, int64(1), ugCount)
 
-	require.NoError(t, svc.SetMembership(user.ID, created.ID, false, nil))
+	require.NoError(t, svc.SetMembership(user.ID, created.ID, false))
 
 	detail, err = svc.GetGroup(created.ID)
 	require.NoError(t, err)
 	require.Len(t, detail.Users, 0)
 
 	// Removing again is a no-op success, not an error.
-	require.NoError(t, svc.SetMembership(user.ID, created.ID, false, nil))
+	require.NoError(t, svc.SetMembership(user.ID, created.ID, false))
 }
 
 func TestAddUserToGroup_UnknownUserOrGroup(t *testing.T) {
@@ -298,8 +298,8 @@ func TestAddUserToGroup_UnknownUserOrGroup(t *testing.T) {
 	require.NoError(t, err)
 	user := newUser(t, "alice")
 
-	require.ErrorIs(t, svc.SetMembership(999, created.ID, true, nil), ErrUserNotFound)
-	require.ErrorIs(t, svc.SetMembership(user.ID, 999, true, nil), ErrGroupNotFound)
+	require.ErrorIs(t, svc.SetMembership(999, created.ID, true), ErrUserNotFound)
+	require.ErrorIs(t, svc.SetMembership(user.ID, 999, true), ErrGroupNotFound)
 }
 
 func TestListPermissions_ReturnsAppLabelCodenameForm(t *testing.T) {

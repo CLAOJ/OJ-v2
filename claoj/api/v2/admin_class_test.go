@@ -65,8 +65,9 @@ func TestAdminClassList_RequiresAdmin(t *testing.T) {
 	setupAdminDetailDB(t)
 	plain := models.AuthUser{Username: "plain", IsActive: true}
 	require.NoError(t, db.DB.Create(&plain).Error)
-	staff := models.AuthUser{Username: "staffer", IsActive: true, IsStaff: true}
+	staff := models.AuthUser{Username: "staffer", IsActive: true}
 	require.NoError(t, db.DB.Create(&staff).Error)
+	grantLeftoverPerm(t, staff.ID, "view_class")
 
 	w := doRequest(classGuardRouter(plain.ID), http.MethodGet, "/admin/classes", "")
 	require.Equal(t, http.StatusForbidden, w.Code, w.Body.String())

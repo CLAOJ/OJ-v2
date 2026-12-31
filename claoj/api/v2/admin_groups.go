@@ -3,7 +3,6 @@ package v2
 import (
 	"errors"
 	"net/http"
-	"strconv"
 
 	"github.com/CLAOJ/claoj/auth"
 	"github.com/CLAOJ/claoj/cache"
@@ -85,7 +84,6 @@ func AdminGroupList(c *gin.Context) {
 		UserCount       int    `json:"user_count"`
 		PermissionCount int    `json:"permission_count"`
 		NameStyle       string `json:"name_style"`
-		NeedsAdmin      bool   `json:"needs_admin"`
 		NewPermissions  int    `json:"new_permissions"`
 	}
 	items := make([]Item, len(groups))
@@ -128,10 +126,7 @@ func AdminGroupDetail(c *gin.Context) {
 		"permission_ids":     detail.PermissionIDs,
 		"users":              users,
 		"name_style":         detail.NameStyle,
-		"needs_admin":        detail.NeedsAdmin,
 		"version":            detail.Version,
-		"missing_access":     detail.MissingAccess,
-		"extra_access":       detail.ExtraAccess,
 		"new_permission_ids": detail.NewPermissionIDs,
 	})
 }
@@ -209,7 +204,7 @@ func AdminGroupDelete(c *gin.Context) {
 		return
 	}
 
-	if err := getGroupService().DeleteGroup(id, c.Query("remove_access") == "true"); err != nil {
+	if err := getGroupService().DeleteGroup(id); err != nil {
 		groupError(c, err)
 		return
 	}
@@ -236,14 +231,13 @@ func AdminPermissionList(c *gin.Context) {
 		Object     string `json:"object,omitempty"`
 		Level      int    `json:"level"` // 0 with an object: special, no level switches it on
 		Danger     bool   `json:"danger"`
-		NeedsAdmin bool   `json:"needs_admin"`
 	}
 	items := make([]Item, len(perms))
 	for i, p := range perms {
 		info := auth.PermCatalogue[p.Codename]
 		items[i] = Item{
 			ID: p.ID, Codename: p.Codename, Name: p.Name, AppLabel: p.AppLabel, Model: p.Model,
-			Object: info.Object, Level: info.Level, Danger: info.Danger, NeedsAdmin: info.NeedsAdmin,
+			Object: info.Object, Level: info.Level, Danger: info.Danger,
 		}
 	}
 	out := apiList(items)
@@ -295,7 +289,7 @@ func AdminUserAddGroup(c *gin.Context) {
 		return
 	}
 
-	if err := getGroupService().SetMembership(authUserID, input.GroupID, true, nil); err != nil {
+	if err := getGroupService().SetMembership(authUserID, input.GroupID, true); err != nil {
 		groupError(c, err)
 		return
 	}
@@ -326,7 +320,7 @@ func AdminUserRemoveGroup(c *gin.Context) {
 		return
 	}
 
-	if err := getGroupService().SetMembership(authUserID, groupID, false, nil); err != nil {
+	if err := getGroupService().SetMembership(authUserID, groupID, false); err != nil {
 		groupError(c, err)
 		return
 	}
@@ -400,8 +394,6 @@ func AdminGroupAddMember(c *gin.Context) {
 		// UserID is a judge_profile.id (the id the admin user APIs and
 		// pickers return), not an auth_user.id.
 		UserID uint `json:"user_id" binding:"required"`
-		// IsStaff also sets admin area access.
-		IsStaff *bool `json:"is_staff"`
 	}
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, apiBindError(err))
@@ -413,7 +405,7 @@ func AdminGroupAddMember(c *gin.Context) {
 		return
 	}
 
-	if err := getGroupService().SetMembership(authUserID, groupID, true, input.IsStaff); err != nil {
+	if err := getGroupService().SetMembership(authUserID, groupID, true); err != nil {
 		groupError(c, err)
 		return
 	}
@@ -441,18 +433,12 @@ func AdminGroupRemoveMember(c *gin.Context) {
 		return
 	}
 
-	// ?is_staff=false also takes admin area access.
-	var staff *bool
-	if v, err := strconv.ParseBool(c.Query("is_staff")); err == nil {
-		staff = &v
-	}
-
 	authUserID, ok := resolveAuthUserID(c, profileID)
 	if !ok {
 		return
 	}
 
-	if err := getGroupService().SetMembership(authUserID, groupID, false, staff); err != nil {
+	if err := getGroupService().SetMembership(authUserID, groupID, false); err != nil {
 		groupError(c, err)
 		return
 	}

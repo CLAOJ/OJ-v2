@@ -93,32 +93,5 @@ func AdminGroupDeletion(c *gin.Context) {
 		groupError(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"members": d.Members, "extra_access": d.ExtraAccess, "freed_style": d.FreedStyle})
-}
-
-// AdminGroupFitAccess - POST /api/v2/admin/group/:id/admin-access
-// Gives admin area access to members who miss it (is_staff true), or takes it
-// from those whose permissions do not need it (false).
-func AdminGroupFitAccess(c *gin.Context) {
-	if !needSuperuser(c) {
-		return
-	}
-	var id uint
-	if err := parseUint(c.Param("id"), &id); err != nil {
-		c.JSON(http.StatusBadRequest, apiUserError("invalid group id"))
-		return
-	}
-	var input struct {
-		IsStaff *bool `json:"is_staff" binding:"required"`
-	}
-	if err := c.ShouldBindJSON(&input); err != nil {
-		c.JSON(http.StatusBadRequest, apiBindError(err))
-		return
-	}
-	changed, err := getGroupService().FitAccess(id, *input.IsStaff)
-	if err != nil {
-		groupError(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, gin.H{"changed": changed})
+	c.JSON(http.StatusOK, gin.H{"members": d.Members, "freed_style": d.FreedStyle})
 }
