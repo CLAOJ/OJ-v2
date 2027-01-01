@@ -116,6 +116,19 @@ describe('admin problem-data batch upload', () => {
         expect(formData.get('subtask_points')).toBeNull();
     });
 
+    it.each([
+        ['does not ask when the problem has no tests', [], ['tests'], 0],
+        ['asks when somebody else added tests meanwhile', testCases, ['tests'], 1],
+        ['asks when judges have tests that the list does not show', [], [], 1],
+    ])('%s', async (_, now, missing, asked) => {
+        renderPage({ test_cases: [] }, { ...problem, missing } as AdminProblemDetail);
+        const { input } = await pickBatchFiles();
+        api.detail.mockResolvedValue({ data: { test_cases: now } } as any);
+        fireEvent.change(input);
+        await waitFor(() => expect(asked ? mockConfirm : api.upload).toHaveBeenCalledTimes(1));
+        expect(asked ? api.upload : mockConfirm).not.toHaveBeenCalled();
+    });
+
     it('does not ask for a subtask upload (points set), which only appends', async () => {
         renderPage();
         fireEvent.click(await screen.findByRole('button', { name: /Batch Upload/ }));

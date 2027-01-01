@@ -58,8 +58,8 @@
 ## Phase 9: Polish
 
 - [X] T028 `docs/openapi/openapi.yaml`, both languages, `scripts/dev.sh test` (FR-027, FR-028)
-- [ ] T029 [quickstart.md](quickstart.md) with the real judge, MariaDB and a browser; measure the problem page and the list (SC-001 to SC-008)
-- [ ] T030 Exploratory testing as several kinds of setters and administrators; fix what it finds (SC-002, SC-004, SC-005)
+- [X] T029 [quickstart.md](quickstart.md) with the real judge, MariaDB and a browser; measure the problem page and the list (SC-001 to SC-008)
+- [X] T030 Exploratory testing as several kinds of setters and administrators; fix what it finds (SC-002, SC-004, SC-005)
 
 ## Dependencies
 

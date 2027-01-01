@@ -60,7 +60,7 @@ export function TestsPart({ problem, canManageByHand }: { problem: AdminProblemD
     const [reordering, setReordering] = useState(false);
     const [newTestCase, setNewTestCase] = useState<NewTestCase>({ input: '', output: '' });
 
-    const { data: problemData, isLoading: isLoadingData } = useQuery<ProblemData>({
+    const { data: problemData, isLoading: isLoadingData, refetch } = useQuery<ProblemData>({
         queryKey: ['problem-data', code],
         queryFn: async () => {
             const res = await adminProblemDataApi.detail(code);
@@ -213,8 +213,11 @@ export function TestsPart({ problem, canManageByHand }: { problem: AdminProblemD
     const handleBatchUpload = useCallback(async (files: File[], subtaskPoints: string) => {
         // Empty subtask points means replace-all: the existing test cases are deleted.
         if (!subtaskPoints) {
-            const count = problemData?.test_cases?.length ?? 0;
-            if (!(await confirm(t('problemData.batchReplaceConfirm', { code, count }), { variant: 'danger' }))) {
+            // Asked anew: somebody else may have added tests since.
+            const now = await refetch();
+            const count = now.data?.test_cases?.length ?? 0;
+            const nothingToLose = now.isSuccess && count === 0 && problem.missing?.includes('tests');
+            if (!nothingToLose && !(await confirm(t('problemData.batchReplaceConfirm', { code, count }), { variant: 'danger' }))) {
                 return;
             }
         }
@@ -229,7 +232,7 @@ export function TestsPart({ problem, canManageByHand }: { problem: AdminProblemD
         }
 
         uploadMutation.mutate(formData);
-    }, [confirm, code, problemData?.test_cases?.length, t, uploadMutation]);
+    }, [confirm, code, problem.missing, refetch, t, uploadMutation]);
 
     const handleSaveTestCaseContent = useCallback((data: string) => {
         if (!selectedTestCase) return;
