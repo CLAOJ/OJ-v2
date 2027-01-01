@@ -12,6 +12,7 @@ import { afterSolving, readTrail } from '@/lib/problemTrail';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { hasPerm } from '@/lib/permissions';
+import { AcceptedLabel } from '@/components/submission/AcceptedLabel';
 import SubmissionSource from '@/components/submission/SubmissionSource';
 import TestCaseResults from '@/components/submission/TestCaseResults';
 import { use, useState, useEffect, useSyncExternalStore } from 'react';
@@ -42,6 +43,7 @@ import {
 import { cn, getStatusColor, getStatusVariant } from '@/lib/utils';
 import { useRunningAttempt } from '@/lib/examAttempts';
 import { useLeaveFor, useLock } from '@/lib/examLock';
+import type { SeasonGreeting } from '@/lib/season';
 import { statusKey } from '@/lib/submissionStatus';
 import { formatMemoryMb, summarizeTestScore } from '@/lib/submissionDetail';
 import { problemResubmitPath } from '@/lib/submissionFile';
@@ -149,7 +151,14 @@ const STATUS_INFO: Record<string, { color: string; icon: React.ReactNode }> = {
 
 const noSubscription = () => () => {};
 
-export default function SubmissionPageContent({ params, initial }: { params: Promise<{ id: string }>; initial?: SubmissionDetail }) {
+interface SubmissionPageContentProps {
+    params: Promise<{ id: string }>;
+    initial?: SubmissionDetail;
+    /** Of the theme that shows, for an accepted result. */
+    greeting?: SeasonGreeting | null;
+}
+
+export default function SubmissionPageContent({ params, initial, greeting = null }: SubmissionPageContentProps) {
     const resolvedParams = use(params);
     const id = resolvedParams.id;
     const t = useTranslations('Submissions');
@@ -257,6 +266,13 @@ export default function SubmissionPageContent({ params, initial }: { params: Pro
         }
     };
 
+    // The greeting moves once when the result comes in on the open page.
+    const grading = !!sub && ['QU', 'P', 'G'].includes(sub.status);
+    const [sawGrading, setSawGrading] = useState(grading);
+    if (grading && !sawGrading) setSawGrading(true);
+    // Not for a result that is held back or stands for the pretests only.
+    const shownGreeting = sub?.held || sub?.is_pretested ? null : greeting;
+
     const resultInfo = sub?.result ? STATUS_INFO[sub.result] : null;
     const statusInfo = sub?.status ? STATUS_INFO[sub.status] || { color: 'text-zinc-500', icon: <AlertCircle size={20} /> } : null;
     const testScore = summarizeTestScore(sub?.test_cases ?? []);
@@ -331,12 +347,15 @@ export default function SubmissionPageContent({ params, initial }: { params: Pro
                             {sub.result && (
                                 <Badge
                                     variant={getStatusVariant(sub.result)}
-                                    className="text-sm px-2.5 py-1 sm:px-4 sm:py-1.5 font-medium"
+                                    className={cn('text-sm px-2.5 py-1 sm:px-4 sm:py-1.5 font-medium', sub.result === 'AC' && shownGreeting && sawGrading && 'greeting-arrives')}
+                                    onAnimationEnd={() => setSawGrading(false)}
                                 >
-                                    <span className="flex items-center gap-1.5">
-                                        {resultInfo?.icon}
-                                        {t(`status.${statusKey(sub.result)}`)}
-                                    </span>
+                                    {sub.result === 'AC' ? <AcceptedLabel greeting={shownGreeting} /> : (
+                                        <span className="flex items-center gap-1.5">
+                                            {resultInfo?.icon}
+                                            {t(`status.${statusKey(sub.result)}`)}
+                                        </span>
+                                    )}
                                 </Badge>
                             )}
                             {sub.status === 'SB' && (

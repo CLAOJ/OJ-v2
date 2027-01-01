@@ -843,6 +843,25 @@
   display: block;
 }
 
+/* Two versions of a text, one with a theme and one without: see AcceptedLabel.tsx. */
+.season-on {
+  display: none;
+}
+[data-season] .season-on {
+  display: block;
+}
+[data-season] .season-off {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-season] .greeting-arrives {
+    animation: greeting-arrives 0.4s ease-out;
+  }
+}
+@keyframes greeting-arrives {
+  from { opacity: 0.4; transform: scale(0.92); }
+}
+
 /* Snow / petals (SeasonalEffects.tsx). Under the navbar and dialogs (z-50). */
 .season-fall {
   position: fixed;

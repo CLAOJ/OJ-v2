@@ -13,8 +13,10 @@ jest.mock('@/hooks/useDebounce', () => ({ useDebounce: (v: unknown) => v }));
 jest.mock('@/lib/adminSearch', () => ({}));
 jest.mock('@/app/[locale]/admin/site-theme/ThemePreview', () => ({ ThemePreview: () => null }));
 const mockValues = new Proxy({}, { get: () => 5 });
+const mockGreetings = new Proxy({}, { get: () => ({ vi: 'a', en: 'b' }) });
 const mockTheme = {
     mode: 'schedule', theme: 'default', active: 'default', today: '2026-12-31', english: [], suggested: [{ theme: 'noel', start: '2026-12-20', end: '2026-12-26' }],
+    greetings: mockGreetings, default_greetings: mockGreetings, greeting_max: 40,
     schedule: [{ theme: 'noel', start: '2026-12-20', end: '2026-12-26', yearly: true, from: '', until: '' }],
 };
 jest.mock('@/lib/adminApi', () => ({

@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import api from '@/lib/api';
 import { pageMetadata } from '@/lib/seo';
+import { getVisitor } from '@/lib/visitorTheme';
 import SubmissionPageContent, { type SubmissionDetail } from './SubmissionPageContent';
 
 export async function generateMetadata({
@@ -32,7 +33,8 @@ async function fetchSubmission(id: string): Promise<SubmissionDetail | undefined
         .catch(() => undefined);
 }
 
-export default async function SubmissionPage({ params }: { params: Promise<{ id: string }> }) {
-    const { id } = await params;
-    return <SubmissionPageContent params={params} initial={await fetchSubmission(id)} />;
+export default async function SubmissionPage({ params }: { params: Promise<{ locale: string; id: string }> }) {
+    const { locale, id } = await params;
+    const [initial, { greeting }] = await Promise.all([fetchSubmission(id), getVisitor(locale)]);
+    return <SubmissionPageContent params={params} initial={initial} greeting={greeting} />;
 }

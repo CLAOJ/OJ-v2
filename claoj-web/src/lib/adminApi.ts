@@ -2,7 +2,7 @@ import api from './api';
 import { uploadDirect } from './directUpload';
 import type { ContestSort, ProblemSort, SortOrder, UserSort } from './listSort';
 import type { TicketStatus } from './ticketStatus';
-import type { Season } from './season';
+import type { Greeting, Season } from './season';
 import type { AccessChanges } from './memberAccess';
 import type {
     AdminUserDetail,
@@ -1132,7 +1132,7 @@ export const adminContributionApi = {
  * same day, the one that comes first shows.
  */
 export type ThemeSchedule = { theme: Season; start: string; end: string; yearly: boolean; lunar: boolean };
-export type SiteThemeInput = { mode: 'schedule' | 'manual'; theme: Season | 'default'; schedule: ThemeSchedule[]; english: Season[] };
+export type SiteThemeInput = { mode: 'schedule' | 'manual'; theme: Season | 'default'; schedule: ThemeSchedule[]; english: Season[]; greetings: Record<Season, Greeting> };
 
 /**
  * What both admin site-theme endpoints answer: the stored config plus the day it
@@ -1140,7 +1140,7 @@ export type SiteThemeInput = { mode: 'schedule' | 'manual'; theme: Season | 'def
  * its next one, both empty when none is left -- so the page can tell a row that is
  * running from one that is over. `suggested` has the usual days of each theme, without
  * a year. `english` names the themes that people using the site in English see without
- * asking.
+ * asking. `greetings` are the texts in force, empty for none.
  */
 export type SiteThemeConfig = Omit<SiteThemeInput, 'schedule'> & {
     schedule: (ThemeSchedule & { from: string; until: string })[];
@@ -1148,6 +1148,9 @@ export type SiteThemeConfig = Omit<SiteThemeInput, 'schedule'> & {
     today: string;
     suggested: Omit<ThemeSchedule, 'yearly'>[];
     lunar_last_year: number;
+    default_greetings: Record<Season, Greeting>;
+    /** How many characters a greeting may have. */
+    greeting_max: number;
 };
 
 type ThemeDays = Pick<ThemeSchedule, 'start' | 'end'>;

@@ -28,7 +28,15 @@ func TestSiteTheme(t *testing.T) {
 		return w.Body.String()
 	}
 	answer := func(theme, english string) string {
-		return fmt.Sprintf(`{"theme":%q,"english_theme":%q}`, theme, english)
+		greetings := map[string]themeGreeting{}
+		for _, shown := range []string{theme, english} {
+			if shown != "default" {
+				greetings[shown] = defaultGreetings[shown]
+			}
+		}
+		raw, err := json.Marshal(greetings)
+		require.NoError(t, err)
+		return fmt.Sprintf(`{"theme":%q,"english_theme":%q,"greetings":%s}`, theme, english, raw)
 	}
 	require.JSONEq(t, answer("default", "default"), get(), "no row")
 

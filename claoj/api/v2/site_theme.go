@@ -78,6 +78,11 @@ type siteThemeConfig struct {
 	// English names the themes shown to people who use the site in English and did
 	// not ask for Vietnamese occasions. nil = never chosen.
 	English []string `json:"english"`
+	// Greetings are the texts that differ from defaultGreetings.
+	Greetings customGreetings `json:"greetings,omitempty"`
+
+	greetingsGiven bool            // whether the JSON had any, changed or not
+	greetingsError *siteThemeError // what of them may not be saved
 }
 
 // UnmarshalJSON also reads the rows of before the lunar switch, which have no "lunar".
@@ -91,11 +96,17 @@ func (c *siteThemeConfig) UnmarshalJSON(raw []byte) error {
 			themeSchedule
 			Lunar *bool `json:"lunar"`
 		} `json:"schedule"`
+		// Read apart, so that a damaged one does not cost the schedule.
+		Greetings json.RawMessage `json:"greetings"`
 	}
 	if err := json.Unmarshal(raw, &in); err != nil {
 		return err
 	}
 	*c = siteThemeConfig(in.plain)
+	if len(in.Greetings) > 0 && string(in.Greetings) != "null" {
+		c.greetingsGiven = true
+		c.Greetings, c.greetingsError = readGreetings(in.Greetings)
+	}
 	if in.Schedule == nil {
 		return nil
 	}
@@ -141,8 +152,10 @@ func (c *siteThemeConfig) moveAbove(theme, other string) {
 
 // siteThemeError is a config an admin may not save; Rows are 1-based.
 type siteThemeError struct {
-	Code string // "invalid", "theme", "date", "order", "too_long"
+	Code string // "invalid", "theme", "date", "order", "too_long", "greeting"
 	Rows []int
+	// Theme and Language of a refused greeting.
+	Theme, Language string
 }
 
 // siteThemeRefused is the body of a refused save: the sentence the admin page
@@ -159,6 +172,9 @@ func siteThemeRefused(err *siteThemeError) gin.H {
 	body := apiUserError(siteThemeMessage(err.Code, strings.Join(numbered, ", ")))
 	body["code"] = err.Code
 	body["rows"] = rows
+	if err.Code == "greeting" {
+		body["theme"], body["language"] = err.Theme, err.Language
+	}
 	return body
 }
 
@@ -175,8 +191,10 @@ func siteThemeMessage(code, rows string) string {
 		return "schedule rows " + rows + " end before they start"
 	case "too_long":
 		return "schedule rows " + rows + " last a year or longer"
+	case "greeting":
+		return "a greeting is one line of at most " + strconv.Itoa(maxGreetingLength) + " characters"
 	default:
-		return "the site theme mode, theme or schedule is not valid"
+		return "the site theme mode, theme, schedule or greetings are not valid"
 	}
 }
 
@@ -461,15 +479,21 @@ func siteThemeLunar(name string) bool {
 
 // SiteTheme - GET /api/site-theme (public): one of seasonalThemes or "default", worked
 // out for today in Vietnam time. english_theme is the same for people who use the
-// site in English and did not ask for Vietnamese occasions. A missing row, a value
-// the site cannot read or a database error reads as "default".
+// site in English and did not ask for Vietnamese occasions. greetings has those of the two.
+// A missing row, a value the site cannot read or a database error reads as "default".
 func SiteTheme(c *gin.Context) {
 	theme, english := siteThemeDefault, siteThemeDefault
+	greetings := map[string]themeGreeting{}
 	if cfg, err := loadSiteTheme(); err == nil {
 		today := siteToday(time.Now())
 		theme, english = cfg.themeOn(today, false), cfg.themeOn(today, true)
+		for _, shown := range []string{theme, english} {
+			if shown != siteThemeDefault {
+				greetings[shown] = cfg.Greetings.of(shown)
+			}
+		}
 	}
-	c.JSON(http.StatusOK, gin.H{"theme": theme, "english_theme": english})
+	c.JSON(http.StatusOK, gin.H{"theme": theme, "english_theme": english, "greetings": greetings})
 }
 
 // siteThemeAnswer is the JSON both admin endpoints answer with: the stored
@@ -490,7 +514,8 @@ func siteThemeAnswer(cfg siteThemeConfig, now time.Time) gin.H {
 	}
 	return gin.H{"mode": cfg.Mode, "theme": cfg.Theme, "today": today,
 		"active": cfg.themeOn(today, false), "schedule": rows, "suggested": suggested, "english": cfg.English,
-		"lunar_last_year": lunar.LastYear}
+		"greetings": cfg.Greetings.all(), "default_greetings": customGreetings(nil).all(),
+		"greeting_max": maxGreetingLength, "lunar_last_year": lunar.LastYear}
 }
 
 // themeDays are the first and last day of a run as a schedule row holds them.
@@ -622,13 +647,22 @@ func AdminSiteThemeUpdate(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, siteThemeRefused(err))
 		return
 	}
-	if cfg.English == nil { // a page from before the switches existed
+	if cfg.greetingsError != nil {
+		c.JSON(http.StatusBadRequest, siteThemeRefused(cfg.greetingsError))
+		return
+	}
+	if cfg.English == nil || !cfg.greetingsGiven { // a page from before these existed
 		stored, err := loadSiteTheme()
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, apiError(err.Error()))
 			return
 		}
-		cfg.English = stored.English
+		if cfg.English == nil {
+			cfg.English = stored.English
+		}
+		if !cfg.greetingsGiven {
+			cfg.Greetings = stored.Greetings
+		}
 	}
 	cfg.English = englishThemes(cfg.English)
 	raw, _ := json.Marshal(cfg)
