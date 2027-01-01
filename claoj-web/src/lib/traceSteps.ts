@@ -1,5 +1,7 @@
-export const HOLDER_KINDS = ['vector', 'stack', 'queue', 'deque', 'priority_queue', 'set', 'map'] as const;
+export const HOLDER_KINDS = ['vector', 'stack', 'queue', 'deque', 'priority_queue', 'set', 'map', 'list', 'dict', 'heapq'] as const;
 export type HolderKind = (typeof HOLDER_KINDS)[number];
+/** The ones read by position: numbered cells, and maybe several rows. */
+export const isIndexed = (kind: HolderKind) => kind === 'vector' || kind === 'list';
 
 /** A container of the program. */
 export interface Holder {
@@ -31,7 +33,7 @@ const isText = (x: unknown): x is string => typeof x === 'string';
 function readHolder(x: unknown): Holder | null {
     const { kind, name, rows, now } = (x ?? {}) as Partial<Holder>;
     if (!HOLDER_KINDS.includes(kind!) || !isText(name) || !Array.isArray(rows)) return null;
-    if (rows.length < 1 || rows.length > (kind === 'vector' ? 8 : 1)) return null;
+    if (rows.length < 1 || rows.length > (isIndexed(kind!) ? 8 : 1)) return null;
     if (!rows.every((r) => Array.isArray(r) && r.length <= 12 && r.every(isText))) return null;
     if (now === undefined) return { kind: kind!, name, rows };
     if (!Array.isArray(now) || !isText(rows[now[0]]?.[now[1]])) return null;

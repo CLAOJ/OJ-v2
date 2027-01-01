@@ -70,7 +70,7 @@ graph dijkstra
 `[line, {"name": "value"}, [container], "printed", "text"]`. `line` counts from 1, 0 is before the program
 starts; `printed` is only what this step prints. A container is
 `{"kind": "stack", "name": "s", "rows": [["1", "2"]], "now": [0, 1]}`: `kind` is `vector`, `stack`, `queue`,
-`deque`, `priority_queue`, `set` or `map`, and only a `vector` may have more than one row. `now` is the row and
+`deque`, `priority_queue`, `set`, `map`, `list`, `dict` or `heapq`, and only a `vector` or `list` may have more than one row. `now` is the row and
 column being looked at and can be left out. A stack lists its top last; the queues list the next one out first.
 All values are strings. Read by `claoj-web/src/lib/traceSteps.ts`.
 

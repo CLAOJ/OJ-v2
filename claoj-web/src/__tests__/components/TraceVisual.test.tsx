@@ -33,6 +33,16 @@ it('keeps the order of a queue, first out on the left', () => {
     expect(now().getAllByTestId('value').map((v) => v.textContent)).toEqual(['1', '2']);
 });
 
+it('draws the containers of Python: numbered list cells, and the next one out of a heapq first', () => {
+    const list = { kind: 'list', name: 'a', rows: [['5', '6'], ['7', '8']] };
+    const heap = { kind: 'heapq', name: 'h', rows: [['1', '4']] };
+    show([1, {}, [list, heap], '', 'a'], [2, {}, [{ kind: 'dict', name: 'd', rows: [["'x': 1"]] }], '', 'b']);
+    expect(now().getByTestId('holder-a')).toHaveTextContent(/0516/);
+    expect(now().getByTestId('holder-h')).toHaveTextContent('ra trước');
+    next();
+    expect(now().getByTestId('holder-d')).toHaveTextContent("'x': 1");
+});
+
 it('shows printed text as it is', () => {
     const { container } = show([1, {}, [], '1  | "a"\n', 'a'], [2, {}, [], ' 2', 'b']);
     next();

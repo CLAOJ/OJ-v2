@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import type { Holder, Trace, TraceStep } from '@/lib/traceSteps';
+import { isIndexed, type Holder, type Trace, type TraceStep } from '@/lib/traceSteps';
 import { cn } from '@/lib/utils';
 import { COLORS } from './ArrayVisual';
 import { Screen, SourceLines } from './CodeVisual';
@@ -13,6 +13,7 @@ const ENDS: Partial<Record<Holder['kind'], [string, string]>> = {
     queue: ['đầu', 'cuối'],
     deque: ['đầu', 'cuối'],
     priority_queue: ['ra trước', 'ra sau'],
+    heapq: ['ra trước', 'ra sau'],
 };
 
 const VALUE = 'min-h-8 min-w-10 max-w-full break-all rounded border-2 px-2 py-1 text-center font-mono text-sm font-semibold transition-colors motion-reduce:transition-none';
@@ -34,7 +35,7 @@ function HolderBox({ holder: { kind, name, rows, now } }: { holder: Holder }) {
                                 const state = now?.[0] === r && now[1] === c ? 'compare' : out ? 'done' : 'idle';
                                 return (
                                     <div key={c} className="text-center">
-                                        {kind === 'vector' && r === 0 && <div className="text-xs text-muted-foreground">{c}</div>}
+                                        {isIndexed(kind) && r === 0 && <div className="text-xs text-muted-foreground">{c}</div>}
                                         <div data-testid="value" className={cn(VALUE, COLORS[state])}>{value}</div>
                                     </div>
                                 );
@@ -82,7 +83,7 @@ export default function TraceVisual({ trace: { source, steps } }: { trace: Trace
     const uses = {
         compare: true,
         mark: steps.some((s) => s.vars.some((v) => v.changed)),
-        done: steps.some((s) => s.holders.some((h) => ['stack', 'queue', 'priority_queue'].includes(h.kind))),
+        done: steps.some((s) => s.holders.some((h) => ['stack', 'queue', 'priority_queue', 'heapq'].includes(h.kind))),
     };
     return (
         <StepPlayer
