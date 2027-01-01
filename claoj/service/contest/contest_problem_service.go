@@ -6,6 +6,7 @@ import (
 
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
+	"github.com/CLAOJ/claoj/service/problem"
 	"gorm.io/gorm"
 )
 
@@ -29,6 +30,8 @@ type ContestProblemInfo struct {
 	Order       uint   `json:"order"`
 	// MaxSubmissions is nil when a participant may submit without limit.
 	MaxSubmissions *int `json:"max_submissions"`
+	// Locked is why nobody can submit to it: tests, languages or "".
+	Locked string `json:"locked,omitempty"`
 }
 
 // ContestProblemInput is one row of a full contest problem list. Its
@@ -50,6 +53,15 @@ func (s *ContestProblemService) GetContestProblems(contestID uint) ([]ContestPro
 		return nil, err
 	}
 
+	ofContest := make([]models.Problem, len(contestProblems))
+	for i, cp := range contestProblems {
+		ofContest[i] = cp.Problem
+	}
+	locked, err := problem.LockedOf(ofContest)
+	if err != nil {
+		return nil, err
+	}
+
 	problems := make([]ContestProblemInfo, len(contestProblems))
 	for i, cp := range contestProblems {
 		problems[i] = ContestProblemInfo{
@@ -62,6 +74,7 @@ func (s *ContestProblemService) GetContestProblems(contestID uint) ([]ContestPro
 			IsPretested:    cp.IsPretested,
 			Order:          cp.Order,
 			MaxSubmissions: cp.MaxSubmissions,
+			Locked:         locked[cp.ProblemID],
 		}
 	}
 	return problems, nil

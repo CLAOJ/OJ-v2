@@ -34,15 +34,17 @@ func AdminProblemList(c *gin.Context) {
 	year, _ := strconv.Atoi(c.Query("year"))
 
 	resp, err := getProblemService().ListProblems(problem.ListProblemsRequest{
-		Page:     page,
-		PageSize: pageSize,
-		Search:   strings.TrimSpace(c.Query("search")),
-		IsPublic: isPublic,
-		GroupID:  uint(groupID),
-		Sort:     c.Query("sort"),
-		Order:    c.Query("order"),
-		Creator:  strings.TrimSpace(c.Query("creator")),
-		Year:     year,
+		Page:      page,
+		PageSize:  pageSize,
+		Search:    strings.TrimSpace(c.Query("search")),
+		IsPublic:  isPublic,
+		GroupID:   uint(groupID),
+		Sort:      c.Query("sort"),
+		Order:     c.Query("order"),
+		Creator:   strings.TrimSpace(c.Query("creator")),
+		Year:      year,
+		Lacks:     c.Query("lacks"),
+		OwnLimits: c.Query("own_limits") == "true",
 		// v1 ProblemAdmin.get_queryset: only problems the caller may edit.
 		Scope: func(q *gorm.DB) *gorm.DB { return auth.ScopeEditableProblems(c, q, "judge_problem.id") },
 	})
@@ -64,6 +66,7 @@ func AdminProblemList(c *gin.Context) {
 		IsManuallyManaged bool                `json:"is_manually_managed"`
 		Date              *time.Time          `json:"date"`
 		Authors           []relations.UserRef `json:"authors"`
+		Missing           []string            `json:"missing"`
 	}
 	items := make([]Item, len(resp.Problems))
 	for i, p := range resp.Problems {
@@ -80,6 +83,7 @@ func AdminProblemList(c *gin.Context) {
 			IsManuallyManaged: p.IsManuallyManaged,
 			Date:              p.Date,
 			Authors:           p.Authors,
+			Missing:           resp.Missing[p.ID],
 		}
 	}
 	c.JSON(http.StatusOK, gin.H{

@@ -3475,7 +3475,8 @@
       "rateButton": "Tính rating",
       "rerateButton": "Tính lại rating",
       "rateConfirm": "Rating của kỳ thi này và mọi kỳ thi có rating sau nó sẽ được tính lại, kể cả phần trừ điểm vắng mặt. Tiếp tục?",
-      "rateQueued": "Đã xếp hàng tính rating"
+      "rateQueued": "Đã xếp hàng tính rating",
+      "lockedProblems": "{count} bài trong kỳ thi chưa nộp được"
     },
     "contestTags": {
       "title": "Thẻ kỳ thi",
@@ -3580,7 +3581,11 @@
       "translationsLink": "Bản dịch",
       "saved": "Đã lưu bài tập",
       "saveFailed": "Không lưu được: {error}",
-      "createdPdf": "Đã tạo bài ở chế độ ẩn. Giờ hãy tải đề PDF lên."
+      "createdPdf": "Đã tạo bài ở chế độ ẩn. Giờ hãy tải đề PDF lên.",
+      "stateFilter": "Tình trạng bài",
+      "stateAll": "Mọi tình trạng",
+      "stateSample": "Chưa có code mẫu đạt",
+      "stateOwnLimits": "Có giới hạn riêng theo ngôn ngữ"
     },
     "polygonImport": {
       "title": "Nhập bài từ Polygon",

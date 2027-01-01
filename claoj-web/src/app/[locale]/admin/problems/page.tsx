@@ -13,6 +13,7 @@ import { useListParams } from '@/hooks/useListParams';
 import { useDebounce } from '@/hooks/useDebounce';
 import { PaginationBar } from '@/components/ui/PaginationBar';
 import { SortableHeader } from '@/components/ui/SortableHeader';
+import { PART_OF } from '@/lib/problemSteps';
 import { formatShortDate } from '@/lib/date';
 import { toggleSort, yearOptions, type ProblemSort, type SortOrder } from '@/lib/listSort';
 import {
@@ -29,7 +30,9 @@ import { CloneProblemModal } from '@/components/admin/CloneProblemModal';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { formatPts } from '@/lib/utils';
 
-const FILTER_KEYS = ['search', 'is_public', 'group_id', 'creator', 'year', 'sort', 'order'] as const;
+const FILTER_KEYS = ['search', 'is_public', 'group_id', 'lacks', 'creator', 'year', 'sort', 'order'] as const;
+/** What the list can be searched for besides what a problem lacks. */
+const OWN_LIMITS = 'own_limits';
 const PAGE_SIZE = 50;
 const rowAction = 'inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-sm font-medium text-primary transition-colors hover:bg-primary/10 sm:min-h-8';
 const DEFAULT_SORT: ProblemSort = 'date';
@@ -56,13 +59,15 @@ export default function AdminProblemPage() {
     };
 
     const { data, isLoading } = useQuery({
-        queryKey: ['admin-problems', page, search, creator, filters.is_public, filters.group_id, year, sort, order],
+        queryKey: ['admin-problems', page, search, creator, filters.is_public, filters.group_id, filters.lacks, year, sort, order],
         queryFn: async () => (await adminProblemApi.list(page, PAGE_SIZE, {
             search,
             creator,
             year,
             is_public: filters.is_public as 'true' | 'false' | undefined,
             group_id: filters.group_id ? Number(filters.group_id) : undefined,
+            lacks: filters.lacks === OWN_LIMITS ? undefined : filters.lacks,
+            own_limits: filters.lacks === OWN_LIMITS ? 'true' : undefined,
             sort,
             order,
         })).data,
@@ -128,6 +133,17 @@ export default function AdminProblemPage() {
                     >
                         <option value="">{t('problems.groupAll')}</option>
                         {groups?.data.map(g => <option key={g.id} value={g.id}>{g.full_name}</option>)}
+                    </select>
+                    <select
+                        aria-label={t('problems.stateFilter')}
+                        className="h-10 px-3 rounded-xl bg-card border max-sm:text-base"
+                        value={filters.lacks ?? ''}
+                        onChange={(e) => setFilters({ lacks: e.target.value })}
+                    >
+                        <option value="">{t('problems.stateAll')}</option>
+                        {(['statement', 'languages', 'tests'] as const).map(what => <option key={what} value={what}>{t(`problemSteps.states.lacks_${what}`)}</option>)}
+                        <option value="sample">{t('problems.stateSample')}</option>
+                        <option value={OWN_LIMITS}>{t('problems.stateOwnLimits')}</option>
                     </select>
                     <input
                         type="text"
@@ -237,6 +253,11 @@ export default function AdminProblemPage() {
                                                     ) : (
                                                         <Badge variant="destructive" className="text-xs py-0 px-1.5">{t('problems.privateBadge')}</Badge>
                                                     )}
+                                                    {problem.missing?.map(what => (
+                                                        <Link key={what} href={`/admin/problems/${problem.code}/edit?part=${PART_OF[what]}`} className="rounded border border-warning/50 bg-warning/10 px-1.5 text-xs leading-5 hover:bg-warning/20">
+                                                            {t(`problemSteps.states.lacks_${what}`)}
+                                                        </Link>
+                                                    ))}
                                                 </div>
                                             </td>
                                             <td className="px-4 py-2 font-mono text-xs text-muted-foreground whitespace-nowrap">{problem.code}</td>

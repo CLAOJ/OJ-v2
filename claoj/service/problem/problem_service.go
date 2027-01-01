@@ -101,7 +101,7 @@ type CreateProblemRequest struct {
 // Pointer-to-slice fields are full replacement lists (nil = unchanged);
 // the Add*/Remove* slices are the legacy incremental form.
 type UpdateProblemRequest struct {
-	LanguageLimits []LanguageLimit // only the changed ones
+	LanguageLimits    []LanguageLimit // only the changed ones
 	ProblemCode       string
 	Code              *string // new code
 	Name              *string
@@ -171,6 +171,10 @@ type ListProblemsRequest struct {
 	Order    string // "asc" | "desc"; empty = desc
 	Creator  string // author username (exact match)
 	Year     int    // problem.date calendar year; 0 = any
+	// Lacks is something of Missing, or LacksSample: only problems without it.
+	Lacks string
+	// OwnLimits: only problems where a language has limits of its own.
+	OwnLimits bool
 	// Scope narrows the rows (admin: only problems the caller may edit).
 	Scope func(*gorm.DB) *gorm.DB
 }
@@ -178,6 +182,7 @@ type ListProblemsRequest struct {
 // ListProblemsResponse holds the response for listing problems.
 type ListProblemsResponse struct {
 	Problems []ProblemProfile
+	Missing  map[uint][]string // what each of them still needs
 	Total    int64
 	Page     int
 	PageSize int
@@ -250,7 +255,17 @@ func (s *ProblemService) ListProblems(req ListProblemsRequest) (*ListProblemsRes
 			start := time.Date(req.Year, 1, 1, 0, 0, 0, 0, time.UTC)
 			q = q.Where("judge_problem.date >= ? AND judge_problem.date < ?", start, start.AddDate(1, 0, 0))
 		}
+		if req.OwnLimits {
+			q = q.Where("EXISTS (SELECT 1 FROM judge_languagelimit l WHERE l.problem_id = judge_problem.id)")
+		}
 		return q
+	}
+	if req.Lacks != "" {
+		ids, err := lacking(filter(db.DB.Table("judge_problem")), req.Lacks)
+		if err != nil {
+			return nil, err
+		}
+		filter = func(q *gorm.DB) *gorm.DB { return q.Where("judge_problem.id IN ?", ids) }
 	}
 
 	// Whitelisted sort columns: an unknown name or order falls back to the default.
@@ -285,8 +300,13 @@ func (s *ProblemService) ListProblems(req ListProblemsRequest) (*ListProblemsRes
 	}
 
 	result := make([]ProblemProfile, len(problems))
+	shown := make([]models.Problem, len(problems))
 	for i, p := range problems {
-		result[i] = problemToProfile(p.Problem, p.GroupName)
+		result[i], shown[i] = problemToProfile(p.Problem, p.GroupName), p.Problem
+	}
+	missing, err := MissingOf(shown)
+	if err != nil {
+		return nil, err
 	}
 	authors, err := problemAuthorRefs(result)
 	if err != nil {
@@ -298,6 +318,7 @@ func (s *ProblemService) ListProblems(req ListProblemsRequest) (*ListProblemsRes
 
 	return &ListProblemsResponse{
 		Problems: result,
+		Missing:  missing,
 		Total:    total,
 		Page:     req.Page,
 		PageSize: req.PageSize,

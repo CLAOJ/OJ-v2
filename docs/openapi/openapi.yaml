@@ -10768,6 +10768,19 @@ paths:
         description: Sort direction (asc/desc).
         schema:
           type: string
+      - name: lacks
+        in: query
+        required: false
+        description: Only problems that lack this; sample means that no sample code is accepted on the present tests and limits.
+        schema:
+          type: string
+          enum: [statement, languages, tests, sample]
+      - name: own_limits
+        in: query
+        required: false
+        description: With true, only problems where a language has limits of its own.
+        schema:
+          type: string
       - name: creator
         in: query
         required: false
@@ -29433,6 +29446,11 @@ components:
     AdminProblemListItem:
       type: object
       properties:
+        missing:
+          type: array
+          description: What keeps the problem from being solved and from being made public.
+          items:
+            $ref: '#/components/schemas/ProblemMissing'
         id:
           type: integer
         code:
@@ -30208,6 +30226,10 @@ components:
     ContestProblemInfo:
       type: object
       properties:
+        locked:
+          type: string
+          description: Why nobody can submit to the problem; absent when they can.
+          enum: [tests, languages]
         id:
           type: integer
           description: ContestProblem row id.

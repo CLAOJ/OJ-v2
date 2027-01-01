@@ -3,11 +3,13 @@ package problem
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/CLAOJ/claoj/problemdata"
+	"github.com/CLAOJ/claoj/service/solution"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -82,6 +84,80 @@ func checkReady(tx *gorm.DB, id uint, code string) error {
 		return &NotReadyError{missing}
 	}
 	return nil
+}
+
+// MissingOf lists what each of the problems (with what Missing reads) still needs.
+func MissingOf(problems []models.Problem) (map[uint][]string, error) {
+	languages, err := allowedLanguages(db.DB, idsOf(problems))
+	missing := make(map[uint][]string, len(problems))
+	for i := range problems {
+		missing[problems[i].ID] = Missing(&problems[i], languages[problems[i].ID])
+	}
+	return missing, err
+}
+
+// LockedOf is Locked for each of the problems.
+func LockedOf(problems []models.Problem) (map[uint]string, error) {
+	languages, err := allowedLanguages(db.DB, idsOf(problems))
+	locked := make(map[uint]string, len(problems))
+	for i := range problems {
+		locked[problems[i].ID] = Locked(&problems[i], languages[problems[i].ID])
+	}
+	return locked, err
+}
+
+func idsOf(problems []models.Problem) []uint {
+	ids := make([]uint, len(problems))
+	for i, p := range problems {
+		ids[i] = p.ID
+	}
+	return ids
+}
+
+// LacksSample filters the problems whose sample code is not confirmed.
+const LacksSample = "sample"
+
+// lacking finds the problems of a query that lack one of the Missing things, or
+// LacksSample. The query leaves out what cannot; the rules themselves decide.
+func lacking(q *gorm.DB, what string) ([]uint, error) {
+	columns := []string{"judge_problem.id", "judge_problem.code", "judge_problem.is_manually_managed"}
+	switch what {
+	case MissingStatement:
+		q = q.Where("judge_problem.pdf_url = '' AND LENGTH(judge_problem.description) < 100")
+		columns = append(columns, "judge_problem.description")
+	case MissingLanguages:
+		q = q.Where("NOT EXISTS (SELECT 1 FROM judge_problem_allowed_languages a WHERE a.problem_id = judge_problem.id)")
+	case MissingTests:
+		q = q.Where("judge_problem.is_manually_managed = ?", false)
+	case LacksSample:
+		columns = append(columns, "judge_problem.time_limit", "judge_problem.memory_limit")
+	default:
+		return []uint{}, nil
+	}
+	var problems []models.Problem
+	if err := q.Select(columns).Find(&problems).Error; err != nil {
+		return nil, err
+	}
+	lacks := func(p *models.Problem) bool { return true }
+	switch what {
+	case MissingStatement:
+		lacks = func(p *models.Problem) bool { return slices.Contains(Missing(p, 1), MissingStatement) }
+	case MissingTests:
+		lacks = LacksTests
+	case LacksSample:
+		states, err := solution.SampleStates(problems)
+		if err != nil {
+			return nil, err
+		}
+		lacks = func(p *models.Problem) bool { return states[p.ID] != "" && states[p.ID] != solution.StateOK }
+	}
+	ids := []uint{}
+	for i := range problems {
+		if lacks(&problems[i]) {
+			ids = append(ids, problems[i].ID)
+		}
+	}
+	return ids, nil
 }
 
 // allowedLanguages counts the languages that each of the problems allows.

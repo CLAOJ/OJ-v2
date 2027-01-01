@@ -487,6 +487,9 @@ export const adminProblemApi = {
         is_public?: 'true' | 'false';
         group_id?: number;
         creator?: string;
+        /** statement, languages, tests or sample. */
+        lacks?: string;
+        own_limits?: 'true';
         year?: number;
         sort?: ProblemSort;
         order?: SortOrder;

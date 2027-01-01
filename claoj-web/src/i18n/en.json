@@ -3475,7 +3475,8 @@
       "rateButton": "Rate contest",
       "rerateButton": "Re-rate",
       "rateConfirm": "Ratings for this contest and every later rated contest will be recalculated, including inactivity decay. Continue?",
-      "rateQueued": "Rating queued"
+      "rateQueued": "Rating queued",
+      "lockedProblems": "{count, plural, one {# problem} other {# problems}} of the contest cannot be submitted to"
     },
     "contestTags": {
       "title": "Contest Tags",
@@ -3580,7 +3581,11 @@
       "translationsLink": "Translations",
       "saved": "Problem saved",
       "saveFailed": "Could not save: {error}",
-      "createdPdf": "The problem was created, hidden. Now upload its PDF."
+      "createdPdf": "The problem was created, hidden. Now upload its PDF.",
+      "stateFilter": "State of the problem",
+      "stateAll": "Any state",
+      "stateSample": "No accepted sample code",
+      "stateOwnLimits": "Own limits for languages"
     },
     "polygonImport": {
       "title": "Import from Polygon",

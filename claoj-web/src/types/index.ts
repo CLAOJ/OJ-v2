@@ -912,6 +912,8 @@ export interface AdminContestProblemRow {
     order: number;
     /** null = no limit. */
     max_submissions: number | null;
+    /** Why nobody can submit to it. */
+    locked?: 'tests' | 'languages';
 }
 
 export interface AdminContestDetail {
@@ -1063,6 +1065,7 @@ export interface AdminProblem {
     pdf_url: string;
     date: string | null;
     authors: UserRef[];
+    missing?: Missing[];
 }
 
 export interface AdminJudge {

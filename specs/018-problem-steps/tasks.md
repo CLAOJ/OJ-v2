@@ -52,12 +52,12 @@
 
 ## Phase 8: User Story 8 - Finding and keeping old problems in order (P3)
 
-- [ ] T026 [US8] `missing` and filters in `claoj/service/problem/problem_service.go`, `claoj/api/v2/admin_problem.go` and `claoj-web/src/app/[locale]/admin/problems/page.tsx` (FR-026, FR-029)
-- [ ] T027 [US8] Warnings before the last test or language of a public problem goes; locked problems on the edit page of a contest (FR-026)
+- [X] T026 [US8] `missing` and filters in `claoj/service/problem/problem_service.go`, `claoj/api/v2/admin_problem.go` and `claoj-web/src/app/[locale]/admin/problems/page.tsx` (FR-026, FR-029)
+- [X] T027 [US8] Warnings before the last test or language of a public problem goes; locked problems on the edit page of a contest (FR-026)
 
 ## Phase 9: Polish
 
-- [ ] T028 `docs/openapi/openapi.yaml`, both languages, `scripts/dev.sh test` (FR-027, FR-028)
+- [X] T028 `docs/openapi/openapi.yaml`, both languages, `scripts/dev.sh test` (FR-027, FR-028)
 - [ ] T029 [quickstart.md](quickstart.md) with the real judge, MariaDB and a browser; measure the problem page and the list (SC-001 to SC-008)
 - [ ] T030 Exploratory testing as several kinds of setters and administrators; fix what it finds (SC-002, SC-004, SC-005)
 
