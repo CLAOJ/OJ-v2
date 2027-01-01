@@ -33,18 +33,18 @@
 
 ## Phase 5: User Story 5 - A sample code that proves the problem (P1)
 
-- [ ] T016 [US5] Tables in `claoj/models/problem_solution.go`, `V2OwnedModels`, `docs/database.md` (FR-015)
-- [ ] T017 [US5] Codes, state, result and fingerprint in `claoj/service/solution/` (FR-015, FR-016, FR-020)
-- [ ] T018 [US5] Runs in `claoj/jobs/judge_run.go`, `judge_routing.go`, `judge_lost.go` and `claoj/bridge/run.go` (FR-016, FR-017)
-- [ ] T019 [US5] Routes in `claoj/api/v2/admin/problem_solution.go`, `sample` in the details, copying and deleting with the problem (FR-015, FR-018, FR-019)
-- [ ] T020 [US5] `claoj-web/src/components/admin/problem-steps/SamplePart.tsx` and the warning on the problem page (FR-016, FR-018)
-- [ ] T021 [US5] Main solution of a package in `claoj/polygon/read.go` and `claoj/api/v2/admin/polygon_import.go`, notes kept for the frame (FR-021)
+- [X] T016 [US5] Tables in `claoj/models/problem_solution.go`, `V2OwnedModels`, `docs/database.md` (FR-015)
+- [X] T017 [US5] Codes, state, result and fingerprint in `claoj/service/solution/` (FR-015, FR-016, FR-020)
+- [X] T018 [US5] Runs in `claoj/jobs/judge_run.go`, `judge_routing.go`, `judge_lost.go` and `claoj/bridge/run.go` (FR-016, FR-017)
+- [X] T019 [US5] Routes in `claoj/api/v2/admin/problem_solution.go`, `sample` in the details, copying and deleting with the problem (FR-015, FR-018, FR-019)
+- [X] T020 [US5] `claoj-web/src/components/admin/problem-steps/SamplePart.tsx` and the warning on the problem page (FR-016, FR-018)
+- [X] T021 [US5] Main solution of a package in `claoj/polygon/read.go` and `claoj/api/v2/admin/polygon_import.go`, notes kept for the frame (FR-021)
 
 ## Phase 6: User Story 6 - Check codes and the check (P2)
 
 - [ ] T022 [US6] `POST check` in `claoj/api/v2/admin/problem_check.go` (FR-022)
 - [ ] T023 [US6] `POST data/examples` in `claoj/api/v2/admin/problem_check.go` (FR-023)
-- [ ] T024 [US6] Check codes and the table of runs in `SamplePart.tsx`; cards on a phone (FR-015, FR-016)
+- [X] T024 [US6] Check codes and the table of runs in `SamplePart.tsx`; cards on a phone (FR-015, FR-016)
 
 ## Phase 7: User Story 7 - Publishing in one place (P2)
 

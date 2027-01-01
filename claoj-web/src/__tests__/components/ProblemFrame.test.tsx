@@ -94,3 +94,13 @@ it.each([[undefined, 'tests'], ['pdf', 'statement']])('leads the old address wit
     await ProblemDataPage({ params: Promise.resolve({ locale: 'vi', code: 'a' }), searchParams: Promise.resolve({ tab }) });
     expect(mockRedirect).toHaveBeenCalledWith({ href: `/admin/problems/a/edit?part=${part}`, locale: 'vi' });
 });
+
+it('shows the notes of an import until they are dismissed', async () => {
+    sessionStorage.setItem('package-notes:a', JSON.stringify(['a note']));
+    const view = await show();
+    fireEvent.click(screen.getByRole('button', { name: 'problemSteps.dismissNotes' }));
+    expect(screen.queryByText('a note')).toBeNull();
+    view.unmount();
+    await show();
+    expect(screen.queryByText('a note')).toBeNull();
+});

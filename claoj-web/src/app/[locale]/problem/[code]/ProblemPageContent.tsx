@@ -18,6 +18,7 @@ import { Badge } from '@/components/ui/Badge';
 import { AttemptBar } from '@/components/exams/AttemptBar';
 import { LanguageLimitNote } from '@/components/problems/LanguageLimitNote';
 import { LockedNotice } from '@/components/problems/LockedNotice';
+import { SampleNotice } from '@/components/problems/SampleNotice';
 import { ProblemTimeLeft } from '@/components/exams/TimeLeft';
 import { useActiveContest } from '@/lib/activeContest';
 import { useRecountAttempt, useRunningAttempt } from '@/lib/examAttempts';
@@ -819,6 +820,7 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                         )}
                         {/* On a phone the editor, with the same notice, is behind a tab. */}
                         <LockedNotice problem={problem} className={layout.r ? 'lg:hidden' : undefined} />
+                        {!lock && <SampleNotice problem={problem} />}
                         <header className="space-y-2 max-lg:pt-3">
                             <h1 className="text-2xl sm:text-3xl lg:text-4xl font-semibold tracking-tight leading-tight text-balance">
                                 {problem.name}

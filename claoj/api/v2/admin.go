@@ -18,6 +18,7 @@ import (
 	"github.com/CLAOJ/claoj/service/navigation"
 	"github.com/CLAOJ/claoj/service/organization"
 	"github.com/CLAOJ/claoj/service/problem"
+	"github.com/CLAOJ/claoj/service/solution"
 	"github.com/CLAOJ/claoj/service/problemgroup"
 	"github.com/CLAOJ/claoj/service/problemtype"
 	"github.com/CLAOJ/claoj/service/submission"
@@ -264,7 +265,23 @@ func AdminProblemClone(c *gin.Context) {
 		// Don't copy: UserCount, AcRate, Date, SuggesterID, etc.
 	}
 
-	if err := db.DB.Create(&newProblem).Error; err != nil {
+	err := db.DB.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(&newProblem).Error; err != nil {
+			return err
+		}
+		if input.CopySettings {
+			// Without them a slow language would get less time than in the original.
+			if err := problem.CopyLanguageLimits(tx, sourceProblem.ID, newProblem.ID); err != nil {
+				return err
+			}
+		}
+		// Who may only see the original must not get its solutions.
+		if !auth.CanEditProblem(c, &sourceProblem) {
+			return nil
+		}
+		return solution.Copy(tx, sourceProblem.ID, newProblem.ID)
+	})
+	if err != nil {
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
 		return
 	}

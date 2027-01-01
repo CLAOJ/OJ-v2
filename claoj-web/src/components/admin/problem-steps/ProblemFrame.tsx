@@ -14,7 +14,9 @@ import { CloneProblemModal } from '../CloneProblemModal';
 import { PdfTab } from '../problem-data';
 import ProblemForm from '../ProblemForm';
 import { NextStep, PartBar } from './PartBar';
+import { PackageNotes } from './PackageNotes';
 import { PublishPart } from './PublishPart';
+import { SamplePart } from './SamplePart';
 import { TestsPart } from './TestsPart';
 
 /** The workspace of a problem: its parts, their state, and one of them at a time. */
@@ -81,6 +83,7 @@ export function ProblemFrame({ problem, ...form }: { problem: AdminProblemDetail
                 )}
             </div>
 
+            <PackageNotes code={code} />
             <PartBar problem={problem} part={part} onPart={go} />
             {part !== 'publish' && <NextStep problem={problem} part={part} onPart={go} />}
 
@@ -99,6 +102,7 @@ export function ProblemFrame({ problem, ...form }: { problem: AdminProblemDetail
                 {opened.includes('tests') && (
                     <div hidden={part !== 'tests'}><TestsPart problem={problem} canManageByHand={!limited && hasPerm(user, 'judge.change_manually_managed')} /></div>
                 )}
+                {opened.includes('sample') && <div hidden={part !== 'sample'} className="space-y-4"><SamplePart problem={problem} onPart={go} /></div>}
                 {part === 'publish' && <PublishPart problem={problem} dirty={dirty} onPart={go} />}
             </ProblemForm>
 

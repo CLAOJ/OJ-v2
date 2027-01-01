@@ -406,6 +406,7 @@ describe('every message the API can send', () => {
         zero_points: [{ tests: '1, 2' }],
         empty_group: [{ group: 'G1' }],
         no_policy: [{ group: 'G1' }],
+        solution_left_out: [{ why: 'none', type: '' }, { why: 'language', type: 'csharp.mono' }, { why: 'source', type: 'cpp.g++17' }],
         points_differ: [{ group: 'G1', points: '30', tests: '28.5', used: 'group' }, { group: 'G1', points: '30', tests: '28.5', used: 'tests' }],
         needs_left_out: [{ group: 'G1', needs: 'G2' }],
         needs_full: [{ tests: '4, 5' }],
@@ -425,7 +426,7 @@ describe('every message the API can send', () => {
         bad_options: [{}],
     };
     // These args are keys to translate, not text to show.
-    const keys = new Set(['what', 'used', 'kind']);
+    const keys = new Set(['what', 'used', 'kind', 'why', 'type']);
 
     it.each([['en', en], ['vi', vi]] as const)('is worded in %s', (locale, catalog) => {
         const notes = catalog.Admin.polygonImport.notes as Record<string, string>;

@@ -501,6 +501,16 @@
       "languages": "This problem allows no language yet, so you cannot submit to it for now.",
       "addTests": "Add tests",
       "addLanguages": "Choose languages"
+    },
+    "sample": {
+      "none": "There is no sample code, so the tests and limits are unproven.",
+      "new": "The sample code has not been judged.",
+      "running": "The sample code is being judged.",
+      "outdated": "The tests, the limits or the code changed after the sample code was last judged.",
+      "failed": "The sample code is not accepted. Check the code, the tests or the limits.",
+      "language": "The language of the sample code is no longer allowed in this problem.",
+      "onlyEditors": "Only editors of the problem see this.",
+      "open": "Open the sample code"
     }
   },
   "License": {
@@ -3652,7 +3662,8 @@
         "bad_code": "The code needs 1 to 28 letters, digits or _.",
         "no_language": "Choose at least one language that still exists on the site.",
         "bad_limits": "The limits in the package cannot be used. CLAOJ needs 0.001 to 60 seconds and at least 1 MB of memory.",
-        "bad_options": "Some values cannot be used. Check that the name is not too long, the score is above 0 and the group still exists."
+        "bad_options": "Some values cannot be used. Check that the name is not too long, the score is above 0 and the group still exists.",
+        "solution_left_out": "{why, select, none {The package has no main solution, so the problem has no sample code yet.} language {The main solution ({type}) is in a language that the problem does not allow. Add a sample code by hand.} other {The main solution is empty, too long or not text. Add a sample code by hand.}}"
       },
       "seconds": "{seconds} s"
     },
@@ -5347,7 +5358,83 @@
       },
       "staffDecides": "Site staff reviews this problem and decides when it is public.",
       "noRight": "You may not make problems public. Ask an administrator.",
-      "saveFirst": "Save your changes first."
+      "saveFirst": "Save your changes first.",
+      "packageNotes": "To look at after the import from Polygon",
+      "dismissNotes": "Dismiss the notes"
+    },
+    "problemSample": {
+      "loadFailed": "The codes of the problem could not be loaded.",
+      "noLanguages": "The problem allows no language that a sample code could be in.",
+      "sample": "Sample code",
+      "language": "Language",
+      "languageGone": "{name} (no longer allowed)",
+      "open": "Open a file",
+      "source": "Source code",
+      "save": "Save",
+      "saveRun": "Save and run",
+      "runAgain": "Run again",
+      "close": "Close",
+      "noTests": "The problem has no tests yet, so the code is only saved. It can be run once there are tests.",
+      "leave": "The code is not saved. Leave the page anyway?",
+      "conflict": "Somebody else has just saved this code. What you are writing is still below.",
+      "takeTheirs": "Use the saved one",
+      "keepMine": "Save mine over it",
+      "notRun": "Not run yet.",
+      "waiting": "Waiting for a judge…",
+      "running": "Running, {count, plural, one {# test} other {# tests}} done…",
+      "passed": "Passed {passed} of {total} tests",
+      "failed": "Not accepted: {passed} of {total} tests passed, test {test} is the first that failed",
+      "ended": {
+        "CE": "Compile error",
+        "IE": "The judge met an error",
+        "AB": "The run was stopped"
+      },
+      "slowest": "Slowest {seconds} s on test {test}",
+      "limit": "Limit {seconds} s",
+      "memory": "Memory {used} of {limit}",
+      "old": "This is the result from before the last change. Run it again for a new one.",
+      "eachTest": "Result of each test",
+      "test": "Test",
+      "subtask": "Subtask",
+      "result": "Result",
+      "time": "Time",
+      "memoryUsed": "Memory",
+      "checks": "Check codes (optional)",
+      "checksSet": "{count, plural, one {# code} other {# codes}}{wrong, plural, =0 {} other {, # not as expected}}",
+      "checksHint": "Add wrong or slow solutions to see whether the tests stop them. Up to 5 codes, seen only by the editors of the problem.",
+      "name": "Name",
+      "nameExample": "For example: brute force, O(n²)",
+      "expected": "Expected result",
+      "expects": "Expected: {what}",
+      "expect": {
+        "AC": "Accepted",
+        "WA": "Wrong",
+        "TLE": "Too slow"
+      },
+      "all": "Passed every test",
+      "resultAt": "{result}, from test {test}",
+      "advice": {
+        "AC": "This code should pass. Check the code, the tests or the limits.",
+        "WA": "The tests do not stop this wrong solution. Add one that it fails.",
+        "TLE": "The tests do not stop this slow solution. Add a larger one or lower the time limit.",
+        "broken": "The code did not run, so it says nothing about the tests. Open it to see the error."
+      },
+      "add": "Add a code",
+      "runAll": "Run all",
+      "edit": "Edit {name}",
+      "remove": "Delete {name}",
+      "removeConfirm": "Delete the code \"{name}\"?",
+      "tryAgain": "That did not work. Try again.",
+      "refusals": {
+        "solution_source": "The code must not be empty or longer than 64 KB.",
+        "solution_language": "The problem does not allow this language. Choose another one.",
+        "solution_name": "Give the code a name of at most 60 characters.",
+        "solution_changed": "Somebody else has just saved this code, so yours was not saved.",
+        "solution_exists": "Somebody else has just added a sample code, so yours was not saved.",
+        "solutions_full": "The problem has its 5 check codes.",
+        "solution_missing": "This code was deleted.",
+        "no_tests": "The problem has no test left to run it on. The code is saved."
+      }
     }
   },
   "MyImages": {

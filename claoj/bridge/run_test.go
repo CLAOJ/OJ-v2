@@ -78,7 +78,7 @@ func TestRunEventsThatEndIt(t *testing.T) {
 		more          Packet
 		status, error string
 	}{
-		"compile-error":         {Packet{"log": "missing ;"}, "CE", "missing ;"},
+		"compile-error":         {Packet{"log": "\x1b[01m\x1b[Kmissing ;\x1b[m\x1b[K"}, "CE", "missing ;"},
 		"internal-error":        {Packet{"message": "no checker"}, "IE", "no checker"},
 		"submission-terminated": {nil, "AB", ""},
 	} {

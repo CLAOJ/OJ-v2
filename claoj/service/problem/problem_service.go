@@ -947,9 +947,6 @@ func (s *ProblemService) CloneProblem(req CloneProblemRequest) (*ProblemProfile,
 
 	// Copy authors, types, allowed langs
 	copyProblemAssociations(db.DB, sourceProblem.ID, newProblem.ID)
-	if err := solution.Copy(db.DB, sourceProblem.ID, newProblem.ID); err != nil {
-		return nil, err
-	}
 
 	// Reload with relations
 	db.DB.Preload("Group").Preload("Types").Preload("Authors").First(&newProblem, newProblem.ID)

@@ -501,6 +501,16 @@
       "languages": "Bài này chưa cho phép ngôn ngữ nào nên tạm thời chưa nộp bài được.",
       "addTests": "Thêm test",
       "addLanguages": "Chọn ngôn ngữ"
+    },
+    "sample": {
+      "none": "Bài chưa có code mẫu, nên chưa chắc test và giới hạn đã đúng.",
+      "new": "Code mẫu chưa được chấm.",
+      "running": "Code mẫu đang được chấm.",
+      "outdated": "Test, giới hạn hoặc code đã đổi sau lần chấm code mẫu gần nhất.",
+      "failed": "Code mẫu không đạt. Kiểm tra lại code, test hoặc giới hạn.",
+      "language": "Ngôn ngữ của code mẫu không còn được phép trong bài này.",
+      "onlyEditors": "Chỉ người sửa bài thấy thông báo này.",
+      "open": "Mở code mẫu"
     }
   },
   "License": {
@@ -3652,7 +3662,8 @@
         "bad_code": "Mã bài cần từ 1 đến 28 ký tự gồm chữ cái không dấu, chữ số và _.",
         "no_language": "Hãy chọn ít nhất một ngôn ngữ còn tồn tại trên trang.",
         "bad_limits": "Giới hạn trong gói không dùng được. CLAOJ cần thời gian từ 0.001 đến 60 giây và bộ nhớ ít nhất 1 MB.",
-        "bad_options": "Có giá trị không dùng được. Hãy kiểm tra tên bài không quá dài, điểm lớn hơn 0 và nhóm vẫn còn tồn tại."
+        "bad_options": "Có giá trị không dùng được. Hãy kiểm tra tên bài không quá dài, điểm lớn hơn 0 và nhóm vẫn còn tồn tại.",
+        "solution_left_out": "{why, select, none {Gói không có lời giải chính nên bài chưa có code mẫu.} language {Lời giải chính ({type}) viết bằng ngôn ngữ mà bài không cho phép. Hãy tự thêm code mẫu.} other {Lời giải chính trống, quá dài hoặc không phải văn bản. Hãy tự thêm code mẫu.}}"
       },
       "seconds": "{seconds} giây"
     },
@@ -5347,7 +5358,83 @@
       },
       "staffDecides": "Ban quản trị sẽ xem và quyết định công khai bài này.",
       "noRight": "Bạn không có quyền công khai bài. Hãy nhờ quản trị viên.",
-      "saveFirst": "Lưu các thay đổi trước đã."
+      "saveFirst": "Lưu các thay đổi trước đã.",
+      "packageNotes": "Cần xem lại sau khi nhập từ Polygon",
+      "dismissNotes": "Đóng ghi chú"
+    },
+    "problemSample": {
+      "loadFailed": "Không tải được code của bài.",
+      "noLanguages": "Bài chưa cho phép ngôn ngữ nào để viết code mẫu.",
+      "sample": "Code mẫu",
+      "language": "Ngôn ngữ",
+      "languageGone": "{name} (không còn được phép)",
+      "open": "Mở tệp",
+      "source": "Mã nguồn",
+      "save": "Lưu",
+      "saveRun": "Lưu và chấm",
+      "runAgain": "Chấm lại",
+      "close": "Đóng",
+      "noTests": "Bài chưa có test nên code chỉ được lưu. Có test rồi mới chấm được.",
+      "leave": "Code chưa được lưu. Bạn vẫn muốn rời trang?",
+      "conflict": "Người khác vừa lưu code này. Bản bạn đang viết vẫn còn ở dưới.",
+      "takeTheirs": "Dùng bản mới lưu",
+      "keepMine": "Lưu đè bản của tôi",
+      "notRun": "Chưa chấm lần nào.",
+      "waiting": "Đang chờ máy chấm…",
+      "running": "Đang chấm, đã xong {count} test…",
+      "passed": "Đạt {passed}/{total} test",
+      "failed": "Chưa đạt: đúng {passed}/{total} test, sai từ test {test}",
+      "ended": {
+        "CE": "Lỗi biên dịch",
+        "IE": "Máy chấm gặp lỗi",
+        "AB": "Lần chấm bị dừng"
+      },
+      "slowest": "Chậm nhất {seconds} giây ở test {test}",
+      "limit": "Giới hạn {seconds} giây",
+      "memory": "Bộ nhớ {used}/{limit}",
+      "old": "Đây là kết quả trước khi có thay đổi. Chấm lại để có kết quả mới.",
+      "eachTest": "Kết quả từng test",
+      "test": "Test",
+      "subtask": "Subtask",
+      "result": "Kết quả",
+      "time": "Thời gian",
+      "memoryUsed": "Bộ nhớ",
+      "checks": "Code kiểm chứng (không bắt buộc)",
+      "checksSet": "{count} code{wrong, plural, =0 {} other {, # không như mong đợi}}",
+      "checksHint": "Thêm lời giải sai hoặc chậm để biết test có loại được chúng không. Tối đa 5 code, chỉ người sửa bài thấy.",
+      "name": "Tên",
+      "nameExample": "Ví dụ: Duyệt hết, O(n²)",
+      "expected": "Kết quả mong đợi",
+      "expects": "Mong đợi: {what}",
+      "expect": {
+        "AC": "Đạt",
+        "WA": "Sai kết quả",
+        "TLE": "Quá chậm"
+      },
+      "all": "Đạt mọi test",
+      "resultAt": "{result}, từ test {test}",
+      "advice": {
+        "AC": "Code này phải đạt. Kiểm tra lại code, test hoặc giới hạn.",
+        "WA": "Test chưa loại được lời giải sai này. Thêm test làm nó sai.",
+        "TLE": "Test chưa loại được lời giải chậm này. Thêm test lớn hơn hoặc giảm giới hạn thời gian.",
+        "broken": "Code không chạy được nên chưa nói lên điều gì về test. Mở code để xem lỗi."
+      },
+      "add": "Thêm code",
+      "runAll": "Chấm tất cả",
+      "edit": "Sửa {name}",
+      "remove": "Xóa {name}",
+      "removeConfirm": "Xóa code \"{name}\"?",
+      "tryAgain": "Chưa thực hiện được. Hãy thử lại.",
+      "refusals": {
+        "solution_source": "Code phải có nội dung và không dài quá 64 KB.",
+        "solution_language": "Bài không cho phép ngôn ngữ này. Hãy chọn ngôn ngữ khác.",
+        "solution_name": "Hãy đặt tên cho code, tối đa 60 ký tự.",
+        "solution_changed": "Người khác vừa lưu code này nên bản của bạn chưa được lưu.",
+        "solution_exists": "Người khác vừa thêm code mẫu nên bản của bạn chưa được lưu.",
+        "solutions_full": "Bài đã có đủ 5 code kiểm chứng.",
+        "solution_missing": "Code này đã bị xóa.",
+        "no_tests": "Bài không còn test nào để chấm. Code đã được lưu."
+      }
     }
   },
   "MyImages": {

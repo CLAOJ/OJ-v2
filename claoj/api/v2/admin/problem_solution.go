@@ -25,7 +25,6 @@ type solutionInput struct {
 	Source     string `json:"source"`
 	Expected   string `json:"expected"`
 	Version    int    `json:"version"` // that the editor saw; only for a change
-	Run        bool   `json:"run"`     // judge it as soon as it is saved
 }
 
 func (in solutionInput) service() solution.Input {
@@ -122,19 +121,14 @@ func saveSolution(c *gin.Context, change bool) {
 		c.JSON(http.StatusForbidden, gin.H{"error": "user profile not found"})
 		return
 	}
-	var saved models.ProblemSolution
 	var err error
 	if change {
-		saved, err = solution.Update(p.ID, solutionID(c), in.Version, in.service(), by)
+		_, err = solution.Update(p.ID, solutionID(c), in.Version, in.service(), by)
 	} else {
-		saved, err = solution.Create(p.ID, in.service(), by)
+		_, err = solution.Create(p.ID, in.service(), by)
 	}
 	if err != nil {
 		refuseSolution(c, err)
-		return
-	}
-	// Saved in any case: a refusal to run it says so, and the page reads it again.
-	if in.Run && !runSolutions(c, p, []uint{saved.ID}) {
 		return
 	}
 	showSolutions(c, p)
@@ -155,7 +149,8 @@ func AdminProblemSolutionDelete(c *gin.Context) {
 	showSolutions(c, p)
 }
 
-// AdminProblemSolutionRun - POST /api/v2/admin/problem/:code/solutions/run
+// AdminProblemSolutionRun queues codes of the problem for the judges.
+// POST /api/v2/admin/problem/:code/solutions/run
 func AdminProblemSolutionRun(c *gin.Context) {
 	p, ok := solutionProblem(c)
 	if !ok {
@@ -168,33 +163,26 @@ func AdminProblemSolutionRun(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "the request cannot be read"})
 		return
 	}
-	if runSolutions(c, p, in.IDs) {
-		showSolutions(c, p)
-	}
-}
-
-// runSolutions queues the codes, or answers why it does not.
-func runSolutions(c *gin.Context, p models.Problem, ids []uint) bool {
 	// Running code is submitting: who may not do that cannot do it here either.
 	if by, ok := auth.CurrentProfileID(c); ok {
 		row, err := restriction.Active(db.DB, by, restriction.KindSubmit, time.Now())
 		if err != nil {
 			refuseSolution(c, err)
-			return false
+			return
 		}
 		if row != nil {
 			auth.RestrictedJSON(c, row)
-			return false
+			return
 		}
 	}
 	if problem.LacksTests(&p) {
 		c.JSON(http.StatusConflict, gin.H{"error": "this problem has no tests yet, so it cannot be judged", "code": "no_tests"})
-		return false
+		return
 	}
-	started, replaced, err := solution.Start(p, ids)
+	started, replaced, err := solution.Start(p, in.IDs)
 	if err != nil {
 		refuseSolution(c, err)
-		return false
+		return
 	}
 	dropRuns(replaced)
 	for _, run := range started {
@@ -203,7 +191,7 @@ func runSolutions(c *gin.Context, p models.Problem, ids []uint) bool {
 			log.Printf("queue run %d: %v", run, err)
 		}
 	}
-	return true
+	showSolutions(c, p)
 }
 
 func dropRuns(runs []uint) {
@@ -242,7 +230,16 @@ func showSolutions(c *gin.Context, p models.Problem) {
 			State:    s.State, TimeLimit: s.Limits.Time, MemoryLimit: s.Limits.Memory, Run: showRun(s.Run),
 		}
 	}
-	c.JSON(http.StatusOK, gin.H{"data": items})
+	languages, err := solution.Languages(p.ID)
+	if err != nil {
+		refuseSolution(c, err)
+		return
+	}
+	choices := make([]gin.H, len(languages))
+	for i, l := range languages {
+		choices[i] = gin.H{"id": l.ID, "key": l.Key, "name": l.Name}
+	}
+	c.JSON(http.StatusOK, gin.H{"data": items, "languages": choices})
 }
 
 func refuseSolution(c *gin.Context, err error) {

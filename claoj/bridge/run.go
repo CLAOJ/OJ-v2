@@ -2,6 +2,7 @@ package bridge
 
 import (
 	"errors"
+	"regexp"
 
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
@@ -9,6 +10,9 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
+
+// colours are what compilers paint their messages with for a terminal.
+var colours = regexp.MustCompile(`\x1b\[[0-9;]*[mK]`)
 
 // onRun applies a packet about run, the judging of a setter's own code. Nothing but the
 // run is written: no submission, points or events. A run that was replaced or deleted
@@ -37,7 +41,7 @@ func onRun(run, subID uint, pkt Packet) error {
 	case "grading-end":
 		return solution.Finish(db.DB, run, "D", "")
 	case "compile-error":
-		return solution.Finish(db.DB, run, "CE", str(pkt["log"]))
+		return solution.Finish(db.DB, run, "CE", colours.ReplaceAllString(str(pkt["log"]), ""))
 	case "internal-error":
 		return solution.Finish(db.DB, run, "IE", str(pkt["message"]))
 	case "submission-terminated":

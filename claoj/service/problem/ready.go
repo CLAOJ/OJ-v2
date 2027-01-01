@@ -9,6 +9,7 @@ import (
 	"github.com/CLAOJ/claoj/models"
 	"github.com/CLAOJ/claoj/problemdata"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // What a problem needs before it can be public.
@@ -127,6 +128,18 @@ func LanguageLimits(id uint) ([]LanguageLimit, error) {
 		limits[i] = LanguageLimit{rows[i].LanguageID, &rows[i].TimeLimit, &rows[i].MemoryLimit}
 	}
 	return limits, err
+}
+
+// CopyLanguageLimits gives problem to the own limits of problem from.
+func CopyLanguageLimits(tx *gorm.DB, from, to uint) error {
+	var rows []models.LanguageLimit
+	if err := tx.Where("problem_id = ?", from).Find(&rows).Error; err != nil || len(rows) == 0 {
+		return err
+	}
+	for i := range rows {
+		rows[i].ID, rows[i].ProblemID = 0, to
+	}
+	return tx.Omit(clause.Associations).Create(&rows).Error
 }
 
 // saveLanguageLimits stores the changed own limits of a problem. A stored number from

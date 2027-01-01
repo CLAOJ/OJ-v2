@@ -87,6 +87,13 @@ func allows(tx *gorm.DB, problemID, languageID uint) error {
 	return err
 }
 
+// Languages are the allowed ones that take text, which a code can be in.
+func Languages(problemID uint) (languages []models.Language, err error) {
+	err = db.DB.Table("judge_language l").Joins("JOIN judge_problem_allowed_languages a ON a.language_id = l.id").
+		Select("l.id, l.`key`, l.name").Where("a.problem_id = ? AND l.file_only = ?", problemID, false).Order("l.`key`").Scan(&languages).Error
+	return languages, err
+}
+
 // Create adds a code to a problem. by is a judge_profile.id.
 func Create(problemID uint, in Input, by uint) (models.ProblemSolution, error) {
 	s := models.ProblemSolution{ProblemID: problemID, IsMain: in.IsMain, Version: 1, SavedByID: by}

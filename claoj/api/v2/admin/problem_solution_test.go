@@ -71,11 +71,14 @@ func queuedRuns(t *testing.T) int {
 
 func TestSolutions(t *testing.T) {
 	send := setupSolutions(t)
-	main := `{"is_main":true,"language_id":1,"source":"int main(){}","run":true}`
+	main := `{"is_main":true,"language_id":1,"source":"int main(){}"}`
 
 	status, _, codes := send("POST", "sum/solutions", main)
 	require.Equal(t, http.StatusOK, status)
 	require.Len(t, codes, 1)
+	require.Equal(t, "new", codes[0].State)
+	status, _, codes = send("POST", "sum/solutions/run", fmt.Sprintf(`{"ids":[%d]}`, codes[0].ID))
+	require.Equal(t, http.StatusOK, status)
 	require.Equal(t, "running", codes[0].State)
 	require.Equal(t, 1, queuedRuns(t))
 	require.Equal(t, "CPP17", codes[0].Language["key"])
@@ -87,12 +90,10 @@ func TestSolutions(t *testing.T) {
 	require.Equal(t, http.StatusConflict, status)
 	require.Equal(t, "solution_exists", code)
 
-	// Saving again replaces the run that waits.
 	one := fmt.Sprintf("sum/solution/%d", codes[0].ID)
-	status, _, codes = send("PATCH", one, `{"version":1,"language_id":1,"source":"int main(){return 0;}","run":true}`)
+	status, _, codes = send("PATCH", one, `{"version":1,"language_id":1,"source":"int main(){return 0;}"}`)
 	require.Equal(t, http.StatusOK, status)
 	require.Equal(t, 2, codes[0].Version)
-	require.Equal(t, 1, queuedRuns(t))
 	status, code, _ = send("PATCH", one, `{"version":1,"language_id":1,"source":"x"}`)
 	require.Equal(t, http.StatusConflict, status)
 	require.Equal(t, "solution_changed", code)
@@ -103,7 +104,7 @@ func TestSolutions(t *testing.T) {
 	status, _, codes = send("POST", "sum/solutions/run", `{"ids":[]}`)
 	require.Equal(t, http.StatusOK, status)
 	require.Equal(t, "running", codes[1].State)
-	require.Equal(t, 2, queuedRuns(t))
+	require.Equal(t, 2, queuedRuns(t), "the new run of the first code replaced the one that waited")
 
 	status, _, codes = send("DELETE", one, "")
 	require.Equal(t, http.StatusOK, status)
@@ -121,20 +122,19 @@ func TestSolutions(t *testing.T) {
 
 func TestSolutionRunIsRefused(t *testing.T) {
 	send := setupSolutions(t)
-	body := `{"is_main":true,"language_id":1,"source":"x","run":true}`
+	body := `{"is_main":true,"language_id":1,"source":"x"}`
 
-	// Saved all the same: nothing typed is lost.
-	require.NoError(t, os.Remove(filepath.Join("problems", "data", "sum", "init.yml")))
-	status, code, _ := send("POST", "sum/solutions", body)
+	status, _, _ := send("POST", "sum/solutions", body)
+	require.Equal(t, http.StatusOK, status)
+	init := filepath.Join("problems", "data", "sum", "init.yml")
+	require.NoError(t, os.Rename(init, init+".away"))
+	status, code, _ := send("POST", "sum/solutions/run", `{}`)
 	require.Equal(t, http.StatusConflict, status)
 	require.Equal(t, "no_tests", code)
-	_, _, codes := send("GET", "sum/solutions", "")
-	require.Len(t, codes, 1)
-	require.Equal(t, "new", codes[0].State)
+	require.NoError(t, os.Rename(init+".away", init))
 
 	require.NoError(t, db.DB.Create(&models.UserRestriction{UserID: 7, Kind: "submit", Reason: "r", StartsAt: time.Now().Add(-time.Hour)}).Error)
 	status, _, _ = send("POST", "sum/solutions/run", `{}`)
 	require.Equal(t, http.StatusForbidden, status)
 	require.Zero(t, queuedRuns(t))
 }
-

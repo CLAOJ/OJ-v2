@@ -77,6 +77,8 @@ export interface ProblemDetail extends Problem {
     is_public?: boolean;
     /** Why nobody can submit to it; empty when they can. */
     locked?: '' | 'tests' | 'languages';
+    /** For its editors, how the sample code did; empty for others and when it needs none. */
+    sample?: SampleState | '';
     /** The languages that do not follow the limits above; memory in KB. */
     language_limits?: { language: string; time_limit: number; memory_limit: number }[];
     /** The viewer has at least one ticket on this problem (see /tickets?problem=). */
@@ -840,8 +842,8 @@ export interface AdminProblemDetail {
     /** The viewer may make it public. */
     can_publish?: boolean;
     language_limits?: ProblemLanguageLimit[];
-    /** How its sample code did. */
-    sample?: SampleState;
+    /** How its sample code did; empty when it needs none. */
+    sample?: SampleState | '';
 }
 
 /** The own limits of a language, memory in KB. Both null: none (any more). */

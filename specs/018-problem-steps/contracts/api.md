@@ -10,8 +10,8 @@ All under `/api`. "Editor" is `RequireProblemDraftEdit`: whoever may edit the pr
 | `GET /admin/problems` | as today | items add `missing`; query `lacks=statement\|languages\|tests\|sample` and `own_limits=true` |
 | `GET /problem/{code}` | as today | adds `locked` (`""`, `"tests"`, `"languages"`) and `language_limits: [{language, time_limit, memory_limit}]`; for editors `sample` |
 | `POST /submit` | as today | unchanged |
-| `GET /admin/problem/{code}/solutions` | editor | `{data: [solution]}`, main first |
-| `POST /admin/problem/{code}/solutions` | editor | `{is_main, name, language_id, source, expected, run}`; 409 `solution_exists` for a second main one, 409 `solutions_full` over 5 |
+| `GET /admin/problem/{code}/solutions` | editor | `{data: [solution], languages: [{id, key, name}]}`, main first; the languages are what a code can be in |
+| `POST /admin/problem/{code}/solutions` | editor | `{is_main, name, language_id, source, expected}`; 409 `solution_exists` for a second main one, 409 `solutions_full` over 5 |
 | `PATCH /admin/problem/{code}/solution/{id}` | editor | the same fields and `version`; 409 `solution_changed` |
 | `DELETE /admin/problem/{code}/solution/{id}` | editor | |
 | `POST /admin/problem/{code}/solutions/run` | editor | `{ids}`, empty for all; 409 `no_tests`, 403 when restricted from submitting |

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/CLAOJ/claoj/auth"
 	"github.com/CLAOJ/claoj/config"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
@@ -147,4 +148,38 @@ func TestProblemDetail_LockedAndMissing(t *testing.T) {
 	require.Contains(t, bare, `"missing":["languages","tests"]`)
 	require.Contains(t, bare, `"can_publish":true`)
 	require.Contains(t, doRequest(editor, http.MethodGet, "/p/full", "").Body.String(), `"missing":[]`)
+}
+
+// A copy has the own limits and the codes of the setters, but only for who may edit the
+// original: a code is its solution.
+func TestProblemClone_LimitsAndSolutions(t *testing.T) {
+	setupAdminProblemDB(t)
+	require.NoError(t, db.DB.AutoMigrate(&models.Comment{}, &models.CommentLock{}))
+	py := models.Language{Key: "PY3", Name: "Python 3"}
+	require.NoError(t, db.DB.Create(&py).Error)
+	source := models.Problem{Code: "sum", Name: "P", IsPublic: true, TimeLimit: 1, MemoryLimit: 65536}
+	require.NoError(t, db.DB.Omit(clause.Associations).Create(&source).Error)
+	require.NoError(t, db.DB.Create(&models.LanguageLimit{ProblemID: source.ID, LanguageID: py.ID, TimeLimit: 3, MemoryLimit: 65536}).Error)
+	require.NoError(t, db.DB.Create(&models.ProblemSolution{ProblemID: source.ID, IsMain: true, LanguageID: py.ID, Source: "secret", Expected: "AC", Version: 4, SavedByID: 1}).Error)
+
+	clone := func(r *gin.Engine, code string) (limits, codes int64) {
+		t.Helper()
+		w := doRequest(r, http.MethodPost, "/p/sum/clone", `{"new_code":"`+code+`","new_name":"Copy","copy_settings":true}`)
+		require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+		var made models.Problem
+		require.NoError(t, db.DB.Where("code = ?", code).First(&made).Error)
+		require.NoError(t, db.DB.Model(&models.LanguageLimit{}).Where("problem_id = ?", made.ID).Count(&limits).Error)
+		require.NoError(t, db.DB.Model(&models.ProblemSolution{}).Where("problem_id = ?", made.ID).Count(&codes).Error)
+		return limits, codes
+	}
+	limits, codes := clone(superRouter(1, http.MethodPost, "/p/:code/clone", AdminProblemClone), "mine")
+	require.EqualValues(t, 1, limits)
+	require.EqualValues(t, 1, codes)
+	reader := authedRouter(2, http.MethodPost, "/p/:code/clone", func(c *gin.Context) {
+		c.Set("django_access", &auth.UserAccess{UserID: 2, IsActive: true, Perms: auth.PermSet{"judge.clone_problem": {}}})
+		AdminProblemClone(c)
+	})
+	limits, codes = clone(reader, "theirs")
+	require.EqualValues(t, 1, limits)
+	require.Zero(t, codes, "the solution went to somebody who may only read the problem")
 }

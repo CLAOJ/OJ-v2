@@ -19,6 +19,7 @@ import { TagSelect } from '@/components/ui/TagSelect';
 import { MAX_CODE, validCode } from '@/lib/problemCode';
 import { DEFAULT_POINTS } from '@/lib/problemSteps';
 import { PartHead } from './Fold';
+import { keepPackageNotes } from './PackageNotes';
 import { PointsGuide } from './PointsGuide';
 
 const MAX_PACKAGE = 512 << 20; // the server's limit for the unpacked package
@@ -107,6 +108,7 @@ export function PolygonImport() {
         create.mutate(uploaded, {
             onSuccess: ({ data }) => {
                 toast.success(t('created'));
+                keepPackageNotes(data.problem.code, notesOf(data.notes ?? []));
                 router.push(`/admin/problems/${data.problem.code}/edit`);
             },
         });
@@ -139,11 +141,12 @@ export function PolygonImport() {
     const phase = progress < 100 && !uploaded ? t('uploading') : t('reading');
     const allLanguages = allLanguageIds.length > 0 && allLanguageIds.every(id => chosen.includes(id));
 
-    const warnings = pkg ? [
-        ...(pkg.statement.kind === 'latex' ? [t('statementLatex')] : []),
-        ...(pkg.statement.kind === 'none' ? [t('statementNone')] : []),
-        ...pkg.notes.map(note => words(note) ?? note.text),
-    ] : [];
+    const notesOf = (notes: PolygonMessage[]) => [
+        ...(pkg?.statement.kind === 'latex' ? [t('statementLatex')] : []),
+        ...(pkg?.statement.kind === 'none' ? [t('statementNone')] : []),
+        ...notes.map(note => words(note) ?? note.text),
+    ];
+    const warnings = pkg ? notesOf(pkg.notes) : [];
 
     return (
         <div className="space-y-6">

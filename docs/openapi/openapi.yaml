@@ -9159,7 +9159,7 @@ paths:
       - Editor-Problems
       summary: Add a sample code or a check code
       operationId: adminProblemSolutionCreate
-      description: 'One sample code and up to five check codes. With run it is judged on every test, in a queue of its own that judges read last; no submission is made. Permission: judge.edit_own_problem, plus judge.edit_all_problem, or judge.edit_public_problem when the
+      description: 'One sample code and up to five check codes. Nothing is run. Permission: judge.edit_own_problem, plus judge.edit_all_problem, or judge.edit_public_problem when the
         problem is public, or author/curator of the problem; the suggester of an unpublished draft; superuser always allowed.'
       x-required-permission:
       - judge.edit_own_problem
@@ -9192,7 +9192,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ProblemRefusal'
         '409':
-          description: code is solution_exists (there is a sample code), solutions_full (five check codes) or no_tests (saved, but there is nothing to run it on).
+          description: code is solution_exists (there is a sample code) or solutions_full (five check codes).
           content:
             application/json:
               schema:
@@ -9228,7 +9228,7 @@ paths:
       - Editor-Problems
       summary: Run codes of a problem again
       operationId: adminProblemSolutionRun
-      description: 'Replaces their last runs. Codes in a language that the problem does not allow are left out. 403 also when the caller is restricted from submitting. Permission: judge.edit_own_problem, plus judge.edit_all_problem, or judge.edit_public_problem when the
+      description: 'Judges them on every test in place of their last runs, through a queue that judges read last; no submission is made. Codes in a language that the problem does not allow are left out. 403 also when the caller is restricted from submitting. Permission: judge.edit_own_problem, plus judge.edit_all_problem, or judge.edit_public_problem when the
         problem is public, or author/curator of the problem; the suggester of an unpublished draft; superuser always allowed.'
       x-required-permission:
       - judge.edit_own_problem
@@ -9342,7 +9342,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ProblemRefusal'
         '409':
-          description: code is solution_changed (somebody else saved it after version) or no_tests (saved, but there is nothing to run it on).
+          description: code is solution_changed, as somebody else saved it after version.
           content:
             application/json:
               schema:
@@ -30793,9 +30793,6 @@ components:
         version:
           type: integer
           description: For a change, the version that the editor saw.
-        run:
-          type: boolean
-          description: Judge it once it is saved.
     ProblemSolutionList:
       type: object
       properties:
@@ -30803,6 +30800,18 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ProblemSolution'
+        languages:
+          type: array
+          description: What a code can be in, the allowed languages that take text.
+          items:
+            type: object
+            properties:
+              id:
+                type: integer
+              key:
+                type: string
+              name:
+                type: string
     ProblemSolution:
       type: object
       properties:

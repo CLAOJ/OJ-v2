@@ -281,7 +281,7 @@ export const adminPolygonApi = {
     preview: (upload: PolygonUpload) => api.post<PolygonPreview>(`${POLYGON_URL}/preview`, upload),
 
     create: (upload: PolygonUpload, options: PolygonImportOptions) =>
-        api.post<{ success: boolean; problem: { code: string } }>(POLYGON_URL, { ...upload, ...options }),
+        api.post<{ success: boolean; problem: { code: string }; notes?: PolygonMessage[] }>(POLYGON_URL, { ...upload, ...options }),
 };
 
 // ============================================================
