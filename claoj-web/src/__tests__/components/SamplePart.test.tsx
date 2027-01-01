@@ -35,7 +35,10 @@ const finished = (result: string, more = {}) => ({
 const answer = (...data: ProblemSolution[]) => ({ data, languages });
 
 let client: QueryClient;
-const settle = () => act(async () => { await new Promise(done => setTimeout(done, 5)); });
+// Until nothing is on its way, however busy the computer is.
+const settle = () => act(async () => {
+    do await new Promise(done => setTimeout(done, 5)); while (client.isFetching() || client.isMutating());
+});
 async function show(problem: Partial<AdminProblemDetail> = {}, ...data: ProblemSolution[]) {
     api.list.mockResolvedValue(answer(...data));
     client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -58,6 +61,19 @@ it('stores the sample code and runs it with one press', async () => {
     expect(api.run).toHaveBeenCalledWith('a', [9]);
     expect(screen.getByText('running{"count":1}')).toBeInTheDocument();
     expect(screen.getByLabelText('code')).toHaveValue('int main(){}');
+});
+
+it('starts in C++, whatever comes first, or in the language used last', async () => {
+    const many = [{ id: 7, key: 'C11', name: 'C11' }, { id: 1, key: 'CPP17', name: 'C++17' }, { id: 2, key: 'PY3', name: 'Python 3' }];
+    for (const [last, id] of [[null, '1'], ['PY3', '2']] as const) {
+        if (last) localStorage.setItem('claoj-problem-lang', last);
+        api.list.mockResolvedValue({ data: [], languages: many });
+        const { unmount } = render(<QueryClientProvider client={client = new QueryClient()}><SamplePart problem={{ code: 'a', missing: [], sample: 'none' } as unknown as AdminProblemDetail} onPart={jest.fn()} /></QueryClientProvider>);
+        await settle();
+        expect(screen.getByLabelText('language')).toHaveValue(id);
+        unmount();
+    }
+    localStorage.clear();
 });
 
 it('runs an unchanged code again without storing it', async () => {

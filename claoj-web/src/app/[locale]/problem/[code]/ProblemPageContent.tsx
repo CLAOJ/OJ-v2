@@ -10,7 +10,7 @@ import MathRenderer from '@/components/ui/MathRenderer';
 import CodeEditor from '@/components/ui/CodeEditor';
 import { useCodeDraft } from '@/hooks/useCodeDraft';
 import EditorThemeSelect from '@/components/ui/EditorThemeSelect';
-import { dropDraft, isStaleDraft, loadDraft, saveDraft, store } from '@/lib/codeDraft';
+import { dropDraft, isStaleDraft, loadDraft, saveDraft, store, LANG_KEY, preferredLanguage } from '@/lib/codeDraft';
 import { isStockSource, templateFor } from '@/lib/codeLanguage';
 import { ProblemExams } from '@/components/problems/ProblemExams';
 import { HiddenNotice } from '@/components/common/HiddenNotice';
@@ -92,7 +92,6 @@ const PdfStatementViewer = dynamic(() => import('@/components/ui/PdfStatementVie
 
 // Per-browser conveniences only.
 const LAYOUT_KEY = 'claoj-problem-layout';
-const LANG_KEY = 'claoj-problem-lang';
 
 // Which side columns are open on a wide screen, and the editor width once dragged.
 type Layout = { l: boolean; r: boolean; rw?: number };
@@ -326,14 +325,9 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
     // Keep the selected language pinned to something the problem allows. The
     // last language picked on any problem wins, then a C++ variant.
     useEffect(() => {
-        const allowed = problem?.languages;
-        if (!allowed?.length) return;
-        if (allowed.some(l => l.key === language)) return;
-        const last = store.get(LANG_KEY);
-        const preferred = allowed.find(l => l.key === last)
-            ?? allowed.find(l => l.key === 'CPP17')
-            ?? allowed.find(l => l.key.startsWith('CPP'))
-            ?? allowed[0];
+        const allowed = problem?.languages ?? [];
+        const preferred = preferredLanguage(allowed);
+        if (!preferred || allowed.some(l => l.key === language)) return;
         setLanguage(preferred.key);
         replaceCode(codeFor(preferred.key));
         // eslint-disable-next-line react-hooks/exhaustive-deps

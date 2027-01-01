@@ -3,7 +3,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { TestsPart } from '@/components/admin/problem-steps/TestsPart';
 import type { AdminProblemDetail } from '@/types';
-import { adminProblemDataApi } from '@/lib/adminApi';
+import { adminProblemApi, adminProblemDataApi } from '@/lib/adminApi';
 
 jest.mock('next-intl', () => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports -- JSON, loaded lazily inside the mock factory
@@ -35,7 +35,7 @@ jest.mock('@/lib/adminApi', () => ({
         sync: jest.fn(),
         reorder: jest.fn(),
     },
-    adminProblemApi: { detail: jest.fn() },
+    adminProblemApi: { detail: jest.fn(), update: jest.fn() },
 }));
 jest.mock('@/components/admin/problem-data', () => ({
     ...jest.requireActual('@/components/admin/problem-data/DropZone'),
@@ -61,7 +61,7 @@ function renderPage(data: object = { test_cases: testCases }, shown = problem) {
     api.detail.mockResolvedValue({ data } as any);
     api.upload.mockResolvedValue({ data: { success: true } } as any);
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    return render(<QueryClientProvider client={qc}><TestsPart problem={shown} canManageByHand={false} /></QueryClientProvider>);
+    return render(<QueryClientProvider client={qc}><TestsPart problem={shown} canManageByHand /></QueryClientProvider>);
 }
 
 // jsdom keeps `value` empty once `files` is faked, so a setter records the reset.
@@ -237,4 +237,14 @@ it('takes a test with an empty input, but not one without both', async () => {
     fireEvent.change(boxes[1], { target: { value: '0' } });
     fireEvent.click(add);
     await waitFor(() => expect(api.upload).toHaveBeenCalledTimes(1));
+});
+
+it('asks before the end of hand judging locks a public problem', async () => {
+    jest.clearAllMocks();
+    mockConfirm.mockResolvedValue(false);
+    renderPage({ test_cases: [] }, { ...problem, is_public: true, is_manually_managed: true });
+    fireEvent.click(await screen.findByText('Manually managed'));
+    fireEvent.click(screen.getByRole('checkbox'));
+    await waitFor(() => expect(mockConfirm).toHaveBeenCalledWith(expect.stringContaining('nobody can submit'), { variant: 'danger' }));
+    expect(adminProblemApi.update).not.toHaveBeenCalled();
 });

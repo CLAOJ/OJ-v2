@@ -3,6 +3,7 @@
 import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslations } from 'next-intl';
+import { toast } from 'sonner';
 import { useQuery } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 import api from '@/lib/api';
@@ -210,7 +211,7 @@ export default function ProblemForm({
 
     const goOn = useRef(false);
     /** Whether the values are stored, under the same code. */
-    const submit = async (values: ProblemFormData): Promise<boolean> => {
+    const submit = async (values: ProblemFormData, publishing = false): Promise<boolean> => {
         const data = inKb(values);
         const then = goOn.current ? onContinue : undefined;
         goOn.current = false;
@@ -231,14 +232,17 @@ export default function ProblemForm({
             return false;
         }
         setSaved(data);
-        if (data.code !== saved.code) return false; // the page moves to the new address
+        if (data.code !== saved.code) { // the page moves to the new address
+            if (publishing) toast.info(tSteps('movedNotPublished'));
+            return false;
+        }
         then?.();
         return true;
     };
     const refused = () => { goOn.current = false; setAttempt(n => n + 1); };
     useImperativeHandle(actions, () => ({
         save: () => new Promise<boolean>((resolve, reject) => {
-            handleSubmit(async values => resolve(await submit(values)), () => { refused(); resolve(false); })().catch(reject);
+            handleSubmit(async values => resolve(await submit(values, true)), () => { refused(); resolve(false); })().catch(reject);
         }),
         setTimeLimit: (seconds, language) => {
             if (!language) return setValue('time_limit', seconds, { shouldValidate: true });

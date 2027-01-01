@@ -20,6 +20,7 @@ export function RunResult({ solution }: { solution: ProblemSolution }) {
         t('limit', { seconds: solution.time_limit }),
         t('memory', { used: formatMemoryLimit(Math.round(run.memory)), limit: formatMemoryLimit(solution.memory_limit) }),
     ] : [];
+    const batches = run.cases.some(c => c.batch);
     return (
         <div className="space-y-3">
             <div role="status" className="text-sm">
@@ -46,7 +47,7 @@ export function RunResult({ solution }: { solution: ProblemSolution }) {
                             <thead className="sticky top-0 bg-muted text-left">
                                 <tr>
                                     <th className="px-3 py-2 font-medium">{t('test')}</th>
-                                    {run.cases.some(c => c.batch) && <th className="px-3 py-2 font-medium max-sm:hidden">{t('subtask')}</th>}
+                                    {batches && <th className="px-3 py-2 font-medium max-sm:hidden">{t('subtask')}</th>}
                                     <th className="px-3 py-2 font-medium">{t('result')}</th>
                                     <th className="px-3 py-2 text-right font-medium">{t('time')}</th>
                                     <th className="px-3 py-2 text-right font-medium">{t('memoryUsed')}</th>
@@ -56,7 +57,7 @@ export function RunResult({ solution }: { solution: ProblemSolution }) {
                                 {run.cases.map(c => (
                                     <tr key={c.case} className="border-t">
                                         <td className="px-3 py-1.5 tabular-nums">{c.case}</td>
-                                        {run.cases.some(x => x.batch) && <td className="px-3 py-1.5 tabular-nums max-sm:hidden">{c.batch ?? ''}</td>}
+                                        {batches && <td className="px-3 py-1.5 tabular-nums max-sm:hidden">{c.batch ?? ''}</td>}
                                         <td className={cn('px-3 py-1.5 font-medium', getStatusColor(c.status))}>
                                             <span className="sm:hidden">{c.status}</span>
                                             <span className="max-sm:hidden">{tStatus(statusKey(c.status))}</span>

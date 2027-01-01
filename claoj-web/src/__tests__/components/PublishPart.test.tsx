@@ -16,12 +16,16 @@ jest.mock('sonner', () => ({ toast: { success: jest.fn(), error: jest.fn() } }))
 const description = joinStatement({ ...emptyStatement(), story: 'Add.', examples: [{ input: '1 2', output: '3', note: '' }] });
 const problem = { code: 'a', description, points: 2, time_limit: 1, is_public: false, can_publish: true, can_hide: true, missing: [], sample: 'ok', organization_ids: [] } as unknown as AdminProblemDetail;
 const nothing: ProblemCheck = { missing: [], remarks: [], checked: ['sample', 'points'], skipped: [] };
-const settle = () => act(async () => { await new Promise(r => setTimeout(r, 5)); });
+let client: QueryClient;
+// Until nothing is on its way, however busy the computer is.
+const settle = () => act(async () => {
+    do await new Promise(r => setTimeout(r, 5)); while (client.isFetching() || client.isMutating());
+});
 
 async function show(check: Partial<ProblemCheck> = {}, more: Partial<AdminProblemDetail> = {}, dirty = false) {
     problemCheckApi.check = jest.fn(async () => ({ ...nothing, ...check }));
     const props = { onPart: jest.fn(), onSave: jest.fn(async () => true), onTimeLimit: jest.fn() };
-    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><PublishPart problem={{ ...problem, ...more }} dirty={dirty} {...props} /></QueryClientProvider>);
+    render(<QueryClientProvider client={client = new QueryClient({ defaultOptions: { queries: { retry: false } } })}><PublishPart problem={{ ...problem, ...more }} dirty={dirty} {...props} /></QueryClientProvider>);
     await settle();
     return props;
 }

@@ -5370,7 +5370,9 @@
       "savePublish": "Save and publish",
       "publishUnproven": "{why} Publish it anyway?",
       "hideConfirmFinal": "Hide this problem? Solvers will not be able to open it. You may not publish it again yourself; site staff would have to.",
-      "noRightToHide": "You may not hide the problem. Ask site staff."
+      "noRightToHide": "You may not hide the problem. Ask site staff.",
+      "movedNotPublished": "Saved under the new code. The problem is not public yet; press Publish again.",
+      "byHandOff": "The problem is public and has no tests. Turning this off means nobody can submit. Turn it off anyway?"
     },
     "problemSample": {
       "loadFailed": "The codes of the problem could not be loaded.",
@@ -5444,7 +5446,8 @@
         "solutions_full": "The problem has its 5 check codes.",
         "solution_missing": "This code was deleted.",
         "no_tests": "The problem has no test left to run it on. The code is saved."
-      }
+      },
+      "closeUnsaved": "This code is not saved. Close and lose it?"
     },
     "problemCheck": {
       "title": "Worth a look ({count})",

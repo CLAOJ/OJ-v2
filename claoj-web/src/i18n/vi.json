@@ -5370,7 +5370,9 @@
       "savePublish": "Lưu và công khai",
       "publishUnproven": "{why} Vẫn công khai bài?",
       "hideConfirmFinal": "Ẩn bài này? Người giải sẽ không mở được bài nữa. Bạn không có quyền công khai lại, khi cần phải nhờ quản trị viên.",
-      "noRightToHide": "Bạn không có quyền ẩn bài. Hãy nhờ quản trị viên."
+      "noRightToHide": "Bạn không có quyền ẩn bài. Hãy nhờ quản trị viên.",
+      "movedNotPublished": "Đã lưu với mã bài mới. Bài chưa được công khai, hãy bấm Công khai lần nữa.",
+      "byHandOff": "Bài đang công khai và chưa có test. Tắt mục này thì không ai nộp bài được nữa. Vẫn tắt?"
     },
     "problemSample": {
       "loadFailed": "Không tải được code của bài.",
@@ -5444,7 +5446,8 @@
         "solutions_full": "Bài đã có đủ 5 code kiểm chứng.",
         "solution_missing": "Code này đã bị xóa.",
         "no_tests": "Bài không còn test nào để chấm. Code đã được lưu."
-      }
+      },
+      "closeUnsaved": "Code này chưa được lưu. Đóng và bỏ code?"
     },
     "problemCheck": {
       "title": "Nên xem lại ({count})",

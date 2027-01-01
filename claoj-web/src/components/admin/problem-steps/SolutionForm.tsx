@@ -10,6 +10,8 @@ import CodeEditor from '@/components/ui/CodeEditor';
 import { Select } from '@/components/ui/Select';
 import { useLeaveGuard } from '@/hooks/useLeaveGuard';
 import { problemSolutionsApi, type Expected, type ProblemSolution, type ProblemSolutions } from '@/lib/problemSolutions';
+import { preferredLanguage } from '@/lib/codeDraft';
+import { useConfirm } from '@/components/providers/ConfirmProvider';
 import { inputClass } from './Fold';
 
 const MAX_SOURCE = 65536; // claoj/service/solution
@@ -36,11 +38,12 @@ export function SolutionForm({ code, main, solution, languages, canRun, onChange
 }) {
     const t = useTranslations('Admin.problemSample');
     const tRestriction = useTranslations('Restriction');
+    const confirm = useConfirm();
     const id = useId();
     const fileRef = useRef<HTMLInputElement>(null);
     const goRef = useRef<HTMLButtonElement>(null);
     const [base, setBase] = useState(solution);
-    const [draft, setDraft] = useState<Draft>(solution ? draftOf(solution) : { name: '', language_id: languages[0]?.id ?? 0, source: '', expected: main ? 'AC' : 'TLE' });
+    const [draft, setDraft] = useState<Draft>(solution ? draftOf(solution) : { name: '', language_id: preferredLanguage(languages)?.id ?? 0, source: '', expected: main ? 'AC' : 'TLE' });
     // The editor keeps its own text: another document is another editor.
     const [doc, setDoc] = useState(0);
     const edit = (change: Partial<Draft>) => setDraft(d => ({ ...d, ...change }));
@@ -83,6 +86,7 @@ export function SolutionForm({ code, main, solution, languages, canRun, onChange
 
     const ready = draft.source.trim() !== '' && (main || draft.name.trim() !== '') && draft.language_id > 0;
     const go = () => { if (ready && !save.isPending && !theirs) save.mutate({ run: canRun }); };
+    const close = async () => { if (!dirty || await confirm(t('closeUnsaved'))) onDone?.(); };
     const onKey = (e: KeyboardEvent) => {
         if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 's') return;
         e.preventDefault();
@@ -136,7 +140,7 @@ export function SolutionForm({ code, main, solution, languages, canRun, onChange
                 </button>
                 <input ref={fileRef} type="file" hidden data-testid="solution-file" onChange={e => { void open(e.target.files?.[0]); e.target.value = ''; }} />
                 <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
-                    {onDone && <button type="button" onClick={onDone} className="min-h-10 rounded-lg px-3 text-sm font-medium hover:bg-muted">{t('close')}</button>}
+                    {onDone && <button type="button" onClick={() => void close()} className="min-h-10 rounded-lg px-3 text-sm font-medium hover:bg-muted">{t('close')}</button>}
                     <button
                         ref={goRef}
                         type="button"

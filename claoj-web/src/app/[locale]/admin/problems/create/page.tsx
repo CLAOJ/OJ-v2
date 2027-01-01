@@ -24,7 +24,8 @@ export default function CreateProblemPage() {
     // Who can come back to the problem does one part after the other; who cannot, all at once.
     const editor = hasPerm(user, 'judge.edit_own_problem') || hasPerm(user, 'judge.edit_all_problem');
     const asked = useSearchParams().get('start');
-    const start = !editor ? 'blank' : STARTS.find(s => s.start === asked)?.start;
+    const mayImport = editor && hasPerm(user, 'judge.add_problem'); // as the server asks for
+    const start = !mayImport ? 'blank' : STARTS.find(s => s.start === asked)?.start;
 
     const createMutation = useMutation({
         mutationFn: (data: ProblemFormData) => adminProblemApi.create(problemFormToCreate(data)),
@@ -40,7 +41,7 @@ export default function CreateProblemPage() {
         <div className="space-y-6">
             <div className="flex items-center gap-3">
                 <Link
-                    href={start && editor ? '/admin/problems/create' : '/admin/problems'}
+                    href={start && mayImport ? '/admin/problems/create' : '/admin/problems'}
                     aria-label={t('common.back')}
                     className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl transition-colors hover:bg-muted"
                 >

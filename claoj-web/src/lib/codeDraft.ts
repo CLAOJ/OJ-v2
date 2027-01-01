@@ -47,3 +47,15 @@ export function dropDraft(problem: string, lang: string) {
     store.del(draftKey(problem, lang));
     store.del(attemptKey(problem, lang));
 }
+
+/** localStorage: the language that was picked last, on any problem. */
+export const LANG_KEY = 'claoj-problem-lang';
+
+/** What to start a code in: the language picked last, then a C++ variant. */
+export function preferredLanguage<T extends { key: string }>(allowed: T[]): T | undefined {
+    const last = store.get(LANG_KEY);
+    return allowed.find(l => l.key === last)
+        ?? allowed.find(l => l.key === 'CPP17')
+        ?? allowed.find(l => l.key.startsWith('CPP'))
+        ?? allowed[0];
+}

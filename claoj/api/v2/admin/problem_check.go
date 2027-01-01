@@ -280,7 +280,7 @@ func (t *testFiles) faults() (same, empty []checkRemark) {
 	var none []string
 	for i, test := range t.cases {
 		in, known := t.sum(test.InputFile)
-		if out, ok := t.sum(test.OutputFile); test.InputFile == "" || test.OutputFile == "" || known && in.size == 0 || ok && out.size == 0 {
+		if out, ok := t.size(test.OutputFile); test.InputFile == "" || test.OutputFile == "" || known && in.size == 0 || ok && out == 0 {
 			none = append(none, testName(test))
 		}
 		if !known || in.size == 0 {

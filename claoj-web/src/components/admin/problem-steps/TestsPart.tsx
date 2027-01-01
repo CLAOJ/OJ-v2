@@ -336,7 +336,12 @@ export function TestsPart({ problem, canManageByHand }: { problem: AdminProblemD
                             className="mt-0.5 h-5 w-5 rounded"
                             checked={problem.is_manually_managed}
                             disabled={byHandMutation.isPending}
-                            onChange={e => byHandMutation.mutate(e.target.checked)}
+                            onChange={async e => {
+                                const on = e.target.checked;
+                                // Without hand judging, a public problem with no tests is locked.
+                                if (!on && problem.is_public && testCases.length === 0 && !(await confirm(t('problemSteps.byHandOff'), { variant: 'danger' }))) return;
+                                byHandMutation.mutate(on);
+                            }}
                         />
                         <span className="text-sm">{t('problemSteps.byHandHint')}</span>
                     </label>
