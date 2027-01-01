@@ -841,6 +841,8 @@ export interface AdminProblemDetail {
     missing?: Missing[];
     /** The viewer may make it public. */
     can_publish?: boolean;
+    /** Solvers can be kept from it again; not by everyone who may edit it. */
+    can_hide?: boolean;
     language_limits?: ProblemLanguageLimit[];
     /** How its sample code did; empty when it needs none. */
     sample?: SampleState | '';

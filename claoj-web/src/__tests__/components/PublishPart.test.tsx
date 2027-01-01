@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { adminProblemApi } from '@/lib/adminApi';
 import { examplesOf, problemCheckApi, type ProblemCheck } from '@/lib/problemCheck';
@@ -14,7 +14,7 @@ jest.mock('@/components/providers/ConfirmProvider', () => ({ useConfirm: () => m
 jest.mock('sonner', () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
 
 const description = joinStatement({ ...emptyStatement(), story: 'Add.', examples: [{ input: '1 2', output: '3', note: '' }] });
-const problem = { code: 'a', description, points: 2, time_limit: 1, is_public: false, can_publish: true, missing: [], sample: 'ok', organization_ids: [] } as unknown as AdminProblemDetail;
+const problem = { code: 'a', description, points: 2, time_limit: 1, is_public: false, can_publish: true, can_hide: true, missing: [], sample: 'ok', organization_ids: [] } as unknown as AdminProblemDetail;
 const nothing: ProblemCheck = { missing: [], remarks: [], checked: ['sample', 'points'], skipped: [] };
 const settle = () => act(async () => { await new Promise(r => setTimeout(r, 5)); });
 
@@ -80,6 +80,16 @@ it('hides without saving', async () => {
     await press(/problemSteps.hide/);
     expect(onSave).not.toHaveBeenCalled();
     expect(adminProblemApi.update).toHaveBeenCalledWith('a', { is_public: false });
+});
+
+it('warns who could not publish it again, and offers nothing to who may not hide it', async () => {
+    await show({}, { is_public: true, can_publish: false });
+    await press(/problemSteps.hide/);
+    expect(mockConfirm).toHaveBeenCalledWith('problemSteps.hideConfirmFinal');
+    cleanup();
+    await show({}, { is_public: true, can_publish: false, can_hide: false });
+    expect(screen.queryByRole('button', { name: /problemSteps.hide/ })).toBeNull();
+    expect(screen.getByText('problemSteps.noRightToHide')).toBeInTheDocument();
 });
 
 it('asks for the subtask only when every test is in one', async () => {

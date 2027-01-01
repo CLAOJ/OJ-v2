@@ -127,6 +127,7 @@ func AdminProblemDetail(c *gin.Context) {
 		// What it needs before it can be public.
 		Missing        []string                `json:"missing"`
 		CanPublish     bool                    `json:"can_publish"`
+		CanHide        bool                    `json:"can_hide"`
 		LanguageLimits []problem.LanguageLimit `json:"language_limits"`
 		// How its sample code stands; "" for a problem that needs none.
 		Sample string `json:"sample"`
@@ -134,7 +135,7 @@ func AdminProblemDetail(c *gin.Context) {
 		DraftOnly bool `json:"draft_only,omitempty"`
 		// The caller edits it for its organization.
 		OrganizationOnly bool `json:"organization_only,omitempty"`
-	}{profile, profile.Missing(), mayPublish(c, profile.IsOrganizationPrivate), limits, sample, auth.DraftSuggesterOnly(c), auth.OrganizationOnly(c)})
+	}{profile, profile.Missing(), mayPublish(c, profile.IsOrganizationPrivate), mayHide(c), limits, sample, auth.DraftSuggesterOnly(c), auth.OrganizationOnly(c)})
 }
 
 // sampleState is the state of the sample code of p, which only its editors may know.
@@ -351,6 +352,13 @@ func mayPublish(c *gin.Context, orgPrivate bool) bool {
 		orgPrivate && (auth.OrganizationOnly(c) || auth.HasPerm(c, "judge.create_private_problem"))
 }
 
+// mayHide: whether the caller may take a public problem that they edit back. Who may hide
+// it does not always may publish it again.
+func mayHide(c *gin.Context) bool {
+	return !auth.DraftSuggesterOnly(c) &&
+		(auth.OrganizationOnly(c) || auth.HasPerm(c, "judge.change_public_visibility") || auth.HasPerm(c, "judge.create_private_problem"))
+}
+
 // The highest limits that people without site permissions may set (auth.LimitedAuthor).
 const (
 	draftMaxTime   = 10.0        // seconds
@@ -414,7 +422,6 @@ func AdminProblemUpdate(c *gin.Context) {
 			TypeIDs: kept.TypeIDs, AddTypeIDs: kept.AddTypeIDs, RemoveTypeIDs: kept.RemoveTypeIDs,
 		}
 	}
-	canVis := auth.HasPerm(c, "judge.change_public_visibility")
 	canPriv := auth.HasPerm(c, "judge.create_private_problem")
 	if auth.OrganizationOnly(c) {
 		if !checkOrganizationRename(c, cur.Code, input.Code, "judge_problem_organizations", "problem_id", cur.ID) {
@@ -428,7 +435,7 @@ func AdminProblemUpdate(c *gin.Context) {
 	if !canPriv {
 		input.IsOrganizationPrivate, input.OrganizationIDs = nil, nil
 	}
-	if !canPriv && !canVis {
+	if !mayHide(c) {
 		input.IsPublic = nil
 	}
 	if input.IsPublic != nil && *input.IsPublic && !cur.IsPublic {

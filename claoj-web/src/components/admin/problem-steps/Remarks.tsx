@@ -14,10 +14,12 @@ const linkClass = 'min-h-10 font-medium text-primary underline underline-offset-
 const SHOWN = 3;
 
 /** What the check found besides what must be fixed, each with the way to fix it, and what it found in order. */
-export function Remarks({ code, check, examples, onPart, onTimeLimit }: {
+export function Remarks({ code, check, examples, ownLimits, onPart, onTimeLimit }: {
     code: string;
     check: ProblemCheck;
     examples: { input: string; output: string }[] | null;
+    /** Whether the limits of single languages are open to this person. */
+    ownLimits: boolean;
     onPart: (part: Part) => void;
     /** Fills in a time limit, of a language or of the problem, without saving it. */
     onTimeLimit: (seconds: number, language?: number) => void;
@@ -60,7 +62,7 @@ export function Remarks({ code, check, examples, onPart, onTimeLimit }: {
                         {remarks.map((r, i) => (
                             <li key={i} className="flex flex-wrap items-center gap-x-4 py-1">
                                 <span className="min-w-0 flex-1 basis-60 py-1.5 [overflow-wrap:anywhere]">{words(r)}</span>
-                                {r.code === 'time_limit' && r.propose ? (
+                                {r.code === 'time_limit' && r.propose && (ownLimits || !r.language) ? (
                                     <button type="button" className={linkClass} onClick={() => onTimeLimit(r.propose!, r.language)}>{t('setLimit', { seconds: r.propose })}</button>
                                 ) : r.code === 'examples' && examples ? (
                                     <AddExamples code={code} examples={examples} />

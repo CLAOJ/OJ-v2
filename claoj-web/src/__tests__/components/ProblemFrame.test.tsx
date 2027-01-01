@@ -26,7 +26,7 @@ const mockConfirm = jest.fn(async () => true);
 jest.mock('@/components/providers/ConfirmProvider', () => ({ useConfirm: () => mockConfirm }));
 
 const problem = {
-    id: 1, code: 'a', name: 'A', description: 'd', points: 2, time_limit: 1, memory_limit: 262144, partial: true, is_public: false, can_publish: true,
+    id: 1, code: 'a', name: 'A', description: 'd', points: 2, time_limit: 1, memory_limit: 262144, partial: true, is_public: false, can_publish: true, can_hide: true,
     missing: [], author_ids: [], curator_ids: [], tester_ids: [], type_ids: [], allowed_lang_ids: [1], organization_ids: [], banned_user_ids: [],
     authors: [], curators: [], testers: [], banned_users: [], pdf_url: '',
 } as unknown as AdminProblemDetail;

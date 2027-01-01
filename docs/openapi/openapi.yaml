@@ -29497,7 +29497,10 @@ components:
           $ref: '#/components/schemas/SolutionState'
         can_publish:
           type: boolean
-          description: The caller may make the problem public or hide it.
+          description: The caller may make the problem public.
+        can_hide:
+          type: boolean
+          description: The caller may hide the problem while it is public; otherwise is_public false is ignored.
         language_limits:
           type: array
           description: The languages with limits of their own.

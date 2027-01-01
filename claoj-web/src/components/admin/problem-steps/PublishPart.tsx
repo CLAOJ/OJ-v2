@@ -52,7 +52,7 @@ export function PublishPart({ problem, dirty, onPart, onSave, onTimeLimit }: {
         },
     });
     const decide = async () => {
-        if (problem.is_public && !(await confirm(t('hideConfirm')))) return;
+        if (problem.is_public && !(await confirm(t(problem.can_publish ? 'hideConfirm' : 'hideConfirmFinal')))) return;
         if (!problem.is_public && sample && sample !== 'ok' && !(await confirm(t('publishUnproven', { why: t(`next.sample_${sample}`) })))) return;
         publish.mutate(!problem.is_public);
     };
@@ -74,7 +74,7 @@ export function PublishPart({ problem, dirty, onPart, onSave, onTimeLimit }: {
                     </ul>
                 </section>
             )}
-            {check && (check.remarks.length > 0 || check.checked.length > 0) && <Remarks code={code} check={check} examples={examples} onPart={onPart} onTimeLimit={onTimeLimit} />}
+            {check && (check.remarks.length > 0 || check.checked.length > 0) && <Remarks code={code} check={check} examples={examples} ownLimits={!problem.draft_only && !problem.organization_only} onPart={onPart} onTimeLimit={onTimeLimit} />}
             {isPending && <p role="status" className="flex items-center gap-2 px-1 text-sm text-muted-foreground"><Loader2 size={16} aria-hidden className="animate-spin" />{t('checking')}</p>}
             {isError && (
                 <p role="alert" className="flex flex-wrap items-center gap-x-4 px-1 text-sm">
@@ -85,9 +85,9 @@ export function PublishPart({ problem, dirty, onPart, onSave, onTimeLimit }: {
             <section className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-md border bg-card p-4 sm:p-6">
                 <div className="min-w-0 flex-1 basis-60 text-sm">
                     <p className="font-medium">{t(problem.is_public ? `seenBy.${audience}` : `willSee.${audience}`)}</p>
-                    {!problem.can_publish && !problem.is_public && <p className="mt-1 text-muted-foreground">{t(problem.draft_only ? 'staffDecides' : 'noRight')}</p>}
+                    {!(problem.is_public ? problem.can_hide : problem.can_publish) && <p className="mt-1 text-muted-foreground">{t(problem.draft_only ? 'staffDecides' : problem.is_public ? 'noRightToHide' : 'noRight')}</p>}
                 </div>
-                {(problem.can_publish || problem.is_public) && !problem.draft_only && (
+                {(problem.is_public ? problem.can_hide : problem.can_publish) && !problem.draft_only && (
                     <button
                         type="button"
                         onClick={() => void decide()}

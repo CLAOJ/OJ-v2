@@ -183,3 +183,28 @@ func TestProblemClone_LimitsAndSolutions(t *testing.T) {
 	require.EqualValues(t, 1, limits)
 	require.Zero(t, codes, "the solution went to somebody who may only read the problem")
 }
+
+// Only some of those who may edit a public problem may hide it, and the page says who.
+func TestProblem_WhoMayHide(t *testing.T) {
+	setupAdminProblemDB(t)
+	p := models.Problem{Code: "open", Description: "x", IsPublic: true, TimeLimit: 1, MemoryLimit: 65536}
+	require.NoError(t, db.DB.Omit(clause.Associations).Create(&p).Error)
+	for _, c := range []struct {
+		perm string
+		may  bool
+	}{{"judge.edit_own_problem", false}, {"judge.create_private_problem", true}} {
+		as := func(handler gin.HandlerFunc) gin.HandlerFunc {
+			return func(ctx *gin.Context) {
+				ctx.Set("django_access", &auth.UserAccess{UserID: 2, IsActive: true, Perms: auth.PermSet{c.perm: {}}})
+				handler(ctx)
+			}
+		}
+		detail := doRequest(authedRouter(2, http.MethodGet, "/p/:code", as(AdminProblemDetail)), http.MethodGet, "/p/open", "").Body.String()
+		require.Contains(t, detail, fmt.Sprintf(`"can_hide":%v`, c.may))
+		require.Contains(t, detail, `"can_publish":false`)
+		w := doRequest(authedRouter(2, http.MethodPatch, "/p/:code", as(AdminProblemUpdate)), http.MethodPatch, "/p/open", `{"is_public":false}`)
+		require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+		require.NoError(t, db.DB.First(&p, p.ID).Error)
+		require.Equal(t, !c.may, p.IsPublic)
+	}
+}

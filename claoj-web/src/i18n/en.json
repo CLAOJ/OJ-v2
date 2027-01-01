@@ -5369,7 +5369,9 @@
       "checkFailed": "The problem could not be checked.",
       "checkAgain": "Try again",
       "savePublish": "Save and publish",
-      "publishUnproven": "{why} Publish it anyway?"
+      "publishUnproven": "{why} Publish it anyway?",
+      "hideConfirmFinal": "Hide this problem? Solvers will not be able to open it. You may not publish it again yourself; site staff would have to.",
+      "noRightToHide": "You may not hide the problem. Ask site staff."
     },
     "problemSample": {
       "loadFailed": "The codes of the problem could not be loaded.",

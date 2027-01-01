@@ -5369,7 +5369,9 @@
       "checkFailed": "Chưa kiểm tra được bài.",
       "checkAgain": "Thử lại",
       "savePublish": "Lưu và công khai",
-      "publishUnproven": "{why} Vẫn công khai bài?"
+      "publishUnproven": "{why} Vẫn công khai bài?",
+      "hideConfirmFinal": "Ẩn bài này? Người giải sẽ không mở được bài nữa. Bạn không có quyền công khai lại, khi cần phải nhờ quản trị viên.",
+      "noRightToHide": "Bạn không có quyền ẩn bài. Hãy nhờ quản trị viên."
     },
     "problemSample": {
       "loadFailed": "Không tải được code của bài.",
