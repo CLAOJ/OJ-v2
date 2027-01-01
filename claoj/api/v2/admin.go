@@ -210,7 +210,6 @@ func AdminProblemClone(c *gin.Context) {
 	var input struct {
 		NewCode        string `json:"new_code" binding:"required"`
 		NewName        string `json:"new_name" binding:"required"`
-		CopyData       bool   `json:"copy_data"`        // Copy test cases and data files
 		CopyAuthors    bool   `json:"copy_authors"`     // Copy authors, curators, testers
 		CopySettings   bool   `json:"copy_settings"`    // Copy allowed languages, types, organizations
 		NewDescription string `json:"new_description"`  // Optional new description

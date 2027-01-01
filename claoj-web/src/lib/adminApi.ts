@@ -515,7 +515,6 @@ export const adminProblemApi = {
     clone: (code: string, data: {
         new_code: string;
         new_name: string;
-        copy_data?: boolean;
         copy_authors?: boolean;
         copy_settings?: boolean;
         new_description?: string;

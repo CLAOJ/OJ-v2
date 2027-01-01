@@ -3554,7 +3554,6 @@
       "newNamePlaceholder": "e.g., A + B (Clone)",
       "copyAuthorsLabel": "Copy authors, curators, and testers",
       "copySettingsLabel": "Copy allowed languages, types, and organizations",
-      "copyDataLabel": "Copy test cases and data files (requires manual verification)",
       "cloneSuccess": "Problem cloned: {name} ({code})",
       "cloneError": "Could not clone problem",
       "createTitle": "Create Problem",

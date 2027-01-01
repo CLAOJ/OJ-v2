@@ -118,7 +118,7 @@ function Row({ title, removeLabel, onRemove, children }: {
                     aria-label={removeLabel}
                     title={removeLabel}
                     onClick={onRemove}
-                    className="-mr-2 inline-flex size-9 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+                    className="-mr-2 inline-flex size-9 max-sm:size-10 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
                 >
                     <X size={16} />
                 </button>
@@ -229,10 +229,10 @@ export function StatementEditor({ value, onChange, hasPdf, markdownOnly, error }
         { label: t('previewTab'), on: preview, go: () => setPreview(true) },
     ];
     const tabClass = (on: boolean) => cn(
-        'px-2 sm:px-3 py-1 rounded text-xs font-medium whitespace-nowrap transition-colors',
+        'max-sm:min-h-10 px-2 sm:px-3 py-1 rounded text-xs font-medium whitespace-nowrap transition-colors',
         on ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
     );
-    const addButton = 'px-3 py-1.5 rounded-md border text-sm font-medium hover:bg-muted transition-colors';
+    const addButton = 'max-sm:min-h-10 px-3 py-1.5 rounded-md border text-sm font-medium hover:bg-muted transition-colors';
     const required = !hasPdf && !preview;
     const label = opened.mode === 'fields' ? t('storyLabel') : t('descriptionLabel');
 

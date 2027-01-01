@@ -564,7 +564,7 @@ function TestCasesTab({
                         type="button"
                         onClick={onDownloadAll}
                         disabled={testCases.length === 0 || isDownloading}
-                        className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-sm font-medium border hover:bg-muted disabled:opacity-50 disabled:pointer-events-none transition-colors"
+                        className="inline-flex items-center gap-1.5 h-8 max-sm:h-10 px-3 rounded-lg text-sm font-medium border hover:bg-muted disabled:opacity-50 disabled:pointer-events-none transition-colors"
                     >
                         {isDownloading ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
                         {t('problemData.downloadAll')}
@@ -573,7 +573,7 @@ function TestCasesTab({
                         type="button"
                         onClick={onDeleteAll}
                         disabled={testCases.length === 0 || isDeleting || reorder.active}
-                        className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-sm font-medium text-destructive border border-destructive/40 hover:bg-destructive/10 disabled:opacity-50 disabled:pointer-events-none transition-colors"
+                        className="inline-flex items-center gap-1.5 h-8 max-sm:h-10 px-3 rounded-lg text-sm font-medium text-destructive border border-destructive/40 hover:bg-destructive/10 disabled:opacity-50 disabled:pointer-events-none transition-colors"
                     >
                         <Trash2 size={14} />
                         {t('problemData.deleteAll')}
@@ -586,7 +586,7 @@ function TestCasesTab({
                     {testCases.map((testCase) => {
                         if (testCase.type === 'S' || testCase.type === 'E') {
                             return (
-                                <div key={testCase.id} className="flex items-center gap-3 h-9 px-4 text-xs font-medium bg-muted/40">
+                                <div key={testCase.id} className="flex items-center gap-3 max-sm:gap-2 h-9 max-sm:h-10 px-4 max-sm:px-2 text-xs font-medium bg-muted/40">
                                     <span className="w-8 shrink-0 text-right tabular-nums text-muted-foreground">{testCase.order}</span>
                                     <span className="flex-1">
                                         {testCase.type === 'S'
@@ -598,7 +598,7 @@ function TestCasesTab({
                                         type="button"
                                         onClick={() => onDelete(testCase.id, goesWith(testCase))}
                                         disabled={isDeleting}
-                                        className="p-1.5 hover:bg-destructive/10 rounded transition-colors text-destructive disabled:opacity-50"
+                                        className="p-1.5 max-sm:p-3 hover:bg-destructive/10 rounded transition-colors text-destructive disabled:opacity-50"
                                         title={t(testCase.type === 'S' ? 'problemData.deleteSubtask' : 'common.delete')}
                                         aria-label={`${t(testCase.type === 'S' ? 'problemData.deleteSubtask' : 'common.delete')} ${testCase.order}`}
                                     >
@@ -608,7 +608,7 @@ function TestCasesTab({
                             );
                         }
                         return (
-                        <div key={testCase.id} className={`flex items-center gap-3 h-10 px-4 text-sm hover:bg-muted/30 transition-colors${subtaskOf.has(testCase.id) ? ' pl-10' : ''}`}>
+                        <div key={testCase.id} className={`flex items-center gap-3 max-sm:gap-2 h-10 px-4 max-sm:px-2 text-sm hover:bg-muted/30 transition-colors${subtaskOf.has(testCase.id) ? ' sm:pl-10' : ''}`}>
                             <span className="w-8 shrink-0 text-right font-medium tabular-nums text-muted-foreground">{testCase.order}</span>
                             <span className="min-w-0 flex-1 truncate font-mono text-xs" title={`${testCase.input_file} → ${testCase.output_file}`}>
                                 {testCase.input_file || '—'} <span className="text-muted-foreground">→</span> {testCase.output_file || '—'}
@@ -618,7 +618,7 @@ function TestCasesTab({
                                 <button
                                     type="button"
                                     onClick={() => onView(testCase, 'input')}
-                                    className="p-1.5 hover:bg-muted rounded transition-colors"
+                                    className="p-1.5 max-sm:p-3 hover:bg-muted rounded transition-colors"
                                     title={t('problemData.viewEditInputTitle')}
                                     aria-label={`${t('problemData.viewEditInputTitle')} ${testCase.order}`}
                                 >
@@ -627,7 +627,7 @@ function TestCasesTab({
                                 <button
                                     type="button"
                                     onClick={() => onView(testCase, 'output')}
-                                    className="p-1.5 hover:bg-muted rounded transition-colors"
+                                    className="p-1.5 max-sm:p-3 hover:bg-muted rounded transition-colors"
                                     title={t('problemData.viewEditOutputTitle')}
                                     aria-label={`${t('problemData.viewEditOutputTitle')} ${testCase.order}`}
                                 >
@@ -637,7 +637,7 @@ function TestCasesTab({
                                     type="button"
                                     onClick={() => onDelete(testCase.id, goesWith(testCase))}
                                     disabled={isDeleting}
-                                    className="p-1.5 hover:bg-destructive/10 rounded transition-colors text-destructive disabled:opacity-50"
+                                    className="p-1.5 max-sm:p-3 hover:bg-destructive/10 rounded transition-colors text-destructive disabled:opacity-50"
                                     title={t('common.delete')}
                                     aria-label={`${t('common.delete')} ${testCase.order}`}
                                 >

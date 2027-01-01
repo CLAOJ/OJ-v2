@@ -28,7 +28,6 @@ export function CloneProblemModal({ open, onOpenChange, problemCode, problemName
     const tForm = useTranslations('Admin.problemForm');
     const [newCode, setNewCode] = useState('');
     const [newName, setNewName] = useState('');
-    const [copyData, setCopyData] = useState(false);
     const [copyAuthors, setCopyAuthors] = useState(true);
     const [copySettings, setCopySettings] = useState(true);
 
@@ -36,7 +35,6 @@ export function CloneProblemModal({ open, onOpenChange, problemCode, problemName
         mutationFn: () => adminProblemApi.clone(problemCode, {
             new_code: newCode,
             new_name: newName,
-            copy_data: copyData,
             copy_authors: copyAuthors,
             copy_settings: copySettings,
         }),
@@ -123,16 +121,6 @@ export function CloneProblemModal({ open, onOpenChange, problemCode, problemName
                                     className="rounded"
                                 />
                                 <span className="text-sm">{t('problems.copySettingsLabel')}</span>
-                            </label>
-
-                            <label className="flex min-h-10 items-center gap-2 cursor-pointer sm:min-h-0">
-                                <input
-                                    type="checkbox"
-                                    checked={copyData}
-                                    onChange={(e) => setCopyData(e.target.checked)}
-                                    className="rounded"
-                                />
-                                <span className="text-sm">{t('problems.copyDataLabel')}</span>
                             </label>
                         </div>
                         {refusal && !refusal.field && <p role="alert" className="text-sm text-destructive">{refusal.message}</p>}

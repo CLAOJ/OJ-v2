@@ -3554,7 +3554,6 @@
       "newNamePlaceholder": "vd: A + B (Bản sao)",
       "copyAuthorsLabel": "Sao chép tác giả, người phụ trách và người kiểm thử",
       "copySettingsLabel": "Sao chép ngôn ngữ, dạng bài và tổ chức được phép",
-      "copyDataLabel": "Sao chép test và tệp dữ liệu (cần kiểm tra thủ công)",
       "cloneSuccess": "Đã nhân bản bài tập: {name} ({code})",
       "cloneError": "Không nhân bản được bài tập",
       "createTitle": "Tạo bài tập",

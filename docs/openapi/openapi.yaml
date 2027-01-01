@@ -29868,9 +29868,6 @@ components:
           description: At most 28 letters, digits or _; must not already exist, nor have files left from a deleted problem.
         new_name:
           type: string
-        copy_data:
-          type: boolean
-          description: Copy test cases and data files.
         copy_authors:
           type: boolean
           description: Copy authors, curators and testers.
