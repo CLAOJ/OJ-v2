@@ -160,6 +160,11 @@ func NewRouter() *gin.Engine {
 			editor.DELETE("/admin/problem/:code/data/file/*path", auth.RequireProblemEdit(), adminHandlers.AdminProblemDataFileDelete)
 			editor.GET("/admin/problem/:code/data/testcase/:id/content", auth.RequireProblemDraftEdit(), adminHandlers.AdminProblemDataTestCaseContent)
 			editor.PATCH("/admin/problem/:code/data/testcase/:id", auth.RequireProblemDraftEdit(), adminHandlers.AdminProblemDataTestCaseUpdate)
+			editor.GET("/admin/problem/:code/solutions", auth.RequireProblemDraftEdit(), adminHandlers.AdminProblemSolutionList)
+			editor.POST("/admin/problem/:code/solutions", auth.RequireProblemDraftEdit(), adminHandlers.AdminProblemSolutionCreate)
+			editor.POST("/admin/problem/:code/solutions/run", auth.RequireProblemDraftEdit(), adminHandlers.AdminProblemSolutionRun)
+			editor.PATCH("/admin/problem/:code/solution/:id", auth.RequireProblemDraftEdit(), adminHandlers.AdminProblemSolutionUpdate)
+			editor.DELETE("/admin/problem/:code/solution/:id", auth.RequireProblemDraftEdit(), adminHandlers.AdminProblemSolutionDelete)
 			editor.GET("/admin/problem/:code/diff", auth.RequireProblemEdit(), v2.AdminProblemSubmissionDiff)
 			// v1 site views: contest create/edit/clone/MOSS/announce/disqualify,
 			// the ProblemEdit formsets, problem_manage rejudge/rescore, comment_hide,

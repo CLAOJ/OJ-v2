@@ -100,7 +100,8 @@ func TestReadPolygon(t *testing.T) {
 				{Name: "0", Policy: "complete-group"},
 				{Name: "1", Policy: "complete-group", Points: 30, DependsOn: []string{"0"}},
 			},
-			Checker: in("files/check.cpp"),
+			Checker:  in("files/check.cpp"),
+			Solution: &Solution{Path: in("solutions/ok.py"), Type: "python.3"},
 			Statements: []Statement{
 				{Language: "english", Path: in("statements/english/problem.tex")},
 				{Language: "english", Path: in("statements/.pdf/english/problem.pdf"), PDF: true},

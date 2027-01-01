@@ -51,14 +51,17 @@ func currentBatch(subID uint) (*int, error) {
 }
 
 func onBatchBegin(subID uint) error {
-	st, err := loadBatch(subID)
-	if err != nil {
+	if err := db.DB.Model(&models.Submission{}).Where("id = ?", subID).Update("batch", true).Error; err != nil {
 		return err
 	}
-	if st.Open {
-		return nil // resent packet: subtasks never nest
-	}
-	if err := db.DB.Model(&models.Submission{}).Where("id = ?", subID).Update("batch", true).Error; err != nil {
+	return openBatch(subID)
+}
+
+// openBatch begins the next subtask. An open one stays: the packet was sent again,
+// since subtasks never nest.
+func openBatch(subID uint) error {
+	st, err := loadBatch(subID)
+	if err != nil || st.Open {
 		return err
 	}
 	return saveBatch(subID, batchState{Number: st.Number + 1, Open: true})

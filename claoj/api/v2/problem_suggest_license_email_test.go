@@ -38,7 +38,7 @@ func setupSuggestionTestDB(t *testing.T) (*gorm.DB, models.AuthUser, models.Prof
 		&models.AuthUser{}, &models.AuthGroup{}, &models.DjangoContentType{},
 		&models.AuthPermission{}, &models.AuthUserGroup{}, &models.AuthGroupPermission{},
 		&models.AuthUserPermission{}, &models.Profile{}, &models.ProblemGroup{},
-		&models.ProblemType{}, &models.Language{}, &models.LanguageLimit{}, &models.License{}, &models.Problem{}, &models.SuggestionDraft{}, &models.OrganizationRight{},
+		&models.ProblemType{}, &models.Language{}, &models.LanguageLimit{}, &models.ProblemSolution{}, &models.ProblemSolutionRun{}, &models.ProblemSolutionRunCase{}, &models.License{}, &models.Problem{}, &models.SuggestionDraft{}, &models.OrganizationRight{},
 	))
 	db.DB = database
 
@@ -146,7 +146,7 @@ func TestPublicLicenseAndProblemDetailLicense(t *testing.T) {
 		&models.AuthUser{}, &models.AuthGroup{}, &models.DjangoContentType{},
 		&models.AuthPermission{}, &models.AuthUserGroup{}, &models.AuthGroupPermission{},
 		&models.AuthUserPermission{}, &models.Profile{}, &models.ProblemGroup{},
-		&models.ProblemType{}, &models.Language{}, &models.LanguageLimit{}, &models.License{}, &models.Problem{}, &models.SuggestionDraft{}, &models.OrganizationRight{},
+		&models.ProblemType{}, &models.Language{}, &models.LanguageLimit{}, &models.ProblemSolution{}, &models.ProblemSolutionRun{}, &models.ProblemSolutionRunCase{}, &models.License{}, &models.Problem{}, &models.SuggestionDraft{}, &models.OrganizationRight{},
 	))
 	db.DB = database
 

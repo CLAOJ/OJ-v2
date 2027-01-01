@@ -41,6 +41,7 @@ type Package struct {
 	Groups                []Group
 	Checker, Interactor   string
 	Statements            []Statement // the statements the package holds
+	Solution              *Solution   // the main one, nil without
 	Notes                 []Message   // seen in the package and not carried over
 }
 
@@ -246,6 +247,19 @@ func (p *Package) readPrograms(dir string, doc xmlProblem) error {
 				map[string]string{"file": short(doc.Checker.Source.Path)}))
 		}
 	}
+	for _, s := range doc.Solutions {
+		if s.Tag != "main" {
+			continue
+		}
+		file, there, err := p.at(dir, s.Source.Path)
+		if err != nil {
+			return badPath("main solution", s.Source.Path, err)
+		}
+		if there {
+			p.Solution = &Solution{Path: file, Type: s.Source.Type}
+		}
+		break
+	}
 	if doc.Interactor != nil {
 		file, err := p.need(dir, "interactor", doc.Interactor.Source.Path)
 		if err != nil {
@@ -377,6 +391,7 @@ func points(text string) (float64, error) {
 
 type xmlSource struct {
 	Path string `xml:"path,attr"`
+	Type string `xml:"type,attr"`
 }
 
 type xmlProgram struct {
@@ -431,6 +446,10 @@ type xmlProblem struct {
 	} `xml:"files>resources>file"`
 	Checker    *xmlProgram `xml:"assets>checker"`
 	Interactor *xmlProgram `xml:"assets>interactor"`
+	Solutions  []struct {
+		Tag    string    `xml:"tag,attr"`
+		Source xmlSource `xml:"source"`
+	} `xml:"assets>solutions>solution"`
 }
 
 // --- the files ---

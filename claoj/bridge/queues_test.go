@@ -27,7 +27,7 @@ func TestQueuesHandler(t *testing.T) {
 
 	w := get(judgeName, "secret")
 	require.Equal(t, http.StatusOK, w.Code)
-	assert.JSONEq(t, `{"queues":["judge"]}`, w.Body.String())
+	assert.JSONEq(t, `{"queues":["judge","judge-run"]}`, w.Body.String())
 
 	assert.Equal(t, http.StatusUnauthorized, get(judgeName, "wrong").Code)
 	assert.Equal(t, http.StatusUnauthorized, get("blocked", "secret").Code)

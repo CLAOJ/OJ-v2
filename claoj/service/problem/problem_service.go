@@ -18,6 +18,7 @@ import (
 	"github.com/CLAOJ/claoj/problemdata"
 	"github.com/CLAOJ/claoj/sanitization"
 	"github.com/CLAOJ/claoj/service/relations"
+	"github.com/CLAOJ/claoj/service/solution"
 	"github.com/CLAOJ/claoj/storage"
 	"gorm.io/gorm"
 )
@@ -872,6 +873,10 @@ func (s *ProblemService) DeleteProblem(req DeleteProblemRequest) error {
 			}
 		}
 
+		if err := solution.DeleteAll(tx, id); err != nil {
+			return err
+		}
+
 		// judge_problempointsvote is v1's point-vote table; it has no model
 		// (v2 never had voting), so it needs raw SQL.
 		if err := tx.Exec("DELETE FROM judge_problempointsvote WHERE problem_id = ?", id).Error; err != nil {
@@ -942,6 +947,9 @@ func (s *ProblemService) CloneProblem(req CloneProblemRequest) (*ProblemProfile,
 
 	// Copy authors, types, allowed langs
 	copyProblemAssociations(db.DB, sourceProblem.ID, newProblem.ID)
+	if err := solution.Copy(db.DB, sourceProblem.ID, newProblem.ID); err != nil {
+		return nil, err
+	}
 
 	// Reload with relations
 	db.DB.Preload("Group").Preload("Types").Preload("Authors").First(&newProblem, newProblem.ID)

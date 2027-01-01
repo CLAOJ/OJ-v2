@@ -59,7 +59,8 @@ func candidateQueues(subID uint) []string {
 
 // JudgeQueues lists the queues judge id reads, contest queues first (the agent
 // gives them priority): its dedicated contests that are running or ended
-// within contestQueueGrace, then the shared queue if it serves normal work.
+// within contestQueueGrace, then the shared queue and that of the setters' own codes
+// if it serves normal work.
 func JudgeQueues(judgeID uint) ([]string, error) {
 	var ids []uint
 	if err := db.DB.Table("contest_judge cj").
@@ -82,7 +83,7 @@ func JudgeQueues(judgeID uint) ([]string, error) {
 		normal = role.Normal
 	}
 	if normal {
-		queues = append(queues, QueueJudge)
+		queues = append(queues, QueueJudge, QueueRun)
 	}
 	return queues, nil
 }

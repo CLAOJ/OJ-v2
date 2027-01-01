@@ -82,7 +82,7 @@ func RunLostSubmissionLoop(ctx context.Context, every time.Duration) {
 	defer ticker.Stop()
 	for {
 		Safely("jobs: lost submissions", func() {
-			if err := RequeueLostSubmissions(); err != nil {
+			if err := errors.Join(RequeueLostSubmissions(), requeueLostRuns()); err != nil {
 				log.Printf("jobs: lost submissions: %v", err)
 			}
 		})

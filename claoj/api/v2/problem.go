@@ -574,6 +574,14 @@ func ProblemDetail(c *gin.Context) {
 		return
 	}
 
+	sample := "" // only for editors: others need not know that a problem is unproven
+	if canEdit {
+		if sample, err = sampleState(p); err != nil {
+			c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+			return
+		}
+	}
+
 	orgs := problemOrganizationsByID([]models.Problem{p})[p.ID]
 	if orgs == nil {
 		orgs = []problemOrganizationItem{}
@@ -606,6 +614,7 @@ func ProblemDetail(c *gin.Context) {
 		"license":        licensePayload,
 		"can_edit":       canEdit,
 		"is_public":      p.IsPublic, // tells an editor that others cannot see it yet
+		"sample":         sample,
 		// v1 problem.html hides "Edit test data" for these; editors only.
 		"is_manually_managed": canEdit && p.IsManuallyManaged,
 		"has_tickets":         hasTickets,

@@ -36,7 +36,7 @@ func setupProblemDeleteDB(t *testing.T) {
 		// migrating it first lets ContestProblem add the rest of the columns.
 		&models.Contest{}, &models.ContestProblem{},
 		&models.Problem{}, &models.SuggestionDraft{}, &models.OrganizationRight{}, &models.ProblemData{}, &models.ProblemTestCase{},
-		&models.ProblemTranslation{}, &models.ProblemClarification{}, &models.LanguageLimit{},
+		&models.ProblemTranslation{}, &models.ProblemClarification{}, &models.LanguageLimit{}, &models.ProblemSolution{}, &models.ProblemSolutionRun{}, &models.ProblemSolutionRunCase{},
 		&models.Solution{}, &models.ContestMoss{}, &models.PlagiarismResult{},
 		&models.PlagiarismAIReference{}, &models.Submission{},
 		&models.Comment{}, &models.CommentVote{}, &models.CommentRevision{}, &models.CommentLock{},

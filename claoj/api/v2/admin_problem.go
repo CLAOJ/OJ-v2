@@ -13,6 +13,7 @@ import (
 	"github.com/CLAOJ/claoj/models"
 	"github.com/CLAOJ/claoj/service/problem"
 	"github.com/CLAOJ/claoj/service/relations"
+	"github.com/CLAOJ/claoj/service/solution"
 	"github.com/gin-gonic/gin"
 )
 
@@ -111,17 +112,31 @@ func AdminProblemDetail(c *gin.Context) {
 		return
 	}
 
+	sample, err := sampleState(models.Problem{ID: profile.ID, Code: profile.Code, TimeLimit: profile.TimeLimit, MemoryLimit: profile.MemoryLimit})
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return
+	}
+
 	c.JSON(http.StatusOK, struct {
 		*problem.ProblemProfile
 		// What it needs before it can be public.
 		Missing        []string                `json:"missing"`
 		CanPublish     bool                    `json:"can_publish"`
 		LanguageLimits []problem.LanguageLimit `json:"language_limits"`
+		// How its sample code stands; "" for a problem that needs none.
+		Sample string `json:"sample"`
 		// The caller only fills in the draft of an own suggestion: see AdminProblemUpdate.
 		DraftOnly bool `json:"draft_only,omitempty"`
 		// The caller edits it for its organization.
 		OrganizationOnly bool `json:"organization_only,omitempty"`
-	}{profile, profile.Missing(), mayPublish(c, profile.IsOrganizationPrivate), limits, auth.DraftSuggesterOnly(c), auth.OrganizationOnly(c)})
+	}{profile, profile.Missing(), mayPublish(c, profile.IsOrganizationPrivate), limits, sample, auth.DraftSuggesterOnly(c), auth.OrganizationOnly(c)})
+}
+
+// sampleState is the state of the sample code of p, which only its editors may know.
+func sampleState(p models.Problem) (string, error) {
+	states, err := solution.SampleStates([]models.Problem{p})
+	return states[p.ID], err
 }
 
 // adminProblemCreateInput is the body of POST /admin/problems and of the

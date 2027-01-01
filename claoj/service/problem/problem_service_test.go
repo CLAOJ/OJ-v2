@@ -52,7 +52,7 @@ func (s *ProblemServiceTestSuite) SetupTest() {
 		&models.ContestMoss{},
 		&models.Submission{},
 		&models.Solution{},
-		&models.LanguageLimit{},
+		&models.LanguageLimit{}, &models.ProblemSolution{}, &models.ProblemSolutionRun{}, &models.ProblemSolutionRunCase{},
 		&models.ProblemData{},
 		&models.ProblemTestCase{},
 		&models.ProblemTranslation{},

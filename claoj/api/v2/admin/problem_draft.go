@@ -18,8 +18,10 @@ import (
 	"github.com/CLAOJ/claoj/config"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
+	"github.com/CLAOJ/claoj/polygon"
 	"github.com/CLAOJ/claoj/problemdata"
 	"github.com/CLAOJ/claoj/service/problem"
+	"github.com/CLAOJ/claoj/service/solution"
 	"github.com/CLAOJ/claoj/storage"
 	"github.com/CLAOJ/claoj/utils"
 	"gorm.io/gorm"
@@ -47,6 +49,9 @@ type ProblemDraft struct {
 	AllowedLangIDs []uint
 	AuthorIDs      []uint
 	SuggesterID    *uint
+
+	sample     *solution.Input  // the sample code, nil without one
+	sampleNote *polygon.Message // why the package gave none
 
 	grading      problemdata.Grading
 	saveTests    func(models.Problem) error // writes the data row and the test files
@@ -198,6 +203,14 @@ func (d ProblemDraft) Create(ctx context.Context) (created Created, err error) {
 			}
 			return problemdata.SetGrading(d.Code, d.grading)
 		}},
+		{"the sample code", func() error {
+			if d.sample == nil {
+				return nil
+			}
+			// Goes with the problem, whose deletion takes its codes along.
+			_, err := solution.Create(made.ID, *d.sample, d.owner())
+			return err
+		}},
 		{"the statement", func() error {
 			if d.PDF == nil {
 				return nil
@@ -232,6 +245,17 @@ func (d ProblemDraft) Create(ctx context.Context) (created Created, err error) {
 	// Undo holds d for as long as the caller keeps it: an exam does so for all its problems.
 	d.saveTests, d.savePrograms, d.PDF = nil, nil, nil
 	return Created{ID: made.ID, Code: made.Code, Undo: undoAll}, nil
+}
+
+// owner is the judge_profile.id of who the problem is from.
+func (d *ProblemDraft) owner() uint {
+	if len(d.AuthorIDs) > 0 {
+		return d.AuthorIDs[0]
+	}
+	if d.SuggesterID != nil {
+		return *d.SuggesterID
+	}
+	return 0
 }
 
 // Created is a new hidden problem, and how to take it back.

@@ -17,6 +17,7 @@ import (
 	"github.com/CLAOJ/claoj/jobs"
 	"github.com/CLAOJ/claoj/models"
 	problemsvc "github.com/CLAOJ/claoj/service/problem"
+	"github.com/CLAOJ/claoj/service/solution"
 	"github.com/CLAOJ/claoj/restriction"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -27,7 +28,7 @@ import (
 const apiTokenSubmitBlocked = "submissions with an API token are not allowed during a live contest"
 
 // maxSourceBytes is Django's hard per-submission source limit.
-const maxSourceBytes = 65536
+const maxSourceBytes = solution.MaxSource
 
 // maxSubmissionUploadBytes caps the whole multipart body of a file submission.
 // The real limit is the language's file_size_limit (MB) applied to the file

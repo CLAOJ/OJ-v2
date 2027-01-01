@@ -17,7 +17,7 @@ import (
 // unlisted ones; a public problem names none.
 func TestProblemDetail_Organizations(t *testing.T) {
 	setupProblemListDB(t)
-	require.NoError(t, db.DB.AutoMigrate(&models.Submission{}, &models.Language{}, &models.LanguageLimit{}, &models.License{}))
+	require.NoError(t, db.DB.AutoMigrate(&models.Submission{}, &models.Language{}, &models.LanguageLimit{}, &models.ProblemSolution{}, &models.ProblemSolutionRun{}, &models.ProblemSolutionRunCase{}, &models.License{}))
 
 	viewer := models.AuthUser{Username: "viewer", IsActive: true, IsSuperuser: true}
 	require.NoError(t, db.DB.Create(&viewer).Error)

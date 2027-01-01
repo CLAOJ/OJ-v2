@@ -90,7 +90,7 @@ func setupExamDB(t *testing.T) examFixture {
 		&models.Solution{}, &models.Submission{}, &models.Contest{}, &models.ContestProblem{}, &models.ContestParticipation{},
 		&models.ExamCategory{}, &models.Exam{}, &models.ExamProblem{}, &models.ExamSlug{}, &models.ExamSuggestionDismissal{},
 		&models.ContestRegistration{}, &models.ExamAttempt{}, &models.ExamAttemptProblem{}, &models.ExamHeldSubmission{}, &models.ContestMode{}, &models.ContestParticipationState{},
-		&models.Language{}, &models.LanguageLimit{}, &models.Judge{}, &models.SubmissionSource{}, &models.SubmissionTestCase{}, &models.ContestSubmission{},
+		&models.Language{}, &models.LanguageLimit{}, &models.ProblemSolution{}, &models.ProblemSolutionRun{}, &models.ProblemSolutionRunCase{}, &models.Judge{}, &models.SubmissionSource{}, &models.SubmissionTestCase{}, &models.ContestSubmission{},
 		&models.UserRestriction{}, &models.UserRestrictionBaseline{}, &models.Comment{}, &models.BlogPost{}, &models.LessonCourse{}, &models.LessonStage{}, &models.Lesson{}, &models.ProblemTestCase{},
 	))
 	db.DB = database

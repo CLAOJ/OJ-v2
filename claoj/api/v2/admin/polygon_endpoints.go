@@ -124,8 +124,9 @@ func AdminPolygonImport(c *gin.Context) {
 		polygonError(c, err)
 		return
 	}
-	err := withPolygonPackage(c, input.polygonUploadInput, func(dir string, pkg *polygon.Package) error {
-		return importPolygon(c.Request.Context(), dir, pkg, importOptions{
+	var notes []polygon.Message
+	err := withPolygonPackage(c, input.polygonUploadInput, func(dir string, pkg *polygon.Package) (err error) {
+		notes, err = importPolygon(c.Request.Context(), dir, pkg, importOptions{
 			Code:           input.Code,
 			Name:           input.Name,
 			Points:         input.Points,
@@ -133,6 +134,7 @@ func AdminPolygonImport(c *gin.Context) {
 			AllowedLangIDs: input.AllowedLangIDs,
 			AuthorID:       author.ID,
 		})
+		return err
 	})
 	if err != nil {
 		polygonError(c, err)
@@ -141,7 +143,7 @@ func AdminPolygonImport(c *gin.Context) {
 	if err := os.RemoveAll(chunkDir(polygonOwner(c), input.UploadID)); err != nil {
 		log.Printf("polygon import %s: the upload stays: %v", input.Code, err)
 	}
-	c.JSON(http.StatusOK, gin.H{"success": true, "problem": gin.H{"code": input.Code}})
+	c.JSON(http.StatusOK, gin.H{"success": true, "problem": gin.H{"code": input.Code}, "notes": notes})
 }
 
 // TakePlace takes one of the places for unpacking archives, without waiting.

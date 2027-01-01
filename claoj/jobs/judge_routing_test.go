@@ -74,7 +74,7 @@ func TestJudgeQueues(t *testing.T) {
 	q, err := JudgeQueues(9)
 	require.NoError(t, err)
 	// Soonest-ending first; contest 4 ended an hour ago (grace), 5 is long over.
-	assert.Equal(t, []string{"contest-4", "contest-2", "contest-1", QueueJudge}, q)
+	assert.Equal(t, []string{"contest-4", "contest-2", "contest-1", QueueJudge, QueueRun}, q)
 
 	require.NoError(t, db.DB.Create(&models.JudgeRole{JudgeID: 9, Normal: false}).Error)
 	q, err = JudgeQueues(9)
@@ -83,7 +83,7 @@ func TestJudgeQueues(t *testing.T) {
 
 	q, err = JudgeQueues(10)
 	require.NoError(t, err)
-	assert.Equal(t, []string{QueueJudge}, q)
+	assert.Equal(t, []string{QueueJudge, QueueRun}, q)
 }
 
 func TestAddNewContestJudges(t *testing.T) {
