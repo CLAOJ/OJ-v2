@@ -3803,7 +3803,8 @@
         "place": "Vị trí của {name}, từ 1 đến {count}",
         "moved": "{name} đang ở vị trí {place} trên {count}",
         "dependency_order": "Có subtask đang đứng trước subtask mà nó phụ thuộc. Chuyển nó xuống sau rồi lưu lại.",
-        "tests_changed": "Danh sách test vừa được thay đổi ở nơi khác. Nhấn \"Bỏ thay đổi\" để tải lại danh sách, rồi sắp xếp lại."
+        "tests_changed": "Danh sách test vừa được thay đổi ở nơi khác. Nhấn \"Bỏ thay đổi\" để tải lại danh sách, rồi sắp xếp lại.",
+        "subtask_order": "Thứ tự này làm một test rơi vào hoặc ra khỏi subtask, hoặc làm subtask bị tách rời. Đặt lại vị trí rồi lưu lại."
       }
     },
     "submissions": {

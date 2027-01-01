@@ -166,7 +166,7 @@ export default function ProblemDataPage() {
     const reorderError = () => {
         if (!reorderMutation.error) return undefined;
         const refusal = (reorderMutation.error as { response?: { data?: { code?: string } } }).response?.data?.code;
-        return refusal === 'dependency_order' || refusal === 'tests_changed'
+        return refusal === 'dependency_order' || refusal === 'tests_changed' || refusal === 'subtask_order'
             ? t(`problemData.reorder.${refusal}`)
             : apiErrorMessage(reorderMutation.error, t('problemData.reorder.failed'));
     };

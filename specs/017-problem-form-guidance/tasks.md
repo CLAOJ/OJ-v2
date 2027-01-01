@@ -60,3 +60,7 @@ US1 to US3 are useful without US4 and US5; all are planned for one release.
 
 - [X] T020 Test in `claoj/api/v2/admin_language_limit_test.go` that own limits of a hidden problem are not told to people who may not see it per FR-009, FR-018 (partial)
 - [X] T021 Offer "Đề bài là file PDF" only to people who may upload it afterwards, in `claoj-web/src/components/admin/ProblemForm.tsx` and the problem page of organizations per FR-015 (partial)
+
+## Phase 10: Review
+
+- [X] T022 The code rule in the two other forms that fill in a code, `claoj-web/src/components/suggestions/AcceptForm.tsx` and the import page, and no test into or out of a subtask by reordering, in `claoj/api/v2/admin/problem_data_testcase.go` (FR-005, FR-014, FR-017)

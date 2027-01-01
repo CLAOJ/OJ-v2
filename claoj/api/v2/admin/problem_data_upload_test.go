@@ -650,4 +650,11 @@ func TestAdminProblemDataReorder(t *testing.T) {
 		require.Contains(t, w.Body.String(), c.code, name)
 		require.Equal(t, []uint{4, 5, 6, 1, 2, 3, 10, 7, 8, 9}, ids(), name)
 	}
+
+	// The last subtask has no end row: a loose test after it would be in it.
+	require.NoError(t, db.DB.Delete(&models.ProblemTestCase{}, 9).Error)
+	w = reorder(4, 5, 6, 1, 2, 3, 7, 8, 10)
+	require.Equal(t, http.StatusConflict, w.Code)
+	require.Contains(t, w.Body.String(), "subtask_order")
+	require.Equal(t, http.StatusOK, reorder(10, 4, 5, 6, 1, 2, 3, 7, 8).Code)
 }

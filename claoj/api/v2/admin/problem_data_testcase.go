@@ -3,6 +3,7 @@ package admin
 import (
 	"errors"
 	"io"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -201,6 +202,22 @@ var (
 	errSubtaskOrder    = orderRefusal{"subtask_order", "every subtask must keep its start, its tests and its end together"}
 )
 
+// subtaskOf tells for every test the start row of its subtask, 0 for a loose one.
+func subtaskOf(rows []models.ProblemTestCase) map[uint]uint {
+	in, open := map[uint]uint{}, uint(0)
+	for _, r := range rows {
+		switch r.Type {
+		case "S":
+			open = r.ID
+		case "E":
+			open = 0
+		default:
+			in[r.ID] = open
+		}
+	}
+	return in
+}
+
 // reordered puts rows, which are in their present order, in the new one. Subtasks
 // need others by number, so those numbers follow the subtasks they stand for.
 func reordered(rows []models.ProblemTestCase, order map[uint]int) ([]models.ProblemTestCase, error) {
@@ -245,7 +262,8 @@ func reordered(rows []models.ProblemTestCase, order map[uint]int) ([]models.Prob
 	}
 	// A list that was broken before may be put right step by step.
 	if _, err := judgeCases(rows); err == nil {
-		if _, err := judgeCases(moved); err != nil {
+		// A subtask without an end row would take in the loose test after it.
+		if _, err := judgeCases(moved); err != nil || !maps.Equal(subtaskOf(rows), subtaskOf(moved)) {
 			return nil, errSubtaskOrder
 		}
 	}

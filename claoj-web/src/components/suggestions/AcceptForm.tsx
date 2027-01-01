@@ -12,6 +12,7 @@ import { Select } from '@/components/ui/Select';
 import api from '@/lib/api';
 import { slugify } from '@/lib/lessons';
 import { hasPerm } from '@/lib/permissions';
+import { MAX_CODE, suggestCode } from '@/lib/problemCode';
 import { reviewApi, suggestionApi, suggestionError, type AcceptInput, type SuggestionDetail, type SuggestionError } from '@/lib/suggestions';
 import { ErrorNote, Field, FormContext, useErrorText, useFocusError } from './form';
 
@@ -22,16 +23,13 @@ interface Row {
     pages: string;
 }
 
-/** A problem code made of a name: letters, digits and _, at most 32. */
-export const codeOf = (name: string) => slugify(name).replace(/-/g, '_').slice(0, 32).replace(/_$/, '');
-
 /** Codes that differ from each other, for the problems of one exam. */
 export function codesOf(names: string[]): string[] {
     const out: string[] = [];
     for (const name of names) {
-        const base = codeOf(name) || 'problem';
+        const base = suggestCode(name) || 'problem';
         let code = base;
-        for (let n = 2; out.includes(code); n++) code = `${base.slice(0, 29)}_${n}`;
+        for (let n = 2; out.includes(code); n++) code = `${base.slice(0, MAX_CODE - 3)}_${n}`;
         out.push(code);
     }
     return out;
@@ -112,7 +110,7 @@ export function AcceptForm({ detail, onDone }: { detail: SuggestionDetail; onDon
     const problemFields = (i: number, at: string) => (
         <div className="grid grid-cols-[minmax(0,1fr)_5.5rem] gap-3">
             <Field path={`${at}code`} label={t('review.code')} className={exam ? '' : 'col-span-2'}>
-                {input => <Input {...input} value={rows[i].code} maxLength={32} autoCapitalize="none" spellCheck={false} className="font-mono" onChange={e => set(i, { code: e.target.value })} />}
+                {input => <Input {...input} value={rows[i].code} maxLength={MAX_CODE} autoCapitalize="none" spellCheck={false} className="font-mono" onChange={e => set(i, { code: e.target.value })} />}
             </Field>
             {exam && (
                 <Field path={`${at}pages`} label={t('review.pages')}>

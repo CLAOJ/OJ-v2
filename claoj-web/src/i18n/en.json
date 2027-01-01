@@ -3803,7 +3803,8 @@
         "place": "Place of {name}, 1 to {count}",
         "moved": "{name} is at place {place} of {count}",
         "dependency_order": "A subtask stands before one that it needs. Move it down and save again.",
-        "tests_changed": "The tests were changed somewhere else. Press \"Discard\" to load them again, then reorder."
+        "tests_changed": "The tests were changed somewhere else. Press \"Discard\" to load them again, then reorder.",
+        "subtask_order": "In this order a test would enter or leave a subtask, or a subtask would fall apart. Move it back and save again."
       }
     },
     "submissions": {
