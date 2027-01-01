@@ -3,6 +3,7 @@ package v2
 import (
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"strconv"
 	"strings"
 	"testing"
@@ -330,4 +331,37 @@ func TestAdminProblemList_SortFilterCreatorAndAuthors(t *testing.T) {
 	require.Len(t, body.Data[0].Authors, 1)
 	require.Equal(t, alice.ID, body.Data[0].Authors[0].ID)
 	require.Equal(t, "alice", body.Data[0].Authors[0].Username)
+}
+
+// 0 points are a value; limits that no solution can meet are refused with the reason.
+func TestAdminProblem_Limits(t *testing.T) {
+	group := setupAdminProblemDB(t)
+	create := func(code, points, seconds, kb string) *httptest.ResponseRecorder {
+		return doRequest(authedRouter(1, http.MethodPost, "/admin/problems", AdminProblemCreate), http.MethodPost, "/admin/problems",
+			`{"code":"`+code+`","name":"P","description":"x","points":`+points+`,"time_limit":`+seconds+`,"memory_limit":`+kb+`,"group_id":`+itoa(group.ID)+`}`)
+	}
+	w := create("zero", "0", "0.25", "64000")
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	var p models.Problem
+	require.NoError(t, db.DB.Where("code = ?", "zero").First(&p).Error)
+	require.Equal(t, []float64{0, 0.25, 64000}, []float64{p.Points, p.TimeLimit, float64(p.MemoryLimit)})
+
+	for name, v := range map[string][4]string{
+		"points": {"-5", "1", "262144", "points"}, "time": {"1", "60.5", "262144", "time limit"},
+		"fine": {"1", "0.0005", "262144", "time limit"}, "memory": {"1", "1", "1000", "memory limit"},
+	} {
+		w := create("bad", v[0], v[1], v[2])
+		require.Equal(t, http.StatusBadRequest, w.Code, name)
+		require.Contains(t, w.Body.String(), v[3], name)
+	}
+	var n int64
+	db.DB.Model(&models.Problem{}).Where("code = ?", "bad").Count(&n)
+	require.Zero(t, n)
+
+	for body, code := range map[string]int{
+		`{"time_limit":-1}`: 400, `{"points":-1}`: 400, `{"memory_limit":0}`: 400, `{"points":0,"time_limit":0.125}`: 200,
+	} {
+		w := doRequest(authedRouter(1, http.MethodPatch, "/admin/problem/:code", AdminProblemUpdate), http.MethodPatch, "/admin/problem/zero", body)
+		require.Equal(t, code, w.Code, body+w.Body.String())
+	}
 }

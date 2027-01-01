@@ -415,6 +415,7 @@ describe('every message the API can send', () => {
         files_exist: [{}],
         bad_code: [{}],
         no_language: [{}],
+        bad_limits: [{}],
         bad_options: [{}],
     };
     // These args are keys to translate, not text to show.

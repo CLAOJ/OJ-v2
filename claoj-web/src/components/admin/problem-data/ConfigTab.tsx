@@ -6,7 +6,7 @@ import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { Loader2, Save, Trash2 } from 'lucide-react';
 import { useConfirm } from '@/components/providers/ConfirmProvider';
-import { adminProblemDataApi } from '@/lib/adminApi';
+import { adminProblemDataApi, type JudgeSync } from '@/lib/adminApi';
 import { apiErrorMessage } from '@/lib/apiError';
 
 export interface GradingData {
@@ -24,6 +24,8 @@ interface ConfigTabProps {
     data?: GradingData | null;
     /** An administrator of the organization: nothing that the judges run without a sandbox. */
     organizationOnly?: boolean;
+    /** Tells the page whether the judges got a change; false when they did not. */
+    onSynced?: (res: { data?: JudgeSync }) => boolean;
 }
 
 // Values tiervnoj runs (claoj/problemdata/grading.go).
@@ -42,12 +44,12 @@ const argsOf = (s?: string) => (s && s !== '{}' ? s : '');
 
 // Remounts the form when the saved config changes or a save completes, so its
 // fields (and file inputs) start from the server's values.
-export function ConfigTab({ code, data, organizationOnly }: ConfigTabProps) {
+export function ConfigTab({ code, data, organizationOnly, onSynced = () => true }: ConfigTabProps) {
     const [saves, setSaves] = useState(0);
-    return <GradingForm key={`${saves}:${JSON.stringify(data ?? {})}`} code={code} data={data} organizationOnly={organizationOnly} onSaved={() => setSaves((n) => n + 1)} />;
+    return <GradingForm key={`${saves}:${JSON.stringify(data ?? {})}`} code={code} data={data} organizationOnly={organizationOnly} onSynced={onSynced} onSaved={() => setSaves((n) => n + 1)} />;
 }
 
-function GradingForm({ code, data, organizationOnly, onSaved }: ConfigTabProps & { onSaved: () => void }) {
+function GradingForm({ code, data, organizationOnly, onSynced, onSaved }: ConfigTabProps & Required<Pick<ConfigTabProps, 'onSynced'>> & { onSaved: () => void }) {
     const t = useTranslations('Admin.problemData');
     const queryClient = useQueryClient();
     const [checker, setChecker] = useState(data?.checker || 'standard');
@@ -73,9 +75,9 @@ function GradingForm({ code, data, organizationOnly, onSaved }: ConfigTabProps &
             fd.append('remove', key);
             return adminProblemDataApi.upload(code, fd);
         },
-        onSuccess: () => {
+        onSuccess: (res) => {
             queryClient.invalidateQueries({ queryKey: ['problem-data', code] });
-            toast.success(t('gradingFileRemoved'));
+            if (onSynced(res)) toast.success(t('gradingFileRemoved'));
         },
         onError: (err: unknown) => toast.error(apiErrorMessage(err, t('fileDeleteFailed'))),
     });
@@ -94,10 +96,10 @@ function GradingForm({ code, data, organizationOnly, onSaved }: ConfigTabProps &
             for (const [k, f] of Object.entries(files)) if (f) fd.append(k, f);
             return adminProblemDataApi.upload(code, fd);
         },
-        onSuccess: () => {
+        onSuccess: (res) => {
             onSaved();
             queryClient.invalidateQueries({ queryKey: ['problem-data', code] });
-            toast.success(t('gradingSaved'));
+            if (onSynced(res)) toast.success(t('gradingSaved'));
         },
         onError: (err: unknown) => toast.error(apiErrorMessage(err, t('gradingSaveFailed'))),
     });

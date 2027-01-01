@@ -1,10 +1,13 @@
 package admin
 
 import (
+	"errors"
 	"io"
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/CLAOJ/claoj/auth"
@@ -16,9 +19,10 @@ import (
 )
 
 // AdminProblemDataDeleteTestCase - DELETE /api/v2/admin/problem/:code/data/testcase/:id
+// A start or end row takes its whole subtask with it, and so does the last test of one.
 func AdminProblemDataDeleteTestCase(c *gin.Context) {
 	problemCode := c.Param("code")
-	testCaseID := c.Param("id")
+	testCaseID, _ := strconv.ParseUint(c.Param("id"), 10, 64)
 
 	problem, err := GetProblemByCode(problemCode)
 	if err != nil {
@@ -26,29 +30,113 @@ func AdminProblemDataDeleteTestCase(c *gin.Context) {
 		return
 	}
 
-	var testCase models.ProblemTestCase
-	if err := db.DB.Where("id = ? AND dataset_id = ?", testCaseID, problem.ID).First(&testCase).Error; err != nil {
+	var gone, kept []models.ProblemTestCase
+	err = db.DB.Transaction(func(tx *gorm.DB) error {
+		var rows []models.ProblemTestCase
+		if err := tx.Where("dataset_id = ?", problem.ID).Order("`order` ASC, id ASC").Find(&rows).Error; err != nil {
+			return err
+		}
+		at := slices.IndexFunc(rows, func(r models.ProblemTestCase) bool { return uint64(r.ID) == testCaseID })
+		if at < 0 {
+			return gorm.ErrRecordNotFound
+		}
+		from, to := deletedWith(rows, at)
+		gone, kept = slices.Clone(rows[from:to]), slices.Concat(rows[:from], rows[to:])
+		if gone[0].Type == "S" {
+			if err := dropDependency(tx, rows, from); err != nil {
+				return err
+			}
+		}
+		ids := make([]uint, len(gone))
+		for i, r := range gone {
+			ids[i] = r.ID
+		}
+		return tx.Where("id IN ?", ids).Delete(&models.ProblemTestCase{}).Error
+	})
+	if errors.Is(err, gorm.ErrRecordNotFound) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "test case not found"})
 		return
 	}
-
-	// Delete files
-	dataDir := filepath.Join("data", "problems", problemCode, "testcase")
-	for _, name := range []string{testCase.InputFile, testCase.OutputFile} {
-		if name != "" { // S/E rows have no files; Join would name the directory
-			os.Remove(filepath.Join(dataDir, name))
-		}
-	}
-
-	// Delete database record
-	if err := db.DB.Delete(&testCase).Error; err != nil {
+	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete test case"})
 		return
 	}
 
-	resp := judgeSync(problem)
-	resp["message"] = "test case deleted"
+	// Files go after the rows, and only those that no other test uses.
+	used := map[string]bool{"": true} // S/E rows have no files
+	for _, r := range kept {
+		used[r.InputFile], used[r.OutputFile] = true, true
+	}
+	dataDir := filepath.Join("data", "problems", problemCode, "testcase")
+	for _, r := range gone {
+		for _, name := range []string{r.InputFile, r.OutputFile} {
+			if path := filepath.Join(dataDir, name); !used[name] && strings.HasPrefix(path, dataDir+string(os.PathSeparator)) {
+				os.Remove(path)
+			}
+		}
+	}
+
+	resp := judgeSyncDeleted(problem)
+	resp["message"], resp["deleted"] = "test case deleted", len(gone)
 	c.JSON(http.StatusOK, resp)
+}
+
+// deletedWith is the range of rows that go when rows[at] is deleted: itself, or the
+// whole subtask when it starts or ends one or is its only test.
+func deletedWith(rows []models.ProblemTestCase, at int) (from, to int) {
+	from = at
+	for from >= 0 && rows[from].Type != "S" {
+		if from < at && rows[from].Type == "E" {
+			return at, at + 1 // in no subtask
+		}
+		from--
+	}
+	if from < 0 {
+		return at, at + 1
+	}
+	to, tests := from+1, 0
+	for ; to < len(rows) && rows[to].Type == "C"; to++ {
+		tests++
+	}
+	if to < len(rows) && rows[to].Type == "E" {
+		to++
+	}
+	if rows[at].Type == "C" && tests > 1 {
+		return at, at + 1
+	}
+	return from, to
+}
+
+// dropDependency takes the subtask that starts at rows[at] out of the dependencies of
+// the later ones, which name subtasks by their number.
+func dropDependency(tx *gorm.DB, rows []models.ProblemTestCase, at int) error {
+	number := 0
+	for _, r := range rows[:at+1] {
+		if r.Type == "S" {
+			number++
+		}
+	}
+	for _, r := range rows[at+1:] {
+		if r.Type != "S" || r.BatchDependencies == "" {
+			continue
+		}
+		var deps []string
+		for _, d := range strings.Split(r.BatchDependencies, ",") {
+			n, err := strconv.Atoi(strings.TrimSpace(d))
+			if err != nil || n == number {
+				continue
+			}
+			if n > number {
+				n--
+			}
+			deps = append(deps, strconv.Itoa(n))
+		}
+		if err := tx.Model(&models.ProblemTestCase{}).Where("id = ?", r.ID).
+			Update("batch_dependencies", strings.Join(deps, ",")).Error; err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // AdminProblemDataDeleteAllTestCases - DELETE /api/v2/admin/problem/:code/data/testcases
@@ -83,7 +171,7 @@ func AdminProblemDataDeleteAllTestCases(c *gin.Context) {
 		}
 	}
 
-	resp := judgeSync(problem)
+	resp := judgeSyncDeleted(problem)
 	resp["message"] = "test cases deleted"
 	resp["deleted"] = len(testCases)
 	c.JSON(http.StatusOK, resp)

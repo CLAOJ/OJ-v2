@@ -60,7 +60,8 @@ export interface ProblemFormProps {
         organization_ids?: EntityOption[];
         banned_user_ids?: EntityOption[];
     };
-    onSubmit: (data: ProblemFormData) => Promise<void>;
+    /** `saved` holds the values the form was opened with, or last saved. */
+    onSubmit: (data: ProblemFormData, saved: ProblemFormData) => Promise<void>;
     isLoading?: boolean;
     /** Leave out what the suggester of a draft does not decide on. */
     draftOnly?: boolean;
@@ -88,17 +89,18 @@ interface Language {
 
 export default function ProblemForm({ initialData, initialAuthors, initialOptions, onSubmit, isLoading, draftOnly, organizationOnly, editing = !!initialData?.code }: ProblemFormProps) {
     const t = useTranslations('Admin.problemForm');
-    const { register, handleSubmit, formState: { errors }, setValue, watch } = useForm<ProblemFormData>({
+    const { register, handleSubmit, formState: { errors }, setValue, getValues, watch } = useForm<ProblemFormData>({
         defaultValues: {
             code: initialData?.code || '',
             name: initialData?.name || '',
             description: initialData?.description || '',
-            points: initialData?.points || 100,
+            points: initialData?.points ?? 100,
             partial: initialData?.partial ?? true,
             is_public: initialData?.is_public ?? false,
-            time_limit: initialData?.time_limit || 1,
-            // memory_limit is stored in KB but presented/edited in MB (see submitInMbToKb).
-            memory_limit: initialData?.memory_limit ? Math.round(initialData.memory_limit / 1024) : 256,
+            time_limit: initialData?.time_limit ?? 1,
+            // memory_limit is stored in KB but presented/edited in MB (see inKb). Not
+            // rounded: 64000 KB is 62.5 MB.
+            memory_limit: (initialData?.memory_limit ?? 262144) / 1024,
             is_manually_managed: initialData?.is_manually_managed ?? false,
             pdf_url: initialData?.pdf_url || '',
             group_id: initialData?.group_id,
@@ -188,11 +190,22 @@ export default function ProblemForm({ initialData, initialAuthors, initialOption
     };
 
     // The form field is in MB; storage/judge expect KB. Convert on the way out.
-    const submitInMbToKb = (data: ProblemFormData) =>
-        onSubmit({ ...data, memory_limit: Math.round((Number(data.memory_limit) || 0) * 1024) });
+    const inKb = (data: ProblemFormData) => ({ ...data, memory_limit: Math.round((Number(data.memory_limit) || 0) * 1024) });
+    // Kept apart from initialData, which is fetched again in the background: a change
+    // that somebody else made must not look like one made here.
+    const [saved, setSaved] = useState(() => inKb(getValues()));
+    const submit = async (values: ProblemFormData) => {
+        const data = inKb(values);
+        try {
+            await onSubmit(data, saved);
+        } catch {
+            return; // the page says why; what was typed is still to be saved
+        }
+        setSaved(data);
+    };
 
     return (
-        <form onSubmit={handleSubmit(submitInMbToKb)} className="space-y-6">
+        <form onSubmit={handleSubmit(submit)} className="space-y-6">
             <BasicInfoSection
                 formData={{
                     code: watch('code'),
@@ -204,6 +217,8 @@ export default function ProblemForm({ initialData, initialAuthors, initialOption
                 }}
                 errors={errors}
                 register={register}
+                saved={{ points: saved.points, time_limit: saved.time_limit, memory_limit: saved.memory_limit / 1024 }}
+                onTimeLimitChange={(seconds) => setValue('time_limit', seconds, { shouldValidate: true })}
                 onDescriptionChange={(value) => {
                     setDescription(value);
                     setValue('description', value);

@@ -106,3 +106,26 @@ describe('language limits problem filter', () => {
         expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
     });
 });
+
+describe('limits out of range', () => {
+    it('are explained at their fields, while an old one that is not touched is saved', async () => {
+        const update = adminLanguageLimitApi.update as jest.Mock;
+        update.mockResolvedValue({ data: {} });
+        limitApi.list.mockResolvedValue({ data: { data: [{ id: 5, problem_id: 1, language_id: 1, time_limit: 90, memory_limit: 64000 }], total: 1 } });
+        render(<LanguageLimitsPage />);
+        fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+        const time = document.getElementById('edit_time_limit') as HTMLInputElement;
+        const memory = document.getElementById('edit_memory_limit') as HTMLInputElement;
+        expect([time.value, memory.value]).toEqual(['90', '62.5']);
+
+        fireEvent.change(memory, { target: { value: '0.5' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+        expect(screen.getAllByRole('alert')).toHaveLength(1);
+        expect(memory).toHaveAttribute('aria-invalid', 'true');
+        expect(update).not.toHaveBeenCalled();
+
+        fireEvent.change(memory, { target: { value: '62.5' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+        await waitFor(() => expect(update).toHaveBeenCalledWith(5, { time_limit: 90, memory_limit: 64000 }));
+    });
+});

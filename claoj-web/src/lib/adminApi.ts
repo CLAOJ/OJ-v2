@@ -172,6 +172,12 @@ export async function uploadSlices(url: string, file: File, onProgress?: (percen
     return { upload_id: uploadId, chunks };
 }
 
+/** Whether the judges were given the changed tests; the change is saved either way. */
+export interface JudgeSync {
+    judge_synced?: boolean;
+    judge_sync_error?: string;
+}
+
 export const adminProblemDataApi = {
     detail: (code: string) =>
         api.get<ProblemData>(`/admin/problem/${code}/data`),
@@ -183,7 +189,7 @@ export const adminProblemDataApi = {
         const url = `/admin/problem/${code}/data`;
         const files = [...formData.values()].filter((v): v is File => v instanceof File);
         const zip = files.length === 1 && files[0].name.toLowerCase().endsWith('.zip') && files[0].size > UPLOAD_CHUNK ? files[0] : null;
-        if (!zip) return api.post<{ success: boolean; test_cases: ProblemTestCase[] }>(url, formData, MULTIPART);
+        if (!zip) return api.post<{ success: boolean; test_cases: ProblemTestCase[] } & JudgeSync>(url, formData, MULTIPART);
 
         const { upload_id, chunks } = await uploadSlices(url, zip, onProgress);
         const finish = new FormData();
@@ -191,20 +197,24 @@ export const adminProblemDataApi = {
         finish.append('upload_id', upload_id);
         finish.append('chunks', String(chunks));
         finish.append('filename', zip.name);
-        return api.post<{ success: boolean; test_cases: ProblemTestCase[] }>(url, finish, MULTIPART);
+        return api.post<{ success: boolean; test_cases: ProblemTestCase[] } & JudgeSync>(url, finish, MULTIPART);
     },
 
     deleteTestCase: (code: string, testCaseId: number) =>
-        api.delete(`/admin/problem/${code}/data/testcase/${testCaseId}`),
+        api.delete<JudgeSync>(`/admin/problem/${code}/data/testcase/${testCaseId}`),
 
     deleteAllTestCases: (code: string) =>
-        api.delete<{ deleted: number }>(`/admin/problem/${code}/data/testcases`),
+        api.delete<{ deleted: number } & JudgeSync>(`/admin/problem/${code}/data/testcases`),
 
     downloadAll: (code: string) =>
         api.get<Blob>(`/admin/problem/${code}/data/download`, { responseType: 'blob' }),
 
     reorder: (code: string, data: TestCaseReorderRequest) =>
-        api.patch<{ success: boolean; test_cases: ProblemTestCase[] }>(`/admin/problem/${code}/data/reorder`, data),
+        api.patch<{ success: boolean; test_cases: ProblemTestCase[] } & JudgeSync>(`/admin/problem/${code}/data/reorder`, data),
+
+    /** Gives the judges the tests again, after a change they did not get. */
+    sync: (code: string) =>
+        api.post<JudgeSync>(`/admin/problem/${code}/data/sync`),
 
     files: (code: string) =>
         api.get<{ files: ProblemDataFile[] }>(`/admin/problem/${code}/data/files`),
@@ -219,7 +229,7 @@ export const adminProblemDataApi = {
         api.get<TestCaseContent>(`/admin/problem/${code}/data/testcase/${testCaseId}/content`),
 
     updateTestCase: (code: string, testCaseId: number, data: TestCaseUpdateRequest) =>
-        api.patch<{ success: boolean }>(`/admin/problem/${code}/data/testcase/${testCaseId}`, data),
+        api.patch<{ success: boolean } & JudgeSync>(`/admin/problem/${code}/data/testcase/${testCaseId}`, data),
 
     // PDF Statement endpoints
     uploadPdf: async (code: string, file: File) => {

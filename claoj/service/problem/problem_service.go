@@ -2,6 +2,7 @@
 package problem
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -339,6 +340,9 @@ func (s *ProblemService) CreateProblem(req CreateProblemRequest) (*ProblemProfil
 	if req.PdfURL != "" && !storage.ValidPDFURL(req.PdfURL) {
 		return nil, ErrInvalidPdfURL
 	}
+	if err := cmp.Or(CheckTimeLimit(req.TimeLimit), CheckMemoryLimit(int64(req.MemoryLimit)), checkPoints(req.Points)); err != nil {
+		return nil, err
+	}
 	// The code column collation is case-insensitive, so "Test" collides with "test".
 	var taken int64
 	if err := db.DB.Model(&models.Problem{}).Where("code = ?", req.Code).Count(&taken).Error; err != nil {
@@ -462,7 +466,13 @@ func (s *ProblemService) UpdateProblem(req UpdateProblemRequest) (*ProblemProfil
 	if req.Description != nil {
 		updates["description"] = sanitization.SanitizeProblemContent(*req.Description)
 	}
+	// A stored value from before these limits stays valid until it is changed.
 	if req.Points != nil {
+		if *req.Points != problem.Points {
+			if err := checkPoints(*req.Points); err != nil {
+				return nil, err
+			}
+		}
 		updates["points"] = *req.Points
 	}
 	if req.Partial != nil {
@@ -473,9 +483,19 @@ func (s *ProblemService) UpdateProblem(req UpdateProblemRequest) (*ProblemProfil
 		updates["is_public"] = *req.IsPublic
 	}
 	if req.TimeLimit != nil {
+		if *req.TimeLimit != problem.TimeLimit {
+			if err := CheckTimeLimit(*req.TimeLimit); err != nil {
+				return nil, err
+			}
+		}
 		updates["time_limit"] = *req.TimeLimit
 	}
 	if req.MemoryLimit != nil {
+		if *req.MemoryLimit != problem.MemoryLimit {
+			if err := CheckMemoryLimit(int64(*req.MemoryLimit)); err != nil {
+				return nil, err
+			}
+		}
 		updates["memory_limit"] = *req.MemoryLimit
 	}
 	if req.IsManuallyManaged != nil {

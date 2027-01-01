@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"mime/multipart"
 	"net/http"
 	"os"
@@ -77,7 +78,14 @@ func AdminProblemData(c *gin.Context) {
 		}
 	}
 
+	// Rows that were broken before failures were recorded count too.
+	judgeError := problemdata.SyncError(problem.Code)
+	if _, err := judgeCases(testCases); judgeError == "" && err != nil {
+		judgeError = err.Error()
+	}
+
 	c.JSON(http.StatusOK, gin.H{
+		"judge_error":     judgeError,
 		"problem":         problemCode,
 		"has_data":        problemData.Zipfile != "",
 		"checker":         problemData.Checker,
@@ -914,11 +922,58 @@ func judgeCases(rows []models.ProblemTestCase) ([]problemdata.Case, error) {
 	return cases, nil
 }
 
-// judgeSync runs syncJudgeData and reports the outcome in the response
-// fields: test data changes are saved either way, the sync is best effort.
-func judgeSync(problem models.Problem) gin.H {
-	if err := syncJudgeData(problem); err != nil {
-		return gin.H{"judge_synced": false, "judge_sync_error": err.Error()}
+// judgeSync gives the judges the tests as they are now and reports the outcome in the
+// response fields: test data changes are saved either way. Until it works, the test
+// data page shows the reason to every setter.
+func judgeSync(problem models.Problem) gin.H { return passOn(problem, false) }
+
+// judgeSyncDeleted is judgeSync after tests were deleted: with none left, the judges
+// must not keep grading with the old ones.
+func judgeSyncDeleted(problem models.Problem) gin.H { return passOn(problem, true) }
+
+// clearPending starts the reason of a failed sync after a deletion. Only then may a
+// later sync without tests empty the judges' files: a problem of the old site can
+// have tests there and none in the database.
+const clearPending = "after deleting tests: "
+
+func passOn(problem models.Problem, deleted bool) gin.H {
+	deleted = deleted || strings.HasPrefix(problemdata.SyncError(problem.Code), clearPending)
+	err := func() error {
+		var left int64
+		if err := db.DB.Model(&models.ProblemTestCase{}).Where("dataset_id = ?", problem.ID).Count(&left).Error; err != nil {
+			return err
+		}
+		if left > 0 || !deleted || problem.IsManuallyManaged {
+			return syncJudgeData(problem)
+		}
+		if err := problemdata.Clear(problem.Code); err != nil {
+			return err
+		}
+		return db.DB.Model(&models.ProblemData{}).Where("problem_id = ?", problem.ID).Update("zipfile", "").Error
+	}()
+	reason := ""
+	if err != nil {
+		reason = err.Error()
+		if deleted {
+			reason = clearPending + reason
+		}
+	}
+	if err := problemdata.SetSyncError(problem.Code, reason); err != nil {
+		slog.Error("record state of the judges' tests", "problem", problem.Code, "error", err)
+	}
+	if reason != "" {
+		return gin.H{"judge_synced": false, "judge_sync_error": reason}
 	}
 	return gin.H{"judge_synced": true}
+}
+
+// AdminProblemDataSync - POST /api/v2/admin/problem/:code/data/sync
+// Tries again to give the judges the tests, after a change that could not be passed on.
+func AdminProblemDataSync(c *gin.Context) {
+	problem, err := GetProblemByCode(c.Param("code"))
+	if err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "problem not found"})
+		return
+	}
+	c.JSON(http.StatusOK, judgeSync(problem))
 }

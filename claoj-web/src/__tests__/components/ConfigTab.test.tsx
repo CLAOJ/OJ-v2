@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import { adminProblemDataApi } from '@/lib/adminApi';
 import { FilesTab } from '@/components/admin/problem-data/FilesTab';
 import { ConfigTab } from '@/components/admin/problem-data/ConfigTab';
@@ -41,6 +42,16 @@ it('deletes an uploaded checker and goes back to the standard one', async () => 
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'removeFile check.cpp' })); });
     const sent = (adminProblemDataApi.upload as jest.Mock).mock.calls[0][1] as FormData;
     expect(Object.fromEntries(sent.entries())).toEqual({ type: 'config', checker: 'standard', checker_args: '', grader: 'output_only', grader_args: '', remove: 'custom_checker' });
+});
+
+it('claims no success when the judges did not get the change', async () => {
+    const onSynced = jest.fn(() => false);
+    const success = jest.spyOn(toast, 'success');
+    (adminProblemDataApi.upload as jest.Mock).mockResolvedValueOnce({ data: { judge_synced: false, judge_sync_error: 'disk full' } });
+    render(<QueryClientProvider client={new QueryClient()}><ConfigTab code="a" data={{}} onSynced={onSynced} /></QueryClientProvider>);
+    await act(async () => { fireEvent.click(screen.getAllByRole('button').at(-1)!); });
+    expect(onSynced).toHaveBeenCalledWith({ data: { judge_synced: false, judge_sync_error: 'disk full' } });
+    expect(success).not.toHaveBeenCalled();
 });
 
 it('lets files be deleted, but no folder', async () => {

@@ -16,6 +16,7 @@ import (
 	"github.com/CLAOJ/claoj/exam"
 	"github.com/CLAOJ/claoj/jobs"
 	"github.com/CLAOJ/claoj/models"
+	"github.com/CLAOJ/claoj/problemdata"
 	"github.com/CLAOJ/claoj/restriction"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -166,6 +167,12 @@ func Submit(c *gin.Context) {
 		Where("problem_id = ? AND language_id = ?", problem.ID, lang.ID).Count(&allowed)
 	if allowed == 0 {
 		c.JSON(http.StatusForbidden, gin.H{"error": "this language is not allowed for this problem"})
+		return
+	}
+
+	// Without tests every submission would only end as an internal error.
+	if !problem.IsManuallyManaged && !problemdata.HasTests(problem.Code) {
+		c.JSON(http.StatusConflict, gin.H{"error": "this problem has no tests yet, so it cannot be judged", "code": "no_tests"})
 		return
 	}
 

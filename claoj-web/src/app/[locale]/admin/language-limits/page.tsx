@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { useTranslations } from 'next-intl';
 import { adminLanguageLimitApi, adminProblemApi, adminLanguageApi } from '@/lib/adminApi';
 import { useLatestRequest } from '@/hooks/useLatestRequest';
-import { AdminLanguageLimit, AdminLanguageLimitCreateRequest, AdminLanguageLimitUpdateRequest } from '@/types';
+import { AdminLanguageLimit, AdminLanguageLimitCreateRequest } from '@/types';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import {
@@ -27,6 +27,7 @@ import { Label } from '@/components/ui/Label';
 import { Select } from '@/components/ui/Select';
 import { toast } from 'sonner';
 import { Plus, Edit, Trash2, Search, Settings2 } from 'lucide-react';
+import { validTimeLimit } from '@/lib/adminForms';
 import { formatLimitSeconds, formatLimitMemory } from '@/lib/utils';
 import type { ApiError } from '@/lib/api';
 import { apiErrorMessage } from '@/lib/api';
@@ -71,6 +72,8 @@ export default function LanguageLimitsAdminPage() {
     // One request at a time per handler: Save/Create/Delete disable while in flight.
     const [saving, setSaving] = useState(false);
     const [deleting, setDeleting] = useState(false);
+    // Checked on saving, then followed while the numbers are corrected.
+    const [checked, setChecked] = useState(false);
 
     const [formData, setFormData] = useState<AdminLanguageLimitCreateRequest>({
         problem_id: 0,
@@ -78,6 +81,15 @@ export default function LanguageLimitsAdminPage() {
         time_limit: 1.0,
         memory_limit: 256,
     });
+
+    // A stored limit from before these rules is fine until it is changed.
+    const stored = editingLimit && isEditDialogOpen ? editingLimit : null;
+    const limitsInKb = { time_limit: formData.time_limit, memory_limit: Math.round(formData.memory_limit * 1024) };
+    const wrong = {
+        time: !validTimeLimit(limitsInKb.time_limit) && limitsInKb.time_limit !== Number(stored?.time_limit),
+        memory: formData.memory_limit < 1 && limitsInKb.memory_limit !== Number(stored?.memory_limit),
+    };
+    const errors = { time: checked && wrong.time, memory: checked && wrong.memory };
 
     const loadProblems = async () => {
         try {
@@ -179,6 +191,7 @@ export default function LanguageLimitsAdminPage() {
             time_limit: 1.0,
             memory_limit: 256,
         });
+        setChecked(false);
         setIsCreateDialogOpen(true);
     };
 
@@ -188,9 +201,10 @@ export default function LanguageLimitsAdminPage() {
             language_id: limit.language_id,
             time_limit: Number(limit.time_limit) || 0,
             // Stored in KB; the form edits MB.
-            memory_limit: Math.round((Number(limit.memory_limit) || 0) / 1024),
+            memory_limit: (Number(limit.memory_limit) || 0) / 1024,
         });
         setEditingLimit(limit);
+        setChecked(false);
         setIsEditDialogOpen(true);
     };
 
@@ -199,14 +213,12 @@ export default function LanguageLimitsAdminPage() {
             toast.error(t('languageLimits.selectBothError'));
             return;
         }
-        if (saving) return;
+        setChecked(true);
+        if (saving || wrong.time || wrong.memory) return;
         setSaving(true);
         try {
             // Form is in MB; storage/judge expect KB.
-            await adminLanguageLimitApi.create({
-                ...formData,
-                memory_limit: Math.round((Number(formData.memory_limit) || 0) * 1024),
-            });
+            await adminLanguageLimitApi.create({ ...formData, ...limitsInKb });
             toast.success(t('languageLimits.createSuccess'));
             setIsCreateDialogOpen(false);
             loadLimits();
@@ -219,16 +231,13 @@ export default function LanguageLimitsAdminPage() {
     };
 
     const handleUpdate = async () => {
-        if (!editingLimit || saving) return;
+        setChecked(true);
+        if (!editingLimit || saving || wrong.time || wrong.memory) return;
 
         setSaving(true);
         try {
-            const updateData: AdminLanguageLimitUpdateRequest = {
-                time_limit: formData.time_limit,
-                // Form is in MB; storage/judge expect KB.
-                memory_limit: Math.round((Number(formData.memory_limit) || 0) * 1024),
-            };
-            await adminLanguageLimitApi.update(editingLimit.id, updateData);
+            // Form is in MB; storage/judge expect KB.
+            await adminLanguageLimitApi.update(editingLimit.id, limitsInKb);
             toast.success(t('languageLimits.updateSuccess'));
             setIsEditDialogOpen(false);
             loadLimits();
@@ -453,29 +462,7 @@ export default function LanguageLimitsAdminPage() {
                             </Select>
                         </div>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                            <div className="grid gap-2">
-                                <Label htmlFor="time_limit">{t('languageLimits.timeLimitLabel')}</Label>
-                                <Input
-                                    id="time_limit"
-                                    type="number"
-                                    step="0.1"
-                                    min="0.1"
-                                    value={formData.time_limit}
-                                    onChange={(e) => setFormData({ ...formData, time_limit: parseFloat(e.target.value) || 0 })}
-                                />
-                            </div>
-                            <div className="grid gap-2">
-                                <Label htmlFor="memory_limit">{t('languageLimits.memoryLimitLabel')}</Label>
-                                <Input
-                                    id="memory_limit"
-                                    type="number"
-                                    min="1"
-                                    value={formData.memory_limit}
-                                    onChange={(e) => setFormData({ ...formData, memory_limit: parseInt(e.target.value) || 0 })}
-                                />
-                            </div>
-                        </div>
+                        <LimitFields prefix="" value={formData} errors={errors} onChange={(change) => setFormData({ ...formData, ...change })} />
                     </div>
                     <DialogFooter>
                         <Button variant="outline" onClick={() => setIsCreateDialogOpen(false)}>
@@ -498,29 +485,7 @@ export default function LanguageLimitsAdminPage() {
                         </DialogDescription>
                     </DialogHeader>
                     <div className="grid gap-4 py-4">
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                            <div className="grid gap-2">
-                                <Label htmlFor="edit_time_limit">{t('languageLimits.timeLimitLabel')}</Label>
-                                <Input
-                                    id="edit_time_limit"
-                                    type="number"
-                                    step="0.1"
-                                    min="0.1"
-                                    value={formData.time_limit}
-                                    onChange={(e) => setFormData({ ...formData, time_limit: parseFloat(e.target.value) || 0 })}
-                                />
-                            </div>
-                            <div className="grid gap-2">
-                                <Label htmlFor="edit_memory_limit">{t('languageLimits.memoryLimitLabel')}</Label>
-                                <Input
-                                    id="edit_memory_limit"
-                                    type="number"
-                                    min="1"
-                                    value={formData.memory_limit}
-                                    onChange={(e) => setFormData({ ...formData, memory_limit: parseInt(e.target.value) || 0 })}
-                                />
-                            </div>
-                        </div>
+                        <LimitFields prefix="edit_" value={formData} errors={errors} onChange={(change) => setFormData({ ...formData, ...change })} />
                     </div>
                     <DialogFooter>
                         <Button variant="outline" onClick={() => setIsEditDialogOpen(false)}>
@@ -557,6 +522,43 @@ export default function LanguageLimitsAdminPage() {
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
+        </div>
+    );
+}
+
+type Limits = Pick<AdminLanguageLimitCreateRequest, 'time_limit' | 'memory_limit'>;
+
+function LimitFields({ prefix, value, errors, onChange }: {
+    prefix: string;
+    value: Limits;
+    errors: { time: boolean; memory: boolean };
+    onChange: (change: Partial<Limits>) => void;
+}) {
+    const t = useTranslations('Admin');
+    const fields = [
+        { name: 'time_limit', label: t('languageLimits.timeLimitLabel'), invalid: errors.time, message: t('problemForm.timeLimitInvalid') },
+        { name: 'memory_limit', label: t('languageLimits.memoryLimitLabel'), invalid: errors.memory, message: t('problemForm.memoryLimitInvalid') },
+    ] as const;
+    return (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {fields.map(({ name, label, invalid, message }) => {
+                const id = prefix + name;
+                return (
+                    <div key={name} className="grid content-start gap-2">
+                        <Label htmlFor={id}>{label}</Label>
+                        <Input
+                            id={id}
+                            type="number"
+                            step="any"
+                            value={value[name]}
+                            aria-invalid={invalid}
+                            aria-describedby={invalid ? `${id}-error` : undefined}
+                            onChange={(e) => onChange({ [name]: parseFloat(e.target.value) || 0 })}
+                        />
+                        {invalid && <p id={`${id}-error`} role="alert" className="text-destructive text-xs">{message}</p>}
+                    </div>
+                );
+            })}
         </div>
     );
 }

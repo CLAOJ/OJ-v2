@@ -432,8 +432,8 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
             router.push(`/submission/${sent.id}`);
         },
         onError: (err) => {
-            const message = (err as { response?: { data?: { error?: string } } }).response?.data?.error;
-            toast.error(message || t('submitFailed'));
+            const data = (err as { response?: { data?: { error?: string; code?: string } } }).response?.data;
+            toast.error((data?.code === 'no_tests' ? t('noTests') : data?.error) || t('submitFailed'));
         }
     });
 

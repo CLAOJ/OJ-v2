@@ -17,6 +17,7 @@ import (
 	"github.com/CLAOJ/claoj/config"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
+	"github.com/CLAOJ/claoj/problemdata"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v3"
@@ -410,4 +411,141 @@ func TestAdminProblemDataUpload_GradingConfig(t *testing.T) {
 	require.Equal(t, http.StatusBadRequest, post(map[string]string{"checker": "standard", "grader": "interactive"}, "").Code)
 	require.Equal(t, http.StatusBadRequest, post(map[string]string{"checker": "nope"}, "").Code)
 	require.Equal(t, http.StatusBadRequest, post(map[string]string{"checker": "standard", "checker_args": "{bad"}, "").Code)
+}
+
+// Deleting what a subtask needs takes the whole subtask, and deleting the last test
+// takes the tests away from the judges too.
+func TestAdminProblemDataDelete_SubtasksAndLastTest(t *testing.T) {
+	r := setupUploadTest(t)
+	r.DELETE("/problem/:code/data/testcase/:id", AdminProblemDataDeleteTestCase)
+	root, _ := filepath.Abs("problems")
+	oldRoot := config.C.App.ProblemDataRoot
+	config.C.App.ProblemDataRoot = root
+	t.Cleanup(func() { config.C.App.ProblemDataRoot = oldRoot })
+	require.NoError(t, os.MkdirAll(filepath.Join(root, "P1"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(root, "P1", "init.yml"), []byte("checker: floats\n"), 0o644))
+
+	rows := func() (out []models.ProblemTestCase) {
+		require.NoError(t, db.DB.Order("`order`").Find(&out).Error)
+		return out
+	}
+	types := func() (s string) {
+		for _, row := range rows() {
+			s += row.Type
+		}
+		return s
+	}
+	del := func(at int) {
+		t.Helper()
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, httptest.NewRequest(http.MethodDelete, fmt.Sprintf("/problem/P1/data/testcase/%d", rows()[at].ID), nil))
+		require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+		require.Contains(t, w.Body.String(), `"judge_synced":true`)
+	}
+	for range 3 {
+		w := postForm(t, r, map[string]string{"type": "batch", "subtask_points": "5"}, map[string][]byte{"a.in": []byte("1"), "a.out": []byte("1")})
+		require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	}
+	require.Equal(t, "SCESCESCE", types())
+	require.NoError(t, db.DB.Model(&models.ProblemTestCase{}).Where("id = ?", rows()[6].ID).Update("batch_dependencies", "1,2").Error)
+
+	del(1) // the only test of the first subtask
+	require.Equal(t, "SCESCE", types())
+	require.Equal(t, "1", rows()[3].BatchDependencies, "the second subtask is now the first")
+	del(2) // an end row
+	require.Equal(t, "SCE", types())
+	require.Empty(t, rows()[0].BatchDependencies)
+	require.True(t, problemdata.HasTests("P1"))
+
+	del(0)
+	require.Empty(t, types())
+	require.False(t, problemdata.HasTests("P1"))
+	require.NoFileExists(t, filepath.Join(root, "P1", "P1_v2.zip"))
+	raw, err := os.ReadFile(filepath.Join(root, "P1", "init.yml"))
+	require.NoError(t, err)
+	require.Contains(t, string(raw), "checker: floats")
+}
+
+// A change the judges could not be given stays on the page until it is passed on. Only
+// a deletion may empty the judges' files.
+func TestAdminProblemDataSync(t *testing.T) {
+	r := setupUploadTest(t)
+	r.GET("/problem/:code/data", AdminProblemData)
+	r.GET("/problem/:code/data/files", AdminProblemDataFiles)
+	r.GET("/problem/:code/data/file/*path", AdminProblemDataFileContent)
+	r.DELETE("/problem/:code/data/file/*path", AdminProblemDataFileDelete)
+	r.POST("/problem/:code/data/sync", AdminProblemDataSync)
+	r.DELETE("/problem/:code/data/testcases", AdminProblemDataDeleteAllTestCases)
+	root, _ := filepath.Abs("problems")
+	oldRoot := config.C.App.ProblemDataRoot
+	config.C.App.ProblemDataRoot = root
+	t.Cleanup(func() { config.C.App.ProblemDataRoot = oldRoot })
+	dir := filepath.Join(root, "P1")
+	require.NoError(t, os.MkdirAll(dir, 0o755))
+	do := func(method, path string) string {
+		t.Helper()
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, httptest.NewRequest(method, "/problem/P1/data"+path, nil))
+		return w.Body.String()
+	}
+	good := []byte("archive: old.zip\ntest_cases:\n- {in: 1.in, out: 1.out, points: 1}\n")
+	init := filepath.Join(dir, "init.yml")
+
+	// Tests that only the judges know, as on the old site.
+	require.NoError(t, os.WriteFile(init, good, 0o644))
+	require.Contains(t, do(http.MethodPost, "/sync"), `"judge_synced":true`)
+	require.True(t, problemdata.HasTests("P1"), "nobody deleted them")
+
+	w := postForm(t, r, map[string]string{"type": "batch"}, map[string][]byte{"a.in": []byte("1"), "a.out": []byte("1")})
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	require.Contains(t, do(http.MethodGet, ""), `"judge_error":""`)
+
+	// An init.yml that cannot be read makes passing the deletion on fail.
+	require.NoError(t, os.WriteFile(init, []byte(": not yaml: ["), 0o644))
+	require.Contains(t, do(http.MethodDelete, "/testcases"), `"judge_synced":false`)
+	require.Contains(t, do(http.MethodGet, ""), clearPending)
+	require.NotContains(t, do(http.MethodGet, "/files"), problemdata.SyncErrorFile)
+	require.Contains(t, do(http.MethodGet, "/file/./.sync-error"), "invalid path")
+	require.Contains(t, do(http.MethodDelete, "/file/.sync-error"), "invalid path")
+	require.Contains(t, do(http.MethodPost, "/sync"), `"judge_synced":false`)
+
+	require.NoError(t, os.WriteFile(init, good, 0o644))
+	require.Contains(t, do(http.MethodPost, "/sync"), `"judge_synced":true`)
+	require.False(t, problemdata.HasTests("P1"))
+	require.Contains(t, do(http.MethodGet, ""), `"judge_error":""`)
+
+	// Judge files managed by hand are never emptied.
+	require.NoError(t, db.DB.Model(&models.Problem{}).Where("code = ?", "P1").Update("is_manually_managed", true).Error)
+	require.NoError(t, os.WriteFile(init, good, 0o644))
+	do(http.MethodDelete, "/testcases")
+	require.True(t, problemdata.HasTests("P1"))
+
+	// Rows that were broken before failures were recorded.
+	var p models.Problem
+	require.NoError(t, db.DB.Where("code = ?", "P1").First(&p).Error)
+	require.NoError(t, db.DB.Create(&[]models.ProblemTestCase{{DatasetID: p.ID, Order: 1, Type: "S"}, {DatasetID: p.ID, Order: 2, Type: "E"}}).Error)
+	require.Contains(t, do(http.MethodGet, ""), "batch 1 is empty")
+}
+
+func TestDeletedWith(t *testing.T) {
+	for _, tc := range []struct {
+		rows         string
+		at, from, to int
+	}{
+		{"CCC", 1, 1, 2},
+		{"SCCE", 1, 1, 2},
+		{"SCCE", 0, 0, 4},
+		{"SCCE", 3, 0, 4},
+		{"SCEC", 3, 3, 4},  // after a subtask
+		{"SE", 1, 0, 2},    // already empty
+		{"CE", 1, 1, 2},    // an end without a start
+		{"SCSCE", 1, 0, 2}, // never closed
+	} {
+		rows := make([]models.ProblemTestCase, len(tc.rows))
+		for i, c := range tc.rows {
+			rows[i].Type = string(c)
+		}
+		from, to := deletedWith(rows, tc.at)
+		require.Equal(t, []int{tc.from, tc.to}, []int{from, to}, "%s at %d", tc.rows, tc.at)
+	}
 }

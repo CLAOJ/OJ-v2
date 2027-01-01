@@ -3,7 +3,10 @@
 import { UseFormRegister } from 'react-hook-form';
 import { useTranslations } from 'next-intl';
 import { cn } from '@/lib/utils';
+import { validTimeLimit } from '@/lib/adminForms';
 import { StatementEditor } from './StatementEditor';
+
+const TIME_PRESETS = [0.25, 0.5, 1, 2];
 
 interface BasicInfo {
     code: string;
@@ -18,6 +21,9 @@ interface BasicInfoErrors {
     code?: { message?: string };
     name?: { message?: string };
     description?: { message?: string };
+    points?: { message?: string };
+    time_limit?: { message?: string };
+    memory_limit?: { message?: string };
 }
 
 interface ProblemFormData {
@@ -42,6 +48,9 @@ interface BasicInfoSectionProps {
     errors: BasicInfoErrors;
     register: UseFormRegister<ProblemFormData>;
     onDescriptionChange: (value: string) => void;
+    onTimeLimitChange: (seconds: number) => void;
+    /** The stored numbers: one from before today's limits is fine until it is changed. */
+    saved?: Pick<BasicInfo, 'points' | 'time_limit' | 'memory_limit'>;
     isEditMode: boolean;
     codeFixed?: boolean;
     /** A PDF is a whole statement: the text may then stay empty. */
@@ -55,12 +64,26 @@ export function BasicInfoSection({
     errors,
     register,
     onDescriptionChange,
+    onTimeLimitChange,
+    saved,
     isEditMode,
     codeFixed,
     hasPdf,
     markdownOnly
 }: BasicInfoSectionProps) {
     const t = useTranslations('Admin.problemForm');
+
+    const inputClass = (invalid: boolean) => cn(
+        'w-full px-3 py-2 rounded-lg bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base',
+        invalid && 'border-destructive'
+    );
+    const number = (field: 'points' | 'time_limit' | 'memory_limit') => ({
+        'aria-invalid': !!errors[field],
+        'aria-describedby': errors[field] ? `problem-${field}-error` : undefined,
+    });
+    const message = (field: 'points' | 'time_limit' | 'memory_limit') => errors[field] && (
+        <p id={`problem-${field}-error`} role="alert" className="text-destructive text-xs mt-1">{errors[field].message}</p>
+    );
 
     return (
         <div className="bg-card rounded-md border p-6 space-y-4">
@@ -127,10 +150,15 @@ export function BasicInfoSection({
                     <input
                         id="problem-points"
                         type="number"
-                        step="0.01"
-                        className="w-full px-3 py-2 rounded-lg bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
-                        {...register('points', { required: true, min: 0, valueAsNumber: true })}
+                        step="any"
+                        className={inputClass(!!errors.points)}
+                        {...number('points')}
+                        {...register('points', {
+                            valueAsNumber: true,
+                            validate: v => v === saved?.points || v >= 0 || t('pointsInvalid'),
+                        })}
                     />
+                    {message('points')}
                 </div>
 
                 <div>
@@ -140,11 +168,31 @@ export function BasicInfoSection({
                     <input
                         id="problem-time-limit"
                         type="number"
-                        step="0.1"
-                        min="0.1"
-                        className="w-full px-3 py-2 rounded-lg bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
-                        {...register('time_limit', { required: true, min: 0.1, valueAsNumber: true })}
+                        step="any"
+                        className={inputClass(!!errors.time_limit)}
+                        {...number('time_limit')}
+                        {...register('time_limit', {
+                            valueAsNumber: true,
+                            validate: v => v === saved?.time_limit || validTimeLimit(v) || t('timeLimitInvalid'),
+                        })}
                     />
+                    {message('time_limit')}
+                    <div role="group" aria-label={t('timeLimitPresets')} className="mt-2 flex flex-wrap gap-2">
+                        {TIME_PRESETS.map(seconds => (
+                            <button
+                                key={seconds}
+                                type="button"
+                                aria-pressed={formData.time_limit === seconds}
+                                onClick={() => onTimeLimitChange(seconds)}
+                                className={cn(
+                                    'min-h-8 max-sm:min-h-10 max-sm:min-w-12 rounded-md border px-2.5 text-xs font-medium tabular-nums transition-colors',
+                                    formData.time_limit === seconds ? 'border-primary bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-muted'
+                                )}
+                            >
+                                {t('timeLimitPreset', { seconds })}
+                            </button>
+                        ))}
+                    </div>
                 </div>
             </div>
 
@@ -155,10 +203,15 @@ export function BasicInfoSection({
                 <input
                     id="problem-memory-limit"
                     type="number"
-                    min="1"
-                    className="w-full px-3 py-2 rounded-lg bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
-                    {...register('memory_limit', { required: true, min: 1, valueAsNumber: true })}
+                    step="any"
+                    className={inputClass(!!errors.memory_limit)}
+                    {...number('memory_limit')}
+                    {...register('memory_limit', {
+                        valueAsNumber: true,
+                        validate: v => v === saved?.memory_limit || v >= 1 || t('memoryLimitInvalid'),
+                    })}
                 />
+                {message('memory_limit')}
             </div>
         </div>
     );

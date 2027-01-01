@@ -17,6 +17,10 @@ import type {
 import type { ProblemFormData } from '@/components/admin/ProblemForm';
 import type { ContestFormData } from '@/components/admin/ContestForm';
 
+/** What the API accepts as a time limit: 0.001 to 60 seconds, in whole milliseconds. */
+export const validTimeLimit = (seconds: number) =>
+    seconds >= 0.001 && seconds <= 60 && Math.abs(seconds * 1000 - Math.round(seconds * 1000)) < 1e-6;
+
 const pad = (n: number) => String(n).padStart(2, '0');
 
 /** ISO timestamp → `datetime-local` value in the browser's time zone. */
@@ -100,25 +104,22 @@ export function problemFormToCreate(data: ProblemFormData): AdminProblemCreateRe
     return { ...sharedProblemFields(data), code: data.code };
 }
 
+/** The same value; lists of ids have no order. */
+const same = (a: unknown, b: unknown) => Array.isArray(a) && Array.isArray(b)
+    ? a.length === b.length && a.every(v => b.includes(v))
+    : a === b;
+
 /**
+ * Only what the form changed since `saved`, the values it was opened with: a field
+ * that somebody else changed meanwhile, or that the form cannot show exactly, stays.
+ *
  * PATCH ignores a null on `date`/`license_id`/`suggester_id` (nil = no change),
  * so an emptied field has to say so with its clear flag instead.
  */
-export function problemFormToUpdate(data: ProblemFormData, existing?: AdminProblemDetail): AdminProblemUpdateRequest {
-    const fields = sharedProblemFields(data);
-    const clearDate = !data.date && !!existing?.date;
-    const clearLicenseID = data.license_id == null && existing?.license_id != null;
-    const clearSuggesterID = data.suggester_id == null && existing?.suggester_id != null;
-    return {
-        ...fields,
-        code: data.code,
-        date: clearDate ? undefined : fields.date,
-        license_id: clearLicenseID ? undefined : fields.license_id,
-        suggester_id: clearSuggesterID ? undefined : fields.suggester_id,
-        ...(clearDate ? { clear_date: true } : {}),
-        ...(clearLicenseID ? { clear_license_id: true } : {}),
-        ...(clearSuggesterID ? { clear_suggester_id: true } : {}),
-    };
+export function problemFormToUpdate(data: ProblemFormData, saved: ProblemFormData): AdminProblemUpdateRequest {
+    const before = new Map<string, unknown>(Object.entries(problemFormToCreate(saved)));
+    const changed = Object.entries(problemFormToCreate(data)).filter(([key, value]) => !same(value, before.get(key)));
+    return Object.fromEntries(changed.map(([key, value]) => value === null ? [`clear_${key}`, true] : [key, value]));
 }
 
 export function contestToFormData(c: AdminContestDetail): ContestFormData {

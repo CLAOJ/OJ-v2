@@ -1,0 +1,49 @@
+package problemdata
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/CLAOJ/claoj/config"
+	"github.com/stretchr/testify/require"
+)
+
+func TestHasTests(t *testing.T) {
+	old := config.C.App.ProblemDataRoot
+	t.Cleanup(func() { config.C.App.ProblemDataRoot = old })
+	config.C.App.ProblemDataRoot = ""
+	require.True(t, HasTests("p"), "cannot be told without a data root")
+	root := t.TempDir()
+	config.C.App.ProblemDataRoot = root
+	require.True(t, HasTests("p"), "an empty data root is not mounted")
+	require.NoError(t, os.Mkdir(filepath.Join(root, "other"), 0o755))
+	require.False(t, HasTests("p"))
+	require.NoError(t, Clear("p"))
+	require.NoError(t, os.Mkdir(filepath.Join(root, "p"), 0o755))
+	for init, want := range map[string]bool{
+		"checker: standard\n":                                    false,
+		"archive: a.zip\n":                                       true, // found by file name
+		"archive: a.zip\ntest_cases: []\n":                       false,
+		"test_cases: []\npretest_test_cases:\n- {in: a, out: b}": true,
+		"test_cases:\n- {in: a, out: b}\n":                       true,
+		"test_cases: {input_format: x}\n":                        true,
+		": not yaml: [":                                          true,
+	} {
+		require.NoError(t, os.WriteFile(filepath.Join(root, "p", "init.yml"), []byte(init), 0o644))
+		require.Equal(t, want, HasTests("p"), init)
+	}
+}
+
+func TestSyncError(t *testing.T) {
+	t.Chdir(t.TempDir())
+	require.Empty(t, SyncError("p"))
+	require.NoError(t, SetSyncError("p", ""))
+	require.NoError(t, SetSyncError("p", "batch 1 is empty"))
+	require.Equal(t, "batch 1 is empty", SyncError("p"))
+	require.NoError(t, Rename("p", "q"))
+	require.Equal(t, "batch 1 is empty", SyncError("q"), "a renamed problem is still out of step")
+	require.NoError(t, SetSyncError("q", ""))
+	require.Empty(t, SyncError("q"))
+	require.Error(t, SetSyncError("../p", "x"))
+}

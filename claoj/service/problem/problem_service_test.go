@@ -241,7 +241,7 @@ func (s *ProblemServiceTestSuite) TestCreateProblem() {
 		Partial:        true,
 		IsPublic:       true,
 		TimeLimit:      2.0,
-		MemoryLimit:    256,
+		MemoryLimit:    262144,
 		GroupID:        group.ID,
 		TypeIDs:        []uint{problemType.ID},
 		AuthorIDs:      []uint{author.ID},
@@ -1081,7 +1081,7 @@ func (s *ProblemServiceTestSuite) TestSaveProblem_UpdatesContributionPoints() {
 		s.Require().NoError(err)
 	}
 
-	_, err := s.service.CreateProblem(CreateProblemRequest{Code: "SUGGESTED", Name: "x", GroupID: group.ID, Points: 1, SuggesterID: &first.ID})
+	_, err := s.service.CreateProblem(CreateProblemRequest{Code: "SUGGESTED", Name: "x", GroupID: group.ID, Points: 1, TimeLimit: 1, MemoryLimit: 262144, SuggesterID: &first.ID})
 	s.Require().NoError(err)
 	points(0, 0)
 	update(UpdateProblemRequest{IsPublic: &yes})
@@ -1091,7 +1091,23 @@ func (s *ProblemServiceTestSuite) TestSaveProblem_UpdatesContributionPoints() {
 	update(UpdateProblemRequest{IsPublic: &no})
 	points(0, 0)
 
-	_, err = s.service.CreateProblem(CreateProblemRequest{Code: "PUBLIC", Name: "x", GroupID: group.ID, Points: 1, IsPublic: true, SuggesterID: &first.ID})
+	_, err = s.service.CreateProblem(CreateProblemRequest{Code: "PUBLIC", Name: "x", GroupID: group.ID, Points: 1, TimeLimit: 1, MemoryLimit: 262144, IsPublic: true, SuggesterID: &first.ID})
 	s.Require().NoError(err)
 	points(20, 0)
+}
+
+// Values from before the limits stay as they are until someone changes them.
+func (s *ProblemServiceTestSuite) TestUpdateProblem_Limits() {
+	group := s.createTestGroup("limits")
+	p := s.createTestProblem("LIMITS", "Limits", group.ID)
+	s.Require().NoError(s.database.Model(&p).Updates(map[string]any{"time_limit": 99.0, "memory_limit": 64, "points": 0}).Error)
+	old, zero, low := 99.0, 0.0, uint(64)
+	_, err := s.service.UpdateProblem(UpdateProblemRequest{ProblemCode: "LIMITS", TimeLimit: &old, MemoryLimit: &low, Points: &zero})
+	s.NoError(err)
+	minus := -1.0
+	for _, req := range []UpdateProblemRequest{{TimeLimit: &minus}, {TimeLimit: &zero}, {Points: &minus}, {MemoryLimit: new(uint)}} {
+		req.ProblemCode = "LIMITS"
+		_, err := s.service.UpdateProblem(req)
+		s.ErrorIs(err, ErrInvalidLimits)
+	}
 }
