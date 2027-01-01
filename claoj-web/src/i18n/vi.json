@@ -5358,9 +5358,13 @@
       },
       "staffDecides": "Ban quản trị sẽ xem và quyết định công khai bài này.",
       "noRight": "Bạn không có quyền công khai bài. Hãy nhờ quản trị viên.",
-      "saveFirst": "Lưu các thay đổi trước đã.",
       "packageNotes": "Cần xem lại sau khi nhập từ Polygon",
-      "dismissNotes": "Đóng ghi chú"
+      "dismissNotes": "Đóng ghi chú",
+      "checking": "Đang kiểm tra bài…",
+      "checkFailed": "Chưa kiểm tra được bài.",
+      "checkAgain": "Thử lại",
+      "savePublish": "Lưu và công khai",
+      "publishUnproven": "{why} Vẫn công khai bài?"
     },
     "problemSample": {
       "loadFailed": "Không tải được code của bài.",
@@ -5434,6 +5438,41 @@
         "solutions_full": "Bài đã có đủ 5 code kiểm chứng.",
         "solution_missing": "Code này đã bị xóa.",
         "no_tests": "Bài không còn test nào để chấm. Code đã được lưu."
+      }
+    },
+    "problemCheck": {
+      "title": "Nên xem lại ({count})",
+      "optional": "Những điểm này không ngăn bạn công khai bài.",
+      "andMore": "{list} và {count} mục khác",
+      "checkCode": "Code kiểm chứng “{name}”: mong đợi {expected}, kết quả lại là {result}.",
+      "checkCodeOld": "Code kiểm chứng “{name}” chưa có kết quả mới.",
+      "timeLimit": "Code mẫu chạy chậm nhất {slowest} giây, hơn nửa giới hạn {limit} giây. Lời giải đúng nhưng chậm hơn một chút có thể bị quá giờ.",
+      "setLimit": "Đặt giới hạn {seconds} giây",
+      "examples": "Ví dụ {list} trong đề chưa có trong test.",
+      "addExamples": "Thêm ví dụ vào test",
+      "intoSubtask": "Vào subtask",
+      "added": "Đã thêm {count} ví dụ vào đầu danh sách test",
+      "addedNotSynced": "Đã thêm ví dụ, nhưng chưa gửi được test cho máy chấm. Mở phần Test để thử lại.",
+      "notAdded": "Chưa thêm được ví dụ. Hãy thử lại.",
+      "sameInput": "Các test có dữ liệu vào giống hệt nhau: {list}.",
+      "moreSame": "Còn {count} nhóm test giống nhau khác.",
+      "emptyTests": "Test có file vào hoặc file ra trống: {list}.",
+      "points": "Bài đang để {points} điểm, trong khi bài trên trang thường từ 1 đến 5 điểm.",
+      "open": {
+        "settings": "Mở giới hạn và điểm",
+        "tests": "Mở phần Test",
+        "sample": "Mở code mẫu"
+      },
+      "checked": "Đã kiểm tra, không thấy vấn đề: {list}.",
+      "skipped": "Không kiểm tra được: {list}.",
+      "names": {
+        "sample": "code mẫu",
+        "check_code": "code kiểm chứng",
+        "time_limit": "giới hạn thời gian",
+        "examples": "ví dụ trong đề",
+        "same_input": "test trùng nhau",
+        "empty_tests": "test trống",
+        "points": "điểm"
       }
     }
   },

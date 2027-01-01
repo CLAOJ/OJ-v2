@@ -1,12 +1,12 @@
 'use client';
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslations } from 'next-intl';
 import { useQuery } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 import api from '@/lib/api';
-import { ownLimitWrong, problemFormToUpdate, type OwnLimit } from '@/lib/adminForms';
+import { NO_OWN_LIMIT, ownLimitWrong, problemFormToUpdate, type OwnLimit } from '@/lib/adminForms';
 import { fetchPublicLicenses } from '@/lib/publicSearch';
 import { suggestCode } from '@/lib/problemCode';
 import { DEFAULT_POINTS, type Part } from '@/lib/problemSteps';
@@ -57,7 +57,16 @@ export interface ProblemFormData {
     language_limits?: Record<number, OwnLimit>;
 }
 
+/** What other parts of a problem may do with the fields of the form. */
+export interface ProblemFormActions {
+    /** False when it was not saved; the form shows why. */
+    save: () => Promise<boolean>;
+    /** Fills in the limit of the problem or of one language, unsaved. */
+    setTimeLimit: (seconds: number, language?: number) => void;
+}
+
 export interface ProblemFormProps {
+    actions?: Ref<ProblemFormActions>;
     initialData?: ProblemFormData;
     initialAuthors?: EntityOption[];
     /** Chips for users/organizations already linked to the problem. */
@@ -118,7 +127,7 @@ const publicList = (path: string) => async () => (await api.get(path)).data.data
 
 export default function ProblemForm({
     initialData, initialAuthors, initialOptions, onSubmit, isLoading, draftOnly, organizationOnly, canUploadPdf = true,
-    editing = !!initialData?.code, canManageByHand, part, onPart, onContinue, onDirty, isPublic, pdf, pdfUrl, children,
+    editing = !!initialData?.code, canManageByHand, actions, part, onPart, onContinue, onDirty, isPublic, pdf, pdfUrl, children,
 }: ProblemFormProps) {
     const t = useTranslations('Admin.problemForm');
     const tSteps = useTranslations('Admin.problemSteps');
@@ -200,16 +209,17 @@ export default function ProblemForm({
     useEffect(() => onDirty?.(dirty), [dirty, onDirty]);
 
     const goOn = useRef(false);
-    const submit = async (values: ProblemFormData) => {
+    /** Whether the values are stored, under the same code. */
+    const submit = async (values: ProblemFormData): Promise<boolean> => {
         const data = inKb(values);
         const then = goOn.current ? onContinue : undefined;
         goOn.current = false;
         if (editing && !dirty) {
             then?.();
-            return;
+            return true;
         }
         if (isPublic && saved.allowed_lang_ids?.length && !data.allowed_lang_ids?.length
-            && !(await confirm(tSteps('lastLanguage'), { variant: 'danger' }))) return;
+            && !(await confirm(tSteps('lastLanguage'), { variant: 'danger' }))) return false;
         try {
             await onSubmit(data, saved);
         } catch (error) {
@@ -218,11 +228,24 @@ export default function ProblemForm({
             setFilesExist((error as { response?: { data?: { code?: string } } }).response?.data?.code === 'code_files');
             setError(field ?? 'root.server', { type: 'server', message });
             setAttempt(n => n + 1);
-            return;
+            return false;
         }
         setSaved(data);
-        if (data.code === saved.code) then?.(); // else the page moves to the new address
+        if (data.code !== saved.code) return false; // the page moves to the new address
+        then?.();
+        return true;
     };
+    const refused = () => { goOn.current = false; setAttempt(n => n + 1); };
+    useImperativeHandle(actions, () => ({
+        save: () => new Promise<boolean>((resolve, reject) => {
+            handleSubmit(async values => resolve(await submit(values)), () => { refused(); resolve(false); })().catch(reject);
+        }),
+        setTimeLimit: (seconds, language) => {
+            if (!language) return setValue('time_limit', seconds, { shouldValidate: true });
+            const own = getValues('language_limits') ?? {};
+            setValue('language_limits', { ...own, [language]: { ...NO_OWN_LIMIT, ...own[language], time: String(seconds) } });
+        },
+    }));
     const undo = () => {
         reset({ ...saved, memory_limit: saved.memory_limit / 1024 });
         setOpened(n => n + 1);
@@ -289,7 +312,7 @@ export default function ProblemForm({
                 </label>
             )}
             {children}
-            <form id="problem-form" ref={formRef} noValidate onSubmit={handleSubmit(submit, () => { goOn.current = false; setAttempt(n => n + 1); })}>
+            <form id="problem-form" ref={formRef} noValidate onSubmit={handleSubmit(async values => { await submit(values); }, refused)}>
                 <div hidden={!!part && part !== 'statement'} className="space-y-4">
                     {head('statement')}
                     <StatementFields

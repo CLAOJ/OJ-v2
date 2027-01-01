@@ -702,25 +702,11 @@ func appendSubtask(tx *gorm.DB, archive *utils.ProblemDataArchive, testCaseDir s
 		Select("COALESCE(MAX(`order`), 0)").Scan(&order).Error; err != nil {
 		return err
 	}
-	// Names old rows use may live only in a v1 archive, not on disk.
-	var names []string
-	if err := tx.Model(&models.ProblemTestCase{}).Where("dataset_id = ?", problemID).
-		Pluck("input_file", &names).Error; err != nil {
+	var rows []models.ProblemTestCase
+	if err := tx.Select("input_file", "output_file").Where("dataset_id = ?", problemID).Find(&rows).Error; err != nil {
 		return err
 	}
-	var outs []string
-	if err := tx.Model(&models.ProblemTestCase{}).Where("dataset_id = ?", problemID).
-		Pluck("output_file", &outs).Error; err != nil {
-		return err
-	}
-	used := map[string]bool{}
-	for _, n := range append(names, outs...) {
-		used[n] = true
-	}
-	free := func(name string) bool {
-		_, err := os.Stat(filepath.Join(testCaseDir, name))
-		return !used[name] && os.IsNotExist(err)
-	}
+	free := freeTestNames(rows, testCaseDir)
 	row := func(r models.ProblemTestCase) error {
 		order++
 		r.DatasetID, r.Order, r.IsPretest = problemID, order, pretest
@@ -729,16 +715,8 @@ func appendSubtask(tx *gorm.DB, archive *utils.ProblemDataArchive, testCaseDir s
 	if err := row(models.ProblemTestCase{Type: "S", Points: &points}); err != nil {
 		return err
 	}
-	n := 0
 	for _, tc := range archive.TestCases {
-		var in, out string
-		for { // names no other row or file uses
-			n++
-			in, out = fmt.Sprintf("%d.in", n), fmt.Sprintf("%d.out", n)
-			if free(in) && free(out) {
-				break
-			}
-		}
+		in, out := free()
 		if err := os.WriteFile(filepath.Join(testCaseDir, in), tc.InputData, 0600); err != nil {
 			return err
 		}
@@ -750,6 +728,29 @@ func appendSubtask(tx *gorm.DB, archive *utils.ProblemDataArchive, testCaseDir s
 		}
 	}
 	return row(models.ProblemTestCase{Type: "E"})
+}
+
+// freeTestNames gives names for the files of new tests that no row and no file has yet.
+// The names of old rows may live only in a v1 archive, not on disk.
+func freeTestNames(rows []models.ProblemTestCase, dir string) (next func() (in, out string)) {
+	used := map[string]bool{}
+	for _, r := range rows {
+		used[r.InputFile], used[r.OutputFile] = true, true
+	}
+	free := func(name string) bool {
+		_, err := os.Stat(filepath.Join(dir, name))
+		return !used[name] && os.IsNotExist(err)
+	}
+	n := 0
+	return func() (string, string) {
+		for {
+			n++
+			in, out := fmt.Sprintf("%d.in", n), fmt.Sprintf("%d.out", n)
+			if free(in) && free(out) {
+				return in, out
+			}
+		}
+	}
 }
 
 const errDraftFull = "this problem may have 256 MB of tests in one zip and 512 MB unpacked; ask site staff to add more"

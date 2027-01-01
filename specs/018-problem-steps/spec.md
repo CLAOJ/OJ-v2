@@ -246,7 +246,7 @@ An administrator lists public problems without tests. A setter who empties a pub
 
 **The check**
 
-- **FR-022**: The check MUST find, as blockers, what FR-001 calls missing, and as remarks: no confirmed sample; a check code with another result than expected; a sample using more than half the time limit; examples that are not among the tests; two tests with the same input; an empty input or output; points outside 1 to 5 of a hidden problem.
+- **FR-022**: The check MUST find, as blockers, what FR-001 calls missing, and as remarks: no confirmed sample; a check code with another result than expected; a sample using more than half the time limit; examples that are not among the tests; two tests with the same input in the same subtask, or both outside any; an empty input or output; points outside 1 to 5 of a hidden problem.
 - **FR-023**: Examples of the statement MUST be addable to the tests in one press.
 - **FR-024**: Remarks MUST NOT prevent publishing. Publishing without a confirmed sample MUST ask once.
 

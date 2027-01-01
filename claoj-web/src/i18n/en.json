@@ -5358,9 +5358,13 @@
       },
       "staffDecides": "Site staff reviews this problem and decides when it is public.",
       "noRight": "You may not make problems public. Ask an administrator.",
-      "saveFirst": "Save your changes first.",
       "packageNotes": "To look at after the import from Polygon",
-      "dismissNotes": "Dismiss the notes"
+      "dismissNotes": "Dismiss the notes",
+      "checking": "Checking the problem…",
+      "checkFailed": "The problem could not be checked.",
+      "checkAgain": "Try again",
+      "savePublish": "Save and publish",
+      "publishUnproven": "{why} Publish it anyway?"
     },
     "problemSample": {
       "loadFailed": "The codes of the problem could not be loaded.",
@@ -5434,6 +5438,41 @@
         "solutions_full": "The problem has its 5 check codes.",
         "solution_missing": "This code was deleted.",
         "no_tests": "The problem has no test left to run it on. The code is saved."
+      }
+    },
+    "problemCheck": {
+      "title": "Worth a look ({count})",
+      "optional": "These do not keep you from publishing.",
+      "andMore": "{list} and {count} more",
+      "checkCode": "Check code “{name}”: expected {expected}, but the result is {result}.",
+      "checkCodeOld": "Check code “{name}” has no up-to-date result.",
+      "timeLimit": "The sample code takes up to {slowest} s, more than half of the {limit} s limit. A correct solution that is a little slower may time out.",
+      "setLimit": "Set the limit to {seconds} s",
+      "examples": "{count, plural, one {Example {list} of the statement is} other {Examples {list} of the statement are}} not among the tests.",
+      "addExamples": "Add to the tests",
+      "intoSubtask": "Into subtask",
+      "added": "{count, plural, one {# example} other {# examples}} added in front of the tests",
+      "addedNotSynced": "The examples were added, but the judges did not get the tests. Open the Tests part to try again.",
+      "notAdded": "The examples could not be added. Try again.",
+      "sameInput": "These tests have exactly the same input: {list}.",
+      "moreSame": "{count, plural, one {# more group} other {# more groups}} of equal tests.",
+      "emptyTests": "Tests with an empty input or output: {list}.",
+      "points": "The problem is worth {points} points; problems here are usually worth 1 to 5.",
+      "open": {
+        "settings": "Open limits and points",
+        "tests": "Open the tests",
+        "sample": "Open the sample code"
+      },
+      "checked": "Checked, nothing found: {list}.",
+      "skipped": "Could not be checked: {list}.",
+      "names": {
+        "sample": "sample code",
+        "check_code": "check codes",
+        "time_limit": "time limit",
+        "examples": "examples of the statement",
+        "same_input": "equal tests",
+        "empty_tests": "empty tests",
+        "points": "points"
       }
     }
   },

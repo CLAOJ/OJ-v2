@@ -9105,6 +9105,182 @@ paths:
       security:
       - BearerToken: []
       - AccessTokenCookie: []
+  /api/admin/problem/{code}/check:
+    post:
+      tags:
+      - Editor-Problems
+      summary: Look over a problem
+      operationId: adminProblemCheck
+      description: 'Says what keeps the problem from being public and what its setters may want to look at, from the stored problem and the last runs of its codes; it changes nothing and runs nothing. Only clients can take a statement apart, so they send its examples; null when they cannot be read. Permission: judge.edit_own_problem, plus judge.edit_all_problem, or judge.edit_public_problem when the
+        problem is public, or author/curator of the problem; the suggester of an unpublished draft; superuser always allowed.'
+      x-required-permission:
+      - judge.edit_own_problem
+      - judge.edit_all_problem
+      - judge.edit_public_problem
+      parameters:
+      - name: code
+        in: path
+        required: true
+        description: Problem code.
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                examples:
+                  type: array
+                  nullable: true
+                  maxItems: 50
+                  items:
+                    $ref: '#/components/schemas/ProblemExample'
+      responses:
+        '200':
+          description: The findings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemCheck'
+        '400':
+          description: Invalid body.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          description: Too many or too long examples.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: The caller may not edit this problem.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Problem not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Database error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      security:
+      - BearerToken: []
+        CSRFToken: []
+      - AccessTokenCookie: []
+        CSRFToken: []
+  /api/admin/problem/{code}/data/examples:
+    post:
+      tags:
+      - Editor-Problems
+      summary: Add the examples of the statement to the tests
+      operationId: adminProblemDataExamples
+      description: 'Adds the examples whose input no test has yet, in front of the tests or at the start of a subtask, and gives the judges the tests. Permission: judge.edit_own_problem, plus judge.edit_all_problem, or judge.edit_public_problem when the
+        problem is public, or author/curator of the problem; the suggester of an unpublished draft; superuser always allowed.'
+      x-required-permission:
+      - judge.edit_own_problem
+      - judge.edit_all_problem
+      - judge.edit_public_problem
+      parameters:
+      - name: code
+        in: path
+        required: true
+        description: Problem code.
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                examples:
+                  type: array
+                  maxItems: 50
+                  items:
+                    $ref: '#/components/schemas/ProblemExample'
+                subtask:
+                  type: integer
+                  description: Number of the subtask, from 1; 0 or absent for none.
+      responses:
+        '200':
+          description: How many were added.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - type: object
+                  properties:
+                    added:
+                      type: integer
+                    judge_synced:
+                      type: boolean
+                    judge_sync_error:
+                      type: string
+        '400':
+          description: Invalid body.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: code is subtask_needed, with the number of subtasks, when every test is in one and none or an unknown one was named; tests_elsewhere when the tests are not managed here.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  code:
+                    type: string
+                    enum: [subtask_needed, tests_elsewhere]
+                  subtasks:
+                    type: integer
+        '413':
+          description: Too many or too long examples, or the draft has no room left.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: The caller may not edit this problem.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Problem not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Database error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      security:
+      - BearerToken: []
+        CSRFToken: []
+      - AccessTokenCookie: []
+        CSRFToken: []
   /api/admin/problem/{code}/solutions:
     get:
       tags:
@@ -30924,6 +31100,76 @@ components:
           language_id:
             type: integer
             description: With language_limit, the language that it is about.
+    ProblemExample:
+      type: object
+      properties:
+        input:
+          type: string
+        output:
+          type: string
+    ProblemCheck:
+      type: object
+      required: [missing, remarks, checked, skipped]
+      properties:
+        missing:
+          type: array
+          description: What keeps the problem from being public.
+          items:
+            $ref: '#/components/schemas/ProblemMissing'
+        remarks:
+          type: array
+          description: Worth a look; none of it keeps the problem from being public.
+          items:
+            type: object
+            required: [code]
+            properties:
+              code:
+                type: string
+                enum: [sample, check_code, time_limit, examples, same_input, empty_tests, points]
+              state:
+                type: string
+                description: How a code stands; for sample, and for check_code without a current result.
+              name:
+                type: string
+                description: Of the check code.
+              expected:
+                type: string
+              result:
+                type: string
+              slowest:
+                type: number
+                description: Seconds the sample code needed at most.
+              limit:
+                type: number
+                description: Its time limit in seconds.
+              propose:
+                type: number
+                description: A time limit that leaves room, three times the slowest.
+              language:
+                type: integer
+                description: The language whose own limit it is; absent for the limit of the problem.
+              examples:
+                type: array
+                description: Numbers of the examples, from 1.
+                items:
+                  type: integer
+              tests:
+                type: array
+                description: Names of the input files.
+                items:
+                  type: string
+              points:
+                type: number
+        checked:
+          type: array
+          description: Codes of remarks that were looked for and not found.
+          items:
+            type: string
+        skipped:
+          type: array
+          description: Codes of remarks that could not be looked for.
+          items:
+            type: string
     ProblemMissing:
       type: string
       enum: [statement, languages, tests]

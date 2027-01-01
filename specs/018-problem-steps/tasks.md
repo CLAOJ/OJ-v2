@@ -42,13 +42,13 @@
 
 ## Phase 6: User Story 6 - Check codes and the check (P2)
 
-- [ ] T022 [US6] `POST check` in `claoj/api/v2/admin/problem_check.go` (FR-022)
-- [ ] T023 [US6] `POST data/examples` in `claoj/api/v2/admin/problem_check.go` (FR-023)
+- [X] T022 [US6] `POST check` in `claoj/api/v2/admin/problem_check.go` (FR-022)
+- [X] T023 [US6] `POST data/examples` in `claoj/api/v2/admin/problem_check.go` (FR-023)
 - [X] T024 [US6] Check codes and the table of runs in `SamplePart.tsx`; cards on a phone (FR-015, FR-016)
 
 ## Phase 7: User Story 7 - Publishing in one place (P2)
 
-- [ ] T025 [US7] `claoj-web/src/components/admin/problem-steps/PublishPart.tsx`: findings with their places, who sees it, publish and hide, who decides (FR-024, FR-025)
+- [X] T025 [US7] `claoj-web/src/components/admin/problem-steps/PublishPart.tsx`: findings with their places, who sees it, publish and hide, who decides (FR-024, FR-025)
 
 ## Phase 8: User Story 8 - Finding and keeping old problems in order (P3)
 

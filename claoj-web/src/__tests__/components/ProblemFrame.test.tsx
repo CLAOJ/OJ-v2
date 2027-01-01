@@ -30,10 +30,11 @@ const problem = {
     missing: [], author_ids: [], curator_ids: [], tester_ids: [], type_ids: [], allowed_lang_ids: [1], organization_ids: [], banned_user_ids: [],
     authors: [], curators: [], testers: [], banned_users: [], pdf_url: '',
 } as unknown as AdminProblemDetail;
+const mockSave = jest.fn(async () => {});
 const client = new QueryClient();
 const frame = (more: Partial<AdminProblemDetail> = {}) => {
     const shown = { ...problem, ...more };
-    return <QueryClientProvider client={client}><ProblemFrame problem={shown} initialData={problemToFormData(shown)} onSubmit={jest.fn()} /></QueryClientProvider>;
+    return <QueryClientProvider client={client}><ProblemFrame problem={shown} initialData={problemToFormData(shown)} onSubmit={mockSave} /></QueryClientProvider>;
 };
 const show = async (more?: Partial<AdminProblemDetail>) => { const view = render(frame(more)); await act(async () => {}); return view; };
 
@@ -65,17 +66,24 @@ it('keeps what is typed in a part that was left, and its address', async () => {
     expect(screen.getByLabelText('a test being typed')).toHaveValue('1 2');
 });
 
-it('publishes only what is ready and saved, and asks before hiding', async () => {
+it('saves, then publishes only what is ready, and asks before hiding', async () => {
     mockQuery = 'part=publish';
     const publish = () => screen.getByRole('button', { name: 'problemSteps.publish' });
     const view = await show({ missing: ['tests'] });
     expect(publish()).toBeDisabled();
     view.rerender(frame());
     expect(publish()).toBeEnabled();
-    fireEvent.change(document.getElementById('problem-name')!, { target: { value: 'B' } });
-    expect(publish()).toBeDisabled();
-    fireEvent.change(document.getElementById('problem-name')!, { target: { value: 'A' } });
-    await act(async () => { fireEvent.click(publish()); });
+    const name = document.getElementById('problem-name')!;
+    const saveAndPublish = () => act(async () => { fireEvent.click(screen.getByRole('button', { name: 'problemSteps.savePublish' })); });
+    fireEvent.change(name, { target: { value: '' } });
+    await saveAndPublish();
+    expect(mockSave).not.toHaveBeenCalled();
+    fireEvent.change(name, { target: { value: 'B' } });
+    mockSave.mockRejectedValueOnce(new Error());
+    await saveAndPublish();
+    expect(adminProblemApi.update).not.toHaveBeenCalled();
+    await saveAndPublish();
+    expect(mockSave).toHaveBeenLastCalledWith(expect.objectContaining({ name: 'B' }), expect.anything());
     expect(adminProblemApi.update).toHaveBeenLastCalledWith('a', { is_public: true });
     view.rerender(frame({ is_public: true }));
     mockConfirm.mockResolvedValueOnce(false);

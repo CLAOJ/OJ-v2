@@ -9,7 +9,7 @@ export function Fold({ title, set, children }: { title: string; set?: string; ch
         <details className="group rounded-md border bg-card">
             <summary className="flex min-h-12 cursor-pointer list-none flex-wrap items-center gap-x-3 px-4 py-2 font-medium [&::-webkit-details-marker]:hidden">
                 <ChevronDown size={18} aria-hidden className="shrink-0 -rotate-90 text-muted-foreground transition-transform group-open:rotate-0 motion-reduce:transition-none" />
-                <span>{title}</span>
+                <span className="max-w-[calc(100%-2rem)]">{title}</span>
                 {set && <span className="min-w-0 truncate text-sm font-normal text-muted-foreground group-open:hidden">{set}</span>}
             </summary>
             <div className="space-y-4 border-t p-4 sm:p-6">{children}</div>

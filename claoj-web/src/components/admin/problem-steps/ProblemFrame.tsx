@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ComponentProps } from 'react';
+import { useRef, useState, type ComponentProps } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { ArrowLeft, BookOpen, Copy, ExternalLink, GitCompare, Languages, MessageSquare } from 'lucide-react';
@@ -12,7 +12,7 @@ import { RowMenu } from '@/components/ui/RowMenu';
 import type { AdminProblemDetail } from '@/types';
 import { CloneProblemModal } from '../CloneProblemModal';
 import { PdfTab } from '../problem-data';
-import ProblemForm from '../ProblemForm';
+import ProblemForm, { type ProblemFormActions } from '../ProblemForm';
 import { NextStep, PartBar } from './PartBar';
 import { PackageNotes } from './PackageNotes';
 import { PublishPart } from './PublishPart';
@@ -41,6 +41,7 @@ export function ProblemFrame({ problem, ...form }: { problem: AdminProblemDetail
     const next = parts[parts.indexOf(part) + 1];
 
     const [dirty, setDirty] = useState(false);
+    const actions = useRef<ProblemFormActions>(null);
     const [cloning, setCloning] = useState(false);
     // Pages that need a permission of site staff are left out.
     const limited = !!(problem.draft_only || problem.organization_only);
@@ -89,6 +90,7 @@ export function ProblemFrame({ problem, ...form }: { problem: AdminProblemDetail
 
             <ProblemForm
                 {...form}
+                actions={actions}
                 part={part}
                 onPart={go}
                 onContinue={!problem.is_public && next ? () => go(next) : undefined}
@@ -103,7 +105,15 @@ export function ProblemFrame({ problem, ...form }: { problem: AdminProblemDetail
                     <div hidden={part !== 'tests'}><TestsPart problem={problem} canManageByHand={!limited && hasPerm(user, 'judge.change_manually_managed')} /></div>
                 )}
                 {opened.includes('sample') && <div hidden={part !== 'sample'} className="space-y-4"><SamplePart problem={problem} onPart={go} /></div>}
-                {part === 'publish' && <PublishPart problem={problem} dirty={dirty} onPart={go} />}
+                {part === 'publish' && (
+                    <PublishPart
+                        problem={problem}
+                        dirty={dirty}
+                        onPart={go}
+                        onSave={async () => await actions.current?.save() ?? false}
+                        onTimeLimit={(seconds, language) => { actions.current?.setTimeLimit(seconds, language); go('settings'); }}
+                    />
+                )}
             </ProblemForm>
 
             {!limited && (

@@ -160,6 +160,8 @@ func NewRouter() *gin.Engine {
 			editor.DELETE("/admin/problem/:code/data/file/*path", auth.RequireProblemEdit(), adminHandlers.AdminProblemDataFileDelete)
 			editor.GET("/admin/problem/:code/data/testcase/:id/content", auth.RequireProblemDraftEdit(), adminHandlers.AdminProblemDataTestCaseContent)
 			editor.PATCH("/admin/problem/:code/data/testcase/:id", auth.RequireProblemDraftEdit(), adminHandlers.AdminProblemDataTestCaseUpdate)
+			editor.POST("/admin/problem/:code/check", auth.RequireProblemDraftEdit(), adminHandlers.AdminProblemCheck)
+			editor.POST("/admin/problem/:code/data/examples", auth.RequireProblemDraftEdit(), adminHandlers.AdminProblemDataExamples)
 			editor.GET("/admin/problem/:code/solutions", auth.RequireProblemDraftEdit(), adminHandlers.AdminProblemSolutionList)
 			editor.POST("/admin/problem/:code/solutions", auth.RequireProblemDraftEdit(), adminHandlers.AdminProblemSolutionCreate)
 			editor.POST("/admin/problem/:code/solutions/run", auth.RequireProblemDraftEdit(), adminHandlers.AdminProblemSolutionRun)
