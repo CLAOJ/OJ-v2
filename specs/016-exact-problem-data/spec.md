@@ -98,7 +98,7 @@ A setter sets a limit to the millisecond, and a value that cannot work is refuse
 - **Submissions already waiting when the last test is deleted**: they end as they would today.
 - **Contest and exam problems without tests**: refused in the same way, without using up an attempt.
 - **Copy of a problem**: it takes the stored values as they are, also old ones.
-- **Import of a package with limits out of range**: refused with the reason; nothing is left behind. An import still asks for more than 0 points, as today.
+- **Import of a package with limits out of range**: refused with the reason; nothing is left behind. An import still asks for more than 0 points, as today. Accepting a suggestion with such a package uses the default limits and says so, because the reviewer cannot change the package.
 - **Limits of organization administrators and suggesters** (10 seconds, 1 GB): unchanged, in addition to these.
 
 ## Requirements *(mandatory)*
@@ -113,7 +113,7 @@ A setter sets a limit to the millisecond, and a value that cannot work is refuse
 
 **Limits**
 
-- **FR-004**: The server MUST accept a time limit only from 0.001 to 60 seconds in whole milliseconds, a memory limit only from 1 MB, and points only from 0, whenever they are set or changed: creating, editing, suggesting, importing, for an organization, and for a single language. Anything else MUST be refused with the reason, storing nothing.
+- **FR-004**: The server MUST accept a time limit only from 0.001 to 60 seconds in whole milliseconds, a memory limit only from 1 MB, and points only from 0, whenever they are set or changed: creating, editing, suggesting, importing (suggested packages: see Edge Cases), for an organization, and for a single language. Anything else MUST be refused with the reason, storing nothing.
 - **FR-005**: A stored value outside these limits MUST stay usable and MUST NOT block other changes until it is itself changed.
 - **FR-006**: The form MUST check the same limits before sending and MUST show the reason at each wrong field, readable by screen readers.
 - **FR-007**: The time limit field MUST take milliseconds and offer 0.25, 0.5, 1 and 2 seconds as one-press choices. The chosen one MUST be marked.

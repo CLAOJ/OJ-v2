@@ -131,8 +131,12 @@ func dropDependency(tx *gorm.DB, rows []models.ProblemTestCase, at int) error {
 			}
 			deps = append(deps, strconv.Itoa(n))
 		}
+		joined := strings.Join(deps, ",")
+		if joined == r.BatchDependencies {
+			continue
+		}
 		if err := tx.Model(&models.ProblemTestCase{}).Where("id = ?", r.ID).
-			Update("batch_dependencies", strings.Join(deps, ",")).Error; err != nil {
+			Update("batch_dependencies", joined).Error; err != nil {
 			return err
 		}
 	}
@@ -171,7 +175,8 @@ func AdminProblemDataDeleteAllTestCases(c *gin.Context) {
 		}
 	}
 
-	resp := judgeSyncDeleted(problem)
+	// Without rows nothing was deleted: the judges may have tests of the old site.
+	resp := passOn(problem, len(testCases) > 0)
 	resp["message"] = "test cases deleted"
 	resp["deleted"] = len(testCases)
 	c.JSON(http.StatusOK, resp)

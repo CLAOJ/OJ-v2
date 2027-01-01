@@ -170,12 +170,6 @@ func Submit(c *gin.Context) {
 		return
 	}
 
-	// Without tests every submission would only end as an internal error.
-	if !problem.IsManuallyManaged && !problemdata.HasTests(problem.Code) {
-		c.JSON(http.StatusConflict, gin.H{"error": "this problem has no tests yet, so it cannot be judged", "code": "no_tests"})
-		return
-	}
-
 	// v1 links a submission to a contest through profile.current_contest:
 	// the viewer's live participation, when the problem is in that contest.
 	// A client key naming any other contest is stale (upsolving an ended
@@ -227,6 +221,12 @@ func Submit(c *gin.Context) {
 	holdFor, err := contestHold(c, problem.ID, time.Now())
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "database error"})
+		return
+	}
+
+	// Without tests every submission would only end as an internal error.
+	if !problem.IsManuallyManaged && !problemdata.HasTests(problem.Code) {
+		c.JSON(http.StatusConflict, gin.H{"error": "this problem has no tests yet, so it cannot be judged", "code": "no_tests"})
 		return
 	}
 

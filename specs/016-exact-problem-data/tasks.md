@@ -72,3 +72,10 @@ US1 alone already stops silent changes and can be released first. US3 fixes the 
 
 - [X] T025 Report a checker or grader change that the judges did not get with the notice instead of a success, in `claoj-web/src/components/admin/problem-data/ConfigTab.tsx` and the test data page, per FR-013 (partial)
 - [X] T026 Test that a Polygon package with limits out of range is refused with `bad_limits` and leaves nothing, in `claoj/api/v2/admin/polygon_import_test.go`, per FR-016 (partial)
+
+## Phase 8: Review before the pull request
+
+- [X] T027 Undo T025: the server answers a checker or grader change that fails with an error, never with "saved but not synced"
+- [X] T028 "Delete all" on a problem whose tests only the judges know leaves them, in `claoj/api/v2/admin/problem_data_testcase.go`
+- [X] T029 Refuse submissions without tests after the restrictions of the user, in `claoj/api/v2/submit.go`
+- [X] T030 Accept a suggested package with limits out of range with the default limits and a note, in `claoj/api/v2/suggestion_review.go`

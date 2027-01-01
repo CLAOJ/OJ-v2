@@ -494,6 +494,7 @@ func TestAdminProblemDataSync(t *testing.T) {
 	// Tests that only the judges know, as on the old site.
 	require.NoError(t, os.WriteFile(init, good, 0o644))
 	require.Contains(t, do(http.MethodPost, "/sync"), `"judge_synced":true`)
+	require.Contains(t, do(http.MethodDelete, "/testcases"), `"deleted":0`)
 	require.True(t, problemdata.HasTests("P1"), "nobody deleted them")
 
 	w := postForm(t, r, map[string]string{"type": "batch"}, map[string][]byte{"a.in": []byte("1"), "a.out": []byte("1")})
@@ -517,12 +518,13 @@ func TestAdminProblemDataSync(t *testing.T) {
 	// Judge files managed by hand are never emptied.
 	require.NoError(t, db.DB.Model(&models.Problem{}).Where("code = ?", "P1").Update("is_manually_managed", true).Error)
 	require.NoError(t, os.WriteFile(init, good, 0o644))
-	do(http.MethodDelete, "/testcases")
+	var p models.Problem
+	require.NoError(t, db.DB.Where("code = ?", "P1").First(&p).Error)
+	require.NoError(t, db.DB.Create(&models.ProblemTestCase{DatasetID: p.ID, Order: 1, Type: "C", InputFile: "1.in", OutputFile: "1.out"}).Error)
+	require.Contains(t, do(http.MethodDelete, "/testcases"), `"deleted":1`)
 	require.True(t, problemdata.HasTests("P1"))
 
 	// Rows that were broken before failures were recorded.
-	var p models.Problem
-	require.NoError(t, db.DB.Where("code = ?", "P1").First(&p).Error)
 	require.NoError(t, db.DB.Create(&[]models.ProblemTestCase{{DatasetID: p.ID, Order: 1, Type: "S"}, {DatasetID: p.ID, Order: 2, Type: "E"}}).Error)
 	require.Contains(t, do(http.MethodGet, ""), "batch 1 is empty")
 }

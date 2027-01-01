@@ -20,13 +20,15 @@ import (
 // to end as an internal error.
 func TestSubmit_ProblemWithoutTests(t *testing.T) {
 	setupVisibilityDB(t)
+	require.NoError(t, db.DB.AutoMigrate(&models.UserRestriction{}, &models.ContestProblem{}, &models.ContestParticipation{}))
 	old := config.C.App.ProblemDataRoot
 	config.C.App.ProblemDataRoot = t.TempDir()
 	require.NoError(t, os.Mkdir(filepath.Join(config.C.App.ProblemDataRoot, "other"), 0o755))
 	t.Cleanup(func() { config.C.App.ProblemDataRoot = old })
 	u := models.AuthUser{Username: "solver", IsActive: true, DateJoined: time.Now()}
 	require.NoError(t, db.DB.Create(&u).Error)
-	require.NoError(t, db.DB.Create(&models.Profile{UserID: u.ID, Timezone: "UTC", LanguageID: 1}).Error)
+	profile := models.Profile{UserID: u.ID, Timezone: "UTC", LanguageID: 1}
+	require.NoError(t, db.DB.Create(&profile).Error)
 	lang := models.Language{Key: "CPP17", Name: "C++17"}
 	require.NoError(t, db.DB.Create(&lang).Error)
 	p := models.Problem{Code: "empty", Name: "P", IsPublic: true}
@@ -49,6 +51,14 @@ func TestSubmit_ProblemWithoutTests(t *testing.T) {
 	var n int64
 	db.DB.Model(&models.Submission{}).Count(&n)
 	require.Zero(t, n)
+
+	// Why they may not submit at all comes first.
+	restricted := models.UserRestriction{UserID: profile.ID, Kind: "submit", Reason: "x", StartsAt: time.Now().Add(-time.Hour), CreatedAt: time.Now()}
+	require.NoError(t, db.DB.Create(&restricted).Error)
+	w = submit()
+	require.Equal(t, http.StatusForbidden, w.Code)
+	require.Contains(t, w.Body.String(), "restricted")
+	require.NoError(t, db.DB.Delete(&restricted).Error)
 
 	require.NoError(t, db.DB.Model(&p).Update("is_manually_managed", true).Error)
 	require.NotEqual(t, http.StatusConflict, submit().Code, "its judge files are not the site's business")

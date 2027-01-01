@@ -356,7 +356,7 @@ export default function ProblemDataPage() {
             {activeTab === 'files' && <FilesTab code={code} />}
 
             {/* Configuration Tab */}
-            {activeTab === 'config' && <ConfigTab code={code} data={problemData} organizationOnly={problem?.organization_only} onSynced={synced} />}
+            {activeTab === 'config' && <ConfigTab code={code} data={problemData} organizationOnly={problem?.organization_only} />}
 
             {/* PDF Statement Tab */}
             {activeTab === 'pdf' && <PdfTab code={code} />}
