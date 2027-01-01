@@ -5277,7 +5277,7 @@ paths:
                   message:
                     type: string
         '400':
-          description: Invalid id or JSON bind error.
+          description: Invalid id, JSON bind error, or a changed limit out of range (see adminProblemCreate).
           content:
             application/json:
               schema:
@@ -5456,7 +5456,7 @@ paths:
                   message:
                     type: string
         '400':
-          description: Bind error (problem_id, language_id, time_limit, memory_limit required).
+          description: Bind error (problem_id, language_id, time_limit, memory_limit required), or a limit out of range (see adminProblemCreate).
           content:
             application/json:
               schema:
@@ -8676,7 +8676,7 @@ paths:
                   problem:
                     $ref: '#/components/schemas/ProblemProfile'
         '400':
-          description: Invalid body or invalid field value.
+          description: Invalid body or invalid field value, such as a changed limit out of range (see adminProblemCreate).
           content:
             application/json:
               schema:
@@ -8904,6 +8904,9 @@ paths:
               schema:
                 type: object
                 properties:
+                  judge_error:
+                    type: string
+                    description: Why the judges do not have these tests; empty when they do.
                   problem:
                     type: string
                     description: Problem code.
@@ -9459,11 +9462,61 @@ paths:
         CSRFToken: []
       - AccessTokenCookie: []
         CSRFToken: []
+  /api/admin/problem/{code}/data/sync:
+    post:
+      tags:
+      - Editor-Problems
+      summary: Give the judges a problem's tests again
+      operationId: adminProblemDataSync
+      description: 'For a change that answered judge_synced false. Permission: judge.edit_own_problem, plus judge.edit_all_problem, or judge.edit_public_problem when the
+        problem is public, or author/curator of the problem; superuser always allowed.'
+      x-required-permission:
+      - judge.edit_own_problem
+      - judge.edit_all_problem
+      - judge.edit_public_problem
+      parameters:
+      - name: code
+        in: path
+        required: true
+        description: Problem code.
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Tried; judge_synced tells whether it worked.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  judge_synced:
+                    type: boolean
+                  judge_sync_error:
+                    type: string
+        '403':
+          description: The caller may not edit this problem.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Problem not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      security:
+      - BearerToken: []
+        CSRFToken: []
+      - AccessTokenCookie: []
+        CSRFToken: []
   /api/admin/problem/{code}/data/testcase/{id}:
     delete:
       tags:
       - Editor-Problems
-      summary: Delete one test case
+      summary: Delete one test case, or its whole subtask
       operationId: adminProblemDataDeleteTestCase
       description: 'Permission: judge.edit_own_problem, plus judge.edit_all_problem, or judge.edit_public_problem when the
         problem is public, or author/curator of the problem; superuser always allowed.'
@@ -9495,6 +9548,9 @@ paths:
                   message:
                     type: string
                     description: '"test case deleted".'
+                  deleted:
+                    type: integer
+                    description: Number of rows deleted. The start, the end or the only test of a subtask takes all of it.
                   judge_synced:
                     type: boolean
                   judge_sync_error:
@@ -10569,7 +10625,8 @@ paths:
                         type: string
         '400':
           description: Invalid body, duplicate code, or an invalid visibility mode, license, PDF URL, group, suggester, too-long
-            field or unknown related ID.
+            field or unknown related ID, or a limit out of range (0.001 to 60 seconds in whole milliseconds, at least 1024 KB,
+            points at least 0).
           content:
             application/json:
               schema:
@@ -10656,7 +10713,7 @@ paths:
                       code:
                         type: string
         '400':
-          description: The package is refused, or upload_missing, bad_code, no_language or bad_options.
+          description: The package is refused, or upload_missing, bad_code, no_language, bad_limits or bad_options.
           content:
             application/json:
               schema:
@@ -25574,6 +25631,12 @@ paths:
                 - $ref: '#/components/schemas/ErrorResponse'
                 - $ref: '#/components/schemas/CSRFError'
                 - $ref: '#/components/schemas/RestrictedError'
+        '409':
+          description: The problem has no tests for the judges and is not managed by hand; `code` is `no_tests`. Nothing is stored.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '413':
           description: Multipart body over 32 MiB ("the uploaded file is too large").
           content:
@@ -25963,7 +26026,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ProblemSuggestionCreated'
         '400':
-          description: 'Bind failure ("code is required", "points is required" when it is 0 or missing, "memory limit is required"),
+          description: 'Bind failure ("code is required", "points is required" when it is missing, "memory limit is required"),
             a duplicate problem code ("another problem with this code already exists"), or a service rejection: invalid testcase_visibility_mode,
             a field that is too long, an invalid suggester or group, or an unknown type id.'
           content:

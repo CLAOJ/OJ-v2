@@ -3,8 +3,8 @@
 import { useParams, useRouter } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
-import { adminProblemDataApi, adminProblemApi } from '@/lib/adminApi';
-import { ArrowLeft, Database, Upload, Trash2, Edit2, FileText, Check, Loader2, Eye, GitCompare, Download } from 'lucide-react';
+import { adminProblemDataApi, adminProblemApi, type JudgeSync } from '@/lib/adminApi';
+import { AlertTriangle, ArrowLeft, Database, Upload, Trash2, Edit2, FileText, Check, Loader2, Eye, GitCompare, Download } from 'lucide-react';
 import { Link } from '@/navigation';
 import { useState, useCallback } from 'react';
 import { toast } from 'sonner';
@@ -28,6 +28,8 @@ interface TestCaseWithContent {
 }
 
 interface ProblemData {
+    /** Why the judges do not have these tests; empty when they do. */
+    judge_error?: string;
     test_cases: TestCaseWithContent[];
     checker?: string;
     has_custom_checker?: boolean;
@@ -74,10 +76,21 @@ export default function ProblemDataPage() {
         }
     });
 
+    // The change itself is saved even when the judges could not be given it, so the
+    // answer of every change says whether they have it. null: nothing changed here yet.
+    const [syncError, setSyncError] = useState<string | null>(null);
+    const synced = (res: { data?: JudgeSync }) => {
+        const ok = res.data?.judge_synced !== false;
+        setSyncError(ok ? '' : res.data?.judge_sync_error || t('problemData.syncUnknown'));
+        if (!ok) toast.error(t('problemData.syncFailedToast'));
+        return ok;
+    };
+
     const deleteMutation = useMutation({
         mutationFn: (testCaseId: number) =>
             adminProblemDataApi.deleteTestCase(code, testCaseId),
-        onSuccess: () => {
+        onSuccess: (res) => {
+            synced(res);
             queryClient.invalidateQueries({ queryKey: ['problem-data', code] });
         },
         onError: (err: unknown) => toast.error(apiErrorMessage(err, t('problemData.deleteCaseFailed'))),
@@ -87,7 +100,7 @@ export default function ProblemDataPage() {
         mutationFn: () => adminProblemDataApi.deleteAllTestCases(code),
         onSuccess: (res) => {
             queryClient.invalidateQueries({ queryKey: ['problem-data', code] });
-            toast.success(t('problemData.deleteAllSucceeded', { count: res.data.deleted }));
+            if (synced(res)) toast.success(t('problemData.deleteAllSucceeded', { count: res.data.deleted }));
         },
         onError: (err: unknown) => toast.error(apiErrorMessage(err, t('problemData.deleteAllFailed')))
     });
@@ -105,12 +118,13 @@ export default function ProblemDataPage() {
         onError: (err: unknown) => toast.error(apiErrorMessage(err, t('problemData.downloadFailed')))
     });
 
-    const reorderMutation = useMutation({
-        mutationFn: (testCases: { id: number; order: number }[]) =>
-            adminProblemDataApi.reorder(code, { test_cases: testCases }),
-        onSuccess: () => {
+    const resyncMutation = useMutation({
+        mutationFn: () => adminProblemDataApi.sync(code),
+        onSuccess: (res) => {
+            if (synced(res)) toast.success(t('problemData.syncSucceeded'));
             queryClient.invalidateQueries({ queryKey: ['problem-data', code] });
-        }
+        },
+        onError: (err: unknown) => toast.error(apiErrorMessage(err, t('problemData.syncAgainFailed'))),
     });
 
     const uploadMutation = useMutation({
@@ -118,10 +132,10 @@ export default function ProblemDataPage() {
             adminProblemDataApi.upload(code, formData, (p) =>
                 toast.loading(`${t('problemData.uploading')} ${p}%`, { id: 'testdata-upload' })),
         onSettled: () => toast.dismiss('testdata-upload'),
-        onSuccess: () => {
+        onSuccess: (res) => {
             queryClient.invalidateQueries({ queryKey: ['problem-data', code] });
             setNewTestCase({ input: '', output: '' });
-            toast.success(t('problemData.uploadSucceeded'));
+            if (synced(res)) toast.success(t('problemData.uploadSucceeded'));
         },
         onError: (err: unknown) => toast.error(apiErrorMessage(err, t('problemData.uploadFailed')))
     });
@@ -129,7 +143,8 @@ export default function ProblemDataPage() {
     const updateTestCaseMutation = useMutation({
         mutationFn: ({ testCaseId, data }: { testCaseId: number; data: { input_data?: string; output_data?: string } }) =>
             adminProblemDataApi.updateTestCase(code, testCaseId, data),
-        onSuccess: () => {
+        onSuccess: (res) => {
+            synced(res);
             queryClient.invalidateQueries({ queryKey: ['problem-data', code] });
             queryClient.invalidateQueries({ queryKey: ['test-case-content', code] });
             setViewingContent(null);
@@ -147,8 +162,9 @@ export default function ProblemDataPage() {
         enabled: !!selectedTestCase && !!viewingContent
     });
 
-    const handleDelete = useCallback(async (testCaseId: number) => {
-        if (await confirm(t('problemData.deleteConfirm'), { variant: 'danger' })) {
+    const handleDelete = useCallback(async (testCaseId: number, subtask?: number) => {
+        const question = subtask !== undefined ? t('problemData.deleteSubtaskConfirm', { count: subtask }) : t('problemData.deleteConfirm');
+        if (await confirm(question, { variant: 'danger' })) {
             deleteMutation.mutate(testCaseId);
         }
     }, [confirm, deleteMutation, t]);
@@ -159,16 +175,6 @@ export default function ProblemDataPage() {
             deleteAllMutation.mutate();
         }
     }, [confirm, deleteAllMutation, problemData?.test_cases?.length, t]);
-
-    const handleReorder = useCallback((newOrder: number[]) => {
-        if (!problemData?.test_cases) return;
-
-        const reordered = newOrder.map((id, index) => ({
-            id,
-            order: index + 1
-        }));
-        reorderMutation.mutate(reordered);
-    }, [problemData?.test_cases, reorderMutation]);
 
     const handleSingleUpload = useCallback(() => {
         if (!newTestCase.input.trim() || !newTestCase.output.trim()) {
@@ -238,6 +244,7 @@ export default function ProblemDataPage() {
     }
 
     const testCases = problemData?.test_cases || [];
+    const judgeError = syncError || problemData?.judge_error;
     // Not site staff. A suggester does not set the checker either.
     const limited = !!(problem?.draft_only || problem?.organization_only);
 
@@ -277,6 +284,26 @@ export default function ProblemDataPage() {
                 </Link>
                 {!limited && <CloneProblemButton code={code} name={problem?.name ?? code} />}
             </div>
+
+            {judgeError && (
+                <div role="alert" className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border border-destructive/40 bg-destructive/10 p-4">
+                    <AlertTriangle size={20} className="shrink-0 text-destructive" />
+                    <div className="min-w-0 flex-1 basis-60 text-sm">
+                        <p className="font-medium">{t('problemData.syncFailedTitle')}</p>
+                        <p className="text-muted-foreground">{t('problemData.syncFailedBody')}</p>
+                        <p className="mt-1 font-mono text-xs [overflow-wrap:anywhere]">{judgeError}</p>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={() => resyncMutation.mutate()}
+                        disabled={resyncMutation.isPending}
+                        className="inline-flex min-h-10 items-center gap-2 rounded-lg border bg-background px-4 text-sm font-medium hover:bg-muted disabled:opacity-50"
+                    >
+                        {resyncMutation.isPending && <Loader2 size={16} className="animate-spin" />}
+                        {t('problemData.syncAgain')}
+                    </button>
+                </div>
+            )}
 
             {/* Tabs */}
             <div className="flex gap-2 border-b">
@@ -433,7 +460,8 @@ interface TestCasesTabProps {
     testCases: TestCaseWithContent[];
     onSingleUpload: () => void;
     onBatchUpload: (e: React.ChangeEvent<HTMLInputElement>, subtaskPoints: string) => void;
-    onDelete: (id: number) => void;
+    /** `subtask`: the number of tests, when the whole subtask goes. */
+    onDelete: (id: number, subtask?: number) => void;
     onDeleteAll: () => void;
     onDownloadAll: () => void;
     isDownloading: boolean;
@@ -460,13 +488,20 @@ function TestCasesTab({
 }: TestCasesTabProps) {
     const t = useTranslations('Admin');
     const [subtaskPoints, setSubtaskPoints] = useState('');
-    // ids of cases between an S and its E row
-    const batched = new Set<number>();
-    testCases.reduce((open, tc) => {
-        if (tc.type === 'S' || tc.type === 'E') return tc.type === 'S';
-        if (open) batched.add(tc.id);
-        return open;
-    }, false);
+    // Every row between an S and its E row, by the id of each -> the tests of that subtask.
+    const subtaskOf = new Map<number, number[]>();
+    let open: number[] | null = null;
+    for (const tc of testCases) {
+        if (tc.type === 'S') open = [];
+        else if (tc.type !== 'E') open?.push(tc.id);
+        if (open) subtaskOf.set(tc.id, open);
+        if (tc.type === 'E') open = null;
+    }
+    // The server deletes the subtask of a start row, and of its only test.
+    const goesWith = (tc: TestCaseWithContent) => {
+        const tests = subtaskOf.get(tc.id);
+        return tests && (tc.type === 'S' || tests.length === 1) ? tests.length : undefined;
+    };
     return (
         <div className="space-y-4">
             {/* Upload Section */}
@@ -598,21 +633,22 @@ function TestCasesTab({
                                             ? t('problemData.subtaskStart', { points: testCase.points ?? 0 })
                                             : t('problemData.subtaskEnd')}
                                     </span>
-                                    <button
+                                    {/* The start row deletes the subtask; an end row has a button only when it is left over. */}
+                                    {(testCase.type === 'S' || !subtaskOf.has(testCase.id)) && <button
                                         type="button"
-                                        onClick={() => onDelete(testCase.id)}
+                                        onClick={() => onDelete(testCase.id, goesWith(testCase))}
                                         disabled={isDeleting}
                                         className="p-1.5 hover:bg-destructive/10 rounded transition-colors text-destructive disabled:opacity-50"
-                                        title={t('common.delete')}
-                                        aria-label={`${t('common.delete')} ${testCase.order}`}
+                                        title={t(testCase.type === 'S' ? 'problemData.deleteSubtask' : 'common.delete')}
+                                        aria-label={`${t(testCase.type === 'S' ? 'problemData.deleteSubtask' : 'common.delete')} ${testCase.order}`}
                                     >
                                         <Trash2 size={16} />
-                                    </button>
+                                    </button>}
                                 </div>
                             );
                         }
                         return (
-                        <div key={testCase.id} className={`flex items-center gap-3 h-10 px-4 text-sm hover:bg-muted/30 transition-colors${batched.has(testCase.id) ? ' pl-10' : ''}`}>
+                        <div key={testCase.id} className={`flex items-center gap-3 h-10 px-4 text-sm hover:bg-muted/30 transition-colors${subtaskOf.has(testCase.id) ? ' pl-10' : ''}`}>
                             <span className="w-8 shrink-0 text-right font-medium tabular-nums text-muted-foreground">{testCase.order}</span>
                             <span className="min-w-0 flex-1 truncate font-mono text-xs" title={`${testCase.input_file} → ${testCase.output_file}`}>
                                 {testCase.input_file || '—'} <span className="text-muted-foreground">→</span> {testCase.output_file || '—'}
@@ -639,7 +675,7 @@ function TestCasesTab({
                                 </button>
                                 <button
                                     type="button"
-                                    onClick={() => onDelete(testCase.id)}
+                                    onClick={() => onDelete(testCase.id, goesWith(testCase))}
                                     disabled={isDeleting}
                                     className="p-1.5 hover:bg-destructive/10 rounded transition-colors text-destructive disabled:opacity-50"
                                     title={t('common.delete')}

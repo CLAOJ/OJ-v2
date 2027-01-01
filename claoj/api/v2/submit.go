@@ -16,6 +16,7 @@ import (
 	"github.com/CLAOJ/claoj/exam"
 	"github.com/CLAOJ/claoj/jobs"
 	"github.com/CLAOJ/claoj/models"
+	"github.com/CLAOJ/claoj/problemdata"
 	"github.com/CLAOJ/claoj/restriction"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -220,6 +221,12 @@ func Submit(c *gin.Context) {
 	holdFor, err := contestHold(c, problem.ID, time.Now())
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "database error"})
+		return
+	}
+
+	// Without tests every submission would only end as an internal error.
+	if !problem.IsManuallyManaged && !problemdata.HasTests(problem.Code) {
+		c.JSON(http.StatusConflict, gin.H{"error": "this problem has no tests yet, so it cannot be judged", "code": "no_tests"})
 		return
 	}
 

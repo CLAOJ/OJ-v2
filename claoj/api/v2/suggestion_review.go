@@ -493,7 +493,11 @@ func makeDraft(ctx context.Context, s models.Suggestion, p suggestion.Problem, i
 				return created, nil, err
 			} else {
 				defer cleanup()
-				limits = true
+				// Limits that the site does not take must not block the whole suggestion.
+				limits = problem.CheckTimeLimit(draft.TimeLimit) == nil && problem.CheckMemoryLimit(int64(draft.MemoryLimit)) == nil
+				if !limits {
+					draft.TimeLimit, draft.MemoryLimit = draftTimeLimit, draftMemoryLimit
+				}
 			}
 		} else if cases, err := suggestion.Tests(archive, dir); err != nil {
 			note("tests_unread", err.Error())

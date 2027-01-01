@@ -237,6 +237,8 @@ func DraftRefusal(err error) (status int, code, text string, args map[string]str
 		return http.StatusBadRequest, "bad_code", err.Error(), nil
 	case errors.Is(err, errNoLanguage):
 		return http.StatusBadRequest, "no_language", err.Error(), nil
+	case errors.Is(err, problem.ErrInvalidLimits):
+		return http.StatusBadRequest, "bad_limits", "the package's limits must be 0.001 to 60 seconds and at least 1 MB, and the points not negative", nil
 	case errors.Is(err, errBadOptions), errors.Is(err, problem.ErrInvalidGroup), errors.Is(err, relations.ErrUnknownID):
 		return http.StatusBadRequest, "bad_options", errBadOptions.Error(), nil
 	}

@@ -390,6 +390,36 @@ func TestExamSuggestion_ProblemMaterial(t *testing.T) {
 	require.Equal(t, 2.0, p.Points)
 }
 
+// A package whose limits the site does not take is still accepted, with the default ones.
+func TestExamSuggestion_PackageLimits(t *testing.T) {
+	fx := setupSuggestionDB(t)
+	file := fx.upload(t, "student", "archive", "p.zip", testZip(t, map[string]string{
+		"problem.xml": `<?xml version="1.0"?><problem revision="1" short-name="slow"><names><name language="english" value="Slow"/></names>` +
+			`<statements><statement language="english" path="statements/english/problem.pdf" type="application/pdf"/></statements>` +
+			`<judging><testset name="tests"><time-limit>90000</time-limit><memory-limit>268435456</memory-limit><test-count>1</test-count>` +
+			`<input-path-pattern>tests/%02d</input-path-pattern><answer-path-pattern>tests/%02d.a</answer-path-pattern>` +
+			`<tests><test method="manual" points="100"/></tests></testset></judging>` +
+			`<assets><checker name="c" type="testlib"><source path="files/check.cpp" type="cpp.g++17"/></checker></assets></problem>`,
+		"statements/english/problem.pdf": string(onePDF), "files/check.cpp": "int main() { return 0; }",
+		"tests/01": "1\n", "tests/01.a": "1\n",
+	}), http.StatusCreated)
+	id := fx.suggest(t, "student", problemSuggestion("Slow", obj{"archive": obj{"file": file}}))
+
+	out := fx.do(t, "staff", http.MethodPost, "/admin/suggestion/"+id+"/accept", obj{"version": 1, "code": "slow"}, http.StatusOK)
+	codes := []string{}
+	for _, n := range out["notes"].([]any) {
+		codes = append(codes, n.(obj)["code"].(string))
+	}
+	require.Equal(t, []string{"default_limits"}, codes)
+	var p models.Problem
+	require.NoError(t, db.DB.Where("code = ?", "slow").First(&p).Error)
+	require.Equal(t, draftTimeLimit, p.TimeLimit)
+	require.EqualValues(t, draftMemoryLimit, p.MemoryLimit)
+	var tests int64
+	require.NoError(t, db.DB.Model(&models.ProblemTestCase{}).Where("dataset_id = ? AND type = ?", p.ID, "C").Count(&tests).Error)
+	require.EqualValues(t, 1, tests)
+}
+
 func TestExamSuggestion_LimitsAndSpam(t *testing.T) {
 	fx := setupSuggestionDB(t)
 	ids := []string{}

@@ -120,7 +120,7 @@ type adminProblemCreateInput struct {
 	Code                           string     `json:"code" binding:"required"`
 	Name                           string     `json:"name" binding:"required"`
 	Description                    string     `json:"description" binding:"required"`
-	Points                         float64    `json:"points" binding:"required"`
+	Points                         *float64   `json:"points" binding:"required"` // 0 is a value
 	Partial                        bool       `json:"partial"`
 	IsPublic                       bool       `json:"is_public"`
 	TimeLimit                      float64    `json:"time_limit" binding:"required"`
@@ -202,7 +202,7 @@ func createProblemFromInput(c *gin.Context, input adminProblemCreateInput, org *
 		Code:                           input.Code,
 		Name:                           input.Name,
 		Description:                    input.Description,
-		Points:                         input.Points,
+		Points:                         *input.Points,
 		Partial:                        input.Partial,
 		IsPublic:                       input.IsPublic,
 		TimeLimit:                      input.TimeLimit,
@@ -239,7 +239,7 @@ func createProblemFromInput(c *gin.Context, input adminProblemCreateInput, org *
 		}
 		if errors.Is(err, problem.ErrInvalidVisibilityMode) || errors.Is(err, problem.ErrInvalidLicense) ||
 			errors.Is(err, problem.ErrInvalidPdfURL) || errors.Is(err, problem.ErrInvalidGroup) ||
-			errors.Is(err, problem.ErrInvalidSuggester) || errors.Is(err, problem.ErrFieldTooLong) ||
+			errors.Is(err, problem.ErrInvalidSuggester) || errors.Is(err, problem.ErrFieldTooLong) || errors.Is(err, problem.ErrInvalidLimits) ||
 			errors.Is(err, relations.ErrUnknownID) {
 			c.JSON(http.StatusBadRequest, apiClientError(err))
 			return

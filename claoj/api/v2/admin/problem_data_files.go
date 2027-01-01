@@ -45,6 +45,9 @@ func AdminProblemDataFiles(c *gin.Context) {
 	}
 
 	for _, entry := range entries {
+		if entry.Name() == problemdata.SyncErrorFile {
+			continue
+		}
 		info, err := entry.Info()
 		if err != nil {
 			continue
@@ -105,7 +108,7 @@ func AdminProblemDataFileContent(c *gin.Context) {
 	}
 
 	// Security: prevent path traversal
-	if strings.Contains(fullPath, "..") {
+	if strings.Contains(fullPath, "..") || filepath.Clean(fullPath) == problemdata.SyncErrorFile {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid path"})
 		return
 	}
@@ -172,8 +175,8 @@ func AdminProblemDataFileDelete(c *gin.Context) {
 	}
 
 	cleaned := fullPath
-	if cleaned == "." {
-		// The path cleans down to the problem folder itself, which is not a file.
+	if cleaned == "." || cleaned == problemdata.SyncErrorFile {
+		// The problem folder itself is not a file, and the site keeps the other.
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid path"})
 		return
 	}

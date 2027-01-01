@@ -53,8 +53,8 @@ export default function EditProblemPage() {
 
     const queryClient = useQueryClient();
     const updateMutation = useMutation({
-        mutationFn: ({ code, data }: { code: string; data: ProblemFormData }) =>
-            adminProblemApi.update(code, problemFormToUpdate(data, problemData)),
+        mutationFn: ({ code, data, saved }: { code: string; data: ProblemFormData; saved: ProblemFormData }) =>
+            adminProblemApi.update(code, problemFormToUpdate(data, saved)),
         onSuccess: (_res, { data }) => {
             toast.success(t('problems.saved'));
             if (data.code !== code) {
@@ -69,8 +69,8 @@ export default function EditProblemPage() {
         },
     });
 
-    const handleSubmit = async (data: ProblemFormData) => {
-        await updateMutation.mutateAsync({ code, data });
+    const handleSubmit = async (data: ProblemFormData, saved: ProblemFormData) => {
+        await updateMutation.mutateAsync({ code, data, saved });
     };
 
     if (isLoadingProblem) {

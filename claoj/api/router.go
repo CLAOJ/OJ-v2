@@ -152,6 +152,7 @@ func NewRouter() *gin.Engine {
 			editor.POST("/admin/problem/:code/pdf", auth.RequireProblemDraftEdit(), adminHandlers.AdminProblemPdfUpload)
 			editor.POST("/admin/problem/:code/pdf/commit", auth.RequireProblemDraftEdit(), v2.AdminProblemPdfCommit)
 			editor.DELETE("/admin/problem/:code/pdf", auth.RequireProblemDraftEdit(), adminHandlers.AdminProblemPdfDelete)
+			editor.POST("/admin/problem/:code/data/sync", auth.RequireProblemDraftEdit(), adminHandlers.AdminProblemDataSync)
 			editor.PATCH("/admin/problem/:code/data/reorder", auth.RequireProblemDraftEdit(), adminHandlers.AdminProblemDataReorder)
 			editor.GET("/admin/problem/:code/data/download", auth.RequireProblemDraftEdit(), adminHandlers.AdminProblemDataDownload)
 			editor.GET("/admin/problem/:code/data/files", auth.RequireProblemDraftEdit(), adminHandlers.AdminProblemDataFiles)

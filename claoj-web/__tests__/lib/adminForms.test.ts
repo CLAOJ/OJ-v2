@@ -4,6 +4,7 @@ import {
     problemToFormData,
     problemFormToCreate,
     problemFormToUpdate,
+    validTimeLimit,
     contestToFormData,
     contestFormToUpdate,
     contestFormToCreate,
@@ -88,54 +89,27 @@ describe('adminForms', () => {
         expect(problemToFormData({ ...problem, date: null }).date).toBe('');
     });
 
-    it('problemFormToUpdate maps the whole form to the PATCH payload', () => {
+    it('problemFormToUpdate sends nothing that was not changed', () => {
         const f = problemToFormData(problem);
-        const req = problemFormToUpdate(f, problem);
-        expect(req.code).toBe('aplusb');
-        expect(req.source).toBe('VOI 2026');
-        expect(req.date).toBe(fromLocalInput(f.date!));
-        expect(req.license_id).toBe(4);
-        expect(req.og_image).toBe('/og.png');
-        expect(req.summary).toBe('short');
-        expect(req.is_full_markup).toBe(true);
-        expect(req.submission_source_visibility_mode).toBe('S');
-        expect(req.testcase_visibility_mode).toBe('O');
-        expect(req.is_organization_private).toBe(true);
-        expect(req.organization_ids).toEqual([5]);
-        expect(req.banned_user_ids).toEqual([6]);
-        expect(req.suggester_id).toBe(8);
-        expect(req.curator_ids).toEqual([2]);
-        expect(req.tester_ids).toEqual([]);
-        expect(req.clear_date).toBeUndefined();
-        expect(req.clear_license_id).toBeUndefined();
-        expect(req.clear_suggester_id).toBeUndefined();
+        expect(problemFormToUpdate({ ...f }, f)).toEqual({});
+        // The same people in another order are the same people.
+        expect(problemFormToUpdate({ ...f, author_ids: [9, 4] }, f)).toEqual({});
+    });
+
+    it('problemFormToUpdate sends each changed field, 0 and empty ones too', () => {
+        const f = problemToFormData(problem);
+        expect(problemFormToUpdate({ ...f, name: 'New', points: 0, is_public: false, source: '', author_ids: [4], code: 'b', date: '2026-12-01T09:00' }, f))
+            .toEqual({ name: 'New', points: 0, is_public: false, source: '', author_ids: [4], code: 'b', date: fromLocalInput('2026-12-01T09:00') });
     });
 
     it('an emptied nullable field is cleared with its flag, never sent as null', () => {
-        const f = {
-            ...problemToFormData(problem),
-            date: '',
-            license_id: undefined,
-            suggester_id: undefined,
-        };
-        const req = problemFormToUpdate(f, problem);
-        expect(req.clear_date).toBe(true);
-        expect(req.clear_license_id).toBe(true);
-        expect(req.clear_suggester_id).toBe(true);
-        expect(req.date).toBeUndefined();
-        expect(req.license_id).toBeUndefined();
-        expect(req.suggester_id).toBeUndefined();
+        const f = problemToFormData(problem);
+        expect(problemFormToUpdate({ ...f, date: '', license_id: undefined, suggester_id: undefined }, f))
+            .toEqual({ clear_date: true, clear_license_id: true, clear_suggester_id: true });
     });
 
-    it('an already empty nullable field sets no clear flag', () => {
-        const empty = problemToFormData({ ...problem, date: null, license_id: null, suggester_id: null });
-        const req = problemFormToUpdate(empty, { ...problem, date: null, license_id: null, suggester_id: null });
-        expect(req.clear_date).toBeUndefined();
-        expect(req.clear_license_id).toBeUndefined();
-        expect(req.clear_suggester_id).toBeUndefined();
-        expect(req.date).toBeNull();
-        expect(req.license_id).toBeNull();
-        expect(req.suggester_id).toBeNull();
+    it.each([[0.001, true], [0.25, true], [1.337, true], [60, true], [0, false], [-1, false], [0.2505, false], [60.1, false], [NaN, false]])('time limit %s: %s', (seconds, ok) => {
+        expect(validTimeLimit(seconds)).toBe(ok);
     });
 
     it('problemFormToCreate posts the extended payload and the code', () => {

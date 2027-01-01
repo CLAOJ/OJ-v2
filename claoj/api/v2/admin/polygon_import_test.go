@@ -602,6 +602,24 @@ func TestImportPolygonNeverTouchesOthers(t *testing.T) {
 	})
 }
 
+func TestImportPolygonLimits(t *testing.T) {
+	root, groupID, authorID := setupPolygonTest(t)
+	files := packageFiles(`<test points="100"/>`, "", "", nil)
+	good := files["problem.xml"]
+	for old, bad := range map[string]string{
+		"<time-limit>1500<":        "<time-limit>61000<",
+		"<memory-limit>268435456<": "<memory-limit>1000000<",
+	} {
+		files["problem.xml"] = strings.Replace(good, old, bad, 1)
+		dir, pkg := unpackPackage(t, files)
+		err := importPolygon(context.Background(), dir, pkg, options("x", groupID, authorID, []uint{1}))
+		require.ErrorIs(t, err, problemservice.ErrInvalidLimits)
+		_, code, _, _ := DraftRefusal(err)
+		require.Equal(t, "bad_limits", code)
+		requireNothing(t, root, "x")
+	}
+}
+
 func TestImportPolygonOptions(t *testing.T) {
 	root, groupID, authorID := setupPolygonTest(t)
 	dir, pkg := unpackPackage(t, packageFiles(`<test points="100"/>`, "", "", nil))

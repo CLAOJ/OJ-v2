@@ -73,3 +73,31 @@ func TestAdminLanguageLimitList_ReturnsSlimSnakeCaseRows(t *testing.T) {
 	require.False(t, hasProblem, "the full Problem object must not be embedded")
 	require.False(t, hasDescription, "problem description must not leak into the list")
 }
+
+// Limits that no program can meet are refused; old ones stay until they are changed.
+func TestAdminLanguageLimit_Range(t *testing.T) {
+	setupAdminProblemDB(t)
+	require.NoError(t, db.DB.AutoMigrate(&models.Language{}, &models.LanguageLimit{}))
+	problem := models.Problem{Code: "sum", Name: "P", TimeLimit: 1, MemoryLimit: 262144}
+	require.NoError(t, db.DB.Omit(clause.Associations).Create(&problem).Error)
+	lang := models.Language{Key: "PY3", Name: "Python 3"}
+	require.NoError(t, db.DB.Create(&lang).Error)
+
+	create := func(seconds, kb string) int {
+		return doRequest(superRouter(1, http.MethodPost, "/l", AdminLanguageLimitCreate), http.MethodPost, "/l",
+			`{"problem_id":`+itoa(problem.ID)+`,"language_id":`+itoa(lang.ID)+`,"time_limit":`+seconds+`,"memory_limit":`+kb+`}`).Code
+	}
+	require.Equal(t, http.StatusBadRequest, create("61", "262144"))
+	require.Equal(t, http.StatusBadRequest, create("1", "1000"))
+	old := models.LanguageLimit{ProblemID: problem.ID, LanguageID: lang.ID, TimeLimit: 90, MemoryLimit: 262144}
+	require.NoError(t, db.DB.Create(&old).Error)
+	update := func(body string) int {
+		return doRequest(superRouter(1, http.MethodPatch, "/l/:id", AdminLanguageLimitUpdate), http.MethodPatch, "/l/"+itoa(old.ID), body).Code
+	}
+	require.Equal(t, http.StatusOK, update(`{"time_limit":90,"memory_limit":64000}`))
+	require.Equal(t, http.StatusBadRequest, update(`{"time_limit":80}`))
+	require.Equal(t, http.StatusBadRequest, update(`{"time_limit":-1}`))
+	require.NoError(t, db.DB.First(&old, old.ID).Error)
+	require.Equal(t, 90.0, old.TimeLimit)
+	require.EqualValues(t, 64000, old.MemoryLimit)
+}

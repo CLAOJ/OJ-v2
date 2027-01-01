@@ -16,17 +16,17 @@ import (
 // SuggestProblemRequest - POST /api/v2/problems/suggest
 // The reduced v1 ProblemSuggest form: no authors, no visibility toggle.
 type SuggestProblemRequest struct {
-	Code                   string  `json:"code" binding:"required"`
-	Name                   string  `json:"name" binding:"required"`
-	Description            string  `json:"description" binding:"required"`
-	Points                 float64 `json:"points" binding:"required"`
-	Partial                *bool   `json:"partial"`
-	TimeLimit              float64 `json:"time_limit" binding:"required"`
-	MemoryLimit            uint    `json:"memory_limit" binding:"required"`
-	GroupID                uint    `json:"group_id"` // 0 = default group (Luyện tập)
-	TypeIDs                []uint  `json:"type_ids"`
-	Source                 string  `json:"source"`
-	TestcaseVisibilityMode string  `json:"testcase_visibility_mode"`
+	Code                   string   `json:"code" binding:"required"`
+	Name                   string   `json:"name" binding:"required"`
+	Description            string   `json:"description" binding:"required"`
+	Points                 *float64 `json:"points" binding:"required"` // 0 is a value
+	Partial                *bool    `json:"partial"`
+	TimeLimit              float64  `json:"time_limit" binding:"required"`
+	MemoryLimit            uint     `json:"memory_limit" binding:"required"`
+	GroupID                uint     `json:"group_id"` // 0 = default group (Luyện tập)
+	TypeIDs                []uint   `json:"type_ids"`
+	Source                 string   `json:"source"`
+	TestcaseVisibilityMode string   `json:"testcase_visibility_mode"`
 }
 
 // SuggestProblemCreate - POST /api/v2/problems/suggest
@@ -91,7 +91,7 @@ func SuggestProblemCreate(c *gin.Context) {
 		Code:                   req.Code,
 		Name:                   req.Name,
 		Description:            req.Description,
-		Points:                 req.Points,
+		Points:                 *req.Points,
 		Partial:                partial,
 		IsPublic:               false, // forced: suggestions stay hidden
 		TimeLimit:              req.TimeLimit,
@@ -106,6 +106,7 @@ func SuggestProblemCreate(c *gin.Context) {
 	})
 	if err != nil {
 		if errors.Is(err, problem.ErrInvalidVisibilityMode) || errors.Is(err, problem.ErrFieldTooLong) ||
+			errors.Is(err, problem.ErrInvalidLimits) ||
 			errors.Is(err, problem.ErrInvalidSuggester) || errors.Is(err, problem.ErrInvalidGroup) ||
 			errors.Is(err, relations.ErrUnknownID) {
 			c.JSON(http.StatusBadRequest, apiUserError(err.Error()))

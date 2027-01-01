@@ -1,14 +1,16 @@
 package v2
 
 import (
-	"gorm.io/gorm"
+	"cmp"
 	"net/http"
 	"strconv"
 
 	"github.com/CLAOJ/claoj/auth"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
+	"github.com/CLAOJ/claoj/service/problem"
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
 // languageLimitItem is the slim row the admin table renders. The list used to
@@ -108,6 +110,11 @@ func AdminLanguageLimitCreate(c *gin.Context) {
 		return
 	}
 
+	if err := cmp.Or(problem.CheckTimeLimit(input.TimeLimit), problem.CheckMemoryLimit(int64(input.MemoryLimit))); err != nil {
+		c.JSON(http.StatusBadRequest, apiClientError(err))
+		return
+	}
+
 	// Check if problem-language pair already exists
 	var existing models.LanguageLimit
 	if err := db.DB.Where("problem_id = ? AND language_id = ?", input.ProblemID, input.LanguageID).First(&existing).Error; err == nil {
@@ -160,10 +167,18 @@ func AdminLanguageLimitUpdate(c *gin.Context) {
 	}
 
 	updates := make(map[string]interface{})
-	if input.TimeLimit > 0 {
+	if input.TimeLimit != 0 && input.TimeLimit != limit.TimeLimit {
+		if err := problem.CheckTimeLimit(input.TimeLimit); err != nil {
+			c.JSON(http.StatusBadRequest, apiClientError(err))
+			return
+		}
 		updates["time_limit"] = input.TimeLimit
 	}
-	if input.MemoryLimit > 0 {
+	if input.MemoryLimit != 0 && input.MemoryLimit != limit.MemoryLimit {
+		if err := problem.CheckMemoryLimit(int64(input.MemoryLimit)); err != nil {
+			c.JSON(http.StatusBadRequest, apiClientError(err))
+			return
+		}
 		updates["memory_limit"] = input.MemoryLimit
 	}
 

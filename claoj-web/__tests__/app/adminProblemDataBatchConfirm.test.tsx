@@ -31,6 +31,8 @@ jest.mock('@/lib/adminApi', () => ({
         getTestCaseContent: jest.fn(),
         updateTestCase: jest.fn(),
         upload: jest.fn(),
+        deleteTestCase: jest.fn(),
+        sync: jest.fn(),
     },
     adminProblemApi: { detail: jest.fn() },
 }));
@@ -50,8 +52,8 @@ const testCases = [
     { id: 6, order: 2, input_file: '2.in', output_file: '2.out', type: 'C' },
 ];
 
-function renderPage() {
-    api.detail.mockResolvedValue({ data: { test_cases: testCases } } as any);
+function renderPage(data: object = { test_cases: testCases }) {
+    api.detail.mockResolvedValue({ data } as any);
     (adminProblemApi.detail as jest.Mock).mockResolvedValue({ data: { code: 'aplusb', name: 'A+B' } });
     api.upload.mockResolvedValue({ data: { success: true } } as any);
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -121,5 +123,40 @@ describe('admin problem-data batch upload', () => {
         await waitFor(() => expect(api.upload).toHaveBeenCalledTimes(1));
         expect(mockConfirm).not.toHaveBeenCalled();
         expect((api.upload.mock.calls[0][1] as FormData).get('subtask_points')).toBe('3');
+    });
+});
+
+describe('tests the judges did not get', () => {
+    beforeEach(() => {
+        jest.clearAllMocks();
+        mockConfirm.mockResolvedValue(true);
+    });
+
+    it('stays on the page until a sync works', async () => {
+        renderPage();
+        api.deleteTestCase.mockResolvedValue({ data: { judge_synced: false, judge_sync_error: 'disk full' } } as any);
+        api.sync.mockResolvedValue({ data: { judge_synced: true } } as any);
+        fireEvent.click(await screen.findByRole('button', { name: 'Delete 1' }));
+        expect(await screen.findByRole('alert')).toHaveTextContent('disk full');
+
+        fireEvent.click(screen.getByRole('button', { name: 'Sync again' }));
+        await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+        expect(api.sync).toHaveBeenCalledWith('aplusb');
+    });
+
+    it('deletes a subtask as one, and says so', async () => {
+        renderPage({ judge_error: '', test_cases: [
+            { id: 1, order: 1, type: 'S', points: 5 }, { id: 2, order: 2, type: 'C' }, { id: 3, order: 3, type: 'C' }, { id: 4, order: 4, type: 'E' },
+        ] });
+        api.deleteTestCase.mockResolvedValue({ data: { judge_synced: true } } as any);
+        fireEvent.click(await screen.findByRole('button', { name: 'Delete subtask 1' }));
+        await waitFor(() => expect(api.deleteTestCase).toHaveBeenCalledWith('aplusb', 1));
+        expect(mockConfirm).toHaveBeenCalledWith(expect.stringContaining('2 test(s)'), { variant: 'danger' });
+        expect(screen.queryByRole('button', { name: 'Delete 4' })).not.toBeInTheDocument();
+    });
+
+    it('shows a broken list that was there on opening', async () => {
+        renderPage({ judge_error: 'batch 1 is empty', test_cases: testCases });
+        expect(await screen.findByRole('alert')).toHaveTextContent('batch 1 is empty');
     });
 });
