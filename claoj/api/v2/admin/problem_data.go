@@ -422,8 +422,8 @@ func adminProblemDataUploadForm(c *gin.Context, problem models.Problem) {
 		// Browsers submit form text with CRLF line breaks; judges expect LF.
 		crlf := strings.NewReplacer("\r\n", "\n")
 		input, output := crlf.Replace(c.PostForm("input")), crlf.Replace(c.PostForm("output"))
-		if strings.TrimSpace(input) == "" || strings.TrimSpace(output) == "" {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "input and output are required"})
+		if input == "" && output == "" { // one of them may be empty
+			c.JSON(http.StatusBadRequest, gin.H{"error": "the input and the output are both empty"})
 			return
 		}
 		if draftOnly && folderSize(testCaseDir)+int64(len(input)+len(output)) > draftTestBytes {

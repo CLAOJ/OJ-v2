@@ -221,10 +221,11 @@ func AdminProblemClone(c *gin.Context) {
 		return
 	}
 
-	// Check if new code already exists
-	var existing models.Problem
-	if err := db.DB.Where("code = ?", input.NewCode).First(&existing).Error; err == nil {
-		c.JSON(http.StatusBadRequest, apiUserError("problem code already exists"))
+	if err := problem.CheckName(input.NewName); err != nil {
+		c.JSON(http.StatusBadRequest, atField(apiClientError(err), err))
+		return
+	}
+	if !answerCodeError(c, problem.CheckUnusedCode(input.NewCode)) {
 		return
 	}
 

@@ -24,7 +24,8 @@ jest.mock('next-intl', () => {
     return { useTranslations, useLocale: () => 'en', NextIntlClientProvider: ({ children }: any) => children };
 });
 jest.mock('@/navigation', () => ({ Link: ({ href, children, ...rest }: any) => createElement('a', { href, ...rest }, children) }));
-jest.mock('next/navigation', () => ({ useParams: () => ({ code: 'aplusb' }), useRouter: () => ({ push: jest.fn() }) }));
+jest.mock('next/navigation', () => ({ useParams: () => ({ code: 'aplusb' }), useSearchParams: () => new URLSearchParams(mockQuery) }));
+let mockQuery = '';
 jest.mock('@/lib/adminApi', () => ({
     adminProblemDataApi: {
         detail: jest.fn(),
@@ -33,10 +34,15 @@ jest.mock('@/lib/adminApi', () => ({
         upload: jest.fn(),
         deleteTestCase: jest.fn(),
         sync: jest.fn(),
+        reorder: jest.fn(),
     },
     adminProblemApi: { detail: jest.fn() },
 }));
-jest.mock('@/components/admin/problem-data', () => ({ FilesTab: () => null, ConfigTab: () => null, PdfTab: () => null }));
+jest.mock('@/components/admin/problem-data', () => ({
+    ...jest.requireActual('@/components/admin/problem-data/DropZone'),
+    ...jest.requireActual('@/components/admin/problem-data/ReorderTests'),
+    FilesTab: () => null, ConfigTab: () => null, PdfTab: () => <p>the PDF tab</p>,
+}));
 jest.mock('@/components/admin/CloneProblemModal', () => ({ CloneProblemButton: () => null }));
 jest.mock('sonner', () => ({
     toast: { success: jest.fn(), error: jest.fn(), loading: jest.fn(), dismiss: jest.fn() },
@@ -62,7 +68,7 @@ function renderPage(data: object = { test_cases: testCases }) {
 
 // jsdom keeps `value` empty once `files` is faked, so a setter records the reset.
 function fileInput() {
-    const input = document.getElementById('batch-upload') as HTMLInputElement;
+    const input = document.querySelector('input[type=file]') as HTMLInputElement;
     const file = new File(['1 2'], 'test.zip', { type: 'application/zip' });
     Object.defineProperty(input, 'files', { value: [file], configurable: true });
     const resetValue = jest.fn();
@@ -159,4 +165,55 @@ describe('tests the judges did not get', () => {
         renderPage({ judge_error: 'batch 1 is empty', test_cases: testCases });
         expect(await screen.findByRole('alert')).toHaveTextContent('batch 1 is empty');
     });
+});
+
+describe('the order of tests', () => {
+    beforeEach(() => jest.clearAllMocks());
+    const reverse = async () => {
+        renderPage();
+        fireEvent.click(await screen.findByRole('button', { name: 'Reorder' }));
+        fireEvent.click(screen.getByRole('button', { name: /^Move 1\.in .* down$/ }));
+        fireEvent.click(screen.getByRole('button', { name: 'Save order' }));
+        await waitFor(() => expect(api.reorder).toHaveBeenCalledWith('aplusb', { test_cases: [{ id: 6, order: 1 }, { id: 5, order: 2 }] }));
+    };
+
+    it('is saved as a whole, then the list shows again', async () => {
+        api.reorder.mockResolvedValue({ data: { judge_synced: true } } as any);
+        await reverse();
+        expect(await screen.findByRole('button', { name: 'Reorder' })).toBeInTheDocument();
+    });
+
+    it('stays on the page with the reason when it is refused', async () => {
+        api.reorder.mockRejectedValue({ response: { data: { code: 'dependency_order', error: 'x' } } });
+        await reverse();
+        expect(await screen.findByRole('alert')).toHaveTextContent('Move it down');
+        expect(screen.getByRole('button', { name: 'Save order' })).toBeEnabled();
+        fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('is not offered for a single test', async () => {
+        renderPage({ test_cases: testCases.slice(0, 1) });
+        await screen.findByRole('button', { name: 'Delete 1' });
+        expect(screen.queryByRole('button', { name: 'Reorder' })).not.toBeInTheDocument();
+    });
+});
+
+it('opens the PDF tab right after a problem was created for one', async () => {
+    mockQuery = 'tab=pdf';
+    renderPage();
+    expect(await screen.findByText('the PDF tab')).toBeInTheDocument();
+    mockQuery = '';
+});
+
+it('takes a test with an empty input, but not one without both', async () => {
+    jest.clearAllMocks();
+    renderPage();
+    const boxes = await screen.findAllByRole('textbox');
+    const add = screen.getAllByRole('button', { name: /Upload Test Case/ }).pop()!;
+    fireEvent.click(add);
+    expect(api.upload).not.toHaveBeenCalled();
+    fireEvent.change(boxes[1], { target: { value: '0' } });
+    fireEvent.click(add);
+    await waitFor(() => expect(api.upload).toHaveBeenCalledTimes(1));
 });

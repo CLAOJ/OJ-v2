@@ -146,10 +146,11 @@ describe('the statement in the problem editor', () => {
         expect(screen.getByLabelText('problemForm.pdfUrlLabel')).toBeValid();
     });
 
-    it('keeps the text required for a new problem, as the API does', () => {
+    it('asks for no text once a new problem has a PDF, as the API does', () => {
         renderWithQuery(<ProblemForm onSubmit={jest.fn()} />);
-        fireEvent.change(screen.getByLabelText('problemForm.pdfUrlLabel'), { target: { value: 'statement.pdf' } });
         expect(screen.getByRole('textbox', { name: /^storyLabel/ })).toBeRequired();
+        fireEvent.change(screen.getByLabelText('problemForm.pdfUrlLabel'), { target: { value: 'statement.pdf' } });
+        expect(screen.getByRole('textbox', { name: /^storyLabel/ })).not.toBeRequired();
     });
 });
 

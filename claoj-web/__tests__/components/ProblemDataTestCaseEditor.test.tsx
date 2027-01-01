@@ -24,12 +24,14 @@ jest.mock('next-intl', () => {
     return { useTranslations, useLocale: () => 'en', NextIntlClientProvider: ({ children }: any) => children };
 });
 jest.mock('@/navigation', () => ({ Link: ({ href, children, ...rest }: any) => createElement('a', { href, ...rest }, children) }));
-jest.mock('next/navigation', () => ({ useParams: () => ({ code: 'aplusb' }), useRouter: () => ({ push: jest.fn() }) }));
+jest.mock('next/navigation', () => ({ useParams: () => ({ code: 'aplusb' }), useSearchParams: () => new URLSearchParams() }));
 jest.mock('@/lib/adminApi', () => ({
     adminProblemDataApi: { detail: jest.fn(), getTestCaseContent: jest.fn(), updateTestCase: jest.fn() },
     adminProblemApi: { detail: jest.fn() },
 }));
-jest.mock('@/components/admin/problem-data', () => ({ FilesTab: () => null, ConfigTab: () => null, PdfTab: () => null }));
+jest.mock('@/components/admin/problem-data', () => ({
+    ...jest.requireActual('@/components/admin/problem-data/DropZone'),
+    ...jest.requireActual('@/components/admin/problem-data/ReorderTests'), FilesTab: () => null, ConfigTab: () => null, PdfTab: () => null }));
 jest.mock('@/components/admin/CloneProblemModal', () => ({ CloneProblemButton: () => null }));
 // Each test sets what the discard confirmation answers.
 let mockConfirm: jest.Mock = jest.fn();

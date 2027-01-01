@@ -11,7 +11,6 @@ import (
 	"math"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -30,13 +29,9 @@ var (
 	errCodeTaken  = errors.New("a problem already has this code")
 	errFilesExist = errors.New("this code already has files or comments: a deleted problem left them, or an import of it is still running")
 	errBadOptions = errors.New("the problem options cannot be used")
-	errBadCode    = fmt.Errorf("%w: the code needs 1 to 32 letters, digits or _, with a letter or digit first", errBadOptions)
+	errBadCode    = fmt.Errorf("%w: the code needs 1 to 28 letters, digits or _", errBadOptions)
 	errNoLanguage = fmt.Errorf("%w: choose at least one language, and only ones that exist", errBadOptions)
 )
-
-// importCodeRe also keeps the code one plain folder name.
-// No dot: the website's routing skips such an address. No hyphen: the plagiarism check skips such a code.
-var importCodeRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_]{0,31}$`)
 
 // ProblemDraft is what a hidden problem is made of.
 type ProblemDraft struct {
@@ -296,14 +291,14 @@ func deleteMarked(code, mark string) error {
 
 // check leaves the group and the people to CreateProblem.
 func (d *ProblemDraft) check() error {
-	if !importCodeRe.MatchString(d.Code) {
+	if problem.CheckCode(d.Code) != nil {
 		return errBadCode
 	}
 	if len(d.AllowedLangIDs) == 0 {
 		return errNoLanguage
 	}
 	name := strings.TrimSpace(d.Name)
-	if name == "" || utf8.RuneCountInString(name) > maxProblemName || len(name) > maxNameBytes ||
+	if name == "" || utf8.RuneCountInString(name) > maxProblemName ||
 		!(d.Points > 0) || math.IsInf(d.Points, 0) {
 		return errBadOptions
 	}

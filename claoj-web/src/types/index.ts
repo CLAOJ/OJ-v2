@@ -1331,6 +1331,8 @@ export interface AdminContestCreateRequest {
 
 export interface AdminProblemCreateRequest {
     code: string;
+    /** The statement is a PDF that is uploaded next: the description may be empty. */
+    pdf_later?: boolean;
     name: string;
     description: string;
     points: number;

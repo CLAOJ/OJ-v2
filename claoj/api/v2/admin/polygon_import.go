@@ -32,7 +32,6 @@ type importOptions struct {
 
 const (
 	maxProblemName = 100      // judge_problem.name
-	maxNameBytes   = 200      // SanitizeTitle cuts there, even inside a character
 	maxExampleFile = 64 << 10 // longer examples are of no use on a page
 	maxCustomFile  = 100      // judge_problemdata.custom_checker and custom_grader
 	testlibArgs    = `{"type":"testlib","lang":"CPP17"}`

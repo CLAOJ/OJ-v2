@@ -628,7 +628,6 @@ func TestImportPolygonOptions(t *testing.T) {
 		"an unknown language":      func(o *importOptions) { o.AllowedLangIDs = []uint{1, 4242} },
 		"an empty name":            func(o *importOptions) { o.Name = "  " },
 		"a long name":              func(o *importOptions) { o.Name = strings.Repeat("ă", 101) },
-		"a name over 200 bytes":    func(o *importOptions) { o.Name = strings.Repeat("ế", 67) }, // 201
 		"no points":                func(o *importOptions) { o.Points = 0 },
 		"points below 0":           func(o *importOptions) { o.Points = -5 },
 		"points that are NaN":      func(o *importOptions) { o.Points = math.NaN() },
@@ -636,7 +635,7 @@ func TestImportPolygonOptions(t *testing.T) {
 		"no code":                  func(o *importOptions) { o.Code = "" },
 		"the folder of every code": func(o *importOptions) { o.Code = "." },
 		"a code with a path":       func(o *importOptions) { o.Code = "a/../b" },
-		"a long code":              func(o *importOptions) { o.Code = strings.Repeat("c", 33) },
+		"a long code":              func(o *importOptions) { o.Code = strings.Repeat("c", 29) },
 	} {
 		t.Run(name, func(t *testing.T) {
 			opt := options("x", groupID, authorID, []uint{1})
@@ -837,7 +836,7 @@ func TestPolygonEndpoints(t *testing.T) {
 	requireRefused(t, send("1", "/import", create("domino", "D", "[]")), http.StatusBadRequest, "no_language")
 	requireRefused(t, send("1", "/import", create("domino", "D", "[4242]")), http.StatusBadRequest, "no_language")
 	// A page with a dot in its address does not open, and the plagiarism check skips a code with a hyphen.
-	for _, code := range []string{"a/b", "a.b", "a-b", "_a", ""} {
+	for _, code := range []string{"a/b", "a.b", "a-b", strings.Repeat("a", 29), ""} {
 		requireRefused(t, send("1", "/import", create(code, "D", "[1]")), http.StatusBadRequest, "bad_code")
 	}
 	requireRefused(t, send("1", "/import", create("domino", "", "[1]")), http.StatusBadRequest, "bad_options")

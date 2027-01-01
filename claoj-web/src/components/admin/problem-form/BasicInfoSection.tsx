@@ -4,6 +4,9 @@ import { UseFormRegister } from 'react-hook-form';
 import { useTranslations } from 'next-intl';
 import { cn } from '@/lib/utils';
 import { validTimeLimit } from '@/lib/adminForms';
+import { validCode } from '@/lib/problemCode';
+import { FieldError, errorProps } from '../FormErrorList';
+import type { ProblemFormData } from '../ProblemForm';
 import { StatementEditor } from './StatementEditor';
 
 const TIME_PRESETS = [0.25, 0.5, 1, 2];
@@ -26,23 +29,6 @@ interface BasicInfoErrors {
     memory_limit?: { message?: string };
 }
 
-interface ProblemFormData {
-    code: string;
-    name: string;
-    description: string;
-    points: number;
-    partial: boolean;
-    is_public: boolean;
-    time_limit: number;
-    memory_limit: number;
-    group_id?: number;
-    type_ids?: number[];
-    author_ids?: number[];
-    allowed_lang_ids?: number[];
-    is_manually_managed?: boolean;
-    pdf_url?: string;
-}
-
 interface BasicInfoSectionProps {
     formData: BasicInfo;
     errors: BasicInfoErrors;
@@ -50,9 +36,13 @@ interface BasicInfoSectionProps {
     onDescriptionChange: (value: string) => void;
     onTimeLimitChange: (seconds: number) => void;
     /** The stored numbers: one from before today's limits is fine until it is changed. */
-    saved?: Pick<BasicInfo, 'points' | 'time_limit' | 'memory_limit'>;
+    saved?: Pick<BasicInfo, 'points' | 'time_limit' | 'memory_limit'> & { code?: string };
+    onCodeTyped: (code: string) => void;
+    onNameTyped: (name: string) => void;
     isEditMode: boolean;
     codeFixed?: boolean;
+    /** The statement may be a PDF that is uploaded after creating the problem. */
+    offerPdfLater?: boolean;
     /** A PDF is a whole statement: the text may then stay empty. */
     hasPdf?: boolean;
     /** Full-markup problems are always edited as Markdown. */
@@ -66,8 +56,11 @@ export function BasicInfoSection({
     onDescriptionChange,
     onTimeLimitChange,
     saved,
+    onCodeTyped,
+    onNameTyped,
     isEditMode,
     codeFixed,
+    offerPdfLater,
     hasPdf,
     markdownOnly
 }: BasicInfoSectionProps) {
@@ -76,13 +69,6 @@ export function BasicInfoSection({
     const inputClass = (invalid: boolean) => cn(
         'w-full px-3 py-2 rounded-lg bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base',
         invalid && 'border-destructive'
-    );
-    const number = (field: 'points' | 'time_limit' | 'memory_limit') => ({
-        'aria-invalid': !!errors[field],
-        'aria-describedby': errors[field] ? `problem-${field}-error` : undefined,
-    });
-    const message = (field: 'points' | 'time_limit' | 'memory_limit') => errors[field] && (
-        <p id={`problem-${field}-error`} role="alert" className="text-destructive text-xs mt-1">{errors[field].message}</p>
     );
 
     return (
@@ -104,14 +90,19 @@ export function BasicInfoSection({
                             errors.code && "border-destructive"
                         )}
                         placeholder={t('problemCodePlaceholder')}
-                        {...register('code', { required: t('problemCodeRequired') })}
+                        autoCapitalize="none"
+                        spellCheck={false}
+                        {...errorProps('problem-code', errors.code?.message)}
+                        {...register('code', {
+                            required: t('problemCodeRequired'),
+                            validate: code => code === saved?.code || validCode(code) || t('refusals.code_invalid'),
+                            onChange: e => onCodeTyped(e.target.value),
+                        })}
                     />
-                    {isEditMode && !codeFixed && (
-                        <p className="text-muted-foreground text-xs mt-1">{t('codeChangeHint')}</p>
+                    {!codeFixed && (
+                        <p className="text-muted-foreground text-xs mt-1">{t(isEditMode ? 'codeChangeHint' : 'codeHint')}</p>
                     )}
-                    {errors.code && (
-                        <p className="text-destructive text-xs mt-1">{errors.code.message}</p>
-                    )}
+                    <FieldError id="problem-code" message={errors.code?.message} />
                 </div>
 
                 <div>
@@ -126,13 +117,22 @@ export function BasicInfoSection({
                             errors.name && "border-destructive"
                         )}
                         placeholder={t('problemNamePlaceholder')}
-                        {...register('name', { required: t('problemNameRequired') })}
+                        {...errorProps('problem-name', errors.name?.message)}
+                        {...register('name', {
+                            validate: name => (!name.trim() && t('problemNameRequired')) || [...name].length <= 100 || t('refusals.name_long'),
+                            onChange: e => onNameTyped(e.target.value),
+                        })}
                     />
-                    {errors.name && (
-                        <p className="text-destructive text-xs mt-1">{errors.name.message}</p>
-                    )}
+                    <FieldError id="problem-name" message={errors.name?.message} />
                 </div>
             </div>
+
+            {offerPdfLater && (
+                <label className="flex min-h-10 items-center gap-2 cursor-pointer">
+                    <input type="checkbox" className="rounded w-5 h-5" {...register('pdf_later', { deps: ['description'] })} />
+                    <span className="text-sm font-medium">{t('pdfLaterLabel')}</span>
+                </label>
+            )}
 
             <StatementEditor
                 value={formData.description}
@@ -152,13 +152,13 @@ export function BasicInfoSection({
                         type="number"
                         step="any"
                         className={inputClass(!!errors.points)}
-                        {...number('points')}
+                        {...errorProps('problem-points', errors.points?.message)}
                         {...register('points', {
                             valueAsNumber: true,
                             validate: v => v === saved?.points || v >= 0 || t('pointsInvalid'),
                         })}
                     />
-                    {message('points')}
+                    <FieldError id="problem-points" message={errors.points?.message} />
                 </div>
 
                 <div>
@@ -170,13 +170,13 @@ export function BasicInfoSection({
                         type="number"
                         step="any"
                         className={inputClass(!!errors.time_limit)}
-                        {...number('time_limit')}
+                        {...errorProps('problem-time-limit', errors.time_limit?.message)}
                         {...register('time_limit', {
                             valueAsNumber: true,
                             validate: v => v === saved?.time_limit || validTimeLimit(v) || t('timeLimitInvalid'),
                         })}
                     />
-                    {message('time_limit')}
+                    <FieldError id="problem-time-limit" message={errors.time_limit?.message} />
                     <div role="group" aria-label={t('timeLimitPresets')} className="mt-2 flex flex-wrap gap-2">
                         {TIME_PRESETS.map(seconds => (
                             <button
@@ -205,13 +205,13 @@ export function BasicInfoSection({
                     type="number"
                     step="any"
                     className={inputClass(!!errors.memory_limit)}
-                    {...number('memory_limit')}
+                    {...errorProps('problem-memory-limit', errors.memory_limit?.message)}
                     {...register('memory_limit', {
                         valueAsNumber: true,
                         validate: v => v === saved?.memory_limit || v >= 1 || t('memoryLimitInvalid'),
                     })}
                 />
-                {message('memory_limit')}
+                <FieldError id="problem-memory-limit" message={errors.memory_limit?.message} />
             </div>
         </div>
     );

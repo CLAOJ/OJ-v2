@@ -11,7 +11,6 @@ import (
 	"regexp"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/CLAOJ/claoj/contribution"
 	"github.com/CLAOJ/claoj/db"
@@ -331,10 +330,13 @@ func (s *ProblemService) CreateProblem(req CreateProblemRequest) (*ProblemProfil
 	if err != nil {
 		return nil, err
 	}
-	if err := checkFieldLength(req.Source, 200, "source"); err != nil {
+	if err := cmp.Or(CheckCode(req.Code), CheckName(req.Name)); err != nil {
 		return nil, err
 	}
-	if err := checkFieldLength(req.OgImage, 150, "og_image"); err != nil {
+	if err := checkLength(req.Source, maxSource, ErrSourceTooLong); err != nil {
+		return nil, err
+	}
+	if err := checkLength(req.OgImage, maxOgImage, ErrOgImageLong); err != nil {
 		return nil, err
 	}
 	if req.PdfURL != "" && !storage.ValidPDFURL(req.PdfURL) {
@@ -461,6 +463,9 @@ func (s *ProblemService) UpdateProblem(req UpdateProblemRequest) (*ProblemProfil
 		updates["code"] = *req.Code
 	}
 	if req.Name != nil {
+		if err := CheckName(*req.Name); err != nil {
+			return nil, err
+		}
 		updates["name"] = sanitization.SanitizeTitle(*req.Name)
 	}
 	if req.Description != nil {
@@ -519,7 +524,7 @@ func (s *ProblemService) UpdateProblem(req UpdateProblemRequest) (*ProblemProfil
 		updates["group_id"] = *req.GroupID
 	}
 	if req.Source != nil {
-		if err := checkFieldLength(*req.Source, 200, "source"); err != nil {
+		if err := checkLength(*req.Source, maxSource, ErrSourceTooLong); err != nil {
 			return nil, err
 		}
 		updates["source"] = *req.Source
@@ -538,7 +543,7 @@ func (s *ProblemService) UpdateProblem(req UpdateProblemRequest) (*ProblemProfil
 		updates["license_id"] = *req.LicenseID
 	}
 	if req.OgImage != nil {
-		if err := checkFieldLength(*req.OgImage, 150, "og_image"); err != nil {
+		if err := checkLength(*req.OgImage, maxOgImage, ErrOgImageLong); err != nil {
 			return nil, err
 		}
 		updates["og_image"] = *req.OgImage
@@ -707,15 +712,23 @@ var problemM2MTables = []string{
 	"judge_judge_problems",
 }
 
-// newCodeRe is what a changed code may look like: it names a URL, the judges'
+// newCodeRe is what a new code may look like: it names a URL, the judges'
 // problem directory and the plagiarism report folder.
 var newCodeRe = regexp.MustCompile(`^[A-Za-z0-9_]+$`)
+
+// CheckCode refuses a code that a problem may not get (any more).
+func CheckCode(code string) error {
+	if len(code) > models.MaxPageCode || !newCodeRe.MatchString(code) {
+		return ErrInvalidCode
+	}
+	return nil
+}
 
 // CheckUnusedCode refuses a code that is no plain folder name, or under which the
 // tests of a deleted problem are still stored: a new problem would show them.
 func CheckUnusedCode(code string) error {
-	if len(code) > models.MaxPageCode || !newCodeRe.MatchString(code) {
-		return ErrInvalidCode
+	if err := CheckCode(code); err != nil {
+		return err
 	}
 	var taken int64
 	if err := db.DB.Model(&models.Problem{}).Where("code = ?", code).Count(&taken).Error; err != nil {
@@ -734,8 +747,8 @@ func CheckUnusedCode(code string) error {
 // checkNewCode says whether problem id can take the code now. Queued
 // submissions carry the old code to the judge, so they have to finish first.
 func checkNewCode(id uint, code string) error {
-	if len(code) > models.MaxPageCode || !newCodeRe.MatchString(code) {
-		return ErrInvalidCode
+	if err := CheckCode(code); err != nil {
+		return err
 	}
 	var n int64
 	if err := db.DB.Model(&models.Problem{}).Where("code = ? AND id <> ?", code, id).Count(&n).Error; err != nil {
@@ -1124,15 +1137,6 @@ func checkSuggesterExists(tx *gorm.DB, id *uint) error {
 	}
 	if count == 0 {
 		return ErrInvalidSuggester
-	}
-	return nil
-}
-
-// checkFieldLength rejects values over the model's varchar limit, which MySQL
-// would otherwise surface as a raw driver error.
-func checkFieldLength(value string, max int, field string) error {
-	if utf8.RuneCountInString(value) > max {
-		return fmt.Errorf("%w: %s must be at most %d characters", ErrFieldTooLong, field, max)
 	}
 	return nil
 }

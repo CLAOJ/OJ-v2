@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import MathRenderer from '@/components/ui/MathRenderer';
 import { Button } from '@/components/ui/Button';
+import { FieldError, errorProps } from '@/components/admin/FormErrorList';
 import { MyImagesDialog } from '@/components/common/MyImagesDialog';
 import { apiErrorMessage } from '@/lib/api';
 import { IMAGE_TYPES, MAX_IMAGE_BYTES, imageMarkdown, imagesOf, uploadImage } from '@/lib/imageUpload';
@@ -66,7 +67,7 @@ const openStatement = (value: string, markdownOnly: boolean): Opened => {
 };
 
 /** One labelled box. The label goes with the box so no input is ever unlabelled. */
-function Box({ id, label, value, onValue, ariaLabel, minHeight, mono, required }: {
+function Box({ id, label, value, onValue, ariaLabel, minHeight, mono, required, describedBy, error }: {
     id: string;
     label?: string;
     value: string;
@@ -75,6 +76,9 @@ function Box({ id, label, value, onValue, ariaLabel, minHeight, mono, required }
     minHeight?: string;
     mono?: boolean;
     required?: boolean;
+    /** The id and the text of the message that belongs to this box. */
+    describedBy?: string;
+    error?: string;
 }) {
     return (
         <div className="min-w-0">
@@ -88,6 +92,7 @@ function Box({ id, label, value, onValue, ariaLabel, minHeight, mono, required }
                 value={value}
                 aria-label={ariaLabel}
                 required={required}
+                {...(describedBy && errorProps(describedBy, error))}
                 // Sample input and output are shown as plain text: no image there.
                 data-no-image={mono || undefined}
                 onChange={(e) => onValue(e.target.value)}
@@ -234,6 +239,9 @@ export function StatementEditor({ value, onChange, hasPdf, markdownOnly, error }
     return (
         <div
             ref={rootRef}
+            id="problem-statement"
+            tabIndex={-1}
+            className="outline-none"
             onFocusCapture={(e) => rememberBox(e.target)}
             onPaste={(e) => onImages(e, e.clipboardData)}
             onDrop={(e) => onImages(e, e.dataTransfer)}
@@ -301,6 +309,8 @@ export function StatementEditor({ value, onChange, hasPdf, markdownOnly, error }
                         minHeight="min-h-[180px]"
                         // Only an empty statement is refused; some old ones have no opening text.
                         required={required && opened.text.trim() === ''}
+                        describedBy="problem-statement"
+                        error={error}
                     />
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <Box
@@ -429,6 +439,7 @@ export function StatementEditor({ value, onChange, hasPdf, markdownOnly, error }
                     placeholder={t('descriptionPlaceholder')}
                     value={opened.text}
                     required={required}
+                    {...errorProps('problem-statement', error)}
                     onChange={(e) => {
                         const text = e.target.value;
                         setLastSent(text);
@@ -455,7 +466,7 @@ export function StatementEditor({ value, onChange, hasPdf, markdownOnly, error }
             {!preview && (
                 <p className="text-xs text-muted-foreground mt-1.5">{t('markdownHint')}</p>
             )}
-            {error && <p className="text-destructive text-xs mt-1">{error}</p>}
+            <FieldError id="problem-statement" message={error} />
         </div>
     );
 }

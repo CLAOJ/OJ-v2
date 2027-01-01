@@ -49,3 +49,13 @@ var (
 	ErrInvalidVisibilityMode = errors.New("problem: invalid visibility mode")
 	ErrInvalidPdfURL         = errors.New("problem: pdf_url must be a bare file name or /pdf/<file>")
 )
+
+// One error for each limit and field, so that a form can show it at the right place.
+var (
+	ErrTimeLimit     = fmt.Errorf("%w: the time limit must be from 0.001 to 60 seconds, in whole milliseconds", ErrInvalidLimits)
+	ErrMemoryLimit   = fmt.Errorf("%w: the memory limit must be at least 1 MB", ErrInvalidLimits)
+	ErrPoints        = fmt.Errorf("%w: the points must not be negative", ErrInvalidLimits)
+	ErrNameTooLong   = fmt.Errorf("%w: name must be at most %d characters", ErrFieldTooLong, maxName)
+	ErrSourceTooLong = fmt.Errorf("%w: source must be at most %d characters", ErrFieldTooLong, maxSource)
+	ErrOgImageLong   = fmt.Errorf("%w: og_image must be at most %d characters", ErrFieldTooLong, maxOgImage)
+)

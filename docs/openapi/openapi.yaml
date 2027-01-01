@@ -8680,19 +8680,26 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ProblemRefusal'
         '403':
           description: Not allowed to edit the problem, or not allowed to make it public.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ProblemRefusal'
         '404':
           description: Problem not found.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Another problem has the new code, files are left under it, submissions are still being judged, or the
+            problem belongs to a private organization.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemRefusal'
         '500':
           description: Server error.
           content:
@@ -8855,13 +8862,19 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ProblemRefusal'
         '404':
           description: Source problem not found or not visible to the caller.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Files of a deleted problem are still stored under this code.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemRefusal'
         '500':
           description: Server error.
           content:
@@ -8982,7 +8995,7 @@ paths:
       requestBody:
         required: true
         description: 'JSON body, or multipart/form-data for the admin data page. In multipart mode the "type" field selects
-          the mode: config (checker/grader fields), single (input/output fields, appends one test case), batch (.zip alone
+          the mode: config (checker/grader fields), single (input/output fields, of which one may be empty, appends one test case), batch (.zip alone
           or loose .in/.inp/.out/.ans files, replaces all test cases, or appends a subtask when subtask_points is set). Test
           data is always saved; syncing to the judges is best effort and reported in judge_synced / judge_sync_error. Who edits the problem only
           for its organization may use config, except Python files, custom_judge and arguments such as flags (403), but not
@@ -9449,8 +9462,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Nothing was changed; code is tests_changed (the list does not match the tests of the problem), dependency_order (a subtask stands before one that it needs) or subtask_order (the rows of a subtask are not together).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemRefusal'
         '500':
-          description: A listed test case does not belong to this problem, or a database error.
+          description: Database error.
           content:
             application/json:
               schema:
@@ -10630,13 +10649,19 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ProblemRefusal'
         '403':
           description: Not allowed to make this problem public.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Files of a deleted problem are still stored under this code.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemRefusal'
         '500':
           description: Server error.
           content:
@@ -10683,7 +10708,7 @@ paths:
                   description: Number of slices sent, 1..128.
                 code:
                   type: string
-                  description: At most 32 letters, digits or _, starting with a letter or digit.
+                  description: At most 28 letters, digits or _.
                 name:
                   type: string
                   description: At most 100 characters.
@@ -24067,7 +24092,7 @@ paths:
         otherwise 403. The organization is forced: `is_organization_private = true` and `organization_ids = [<id>]` are set regardless
         of what the body says (unlike the staff route, which strips those fields when `judge.create_private_problem` is missing),
         `date` defaults to now and the caller is always appended to `author_ids`. Body validation uses the admin create bindings
-        (`code`, `name`, `description`, `points`, `time_limit`, `memory_limit` required). Without the permission, the code has to
+        (`code`, `name`, `points`, `time_limit`, `memory_limit` required). Without the permission, the code has to
         start with `viewer_rights.prefix` of the organization (400, code `code_prefix`).'
       x-required-permission:
       - judge.create_organization_problem
@@ -24117,7 +24142,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ProblemRefusal'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -26032,7 +26057,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ProblemRefusal'
         '401':
           description: 'auth.CurrentProfileID found no judge_profile for the caller ({"error": "profile not found"}).'
           content:
@@ -26049,6 +26074,12 @@ paths:
                 - $ref: '#/components/schemas/ErrorResponse'
                 - $ref: '#/components/schemas/RestrictedError'
                 - $ref: '#/components/schemas/CSRFError'
+        '409':
+          description: Files of a deleted problem are still stored under this code.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemRefusal'
         '500':
           description: Code-uniqueness or language lookup failed, or CreateProblem returned an unclassified error; v2.apiError
             returns the generic "An error occurred. Please try again.".
@@ -29362,18 +29393,22 @@ components:
       required:
       - code
       - name
-      - description
       - points
       - time_limit
       - memory_limit
       properties:
         code:
           type: string
-          description: Unique problem code (compared case-insensitively).
+          description: Unique problem code (compared case-insensitively), at most 28 letters, digits or _.
         name:
           type: string
+          description: At most 100 characters.
         description:
           type: string
+          description: May be empty with a pdf_url or pdf_later.
+        pdf_later:
+          type: boolean
+          description: The statement is a PDF that is uploaded next. Without a description and pdf_url the problem cannot be public then.
         points:
           type: number
         partial:
@@ -29575,7 +29610,7 @@ components:
       properties:
         new_code:
           type: string
-          description: Code of the clone; must not already exist.
+          description: At most 28 letters, digits or _; must not already exist, nor have files left from a deleted problem.
         new_name:
           type: string
         copy_data:
@@ -29696,6 +29731,7 @@ components:
       properties:
         test_cases:
           type: array
+          description: Every row of the problem, starts and ends of subtasks included, each with its own order.
           items:
             $ref: '#/components/schemas/TestCaseReorderItem'
     TestCaseReorderItem:
@@ -29711,10 +29747,10 @@ components:
       properties:
         input_data:
           type: string
-          description: Raw text written to the input file; empty leaves the file untouched.
+          description: Raw text written to the input file; an empty string empties it, a missing field leaves it untouched.
         output_data:
           type: string
-          description: Raw text written to the output file; empty leaves the file untouched.
+          description: Raw text written to the output file; an empty string empties it, a missing field leaves it untouched.
         order:
           type: integer
           nullable: true
@@ -30760,6 +30796,19 @@ components:
           description: Optional extra detail some handlers add next to "error".
       required:
       - error
+    ProblemRefusal:
+      allOf:
+      - $ref: '#/components/schemas/ErrorResponse'
+      - type: object
+        properties:
+          code:
+            type: string
+            description: 'Why: code_invalid, code_taken, code_files, code_judging, code_prefix, name_long, statement_missing,
+              statement_public, points, time_limit, memory_limit, limits_capped, pdf_url, source_long, og_image_long, public_denied
+              or organization_private. Missing for other errors.'
+          field:
+            type: string
+            description: The field of the request that it is about, where there is one.
     LessonLink:
       type: object
       required:
@@ -40340,18 +40389,22 @@ components:
       required:
       - code
       - name
-      - description
       - points
       - time_limit
       - memory_limit
       properties:
         code:
           type: string
-          description: Problem code; must not already exist (400 on a duplicate).
+          description: At most 28 letters, digits or _; must not already exist (400 on a duplicate).
         name:
           type: string
+          description: At most 100 characters.
         description:
           type: string
+          description: May be empty with a pdf_url or pdf_later.
+        pdf_later:
+          type: boolean
+          description: The statement is a PDF that is uploaded next.
         points:
           type: number
           format: double

@@ -119,7 +119,8 @@ func AdminProblemDetail(c *gin.Context) {
 type adminProblemCreateInput struct {
 	Code                           string     `json:"code" binding:"required"`
 	Name                           string     `json:"name" binding:"required"`
-	Description                    string     `json:"description" binding:"required"`
+	Description                    string     `json:"description"`
+	PdfLater                       bool       `json:"pdf_later"`                 // the statement is a PDF that is uploaded next
 	Points                         *float64   `json:"points" binding:"required"` // 0 is a value
 	Partial                        bool       `json:"partial"`
 	IsPublic                       bool       `json:"is_public"`
@@ -166,7 +167,7 @@ func AdminProblemCreate(c *gin.Context) {
 		input.IsPublic = false
 	}
 	if input.IsPublic && !canVis && !(input.IsOrganizationPrivate && canPriv) {
-		c.JSON(http.StatusForbidden, apiUserError("you do not have permission to make this problem public"))
+		c.JSON(http.StatusForbidden, atField(apiUserError(errPublicDenied.Error()), errPublicDenied))
 		return
 	}
 	if !auth.HasPerm(c, "judge.change_manually_managed") {
@@ -196,6 +197,13 @@ func createProblemFromInput(c *gin.Context, input adminProblemCreateInput, org *
 			now := time.Now()
 			input.Date = &now
 		}
+	}
+	if !checkStatement(c, input.Description, input.PdfURL, input.PdfLater, input.IsPublic) {
+		return
+	}
+	// The files of a problem that is managed by hand may be there before it.
+	if err := problem.CheckUnusedCode(input.Code); !(input.IsManuallyManaged && errors.Is(err, problem.ErrCodeFilesExist)) && !answerCodeError(c, err) {
+		return
 	}
 
 	profile, err := getProblemService().CreateProblem(problem.CreateProblemRequest{
@@ -233,15 +241,15 @@ func createProblemFromInput(c *gin.Context, input adminProblemCreateInput, org *
 			answerStaysPrivate(c)
 			return
 		}
-		if errors.Is(err, problem.ErrProblemCodeExists) {
-			c.JSON(http.StatusBadRequest, apiUserError("a problem with this code already exists (codes are case-insensitive)"))
+		if errors.Is(err, problem.ErrProblemCodeExists) || errors.Is(err, problem.ErrInvalidCode) {
+			answerCodeError(c, err)
 			return
 		}
 		if errors.Is(err, problem.ErrInvalidVisibilityMode) || errors.Is(err, problem.ErrInvalidLicense) ||
 			errors.Is(err, problem.ErrInvalidPdfURL) || errors.Is(err, problem.ErrInvalidGroup) ||
 			errors.Is(err, problem.ErrInvalidSuggester) || errors.Is(err, problem.ErrFieldTooLong) || errors.Is(err, problem.ErrInvalidLimits) ||
 			errors.Is(err, relations.ErrUnknownID) {
-			c.JSON(http.StatusBadRequest, apiClientError(err))
+			c.JSON(http.StatusBadRequest, atField(apiClientError(err), err))
 			return
 		}
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
@@ -310,7 +318,12 @@ const (
 // allowed.
 func limitsWithin(c *gin.Context, timeLimit float64, memoryLimit uint, curTime float64, curMemory uint) bool {
 	if timeLimit > max(draftMaxTime, curTime) || memoryLimit > max(draftMaxMemory, curMemory) {
-		c.JSON(http.StatusBadRequest, apiUserError("the limits of this problem are at most 10 seconds and 1 GB; ask site staff for more"))
+		body := apiUserError("the limits of this problem are at most 10 seconds and 1 GB; ask site staff for more")
+		body["code"], body["field"] = "limits_capped", "time_limit"
+		if timeLimit <= max(draftMaxTime, curTime) {
+			body["field"] = "memory_limit"
+		}
+		c.JSON(http.StatusBadRequest, body)
 		return false
 	}
 	return true
@@ -380,7 +393,7 @@ func AdminProblemUpdate(c *gin.Context) {
 			orgPrivate = *input.IsOrganizationPrivate
 		}
 		if !orgPrivate || !canPriv {
-			c.JSON(http.StatusForbidden, apiUserError("you do not have permission to make this problem public"))
+			c.JSON(http.StatusForbidden, atField(apiUserError(errPublicDenied.Error()), errPublicDenied))
 			return
 		}
 	}
@@ -445,16 +458,16 @@ func AdminProblemUpdate(c *gin.Context) {
 			answerCodeError(c, err)
 			return
 		case errors.Is(err, problem.ErrProblemCodeExists):
-			c.JSON(http.StatusConflict, apiUserError("a problem with this code already exists (codes are case-insensitive)"))
+			c.JSON(http.StatusConflict, atField(apiUserError("a problem with this code already exists (codes are case-insensitive)"), err))
 			return
 		case errors.Is(err, models.ErrOrganizationPrivate):
 			answerStaysPrivate(c)
 			return
 		case errors.Is(err, problem.ErrProblemJudging):
-			c.JSON(http.StatusConflict, apiUserError("submissions to this problem are still being judged; change the code when they finish"))
+			c.JSON(http.StatusConflict, atField(apiUserError("submissions to this problem are still being judged; change the code when they finish"), err))
 			return
 		}
-		c.JSON(http.StatusBadRequest, apiClientError(err))
+		c.JSON(http.StatusBadRequest, atField(apiClientError(err), err))
 		return
 	}
 
@@ -475,11 +488,11 @@ func answerCodeError(c *gin.Context, err error) bool {
 	case err == nil:
 		return true
 	case errors.Is(err, problem.ErrInvalidCode):
-		c.JSON(http.StatusBadRequest, apiUserError("the problem code may only have letters, digits and _, and be at most 28 characters"))
+		c.JSON(http.StatusBadRequest, atField(apiUserError("the problem code may only have letters, digits and _, and be at most 28 characters"), err))
 	case errors.Is(err, problem.ErrProblemCodeExists):
-		c.JSON(http.StatusBadRequest, apiUserError("a problem with this code already exists (codes are case-insensitive)"))
+		c.JSON(http.StatusBadRequest, atField(apiUserError("a problem with this code already exists (codes are case-insensitive)"), err))
 	case errors.Is(err, problem.ErrCodeFilesExist):
-		c.JSON(http.StatusConflict, apiUserError("test data of a deleted problem is still stored under this code; choose another one"))
+		c.JSON(http.StatusConflict, atField(apiUserError("test data of a deleted problem is still stored under this code; choose another one"), err))
 	default:
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
 	}

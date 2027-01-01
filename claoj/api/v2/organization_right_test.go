@@ -282,7 +282,8 @@ func TestExamOrganizationProblemWithRight(t *testing.T) {
 	require.Equal(t, true, fx.do(t, "member", http.MethodGet, "/organization/1", nil, http.StatusOK)["viewer_rights"].(obj)["problems"])
 	fx.do(t, "member", http.MethodPost, "/organization/1/problems", body("org_tong", obj{"time_limit": 11}), http.StatusBadRequest)
 	fx.do(t, "member", http.MethodPost, "/organization/1/problems", body("..", nil), http.StatusBadRequest)
-	require.Equal(t, "code_prefix", fx.do(t, "member", http.MethodPost, "/organization/1/problems", body("tong", nil), http.StatusBadRequest)["code"])
+	out := fx.do(t, "member", http.MethodPost, "/organization/1/problems", body("tong", nil), http.StatusBadRequest)
+	require.Equal(t, []any{"code_prefix", "code"}, []any{out["code"], out["field"]})
 	// The tests of a deleted problem are not for whoever takes its code next.
 	for _, root := range []string{filepath.Join("data", "problems"), config.C.App.ProblemDataRoot} {
 		left := filepath.Join(root, "org_tong")
@@ -303,7 +304,7 @@ func TestExamOrganizationProblemWithRight(t *testing.T) {
 	require.False(t, p.IsFullMarkup)
 
 	path := "/admin/problem/org_tong"
-	out := fx.do(t, "member", http.MethodGet, path, nil, http.StatusOK)
+	out = fx.do(t, "member", http.MethodGet, path, nil, http.StatusOK)
 	require.Equal(t, true, out["organization_only"])
 	require.NotContains(t, out, "draft_only")
 	fx.do(t, "member", http.MethodPatch, path, obj{"memory_limit": 2 << 20}, http.StatusBadRequest)
@@ -316,7 +317,8 @@ func TestExamOrganizationProblemWithRight(t *testing.T) {
 	require.False(t, p.IsFullMarkup)
 	require.False(t, p.IsManuallyManaged)
 
-	require.Equal(t, "code_prefix", fx.do(t, "member", http.MethodPatch, path, obj{"code": "tong"}, http.StatusBadRequest)["code"])
+	out = fx.do(t, "member", http.MethodPatch, path, obj{"code": "tong"}, http.StatusBadRequest)
+	require.Equal(t, []any{"code_prefix", "code"}, []any{out["code"], out["field"]})
 
 	// They set the grading and manage its files, but nothing that runs without a sandbox.
 	grading := func(as string, fields map[string]string, field, file string) int {
