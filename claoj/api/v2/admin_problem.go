@@ -105,13 +105,23 @@ func AdminProblemDetail(c *gin.Context) {
 		return
 	}
 
+	limits, err := problem.LanguageLimits(profile.ID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return
+	}
+
 	c.JSON(http.StatusOK, struct {
 		*problem.ProblemProfile
+		// What it needs before it can be public.
+		Missing        []string                `json:"missing"`
+		CanPublish     bool                    `json:"can_publish"`
+		LanguageLimits []problem.LanguageLimit `json:"language_limits"`
 		// The caller only fills in the draft of an own suggestion: see AdminProblemUpdate.
 		DraftOnly bool `json:"draft_only,omitempty"`
 		// The caller edits it for its organization.
 		OrganizationOnly bool `json:"organization_only,omitempty"`
-	}{profile, auth.DraftSuggesterOnly(c), auth.OrganizationOnly(c)})
+	}{profile, profile.Missing(), mayPublish(c, profile.IsOrganizationPrivate), limits, auth.DraftSuggesterOnly(c), auth.OrganizationOnly(c)})
 }
 
 // adminProblemCreateInput is the body of POST /admin/problems and of the
@@ -198,7 +208,7 @@ func createProblemFromInput(c *gin.Context, input adminProblemCreateInput, org *
 			input.Date = &now
 		}
 	}
-	if !checkStatement(c, input.Description, input.PdfURL, input.PdfLater, input.IsPublic) {
+	if !checkStatement(c, input.Description, input.PdfURL, input.PdfLater) {
 		return
 	}
 	// The files of a problem that is managed by hand may be there before it.
@@ -237,6 +247,9 @@ func createProblemFromInput(c *gin.Context, input adminProblemCreateInput, org *
 		SuggesterID:                    input.SuggesterID,
 	})
 	if err != nil {
+		if answerNotReady(c, err) {
+			return
+		}
 		if errors.Is(err, models.ErrOrganizationPrivate) {
 			answerStaysPrivate(c)
 			return
@@ -305,6 +318,18 @@ type problemUpdateInput struct {
 	ClearDate                      bool       `json:"clear_date"`
 	ClearLicenseID                 bool       `json:"clear_license_id"`
 	ClearSuggesterID               bool       `json:"clear_suggester_id"`
+	// The languages whose own limits change.
+	LanguageLimits []problem.LanguageLimit `json:"language_limits"`
+}
+
+// mayPublish: v1 ProblemAdmin.save_model. An organization's administrator publishes in
+// its organization, and the suggester of a draft nowhere.
+func mayPublish(c *gin.Context, orgPrivate bool) bool {
+	if auth.DraftSuggesterOnly(c) {
+		return false
+	}
+	return auth.HasPerm(c, "judge.change_public_visibility") ||
+		orgPrivate && (auth.OrganizationOnly(c) || auth.HasPerm(c, "judge.create_private_problem"))
 }
 
 // The highest limits that people without site permissions may set (auth.LimitedAuthor).
@@ -387,15 +412,18 @@ func AdminProblemUpdate(c *gin.Context) {
 	if !canPriv && !canVis {
 		input.IsPublic = nil
 	}
-	if input.IsPublic != nil && *input.IsPublic && !cur.IsPublic && !canVis {
+	if input.IsPublic != nil && *input.IsPublic && !cur.IsPublic {
 		orgPrivate := cur.IsOrganizationPrivate
 		if input.IsOrganizationPrivate != nil {
 			orgPrivate = *input.IsOrganizationPrivate
 		}
-		if !orgPrivate || !canPriv {
+		if !mayPublish(c, orgPrivate) {
 			c.JSON(http.StatusForbidden, atField(apiUserError(errPublicDenied.Error()), errPublicDenied))
 			return
 		}
+	}
+	if auth.LimitedAuthor(c) {
+		input.LanguageLimits = nil
 	}
 	if !auth.HasPerm(c, "judge.change_manually_managed") {
 		input.IsManuallyManaged = nil
@@ -447,6 +475,7 @@ func AdminProblemUpdate(c *gin.Context) {
 		ClearDate:                      input.ClearDate,
 		ClearLicenseID:                 input.ClearLicenseID,
 		ClearSuggesterID:               input.ClearSuggesterID,
+		LanguageLimits:                 input.LanguageLimits,
 	})
 	if err != nil {
 		if errors.Is(err, problem.ErrProblemNotFound) {
@@ -454,6 +483,8 @@ func AdminProblemUpdate(c *gin.Context) {
 			return
 		}
 		switch {
+		case answerNotReady(c, err), answerLanguageLimit(c, err):
+			return
 		case errors.Is(err, problem.ErrInvalidCode), errors.Is(err, problem.ErrCodeFilesExist):
 			answerCodeError(c, err)
 			return

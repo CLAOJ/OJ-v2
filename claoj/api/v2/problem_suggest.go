@@ -63,7 +63,7 @@ func SuggestProblemCreate(c *gin.Context) {
 		return
 	}
 
-	if !checkStatement(c, req.Description, "", req.PdfLater, false) || !answerCodeError(c, problem.CheckUnusedCode(req.Code)) {
+	if !checkStatement(c, req.Description, "", req.PdfLater) || !answerCodeError(c, problem.CheckUnusedCode(req.Code)) {
 		return
 	}
 

@@ -75,6 +75,10 @@ export interface ProblemDetail extends Problem {
     /** The viewer may edit this problem (v1 Problem.is_editable_by). */
     can_edit?: boolean;
     is_public?: boolean;
+    /** Why nobody can submit to it; empty when they can. */
+    locked?: '' | 'tests' | 'languages';
+    /** The languages that do not follow the limits above; memory in KB. */
+    language_limits?: { language: string; time_limit: number; memory_limit: number }[];
     /** The viewer has at least one ticket on this problem (see /tickets?problem=). */
     has_tickets?: boolean;
     /** Input/output file names when the judge uses file I/O; null for standard I/O. */
@@ -2270,38 +2274,6 @@ export interface AdminRedirectUpdateRequest {
 }
 
 export type AdminRedirectListResponse = AdminListResponse<AdminRedirect>;
-
-// ============================================================
-// ADMIN LANGUAGE LIMIT TYPES (Task #35)
-// ============================================================
-
-export interface LanguageLimit {
-    id: number;
-    problem_id: number;
-    problem_code: string;
-    problem_name: string;
-    language_id: number;
-    language_key: string;
-    language_name: string;
-    time_limit: number;
-    memory_limit: number;
-}
-
-export type AdminLanguageLimit = LanguageLimit;
-
-export interface AdminLanguageLimitCreateRequest {
-    problem_id: number;
-    language_id: number;
-    time_limit: number;
-    memory_limit: number;
-}
-
-export interface AdminLanguageLimitUpdateRequest {
-    time_limit?: number;
-    memory_limit?: number;
-}
-
-export type AdminLanguageLimitListResponse = AdminListResponse<AdminLanguageLimit>;
 
 // ============================================================
 // PERFORMANCE POINTS BREAKDOWN TYPES (Task #42)

@@ -1,11 +1,16 @@
 package problemdata
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/CLAOJ/claoj/config"
 	"gopkg.in/yaml.v3"
@@ -70,10 +75,36 @@ func HasTests(code string) bool {
 	if err != nil {
 		return true
 	}
-	raw, err := os.ReadFile(filepath.Join(dir, "init.yml"))
+	path := filepath.Join(dir, "init.yml")
+	info, err := os.Stat(path)
 	if err != nil {
 		return !errors.Is(err, os.ErrNotExist)
 	}
+	// Every view of a problem asks, so the answer is kept until the file changes.
+	now := testsSeen{at: info.ModTime(), size: info.Size()}
+	if seen, ok := testsKnown.Load(path); ok && seen.(testsSeen).at.Equal(now.at) && seen.(testsSeen).size == now.size {
+		return seen.(testsSeen).some
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return !errors.Is(err, os.ErrNotExist)
+	}
+	now.some = lists(raw)
+	testsKnown.Store(path, now)
+	return now.some
+}
+
+// testsKnown holds a testsSeen for each init.yml that HasTests has read.
+var testsKnown sync.Map
+
+type testsSeen struct {
+	at   time.Time
+	size int64
+	some bool
+}
+
+// lists reports whether an init.yml names tests.
+func lists(raw []byte) bool {
 	init := map[string]any{}
 	if yaml.Unmarshal(raw, &init) != nil {
 		return true
@@ -89,6 +120,40 @@ func HasTests(code string) bool {
 	// Without a list the judge looks for tests in the archive by their names.
 	_, listed := init["test_cases"]
 	return !listed && init["archive"] != nil
+}
+
+// Fingerprint changes whenever something in the judges' folder of problem code does:
+// init.yml, the archive, loose tests, a checker. "" when there is no folder to look at.
+func Fingerprint(code string) string {
+	dir, err := problemDir(code)
+	if err != nil || config.C.App.ProblemDataRoot == "" {
+		return ""
+	}
+	h := sha256.New()
+	err = filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		info, err := d.Info()
+		if errors.Is(err, os.ErrNotExist) || filepath.Ext(path) == ".pdf" {
+			return nil // replaced just now, or a statement
+		}
+		if err != nil {
+			return err
+		}
+		fmt.Fprintf(h, "%q %d ", path[len(dir):], info.Size())
+		if d.Name() != "init.yml" {
+			fmt.Fprintln(h, info.ModTime().UnixNano())
+			return nil
+		}
+		raw, err := os.ReadFile(path)
+		fmt.Fprintf(h, "%x\n", sha256.Sum256(raw))
+		return err
+	})
+	if err != nil {
+		return ""
+	}
+	return hex.EncodeToString(h.Sum(nil))
 }
 
 // SyncErrorFile, in a problem's folder under data/problems, holds why the judges could

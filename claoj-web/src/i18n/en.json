@@ -495,6 +495,12 @@
     "languageLimit": {
       "values": "{seconds} s · {memory}",
       "only": "Limits for {language} only"
+    },
+    "locked": {
+      "tests": "This problem has no tests yet, so you cannot submit to it for now.",
+      "languages": "This problem allows no language yet, so you cannot submit to it for now.",
+      "addTests": "Add tests",
+      "addLanguages": "Choose languages"
     }
   },
   "License": {
@@ -3026,7 +3032,6 @@
       "comments": "Comments",
       "blogPosts": "Blog Posts",
       "languages": "Languages",
-      "languageLimits": "Language Limits",
       "licenses": "Licenses",
       "taxonomy": "Taxonomy",
       "moss": "Plagiarism check",
@@ -3567,7 +3572,6 @@
       "clarificationsLink": "Clarifications",
       "editorialLink": "Editorial",
       "translationsLink": "Translations",
-      "languageLimitsLink": "Language Limits",
       "saved": "Problem saved",
       "saveFailed": "Could not save: {error}",
       "createdPdf": "The problem was created, hidden. Now upload its PDF."
@@ -4132,42 +4136,6 @@
       "updateError": "Could not update license",
       "deleteSuccess": "License deleted",
       "deleteError": "Could not delete license"
-    },
-    "languageLimits": {
-      "title": "Language-Specific Limits",
-      "subtitle": "Manage time and memory limits per language for each problem",
-      "addButton": "Add Language Limit",
-      "allProblemsOption": "All Problems",
-      "colProblem": "Problem",
-      "colLanguage": "Language",
-      "colTimeLimit": "Time Limit (s)",
-      "colMemoryLimit": "Memory Limit (MB)",
-      "unknownLabel": "Unknown",
-      "noLimitsFound": "No language limits found",
-      "createDialogTitle": "Create Language Limit",
-      "createDialogDesc": "Set custom time and memory limits for a specific language on a problem.",
-      "editDialogTitle": "Edit Language Limit",
-      "editDialogDesc": "Edit the time and memory limits of this language.",
-      "problemLabel": "Problem",
-      "selectProblemOption": "Select a problem",
-      "languageLabel": "Language",
-      "selectLanguageOption": "Select a language",
-      "timeLimitLabel": "Time Limit (seconds)",
-      "memoryLimitLabel": "Memory Limit (MB)",
-      "deleteDialogTitle": "Delete Language Limit",
-      "deleteDialogDesc": "Delete this language limit? The problem will use its default limits again.",
-      "selectBothError": "Please select both problem and language",
-      "loadProblemsFailed": "Could not load problems",
-      "loadLanguagesFailed": "Could not load languages",
-      "loadFailed": "Could not load language limits",
-      "problemLookupFailed": "Could not find problem {code}. Pick another problem or retry.",
-      "loadDetailFailed": "Could not load language limit details",
-      "createSuccess": "Language limit created",
-      "createError": "Could not create language limit",
-      "updateSuccess": "Language limit updated",
-      "updateError": "Could not update language limit",
-      "deleteSuccess": "Language limit deleted",
-      "deleteError": "Could not delete language limit"
     },
     "taxonomy": {
       "title": "Problem Taxonomy",

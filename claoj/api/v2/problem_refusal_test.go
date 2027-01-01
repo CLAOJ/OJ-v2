@@ -92,7 +92,10 @@ func TestNewProblem_Refusals(t *testing.T) {
 	refused(clone(obj{"code": "taken"}), 400, "code_taken", "code")
 	refused(create(obj{"pdf_url": "../x"}), 400, "pdf_url", "pdf_url")
 	refused(create(obj{"og_image": strings.Repeat("s", 151)}), 400, "og_image_long", "og_image")
-	refused(create(obj{"description": "", "pdf_later": true, "is_public": true}), 400, "statement_public", "description")
+	w = create(obj{"description": "", "pdf_later": true, "is_public": true})
+	require.Equal(t, http.StatusConflict, w.Code, w.Body.String())
+	require.Contains(t, w.Body.String(), `"code":"not_ready"`)
+	require.Contains(t, w.Body.String(), `"missing":["statement","languages","tests"]`)
 	var n int64
 	require.NoError(t, db.DB.Model(&models.Problem{}).Count(&n).Error)
 	require.EqualValues(t, 1, n, "nothing stored")

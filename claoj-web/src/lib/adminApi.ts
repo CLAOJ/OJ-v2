@@ -101,11 +101,6 @@ import type {
     AdminRedirectCreateRequest,
     AdminRedirectUpdateRequest,
     AdminRedirectListResponse,
-    LanguageLimit,
-    AdminLanguageLimit,
-    AdminLanguageLimitCreateRequest,
-    AdminLanguageLimitUpdateRequest,
-    AdminLanguageLimitListResponse,
     AdminAchievement,
     AdminAchievementListResponse,
     AdminAchievementCreateRequest,
@@ -1250,33 +1245,6 @@ export const adminOAuthAppApi = {
     update: (id: string, data: Partial<AdminOAuthAppInput>) => api.patch<AdminOAuthApp>(`/admin/oauth-apps/${id}`, data),
     delete: (id: string) => api.delete<{ message: string }>(`/admin/oauth-apps/${id}`),
     newSecret: (id: string) => api.post<AdminOAuthApp>(`/admin/oauth-apps/${id}/secret`),
-};
-
-// ============================================================
-// ADMIN LANGUAGE LIMIT API (Task #35)
-// ============================================================
-
-export const adminLanguageLimitApi = {
-    list: (page: number = 1, pageSize: number = 50, problemId?: number) => {
-        const params = new URLSearchParams({
-            page: page.toString(),
-            page_size: pageSize.toString(),
-            ...(problemId ? { problem_id: problemId.toString() } : {}),
-        });
-        return api.get<AdminLanguageLimitListResponse>(`/admin/language-limits?${params.toString()}`);
-    },
-
-    detail: (id: number) =>
-        api.get<AdminLanguageLimit>(`/admin/language-limit/${id}`),
-
-    create: (data: AdminLanguageLimitCreateRequest) =>
-        api.post<{ data: AdminLanguageLimit; success: boolean; message: string }>(`/admin/language-limits`, data),
-
-    update: (id: number, data: AdminLanguageLimitUpdateRequest) =>
-        api.patch<{ data: AdminLanguageLimit; success: boolean; message: string }>(`/admin/language-limit/${id}`, data),
-
-    delete: (id: number) =>
-        api.delete<{ success: boolean; message: string }>(`/admin/language-limit/${id}`),
 };
 
 // ============================================================

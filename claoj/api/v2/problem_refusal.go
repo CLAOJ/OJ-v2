@@ -11,7 +11,6 @@ import (
 
 var (
 	errStatementMissing = errors.New("write a statement, or say that a PDF will follow (pdf_later)")
-	errStatementPublic  = errors.New("a problem can be made public once its statement is there")
 	errPublicDenied     = errors.New("you do not have permission to make this problem public")
 )
 
@@ -27,7 +26,6 @@ var problemRefusals = []struct {
 	{problem.ErrProblemJudging, "code_judging", "code"},
 	{problem.ErrNameTooLong, "name_long", "name"},
 	{errStatementMissing, "statement_missing", "description"},
-	{errStatementPublic, "statement_public", "description"},
 	{problem.ErrPoints, "points", "points"},
 	{problem.ErrTimeLimit, "time_limit", "time_limit"},
 	{problem.ErrMemoryLimit, "memory_limit", "memory_limit"},
@@ -49,18 +47,36 @@ func atField(body gin.H, err error) gin.H {
 }
 
 // checkStatement refuses a new problem without text and PDF, unless the PDF is to
-// follow; until then it stays hidden.
-func checkStatement(c *gin.Context, text, pdf string, pdfLater, public bool) bool {
-	if strings.TrimSpace(text) != "" || pdf != "" {
+// follow.
+func checkStatement(c *gin.Context, text, pdf string, pdfLater bool) bool {
+	if strings.TrimSpace(text) != "" || pdf != "" || pdfLater {
 		return true
 	}
-	err := errStatementMissing
-	if pdfLater {
-		if !public {
-			return true
-		}
-		err = errStatementPublic
-	}
-	c.JSON(http.StatusBadRequest, atField(apiUserError(err.Error()), err))
+	c.JSON(http.StatusBadRequest, atField(apiUserError(errStatementMissing.Error()), errStatementMissing))
 	return false
+}
+
+// answerNotReady refuses to publish what nobody could solve, naming all it lacks. False
+// for any other error.
+func answerNotReady(c *gin.Context, err error) bool {
+	var notReady *problem.NotReadyError
+	if !errors.As(err, &notReady) {
+		return false
+	}
+	body := apiUserError(err.Error())
+	body["code"], body["missing"] = "not_ready", notReady.Missing
+	c.JSON(http.StatusConflict, body)
+	return true
+}
+
+// answerLanguageLimit names the language whose own limit cannot be stored.
+func answerLanguageLimit(c *gin.Context, err error) bool {
+	var refused *problem.LanguageLimitError
+	if !errors.As(err, &refused) {
+		return false
+	}
+	body := apiClientError(err)
+	body["code"], body["language_id"] = "language_limit", refused.LanguageID
+	c.JSON(http.StatusBadRequest, body)
+	return true
 }

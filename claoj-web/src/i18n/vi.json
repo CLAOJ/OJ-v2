@@ -495,6 +495,12 @@
     "languageLimit": {
       "values": "{seconds} giây · {memory}",
       "only": "Giới hạn riêng cho {language}"
+    },
+    "locked": {
+      "tests": "Bài này chưa có test nên tạm thời chưa nộp bài được.",
+      "languages": "Bài này chưa cho phép ngôn ngữ nào nên tạm thời chưa nộp bài được.",
+      "addTests": "Thêm test",
+      "addLanguages": "Chọn ngôn ngữ"
     }
   },
   "License": {
@@ -3026,7 +3032,6 @@
       "comments": "Bình luận",
       "blogPosts": "Bài đăng blog",
       "languages": "Ngôn ngữ",
-      "languageLimits": "Giới hạn ngôn ngữ",
       "licenses": "Giấy phép",
       "taxonomy": "Phân loại",
       "moss": "Kiểm tra gian lận",
@@ -3567,7 +3572,6 @@
       "clarificationsLink": "Giải đáp",
       "editorialLink": "Lời giải",
       "translationsLink": "Bản dịch",
-      "languageLimitsLink": "Giới hạn ngôn ngữ",
       "saved": "Đã lưu bài tập",
       "saveFailed": "Không lưu được: {error}",
       "createdPdf": "Đã tạo bài ở chế độ ẩn. Giờ hãy tải đề PDF lên."
@@ -4132,42 +4136,6 @@
       "updateError": "Không cập nhật được giấy phép",
       "deleteSuccess": "Đã xóa giấy phép",
       "deleteError": "Không xóa được giấy phép"
-    },
-    "languageLimits": {
-      "title": "Giới hạn theo ngôn ngữ",
-      "subtitle": "Quản lý giới hạn thời gian và bộ nhớ theo từng ngôn ngữ cho mỗi bài tập",
-      "addButton": "Thêm giới hạn ngôn ngữ",
-      "allProblemsOption": "Tất cả bài tập",
-      "colProblem": "Bài tập",
-      "colLanguage": "Ngôn ngữ",
-      "colTimeLimit": "Giới hạn thời gian (s)",
-      "colMemoryLimit": "Giới hạn bộ nhớ (MB)",
-      "unknownLabel": "Không rõ",
-      "noLimitsFound": "Không tìm thấy giới hạn ngôn ngữ nào",
-      "createDialogTitle": "Tạo giới hạn ngôn ngữ",
-      "createDialogDesc": "Đặt giới hạn thời gian và bộ nhớ riêng cho một ngôn ngữ trên một bài tập.",
-      "editDialogTitle": "Sửa giới hạn ngôn ngữ",
-      "editDialogDesc": "Sửa giới hạn thời gian và bộ nhớ của ngôn ngữ này.",
-      "problemLabel": "Bài tập",
-      "selectProblemOption": "Chọn một bài tập",
-      "languageLabel": "Ngôn ngữ",
-      "selectLanguageOption": "Chọn một ngôn ngữ",
-      "timeLimitLabel": "Giới hạn thời gian (giây)",
-      "memoryLimitLabel": "Giới hạn bộ nhớ (MB)",
-      "deleteDialogTitle": "Xóa giới hạn ngôn ngữ",
-      "deleteDialogDesc": "Xóa giới hạn ngôn ngữ này? Bài tập sẽ dùng lại giới hạn mặc định.",
-      "selectBothError": "Vui lòng chọn cả bài tập và ngôn ngữ",
-      "loadProblemsFailed": "Không thể tải danh sách bài tập",
-      "loadLanguagesFailed": "Không thể tải danh sách ngôn ngữ",
-      "loadFailed": "Không thể tải giới hạn ngôn ngữ",
-      "problemLookupFailed": "Không tìm thấy bài {code}. Hãy chọn bài khác hoặc thử lại.",
-      "loadDetailFailed": "Không thể tải chi tiết giới hạn ngôn ngữ",
-      "createSuccess": "Đã tạo giới hạn ngôn ngữ",
-      "createError": "Không tạo được giới hạn ngôn ngữ",
-      "updateSuccess": "Đã cập nhật giới hạn ngôn ngữ",
-      "updateError": "Không cập nhật được giới hạn ngôn ngữ",
-      "deleteSuccess": "Đã xóa giới hạn ngôn ngữ",
-      "deleteError": "Không xóa được giới hạn ngôn ngữ"
     },
     "taxonomy": {
       "title": "Phân dạng bài",

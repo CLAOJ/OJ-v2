@@ -13,6 +13,7 @@ import (
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
 	"github.com/CLAOJ/claoj/problemdata"
+	problemsvc "github.com/CLAOJ/claoj/service/problem"
 	"github.com/CLAOJ/claoj/storage"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -567,6 +568,12 @@ func ProblemDetail(c *gin.Context) {
 		}
 	}
 
+	ownLimits, err := problemOwnLimits(&p)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
+		return
+	}
+
 	orgs := problemOrganizationsByID([]models.Problem{p})[p.ID]
 	if orgs == nil {
 		orgs = []problemOrganizationItem{}
@@ -584,6 +591,10 @@ func ProblemDetail(c *gin.Context) {
 		"memory_limit":   p.MemoryLimit,
 		"group":          p.Group.FullName,
 		"languages":      langs,
+		// The languages that do not follow the limits above.
+		"language_limits": ownLimits,
+		// Why nobody can submit: "tests", "languages" or "".
+		"locked":         problemsvc.Locked(&p, len(p.AllowedLangs)),
 		"types":          types,
 		"authors":        authors,
 		"user_count":     p.UserCount,
@@ -603,6 +614,29 @@ func ProblemDetail(c *gin.Context) {
 		"is_organization_private": p.IsOrganizationPrivate,
 		"organizations":           orgs,
 	})
+}
+
+type problemOwnLimit struct {
+	Language    string  `json:"language"` // its key
+	TimeLimit   float64 `json:"time_limit"`
+	MemoryLimit int     `json:"memory_limit"` // KB
+}
+
+// problemOwnLimits are the limits of single languages, of those that are allowed.
+func problemOwnLimits(p *models.Problem) ([]problemOwnLimit, error) {
+	var rows []models.LanguageLimit
+	if err := db.DB.Where("problem_id = ?", p.ID).Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	limits := []problemOwnLimit{}
+	for _, row := range rows {
+		for _, l := range p.AllowedLangs {
+			if l.ID == row.LanguageID {
+				limits = append(limits, problemOwnLimit{l.Key, row.TimeLimit, row.MemoryLimit})
+			}
+		}
+	}
+	return limits, nil
 }
 
 // problemFileIO is v1 problem.html's IO line: the file names the judge uses

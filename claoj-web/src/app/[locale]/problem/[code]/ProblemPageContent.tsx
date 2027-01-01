@@ -17,6 +17,7 @@ import { HiddenNotice } from '@/components/common/HiddenNotice';
 import { Badge } from '@/components/ui/Badge';
 import { AttemptBar } from '@/components/exams/AttemptBar';
 import { LanguageLimitNote } from '@/components/problems/LanguageLimitNote';
+import { LockedNotice } from '@/components/problems/LockedNotice';
 import { ProblemTimeLeft } from '@/components/exams/TimeLeft';
 import { useActiveContest } from '@/lib/activeContest';
 import { useRecountAttempt, useRunningAttempt } from '@/lib/examAttempts';
@@ -467,6 +468,7 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
     };
 
     const handleSubmitClick = () => requireAuth(() => {
+        if (problem?.locked) return; // the shortcut of the editor comes here too
         if (isFileOnly && !submissionFile) {
             // The file picker lives in the editor column; open it if folded.
             if (!layout.r) toggleSide('r');
@@ -526,7 +528,8 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
     const submitButton = (
         <button
             onClick={handleSubmitClick}
-            disabled={isSubmitting}
+            disabled={isSubmitting || !!problem.locked}
+            aria-describedby={problem.locked ? 'submit-locked' : undefined}
             className="flex min-h-10 sm:min-h-0 items-center gap-2 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-medium transition-all disabled:opacity-50"
         >
             {isSubmitting ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
@@ -814,6 +817,8 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                         {!lock && (
                             <HiddenNotice kind="problem" canEdit={problem.can_edit} visible={problem.is_public} editHref={`/admin/problems/${problem.code}/edit`} />
                         )}
+                        {/* On a phone the editor, with the same notice, is behind a tab. */}
+                        <LockedNotice problem={problem} className={layout.r ? 'lg:hidden' : undefined} />
                         <header className="space-y-2 max-lg:pt-3">
                             <h1 className="text-2xl sm:text-3xl lg:text-4xl font-semibold tracking-tight leading-tight text-balance">
                                 {problem.name}
@@ -1063,7 +1068,8 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                         </div>
                     </div>
 
-                    <LanguageLimitNote code={problem.code} language={selectedLanguage} />
+                    <LockedNotice problem={problem} id="submit-locked" />
+                    <LanguageLimitNote limits={problem.language_limits} language={selectedLanguage} />
 
                     <div className="hidden lg:flex items-center justify-between gap-2 text-xs text-muted-foreground">
                         <span>{t('layout.languagesAllowed', { count: problem.languages.length })}</span>

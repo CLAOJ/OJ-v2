@@ -1081,7 +1081,9 @@ func (s *ProblemServiceTestSuite) TestSaveProblem_UpdatesContributionPoints() {
 		s.Require().NoError(err)
 	}
 
-	_, err := s.service.CreateProblem(CreateProblemRequest{Code: "SUGGESTED", Name: "x", GroupID: group.ID, Points: 1, TimeLimit: 1, MemoryLimit: 262144, SuggesterID: &first.ID})
+	lang := models.Language{Key: "CPP17", Name: "C++17"}
+	s.Require().NoError(s.database.Create(&lang).Error)
+	_, err := s.service.CreateProblem(CreateProblemRequest{Code: "SUGGESTED", Name: "x", Description: "x", AllowedLangIDs: []uint{lang.ID}, GroupID: group.ID, Points: 1, TimeLimit: 1, MemoryLimit: 262144, SuggesterID: &first.ID})
 	s.Require().NoError(err)
 	points(0, 0)
 	update(UpdateProblemRequest{IsPublic: &yes})
@@ -1091,7 +1093,7 @@ func (s *ProblemServiceTestSuite) TestSaveProblem_UpdatesContributionPoints() {
 	update(UpdateProblemRequest{IsPublic: &no})
 	points(0, 0)
 
-	_, err = s.service.CreateProblem(CreateProblemRequest{Code: "PUBLIC", Name: "x", GroupID: group.ID, Points: 1, TimeLimit: 1, MemoryLimit: 262144, IsPublic: true, SuggesterID: &first.ID})
+	_, err = s.service.CreateProblem(CreateProblemRequest{Code: "PUBLIC", Name: "x", Description: "x", AllowedLangIDs: []uint{lang.ID}, GroupID: group.ID, Points: 1, TimeLimit: 1, MemoryLimit: 262144, IsPublic: true, SuggesterID: &first.ID})
 	s.Require().NoError(err)
 	points(20, 0)
 }

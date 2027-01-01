@@ -16,7 +16,7 @@ import (
 	"github.com/CLAOJ/claoj/exam"
 	"github.com/CLAOJ/claoj/jobs"
 	"github.com/CLAOJ/claoj/models"
-	"github.com/CLAOJ/claoj/problemdata"
+	problemsvc "github.com/CLAOJ/claoj/service/problem"
 	"github.com/CLAOJ/claoj/restriction"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -225,7 +225,7 @@ func Submit(c *gin.Context) {
 	}
 
 	// Without tests every submission would only end as an internal error.
-	if !problem.IsManuallyManaged && !problemdata.HasTests(problem.Code) {
+	if problemsvc.LacksTests(&problem) {
 		c.JSON(http.StatusConflict, gin.H{"error": "this problem has no tests yet, so it cannot be judged", "code": "no_tests"})
 		return
 	}

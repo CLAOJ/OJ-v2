@@ -1,13 +1,18 @@
 package v2
 
 import (
-	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
+	"github.com/CLAOJ/claoj/config"
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
+	problemsvc "github.com/CLAOJ/claoj/service/problem"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
 	"gorm.io/driver/sqlite"
@@ -32,76 +37,52 @@ func setupLanguageLimitDB(t *testing.T) {
 	db.DB = database
 }
 
-// The admin table reads flat snake_case fields, so the list must not hand back
-// the raw model (Go field names) nor the whole Problem incl. its description.
-func TestAdminLanguageLimitList_ReturnsSlimSnakeCaseRows(t *testing.T) {
-	setupLanguageLimitDB(t)
-
-	problem := models.Problem{
-		Code: "sum", Name: "A Plus B", Description: "a very long statement",
-		TimeLimit: 1, MemoryLimit: 262144, Points: 100,
-	}
-	require.NoError(t, db.DB.Omit(clause.Associations).Create(&problem).Error)
-	lang := models.Language{Key: "CPP17", Name: "C++17"}
-	require.NoError(t, db.DB.Create(&lang).Error)
-	require.NoError(t, db.DB.Create(&models.LanguageLimit{
-		ProblemID: problem.ID, LanguageID: lang.ID, TimeLimit: 1.5, MemoryLimit: 262144,
-	}).Error)
-
-	router := superRouter(1, http.MethodGet, "/admin/language-limits", AdminLanguageLimitList)
-	w := doRequest(router, http.MethodGet, "/admin/language-limits?page=1&page_size=20", "")
-	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
-
-	var body struct {
-		Data  []map[string]any `json:"data"`
-		Total int64            `json:"total"`
-	}
-	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
-	require.Equal(t, int64(1), body.Total)
-	require.Len(t, body.Data, 1)
-
-	row := body.Data[0]
-	require.EqualValues(t, problem.ID, row["problem_id"])
-	require.Equal(t, "sum", row["problem_code"])
-	require.Equal(t, "A Plus B", row["problem_name"])
-	require.EqualValues(t, lang.ID, row["language_id"])
-	require.Equal(t, "CPP17", row["language_key"])
-	require.Equal(t, "C++17", row["language_name"])
-	require.EqualValues(t, 1.5, row["time_limit"])
-	require.EqualValues(t, 262144, row["memory_limit"])
-
-	_, hasProblem := row["problem"]
-	_, hasDescription := row["description"]
-	require.False(t, hasProblem, "the full Problem object must not be embedded")
-	require.False(t, hasDescription, "problem description must not leak into the list")
-}
-
-// Limits that no program can meet are refused; old ones stay until they are changed.
-func TestAdminLanguageLimit_Range(t *testing.T) {
+// Own limits are saved with the problem, all or none. Limits that no program can meet
+// are refused; old ones stay until they are changed.
+func TestProblemUpdate_LanguageLimits(t *testing.T) {
 	setupAdminProblemDB(t)
-	require.NoError(t, db.DB.AutoMigrate(&models.Language{}, &models.LanguageLimit{}))
 	problem := models.Problem{Code: "sum", Name: "P", TimeLimit: 1, MemoryLimit: 262144}
 	require.NoError(t, db.DB.Omit(clause.Associations).Create(&problem).Error)
-	lang := models.Language{Key: "PY3", Name: "Python 3"}
-	require.NoError(t, db.DB.Create(&lang).Error)
-
-	create := func(seconds, kb string) int {
-		return doRequest(superRouter(1, http.MethodPost, "/l", AdminLanguageLimitCreate), http.MethodPost, "/l",
-			`{"problem_id":`+itoa(problem.ID)+`,"language_id":`+itoa(lang.ID)+`,"time_limit":`+seconds+`,"memory_limit":`+kb+`}`).Code
-	}
-	require.Equal(t, http.StatusBadRequest, create("61", "262144"))
-	require.Equal(t, http.StatusBadRequest, create("1", "1000"))
-	old := models.LanguageLimit{ProblemID: problem.ID, LanguageID: lang.ID, TimeLimit: 90, MemoryLimit: 262144}
+	py, java := models.Language{Key: "PY3", Name: "Python 3"}, models.Language{Key: "JAVA", Name: "Java"}
+	require.NoError(t, db.DB.Create(&py).Error)
+	require.NoError(t, db.DB.Create(&java).Error)
+	old := models.LanguageLimit{ProblemID: problem.ID, LanguageID: py.ID, TimeLimit: 90, MemoryLimit: 262144}
 	require.NoError(t, db.DB.Create(&old).Error)
-	update := func(body string) int {
-		return doRequest(superRouter(1, http.MethodPatch, "/l/:id", AdminLanguageLimitUpdate), http.MethodPatch, "/l/"+itoa(old.ID), body).Code
+
+	row := func(lang uint, seconds, kb string) string {
+		return `{"language_id":` + itoa(lang) + `,"time_limit":` + seconds + `,"memory_limit":` + kb + `}`
 	}
-	require.Equal(t, http.StatusOK, update(`{"time_limit":90,"memory_limit":64000}`))
-	require.Equal(t, http.StatusBadRequest, update(`{"time_limit":80}`))
-	require.Equal(t, http.StatusBadRequest, update(`{"time_limit":-1}`))
-	require.NoError(t, db.DB.First(&old, old.ID).Error)
-	require.Equal(t, 90.0, old.TimeLimit)
-	require.EqualValues(t, 64000, old.MemoryLimit)
+	save := func(rows ...string) *httptest.ResponseRecorder {
+		return doRequest(superRouter(1, http.MethodPatch, "/p/:code", AdminProblemUpdate), http.MethodPatch, "/p/sum",
+			`{"name":"New","language_limits":[`+strings.Join(rows, ",")+`]}`)
+	}
+	stored := func() []string {
+		limits, err := problemsvc.LanguageLimits(problem.ID)
+		require.NoError(t, err)
+		got := []string{}
+		for _, l := range limits {
+			got = append(got, fmt.Sprint(l.LanguageID, " ", *l.TimeLimit, " ", *l.MemoryLimit))
+		}
+		return got
+	}
+	before := stored()
+	for _, bad := range []string{row(java.ID, "61", "262144"), row(java.ID, "1", "1000"), row(java.ID, "null", "262144"), row(99, "1", "262144")} {
+		w := save(row(py.ID, "3", "262144"), bad)
+		require.Equal(t, http.StatusBadRequest, w.Code, bad)
+		require.Contains(t, w.Body.String(), `"language_limit"`)
+		require.Equal(t, before, stored(), "nothing of a refused save is stored")
+	}
+	require.NoError(t, db.DB.First(&problem, problem.ID).Error)
+	require.Equal(t, "P", problem.Name)
+
+	w := save(row(py.ID, "90", "64000"), row(java.ID, "2.5", "262144"))
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	require.Equal(t, []string{fmt.Sprint(py.ID, " 90 64000"), fmt.Sprint(java.ID, " 2.5 262144")}, stored())
+	require.Equal(t, http.StatusOK, save(row(py.ID, "null", "null")).Code)
+	require.Equal(t, []string{fmt.Sprint(java.ID, " 2.5 262144")}, stored(), "languages that are not named keep theirs")
+
+	w = doRequest(superRouter(1, http.MethodGet, "/p/:code", AdminProblemDetail), http.MethodGet, "/p/sum", "")
+	require.Contains(t, w.Body.String(), `"language_limits":[`+row(java.ID, "2.5", "262144")+`]`)
 }
 
 // The page of a problem shows these limits, so they go to whoever may see the
@@ -127,4 +108,43 @@ func TestProblemLanguageLimits_OnlyOfVisibleProblems(t *testing.T) {
 	require.Equal(t, http.StatusNotFound, w.Code)
 	require.NotContains(t, w.Body.String(), "2.5")
 	require.Equal(t, http.StatusOK, get(superRouter(1, http.MethodGet, "/problem/:code/language-limits", ProblemLanguageLimits), "hidden").Code)
+}
+
+// The page of a problem says why nobody can submit, and the editor's page what is missing.
+func TestProblemDetail_LockedAndMissing(t *testing.T) {
+	setupAdminProblemDB(t)
+	require.NoError(t, db.DB.AutoMigrate(&models.Submission{}))
+	old := config.C.App.ProblemDataRoot
+	t.Cleanup(func() { config.C.App.ProblemDataRoot = old })
+	root := t.TempDir()
+	config.C.App.ProblemDataRoot = root
+	require.NoError(t, os.MkdirAll(filepath.Join(root, "full"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(root, "full", "init.yml"), []byte("archive: a.zip\n"), 0o644))
+	py := models.Language{Key: "PY3", Name: "Python 3"}
+	require.NoError(t, db.DB.Create(&py).Error)
+	gone := models.Language{Key: "PY2", Name: "Python 2"}
+	require.NoError(t, db.DB.Create(&gone).Error)
+	for _, code := range []string{"bare", "full"} {
+		p := models.Problem{Code: code, Description: "x", IsPublic: true}
+		require.NoError(t, db.DB.Omit(clause.Associations).Create(&p).Error)
+		if code == "full" {
+			require.NoError(t, db.DB.Model(&p).Association("AllowedLangs").Append(&py))
+			for _, l := range []models.Language{py, gone} {
+				require.NoError(t, db.DB.Create(&models.LanguageLimit{ProblemID: p.ID, LanguageID: l.ID, TimeLimit: 2.5, MemoryLimit: 64000}).Error)
+			}
+		}
+	}
+	visitor := gin.New()
+	visitor.GET("/p/:code", ProblemDetail)
+	require.Contains(t, doRequest(visitor, http.MethodGet, "/p/bare", "").Body.String(), `"locked":"tests"`)
+	full := doRequest(visitor, http.MethodGet, "/p/full", "").Body.String()
+	require.Contains(t, full, `"locked":""`)
+	require.Contains(t, full, `"language_limits":[{"language":"PY3","time_limit":2.5,"memory_limit":64000}]`, "only of languages that are allowed")
+	require.NotContains(t, full, "missing", "what an editor still has to do is nobody else's business")
+
+	editor := superRouter(1, http.MethodGet, "/p/:code", AdminProblemDetail)
+	bare := doRequest(editor, http.MethodGet, "/p/bare", "").Body.String()
+	require.Contains(t, bare, `"missing":["languages","tests"]`)
+	require.Contains(t, bare, `"can_publish":true`)
+	require.Contains(t, doRequest(editor, http.MethodGet, "/p/full", "").Body.String(), `"missing":[]`)
 }

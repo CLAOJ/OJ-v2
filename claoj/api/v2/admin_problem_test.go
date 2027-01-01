@@ -32,7 +32,7 @@ func setupAdminProblemDB(t *testing.T) models.ProblemGroup {
 	sqlDB.SetMaxOpenConns(1)
 	require.NoError(t, database.AutoMigrate(models.OrganizationTables...))
 	require.NoError(t, database.AutoMigrate(
-		&models.AuthUser{}, &models.Profile{}, &models.Organization{}, &models.Language{},
+		&models.AuthUser{}, &models.Profile{}, &models.Organization{}, &models.Language{}, &models.LanguageLimit{},
 		&models.License{}, &models.ProblemGroup{}, &models.ProblemType{}, &models.Problem{}, &models.SuggestionDraft{}, &models.OrganizationRight{},
 		&models.DjangoContentType{}, &models.AuthPermission{}, &models.AuthUserPermission{},
 		&models.AuthGroup{}, &models.AuthUserGroup{}, &models.AuthGroupPermission{},

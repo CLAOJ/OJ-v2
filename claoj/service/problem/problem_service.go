@@ -100,6 +100,7 @@ type CreateProblemRequest struct {
 // Pointer-to-slice fields are full replacement lists (nil = unchanged);
 // the Add*/Remove* slices are the legacy incremental form.
 type UpdateProblemRequest struct {
+	LanguageLimits []LanguageLimit // only the changed ones
 	ProblemCode       string
 	Code              *string // new code
 	Name              *string
@@ -432,7 +433,13 @@ func (s *ProblemService) CreateProblem(req CreateProblemRequest) (*ProblemProfil
 		if err := models.KeepVisibility(tx, models.ClosedProblem, problem.ID, models.ItemVisibility{}); err != nil {
 			return err
 		}
-		return relations.Sync[models.Profile](tx, &problem, "BannedUsers", fullList(req.BannedUserIDs), nil, nil)
+		if err := relations.Sync[models.Profile](tx, &problem, "BannedUsers", fullList(req.BannedUserIDs), nil, nil); err != nil {
+			return err
+		}
+		if req.IsPublic {
+			return checkReady(tx, problem.ID, problem.Code)
+		}
+		return nil
 	})
 	if err != nil {
 		return nil, err
@@ -456,6 +463,8 @@ func (s *ProblemService) UpdateProblem(req UpdateProblemRequest) (*ProblemProfil
 	updates := make(map[string]interface{})
 	oldCode := problem.Code
 	renaming := req.Code != nil && *req.Code != oldCode
+	// One that is public already may stay unfinished: its other fields can still be saved.
+	publishing := req.IsPublic != nil && *req.IsPublic && !problem.IsPublic
 	if renaming {
 		if err := checkNewCode(problem.ID, *req.Code); err != nil {
 			return nil, err
@@ -649,6 +658,14 @@ func (s *ProblemService) UpdateProblem(req UpdateProblemRequest) (*ProblemProfil
 		}
 		if err := relations.Sync[models.Language](tx, &problem, "AllowedLangs", req.AllowedLangIDs, req.AddLangIDs, req.RemoveLangIDs); err != nil {
 			return err
+		}
+		if err := saveLanguageLimits(tx, problem.ID, req.LanguageLimits); err != nil {
+			return err
+		}
+		if publishing {
+			if err := checkReady(tx, problem.ID, oldCode); err != nil {
+				return err
+			}
 		}
 		if !renaming {
 			return nil

@@ -1,30 +1,14 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { Clock } from 'lucide-react';
-import api from '@/lib/api';
 import { formatMemoryLimit } from '@/lib/utils';
+import type { ProblemDetail } from '@/types';
 
-/** A row of GET /problem/{code}/language-limits; the API names its fields like this. */
-interface LanguageLimit {
-    TimeLimit: number;
-    MemoryLimit: number; // KB
-    Language: { Key: string };
-}
-
-/**
- * The limits that the problem gives to the chosen language alone. Nothing when it has
- * none, or when they could not be loaded.
- */
-export function LanguageLimitNote({ code, language }: { code: string; language?: { key: string; name: string } }) {
+/** The limits that the problem gives to the chosen language alone; nothing when it has none. */
+export function LanguageLimitNote({ limits, language }: { limits?: ProblemDetail['language_limits']; language?: { key: string; name: string } }) {
     const t = useTranslations('Problems.languageLimit');
-    const { data } = useQuery({
-        queryKey: ['problem-language-limits', code],
-        queryFn: async () => (await api.get<{ data: LanguageLimit[] | null }>(`/problem/${code}/language-limits`)).data.data ?? [],
-        staleTime: 60_000,
-    });
-    const own = Array.isArray(data) ? data.find(limit => limit.Language?.Key === language?.key) : undefined;
+    const own = limits?.find(limit => limit.language === language?.key);
 
     return (
         // Always there, so that a screen reader hears what changes inside.
@@ -32,7 +16,7 @@ export function LanguageLimitNote({ code, language }: { code: string; language?:
             {own && language && <>
                 <Clock size={14} aria-hidden className="shrink-0 text-primary" />
                 <span className="font-semibold tabular-nums">
-                    {t('values', { seconds: String(own.TimeLimit), memory: formatMemoryLimit(own.MemoryLimit) })}
+                    {t('values', { seconds: String(own.time_limit), memory: formatMemoryLimit(own.memory_limit) })}
                 </span>
                 {/* For C++ the reader needs no such remark. */}
                 {!language.key.startsWith('CPP') && <span className="text-muted-foreground">{t('only', { language: language.name })}</span>}

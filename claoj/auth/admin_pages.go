@@ -49,7 +49,6 @@ var adminPages = map[string]adminPage{
 	"submissions":     {Any: []string{"judge.view_all_submission", "judge.edit_own_problem"}},
 	"judges":          {Any: []string{"judge.view_judge", "judge.change_judge"}},
 	"languages":       {Any: []string{"judge.view_language", "judge.add_language", "judge.change_language", "judge.delete_language"}},
-	"language-limits": {Any: []string{"judge.edit_own_problem", "judge.edit_all_problem", "judge.edit_public_problem"}},
 	"plagiarism":      {Any: []string{"judge.edit_own_contest", "judge.edit_all_contest"}, And: "judge.moss_contest"},
 
 	"stats":               {},

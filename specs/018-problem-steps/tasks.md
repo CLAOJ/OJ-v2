@@ -10,18 +10,18 @@
 
 ## Phase 2: Foundational
 
-- [ ] T002 `HasTests` kept in memory and the fingerprint of a folder in `claoj/problemdata/state.go` (R2, R3)
-- [ ] T003 `Missing` and `NotReadyError` in `claoj/service/problem/ready.go` (FR-001)
+- [X] T002 `HasTests` kept in memory and the fingerprint of a folder in `claoj/problemdata/state.go` (R2, R3)
+- [X] T003 `Missing` and `NotReadyError` in `claoj/service/problem/ready.go` (FR-001)
 
 ## Phase 3: User Story 1 - Nothing unsolvable is published or submitted to (P1)
 
-- [ ] T004 [US1] Publishing check in `CreateProblem` and `UpdateProblem` of `claoj/service/problem/problem_service.go`, refusal `not_ready` in `claoj/api/v2/problem_refusal.go`, `admin_problem.go` and `organization_create.go`; restoring an organization stays unchecked (FR-002, FR-003, FR-005)
-- [ ] T005 [US1] `locked` and `language_limits` in `claoj/api/v2/problem.go`, `missing` and `can_publish` in `claoj/api/v2/admin_problem.go`, `claoj/api/v2/submit.go` on the same rule (FR-001, FR-004)
-- [ ] T006 [US1] Inactive submit button with the reason and the link for editors, and own limits from the problem, in `claoj-web/src/app/[locale]/problem/[code]/ProblemPageContent.tsx` and `claoj-web/src/components/problems/LanguageLimitNote.tsx` (FR-004)
+- [X] T004 [US1] Publishing check in `CreateProblem` and `UpdateProblem` of `claoj/service/problem/problem_service.go`, refusal `not_ready` in `claoj/api/v2/problem_refusal.go`, `admin_problem.go` and `organization_create.go`; restoring an organization stays unchecked (FR-002, FR-003, FR-005)
+- [X] T005 [US1] `locked` and `language_limits` in `claoj/api/v2/problem.go`, `missing` and `can_publish` in `claoj/api/v2/admin_problem.go`, `claoj/api/v2/submit.go` on the same rule (FR-001, FR-004)
+- [X] T006 [US1] Inactive submit button with the reason and the link for editors, and own limits from the problem, in `claoj-web/src/app/[locale]/problem/[code]/ProblemPageContent.tsx` and `claoj-web/src/components/problems/LanguageLimitNote.tsx` (FR-004)
 
 ## Phase 4: User Stories 2, 3 and 4 - The frame (P1)
 
-- [ ] T007 [US4] Own limits in `PATCH` and the detail in `claoj/service/problem/problem_service.go` and `claoj/api/v2/admin_problem.go`; remove `claoj/api/v2/language_limit.go` except the public list, its routes and its entry in `claoj/auth/admin_pages.go` (FR-029, FR-030)
+- [X] T007 [US4] Own limits in `PATCH` and the detail in `claoj/service/problem/problem_service.go` and `claoj/api/v2/admin_problem.go`; remove `claoj/api/v2/language_limit.go` except the public list, its routes and its entry in `claoj/auth/admin_pages.go` (FR-029, FR-030)
 - [ ] T008 [P] [US3] Parts, their states, the next thing to do and the guidance for points in `claoj-web/src/lib/problemSteps.ts` (FR-007, FR-014)
 - [ ] T009 [US3] Bar of parts and strip in `claoj-web/src/components/admin/problem-steps/` (FR-007, FR-018)
 - [ ] T010 [US4] `ProblemForm.tsx` and `problem-form/*`: sections per part, one save bar with Ctrl+S, leave guard, errors that open their part, folded fields that say what is set, short explanations (FR-006, FR-010, FR-011, FR-012)
