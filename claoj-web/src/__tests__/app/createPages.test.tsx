@@ -60,10 +60,19 @@ it.each([
     expect(mockProblemForm).toHaveBeenCalledWith(expect.objectContaining({ initialData: expect.objectContaining({ memory_limit: 262144 }) }));
 });
 
-it('says how the code of an organization has to start', async () => {
+it('leaves it to the form to say why a problem was not saved', async () => {
     mockPerms = [];
     (api.get as jest.Mock).mockResolvedValue({ data: { id: 4, slug: 'lop', name: 'Lớp', user_id: 1, viewer_is_admin: true, viewer_rights: { problems: true, contests: true, prefix: 'lop_' } } });
-    (api.post as jest.Mock).mockRejectedValue({ isAxiosError: true, response: { data: { code: 'code_prefix', prefix: 'lop_', error: 'x' } } });
+    const refusal = { response: { data: { code: 'code_prefix', field: 'code', prefix: 'lop_', error: 'x' } } };
+    (api.post as jest.Mock).mockRejectedValue(refusal);
     await send(<OrganizationProblemCreatePage />);
-    expect(toast.error).toHaveBeenCalledWith('codePrefix');
+    await expect(mockProblemForm.mock.lastCall[0].onSubmit({})).rejects.toBe(refusal);
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(mockPush).not.toHaveBeenCalled();
+});
+
+it('leads a problem whose statement is a PDF to the upload of it', async () => {
+    await send(<CreateProblemPage />, { pdf_later: true });
+    expect(mockPush).toHaveBeenCalledWith('/admin/problems/p1/data?tab=pdf');
+    expect(toast.success).toHaveBeenCalledWith('problems.createdPdf');
 });

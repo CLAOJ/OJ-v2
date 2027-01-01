@@ -1,8 +1,9 @@
 'use client';
 
-import { UseFormRegister } from 'react-hook-form';
+import { FieldErrors, UseFormRegister } from 'react-hook-form';
 import { useTranslations } from 'next-intl';
 import type { AdminLicense } from '@/types';
+import { FieldError, errorProps } from '../FormErrorList';
 import type { ProblemFormData } from '../ProblemForm';
 
 const SOURCE_MODES = ['A', 'S', 'O', 'F'] as const;
@@ -23,6 +24,7 @@ interface PublishingSectionProps {
     organizationOnly?: boolean;
     licenses?: AdminLicense[];
     values: PublishingValues;
+    errors: FieldErrors<ProblemFormData>;
     register: UseFormRegister<ProblemFormData>;
     onDateChange: (value: string) => void;
     onLicenseChange: (id?: number) => void;
@@ -34,6 +36,7 @@ export function PublishingSection({
     organizationOnly,
     licenses,
     values,
+    errors,
     register,
     onDateChange,
     onLicenseChange,
@@ -58,7 +61,9 @@ export function PublishingSection({
                         className={fieldClass}
                         value={values.date}
                         onChange={(e) => onDateChange(e.target.value)}
+                        {...errorProps('publish-date', errors.date?.message)}
                     />
+                    <FieldError id="publish-date" message={errors.date?.message} />
                 </div>
 
                 <div>
@@ -91,7 +96,9 @@ export function PublishingSection({
                     maxLength={200}
                     {...register('source')}
                     value={values.source}
+                    {...errorProps('problem-source', errors.source?.message)}
                 />
+                <FieldError id="problem-source" message={errors.source?.message} />
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -150,7 +157,9 @@ export function PublishingSection({
                     maxLength={150}
                     {...register('og_image')}
                     value={values.og_image}
+                    {...errorProps('problem-og-image', errors.og_image?.message)}
                 />
+                <FieldError id="problem-og-image" message={errors.og_image?.message} />
             </div>
 
             <div>

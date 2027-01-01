@@ -491,6 +491,10 @@
       "undo": "Hoàn tác",
       "left": "Lùi con trỏ",
       "right": "Tiến con trỏ"
+    },
+    "languageLimit": {
+      "values": "{seconds} giây · {memory}",
+      "only": "Giới hạn riêng cho {language}"
     }
   },
   "License": {
@@ -3565,7 +3569,8 @@
       "translationsLink": "Bản dịch",
       "languageLimitsLink": "Giới hạn ngôn ngữ",
       "saved": "Đã lưu bài tập",
-      "saveFailed": "Không lưu được: {error}"
+      "saveFailed": "Không lưu được: {error}",
+      "createdPdf": "Đã tạo bài ở chế độ ẩn. Giờ hãy tải đề PDF lên."
     },
     "polygonImport": {
       "title": "Nhập bài từ Polygon",
@@ -3599,7 +3604,7 @@
       "statementLatex": "Gói không có đề bài PDF. Đề bài LaTeX được chuyển sang Markdown và đưa vào phần đề bài. Hình ảnh không được sao chép. Hãy kiểm tra lại đề trước khi công khai bài.",
       "statementNone": "Gói không có đề bài PDF hay LaTeX. Phần đề bài sẽ để trống, hãy viết đề trước khi công khai bài.",
       "code": "Mã bài",
-      "codeHint": "Từ 1 đến 32 ký tự gồm chữ cái không dấu, chữ số và _, bắt đầu bằng chữ cái hoặc chữ số.",
+      "codeHint": "Từ 1 đến 28 ký tự gồm chữ cái không dấu, chữ số và _.",
       "name": "Tên bài",
       "points": "Điểm của bài trên trang",
       "pointsHint": "Số điểm người dùng nhận được trên CLAOJ khi giải bài này, không phải tổng điểm các subtask.",
@@ -3645,7 +3650,7 @@
         "upload_missing": "File tải lên bị thiếu hoặc chưa đầy đủ. Hãy chọn lại file.",
         "code_taken": "Mã bài này đã được dùng. Hãy chọn mã khác.",
         "files_exist": "Mã bài này đã có file hoặc bình luận, do một bài đã xóa để lại hoặc do một lượt nhập khác với mã này đang chạy. Hãy chọn mã khác.",
-        "bad_code": "Mã bài cần từ 1 đến 32 ký tự gồm chữ cái không dấu, chữ số và _, bắt đầu bằng chữ cái hoặc chữ số.",
+        "bad_code": "Mã bài cần từ 1 đến 28 ký tự gồm chữ cái không dấu, chữ số và _.",
         "no_language": "Hãy chọn ít nhất một ngôn ngữ còn tồn tại trên trang.",
         "bad_limits": "Giới hạn trong gói không dùng được. CLAOJ cần thời gian từ 0.001 đến 60 giây và bộ nhớ ít nhất 1 MB.",
         "bad_options": "Có giá trị không dùng được. Hãy kiểm tra tên bài không quá dài, điểm lớn hơn 0 và nhóm vẫn còn tồn tại."
@@ -3713,7 +3718,6 @@
       "syncAgainFailed": "Không đồng bộ được. Hãy thử lại.",
       "syncSucceeded": "Máy chấm đã nhận bộ test mới",
       "deleteConfirm": "Xóa test này? Không thể hoàn tác.",
-      "missingInputOutputAlert": "Vui lòng nhập cả dữ liệu vào và dữ liệu ra",
       "saveFailed": "Không thể lưu test",
       "truncatedReadOnly": "Tệp này dài hơn giới hạn xem trước (256 KB) nên chỉ hiện một phần và không sửa được ở đây. Hãy tải dữ liệu về hoặc tải lên tệp thay thế.",
       "testCaseContentTitle": "Test #{order} - Dữ liệu {type}",
@@ -3782,7 +3786,26 @@
       "pdfUploadSuccess": "Đã tải PDF lên",
       "pdfUploadError": "Không thể tải lên PDF",
       "pdfDeleteSuccess": "Đã xóa PDF",
-      "pdfDeleteError": "Không thể xóa PDF"
+      "pdfDeleteError": "Không thể xóa PDF",
+      "bothEmpty": "Dữ liệu vào và dữ liệu ra đang cùng trống. Nhập ít nhất một trong hai.",
+      "dropNow": "Thả tệp vào đây",
+      "dropKinds": "Không dùng được \"{name}\". Chỉ nhận các tệp {kinds}.",
+      "reorder": {
+        "start": "Sắp xếp",
+        "hint": "Dùng mũi tên, hoặc nhập số vị trí rồi nhấn Enter. Thứ tự mới chỉ áp dụng khi bạn lưu.",
+        "save": "Lưu thứ tự",
+        "discard": "Bỏ thay đổi",
+        "saved": "Đã lưu thứ tự test",
+        "failed": "Không lưu được thứ tự test",
+        "subtask": "Subtask {number} ({count} test)",
+        "up": "Chuyển {name} lên một vị trí",
+        "down": "Chuyển {name} xuống một vị trí",
+        "place": "Vị trí của {name}, từ 1 đến {count}",
+        "moved": "{name} đang ở vị trí {place} trên {count}",
+        "dependency_order": "Có subtask đang đứng trước subtask mà nó phụ thuộc. Chuyển nó xuống sau rồi lưu lại.",
+        "tests_changed": "Danh sách test vừa được thay đổi ở nơi khác. Nhấn \"Bỏ thay đổi\" để tải lại danh sách, rồi sắp xếp lại.",
+        "subtask_order": "Thứ tự này làm một test rơi vào hoặc ra khỏi subtask, hoặc làm subtask bị tách rời. Đặt lại vị trí rồi lưu lại."
+      }
     },
     "submissions": {
       "title": "Bài nộp",
@@ -4911,7 +4934,33 @@
       "markdownFallbackHint": "Đề này có phần chưa nhận ra được nên mở ở dạng Markdown.",
       "submitSave": "Đang lưu...",
       "submitUpdate": "Cập nhật bài tập",
-      "submitCreate": "Tạo bài tập"
+      "submitCreate": "Tạo bài tập",
+      "codeHint": "Tự điền theo tên bài, bạn có thể sửa. Tối đa 28 ký tự gồm chữ không dấu, số, _.",
+      "statementRequired": "Nhập đề bài, hoặc chọn \"Đề bài là file PDF\".",
+      "statementRequiredEdit": "Nhập đề bài, hoặc tải đề PDF lên ở trang dữ liệu test.",
+      "pdfLaterLabel": "Đề bài là file PDF, tôi sẽ tải lên ngay sau khi tạo bài",
+      "dateInvalid": "Nhập đủ ngày và giờ, hoặc xóa hết để bỏ trống.",
+      "notSaved": "Không lưu được. Kiểm tra kết nối mạng rồi thử lại.",
+      "refusals": {
+        "code_invalid": "Mã bài chỉ gồm chữ không dấu, chữ số và _, tối đa 28 ký tự.",
+        "code_taken": "Mã này đã có bài khác dùng (không phân biệt chữ hoa, chữ thường). Chọn mã khác.",
+        "code_files": "Mã này còn dữ liệu test của một bài đã xóa. Chọn mã khác.",
+        "code_prefix": "Mã bài của tổ chức phải bắt đầu bằng \"{prefix}\", sau đó là chữ không dấu, chữ số hoặc _, tối đa 28 ký tự.",
+        "name_long": "Tên bài dài tối đa 100 ký tự.",
+        "statement_missing": "Nhập đề bài, hoặc chọn \"Đề bài là file PDF\".",
+        "statement_public": "Bài chưa có đề nên chưa công khai được. Bỏ chọn \"Công khai\", tạo bài rồi tải PDF lên.",
+        "points": "Nhập số điểm từ 0 trở lên.",
+        "time_limit": "Nhập từ 0.001 đến 60 giây, lẻ tối đa đến mili giây (3 chữ số thập phân).",
+        "memory_limit": "Nhập ít nhất 1 MB.",
+        "limits_capped": "Bạn đặt được tối đa 10 giây và 1 GB. Cần cao hơn thì nhờ quản trị viên của trang.",
+        "pdf_url": "Nhập tên file PDF đã tải lên, hoặc địa chỉ dạng /pdf/ten-file.pdf.",
+        "source_long": "Nguồn bài dài tối đa 200 ký tự.",
+        "og_image_long": "Địa chỉ ảnh dài tối đa 150 ký tự.",
+        "organization_private": "Tổ chức là nhóm riêng tư nên bài tập, kỳ thi và cài đặt công khai của tổ chức không mở được. Hãy tắt nhóm riêng tư trước.",
+        "code_judging": "Còn bài nộp đang được chấm nên chưa đổi mã được. Chờ chấm xong rồi lưu lại.",
+        "public_denied": "Bạn không có quyền công khai bài này. Bỏ chọn \"Công khai\" rồi lưu lại."
+      },
+      "statementRequiredNow": "Nhập đề bài."
     },
     "burst": {
       "title": "Dấu hiệu gian lận",
@@ -5218,6 +5267,9 @@
       "loadFailed": "Không tải được danh sách",
       "empty": "Chưa có mục nào.",
       "open": "Xem “{title}”"
+    },
+    "formErrors": {
+      "title": "{count, plural, other {Chưa lưu được, còn # lỗi cần sửa}}"
     }
   },
   "MyImages": {
@@ -6438,7 +6490,7 @@
       "organization_again": "Bạn có thể xin lại lúc {until}.",
       "admin_limit": "Người này đã đạt giới hạn số tổ chức có thể quản trị.",
       "comment_required": "Vui lòng nhập lý do cho người gửi.",
-      "bad_code": "Từ 1 đến 32 chữ cái, chữ số hoặc _, bắt đầu bằng chữ cái hoặc chữ số.",
+      "bad_code": "Từ 1 đến 28 chữ cái không dấu, chữ số hoặc _.",
       "code_taken": "Đã có bài dùng mã này.",
       "files_exist": "Mã bài này vẫn còn file của một bài đã xóa. Hãy chọn mã khác.",
       "code_twice": "Có hai bài bị trùng mã.",

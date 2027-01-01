@@ -1,17 +1,18 @@
 'use client';
 
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, useSearchParams } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { adminProblemDataApi, adminProblemApi, type JudgeSync } from '@/lib/adminApi';
-import { AlertTriangle, ArrowLeft, Database, Upload, Trash2, Edit2, FileText, Check, Loader2, Eye, GitCompare, Download } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Database, Upload, Trash2, Edit2, FileText, Check, Loader2, Eye, GitCompare, Download, ArrowUpDown } from 'lucide-react';
 import { Link } from '@/navigation';
 import { useState, useCallback } from 'react';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '@/lib/apiError';
 import { cn } from '@/lib/utils';
+import { toBlocks } from '@/lib/testOrder';
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
-import { FilesTab, ConfigTab, PdfTab } from '@/components/admin/problem-data';
+import { DropZone, FilesTab, ConfigTab, PdfTab, ReorderTests } from '@/components/admin/problem-data';
 import { useConfirm } from '@/components/providers/ConfirmProvider';
 import { useGuardedClose } from '@/hooks/useGuardedClose';
 import { CloneProblemButton } from '@/components/admin/CloneProblemModal';
@@ -52,12 +53,13 @@ export default function ProblemDataPage() {
     const code = params.code as string;
     const queryClient = useQueryClient();
 
-    const [activeTab, setActiveTab] = useState<'testcases' | 'files' | 'pdf' | 'config'>('testcases');
+    const [activeTab, setActiveTab] = useState<'testcases' | 'files' | 'pdf' | 'config'>(useSearchParams().get('tab') === 'pdf' ? 'pdf' : 'testcases');
     const [selectedTestCase, setSelectedTestCase] = useState<TestCaseWithContent | null>(null);
     // data is the admin's draft: null until they type, so Save stays off and the
     // textarea shows the fetched content.
     const [viewingContent, setViewingContent] = useState<{ type: 'input' | 'output'; data: string | null } | null>(null);
     const [uploadMode, setUploadMode] = useState<'single' | 'batch'>('single');
+    const [reordering, setReordering] = useState(false);
     const [newTestCase, setNewTestCase] = useState<NewTestCase>({ input: '', output: '' });
 
     const { data: problemData, isLoading: isLoadingData } = useQuery<ProblemData>({
@@ -152,6 +154,23 @@ export default function ProblemDataPage() {
         onError: (err: unknown) => toast.error(apiErrorMessage(err, t('problemData.saveFailed')))
     });
 
+    const reorderMutation = useMutation({
+        mutationFn: (order: { id: number; order: number }[]) => adminProblemDataApi.reorder(code, { test_cases: order }),
+        onSuccess: async (res) => {
+            // The old order must not show again for a moment.
+            await queryClient.invalidateQueries({ queryKey: ['problem-data', code] });
+            setReordering(false);
+            if (synced(res)) toast.success(t('problemData.reorder.saved'));
+        },
+    });
+    const reorderError = () => {
+        if (!reorderMutation.error) return undefined;
+        const refusal = (reorderMutation.error as { response?: { data?: { code?: string } } }).response?.data?.code;
+        return refusal === 'dependency_order' || refusal === 'tests_changed' || refusal === 'subtask_order'
+            ? t(`problemData.reorder.${refusal}`)
+            : apiErrorMessage(reorderMutation.error, t('problemData.reorder.failed'));
+    };
+
     const { data: selectedTestCaseContent } = useQuery({
         queryKey: ['test-case-content', code, selectedTestCase?.id],
         queryFn: async () => {
@@ -177,8 +196,8 @@ export default function ProblemDataPage() {
     }, [confirm, deleteAllMutation, problemData?.test_cases?.length, t]);
 
     const handleSingleUpload = useCallback(() => {
-        if (!newTestCase.input.trim() || !newTestCase.output.trim()) {
-            alert(t('problemData.missingInputOutputAlert'));
+        if (!newTestCase.input && !newTestCase.output) {
+            toast.error(t('problemData.bothEmpty'));
             return;
         }
 
@@ -190,16 +209,11 @@ export default function ProblemDataPage() {
         uploadMutation.mutate(formData);
     }, [newTestCase, uploadMutation, t]);
 
-    const handleBatchUpload = useCallback(async (e: React.ChangeEvent<HTMLInputElement>, subtaskPoints: string) => {
-        const input = e.target;
-        const files = input.files;
-        if (!files || files.length === 0) return;
-
+    const handleBatchUpload = useCallback(async (files: File[], subtaskPoints: string) => {
         // Empty subtask points means replace-all: the existing test cases are deleted.
         if (!subtaskPoints) {
             const count = problemData?.test_cases?.length ?? 0;
             if (!(await confirm(t('problemData.batchReplaceConfirm', { code, count }), { variant: 'danger' }))) {
-                input.value = ''; // let the same files be picked again
                 return;
             }
         }
@@ -214,7 +228,6 @@ export default function ProblemDataPage() {
         }
 
         uploadMutation.mutate(formData);
-        input.value = ''; // let the same files be picked again
     }, [confirm, code, problemData?.test_cases?.length, t, uploadMutation]);
 
     const handleSaveTestCaseContent = useCallback((data: string) => {
@@ -332,6 +345,18 @@ export default function ProblemDataPage() {
             {/* Test Cases Tab */}
             {activeTab === 'testcases' && (
                 <TestCasesTab
+                    reorder={{
+                        active: reordering,
+                        setActive: (active) => {
+                            reorderMutation.reset();
+                            setReordering(active);
+                            // Another setter may have changed the tests: start from what there is now.
+                            if (!active) queryClient.invalidateQueries({ queryKey: ['problem-data', code] });
+                        },
+                        save: (order) => reorderMutation.mutate(order),
+                        saving: reorderMutation.isPending,
+                        error: reorderError(),
+                    }}
                     uploadMode={uploadMode}
                     setUploadMode={setUploadMode}
                     newTestCase={newTestCase}
@@ -459,7 +484,14 @@ interface TestCasesTabProps {
     setNewTestCase: (value: { input: string; output: string }) => void;
     testCases: TestCaseWithContent[];
     onSingleUpload: () => void;
-    onBatchUpload: (e: React.ChangeEvent<HTMLInputElement>, subtaskPoints: string) => void;
+    onBatchUpload: (files: File[], subtaskPoints: string) => void;
+    reorder: {
+        active: boolean;
+        setActive: (active: boolean) => void;
+        save: (order: { id: number; order: number }[]) => void;
+        saving: boolean;
+        error?: string;
+    };
     /** `subtask`: the number of tests, when the whole subtask goes. */
     onDelete: (id: number, subtask?: number) => void;
     onDeleteAll: () => void;
@@ -484,7 +516,8 @@ function TestCasesTab({
     isDownloading,
     onView,
     isUploading,
-    isDeleting
+    isDeleting,
+    reorder
 }: TestCasesTabProps) {
     const t = useTranslations('Admin');
     const [subtaskPoints, setSubtaskPoints] = useState('');
@@ -502,6 +535,8 @@ function TestCasesTab({
         const tests = subtaskOf.get(tc.id);
         return tests && (tc.type === 'S' || tests.length === 1) ? tests.length : undefined;
     };
+    const blocks = toBlocks(testCases);
+    const canReorder = !!blocks && (blocks.length > 1 || blocks.some(b => b.tests.length > 1));
     return (
         <div className="space-y-4">
             {/* Upload Section */}
@@ -569,25 +604,7 @@ function TestCasesTab({
                             />
                             <p className="text-xs text-muted-foreground mt-1">{t('problemData.subtaskPointsHint')}</p>
                         </div>
-                        <div className="border-2 border-dashed rounded-lg p-8 text-center">
-                            <input
-                                type="file"
-                                multiple
-                                accept=".zip,.in,.inp,.out,.ans"
-                                onChange={(e) => onBatchUpload(e, subtaskPoints)}
-                                className="hidden"
-                                id="batch-upload"
-                            />
-                            <label
-                                htmlFor="batch-upload"
-                                className="cursor-pointer flex flex-col items-center gap-2"
-                            >
-                                <Upload size={48} className="text-muted-foreground" />
-                                <span className="text-sm text-muted-foreground">
-                                    {t('problemData.dragDropHint')}
-                                </span>
-                            </label>
-                        </div>
+                        <DropZone disabled={isUploading} onFiles={(files) => onBatchUpload(files, subtaskPoints)} />
                         {isUploading && (
                             <div className="flex items-center gap-2 text-muted-foreground">
                                 <Loader2 size={16} className="animate-spin" />
@@ -602,6 +619,15 @@ function TestCasesTab({
             <div className="border rounded-xl overflow-hidden">
                 <div className="bg-muted/30 px-4 py-2 border-b font-medium flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
                     <span className="flex-1 max-sm:basis-full">{t('problemData.testCasesTab', { count: testCases.length })}</span>
+                    {canReorder && !reorder.active && <button
+                        type="button"
+                        onClick={() => reorder.setActive(true)}
+                        disabled={isDeleting || isUploading}
+                        className="inline-flex items-center gap-1.5 h-8 max-sm:h-10 px-3 rounded-lg text-sm font-medium border hover:bg-muted disabled:opacity-50 disabled:pointer-events-none transition-colors"
+                    >
+                        <ArrowUpDown size={14} />
+                        {t('problemData.reorder.start')}
+                    </button>}
                     <button
                         type="button"
                         onClick={onDownloadAll}
@@ -614,14 +640,16 @@ function TestCasesTab({
                     <button
                         type="button"
                         onClick={onDeleteAll}
-                        disabled={testCases.length === 0 || isDeleting}
+                        disabled={testCases.length === 0 || isDeleting || reorder.active}
                         className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-sm font-medium text-destructive border border-destructive/40 hover:bg-destructive/10 disabled:opacity-50 disabled:pointer-events-none transition-colors"
                     >
                         <Trash2 size={14} />
                         {t('problemData.deleteAll')}
                     </button>
                 </div>
-                <div className="divide-y">
+                {reorder.active && blocks ? (
+                    <ReorderTests initial={blocks} onSave={reorder.save} onCancel={() => reorder.setActive(false)} saving={reorder.saving} error={reorder.error} />
+                ) : <div className="divide-y">
                     {/* One compact line per test: real problems carry ~100 tests. */}
                     {testCases.map((testCase) => {
                         if (testCase.type === 'S' || testCase.type === 'E') {
@@ -694,7 +722,7 @@ function TestCasesTab({
                             <p className="text-sm mt-1">{t('problemData.noTestCasesHint')}</p>
                         </div>
                     )}
-                </div>
+                </div>}
             </div>
         </div>
     );

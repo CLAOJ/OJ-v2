@@ -17,9 +17,9 @@ import { Label } from '@/components/ui/Label';
 import { Select } from '@/components/ui/Select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/Table';
 import { TagSelect } from '@/components/ui/TagSelect';
+import { MAX_CODE, validCode } from '@/lib/problemCode';
 
 const MAX_PACKAGE = 512 << 20; // the server's limit for the unpacked package
-const CODE_RULE = /^[A-Za-z0-9][A-Za-z0-9_]{0,31}$/;
 const CODE_REFUSALS = ['bad_code', 'code_taken', 'files_exist'];
 
 type Failure = { response?: { status?: number; data?: Partial<PolygonMessage> } };
@@ -83,7 +83,7 @@ export default function ImportPolygonPage() {
         load.mutate(source, {
             onSuccess: (pkg) => setForm(f => ({
                 ...f,
-                code: pkg.short_name.replace(/[^A-Za-z0-9_]/g, '_').replace(/^[^A-Za-z0-9]+/, '').slice(0, 32),
+                code: pkg.short_name.replace(/[^A-Za-z0-9_]/g, '_').replace(/^[^A-Za-z0-9]+/, '').slice(0, MAX_CODE),
                 name: pkg.name,
                 points: '',
             })),
@@ -128,7 +128,7 @@ export default function ImportPolygonPage() {
     const canReadAgain = uploaded && load.error
         && (isFault(load.error) || (load.error as Failure).response?.data?.code === 'busy');
 
-    const codeFits = CODE_RULE.test(form.code);
+    const codeFits = validCode(form.code);
     const ready = codeFits && !!form.name.trim() && Number(form.points) > 0 && form.languageIds.length > 0;
     const phase = progress < 100 && !uploaded ? t('uploading') : t('reading');
     const languageIds = languages?.data.map(l => l.id) ?? [];
@@ -252,7 +252,7 @@ export default function ImportPolygonPage() {
                                 <Label htmlFor="polygon-code">{t('code')}</Label>
                                 <Input
                                     id="polygon-code"
-                                    maxLength={32}
+                                    maxLength={MAX_CODE}
                                     value={form.code}
                                     onChange={(e) => edit({ code: e.target.value })}
                                     aria-invalid={!codeFits || !!codeError}

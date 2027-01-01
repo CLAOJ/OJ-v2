@@ -101,7 +101,7 @@ function sharedProblemFields(data: ProblemFormData) {
 }
 
 export function problemFormToCreate(data: ProblemFormData): AdminProblemCreateRequest {
-    return { ...sharedProblemFields(data), code: data.code };
+    return { ...sharedProblemFields(data), code: data.code, pdf_later: !!data.pdf_later };
 }
 
 /** The same value; lists of ids have no order. */

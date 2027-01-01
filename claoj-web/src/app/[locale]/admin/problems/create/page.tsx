@@ -4,19 +4,17 @@ import { useRouter } from 'next/navigation';
 import { useMutation } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { adminProblemApi } from '@/lib/adminApi';
-import { organizationError } from '@/lib/organizations';
 import { problemFormToCreate } from '@/lib/adminForms';
 import { type ProblemFormData } from '@/components/admin/ProblemForm';
 import ProblemForm from '@/components/admin/ProblemForm';
 import { Code2, ArrowLeft } from 'lucide-react';
 import { Link } from '@/navigation';
 import { toast } from 'sonner';
-import { apiErrorMessage } from '@/lib/api';
 import { useAuth } from '@/components/providers/AuthProvider';
+import { hasPerm } from '@/lib/permissions';
 
 export default function CreateProblemPage() {
     const t = useTranslations('Admin');
-    const tOrg = useTranslations('Organization');
     const router = useRouter();
     const { user } = useAuth();
     const meId = user?.profile?.id;
@@ -25,11 +23,10 @@ export default function CreateProblemPage() {
         mutationFn: (data: ProblemFormData) => adminProblemApi.create(problemFormToCreate(data)),
         onSuccess: (response, sent) => {
             if (response.data.problem?.code) {
-                toast.success(t(sent.is_public ? 'problems.createdPublic' : 'problems.createdNext'));
-                router.push(`/admin/problems/${response.data.problem.code}/data`);
+                toast.success(t(sent.is_public ? 'problems.createdPublic' : sent.pdf_later ? 'problems.createdPdf' : 'problems.createdNext'));
+                router.push(`/admin/problems/${response.data.problem.code}/data${sent.pdf_later ? '?tab=pdf' : ''}`);
             }
         },
-        onError: (err) => toast.error(organizationError(err, tOrg, apiErrorMessage(err, t('problems.createError')))),
     });
 
     const handleSubmit = async (data: ProblemFormData) => {
@@ -62,6 +59,7 @@ export default function CreateProblemPage() {
             {/* The creator starts as an author; picking adds others. Remount once
                 the session has loaded so the default applies. */}
             <ProblemForm
+                canUploadPdf={hasPerm(user, 'judge.edit_own_problem') || hasPerm(user, 'judge.edit_all_problem')}
                 key={meId ?? 0}
                 initialAuthors={meId && user ? [{ id: meId, label: user.username }] : undefined}
                 onSubmit={handleSubmit}

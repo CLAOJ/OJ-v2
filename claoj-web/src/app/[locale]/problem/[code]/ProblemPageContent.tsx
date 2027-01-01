@@ -16,6 +16,7 @@ import { ProblemExams } from '@/components/problems/ProblemExams';
 import { HiddenNotice } from '@/components/common/HiddenNotice';
 import { Badge } from '@/components/ui/Badge';
 import { AttemptBar } from '@/components/exams/AttemptBar';
+import { LanguageLimitNote } from '@/components/problems/LanguageLimitNote';
 import { ProblemTimeLeft } from '@/components/exams/TimeLeft';
 import { useActiveContest } from '@/lib/activeContest';
 import { useRecountAttempt, useRunningAttempt } from '@/lib/examAttempts';
@@ -1061,6 +1062,8 @@ export default function ProblemPageContent({ params, initial }: { params: Promis
                             </div>
                         </div>
                     </div>
+
+                    <LanguageLimitNote code={problem.code} language={selectedLanguage} />
 
                     <div className="hidden lg:flex items-center justify-between gap-2 text-xs text-muted-foreground">
                         <span>{t('layout.languagesAllowed', { count: problem.languages.length })}</span>

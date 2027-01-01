@@ -2,23 +2,8 @@
 
 import { UseFormRegister } from 'react-hook-form';
 import { useTranslations } from 'next-intl';
-
-interface ProblemFormData {
-    code: string;
-    name: string;
-    description: string;
-    points: number;
-    partial: boolean;
-    is_public: boolean;
-    time_limit: number;
-    memory_limit: number;
-    group_id?: number;
-    type_ids?: number[];
-    author_ids?: number[];
-    allowed_lang_ids?: number[];
-    is_manually_managed?: boolean;
-    pdf_url?: string;
-}
+import { FieldError, errorProps } from '../FormErrorList';
+import type { ProblemFormData } from '../ProblemForm';
 
 interface Settings {
     is_public: boolean;
@@ -30,10 +15,11 @@ interface Settings {
 interface SettingsSectionProps {
     organizationOnly?: boolean;
     settings: Settings;
+    pdfError?: string;
     register: UseFormRegister<ProblemFormData>;
 }
 
-export function SettingsSection({ organizationOnly, settings, register }: SettingsSectionProps) {
+export function SettingsSection({ organizationOnly, settings, pdfError, register }: SettingsSectionProps) {
     const t = useTranslations('Admin');
 
     return (
@@ -45,7 +31,7 @@ export function SettingsSection({ organizationOnly, settings, register }: Settin
                     <input
                         type="checkbox"
                         className="rounded w-5 h-5"
-                        {...register('is_public')}
+                        {...register('is_public', { deps: ['description'] })}
                         checked={settings.is_public}
                     />
                     <span className="text-sm font-medium">{t('problemForm.isPublicLabel')}</span>
@@ -82,9 +68,11 @@ export function SettingsSection({ organizationOnly, settings, register }: Settin
                     inputMode="url"
                     className="w-full px-3 py-2 rounded-lg bg-card border focus:ring-2 focus:ring-primary/20 outline-none max-sm:text-base"
                     placeholder="https://example.com/problem.pdf"
-                    {...register('pdf_url')}
+                    {...register('pdf_url', { deps: ['description'] })}
                     value={settings.pdf_url || ''}
+                    {...errorProps('pdf-url', pdfError)}
                 />
+                <FieldError id="pdf-url" message={pdfError} />
             </div>}
         </div>
     );

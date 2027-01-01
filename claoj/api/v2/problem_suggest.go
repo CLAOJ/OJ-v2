@@ -18,7 +18,8 @@ import (
 type SuggestProblemRequest struct {
 	Code                   string   `json:"code" binding:"required"`
 	Name                   string   `json:"name" binding:"required"`
-	Description            string   `json:"description" binding:"required"`
+	Description            string   `json:"description"`
+	PdfLater               bool     `json:"pdf_later"`                 // the statement is a PDF that is uploaded next
 	Points                 *float64 `json:"points" binding:"required"` // 0 is a value
 	Partial                *bool    `json:"partial"`
 	TimeLimit              float64  `json:"time_limit" binding:"required"`
@@ -62,13 +63,7 @@ func SuggestProblemCreate(c *gin.Context) {
 		return
 	}
 
-	var existing int64
-	if err := db.DB.Model(&models.Problem{}).Where("code = ?", req.Code).Count(&existing).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, apiError(err.Error()))
-		return
-	}
-	if existing > 0 {
-		c.JSON(http.StatusBadRequest, apiUserError("another problem with this code already exists"))
+	if !checkStatement(c, req.Description, "", req.PdfLater, false) || !answerCodeError(c, problem.CheckUnusedCode(req.Code)) {
 		return
 	}
 
@@ -109,7 +104,7 @@ func SuggestProblemCreate(c *gin.Context) {
 			errors.Is(err, problem.ErrInvalidLimits) ||
 			errors.Is(err, problem.ErrInvalidSuggester) || errors.Is(err, problem.ErrInvalidGroup) ||
 			errors.Is(err, relations.ErrUnknownID) {
-			c.JSON(http.StatusBadRequest, apiUserError(err.Error()))
+			c.JSON(http.StatusBadRequest, atField(apiClientError(err), err))
 			return
 		}
 		c.JSON(http.StatusInternalServerError, apiError(err.Error()))

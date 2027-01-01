@@ -205,6 +205,8 @@ describe('SuggestForm', () => {
 describe('AcceptForm', () => {
     it('proposes codes that differ', () => {
         expect(codesOf(['Chia kẹo', 'Chia kẹo', '???'])).toEqual(['chia_keo', 'chia_keo_2', 'problem']);
+        const long = codesOf(['x'.repeat(40), 'x'.repeat(40)]);
+        expect(long).toEqual(['x'.repeat(28), `${'x'.repeat(25)}_2`]);
     });
     it('sends the confirmed code and shows a refusal beside it', async () => {
         mockUser = { username: 'setter', permissions: [] };

@@ -338,7 +338,7 @@ describe('the caches shared with other pages', () => {
 });
 
 describe('the checks before Create', () => {
-    it.each(['', 'has space', '_lead', 'đề', 'a/b', 'a.b', 'a-b'])('refuses the code "%s"', async (code) => {
+    it.each(['', 'has space', 'a'.repeat(29), 'đề', 'a/b', 'a.b', 'a-b'])('refuses the code "%s"', async (code) => {
         await openPreview();
         await fill();
         expect(createButton()).toBeEnabled();

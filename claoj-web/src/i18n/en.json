@@ -491,6 +491,10 @@
       "undo": "Undo",
       "left": "Move cursor left",
       "right": "Move cursor right"
+    },
+    "languageLimit": {
+      "values": "{seconds} s · {memory}",
+      "only": "Limits for {language} only"
     }
   },
   "License": {
@@ -3565,7 +3569,8 @@
       "translationsLink": "Translations",
       "languageLimitsLink": "Language Limits",
       "saved": "Problem saved",
-      "saveFailed": "Could not save: {error}"
+      "saveFailed": "Could not save: {error}",
+      "createdPdf": "The problem was created, hidden. Now upload its PDF."
     },
     "polygonImport": {
       "title": "Import from Polygon",
@@ -3599,7 +3604,7 @@
       "statementLatex": "The package has no PDF statement. Its LaTeX statement is converted to Markdown and becomes the description. Pictures are not copied. Check the description before you publish the problem.",
       "statementNone": "The package has no PDF or LaTeX statement. The description stays empty, so write it before you publish the problem.",
       "code": "Problem code",
-      "codeHint": "1 to 32 letters, digits or _, starting with a letter or digit.",
+      "codeHint": "1 to 28 letters, digits or _.",
       "name": "Problem name",
       "points": "Score on the site",
       "pointsHint": "What solving the problem adds to a user's score on CLAOJ. This is not the sum of the subtask points.",
@@ -3645,7 +3650,7 @@
         "upload_missing": "The upload is missing or not complete. Choose the file again.",
         "code_taken": "A problem already has this code. Choose another one.",
         "files_exist": "This code already has files or comments. A deleted problem left them, or an import with this code is still running. Choose another code.",
-        "bad_code": "The code needs 1 to 32 letters, digits or _, starting with a letter or digit.",
+        "bad_code": "The code needs 1 to 28 letters, digits or _.",
         "no_language": "Choose at least one language that still exists on the site.",
         "bad_limits": "The limits in the package cannot be used. CLAOJ needs 0.001 to 60 seconds and at least 1 MB of memory.",
         "bad_options": "Some values cannot be used. Check that the name is not too long, the score is above 0 and the group still exists."
@@ -3713,7 +3718,6 @@
       "syncAgainFailed": "Could not sync. Try again.",
       "syncSucceeded": "The judges have the new tests",
       "deleteConfirm": "Delete this test case? This cannot be undone.",
-      "missingInputOutputAlert": "Please provide both input and output data",
       "saveFailed": "Could not save the test case",
       "truncatedReadOnly": "This file is longer than the preview (256 KB), so it is shown cut short and cannot be edited here. Download the data or upload a replacement instead.",
       "testCaseContentTitle": "Test Case #{order} - {type} Data",
@@ -3782,7 +3786,26 @@
       "pdfUploadSuccess": "PDF uploaded",
       "pdfUploadError": "Could not upload PDF",
       "pdfDeleteSuccess": "PDF deleted",
-      "pdfDeleteError": "Could not delete PDF"
+      "pdfDeleteError": "Could not delete PDF",
+      "bothEmpty": "The input and the output are both empty. Fill in at least one.",
+      "dropNow": "Drop the files here",
+      "dropKinds": "\"{name}\" cannot be used. Only {kinds} files work.",
+      "reorder": {
+        "start": "Reorder",
+        "hint": "Use the arrows, or type a place and press Enter. The new order counts once you save it.",
+        "save": "Save order",
+        "discard": "Discard",
+        "saved": "Order saved",
+        "failed": "Could not save the order",
+        "subtask": "Subtask {number} ({count, plural, one {# test} other {# tests}})",
+        "up": "Move {name} up",
+        "down": "Move {name} down",
+        "place": "Place of {name}, 1 to {count}",
+        "moved": "{name} is at place {place} of {count}",
+        "dependency_order": "A subtask stands before one that it needs. Move it down and save again.",
+        "tests_changed": "The tests were changed somewhere else. Press \"Discard\" to load them again, then reorder.",
+        "subtask_order": "In this order a test would enter or leave a subtask, or a subtask would fall apart. Move it back and save again."
+      }
     },
     "submissions": {
       "title": "Submissions",
@@ -4911,7 +4934,33 @@
       "markdownFallbackHint": "This statement has a part the splitter did not recognise, so it is open as Markdown.",
       "submitSave": "Saving...",
       "submitUpdate": "Update Problem",
-      "submitCreate": "Create Problem"
+      "submitCreate": "Create Problem",
+      "codeHint": "Filled in from the name; you can change it. Up to 28 letters, digits or _.",
+      "statementRequired": "Write a statement, or choose \"The statement is a PDF\".",
+      "statementRequiredEdit": "Write a statement, or upload a PDF on the test data page.",
+      "pdfLaterLabel": "The statement is a PDF that I upload right after creating the problem",
+      "dateInvalid": "Enter a full date and time, or clear it.",
+      "notSaved": "Could not save. Check your connection and try again.",
+      "refusals": {
+        "code_invalid": "A problem code has only letters without accents, digits and _, at most 28.",
+        "code_taken": "Another problem has this code (upper and lower case count as the same). Choose another one.",
+        "code_files": "Test data of a deleted problem is still stored under this code. Choose another one.",
+        "code_prefix": "Problem codes of the organization start with \"{prefix}\", followed by letters, digits or _, at most 28 characters.",
+        "name_long": "A name has at most 100 characters.",
+        "statement_missing": "Write a statement, or choose \"The statement is a PDF\".",
+        "statement_public": "A problem without a statement cannot be public yet. Untick \"Public\", create it, then upload the PDF.",
+        "points": "Enter 0 or more points.",
+        "time_limit": "Enter 0.001 to 60 seconds, down to the millisecond (3 decimals).",
+        "memory_limit": "Enter at least 1 MB.",
+        "limits_capped": "You can set at most 10 seconds and 1 GB. Ask site staff for more.",
+        "pdf_url": "Enter the name of an uploaded PDF, or an address like /pdf/file-name.pdf.",
+        "source_long": "The source has at most 200 characters.",
+        "og_image_long": "The image address has at most 150 characters.",
+        "organization_private": "The organization is a private group, so its problems, contests and settings cannot be made public. Turn off private group first.",
+        "code_judging": "Submissions are still being judged, so the code cannot change yet. Save again when they finish.",
+        "public_denied": "You may not make this problem public. Untick \"Public\" and save again."
+      },
+      "statementRequiredNow": "Write a statement."
     },
     "burst": {
       "title": "Burst flags",
@@ -5218,6 +5267,9 @@
       "loadFailed": "Could not load the entries",
       "empty": "No entries yet.",
       "open": "Open “{title}”"
+    },
+    "formErrors": {
+      "title": "{count, plural, one {Not saved: # error to fix} other {Not saved: # errors to fix}}"
     }
   },
   "MyImages": {
@@ -6438,7 +6490,7 @@
       "organization_again": "You can ask again at {until}.",
       "admin_limit": "This user has reached the maximum number of organizations they can manage.",
       "comment_required": "Please include a reason for the author.",
-      "bad_code": "1 to 32 letters, digits or _, starting with a letter or digit.",
+      "bad_code": "1 to 28 letters, digits or _.",
       "code_taken": "A problem already has this code.",
       "files_exist": "This code still has leftover files from a deleted problem. Choose another code.",
       "code_twice": "Two problems have this code.",

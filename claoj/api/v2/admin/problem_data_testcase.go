@@ -3,6 +3,7 @@ package admin
 import (
 	"errors"
 	"io"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -190,6 +191,85 @@ type TestCaseReorderRequest struct {
 	} `json:"test_cases" binding:"required"`
 }
 
+// orderRefusal is why tests cannot be put in the order that was asked for.
+type orderRefusal struct{ code, text string }
+
+func (r orderRefusal) Error() string { return r.text }
+
+var (
+	errTestsChanged    = orderRefusal{"tests_changed", "the tests of this problem have changed; load them again"}
+	errDependencyOrder = orderRefusal{"dependency_order", "a subtask must stay after the subtasks it needs"}
+	errSubtaskOrder    = orderRefusal{"subtask_order", "every subtask must keep its start, its tests and its end together"}
+)
+
+// subtaskOf tells for every test the start row of its subtask, 0 for a loose one.
+func subtaskOf(rows []models.ProblemTestCase) map[uint]uint {
+	in, open := map[uint]uint{}, uint(0)
+	for _, r := range rows {
+		switch r.Type {
+		case "S":
+			open = r.ID
+		case "E":
+			open = 0
+		default:
+			in[r.ID] = open
+		}
+	}
+	return in
+}
+
+// reordered puts rows, which are in their present order, in the new one. Subtasks
+// need others by number, so those numbers follow the subtasks they stand for.
+func reordered(rows []models.ProblemTestCase, order map[uint]int) ([]models.ProblemTestCase, error) {
+	if len(order) != len(rows) {
+		return nil, errTestsChanged
+	}
+	var old []uint // the subtasks by their present number
+	moved, taken := slices.Clone(rows), map[int]bool{}
+	for i, r := range rows {
+		n, ok := order[r.ID]
+		if !ok || taken[n] {
+			return nil, errTestsChanged
+		}
+		taken[n] = true
+		moved[i].Order = n
+		if r.Type == "S" {
+			old = append(old, r.ID)
+		}
+	}
+	slices.SortFunc(moved, func(a, b models.ProblemTestCase) int { return a.Order - b.Order })
+
+	number := make(map[uint]int, len(old))
+	for i := range moved {
+		r := &moved[i]
+		if r.Type != "S" {
+			continue
+		}
+		number[r.ID] = len(number) + 1
+		var deps []string
+		for _, d := range strings.Split(r.BatchDependencies, ",") {
+			n, err := strconv.Atoi(strings.TrimSpace(d))
+			if err != nil || n < 1 || n > len(old) {
+				continue // it never stood for a subtask
+			}
+			now, earlier := number[old[n-1]]
+			if !earlier || old[n-1] == r.ID {
+				return nil, errDependencyOrder
+			}
+			deps = append(deps, strconv.Itoa(now))
+		}
+		r.BatchDependencies = strings.Join(deps, ",")
+	}
+	// A list that was broken before may be put right step by step.
+	if _, err := judgeCases(rows); err == nil {
+		// A subtask without an end row would take in the loose test after it.
+		if _, err := judgeCases(moved); err != nil || !maps.Equal(subtaskOf(rows), subtaskOf(moved)) {
+			return nil, errSubtaskOrder
+		}
+	}
+	return moved, nil
+}
+
 // AdminProblemDataReorder - PATCH /api/v2/admin/problem/:code/data/reorder
 func AdminProblemDataReorder(c *gin.Context) {
 	problemCode := c.Param("code")
@@ -206,25 +286,43 @@ func AdminProblemDataReorder(c *gin.Context) {
 		return
 	}
 
+	order := make(map[uint]int, len(req.TestCases))
+	for _, tc := range req.TestCases {
+		order[tc.ID] = tc.Order
+	}
+	if len(order) != len(req.TestCases) {
+		c.JSON(http.StatusConflict, gin.H{"error": errTestsChanged.text, "code": errTestsChanged.code})
+		return
+	}
 	err = db.DB.Transaction(func(tx *gorm.DB) error {
-		// Validate all test cases belong to this problem (dataset_id is judge_problem.id)
-		for _, tc := range req.TestCases {
-			var testCase models.ProblemTestCase
-			if err := tx.Where("id = ? AND dataset_id = ?", tc.ID, problem.ID).First(&testCase).Error; err != nil {
+		var rows []models.ProblemTestCase
+		if err := tx.Where("dataset_id = ?", problem.ID).Order("`order`, id").Find(&rows).Error; err != nil {
+			return err
+		}
+		moved, err := reordered(rows, order)
+		if err != nil {
+			return err
+		}
+		before := make(map[uint]models.ProblemTestCase, len(rows))
+		for _, r := range rows {
+			before[r.ID] = r
+		}
+		for _, r := range moved {
+			if r.Order == before[r.ID].Order && r.BatchDependencies == before[r.ID].BatchDependencies {
+				continue
+			}
+			if err := tx.Model(&models.ProblemTestCase{}).Where("id = ?", r.ID).
+				Updates(map[string]any{"order": r.Order, "batch_dependencies": r.BatchDependencies}).Error; err != nil {
 				return err
 			}
 		}
-
-		// Update orders
-		for _, tc := range req.TestCases {
-			if err := tx.Model(&models.ProblemTestCase{}).Where("id = ?", tc.ID).Update("order", tc.Order).Error; err != nil {
-				return err
-			}
-		}
-
 		return nil
 	})
-
+	var refusal orderRefusal
+	if errors.As(err, &refusal) {
+		c.JSON(http.StatusConflict, gin.H{"error": refusal.text, "code": refusal.code})
+		return
+	}
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
@@ -309,12 +407,12 @@ func testCaseFile(code, name string) (string, bool) {
 
 // TestCaseUpdateRequest - PATCH /api/v2/admin/problem/:code/data/testcase/:id
 type TestCaseUpdateRequest struct {
-	InputData  string `json:"input_data"`
-	OutputData string `json:"output_data"`
-	Order      *int   `json:"order"`
-	Points     *int   `json:"points"`
-	IsPretest  *bool  `json:"is_pretest"`
-	Type       string `json:"type"`
+	InputData  *string `json:"input_data"` // "" empties the file, a missing field leaves it
+	OutputData *string `json:"output_data"`
+	Order      *int    `json:"order"`
+	Points     *int    `json:"points"`
+	IsPretest  *bool   `json:"is_pretest"`
+	Type       string  `json:"type"`
 }
 
 // AdminProblemDataTestCaseUpdate - PATCH /api/v2/admin/problem/:code/data/testcase/:id
@@ -343,15 +441,27 @@ func AdminProblemDataTestCaseUpdate(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "type must be C, S or E"})
 		return
 	}
+	type file struct {
+		name    string
+		content *string
+	}
+	var changed []file
+	for _, f := range []file{{testCase.InputFile, req.InputData}, {testCase.OutputFile, req.OutputData}} {
+		if f.content == nil {
+			continue
+		}
+		if f.name == "" {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "this test has no such file"})
+			return
+		}
+		changed = append(changed, f)
+	}
 	if auth.LimitedAuthor(c) {
 		dir := filepath.Join("data", "problems", problemCode, "testcase")
 		var grows int64 // what the new content adds to the files it replaces
-		for name, content := range map[string]string{testCase.InputFile: req.InputData, testCase.OutputFile: req.OutputData} {
-			if content == "" {
-				continue
-			}
-			grows += int64(len(content))
-			if info, err := os.Stat(filepath.Join(dir, name)); err == nil {
+		for _, f := range changed {
+			grows += int64(len(*f.content))
+			if info, err := os.Stat(filepath.Join(dir, f.name)); err == nil {
 				grows -= info.Size()
 			}
 		}
@@ -384,21 +494,13 @@ func AdminProblemDataTestCaseUpdate(c *gin.Context) {
 		}
 
 		// Update file contents
-		if req.InputData != "" || req.OutputData != "" {
+		if len(changed) > 0 {
 			dataDir := filepath.Join("data", "problems", problemCode, "testcase")
 			if err := os.MkdirAll(dataDir, 0755); err != nil {
 				return err
 			}
-
-			if req.InputData != "" {
-				inputPath := filepath.Join(dataDir, testCase.InputFile)
-				if err := os.WriteFile(inputPath, []byte(req.InputData), 0600); err != nil {
-					return err
-				}
-			}
-			if req.OutputData != "" {
-				outputPath := filepath.Join(dataDir, testCase.OutputFile)
-				if err := os.WriteFile(outputPath, []byte(req.OutputData), 0600); err != nil {
+			for _, f := range changed {
+				if err := os.WriteFile(filepath.Join(dataDir, f.name), []byte(*f.content), 0600); err != nil {
 					return err
 				}
 			}

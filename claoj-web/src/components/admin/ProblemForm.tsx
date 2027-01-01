@@ -16,6 +16,9 @@ import { PeopleSection } from './problem-form/PeopleSection';
 import { PublishingSection } from './problem-form/PublishingSection';
 import { AccessSection } from './problem-form/AccessSection';
 import { SettingsSection } from './problem-form/SettingsSection';
+import { FormErrorList, type FormErrorEntry } from './FormErrorList';
+import { suggestCode } from '@/lib/problemCode';
+import { FORM_FIELDS, problemRefusal, type FormField } from '@/lib/problemRefusal';
 
 export interface ProblemFormData {
     code: string;
@@ -32,6 +35,8 @@ export interface ProblemFormData {
     allowed_lang_ids?: number[];
     is_manually_managed?: boolean;
     pdf_url?: string;
+    /** Only for a new problem: the statement is a PDF that is uploaded next. */
+    pdf_later?: boolean;
     source?: string;
     /** `datetime-local` value, converted to ISO on submit. */
     date?: string;
@@ -60,9 +65,11 @@ export interface ProblemFormProps {
         organization_ids?: EntityOption[];
         banned_user_ids?: EntityOption[];
     };
-    /** `saved` holds the values the form was opened with, or last saved. */
+    /** Rejects when it was not saved: the form shows why. `saved` holds the values the form was opened with, or last saved. */
     onSubmit: (data: ProblemFormData, saved: ProblemFormData) => Promise<void>;
     isLoading?: boolean;
+    /** False for who may create a problem but not edit it: a PDF could not follow. */
+    canUploadPdf?: boolean;
     /** Leave out what the suggester of a draft does not decide on. */
     draftOnly?: boolean;
     /** Leave out what site staff decides on for a problem of an organization. */
@@ -87,9 +94,23 @@ interface Language {
     key: string;
 }
 
-export default function ProblemForm({ initialData, initialAuthors, initialOptions, onSubmit, isLoading, draftOnly, organizationOnly, editing = !!initialData?.code }: ProblemFormProps) {
+const FIELD_LABELS: Record<FormField, string> = {
+    code: 'problemCodeLabel', name: 'problemNameLabel', description: 'descriptionLabel', points: 'pointsLabel',
+    time_limit: 'timeLimitLabel', memory_limit: 'memoryLimitLabel', source: 'sourceLabel', date: 'dateLabel',
+    og_image: 'ogImageLabel', pdf_url: 'pdfUrlLabel',
+};
+const FIELD_IDS: Record<FormField, string[]> = {
+    code: ['problem-code'], name: ['problem-name'],
+    // Which box there is depends on the mode of the editor; the preview has none.
+    description: ['problem-story', 'problem-description', 'problem-statement'],
+    points: ['problem-points'], time_limit: ['problem-time-limit'], memory_limit: ['problem-memory-limit'],
+    source: ['problem-source'], date: ['publish-date'], og_image: ['problem-og-image'], pdf_url: ['pdf-url'],
+};
+
+export default function ProblemForm({ initialData, initialAuthors, initialOptions, onSubmit, isLoading, draftOnly, organizationOnly, canUploadPdf = true, editing = !!initialData?.code }: ProblemFormProps) {
     const t = useTranslations('Admin.problemForm');
-    const { register, handleSubmit, formState: { errors }, setValue, getValues, watch } = useForm<ProblemFormData>({
+    const { register, handleSubmit, formState: { errors, isSubmitted }, setValue, setError, getValues, watch } = useForm<ProblemFormData>({
+        shouldFocusError: false, // the list of errors is where to go
         defaultValues: {
             code: initialData?.code || '',
             name: initialData?.name || '',
@@ -103,6 +124,7 @@ export default function ProblemForm({ initialData, initialAuthors, initialOption
             memory_limit: (initialData?.memory_limit ?? 262144) / 1024,
             is_manually_managed: initialData?.is_manually_managed ?? false,
             pdf_url: initialData?.pdf_url || '',
+            pdf_later: false,
             group_id: initialData?.group_id,
             type_ids: initialData?.type_ids ?? [],
             author_ids: initialData?.author_ids ?? initialAuthors?.map(a => a.id) ?? [],
@@ -198,14 +220,46 @@ export default function ProblemForm({ initialData, initialAuthors, initialOption
         const data = inKb(values);
         try {
             await onSubmit(data, saved);
-        } catch {
-            return; // the page says why; what was typed is still to be saved
+        } catch (error) {
+            // What was typed is still to be saved.
+            const { field, message } = problemRefusal(error, t, t('notSaved'));
+            setError(field ?? 'root.server', { type: 'server', message });
+            setAttempt(n => n + 1);
+            return;
         }
         setSaved(data);
     };
+    const [attempt, setAttempt] = useState(0);
+
+    // These two are not inputs that the form library reads itself.
+    register('description', {
+        validate: (text, form) => {
+            if (text.trim() || form.pdf_url || (editing && text === saved.description)) return true;
+            if (!form.pdf_later) return t(editing ? 'statementRequiredEdit' : canUploadPdf ? 'statementRequired' : 'statementRequiredNow');
+            return !form.is_public || t('refusals.statement_public');
+        },
+    });
+    register('date', {
+        validate: () => !(document.getElementById('publish-date') as HTMLInputElement | null)?.validity?.badInput || t('dateInvalid'),
+    });
+
+    const listed: FormErrorEntry[] = FORM_FIELDS.flatMap(field => {
+        const message = errors[field]?.message;
+        return message ? [{ message, field: { label: t(FIELD_LABELS[field]).replace(' *', ''), ids: FIELD_IDS[field] } }] : [];
+    });
+    if (errors.root?.server?.message) listed.push({ message: errors.root.server.message });
+
+    // Until the setter types a code of their own, it follows the name.
+    const prefix = editing ? '' : initialData?.code ?? '';
+    const ownCode = useRef(editing);
+    const onCodeTyped = (code: string) => { ownCode.current = editing || (code !== '' && code !== prefix); };
+    const onNameTyped = (name: string) => {
+        if (!ownCode.current) setValue('code', suggestCode(name, prefix), { shouldValidate: isSubmitted });
+    };
 
     return (
-        <form onSubmit={handleSubmit(submit)} className="space-y-6">
+        <form noValidate onSubmit={handleSubmit(submit, () => setAttempt(n => n + 1))} className="space-y-6">
+            <FormErrorList errors={listed} attempt={attempt} />
             <BasicInfoSection
                 formData={{
                     code: watch('code'),
@@ -217,14 +271,17 @@ export default function ProblemForm({ initialData, initialAuthors, initialOption
                 }}
                 errors={errors}
                 register={register}
-                saved={{ points: saved.points, time_limit: saved.time_limit, memory_limit: saved.memory_limit / 1024 }}
+                onCodeTyped={onCodeTyped}
+                onNameTyped={onNameTyped}
+                saved={{ code: editing ? saved.code : undefined, points: saved.points, time_limit: saved.time_limit, memory_limit: saved.memory_limit / 1024 }}
                 onTimeLimitChange={(seconds) => setValue('time_limit', seconds, { shouldValidate: true })}
                 onDescriptionChange={(value) => {
                     setDescription(value);
-                    setValue('description', value);
+                    setValue('description', value, { shouldValidate: isSubmitted });
                 }}
                 isEditMode={editing}
-                hasPdf={!!initialData?.code && !!watch('pdf_url')}
+                hasPdf={!!watch('pdf_url') || !!watch('pdf_later')}
+                offerPdfLater={!editing && canUploadPdf}
                 codeFixed={draftOnly}
                 markdownOnly={!!initialData?.is_full_markup}
             />
@@ -275,7 +332,8 @@ export default function ProblemForm({ initialData, initialAuthors, initialOption
                     summary: watch('summary') || '',
                 }}
                 register={register}
-                onDateChange={(value) => setValue('date', value)}
+                errors={errors}
+                onDateChange={(value) => setValue('date', value, { shouldValidate: isSubmitted })}
                 onLicenseChange={(id) => setValue('license_id', id)}
                 onSubmissionSourceModeChange={(mode) => setValue('submission_source_visibility_mode', mode as SubmissionSourceVisibilityMode)}
                 onTestcaseModeChange={(mode) => setValue('testcase_visibility_mode', mode as TestcaseVisibilityMode)}
@@ -294,6 +352,7 @@ export default function ProblemForm({ initialData, initialAuthors, initialOption
 
             <SettingsSection
                 organizationOnly={organizationOnly}
+                pdfError={errors.pdf_url?.message}
                 settings={{
                     is_public: watch('is_public') || false,
                     partial: watch('partial') || false,

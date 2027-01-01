@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import ProblemForm, { type ProblemFormData } from '@/components/admin/ProblemForm';
 
+jest.mock('next-intl', () => ({ useTranslations: () => Object.assign((key: string) => key, { has: () => true }), useLocale: () => 'vi' }));
 jest.mock('@/lib/api', () => ({ __esModule: true, default: { get: jest.fn(async (url: string) => ({
     data: { data: url === '/languages' ? [{ id: 1, name: 'C++17', key: 'CPP17' }, { id: 2, name: 'Python 3', key: 'PY3' }] : [] },
 })) } }));
@@ -90,4 +91,114 @@ describe('the numbers of a problem', () => {
         save();
         await waitFor(() => expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ time_limit: 0.5 }), expect.anything()));
     });
+});
+
+describe('a form that was not saved', () => {
+    const open = async (props: object = {}) => {
+        const onSubmit = jest.fn(async () => {});
+        await show({ onSubmit, ...props });
+        return {
+            onSubmit,
+            field: (id: string) => document.getElementById(id) as HTMLInputElement,
+            type: (id: string, value: string) => fireEvent.change(document.getElementById(id)!, { target: { value } }),
+            save: () => act(async () => { fireEvent.submit(document.querySelector('form')!); }),
+        };
+    };
+
+    it('lists every error in the order of the form, and an entry leads to its field', async () => {
+        const { onSubmit, field, type, save } = await open();
+        type('problem-time-limit', '0');
+        await save();
+        expect(onSubmit).not.toHaveBeenCalled();
+        const list = screen.getByRole('group', { name: /title/ });
+        expect(list).toHaveFocus();
+        const entries = Array.from(list.querySelectorAll('button'));
+        expect(entries.map(b => b.textContent)).toEqual([
+            expect.stringContaining('problemCodeLabel'), expect.stringContaining('problemNameLabel'),
+            expect.stringContaining('descriptionLabel'), expect.stringContaining('timeLimitLabel'),
+        ]);
+        fireEvent.click(entries[3]);
+        expect(field('problem-time-limit')).toHaveFocus();
+        expect(field('problem-time-limit')).toHaveAccessibleDescription('timeLimitInvalid');
+        fireEvent.click(entries[2]);
+        expect(field('problem-story')).toHaveFocus();
+    });
+
+    it.each([
+        ['code_taken', 'code', 'problem-code', 'refusals.code_taken'],
+        ['limits_capped', 'memory_limit', 'problem-memory-limit', 'refusals.limits_capped'],
+    ])('shows the refusal %s at its field', async (code, name, id, text) => {
+        const onSubmit = jest.fn().mockRejectedValue({ response: { data: { code, field: name, error: 'x' } } });
+        const { field, type, save } = await open({ onSubmit });
+        type('problem-name', 'Tổng hai số');
+        type('problem-story', 'Cho a và b.');
+        await save();
+        expect(onSubmit).toHaveBeenCalled();
+        expect(field(id)).toHaveAccessibleDescription(text);
+        expect(field('problem-story').value).toBe('Cho a và b.');
+        onSubmit.mockResolvedValue(undefined);
+        await save();
+        expect(onSubmit).toHaveBeenCalledTimes(2);
+        expect(field(id)).toBeValid();
+        expect(screen.queryByRole('group', { name: /title/ })).toBeNull();
+    });
+
+    it('says so when the server could not be reached', async () => {
+        const { type, save } = await open({ onSubmit: jest.fn().mockRejectedValue(new Error('')) });
+        type('problem-name', 'A');
+        type('problem-story', 'B');
+        await save();
+        expect(screen.getByRole('group', { name: /title/ })).toHaveTextContent('notSaved');
+    });
+});
+
+describe('the code of a new problem', () => {
+    const type = (id: string, value: string) => fireEvent.change(document.getElementById(id)!, { target: { value } });
+    const code = () => (document.getElementById('problem-code') as HTMLInputElement).value;
+
+    it('follows the name until one is typed, and again once that is cleared', async () => {
+        await show({});
+        type('problem-name', 'Đường đi');
+        expect(code()).toBe('duong_di');
+        type('problem-code', 'own');
+        type('problem-name', 'Đường đi ngắn nhất');
+        expect(code()).toBe('own');
+        type('problem-code', '');
+        type('problem-name', 'Cây');
+        expect(code()).toBe('cay');
+    });
+
+    it('keeps the prefix of an organization', async () => {
+        await show({ initialData: data, editing: false });
+        type('problem-name', 'Cây');
+        expect(code()).toBe('lop_cay');
+    });
+
+    it('stays when an existing problem gets another name', async () => {
+        await show({ initialData: { ...data, code: 'a', name: 'A' } });
+        type('problem-name', 'Cây');
+        expect(code()).toBe('a');
+    });
+});
+
+it('takes a new problem without text when its PDF follows, but not a public one', async () => {
+    const onSubmit = jest.fn(async () => {});
+    await show({ onSubmit });
+    fireEvent.change(document.getElementById('problem-name')!, { target: { value: 'A' } });
+    fireEvent.click(document.querySelector('[name=pdf_later]')!);
+    const save = () => act(async () => { fireEvent.submit(document.querySelector('form')!); });
+    fireEvent.click(document.querySelector('[name=is_public]')!);
+    await save();
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(document.getElementById('problem-story')).toHaveAccessibleDescription('refusals.statement_public');
+    fireEvent.click(document.querySelector('[name=is_public]')!);
+    await save();
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ description: '', pdf_later: true }), expect.anything());
+});
+
+it('offers no PDF for later to who could not upload it', async () => {
+    await show({ canUploadPdf: false });
+    expect(document.querySelector('[name=pdf_later]')).toBeNull();
+    await act(async () => { fireEvent.submit(document.querySelector('form')!); });
+    expect(document.getElementById('problem-story')).toHaveAccessibleDescription('statementRequiredNow');
 });

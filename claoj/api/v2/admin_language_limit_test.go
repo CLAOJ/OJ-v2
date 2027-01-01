@@ -3,10 +3,12 @@ package v2
 import (
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"github.com/CLAOJ/claoj/db"
 	"github.com/CLAOJ/claoj/models"
+	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
@@ -100,4 +102,29 @@ func TestAdminLanguageLimit_Range(t *testing.T) {
 	require.NoError(t, db.DB.First(&old, old.ID).Error)
 	require.Equal(t, 90.0, old.TimeLimit)
 	require.EqualValues(t, 64000, old.MemoryLimit)
+}
+
+// The page of a problem shows these limits, so they go to whoever may see the
+// problem, and nobody else learns that it has any.
+func TestProblemLanguageLimits_OnlyOfVisibleProblems(t *testing.T) {
+	setupLanguageLimitDB(t)
+	lang := models.Language{Key: "PY3", Name: "Python 3"}
+	require.NoError(t, db.DB.Create(&lang).Error)
+	for _, p := range []models.Problem{{Code: "open", IsPublic: true}, {Code: "hidden"}} {
+		require.NoError(t, db.DB.Omit(clause.Associations).Create(&p).Error)
+		require.NoError(t, db.DB.Create(&models.LanguageLimit{ProblemID: p.ID, LanguageID: lang.ID, TimeLimit: 2.5, MemoryLimit: 64000}).Error)
+	}
+	get := func(r *gin.Engine, code string) *httptest.ResponseRecorder {
+		return doRequest(r, http.MethodGet, "/problem/"+code+"/language-limits", "")
+	}
+	visitor := gin.New()
+	visitor.GET("/problem/:code/language-limits", ProblemLanguageLimits)
+	w := get(visitor, "open")
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	require.Contains(t, w.Body.String(), `"TimeLimit":2.5`)
+	require.Contains(t, w.Body.String(), `"Key":"PY3"`)
+	w = get(visitor, "hidden")
+	require.Equal(t, http.StatusNotFound, w.Code)
+	require.NotContains(t, w.Body.String(), "2.5")
+	require.Equal(t, http.StatusOK, get(superRouter(1, http.MethodGet, "/problem/:code/language-limits", ProblemLanguageLimits), "hidden").Code)
 }
